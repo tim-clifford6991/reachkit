@@ -185,7 +185,7 @@ export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers |
   // change forever. A report written before version 10 carries none, and
   // claims none.
   return {
-    domain: row.domain!,
+    domain: row.domain,
     category: typeof row.category === "string" ? row.category : null,
     rivals: reportRivals(row.rivals),
     at: measuredAtOf(row.measuredAt, row.created_at),
