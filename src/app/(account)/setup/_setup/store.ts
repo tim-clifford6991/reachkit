@@ -19,7 +19,7 @@
 // reads and writes that founder's own rows. The two are one switch —
 // `provider.ts` says why.
 import type { FounderAnswers } from "@/lib/site-profile/knowledge/types";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { sendOnboardingMails } from "@/lib/mail/onboarding";
 import { resolvesInDns } from "@/lib/egress/dns";
 import { applySetupChoice } from "@/lib/publish/setup/apply";
@@ -56,7 +56,7 @@ async function siteFor(userId: string): Promise<SiteSetupRow> {
     // behind it.
     throw new Error(`setup store: no site for ${userId} — provisioning has not run`);
   }
-  return row;
+  return { ...row, domain: row.domain! };
 }
 
 /** The same row, read by its own id — what a step save writes against, once
@@ -70,7 +70,7 @@ async function siteById(siteId: string): Promise<SiteSetupRow> {
   if (error) throw new Error(`setup store: could not read site ${siteId}: ${error.message}`);
   const row = data?.[0];
   if (row === undefined) throw new Error(`setup store: no site ${siteId}`);
-  return row;
+  return { ...row, domain: row.domain! };
 }
 
 /** One `sites` update, with the one error message every caller here uses. */
@@ -93,7 +93,7 @@ async function writeLocale(siteId: string, key: string | undefined): Promise<voi
   }
 }
 
-async function updateSite(siteId: string, values: Record<string, unknown>): Promise<void> {
+async function updateSite(siteId: string, values: TablesUpdate<"sites">): Promise<void> {
   const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
   if (error) throw new Error(`setup store: writing site ${siteId}: ${error.message}`);
 }
@@ -258,7 +258,7 @@ export async function savedSetupFor(userId: string): Promise<SavedSetup | null> 
     if (row === undefined) return null;
     return {
       category: row.category,
-      competitors: Object.freeze([...(row.competitors ?? [])]),
+      competitors: Object.freeze([...((row.competitors as string[] | null) ?? [])]),
       voiceText: row.voice_text,
       step: row.setup_step,
     };
@@ -372,7 +372,7 @@ export function liveSetupStore(): SetupStore {
       const row = site.data?.[0];
       if (row === undefined) throw new Error(`enqueueDeepPass: no site ${siteId}`);
 
-      await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId, domain: row.domain });
+      await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId, domain: row.domain! });
     },
     enqueueFirstDraft: async (siteId) => (await import("@/jobs/draft-generate")).sendFirstDraft({ siteId }),
     sendOnboardingMails: (siteId) => sendOnboardingMails(siteId),

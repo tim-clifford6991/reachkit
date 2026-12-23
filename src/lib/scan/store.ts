@@ -5,7 +5,7 @@
 // two statements that cannot be two PostgREST round trips. A `failed` pass never sets `is_current` nor clears the previous one.
 // Every change to `scans.status` or `scans.report` on a standing row is written here: `setScanStatus`, `writeReport`, and the two
 // functions that move both in one transaction (`store_current_report`, `rescore_scan`).
-import { dbAdmin, type Database } from "@/lib/db";
+import { dbAdmin, type Database, type Json } from "@/lib/db";
 import type { CoherenceVerdict } from "@/lib/market/coherence/check";
 import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { MarketSet } from "@/lib/market/questions/market-set";
@@ -148,10 +148,11 @@ export async function writeRescored(client: ReturnType<typeof dbAdmin>, w: ScanW
     await client.rpc("rescore_scan", {
       p_id: w.id,
       p_md5: w.md5,
-      p_changes: w.changes.map((c) => ({ path: c.path.map(String), value: c.value })),
-      p_score: w.score,
+      p_changes: w.changes.map((c) => ({ path: c.path.map(String), value: c.value as Json })),
+      // A null score is stored as null; the generated argument types leave null out.
+      p_score: w.score as number,
       p_status: w.status,
-      p_drivers: w.drivers,
+      p_drivers: w.drivers as unknown as Json,
       p_at: w.at,
       p_by: w.by,
     })
@@ -195,17 +196,18 @@ export async function storeCurrentReport(a: {
   const { error } = await dbAdmin().rpc("store_current_report", {
     p_scan_id: a.report.scanId,
     p_domain: a.report.domain,
-    p_site_id: a.siteId ?? null,
+    // The function takes null for these three; the generated argument types leave null out.
+    p_site_id: (a.siteId ?? null) as string,
     p_tier: a.report.tier,
     p_status: status,
-    p_score: shownScore(a.report),
-    p_drivers: a.drivers,
-    p_report: a.report,
+    p_score: shownScore(a.report) as number,
+    p_drivers: a.drivers as unknown as Json,
+    p_report: a.report as unknown as Json,
     // The figure the seam settled, not rounded to a cent: `cost_cents` is `numeric(12,4)`.
     p_cost_cents: a.costCents,
     p_stopped_reason: a.report.stoppedReason,
     p_correction_state: a.report.correctionState,
-    p_supersedes_scan_id: a.supersedesScanId ?? null,
+    p_supersedes_scan_id: (a.supersedesScanId ?? null) as string,
     p_make_current: a.report.stoppedReason !== "failed",
   });
   if (error) throw new Error(`storeCurrentReport: ${error.message}`);

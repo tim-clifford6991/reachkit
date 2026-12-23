@@ -147,7 +147,7 @@ export async function freeCorrectionLeftRunning(scanId: string): Promise<void> {
     .limit(1);
   if (error) throw new Error(error.message);
   const row = data?.[0];
-  if (row === undefined || (await runningFreeScanOf(row.domain)) !== null) return;
+  if (row === undefined || (await runningFreeScanOf(row.domain as CanonicalDomain)) !== null) return;
   const from = asCorrectionState(row.correction_state);
   const ended = nextCorrectionState({ current: from, event: "produced_no_report" });
   if ("next" in ended && ended.next !== from) await advanceCorrectionState({ scanId, from, to: ended.next });

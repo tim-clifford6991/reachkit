@@ -2,7 +2,7 @@
 // Live is `deleted_at is null`: a released row is kept because publications point at it (ADR-080), and a partial
 // unique index keeps a site to one live row.
 import { cache } from "react";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import type { DestinationHealth, DestinationKind, HealthReason } from "../types";
 
 /** The row as read here, with nowhere for a vendor message to live. */
@@ -33,7 +33,7 @@ export async function readDestination(destinationId: string): Promise<Destinatio
     .eq("id", destinationId)
     .limit(1);
   if (error !== null || data === null) return null;
-  return data[0] ?? null;
+  return (data[0] ?? null) as DestinationRecord | null;
 }
 
 /** The live row with what only a screen asks of it: when its host was set up and checked, and its search engines' tokens. */
@@ -44,14 +44,15 @@ interface LiveDestination extends DestinationRecord {
 }
 
 /** A site's live destinations, oldest first, read once per request, since every part of a screen asks; a job or an action reads afresh each time. */
-export const readLiveDestinations = cache(async (siteId: string): Promise<QueryResult<LiveDestination>> =>
-  dbAdmin()
+export const readLiveDestinations = cache(async (siteId: string): Promise<{ data: LiveDestination[] | null; error: { message: string } | null }> => {
+  const { data, error } = await dbAdmin()
     .from("destinations")
     .select(`${RECORD_COLUMNS}, created_at, hostname_checked_at, search_verification`)
     .eq("site_id", siteId)
     .is("deleted_at", null)
-    .order("created_at", { ascending: true })
-);
+    .order("created_at", { ascending: true });
+  return { data: data as unknown as LiveDestination[] | null, error };
+});
 
 /** Where a site's hosted pages are served: the one reader of its host, with the domain list's last word and no vendor
  *  call. It is here, not in `hosted/hostname.ts`, so the edge's graph avoids the vendor seam. `null` with no hosted host:
@@ -108,7 +109,7 @@ export async function writeHealth(a: {
   checkedAt: Date;
   changed: boolean;
 }): Promise<void> {
-  const values: Record<string, unknown> = {
+  const values: TablesUpdate<"destinations"> = {
     health: a.health,
     health_reason: a.reason,
     last_checked_at: a.checkedAt.toISOString(),

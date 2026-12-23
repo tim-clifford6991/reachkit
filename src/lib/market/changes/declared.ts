@@ -40,7 +40,7 @@
 // dependency.
 //
 // The archived plans are WO-089 and WO-090.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { resolvesInDns } from "@/lib/egress";
 import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
@@ -120,7 +120,7 @@ export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> 
   const row = data?.[0];
   if (row === undefined) throw new NoSuchSiteError(siteId);
   return {
-    domain: row.domain,
+    domain: row.domain!,
     category: row.category,
     rivals: storedDomains(row.competitors),
   };
@@ -185,7 +185,7 @@ export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers |
   // change forever. A report written before version 10 carries none, and
   // claims none.
   return {
-    domain: row.domain,
+    domain: row.domain!,
     category: typeof row.category === "string" ? row.category : null,
     rivals: reportRivals(row.rivals),
     at: measuredAtOf(row.measuredAt, row.created_at),
@@ -217,7 +217,7 @@ async function effectiveAfterWrite(siteId: string): Promise<Date> {
   return effectiveOn({ savedAt: new Date(), timezone });
 }
 
-async function writeSite(siteId: string, values: Record<string, unknown>): Promise<void> {
+async function writeSite(siteId: string, values: TablesUpdate<"sites">): Promise<void> {
   const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
   if (error !== null) throw new Error(`src/lib/market/changes: could not save: ${error.message}`);
 }

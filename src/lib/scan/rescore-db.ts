@@ -4,10 +4,11 @@ import { OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import { AI_ANSWER_SOURCES } from "@/lib/vendors/dataforseo/types";
 import { deployedFactsVersion } from "./derivation";
 import { checked, factsLoader } from "./fetch-facts";
-import { homeReadsFor, type StoredRead } from "./home-reads";
+import { homeReadsFor, type HomeReadRow, type StoredRead } from "./home-reads";
 import { livePagesAt, oursPicked, type OwnReadRow, type OwnReads } from "./own-reads";
-import type { RescoreQueue, RescoreStore, StoredScanRow } from "./rescore-port";
+import type { RescoreQueue, RescoreRequest, RescoreStore, RunRecord, StoredScanRow, StoredSiteRow } from "./rescore-port";
 import type { ScanStatus } from "./store";
+import type { Json } from "@/lib/db";
 
 const PAGE = 25;
 
@@ -51,8 +52,9 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
       const db = await client();
       const out: StoredScanRow[] = [];
       for (let after: ScanRecord | undefined; ; ) {
-        const page =
-          got(await db.rpc("rescore_reports", { p_after_created_at: after?.created_at ?? null, p_after_id: after?.id ?? null, p_limit: PAGE })) ?? [];
+        // The first page asks from null; the generated argument types leave null out.
+        const from = { p_after_created_at: after?.created_at ?? null, p_after_id: after?.id ?? null } as { p_after_created_at?: string; p_after_id?: string };
+        const page = (got(await db.rpc("rescore_reports", { ...from, p_limit: PAGE })) ?? []) as unknown as ScanRecord[];
         // `rescore_reports` returns no `free_page_state`: the page's written scans are read beside it, by key.
         const written = new Set((got(await db.from("scans").select("id").in("id", page.map((s) => s.id)).eq("free_page_state", "written")) ?? []).map((row) => row.id));
         for (const s of page) {
@@ -76,7 +78,7 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
     },
     async homeReads(domain, onPageAt) {
       const db = await client();
-      const rows = got(await db.from("fetches").select("id, source, created_at, read_at:payload->readAt").in("source", ["egress.safeFetch", "on_page/instant_pages"]).eq("cache_key", `https://${domain}/`)) ?? [];
+      const rows = (got(await db.from("fetches").select("id, source, created_at, read_at:payload->readAt").in("source", ["egress.safeFetch", "on_page/instant_pages"]).eq("cache_key", `https://${domain}/`)) ?? []) as HomeReadRow[];
       const byId = new Map(rows.map((r) => [r.id, r] as const));
       const load = async (ids: readonly string[]): Promise<StoredRead[]> => {
         const found = await factsById(ids);
@@ -90,7 +92,7 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
     },
     async sites() {
       const rows = got(await (await client()).from("sites").select("id, domain, category, competitors, market"));
-      return (rows ?? []).map((s) => ({ ...s, competitors: s.competitors ?? [] }));
+      return (rows ?? []).map((s) => ({ ...s, competitors: s.competitors ?? [] }) as StoredSiteRow);
     },
     async profiles() {
       const rows = got(
@@ -142,7 +144,7 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
       return writeRescored(await client(), w);
     },
     async writeSite(w) {
-      checked(await (await client()).from("sites").update({ market: w.market, competitors: w.competitors, ...(w.category === undefined ? {} : { category: w.category }) }).eq("id", w.id));
+      checked(await (await client()).from("sites").update({ market: w.market as Json, competitors: [...w.competitors], ...(w.category === undefined ? {} : { category: w.category }) }).eq("id", w.id));
     },
     async writeProfileName(w) {
       const rows = checked(await (await client()).from("site_profiles").update({ site_name: w.to }).eq("domain", w.domain).eq("site_name", w.from).select("domain"));
@@ -168,7 +170,7 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
           .is("started_at", null)
           .select("id, mode, auto")
       );
-      return claimed?.[0] ?? null;
+      return (claimed?.[0] ?? null) as RescoreRequest | null;
     },
     async runs() {
       const rows = checked(
@@ -178,7 +180,7 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
           .order("requested_at", { ascending: true })
       );
       return (rows ?? []).map((r) => ({
-        mode: r.mode,
+        mode: r.mode as RunRecord["mode"],
         derivation: r.derivation,
         requestedAt: r.requested_at,
         finishedAt: r.finished_at,
@@ -203,7 +205,7 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
             scans_written: answer.scansWritten,
             scans_left: answer.scansLeft,
             scans_unreadable: answer.scansUnreadable,
-            stale_scans: answer.stale,
+            stale_scans: [...answer.stale],
             derivation: o.derivation ?? null,
             held: answer.held,
             summary: answer.summary,

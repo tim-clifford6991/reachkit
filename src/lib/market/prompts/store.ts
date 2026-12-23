@@ -1,6 +1,6 @@
 // src/lib/market/prompts/store.ts — `sites.tracked_prompts`, read and
 // written (#1162). The weekly pass is the one writer.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import { parsePromptSet, type PromptSet } from "./set";
 
 export async function readPromptSet(siteId: string): Promise<PromptSet> {
@@ -10,6 +10,6 @@ export async function readPromptSet(siteId: string): Promise<PromptSet> {
 }
 
 export async function writePromptSet(siteId: string, set: PromptSet): Promise<void> {
-  const { error } = await dbAdmin().from("sites").update({ tracked_prompts: set }).eq("id", siteId);
+  const { error } = await dbAdmin().from("sites").update({ tracked_prompts: set as unknown as Json }).eq("id", siteId);
   if (error !== null) throw new Error(`writePromptSet: ${error.message}`);
 }

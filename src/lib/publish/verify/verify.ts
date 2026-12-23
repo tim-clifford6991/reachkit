@@ -14,7 +14,7 @@ import { readRobots, safeFetch } from "@/lib/egress";
 import type { RobotsPolicy } from "@/lib/egress/types";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { parseOnPage } from "@/lib/measure/parse";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import type { SiteCondition, VerifyChecks, VerifyOutcome } from "../types";
 import { classify } from "./answer";
 import { bodyCoverage } from "./coverage";
@@ -32,7 +32,7 @@ interface VerifyRow extends DispositionRow {
 }
 
 interface DraftRow {
-  title: string;
+  title: string | null;
   body_md: string | null;
 }
 
@@ -301,7 +301,7 @@ async function record(
 ): Promise<void> {
   const { error } = await dbAdmin()
     .from("publications")
-    .update({ verify: toStoredCheck(recorded) })
+    .update({ verify: toStoredCheck(recorded) as Json })
     .eq("id", publicationId);
   if (error !== null) throw new Error(`verifyLive(${publicationId}): could not record: ${error.message}`);
 }

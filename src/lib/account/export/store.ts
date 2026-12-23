@@ -73,7 +73,7 @@ export function supabaseExportStore(): ExportStore {
         .order("created_at", { ascending: true })
         .order("id", { ascending: true });
       if (error !== null || data === null) return { ok: false };
-      return { ok: true, pages: data };
+      return { ok: true, pages: data as ExportPageRow[] };
     },
 
     async publications(siteId) {

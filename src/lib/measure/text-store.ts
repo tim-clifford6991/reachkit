@@ -68,7 +68,7 @@ export async function storedText(client: ReturnType<typeof dbAdmin>, reads: read
   const ask = async (ids: readonly string[]) => {
     const kept = await client.from("fetch_text").select("fetch_id, url, read_at, rendered, document, text, examples, questions").in("fetch_id", ids);
     if (kept.error) throw new Error(`text.ts: read from fetch_text failed: ${kept.error.message}`);
-    return kept.data ?? [];
+    return (kept.data ?? []) as (TextRow & { fetch_id: string })[];
   };
   const ids = reads.map((read) => read.id);
   const asks: Promise<(TextRow & { fetch_id: string })[]>[] = [];

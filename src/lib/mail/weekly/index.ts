@@ -252,8 +252,8 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
   if (error !== null) return [];
   return (data ?? [])
     // A fact's change was told the Monday it was found, so it is no page of last week's.
-    .filter((row) => row.live_url !== null && row.unpublished_at === null && (row.drafts?.meta as { correction?: unknown } | null)?.correction == null && weekStartFor({ at: new Date(row.published_at), zone }) === lastWeek)
-    .sort((x, y) => x.published_at.localeCompare(y.published_at))
+    .filter((row) => row.live_url !== null && row.unpublished_at === null && (row.drafts?.meta as { correction?: unknown } | null)?.correction == null && weekStartFor({ at: new Date(row.published_at!), zone }) === lastWeek)
+    .sort((x, y) => x.published_at!.localeCompare(y.published_at!))
     .map((row) => {
       const opportunity = row.drafts?.opportunities ?? null;
       return {
@@ -421,7 +421,7 @@ async function readRecipient(
     email: user.email,
     userId: site.user_id,
     name: user.name ?? null,
-    domain: site.domain,
+    domain: site.domain!,
     createdAt: Number.isNaN(created) ? null : new Date(created),
   };
 }

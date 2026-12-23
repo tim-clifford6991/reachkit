@@ -34,5 +34,5 @@ export function dayEndingOf(outcome: string, reason: string | null): DayEnding {
 export async function dayEndingsBetween(siteId: string, from: string, to: string): Promise<ReadonlyMap<string, DayEnding>> {
   const { data, error } = await dbAdmin().from("draft_days").select("publish_date, outcome, reason").eq("site_id", siteId).gte("publish_date", from).lte("publish_date", to).in("outcome", ["no_page", "failed"]);
   if (error !== null) throw new Error(error.message);
-  return new Map((data ?? []).map((row) => [row.publish_date, dayEndingOf(row.outcome, row.reason)]));
+  return new Map((data ?? []).map((row) => [row.publish_date, dayEndingOf(row.outcome!, row.reason)]));
 }

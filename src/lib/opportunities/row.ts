@@ -43,6 +43,9 @@ export interface OpportunityRow {
   created_at: string;
 }
 
+/** A selected row as the engine types it: a check constraint keeps `plan_write_as`, and only the commit writes `plan_reason`. */
+export const storedRow = (row: Omit<OpportunityRow, "plan_write_as" | "plan_reason"> & { plan_write_as?: string | null; plan_reason?: unknown }): OpportunityRow => row as OpportunityRow;
+
 /** What `persist` writes. Not `Opportunity`: `id`, `status` and
  *  `createdAt` are the database's to assign, and `status_changed_at` is
  *  its default. */

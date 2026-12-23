@@ -100,10 +100,10 @@ export async function readPromiseWeek(from: string, weekStart: string): Promise<
   const [draftRows, dayRows] = [rowsOf(drafts, "the week's pages"), rowsOf(days, "the week's days")];
   const lines = rowsOf(sites, "the sites").map((site) =>
     promiseSite({
-      domain: site.domain,
+      domain: site.domain!,
       dates,
-      drafts: draftRows.filter((row) => row.site_id === site.id),
-      days: dayRows.filter((row) => row.site_id === site.id),
+      drafts: (draftRows as PromiseDraft[]).filter((row) => row.site_id === site.id),
+      days: (dayRows as PromiseDay[]).filter((row) => row.site_id === site.id),
       research: research.find((row) => row.siteId === site.id)?.read ?? null,
     })
   );

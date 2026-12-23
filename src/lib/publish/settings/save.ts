@@ -104,7 +104,8 @@ export async function savePublishingSettings(
     p_site_id: siteId,
     p_veto_hours: next.vetoHours,
     p_publish_time: next.publishTime,
-    p_timezone: next.timezone,
+    // The function takes a null zone; the generated argument types leave null out.
+    p_timezone: next.timezone as string,
     p_drafts: entries,
   });
   if (error !== null) {

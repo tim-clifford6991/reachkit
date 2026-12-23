@@ -142,7 +142,7 @@ async function draftsOf(ids: readonly string[]): Promise<DraftRow[]> {
     .from("drafts")
     .select("id, state, transitions, opportunity_id")
     .in("id", [...ids]);
-  return error !== null || data === null ? [] : data;
+  return error !== null || data === null ? [] : data.map((row) => ({ ...row, state: row.state as State }));
 }
 
 /** The distinct rows these drafts were written for. */
@@ -179,7 +179,7 @@ async function stopRefreshesOf(siteId: string, liveUrl: string, own: readonly st
     .from("drafts")
     .select("id, state, opportunity_id")
     .in("opportunity_id", ids);
-  const stoppable = (drafts ?? []).filter((draft) => STOPPABLE.includes(draft.state));
+  const stoppable = (drafts ?? []).filter((draft) => STOPPABLE.includes(draft.state as State));
   await Promise.all(stoppable.map((draft) => transition(draft.id, "skipped", by, { at, reason: TAKE_DOWN_REASON })));
   const written = new Set((drafts ?? []).map((draft) => draft.opportunity_id));
   const { opportunityStore } = await import("@/lib/opportunities/store");

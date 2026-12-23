@@ -3,7 +3,7 @@
 // (docs/SPEC.md §8 Page-ready until the first Monday mail). A failed read is its own outcome, never `{}`, or a customer who switched a mail off would be mailed.
 // `dbAdmin()`, not `db()`: the anon client carries no JWT, so `users_select_own` matches nothing. Both callers are server-side with the
 // user already authenticated, one inside a job with no request.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import type { NotifyKind, NotifyPrefs } from "./index";
 
 /** `'unreadable'` covers a query error and a missing user row: the choice is unknown, which is not "chose nothing". */
@@ -23,7 +23,7 @@ export async function readStored(userId: string): Promise<StoredPrefs> {
   if (row === undefined) return { readable: false, reason: "absent" };
   const stored = row.notify;
   if (stored === null || typeof stored !== "object") return { readable: true, stored: {} };
-  return { readable: true, stored };
+  return { readable: true, stored: stored as Record<string, unknown> };
 }
 
 /** Writes one key back in the whole object (no partial `jsonb` update here), safe after the read above for a customer editing their own row. */
@@ -36,7 +36,7 @@ export async function writeStoredKey(a: {
   const next = { ...a.stored, [a.kind]: a.on };
   const { error } = await dbAdmin()
     .from("users")
-    .update({ notify: next })
+    .update({ notify: next as NonNullable<Json> })
     .eq("id", a.userId);
   return error ? { written: false } : { written: true };
 }

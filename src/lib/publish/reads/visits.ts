@@ -114,7 +114,7 @@ export async function readVisits(a: { siteId: string; now: Date; publicationId?:
     a.publicationId === undefined ? stored : stored.in("publication_id", ids),
   ]);
   if (reads.error !== null || weeks.error !== null) return null;
-  return visitsOf({ reads: (reads.data ?? []).filter((row) => row.day >= from), weeks: weeks.data ?? [], addresses, now: a.now, start });
+  return visitsOf({ reads: (reads.data ?? []).filter((row) => row.day >= from), weeks: (weeks.data ?? []) as StoredWeek[], addresses, now: a.now, start });
 }
 
 /** Whether the site's first headline visit, and its first click through, ever counted fell on a day in `[from, to)`:

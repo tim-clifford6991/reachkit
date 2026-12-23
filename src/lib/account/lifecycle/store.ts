@@ -20,7 +20,7 @@
 // this product that issues a `DELETE` against a customer's rows; no foreign
 // key in this schema carries a cascade that could do it by accident, and
 // `tests/account/lifecycle/schema.test.ts` holds that true.
-import { dbAdmin, type Database } from "@/lib/db";
+import { dbAdmin, type Database, type TablesUpdate } from "@/lib/db";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { removeProjectDomain } from "@/lib/vendors/vercel/domains";
 import { identityAuth } from "../identity/auth";
@@ -308,7 +308,7 @@ export function supabaseLifecycleStore(): LifecycleStore {
         for (let i = 0; i < a.scanIds.length; i += IDS_PER_DELETE) {
           const { error } = await dbAdmin()
             .from("scans")
-            .update({ [column]: null })
+            .update({ [column]: null } as TablesUpdate<"scans">)
             .in(column, a.scanIds.slice(i, i + IDS_PER_DELETE))
             .or(`site_id.is.null,site_id.not.in.(${a.siteIds.join(",")})`);
           if (error !== null) return { ok: false, message: error.message };

@@ -14,7 +14,8 @@ export async function demoSite(
     .eq("domain", domain)
     .limit(1);
   if (error !== null) throw new Error(`demoSite: ${error.message}`);
-  return data?.[0] ?? null;
+  const row = data?.[0];
+  return row === undefined ? null : { ...row, domain };
 }
 
 /**

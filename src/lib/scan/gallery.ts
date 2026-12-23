@@ -203,9 +203,11 @@ async function readListing(a: GalleryView): Promise<GalleryPage> {
       `gallery: could not read the free scans: ${page.error.message}`,
     );
 
-  const titles = await homeTitles((page.data ?? []).map((row) => row.domain));
+  // The view's columns read as nullable; it selects only named, dated scans.
+  const rows = (page.data ?? []) as Row[];
+  const titles = await homeTitles(rows.map((row) => row.domain));
   // A card never states a score measured off a bot-protection page; only scored cards are asked about.
-  const entries = (page.data ?? []).map((row) => toEntry(row, titles.get(row.domain)));
+  const entries = rows.map((row) => toEntry(row, titles.get(row.domain)));
   const challenged = await challengedHomes(
     entries.filter((entry) => entry.score !== null).map((entry) => ({ domain: entry.domain, at: entry.scannedAt })),
   );
@@ -253,6 +255,8 @@ export async function readGallery(a: GalleryView): Promise<GalleryPage> {
  *  `tone` says a full logo is kept and the tile it reads on; `null` draws the icon. */
 export type StripEntry = Pick<GalleryEntry, "domain" | "company"> & { tone: "light" | "dark" | null };
 
+type StripRow = Pick<Row, "domain" | "company"> & { logo_full_tone: StripEntry["tone"] };
+
 const TITLED = /(?:^|\s)(?:Mr|Mrs|Ms|Dr|Herr|Frau|Prof)\.?\s+\p{Lu}/u;
 
 /** Whether a name reads as a person's: a title before a capitalised word, or a
@@ -286,8 +290,9 @@ export async function readRecent(n: number): Promise<readonly StripEntry[]> {
     .limit(n * 2);
   if (error)
     throw new Error(`gallery: could not read the recent scans: ${error.message}`);
-  const titles = await homeTitles((data ?? []).map((row) => row.domain));
-  return (data ?? [])
+  const rows = (data ?? []) as StripRow[];
+  const titles = await homeTitles(rows.map((row) => row.domain));
+  return rows
     .filter((row) => !(unnamed(row) && readsAsPerson(domainWords(row.domain))))
     .map((row) => ({ domain: row.domain, company: shownCompany(row, titles.get(row.domain)), tone: row.logo_full_tone }))
     .filter((entry) => !readsAsPerson(entry.company))

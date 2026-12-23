@@ -16,7 +16,7 @@
 // module must still answer about a deleted account is whether to keep
 // serving its pages — a question a policy that hid the row would answer
 // wrong by hiding it.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { accessEndedAt, type AccessAccount } from "./status";
@@ -193,10 +193,10 @@ function toHostingRow(row: HostingJoinRow): HostingRow {
   };
 }
 
-const NOTICE_COLUMN: Readonly<Record<HostingNotice, string>> = Object.freeze({
+const NOTICE_COLUMN = {
   access_ended: "hosting_end_notice_at",
   seven_days: "hosting_end_reminder_at",
-});
+} as const satisfies Record<HostingNotice, string>;
 
 /** PostgREST answers at most this many rows, so the day's count is read page by page. */
 const PAGE = 1000;
@@ -306,7 +306,7 @@ export function supabaseBillingStore(): BillingStore {
     async stampHostingNotice(siteId, which, at, stopsOn) {
       const { error } = await dbAdmin()
         .from("sites")
-        .update({ [NOTICE_COLUMN[which]]: at.toISOString(), hosted_serving_ends_at: stopsOn.toISOString() })
+        .update({ [NOTICE_COLUMN[which]]: at.toISOString(), hosted_serving_ends_at: stopsOn.toISOString() } as TablesUpdate<"sites">)
         .eq("id", siteId);
       return error ? { ok: false } : { ok: true };
     },
@@ -343,8 +343,8 @@ export function supabaseBillingStore(): BillingStore {
       return {
         ok: true,
         pages: (pages.data ?? []).map(({ published_at, drafts }) => ({
-          published_at,
-          title: drafts.title,
+          published_at: published_at!,
+          title: drafts.title!,
           refresh: drafts.opportunities.type === "refresh_page",
           rule_failures: drafts.rule_failures,
           meta: drafts.meta,

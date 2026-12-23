@@ -76,7 +76,10 @@ async function waitingFrom(siteId: string): Promise<Set<string>> {
   const { dbAdmin } = await import("@/lib/db");
   const { data, error } = await dbAdmin().from("drafts").select("correction:meta->correction").eq("site_id", siteId).in("state", [...WAITING]);
   if (error !== null) throw new Error(`unlink-gone: reading drafts: ${error.message}`);
-  return new Set((data ?? []).flatMap((row) => (typeof row.correction?.from === "string" ? [row.correction.from] : [])));
+  return new Set((data ?? []).flatMap((row) => {
+    const from = (row.correction as { from?: unknown } | null)?.from;
+    return typeof from === "string" ? [from] : [];
+  }));
 }
 
 async function unlinkPage(a: { siteId: string; domain: string; url: string; now: Date; gone: ReadonlySet<string>; holdAt: Awaited<ReturnType<typeof holdsOf>>; waiting: ReadonlySet<string>; sets: Omit<RecheckWorld, "opportunity" | "now"> }): Promise<string | null> {

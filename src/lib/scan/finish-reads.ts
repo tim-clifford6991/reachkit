@@ -287,14 +287,14 @@ export function databaseFinish(): FinishStore {
         id: s.id,
         domain: s.domain,
         createdAt: s.created_at,
-        status: s.status,
+        status: s.status as FinishRow["status"],
         score: s.score,
         drivers: s.drivers,
         md5: s.report_md5,
         report: s.report,
         siteId: s.site_id,
         isCurrent: s.is_current === true,
-        freePageState: s.free_page_state,
+        freePageState: s.free_page_state as FinishRow["freePageState"],
         // An unreadable total is the whole cap spent.
         costCents: s.cost_cents === null || !Number.isFinite(spent) ? null : spent,
       };

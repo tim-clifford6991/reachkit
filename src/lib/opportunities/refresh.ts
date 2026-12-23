@@ -152,7 +152,7 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
       .order("id", { ascending: false })
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`refresh: reading publications for ${siteId}: ${error.message}`);
-    live.push(...(data ?? []));
+    live.push(...((data ?? []) as PublicationRow[]));
     more = data?.length === PAGE;
   }
 

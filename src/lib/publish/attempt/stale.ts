@@ -51,7 +51,7 @@ export async function settleStaleClaims(now: Date): Promise<number> {
 
   let settled = 0;
   for (const { draft, at } of stale) {
-    const row = (rows.data ?? []).find((r) => r.draft_id === draft.id) ?? (await rowFor(draft, at));
+    const row = ((rows.data ?? []) as Row[]).find((r) => r.draft_id === draft.id) ?? (await rowFor(draft, at));
     // No row yet, as a destination that is not working is a hold: the page waits for the next tick.
     if (row !== null && (await settle(draft, row, now))) settled += 1;
   }
@@ -75,7 +75,7 @@ async function rowFor(draft: StaleDraft, at: Date): Promise<Row | null> {
     .eq("site_id", draft.site_id)
     .is("deleted_at", null)
     .limit(1);
-  const kind = error === null ? data?.[0]?.kind : undefined;
+  const kind = error === null ? (data?.[0]?.kind as DestinationKind | undefined) : undefined;
   if (kind === undefined) return null;
   const written = await firstPublication(draft, kind, at);
   return written === null ? null : { id: written.id, draft_id: draft.id, destination: kind, delivery_state: "claimed", attempt_no: 1 };

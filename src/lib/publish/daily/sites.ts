@@ -23,13 +23,6 @@ export interface DailySelection {
   readonly sites: readonly DailySite[];
 }
 
-interface SiteRow {
-  id: string;
-  timezone: string | null;
-  veto_hours?: number | null;
-  publish_time?: string | null;
-}
-
 export async function sitesForDailyTick(): Promise<DailySelection> {
   const allSites = await dbAdmin()
     .from("sites")
@@ -40,9 +33,7 @@ export async function sitesForDailyTick(): Promise<DailySelection> {
     throw new Error(`publish/daily: could not read the sites: ${allSites.error.message}`);
   }
 
-  const withAZone = (allSites.data ?? []).filter(
-    (row): row is SiteRow & { timezone: string } => typeof row.timezone === "string" && row.timezone.length > 0
-  );
+  const withAZone = (allSites.data ?? []).filter((row) => typeof row.timezone === "string" && row.timezone.length > 0);
   if (withAZone.length === 0) {
     logSelection({ sites: 0, withDestination: 0, paying: 0 });
     return { sites: [] };

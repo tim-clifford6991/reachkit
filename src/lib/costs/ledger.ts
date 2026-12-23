@@ -75,7 +75,8 @@ export async function writeFetchRow(row: {
     ...(row.activity === undefined ? {} : { activity: row.activity }),
     ...(row.draftId === undefined ? {} : { draft_id: row.draftId }),
   };
-  const insert = (values: TablesInsert<"fetches">) => dbAdmin().from("fetches").insert(values);
+  // The insert trigger fills `activity`, which the generated type requires.
+  const insert = (values: Omit<TablesInsert<"fetches">, "activity">) => dbAdmin().from("fetches").insert(values as TablesInsert<"fetches">);
   let { error } = await insert({ ...base, ...added });
   if (error && Object.keys(added).length > 0 && lacksAddedColumn(error)) {
     // A deploy ahead of its migration: the row is the ledger and the cache, so it is written without the newer columns rather than lost.
@@ -169,7 +170,7 @@ export async function prunePageHtml(now: Date = new Date()): Promise<boolean> {
       // `ignoreDuplicates`: a row kept at an older version stands, as it does wherever the html has gone.
       const kept = { fetch_id: read.id, scan_id: read.scan_id, computed_at: at };
       const once = { onConflict: "fetch_id", ignoreDuplicates: true };
-      if (!read.has_facts) ok(await client.from("fetch_facts").upsert({ ...kept, facts_version: factsVersion, facts: pageFactsOf(read.cache_key, row.payload) }, once));
+      if (!read.has_facts) ok(await client.from("fetch_facts").upsert({ ...kept, facts_version: factsVersion, facts: pageFactsOf(read.cache_key, row.payload) as unknown as NonNullable<Json> }, once));
       if (!read.has_text) ok(await client.from("fetch_text").upsert({ ...kept, text_version: textVersion, ...textRowOf(read.source, row.payload) }, once));
       derived += 1;
       dealt.push(read.id);

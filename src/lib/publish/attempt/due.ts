@@ -8,7 +8,7 @@
 // One statement for the failed rows and one for their destinations, never one per page.
 import { PUBLISH_RETRY_BACKOFF_MIN } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
-import type { Actor, DestinationKind } from "../types";
+import type { Actor } from "../types";
 import { MAX_RETRIES, REATTEMPT_BY, reattemptDue } from "./retry";
 
 /** One page whose retry has come round, addressed as `publishApproved()` takes it. */
@@ -24,7 +24,7 @@ const MS_PER_MINUTE = 60_000;
 interface FailedRow {
   id: string;
   draft_id: string;
-  destination: DestinationKind;
+  destination: string;
   attempt_no: number;
   claimed_at: string;
   drafts?: { state?: string | null; site_id?: string | null; transitions?: unknown } | null;

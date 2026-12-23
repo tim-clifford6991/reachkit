@@ -21,7 +21,7 @@
 // hours, whose *record* is read below (`publications.verify`) and never
 // re-taken. `no-look.test.ts` asserts it at source level.
 import { MOVES_FOLLOWED } from "@/lib/config/constants";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 // The shapes the one check at 24 hours records, declared by the publishing
 // module that owns them (#45's `src/lib/publish/types.ts`) and read here,
 // never re-declared: `page_not_found` and `could_not_confirm` carry
@@ -328,7 +328,7 @@ export function supabaseVerdictStore(): VerdictStore {
         .not("published_at", "is", null)
         .not("live_url", "is", null);
       if (error) throw new Error(`page_verdicts.publishedPages: ${error.message}`);
-      const rows = data ?? [];
+      const rows = (data ?? []) as PublicationRow[];
       if (rows.length === 0) return [];
       const pages: PublishedPage[] = [];
       for (const row of rows) {
@@ -418,8 +418,8 @@ export function supabaseVerdictStore(): VerdictStore {
             cause: row.cause,
             measured_at: row.measuredAt?.toISOString() ?? null,
             scan_id: row.scanId,
-            measured: row.measured,
-            movement: row.movement,
+            measured: row.measured as unknown as Json,
+            movement: row.movement as unknown as Json,
           });
         // The week is already judged for this page. The unique key is the
         // idempotency, so its rejection is the answer and not an error —

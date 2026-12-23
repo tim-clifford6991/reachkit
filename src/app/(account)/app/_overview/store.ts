@@ -101,7 +101,7 @@ async function waitingItems(siteId: string): Promise<readonly WaitingItem[]> {
   if (error !== null || data === null) return [];
   return data.map((row) => ({
     kind: row.state === "needs_attention" ? ("needs_you" as const) : ("pending_veto" as const),
-    title: row.title,
+    title: row.title!,
     since: new Date(row.created_at),
     vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline),
     // Issue 880: the page's own cause, so the alert states it and offers the act that matches.

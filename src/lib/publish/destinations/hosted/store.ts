@@ -320,7 +320,7 @@ export async function livePagesForSite(siteId: string, host: string, a?: { withB
       .order("id", { ascending: false })
       .range(from, from + PAGE - 1);
     if (read.error !== null || read.data === null) throw new Error("hosted pages read failed");
-    data.push(...read.data);
+    data.push(...(read.data as PublicationRow[]));
     more = read.data.length === PAGE;
   }
   // The live row at a slug is the page, newest first so it leads; the versions it replaced give its first date.
@@ -357,14 +357,15 @@ export async function livePageBySlug(
   if (error !== null) throw new Error("hosted page read failed");
   const draft = data?.[0]?.drafts ?? null;
   if (draft === null) return null;
+  const meta = draft.meta as Record<string, unknown> | null;
   const page: HostedPage = {
     ...listing,
     bodyMd: draft.body_md ?? "",
-    faq: readFaq(draft.meta),
+    faq: readFaq(meta),
     grounded: readRecordedFact(draft.grounded_fact),
-    made: madeCounts(draft.meta, listing.publisher.name),
-    whereWhen: readSectionHeading(draft.meta, "where_when"),
-    carded: CARDED.flatMap((key) => readSectionHeading(draft.meta, key) ?? []),
+    made: madeCounts(meta, listing.publisher.name),
+    whereWhen: readSectionHeading(meta, "where_when"),
+    carded: CARDED.flatMap((key) => readSectionHeading(meta, key) ?? []),
   };
   return { page, others: pages.filter((other) => other !== listing) };
 }

@@ -8,7 +8,7 @@
 import { AUTOPILOT_STALL } from "@/lib/config/constants";
 import { addDays, DAY_MS, localDay } from "@/lib/scan/weekly/week";
 import { nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "../settings/clock";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { destinationWaitingToConnect } from "../destinations";
 import type { DailySite } from "./sites";
 
@@ -316,7 +316,7 @@ function databaseDraftDayStore(): DraftDayStore {
         .gte("scheduled_for", from)
         .lte("scheduled_for", to);
       if (error !== null) throw new Error(error.message);
-      return (data ?? []).map((row) => ({ siteId: row.site_id, publishDate: row.scheduled_for, state: row.state, transitions: row.transitions }));
+      return (data ?? []).map((row) => ({ siteId: row.site_id, publishDate: row.scheduled_for!, state: row.state, transitions: row.transitions }));
     },
     async draftedBefore(siteId, publishDate) {
       const { data, error } = await dbAdmin()
@@ -378,7 +378,7 @@ function databaseDraftDayStore(): DraftDayStore {
       const week = data?.[0]?.week_start;
       // The week's plan is committed minutes after its scan closes; the commit step's own record is the time it was.
       const { opsEvents } = await import("@/lib/ops/events");
-      const [commit] = week === undefined ? [] : await opsEvents("week_research", { siteId, code: week }, { newest: true, limit: 1 });
+      const [commit] = week == null ? [] : await opsEvents("week_research", { siteId, code: week }, { newest: true, limit: 1 });
       // A re-plan that changed the week commits it again; its claim reads the date it planned from, else `unchanged`, `held`, `empty` or `no-week`.
       const replan = (await opsEvents("week_replanned", { siteId }, { newest: true })).find((row) => !["unchanged", "held", "empty", "no-week"].includes(row.read));
       const times = [commit?.at, replan?.at].filter((at) => at !== undefined);
@@ -416,7 +416,7 @@ async function claimOnce(siteId: string, publishDate: string, column: "started_a
   if (seeded.error !== null) throw new Error(seeded.error.message);
   const { data, error } = await dbAdmin()
     .from("draft_days")
-    .update({ [column]: at.toISOString() })
+    .update({ [column]: at.toISOString() } as TablesUpdate<"draft_days">)
     .eq("site_id", siteId)
     .eq("publish_date", publishDate)
     .is(column, null)

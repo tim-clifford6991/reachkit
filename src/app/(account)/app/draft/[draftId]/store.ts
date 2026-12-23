@@ -417,7 +417,7 @@ export const ownedDraftRow = cache(async function ownedDraftRow(draftId: string,
   // Ownership, as a filter: another account's draft never comes back.
   const { data } = await dbAdmin().from("drafts").select(DRAFT_COLUMNS).eq("id", draftId).eq("site_id", siteId).limit(1);
   const row = data?.[0];
-  return row !== undefined && DRAFT_STATES.includes(row.state) ? row : null;
+  return row !== undefined && DRAFT_STATES.includes(row.state) ? (row as DraftRow) : null;
 });
 
 export async function readDraftRow(a: {

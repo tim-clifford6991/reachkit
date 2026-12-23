@@ -18,7 +18,7 @@
 // `KNOWN_CONTENT.COVERED_MIN` and the measure in `./similarity.ts`; this file
 // moves rows. That is what lets the whole net-new rule be asserted with no
 // database at all.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type TablesInsert } from "@/lib/db";
 import { KNOWN_CONTENT } from "@/lib/config/constants";
 import type { KnownPage, KnownSource } from "./types";
 
@@ -65,7 +65,7 @@ function isSource(value: string): value is KnownSource {
   return value === "reachkit" || value === "site";
 }
 
-function rowOf(siteId: string, page: KnownPage, seenAt: string): Record<string, unknown> {
+function rowOf(siteId: string, page: KnownPage, seenAt: string): TablesInsert<"known_content"> {
   return {
     seen_at: seenAt,
     site_id: siteId,

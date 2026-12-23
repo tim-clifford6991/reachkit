@@ -2,31 +2,34 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { readStoredReport, REPORT_VERSION, type StoredReport } from "@/lib/scan/report";
-import { linkBackOf, type Evidence, type Opportunity, type OpportunityType } from "./types";
+import { linkBackOf, type Evidence, type Opportunity, type OpportunityType, type PlanReason } from "./types";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json, type TablesInsert } from "@/lib/db";
 import { moveRow, supplyChanged, updateRow } from "./client";
 import { topTenRowsOf, topTensOf } from "./cluster";
 import type { OpportunityStore } from "./port";
 import type { JudgedVersion } from "./rank/kinds";
-import { COLUMNS, dismissedSearchesOf, readOpportunity, type OpportunityRow } from "./row";
+import { COLUMNS, dismissedSearchesOf, readOpportunity, storedRow, type OpportunityRow } from "./row";
 
 /** Postgres' unique-violation class. The partial unique index raises it,
  *  and it is the one error this module reports as an outcome. */
 const UNIQUE_VIOLATION = "23505";
 
+/** The engine's own record as the column takes it: its dates are stored as ISO strings, which `Json` cannot say. */
+const asJson = (record: Evidence | PlanReason) => record as unknown as NonNullable<Json>;
+
 /** Rows by id in one read; an id with no row is left out. */
 async function rowsById(ids: readonly string[]): Promise<OpportunityRow[]> {
   const { data, error } = await dbAdmin().from("opportunities").select(COLUMNS).in("id", [...ids]);
   if (error) throw new Error(`opportunities.byIds: ${error.message}`);
-  return data ?? [];
+  return (data ?? []).map(storedRow);
 }
 
 export function supabaseOpportunityStore(): OpportunityStore {
   return {
     async insert(row) {
       // `effort` is not null in the database and nothing reads it.
-      const { data, error } = await dbAdmin().from("opportunities").insert({ ...row, effort: 0 }).select(COLUMNS);
+      const { data, error } = await dbAdmin().from("opportunities").insert({ ...row, effort: 0 } as unknown as TablesInsert<"opportunities">).select(COLUMNS);
       if (error) {
         if (error.code === UNIQUE_VIOLATION) return { outcome: "duplicate" };
         throw new Error(`opportunities.insert: ${error.message}`);
@@ -34,14 +37,14 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const created = data?.[0];
       if (!created) throw new Error("opportunities.insert: the insert returned no row");
       supplyChanged(created.site_id);
-      return { outcome: "created", row: created };
+      return { outcome: "created", row: storedRow(created) };
     },
 
     async openRankable(siteId) {
       const { data, error } = await dbAdmin().from("opportunities").select(COLUMNS).eq("site_id", siteId)
         .eq("status", "open").neq("family", "fix").order("created_at", { ascending: true });
       if (error) throw new Error(`opportunities.openRankable: ${error.message}`);
-      return (data ?? []).filter((row) => linkBackOf(row) === null);
+      return (data ?? []).map(storedRow).filter((row) => linkBackOf(row) === null);
     },
 
     async countUnused(siteId) {
@@ -55,7 +58,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await dbAdmin().from("opportunities").select(COLUMNS).eq("site_id", siteId)
         .in("status", ["open", "queued", "done"]).neq("family", "fix").order("created_at", { ascending: true });
       if (error) throw new Error(`opportunities.clusterable: ${error.message}`);
-      return data ?? [];
+      return (data ?? []).map(storedRow);
     },
 
     async draftedOpportunityIds(siteId) {
@@ -84,7 +87,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       return (data ?? []).flatMap((draft) =>
         draft.scheduled_for === null || draft.opportunities === null
           ? []
-          : [{ date: draft.scheduled_for, state: draft.state, title: draft.title, writtenAs: draft.written_as ?? null, row: draft.opportunities }]
+          : [{ date: draft.scheduled_for, state: draft.state, title: draft.title, writtenAs: draft.written_as ?? null, row: storedRow(draft.opportunities) }]
       );
     },
 
@@ -96,7 +99,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
         .order("created_at", { ascending: false });
       if (error) throw new Error(`opportunities.draftsOnTopics: ${error.message}`);
       const { draftOnTopic } = await import("./drafted");
-      return (data ?? []).flatMap((d) => (d.opportunities === null ? [] : [draftOnTopic(d, readOpportunity(d.opportunities))]));
+      return (data ?? []).flatMap((d) => (d.opportunities === null ? [] : [draftOnTopic(d, readOpportunity(storedRow(d.opportunities)))]));
     },
 
     async citedPages(siteId, at) {
@@ -187,14 +190,14 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await dbAdmin().from("opportunities").select(COLUMNS)
         .eq("site_id", siteId).eq("status", "open").eq("type", "fix_page").order("created_at", { ascending: true });
       if (error) throw new Error(`opportunities.openFixPages: ${error.message}`);
-      return data ?? [];
+      return (data ?? []).map(storedRow);
     },
 
     setFitBand: (opportunityId, band) => updateRow("setFitBand", opportunityId, { fit_band: band }),
 
-    setVolume: (opportunityId, volume, evidence) => updateRow("setVolume", opportunityId, { volume, evidence }),
+    setVolume: (opportunityId, volume, evidence) => updateRow("setVolume", opportunityId, { volume, evidence: asJson(evidence) }),
 
-    setEvidence: (opportunityId, evidence, title) => updateRow("setEvidence", opportunityId, title === undefined ? { evidence } : { evidence, title }),
+    setEvidence: (opportunityId, evidence, title) => updateRow("setEvidence", opportunityId, { evidence: asJson(evidence), ...(title === undefined ? {} : { title }) }),
 
     setBusinessFit: (opportunityId, fit, source, pageType) => updateRow("setBusinessFit", opportunityId, { business_fit: fit, source, page_type: pageType }),
 
@@ -233,7 +236,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       for (const entry of entries) {
         const { error } = await dbAdmin()
           .from("opportunities")
-          .update({ plan_place: entry.place, planned_for: entry.plannedFor, plan_write_as: entry.writeAs, plan_reason: entry.reason, ...entry.set })
+          .update({ plan_place: entry.place, planned_for: entry.plannedFor, plan_write_as: entry.writeAs, plan_reason: asJson(entry.reason), ...entry.set })
           .eq("id", entry.opportunityId)
           .eq("site_id", siteId);
         if (error) throw new Error(`opportunities.commitPlan: ${error.message}`);
@@ -244,7 +247,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await dbAdmin().from("opportunities").select(COLUMNS)
         .eq("site_id", siteId).not("plan_place", "is", null).order("plan_place", { ascending: true });
       if (error) throw new Error(`opportunities.plannedRows: ${error.message}`);
-      return data ?? [];
+      return (data ?? []).map(storedRow);
     },
     async weeklyCommit(siteId) {
       const { data, error } = await dbAdmin().from("scans").select("week_start")
@@ -272,10 +275,10 @@ export function supabaseOpportunityStore(): OpportunityStore {
       if (error) throw new Error(`opportunities.judgedVersions: ${error.message}`);
       // Newest week first, so the first row of each version is its latest.
       const latest = new Map<string, JudgedVersion["latest"]>();
-      for (const row of judged.data ?? []) if (!latest.has(row.publication_id)) latest.set(row.publication_id, { week: row.week_start, verdict: row.verdict });
+      for (const row of judged.data ?? []) if (!latest.has(row.publication_id)) latest.set(row.publication_id, { week: row.week_start, verdict: row.verdict } as JudgedVersion["latest"]);
       return (live.data ?? []).flatMap(({ id, live_url: url, drafts }) => {
         const o = drafts?.opportunities;
-        return o == null ? [] : [{ url, row: { type: o.type as OpportunityType, targetQuery: o.target_query, evidence: o.evidence as Evidence | null }, latest: latest.get(id) ?? null }];
+        return o == null ? [] : [{ url: url!, row: { type: o.type as OpportunityType, targetQuery: o.target_query, evidence: o.evidence as Evidence | null }, latest: latest.get(id) ?? null }];
       });
     },
 
@@ -373,5 +376,5 @@ async function reportsOf(scanIds: readonly string[], what: "topTens" | "topTenRo
   if (scanIds.length === 0) return [];
   const { data, error } = await dbAdmin().from("scans").select(what === "topTens" ? "questions:report->questions, serps:report->serps, pageQuestions:report->pageQuestions, created_at" : "questions:report->questions, serps:report->serps, created_at").in("id", [...scanIds]).order("created_at", { ascending: true });
   if (error) throw new Error(`opportunities.${what}: ${error.message}`);
-  return data ?? [];
+  return (data ?? []) as unknown as (Parameters<typeof topTensOf>[0] & { created_at: string })[];
 }

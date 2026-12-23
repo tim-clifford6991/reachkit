@@ -76,7 +76,7 @@ export async function heldRowsBefore(source: string, cacheKey: string): Promise<
     .eq("cache_key", cacheKey)
     .order("created_at", { ascending: false })
     .limit(CACHE_READ_SCAN_LIMIT);
-  const before = (data ?? []).slice(1).map((row) => row.payload).find((payload): payload is unknown[] => Array.isArray(payload));
+  const before = (data ?? []).slice(1).map((row) => row.payload as unknown).find((payload): payload is unknown[] => Array.isArray(payload));
   return before !== undefined && before.length > 0;
 }
 

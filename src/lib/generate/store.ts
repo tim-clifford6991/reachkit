@@ -11,7 +11,7 @@
 // onto a draft, caches it, or carries an earlier version of it. See `voice/inputs.ts`.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DRAFT_RUN_FLOOR_MS } from "@/lib/config/constants";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type TablesInsert, type TablesUpdate } from "@/lib/db";
 import type { KnownPage } from "@/lib/known-content/types";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
@@ -24,6 +24,7 @@ import { readSiteProfile } from "@/lib/site-profile/store";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import type { ClusterPage } from "./links/select";
 import { stoppedByWriting, stopReasonOf } from "@/lib/publish/record/needs-you";
+import type { State } from "@/lib/publish/types";
 import { withCitations } from "./citations";
 import { inTest } from "./test-draft";
 
@@ -274,7 +275,7 @@ export function supabaseGenerateStore(): GenerateStore {
       try {
         const result = await dbAdmin()
           .from("drafts")
-          .insert(row)
+          .insert(row as TablesInsert<"drafts">)
           .select("id");
         // Only `drafts_one_per_site_per_date` can refuse it (issue 886), raised as itself so the caller answers `already_drafted`.
         if (result.error?.code === UNIQUE_VIOLATION) {
@@ -295,7 +296,7 @@ export function supabaseGenerateStore(): GenerateStore {
     },
 
     async patchDraft(draftId, patch) {
-      const result = await dbAdmin().from("drafts").update(patch).eq("id", draftId);
+      const result = await dbAdmin().from("drafts").update(patch as TablesUpdate<"drafts">).eq("id", draftId);
       if (result.error) throw new Error(`generate/store: update of drafts failed: ${result.error.message}`);
     },
 
@@ -383,7 +384,7 @@ export function supabaseGenerateStore(): GenerateStore {
     async citedFrom(siteId, from) {
       const result = await dbAdmin().from("drafts").select("scheduled_for, facts:meta->marketFacts, claims:meta->pack->claims").eq("site_id", siteId).gte("scheduled_for", from);
       if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return (result.data ?? []).map((row) => ({ day: row.scheduled_for, facts: row.facts, claims: row.claims }));
+      return (result.data ?? []).map((row) => ({ day: row.scheduled_for!, facts: row.facts, claims: row.claims }));
     },
 
     async lastMetaOfType(siteId, type) {
@@ -410,7 +411,7 @@ export function supabaseGenerateStore(): GenerateStore {
       return (result.data ?? []).flatMap((row) => {
         const interrupted = row.state === "generating";
         // A stopped version of a live page is its correction's to try again, and an edited page is the customer's.
-        const left = interrupted ? now.getTime() - Date.parse(row.created_at) > DRAFT_RUN_FLOOR_MS : row.meta?.correction == null && stoppedByWriting(row);
+        const left = interrupted ? now.getTime() - Date.parse(row.created_at) > DRAFT_RUN_FLOOR_MS : (row.meta as { correction?: unknown } | null)?.correction == null && stoppedByWriting({ ...row, state: row.state as State });
         return left ? [{ draftId: row.id, siteId: row.site_id, scheduledFor: row.scheduled_for, interrupted, why: interrupted ? "step_failed:interrupted" : stopReasonOf(row.transitions)! }] : [];
       });
     },

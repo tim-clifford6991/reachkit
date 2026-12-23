@@ -5,7 +5,7 @@
 // it. The founder's answers are not here — they are the site's own, in
 // `site_profile_edits.answers` (`../business/edits.ts`).
 import { z } from "zod";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import { PAGE_READING_SCHEMA } from "./extract";
 import { NO_KNOWLEDGE, type StoredKnowledge } from "./types";
 
@@ -32,6 +32,6 @@ export async function readStoredKnowledge(domain: string): Promise<StoredKnowled
 /** Replaces the stored reading. The profile's row exists: the pass that
  *  calls this has just written it. */
 export async function writeStoredKnowledge(domain: string, knowledge: StoredKnowledge): Promise<void> {
-  const { error } = await dbAdmin().from("site_profiles").update({ knowledge }).eq("domain", domain);
+  const { error } = await dbAdmin().from("site_profiles").update({ knowledge: knowledge as unknown as Json }).eq("domain", domain);
   if (error) throw new Error(`knowledge: could not write ${domain}: ${error.message}`);
 }

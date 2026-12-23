@@ -1,7 +1,7 @@
 // A paid pass's health, checked and kept on its own row (`scans.health`): the last thing a deep, weekly or re-measuring pass does,
 // after its rivals are re-checked and topics derived, so the market read is the one it leaves in force. The checks are `./health.ts`'s.
 // It never throws and never changes the pass: unrecorded health stays null, which no reader calls unhealthy.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import { checkHealth, failingChecks, parseHealth, type ScanHealth, type SerpReads } from "./health";
 import type { PromptsSection, StoredReport } from "./report";
 
@@ -49,7 +49,7 @@ export async function recordPassHealth(a: {
       knowledgePages,
       at: new Date(),
     });
-    const { error } = await dbAdmin().from("scans").update({ health }).eq("id", a.scanId);
+    const { error } = await dbAdmin().from("scans").update({ health: health as unknown as Json }).eq("id", a.scanId);
     if (error !== null) throw new Error(error.message);
     console.log(
       JSON.stringify({
@@ -84,7 +84,7 @@ export async function healthyPrompts(siteId: string): Promise<PromptsSection | n
       .limit(8);
     const passed = (row: { health: unknown }) => parseHealth(row.health) !== null && failingChecks(parseHealth(row.health)).length === 0;
     const asked = (row: { prompts: PromptsSection | null }) => Array.isArray(row.prompts?.asked) && Array.isArray(row.prompts.answers);
-    return (data ?? []).find((row) => passed(row) && asked(row))?.prompts ?? null;
+    return ((data ?? []) as { health: unknown; prompts: PromptsSection | null }[]).find((row) => passed(row) && asked(row))?.prompts ?? null;
   } catch {
     return null;
   }

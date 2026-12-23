@@ -33,7 +33,7 @@ async function readSetupRow(siteId: string): Promise<SetupRow | null> {
     .eq("id", siteId)
     .limit(1);
   if (error) throw new Error(`release: could not read site ${siteId}: ${error.message}`);
-  return data?.[0] ?? null;
+  return (data?.[0] ?? null) as SetupRow | null;
 }
 
 function latched(row: SetupRow): Released | null {

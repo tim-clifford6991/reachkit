@@ -163,5 +163,5 @@ async function refreshesAt(siteId: string, address: string): Promise<{ id: strin
   if (ids.length === 0) return [];
   const written = await db.from("drafts").select("id, state, opportunity_id").in("opportunity_id", ids);
   if (written.error !== null) throw new Error(`edit-live: reading drafts: ${written.error.message}`);
-  return ids.map((id) => ({ id, drafts: (written.data ?? []).filter((draft) => draft.opportunity_id === id) }));
+  return ids.map((id) => ({ id, drafts: (written.data ?? []).filter((draft) => draft.opportunity_id === id) as { id: string; state: State }[] }));
 }

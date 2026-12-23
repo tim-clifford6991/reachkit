@@ -223,7 +223,7 @@ async function readHostnameCheck(destinationId: string): Promise<HostnameCheckRo
     .eq("id", destinationId)
     .limit(1);
   if (error !== null || data === null) return null;
-  return data[0] ?? null;
+  return (data[0] ?? null) as HostnameCheckRow | null;
 }
 
 /** Asked inside the window? Never asked, or an unreadable stamp, is asked, so the throttle never blocks attaching a host. */

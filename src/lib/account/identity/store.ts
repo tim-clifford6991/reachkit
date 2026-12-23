@@ -225,7 +225,7 @@ export function supabaseIdentityStore(): IdentityStore {
       if (row === undefined) return { ok: true, account: null };
       // PostgREST embeds an array unless it reads `sites_one_per_user` as one-to-one.
       const site = Array.isArray(row.sites) ? (row.sites[0] ?? null) : row.sites;
-      return { ok: true, account: { deleted_at: row.deleted_at, site } };
+      return { ok: true, account: { deleted_at: row.deleted_at, site: site && { ...site, domain: site.domain! } } };
     },
 
     async signInLink(userId) {

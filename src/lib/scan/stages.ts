@@ -3,7 +3,7 @@
 // Producers (`enterStage`, `exitStage`, `emitEnding`) record transitions on the scan's own row (`scans.stage_events`), and `progress()` reads them back:
 // the pass and the progress route run in different invocations, so an in-process bus would leave the visitor on the first stage forever.
 // One read of `scans` is the transport and also answers whether the `scanId` exists, so an unknown id yields nothing (a 404) instead of hanging.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import { BATTERY, TIMING } from "@/lib/config/constants";
 import { sleep } from "@/lib/config/sleep";
 import { isBusinessKind, type BusinessKind } from "@/lib/market/kinds";
@@ -146,7 +146,7 @@ async function publish(scanId: string, event: StageEvent): Promise<void> {
   try {
     const { error } = await dbAdmin().rpc("append_scan_stage_event", {
       p_scan_id: scanId,
-      p_event: event,
+      p_event: event as unknown as Json,
     });
     if (error !== null) throw new Error(error.message);
   } catch (error) {
@@ -237,7 +237,7 @@ async function readLog(scanId: string): Promise<{ events: StageEvent[]; ending: 
     const event = asStageEvent(element);
     if (event !== null) events.push(event);
   }
-  return { events, ending: endingOf(row) };
+  return { events, ending: endingOf(row as ScanProgressRow) };
 }
 
 /** Replays what this scan has recorded, so a subscriber who joins late (or in another process) still sees earlier stages, then re-reads

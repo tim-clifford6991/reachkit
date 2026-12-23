@@ -32,7 +32,8 @@ async function databaseStore(add: JobDayAdd): Promise<void> {
     .rpc("job_days_add", {
       p_job_id: add.jobId,
       p_day: add.day,
-      p_site_id: add.siteId,
+      // The function takes a null site; the generated argument types leave null out.
+      p_site_id: add.siteId as string,
       p_cpu_ms: add.cpuMs,
       p_wall_ms: add.wallMs,
     })

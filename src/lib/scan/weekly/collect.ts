@@ -103,7 +103,7 @@ function pageSectionOf(report: Record<string, unknown>): PageQuestionsSection | 
 async function readRawReport(scanId: string): Promise<Record<string, unknown> | null> {
   const { data, error } = await dbAdmin().from("scans").select("report").eq("id", scanId);
   if (error !== null) throw new Error(error.message);
-  return data?.[0]?.report ?? null;
+  return (data?.[0]?.report ?? null) as Record<string, unknown> | null;
 }
 
 /** What one round of reading came to. `left` is the asks still queued. */

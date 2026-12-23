@@ -34,7 +34,7 @@ export async function destinationOf(
     .limit(1);
   if (error !== null || data === null) return null;
   const [row] = data;
-  return row ?? null;
+  return (row ?? null) as DestinationRow | null;
 }
 
 /** `destination_working`: a live destination with `health = 'ok'`, the whole test. There is no fallback destination,

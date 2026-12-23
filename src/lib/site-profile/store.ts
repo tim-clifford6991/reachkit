@@ -20,7 +20,7 @@
 // through). Seeding that one field is therefore the whole of what "the
 // stored text is what drafting reads" requires — no new path into a
 // prompt, and the promise stays checkable by reading that type.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json, type TablesInsert } from "@/lib/db";
 import type { InventoryRow, SiteProfile, VoiceSummary } from "./types";
 import { LOGO_TYPES, type LogoType, type SiteLogo } from "./logo";
 import type { FullLogo } from "./full-logo";
@@ -122,7 +122,7 @@ export async function writeSiteProfile(p: SiteProfile): Promise<void> {
   const inferred =
     p.voice !== null || p.products.length > 0 || p.claims.length > 0;
 
-  const values: Record<string, unknown> = {
+  const values: TablesInsert<"site_profiles"> = {
     domain: p.domain,
     site_name: p.siteName,
     inventory: p.inventory.map((row) => ({ ...row })),
@@ -241,7 +241,7 @@ export async function readSiteLogo(domain: string, full = false): Promise<{ byte
     .eq("domain", domain)
     .limit(1);
   if (error) throw new Error(`site profile: could not read the logo of ${domain}: ${error.message}`);
-  const row = data?.[0];
+  const row = data?.[0] as Partial<Record<"logo_image" | "logo_type" | "logo_full_image" | "logo_full_type", string | null>> | undefined;
   if (row === undefined) return null;
   const [bytes, kind] = "logo_full_image" in row ? [row.logo_full_image, row.logo_full_type] : [row.logo_image, row.logo_type];
   const type = LOGO_TYPES.find((t) => t === kind);
@@ -267,7 +267,7 @@ export async function hasSiteLogo(domain: string): Promise<boolean> {
 export async function writeMainSite(domain: string, mainSite: MainSite): Promise<void> {
   const { error } = await dbAdmin()
     .from("site_profiles")
-    .update({ main_site: mainSite })
+    .update({ main_site: mainSite as unknown as Json })
     .eq("domain", domain);
   if (error) throw new Error(`site profile: could not write the main site of ${domain}: ${error.message}`);
 }

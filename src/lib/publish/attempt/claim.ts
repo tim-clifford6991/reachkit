@@ -12,7 +12,7 @@
 //     landing between read and write still wins.
 // Two tidy-looking edits break ADR-080: `do nothing` on conflict, which refuses §9's three retries; and adding
 // `live_url` to the update's `set` list, which would lose a delivered address on a retry.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import type { GuardDeps } from "../machine";
 import { transition } from "../machine";
 import type { Actor, DestinationKind } from "../types";
@@ -243,7 +243,7 @@ async function insertPublication(a: {
       draft_id: a.draftId,
       site_id: a.siteId,
       destination: a.destination,
-      acceptance: a.acceptance,
+      acceptance: a.acceptance as Json,
       delivery_state: "claimed",
       attempt_no: 1,
       claimed_at: a.claimedAt.toISOString(),

@@ -285,8 +285,9 @@ export async function readCostPage(now: Date = new Date()): Promise<CostPage> {
   const paidSince = new Map(users.flatMap((user) => (user.stripe_subscription_id === null ? [] : [[user.id, new Date(user.created_at)] as const])));
   return costPage({
     now,
-    rows,
-    vendorDays: rowsOf(vendorDays, "what the vendors billed"),
+    // The view's columns read as nullable; its group keys and counts never are.
+    rows: rows as SiteDayRow[],
+    vendorDays: rowsOf(vendorDays, "what the vendors billed") as VendorDay[],
     domains: new Map(sites.flatMap((site) => (site.domain === null ? [] : [[site.id, site.domain] as const]))),
     started: new Map(sites.flatMap((site) => (site.is_test || !paidSince.has(site.user_id) ? [] : [[site.id, paidSince.get(site.user_id) as Date] as const]))),
   });

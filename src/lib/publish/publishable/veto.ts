@@ -124,7 +124,7 @@ async function whyUnusable(hash: string, at: Date): Promise<"unknown" | "expired
     .limit(1);
   if (error !== null || data === null) return "unknown";
   const [row] = data;
-  if (row === undefined || !sameHash(row.veto_token_hash, hash)) return "unknown";
+  if (row === undefined || !sameHash(row.veto_token_hash!, hash)) return "unknown";
   if (row.veto_token_used_at !== null) return "used";
   if (row.veto_token_expires_at === null) return "unknown";
   return new Date(row.veto_token_expires_at).getTime() <= at.getTime() ? "expired" : "unknown";
@@ -217,7 +217,7 @@ export async function previewVetoLink(
     .limit(1);
   if (error !== null) return { ok: false, reason: "unknown" };
 
-  const row = data?.[0];
+  const row = data?.[0] as PreviewRow | undefined;
   if (row === undefined) return { ok: false, reason: "unknown" };
   if (row.veto_token_used_at !== null) {
     return {

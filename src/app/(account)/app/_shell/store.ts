@@ -121,13 +121,14 @@ async function waiting(siteId: string): Promise<{ count: number; review: Waiting
     row.state !== "in_review" && critical(needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta }), clock());
   const inReview = (row: WaitingDraftRow): boolean =>
     row.state === "in_review" && (row.meta as { correction?: unknown } | null | undefined)?.correction == null;
-  const pages = data.filter(inReview).map(waitingPage);
+  const rows = data as WaitingDraftRow[];
+  const pages = rows.filter(inReview).map(waitingPage);
   // A page with no time yet sorts last: a time the customer can act before
   // is more urgent than one nobody has set.
   const soonest = [...pages].sort(
     (a, b) => (a.goesLiveAt?.getTime() ?? Infinity) - (b.goesLiveAt?.getTime() ?? Infinity)
   )[0];
-  return { count: data.filter(needsYou).length, review: soonest ?? null };
+  return { count: rows.filter(needsYou).length, review: soonest ?? null };
 }
 
 function waitingPage(row: WaitingDraftRow): WaitingPage {
@@ -168,7 +169,7 @@ async function pagesOnTheirWay(siteId: string): Promise<ScheduledDraftRow[] | nu
     .select("id, state, scheduled_for, veto_deadline, told, title, sites(language)")
     .eq("site_id", siteId)
     .in("state", COMING_STATES);
-  return error === null ? data : null;
+  return error === null ? (data as ScheduledDraftRow[]) : null;
 }
 
 /**

@@ -46,7 +46,7 @@ async function liveDestination(siteId: string): Promise<DestinationRow | null> {
     .is("deleted_at", null)
     .limit(1);
   if (error !== null || data === null) return null;
-  return data[0] ?? null;
+  return (data[0] ?? null) as DestinationRow | null;
 }
 
 /** `generating → in_review`, with its window and its telling; any other state is left. With a customer
@@ -113,16 +113,11 @@ const UNIQUE_VIOLATION = "23505";
  *  went to a replacement, SPEC §7 D26) or one whose date has gone by. A row at `from` or later keeps its date. */
 async function takeDate(draftId: string, from: string): Promise<void> {
   const dayBefore = addDays(from, -1);
-  const undatedOrTooEarly = [
-    (rows: PublishQuery<{ id: string }>) => rows.is("scheduled_for", null),
-    (rows: PublishQuery<{ id: string }>) => rows.lte("scheduled_for", dayBefore),
-  ];
   dates: for (let day = 0; day < 31; day++) {
     const date = addDays(from, day);
-    for (const only of undatedOrTooEarly) {
-      const taken = await only(
-        dbAdmin().from("drafts").update({ scheduled_for: date }).eq("id", draftId)
-      );
+    for (const undated of [true, false]) {
+      const row = dbAdmin().from("drafts").update({ scheduled_for: date }).eq("id", draftId);
+      const taken = await (undated ? row.is("scheduled_for", null) : row.lte("scheduled_for", dayBefore));
       if (taken.error === null) continue;
       if (taken.error.code !== UNIQUE_VIOLATION) {
         throw new Error(`publish/window: could not date the page: ${taken.error.message}`);
@@ -155,7 +150,7 @@ export async function dueApprovals(now: Date): Promise<readonly DueApproval[]> {
   const due: DueApproval[] = [];
   const rows = waiting.data ?? [];
   for (const row of rows) {
-    const page = await approveIfDue(row, now);
+    const page = await approveIfDue(row as WaitingRow, now);
     if (page !== null) due.push(page);
   }
 
@@ -204,7 +199,7 @@ export async function dueApproval(draftId: string, now: Date): Promise<DueApprov
     throw new Error(`publish/window: could not read the page in review: ${error.message}`);
   }
   const row = data?.[0];
-  return row === undefined ? null : approveIfDue(row, now);
+  return row === undefined ? null : approveIfDue(row as WaitingRow, now);
 }
 
 /** The moment a page's attempt falls due, and where it goes. */

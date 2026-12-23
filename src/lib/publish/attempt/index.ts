@@ -3,7 +3,7 @@
 //  2. `verify_due_at` is set wherever there is an address to check.
 // Written as it happened, never inferred from the switch: a page that went out mid-pause is delivered, one that did not is failed.
 import { PUBLISH_DELIVER_TIMEOUT_MS, PUBLISH_VERIFY_DELAY_H } from "@/lib/config/constants";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import { adapterFor as defaultAdapterFor } from "../destinations";
 import { invalidateHosted } from "../destinations/hosted/cache";
 import { slugOf } from "../destinations/hosted/moved";
@@ -128,7 +128,7 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
     p_row: {
       delivery_state: "delivered",
       // The address's Google reading is the new version's until the next weekly pass reads it.
-      ...(replaced[0]?.search_reading == null ? {} : { search_reading: replaced[0].search_reading }),
+      ...(replaced[0]?.search_reading == null ? {} : { search_reading: replaced[0].search_reading as Json }),
       published_at: publishedAt.toISOString(),
       live_url: liveUrl,
       // `publish_delivered` copies this not-null column as sent, so leaving it out fails every delivery.
@@ -183,7 +183,7 @@ async function withLiveLinks(page: RenderedPage, draftId: string, at: Date, ask?
     const changed = checked.markdown !== page.bodyMd;
     const written = await dbAdmin()
       .from("drafts")
-      .update({ meta, ...(changed ? { body_md: checked.markdown } : {}) })
+      .update({ meta: meta as unknown as Json, ...(changed ? { body_md: checked.markdown } : {}) })
       .eq("id", draftId);
     if (checked.record.removed.length > 0) {
       console.log(
@@ -279,9 +279,9 @@ async function renderedPage(draftId: string): Promise<RenderedPage | null | "unr
 
   const opportunity = data.opportunities ?? null;
   const page = {
-    title: data.title,
+    title: data.title!,
     bodyMd: data.body_md ?? "",
-    meta: data.meta ?? {},
+    meta: (data.meta ?? {}) as Record<string, unknown>,
   };
 
   // A fact's correction is a new version of the live page it names, whatever its topic's family (SPEC §7).

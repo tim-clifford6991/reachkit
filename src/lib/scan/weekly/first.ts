@@ -247,7 +247,7 @@ async function stageTimes(siteId: string): Promise<Record<string, string>> {
       .select("setup_stage_times")
       .eq("id", siteId)
       .limit(1);
-    return data?.[0]?.setup_stage_times ?? {};
+    return (data?.[0]?.setup_stage_times ?? {}) as Record<string, string>;
   } catch {
     return {};
   }

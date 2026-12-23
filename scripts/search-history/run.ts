@@ -4,6 +4,7 @@
 import { gscClient, gscPool, type GscSend } from "@/lib/vendors/gsc";
 import { pageSearchOf } from "@/lib/measure/page-reading";
 import { dbAdmin } from "@/lib/db";
+import type { SearchVerification } from "@/lib/publish/destinations/hosted/search-engines";
 
 const DAY_MS = 86_400_000;
 const HISTORY_DAYS = 486;
@@ -30,7 +31,7 @@ export async function main(a: { site: string; now: Date; send?: GscSend; out?: (
     .is("deleted_at", null)
     .limit(1);
   const destination = destinations?.[0];
-  const held = destination?.search_verification?.google;
+  const held = (destination?.search_verification as SearchVerification | null | undefined)?.google;
   const account = gscPool().accounts.find((candidate) => candidate.client_email === held?.account);
   if (destination?.hostname_state !== "live" || destination.hostname === null) return (out(`${a.site} has no live hosted host.`), 1);
   if (account === undefined || held?.verifiedAt === undefined) {

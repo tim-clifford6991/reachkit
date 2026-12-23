@@ -2,7 +2,7 @@
 // the owner opens read again from its `fetches` row, found by the key the pass bought it under. Reads only, 0¢.
 import { classifyReferences, namesOrLinks } from "@/lib/measure/drivers";
 import { dbAdmin } from "@/lib/db";
-import type { PromptAnswer, PromptEngine } from "@/lib/scan/report";
+import type { PromptAnswer, PromptEngine, PromptsSection } from "@/lib/scan/report";
 import { AI_ANSWER_SOURCES, type AiAnswer } from "@/lib/vendors/dataforseo/types";
 
 const EXCERPT_MAX = 300;
@@ -53,7 +53,7 @@ export async function readSiteAnswers(siteId: string): Promise<SiteAnswers | nul
     .limit(1);
   if (error !== null) throw new Error(`review.answers: ${error.message}`);
   const row = data?.[0];
-  const section = row?.prompts;
+  const section = row?.prompts as PromptsSection | null | undefined;
   if (row === undefined || !Array.isArray(section?.answers) || !Array.isArray(section.asked)) return null;
   const asked = new Map(section.asked.map((prompt) => [prompt.id, prompt]));
   // The AI tile leaves out branded and unknown questions, so the list does too.

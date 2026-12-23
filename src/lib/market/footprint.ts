@@ -123,7 +123,7 @@ async function storedProven(siteId: string): Promise<Proven | null> {
   const { dbAdmin } = await import("@/lib/db");
   const { data, error } = await dbAdmin().from("scans").select("proven:report->proven").eq("site_id", siteId).not("report->proven", "is", null).order("created_at", { ascending: false }).limit(1);
   if (error) throw new Error(`footprint.storedProven: ${error.message}`);
-  return data?.[0]?.proven ?? null;
+  return (data?.[0]?.proven ?? null) as Proven | null;
 }
 
 export const proofStore = async (): Promise<ProofStore> => {

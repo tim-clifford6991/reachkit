@@ -27,7 +27,7 @@ export async function sitesWithAZone(): Promise<readonly SiteRow[]> {
   const rows: SiteRow[] = [];
   for (const row of data ?? []) {
     if (row.timezone === null) continue;
-    rows.push({ siteId: row.id, domain: row.domain, zone: row.timezone });
+    rows.push({ siteId: row.id, domain: row.domain!, zone: row.timezone });
   }
   return rows;
 }
@@ -188,13 +188,13 @@ const readWindow = cache(async (siteId: string, weekStarts: string): Promise<Rea
     (data ?? []).filter(isAWeek).map((row): [string, WindowScan] => {
       // Parsed on first read: the tiles take the stored keys as written and never need it.
       let report: WeekReport | null | undefined;
-      return [row.week_start, {
+      return [row.week_start!, {
         scanId: row.id,
         status: row.status,
         get report() { return report === undefined ? (report = weekReportOf(row.tile_reads)) : report; },
         createdAt: row.created_at,
         health: row.health,
-        tileReads: row.tile_reads,
+        tileReads: row.tile_reads as Record<string, unknown> | null,
       }];
     })
   );

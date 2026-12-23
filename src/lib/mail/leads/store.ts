@@ -1,6 +1,6 @@
 // BUILD §4.2 — the one place this feature reaches Postgres. Suites drive `tests/mail/leads/memory-store.ts`, which mirrors the partial
 // unique index on `(lower(email), domain)`, criterion 13's whole enforcement (ADR-041); `patchLead` reports it as `conflict: true`.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import { invalidateReport } from "@/lib/scan/report-cache";
 
 /** Criterion 12's four lifetimes plus a stop. Set when a sequence is created; every later value is terminal. */
@@ -141,7 +141,7 @@ interface QueryResult<T> {
 export async function freePageSearch(siteId: string): Promise<string | null> {
   const { data, error } = await dbAdmin().from("sites").select("scans!sites_provisioned_from_scan_id_fkey(free_page_state, target:report->freePage->target)").eq("id", siteId).limit(1);
   const scan = error ? null : data?.[0]?.scans;
-  return scan?.free_page_state === "written" ? (scan.target?.keyword ?? null) : null;
+  return scan?.free_page_state === "written" ? ((scan.target as { keyword?: string } | null)?.keyword ?? null) : null;
 }
 
 /** The site bought from a scan's report, or `null`; a failed read throws, because it is not "not bought". */
@@ -219,7 +219,7 @@ export function supabaseLeadStore(): LeadStore {
         .eq("id", id)
         .limit(1);
       if (error) return { ok: false };
-      return { ok: true, lead: data?.[0] ?? null };
+      return { ok: true, lead: (data?.[0] ?? null) as LeadRow | null };
     },
 
     async patchLead(id, patch) {
@@ -250,17 +250,17 @@ export function supabaseLeadStore(): LeadStore {
         const query = dbAdmin().from("leads").select(LEAD_COLUMNS);
         return (wantsNull && named.length === 0 ? query.is("sequence_state", null) : query.in("sequence_state", named)).order("id", { ascending: true }).range(from, to);
       });
-      return leads === null ? { ok: false } : { ok: true, leads };
+      return leads === null ? { ok: false } : { ok: true, leads: leads as LeadRow[] };
     },
 
     async leadsInFirstPageState(states) {
       const leads = await everyPage((from, to) => dbAdmin().from("leads").select(LEAD_COLUMNS).in("first_page_state", states).order("id", { ascending: true }).range(from, to));
-      return leads === null ? { ok: false } : { ok: true, leads };
+      return leads === null ? { ok: false } : { ok: true, leads: leads as LeadRow[] };
     },
 
     async leadsOfScans(scanIds) {
       const { data, error } = await dbAdmin().from("leads").select(LEAD_COLUMNS).in("scan_id", scanIds);
-      return error ? { ok: false } : { ok: true, leads: data ?? [] };
+      return error ? { ok: false } : { ok: true, leads: (data ?? []) as LeadRow[] };
     },
 
     async leadsForAddress(email) {
@@ -269,7 +269,7 @@ export function supabaseLeadStore(): LeadStore {
         .select(LEAD_COLUMNS)
         .eq("email", email);
       if (error) return { ok: false };
-      return { ok: true, leads: data ?? [] };
+      return { ok: true, leads: (data ?? []) as LeadRow[] };
     },
 
     async deadlineAudience() {
@@ -287,8 +287,8 @@ export function supabaseLeadStore(): LeadStore {
       if (sites.error) return { ok: false };
       return {
         ok: true,
-        leads: rows.map(({ scans, ...lead }) => ({ ...lead, scanned_at: scans.created_at })),
-        testDomains: (sites.data ?? []).map((site) => site.domain.toLowerCase()),
+        leads: rows.map(({ scans, ...lead }) => ({ ...lead, scanned_at: scans.created_at }) as DeadlineLead),
+        testDomains: (sites.data ?? []).map((site) => site.domain!.toLowerCase()),
       };
     },
 
@@ -339,7 +339,7 @@ export function supabaseLeadStore(): LeadStore {
         .limit(1);
       if (error) return { ok: false };
       const row = data?.[0];
-      return { ok: true, page: row === undefined ? null : firstPageOf(row) };
+      return { ok: true, page: row === undefined ? null : firstPageOf(row as ScanFirstPageRow) };
     },
 
     async claimScanFirstPage(scanId, now, staleBefore) {
@@ -370,7 +370,7 @@ export function supabaseLeadStore(): LeadStore {
       const report = read?.data?.[0]?.report;
       const patch =
         settlement.state === "written"
-          ? { free_page_state: "written", free_page_title: settlement.title, free_page_markdown: settlement.markdown, ...(report == null ? {} : { report: { ...report, freePage: settlement.card } }) }
+          ? { free_page_state: "written", free_page_title: settlement.title, free_page_markdown: settlement.markdown, ...(report == null ? {} : { report: { ...(report as Record<string, Json>), freePage: settlement.card as Json } }) }
           : settlement.state === "refused"
             ? { free_page_state: "refused" }
             : { free_page_state: null, free_page_claimed_at: null };

@@ -3,7 +3,7 @@
 // before the first. The first page's own mail asks here first, so neither ever follows it. Each trigger only asks; each mail is claimed on its `sites` stamp before the send, so a second delivery
 // of any trigger sends nothing, and a send that failed gives its claim back for the maintenance tick (*Sent, or stores why*).
 import { env } from "@/lib/config/env";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { trackedRivals } from "@/lib/market/rivals/tracked";
 import { committedWeek } from "@/lib/opportunities";
 import { opportunityStore } from "@/lib/opportunities/store";
@@ -64,7 +64,8 @@ export async function tryOnboardingMail(mail: keyof typeof STAMPS, siteId: strin
 async function readSite(siteId: string): Promise<SiteRow | null> {
   const { data, error } = await dbAdmin().from("sites").select(SITE_COLUMNS).eq("id", siteId).limit(1);
   if (error !== null) throw new Error(`sendOnboardingMails: ${error.message}`);
-  return data?.[0] ?? null;
+  const row = data?.[0];
+  return row === undefined ? null : { ...row, domain: row.domain! };
 }
 
 async function emailOf(userId: string): Promise<string | null> {
@@ -93,14 +94,14 @@ function onSite(site: SiteRow, stamp: Stamp, to: string, now: Date, build: () =>
     kind: "account",
     subjectId: site.id,
     async claim() {
-      const claimed = await dbAdmin().from("sites").update({ [stamp]: at }).eq("id", site.id).is(stamp, null).select("id");
+      const claimed = await dbAdmin().from("sites").update({ [stamp]: at } as TablesUpdate<"sites">).eq("id", site.id).is(stamp, null).select("id");
       if (claimed.error !== null) throw new Error(`sendOnboardingMails: ${claimed.error.message}`);
       return (claimed.data ?? []).length > 0;
     },
     // The site and the stamp in the vendor key, so two sites, or two onboarding mails, are two mails.
     send: async () => sendEmail({ kind: "account", to, event: `${stamp}/${site.id}`, ...(await build()) }),
     async release() {
-      const { error } = await dbAdmin().from("sites").update({ [stamp]: null }).eq("id", site.id).eq(stamp, at);
+      const { error } = await dbAdmin().from("sites").update({ [stamp]: null } as TablesUpdate<"sites">).eq("id", site.id).eq(stamp, at);
       if (error !== null) throw new Error(error.message);
     },
   };

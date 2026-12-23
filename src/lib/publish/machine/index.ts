@@ -6,7 +6,7 @@
 import type { StopReason } from "../record/needs-you";
 import { governingVetoHours } from "../settings/veto";
 import { outsideOf } from "../ceilings";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import type { Actor, DraftView, State, ToldRecord, TransitionRecord } from "../types";
 import {
   DEFAULT_GUARD_DEPS,
@@ -114,7 +114,7 @@ export async function transition<To extends State>(
     p_draft_id: draftId,
     p_from: from,
     p_to: to,
-    p_record: record as unknown as Record<string, unknown>,
+    p_record: record as unknown as Json,
   });
 
   if (error !== null || data !== true) {

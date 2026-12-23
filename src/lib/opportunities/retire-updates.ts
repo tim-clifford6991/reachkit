@@ -27,13 +27,13 @@ export async function retireUpdates(now: Date): Promise<{ retired: number }> {
       .in("state", ["planned", "in_review", "needs_attention", "failed"]),
   ]);
   if (rows.error !== null || drafts.error !== null) throw new Error(`retire updates: ${(rows.error ?? drafts.error)!.message}`);
-  const open = (rows.data ?? []).filter(isRetired);
+  const open = ((rows.data ?? []) as Row[]).filter(isRetired);
   // The row first: skipping a draft whose row is still open marks the live page as stopped by the customer.
   for (const row of open) await opportunityStore().markDismissed(row.id);
   let retired = open.length;
   for (const draft of drafts.data ?? []) {
     // A fact's correction may sit on an update's row, and is not one.
-    if (draft.opportunities === null || !isRetired(draft.opportunities) || draft.correction != null || draft.factRewrite != null) continue;
+    if (draft.opportunities === null || !isRetired(draft.opportunities as Row) || draft.correction != null || draft.factRewrite != null) continue;
     if (draft.state === "failed") await transition(draft.id, "needs_attention", TICK, { at: now, reason: "retries_exhausted" });
     if ((await transition(draft.id, "skipped", TICK, { at: now, reason: "retired" })).ok) retired += 1;
   }

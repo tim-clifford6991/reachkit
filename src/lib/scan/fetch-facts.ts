@@ -1,6 +1,6 @@
 // The re-score's facts of stored reads, kept in `fetch_facts` at one facts version: read for the ids asked; where none exists at that version,
 // the payload is downloaded once, its facts derived (`page-facts.ts`) and kept. A read whose html was pruned keeps the facts it had at any version. Each id is asked once per run.
-import type { dbAdmin } from "@/lib/db";
+import type { dbAdmin, TablesInsert } from "@/lib/db";
 import { offline } from "@/lib/egress/offline";
 import { holdsHtml } from "@/lib/measure/own-fetch";
 import { onceById } from "./own-reads";
@@ -29,7 +29,7 @@ export function factsLoader(client: () => Promise<ReturnType<typeof dbAdmin>>, v
     const older = new Map<string, PageFacts>();
     if (version !== null) {
       const kept = got(await db.from("fetch_facts").select("fetch_id, facts_version, facts").in("fetch_id", ids));
-      for (const row of kept ?? []) (row.facts_version === version ? out : older).set(row.fetch_id, row.facts);
+      for (const row of kept ?? []) (row.facts_version === version ? out : older).set(row.fetch_id, row.facts as unknown as PageFacts);
     }
     const missing = ids.filter((id) => !out.has(id));
     if (missing.length === 0) return out;
@@ -41,7 +41,7 @@ export function factsLoader(client: () => Promise<ReturnType<typeof dbAdmin>>, v
       rows.filter((r) => !pruned(r)).map((r) => ({ fetch_id: r.id, scan_id: r.scan_id, facts_version: version, facts: pageFactsOf(r.cache_key, r.payload), computed_at: at }))
     );
     for (const row of derived) out.set(row.fetch_id, row.facts);
-    if (version !== null && derived.length > 0) checked(await db.from("fetch_facts").upsert(derived, { onConflict: "fetch_id" }));
+    if (version !== null && derived.length > 0) checked(await db.from("fetch_facts").upsert(derived as unknown as TablesInsert<"fetch_facts">[], { onConflict: "fetch_id" }));
     return out;
   };
   return onceById<PageFacts>(async (all) => {

@@ -81,7 +81,7 @@ async function stoppedOutcomes(siteId: string, rows: readonly ({ live_url: strin
     .neq("unpublish_outcome", REPLACED)
     .order("published_at", { ascending: false });
   const by = new Map<string, string>();
-  for (const row of data ?? []) if (row.unpublish_outcome !== null && !by.has(row.live_url)) by.set(row.live_url, row.unpublish_outcome);
+  for (const row of data ?? []) if (row.unpublish_outcome !== null && !by.has(row.live_url!)) by.set(row.live_url!, row.unpublish_outcome);
   return by;
 }
 
@@ -187,18 +187,6 @@ export interface ScheduledPage {
   readonly ended: PageEnd | null;
 }
 
-interface ScheduledDraftRow {
-  id: string;
-  state: string;
-  scheduled_for: string | null;
-  title: string | null;
-  opportunity_id: string;
-  veto_deadline: string | null;
-  transitions: unknown;
-  meta: unknown;
-  created_at: string | null;
-}
-
 interface LivePublicationRow extends DispositionRow {
   draft_id: string;
   unpublish_outcome: string | null;
@@ -231,9 +219,7 @@ export async function scheduledPagesFor(a: {
   if (error !== null || data === null) {
     throw new Error(`scheduledPagesFor(${a.siteId}): could not read the scheduled pages`);
   }
-  const rows = data.filter((row): row is ScheduledDraftRow & { scheduled_for: string } =>
-    typeof row.scheduled_for === "string" && row.scheduled_for !== ""
-  );
+  const rows = data.filter((row) => typeof row.scheduled_for === "string" && row.scheduled_for !== "");
   if (rows.length === 0) return [];
 
   const live = await db
@@ -258,7 +244,7 @@ export async function scheduledPagesFor(a: {
     return {
       draftId: row.id,
       state,
-      scheduledFor: row.scheduled_for,
+      scheduledFor: row.scheduled_for!,
       title: row.title,
       opportunityId: row.opportunity_id,
       vetoDeadline: asDate(row.veto_deadline),

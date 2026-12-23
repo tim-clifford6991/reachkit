@@ -6,7 +6,7 @@ import { readingOf } from "@/lib/measure/page-reading";
 import { pageLabel, reviewWeek, storedChoice } from "@/lib/opportunities/review/week";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { dbAdmin } from "@/lib/db";
-import { COLUMNS, readOpportunity, type OpportunityRow } from "@/lib/opportunities/row";
+import { COLUMNS, readOpportunity, storedRow, type OpportunityRow } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { isWritingStop } from "@/lib/publish/record/needs-you";
 import { weekStartFor } from "@/lib/scan/weekly/week";
@@ -63,11 +63,11 @@ async function readSite({ timezone, ...site }: Site, now: Date, week: string): P
     siteLinkMap(site.id),
     opportunityStore().weeklyCommit(site.id),
   ]);
-  const rows = [...rowsOrThrow("planned", planned), ...rowsOrThrow("held", held)];
+  const rows = [...rowsOrThrow("planned", planned), ...rowsOrThrow("held", held)].map(storedRow);
   return {
     ...site,
     week: reviewWeek(rows, storedChoice(rows)),
-    pages: rowsOrThrow("pages", live).map((page) => ({ id: page.id, url: page.live_url, label: pageLabel(readingOf(page.search_reading), now) })),
+    pages: rowsOrThrow("pages", live).map((page) => ({ id: page.id, url: page.live_url!, label: pageLabel(readingOf(page.search_reading), now) })),
     links,
     difficulty: new Map(rows.map((row) => [row.id, difficultyOf(row)])),
     stops: rowsOrThrow("drafts", drafts).flatMap((draft) => rulesStops(draft.transitions)),

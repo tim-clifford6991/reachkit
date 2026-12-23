@@ -1,7 +1,7 @@
 // SPEC §8, Retention — the rows the sequence reads and the stamps it writes.
 // Due reads narrow by cheap indexed conditions; the rest of each rule is `rules.ts`'s, re-asked against a fresh read.
 import { servingStateOf, type AccessAccount } from "@/lib/account/billing";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { firstLines } from "../draft-ready";
 import type { WinbackPage } from "../templates/win-back";
@@ -32,18 +32,6 @@ interface Result<T> {
   data: T[] | null;
   error: { message: string } | null;
 }
-interface Query<T> extends PromiseLike<Result<T>> {
-  select(columns: string): Query<T>;
-  update(values: Record<string, unknown>): Query<T>;
-  eq(column: string, value: unknown): Query<T>;
-  gte(column: string, value: unknown): Query<T>;
-  is(column: string, value: null): Query<T>;
-  not(column: string, operator: string, value: unknown): Query<T>;
-  or(filters: string): Query<T>;
-  order(column: string, options: { ascending: boolean }): Query<T>;
-  limit(n: number): Query<T>;
-}
-
 interface UserRow extends AccessAccount {
   id: string;
   cancellation_mailed_at: string | null;
@@ -70,7 +58,7 @@ function toAccount(row: UserRow): RetentionAccount {
   };
 }
 
-async function rows<T>(query: Query<T>, what: string): Promise<T[]> {
+async function rows<T>(query: PromiseLike<Result<T>>, what: string): Promise<T[]> {
   const { data, error } = await query;
   if (error) throw new Error(`retention store: ${what}: ${error.message}`);
   return data ?? [];
@@ -125,19 +113,19 @@ export function supabaseRetentionStore(): RetentionStore {
         draftId: live.draft_id,
         title: pageTitle(draft.title, site.language),
         markdown: firstLines(draft.body_md ?? ""),
-        liveUrl: live.live_url,
+        liveUrl: live.live_url!,
         offline: live.unpublished_at !== null || stopped,
       };
     },
 
     async claimAccount(userId, column, at, before) {
-      const claim = users().update({ [column]: at.toISOString() }).eq("id", userId);
+      const claim = users().update({ [column]: at.toISOString() } as TablesUpdate<"users">).eq("id", userId);
       const guarded = before === undefined ? claim.is(column, null) : claim.or(`${column}.is.null,${column}.lt."${before.toISOString()}"`);
       return (await rows(guarded.select("id"), `claim ${column}`)).length > 0;
     },
 
     async releaseAccount(userId, column, at) {
-      await rows(users().update({ [column]: null }).eq("id", userId).eq(column, at.toISOString()), `release ${column}`);
+      await rows(users().update({ [column]: null } as TablesUpdate<"users">).eq("id", userId).eq(column, at.toISOString()), `release ${column}`);
     },
   };
 }

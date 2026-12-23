@@ -118,7 +118,7 @@ export function supabaseAccountStore(): AccountStore {
         .eq("id", scanId)
         .limit(1);
       if (error) return { ok: false };
-      return { ok: true, scan: data?.[0] ?? null };
+      return { ok: true, scan: (data?.[0] ?? null) as { status: ScanStatus; domain: string } | null };
     },
 
     async accountByCheckoutSession(sessionId) {

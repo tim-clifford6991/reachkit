@@ -55,7 +55,7 @@ async function readStage(siteId: string): Promise<StageRow> {
     .eq("id", siteId)
     .limit(1);
   if (error) throw new Error(`passProgressFor: ${error.message}`);
-  return data?.[0] ?? { setup_stage: null, setup_stage_times: null };
+  return (data?.[0] ?? { setup_stage: null, setup_stage_times: null }) as StageRow;
 }
 
 function running(row: StageRow): Extract<DeepPassProgress, { running: true }> {
