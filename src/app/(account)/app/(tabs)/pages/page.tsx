@@ -23,7 +23,10 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
   const [tz, nextDueOn, publishing, tiles, { all }, { from }] = await Promise.all([readZone(), readNextDueOn(), readPublishNext(), readTiles(), p.searchParams.then(loadShowAll), p.searchParams.then(loadFrom)]);
   if (tiles === null) throw new Error("pages: tiles unreadable");
   const rows = liveRowsOf(tiles, nextDueOn, tz);
-  const checked = checkedOf(tiles);
+  const unread = tiles.tiles.find((tile) => tile.key === "google")?.change?.kind === "unread";
+  const placesAt = tiles.search.readAt;
+  // The status line dates the places, so no newer "Checked" stands beside it.
+  const checked = unread ? null : checkedOf(tiles);
   const next = publishing.next;
   const paused = next === null && publishing.because === "publishing_paused";
 
@@ -41,6 +44,13 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
         <Link className={`link w-fit ${INK}`} href="/app/settings/pages" data-testid="pages-paused">
           {copy("overview.pages.paused")}
         </Link>
+      ) : null}
+      {unread && rows.length > 0 ? (
+        <p role="status" data-testid="pages-google-unread">
+          {placesAt === null
+            ? copy("overview.tile.change.unread", { what: copy("overview.tile.short.google") })
+            : copy("overview.google.unread", { date: formatShortDay(new Date(placesAt), tz) })}
+        </p>
       ) : null}
       {rows.length > 0 ? (
         <LivePages rows={rows} all={all} timeZone={tz} />
