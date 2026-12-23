@@ -70,8 +70,10 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     title: "meta.pricing.title",
     description: "meta.pricing.description",
     indexable: true,
-    // Read at build; the redeploy after the launch ends turns it to the list price.
-    vars: { weekPages: String(WEEK_PLAN.days), price: priceAt(now()) },
+    // Read on each render, so the hourly regeneration turns it to the list price without a deploy.
+    get vars() {
+      return { weekPages: String(WEEK_PLAN.days), price: priceAt(now()) };
+    },
   },
   // SPEC §2 Gallery lists every report: the gallery is indexed — canonical and a
   // sitemap entry for `/scans` itself — while every report it links to

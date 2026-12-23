@@ -31,7 +31,12 @@ import { launchState, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/l
 import { ByLaunch, ByPlaces } from "../_chrome/launch-leaf";
 import { now } from "@/lib/config/now";
 
-export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.pricing);
+export function generateMetadata(): Metadata {
+  return staticMetadata(PUBLIC_ROUTE_SEO.pricing);
+}
+
+// Equal to `expireTime`: the price shown is at most an hour older than the price checkout charges.
+export const revalidate = 3600;
 
 const OFFER = "#offer";
 
