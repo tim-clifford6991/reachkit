@@ -156,7 +156,6 @@ export function CompareCard(): React.JSX.Element {
 /** Every figure a closing sentence states, read from the constants that run the product. */
 export const FIGURES = {
   weekPages: HOW_FACTS.weekPages,
-  checks: HOW_FACTS.checks,
   windowHours: HOW_FACTS.windowHours,
   searches: HOW_FACTS.searches,
   pages: SITE_PROFILE.MAX_PAGES,

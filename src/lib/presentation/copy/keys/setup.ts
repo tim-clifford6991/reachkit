@@ -72,7 +72,7 @@ export const SETUP_COPY = Object.freeze({
   // ── Competitors (REQ-026) ───────────────────────────────────────────
   "setup.competitors.title": "Competitors",
   // D28 (owner, 2026-10-02, #1185): drafted, named in the pull request.
-  "setup.competitors.concluded": "We found these competitors and update them every Monday. Remove or add any.",
+  "setup.competitors.concluded": "We found these competitors and update them every month. Remove or add any.",
   "setup.market.concluded": "We read this from your site and update it every Monday. Change it only if it’s wrong.",
   /** REQ-026 c10, first limb: waiting on the market, never "none found". */
   "setup.competitors.awaiting-market": "We suggest competitors once you describe your market.",

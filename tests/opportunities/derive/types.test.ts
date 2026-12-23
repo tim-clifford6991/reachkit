@@ -2,7 +2,6 @@
 // three forms.
 import "../env";
 import { describe, expect, it } from "vitest";
-import { EFFORT_BY_TYPE } from "../../../src/lib/config/constants";
 import { measured } from "../../../src/lib/measure/measured";
 import {
   BARRIERS,
@@ -61,15 +60,6 @@ describe('§7\'s table plus SPEC §0\'s Earn — "Types, closed enum"', () => {
 
   it("the map is frozen — a caller cannot re-home a type at runtime", () => {
     expect(Object.isFrozen(FAMILY_OF)).toBe(true);
-  });
-});
-
-describe("every scored type has an effort weight, and the Fix family has none", () => {
-  it("EFFORT_BY_TYPE covers every type outside the Fix family", () => {
-    const withEffort = new Set(Object.keys(EFFORT_BY_TYPE));
-    for (const type of OPPORTUNITY_TYPES) {
-      expect(withEffort.has(type)).toBe(FAMILY_OF[type] !== "fix");
-    }
   });
 });
 

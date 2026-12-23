@@ -335,6 +335,20 @@ function taskFor(a: WriteInputs): string {
 }
 
 const tableOf = (a: WriteInputs) => (a.template.blocks.table === undefined || a.pack.type !== "listicle" ? null : comparisonTable(a.pack, a.template.blocks.table.rivals));
+
+/** The pack as the prompt carries it: without what only the record, the standard and the ranking read. The stored pack keeps it all. */
+function packForPrompt(pack: ContextPack): object {
+  return {
+    ...pack,
+    adds: undefined,
+    mix: undefined,
+    ages: undefined,
+    missing: undefined,
+    news: pack.news?.filter((result) => result.onMarket),
+    claims: pack.claims.map((claim) => ({ ...claim, judged: undefined })),
+  };
+}
+
 function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<string, unknown> {
   const table = tableOf(a);
   const unpriced = unpricedProducts(a.pack);
@@ -344,7 +358,7 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
     honesty: a.pageType === null ? null : HONESTY_INSTRUCTION[a.pageType],
     // SPEC §8 hard rule 7: the voice is the customer's own text, verbatim.
     voice: a.pack.business.voice,
-    pack: a.pack,
+    pack: packForPrompt(a.pack),
     titleRules: titleBrief(a.pack),
     ...(table === null ? {} : { table: table.markdown, options: table.options, alternativesTo: table.baseline }),
     ...(unpriced.length === 0 ? {} : { unpriced }),

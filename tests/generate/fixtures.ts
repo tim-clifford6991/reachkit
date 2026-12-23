@@ -65,7 +65,6 @@ export function opportunity(over: Partial<Opportunity> = {}): Opportunity {
     // Stored, so a suite about the pipeline's shape runs a page whose type
     // asks nothing of it; the suites about honesty by page type set their own.
     pageType: "answer",
-    effort: 0.5,
     status: "open",
     clusterKey: null,
     absorbedQueries: [],

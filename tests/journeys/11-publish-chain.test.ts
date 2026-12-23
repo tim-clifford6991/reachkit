@@ -257,7 +257,6 @@ function seedTheDatabase(): void {
       ready: true,
       unready_reason: null,
       fit_band: "winnable",
-      effort: 1,
       cluster_key: null,
       absorbed_queries: [],
       volume: 90,

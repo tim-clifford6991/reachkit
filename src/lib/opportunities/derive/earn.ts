@@ -25,7 +25,6 @@
 // stored on the evidence, copied at creation like every other value there.
 //
 // Winnability is Write's own `assess` over the same top ten, so an Earn row carries the band a Write row would.
-import { EFFORT_BY_TYPE } from "@/lib/config/constants";
 import { isOwnDomain, isPlatformDomain, ownPlaceIn, registrableDomain, resolvedRows } from "@/lib/market/rivals/domains";
 import { measured } from "@/lib/measure/measured";
 import { measuredLocale } from "@/lib/locale/locales";
@@ -146,7 +145,6 @@ export function earnCandidates(a: EarnInput): DerivationResult {
       acceptance:
         surface === "ai_answer" ? { form: "named_on", question: question.text } : { form: "top20", query },
       fitBand,
-      effort: EFFORT_BY_TYPE.listed_page,
     } satisfies Candidate);
   });
 

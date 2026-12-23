@@ -92,7 +92,7 @@ export interface HostedPage extends HostedListing {
   faq: readonly FaqEntry[];
   /** What the page is grounded in, or `null` where nothing was recorded. */
   grounded: HostedGrounding | null;
-  /** SPEC §7: the made-with note's two numbers, or `null` where the row records neither. */
+  /** SPEC §7: the made-with note's number, or `null` where the row records none. */
   made: MadeCounts | null;
   /** The heading of an offering page's "Where and when" section, as
    *  generation recorded it (`drafts.meta.sections`); absent or `null` where

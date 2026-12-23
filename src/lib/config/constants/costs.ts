@@ -255,9 +255,6 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  (`FREE_PASS_INFERENCE_CALLS`); two attempts at 1 200 reserve 1.2¢.
    *  `tests/site-profile/your-voice.test.tsx` holds a full answer to this pin. */
   "site-profile": 1200,
-  /** SPEC §9: a page's own title and meta description, rewritten —
-   *  `{ title, description }`, two short strings: ~80 needed. */
-  "generate.page_fix": 256,
   /** The places a changed fact stands on one live page, each rewritten to the new sentence: up to ~12 titles, cells or
    *  sentences of ~60 tokens on reachkit.app's pages; 1,024 out is 0.5¢, inside the page's 2¢. */
   "generate.fact_correct": 1024,

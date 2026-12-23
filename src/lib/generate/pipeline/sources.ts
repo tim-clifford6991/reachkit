@@ -12,8 +12,6 @@ import { whenSaid } from "../rules/prose";
 import { linksOf, renderOf } from "../rules/text";
 import { sourceDate, type ClaimDates } from "./dated";
 
-export { isPlaceholderCell };
-
 export interface CitedSource extends ClaimDates {
   url: string;
   title: string;

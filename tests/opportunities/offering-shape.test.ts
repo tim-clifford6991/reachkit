@@ -136,7 +136,7 @@ function row(id: string, search: string, type: "keyword_page" | "answer_page" | 
     id, site_id: SITE_ID, scan_id: "scan", target_ref: search, proposed_slug: null, title: null,
     type, family: type === "listed_page" ? "earn" : "write", target_query: search,
     volume: 880, evidence, acceptance: { form: "top20", query: search },
-    fit_band: "winnable", effort: 0.3, status: "open", business_fit: 3,
+    fit_band: "winnable", status: "open", business_fit: 3,
     cluster_key: null, absorbed_queries: [], ready: false, unready_reason: "not_assessed", created_at: AT.toISOString(),
   } as OpportunityRow;
 }

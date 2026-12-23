@@ -5,7 +5,7 @@
 //   edited  the customer saved changed words for it (`generate/edit-live.ts`).
 // §6's floor (`pastRefreshFloor`) stands for a link. A page the customer holds (`held`) is theirs: no row is written for
 // it (`unheld`). Nothing is bought and no model is asked; the partial unique index keeps one open or queued refresh a page.
-import { CROSS_LINKS, EFFORT_BY_TYPE } from "@/lib/config/constants";
+import { CROSS_LINKS } from "@/lib/config/constants";
 import { linkWords, sameWord } from "@/lib/generate/links/text";
 import { addressKey, holdsOf, type Hold } from "@/lib/publish/take-down/standing";
 import { measured } from "@/lib/measure/measured";
@@ -115,7 +115,6 @@ export function refreshOfPage(
     fitBand: row.fitBand,
     businessFit: row.businessFit ?? null,
     source: row.source ?? null,
-    effort: EFFORT_BY_TYPE.refresh_page,
   };
 }
 

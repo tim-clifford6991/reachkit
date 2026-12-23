@@ -48,7 +48,7 @@ export const draftWords = () =>
     "draft.ladder.linked", "draft.ladder.live", "draft.ladder.not-yet", "draft.ladder.places", "draft.ladder.read", "draft.ladder.unmeasured",
     "draft.links.articles", "draft.links.lead", "draft.links.live", "draft.links.pending", "draft.links.removed", "draft.links.removed.site",
     "draft.links.removed.source", "draft.links.site", "draft.links.sources", "draft.links.unchecked", "draft.links.why.topic", "draft.live.band",
-    "draft.live.chart", "draft.live.clicks", "draft.live.down", "draft.live.first-page", "draft.live.furthest", "draft.live.pause-lead",
+    "draft.live.chart", "draft.live.clicks", "draft.live.down", "draft.live.first-page", "draft.live.pause-lead",
     "draft.live.pause-link", "draft.live.place", "draft.live.places", "draft.live.places.one", "draft.live.same", "draft.live.since",
     "draft.live.stop-note.hosted", "draft.live.up", "draft.live.up.near", "draft.live.visits.record", "draft.live.visits.record.since",
     "draft.live.visits.unread", "draft.live.week", "draft.next.climbing", "draft.next.not_moving",

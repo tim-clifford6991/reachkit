@@ -110,10 +110,6 @@ export const CROSS_LINKS = Object.freeze({
   CHECK_BUDGET_MS: 12_000,
 } as const);
 
-export const GENERATION = Object.freeze({
-  regenerations: 1,
-} as const);
-
 /** SPEC §7 *honesty by page type*: the most sentences naming the business one
  *  fit check reads. A page of 2,500 words that names it in every paragraph
  *  stays inside the check's one small call. */

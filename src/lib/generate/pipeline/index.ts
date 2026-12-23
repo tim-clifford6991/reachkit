@@ -42,7 +42,6 @@ import type { Tier } from "@/lib/llm/tiers";
 import type { Opportunity } from "@/lib/opportunities";
 import type { PageIntent } from "@/lib/opportunities/intent";
 import { readRecordedFact, recordedFactValue } from "../fact";
-import { recoveryOutcome, type Recovery } from "../claims/recovery";
 import { bodyWords } from "../length";
 import { applyLinks } from "../links/apply";
 import type { LinkTarget } from "../links/select";
@@ -56,7 +55,7 @@ import { linksOf } from "../rules/text";
 import { titleFigures, titleNotes, type TitleCandidate } from "../rules/title";
 import { brandTokens, namesBrand } from "../rules/brand";
 import { RIVAL_SCOPE_VERSION } from "../live-recheck";
-import { HARD_RULES, type GroundedFact, type HardRule, type RuleFailure, type SiteRuleInputs } from "../rules/types";
+import type { GroundedFact, HardRule, RuleFailure, SiteRuleInputs } from "../rules/types";
 import { generateStore, type DraftRow } from "../store";
 import type { PackNeed } from "../templates";
 import { profileItemsUsed } from "../voice/profile-block";
@@ -78,9 +77,7 @@ export type PipelineStep =
   /** A comparison with no first-hand evidence for a product it names. */
   | "pack"
   | "write"
-  | "fix"
-  | "page_read"
-  | "page_fix";
+  | "fix";
 
 /** The need that stops a page before it is written; every other need is written short. */
 const STOPS_BEFORE: ReadonlySet<PackNeed> = new Set<PackNeed>(["rival_evidence"]);
@@ -90,8 +87,6 @@ const STOPS_BEFORE: ReadonlySet<PackNeed> = new Set<PackNeed>(["rival_evidence"]
 const GENERATING = "generating";
 
 export type GenerateOutcome =
-  /** `grounded` is `null` for a `fix_page` draft (#690): a metadata-only
-   *  update carries no body. */
   | { ok: true; draftId: string; grounded: GroundedFact | null }
   | {
       ok: false;
@@ -101,7 +96,6 @@ export type GenerateOutcome =
       /** `drafts.hard_rule_attempts` after this run: 1 where the page was
        *  stopped as written, 2 where its fix call did not clear it. */
       attempt: number;
-      recovery: Recovery;
       /** Why it had no fix call, where the budget or the clock is why (`./fix-call.ts`). */
       stop?: FixStop;
     }
@@ -354,9 +348,6 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // Issue 1485: with the rival it is from or about and the plan it is
       // true of, so a live page can be re-checked from its own row.
       marketFacts: pack.claims.map(storedClaim),
-      // Issue 1397: how many rules stage 4 holds this page to, as the list
-      // stood when it was written. The published page states the number.
-      rulesChecked: HARD_RULES.length,
       // Issue 1485: the rival rules were asked of this page as it was
       // written, so the live re-check does not read it again.
       rivalScope: RIVAL_SCOPE_VERSION,
@@ -439,7 +430,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     if (later) return (await store.patchDraft(draftId, { meta: { ...baseMeta, [FIX_OWED]: written.value }, hard_rule_attempts: attemptsBefore }), logRun({ siteId: a.siteId, draftId, step: "fix", outcome: "owed" }), { ok: false, reason: "step_failed", draftId, step: "fix", owed: true });
     if (again === null || again.kind === "unmeasured") {
       logRun({ siteId: a.siteId, draftId, step: "fix", outcome: stop ?? (again === null ? "not_started" : "step_failed") });
-      return { ok: false, reason: "rules", draftId, failed: checked.outcome.failed, attempt: attemptsBefore + 1, recovery: "rest", ...(stop === null ? {} : { stop }) };
+      return { ok: false, reason: "rules", draftId, failed: checked.outcome.failed, attempt: attemptsBefore + 1, ...(stop === null ? {} : { stop }) };
     } else {
       const mended = await check(finish(again.value));
       [checked, repairs, fixed] = [mended, [...repairs, ...mended.repairs], true];
@@ -464,11 +455,6 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     draftId,
     failed: checked.outcome.failed,
     attempt,
-    recovery: recoveryOutcome({
-      failed: checked.outcome.failed.map((failure) => failure.rule),
-      automaticAttempts: attempt - 1,
-      enteredReview: false,
-    }),
   };
 }
 
@@ -485,7 +471,7 @@ async function lostFact(siteId: string, row: DraftRow): Promise<Extract<Generate
   const attempt = row.hard_rule_attempts + 1;
   await generateStore().patchDraft(row.id, { rule_failures: failed, hard_rule_attempts: Math.min(attempt, MAX_AUTOMATIC_ATTEMPTS), hard_rules_passed: false });
   logRun({ siteId, draftId: row.id, outcome: "rules", failed: "grounding", attempt });
-  return { ok: false, reason: "rules", draftId: row.id, failed, attempt, recovery: "rest" };
+  return { ok: false, reason: "rules", draftId: row.id, failed, attempt };
 }
 
 /** A step that did not run. On a rewrite the date's row already exists, and

@@ -33,7 +33,7 @@ import { DEFAULT_LOCALE, localeOf, type Language } from "@/lib/locale/locales";
 import { slugify } from "@/lib/opportunities/derive/candidate";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { CAPS, EFFORT_BY_TYPE, RESEARCH } from "@/lib/config/constants";
+import { CAPS, RESEARCH } from "@/lib/config/constants";
 import { bodyWords } from "@/lib/generate/length";
 import { clusterLinkTargets, siteLinkTargets } from "@/lib/generate/links/select";
 import { generateDraft, targetSearches, type GenerateOutcome } from "@/lib/generate/pipeline";
@@ -45,7 +45,7 @@ import { readRecordedRules, readRecordedVerdict } from "@/lib/generate/record";
 import { HARD_RULES } from "@/lib/generate/rules/types";
 import { storeScope, type DraftInsert, type DraftPatch, type DraftRow, type GenerateStore } from "@/lib/generate/store";
 import { sourcesNeed, TEMPLATES } from "@/lib/generate/templates";
-import { writingMarket } from "@/lib/generate/voice/market";
+import { readingInForce, writingMarket } from "@/lib/generate/voice/market";
 import { promptProfile } from "@/lib/generate/voice/profile-block";
 import { parseStoredMarket } from "@/lib/market/infer/stored";
 import { measured } from "@/lib/measure/measured";
@@ -247,7 +247,6 @@ export async function main(opts: Options): Promise<number> {
     evidence: { family: "write", query: topic, volume, ...(type === "offering" ? { shape: "offering" } : {}) },
     acceptance: { form: "top20", query: topic },
     fitBand: "winnable",
-    effort: (EFFORT_BY_TYPE as Record<string, number>)[opportunityType] ?? 0.5,
     status: "open",
     clusterKey: null,
     absorbedQueries: [],
@@ -301,7 +300,7 @@ export async function main(opts: Options): Promise<number> {
                     pagesRead: inventory.length,
                     refreshedAt: new Date(snapshot.scan.finishedAt),
                   },
-            market: profile,
+            market: readingInForce(profile, snapshot.market === undefined ? null : parseStoredMarket(snapshot.market).current, snapshot.knowledge?.answers.buyers ?? null),
             edits: NO_EDITS,
           }),
           snapshot.knowledge === undefined ? null : knowledgeBase(snapshot.knowledge)

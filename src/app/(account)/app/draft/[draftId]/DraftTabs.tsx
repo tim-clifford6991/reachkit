@@ -24,6 +24,7 @@ export function DraftTabs(p: {
   page: React.ReactNode;
   facts?: React.ReactNode;
   reads?: React.ReactNode;
+  google?: React.ReactNode;
   sources: SourcesModel | null;
   volumeLine: string | null;
   words: DraftWords;
@@ -36,7 +37,7 @@ export function DraftTabs(p: {
     { id: "page", label: p.words["draft.tab.page"], panel: p.page },
     ...(live === null ? [] : [{ id: "doing", label: p.words["draft.tab.doing"], panel: (
             <>
-              <HowItsDoing live={live} stopped={stopped} timeZone={view.timeZone} words={p.words} />
+              <HowItsDoing live={live} google={p.google} stopped={stopped} timeZone={view.timeZone} words={p.words} />
               {p.reads}
             </>
           ) }]),

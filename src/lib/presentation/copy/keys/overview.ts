@@ -17,7 +17,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.week.title": "This Week",
   "overview.week.calendar-link": "See Why Each Page →",
 
-  // ── The alerts, and the one remainder line.
+  // ── The alerts.
   // A page in review is the next page of the daily autopilot, not something
   // to read before it can go out (owner 2026-10-09, issue 1362).
   "overview.alert.pending-veto": "{title} goes live on its own",
@@ -43,11 +43,9 @@ export const OVERVIEW_COPY = Object.freeze({
   // a clock, so the line states no countdown. Drafted (issue 794); the
   // owner corrects the wording.
   "overview.alert.pending-veto.no-window": "has no go-live time yet",
-  "overview.alert.overflow": "{remaining} more in This week.",
   // A technical issue the customer fixes (SPEC §9): its title is the check's own, its line the severity word.
-  // The control's word and the count of the issues not shown are owner-owed.
+  // The control's word is owner-owed.
   "overview.alert.site-issue.action": "See the Fix",
-  "overview.alert.site-issue.overflow": "{remaining} more in Site Fixes.",
   /* ── Site Fixes, the account's view of the checks it fixes (issue 1550, drafted) */
   "overview.issues.title": "Site Fixes",
   "overview.issues.lead": "Optional. Send these to whoever runs your website.",
@@ -72,10 +70,10 @@ export const OVERVIEW_COPY = Object.freeze({
   "check.blog-link.title": "Link your pages from your website",
   "check.blog-link.fix": "We found no link to {host} on your website. Paste this in your menu or footer, so visitors and Google can reach it.",
   "check.blog-link.fix.not-followed": "Your website links to {host}, but asks Google not to follow it. Remove nofollow, sponsored or ugc from that link, or paste this one instead.",
+  "check.blog-link.next": "We look for it again on {next}.",
   "check.blog-link.anchor": "Blog",
   "check.blog-link.field": "Menu link",
   "mail.weekly.blog-link": "{host} needs a link from your website that Google can follow. Copy the link in Site Fixes.",
-  "overview.alerts.empty": "Nothing needs you today.",
 
   // ── The one supply statement Overview may make, resolved in this order.
   "overview.supply.exhausted": "Every page worth writing now is planned. Monday’s check looks for more.",
@@ -133,10 +131,13 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.google.empty.due": "Google is first checked {date}. Until then, All shows your live pages.",
   "overview.google.empty.not-yet": "Every live page is on Google.",
   "overview.google.line.added": "Added by Google. Not shown in a search yet.",
+  "overview.google.line.visited": "Visited by Google {date}. Not in results yet.",
+  "overview.google.line.unvisited": "Not visited by Google yet.",
   "overview.google.line.unchecked": "Not checked yet. Next check {date}.",
   "overview.google.line.turns": "Not checked this week. New pages go first.",
   "overview.google.first": "{n} on the first page for their own search.",
   "overview.google.unchecked": "{u} not checked yet.",
+  "overview.google.blog-link": "We found no link Google can follow from your website to {host}. Copy one in Site Fixes.",
   "overview.google.unread": "We couldn’t check Google this week. These are the places from {date}.",
 
   // ── Linked by AI's detail (plate O3): each page's question, one mark per engine asked, and who else the answer named.
@@ -377,7 +378,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.tile.google.visited.not-in": "{c} visited by Google · Google’s counts are not in yet",
   "overview.tile.google.counts-start": "Google’s counts start {date}",
   "overview.tile.google.not-in": "Google’s counts are not in yet",
-  "overview.tile.google.no-console": "Google’s counts need Search Console",
+  "overview.tile.google.no-console": "We’re still setting up Google’s counts",
   "overview.tile.google.none.of": "No live pages yet",
   "overview.tile.ai.name": "Read by AI",
   "overview.tile.ai.window": "In the last 28 days",
@@ -428,5 +429,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.place.new": "Place {n}, new this week",
   "overview.place.same": "Place {n}, same for {k} weeks",
   "overview.place.gsc": "About place {n}, from your Search Console",
+  "overview.place.other": "{place}, for “{search}”",
   "overview.place.none": "Not in results yet",
 }) satisfies CopyPartition;

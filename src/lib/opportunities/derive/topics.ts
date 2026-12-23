@@ -2,16 +2,16 @@
 // Pure. `sourceOf` reads a search's own words, never `ai_gap`, which only a measured answer claims (`write.ts`, `market/competitor-wins.ts`).
 // `proposedTopics` are the searches beside the twelve measured; the one fit judgement writes down only those at fit 3.
 import { PRICE_FILLER, SHAPES, languagePack } from "@/lib/locale/language";
-import { LANGUAGES, measuredLocale, type Language } from "@/lib/locale/locales";
-import { ASKED_TOPICS, EFFORT_BY_TYPE } from "@/lib/config/constants";
+import { measuredLocale, type Language } from "@/lib/locale/locales";
+import { ASKED_TOPICS } from "@/lib/config/constants";
 import { comparisonsOf, ownSearched } from "@/lib/market/infer/demand";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { placeOf } from "@/lib/locale/place";
 import { placelessSeeds } from "@/lib/market/questions/offerings";
-import { brandOf, classifyIntent, ownBrandTokens, passesRelevanceGuard, stemKey } from "@/lib/market/questions/select";
+import { brandOf, classifyIntent, ownBrandTokens, passesRelevanceGuard } from "@/lib/market/questions/select";
 import { malformedSearch } from "@/lib/market/questions/well-formed";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
-import type { PromptAnswer, StoredReport } from "@/lib/scan/report";
+import type { StoredReport } from "@/lib/scan/report";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { queryKey } from "../cluster";
 import { FAMILY_OF, type Evidence, type ReadTrend, type TopicSource } from "../types";
@@ -202,65 +202,6 @@ export function brandsOf(a: {
   return { own: clean(own), rivals: clean(rivals) };
 }
 
-/** The names a comparison is read by (issue 1506): the business's own, the
- *  rivals in force, and every other product a pass read a brand volume for
- *  (a rival it dropped is still a product). Lower case, as `normalise`. */
-export interface ComparisonBrands {
-  own: readonly string[];
-  rivals: readonly string[];
-  others: readonly string[];
-  /** Each rival's name, as `rivals` holds it, to the domain a measured
-   *  answer names it by (issue 1520). Absent reads no answer as naming one. */
-  domains?: Readonly<Record<string, string>>;
-}
-
-export function comparisonBrands(a: { report: StoredReport | null; market: MarketConclusion | null }): ComparisonBrands {
-  const { own, rivals } =
-    a.report === null
-      ? {
-          own: [],
-          rivals: [...new Set((a.market?.rivals ?? []).flatMap((rival) => [rival.name, brandOf(rival.domain)]).map(normalise).filter((b) => b.length > 2))],
-        }
-      : brandsOf({ report: a.report, market: a.market });
-  for (const rival of a.market?.rivals ?? []) for (const name of rival.searchNames ?? []) rivals.push(normalise(name));
-  const known = new Set([...own, ...rivals]);
-  const others = Object.keys(a.market?.demand?.brands ?? {}).map(normalise).filter((b) => b.length > 2 && !known.has(b));
-  const domains: Record<string, string> = {};
-  const read = a.report === null || a.report.rivals.kind === "unmeasured" ? [] : a.report.rivals.value;
-  for (const rival of read) domains[normalise(brandOf(rival.domain))] = rival.domain;
-  for (const rival of a.market?.rivals ?? []) {
-    for (const name of [rival.name, brandOf(rival.domain), ...(rival.searchNames ?? [])]) domains[normalise(name)] = rival.domain;
-  }
-  return { own, rivals, others, domains };
-}
-
-/**
- * The products a "vs" search sets against each other (issue 1506), or
- * `null` where it is not a "vs" between products: no "vs" at all, or one
- * between two category terms ("aeo vs geo"), which names none.
- */
-export function brandVersus(query: string, brands: ComparisonBrands): { own: boolean; rivals: string[]; others: string[] } | null {
-  const text = normalise(query);
-  if (!SHAPES.versus.test(text)) return null;
-  const own = names(text, brands.own);
-  const rivals = brands.rivals.filter((rival) => names(text, [rival]));
-  const others = brands.others.filter((other) => !brands.own.includes(other) && names(text, [other]));
-  if (!own && rivals.length === 0 && others.length === 0) return null;
-  return { own, rivals, others };
-}
-
-/** The products whose alternatives a search asks for (issue 1520): "{rival}
- *  alternatives", in any supported language, naming a rival or another
- *  product a pass read a brand volume for. `null` for every other search,
- *  a "vs" included. */
-export function alternativesOf(query: string, brands: ComparisonBrands): { rivals: string[]; others: string[] } | null {
-  const text = normalise(query);
-  if (!SHAPES.alternatives.test(text) || SHAPES.versus.test(text)) return null;
-  const rivals = brands.rivals.filter((rival) => names(text, [rival]));
-  const others = brands.others.filter((other) => !brands.own.includes(other) && names(text, [other]));
-  return rivals.length === 0 && others.length === 0 ? null : { rivals, others };
-}
-
 /** Whether `text` names `brand`, as these rules compare names. */
 export function namesBrand(text: string, brand: string): boolean {
   return names(normalise(text), [normalise(brand)]);
@@ -355,86 +296,6 @@ export function namesAnyBrand(query: string, brands: readonly string[]): boolean
   return names(normalise(query), brands);
 }
 
-/** Whether `query` is something buyers were seen asking beside another
- *  search: one of its related searches, or a "People also ask" question
- *  that holds every word of it but its "vs" (issue 1506; the SEO master
- *  review of 2026-10-18). The query's own SERP does not count. */
-export function askedBesideTerms(query: string, asked: readonly AskedBeside[]): boolean {
-  const text = normalise(query);
-  const wanted = text.split(" ").filter((word) => word !== "" && !SHAPES.versus.test(word));
-  if (wanted.length === 0) return false;
-  return asked.some((serp) => {
-    if (normalise(serp.term) === text) return false;
-    if (serp.related.some((search) => normalise(search) === text)) return true;
-    return serp.peopleAlsoAsk.some((question) => {
-      const said = new Set(normalise(question).split(" "));
-      return wanted.every((word) => said.has(word));
-    });
-  });
-}
-
-/** One measured answer to a tracked prompt, as the demand rules read it. */
-export type MeasuredAnswer = Pick<PromptAnswer, "promptId" | "named" | "linked" | "rivals" | "alternatives">;
-
-/**
- * SPEC §6 (issue 1506, as issue 1520 amended it): a comparison,
- * alternatives or composed search that nothing observed anyone asking.
- * Each is observed where its volume is above zero, or where buyers were
- * seen asking it beside the market's searches (`asked`, 0¢). Beyond that:
- *
- *   - a "vs" between products, where the AI answer it was found in
- *     (`answeredRival`, a rival's domain) named one of its rivals, or a
- *     tracked prompt that names one of them was answered, in a measured
- *     answer, by one naming every side. A tracked prompt is ReachKit's own
- *     wording, and its comparison prompts set the rivals against each other
- *     by template, so a "vs" the business is no side of is not observed by
- *     one (issue 1552);
- *   - "{rival} alternatives", where a measured answer named the rival and
- *     cited an address that holds "alternative";
- *   - a search ReachKit composed (`composed`), by nothing more.
- *
- * A "vs" between two category terms, or any other search, is not one. Pure.
- */
-export function comparisonUnasked(a: {
-  query: string;
-  volume: number;
-  brands: ComparisonBrands;
-  prompts: readonly { id?: string; text: string }[];
-  /** The newest measured answers to the tracked prompts. Absent reads none. */
-  answers?: readonly MeasuredAnswer[];
-  answeredRival?: string | null;
-  asked?: readonly AskedBeside[];
-  composed?: boolean;
-}): boolean {
-  const versus = brandVersus(a.query, a.brands);
-  const alternatives = versus === null ? alternativesOf(a.query, a.brands) : null;
-  if ((versus === null && alternatives === null && a.composed !== true) || a.volume > 0) return false;
-  if (askedBesideTerms(a.query, a.asked ?? [])) return false;
-  const answers = a.answers ?? [];
-  const domainOf = (name: string): string | null => a.brands.domains?.[normalise(name)] ?? null;
-  if (versus !== null) {
-    const named = (text: string) => versus.rivals.some((rival) => namesBrand(text, rival));
-    if (a.answeredRival != null && named(brandOf(a.answeredRival))) return false;
-    if (!versus.own) return true;
-    // A product no answer can name, one that is not a rival, is a side no answer attests.
-    const sides = new Set(versus.rivals.map(domainOf));
-    if (versus.others.length > 0 || sides.has(null) || sides.size + (versus.own ? 1 : 0) < 2) return true;
-    const everySide = (answer: MeasuredAnswer) =>
-      (!versus.own || answer.named || answer.linked) && [...sides].every((domain) => answer.rivals.includes(domain!));
-    return !a.prompts.some(
-      (prompt) => named(prompt.text) && answers.some((answer) => answer.promptId === prompt.id && everySide(answer))
-    );
-  }
-  if (alternatives !== null) {
-    const domains = alternatives.rivals.map(domainOf);
-    if (alternatives.others.length > 0 || domains.includes(null)) return true;
-    return !answers.some(
-      (answer) => (answer.alternatives ?? []).length > 0 && domains.every((domain) => answer.rivals.includes(domain!))
-    );
-  }
-  return true;
-}
-
 /**
  * The searches a pass composes from the market's own words, in `language`
  * (issue 1520): the category and each synonym for its buyer and with its
@@ -465,19 +326,6 @@ export function composedSearches(
   }
   if (job !== null) out.push({ query: pack.jobSearch(job), source: "problem" });
   return out;
-}
-
-/** Whether `query` is one of the market's composed searches in any
- *  supported language, a plural read as its singular (`stemKey`). */
-export function composedSearch(
-  query: string,
-  market: Pick<MarketConclusion, "category" | "synonyms" | "buyer" | "job" | "notOurMarket"> | null
-): boolean {
-  if (market === null) return false;
-  return (Object.keys(LANGUAGES) as Language[]).some((language) => {
-    const key = stemKey(query, language);
-    return key !== "" && composedSearches(market, language).some((composed) => stemKey(composed.query, language) === key);
-  });
 }
 
 /**
@@ -640,7 +488,6 @@ export function candidateFor(
     fitBand: band,
     businessFit: null,
     source: topic.source,
-    effort: EFFORT_BY_TYPE[type],
   };
 }
 
