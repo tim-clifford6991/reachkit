@@ -81,7 +81,7 @@ const DB = [
   /^src\/lib\/publish\/attempt\/unpublish\.ts$/,
   /^src\/lib\/limits\//,
   /^src\/lib\/known-content\/store\.ts$/,
-  /^src\/lib\/scan\/weekly\/(index|access|store|market-changes|rerun)\.ts$/,
+  /^src\/lib\/scan\/weekly\/(index|access|store|market-changes)\.ts$/,
   /^src\/lib\/generate\/test-draft\.ts$/,
   /^src\/lib\/account\/billing\/(index|gate|store)\.ts$/,
   /^src\/app\/\(account\)\/app\/(_session\/account|settings\/(provider|store|model))\.ts$/,

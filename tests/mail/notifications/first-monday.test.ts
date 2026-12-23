@@ -16,7 +16,6 @@ const { readNotifyPrefs } = await import("../../../src/lib/mail/notifications");
 const { startWeeklyScan, weeklyRefresh } = await import("../../../src/jobs/weekly-refresh");
 const { mailOwed } = await import("../../../src/lib/mail/weekly/owed");
 const { marketWeekSection } = await import("../../../src/lib/scan/weekly/market-digest");
-const { supersedeWeek } = await import("../../../src/lib/scan/weekly/store");
 const { supabaseBillingStore } = await import("../../../src/lib/account/billing");
 const { payingStore } = await import("../../account/billing/memory-store");
 const { memoryStore, newMemoryState } = await import("../../opportunities/memory-store");
@@ -142,22 +141,9 @@ describe("the Monday mail's sweep", () => {
     Object.assign(db.rows("scans")[0]!, { status: "done", finished_at: tickAt(1).toISOString() });
     await sweep(1);
     expect(sent, "the retake is still planning the week").toBe(0);
-    await mailOwed({ siteId, scanId: "w1", asked: false });
+    await mailOwed({ siteId, scanId: "w1" });
     await sweep(2);
     expect([sent, Date.now() - Date.parse(String(db.rows("scans")[0]!.digest_sent_at)) < 60_000], "stamped when sent, not at the tick's own clock").toEqual([1, true]);
-  });
-
-  it("a re-run with mail off leaves an unmailed week to the tick, and never a second mail", async () => {
-    for (const [stamp, mails] of [["2026-12-18T09:00:00.000Z", 1], ["2026-12-20T19:00:00.000Z", 0]] as const) {
-      sent = 0;
-      db.seed("scans", [row({ digest_sent_at: stamp }), row({ id: "r1", week_start: null })]);
-      await supersedeWeek({ siteId, weekStart, zone, scanId: "r1", mail: false });
-      expect(db.rows("scans")[1]!.digest_sent_at).toBe(mails === 1 ? null : stamp);
-      await mailOwed({ siteId, scanId: "r1", asked: false });
-      await tick(1);
-      await tick(2);
-      expect(sent).toBe(mails);
-    }
   });
 
   it("each skip stores its reason, and the owner's digest names the site", async () => {
@@ -168,7 +154,7 @@ describe("the Monday mail's sweep", () => {
     ];
     for (const [reason, skip] of skips) {
       db.seed("users", [{ id: "u1", email: "dana@example.com", name: "Dana", notify: {} }]);
-      await mailOwed({ siteId, scanId: "w1", asked: false });
+      await mailOwed({ siteId, scanId: "w1" });
       skip();
       await tick(1).catch((error: unknown) => { throw new Error(`${reason}: ${String(error)}`); });
       expect([sent, stands()]).toEqual([0, [reason]]);
