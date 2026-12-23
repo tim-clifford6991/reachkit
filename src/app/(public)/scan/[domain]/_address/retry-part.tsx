@@ -67,8 +67,7 @@ export function RetryPartControl(p: {
   if (step.kind === "running") {
     return (
       <div className="text-base-content flex flex-col gap-2 text-sm" data-testid={`retry-${p.part}-running`}>
-        <p role="status">{p.words.running}</p>
-        <ScanProgress domain={p.domain} scanId={step.scanId} words={p.words.progress} />
+        <ScanProgress domain={p.domain} scanId={step.scanId} running={p.words.running} words={p.words.progress} />
       </div>
     );
   }

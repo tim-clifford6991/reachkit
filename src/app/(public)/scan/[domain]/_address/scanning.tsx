@@ -253,7 +253,7 @@ export function ScanningView(p: {
                   {w.openReport}
                 </a>
               ) : stages.stalled ? (
-                stages.claimed ? w.stalled : w.unstarted
+                stages.claimed ? w.progress.stalled : w.unstarted
               ) : null}
             </span>
           </p>
@@ -276,7 +276,7 @@ export function ScanningView(p: {
                   <span className="num text-base-content/70 text-xs">{fill(w.started, { time: started })}</span>
                 )}
               </div>
-              <ScanProgress domain={p.domain} scanId={p.scanId} stages={stages} words={w.progress} />
+              <ScanProgress domain={p.domain} stages={stages} words={w.progress} />
             </div>
           </section>
           {p.teaser}
