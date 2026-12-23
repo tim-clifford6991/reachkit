@@ -15,6 +15,7 @@ import { settingsOf } from "../settings/pair";
 import { machineDraftFor, transition } from "../machine";
 import { becomesPublishable } from "../publishable/predicate";
 import { publishableAndDue } from "../publishable/rule";
+import { HELD_STATES } from "../switch";
 import type { Actor, DestinationKind } from "../types";
 
 /** One page ready for its attempt, shaped as a due retry is. */
@@ -85,8 +86,11 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
   const moved = await transition(a.draftId, "in_review", by, { at: a.at });
   if (!moved.ok) return { kind: "not_entered", reason: "moved" };
 
-  return { kind: "entered", told: draft.outside !== undefined || (await tell(a.draftId, a.at)) };
+  return { kind: "entered", told: !isMailed(draft.outside) || (await tell(a.draftId, a.at)) };
 }
+
+/** Whether a page is told by the draft-ready mail: a day's page or the customer's own edit, never a version ReachKit made. */
+const isMailed = (outside: ReturnType<typeof outsideOf>): boolean => outside === undefined || outside === "edit";
 
 /** The draft-ready mail, once per pair; a failure keeps its reason and returns `false`, never a throw. */
 async function tell(draftId: string, at: Date): Promise<boolean> {
@@ -139,15 +143,20 @@ interface WaitingRow {
   state: string;
   veto_deadline: string | null;
   told?: { unsent?: string } | null;
+  scheduled_for: string | null;
+  transitions: unknown;
   correction?: unknown;
 }
+
+const WAITING_COLUMNS = "id, site_id, state, veto_deadline, told, scheduled_for, transitions, correction:meta->correction";
 
 /** Pages due now: in review with the window run out (approved here) or approved, each told and publishable and due. */
 export async function dueApprovals(now: Date): Promise<readonly DueApproval[]> {
   const waiting = await publishDb()
     .from<WaitingRow>("drafts")
-    .select("id, site_id, state, veto_deadline, told, correction:meta->correction")
-    .in("state", ["in_review", "approved"]);
+    .select(WAITING_COLUMNS)
+    .in("state", ["in_review", "approved"])
+    .order("scheduled_for", { ascending: true });
   if (waiting.error !== null) {
     throw new Error(`publish/window: could not read the pages in review: ${waiting.error.message}`);
   }
@@ -171,7 +180,7 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
 
   // Window still open: the one moment a missed mail is worth retrying; a version outside the day's pages is never mailed.
   if (row.state === "in_review" && (row.veto_deadline === null || new Date(row.veto_deadline) > now)) {
-    if (outsideOf(row) === undefined) await tell(row.id, now);
+    if (isMailed(outsideOf(row))) await tell(row.id, now);
     return null;
   }
 
@@ -183,7 +192,7 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
     const approved = await transition(row.id, "approved", CLOSED_BY, { at: now });
     if (!approved.ok) return null;
     // After the approval, which one run wins, so the owner is told once.
-    if (draft.told === null && draft.outside === undefined) {
+    if (draft.told === null && isMailed(draft.outside)) {
       const reason = row.told?.unsent ?? "not-tried";
       await keepUnsent(row.id, reason, now);
       await (await import("@/lib/mail/ops/incident")).reportIncident({ occasion: "mail-unsent", draftId: row.id, reason });
@@ -196,7 +205,7 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
 export async function dueApproval(draftId: string, now: Date): Promise<DueApproval | null> {
   const { data, error } = await publishDb()
     .from<WaitingRow>("drafts")
-    .select("id, site_id, state, veto_deadline, told, correction:meta->correction")
+    .select(WAITING_COLUMNS)
     .eq("id", draftId)
     .in("state", ["in_review", "approved"])
     .limit(1);
@@ -204,7 +213,20 @@ export async function dueApproval(draftId: string, now: Date): Promise<DueApprov
     throw new Error(`publish/window: could not read the page in review: ${error.message}`);
   }
   const row = data?.[0];
-  return row === undefined ? null : approveIfDue(row, now);
+  if (row === undefined || (row.scheduled_for !== null && (await olderWaits(row.site_id, row.scheduled_for)))) return null;
+  return approveIfDue(row, now);
+}
+
+/** Whether an earlier-dated page of the site still waits: the hourly tick then sends both, oldest first. */
+async function olderWaits(siteId: string, date: string): Promise<boolean> {
+  const { data, error } = await publishDb()
+    .from<{ id: string }>("drafts")
+    .select("id")
+    .eq("site_id", siteId)
+    .in("state", [...HELD_STATES])
+    .lt("scheduled_for", date)
+    .limit(1);
+  return error !== null || (data ?? []).length > 0;
 }
 
 /** The moment a page's attempt falls due, and where it goes. */
