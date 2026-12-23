@@ -1,4 +1,5 @@
 // Which address is a page of the site, and when two addresses are the same one.
+import { hostOf } from "@/lib/host";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 
 /** Addresses that are not pages. A crawl that fetched these would spend
@@ -8,12 +9,7 @@ const ASSET_EXTENSION_RE =
 
 /** Whether `url` stands on a host the crawl records and never reads. */
 export function skipped(url: string, hosts: ReadonlySet<string> | undefined): boolean {
-  if (hosts === undefined || hosts.size === 0) return false;
-  try {
-    return hosts.has(new URL(url).hostname.toLowerCase().replace(/^www\./, ""));
-  } catch {
-    return false;
-  }
+  return hosts?.has(hostOf(url)) === true;
 }
 
 /** An address this crawl may read: absolute, http(s), on the customer's

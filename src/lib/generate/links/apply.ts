@@ -6,6 +6,7 @@
 //   3. Below `CROSS_LINKS.SITE_MIN` site links, the best of the rest and any unreached cluster page are listed by name.
 // Links elsewhere are the hard rules' business. The result is the stored body, so every surface reads one string.
 import { CROSS_LINKS } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { saysWhen, whenSaid, type ProseRuleInputs } from "../rules/prose";
 import { splitSentences } from "../rules/text";
 import { onSite, urlKey, type LinkTarget } from "./select";
@@ -63,8 +64,8 @@ export function applyLinks(
       const problem = linkTextProblem(label);
       if (!onSite(absolute, a.domain)) {
         // A figure alone in a table cell stands; a source with no words is named by where it is.
-        const host = problem === null || problem === "number" ? null : hostOf(absolute);
-        const kept = host === null ? token : `[${host}](${href})`, old = a.dated?.dated.find((claim) => urlKey(claim.url) === urlKey(absolute));
+        const host = problem === null || problem === "number" ? "" : hostOf(absolute);
+        const kept = host === "" ? token : `[${host}](${href})`, old = a.dated?.dated.find((claim) => urlKey(claim.url) === urlKey(absolute));
         if (old === undefined || saysWhen(splitSentences(whole).find((each) => each.includes(token)) ?? whole, old.ageAt, a.dated!.language)) return kept;
         return whole[at + token.length] === ")" ? `${kept}, ${whenSaid(old.ageAt, a.dated!.language)}` : `${kept} (${whenSaid(old.ageAt, a.dated!.language)})`;
       }
@@ -233,14 +234,6 @@ function namesTarget(label: string, target: LinkTarget): boolean {
   const said = target.source === "site" ? (target.said ?? []) : [];
   const named = linkWords([target.label, ...said, path].join(" "));
   return linkWords(label).some((word) => named.some((name) => sameWord(word, name)));
-}
-
-function hostOf(url: string): string | null {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return null;
-  }
 }
 
 /** A label the inline grammar reads back as one link: no brackets, no line break. */

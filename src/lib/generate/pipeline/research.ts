@@ -68,6 +68,7 @@ import { z } from "zod";
 import { CACHE_WINDOWS_D, HEADING_GAPS, RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { safeFetch } from "@/lib/egress";
+import { hostOf } from "@/lib/host";
 import { llm } from "@/lib/llm";
 import { visibleText } from "@/lib/measure/parse";
 import type { StoredReport } from "@/lib/scan/report";
@@ -81,7 +82,7 @@ import { googleWrapper, isPlatformDomain, nameLetters, registrableDomain } from 
 import type { Locale } from "@/lib/locale/locales";
 import type { NewsRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
-import { byTier, cappedSites, compares, hostOf, mixOf, namedIn, pressWire, rivalsInScope, sameSite, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
+import { byTier, cappedSites, compares, mixOf, namedIn, pressWire, rivalsInScope, sameSite, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
 import { readClaims, type SourceLabel } from "./claims-read";
 import { pickSources } from "./source-pick";
 import { sourcedBlocks, toOriginals, type SourcedBlock } from "./original";
@@ -578,13 +579,10 @@ export async function researchMarket(
 ): Promise<MarketResearch> {
   const target = a.searches[0];
   if (target === undefined || c.capHit()) return NO_RESEARCH;
-  const own = a.domain.replace(/^www\./, "").toLowerCase();
+  const own = hostOf(a.domain);
   const inForce = [...new Set(a.rivals.map((rival) => rival.trim().toLowerCase()).filter((rival) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(rival)))]
     .filter((rival) => !sameSite(rival, own));
-  const notOurs = (url: string): boolean => {
-    const host = hostOf(url);
-    return host.length > 0 && !sameSite(host, own);
-  };
+  const notOurs = (url: string): boolean => hostOf(url) !== "" && !sameSite(hostOf(url), own);
   const readRival = async (domain: string) => {
     // D56: the rival's own links and sitemap say where its pages are.
     const [home, sitemap] = await Promise.all([fetchBody(`https://${domain}/`), sitemapOf(domain)]);

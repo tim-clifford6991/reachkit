@@ -19,6 +19,7 @@
 // leave a customer's site unmeasured, so every rule needs the protection's
 // own words or headers, and a status alone decides nothing.
 import { parse } from "node-html-parser";
+import { hostOf } from "@/lib/host";
 import { MARKUP_OPTIONS, visibleText } from "./parse";
 
 /** The `because` of an on-page read that met a protection's page: the
@@ -242,6 +243,6 @@ const NOT_A_COMPANY: ReadonlySet<string> = new Set([
 export function isProtectionName(name: string, domain: string): boolean {
   const key = name.replace(/\s+/g, " ").trim().toLowerCase();
   if (!NOT_A_COMPANY.has(key)) return false;
-  const brand = (domain.replace(/^www\./, "").split(".")[0] ?? "").toLowerCase();
+  const brand = hostOf(domain).split(".")[0] ?? "";
   return brand === "" || !key.replace(/\s/g, "").startsWith(brand);
 }
