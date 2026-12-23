@@ -76,16 +76,12 @@ describe("a failed pass changes nothing a reader can see", () => {
     expect(result.status).toBe("failed");
   });
 
-  it("a ceiling still becomes the current report — the customer gets back what was measured", async () => {
-    for (const stoppedReason of ["time_ceiling", "spend_ceiling"] as const) {
-      const result = await storeCurrentReport({
-        report: assembleReport(unreachedSections({ stoppedReason })),
-        drivers: DRIVERS,
-        degraded: false,
-        costCents: 4,
-      });
-      expect(argsOfLastCall().p_make_current).toBe(true);
-      expect(result.status).toBe("degraded");
+  it("a ceiling that read nothing, or a pass refused for funds, leaves the last report; one that read the site becomes current", async () => {
+    for (const [sections, failed, current] of [[unreachedSections, false, false], [fullSections, true, false], [fullSections, false, true]] as const) {
+      const report = assembleReport(sections({ stoppedReason: "spend_ceiling" }));
+      const result = await storeCurrentReport({ report, drivers: DRIVERS, degraded: false, ...(failed ? { failed } : {}), costCents: 4 });
+      expect(argsOfLastCall().p_make_current).toBe(current);
+      expect(result.status).toBe(current ? "degraded" : "failed");
     }
   });
 });
