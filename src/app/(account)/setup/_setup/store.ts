@@ -458,13 +458,13 @@ async function markSetupOverride(
       const chosen = free?.chosen === true ? (free.candidates ?? []) : [];
       const changedFrom = (concluded: readonly string[]): boolean =>
         setupRivalsOverridden({ marked: before.stored.rivalsOverridden, shown: before.competitors, concluded, answer: answer.competitors ?? [] });
-      const asAccepted = accepted !== undefined && !before.stored.rivalsOverridden && !changedFrom(accepted.rivals);
+      const asAccepted = accepted?.rivals !== undefined && !before.stored.rivalsOverridden && !changedFrom(accepted.rivals);
       const rivalsOverridden = !asAccepted && changedFrom(current === null ? chosen : current.rivals.map((rival) => rival.domain));
       if (asAccepted && current !== null) competitors = before.competitors;
       stored = {
         ...stored,
         rivalsOverridden,
-        ...(current === null && !rivalsOverridden ? { accepted: { rivals: [...answer.competitors], ...(categoryOverridden ? {} : { category: answer.category }) } } : {}),
+        ...(current === null ? { accepted: { ...(categoryOverridden ? {} : { category: answer.category }), ...(rivalsOverridden ? {} : { rivals: [...answer.competitors] }) } } : {}),
       };
     }
     const category = current !== null && !categoryOverridden ? current.category : undefined;

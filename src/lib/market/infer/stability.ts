@@ -26,8 +26,8 @@ export interface MarketChange {
 /** `sites.market` with the change the latest pass made. */
 export interface StoredMarketWithChange extends StoredMarket {
   lastChange?: MarketChange | null;
-  /** ReachKit's rivals, and its market, as the founder left them at setup before any was concluded. */
-  accepted?: { category?: string; rivals: readonly string[] };
+  /** ReachKit's market and rivals, each where the founder left it as shown at setup before any was concluded. */
+  accepted?: { category?: string; rivals?: readonly string[] };
   /** A market the re-score withdrew as read off no words of the site's,
    *  kept as it was; no pass reads it. */
   withdrawn?: Readonly<Record<string, unknown>>;

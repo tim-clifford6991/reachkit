@@ -177,7 +177,7 @@ export function parseStoredMarket(value: unknown): StoredMarketWithChange {
     ...(areaOf(value.area) === null ? {} : { area: areaOf(value.area)! }),
     ...(str(value.rivalsCheckedAt) === null ? {} : { rivalsCheckedAt: str(value.rivalsCheckedAt)! }),
     lastChange: changeOf(value.lastChange),
-    ...(isRecord(value.accepted) ? { accepted: { rivals: strings(value.accepted.rivals), ...(str(value.accepted.category) === null ? {} : { category: str(value.accepted.category)! }) } } : {}),
+    ...(isRecord(value.accepted) ? { accepted: { ...(Array.isArray(value.accepted.rivals) ? { rivals: strings(value.accepted.rivals) } : {}), ...(str(value.accepted.category) === null ? {} : { category: str(value.accepted.category)! }) } } : {}),
     ...(isRecord(value.withdrawn) ? { withdrawn: value.withdrawn } : {}),
   };
 }
