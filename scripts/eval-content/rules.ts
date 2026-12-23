@@ -95,8 +95,7 @@ interface Baseline {
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const STORED_DIR = path.join(HERE, "stored-drafts");
 
-/** The ten kept pages of #1153, with the search each was written for
- *  (`scripts/eval-content/ab-reachkit/blind/key.md`). */
+/** The ten kept pages of #1153, with the search each was written for. */
 const EVALUATION_PAGES: { file: string; query: string; type: OpportunityType }[] = [
   { file: "A1.md", query: "best ai seo software", type: "listed_page" },
   { file: "A2.md", query: "best seo software review", type: "listed_page" },

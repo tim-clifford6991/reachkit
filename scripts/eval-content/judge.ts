@@ -1,4 +1,4 @@
-// scripts/eval-content/judge.ts — the model half of the grader: two pages,
+// scripts/eval-content/judge.ts — the prose tool's judge: two pages,
 // read blind, in pairs (#1158).
 //
 // Round 1 scored each page alone, 0–3, on the small tier, and everything
@@ -13,8 +13,7 @@
 // date), what the business's own site and founder say (so "accurate about
 // the business" is checked against something), and what the target's top
 // results claim (so "adds" is too). It is not told which arm wrote a page.
-// Whether a figure is invented is not asked of it: `grade.ts` traces every
-// number in code.
+// Whether a figure is invented is not asked of it.
 import Anthropic from "@anthropic-ai/sdk";
 import { costCentsFor, tierBinding } from "@/lib/llm/tiers";
 

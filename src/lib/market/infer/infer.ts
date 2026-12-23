@@ -305,15 +305,3 @@ export async function inferRivals(
   if (answer.kind === "unmeasured") return unmeasured(answer.reason, answer.at, answer.because);
   return measured(concludeRivals(answer.value, evidence, max, place), answer.at);
 }
-
-/** Both calls in turn — the market at the `haiku` tier, its rivals at
- *  `sonnet` (D56) — under the caller's cap — what
- *  setup and the offline proof ask for. Rivals that did not come back
- *  leave the market standing with none, which a caller reads as "keep the
- *  rivals you have". */
-export async function inferMarket(c: CostContext, e: MarketEvidence, locale?: Locale): Promise<Measured<MarketConclusion>> {
-  const market = await inferMarketFields(c, e, locale);
-  if (market.kind === "unmeasured") return unmeasured(market.reason, market.at, market.because);
-  const rivals = await inferRivals(c, e, market.value, BATTERY.COMPETITORS_MAX, locale);
-  return measured({ ...market.value, rivals: rivals.kind === "unmeasured" ? [] : rivals.value }, market.at);
-}

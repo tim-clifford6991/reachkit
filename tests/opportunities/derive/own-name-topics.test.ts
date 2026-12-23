@@ -11,8 +11,6 @@ import {
   askedOnMarket,
   askedTopics,
   brandsOf,
-  comparisonBrands,
-  comparisonUnasked,
   namesAnyBrand,
   noLongerRelevant,
   proposedTopics,
@@ -69,20 +67,13 @@ describe("a search that names the business is never a topic, on the asked path",
   });
 });
 
-describe("the business against a named rival stays a Write only where it is observed", () => {
+describe("the business against a named rival is a Write where buyers were seen asking it", () => {
   const { report, market } = SITES["reachkit.app"];
   const asked = ["reachkit vs profound", "reachkit alternatives", "reachkit pricing"].map((query) => ({ query, term: "ai visibility software", serpAt: AT }));
 
   it("seen asked, the comparison is proposed, and the business's own alternatives and price are not", () => {
     const proposed = proposedTopics({ report, market, taken: [], ownRanked: 0, max: 80, asked, written: ["reachkit pricing"] });
     expect(proposed.map((topic) => topic.query).filter((query) => query.startsWith("reachkit"))).toEqual(["reachkit vs profound"]);
-  });
-
-  it("with no volume and seen asked nowhere, it is unobserved", () => {
-    const brands = comparisonBrands({ report, market });
-    expect(comparisonUnasked({ query: "reachkit vs profound", volume: 0, brands, prompts: [] })).toBe(true);
-    const seen = [{ term: "ai visibility software", peopleAlsoAsk: [], related: ["reachkit vs profound"], at: AT }];
-    expect(comparisonUnasked({ query: "reachkit vs profound", volume: 0, brands, prompts: [], asked: seen })).toBe(false);
   });
 });
 

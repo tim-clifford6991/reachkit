@@ -1,4 +1,4 @@
-// scripts/page/ledger.ts — the run's money (`npm run page`, and the grader's rounds).
+// scripts/page/ledger.ts — the run's money (`npm run page`, and `eval:content -- --prose --write`).
 //
 // `withCostContext()` is the product's own ledger and it writes three
 // database rows per call (`fetches`, the scan roll-up, the day's totals).
