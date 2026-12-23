@@ -292,8 +292,6 @@ const PASS_DEFAULTS: Readonly<Record<string, () => Row>> = {
     transitions: [],
     publishable_since: null,
     hard_rules_passed: false,
-    approved_at: null,
-    approved_by: null,
     told: null,
     veto_token_hash: null,
     veto_token_expires_at: null,
@@ -355,7 +353,6 @@ export async function installPassRpcs(db: FakeDb, destinationId: string): Promis
   db.rpcs.set("apply_setup_choice", (args: Row) => {
     const site = db.rows("sites").find((row) => row.id === args.p_site_id);
     if (site === undefined) throw new Error("apply_setup_choice: no site");
-    site.mode = args.p_mode;
     db.rows("destinations").push({
       id: destinationId,
       site_id: args.p_site_id,

@@ -228,7 +228,7 @@ export const readPassProgress = cache(async function readPassProgress(): Promise
  *
  * **This is the live store, since #133.** `liveSetupStore()` (issue #36)
  * writes the rows: the three answers, `applySetupChoice()`'s
- * mode-and-destination transaction, the `setup_completed_at` stamp and the
+ * destination transaction, the `setup_completed_at` stamp and the
  * `scan/run` event at tier `deep`. It reads and writes **one account's**
  * rows, which is why it waited on issue #35 — and `currentSession()` has
  * landed, so `POST /api/setup` now hands it the session's own user id

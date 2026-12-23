@@ -1,5 +1,5 @@
-// BUILD §4.3 — applySetupChoice(): the mode and the chosen destination commit together in `apply_setup_choice`, since
-// either alone is a state no screen describes and no later step repairs.
+// BUILD §4.3 — applySetupChoice(): the chosen destination commits through `apply_setup_choice`, which reuses the site's live row on
+// a second press.
 // Zero network calls, a budget: a DNS lookup would put a third party's timeout between the founder's press and the pass.
 // The destination is created deferred (`health = 'expired'`), an ordinary broken destination, so setup
 // completes with no DNS record and the first page is held as a draft by §9's guard.
@@ -7,13 +7,9 @@
 // `connected` is `false` by type.
 import { dbAdmin } from "@/lib/db";
 import { HostnameTakenError } from "@/lib/publish/destinations/hosted/label";
-import type { PublishingMode } from "./cards";
 
 /** The unique index a second claim on a host violates; Postgres names it in the message. */
 const HOSTNAME_INDEX = "destinations_one_live_hostname";
-
-/** SPEC §7: Autopilot is the only mode, so setup takes none from the founder. */
-const SETUP_MODE: PublishingMode = "autopilot";
 
 export interface SetupChoice {
   siteId: string;
@@ -35,13 +31,12 @@ interface MinimalRpcClient {
   ): PromiseLike<{ data: unknown; error: { message: string } | null }>;
 }
 
-/** Records the mode and creates the deferred destination in one transaction. Throws: "half worked" helps no caller. */
+/** Creates the deferred destination in one transaction. Throws: "half worked" helps no caller. */
 export async function applySetupChoice(a: SetupChoice): Promise<SetupChoiceApplied> {
   const { data, error } = await (dbAdmin() as unknown as MinimalRpcClient).rpc(
     "apply_setup_choice",
     {
       p_site_id: a.siteId,
-      p_mode: SETUP_MODE,
       p_kind: "hosted",
       p_hostname: a.hostname,
     }

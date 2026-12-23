@@ -59,7 +59,7 @@ function seed(over: Row = {}): void {
   // `user_id` is here for #144: a link redeemed with no session takes its
   // actor from the draft's site's owner, so the seed has to have one.
   db.seed("sites", [
-    { id: "s1", user_id: "u1", mode: "autopilot", veto_hours: 24, publishing_enabled: true },
+    { id: "s1", user_id: "u1", veto_hours: 24, publishing_enabled: true },
   ]);
   db.seed("drafts", [
     {
@@ -283,7 +283,7 @@ describe("no token, hashed or otherwise, reaches a log line", () => {
 describe("the stop page's read: why it was chosen, when the mail left, and the week after a stop", () => {
   const REASON = { points: 5, parts: [{ part: "ai_gap", n: 2 }], rule: null };
   /** The columns the read selects that the module's other cases leave unset. */
-  const PAGE = { title: null, body_md: null, told: null, scheduled_for: null, opportunity_id: null, approved_at: null };
+  const PAGE = { title: null, body_md: null, told: null, scheduled_for: null, opportunity_id: null };
 
   it("an open link carries the stored reason and the told record's send time", async () => {
     seed({ ...PAGE, opportunity_id: "o1", told: { pair: {}, kind: "interval", publishesAt: null, sentAt: "2026-09-02T07:00:00.000Z", mailed: true } });
@@ -307,7 +307,7 @@ describe("the stop page's read: why it was chosen, when the mail left, and the w
   });
 
   it("a hosted address still waiting for its record names no go-live moment; once live it names one", async () => {
-    seed({ ...PAGE, approved_at: null, approved_by: null, hard_rules_passed: true, publishable_since: null });
+    seed({ ...PAGE, hard_rules_passed: true, publishable_since: null });
     Object.assign(db.rows("sites")[0]!, { timezone: "Europe/Berlin", publish_time: "09:00" });
     db.seed("destinations", [
       { id: "dest-1", site_id: "s1", kind: "hosted", hostname: "pages.example.com", hostname_state: "pending_dns", deleted_at: null },
@@ -335,7 +335,7 @@ describe("the stop page's read: why it was chosen, when the mail left, and the w
     ];
     try {
       for (const { name, hold } of [{ name: "none", hold: () => {} }, ...holds]) {
-        seed({ ...PAGE, approved_at: null, approved_by: null, hard_rules_passed: true, publishable_since: null });
+        seed({ ...PAGE, hard_rules_passed: true, publishable_since: null });
         Object.assign(db.rows("sites")[0]!, { timezone: "Europe/Berlin", publish_time: "09:00" });
         db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", hostname_state: "live", health: "ok", deleted_at: null }]);
         const token = (await issueVetoLink("d1", AT)).token;

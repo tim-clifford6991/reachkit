@@ -29,7 +29,7 @@ import { textRowOf } from "@/lib/measure/text-store";
 const ZONE = "America/New_York";
 
 function site(over: Row = {}): Row {
-  return { id: "s1", timezone: ZONE, mode: "autopilot", veto_hours: 24, publishing_enabled: true, ...over };
+  return { id: "s1", timezone: ZONE, veto_hours: 24, publishing_enabled: true, ...over };
 }
 
 function publishedAt(iso: string, siteId = "s1"): Row {
@@ -114,7 +114,6 @@ describe("no settings value raises either ceiling", () => {
   it("every publishing column on the site is written, and the refusal is unchanged", async () => {
     db.seed("sites", [
       site({
-        mode: "autopilot",
         veto_hours: 0,
         publishing_enabled: true,
         publishes_per_day: 99,
@@ -232,7 +231,7 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
   // This fixture fails today's battery in the fake world, so its version is brought to where a passing one stands.
   const entered = async () => {
     await pass("2026-12-07T05:00:00.000Z");
-    const version = Object.assign(versions()[0]!, { state: "generating", hard_rules_passed: true, rule_failures: null, transitions: [], approved_at: null });
+    const version = Object.assign(versions()[0]!, { state: "generating", hard_rules_passed: true, rule_failures: null, transitions: [] });
     expect(await enterReview({ draftId: String(version.id), at: new Date("2026-12-07T05:00:00.000Z") })).toEqual({ kind: "entered", told: true });
     const set = db.rows("fact_changes")[0]!;
     set.pages = (set.pages as Row[]).map((one) => ({ ...one, outcome: "corrected" }));
@@ -263,7 +262,7 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect(version.told ?? null).toBeNull();
     expect((await dueApprovals(new Date(goes))).map((due) => due.draftId)).toEqual([version.id]);
     // Read back inside its window for the Monday line and the stop.
-    Object.assign(version, { state: "in_review", approved_at: null, approved_by: null });
+    Object.assign(version, { state: "in_review" });
     const [notice] = await weekNotices("s1", "scan-2");
     expect([notice?.n, notice?.done]).toEqual([1, false]);
     const token = decodeURIComponent(notice!.stopPath!.slice("/veto/".length)), topic = { ...db.rows("opportunities")[0] };

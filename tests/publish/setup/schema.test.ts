@@ -188,6 +188,7 @@ describe("a finish that failed after the destination was made is completed by pr
       "20260906140000_destinations_core.sql",
       "20260912120000_destinations_hostname.sql",
       "20261221120000_sites_setup_finish_retry.sql",
+      "20261222180000_publications_mode_unwritten.sql",
     ]) {
       psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
     }
@@ -196,7 +197,7 @@ describe("a finish that failed after the destination was made is completed by pr
   it("the second press reuses the one live row, and a changed label moves that row to the new host", () => {
     const site = makeSite();
     const call = (label: string): string =>
-      psqlRows(`select apply_setup_choice('${site}'::uuid, 'autopilot', 'hosted', '${label}.example.com');`)[0]?.[0] ?? "";
+      psqlRows(`select apply_setup_choice(p_site_id => '${site}'::uuid, p_kind => 'hosted', p_hostname => '${label}.example.com');`)[0]?.[0] ?? "";
     const first = call("content");
     // The rest of the first finish failed: no stamp, and the second press must not raise.
     expect(call("content")).toBe(first);

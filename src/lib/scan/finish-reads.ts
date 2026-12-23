@@ -14,7 +14,9 @@ import { cardsOf, reachOfReport } from "./cards";
 import { localeOfReport, readStoredReport, type StoredReport } from "./report";
 import { invalidateReport } from "./report-cache";
 import { same, type ReportChange } from "./rescore";
-import { rescoreRow, type ScanWrite, type StoredRead, type StoredScanRow } from "./rescore-run";
+import type { StoredRead } from "./home-reads";
+import type { ScanWrite, StoredScanRow } from "./rescore-port";
+import { rescoreRow } from "./rescore-row";
 import { answersSectionOf, sectionMissingOf, withLateSerp } from "./sections";
 
 /** One search the pass chose and did not read: its place among the twelve, or among the page questions. */
@@ -265,7 +267,7 @@ export async function finishReads(
 // ── The database and the vendor ─────────────────────────────────────────
 
 /** `report_md5` and `is_current` are not in the generated `Database` type —
- *  the same narrow cast `rescore-run.ts` makes. */
+ *  the same narrow cast `rescore-db.ts` makes. */
 interface MinimalQuery<T> extends PromiseLike<{ data: T[] | null; error: { message: string } | null }> {
   select(columns: string): MinimalQuery<T>;
   eq(column: string, value: unknown): MinimalQuery<T>;
@@ -341,14 +343,14 @@ export function databaseFinish(): FinishStore {
       return readSiteMarket(siteId).then((site) => site?.stored.current?.rivals ?? null, () => null);
     },
     async writeScan(w) {
-      const { databaseRescore } = await import("./rescore-run");
+      const { databaseRescore } = await import("./rescore-db");
       return databaseRescore().writeScan(w);
     },
   };
 }
 
 async function databaseRescoreReads(domain: string): Promise<readonly StoredRead[]> {
-  const { databaseRescore } = await import("./rescore-run");
+  const { databaseRescore } = await import("./rescore-db");
   return databaseRescore().homeReads(domain);
 }
 

@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { freePageOf } from "../../../src/lib/opportunities/free-page";
 import { measured } from "../../../src/lib/measure/measured";
 import { marketSetOf } from "../../../src/lib/market/questions/market-set";
-import { rescoreStored, type RescoreStore, type ScanWrite, type StoredScanRow } from "../../../src/lib/scan/rescore-run";
+import { rescoreStored } from "../../../src/lib/scan/rescore-run";
+import type { RescoreStore, ScanWrite, StoredScanRow } from "../../../src/lib/scan/rescore-port";
 import { AT, PROFILE } from "./fixtures";
 import { SCAN_ID, question, reportOf, search, serp } from "../../opportunities/fixtures";
 

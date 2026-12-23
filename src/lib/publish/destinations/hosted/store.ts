@@ -32,13 +32,12 @@ export interface HostedSite {
   host: string;
 }
 
-/** §9: "Every published page records: opportunity id, target query, measurement date, approved-vs-autopilot, live URL",
+/** §9: "Every published page records: opportunity id, target query, measurement date, live URL",
  *  checkable as a type. `measuredOn` is null where the scan row was purged, never a fabricated date. */
 export interface PublishedPageRecord {
   opportunityId: string;
   targetQuery: string;
   measuredOn: Date | null;
-  mode: "approved" | "autopilot";
   liveUrl: string;
 }
 
@@ -116,7 +115,6 @@ interface PublicationRow {
   live_url: string | null;
   published_at: string | null;
   unpublished_at: string | null;
-  mode: "approved" | "autopilot";
   sites: { domain: string | null; category: string | null; timezone: string | null; language?: string | null } | null;
   drafts: {
     title: string | null;
@@ -140,7 +138,7 @@ interface PublicationRow {
 /** The list's one select, through the two relationships §9's record needs: only the meta fields a list draws, never a
  *  body, the grounded fact or the whole meta, since every list read would carry each page's text. */
 const LIST_COLUMNS = (body: boolean): string =>
-  "id, site_id, live_url, published_at, unpublished_at, mode, " +
+  "id, site_id, live_url, published_at, unpublished_at, " +
   // The publisher's three off `sites`: name, eyebrow, and the byline date's zone; and the language its titles are cased in.
   "sites!inner(domain, category, timezone, language), " +
   "drafts!inner(title, attribution, opportunity_id, " +
@@ -218,7 +216,6 @@ function toListing(row: PublicationRow, host: string): HostedListing | null {
       opportunityId: opportunity.id,
       targetQuery: opportunity.target_query,
       measuredOn: measured === null ? null : new Date(measured),
-      mode: row.mode,
       liveUrl,
     },
   };

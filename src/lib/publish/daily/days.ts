@@ -95,7 +95,7 @@ function warn(outcome: string): void {
 }
 
 function settingsOf(site: DailySite) {
-  return { mode: "autopilot" as const, vetoHours: site.vetoHours, publishTime: site.publishTime, timezone: site.timeZone };
+  return { vetoHours: site.vetoHours, publishTime: site.publishTime, timezone: site.timeZone };
 }
 
 /** Keeps how one site's due hour ended. Throws when the write fails. */
