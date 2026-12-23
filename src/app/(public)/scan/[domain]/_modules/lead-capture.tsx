@@ -59,7 +59,7 @@ export function LeadCapture(p: { scanId: string; heading: string; consent: strin
         <span className="text-sm">{w.label}</span>
         <input
           id="lead-email"
-          className="input w-full scroll-mt-24"
+          className="input w-full"
           type="email"
           name="email"
           required

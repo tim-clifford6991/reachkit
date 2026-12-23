@@ -35,8 +35,8 @@ it("issue 1377 — /scans at 390×844 shows a card on load and while scrolling, 
     return [first, await page.evaluate(measure)];
   });
   expect(load.cardsShown, "no whole card on screen on load").toBeGreaterThanOrEqual(1);
-  // Stuck under the 64px header, two rows tall however many categories.
-  expect(scrolled.toolbar.top, "the toolbar is not stuck").toBeLessThan(80);
+  // Stuck under the banner and navbar, two rows tall however many categories.
+  expect(scrolled.toolbar.top, "the toolbar is not stuck").toBeLessThan(140);
   expect(scrolled.toolbar.height, "the toolbar grew past two rows").toBeLessThanOrEqual(120);
   expect(scrolled.cardsShown, "no whole card on screen while scrolling").toBeGreaterThanOrEqual(1);
   // *All* and one chip per kind of business.

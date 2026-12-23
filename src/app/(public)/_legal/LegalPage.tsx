@@ -120,7 +120,7 @@ export function OnThisPage(p: { headings: readonly Pick<LegalHeading, "id" | "nu
   );
 
   return (
-    <nav className="w-full shrink-0 lg:sticky lg:top-6 lg:w-56" aria-label={copy("chrome.on-this-page")} data-testid="legal-toc">
+    <nav className="w-full shrink-0 lg:sticky lg:top-(--head-clear) lg:w-56" aria-label={copy("chrome.on-this-page")} data-testid="legal-toc">
       <p className="text-base-content/70 px-4 pb-1 text-xs font-semibold tracking-wide uppercase">{copy("chrome.on-this-page")}</p>
       {list}
     </nav>

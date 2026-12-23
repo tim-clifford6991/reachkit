@@ -25,6 +25,7 @@ import { useId, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, CircleAlert } from "lucide-react";
 import { fill, fillWait } from "@/lib/presentation/copy/fill";
+import { SCAN_LOOK } from "./sections";
 import type { ScanFormWords } from "./scan-form-words";
 import type { DomainProblem } from "@/lib/scan/domain";
 import type { StartScanResponse } from "@/app/api/scan/route";
@@ -46,7 +47,7 @@ type ScanFormProps = {
    *  renders it — `scanFormWords()` in `./scan-form-words.ts`, which also
    *  carries the one word a caller may replace (S8's "Scan it"). */
   words: ScanFormWords;
-  /** The landing's hero: a 56px field and button. */
+  /** The landing's hero: a 56px field and button, the button outlined. */
   hero?: boolean;
   /** A head card's field: soft, so the close's button stays the screen's one solid one. */
   soft?: boolean;
@@ -129,7 +130,7 @@ export function ScanForm(props: ScanFormProps): React.JSX.Element {
           aria-invalid={problem !== undefined}
           aria-describedby={problem ? problemId : undefined}
         />
-        <button type="submit" className={`btn btn-primary ${stacked ? "h-auto min-h-12 rounded-3xl py-2 wrap-anywhere whitespace-normal" : `join-item rounded-e-full ${hero ? "btn-lg" : "h-12"}`} ${props.soft === true ? "btn-soft" : ""}`} disabled={submitting} aria-busy={submitting || undefined}>
+        <button type="submit" className={`${hero ? SCAN_LOOK : "btn btn-primary"} ${stacked ? "h-auto min-h-12 rounded-3xl py-2 wrap-anywhere whitespace-normal" : `join-item rounded-e-full ${hero ? "btn-lg" : "h-12"}`} ${props.soft === true ? "btn-soft" : ""}`} disabled={submitting} aria-busy={submitting || undefined}>
           {props.words.submit}
           <ArrowRight aria-hidden size={20} strokeWidth={1.75} className="shrink-0" />
         </button>

@@ -3,9 +3,9 @@
 //
 // Board `PubLanding` (owner 2026-10-20):
 //
-//   · **The header** — sticky, a 78% surface ground under a 12px blur. The
+//   · **The header** — sticky in one block with the offer banner above it, a 78% surface ground under a 12px blur. The
 //     mark and *How it works · Pricing · About · Scan library* on the left; on the
-//     right the one theme button, *Sign in* as a ghost, *Scan My Site* soft and *Start Now* solid.
+//     right the one theme button, *Sign in* as a ghost, *Scan My Site* outlined and *Start Now* solid.
 //     The link to the page the reader is on is in the primary ink, with
 //     `aria-current` (`NavLink`). The `/app` shell keeps its three-way dropdown.
 //   · **Below `lg`** the links move into a daisyUI `drawer` from the right;
@@ -40,6 +40,8 @@ import { Brand } from "@/app/_brand/Brand";
 import { ThemeSwitch } from "@/app/_theme/ThemeSwitch";
 import { now } from "@/lib/config/now";
 import { priceAt, SALES } from "@/lib/account/offer/launch";
+import { OfferBanner } from "./OfferBanner";
+import { SCAN_LOOK } from "../_landing/sections";
 import { DrawerLinks, HeaderCopyLink, HeaderCta, NavLink, SignedIn, ToField, type CtaWords } from "./HeaderArm";
 
 /** Which of the copy control's two homes a render is drawing — a slot
@@ -126,7 +128,7 @@ function PhoneMenu(): React.JSX.Element {
             <SignedIn
               out={
                 <>
-                  <ToField className="btn btn-soft btn-primary group-has-[[data-paid]]/shell:hidden md:hidden">{copy("landing.submit.label")}</ToField>
+                  <ToField className={`${SCAN_LOOK} group-has-[[data-paid]]/shell:hidden md:hidden`}>{copy("landing.submit.label")}</ToField>
                   <NavLink href="/signin" at={SIGNIN_AT} className="btn btn-ghost justify-start sm:hidden">
                     {copy("chrome.nav.signin")}
                   </NavLink>
@@ -142,48 +144,51 @@ function PhoneMenu(): React.JSX.Element {
 
 export function Header(): React.JSX.Element {
   return (
-    <header className="border-base-300 sticky top-0 z-30 border-b" data-testid="public-header">
-      <div aria-hidden className="bg-base-100/78 absolute inset-0 -z-10 backdrop-blur-md" />
-      {/* No `flex-wrap`: a bar that wraps is a bar that grew instead of
-          one that chose. What does not fit is in the drawer. Below `sm` the
-          gaps close up so the whole wordmark fits even in the fallback font. */}
-      <nav className="navbar mx-auto max-w-6xl gap-1 px-4 sm:gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-6">
-          <Brand href="/" name={copy("chrome.wordmark")} testId="public-brand" />
-          <ul className="hidden items-center gap-1 lg:flex">
-            {LINKS.map((link) => (
-              <li key={link.href}>
-                <NavLink href={link.href} className={`btn btn-ghost btn-sm font-medium ${CURRENT_GROUND}`}>
-                  {copy(link.key)}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="flex flex-none items-center gap-1 sm:gap-2">
-          <HeaderCopyLink place={PLACE.bar} label={copy("copy-link.label")} />
-          <span className="hidden sm:inline-flex" data-testid="public-header-theme">
-            <ThemeSwitch names={switchNames()} />
-          </span>
-          <SignedIn
-            out={
-              <>
-                <NavLink href="/signin" at={SIGNIN_AT} className="btn btn-ghost btn-sm px-2 max-[359px]:hidden sm:btn-md">
-                  {copy("chrome.nav.signin")}
-                </NavLink>
-                <HeaderCta words={ctaWords()} />
-              </>
-            }
-            in={
-              <Link href="/app" className="btn btn-primary btn-sm" data-testid="public-header-app">
-                {copy("chrome.cta.app")}
-                <ArrowRight aria-hidden size={16} strokeWidth={1.75} />
-              </Link>
-            }
-          />
-          <PhoneMenu />
-        </div>
-      </nav>
-    </header>
+    <div className="sticky top-(--head-top) z-30">
+      <OfferBanner />
+      <header className="border-base-300 relative isolate border-b" data-testid="public-header">
+        <div aria-hidden className="bg-base-100/78 absolute inset-0 -z-10 backdrop-blur-md" />
+        {/* No `flex-wrap`: a bar that wraps is a bar that grew instead of
+            one that chose. What does not fit is in the drawer. Below `sm` the
+            gaps close up so the whole wordmark fits even in the fallback font. */}
+        <nav className="navbar mx-auto max-w-6xl gap-1 px-4 sm:gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-6">
+            <Brand href="/" name={copy("chrome.wordmark")} testId="public-brand" />
+            <ul className="hidden items-center gap-1 lg:flex">
+              {LINKS.map((link) => (
+                <li key={link.href}>
+                  <NavLink href={link.href} className={`btn btn-ghost btn-sm font-medium ${CURRENT_GROUND}`}>
+                    {copy(link.key)}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="flex flex-none items-center gap-1 sm:gap-2">
+            <HeaderCopyLink place={PLACE.bar} label={copy("copy-link.label")} />
+            <span className="hidden sm:inline-flex" data-testid="public-header-theme">
+              <ThemeSwitch names={switchNames()} />
+            </span>
+            <SignedIn
+              out={
+                <>
+                  <NavLink href="/signin" at={SIGNIN_AT} className="btn btn-ghost btn-sm px-2 max-[359px]:hidden sm:btn-md">
+                    {copy("chrome.nav.signin")}
+                  </NavLink>
+                  <HeaderCta words={ctaWords()} />
+                </>
+              }
+              in={
+                <Link href="/app" className="btn btn-primary btn-sm" data-testid="public-header-app">
+                  {copy("chrome.cta.app")}
+                  <ArrowRight aria-hidden size={16} strokeWidth={1.75} />
+                </Link>
+              }
+            />
+            <PhoneMenu />
+          </div>
+        </nav>
+      </header>
+    </div>
   );
 }

@@ -110,7 +110,7 @@ export function FreePageCard(p: {
   const body = written === null ? null : renderGenerated(written.body, written);
 
   return (
-    <section id={FIRST_PAGE_ANCHOR} aria-labelledby="first-page-h" className="card ring-success/40 scroll-mt-20 bg-(--ok-bg) ring-1" data-testid="report-first-page">
+    <section id={FIRST_PAGE_ANCHOR} aria-labelledby="first-page-h" className="card ring-success/40 bg-(--ok-bg) ring-1" data-testid="report-first-page">
       <div className="card-body gap-3 p-5">
         <p className="flex items-center gap-2">
           <span className="text-xs font-bold tracking-widest uppercase">{copy("free-page.title")}</span>
@@ -172,7 +172,7 @@ export function FreePageJump(p: { search: string }): React.JSX.Element {
  *  written line rather than showing an empty card. */
 export function FreePageAbsent(p: { cutOff?: boolean; domain?: CanonicalDomain } = {}): React.JSX.Element {
   return (
-    <section id="first-page" className="card bg-base-100 h-full scroll-mt-20 shadow-(--shadow-card)">
+    <section id="first-page" className="card bg-base-100 h-full shadow-(--shadow-card)">
       <div className="card-body gap-3">
         <p className="grow-0 text-sm">{copy("free-page.absent")}</p>
         {/* Only a page the pass's ceiling cut off is offered again: a scan that

@@ -18,7 +18,7 @@ const host = (source: Source): string => hostOf(source.href);
 /** A teardown's sources: the dated line, then each source as "label (host)". */
 export function Sources(p: { checked: string; sources: readonly Source[]; id?: string }): React.JSX.Element {
   return (
-    <section aria-labelledby={p.id} className="text-base-content/70 flex min-w-0 scroll-mt-20 flex-col gap-2 text-sm" data-testid="library-sources">
+    <section aria-labelledby={p.id} className="text-base-content/70 flex min-w-0 flex-col gap-2 text-sm" data-testid="library-sources">
       <p>{copy("library.checked", { date: longDate(p.checked) })}</p>
       {p.sources.length === 0 ? null : (
         <>

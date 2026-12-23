@@ -56,7 +56,6 @@ export const OFFER_COPY = Object.freeze({
   "offer.banner.standard": "Standard price {standardPrice}, now",
   "offer.banner.price": "{price} a month.",
   "offer.banner.last": "Last hours.",
-  "offer.banner.last.price": "{price}.",
   "offer.banner.never": "Never again.",
   "offer.banner.ends": "Ends in",
   "offer.banner.timer": "Ends {endsOn}, 23:59 UTC",
