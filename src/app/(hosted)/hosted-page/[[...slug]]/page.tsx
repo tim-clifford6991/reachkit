@@ -112,6 +112,8 @@ interface IndexResolved {
 const loadIndex = cache(async (search: boolean): Promise<IndexResolved | null> => {
   const host = (await headers()).get("host") ?? "";
   const disposition = await resolveHost(host);
+  // A page cannot answer 503, so a failed read throws its 5xx rather than an empty index or a 404.
+  if (disposition.kind === "unavailable") throw new Error("hosted site read failed");
   if (disposition.kind !== "site") return null;
   const [business, pages] = await Promise.all([
     businessOf(disposition),

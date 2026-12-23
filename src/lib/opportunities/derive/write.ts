@@ -8,7 +8,7 @@ import { measuredLocale } from "@/lib/locale/locales";
 import { localOfReport } from "@/lib/scan/cards";
 import type { StoredReport } from "@/lib/scan/report";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
-import { assess, bandOf } from "../winnability/band";
+import { rightSizedBand, smallestCount } from "../winnability/band";
 import { difficultyFootprint, proofOf } from "../winnability/bars";
 import { rankedCountsFor, type RankedCounts } from "../winnability/counts";
 import { FAMILY_OF, noRejections, type Evidence, type OpportunityType, type TopicSource, type WriteRival } from "../types";
@@ -112,14 +112,9 @@ export function writeCandidates(a: WriteInput): DerivationResult {
 
     result.assessed += 1;
 
-    const top10RankedCounts = rankedCountsFor(
-      resolvedOf(serp.organic).map((row) => registrableDomain(row.domain) ?? row.domain),
-      a.rankedCounts,
-      at
-    );
+    const topTen = smallestCount(rankedCountsFor(resolvedOf(serp.organic).map((row) => registrableDomain(row.domain) ?? row.domain), a.rankedCounts, at), at);
     // The search's own difficulty reads a top ten the counts could not. Right-sizing ranks and never drops (SPEC §6).
-    const verdict = assess({ top10RankedCounts, ownRanked: a.ownRanked, proven: proofOf(report), volume: question.search.volume, difficulty: question.search.difficulty ?? null });
-    const fitBand = bandOf(verdict);
+    const fitBand = rightSizedBand({ topTen, ownRanked: a.ownRanked, proven: proofOf(report), volume: question.search.volume, difficulty: question.search.difficulty ?? null });
 
     // A top ten made entirely of the customer's own pages is not a gap.
     if (serp.organic.every((row) => isOwnDomain(row.domain, ownDomain))) return;
@@ -153,7 +148,8 @@ export function writeCandidates(a: WriteInput): DerivationResult {
         footprint: difficultyFootprint(a.ownRanked, proofOf(report)),
         answerRow: row,
         at,
-        unsized: !verdict.qualified && verdict.because === "unmeasured_top10",
+        topTen,
+        band: fitBand,
       }),
       ...(answerRival !== null ? { win: { signal: "answer" as const, competitor: answerRival, absent: `an AI answer for "${query}" cites a rival and does not name the site` } } : {}),
       ...trendRead(question.search.trend, at),

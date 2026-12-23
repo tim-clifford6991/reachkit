@@ -95,6 +95,8 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
   }
 
   const rendered = await renderedPage(a.draftId);
+  // A failed read says nothing about the draft: retryable, never "needs attention".
+  if (rendered === "unread") return failWith(a, claimed.publicationId, claimed.attemptNo, "network", at);
   if (rendered === null) {
     return failWith(a, claimed.publicationId, claimed.attemptNo, "destination_rejected", at);
   }
@@ -276,13 +278,16 @@ function slugOfUrl(url: string): string | null {
 
 /** What the adapter is handed: the page's facts, no rendering and no sentence. A Write target publishes at its proposed
  *  slug, an Improve target changes the page it named (§7); a fix's `target_ref` is a barrier, not a page to rewrite. */
-async function renderedPage(draftId: string): Promise<RenderedPage | null> {
-  const { data, error } = await publishDb()
+async function renderedPage(draftId: string): Promise<RenderedPage | null | "unread"> {
+  // `.limit(1)`, as `.single()` reports a missing row as an error too.
+  const { data: rows, error } = await publishDb()
     .from<DraftPageRow>("drafts")
     .select("site_id, title, body_md, meta, opportunities(family, proposed_slug, target_ref)")
     .eq("id", draftId)
-    .single();
-  if (error !== null || data === null) return null;
+    .limit(1);
+  if (error !== null || rows === null) return "unread";
+  const data = rows[0];
+  if (data === undefined) return null;
 
   const opportunity = data.opportunities ?? null;
   const page = {

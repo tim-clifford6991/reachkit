@@ -28,7 +28,7 @@ import { whyOf } from "@/lib/opportunities/why";
 import { writtenLine } from "../_shell/written";
 import { cardDate, dayNumber, weekdayShort, type DayKey } from "./dates";
 import type { EmptyCause } from "./empty";
-import { dayStateOf, type DayCell, type PageOnDay } from "./month";
+import type { DayCell, PageOnDay } from "./month";
 import type { StageFilter } from "./stages";
 
 /**
@@ -150,6 +150,6 @@ export function stateLineOf(cell: DayCell): string | null {
   const cause = cell.empty?.cause;
   if (cause === "page_cannot_go_live" && ended !== undefined) return copy(ended.kind === "stopped" ? "calendar.day.stopped.line" : "calendar.day.withdrawn.line", { day: named(ended.on) });
   if (cell.when === "past" && cause === "page_held") return copy("calendar.day.held.line");
-  if (cell.when === "past" && cell.ending !== undefined && dayStateOf(cell) === "skipped") return copy(`calendar.day.reason.${cell.ending}`);
+  if (cell.when === "past" && cell.ending !== undefined) return copy(`calendar.day.reason.${cell.ending}`);
   return cause === "page_cannot_go_live" ? copy("calendar.empty.page-cannot-go-live") : null;
 }

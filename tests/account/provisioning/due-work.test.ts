@@ -81,10 +81,10 @@ describe('REQ-024 c5 — "when 15 minutes have passed since the charge and no on
     await expect(paymentsAwaitingSignIn(hoursAfter(3))).resolves.toEqual([]);
   });
 
-  it("an unreadable store returns nothing rather than a guess", async () => {
+  it("an unreadable store throws rather than answering that nobody is waiting", async () => {
     account();
     accounts.failAccountRead = true;
-    await expect(paymentsAwaitingSignIn(hoursAfter(3))).resolves.toEqual([]);
+    await expect(paymentsAwaitingSignIn(hoursAfter(3))).rejects.toThrow();
   });
 });
 
@@ -116,9 +116,9 @@ describe('REQ-024 c6 — a payment with no account is due half an hour after it'
     await expect(paymentsWithoutAccounts(hoursAfter(25))).resolves.toEqual([]);
   });
 
-  it("a vendor it cannot list returns nothing — the next tick asks again", async () => {
+  it("a vendor it cannot list throws, so the backstop is never blind unnoticed", async () => {
     vendor.listError = new Error("vendor is down");
-    await expect(paymentsWithoutAccounts(hoursAfter(25))).resolves.toEqual([]);
+    await expect(paymentsWithoutAccounts(hoursAfter(25))).rejects.toThrow();
   });
 
   it("the listing is bounded at both ends, so it does not walk every session ever taken", async () => {

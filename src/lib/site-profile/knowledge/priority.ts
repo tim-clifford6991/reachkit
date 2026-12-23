@@ -13,14 +13,9 @@ const ACCOUNT = [
   "anmelden", "registrieren", "konto", "warenkorb", "kasse", "connexion", "panier", "iniciar-sesion", "carrito",
 ];
 
-/** Path words of a gallery: a listing of other businesses, and the entries
- *  under it (reachkit.app's `/scans`, and each report at `/scan/<domain>`).
- *  What such a page says is about them, never about the business whose site
- *  it is on (§5, 2026-10-04, issue 1249). */
-const GALLERY = ["scans", "gallery", "galleries", "showcase", "directory", "listings"];
-/** A word that is a gallery only with an entry under it: `/scan` alone may
- *  be the page of a product that scans. */
-const GALLERY_ENTRY = ["scan"];
+/** Path words of a gallery, whose pages speak of others than the business. No word that is a business's own
+ *  service: an imaging clinic sells `/scans`, an estate agent `/listings`. */
+const GALLERY = ["gallery", "galleries", "directory"];
 
 function segmentsOf(url: string): string[] | null {
   try {
@@ -57,11 +52,17 @@ export function isNeverRead(url: string): boolean {
   return (
     isAccountPage(url) ||
     FEED_FILE.test(segments.at(-1) ?? "") ||
-    segments.some(
-      (segment, i) =>
-        GALLERY.includes(segment) || MACHINE_FILES.includes(segment) || CONSENT.includes(segment) || (GALLERY_ENTRY.includes(segment) && i < segments.length - 1)
-    )
+    segments.some((segment) => GALLERY.includes(segment) || MACHINE_FILES.includes(segment) || CONSENT.includes(segment))
   );
+}
+
+/** The pages the site's latest crawl lists, in its order, the home page's links first; all of them where it lists
+ *  none. A page the site has taken down supplies no fact however recent its last stored read. */
+export function listedPages<P extends { url: string }>(pages: readonly P[], inventory: readonly { url: string }[]): P[] {
+  const address = (url: string): string => url.replace(/\/+$/, "");
+  const at = new Map(inventory.map((row, i) => [address(row.url), i]));
+  const listed = pages.filter((page) => at.has(address(page.url)));
+  return listed.length === 0 ? [...pages] : listed.sort((x, y) => at.get(address(x.url))! - at.get(address(y.url))!);
 }
 
 /** Whether a page is read for facts at all: a legal page never is (§5,

@@ -6,7 +6,7 @@ import type { StoredReport } from "@/lib/scan/report";
 import { targetSearches } from "./pipeline";
 import { siteRulesOf } from "./pipeline/battery";
 import { rivalsOnlyVersus } from "./pipeline/pack";
-import { fetchBody } from "./pipeline/research";
+import { fetchBody } from "./pipeline/read-page";
 import { writingMarket } from "./voice/market";
 import type { SiteFacts } from "./store";
 
