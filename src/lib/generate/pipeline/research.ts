@@ -158,7 +158,7 @@ export interface MarketResearch {
   /** Issue 1508: on a search for alternatives to one product, that
    *  product's domain. It is the page's baseline and no option. */
   baseline?: string;
-  /** The target's or one of its own searches' SERP is still on the queue: not measured, so the topic is tried again, never rested. */
+  /** A SERP of its searches is still on the queue, or every claims call was lost: not measured, so the topic is tried again, never rested. */
   pending?: true;
   mix?: SourceMix;
 }
@@ -532,7 +532,7 @@ export async function researchMarket(
   // 3. The claims, a few pages a call, each kept only where its page says it. The products the search names lead, each one's own
   //    pages dealt to both calls, so a comparison is never held for a page cut off.
   const lead = namedIn(target, rivalDomains.map((domain) => ({ domain, name: names.get(domain) ?? a.rivalNames?.find((rival) => rival.domain === domain)?.name ?? null })));
-  const facts = await readClaims(c, [...lead.flatMap((domain) => pages.filter((page) => page.product === domain)), ...pages.filter((page) => page.product === undefined || !lead.includes(page.product))], { locale: a.locale, search: target, rivals: rivalDomains, today: a.today, siteId: a.siteId, page: a.page });
+  const facts = await readClaims(c, [...lead.flatMap((domain) => pages.filter((page) => page.product === domain)), ...pages.filter((page) => page.product === undefined || !lead.includes(page.product))], { locale: a.locale, search: target, rivals: rivalDomains, today: a.today, siteId: a.siteId, page: a.page, onLost: () => void (pending = true) });
 
   // Best tier first, newest credible first and one claim a page in turn inside each, own pages leaving room; originals then read at 0¢.
   const tiers = { rivals: inForce, products: [...inForce, ...named.map((product) => product.domain)], language: a.locale.language, pages, capped };
