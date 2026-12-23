@@ -596,15 +596,15 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     JOURNEY_TIMEOUT_MS
   );
 
-  it("a pass whose supply throws fails that step alone, neither releases its measured week nor tells a failure", async () => {
+  it("a pass reads Search Console before its supply, and one whose supply throws fails that step alone, owes its mail, and tells no failure", async () => {
     const told = () => db.queries.filter((q) => (q.table === "ops_events" && q.verb === "insert" && JSON.stringify(q.values).includes("weekly-failed")) || (q.table === "scans" && q.verb === "update" && q.values?.status === "failed"));
     db.answer = (q) => (["domain_blocks", "fetches"].includes(q.table) ? [] : null);
     setOpportunityStore({ ...opportunityDoubles.memoryStore(opportunities), hostedHostFor: () => Promise.reject(new Error("supply")) });
     const { startWeeklyScan } = await import("../../src/jobs/weekly-refresh"), report = () => db.rpcCalls.find((c) => c.fn === "store_current_report")?.args.p_report;
-    // The journey's scans row keeps no report, so the supply step reads the stored one.
-    const once = async <T,>(name: string, body: () => Promise<T>) => (name.startsWith("supply-") ? ((scans.at(-1)!.report = report()), body()) : body());
+    // The journey's scans row keeps no report, so the supply step reads the stored one; the owed mail is a step called, not a write.
+    const ran: string[] = [], once = async <T,>(name: string, body: () => Promise<T>) => (ran.push(name), name.startsWith("mail-owed-") ? (null as T) : name.startsWith("supply-") ? ((scans.at(-1)!.report = report()), body()) : body());
     await expect(startWeeklyScan({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, weekStart: "2026-08-31", now: MONDAY, step: once })).rejects.toThrow("supply");
-    expect(told()).toEqual([]);
+    expect([told(), ran.filter((name) => /^(search|supply|mail-owed)-/.test(name))]).toEqual([[], [`search-${SITE_ID}`, `supply-${SITE_ID}`, `mail-owed-${SITE_ID}`]]);
   }, JOURNEY_TIMEOUT_MS);
 
   it(
