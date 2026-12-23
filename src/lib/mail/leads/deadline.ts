@@ -9,6 +9,7 @@ import { DAY_MS } from "@/lib/scan/weekly/week";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
+import { isCheckoutMark } from "./checkout";
 import { hoursAfter } from "./clock";
 import { notePageOf } from "./report";
 import { leadStore, type DeadlineLead, type LeadRow } from "./store";
@@ -44,10 +45,12 @@ const skipsOf = (lead: Pick<LeadRow, "deadline_mails">): string[] => NURTURE_H.m
 
 /** The newest selling mail this lead was sent, nurture or deadline, read from its stored clock. */
 export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_count" | "sequence_started_at">): number {
+  // The checkout mail is no note: it is not in `touch_count` and holds no note back.
+  const notes = Object.entries(lead.deadline_mails).filter(([mail]) => !isCheckoutMark(mail));
   const skips = skipsOf(lead);
-  const marks = Object.entries(lead.deadline_mails).flatMap(([mail, at]) => (skips.includes(mail) ? [] : [Date.parse(at)]));
+  const marks = notes.flatMap(([mail, at]) => (skips.includes(mail) ? [] : [Date.parse(at)]));
   const sentAt = NURTURE_H.filter((_, at) => !skips.includes(skipMark(at + 1)));
-  const nurtured = lead.touch_count - Object.keys(lead.deadline_mails).length;
+  const nurtured = lead.touch_count - notes.length;
   const touch =
     lead.sequence_started_at !== null && nurtured > 0
       ? hoursAfter(new Date(lead.sequence_started_at), sentAt[Math.min(nurtured, sentAt.length) - 1] as number).getTime()

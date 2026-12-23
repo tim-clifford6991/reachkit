@@ -30,7 +30,6 @@ export function fakeDb(tables: Record<string, Row[]> = {}): FakeDb {
         const siteId = String(args.p_site_id);
         const site = (tables.sites ?? []).find((row) => row.id === siteId);
         if (site === undefined) return { data: null, error: null };
-        site.mode = args.p_mode;
         const id = `dest-${(tables.destinations ?? []).length + 1}`;
         (tables.destinations ??= []).push({
           id,

@@ -1,4 +1,5 @@
 // SPEC §2 — where each part of a written free page came from, as `/first-page/{leadId}` draws it.
+import { hostOf } from "@/lib/host";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { FreePageSection } from "@/lib/scan/report";
 
@@ -12,7 +13,7 @@ export type NoteLine = { kind: "line"; text: CopyKey; vars?: Readonly<Record<str
 function addressOf(url: string): string {
   try {
     const at = new URL(url);
-    return `${at.hostname.replace(/^www\./, "")}${at.pathname.replace(/\/+$/, "")}`;
+    return `${hostOf(url)}${at.pathname.replace(/\/+$/, "")}`;
   } catch {
     return url;
   }

@@ -13,21 +13,17 @@
 // **A read that fails throws.** A reader that cannot tell our pages from
 // the customer's does not read them as the customer's.
 import { dbAdmin } from "@/lib/db";
+import { hostOf } from "@/lib/host";
 import { hostFor } from "@/lib/publish/destinations/hosted/label";
 
 export interface OurPages {
   /** Addresses as `addressKey` spells them. */
   readonly addresses: ReadonlySet<string>;
-  /** Hosts as `hostKey` spells them. */
+  /** Hosts as `hostOf` spells them. */
   readonly hosts: ReadonlySet<string>;
 }
 
 export const NO_PAGES_OF_OURS: OurPages = Object.freeze({ addresses: new Set<string>(), hosts: new Set<string>() });
-
-/** A host with no case and no `www.`, which two spellings of one site share. */
-function hostKey(host: string): string {
-  return host.trim().toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
-}
 
 /** An address in the form every spelling of one page shares: no scheme, no
  *  `www.`, no query or fragment, no trailing slash, no case. `null` where it
@@ -39,7 +35,7 @@ export function addressKey(url: string): string | null {
   } catch {
     return null;
   }
-  return `${hostKey(parsed.hostname)}${parsed.pathname.replace(/\/+$/, "")}`.toLowerCase();
+  return `${hostOf(parsed.hostname)}${parsed.pathname.replace(/\/+$/, "")}`.toLowerCase();
 }
 
 /** Whether ReachKit wrote the page at `url`. */
@@ -105,10 +101,10 @@ export async function readOurPages(a: { siteId: string } | { domain: string }): 
   for (const row of rowsOf(destinations, "destinations")) {
     const chosen = row.hostname?.trim() ?? "";
     const domain = domainOf.get(row.site_id)?.trim() ?? "";
-    const host = chosen !== "" ? hostKey(chosen) : domain !== "" ? hostKey(hostFor({ label: null, domain })) : "";
+    const host = chosen !== "" ? hostOf(chosen) : domain !== "" ? hostOf(hostFor({ label: null, domain })) : "";
     // A `www` label is the customer's own site once `www.` is dropped: its
     // pages are told apart by address, never by host.
-    if (host !== "" && host !== hostKey(domain)) hosts.add(host);
+    if (host !== "" && host !== hostOf(domain)) hosts.add(host);
   }
   return { addresses, hosts };
 }

@@ -33,6 +33,7 @@
 // address's words — never its slogan, and never a sentence of the
 // product's. A page with no words to link with is left out.
 import { CROSS_LINKS } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import type { InventoryRow, PagePurpose } from "@/lib/site-profile/types";
 import { knownLinkTargets as chooseKnownLinks } from "@/lib/known-content/links";
 import type { KnownPage } from "@/lib/known-content/types";
@@ -253,7 +254,7 @@ export function urlKey(url: string): string | null {
   } catch {
     return null;
   }
-  const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+  const host = hostOf(parsed.hostname);
   const path = parsed.pathname.replace(/\/+$/, "");
   return `${host}${path}${parsed.search}`;
 }
@@ -264,7 +265,7 @@ export function onSite(url: string, domain: string): boolean {
   const key = urlKey(url);
   if (key === null) return false;
   const host = key.split(/[/?]/)[0] ?? "";
-  const site = domain.toLowerCase().replace(/^www\./, "");
+  const site = hostOf(domain);
   return host === site || host.endsWith(`.${site}`);
 }
 

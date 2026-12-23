@@ -149,7 +149,7 @@ export async function firstUnwritten(siteId: string, now: Date, clock: SiteClock
   const open = firstOpenDay(await opportunityStore().draftedPages(siteId, 1), now);
   if (clock === null) return open;
   const nextHour = Math.floor(now.getTime() / HOUR_MS) * HOUR_MS + HOUR_MS;
-  const settings = { mode: "autopilot" as const, vetoHours: clock.vetoHours, publishTime: clock.publishTime, timezone: clock.timeZone };
+  const settings = { vetoHours: clock.vetoHours, publishTime: clock.publishTime, timezone: clock.timeZone };
   const unclaimed = publishDateAtOrAfter(new Date(nextHour + clock.vetoHours * HOUR_MS), settings);
   return open > unclaimed ? open : unclaimed;
 }

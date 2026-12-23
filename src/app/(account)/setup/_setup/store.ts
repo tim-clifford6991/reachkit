@@ -6,7 +6,7 @@
 //
 //   readProgress     `sites.setup_completed_at` — the one predicate every
 //                    account route consults, with no second copy
-//   commitSetup      `applySetupChoice()`'s mode-and-destination
+//   commitSetup      `applySetupChoice()`'s destination
 //                    transaction, then the stamp
 //   saveStep         one step's own answer and the resume point beside it
 //                    (SPEC §5, 2026-09-20, #922)

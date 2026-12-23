@@ -38,7 +38,7 @@ function openDeps(): GuardDeps {
   };
 }
 
-const DRAFT: Row = { site_id: "s1", transitions: [], hard_rules_passed: true, publishable_since: null, veto_deadline: null, approved_at: null, meta: {} };
+const DRAFT: Row = { site_id: "s1", transitions: [], hard_rules_passed: true, publishable_since: null, veto_deadline: null, meta: {} };
 
 interface Sent {
   url: string;
@@ -64,7 +64,7 @@ function seed(a: { hostState?: "live" | "pending_dns" } = {}): void {
   answer = () => ok(200);
   db.reset();
   installTransitionRpc(db);
-  db.seed("sites", [{ id: "s1", domain: "example.com", mode: "autopilot", veto_hours: 24, publishing_enabled: true, timezone: "UTC" }]);
+  db.seed("sites", [{ id: "s1", domain: "example.com", veto_hours: 24, publishing_enabled: true, timezone: "UTC" }]);
   db.seed("destinations", [
     {
       id: "dest-1",
@@ -99,7 +99,7 @@ function seed(a: { hostState?: "live" | "pending_dns" } = {}): void {
     { ...DRAFT, id: "dR", opportunity_id: "oR", state: "approved", title: "How to onboard users", body_md: "# New" },
   ]);
   db.seed("publications", [
-    { id: "pO", draft_id: "dO", site_id: "s1", destination: "hosted", delivery_state: "delivered", attempt_no: 1, live_url: OLD, published_at: "2026-10-07T07:00:00.000Z", unpublished_at: null, mode: "autopilot" },
+    { id: "pO", draft_id: "dO", site_id: "s1", destination: "hosted", delivery_state: "delivered", attempt_no: 1, live_url: OLD, published_at: "2026-10-07T07:00:00.000Z", unpublished_at: null },
   ]);
 }
 

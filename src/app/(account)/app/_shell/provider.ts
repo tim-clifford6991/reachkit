@@ -33,8 +33,8 @@ type Store = typeof import("./store");
 /** One object per request, so every store reader's own `cache()` finds the same key. */
 const shellSite = cache(async function shellSite(): Promise<ShellSite> {
   const account = await requireSetUpAccount();
-  const { siteId, domain, timeZone, mode, createdAt } = account;
-  return { siteId, domain, timeZone, mode, createdAt };
+  const { siteId, domain, timeZone, createdAt } = account;
+  return { siteId, domain, timeZone, createdAt };
 });
 
 /** One frame fact, from only the store reads it needs. */

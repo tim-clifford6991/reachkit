@@ -7,7 +7,6 @@
 import type React from "react";
 import { Link } from "lucide-react";
 import { FIRST_PAGE_ANCHOR } from "../_problems/cards";
-import { NURTURE_MAX_TOUCHES } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { firstLinesOf, type FirstLine } from "@/lib/presentation/first-lines";
@@ -145,7 +144,7 @@ export function FreePageCard(p: {
             </div>
           </details>
         )}
-        <LeadCapture scanId={p.scanId} heading={copy("free-page.inbox")} consent={copy("free-page.consent", { touches: String(NURTURE_MAX_TOUCHES) })} words={leadWords()} />
+        <LeadCapture scanId={p.scanId} heading={copy("free-page.inbox")} consent={copy("free-page.consent")} words={leadWords()} />
       </div>
     </section>
   );

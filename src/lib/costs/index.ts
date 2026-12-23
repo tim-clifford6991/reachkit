@@ -69,8 +69,8 @@ export interface CostContext {
   readonly cap: CapName;
 
   /** Cache-first, ledger-always. `fresh` false means the payload came from
-   *  cache and cost nothing. An empty payload is always a miss; there is
-   *  no negative cache. */
+   *  cache and cost nothing. An empty payload is a miss, except to a
+   *  `sameScan` call in the scan that bought it. */
   recordFetch<P>(call: {
     source: string; // vendor endpoint or model id
     cacheKey: string;
@@ -91,7 +91,7 @@ export interface CostContext {
     billedCents?: () => number | undefined;
     /** A stored answer this caller must not be served: read past, so the call is bought again. */
     unusable?: (payload: unknown) => boolean;
-    /** Served only from this context's scan, whatever the window: what a retried step already bought is not bought twice. */
+    /** Served first from this context's own scan, whatever the window and `[]` included: what one pass bought is not bought twice. */
     sameScan?: true;
     /** `more` adds `cents` to this call's reservation under the same three ceilings, or refuses and answers false.
      *  A stand-in context may pass none. */
@@ -265,14 +265,15 @@ export async function withCostContext<T>(
       { payload: P; fresh: boolean; costCents: number; storedAt: Date | null } | { skipped: "cap" }
     > {
       // A hit never reaches the vendor, so there is nothing for the cap to protect.
-      const cached = await readCache({
+      const key = {
         source: call.source,
         cacheKey: call.cacheKey,
         policyVersion: ctx.policyVersion,
         freshnessDays: call.freshnessDays,
         ...(call.unusable ? { unusable: call.unusable } : {}),
-        ...(call.sameScan === true ? { scanId: ctx.scanId } : {}),
-      });
+      };
+      const own = call.sameScan === true ? await readCache({ ...key, scanId: ctx.scanId }) : null;
+      const cached = own ?? (call.sameScan === true && call.freshnessDays === 0 ? null : await readCache(key));
       if (cached) {
         return { payload: cached.payload as P, fresh: false, costCents: 0, storedAt: cached.storedAt };
       }

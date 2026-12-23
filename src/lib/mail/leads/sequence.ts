@@ -12,11 +12,12 @@ import {
 import { buildNurture, type NurtureTouch } from "../templates/nurture";
 import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
+import { sendCheckoutMails } from "./checkout";
 import { hoursAfter } from "./clock";
 import { heldForLastDay, lastSellingAt, sendDeadlineMails, skipMark } from "./deadline";
 import { accountStore } from "@/lib/account/store";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { noteFacts, openedCheckouts } from "./report";
+import { noteFacts } from "./report";
 import { leadStore, type LeadRow } from "./store";
 import { normaliseAddress, suppressionState } from "./suppress";
 
@@ -84,7 +85,7 @@ export async function scheduleSequence(a: {
   });
 }
 
-/** The nurture job's body: four steps, in this order only, in one place. A deadline mail goes first, so a touch due the same day waits. */
+/** The nurture job's body: its steps, in this order only, in one place. A deadline mail goes first, so a touch due the same day waits. */
 export async function advanceSequences(now: Date): Promise<{
   dropped: number;
   released: number;
@@ -94,7 +95,9 @@ export async function advanceSequences(now: Date): Promise<{
   const dropped = await sweep(now);
   const released = await release(now);
   const sent = await sendDueTouches(now);
-  return { dropped, released, sent: deadline + sent };
+  // Last and outside the notes' count and pace, so it holds none of them up.
+  const checkout = await sendCheckoutMails(now);
+  return { dropped, released, sent: deadline + sent + checkout };
 }
 
 /** Step 1: `waiting` rows past `SEQUENCE_START_DEADLINE_DAYS` go to `dropped`, first and on every run, so the stored state is true. No path back. */
@@ -181,9 +184,6 @@ async function sendDueTouches(now: Date): Promise<number> {
   const read = await store.leadsInSequenceState(["running"]);
   if (!read.ok) return 0;
 
-  // Stripe is listed once a run, and only once a touch is due.
-  let opened: ReturnType<typeof openedCheckouts> | undefined;
-  const checkouts = () => (opened ??= openedCheckouts(now));
   let sent = 0;
   for (const lead of read.leads) {
     // The sweep asks the stored clock; the job is told by its event's arrival.
@@ -192,7 +192,7 @@ async function sendDueTouches(now: Date): Promise<number> {
     // One selling mail a day per address: a touch waits, still due, while another of the address's leads was mailed.
     const address = await store.leadsForAddress(lead.email);
     if (!address.ok || Math.max(...address.leads.map(lastSellingAt)) > now.getTime() - DAY_MS) continue;
-    const outcome = await advanceLead(lead, now, null, checkouts);
+    const outcome = await advanceLead(lead, now, null);
     if (outcome.advanced) sent += 1;
   }
   return sent;
@@ -222,16 +222,6 @@ export type TouchOutcome =
         | "not-sent";
     };
 
-/** The touches, up to `touch`, that lead with a checkout opened in their window, so each opening is told once.
- *  This touch's window runs from the last selling mail to its due time; an earlier touch's is read from the schedule. */
-function checkoutTouches(lead: LeadRow, touch: NurtureTouch, openings: readonly number[], now: Date): NurtureTouch[] {
-  const started = new Date(lead.sequence_started_at ?? now.toISOString());
-  const due = lead.next_touch_at === null ? now.getTime() : Date.parse(lead.next_touch_at);
-  const told = (after: number, upTo: number) => openings.some((at) => at > after && at <= upTo);
-  const end = (k: number) => (k === 0 ? -Infinity : hoursAfter(started, NURTURE_H[k - 1] as number).getTime());
-  return ([1, 2, 3] as const).filter((k) => (k === touch ? told(lastSellingAt(lead), due) : k < touch && told(end(k - 1), end(k))));
-}
-
 /** A touch that did not go is still owed, and tried each hour until its tries are used; then the sequence stops. */
 async function touchNotSent(lead: LeadRow, reason: string): Promise<TouchOutcome> {
   const stopped = await noteUnsent(`nurture/${lead.id}/${lead.touch_count + 1}`, reason);
@@ -245,8 +235,7 @@ async function touchNotSent(lead: LeadRow, reason: string): Promise<TouchOutcome
 async function advanceLead(
   lead: LeadRow,
   now: Date,
-  expected: number | null,
-  checkouts: () => ReturnType<typeof openedCheckouts>
+  expected: number | null
 ): Promise<TouchOutcome> {
   const store = leadStore();
 
@@ -291,8 +280,7 @@ async function advanceLead(
   if (suppression === "unreadable") return touchNotSent(lead, "suppression-unreadable");
 
   // Reads only: a failed one leaves its part out, and holds the touch only where the report or its page was not read and nothing else leads.
-  const checkout = checkoutTouches(lead, touch, (await checkouts())?.get(lead.scan_id) ?? [], now);
-  const facts = await noteFacts(lead, checkout);
+  const facts = await noteFacts(lead);
   const mail = buildNurture({ email: lead.email, domain: lead.domain, touch, at: now, facts });
   if (mail === null && facts.unread) return touchNotSent(lead, "report-unreadable");
   const result = mail === null ? null : await sendEmail({
@@ -338,5 +326,5 @@ export async function advanceOneTouch(a: {
     log({ leadId: a.leadId, outcome: "touch-not-sent", reason: "no-lead" });
     return { advanced: false, reason: "no-lead" };
   }
-  return advanceLead(read.lead, a.now, a.touchIndex, () => openedCheckouts(a.now));
+  return advanceLead(read.lead, a.now, a.touchIndex);
 }
