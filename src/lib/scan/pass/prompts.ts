@@ -1,10 +1,11 @@
 // src/lib/scan/pass/prompts.ts — asking the AI engines the market's prompts, the tracked prompts and the page questions.
 import { EVIDENCE_BOUNDS, PAGE_QUESTION_RETIRE_WEEKS, PROMPT_ENGINES, TRACKED_PROMPTS } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
+import type { MarketConclusion } from "@/lib/market/infer/types";
 import { spokenMarket } from "@/lib/market/infer/terms";
 import { buyerPrompts } from "@/lib/market/questions/buyer-prompts";
 import { readPromptAnswer } from "@/lib/market/prompts/answer";
-import { panelOf } from "@/lib/market/prompts/generate";
+import { panelOf, type SameQuestion } from "@/lib/market/prompts/generate";
 import { promptSiteName } from "@/lib/market/prompts/names";
 import { nextPromptSet, type TrackedPrompt } from "@/lib/market/prompts/set";
 import { slotDepth, trackedQuestions } from "@/lib/market/questions/tracked";
@@ -85,8 +86,9 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
     const twelve = sections.questions.kind === "unmeasured" ? sections.selected : sections.questions.value.map((question) => question.search);
     const searches = [...twelve.map((search) => search.keyword), ...sections.runnersUp];
     const { language, place } = localeOfPass(a);
-    const panel = searches.length === 0 ? [] : panelOf({ searches, questions: await storedQuestions(siteId), siteName, rivals: market.rivals, language, ...(place === undefined ? {} : { place }) });
-    const set = nextPromptSet(stored, panel, new Date());
+    const { questions, same } = await storedSearches(siteId, market);
+    const panel = searches.length === 0 ? [] : panelOf({ searches, questions, same, siteName, rivals: market.rivals, language, ...(place === undefined ? {} : { place }) });
+    const set = nextPromptSet(stored, panel, new Date(), same);
     if (set.prompts.length === 0 || sections.sealed) return;
     if (set !== stored) await writePromptSet(siteId, set);
     if (set.rebuiltAt !== undefined && set.rebuiltAt !== stored.rebuiltAt) {
@@ -182,15 +184,27 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
   }
 }
 
-/** The "People also ask" questions on the SERPs of the site's current report; none where it cannot be read. Read from `scans`, never `fetches`. */
-async function storedQuestions(siteId: string): Promise<string[]> {
-  try {
-    const [{ opportunityStore }, { askedOfReport }] = await Promise.all([import("@/lib/opportunities/store"), import("@/lib/opportunities/derive/topics")]);
-    const report = await opportunityStore().currentReport(siteId);
-    return report === null ? [] : askedOfReport(report).flatMap((serp) => serp.peopleAlsoAsk);
-  } catch {
-    return [];
-  }
+/** What the site's stored passes say of its searches, never bought: the "People also ask" questions on the current
+ *  report's SERPs, and whether two searches ask one question, by the join that keeps one page per question (`sameSearch`), whose stored
+ *  topics hold the searches already judged the same. A read that fails leaves the market's own words to tell. */
+async function storedSearches(siteId: string, market: MarketConclusion): Promise<{ questions: string[]; same: SameQuestion }> {
+  const [{ opportunityStore }, { readOpportunity }, { askedOfReport }, { brandTokensOf, sameSearch, topTensOf }] = await Promise.all([
+    import("@/lib/opportunities/store"),
+    import("@/lib/opportunities/row"),
+    import("@/lib/opportunities/derive/topics"),
+    import("@/lib/opportunities/cluster"),
+  ]);
+  const store = opportunityStore();
+  const [report, rows] = await Promise.all([
+    store.currentReport(siteId).catch(() => null),
+    store.clusterable(siteId).then((stored) => stored.map(readOpportunity)).catch(() => []),
+  ]);
+  const older = await store.topTens([...new Set(rows.map((row) => row.scanId))]).catch(() => new Map<string, readonly string[]>());
+  const topTens = new Map([...older, ...(report === null ? [] : topTensOf(report))]);
+  return {
+    questions: report === null ? [] : askedOfReport(report).flatMap((serp) => serp.peopleAlsoAsk),
+    same: sameSearch({ topTens, market, brandTokens: report === null ? [] : brandTokensOf(report) }, rows),
+  };
 }
 
 /** The published pages' own questions, asked after the twelve inside their budget, each with one SERP (its AI Overview free) and the battery's two engines.
