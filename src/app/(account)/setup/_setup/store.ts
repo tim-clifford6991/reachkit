@@ -188,7 +188,8 @@ async function forgetDescription(siteId: string): Promise<void> {
       import("@/lib/site-profile/business/edits"),
       import("@/lib/site-profile/business/types"),
     ]);
-    const seen = Object.fromEntries(BUSINESS_LISTS.map((list) => [list, []])) as Record<BusinessList, readonly string[]>;
+    const seen = {} as Record<BusinessList, readonly string[]>;
+    for (const list of BUSINESS_LISTS) seen[list] = [];
     await writeBusinessEdits({ siteId, edits: NO_EDITS, seen });
     await updateSite(siteId, { voice_text: null, voice_edited_at: null });
   } catch (error) {
