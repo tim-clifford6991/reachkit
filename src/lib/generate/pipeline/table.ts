@@ -142,7 +142,7 @@ function ownOption(pack: TablePack): Option {
   const topic = topicWords([pack.target.question, ...pack.target.searches].join(" "));
   const shared = (offering: (typeof offerings)[number]): number => [...topicWords(offering.name)].filter((word) => topic.has(word)).length;
   // On a page that lists products like the business's, the business's own product is the offering named after it.
-  const own = new Set([pack.business.name ?? "", pack.business.domain.split(".")[0] ?? ""].map((name) => name.trim().toLowerCase()).filter(Boolean));
+  const own = new Set([pack.business.name ?? "", (pack.business.domain || "").split(".")[0] ?? ""].map((name) => name.trim().toLowerCase()).filter(Boolean));
   const listed = offerings.filter((offering) => offering.prices.some(isPrice));
   const priced = listed.filter((offering) => shared(offering) > 0).sort((left, right) => shared(right) - shared(left))[0] ?? listed.find((offering) => own.has(offering.name.trim().toLowerCase()));
   const price = priced?.prices.find(isPrice);
