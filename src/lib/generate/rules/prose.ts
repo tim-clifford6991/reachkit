@@ -10,8 +10,9 @@
 //     tagline is said at most twice (`PAGE_BLOCKS.taglineRepeats`);
 //   * a list whose items all turn on the same label ("— result:");
 //   * sentences all of one length;
-//   * and, on an English page, the turns of phrase a model reaches for
-//     (`./prose-english.ts`, and `slopless` through `./prose-lint.ts`).
+//   * and the turns of phrase a model reaches for in the page's language
+//     (the language pack's `machine.tells`, and on an English page `slopless`
+//     through `./prose-lint.ts`).
 //
 // **Measured, not judged.** `proseScore` is the page's counts and nothing
 // else; `proseFaults` holds them to `PROSE`, whose thresholds were set
@@ -30,7 +31,7 @@
 // own words — never a sentence composed here.
 import { PAGE_BLOCKS, PROSE } from "@/lib/config/constants";
 import type { Language } from "@/lib/locale/locales";
-import { ownTells, type Tell } from "./prose-english";
+import { languagePack } from "@/lib/locale/language";
 import { linksOf, renderOf, sourceBlocksOf, splitSentences, withoutReferenceLists } from "./text";
 import type { RuleFailure } from "./types";
 
@@ -45,6 +46,18 @@ export type ProseTell =
   /** A time-sensitive source over twelve months old cited in a sentence that does not say when (SPEC §7, owner 2026-11-22). */
   | "dated_claim";
 
+/** One turn of phrase as the page has it. */
+export interface Tell {
+  /** Which habit: a `machine.tells` row of the language's pack or a `slopless` rule, by its id. */
+  pattern: string;
+  /** The page's own words. */
+  text: string;
+  count: number;
+  /** A single stock word, which is counted with the rest and is not a
+   *  construction a page can be stopped for repeating. */
+  word?: true;
+}
+
 /** One habit the page has too much of: how often, and its own words. */
 export interface ProseFault {
   tell: ProseTell;
@@ -55,7 +68,7 @@ export interface ProseFault {
 }
 
 export interface ProseRuleInputs {
-  /** The page's language: the phrase lists are English, the counts are not. */
+  /** The page's language, whose phrases are counted. */
   language: Language;
   /** Words that are not the writer's to vary: the pack's passages, which a
    *  page states word for word. */
@@ -90,7 +103,6 @@ export interface ProseScore {
   repeatedPhrases: Counted[];
   /** A label that three or more items of one list turn on. */
   scaffolds: Counted[];
-  /** English only; empty on any other page. */
   tells: Tell[];
 }
 
@@ -196,6 +208,21 @@ function repeatedRuns(sentences: readonly string[], subjects: readonly string[])
   return kept.sort((a, b) => b.count - a.count || b.text.length - a.text.length);
 }
 
+/** The turns of phrase of the language's own list that a text carries. */
+function ownTells(text: string, language: Language): Tell[] {
+  const counts = new Map<string, Tell>();
+  for (const { pattern, re, word } of languagePack(language).machine.tells) {
+    for (const match of text.matchAll(re)) {
+      const found = collapse(match[0]).toLowerCase();
+      const key = `${pattern}\n${found}`;
+      const held = counts.get(key);
+      if (held === undefined) counts.set(key, { pattern, text: found, count: 1, ...(word === true ? { word } : {}) });
+      else held.count++;
+    }
+  }
+  return [...counts.values()];
+}
+
 /** The page's counts. */
 export function proseScore(markdown: string, a: ProseRuleInputs): ProseScore {
   const pieces = piecesOf(markdown, a.passages ?? []);
@@ -240,7 +267,7 @@ export function proseScore(markdown: string, a: ProseRuleInputs): ProseScore {
     for (const [label, count] of inList) if (count >= PROSE.listScaffold.minItems) labels.set(label, Math.max(labels.get(label) ?? 0, count));
   }
 
-  const tells = a.language !== "en" ? [] : [...ownTells(text), ...(a.flagged ?? [])].sort((x, y) => y.count - x.count || x.text.localeCompare(y.text));
+  const tells = [...ownTells(text, a.language), ...(a.flagged ?? [])].sort((x, y) => y.count - x.count || x.text.localeCompare(y.text));
   return {
     words,
     dashes,

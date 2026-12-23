@@ -25,7 +25,6 @@ import { unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import { briefLines } from "../rules/brief-lines";
 import { HONESTY_INSTRUCTION } from "../rules/honest";
-import { AVOID_LIST } from "../rules/prose-english";
 import type { LengthRange } from "../length";
 import { languageRules, sectionBounds, titleFormulas, type Template } from "../templates";
 import { voiceRules } from "../voice/register";
@@ -364,7 +363,7 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
     ...(a.competitor === undefined ? {} : { competitor: a.competitor }),
     // Issue 1390: the habits stage 4 counts, so the page is asked not to
     // write what it would be stopped for.
-    avoid: AVOID_LIST,
+    avoid: languagePack(a.pack.locale?.language ?? "en").machine.avoid,
     rules: [
       ...HOUSE_RULES,
       // Issue 2378: each hard rule the battery will ask of this page, from its own line.

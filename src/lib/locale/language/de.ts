@@ -58,6 +58,32 @@ function withStems(words: readonly string[]): Set<string> {
 
 export const DE: LanguagePack = {
   language: "de",
+  nounCapitals: { polite: /^(?:sie|ihnen|ihr(?:e[mnrs]?)?)$/ },
+  // Drafted (issue 759); the owner may correct the lists.
+  machine: {
+    tells: [
+      { pattern: "not-only", re: /(?<!\p{L})nicht nur [^.!?;]{2,120}?,? sondern auch(?!\p{L})/giu },
+      { pattern: "moreover", re: /(?<!\p{L})darüber hinaus(?!\p{L})/giu },
+      { pattern: "sums-up", re: /(?<!\p{L})zusammenfassend(?!\p{L})/giu },
+      { pattern: "worth-noting", re: /(?<!\p{L})es ist wichtig,? zu (?:beachten|wissen|verstehen)(?!\p{L})/giu },
+      { pattern: "todays-world", re: /(?<!\p{L})in der heutigen (?:[\p{L}-]+ ){0,3}[\p{L}-]*welt(?!\p{L})/giu },
+      { pattern: "key-role", re: /(?<!\p{L})spiel(?:t|en|te|ten) (?:[\p{L}]+ )?eine (?:entscheidende|zentrale) rolle(?!\p{L})/giu },
+      { pattern: "dive-in", re: /(?<!\p{L})tauchen (?:wir|sie) (?:[\p{L}]+ ){0,4}ein(?!\p{L})/giu },
+      { pattern: "stock-word", word: true, re: /(?<!\p{L})(?:nahtlos|maßgeschneidert|ganzheitlich)\p{Ll}*/giu },
+    ],
+    avoid: [
+      '"nicht nur …, sondern auch"',
+      '"darüber hinaus"',
+      'an ending that sums up: "zusammenfassend"',
+      '"es ist wichtig zu beachten"',
+      '"in der heutigen … Welt"',
+      '"spielt eine entscheidende Rolle", "spielt eine zentrale Rolle"',
+      '"tauchen wir ein"',
+      '"nahtlos", "maßgeschneidert", "ganzheitlich"',
+      "three items in a row where one or two would do",
+      "a label repeated down a list (\"– Ergebnis:\", \"Warum das wichtig ist:\")",
+    ],
+  },
   pages: {
     paths: {
       legal: ["datenschutz", "datenschutzerklaerung", "datenschutzerklärung", "agb", "widerruf", "widerrufsbelehrung", "widerrufsrecht", "rechtliches", "nutzungsbedingungen", "haftungsausschluss", "barrierefreiheitserklaerung", "barrierefreiheitserklärung"],
@@ -147,10 +173,11 @@ export const DE: LanguagePack = {
   slugLetters: { ä: "ae", ö: "oe", ü: "ue" },
   unreadReading: "nicht (?:gelesen|geladen|abgerufen) werden|keine? (?:inhalte?|texte?) (?:bereitgestellt|vorhanden|verfügbar)",
   title: {
+    casing: "German capitals (only the first word, nouns and names take one, whatever the capitals of an English example)",
     filler: new Set(
       ("der die das den dem des ein eine einen einem einer und oder aber für mit ohne von vom zu zum zur in im an am auf aus bei nach " +
         "über unter um ist sind war wird werden kann können ich du wir sie ihr es man mein dein unser als auch nicht wie was wer wo " +
-        "wann warum welche welcher welches beste besten bester bestes top vs so").split(" ")
+        "wann warum welche welcher welches dies diese diesem diesen dieser dieses beste besten bester bestes top vs so").split(" ")
     ),
     ranking: "führende[nrsm]?|effektivste[nrsm]?|beliebteste[nrsm]?|empfohlene[nrsm]?|bewährte[nrsm]?",
     asksStart: "wie|was|warum|wieso|weshalb|welche[rsnm]?|wer|wann|wo|kann|können|ist|sind|lohnt|sollte|braucht|brauche",

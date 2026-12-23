@@ -93,8 +93,26 @@ export type PageKind =
   | "legal" | "contact" | "pricing" | "about" | "blog" | "features" | "product"
   | "docs" | "changelog" | "customers" | "reviews" | "book" | "quote";
 
+/** One turn of phrase a model reaches for, as the prose check counts it. */
+export interface TellPhrase {
+  pattern: string;
+  re: RegExp;
+  /** A single word, counted with the rest and never a construction a page repeats. */
+  word?: true;
+}
+
 export interface LanguagePack {
   language: Language;
+  /** Where a noun keeps its capital mid-sentence, which the English sentence-case repair would lower: the polite
+   *  forms, whose capital is right too. Absent, only names keep one. */
+  nounCapitals?: { polite: RegExp };
+  /** The habits a reader knows a generated page by (SPEC §7). */
+  machine: {
+    /** What the prose check counts. */
+    tells: readonly TellPhrase[];
+    /** The same habits, as the writer is told to avoid them. */
+    avoid: readonly string[];
+  };
   /** The path words and the headings a site in this language names its own
    *  pages by, beside the English ones every site may use. */
   pages: {
@@ -141,6 +159,8 @@ export interface LanguagePack {
 
   /** What a page title is checked by (SPEC §7, D51). */
   title: {
+    /** How a title is capitalised, as a prompt says it after "in". */
+    casing: string;
     /** Words that are not a title's subject. */
     filler: ReadonlySet<string>;
     /** Words that rank a search's subject rather than name it ("most effective", "leading"): an alternation. A title
