@@ -67,6 +67,23 @@ export function pageWeeks(a: {
     });
 }
 
+/** Each address's newest stored impressions, by slug: a refresh is a new publication at the same address. Empty where unread. */
+export async function shownBySlug(siteId: string): Promise<Map<string, number>> {
+  const { data } = await publishDb()
+    .from<{ impressions: number | null; publications: { live_url: string | null } | null }>("publication_weeks")
+    .select("impressions:reading->impressions, publications!inner(live_url)")
+    .eq("site_id", siteId)
+    .not("reading->impressions", "is", null)
+    // Newest first, so the API's row cap only ever drops old weeks.
+    .order("week_start", { ascending: false });
+  const shown = new Map<string, number>();
+  for (const { impressions, publications } of data ?? []) {
+    const slug = publications?.live_url?.split("/").pop();
+    if (slug && impressions !== null && !shown.has(slug)) shown.set(slug, impressions);
+  }
+  return shown;
+}
+
 /** Writes the weeks not yet on file, then trims the site's weeks past 57; never on a request. */
 export async function keepWeeks(a: { siteId: string; rows: readonly WeekRow[]; now: Date }): Promise<void> {
   const db = publishDb();
