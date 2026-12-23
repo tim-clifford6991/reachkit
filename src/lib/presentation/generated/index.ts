@@ -3,10 +3,6 @@
 //
 // The module's public entry point. Re-exports exactly the symbols BP-020
 // `## Public interface` names for this file plan — nothing else.
-export {
-  type GeneratedText,
-  type GeneratedColumn,
-  fromStored,
-} from "./text.ts";
-export { type PageIdentity, renderGenerated, generatedLabel } from "./label.ts";
+export { type GeneratedText, fromStored } from "./text.ts";
+export { renderGenerated, generatedLabel } from "./label.ts";
 export { renderQuestion } from "./question.ts";

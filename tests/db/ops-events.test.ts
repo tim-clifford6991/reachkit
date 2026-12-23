@@ -4,10 +4,11 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { SETTINGS_READS_SQL } from "../../scripts/daily-check/settings-reads.mjs";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "./substrate";
+import { setIdentityAuth } from "../stores";
 
 const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
 const APPLIED = readdirSync(MIGRATIONS).filter((file) => file.endsWith(".sql")).sort();
@@ -132,7 +133,7 @@ describe("the box trigger: its own secret, the owner's daily caps, one send per 
 describe("the box trigger adds a test site", () => {
   it("refuses a customer's domain with nothing written; two concurrent calls leave one account, one site and one send", async () => {
     const sent: string[] = [], USER = "00000000-0000-4000-8000-0000000000c1";
-    (await import("@/lib/account/identity/auth")).setIdentityAuth({ ensureUser: async () => ({ ok: true, userId: USER }) } as unknown as import("@/lib/account/identity/auth").IdentityAuth);
+    setIdentityAuth({ ensureUser: async () => ({ ok: true, userId: USER }) } as unknown as import("@/lib/account/identity/auth").IdentityAuth);
     const call = (domain: string) => trigger.boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "site", domain, country: "GB", zone: "Europe/London" }), now: new Date("2026-11-10T12:00:00Z"), send: async (_job, out) => void sent.push(...out.map((e) => e.key)) });
     expect(await call("customer.example.com")).toMatchObject({ status: 409, body: { error: "not_a_test_site" } });
     expect([value(`select count(*) from users where id = '${USER}';`), sent.length]).toEqual(["0", 0]);
@@ -142,7 +143,7 @@ describe("the box trigger adds a test site", () => {
 
   it("forgets a test site through the purge, and refuses the owner's site and a customer's with nothing deleted; the account holds no other site", async () => {
     const gone: string[] = [], USER = "00000000-0000-4000-8000-0000000000c1", rows = () => [Number(value("select count(*) from users;")), Number(value("select count(*) from sites;"))];
-    (await import("@/lib/account/identity/auth")).setIdentityAuth({ deleteUser: async (id: string) => (gone.push(id), { ok: true }) } as unknown as import("@/lib/account/identity/auth").IdentityAuth);
+    setIdentityAuth({ deleteUser: async (id: string) => (gone.push(id), { ok: true }) } as unknown as import("@/lib/account/identity/auth").IdentityAuth);
     const forget = (domain: string) => trigger.boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "forget", domain }), now: new Date("2026-11-10T12:00:00Z"), send: async () => {} });
     // One site an account (`sites_one_per_user`), so the purge reaches no site but the test site checked.
     expect(() => run(`insert into sites (user_id, domain) values ('${USER}', 'held.example.com');`)).toThrow(/sites_one_per_user/);
@@ -183,11 +184,12 @@ describe("the test sites' shared day", () => {
 
 // The production build of the live demo failed here: ReachKit's own site under the demo's nil user.
 it("the live demo's settings make no read keyed on its user, so neither notify nor card is unread and the month is counted", async () => {
-  const [seam, settings, { readsLanded }] = await Promise.all([import("@/app/(account)/app/_session/account"), import("@/app/(account)/app/settings/provider"), import("@/app/(account)/app/settings/model")]);
+  const [settings, { readsLanded }] = await Promise.all([import("@/app/(account)/app/settings/provider"), import("@/app/(account)/app/settings/model")]);
   const site = "00000000-0000-4000-8000-0000000000d1";
   run(`with u as (insert into users (email, plan_status) values ('demo-owner@example.org', 'active') returning id) insert into sites (id, user_id, domain, timezone) select '${site}', id, 'bakery.example.org', 'UTC' from u;`);
-  seam.setAppAccountReader(async () => ({ ok: true, account: { userId: "00000000-0000-0000-0000-000000000000", siteId: site, domain: "bakery.example.org", createdAt: new Date(), timeZone: "UTC" } }));
+  const nil = "00000000-0000-0000-0000-000000000000";
+  vi.doMock("@/lib/account/identity/session", async (original) => ({ ...(await original<typeof import("@/lib/account/identity/session")>()), pageAccount: async () => ({ userId: nil, site: { id: site, user_id: nil, domain: "bakery.example.org", created_at: new Date().toISOString(), timezone: "UTC", setup_completed_at: null } }) }));
   expect(readsLanded(await settings.readSettings(), "notify", "card").notifications.filter((row) => row.kind === "draft-ready" && row.on)).toEqual([]);
   expect((await settings.readMonthGot()).got).not.toBeNull();
-  seam.setAppAccountReader(null);
+  vi.doUnmock("@/lib/account/identity/session");
 });

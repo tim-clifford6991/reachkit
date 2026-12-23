@@ -52,7 +52,7 @@ vi.mock("../../src/lib/costs/cache", () => ({ readCache: readCacheMock }));
 vi.mock("../../src/lib/costs/ledger", () => ({ writeFetchRow: writeFetchRowMock }));
 
 let withCostContext: typeof import("../../src/lib/costs/index").withCostContext;
-let registerSpendAlertSink: typeof import("../../src/lib/costs/daily").registerSpendAlertSink;
+let registerSpendAlertSink: typeof import("../../src/lib/costs/sinks").registerSpendAlertSink;
 
 const SITE_CAP = CAPS.DAILY_SITE_C;
 const SITE_A = "11111111-1111-4111-8111-111111111111";
@@ -90,7 +90,7 @@ beforeEach(async () => {
     return { data: productSpend, error: null };
   });
   withCostContext = (await import("../../src/lib/costs/index")).withCostContext;
-  registerSpendAlertSink = (await import("../../src/lib/costs/daily")).registerSpendAlertSink;
+  registerSpendAlertSink = (await import("../../src/lib/costs/sinks")).registerSpendAlertSink;
   registerSpendAlertSink(null);
 });
 

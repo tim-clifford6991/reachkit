@@ -95,15 +95,12 @@ export function phraseTask(locale: Locale): string {
   );
 }
 
-/** The task as every pass before D66 carried it: the United States, in English. */
-export const PHRASE_TASK = phraseTask(DEFAULT_LOCALE);
-
 /**
  * One question per selected search, in the selection's own order, each
  * carrying the search it stands for.
  *
  * Exactly one `llm()` call is issued, and only for a non-empty selection. Its
- * input is the fixed `PHRASE_TASK`, then the ids and keywords of the selected
+ * input is the fixed `phraseTask`, then the ids and keywords of the selected
  * searches and nothing else of them — no volume, no intent, no rank, no
  * unselected row of the market — so the model cannot see, and therefore
  * cannot influence, what selection decided.

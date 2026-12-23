@@ -1,5 +1,5 @@
 // BUILD §4.2 — the two things this feature reads and does not own, as narrow ports: what to offer (§7) and the page itself (§8).
-// The defaults are real: the offer is `offeredPage`, which the report's card and `./writer.ts` read too. The setters are the suites' door.
+// The defaults are real: the offer is `offeredPage`, which the report's card and `./writer.ts` read too.
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import { beatsOf } from "@/lib/opportunities/free-page";
 import { readStoredReport, type FreePageSection, type StoredReport } from "@/lib/scan/report";
@@ -32,7 +32,7 @@ export type DraftWriter = (a: {
   | { written: false; refused: boolean }
 >;
 
-const defaultOfferReader: OfferReader = async (scanId) => {
+export const readOffer: OfferReader = async (scanId) => {
   const read = await leadStore().scanReport(scanId);
   if (!read.ok) return { read: false };
   if (read.report === null) return { read: true, page: null };
@@ -69,28 +69,7 @@ const defaultOfferReader: OfferReader = async (scanId) => {
 };
 
 /** §8's steps for a lead, imported on first use. */
-const defaultDraftWriter: DraftWriter = async (a) => {
+export const writeDraft: DraftWriter = async (a) => {
   const { writeLeadPage } = await import("./writer");
   return writeLeadPage(a);
 };
-
-let offerReader: OfferReader = defaultOfferReader;
-let draftWriter: DraftWriter = defaultDraftWriter;
-
-/** `null` restores the default above, which reads the report's own offer. */
-export function registerOfferReader(reader: OfferReader | null): void {
-  offerReader = reader ?? defaultOfferReader;
-}
-
-/** `null` restores the default, which writes the page through §8's steps. */
-export function registerDraftWriter(writer: DraftWriter | null): void {
-  draftWriter = writer ?? defaultDraftWriter;
-}
-
-export function readOffer(scanId: string): ReturnType<OfferReader> {
-  return offerReader(scanId);
-}
-
-export function writeDraft(a: Parameters<DraftWriter>[0]): ReturnType<DraftWriter> {
-  return draftWriter(a);
-}

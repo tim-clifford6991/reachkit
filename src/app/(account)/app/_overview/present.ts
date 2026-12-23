@@ -1,32 +1,4 @@
-// BUILD §4.5 — how this screen puts a number and a sentence on the page.
-//
-// Two rules, one file, so neither can be half-applied:
-//
-//   1. **Every value goes through `renderMeasured`.** REQ-004's trichotomy
-//      is the product's promise that an unmeasured input never appears as a
-//      zero and a measured zero never appears as a dash. `renderMeasured`
-//      is the only path from a `Measured<T>` to a string, and this module is
-//      the only place on Overview that calls it — so no module can render a
-//      number a different way.
-//   2. **Every sentence comes from the registry, and an unwritten one
-//      renders as nothing.** `writtenLine` is the shell's own reader
-//      (`../_shell/written.ts`) and Overview shares it rather than
-//      declaring a second: two readers would be two answers to "what does
-//      the screen do with a key the owner has not written yet", and the
-//      answer has to be one.
-//
-// Numerals are formatted with the site's locale-free grouping — every
-// numeral on this screen renders inside `.num` (`src/ui/type.css`), which is
-// the one mechanism §2.3's mono rule is enforced through.
-import type { Measured, UnmeasuredReason } from "@/lib/measure/measured";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { renderMeasured } from "@/lib/presentation/measured";
-
-/** The two lines REQ-004 c6 and c9 name, keyed by the reason. */
-const UNMEASURED_LINE: Readonly<Record<UnmeasuredReason, CopyKey>> = Object.freeze({
-  undeterminable: "unmeasured.undeterminable",
-  not_attempted: "unmeasured.not-attempted",
-});
+// BUILD §4.5 — how Overview groups a number and closes the sentence that explains one.
 
 /** The same locale the shell states its dates in (`../_shell/format.ts`
  *  fixes it once for the MVP's US-English). Grouping only — no currency, no
@@ -35,29 +7,6 @@ const NUMBER_LOCALE = "en-US";
 
 export function formatCount(value: number): string {
   return new Intl.NumberFormat(NUMBER_LOCALE).format(value);
-}
-
-export interface RenderedValue {
-  text: string;
-  isDash: boolean;
-  /** The written line naming why, where there is one and the owner has
-   *  written it. */
-  line?: string;
-}
-
-/** A measured number, rendered. `subjectKey` names what could not be
- *  measured — the `{what}` slot the two unmeasured lines take — and is
- *  always the module's own name, never a sentence composed here. */
-export function renderValue(m: Measured<number>, subjectKey: CopyKey): RenderedValue {
-  const reason = m.kind === "unmeasured" ? m.reason : "undeterminable";
-  const rendered = renderMeasured(m, {
-    format: formatCount,
-    unmeasuredLine: UNMEASURED_LINE[reason],
-    what: copy(subjectKey),
-  });
-  return rendered.line === undefined
-    ? { text: rendered.text, isDash: rendered.isDash }
-    : { text: rendered.text, isDash: rendered.isDash, line: rendered.line };
 }
 
 /** A sentence that explains a number, closed until the founder opens it

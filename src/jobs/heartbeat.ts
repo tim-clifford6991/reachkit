@@ -163,10 +163,6 @@ export async function jobsHealth(schedule: readonly ScheduledJob[], now: Date): 
 
 let installed: { store: HeartbeatStore; schedule: readonly ScheduledJob[] } | null = null;
 
-export function heartbeatInstalled(): boolean {
-  return installed !== null;
-}
-
 /** Called by `serve()` with the registry it mounts. */
 export function installHeartbeat(definitions: readonly JobDefinition[]): void {
   installed = { store: databaseHeartbeatStore(), schedule: scheduleOf(definitions) };

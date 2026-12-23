@@ -4,7 +4,7 @@ import { copy } from "@/lib/presentation/copy";
 import type { MadeCounts } from "./made-counts";
 import type { Say } from "./markdown";
 
-export { madeCounts, type MadeCounts } from "./made-counts";
+export { type MadeCounts } from "./made-counts";
 
 /** The line, in the page's own language (D66); absent is English. */
 export function madeLine(a: { counts: MadeCounts; site: string; say?: Say }): string {

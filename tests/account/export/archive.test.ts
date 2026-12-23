@@ -11,7 +11,10 @@ import { setExportStore } from "../../stores";
 
 applyEnvFixture();
 
-const { exportEverything, setAssetSource } = await import("@/lib/account/export");
+const assets: { read: () => Promise<Uint8Array | null> } = { read: async () => null };
+vi.mock(import("@/lib/account/export/assets"), async (original) => ({ ...(await original()), assetSource: () => ({ read: () => assets.read() }) }));
+
+const { exportEverything } = await import("@/lib/account/export");
 const { memoryExportStore, newMemoryExport, page, publication } = await import("./memory-store");
 const { drain, unzip } = await import("./unzip");
 
@@ -24,7 +27,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setExportStore(null);
-  setAssetSource(null);
+  assets.read = async () => null;
   vi.useRealTimers();
 });
 
@@ -83,7 +86,7 @@ describe("REQ-078 c3 — every page, in every state, as Markdown", () => {
 
   it("a page's assets are carried at assets/<page-slug>/<file>", async () => {
     state.pages.push(page({ id: "a", title: "With art", meta: { assets: ["one.png"] } }));
-    setAssetSource({ async read() { return new Uint8Array([1, 2, 3]); } });
+    assets.read = async () => new Uint8Array([1, 2, 3]);
     const result = await exportEverything("site-1");
     if (!result.ok) throw new Error("expected an archive");
     const entry = unzip(await drain(result.archive)).find(

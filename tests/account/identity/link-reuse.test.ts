@@ -3,14 +3,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendMock } from "../send-mock";
-import { setIdentityStore } from "../../stores";
+import { setIdentityAuth, setIdentityStore } from "../../stores";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { issueLink, redeemLink, SIGNIN_LINK_LABEL } = await import("../../../src/lib/account/identity/links");
-const { setIdentityAuth } = await import("../../../src/lib/account/identity/auth");
 const { completeEmailChange } = await import("../../../src/lib/account/identity/email-change-complete");
 const { MAILED_LINK_REUSE_MIN } = await import("../../../src/lib/config/constants");
 const { sealer } = await import("../../../src/lib/crypto/seal");

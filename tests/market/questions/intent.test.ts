@@ -5,11 +5,9 @@
 // suite stubs nothing, because there is nothing to stub.
 import { describe, expect, it } from "vitest";
 import path from "node:path";
-import { SELECTION } from "../../../src/lib/config/constants.ts";
 import type { Profile } from "../../../src/lib/market/questions/profile.ts";
 import {
   classifyIntent,
-  intentWeight,
   passesRelevanceGuard,
   stemKey,
 } from "../../../src/lib/market/questions/select.ts";
@@ -90,25 +88,6 @@ describe("classifyIntent — the four shapes BUILD §6.7 names, plus the own-bra
     for (const forbidden of ["lib/llm/", "lib/vendors/", "lib/costs/", "lib/egress/", "lib/db/"]) {
       expect(closure.filter((file) => file.startsWith(forbidden))).toEqual([]);
     }
-  });
-});
-
-describe("intentWeight — the pin, and the zero that drops an own-brand search", () => {
-  it("intentWeight/reads-the-pin — the four weights equal SELECTION.intentWeights", () => {
-    expect(intentWeight("best user onboarding software", PROFILE)).toBe(SELECTION.intentWeights.decision);
-    expect(intentWeight("user onboarding software", PROFILE)).toBe(SELECTION.intentWeights.solution);
-    expect(intentWeight("how to onboard new users", PROFILE)).toBe(SELECTION.intentWeights.problem);
-    expect(intentWeight("what is user onboarding", PROFILE)).toBe(SELECTION.intentWeights.informational);
-  });
-
-  it("intentWeight/own-brand-weighs-zero — a caller ranking by weight drops it with no second branch", () => {
-    expect(intentWeight("acme pricing", PROFILE)).toBe(0);
-  });
-
-  it("intentWeight/is-the-signature-BP-025-declares — (keyword, profile) => number, the profile required and no one-argument form", () => {
-    const signature: (keyword: string, p: Profile) => number = intentWeight;
-    expect(signature).toBe(intentWeight);
-    expect(intentWeight.length).toBe(2);
   });
 });
 

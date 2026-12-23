@@ -24,13 +24,19 @@ vi.mock("@/lib/mail/send", () => ({
   sendEmail: (m: unknown) => sent(m),
 }));
 
+/** The sign-in link each send asks identity for; `null` is the real issuer. */
+type Issue = typeof import("../../../src/lib/account/identity/links").signInLinkTo;
+const issue: { now: Issue | null } = { now: null };
+vi.mock(import("../../../src/lib/account/identity/links"), async (original) => {
+  const real = await original();
+  return { ...real, signInLinkTo: (a) => (issue.now ?? real.signInLinkTo)(a) };
+});
+
 const {
   REMINDER_OFFSETS_H,
   SETUP_LANDING_PATH,
   dueReminderIndex,
-  resetSignInLinkIssuer,
   sendSetupReminder,
-  setSignInLinkIssuer,
   sitesDueSetupReminder,
 } = await import("../../../src/lib/mail/setup/reminders");
 const { SETUP_REMINDER_OFFSETS_H } = await import("../../../src/lib/config/constants");
@@ -67,7 +73,7 @@ beforeEach(() => {
   sent.mockReset();
   sent.mockResolvedValue({ sent: true, id: "vendor-1" });
   db = fakeDb({ sites: [site()], users: [{ id: USER, email: "founder@example.com" }] });
-  setSignInLinkIssuer(async (a) => `https://reachkit.example/signin/token?next=${a.landsOn}`);
+  issue.now = async (a) => `https://reachkit.example/signin/token?next=${a.landsOn}`;
   vi.spyOn(dns.promises, "resolveNs").mockRejectedValue(new Error("ENOTFOUND"));
 });
 
@@ -193,16 +199,16 @@ describe("REQ-025 c6 — a working way back in, or no mail at all", () => {
   });
 
   it("a send with no issuable link fails rather than sending — no account to sign in to, no reminder", async () => {
-    setSignInLinkIssuer(async () => null);
+    issue.now = async () => null;
     expect(await sendSetupReminder(SITE, at(24))).toEqual({ sent: false, reason: "no-link" });
     expect(sent).not.toHaveBeenCalled();
     expect(db.tables.sites![0]!.setup_reminders_sent).toBe(0);
   });
 
   it("an issuer that throws is the same answer, never a mail without a link", async () => {
-    setSignInLinkIssuer(async () => {
+    issue.now = async () => {
       throw new Error("auth_links does not exist yet");
-    });
+    };
     expect(await sendSetupReminder(SITE, at(24))).toEqual({ sent: false, reason: "no-link" });
     expect(sent).not.toHaveBeenCalled();
   });
@@ -212,7 +218,7 @@ describe("REQ-025 c6 — a working way back in, or no mail at all", () => {
     // was ever sent.
     const asked: string[] = [];
     issuingLinks(() => USER, (email) => asked.push(email));
-    resetSignInLinkIssuer();
+    issue.now = null;
     try {
       expect(await sendSetupReminder(SITE, at(24))).toEqual({ sent: true, index: 0 });
       expect(asked).toEqual(["founder@example.com"]);
@@ -225,7 +231,7 @@ describe("REQ-025 c6 — a working way back in, or no mail at all", () => {
 
   it("issue 797 — an identity issuer that cannot issue is still no link and no mail", async () => {
     issuingLinks(() => null);
-    resetSignInLinkIssuer();
+    issue.now = null;
     try {
       expect(await sendSetupReminder(SITE, at(24))).toEqual({ sent: false, reason: "no-link" });
       expect(sent).not.toHaveBeenCalled();
@@ -305,7 +311,7 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
     db.tables.drafts!.push({ id: "d-1", site_id: SITE, body_md: "# Page" });
     vi.mocked(dns.promises.resolveNs).mockResolvedValue(["ada.ns.cloudflare.com", "bob.ns.cloudflare.com"]);
     const landsOn: string[] = [];
-    setSignInLinkIssuer(async (a) => (landsOn.push(a.landsOn), "https://reachkit.example/auth/confirm?t=1"));
+    issue.now = async (a) => (landsOn.push(a.landsOn), "https://reachkit.example/auth/confirm?t=1");
 
     expect(await sendSetupReminder(SITE, at(24))).toEqual({ sent: true, index: 0 });
     expect(landsOn).toEqual(["/setup/connect"]);
@@ -329,7 +335,7 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
   it("the default issuer's link asks the confirm route for /setup/connect", async () => {
     stampedNotLive();
     issuingLinks(() => USER);
-    resetSignInLinkIssuer();
+    issue.now = null;
     try {
       await sendSetupReminder(SITE, at(24));
       expect(new URL(mailAt(0).blocks.find((b) => b.block === "action")!.href!).searchParams.get("next")).toBe("/setup/connect");

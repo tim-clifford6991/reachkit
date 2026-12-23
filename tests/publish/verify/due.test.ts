@@ -20,7 +20,13 @@ import { fakeDb, type Row } from "../harness";
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-const { dispositionFor, dueNow } = await import("@/lib/publish/verify/due");
+const { dispositionOf, dueNow } = await import("@/lib/publish/verify/due");
+
+/** The stored row's disposition, as `verify.ts` and the page record read it. */
+async function dispositionFor(id: string, now: Date) {
+  const row = db.rows("publications").find((one) => one.id === id);
+  return dispositionOf(row as unknown as import("@/lib/publish/verify/due").DispositionRow, now);
+}
 
 const PUBLISHED_AT = new Date(Date.UTC(2026, 8, 1, 9, 0, 0));
 const DUE_AT = new Date(Date.UTC(2026, 8, 2, 9, 0, 0));

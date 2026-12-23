@@ -12,16 +12,10 @@ import { DAY_MS } from "@/lib/scan/weekly/week";
 import { publishLedgerUnreadable, publishSpendAlert, type FreeScanBound, type LedgerUnreadable, type SpendCrossing } from "./sinks";
 
 export {
-  publishSpendAlert,
-  registerLedgerUnreadableSink,
-  registerSpendAlertSink,
   type FreeScanBound,
   type LedgerUnreadable,
-  type LedgerUnreadableSink,
   type SpendAlert,
-  type SpendAlertSink,
   type SpendCrossing,
-  type SpendSubject,
 } from "./sinks";
 
 /** The two figures in cents, derived from the day's ceiling so the

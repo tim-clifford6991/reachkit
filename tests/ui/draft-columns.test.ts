@@ -30,7 +30,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { BAND_MIN } from "@/ui/layout/bands";
+import { BAND_MIN } from "./layout/bands";
 
 const DRAFT_DIR = path.resolve(import.meta.dirname, "../../src/app/(account)/app/draft");
 const TAILWIND_THEME = path.resolve(import.meta.dirname, "../../node_modules/tailwindcss/theme.css");

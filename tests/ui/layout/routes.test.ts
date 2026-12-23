@@ -10,7 +10,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { BAND_MIN } from "@/ui/layout/bands";
+import { BAND_MIN } from "./bands";
 import { isAuthCookieName } from "@/lib/account/identity/addresses";
 import {
   ACCOUNT_SESSION_COOKIE,

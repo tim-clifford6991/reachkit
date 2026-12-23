@@ -27,8 +27,7 @@
 // could not, on the same footing as `./store.ts`; a vendor that is down is
 // a refusal the caller can speak, never an exception on a sign-in path.
 //
-// The port is swappable (`setIdentityAuth`) exactly as the store is, so
-// the suites stand a double in front of Supabase rather than a network.
+// Everything reaches Supabase Auth through this port, as rows go through the store.
 import { createServerClient } from "@supabase/ssr";
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
@@ -256,9 +255,4 @@ let auth: IdentityAuth | null = null;
 export function identityAuth(): IdentityAuth {
   if (auth === null) auth = supabaseIdentityAuth();
   return auth;
-}
-
-/** Swaps the port. The suites' one door in; `null` restores the real one. */
-export function setIdentityAuth(next: IdentityAuth | null): void {
-  auth = next;
 }

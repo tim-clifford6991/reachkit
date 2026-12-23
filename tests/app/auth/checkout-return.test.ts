@@ -7,14 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, type NextResponse } from "next/server";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../../account/send-mock";
-import { setAccountStore, setIdentityStore, setLeadStore } from "../../stores";
+import { setAccountStore, setIdentityAuth, setIdentityStore, setLeadStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { GET } = await import("../../../src/app/(public)/auth/checkout/route");
-const { setIdentityAuth } = await import("../../../src/lib/account/identity/auth");
 const { addAccount, memoryIdentityStore, newMemoryIdentity } = await import(
   "../../account/identity/memory-store"
 );
@@ -23,7 +22,6 @@ const { FAKE_AUTH_COOKIE, addAuthUser, fakeIdentityAuth, newFakeAuth } = await i
 );
 const { memoryAccountStore, newMemoryAccounts } = await import("../../account/memory-store");
 const { provisionFromPayment } = await import("../../../src/lib/account/provisioning/provision");
-const { setStripe } = await import("../../../src/lib/account/stripe/client");
 const { newStripeDouble, stripeDouble, stripeErrors } = await import("../../account/stripe-double");
 const { memoryStore, newMemoryState } = await import("../../mail/leads/memory-store");
 

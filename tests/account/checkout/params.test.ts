@@ -10,7 +10,7 @@ import { applyEnvFixture, ENV_FIXTURE } from "../../mail/env-fixture";
 
 applyEnvFixture();
 
-const { checkoutParams, CHECKOUT_PARAM_KEYS } = await import("@/lib/account/checkout/params");
+const { checkoutParams } = await import("@/lib/account/checkout/params");
 const { PRICE_CURRENCY } = await import("@/lib/config/constants");
 
 const params = checkoutParams(new Date("2026-12-10T12:00:00Z"));
@@ -82,12 +82,12 @@ describe('REQ-020 c6 — "their company, their role, and what they mean to use t
     // used in `payment` mode" to every subscription session carrying it, so
     // no checkout ever opened. Subscription mode creates the customer anyway.
     expect(params).not.toHaveProperty("customer_creation");
-    expect(CHECKOUT_PARAM_KEYS).not.toContain("customer_creation");
   });
 
   it("the object has exactly the declared keys, and the launch only adds `discounts` — an added field fails here", () => {
-    expect(Object.keys(checkoutParams(new Date("2027-01-02T00:00:00Z"))).sort()).toEqual([...CHECKOUT_PARAM_KEYS].sort());
-    expect(Object.keys(params).sort()).toEqual([...CHECKOUT_PARAM_KEYS, "discounts"].sort());
+    const keys = ["automatic_tax", "billing_address_collection", "currency", "custom_fields", "custom_text", "line_items", "mode", "phone_number_collection", "tax_id_collection"];
+    expect(Object.keys(checkoutParams(new Date("2027-01-02T00:00:00Z"))).sort()).toEqual(keys);
+    expect(Object.keys(params).sort()).toEqual([...keys, "discounts"].sort());
   });
 });
 

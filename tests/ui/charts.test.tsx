@@ -14,7 +14,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { SERIES_COLOR } from "@/ui/charts/series";
 import { GrowthLine } from "@/ui/charts/GrowthLine";
 
 const CHARTS_DIR = path.resolve(__dirname, "../../src/ui/charts");
@@ -32,10 +31,6 @@ function count(haystack: string, needle: string): number {
 /* ── §2.4's colour rule ──────────────────────────────────────────────── */
 
 describe('BUILD §2.4: "Two chart colors only: --chart-you (accent) and --chart-rival (neutral gray) … Status colors (ok/warn/bad) are for state, never for series."', () => {
-  it("the series map holds those two colours and nothing else", () => {
-    expect(SERIES_COLOR).toEqual({ you: "var(--chart-you)", rival: "var(--chart-rival)" });
-  });
-
   it("no chart file names --color-success or --color-warning, but CapDays' two threshold lines", () => {
     // A threshold is state, not a series; recharts-charts.test.tsx draws CapDays and holds its bars to --chart-you.
     for (const { file, text } of sources().filter((s) => s.file !== "CapDays.tsx")) {

@@ -2,7 +2,7 @@
 // number is the draft row's, and a row that cannot give it gives
 // no note.
 import { describe, expect, it } from "vitest";
-import { madeCounts } from "@/lib/publish/render/made";
+import { madeCounts } from "@/lib/publish/render/made-counts";
 
 const ON_SITE = [
   { passage: "Open from 7", url: "https://cafe.example/hours" },

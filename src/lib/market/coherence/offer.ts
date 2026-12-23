@@ -35,28 +35,12 @@ export interface ReportFacts {
   domainRemoved: boolean;
 }
 
-export type CategoryOnReport =
-  | { shown: true; category: string }
-  | { shown: false; reason: "not_reached" };
-
 export type CorrectionOffer =
   | { offered: true; as: "first" | "retry" }
   | {
       offered: false;
       because: "used" | "exhausted" | "in_progress" | "report_too_old" | "domain_removed";
     };
-
-/**
- * The category the report measured, shown on the face of a report of
- * **any** age — only the *control* expires. Where the scan never reached
- * one, nothing is named and nothing is guessed; what the report already
- * requires of that unmeasured input stands there instead.
- */
-export function categoryOnReport(report: ReportFacts): CategoryOnReport {
-  return report.category === null
-    ? { shown: false, reason: "not_reached" }
-    : { shown: true, category: report.category };
-}
 
 /** Whole days between two instants, floored — the unit the offer's age
  *  bound is stated in. */
@@ -84,7 +68,6 @@ function wholeDaysBetween(from: Date, to: Date): number {
  *
  * Where the scan never reached a category the control is still offered, on
  * the same terms: correcting supplies the category the scan never reached.
- * `categoryOnReport` and `correctionOffer` share no branch.
  *
  * The offer is per report. This function holds no state across calls, so a
  * re-scan — a new stored report, carrying `correctionState: 'none'` of its

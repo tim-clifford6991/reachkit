@@ -4,7 +4,7 @@
 // The exhaustive classification REQ-004's last non-goal hands to the
 // blueprint. One function, one closed input union, one arm each — a new
 // input cannot ship without a classification (BP-024 decision 2).
-import { measured, measuredZero, unmeasured, type Measured } from "./measured";
+import { measured, unmeasured, type Measured } from "./measured";
 import type { ScoreFactorName } from "./score";
 
 export type ScanInput =
@@ -20,18 +20,6 @@ export type InputOutcome =
   | { read: true; empty: boolean } // we read it; `empty` = it contained none of what we counted
   | { read: false; because: "undeterminable" }
   | { read: false; because: "not_attempted" };
-
-/** Total switch over `InputOutcome`, per BP-024's classification table.
- *  Reading is the whole of the line: no arm inspects `input` to decide —
- *  it is carried through only so a caller can log which input produced
- *  which classification. */
-export function classify(input: ScanInput, o: InputOutcome, at: Date): Measured<null> {
-  void input;
-  if (o.read) {
-    return o.empty ? measuredZero(null, at) : measured(null, at);
-  }
-  return unmeasured(o.because, at);
-}
 
 /** REQ-004 criterion 6's second sentence — "an input no driver depends on
  *  never withholds the score" — is this map, not a judgement at each call

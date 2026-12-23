@@ -2,9 +2,6 @@
 import type { CopyPartition } from "../registry.ts";
 
 export const OVERVIEW_COPY = Object.freeze({
-  "place.overview.weekly-presence.chart": "No Monday check yet. The line starts with the first one.",
-  "place.overview.weekly-presence.week": "Not checked this week yet. Next check: Monday.",
-  "place.overview.weekly-presence.partial-week": "Part of this week wasn’t checked. What was checked shows its date.",
   // ── The tiles.
   "overview.tile.ai-answers.label": "AI",
 

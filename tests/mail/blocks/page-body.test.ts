@@ -5,7 +5,7 @@
 // `generatedLabel()` needs — so a draft cannot reach an inbox stripped of
 // the label that says a model wrote it.
 import { describe, expect, it } from "vitest";
-import { renderBlocksHtml } from "../../../src/lib/mail/blocks/html";
+import { renderBlocksHtml } from "./html";
 import { renderBlocksText } from "../../../src/lib/mail/blocks/text";
 import { generatedLabel } from "../../../src/lib/presentation/generated";
 import type { MailBlock } from "../../../src/lib/mail/blocks/types";

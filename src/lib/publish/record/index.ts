@@ -50,7 +50,7 @@ export const ADDRESS_COPY = Object.freeze({
   neverMadeLive: "record.address.neverMadeLive",
 } as const satisfies Record<string, CopyKey>);
 
-export type { NeedsYouCause, NeedsYouKind } from "./needs-you";
+export type { NeedsYouCause } from "./needs-you";
 
 interface PublicationRow extends DispositionRow {
   unpublish_outcome: string | null;

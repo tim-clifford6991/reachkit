@@ -21,10 +21,10 @@ vi.mock("@/lib/mail/send", () => ({
 
 import { DESTINATION_BREAKAGE_MAIL_DELAY_H, MAIL_TRY_DAYS } from "@/lib/config/constants";
 import { owedMails, sendOwedMail } from "@/lib/mail/unsent";
-import { setIdentityAuth } from "@/lib/account/identity/auth";
 import { issuingLinks, resetLinks } from "../../../account/identity/issuing";
 import { addAuthUser, fakeIdentityAuth, newFakeAuth } from "../../../account/identity/fake-auth";
 import { sendBreakageMail } from "@/lib/publish/destinations/health";
+import { setIdentityAuth } from "../../../stores";
 
 const HOUR_MS = 3_600_000;
 /** The moment every case below is evaluated at. */

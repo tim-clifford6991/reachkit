@@ -9,7 +9,7 @@ import { setExportStore } from "../../stores";
 
 applyEnvFixture();
 
-const { buildManifest, ManifestUnreadable } = await import("@/lib/account/export");
+const { buildManifest, ManifestUnreadable } = await import("@/lib/account/export/manifest");
 const { memoryExportStore, newMemoryExport, page, publication } = await import("./memory-store");
 
 let state = newMemoryExport();

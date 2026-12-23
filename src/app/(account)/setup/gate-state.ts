@@ -31,13 +31,8 @@ import { pageAccount } from "@/lib/account/identity";
 import { progressOf } from "./_setup/store";
 import type { SetupProgressState } from "./submit";
 
-/** The seam the layout reads through, and the one tests drive the gate
- *  with — a whole database and a signed cookie are not what a redirect
- *  matrix is about. It takes no request: `pageAccount()` reads the
- *  cookie jar of the request it is already inside. */
-export type SetupGateReader = () => Promise<SetupProgressState | null>;
-
-const sessionBacked: SetupGateReader = async () => {
+/** What the layout's gate reads. It takes no request: `pageAccount()` reads the cookie jar of the request it is already inside. */
+export async function readSetupGateState(): Promise<SetupProgressState | null> {
   try {
     const account = await pageAccount();
     // No site row yet (provisioning has not run, §13) is "not knowable", not
@@ -47,18 +42,4 @@ const sessionBacked: SetupGateReader = async () => {
     // `pageAccount()` is a database read, and it fails the same way.
     return null;
   }
-};
-
-let reader: SetupGateReader = sessionBacked;
-
-export function setSetupGateReader(next: SetupGateReader): void {
-  reader = next;
-}
-
-export function resetSetupGateReader(): void {
-  reader = sessionBacked;
-}
-
-export async function readSetupGateState(): Promise<SetupProgressState | null> {
-  return reader();
 }

@@ -7,7 +7,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  categoryOnReport,
   correctionOffer,
   type ReportFacts,
 } from "../../../src/lib/market/coherence/offer.ts";
@@ -46,21 +45,6 @@ function facts(over: Partial<ReportFacts> = {}): ReportFacts {
 }
 
 describe("REQ-094 c1 — the category is on the face of a report of any age; only the control expires", () => {
-  it("category/shown-at-every-age", () => {
-    for (const age of [0, 1, CORRECTION.offerMaxAgeDays, 400]) {
-      expect(categoryOnReport(facts({ measuredAt: daysAgo(age) }))).toEqual({
-        shown: true,
-        category: "user onboarding software",
-      });
-    }
-  });
-
-  it("category/null-is-not-reached-never-guessed", () => {
-    const shown = categoryOnReport(facts({ category: null }));
-    expect(shown).toEqual({ shown: false, reason: "not_reached" });
-    expect(JSON.stringify(shown)).not.toMatch(/category/);
-  });
-
   it("offer/still-offered-when-category-not-reached — correcting supplies what the scan never reached", () => {
     expect(correctionOffer({ report: facts({ category: null }), now: NOW })).toEqual({
       offered: true,
@@ -194,7 +178,7 @@ describe("Purity — the offer never reads the pipeline and never reads a clock 
     for (let i = 0; i < 20; i += 1) expect(correctionOffer({ report, now: NOW })).toEqual(first);
   });
 
-  it("categoryOnReport and correctionOffer share no branch — a null category does not change the offer", () => {
+  it("a null category does not change the offer", () => {
     for (const state of ALL_STATES) {
       expect(correctionOffer({ report: facts({ correctionState: state, category: null }), now: NOW })).toEqual(
         correctionOffer({ report: facts({ correctionState: state, category: "a category" }), now: NOW })

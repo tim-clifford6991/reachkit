@@ -74,10 +74,6 @@ export type LocaleChangeState =
   | { answer: "unchanged" }
   | { answer: "refused" };
 
-export const LOCALE_CHANGE_INITIAL: LocaleChangeState = { answer: "idle" };
-
-export const MARKET_CHANGE_INITIAL: MarketChangeState = { answer: "idle" };
-
 /** `saveDomain`'s one refusal (REQ-071 c9). A single member and still a
  *  map, for the reason the five below are one: the union is the engine's,
  *  so a second refusal there is a compile error here rather than a

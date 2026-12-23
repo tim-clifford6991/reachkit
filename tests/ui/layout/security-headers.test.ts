@@ -21,7 +21,7 @@
 // the refusal. Both are collected.
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { BAND_MIN } from "@/ui/layout/bands";
+import { BAND_MIN } from "./bands";
 import { getAccountCookie, getBaseURL, withPage } from "./browser";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import { EMAIL_FIELD } from "@/app/(public)/signin/state";

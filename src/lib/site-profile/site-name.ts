@@ -6,7 +6,7 @@
 // **Why this is not the model's job on the free path.** Ruling 8 puts the
 // profile in the free scan, and the free pass's inference budget is spent:
 // two Haiku calls already hold half the invocation the platform allows it
-// (`FREE_PASS_INFERENCE_CALLS`, `INFERENCE_TIMEOUT_MS`). A site's name is
+// (`INFERENCE_TIMEOUT_MS`). A site's name is
 // not an inference anyway — it is a value the site publishes about itself.
 // So it is read, not asked for, and a free scan stores a name like every
 // other page fact.

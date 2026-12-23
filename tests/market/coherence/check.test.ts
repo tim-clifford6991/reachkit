@@ -12,11 +12,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  checkCoherence,
-  coherenceThreshold,
-  type SerpResult,
-} from "../../../src/lib/market/coherence/check.ts";
+import { checkCoherence, coherenceThreshold } from "../../../src/lib/market/coherence/check.ts";
+import { type MarketSerpOrganic as SerpResult } from "../../../src/lib/market/views.ts";
 
 const SOURCE_PATH = path.resolve(import.meta.dirname, "../../../src/lib/market/coherence/check.ts");
 const SOURCE = readFileSync(SOURCE_PATH, "utf8");

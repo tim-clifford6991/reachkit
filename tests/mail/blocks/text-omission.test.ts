@@ -4,7 +4,7 @@
 // shared omission decision (`omit.ts`) exists to prevent, so it is
 // asserted on the second renderer too.
 import { describe, expect, it } from "vitest";
-import { renderBlocksHtml } from "../../../src/lib/mail/blocks/html";
+import { renderBlocksHtml } from "./html";
 import { renderBlocksText } from "../../../src/lib/mail/blocks/text";
 import { measured } from "../../../src/lib/measure/measured";
 import * as f from "../fixtures";

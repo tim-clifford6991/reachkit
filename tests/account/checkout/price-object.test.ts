@@ -8,6 +8,7 @@
 // and no other.
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setStripe } from "../../stores";
 
 applyEnvFixture();
 
@@ -22,7 +23,6 @@ const {
   assertPriceMatchesSpec,
   keyModeOf,
 } = await import("@/lib/account/checkout/price-object");
-const { setStripe } = await import("@/lib/account/stripe/client");
 const { assertLivePriceMatchesSpec } = await import("@/lib/account/checkout/price-object");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
 

@@ -12,7 +12,7 @@ import {
   type CalendarFacts,
   type DraftOnDay,
 } from "@/app/(account)/app/calendar/month";
-import { addDays, weekdayIndex } from "@/app/(account)/app/calendar/dates";
+import { addDays } from "@/app/(account)/app/calendar/dates";
 import { STAGE_OF } from "@/app/(account)/app/calendar/stages";
 import {
   FIXTURE_CALENDAR_FACTS,
@@ -69,14 +69,17 @@ const BARE: CalendarFacts = {
   supplyMeasured: true,
 };
 
+/** Sunday is 0, as `Date` counts. */
+const weekday = (day: string): number => new Date(day).getUTCDay();
+
 describe("BUILD §4.6 — the grid is Mon–Sun and weekends are ordinary dates", () => {
   it("the grid is whole Mon–Sun weeks of consecutive dates around every day of the month", () => {
     const lengths = { "2026-01": 31, "2026-02": 28, "2028-02": 29, "2026-03": 31, "2026-09": 30, "2026-11": 30, "2027-08": 31 };
     for (const [month, length] of Object.entries(lengths)) {
       const days = assembleMonth(BARE, month).cells.map((c) => ({ day: c.day, inMonth: c.inMonth }));
       expect(days.length % 7, month).toBe(0);
-      expect(weekdayIndex(days[0]!.day), month).toBe(0);
-      expect(weekdayIndex(days[days.length - 1]!.day), month).toBe(6);
+      expect(weekday(days[0]!.day), month).toBe(1);
+      expect(weekday(days[days.length - 1]!.day), month).toBe(0);
       days.slice(1).forEach((cell, at) => expect(cell.day, month).toBe(addDays(days[at]!.day, 1)));
       const inside = days.filter((c) => c.inMonth).map((c) => c.day);
       expect(inside, month).toEqual(days.map((c) => c.day).filter((d) => d.startsWith(month)));
@@ -92,8 +95,6 @@ describe("BUILD §4.6 — the grid is Mon–Sun and weekends are ordinary dates"
     );
     expect(cellFor(model, "2026-09-19")?.page?.stage).toBe("live");
     expect(cellFor(model, "2026-09-20")?.page?.stage).toBe("planned");
-    expect(weekdayIndex("2026-09-19")).toBe(5);
-    expect(weekdayIndex("2026-09-20")).toBe(6);
   });
 
   it("an out-of-month cell holds a column position and nothing else — it is not padding", () => {

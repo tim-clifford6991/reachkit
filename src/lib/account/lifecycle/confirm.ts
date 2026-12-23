@@ -23,7 +23,7 @@
 // and deletion is a stamp written once, so the cost of that ordering is a
 // confirmation that must be re-begun if the run fails — and the alternative
 // is two runs against one customer's pages.
-import { DANGER_ZONE, isDangerAction, type DangerAction } from "./danger-zone";
+import { isDangerAction, type DangerAction } from "./danger-zone";
 import { deleteAccount, type DeleteAccountResult } from "./delete-account";
 import { lifecycleStore } from "./store";
 import { unpublishEverything, type UnpublishAllResult } from "./unpublish-all";
@@ -109,4 +109,4 @@ export async function confirmDangerAction(a: {
 
 /** Re-exported so a caller holds one import for the closed offer and the
  *  one function that acts on it. */
-export { DANGER_ZONE, type DangerAction };
+export { type DangerAction };

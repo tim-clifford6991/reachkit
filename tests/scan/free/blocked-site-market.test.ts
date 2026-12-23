@@ -25,6 +25,7 @@ import { asQueue, pollTheQueueAtOnce, type SeenRequest } from "../../vendors/har
 import type { FetchOutcome, RobotsPolicy } from "../../../src/lib/egress/types";
 import type { StoredReport } from "../../../src/lib/scan/report";
 import { labsAnswer, loadRecording, modelAnswer, RECORDING, type Recording } from "./blocked/recorded";
+import { setSiteLocaleStore } from "../../stores";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
@@ -525,8 +526,7 @@ describe("a paying site whose home was not read never stores a guessed market (S
     labs: (url: string) => unknown | undefined = (url) => (url.includes("ranked_keywords") ? rankedAnswer(listing) : failedTask)
   ): Promise<{ written: unknown[]; rankedIn: unknown[] }> {
     const written: unknown[] = [];
-    const { registerSiteLocaleStore } = await import("../../../src/lib/locale/site");
-    registerSiteLocaleStore({ read: async () => null, write: async (_site, locale) => void written.push(locale) });
+    setSiteLocaleStore({ read: async () => null, write: async (_site, locale) => void written.push(locale) });
     labsDouble = labs;
     // The row the paid pass adopts, claimed before it.
     db.answer = (query) =>

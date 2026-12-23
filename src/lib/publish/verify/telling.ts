@@ -8,7 +8,6 @@ import type { CopyKey } from "@/lib/presentation/copy";
 import { publishDb } from "../db";
 import { fromMail } from "../reads/count";
 import type { SiteCondition, VerifyOutcome } from "../types";
-import { dispositionFor } from "./due";
 import { CHECK_IDS, type CheckId } from "./checks";
 import { readStoredCheck } from "./stored";
 
@@ -78,6 +77,3 @@ export async function tellingFor(publicationId: string): Promise<PublishedTellin
     siteId: row.site_id,
   };
 }
-
-/** Re-exported so the mail reads the disposition beside the telling. */
-export { dispositionFor };

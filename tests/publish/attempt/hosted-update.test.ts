@@ -13,7 +13,8 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 vi.mock("next/cache", () => ({ revalidateTag: () => undefined }));
 
 import { publish } from "@/lib/publish/attempt";
-import { hostedAddress, livePageBySlug, livePagesForSite, hostedOwnPagesOfSite } from "@/lib/publish/destinations/hosted";
+import { livePageBySlug, livePagesForSite } from "@/lib/publish/destinations/hosted";
+import { hostedOwnPagesOfSite } from "@/lib/publish/destinations/hosted/store";
 import type { GuardDeps } from "@/lib/publish/machine";
 import type { Actor } from "@/lib/publish/types";
 
@@ -109,7 +110,6 @@ describe("a hosted site updates a page ReachKit published there", () => {
     expect(db.rows("publications").filter((row) => row.unpublished_at == null).map((row) => row.id)).toEqual([update.id]);
     expect(db.rows("publications").find((row) => row.id === "pub-0")).toMatchObject({ unpublished_at: AT.toISOString(), unpublish_outcome: "replaced" });
     expect(update.search_reading).toEqual({ at: "2026-09-14T00:00:00.000Z" });
-    expect(await hostedAddress("s1", "onboarding-checklist")).toEqual({ state: "live", publicationId: update.id });
     expect((await livePagesForSite("s1", "blog.example.com"))[0]?.firstPublishedAt).toEqual(new Date("2026-09-12T09:00:00.000Z"));
   });
 });

@@ -14,6 +14,7 @@
 import { vi } from "vitest";
 import type { FetchOutcome, RobotsPolicy } from "../../src/lib/egress/types";
 import type { FakeDb, Row } from "../publish/harness";
+import { setIdentityAuth } from "../stores";
 
 export const JOURNEY_TIMEOUT_MS = 60_000;
 
@@ -400,7 +401,6 @@ export async function installPassRpcs(db: FakeDb, destinationId: string): Promis
 
 /** The founder's own signed session in the journey's cookie jar. */
 export async function signIn(cookieJar: Map<string, string>, user: { id: string; email: string }): Promise<void> {
-  const { setIdentityAuth } = await import("../../src/lib/account/identity/auth");
   const { addAuthUser, fakeIdentityAuth, newFakeAuth, signedInCookie } = await import("../account/identity/fake-auth");
   cookieJar.clear();
   const auth = newFakeAuth();

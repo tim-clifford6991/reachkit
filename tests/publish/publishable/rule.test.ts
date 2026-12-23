@@ -19,7 +19,8 @@ applyEnvFixture();
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-import { DEFAULT_GUARD_DEPS, transition, type GuardDeps } from "@/lib/publish/machine";
+import { transition, type GuardDeps } from "@/lib/publish/machine";
+import { DEFAULT_GUARD_DEPS } from "@/lib/publish/machine/guards";
 import { PUBLISHABLE_RULE, publishableAndDue } from "@/lib/publish/publishable/rule";
 import type { Actor, DraftView, GoverningPair } from "@/lib/publish/types";
 

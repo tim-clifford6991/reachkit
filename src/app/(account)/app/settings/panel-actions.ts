@@ -3,10 +3,7 @@
 //
 // Until this issue the veto stepper, the publish time, the time zone, the
 // publishing switch, the three mail switches and the never-claim list were
-// drawn and inert: every one of them was already in `SETTABLE`'s closed
-// offer, and none of them had a write path. §4.7's own rule is that
-// Settings offers exactly `SETTABLE` and `ACTIONS` — what it did not say,
-// and what the redesign now does, is that an offered control must be able
+// drawn and inert: none of them had a write path. What the redesign adds is that an offered control must be able
 // to act.
 //
 // **This file decides nothing.** Which veto windows are legal, what a

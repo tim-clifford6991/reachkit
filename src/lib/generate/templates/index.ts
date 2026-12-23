@@ -12,7 +12,7 @@ import { qa } from "./qa";
 import { research } from "./research";
 import type { Template, TemplateWords } from "./types";
 
-export type { PackNeed, PackRequirement, SectionFacts, Template, TemplateSection, TemplateWords } from "./types";
+export type { PackNeed, PackRequirement, SectionFacts, Template } from "./types";
 
 export const TEMPLATES: Readonly<Record<WrittenType, Template>> = Object.freeze({
   listicle,
