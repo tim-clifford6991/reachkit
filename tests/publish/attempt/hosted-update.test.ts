@@ -39,7 +39,6 @@ const DRAFT: Row = {
   hard_rules_passed: true,
   publishable_since: null,
   veto_deadline: null,
-  approved_at: null,
   meta: {},
 };
 
@@ -47,7 +46,7 @@ function seed(targetRef: string): void {
   db.reset();
   installTransitionRpc(db);
   db.seed("sites", [
-    { id: "s1", domain: "example.com", mode: "autopilot", veto_hours: 24, publishing_enabled: true, timezone: "UTC" },
+    { id: "s1", domain: "example.com", veto_hours: 24, publishing_enabled: true, timezone: "UTC" },
   ]);
   db.seed("destinations", [
     { id: "dest-1", site_id: "s1", kind: "hosted", hostname: "blog.example.com", health: "ok", config: null, deleted_at: null },
@@ -72,7 +71,6 @@ function seed(targetRef: string): void {
       live_url: OWN_PAGE,
       published_at: "2026-09-12T09:00:00.000Z",
       unpublished_at: null,
-      mode: "autopilot",
     },
   ]);
 }

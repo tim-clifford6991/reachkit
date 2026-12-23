@@ -296,7 +296,6 @@ interface SiteRow {
   setup_stage: string | null;
   // §9's governing pair, which `apply_setup_choice` writes in the same
   // transaction as the destination (#175 made the calendar read it).
-  mode: string;
   veto_hours: number;
   publish_time: string;
   timezone: string | null;
@@ -318,7 +317,6 @@ function freshSite(): SiteRow {
     setup_released_at: null,
     setup_released_reason: null,
     setup_stage: null,
-    mode: "autopilot",
     veto_hours: VETO.defaultHours,
     publish_time: "09:00",
     timezone: TIME_ZONE,
@@ -413,7 +411,6 @@ const THE_THREE_DECISIONS = {
   domain: DOMAIN,
   category: "project management software for agencies",
   competitors: [...RIVALS],
-  mode: "autopilot" as const,
   destination: { kind: "hosted" as const, label: "content" },
 };
 
@@ -646,10 +643,9 @@ describe("three decisions → deep pass → the first page already on the calend
     expect(applied).toHaveLength(1);
     expect(applied[0]?.args).toEqual({
       p_site_id: SITE_ID,
-      p_mode: "autopilot",
       p_kind: "hosted",
       // SPEC §5 (2026-09-12): the host the founder chose commits in the
-      // same transaction as the mode and the destination — `content` is
+      // same transaction as the destination — `content` is
       // the default label they were shown, over the domain they gave.
       p_hostname: `content.${DOMAIN}`,
     });

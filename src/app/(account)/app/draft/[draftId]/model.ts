@@ -28,7 +28,6 @@ import type { PageTarget } from "../../_shell/page-target";
 import type { PageType, PlanReason } from "@/lib/opportunities/types";
 import { WEEK_MS, weekStartFor } from "@/lib/scan/weekly/week";
 import type { RecordedChecks } from "@/lib/generate/rules/types";
-import type { PublishingMode } from "../../_shell/model";
 import { STAGE_OF, type State } from "../../calendar/stages";
 import type { Standing } from "./stage";
 import { factPresentIn } from "./grounded";
@@ -415,10 +414,8 @@ export interface DraftFacts extends Standing {
    *  and a highlight can never disagree. */
   groundedFact: RecordedFact | null;
   claim: ClaimState;
-  /** §9's publishing mode, read from the shell's one preference. */
-  mode: PublishingMode;
   /** §9's veto window: when this page goes out if nothing is done. `null`
-   *  under copilot, and `null` for a page that is not awaiting review. */
+   *  for a page that is not awaiting review. */
   autoApprovesAt: Date | null;
   /** A page on its way whose site is not paid for: the line that names why; absent is paid. */
   held?: HeldKey;
@@ -446,16 +443,13 @@ export interface DraftFacts extends Standing {
 export const HELD_KEY = { active: undefined, past_due: "next-publish.unpaid", ended: "next-publish.ended", unreadable: "next-publish.stopped" } as const satisfies Record<AccessCause, CopyKey | undefined>;
 export type HeldKey = NonNullable<(typeof HELD_KEY)[AccessCause]>;
 
-/** The key criterion 4's outcome is spoken through, named by §9's mode, never by a renderer. */
-export const DO_NOTHING_COPY_KEY: Readonly<Record<PublishingMode, CopyKey>> = Object.freeze({ autopilot: "draft.do-nothing.autopilot" });
-
 /** Criterion 4. */
 export function doNothingOf(facts: DraftFacts): DoNothing {
   // No window left, or a site waiting on payment, names no key: the autopilot sentence needs an `{at}` (no row without a fact).
   if (facts.held !== undefined) return { key: null, publishesAt: null, held: facts.held };
   const publishesAt = facts.autoApprovesAt;
   return {
-    key: publishesAt === null ? null : DO_NOTHING_COPY_KEY[facts.mode],
+    key: publishesAt === null ? null : "draft.do-nothing.autopilot",
     publishesAt,
   };
 }

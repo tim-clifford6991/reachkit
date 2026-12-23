@@ -53,7 +53,7 @@ beforeAll(() => {
       ('${id(21)}', '${id(12)}', '${id(1)}', 'in_review', current_date + 1),
       ('${id(22)}', '${id(13)}', '${id(1)}', 'skipped', current_date + 2),
       ('${id(23)}', '${id(13)}', '${id(1)}', 'needs_attention', current_date + 3);
-    insert into publications (draft_id, site_id, destination, mode, published_at) values ('${id(21)}', '${id(1)}', 'hosted', 'autopilot', now() - interval '3 days');
+    insert into publications (draft_id, site_id, destination, published_at) values ('${id(21)}', '${id(1)}', 'hosted', now() - interval '3 days');
     insert into ops_events (at, kind, read, site_id, code) values
       (now() - interval '2 days', 'supply_short', 'asked', '${id(1)}', '4'),
       (now() - interval '1 day', 'supply_short', 'product,asked', '${id(1)}', '6');`);

@@ -13,7 +13,6 @@ export const THIN_MARKET_ACCOUNT: AppAccount = Object.freeze({
   domain: "thinmarket.test",
   createdAt: new Date("2026-08-31T06:00:00.000Z"),
   timeZone: "America/New_York",
-  mode: "autopilot",
 });
 
 export function seedThinMarketAccount(): void {

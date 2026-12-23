@@ -1,4 +1,4 @@
-// BUILD §9 · §4.7 — the one writer of the four publishing settings, so every surface's change is the same change
+// BUILD §9 · §4.7 — the one writer of the three publishing settings, so every surface's change is the same change
 // (REQ-073 c5) and runs the re-deadline pass. In order:
 //   1. validate the patch whole, so a mistyped zone changes nothing;
 //   2. compute each draft's deadline with `newVetoDeadline` (REQ-073 c4);
@@ -74,7 +74,6 @@ export async function savePublishingSettings(
   const previous = await readPublishingSettings(siteId);
   // Only the members the patch names: a spread would let `{ timezone: undefined }` erase the customer's zone.
   const next: PublishingSettings = {
-    mode: patch.mode ?? previous.mode,
     vetoHours: patch.vetoHours ?? previous.vetoHours,
     publishTime: patch.publishTime ?? previous.publishTime,
     timezone: patch.timezone === undefined ? previous.timezone : patch.timezone,
@@ -103,7 +102,6 @@ export async function savePublishingSettings(
 
   const { error } = await publishDb().rpc<number>("save_publishing_settings", {
     p_site_id: siteId,
-    p_mode: next.mode,
     p_veto_hours: next.vetoHours,
     p_publish_time: next.publishTime,
     p_timezone: next.timezone,

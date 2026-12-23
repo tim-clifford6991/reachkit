@@ -1,6 +1,7 @@
 import { REPORT_VERSION } from "./report";
 import type { ReportChange } from "./rescore";
-import type { Row, ScanWrite } from "./rescore-run";
+import type { ScanWrite } from "./rescore-port";
+import type { Row } from "./rescore-row";
 
 /** Whether the stored blob is of an older version: an apply writes it at this
  *  build's even where its reading stands, so no reader has to lift it. */

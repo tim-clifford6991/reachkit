@@ -10,7 +10,7 @@ import type { CostContext } from "../../src/lib/costs";
 import { measured, unmeasured, type Measured } from "../../src/lib/measure/measured";
 import { finishingOf, finishReads, unreadSearches, type FinishRow, type FinishStore, type FinishVendor } from "../../src/lib/scan/finish-reads";
 import { readStoredReport, stillReading, type StoredReport } from "../../src/lib/scan/report";
-import type { ScanWrite } from "../../src/lib/scan/rescore-run";
+import type { ScanWrite } from "../../src/lib/scan/rescore-port";
 import type { SerpResult } from "../../src/lib/vendors/dataforseo/types";
 
 const ZAPIER = (

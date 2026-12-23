@@ -51,8 +51,6 @@ export interface PlaceReport {
   pageQuestions: {
     rows: readonly {
       publicationId: string;
-      /** Where the page was that week; absent on older rows. */
-      liveUrl?: string;
       question: { search: string; wording?: { text: string } };
       cell: LinkCell;
       engines: readonly { engine: string; cell: LinkCell }[];

@@ -2,7 +2,8 @@
 // a store standing in for the database; the founder's category and a market read from the listing stand.
 import "../../generate/env";
 import { describe, expect, it, vi } from "vitest";
-import { rescoreStored, type StoredSiteRow } from "../../../src/lib/scan/rescore-run";
+import { rescoreStored } from "../../../src/lib/scan/rescore-run";
+import type { StoredSiteRow } from "../../../src/lib/scan/rescore-port";
 import { apply, at, dry, fixture, IMPERVA, over, storeOf, type FixtureScan } from "./rescore-store";
 
 const ledger = vi.hoisted(() => vi.fn());

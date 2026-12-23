@@ -57,7 +57,6 @@ function seed(state: State, claimCheck: unknown, over: Row = {}): void {
   db.seed("sites", [
     {
       id: "s1",
-      mode: "autopilot",
       veto_hours: 24,
       publish_time: "09:00:00",
       timezone: "UTC",
@@ -75,7 +74,6 @@ function seed(state: State, claimCheck: unknown, over: Row = {}): void {
       hard_rules_passed: true,
       publishable_since: null,
       veto_deadline: null,
-      approved_at: null,
       opportunity_id: "o1",
       claim_check: claimCheck,
       ...over,
@@ -102,10 +100,9 @@ const FAILED = {
  * REQ-053 c5's own list of occasions — "no approval, schedule or retry" —
  * as the five presses that reach a hand-off, with the edge each takes.
  *
- * Three edges and five occasions: `approved → publishing` is reached three
+ * Three edges and four occasions: `approved → publishing` is reached two
  * different ways, and a test that drove the edge once would not have shown
- * that the veto expiring, the customer approving and the publish time
- * arriving are all held.
+ * that the veto expiring and the publish time arriving are both held.
  */
 const OCCASIONS: readonly { occasion: string; from: State; by: Actor; over?: Row }[] = [
   {
@@ -113,12 +110,6 @@ const OCCASIONS: readonly { occasion: string; from: State; by: Actor; over?: Row
     from: "approved",
     by: SYSTEM,
     over: { veto_deadline: "2026-09-14T09:00:00.000Z" },
-  },
-  {
-    occasion: "the customer approves the page explicitly",
-    from: "approved",
-    by: CUSTOMER,
-    over: { approved_at: "2026-09-14T09:00:00.000Z" },
   },
   { occasion: "the publish time arrives", from: "approved", by: SYSTEM },
   { occasion: "an automatic retry of a failed attempt", from: "failed", by: SYSTEM },
@@ -129,7 +120,7 @@ beforeEach(() => {
   seed("approved", STALE);
 });
 
-describe("REQ-053 c5 — a page with a stale list hash is not handed over, on any of the five occasions", () => {
+describe("REQ-053 c5 — a page with a stale list hash is not handed over, on any of the four occasions", () => {
   it.each(OCCASIONS)("$occasion", async ({ from, by, over }) => {
     seed(from, STALE, over ?? {});
     const result = await transition("d1", "publishing", by, { at: AT, deps: deps() });
@@ -146,7 +137,7 @@ describe("REQ-053 c5 — a page with a stale list hash is not handed over, on an
     expect(db.rpcCalls).toHaveLength(0);
   });
 
-  it("the same five occasions hand the page over once a check has passed against the list in force", async () => {
+  it("the same four occasions hand the page over once a check has passed against the list in force", async () => {
     for (const { occasion, from, by, over } of OCCASIONS) {
       seed(from, CURRENT, over ?? {});
       const result = await transition("d1", "publishing", by, { at: AT, deps: deps() });

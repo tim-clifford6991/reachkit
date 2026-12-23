@@ -72,9 +72,7 @@ interface DraftRow {
   id: string;
   site_id: string;
   state: string;
-  approved_at: string | null;
   opportunity_id: string | null;
-  sites?: { mode?: string | null } | null;
 }
 
 const TAKEN: readonly string[] = ["publishing", "published"];
@@ -104,7 +102,6 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
   }
 
   // 2. The row, before any destination call.
-  const mode = draft.approved_at !== null ? "approved" : "autopilot";
   const existing = await readPublication(a.draftId, a.destination);
 
   if (existing === null) {
@@ -112,7 +109,6 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
       draftId: a.draftId,
       siteId: draft.site_id,
       destination: a.destination,
-      mode,
       claimedAt: at,
       acceptance: await acceptanceAtPublish(draft.opportunity_id),
     });
@@ -198,7 +194,7 @@ async function heldWord(
 async function loadDraft(draftId: string): Promise<DraftRow | null> {
   const { data, error } = await publishDb()
     .from<DraftRow>("drafts")
-    .select("id, site_id, state, approved_at, opportunity_id, sites(mode)")
+    .select("id, site_id, state, opportunity_id")
     .eq("id", draftId)
     .single();
   if (error !== null || data === null) return null;
@@ -239,7 +235,6 @@ async function insertPublication(a: {
   draftId: string;
   siteId: string;
   destination: DestinationKind;
-  mode: "approved" | "autopilot";
   claimedAt: Date;
   acceptance: unknown;
 }): Promise<{ id: string } | null> {
@@ -249,7 +244,6 @@ async function insertPublication(a: {
       draft_id: a.draftId,
       site_id: a.siteId,
       destination: a.destination,
-      mode: a.mode,
       acceptance: a.acceptance,
       delivery_state: "claimed",
       attempt_no: 1,

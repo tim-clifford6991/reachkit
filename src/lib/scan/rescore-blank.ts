@@ -9,7 +9,8 @@ import { isPlaceholder, withoutPlaceholders } from "@/lib/measure/placeholder";
 import type { Profile } from "@/lib/market/questions/profile-types";
 import { readAsProtection } from "./challenged";
 import type { ReportChange, RescoreReport, RescoreScan } from "./rescore";
-import type { Row, SiteWrite, StoredSiteRow } from "./rescore-run";
+import type { SiteWrite, StoredSiteRow } from "./rescore-port";
+import type { Row } from "./rescore-row";
 import type { StoredReport } from "./report";
 import { marketStands } from "./sections";
 
