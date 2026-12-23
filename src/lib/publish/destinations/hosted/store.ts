@@ -256,9 +256,9 @@ function offerOf(market: unknown): HostedIdentity["offer"] {
   return category === null ? null : { category, place: text(current?.serves?.name), region: text(current?.serves?.region) };
 }
 
-/** The site's identity: three profile columns and one line, the founder's own wording of what it does, else what its
- *  market says it sells (never the market's job, which speaks of the buyer), else the first kept claim. Never a setup
- *  answer (SPEC §7, D53), which is a note for the writer. A failed read draws the domain and a tile, never taking the page down. */
+/** The site's identity: three profile columns and one line, the site's own first claim where it speaks as the business,
+ *  else what its market says it sells. Never the job, which speaks of the buyer, nor a setup answer (SPEC §7, D53),
+ *  which is a note for the writer. A failed read draws the domain and a tile, never taking the page down. */
 export async function hostedIdentity(a: { siteId: string; domain: string }): Promise<HostedIdentity> {
   const fallback: HostedIdentity = { name: a.domain, logoType: null, line: null };
   try {
@@ -278,22 +278,29 @@ export async function hostedIdentity(a: { siteId: string; domain: string }): Pro
         .then((read) => (read.error === null ? mainSiteOf(read.data?.[0]?.main_site ?? null) : null))
         .catch(() => null),
     ]);
-    return identityOfRows({ domain: a.domain, profile: profile.data?.[0], market: site.data?.[0]?.market, job: edits?.job ?? null, mainSite });
+    return identityOfRows({ domain: a.domain, profile: profile.data?.[0], market: site.data?.[0]?.market, removedClaims: edits === null ? null : (edits.removed.claims ?? []), mainSite });
   } catch {
     return fallback;
   }
 }
 
+/** A whole sentence with the business as its subject: a slogan, or a line about the buyer, does not say who published the page. */
+const speaksAsBusiness = (claim: string, name: string): boolean => /[.!]$/.test(claim) && (/^(?:we|wir)\b/i.test(claim) || claim.startsWith(`${name} `));
+
 /** The identity off its stored rows, pure, so the scorecard (`scripts/panel/score.ts`) draws the page the host does. */
-export function identityOfRows({ domain, profile: row, market: stored, job, mainSite }: { domain: string; profile: IdentityRow | undefined; market: unknown; job: string | null; mainSite: MainSite | null }): HostedIdentity {
-  const claim = Array.isArray(row?.claims) ? row.claims.find((entry): entry is string => typeof entry === "string" && entry.trim() !== "") : undefined;
+export function identityOfRows({ domain, profile: row, market: stored, removedClaims, mainSite }: { domain: string; profile: IdentityRow | undefined; market: unknown; removedClaims: readonly string[] | null; mainSite: MainSite | null }): HostedIdentity {
+  // The main site's own Organization name where given, so page and markup never contradict it; else the stored brand.
+  const name = mainSite?.organization.name ?? (row === undefined ? null : storedSiteName(row, row.home_title)) ?? domain;
+  const claims = Array.isArray(row?.claims) ? row.claims.flatMap((entry) => (typeof entry === "string" && entry.trim() !== "" ? [entry.trim()] : [])) : [];
+  // A claim the customer removed is never printed, so where their removals could not be read none is.
+  const removed = removedClaims?.map((entry) => entry.trim().toLowerCase());
+  const claim = removed === undefined ? undefined : claims.find((entry) => !removed.includes(entry.toLowerCase()));
   const offer = offerOf(stored);
   const sells = offer ? offer.category.charAt(0).toUpperCase() + offer.category.slice(1) : null;
   return {
-    // The main site's own Organization name where given, so page and markup never contradict it; else the stored brand.
-    name: mainSite?.organization.name ?? (row === undefined ? null : storedSiteName(row, row.home_title)) ?? domain,
+    name,
     logoType: emptyToNull(row?.logo_type ?? null),
-    line: emptyToNull(job) ?? sells ?? emptyToNull(claim ?? null),
+    line: claim !== undefined && speaksAsBusiness(claim, name) ? claim : sells,
     ...(mainSite === null ? {} : { mainSite }),
     ...(offer === null ? {} : { offer }),
   };
