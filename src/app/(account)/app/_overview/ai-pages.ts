@@ -63,7 +63,7 @@ export interface AiQuestionRow {
   page: AiPageRow;
   wording: GeneratedText | null;
   search: string;
-  /** `null` where the page was read but its question not asked. */
+  /** `null` where the page was read but no engine was read for its question. */
   lastAsked: Date | null;
   marks: Readonly<Partial<Record<AnswerEngine, AiMark>>>;
   best: AiMark;

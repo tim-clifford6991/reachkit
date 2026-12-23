@@ -179,6 +179,12 @@ export interface AiAnswers {
 /** A pass in the AI window ending at `week`. */
 export const inAiWindow = (pass: TilePass, week: string): boolean => pass.weekStart >= weeksBefore(week, ANSWER_RATE_WEEKS - 1) && pass.weekStart <= week;
 
+/** Whether a page went live after the newest pass: the next one reads it first, where an older page takes its turn. */
+export function newSince(passes: readonly TilePass[]): (publishedAt: Date) => boolean {
+  const last = Math.max(...passes.map((pass) => Date.parse(pass.at)));
+  return (publishedAt) => publishedAt.getTime() > last;
+}
+
 type QuestionRow = NonNullable<PlaceReport["pageQuestions"]>["rows"][number];
 
 // A row stored before per-engine cells carries the AI Overview's cell alone.

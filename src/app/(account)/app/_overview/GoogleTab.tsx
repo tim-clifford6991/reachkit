@@ -35,7 +35,7 @@ function Search(p: { row: GoogleSearchRow; plain?: boolean }): React.JSX.Element
 }
 
 function placeLine({ page }: GoogleSearchRow, next: string): string {
-  const place = googleWords(page.reading, page.state, page.line.kind === "flat" ? page.line.weeks : 0, next);
+  const place = googleWords(page.reading, page.state, page.line.kind === "flat" ? page.line.weeks : 0, page.takesTurns ? null : next);
   // The label looks back to the page's best place, the words one reading: together they are said only where both rise.
   const { place: now = null, prev = null } = page.reading ?? {};
   const up = page.label === "climbing" && now !== null && prev !== null && prev > now.value;
