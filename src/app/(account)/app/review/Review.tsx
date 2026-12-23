@@ -1,5 +1,5 @@
 // The owner's review screen, on one screen: the week's figures across every paying site, then one site's committed
-// week with an OK or Flag per row, its live pages, and every row still flagged. A mark changes nothing but itself.
+// week, its live pages and its AI answers. It only reads.
 import type React from "react";
 import Link from "next/link";
 import { ChevronDown, FileText } from "lucide-react";
@@ -12,10 +12,7 @@ import { LinkMapPanel } from "../settings/panels/LinkMapPanel";
 import { whyLineOf } from "../calendar/card-lines";
 import { Answers } from "./Answers";
 import type { OpenedAnswer, SiteAnswers } from "./answers";
-import { markRow } from "./marks";
-import { MarkForm } from "./MarkForm";
-import { markWords } from "./words";
-import { markKey, type LivePage, type Marks, type Review as ReviewData, type ReviewSite } from "./model";
+import type { LivePage, Review as ReviewData, ReviewSite } from "./model";
 
 const COL = "col";
 const NONE = "—";
@@ -23,7 +20,6 @@ const SEP = ": ";
 const TABS = "review-tab";
 const WEEK = "week";
 const PAGES = "pages";
-const FLAGGED = "flagged";
 const ANSWERS = "answers";
 // Only one section opens at a time, and its content scrolls in its own box, so the week keeps its rows in view.
 const SECTIONS = "review-section";
@@ -95,11 +91,11 @@ function Head(p: { cols: readonly CopyKey[] }): React.JSX.Element {
 
 
 /** A table wider or taller than its card scrolls inside its own box, reachable from a keyboard. */
-function Committed(p: { site: ReviewSite; marks: Marks }): React.JSX.Element {
+function Committed(p: { site: ReviewSite }): React.JSX.Element {
   return (
     <div className={`min-w-0 overflow-x-auto ${BOX}`} tabIndex={0} role="region" aria-label={p.site.domain}>
       <table className={TABLE} data-testid="review-week">
-        <Head cols={["review.col.day", "review.col.page", "review.col.search", "review.col.points", "review.col.why", "review.col.mark"]} />
+        <Head cols={["review.col.day", "review.col.page", "review.col.search", "review.col.points", "review.col.why"]} />
         <tbody className={STACK}>
           {p.site.committed.map((row) => (
             <tr key={row.place} className={ROW}>
@@ -123,9 +119,6 @@ function Committed(p: { site: ReviewSite; marks: Marks }): React.JSX.Element {
                 </span>
               </td>
               <td className={`${CELL} sm:min-w-50`}>{whyOf(row)}</td>
-              <td className={CELL}>
-                <MarkForm action={markRow} siteId={p.site.id} opportunityId={row.id} row={nameOf(row)} mark={p.marks.get(markKey(p.site.id, row.id))?.mark ?? null} words={markWords()} />
-              </td>
             </tr>
           ))}
         </tbody>
@@ -133,8 +126,6 @@ function Committed(p: { site: ReviewSite; marks: Marks }): React.JSX.Element {
     </div>
   );
 }
-
-const nameOf = (row: CommittedRow): string => row.title ?? cell(row.search);
 
 function whyOf(row: CommittedRow): string {
   return whyLineOf({ points: row.points ?? 0, parts: [...row.parts], rule: null }) ?? NONE;
@@ -183,14 +174,14 @@ function SiteCard(p: { domain: string | null; children: React.ReactNode }): Reac
   );
 }
 
-function Week(p: { site: ReviewSite; marks: Marks }): React.JSX.Element {
+function Week(p: { site: ReviewSite }): React.JSX.Element {
   const { week } = p.site;
   const notChosen = week.rejected.filter((row) => row.reason !== RESTING);
   const setAside = week.rejected.filter((row) => row.reason === RESTING);
   return (
     <>
       <SiteCard domain={null}>
-        {p.site.committed.length === 0 ? <p className={MUTED}>{copy("review.week.empty")}</p> : <Committed site={p.site} marks={p.marks} />}
+        {p.site.committed.length === 0 ? <p className={MUTED}>{copy("review.week.empty")}</p> : <Committed site={p.site} />}
       </SiteCard>
       <div className="flex min-w-0 shrink-0 flex-wrap gap-x-6">
         {notChosen.length === 0 ? null : (
@@ -239,36 +230,6 @@ function Pages(p: { site: ReviewSite }): React.JSX.Element {
   );
 }
 
-function Flagged(p: { review: ReviewData }): React.JSX.Element {
-  const rows = p.review.flagged;
-  return (
-    <section className="card card-border min-w-0 bg-base-100">
-      <div className="card-body min-w-0 p-4">
-        {rows.length === 0 ? (
-          <p className={MUTED}>{copy("review.flagged.empty")}</p>
-        ) : (
-          <div className={`min-w-0 ${BOX}`} tabIndex={0} role="region" aria-label={copy("review.tab.flagged")}>
-          <ul className="list min-w-0" data-testid="review-flagged">
-            {rows.map(({ site, row, mark }) => (
-              <li key={markKey(site.id, row.id)} className="list-row min-w-0 items-start max-sm:flex max-sm:flex-col">
-                <span className="list-col-grow flex min-w-0 flex-col">
-                  <span className="text-sm text-base-content/70">
-                    <span className="font-mono break-all">{site.domain}</span>
-                    {` · ${row.day === null ? copy("review.spare") : WEEKDAY.format(dateOf(row.day))}`}
-                  </span>
-                  <strong>{nameOf(row)}</strong>
-                </span>
-                <MarkForm action={markRow} siteId={site.id} opportunityId={row.id} row={nameOf(row)} mark={mark.mark} note={mark.note} words={markWords()} />
-              </li>
-            ))}
-          </ul>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
 function Figure(p: { kind: CopyKey; value: number; desc?: string }): React.JSX.Element {
   return (
     <div className="stat px-4 py-2">
@@ -279,7 +240,7 @@ function Figure(p: { kind: CopyKey; value: number; desc?: string }): React.JSX.E
   );
 }
 
-/** Every figure comes from the one model, so all six count the week the header names. */
+/** Every figure comes from the one model, so all five count the week the header names. */
 function Figures(p: { review: ReviewData }): React.JSX.Element {
   const f = p.review.figures;
   return (
@@ -289,7 +250,6 @@ function Figures(p: { review: ReviewData }): React.JSX.Element {
       <Figure kind="review.fig.short" value={f.short} />
       <Figure kind="review.fig.stopped" value={f.stopped} />
       <Figure kind="review.fig.flips" value={f.flips} desc={copy(f.measured ? "review.fig.flips.since" : "review.fig.flips.pending")} />
-      <Figure kind="review.fig.flags" value={f.flags} />
     </div>
   );
 }
@@ -298,15 +258,13 @@ const md = (value: string | number | null) => cell(value).replace(/\|/g, "\\|").
 
 /** The week as Markdown, every site, for the owner to keep. */
 function markdownOf(review: ReviewData, heading: string): string {
-  const cols = (["review.col.day", "review.col.page", "review.col.search", "review.col.points", "review.col.why", "review.col.mark"] as const).map((key) => copy(key));
+  const cols = (["review.col.day", "review.col.page", "review.col.search", "review.col.points", "review.col.why"] as const).map((key) => copy(key));
   const lines = [`# ${heading}`];
   for (const site of review.sites) {
     lines.push("", `## ${site.domain}`, "", `| ${cols.join(" | ")} |`, `|${cols.map(() => " --- |").join("")}`);
     for (const row of site.committed) {
-      const mark = review.marks.get(markKey(site.id, row.id));
-      const marked = mark === undefined ? NONE : `${copy(mark.mark === "ok" ? "review.mark.ok" : "review.mark.flag")}${mark.note === null ? "" : `${SEP}${mark.note}`}`;
       const day = row.day === null ? copy("review.spare") : WEEKDAY.format(dateOf(row.day));
-      lines.push(`| ${[day, `${row.title ?? NONE} (${pageWord(row)})`, row.search, row.points, whyOf(row), marked].map(md).join(" | ")} |`);
+      lines.push(`| ${[day, `${row.title ?? NONE} (${pageWord(row)})`, row.search, row.points, whyOf(row)].map(md).join(" | ")} |`);
     }
   }
   return `${lines.join("\n")}\n`;
@@ -314,27 +272,24 @@ function markdownOf(review: ReviewData, heading: string): string {
 
 // Native radios pick the panel through CSS alone; the panels sit outside the
 // tab bar so neither escapes the other's box.
-function Tabs(p: { review: ReviewData; site: ReviewSite; answers?: AnswersRead }): React.JSX.Element {
+function Tabs(p: { site: ReviewSite; answers?: AnswersRead }): React.JSX.Element {
   const panel = "min-w-0 flex-col gap-3";
   const open = p.answers?.asked === true ? ANSWERS : WEEK;
   return (
     <div className="group flex min-w-0 flex-col gap-3">
       <div role="radiogroup" aria-label={copy("review.tabs")} className="tabs tabs-border min-w-0 shrink-0">
-        {([[WEEK, "review.tab.week"], [PAGES, "review.tab.pages"], [FLAGGED, "review.tab.flagged"], [ANSWERS, "review.tab.answers"]] as const).map(([value, key]) => (
+        {([[WEEK, "review.tab.week"], [PAGES, "review.tab.pages"], [ANSWERS, "review.tab.answers"]] as const).map(([value, key]) => (
           <label key={value} className={TAB}>
             <input type="radio" name={TABS} value={value} className="sr-only" defaultChecked={value === open} />
             {copy(key)}
           </label>
         ))}
       </div>
-      <div className={`flex ${panel} group-has-[[value=pages]:checked]:hidden group-has-[[value=flagged]:checked]:hidden group-has-[[value=answers]:checked]:hidden`} data-testid="review-tab-week">
-        <Week site={p.site} marks={p.review.marks} />
+      <div className={`flex ${panel} group-has-[[value=pages]:checked]:hidden group-has-[[value=answers]:checked]:hidden`} data-testid="review-tab-week">
+        <Week site={p.site} />
       </div>
       <div className={`hidden ${panel} group-has-[[value=pages]:checked]:flex`} data-testid="review-tab-pages">
         <Pages site={p.site} />
-      </div>
-      <div className={`hidden ${panel} group-has-[[value=flagged]:checked]:flex`} data-testid="review-tab-flagged">
-        <Flagged review={p.review} />
       </div>
       <div className={`hidden ${panel} group-has-[[value=answers]:checked]:flex`} data-testid="review-tab-answers">
         <Answers read={p.answers?.read ?? null} opened={p.answers?.opened ?? null} href={(n) => `?site=${p.site.id}&answer=${n ?? ""}`} />
@@ -405,7 +360,7 @@ export function Review(p: { review: ReviewData | null; siteId: string | null; an
       ) : (
         <>
           <Figures review={p.review} />
-          <Tabs review={p.review} site={site} {...(p.answers === undefined ? {} : { answers: p.answers })} />
+          <Tabs site={site} {...(p.answers === undefined ? {} : { answers: p.answers })} />
         </>
       )}
     </div>

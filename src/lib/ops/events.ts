@@ -31,8 +31,6 @@ interface OpsEvents {
   draft_test: { code: Day; read: { key: string; publishDate: Day; outcome: string; draftId: DraftId | null; step?: string; cents: number } };
   /** `code` is the guard holding the page, or `released`. */
   publish_held: { code: string; read: DraftId };
-  /** `code` is the opportunity. */
-  review_mark: { code: string; read: { week: Day; mark: "ok" | "flag"; note?: string } };
   // Claims: one row per site and `code`, held by the unique index.
   /** `code` is the news event's key; no `outcome` until its topic landed or was refused. */
   hot_topic: { code: string; read: { day: Day; signal: string; at: string; outcome?: string } };
@@ -83,7 +81,7 @@ type JsonKind = { [K in OpsKind]: Read<K> extends string ? never : K }[OpsKind];
 type Held<K extends OpsKind> = K extends JsonKind ? Partial<Read<K>> | null : Read<K>;
 
 const JSON_KINDS: Record<JsonKind, true> = {
-  research_claims_dropped: true, supply_pass: true, draft_test: true, review_mark: true, hot_topic: true, hot_topic_failed: true,
+  research_claims_dropped: true, supply_pass: true, draft_test: true, hot_topic: true, hot_topic_failed: true,
   market_footprint: true, week_research: true, box_trigger: true, market_changes_pass: true, mail_owed: true,
 };
 

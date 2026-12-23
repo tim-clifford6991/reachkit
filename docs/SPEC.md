@@ -114,6 +114,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | Stopped means stopped | warn | "ReachKit stopped its own work" is said only when the kill switch is engaged or the day's spend ceiling is reached, with no vendor or cap detail. A degraded pass is not a stop, and a market too small to measure is its own state. | owner, 2026-09-17 |
 | A changed market is measured now | warn | A market the founder changes starts a pass at once, and every line about it says so with roughly what it costs, never a Monday date. A refused start says why in one line. | owner, 2026-09-17 |
 | The owner's cost screen | warn | `/app/costs` is owner-only and not in the navigation: estimated beside billed spend per site, week and vendor day. No customer screen shows a cost, a vendor or an activity. | owner, 2026-10-11 |
+| The owner's review screen | warn | `/app/review` is owner-only and not in the navigation: for each paying site, this week's pages and why each was chosen or not, its live pages' readings and its stored AI answers. It only reads; nothing is marked or changed there. | owner, 2026-12-22 |
 
 **Done when** Sign-in lands on `/app` with three nav items. No session on `/app` goes to `/signin`, but the live demo, opened or on its host, shows ReachKit's own account read-only. A paid account before its first Monday shows no invented score or rivals.
 

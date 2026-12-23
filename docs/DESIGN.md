@@ -316,7 +316,7 @@ What each screen, public page and mail holds and says. A line keeps the name and
 | Draft: a page in review, and editing | `/app/draft/{draftId}` | [board](design/boards/canvas/AppDraft.dc.html) · superseded by plates F4b/F8, owner 2026-11-20, #2985 |
 | Site Fixes | `/app/issues` | [board](design/boards/canvas/AppIssues.dc.html) · superseded by plate F5 (owner, 2026-11-20, #2985) |
 | Costs (owner only) | `/app/costs` | [board](design/boards/canvas/AppCosts.dc.html) |
-| Review (owner only) | `/app/review` | [board](design/boards/canvas/Review.dc.html) |
+| Review (owner only) | `/app/review` | [board](design/boards/canvas/Review.dc.html) · its OK and Flag marks, Flagged tab and flag count are deleted (owner, 2026-12-22) |
 | Settings, Your business | `/app/settings` | [board](design/boards/canvas/SettingsIndex.dc.html) · superseded by plates F1a/F9, owner 2026-11-20 |
 | Settings, Pages | `/app/settings/pages` | [board](design/boards/canvas/SettingsPublishing.dc.html) · superseded by plate F2, owner 2026-11-20, #2985 |
 | Settings, Account | `/app/settings/account` | [board](design/boards/canvas/SettingsAccount.dc.html) · superseded by plate F3, owner 2026-11-20, #2985 |
