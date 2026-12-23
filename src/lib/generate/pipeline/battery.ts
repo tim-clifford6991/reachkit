@@ -1,7 +1,7 @@
 // SPEC §7 (D41 stage 4) — what the hard rules read of a page, and the one pass over it: the checks and the repairs
 // code can make. Built here once so a page as written and a stored page re-checked (`../recheck.ts`) are read by the
 // same inputs.
-import { DATED_AFTER_DAYS } from "@/lib/config/constants";
+import { CLAIM_WORDS, DATED_AFTER_DAYS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Opportunity } from "@/lib/opportunities";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
@@ -71,15 +71,20 @@ export function batteryBasis(a: {
   const rangeOf = (fitted: boolean) => lengthRangeFor(whole, { questions: pack.questions.length, covered: kept && (!fitted || table === null) ? 0 : covered, voice: voiceLength(pack.voice), kept, fitted });
   const held = rangeOf(false);
   const fitted = rangeOf(true);
-  // No room: the sections the pack fills leave a ceiling under the type's floor, or none above it, and the page is then never told that floor.
-  const noRoomFor = (fitted.ceiling < held.floor || held.ceiling <= held.floor) ? held.floor : null;
+  /** What `cites_market` holds the page to, as the writer is told it. */
+  const citesMin = sourcesNeed(pack.type, pack.own);
+  // The words its outside claims support; a page that cites none stands on the business's own pages.
+  const supported = citesMin === 0 ? Infinity : Math.max(CLAIM_WORDS.least, CLAIM_WORDS.each * pack.claims.length);
+  // No room: the sections the pack fills, or its claims, leave a ceiling under the type's floor, or none above it, and the page is then never told that floor.
+  const noRoomFor = (fitted.ceiling < held.floor || held.ceiling <= held.floor || supported < held.floor) ? held.floor : null;
   const short = noRoomFor !== null;
   // The words the pack has room for against the floor the page is held to; a page written short is held to none.
   const room = short ? null : { have: fitted.ceiling, need: held.floor, short: noRoomFor !== null };
   // A page written short carries its sourced questions as its sections, no more: each a question the pack holds a fact for.
   const sourced = { min: pack.questions.length, max: pack.questions.length };
   const template = short ? { ...whole, sections: whole.sections.map((slot) => (slot.key === "question" ? { ...slot, repeat: sourced } : slot)) } : whole;
-  const length = short ? fitted : held;
+  const scale = Math.min(1, supported / Math.max(1, fitted.ceiling));
+  const length = short ? { floor: 0, target: Math.round(fitted.target * scale), ceiling: Math.round(fitted.ceiling * scale), each: Math.round((fitted.each ?? 0) * scale) } : held;
   const searches = pack.target.searches;
   const names = [site.businessName ?? "", site.domain.split(".")[0] ?? "", ...site.rivals];
   const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
@@ -102,8 +107,6 @@ export function batteryBasis(a: {
           reportPassages: a.facts.filter((sourced) => sourced.report === true).map((sourced) => sourced.fact.passage),
         }),
   };
-  /** What `cites_market` holds the page to, as the writer is told it. */
-  const citesMin = sourcesNeed(pack.type, pack.own);
   const factPages = [...pack.facts, ...ownFacts].map((fact) => fact.url);
   return { ...a, factPages, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
 }
