@@ -449,12 +449,6 @@ export function installTransitionRpc(db: FakeDb): void {
     } else if (["published", "skipped", "unpublished"].includes(to)) {
       row.publishable_since = null;
     }
-    // A customer's approval is recorded in the same statement (issue #790).
-    const record = args.p_record as { at?: string; actor?: { kind?: string } };
-    if (to === "approved" && record.actor?.kind === "customer") {
-      row.approved_at = record.at ?? new Date().toISOString();
-      row.approved_by = record.actor;
-    }
     return true;
   });
 }

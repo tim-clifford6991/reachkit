@@ -49,7 +49,6 @@ function record(over: Partial<PageRecord> = {}): PageRecord {
     opportunityId: "o1",
     targetQuery: "how long does a roof last",
     measuredAt: new Date(Date.UTC(2026, 7, 31, 6, 0)),
-    mode: "autopilot",
     address: { offered: true, label: "record.address.publiclyReadableAt", url: LIVE_URL },
     unpublishOutcome: null,
     verification: FOUND,

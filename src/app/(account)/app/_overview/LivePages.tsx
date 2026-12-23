@@ -13,6 +13,7 @@ import type { AiMark } from "./ai-mark";
 import { Mark } from "./AiTab";
 import { rowClass } from "./frame";
 import { Dash } from "./GoogleTab";
+import type { GoogleSearch } from "./google-pages";
 import { googleWords } from "./place-words";
 import { PhoneRow } from "./PhoneRow";
 import { ShowAll } from "./ShowAll";
@@ -27,6 +28,8 @@ const INK = "text-base-content/70";
 interface LiveRow {
   page: PublishedPage;
   href: string | null;
+  /** The search its place is read on; `null` where none is stored. */
+  search: string | null;
   google: string;
   mark: AiMark;
   /** Its visits over 28 days; `null` where none is counted and no full day has been, never 0. */
@@ -36,8 +39,9 @@ interface LiveRow {
 }
 
 /** The tile's own rows; a page no question was asked for in the window is "Not checked", never "none". Its Google line is the On Google list's. */
-export function liveRowsOf(view: TilesView, due: Date, timeZone: string): LiveRow[] {
+export function liveRowsOf(view: TilesView & { search: GoogleSearch }, due: Date, timeZone: string): LiveRow[] {
   const google = new Map(view.google.rows.map((row) => [row.id, row]));
+  const searches = new Map([...view.search.on, ...view.search.notYet].map((row) => [row.page.id, row.search]));
   const byId = new Map(view.pages.pages.map((page) => [page.id, page]));
   const marks = new Map<string, AiMark>();
   for (const row of view.ai?.rows ?? []) {
@@ -58,6 +62,7 @@ export function liveRowsOf(view: TilesView, due: Date, timeZone: string): LiveRo
     return {
       page,
       href: page.draftId === undefined ? null : `/app/draft/${page.draftId}`,
+      search: searches.get(page.id) ?? null,
       google: words,
       mark: (page.url === null ? undefined : marks.get(addressOf(page.url))) ?? "unchecked",
       visits: view.visits?.pages[page.id] ?? (view.visits !== null && counted ? 0 : null),
@@ -79,7 +84,6 @@ function Title(p: { page: PublishedPage; label: Label | null }): React.JSX.Eleme
         {p.page.title}
       </span>
       {p.label === null ? null : <LabelBadge label={p.label} className="badge-sm w-fit" words={wordsOf(LABEL_KEYS)} />}
-      {p.page.url === null ? null : <span className={`font-mono text-sm break-all ${INK}`}>{p.page.url}</span>}
     </>
   );
 }
@@ -110,6 +114,7 @@ export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; timeZone:
                 <td>
                   <span className="flex min-w-0 flex-col">
                     <Title page={row.page} label={row.label} />
+                    {row.page.url === null ? null : <span className={`font-mono text-sm break-all ${INK}`}>{row.page.url}</span>}
                   </span>
                 </td>
                 <td className="font-mono whitespace-nowrap">{formatDate(row.page.publishedAt, timeZone)}</td>
@@ -139,9 +144,8 @@ export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; timeZone:
         {rows.map((row, i) => (
           <PhoneRow key={row.page.id} href={row.href} className={rowClass(i, all)} testId="live-page-card">
             <Title page={row.page} label={row.label} />
-            <span className="text-sm">
-              {copy("overview.pages.live", { date: formatDate(row.page.publishedAt, timeZone), place: row.google })}
-            </span>
+            {row.search === null ? null : <span className="font-mono text-sm break-words">{row.search}</span>}
+            <span className="text-sm">{row.google}</span>
             <span className="text-sm">
               {row.visits === null ? (
                 <>

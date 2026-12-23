@@ -209,8 +209,7 @@ export async function readLiveSettingsFacts(
     concluded,
     ...locale,
 
-    // §9's four publishing settings, and the switch; an unread one is never drawn.
-    mode: publishing?.mode ?? "autopilot",
+    // §9's three publishing settings, and the switch; an unread one is never drawn.
     vetoHours: publishing?.vetoHours ?? 0,
     publishTime: publishing?.publishTime ?? "",
     timeZone: account.timeZone,

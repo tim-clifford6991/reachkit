@@ -10,7 +10,6 @@ export const OVERVIEW_PAGES_COPY = Object.freeze({
   "overview.pages.col.ai": "AI Answers, {weeks} Weeks",
   "overview.pages.open": "Open",
   "overview.pages.open.name": "Open {title}",
-  "overview.pages.live": "Live {date} · {place}",
   "overview.pages.crawled": "Visited by Google {date}. Not added yet.",
   "overview.pages.foot": "Stop or edit a page from its own screen.",
   "overview.pages.none": "No page is live yet. Your first goes live {day} at {time}.",

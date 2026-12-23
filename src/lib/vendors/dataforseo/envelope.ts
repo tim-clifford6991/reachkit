@@ -5,7 +5,7 @@
 //    or the earlier of `VENDOR.stdQueueDeadlineMin` and the caller's `untilMs`, since no between-calls check reaches this wait.
 // 3. The seam mapping: every call runs inside `CostContext.recordFetch` (BUILD §6.5) and never throws. A failure is a row,
 //    never a `null`, because `fetches.payload` is `not null`. A failure and `[]` are both "empty payload", never served from
-//    cache (BUILD §6.4: "an empty payload is always a miss; no negative cache"). Cap-skipped → `unmeasured / not_attempted`,
+//    cache (BUILD §6.4: "an empty payload is always a miss; no negative cache"), except `[]` inside one pass (`sameScan`). Cap-skipped → `unmeasured / not_attempted`,
 //    failure → `unmeasured / undeterminable`, `[]` → `zero`, rows → `measured`. Zero rows is billed, never `unmeasured` (§6.6).
 // 4. What a failure costs: an `http_<n>` or `task_<code>` refusal of a live call or of a `task_post` ran nothing and is
 //    ledgered at 0. Anything else may have been charged (§6.5: "money already spent is always ledgered"), so it is ledgered
@@ -456,7 +456,7 @@ export async function ledgered<T>(
 /**
  * `ledgered`, for a call whose answer is more than its rows: `ranked_keywords`' `total_count` must be cached with them,
  * or every cache hit would lose it.
- * No rows is stored as `[]`, the zero `src/lib/costs/cache.ts` recognises, so it stays a miss and is bought again (§6.6).
+ * No rows is stored as `[]`, the zero `src/lib/costs/cache.ts` recognises, so only a `sameScan` call is served it (§6.6).
  */
 export async function ledgeredWithTotal<T>(
   c: CostContext,
@@ -468,6 +468,7 @@ export async function ledgeredWithTotal<T>(
     fetch: () => Promise<VendorOutcome>;
     parse: (result: unknown) => { rows: T[]; total: number | null } | undefined;
     onFailure?: OnVendorFailure;
+    sameScan?: true;
   }
 ): Promise<Measured<{ rows: readonly T[]; total: number | null }>> {
   const at = new Date();
@@ -483,6 +484,7 @@ export async function ledgeredWithTotal<T>(
     freshnessDays: call.freshnessDays,
     costCents: call.costCents,
     billedCents: () => vendorCents,
+    ...(call.sameScan ? { sameScan: call.sameScan } : {}),
     run: async (): Promise<Payload> => {
       const out = await call.fetch();
       vendorCents = out.vendorCents;

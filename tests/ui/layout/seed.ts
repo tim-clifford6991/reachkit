@@ -101,7 +101,6 @@ export const SETUP_ACCOUNT: AppAccount = Object.freeze({
   domain: "newco.test",
   createdAt: new Date("2026-09-05T06:00:00.000Z"),
   timeZone: "America/New_York",
-  mode: "autopilot",
 });
 
 /**
@@ -129,7 +128,6 @@ export const PUBLISHER_ACCOUNT: AppAccount = Object.freeze({
   // A stated zone (REQ-073 c1), and the one the byline's date is written
   // in: `2026-09-04T09:00:00Z` is 4 Sep here, which is the day S19 draws.
   timeZone: "America/New_York",
-  mode: "autopilot",
 });
 
 /** A local business whose hosted address still waits for its DNS record,
@@ -140,7 +138,6 @@ export const UNCONNECTED_ACCOUNT: AppAccount = Object.freeze({
   domain: "harborplumbing.test",
   createdAt: new Date("2026-08-31T06:00:00.000Z"),
   timeZone: "America/Chicago",
-  mode: "autopilot",
 });
 
 /** The unconnected account's hosted address. */
@@ -214,7 +211,6 @@ const EMAIL_OF: Readonly<Record<string, string>> = {
  *  than `typeof LIVE_PUBLISHING`: the two accounts differ in mode, and a
  *  type taken off one literal makes the other's mode a compile error. */
 interface PublishingRow {
-  mode: string;
   vetoHours: number;
   publishTime: string;
   enabled: boolean;
@@ -230,7 +226,6 @@ interface PublishingRow {
  *  picture for this one. Everything else is shared: the two accounts differ
  *  in what has been measured, not in how they are set up. */
 export const WEEK_ZERO_PUBLISHING = Object.freeze({
-  mode: "autopilot",
   vetoHours: 24,
   publishTime: "07:00",
   enabled: true,
@@ -246,7 +241,6 @@ export const WEEK_ZERO_PUBLISHING = Object.freeze({
  *  and `doNotClaim` are this customer's own, not the live account's, so no
  *  reader can mistake the two sites for one. */
 const PUBLISHER_PUBLISHING = Object.freeze({
-  mode: "autopilot",
   vetoHours: 24,
   publishTime: "07:00",
   enabled: true,
@@ -257,7 +251,6 @@ const PUBLISHER_PUBLISHING = Object.freeze({
 });
 
 const LIVE_PUBLISHING = Object.freeze({
-  mode: "autopilot",
   vetoHours: 36,
   publishTime: "07:30",
   enabled: true,
@@ -580,8 +573,8 @@ export function seedHostedPublisher(): void {
         `'{"description":"What a people team checks before the first day, and who owns each step of it afterwards."}'::jsonb) returning id;`
     );
     sql(
-      `insert into publications (draft_id, site_id, destination, mode, live_url, published_at, delivery_state) values ` +
-        `('${draftId}', '${PUBLISHER_ACCOUNT.siteId}', 'hosted', 'autopilot', ` +
+      `insert into publications (draft_id, site_id, destination, live_url, published_at, delivery_state) values ` +
+        `('${draftId}', '${PUBLISHER_ACCOUNT.siteId}', 'hosted', ` +
         `'https://content.${PUBLISHER_ACCOUNT.domain}/more-${index}', '2026-08-2${index}T09:00:00.000Z', 'delivered');`
     );
   });
@@ -607,8 +600,8 @@ export function seedHostedPublisher(): void {
       `'${PUBLISHER_OFFERING.bodyMd.replaceAll("'", "''")}', 'Dana Ruiz · Head of onboarding', '${meta}'::jsonb) returning id;`
   );
   sql(
-    `insert into publications (draft_id, site_id, destination, mode, live_url, published_at, delivery_state) values ` +
-      `('${draftId}', '${PUBLISHER_ACCOUNT.siteId}', 'hosted', 'autopilot', ` +
+    `insert into publications (draft_id, site_id, destination, live_url, published_at, delivery_state) values ` +
+      `('${draftId}', '${PUBLISHER_ACCOUNT.siteId}', 'hosted', ` +
       `'https://content.${PUBLISHER_ACCOUNT.domain}/${PUBLISHER_OFFERING.slug}', '2026-08-19T09:00:00.000Z', 'delivered');`
   );
   // Every page's search is the business's own offering, so each draws the
@@ -1068,7 +1061,7 @@ export function seedSite(
   const chosen = opts.publishing;
   if (chosen !== undefined) {
     sql(
-      `update sites set mode = '${chosen.mode}', veto_hours = ${chosen.vetoHours}, ` +
+      `update sites set veto_hours = ${chosen.vetoHours}, ` +
         `publish_time = '${chosen.publishTime}', publishing_enabled = ${chosen.enabled}, ` +
         `voice_text = '${chosen.voiceText.replaceAll("'", "''")}', ` +
         `do_not_claim = '${JSON.stringify(chosen.doNotClaim).replaceAll("'", "''")}'::jsonb, ` +
@@ -1146,8 +1139,8 @@ export function seedSite(
     const at = opts.published === undefined ? "now()" : `'${opts.published.at}'`;
     // Delivered by ReachKit, as every hosted page is, so its record offers the address.
     sql(
-      `insert into publications (draft_id, site_id, destination, mode, live_url, published_at, delivery_state) values ` +
-        `('${published.id}', '${siteId}', 'hosted', 'autopilot', 'https://content.${domain}/${address}', ${at}, 'delivered');`
+      `insert into publications (draft_id, site_id, destination, live_url, published_at, delivery_state) values ` +
+        `('${published.id}', '${siteId}', 'hosted', 'https://content.${domain}/${address}', ${at}, 'delivered');`
     );
   }
 }
