@@ -23,7 +23,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import type { MarketSerp } from "@/lib/market/views";
-import { slotDepth, type PageQuestionCandidate } from "@/lib/market/questions/tracked";
+import type { PageQuestionCandidate } from "@/lib/market/questions/tracked";
 import type {
   AiAnswersSection,
   AnswerCell,
@@ -181,7 +181,7 @@ export function withLateSerp(
  *  It counts nothing: the score's AI Presence counts are `aiAnswers`', and a second set here would invite the wrong sum.
  *  Numbered on from the twelve, since the screen draws one list and the cap is on it. `null` where none were asked or retired, never an empty section. */
 export function pageQuestionsSectionOf(a: {
-  asked: readonly PageQuestionCandidate[];
+  asked: readonly (PageQuestionCandidate & { depth: number })[];
   /** One per asked question, in the order they were asked — the same
    *  positional pairing `serps` and `battery` keep for the twelve. */
   serps: readonly Measured<MarketSerp>[];
@@ -230,7 +230,7 @@ export function pageQuestionsSectionOf(a: {
         a.rivals ?? null
       ),
       organic: organicOf(serp),
-      depth: slotDepth(candidate, index),
+      depth: candidate.depth,
     };
   });
 
