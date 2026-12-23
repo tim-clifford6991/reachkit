@@ -28,10 +28,8 @@ interface LiveRow {
   href: string | null;
   google: string;
   mark: AiMark;
-  /** Its question as last asked in the window; `null` where it was not. */
+  /** Its question as last read in the window; `null` where it was not. */
   asked: AiQuestionRow | null;
-  /** Its question was asked in the window, whether or not an answer was read. */
-  tried: boolean;
   /** An AI app fetched it in 28 days. */
   read: boolean;
   /** Live since the newest pass, so the next one asks its question. */
@@ -42,7 +40,7 @@ interface LiveRow {
   label: Label | null;
 }
 
-/** The tile's own rows; a page no question was asked for in the window says so, never "none". Its Google line is the On Google list's. */
+/** The tile's own rows; a page with no reading in the window says so, never "none". Its Google line is the On Google list's. */
 export function liveRowsOf(view: TilesView & { questions: AiQuestions | null }, due: Date, timeZone: string): LiveRow[] {
   const google = new Map(view.google.rows.map((row) => [row.id, row]));
   const unread = view.tiles.find((tile) => tile.key === "google")?.change?.kind === "unread";
@@ -72,7 +70,6 @@ export function liveRowsOf(view: TilesView & { questions: AiQuestions | null }, 
       google: words,
       mark: (address === null ? undefined : marks.get(address)) ?? "unchecked",
       asked: (address === null ? undefined : asked.get(address)) ?? null,
-      tried: address !== null && view.tried.has(address),
       read: read.has(page.id),
       isNew: row?.isNew ?? true,
       visits: view.visits !== null ? (view.visits.pages[page.id] ?? 0) : null,
@@ -81,7 +78,7 @@ export function liveRowsOf(view: TilesView & { questions: AiQuestions | null }, 
   });
 }
 
-/** How many of the live pages the newest pass asked about, and its day; `null` where it asked about none or all. */
+/** How many of the live pages the newest pass read AI answers for, and its day; `null` where that is none or all. */
 export function askedOf(view: { questions: AiQuestions | null }, live: number): { n: number; at: Date } | null {
   const at = view.questions?.checkedAt ?? null;
   const n = at === null ? 0 : view.questions!.rows.filter((row) => row.lastAsked?.getTime() === at.getTime()).length;
@@ -108,8 +105,8 @@ function Title(p: { page: PublishedPage; label: Label | null }): React.JSX.Eleme
 
 /** The page's own question in AI answers; one that did not name the site says which question it was and when. */
 function Answers(p: { row: LiveRow; due: string; timeZone: string }): React.JSX.Element {
-  const { mark, asked, tried, read, isNew } = p.row;
-  if (mark === "unchecked" && asked === null && !tried) return <Unasked read={read} isNew={isNew} due={p.due} />;
+  const { mark, asked, read, isNew } = p.row;
+  if (mark === "unchecked") return <Unasked read={read} isNew={isNew} due={p.due} />;
   return (
     <span className="flex min-w-0 flex-col gap-1">
       <Mark mark={mark} />

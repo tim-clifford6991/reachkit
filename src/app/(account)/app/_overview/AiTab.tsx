@@ -40,7 +40,7 @@ export function Mark(p: { mark: AiMark }): React.JSX.Element {
   );
 }
 
-/** A page whose question was not asked in the window: that an AI app read it, where one did, and the day it is asked next, where the next pass asks it. */
+/** A page with no AI answer read in the window: that an AI app read it, where one did, and the day of its next check, where the next pass asks its question. */
 export function Unasked(p: { read: boolean; isNew: boolean; due: string }): React.JSX.Element {
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
@@ -79,10 +79,11 @@ function Page(p: { row: AiQuestionRow }): React.JSX.Element {
 }
 
 /** Who else the latest answer named; a report from before rivals were kept says it was not recorded, never "no one". */
-function Also(p: { rivals: AiQuestionRow["rivals"] }): React.JSX.Element {
-  if (p.rivals === null)
-    return <Dash sr={copy("overview.ai.also.unrecorded.sr")} />;
-  return <span className="break-words">{p.rivals.length === 0 ? copy("overview.ai.also.none") : p.rivals.join(" · ")}</span>;
+function Also(p: { row: AiQuestionRow }): React.JSX.Element {
+  const { rivals, lastAsked } = p.row;
+  if (rivals === null)
+    return <Dash sr={copy(lastAsked === null ? "overview.ai.unasked.sr" : "overview.ai.also.unrecorded.sr")} />;
+  return <span className="break-words">{rivals.length === 0 ? copy("overview.ai.also.none") : rivals.join(" · ")}</span>;
 }
 
 const markOf = (row: AiQuestionRow, engine: AnswerEngine): AiMark => row.marks[engine] ?? "unchecked";
@@ -121,7 +122,7 @@ export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; due: Date
                   <Page row={row} />
                 </td>
                 <td>
-                  <Also rivals={row.rivals} />
+                  <Also row={row} />
                 </td>
               </tr>
             ))}

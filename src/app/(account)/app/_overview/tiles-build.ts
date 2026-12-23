@@ -14,8 +14,6 @@ export interface TilesView extends TilesModel {
   pages: ContentModel;
   google: GooglePages;
   ai: AiPages | null;
-  /** The addresses whose question was asked in the AI window, read or not. */
-  tried: ReadonlySet<string>;
   /** The panel's answers, which the Competitors view counts; `null` where none was read. */
   answers: AiAnswers | null;
   /** The first live page's go-live, as the Pages tile counts it. */
@@ -47,5 +45,5 @@ export function buildTiles(a: {
   const window = latest === undefined ? null : aiWindowOf(a.passes, a.rows, latest.weekStart);
   const read = visits === null ? [] : visits.aiRead;
   const ai = aiPagesFor(pages.pages, a.pageQuestions, now, { weeks: ANSWER_RATE_WEEKS, asked: [...(window?.asked ?? [])], answered: [...(window?.answered ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
-  return { ...model, pages, google, ai, tried: window?.tried ?? new Set(), answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), firstLive, visits, now };
+  return { ...model, pages, google, ai, answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), firstLive, visits, now };
 }

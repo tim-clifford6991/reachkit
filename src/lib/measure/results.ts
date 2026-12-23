@@ -185,14 +185,17 @@ export function newSince(passes: readonly TilePass[]): (publishedAt: Date) => bo
 
 type QuestionRow = NonNullable<PlaceReport["pageQuestions"]>["rows"][number];
 
+// A row stored before per-engine cells carries the AI Overview's cell alone.
+const cellsOf = (row: QuestionRow): QuestionRow["cell"][] => (row.engines.length === 0 ? [row.cell] : row.engines.map((e) => e.cell));
+
+/** A pass's page questions at least one engine was read for: the pass's health checks judge the panel, and a question nobody read says nothing of its page. */
+export const readRowsOf = (pass: TilePass): QuestionRow[] => (pass.report.pageQuestions?.rows ?? []).filter((row) => cellsOf(row).some((cell) => cell.kind !== "unmeasured"));
+
 /** A pass's page questions that do not name the site: one that does proves nothing. */
 function unbrandedOf(pass: TilePass, domain: string): QuestionRow[] {
   const siteName = pass.prompts?.siteName ?? null;
   return (pass.report.pageQuestions?.rows ?? []).filter(({ question }) => ![question.search, question.wording?.text ?? ""].some((text) => textNamesSite(text, siteName, domain)));
 }
-
-// A row stored before per-engine cells carries the AI Overview's cell alone.
-const cellsOf = (row: QuestionRow): QuestionRow["cell"][] => (row.engines.length === 0 ? [row.cell] : row.engines.map((e) => e.cell));
 
 /** The customer's AI count: the window's answers to the pages' own unbranded questions, and those that name or link the site;
  *  `null` where no healthy pass in it read one. */
@@ -209,17 +212,15 @@ export function pageAnswersOf(passes: readonly TilePass[], week: string, domain:
   return n === 0 ? null : { k, n };
 }
 
-/** The pages asked over the weeks ending at `week`, those tried whether or not an engine was read, those answered, those an answer linked, and those only named. */
-export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage[], week: string): { asked: Set<string>; tried: Set<string>; answered: Set<string>; linked: Set<string>; mentioned: Set<string> } {
+/** The pages asked over the weeks ending at `week`, those answered, those an answer linked, and those only named. */
+export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage[], week: string): { asked: Set<string>; answered: Set<string>; linked: Set<string>; mentioned: Set<string> } {
   const asked = new Set<string>();
-  const tried = new Set<string>();
   const answered = new Set<string>();
   const linked = new Set<string>();
   const named = new Set<string>();
   for (const pass of passes) {
     if (!inAiWindow(pass, week)) continue;
     for (const [address, page] of liveAt(pages, Date.parse(pass.at))) {
-      if ((pass.report.pageQuestions?.rows ?? []).some((row) => row.publicationId === page.id)) tried.add(address);
       const by = linkedByIn(pass.report, page.id, page.liveUrl!);
       if (by === null) continue;
       asked.add(address);
@@ -228,7 +229,7 @@ export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage
       if ((pass.report.pageQuestions?.rows ?? []).some((row) => row.publicationId === page.id && cellsOf(row).some((cell) => namesSite(cell)))) named.add(address);
     }
   }
-  return { asked, tried, answered, linked, mentioned: new Set([...named].filter((address) => !linked.has(address))) };
+  return { asked, answered, linked, mentioned: new Set([...named].filter((address) => !linked.has(address))) };
 }
 
 /** The window ending at `week`'s panel answers, over the weeks that asked its newest set; `null` where no healthy pass in it read one.
