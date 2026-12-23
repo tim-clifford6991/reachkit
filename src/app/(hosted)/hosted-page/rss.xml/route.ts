@@ -32,7 +32,7 @@ import { now } from "@/lib/config/now";
 import { copyInto } from "@/lib/presentation/copy/reader";
 import { hostedIdentity, livePagesForSite } from "@/lib/publish/destinations/hosted";
 import { WEBSUB_HUB } from "@/lib/publish/destinations/hosted/announce";
-import { resolveHost } from "../../resolve-host";
+import { resolveHost, unavailableResponse } from "../../resolve-host";
 import { localeTag } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import { FEED_PATH } from "../[[...slug]]/present";
@@ -47,15 +47,18 @@ const FEED_ITEMS = 50;
 
 export async function GET(request: Request): Promise<Response> {
   const disposition = await resolveHost(request.headers.get("host") ?? "");
+  if (disposition.kind === "unavailable") return unavailableResponse();
   if (disposition.kind !== "site") {
     return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
 
   const [identity, pages, locale] = await Promise.all([
     hostedIdentity(disposition),
-    livePagesForSite(disposition.siteId, disposition.host),
+    livePagesForSite(disposition.siteId, disposition.host).catch(() => null),
     siteLocale(disposition.siteId),
   ]);
+  // An empty feed would tell a reader the pages are gone; a 503 asks it to come back.
+  if (pages === null) return unavailableResponse();
   const business = { ...identity, domain: disposition.domain };
   const index = `https://${disposition.host}/`;
 
