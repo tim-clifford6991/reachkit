@@ -5,14 +5,14 @@ import { PLAN_DEPTH, RANKED_PLACE_MAX } from "@/lib/config/constants";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { malformedSearch } from "@/lib/market/questions/well-formed";
 import { ownPlaceIn, registrableDomain } from "@/lib/market/rivals/domains";
-import type { Measured } from "@/lib/measure/measured";
+import { rankedComplete } from "@/lib/measure/page-reading";
 import type { PromptAnswer, PromptsSection, StoredReport } from "@/lib/scan/report";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import { queryKey } from "@/lib/opportunities/cluster";
 import { closestPrompt } from "@/lib/opportunities/intent";
 import { askedOnMarket, rivalBrandOnly, type AskedTopic, type ProposedTopic } from "@/lib/opportunities/derive/topics";
 import { searchBand } from "@/lib/opportunities/winnability/band";
-import { proofOf } from "@/lib/opportunities/winnability/bars";
+import { ownSizeOf, proofOf } from "@/lib/opportunities/winnability/bars";
 
 const domainOf = (url: string): string | null => registrableDomain(URL.canParse(url) ? new URL(url).hostname : url);
 
@@ -35,7 +35,7 @@ function subjectOf(page: string): string | null {
 }
 
 /** Whether a stored reading shows the site off a search's first 20; `null` where nothing read it. */
-function siteAbsent(key: string, a: { report: StoredReport; ownRanked: Measured<number> }): string | null {
+function siteAbsent(key: string, a: { report: StoredReport }): string | null {
   const own = registrableDomain(a.report.domain) ?? a.report.domain;
   const index = a.report.questions.kind === "unmeasured" ? -1 : a.report.questions.value.findIndex((question) => queryKey(question.search.keyword) === key);
   const serp = a.report.serps[index];
@@ -44,8 +44,7 @@ function siteAbsent(key: string, a: { report: StoredReport; ownRanked: Measured<
   const placed = rows.find((row) => queryKey(row.keyword) === key);
   if (placed !== undefined && placed.position <= RANKED_PLACE_MAX) return null;
   // Rows short of the site's whole count say nothing about a search they leave out.
-  const complete = a.ownRanked.kind !== "unmeasured" && a.ownRanked.value <= rows.length;
-  return complete ? `the site's ${rows.length} stored ranked rows ${placed === undefined ? "omit it" : `place it at ${placed.position}`}` : null;
+  return rankedComplete(a.report) ? `the site's ${rows.length} stored ranked rows ${placed === undefined ? "omit it" : `place it at ${placed.position}`}` : null;
 }
 
 /**
@@ -63,7 +62,6 @@ export function competitorWins(a: {
   /** Each competitor's ranked rows, as its sizing last cached them; a competitor with none here says nothing. */
   ranked: ReadonlyMap<string, readonly RankedRow[]>;
   report: StoredReport;
-  ownRanked: Measured<number>;
   asked: readonly AskedTopic[];
   taken: readonly string[];
   market: MarketConclusion | null;
@@ -106,10 +104,10 @@ export function competitorWins(a: {
     }
   }
 
-  const ownRanked = a.ownRanked.kind === "unmeasured" ? 0 : a.ownRanked.value;
+  const proven = proofOf(a.report), ownRanked = ownSizeOf(a.report.ownRanked, proven);
   const wins = [...a.ranked].filter(([domain]) => competitors.has(registrableDomain(domain) ?? domain)).flatMap(([domain, rows]) =>
     rows.flatMap((row) => {
-      const sized = searchBand({ volume: row.searchVolume, difficulty: row.difficulty, ownRanked, proven: proofOf(a.report) }) !== "not-yet";
+      const sized = searchBand({ volume: row.searchVolume, difficulty: row.difficulty, ownRanked, proven }) !== "not-yet";
       const absent = row.position <= RANKED_PLACE_MAX ? siteAbsent(queryKey(row.keyword), a) : null;
       return absent === null ? [] : [{ row, domain, absent, sized }];
     })

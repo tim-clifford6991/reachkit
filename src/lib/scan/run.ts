@@ -1,7 +1,7 @@
 // BUILD §4.1, §6.2, §6.3, §6.5: the one scan pipeline, tier a parameter. Six stages in `STAGES` order under the tier's cap (and the free deadline),
 // ending in one stored report or a failure that leaves the previous report untouched.
 // It never branches on tier: `TierParameters` changes what it does, never which stages or formulas run. Cold start branches nothing:
-// a domain that ranks for nothing stores `zero` sections, not `unmeasured`.
+// a domain the keyword database does not hold still completes its report.
 // This file orders calls only: no arithmetic on a measured value, no parsing, no presentation, UI or app import.
 // A ceiling gives back what was measured: sections start `unmeasured / not_attempted` and fill as stages complete, never a 0 nobody measured.
 // Degradation never throws: a callee that raises becomes `undeterminable` at its stage. A pass `failed` only where it produced no report.

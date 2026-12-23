@@ -9,7 +9,8 @@ import { readOpportunity } from "./row";
 import { opportunityStore } from "./store";
 import { isResting, isRetarget, OUTSIZED, type Winnability } from "./types";
 import { rightSizedBand } from "./winnability/band";
-import { proofOf, type Proof } from "./winnability/bars";
+import { outcomeOf } from "@/lib/measure/partition";
+import { ownSizeOf, proofOf, type Proof } from "./winnability/bars";
 import type { KnownMatch } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
@@ -77,11 +78,10 @@ export function rebandFor(o: Opportunity, ownRanked: number, proven: Proof): Win
   return (today === OUTSIZED) === (o.fitBand === OUTSIZED) ? o.fitBand : today;
 }
 
-/** The site's measured ranked count, or `null`, which leaves every stored band alone. */
+/** The site's own size, or `null` where the read failed, which leaves every stored band alone. */
 function ownRankedOf(report: StoredReport | null): number | null {
   const own = report?.ownRanked;
-  if (own === undefined || own.kind === "unmeasured") return null;
-  return own.value;
+  return own === undefined || !outcomeOf(own).read ? null : ownSizeOf(own, proofOf(report));
 }
 
 /** The page the site already has on each row's topic, fetched by every search the row answers and its title; an unreadable index refuses no topic. */

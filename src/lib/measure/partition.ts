@@ -4,7 +4,7 @@
 // The exhaustive classification REQ-004's last non-goal hands to the
 // blueprint. One function, one closed input union, one arm each — a new
 // input cannot ship without a classification (BP-024 decision 2).
-import { measured, unmeasured, type Measured } from "./measured";
+import { measured, NOT_IN_DATABASE, unmeasured, type Measured } from "./measured";
 import type { ScoreFactorName } from "./score";
 
 export type ScanInput =
@@ -38,8 +38,9 @@ export const FEEDS: Readonly<Record<ScanInput, readonly ScoreFactorName[]>> = Ob
   question_serps: Object.freeze(["presence"] as const),
 });
 
-/** An input's outcome, read off the measurement it produced. */
+/** An input's outcome, read off the measurement it produced. A domain the keyword database does not hold was asked and answered. */
 export function outcomeOf(m: Measured<unknown>): InputOutcome {
+  if (m.kind === "unmeasured" && m.because === NOT_IN_DATABASE) return { read: true, empty: true };
   if (m.kind === "unmeasured") return { read: false, because: m.reason };
   return { read: true, empty: m.kind === "zero" };
 }

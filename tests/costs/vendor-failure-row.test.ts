@@ -278,7 +278,7 @@ describe('BUILD §6.4, "no negative cache" — a ledgered vendor failure is neve
     db.answer = (q) => (q.table !== "fetches" || q.verb !== "select" ? null : fetchInserts().filter((row) => q.filters.every(([column, value]) => column === "created_at" || row[column] === value)));
     const pass = (scanId: string) =>
       withCostContext({ scanId, cap: "WEEK", policyVersion: 1, rollUp: "none" }, (c) => rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 300, windowDays: 0 }));
-    expect([(await pass("week-1")).kind, (await pass("week-1")).kind, vendor.requests.length]).toEqual(["zero", "zero", 1]);
+    expect([(await pass("week-1")).kind, (await pass("week-1")).kind, vendor.requests.length]).toEqual(["unmeasured", "unmeasured", 1]);
     await pass("week-2");
     expect(vendor.requests).toHaveLength(2);
   });

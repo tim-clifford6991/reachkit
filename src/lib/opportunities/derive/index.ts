@@ -9,6 +9,7 @@ import { ownSearched } from "@/lib/market/infer/demand";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { malformedSearch } from "@/lib/market/questions/well-formed";
 import { measured, type Measured } from "@/lib/measure/measured";
+import { outcomeOf } from "@/lib/measure/partition";
 import type { StoredReport } from "@/lib/scan/report";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import type { RankedCounts } from "../winnability/counts";
@@ -20,7 +21,7 @@ import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
 import { brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
 import { rebandFor } from "../readiness";
-import { proofOf } from "../winnability/bars";
+import { ownSizeOf, proofOf } from "../winnability/bars";
 import { readOpportunity, type DismissedSearch } from "../row";
 import { opportunityStore } from "../store";
 import { persist } from "./persist";
@@ -44,7 +45,7 @@ export interface DeriveInput {
   locale?: Locale;
   scanId: string;
   report: StoredReport;
-  /** Unmeasured reads as the cold-start 0, so every band stays assignable for a site that ranks for nothing. */
+  /** Read through `ownSizeOf`, so every band stays assignable for a site the keyword database does not hold. */
   ownRanked: Measured<number>;
   /** One ranked count per sized domain; a missing entry is `undeterminable`, never 0. */
   rankedCounts: RankedCounts;
@@ -82,8 +83,6 @@ export interface DeriveOutcome {
 /** Why a row a page of the site covers has no fit: none was bought. */
 const COVERED = "covered";
 
-export const ownRankedValue = (ownRanked: Measured<number>): number => (ownRanked.kind === "unmeasured" ? 0 : ownRanked.value);
-
 /** One page per search: handed candidates in precedence (Improve, Earn, Write), keeps the first for each search. Pure. */
 export function onePerSearch(ordered: readonly Candidate[]): Candidate[] {
   const seen = new Set<string>();
@@ -94,7 +93,7 @@ export function onePerSearch(ordered: readonly Candidate[]): Candidate[] {
 }
 
 export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promise<DeriveOutcome> {
-  const ownRanked = ownRankedValue(a.ownRanked);
+  const ownRanked = ownSizeOf(a.ownRanked, proofOf(a.report));
   const base = { siteId: a.siteId, scanId: a.scanId, report: a.report };
 
   const market = a.market ?? null;
@@ -180,7 +179,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const have = held.filter((row) => !gone.has(row.id) && !a.liveTwins?.has(row.id) && writable(row)).length;
   const topUp = a.topUp === undefined ? undefined : topUpRecord(have);
   const takenKeys = new Set(taken.map(queryKey));
-  const { gaps, unworded } = competitorWins({ section: answered, competitors: [...business, ...searchRivals], ranked: a.rivalRows ?? new Map(), report: a.report, ownRanked: a.ownRanked, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...takenKeys], market, ...named, max: room });
+  const { gaps, unworded } = competitorWins({ section: answered, competitors: [...business, ...searchRivals], ranked: a.rivalRows ?? new Map(), report: a.report, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...takenKeys], market, ...named, max: room });
   const ownSources = [...gaps, ...proposedTopics({
     report: a.report,
     market,
@@ -383,7 +382,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // One survivor per parent topic over held rows and this pass's, after labelling since the type decides precedence.
   // `today` re-bands held rows only where this pass measured the footprint; an unmeasured one would read as 0.
   const brandTokens = brandTokensOf(a.report);
-  const measuredOwnRanked = a.ownRanked.kind === "unmeasured" ? null : a.ownRanked.value;
+  const measuredOwnRanked = outcomeOf(a.ownRanked).read ? ownRanked : null;
 
   // Each live page's search is asked once, by when it first went live (SPEC §6 *One URL per question*).
   const firstLive = (await store.liveOpportunityIds?.(a.siteId).catch(() => undefined)) ?? new Map<string, Date>();

@@ -4,15 +4,16 @@ import type { MarketConclusion } from "@/lib/market/infer/types";
 import { serpDomainsToSize } from "@/lib/market/rivals/candidates";
 import { sizeRivals, type RivalSize } from "@/lib/market/rivals/size";
 import { trackedRivals } from "@/lib/market/rivals/tracked";
+import { ownSizeOf } from "@/lib/opportunities/winnability/bars";
 import type { MarketSerp } from "@/lib/market/views";
 import { measured, measuredZero, type Measured } from "@/lib/measure/measured";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import type { CanonicalDomain } from "../domain";
 import { readCurrentReport } from "../report";
-import { attempt, failed, localeOfPass, ownRankedValue, type StageArgs, withPurse } from "./sections";
+import { attempt, failed, localeOfPass, type StageArgs, withPurse } from "./sections";
 
 /** §6.6's sizing of the rivals the customer chose, buying their `ranked_keywords`@100 (§6.3). Only tiers whose `sizesRivals` says so:
- *  §6.4 never sizes per rival on the free path. `ownRanked`'s `unmeasured` arm reads as the cold-start 0; `previous` carries an unmeasured rival
+ *  §6.4 never sizes per rival on the free path. a site the database does not hold is sized by what it has proven; `previous` carries an unmeasured rival
  *  forward with its earlier date and `current: false`, and its absence makes a rival `awaiting_deep_pass`. Every failure leaves the arm alone; never throws. */
 export async function sizeTrackedRivals(a: StageArgs): Promise<void> {
   const siteId = a.siteId;
@@ -30,7 +31,7 @@ export async function sizeTrackedRivals(a: StageArgs): Promise<void> {
 
   const measurement = a.sections.measurement;
   const at = measurement === null ? a.startedAt : measurement.drivers.foundations.at;
-  const ownRanked = measurement === null ? 0 : ownRankedValue(measurement.ownRanked);
+  const ownRanked = measurement === null ? 0 : ownSizeOf(measurement.ownRanked, a.sections.proven);
 
   const previous = await attempt("checking_your_presence", () => previousSizes(a.domain));
   // A weekly pass sizes one due rival again; the rest keep their size.
@@ -72,7 +73,8 @@ export async function sizeSerpRivals(a: StageArgs): Promise<void> {
   if (serps.length === 0) return;
 
   // Already measured in this pass is not bought twice; one carried forward from an earlier pass is re-measured for this pass's questions.
-  const current = new Set<string>();
+  // So is one asked this pass that the database does not hold.
+  const current = new Set<string>(sections.rivalRows?.keys());
   if (sections.rivalSizes.kind !== "unmeasured") {
     for (const size of sections.rivalSizes.value) {
       if (size.state === "sized" && size.current) current.add(size.domain);
@@ -96,7 +98,7 @@ export async function sizeSerpRivals(a: StageArgs): Promise<void> {
 
   const measurement = sections.measurement;
   const at = measurement === null ? a.startedAt : measurement.drivers.foundations.at;
-  const ownRanked = measurement === null ? 0 : ownRankedValue(measurement.ownRanked);
+  const ownRanked = measurement === null ? 0 : ownSizeOf(measurement.ownRanked, a.sections.proven);
   const purse = Math.min(
     SERP_RIVAL_SIZING.candidatesMax * PRICE_BOOK.RANKED_RIVAL_COST_C,
     bounds.remainingCents()

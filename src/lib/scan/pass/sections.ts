@@ -29,6 +29,7 @@ import type { RetryPart } from "../retry";
 import type { ThinFootprint } from "../search-footprint";
 import type { PageQuestionsSection, RetiredPageQuestion, AiAnswersSection, MarketPromptAnswer, PromptsSection, StoredReport, Tier } from "../report";
 import { blockedAgentsOf, categoryOf } from "../sections";
+import { proofOf, type Proof } from "@/lib/opportunities/winnability/bars";
 import type { CrawlReading } from "@/lib/site-issues/checks";
 import type { CrawledPage } from "@/lib/site-profile/crawl-page";
 import type { StageSummary, StageName } from "../stages";
@@ -73,6 +74,8 @@ export interface Sections {
   rivalSizes: Measured<RivalSize[]>;
   /** The rows sizing read, by rival; the thin-market pool selects over them. `null` until attempted, which also stops a second sizing. */
   rivalRows: Map<string, readonly RankedRow[]> | null;
+  /** What the site has proven before this pass bought its market; it stands for the own size where the database holds none. */
+  proven: Proof;
   sources: readonly string[];
   aiAnswers: AiAnswersSection | null;
   presence: PresenceCard | null;
@@ -157,6 +160,7 @@ export function freshSections(at: Date): Sections {
     rivals: unmeasured("not_attempted", at),
     rivalSizes: unmeasured("not_attempted", at),
     rivalRows: null,
+    proven: proofOf(null),
     sources: [],
     aiAnswers: null,
     presence: null,
@@ -276,13 +280,6 @@ export function withPurse(cost: CostContext, cents: number): CostContext {
     spentCents: () => cost.spentCents(),
     degraded: () => cost.degraded(),
   };
-}
-
-/** The customer's own count as a number for the banding. `unmeasured` is
- *  the cold-start 0 — the honest reading and the conservative one: at 0
- *  the winnability bars are 500 and 100, the tightest they go. */
-export function ownRankedValue(ownRanked: Measured<number>): number {
-  return ownRanked.kind === "unmeasured" ? 0 : ownRanked.value;
 }
 
 /** SPEC §6 thin markets: the ranked rows this pass already bought. */

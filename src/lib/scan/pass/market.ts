@@ -16,10 +16,11 @@ import { readSiteCategory } from "../site-category";
 import { affordsSeed, questionsAffordable } from "../budgets";
 import type { Bounds } from "../ceilings";
 import { searchFootprintOf, type ThinFootprint } from "../search-footprint";
-import { attempt, failed, localeOfPass, ownRankedValue, poolOf, type StageArgs, type StageFailure, untyped } from "./sections";
+import { attempt, failed, localeOfPass, poolOf, type StageArgs, type StageFailure, untyped } from "./sections";
 import { holdsTown, inPlace, outOfPlace, townFromPage } from "./place";
 import { sizeTrackedRivals } from "./rivals";
 import { provenBeforeBuying } from "@/lib/market/footprint";
+import { ownSizeOf } from "@/lib/opportunities/winnability/bars";
 import { DAY_MS } from "../weekly/week";
 
 /** What the profile call reads (§6.7 step 1): the site's own home and pricing text, or `null` where there is none.
@@ -213,9 +214,10 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   const upfront = Math.min(leading === -1 ? seeds.length - 1 : leading, a.parameters.extraSeeds);
   // The site's footprint, read before any market is bought: each suggestions purchase asks only for rows inside its window,
   // and selection never takes a search outsized for it (SPEC §0 *Footprint*).
-  const ownRanked = ownRankedValue(measurement.ownRanked);
   const proven = await provenBeforeBuying({ ...(a.siteId === undefined ? {} : { siteId: a.siteId }), domain: a.domain, profile: selecting, market: sections.market, ranked: measurement.ownRankedRows, at: a.startedAt });
   if (abandoned() || bounds.stopNow() !== null) return;
+  sections.proven = proven;
+  const ownRanked = ownSizeOf(measurement.ownRanked, proven);
   const market = await attempt("reading_your_market", () =>
     deriveMarketSet(cost, { seeds: seeds.slice(0, 1 + upfront), ownRanked, proven, locale: localeOfPass(a) })
   );

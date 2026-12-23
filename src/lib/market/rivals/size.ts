@@ -38,7 +38,7 @@
 import type { Locale } from "@/lib/locale/locales";
 import { PRICE_BOOK } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
-import { measured, measuredZero, type Measured } from "@/lib/measure/measured";
+import { measured, measuredZero, NOT_IN_DATABASE, type Measured } from "@/lib/measure/measured";
 import { rankedKeywords } from "@/lib/vendors/dataforseo";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import { bandRivalSize, type RivalSizeBand } from "./band";
@@ -99,7 +99,8 @@ export async function sizeRivals(
     neverSizedBecause?: RivalUnsizedReason;
     /** Handed each rival's rows as they are read (#778): the rows this call
      *  already buys, so SPEC §6's thin-market pool reuses them rather than
-     *  buying them again. Not called for a rival that was not read. */
+     *  buying them again. Empty for a rival the database does not hold;
+     *  not called for one that was not read. */
     onRows?: (domain: string, rows: readonly RankedRow[]) => void;
   }
 ): Promise<Measured<RivalSize[]>> {
@@ -119,7 +120,9 @@ export async function sizeRivals(
 
     const rows = await rankedKeywords(c, { domain, rows: PRICE_BOOK.RANKED_RIVAL_ROWS, locale: a.locale });
     if (rows.kind === "unmeasured") {
-      entries.push(carriedForward(domain, before, a.previous !== undefined, a.neverSizedBecause));
+      const absent = rows.because === NOT_IN_DATABASE;
+      if (absent) a.onRows?.(domain, []);
+      entries.push(carriedForward(domain, before, a.previous !== undefined, absent ? NOT_IN_DATABASE : a.neverSizedBecause));
       continue;
     }
     a.onRows?.(domain, rows.value.rows);
@@ -153,12 +156,13 @@ function carriedForward(
   hadPreviousPass: boolean,
   neverSizedBecause?: RivalUnsizedReason
 ): RivalSize {
-  if (before?.state === "sized") return { ...before, current: false };
+  // A stored size of 0 was a domain the database does not hold.
+  if (before?.state === "sized" && before.rankedCount > 0) return { ...before, current: false };
   if (before?.state === "unsized") return before;
   return {
     domain,
     state: "unsized",
-    because: neverSizedBecause ?? (hadPreviousPass ? "added_since_last_sizing" : "awaiting_deep_pass"),
+    because: before !== undefined ? NOT_IN_DATABASE : neverSizedBecause ?? (hadPreviousPass ? "added_since_last_sizing" : "awaiting_deep_pass"),
   };
 }
 
