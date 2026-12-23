@@ -83,8 +83,9 @@ export function batteryBasis(a: {
   // A page written short carries its sourced questions as its sections, no more: each a question the pack holds a fact for.
   const sourced = { min: pack.questions.length, max: pack.questions.length };
   const template = short ? { ...whole, sections: whole.sections.map((slot) => (slot.key === "question" ? { ...slot, repeat: sourced } : slot)) } : whole;
+  // A page written short aims at what its claims support, under the ceiling its sections leave.
   const scale = Math.min(1, supported / Math.max(1, fitted.ceiling));
-  const length = short ? { floor: 0, target: Math.round(fitted.target * scale), ceiling: Math.round(fitted.ceiling * scale), each: Math.round((fitted.each ?? 0) * scale) } : held;
+  const length = short ? { ...fitted, target: Math.round(fitted.target * scale), each: Math.round((fitted.each ?? 0) * scale) } : held;
   const searches = pack.target.searches;
   const names = [site.businessName ?? "", site.domain.split(".")[0] ?? "", ...site.rivals];
   const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
