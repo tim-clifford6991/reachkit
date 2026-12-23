@@ -44,9 +44,9 @@ export const AI_BLOG_ENGINES = enginesOf("visits");           // SPEC §6 (d)
  * changed since the last read is not asked about again.
  *
  * `PAGE_ITEMS` bounds what one page may answer with, per list,
- * `PAGE_QUESTIONS` how many buyer questions one page may hold once its own
- * FAQ is added, and `ITEMS` what the whole base keeps per list once the
- * pages are merged.
+ * `PAGE_QUESTIONS` the most buyer questions one page yields, its own FAQ
+ * and the model's read together, and `ITEMS` what the whole base keeps per
+ * list once the pages are merged.
  */
 export const KNOWLEDGE_BASE = Object.freeze({
   MAX_PAGES: 20,
@@ -525,10 +525,6 @@ export const PRESENCE_FLOOR = 1;
 /** A question read off a page holds this many words, and at most this many characters. */
 export const PAGE_QUESTION_MIN_WORDS = 3;
 export const PAGE_QUESTION_MAX_CHARS = 300;
-
-/** The most questions one page yields: an FAQ page of a hundred entries is still one
- *  page of the base. */
-export const PAGE_QUESTIONS_MAX = 40;
 
 /** The share of the main content's text a `data-nosnippet` must cover. */
 export const NOSNIPPET_MAIN_CONTENT_SHARE = 0.5;
