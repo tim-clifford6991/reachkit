@@ -89,7 +89,7 @@ export default function ComparePage(): React.JSX.Element {
           key={g.group}
           id={g.group}
           aria-labelledby={`${g.group}-h`}
-          className={`flex min-w-0 scroll-mt-20 flex-col gap-3 ${i % 2 === 0 ? BAND : ""}`}
+          className={`flex min-w-0 flex-col gap-3 ${i % 2 === 0 ? BAND : ""}`}
         >
           <div className="flex min-w-0 items-center gap-3">
             <Tile Icon={GROUP_ICON[g.group]} />

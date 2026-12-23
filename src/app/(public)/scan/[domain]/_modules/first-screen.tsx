@@ -162,7 +162,7 @@ export function FirstScreen(p: {
             <div className="min-w-0 md:[grid-area:tiles]">
               <Work className="xl:grid-cols-4" />
             </div>
-            <div id="start" className="min-w-0 scroll-mt-20 md:[grid-area:price]">
+            <div id="start" className="min-w-0 md:[grid-area:price]">
               <PriceCard startAction={p.startAction} refused={p.offer?.refused} taken={p.offer?.taken} />
             </div>
           </div>

@@ -43,7 +43,7 @@ export function MethodSections(p: {
   const trainingOptOut = p.readers?.trainingOptOut ?? [];
   return (
     // Closed under its own name like Site fixes (board PubReport); a link into a step opens both.
-    <details id="method" className="collapse collapse-arrow card-border bg-base-100 scroll-mt-20" data-testid="report-method">
+    <details id="method" className="collapse collapse-arrow card-border bg-base-100" data-testid="report-method">
       <summary className="collapse-title">
         <h2 className="min-w-0 text-xl font-bold">{copy("method.title")}</h2>
       </summary>
@@ -53,7 +53,7 @@ export function MethodSections(p: {
           return (
             <details key={problem} className="collapse collapse-arrow border-base-300 rounded-none border-t">
               <summary className="collapse-title font-medium">{copy(METHOD_COPY[problem].title)}</summary>
-              <div id={METHOD_ANCHOR[problem]} className="collapse-content flex scroll-mt-20 flex-col gap-3 text-sm">
+              <div id={METHOD_ANCHOR[problem]} className="collapse-content flex flex-col gap-3 text-sm">
                 <p>{copy(METHOD_COPY[problem].body)}</p>
                 <ol className="list-inside list-decimal">
                   {METHOD_COPY[problem].steps.map((key) => (

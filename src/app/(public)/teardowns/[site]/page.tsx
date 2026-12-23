@@ -101,7 +101,7 @@ export default async function TeardownPage({ params }: Params): Promise<React.JS
             <PartSection key={section.heading} section={section} />
           ))}
           <section className="rounded-box border-primary/20 bg-primary/10 flex min-w-0 flex-col gap-3 border p-5" aria-labelledby={TAKEAWAYS_ID}>
-            <h2 id={TAKEAWAYS_ID} className="text-base-content scroll-mt-24">
+            <h2 id={TAKEAWAYS_ID} className="text-base-content">
               {copy("teardowns.item.takeaways")}
             </h2>
             <ol className="grid min-w-0 gap-3 sm:grid-cols-2">
@@ -115,7 +115,7 @@ export default async function TeardownPage({ params }: Params): Promise<React.JS
               ))}
             </ol>
           </section>
-          <div id={SOURCES_ID} className="scroll-mt-24">
+          <div id={SOURCES_ID}>
             <Sources checked={t.checked ?? t.revised} sources={t.sources} />
           </div>
         </article>

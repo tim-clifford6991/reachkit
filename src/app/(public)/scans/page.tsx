@@ -268,7 +268,7 @@ export default async function ScansPage(props: {
           </h2>
           <div
             data-testid="gallery-toolbar"
-            className="bg-base-100 border-base-300 sticky top-16 z-20 border-y backdrop-blur-md"
+            className="bg-base-100 border-base-300 sticky top-(--head-h) z-20 border-y backdrop-blur-md"
           >
             <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2 sm:gap-3 sm:py-3">
               <nav

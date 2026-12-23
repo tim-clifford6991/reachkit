@@ -43,7 +43,7 @@ const SCORE_ID = "score";
 /** Every Start here goes to the price panel on this page. */
 const OFFER = "#offer";
 
-const SECTION = "border-t border-base-300 py-16 lg:py-24 scroll-mt-16";
+const SECTION = "border-t border-base-300 py-16 lg:py-24";
 const INNER = "rise mx-auto w-full max-w-6xl px-4";
 const LABEL = "text-sm font-semibold uppercase tracking-wide text-primary";
 const BODY = "text-base-content/70";
@@ -164,7 +164,7 @@ export default function LandingPage(props: {
         {/* ══ HERO ══ */}
         {/* First paint waits until the section after the hero is parsed: painted half-parsed, the centred columns jump as the demo's box fills in. */}
         <link rel="expect" href={`#${WORK_ID}`} blocking={BLOCKS_PAINT} />
-        <section id={FIELD_SECTION_ID} className="scroll-mt-20 pt-6 pb-12 lg:pt-10 lg:pb-22">
+        <section id={FIELD_SECTION_ID} className="pt-6 pb-12 lg:pt-10 lg:pb-22">
           {/* Wider than the other bands, so the 1024-wide demo is never drawn below a 0.70 scale. */}
           <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-4 lg:gap-12 xl:grid-cols-[minmax(0,3fr)_minmax(0,5fr)] 2xl:max-w-[90rem]">
             <div className="flex min-w-0 flex-col items-center gap-5 text-center lg:gap-6">
@@ -176,11 +176,11 @@ export default function LandingPage(props: {
               <p className="text-lg text-base-content/70">{copy("landing.subline")}</p>
               <div className="w-full">
                 {prefill === undefined ? (
-                  <Suspense fallback={<ScanForm hero soft words={words} />}>
-                    <ScanFormFromQuery hero soft words={words} />
+                  <Suspense fallback={<ScanForm hero words={words} />}>
+                    <ScanFormFromQuery hero words={words} />
                   </Suspense>
                 ) : (
-                  <ScanForm hero soft initial={prefill} words={words} />
+                  <ScanForm hero initial={prefill} words={words} />
                 )}
               </div>
               {/* Centred as a block, left-aligned inside, each check on its line's first row when it wraps. */}
@@ -222,7 +222,7 @@ export default function LandingPage(props: {
 
         <section id={WORK_ID} aria-labelledby={WORK_HEADING_ID} className={`${SECTION} bg-base-100`}>
           <div className={`${INNER} grid grid-cols-1 items-start gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]`}>
-            <div className="flex min-w-0 flex-col items-start gap-5 lg:sticky lg:top-24">
+            <div className="flex min-w-0 flex-col items-start gap-5 lg:sticky lg:top-(--head-clear)">
               <p className={LABEL}>{copy("landing.work.eyebrow")}</p>
               <h2 id={WORK_HEADING_ID} className={SECTION_HEADING}>
                 {copy("landing.work.heading")}
