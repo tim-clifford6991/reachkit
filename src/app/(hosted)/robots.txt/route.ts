@@ -27,9 +27,9 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET(request: Request): Promise<Response> {
-  // A deployment other than production names no sitemap and asks every crawler to stay out, on every host.
+  // A deployment other than production names no sitemap and is crawlable, because a crawler must fetch a page to read its `noindex` header.
   if (!isProduction()) {
-    return new Response("User-agent: *\nDisallow: /\n", {
+    return new Response("User-agent: *\nAllow: /\n", {
       status: 200,
       headers: { "Cache-Control": "no-store", "Content-Type": TEXT },
     });
