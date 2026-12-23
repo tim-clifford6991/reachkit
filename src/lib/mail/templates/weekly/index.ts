@@ -21,7 +21,6 @@ const CALM = "mail.weekly.calm" satisfies CopyKey;
 const NEEDS_YOU_ACTION = "mail.weekly.needsYou.action" satisfies CopyKey;
 const CONNECT = "mail.weekly.connect" satisfies CopyKey;
 const CONNECT_ACTION = "mail.weekly.connect.action" satisfies CopyKey;
-const BLOG_LINK = "mail.weekly.blog-link" satisfies CopyKey;
 const DID = "mail.weekly.did" satisfies CopyKey;
 const DID_KIND = { new: "calendar.card.new-page", update: "calendar.card.update" } as const satisfies Record<string, CopyKey>;
 const DID_CHECKED = "mail.weekly.did.checked" satisfies CopyKey;
@@ -116,14 +115,6 @@ export interface WeeklyNeedsYou {
   readonly href: string;
 }
 
-/** The hosted blog the main site does not link, in the one mail that names it, opening its Site Fixes row. */
-export interface WeeklyBlogLink {
-  readonly host: string;
-  readonly href: string;
-  /** When a reading found it. */
-  readonly at: Date;
-}
-
 /** A page that went live last week, by its search, at its live address. */
 export interface WeeklyDidPage {
   readonly search: string;
@@ -197,8 +188,6 @@ export function buildWeekly(a: {
   connect?: { readonly host: string; readonly href: string; readonly text?: CopyKey; readonly action?: CopyKey };
   /** The one critical thing waiting on the customer, where there is one. */
   needsYou?: WeeklyNeedsYou;
-  /** Named once, in the first mail after a reading found it; absent every other week. */
-  blogLink?: WeeklyBlogLink;
   /** Absent on a week that measured nothing: the whole-mail line says so once, and no number is stated. */
   did?: WeeklyDid;
   /** Absent where the week measured nothing or the tiles' rows could not be read. */
@@ -239,9 +228,6 @@ export function buildWeekly(a: {
             { block: "notice", text: a.needsYou.line, ...(a.needsYou.vars === undefined ? {} : { vars: a.needsYou.vars }) },
             { block: "action", label: NEEDS_YOU_ACTION, href: a.needsYou.href, variant: solid === "needsYou" ? "primary" : "secondary" },
           ] as const)),
-      ...(a.blogLink === undefined
-        ? []
-        : [{ block: "list", items: measured<readonly ListRow[]>([{ label: BLOG_LINK, vars: { host: a.blogLink.host }, href: a.blogLink.href }], a.blogLink.at), emptyLine: BLOG_LINK } as const]),
       ...(a.did === undefined ? [] : didBlocks(a.did, a.calendar)),
       ...(a.results === undefined ? [] : resultBlocks(a.results)),
       ...(measuredWeek ? [{ block: "paragraph", text: STANDING, tone: "quiet" } as const] : []),

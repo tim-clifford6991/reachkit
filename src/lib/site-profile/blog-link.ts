@@ -4,14 +4,12 @@
 import { hostOf } from "@/lib/host";
 import type { MainSite, MainSiteLink } from "./main-site-row";
 
-/** Its row's id on Site Fixes, which the mail's line opens it at. */
+/** Its row's id on Site Fixes, which the Google screen's link opens it at. */
 export const BLOG_LINK = "blog_link";
 
 export interface BlogLink {
   host: string;
   state: Exclude<MainSiteLink, "linked">;
-  /** When a reading first found it so; `null` on a reading stored before that was kept. */
-  since: Date | null;
 }
 
 /** The live hosted host's reading where the main site does not link it; `null` where none is live or it is linked. */
@@ -20,8 +18,7 @@ export function blogLinkOf(main: MainSite | null, hosted: { hostname: string; st
   const host = hostOf(hosted.hostname);
   const link = main.links.find((entry) => entry.host === host);
   if (link === undefined || link.state === "linked") return null;
-  const since = link.since === undefined ? null : new Date(link.since);
-  return { host: link.host, state: link.state, since: since === null || Number.isNaN(since.getTime()) ? null : since };
+  return { host: link.host, state: link.state };
 }
 
 /** The menu link the customer pastes: their own hosted host, over https, and nothing else. */
