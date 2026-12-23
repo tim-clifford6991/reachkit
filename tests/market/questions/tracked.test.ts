@@ -168,21 +168,22 @@ describe("SPEC §6 — the order the page slots are given in", () => {
     expect(full.asked.map((c) => c.publicationId)).toContain("pub-13");
   });
 
-  it("a page's result is read 100 deep until it is seen, then ten places past where it was last seen, never under 20", () => {
-    expect(slotDepth({ position: null }, 0)).toBe(100);
-    expect(slotDepth({ position: 64 }, 0)).toBe(80);
-    expect(slotDepth({ position: 14 }, 0)).toBe(30);
-    expect(slotDepth({ position: 95 }, 0)).toBe(100);
+  it("a page's result is read 100 deep at weeks 0 and 4 until it is seen, then ten places past where it was last seen, never under 20", () => {
+    expect([0, 1, 2, 4, 5, 8].map((week) => slotDepth(live(1, week * 7 + 6), 0, NOW))).toEqual([100, 20, 20, 100, 20, 20]);
+    expect(slotDepth(page(1, null), 0, NOW)).toBe(20);
+    expect(slotDepth(page(1, 64), 0, NOW)).toBe(80);
+    expect(slotDepth(page(1, 14), 0, NOW)).toBe(30);
+    expect(slotDepth(page(1, 95), 0, NOW)).toBe(100);
     // On the first page the read is shallow, and still deep enough to see page two.
-    expect(slotDepth({ position: 1 }, 0)).toBe(20);
-    expect(slotDepth({ position: 10 }, 0)).toBe(20);
+    expect(slotDepth(page(1, 1), 0, NOW)).toBe(20);
+    expect(slotDepth(page(1, 10), 0, NOW)).toBe(20);
   });
 
   it("only the first twelve asked slots read deep; a thin market's slots past them read one page of ten", () => {
     const deep = TRACKED_QUESTIONS_MAX - BATTERY.QUESTIONS;
-    expect(slotDepth({ position: null }, deep - 1)).toBe(100);
-    expect(slotDepth({ position: null }, deep)).toBe(VENDOR.serpDepth);
-    expect(slotDepth({ position: 64 }, TRACKED_QUESTIONS_MAX - 1)).toBe(VENDOR.serpDepth);
+    expect(slotDepth(live(1, 0), deep - 1, NOW)).toBe(100);
+    expect(slotDepth(live(1, 0), deep, NOW)).toBe(VENDOR.serpDepth);
+    expect(slotDepth(page(1, 64), TRACKED_QUESTIONS_MAX - 1, NOW)).toBe(VENDOR.serpDepth);
   });
 });
 
