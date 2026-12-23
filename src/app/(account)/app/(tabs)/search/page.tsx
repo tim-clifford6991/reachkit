@@ -105,7 +105,7 @@ export default async function SearchTabPage(): Promise<React.JSX.Element> {
           ) : null}
           {blog === null || notYet.length === 0 ? null : (
             <IntentLink className="link link-primary inline-flex min-h-11 w-fit items-center wrap-anywhere" href={`${ISSUES_HREF}?fix=${BLOG_LINK}`} data-testid="google-blog-link">
-              {copy("mail.weekly.blog-link", { host: blog.host })}
+              {copy("overview.google.blog-link", { host: blog.host })}
             </IntentLink>
           )}
           <GoogleTable

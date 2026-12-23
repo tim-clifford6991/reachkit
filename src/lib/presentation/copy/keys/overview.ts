@@ -72,6 +72,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "check.blog-link.title": "Link your pages from your website",
   "check.blog-link.fix": "We found no link to {host} on your website. Paste this in your menu or footer, so visitors and Google can reach it.",
   "check.blog-link.fix.not-followed": "Your website links to {host}, but asks Google not to follow it. Remove nofollow, sponsored or ugc from that link, or paste this one instead.",
+  "check.blog-link.next": "We look for it again on {next}.",
   "check.blog-link.anchor": "Blog",
   "check.blog-link.field": "Menu link",
   "mail.weekly.blog-link": "{host} needs a link from your website that Google can follow. Copy the link in Site Fixes.",
@@ -137,6 +138,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.google.line.turns": "Not checked this week. New pages go first.",
   "overview.google.first": "{n} on the first page for their own search.",
   "overview.google.unchecked": "{u} not checked yet.",
+  "overview.google.blog-link": "We found no link Google can follow from your website to {host}. Copy one in Site Fixes.",
   "overview.google.unread": "We couldn’t check Google this week. These are the places from {date}.",
 
   // ── Linked by AI's detail (plate O3): each page's question, one mark per engine asked, and who else the answer named.

@@ -82,11 +82,12 @@ function rowOf(issue: WaitingIssue, total: number): FixRow {
   };
 }
 
-function blogRow(blog: BlogLink): FixRow {
+/** `next` is the day the main site is read again, when a pasted link clears the row. */
+function blogRow(blog: BlogLink, next: string): FixRow {
   const fix = blog.state === "not_followed" ? "check.blog-link.fix.not-followed" : "check.blog-link.fix";
   const field = copy("check.blog-link.field");
   const paste = { host: blog.host, link: pasteLink(blog.host, copy("check.blog-link.anchor")), field, name: copy("setup.connect.record.copy", { field }), words: copyValueWords() };
-  return { id: BLOG_LINK, name: copy("check.blog-link.title"), tone: "worth_fixing", badge: copy(SITE_SEVERITY_WORD.worth_fixing), share: null, figure: 0, named: 0, fix: copy(fix, { host: blog.host }), heading: null, pages: [], note: null, paste };
+  return { id: BLOG_LINK, name: copy("check.blog-link.title"), tone: "worth_fixing", badge: copy(SITE_SEVERITY_WORD.worth_fixing), share: null, figure: 0, named: 0, fix: `${copy(fix, { host: blog.host })} ${copy("check.blog-link.next", { next })}`, heading: null, pages: [], note: null, paste };
 }
 
 function notRunRow(check: SiteCheck): FixRow {
@@ -106,13 +107,14 @@ export function siteFixesScreen(reading: IssuesReading | null, blog: BlogLink | 
   const words = { back: copy("overview.issues.back"), fixLabel: copy("overview.issues.fix"), newTab: copy("draft.live.new-tab"), list: copy("overview.issues.title") };
   const date = reading?.measuredAt == null ? null : scanDay(reading.measuredAt, timeZone);
   const lead = date === null ? copy("overview.issues.lead") : `${copy("overview.issues.lead")} ${copy("overview.issues.found", { date })}`;
+  const again = scanDay(new Date(`${next}T12:00:00Z`), "UTC");
   if (reading === null) return { lead, state: "unreadable", line: copy("chrome.error.part.line"), summary: null, rows: [], words };
   // The blog link is read apart from the checks, so it stands before the first one.
-  if ((date === null || reading.pagesChecked === null) && blog !== null) return { lead, state: "fixes", line: null, summary: null, rows: [blogRow(blog)], words };
+  if ((date === null || reading.pagesChecked === null) && blog !== null) return { lead, state: "fixes", line: null, summary: null, rows: [blogRow(blog, again)], words };
   if (date === null || reading.pagesChecked === null) return { lead, state: "unscanned", line: copy("overview.issues.unscanned"), summary: null, rows: [], words };
 
   const read = reading.pagesChecked;
-  const rows = [...reading.issues.map((issue) => rowOf(issue, read)), ...reading.notRun.map(notRunRow), ...(blog === null ? [] : [blogRow(blog)])].sort(byRank);
+  const rows = [...reading.issues.map((issue) => rowOf(issue, read)), ...reading.notRun.map(notRunRow), ...(blog === null ? [] : [blogRow(blog, again)])].sort(byRank);
   // A page two fixes name is one page, and only a page that was read is counted.
   const checked = reading.splittable === null ? null : new Set(reading.splittable);
   const problem = checked === null ? null : new Set(reading.issues.flatMap((issue) => issue.pages).filter((page) => checked.has(page))).size;
@@ -129,5 +131,5 @@ export function siteFixesScreen(reading: IssuesReading | null, blog: BlogLink | 
   const summary = { read: copy("overview.issues.read", { count: formatCount(read) }), split };
   if (rows.length > 0) return { lead, state: "fixes", line: null, summary, rows, words };
   // With no row, every check of the customer's ran: nothing to fix, unless a count kept no list of its pages.
-  return { lead, state: "empty", line: reading.unnamed ? copy("overview.issues.unnamed") : copy("overview.issues.empty", { count: formatCount(read), date, next: scanDay(new Date(`${next}T12:00:00Z`), "UTC") }), summary, rows, words };
+  return { lead, state: "empty", line: reading.unnamed ? copy("overview.issues.unnamed") : copy("overview.issues.empty", { count: formatCount(read), date, next: again }), summary, rows, words };
 }
