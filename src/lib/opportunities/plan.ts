@@ -1,4 +1,5 @@
 // SPEC §7 *The week is committed on Monday*: the week a pass commits from stored rows, and the page a date's run writes.
+import { gunzipSync, gzipSync } from "node:zlib";
 import { unstable_cache } from "next/cache";
 import { PLAN_DEPTH, SUPPLY_SHORT_BELOW, WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import { stoppedOnCeiling } from "@/lib/scan/market-floor";
@@ -51,14 +52,36 @@ export async function plannedTopic(siteId: string, date: string, now: Date = new
   return { open, topic: row === undefined ? null : readOpportunity(row) };
 }
 
-/** The rows the Monday commit checks the research of, best first. */
+type RankedWeek = Awaited<ReturnType<typeof ranked>>;
+
+/** A ranking as a job step's stored JSON carries it, its maps, sets and dates kept; zipped, since a step holds 4 MB. */
+const packed = (week: RankedWeek): string => gzipSync(JSON.stringify(week, function (this: Record<string, unknown>, key, value: unknown) {
+  const raw = this[key];
+  return raw instanceof Map ? { $map: [...raw] } : raw instanceof Set ? { $set: [...raw] } : raw instanceof Date ? { $date: raw.getTime() } : value;
+})).toString("base64");
+const unpacked = (ranking: string): RankedWeek => JSON.parse(gunzipSync(Buffer.from(ranking, "base64")).toString(), (_key, value) => (value?.$map ? new Map(value.$map) : value?.$set ? new Set(value.$set) : value?.$date !== undefined ? new Date(value.$date) : value));
+
+/** Monday's one readiness check and ranking: the rows whose research the commit checks, best first, and the ranking it commits from. */
+export async function rankWeek(siteId: string, now: Date): Promise<{ rows: OpportunityRow[]; ranking: string }> {
+  const week = await ranked(siteId, { now, record: true, days: WEEK_PLAN.days });
+  return { rows: week.best, ranking: packed(week) };
+}
+
+/** `rankWeek`'s ranking once the research is read, minutes later: a row stopped or drafted since is left out, and a date drafted since is not planned again. */
+async function rankedEarlier(siteId: string, ranking: string, now: Date): Promise<RankedWeek> {
+  const store = opportunityStore(), week = unpacked(ranking), [rows, drafted] = await Promise.all([store.openRankable(siteId), store.draftedPages(siteId, 1)]);
+  const ids = new Set(rows.map((r) => r.id)), open = (r: OpportunityRow) => ids.has(r.id), from = firstOpenDay(drafted, now);
+  return { ...week, from, best: week.best.filter(open), input: { ...week.input, from, rows: week.input.rows.filter(open) } };
+}
+
+/** The rows a new site's first week checks the research of, best first. */
 export const weekCandidates = async (siteId: string, now: Date): Promise<OpportunityRow[]> => (await ranked(siteId, { now })).best;
 
 /** Commits and returns the site's week, from `from` where it is given; what is chosen is `choose`'s. `research` is the
- *  row checks the Monday job already made; a best row it lacks is read from the cache. */
-export async function planWeek(siteId: string, a: { now?: Date; from?: string; record?: boolean; keepLater?: boolean; keepDates?: boolean; days?: number; research?: ReadonlyMap<string, ResearchRead | null> } = {}): Promise<readonly PlanEntry[] & { from: string; days: number; rejected: Record<string, { n: number; ids?: string[] }> }> {
+ *  row checks the Monday job already made; a best row it lacks is read from the cache. `ranking` is `rankWeek`'s, never ranked again. */
+export async function planWeek(siteId: string, a: { now?: Date; from?: string; keepLater?: boolean; keepDates?: boolean; days?: number; ranking?: string; research?: ReadonlyMap<string, ResearchRead | null> } = {}): Promise<readonly PlanEntry[] & { from: string; days: number; rejected: Record<string, { n: number; ids?: string[] }> }> {
   const now = a.now ?? new Date(), store = opportunityStore();
-  const { input, order, best, later, top, from, days, first } = await ranked(siteId, { ...a, now });
+  const { input, order, best, later, top, from, days, first } = await (a.ranking === undefined ? ranked(siteId, { ...a, now }) : rankedEarlier(siteId, a.ranking, now));
   // The ranking's best rows are then ordered by what research the cache holds for them.
   const unread = best.filter((r) => !a.research?.has(r.id) && !input.verdicts?.has(r.id)), held = store.researchHeld === undefined || unread.length === 0 ? new Map() : await store.researchHeld(siteId, unread, now);
   const choice = store.researchHeld === undefined && a.research === undefined && input.verdicts === undefined ? order : choose({ ...input, research: new Map([...held, ...(a.research ?? [])]) });

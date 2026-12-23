@@ -24,8 +24,8 @@
 //
 // **Nothing here starts a scan.** Row 4 hands the visitor the `starting`
 // arm and `ScanProgress` posts `/api/scan` from the browser on first
-// frame — REQ-001 c9's "never during server render", which is what keeps
-// a crawler, a prefetch or a refresh from spending money.
+// frame — REQ-001 c9's "never during server render", which keeps a
+// prefetch from spending money; robots.txt shuts `/api/` to crawlers.
 import { BOT_PROTECTION } from "@/lib/measure/challenge";
 import { offersFreeScan } from "@/lib/scan/free-scan-offer";
 import { isDomainRemoved, siteHolds } from "@/lib/scan/removal";

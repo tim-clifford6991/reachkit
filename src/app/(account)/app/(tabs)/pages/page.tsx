@@ -8,7 +8,7 @@ import { copy } from "@/lib/presentation/copy";
 import { formatCount, formatShortDay, formatTime } from "../../_shell/format";
 import { readNextDueOn, readPublishNext, readZone } from "../../_shell/provider";
 import { loadFrom, loadShowAll, OVERVIEW } from "../../_overview/frame";
-import { checkedOf, liveRowsOf, LivePages } from "../../_overview/LivePages";
+import { askedOf, checkedOf, liveRowsOf, LivePages } from "../../_overview/LivePages";
 import { TabHead } from "../../_overview/TabHead";
 import { DetailTiles } from "../../_overview/Tiles";
 import { clicksWords, type Said } from "@/lib/measure/results-words";
@@ -27,6 +27,7 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
   const placesAt = tiles.search.readAt;
   // The status line dates the places, so no newer "Checked" stands beside it.
   const checked = unread ? null : checkedOf(tiles);
+  const asked = askedOf(tiles, rows.length);
   const next = publishing.next;
   const paused = next === null && publishing.because === "publishing_paused";
 
@@ -52,8 +53,13 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
             : copy("overview.google.unread", { date: formatShortDay(new Date(placesAt), tz) })}
         </p>
       ) : null}
+      {asked === null ? null : (
+        <p className={INK} data-testid="pages-asked">
+          {copy("overview.pages.asked", { date: formatShortDay(asked.at, tz), n: formatCount(asked.n), m: formatCount(rows.length) })}
+        </p>
+      )}
       {rows.length > 0 ? (
-        <LivePages rows={rows} all={all} timeZone={tz} />
+        <LivePages rows={rows} all={all} due={nextDueOn} timeZone={tz} />
       ) : paused ? null : (
         <p className={INK} data-testid="pages-none">
           {next === null ? copy("overview.tile.pages.none.of") : copy("overview.pages.none", { day: formatShortDay(next, tz), time: formatTime(next, tz) })}

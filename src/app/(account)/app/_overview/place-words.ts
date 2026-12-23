@@ -18,9 +18,9 @@ export function placeWords(reading: Pick<PageReading, "place" | "prev"> | null, 
   return copy("overview.place.same", { n, k: formatCount(Math.max(weeks, 2)) });
 }
 
-/** A live page's one line on Google, said alike on `/app/search` and `/app/pages`: not checked, shown, added, or not yet. */
-export function googleWords(reading: PageReading | null, state: GoogleState, weeks: number, next: string): string {
-  if (!state.checked) return copy("overview.google.line.unchecked", { date: next });
+/** `next` is the check that will read the page, `null` where it waits its turn. A live page's one line on Google, said alike on `/app/search` and `/app/pages`: not checked, shown, added, or not yet. */
+export function googleWords(reading: PageReading | null, state: GoogleState, weeks: number, next: string | null): string {
+  if (!state.checked) return next === null ? copy("overview.google.line.turns") : copy("overview.google.line.unchecked", { date: next });
   if (state.shown === true && reading !== null) {
     if (reading.place !== null) return placeWords(reading, weeks);
     const impressions = googleRead(reading.google)?.impressions ?? 0;

@@ -12,7 +12,7 @@ import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import type { Actor } from "@/lib/publish/types";
 import type { FactChange } from "./detect";
-import { TABLE_ROW, namesOld, type LiveWords, type Mention } from "./match";
+import { TABLE_ROW, namesOld, undatedPrice, type LiveWords, type Mention } from "./match";
 
 const BY: Actor = { kind: "system", job: "weekly/facts" };
 
@@ -65,6 +65,8 @@ function resourced<T>(value: T, changes: readonly FactChange[], language: Langua
   const passage = (value as { passage?: unknown } | null)?.passage;
   if (typeof passage !== "string") return value;
   const named = changes.find((each) => each.kind === "offering" && each.now !== "" && namesOld(passage, each));
+  // A price still offered stays on its page as it was read.
+  changes = changes.filter((each) => each.until === undefined);
   // Settings is no page a reader can open, so the passage keeps its own.
   if (named !== undefined) return { ...value, passage: named.now, ...(named.url.startsWith("/") ? {} : { url: named.url }), readAt: named.readAt };
   const change = changes.find((each) => figuresIn(passage, language, true).some((figure) => figure.kind === each.kind && figure.key === each.unit && figure.values.some((v) => each.old.includes(v))));
@@ -73,12 +75,17 @@ function resourced<T>(value: T, changes: readonly FactChange[], language: Langua
 
 /** The places no swap fixed, rewritten to the new sentences by one Haiku call inside the page's `FACT_CORRECTION_CALL_C`; a
  *  rewrite stating a figure of the changed kind that no new sentence states, or still naming a changed item, is not used. */
-export async function rewritten(a: { scanId: string; draftId: string; priorCents: number; spans: readonly string[]; changes: readonly FactChange[]; language: Language; locale: Locale }): Promise<{ texts: Map<string, string>; cents: number }> {
+export async function rewritten(a: { scanId: string; draftId: string; priorCents: number; spans: readonly string[]; titles?: readonly string[]; changes: readonly FactChange[]; language: Language; locale: Locale }): Promise<{ texts: Map<string, string>; cents: number }> {
   if (a.spans.length === 0 || a.priorCents >= FACT_CORRECTION_CALL_C) return { texts: new Map(), cents: 0 };
   const allowed = new Set(a.changes.flatMap((change) => figuresIn(change.now, a.language, true).flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`))));
   const changed = new Set(a.changes.map((change) => `${change.kind}|${change.unit}`));
-  const offerings = a.changes.filter((change) => change.kind === "offering");
-  const fits = (text: string): boolean => text.trim() !== "" && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`)));
+  const offerings = a.changes.filter((change) => change.kind === "offering"), ending = a.changes.filter((change) => change.until !== undefined), titles = a.titles ?? [];
+  for (const change of ending) for (const value of change.old) allowed.add(`${change.kind}|${change.unit}|${value}`);
+  const valuesOf = (text: string, change: FactChange) => figuresIn(text, a.language, true).filter((figure) => figure.kind === change.kind && figure.key === change.unit).flatMap((figure) => figure.values);
+  // Another price the span already gave, a competitor's or an agency's, is no figure this change brings.
+  const kept = (from: string) => new Set(a.changes.flatMap((change) => valuesOf(from, change).filter((value) => !change.old.includes(value)).map((value) => `${change.kind}|${change.unit}|${value}`)));
+  const dated = (text: string, from: string) => ending.every((change) => !undatedPrice(text, change, a.language) && !(titles.includes(from) && valuesOf(text, change).some((value) => change.old.includes(value))));
+  const fits = (text: string, from: string): boolean => text.trim() !== "" && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`) || kept(from).has(`${figure.kind}|${figure.key}|${value}`))) && dated(text, from);
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId: a.draftId, priorCents: a.priorCents, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => {
     const { llm } = await import("@/lib/llm");
     const written = await llm(cost, {
@@ -89,16 +96,18 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
       locale: a.locale,
       input: {
         task: "Each span is from a live page of this business and states a figure the business has since changed on its own site. Rewrite each span so it states what `now` says instead: change only the figures and the words that qualify them, keep every other word, the Markdown and the links as they are, and state no figure `now` does not state. Where a span compares with or computes from the figure, state the comparison with the new figure, or state the new figure without the computed words. Return every span by its id." +
-          (offerings.length === 0 ? "" : " `dropped` lists what the business no longer offers or says: rewrite a span naming one so it no longer does, with what `now` says in its place or with nothing invented, and return an empty text where nothing true is left to say."),
+          (offerings.length === 0 ? "" : " `dropped` lists what the business no longer offers or says: rewrite a span naming one so it no longer does, with what `now` says in its place or with nothing invented, and return an empty text where nothing true is left to say.") +
+          (ending.length === 0 ? "" : " Each of `ending` is a price a new buyer is offered up to and including `until`, and then the other price of its `now`: rewrite a span so it is true before and after that day, giving the ending price, that day with its month and year, and the price a new buyer pays after it. A span in `titles` gives no price: leave it out and say what the reader gets."),
         now: a.changes.filter((change) => change.now !== "").map((change) => ({ sentence: change.now, page: change.url })),
         ...(offerings.length === 0 ? {} : { dropped: offerings.flatMap((change) => change.old) }),
+        ...(ending.length === 0 ? {} : { ending: ending.map(({ old, unit, until, now }) => ({ price: old.map((value) => `${unit}${value}`), until, now })), titles: a.spans.flatMap((text, id) => (titles.includes(text) ? [id] : [])) }),
         spans: a.spans.map((text, id) => ({ id, text })),
       },
     });
     const cents = cost.spentCents() - a.priorCents;
     if (written.kind === "unmeasured") return { texts: new Map(), cents };
     const texts = new Map<string, string>();
-    for (const span of written.value.spans) if (a.spans[span.id] !== undefined && fits(span.text)) texts.set(a.spans[span.id]!, span.text.trim());
+    for (const span of written.value.spans) if (a.spans[span.id] !== undefined && fits(span.text, a.spans[span.id]!)) texts.set(a.spans[span.id]!, span.text.trim());
     return { texts, cents };
   });
 }
@@ -135,7 +144,9 @@ export async function correctPage(a: {
   const first = corrected(a.words, a.mentions, new Map());
   const marker = { sets: a.changes.map((change) => change.key), at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt }) => ({ old, was, now, url, readAt })) };
   const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.language)) : meta.factsUsed;
-  const versionMeta = { ...meta, heading: first.words.heading, description: first.words.description, faq: first.words.faq, factsUsed, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : a.live.publishedAt.toISOString(), correction: marker };
+  // The new sentence joins what the page was written from, so the figure check can trace the price it brings.
+  const pack = meta.pack as { facts?: unknown } | undefined, read = a.changes.filter((change) => change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
+  const versionMeta = { ...meta, ...(Array.isArray(pack?.facts) ? { pack: { ...pack, facts: [...(pack.facts as unknown[]), ...read] } } : {}), heading: first.words.heading, description: first.words.description, faq: first.words.faq, factsUsed, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : a.live.publishedAt.toISOString(), correction: marker };
   const grounded = resourced(a.live.draft.grounded_fact, a.changes, a.language);
   // The row is saved before any call, so a retried step finds it and buys nothing twice.
   const draftId = await store.insertDraft({ site_id: a.siteId, opportunity_id: a.live.draft.opportunity_id, state: "generating", title: first.words.title, body_md: first.words.body, grounded_fact: grounded, attribution: a.live.draft.attribution, scheduled_for: null, meta: versionMeta });
@@ -149,7 +160,7 @@ export async function correctPage(a: {
   // A version that throws before review is set aside, so it never holds its page as `generating`.
   return corrects().catch((error: unknown) => (entered ? Promise.reject(error) : aside("error")));
   async function corrects(): Promise<PageOutcome> {
-    const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(first.left.map((mention) => mention.text))], changes: a.changes, language: a.language, locale: a.locale });
+    const call = await rewritten({ scanId: a.scanId, draftId, priorCents: a.priorCents, spans: [...new Set(first.left.map((mention) => mention.text))], titles: first.left.filter((mention) => mention.place === "title" || mention.place === "heading").map((mention) => mention.text), changes: a.changes, language: a.language, locale: a.locale });
     cents = call.cents;
     const done = corrected(a.words, a.mentions, call.texts);
     if (done.left.length > 0 || !done.whole) return aside(done.whole ? [...new Set(done.left.map((mention) => mention.place))].join(",") : "spans");
@@ -158,7 +169,7 @@ export async function correctPage(a: {
     const words = { ...versionMeta, heading: done.words.heading, description: done.words.description, faq: done.words.faq, correction };
     const version: DraftRow = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0, meta: words };
     const world = { ...a.world, now: a.now };
-    const checked = await checkStoredAt0(version, done.words.body, world);
+    const checked = await checkStoredAt0(version, done.words.body, world, a.words.title);
     if (checked.kind !== "checked") return aside(checked.kind === "held" ? "title" : "no_page");
     // The verdict is on the battery's mended copy, so a span this correction wrote that the mending cut was never judged.
     const texts = (body: string, faq: readonly { question: string; answer: string }[]) => [body, ...faq.flatMap((pair) => [pair.question, pair.answer])].join("\u0000");
@@ -166,7 +177,7 @@ export async function correctPage(a: {
     if (done.spans.some((span) => span.to !== "" && !["title", "heading", "description"].includes(span.place) && judged.split(span.to).length < ours.split(span.to).length)) return aside("repair");
     // Only a stop the correction adds holds back its true figure; one its live page fails today too is inherited.
     const own = stoppedBy(checked);
-    const liveRun = own.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, hard_rule_attempts: 0 }, a.words.body, world);
+    const liveRun = own.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, hard_rule_attempts: 0 }, a.words.body, world, a.words.title);
     const inherited = liveRun?.kind === "checked" ? own.filter((rule) => stoppedBy(liveRun).includes(rule)) : [];
     const meta = { ...words, checks: (checked.patch.meta as { checks?: unknown }).checks, ...(inherited.length === 0 ? {} : { correction: { ...correction, inherited } }) };
     await store.patchDraft(draftId, { body_md: done.words.body, meta, claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: own.length === inherited.length, title: done.words.title });
