@@ -1,8 +1,7 @@
 // Sign-in links minted through the real `issueLink`, for a suite about the occasion they are sent on.
-import { setIdentityAuth } from "../../../src/lib/account/identity/auth";
 import { fakeIdentityAuth, newFakeAuth } from "./fake-auth";
 import { memoryIdentityStore, newMemoryIdentity } from "./memory-store";
-import { setIdentityStore } from "../../stores";
+import { setIdentityAuth, setIdentityStore } from "../../stores";
 
 /** Every link asked for belongs to the account `userIdOf` names for the address; `null` is a vendor that mints none. */
 export function issuingLinks(userIdOf: (email: string) => string | null, asked: (email: string) => void = () => undefined): void {

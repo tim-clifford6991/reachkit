@@ -380,6 +380,7 @@ function answerQuery(query: DbQuery): unknown[] | typeof UNIQUE_VIOLATION | null
 
 const { CAPS, TRACKED_QUESTIONS_MAX } = await import("../../src/lib/config/constants");
 const weekly = await import("../../src/lib/scan/weekly");
+const { isWeeklyDue } = await import("../../src/lib/scan/weekly/week");
 const { supabaseBillingStore } = await import("../../src/lib/account/billing");
 const { payingStore } = await import("../account/billing/memory-store");
 const verdicts = await import("../../src/lib/opportunities/verdicts");
@@ -470,7 +471,7 @@ function ledger(): { source: string; costCents: number }[] {
 }
 
 /** The claim, the measurement and the supply, in the order the job runs them. */
-async function passOf(a: import("../../src/lib/scan/weekly").WeeklyPass) {
+async function passOf(a: import("../../src/lib/scan/weekly/run").WeeklyPass) {
   const claim = await weekly.claimWeekly(a);
   return "ran" in claim ? claim : weekly.finishWeekly(a, claim, await weekly.measureWeekly(a, claim));
 }
@@ -496,11 +497,10 @@ const JOURNEY_TIMEOUT_MS = 60_000;
 describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
   it("Monday is the customer's own, not the server's — and the gate is billing's to answer", async () => {
     const weekStart = weekly.weekStartFor({ at: MONDAY, zone: ZONE });
-    expect(weekly.isWeeklyDue({ at: MONDAY, zone: ZONE })).toBe(true);
+    expect(isWeeklyDue({ at: MONDAY, zone: ZONE })).toBe(true);
     expect(weekStart).toBe("2026-08-31");
-    // The same instant, a different zone: a different local hour, so not
-    // due — the tick is hourly and the gate is each site's own clock.
-    expect(weekly.isWeeklyDue({ at: MONDAY, zone: FAR_ZONE })).toBe(false);
+    // The same instant is another local hour in another zone, so not due: the gate is each site's own clock.
+    expect(isWeeklyDue({ at: MONDAY, zone: FAR_ZONE })).toBe(false);
     // And one instant falls in two different customer-weeks. A weekly cron
     // on one UTC hour would file both under one of them (ADR-060).
     expect(weekly.weekStartFor({ at: ACROSS_THE_LINE, zone: ZONE })).not.toBe(

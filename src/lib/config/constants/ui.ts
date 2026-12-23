@@ -1,4 +1,4 @@
-// src/lib/config/constants/ui.ts — Overview's windows, the editor's intervals and the Web Vitals budget. Imports nothing.
+// src/lib/config/constants/ui.ts — Overview's windows, the editor's intervals and the load-time sample. Imports nothing.
 
 // ── Overview — BUILD §4.5
 
@@ -36,37 +36,6 @@ export const AUTOSAVE_DEBOUNCE_MS = 1200 as const;
  *  client-side. A ceiling on re-render, never on the edit itself: the
  *  textarea is never debounced. */
 export const PREVIEW_DEBOUNCE_MS = 100 as const;
-
-// ── The Core Web Vitals budget
-/**
- * The three ceilings the two surfaces a stranger meets are held to: the
- * landing page (`/`) and the free report (`/scan/{domain}`). Two are the
- * published "good" Core Web Vitals thresholds; the script weight is chosen.
- * Pinned here because a budget nobody can find is a budget nobody raises on
- * purpose.
- *
- * The unit is in each name, because a budget read in the wrong unit never fires:
- *   - `LCP_MS` — Largest Contentful Paint, milliseconds from navigation.
- *   - `CLS` — Cumulative Layout Shift, the unitless session-window score.
- *   - `LANDING_SCRIPT_KB` — the script bytes `/` transfers over the wire, in
- *     kilobytes of 1000. Only `/` carries it: it is the one surface a stranger
- *     loads cold, and the report's own weight is its data.
- *   - `APP_SCRIPT_KB`, `DRAFT_SCRIPT_KB` — the same weight for `/app` and a
- *     draft's read view, signed in: the measured weight plus a tenth.
- *   - `MAIN_CSS_KB` — the largest render-blocking stylesheet on `/` and
- *     `/app`, uncompressed, in kilobytes of 1000.
- *
- * `tests/ui/layout/vitals.test.ts` measures them in the layout sweep's
- * Chromium against the same built-and-served app.
- */
-export const WEB_VITALS_BUDGET = Object.freeze({
-  LCP_MS: 2500,
-  CLS: 0.1,
-  LANDING_SCRIPT_KB: 200,
-  APP_SCRIPT_KB: 663,
-  DRAFT_SCRIPT_KB: 608,
-  MAIN_CSS_KB: 250,
-} as const);
 
 /** The share of page views whose real load times are reported to `/vitals`, and the most `web_vitals` events one server instance sends a UTC day: budget ≤ 100,000 a month, a tenth of PostHog's free allowance (owner, 2026-12-09). */
 export const WEB_VITALS_SAMPLE = 1 as const;

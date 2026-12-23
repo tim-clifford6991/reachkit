@@ -20,7 +20,7 @@
 // the `DayKey` itself comes from `localDay`, so its shape owes nothing to
 // that choice.
 import { tz } from "@date-fns/tz";
-import { eachDayOfInterval, endOfISOWeek, endOfMonth, getISODay, startOfISOWeek, startOfMonth } from "date-fns";
+import { eachDayOfInterval, endOfISOWeek, endOfMonth, startOfISOWeek, startOfMonth } from "date-fns";
 import { SHELL_LOCALE } from "../_shell/format";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { addDays } from "@/lib/scan/weekly/week";
@@ -51,12 +51,6 @@ const IN_UTC = { in: tz("UTC") };
 
 function keyOfUtc(at: Date): DayKey {
   return at.toISOString().slice(0, 10);
-}
-
-/** Monday is column 0. §4.6 says "Mon–Sun", and `Date`'s own week starts on
- *  Sunday — the shift is here, once, rather than in the grid. */
-export function weekdayIndex(day: DayKey): number {
-  return getISODay(utcOf(day), IN_UTC) - 1;
 }
 
 /**
@@ -128,20 +122,6 @@ export function cardDate(day: DayKey): string {
 export function weekdayShort(day: DayKey): string {
   return new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: "UTC", weekday: "short" }).format(
     utcOf(day)
-  );
-}
-
-/** A date with its weekday in words, the head's "Chosen …" and the
- *  next-Monday line. */
-export function longDate(day: DayKey): string {
-  return new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(utcOf(day));
-}
-
-/** The week card's heading: its first and last day as one range. */
-export function weekRange(first: DayKey, last: DayKey): string {
-  return new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: "UTC", weekday: "short", month: "long", day: "numeric" }).formatRange(
-    utcOf(first),
-    utcOf(last)
   );
 }
 

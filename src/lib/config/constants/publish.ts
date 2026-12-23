@@ -165,14 +165,16 @@ export const PROPERTY_NEW_D = 4 as const;
 
 /** SPEC §7: how long a cached hosted article may take to its first byte,
  *  read by `scripts/smoke.sh` from where it runs. A text page's largest paint
- *  is mostly this and its fonts. */
+ *  is mostly this and its fonts.
+ *  @public */
 export const HOSTED_TTFB_BUDGET_MS = 1000 as const;
-/** And how many fonts a hosted page may preload (the same rule). */
+/** And how many fonts a hosted page may preload (the same rule). @public */
 export const HOSTED_FONT_PRELOADS = 2 as const;
 /** How long each route may take to its first byte, read by `scripts/smoke.sh`
  *  from where it runs: the run's first request (cold, right after a deploy)
  *  and the fastest of three after it (warm). Red on production, a warning
- *  elsewhere; lowered only once a cut is measured in production. */
+ *  elsewhere; lowered only once a cut is measured in production.
+ *  @public */
 export const FIRST_BYTE_BUDGET_MS = Object.freeze({
   coldLandingMs: 2200,
   coldPricingMs: 2200,

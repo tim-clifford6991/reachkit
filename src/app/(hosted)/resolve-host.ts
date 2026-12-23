@@ -35,8 +35,6 @@ import { env } from "@/lib/config/env";
 import { servingStateOf } from "@/lib/account/billing";
 import { hostedAnswerRow, type HostedAnswerRow } from "@/lib/publish/destinations/hosted";
 
-export { tags } from "@/lib/publish/destinations/hosted";
-
 export type HostDisposition =
   | { kind: "site"; siteId: string; domain: string; host: string; indexable: true }
   | { kind: "gone"; reason: "unpublished" | "access_ended" | "account_deleted"; siteId?: string }

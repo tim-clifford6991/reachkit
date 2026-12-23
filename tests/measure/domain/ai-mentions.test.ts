@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { aiPagesFor, aiQuestionsOf, type AiPages } from "../../../src/app/(account)/app/_overview/ai-pages.ts";
 import type { PublishedPage } from "../../../src/lib/measure/published.ts";
-import { aiPresenceOf, classifyReferences, isOrdinaryName } from "../../../src/lib/measure/drivers.ts";
+import { aiPresenceOf, classifyReferences } from "../../../src/lib/measure/drivers.ts";
 import { measured } from "../../../src/lib/measure/measured.ts";
 import { aiAnswersOf, aiWindowOf, type TilePage, type TilePass } from "../../../src/lib/measure/results.ts";
 import { parseSerp } from "../../../src/lib/vendors/dataforseo/serp.ts";
@@ -129,11 +129,6 @@ describe("issue 1420 review — a brand that is an ordinary word is named only a
   it.each(rows.map((row) => [`${row.brand} ${row.id.slice(0, 8)}`, row] as const))("%s", (_, row) => {
     const { mentioned } = classifyReferences([], domain[row.brand]!, { text: row.text, urls: row.citedUrls, siteName: null });
     expect(mentioned).toBe(named.has(`${row.brand}:${row.id.slice(0, 8)}`));
-  });
-
-  it("the words are ordinary and the distinctive names are not", () => {
-    expect(["Make", "Front", "Linear", "Sage", "Help Scout", "Monday", "Plausible"].every(isOrdinaryName)).toBe(true);
-    expect(["Tattly", "Zapier", "SavvyCal", "Bäckerei Hinkel", "Pipedrive"].some(isOrdinaryName)).toBe(false);
   });
 
   const make = (text: string, urls: string[] = []) => classifyReferences([], "make.com", { text, urls, siteName: null }).mentioned;

@@ -51,7 +51,7 @@ export const CAPS = Object.freeze({
   FREE_C: 12, DEEP_C: 150,
   /** SPEC §6 *Weekly cap*: everything a site's week buys (the pass, its top-up, the Monday research, market changes and
    *  the hot offer) spends from this one sum; only `WEEK_AFTER_C` is held for the steps after the pass. */
-  WEEK_C: 59,
+  WEEK_C: 75,
   /** A day's pages on Opus 5.5, reserved at the vendor's own input count (`INFERENCE_INPUT_RESERVE`): research on
    *  Sonnet 5.5 (two calls of ~7.3¢ reserved, ~13¢ billed), a write reserved at its 12 288-token cap (~36¢, ~23¢
    *  billed), its one retry (~36¢), the fit check (~0.6¢) and the fix (~29¢ reserved) come to ~116¢, so a retried
@@ -138,7 +138,7 @@ export const INFERENCE_PRICE_BOOK = Object.freeze({
  *  The budget is the call and not the attempt because how many attempts
  *  `llm()` spends is its own retry policy, which no caller can see, so one
  *  budget per call is the only figure the pass's arithmetic can be written
- *  from: `FREE_PASS_INFERENCE_CALLS` × `haiku` = 30 s of the 60 the platform
+ *  from: two calls × `haiku` = 30 s of the 60 the platform
  *  allows the free pass's invocation (`maxDuration`,
  *  `src/app/api/scan/route.ts`), leaving the other 30 to everything else that
  *  pass buys. */
@@ -251,8 +251,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  customer reads. Prose the customer edits, not a set of tokens: an answer
    *  with every list the schema allows filled is ~800 tokens, and a smaller
    *  pin truncates the tool's input and stores `voice: null` on a site
-   *  that read fine. Paid only, never on the free pass
-   *  (`FREE_PASS_INFERENCE_CALLS`); two attempts at 1 200 reserve 1.2¢.
+   *  that read fine. Paid only, never on the free pass; two attempts at 1 200 reserve 1.2¢.
    *  `tests/site-profile/your-voice.test.tsx` holds a full answer to this pin. */
   "site-profile": 1200,
   /** The places a changed fact stands on one live page, each rewritten to the new sentence: up to ~12 titles, cells or

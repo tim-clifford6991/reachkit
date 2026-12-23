@@ -7,7 +7,8 @@ applyEnvFixture();
 const { buildAddressMoved, buildChaseWithLink, buildSecondPurchase } =
   await import("../../../../src/lib/mail/templates/account");
 const { MAIL_KINDS } = await import("../../../../src/lib/mail/kinds");
-const { COPY, slotsOf } = await import("../../../../src/lib/presentation/copy");
+const { COPY } = await import("../../../../src/lib/presentation/copy");
+const { slotsOf } = await import("../../../../src/lib/presentation/copy/fill");
 const { composeMail } = await import("../../../../src/lib/mail/shell/compose");
 const { escapeHtml } = await import("../../escape");
 

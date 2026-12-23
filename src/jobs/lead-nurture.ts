@@ -16,7 +16,7 @@
 // `next_touch_at`, and **a lost tick cannot lose a touch** — the next one
 // re-reads the same row and the touch is still due. A declined event is
 // never re-delivered, which is the property the chained shape could not
-// offer. No eighth id: this one keeps its name and its place in `JOB_IDS`.
+// offer. No eighth id: this one keeps its name and its place in `JobId`.
 //
 // The same tick delivers the free first pages captured leads are owed
 // (issue 787) — the delivery is what starts each sequence.

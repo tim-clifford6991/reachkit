@@ -89,4 +89,4 @@ export function buildSpendCeilingAlert(a: SpendAlertInput): OpsAlertMail | null 
   };
 }
 
-export { buildIncidentAlert, buildOwnerDigest, closedName, type AtOnce, type DigestLine, type MarketWeek, type OpsIncident } from "./incident";
+export { buildIncidentAlert, buildOwnerDigest, type DigestLine, type MarketWeek, type OpsIncident } from "./incident";

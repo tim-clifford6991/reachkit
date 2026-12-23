@@ -122,14 +122,6 @@ export function MeasuredNum(p: { value: Measured<number>; what: string; figure?:
   );
 }
 
-/** `n/m`, composed in TypeScript rather than as two JSX children with a
- *  slash between them: a slash written as JSX text is a string literal in
- *  a voice position, and the copy sweep is right to flag it. This is a
- *  numeric format, not a sentence — it renders inside `Num`. */
-export function ratio(part: number, whole: number): string {
-  return `${part}/${whole}`;
-}
-
 /** The dash itself, for a place that shows no figure at all (the
  *  unmeasured verdict). One key, one character, one home. */
 export function dash(): string {

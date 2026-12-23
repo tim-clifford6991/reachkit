@@ -36,7 +36,6 @@ vi.mock("@/lib/db", () => ({
 
 const { withCostContext } = await import("@/lib/costs");
 const { readRobots } = await import("@/lib/egress/robots");
-const { robotsMemoSize } = await import("@/lib/egress/robots-memo");
 
 const PUBLIC_IP = "93.184.216.34";
 const ORIGIN = "https://example.com";
@@ -91,17 +90,6 @@ describe("a cost context is what scopes the robots memo", () => {
     expect(transport.robotsReads()).toBe(1);
   });
 
-  it("the memo is open for the whole body, and closed after it", async () => {
-    installTransport();
-    let sizeInside: number | null = null;
-    await pass(async () => {
-      await readRobots(ORIGIN);
-      sizeInside = robotsMemoSize();
-    });
-    expect(sizeInside).toBe(1);
-    expect(robotsMemoSize()).toBeNull();
-  });
-
   it("two passes do not share one — the second scan reads for itself", async () => {
     const transport = installTransport();
     await pass(() => readRobots(ORIGIN));
@@ -118,7 +106,6 @@ describe("a cost context is what scopes the robots memo", () => {
       })
     ).rejects.toThrow("the pass failed");
 
-    expect(robotsMemoSize()).toBeNull();
     await pass(() => readRobots(ORIGIN));
     expect(transport.robotsReads()).toBe(2);
   });

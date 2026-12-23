@@ -67,7 +67,7 @@ export type AnswerCell =
 
 /** Re-exported so a screen or fixture can name the type without a runtime edge into the market leaf: `_fixture/states.ts` is reachable from
  *  middleware, and importing `matrix.ts` there pulls `node:net` into the Edge bundle and fails the build. */
-export type { EngineCell, BatteryEngine } from "@/lib/market/questions/matrix";
+export type { EngineCell } from "@/lib/market/questions/matrix";
 
 /** One question as the screen stores it: the number the list shows, the wording behind `GeneratedText` (reached only through `renderQuestion`),
  *  and the search it was phrased from. The projection of `questions`, not a second home. No volume: a field that does not exist cannot be rendered. */

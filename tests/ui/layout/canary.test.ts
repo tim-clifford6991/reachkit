@@ -21,7 +21,7 @@ import {
   MONO_FONT_FAMILY,
   SURFACE_GUTTER_PX,
 } from "./checks";
-import { BAND_MIN } from "@/ui/layout/bands";
+import { BAND_MIN } from "./bands";
 import { withPage } from "./browser";
 import { widths } from "./widths";
 

@@ -140,20 +140,3 @@ export function nextCorrectionState(a: {
       return assertNever(event);
   }
 }
-
-/**
- * What a correction re-measures and what it carries forward. BP-012 reads
- * this constant rather than deciding the scope itself, so no correction
- * can re-read the domain's own pages by accident (REQ-094 criterion 3).
- */
-export const CORRECTION_SCOPE = Object.freeze({
-  reDerive: Object.freeze([
-    "market",
-    "questions",
-    "ai_answers",
-    "google_presence",
-    "rivals",
-    "score",
-  ] as const),
-  carryForward: Object.freeze(["foundations", "answerability", "on_page", "robots"] as const),
-});

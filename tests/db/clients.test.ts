@@ -103,12 +103,11 @@ beforeAll(async () => {
 });
 
 describe('BP-002 responsibility — "expose exactly two clients … so no other module chooses how it reaches the database"', () => {
-  it("the module's exported (runtime) value set is exactly db and dbAdmin", () => {
+  it("the module's exported (runtime) value set is exactly dbAdmin", () => {
     // `export type { Database } from './types.generated'` is type-only and
     // carries no runtime property — the compiled namespace object holds
-    // only the two functions.
-    expect(Object.keys(dbIndexModule).sort()).toEqual(["db", "dbAdmin"]);
-    expect(typeof dbIndexModule.db).toBe("function");
+    // only the one function.
+    expect(Object.keys(dbIndexModule).sort()).toEqual(["dbAdmin"]);
     expect(typeof dbIndexModule.dbAdmin).toBe("function");
   });
 });
@@ -145,12 +144,6 @@ describe('BP-002 error behaviour — "A `dbAdmin()` import from a client compone
 });
 
 describe('BP-002 NFR budget — "the request-scoped client per request, the admin client as a module singleton in server code only"', () => {
-  it("two db() calls yield two distinct clients", () => {
-    const a = dbIndexModule.db();
-    const b = dbIndexModule.db();
-    expect(a).not.toBe(b);
-  });
-
   it("two dbAdmin() calls yield the same singleton client", () => {
     const a = dbIndexModule.dbAdmin();
     const b = dbIndexModule.dbAdmin();

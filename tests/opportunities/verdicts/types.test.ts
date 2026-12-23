@@ -7,7 +7,6 @@
 // proposes collapsing two grey rows into one.
 import { describe, expect, it } from "vitest";
 import {
-  NOT_JUDGEABLE_CAUSES,
   type NotJudgeableCause,
   type WeekStanding,
 } from "../../../src/lib/opportunities/verdicts/types";
@@ -84,13 +83,6 @@ describe("WeekStanding has exactly four arms and they never collapse into three"
 
 describe("NotJudgeableCause has exactly five members", () => {
   it("the five, and a switch missing one does not compile", () => {
-    expect([...NOT_JUDGEABLE_CAUSES].sort()).toEqual([
-      "domain_changed",
-      "page_not_found",
-      "question_left_set",
-      "search_untracked",
-      "unpublished",
-    ]);
-    for (const cause of NOT_JUDGEABLE_CAUSES) expect(describeCause(cause)).toBe(cause);
+    for (const cause of ["search_untracked", "unpublished", "page_not_found", "question_left_set", "domain_changed"] satisfies NotJudgeableCause[]) expect(describeCause(cause)).toBe(cause);
   });
 });

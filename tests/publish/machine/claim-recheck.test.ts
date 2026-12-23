@@ -22,7 +22,8 @@ import { fakeDb, installTransitionRpc, type Row } from "../harness";
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-import { DEFAULT_GUARD_DEPS, transition, type GuardDeps } from "@/lib/publish/machine";
+import { transition, type GuardDeps } from "@/lib/publish/machine";
+import { DEFAULT_GUARD_DEPS } from "@/lib/publish/machine/guards";
 import { claim } from "@/lib/publish/attempt/claim";
 import { listHash } from "@/lib/generate/claims/hash";
 import type { Actor, State } from "@/lib/publish/types";

@@ -13,13 +13,13 @@
 // Since issue #458 (the owner's 2026-09-10 approval) the paragraph carries
 // its approved, slotted sentence, and the assertions read the real one.
 import { describe, expect, it } from "vitest";
-import type { PublishedTelling } from "@/lib/publish/verify";
+import type { PublishedTelling } from "@/lib/publish/verify/telling";
 
 const { COPY } = await import("@/lib/presentation/copy");
 const { buildPublished, formatCheckedAt } = await import("@/lib/mail/templates/published");
 const { composeMail } = await import("@/lib/mail/shell/compose");
 const { renderBlocksText } = await import("@/lib/mail/blocks/text");
-const { renderBlocksHtml } = await import("@/lib/mail/blocks/html");
+const { renderBlocksHtml } = await import("../../blocks/html");
 
 const LIVE_URL = "https://example.com/how-long-does-a-roof-last";
 const CHECKED_AT = new Date(Date.UTC(2026, 8, 2, 14, 30, 0));

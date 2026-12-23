@@ -38,7 +38,7 @@ let limiterDown = false;
 vi.mock("@/lib/db", () => ({ dbAdmin: () => client }));
 
 const { admitFreeScan, claimFreeScanSlot, networkKeyOf } = await import("@/lib/scan/admission");
-const { registerSpendAlertSink } = await import("@/lib/costs/daily");
+const { registerSpendAlertSink } = await import("@/lib/costs/sinks");
 
 // ── The row store, as a PostgREST-shaped builder ────────────────────────
 

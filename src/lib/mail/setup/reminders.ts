@@ -15,31 +15,6 @@ export const REMINDER_OFFSETS_H = SETUP_REMINDER_OFFSETS_H;
 
 export { SETUP_LANDING_PATH };
 
-/** One sign-in link from the identity module, or `null`, which is no send.
- *  Every landing it asks for is one the redeem route allows. */
-export type SignInLinkIssuer = (a: {
-  userId: string;
-  email: string;
-  landsOn: string;
-}) => Promise<string | null>;
-
-const identityIssuer: SignInLinkIssuer = async (a) => {
-  // Lazy: this module rides `src/jobs/account-maintenance.ts`'s static imports, and identity pulls Supabase Auth.
-  const { signInLinkTo } = await import("@/lib/account/identity/links");
-  return signInLinkTo({ userId: a.userId, to: a.email, landsOn: a.landsOn, reuseMin: MAILED_LINK_REUSE_MIN });
-};
-
-let issueSignInLink: SignInLinkIssuer = identityIssuer;
-
-/** The door tests drive a send through. */
-export function setSignInLinkIssuer(next: SignInLinkIssuer): void {
-  issueSignInLink = next;
-}
-
-export function resetSignInLinkIssuer(): void {
-  issueSignInLink = identityIssuer;
-}
-
 const MS_PER_HOUR = 3_600_000;
 
 /** A stamped site past its last offset by a day is not reminded, so one stamped before R15 is never sent all three at once. */
@@ -211,7 +186,9 @@ export async function sendSetupReminder(
   // REQ-025 c6: no reminder before there is an account; no account means no link, no send, and the founder due again.
   let href: string | null = null;
   try {
-    href = await issueSignInLink({ userId: row.user_id, email: to, landsOn: standing === null ? SETUP_LANDING_PATH : CONNECT_LANDING_PATH });
+    // Lazy: this module rides `src/jobs/account-maintenance.ts`'s static imports, and identity pulls Supabase Auth.
+    const { signInLinkTo } = await import("@/lib/account/identity/links");
+    href = await signInLinkTo({ userId: row.user_id, to, landsOn: standing === null ? SETUP_LANDING_PATH : CONNECT_LANDING_PATH, reuseMin: MAILED_LINK_REUSE_MIN });
   } catch {
     // No link, as below.
   }

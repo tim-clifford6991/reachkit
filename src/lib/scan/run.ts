@@ -26,7 +26,6 @@ import { offeredCard } from "@/lib/mail/leads/writer";
 import { composeReport, score } from "./pass/compose";
 import { proofStore, provenForPass } from "@/lib/market/footprint";
 import { DAY_MS } from "./weekly/week";
-export { TIER_PARAMETERS } from "./pass/tier";
 export { claimOnboardingPass } from "./pass/row";
 
 // ── runScan ─────────────────────────────────────────────────────────────

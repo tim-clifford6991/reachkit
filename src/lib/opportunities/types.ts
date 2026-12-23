@@ -160,14 +160,6 @@ export const PAGE_FIXES: readonly PageFix[] = Object.freeze([
   "structured_data",
 ]);
 
-export const BARRIERS: readonly Barrier[] = Object.freeze([
-  "robots_disallow",
-  "noindex",
-  "login_wall",
-  "js_only",
-  "blocked_ai_agent",
-]);
-
 /** SPEC §6.2's answer columns, taken from the constants so this leaf, which every screen reads, keeps no edge into the market leaf. */
 export type AnswerEngine = (typeof BATTERY_ENGINES)[number];
 
@@ -320,11 +312,6 @@ export type UnreadyReason =
   | "destination_cannot_address"
   /** The business is not the answer: a stored fit below the gate. */
   | "low_fit";
-
-export const UNREADY_REASONS: readonly UnreadyReason[] = Object.freeze([
-  "not_assessed", "resting", "destination_cannot_address",
-  "low_fit",
-]);
 
 export interface Opportunity {
   id: string;

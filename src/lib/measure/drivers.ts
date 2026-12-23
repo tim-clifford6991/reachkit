@@ -311,11 +311,6 @@ function ordinaryOf(name: string): "common" | "less" | null {
   return words.some((word) => COMMON.has(word) || CALENDAR.has(word)) ? "common" : "less";
 }
 
-/** The name is made of ordinary English words. */
-export function isOrdinaryName(name: string): boolean {
-  return ordinaryOf(name) !== null;
-}
-
 /** The name as a name is written: the profile's own casing where it has a
  *  capital, else with one. */
 function casedName(name: string): string {

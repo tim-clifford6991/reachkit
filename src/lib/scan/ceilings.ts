@@ -1,8 +1,7 @@
 // The two ceilings on one scan, `TIMING.reportCeilingS` and the spend cap, and exactly one `Ending` however a free scan stops.
-// Neither ceiling is raised at runtime and no partial result is computed from what a ceiling left: `withFreeBounds` has no third parameter, environment escape or per-scan exemption.
+// Neither ceiling is raised at runtime and no partial result is computed from what a ceiling left: `withScanBounds` has no environment escape or per-scan exemption.
 // Time is preemptive (the body may be stuck in a call that never resolves, so it is raced); money is cooperative, read between calls through `stopNow()`/`capHit()`. Time is checked first.
-// `withFreeBounds` opens its own cost context, so `capHit()` reaches it without a third parameter.
-import { TIMING } from "@/lib/config/constants";
+// `withScanBounds` opens its own cost context, so `capHit()` reaches it without a parameter.
 import { CAP_VALUES, withCostContext, type CapName, type CostContext, type FetchRefusalReason } from "@/lib/costs";
 
 /** A free scan reaches exactly one ending. */
@@ -185,17 +184,6 @@ function logEnding(a: { scanId: string; ending: Ending; elapsedMs: number; cost:
       costCents: a.cost.spentCents(),
       degraded: a.cost.degraded(),
     })
-  );
-}
-
-/** Runs `body` and on either ceiling stops and returns a `report` ending; the caller marks what is outstanding `not_attempted`. No third parameter, environment escape or per-scan exemption. */
-export async function withFreeBounds<T>(
-  a: { scanId: string; startedAt: Date },
-  body: (b: Bounds, c: CostContext) => Promise<T>
-): Promise<{ result: T | null; ending: Ending }> {
-  return withScanBounds(
-    { scanId: a.scanId, startedAt: a.startedAt, cap: "FREE", ceilingS: TIMING.reportCeilingS, deadlineApplies: true },
-    body
   );
 }
 

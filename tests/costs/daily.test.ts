@@ -22,6 +22,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => ({ rpc: rpcMock }) }));
 
 type Daily = typeof import("../../src/lib/costs/daily");
 let daily: Daily;
+let sinks: typeof import("../../src/lib/costs/sinks");
 
 /** The ledger answers `cents`; `null` makes the read fail the way an
  *  unreachable database does. */
@@ -37,7 +38,8 @@ function ledgerHolds(cents: number | null): void {
 beforeEach(async () => {
   ledgerHolds(0);
   daily = await import("../../src/lib/costs/daily");
-  daily.registerSpendAlertSink(null);
+  sinks = await import("../../src/lib/costs/sinks");
+  sinks.registerSpendAlertSink(null);
   daily.registerPayingSiteCounter(null);
 });
 
@@ -101,25 +103,25 @@ describe("the two crossings, derived from the one pinned ceiling", () => {
 describe("the alert port — the seam publishes and knows nothing about mail", () => {
   it("nothing registered is not an error; the crossing simply reaches nobody", () => {
     expect(() =>
-      daily.publishSpendAlert({ crossed: "warn", spentCents: WARN, ceilingCents: CEILING })
+      sinks.publishSpendAlert({ crossed: "warn", spentCents: WARN, ceilingCents: CEILING })
     ).not.toThrow();
   });
 
   it("a registered sink receives the crossing, and unregistering stops it", () => {
     const seen: string[] = [];
-    daily.registerSpendAlertSink((a) => seen.push(a.crossed));
-    daily.publishSpendAlert({ crossed: "ceiling", spentCents: CEILING, ceilingCents: CEILING });
-    daily.registerSpendAlertSink(null);
-    daily.publishSpendAlert({ crossed: "warn", spentCents: WARN, ceilingCents: CEILING });
+    sinks.registerSpendAlertSink((a) => seen.push(a.crossed));
+    sinks.publishSpendAlert({ crossed: "ceiling", spentCents: CEILING, ceilingCents: CEILING });
+    sinks.registerSpendAlertSink(null);
+    sinks.publishSpendAlert({ crossed: "warn", spentCents: WARN, ceilingCents: CEILING });
     expect(seen).toEqual(["ceiling"]);
   });
 
   it("a sink that throws is the alerting path's problem, never the spending path's", () => {
-    daily.registerSpendAlertSink(() => {
+    sinks.registerSpendAlertSink(() => {
       throw new Error("mail vendor is down");
     });
     expect(() =>
-      daily.publishSpendAlert({ crossed: "warn", spentCents: WARN, ceilingCents: CEILING })
+      sinks.publishSpendAlert({ crossed: "warn", spentCents: WARN, ceilingCents: CEILING })
     ).not.toThrow();
   });
 });
@@ -149,7 +151,7 @@ describe("reading the day's ledger", () => {
 describe("the day ledger a pass carries", () => {
   it("an unreadable ledger refuses, and reports nothing — the guard fails closed (issue #792)", async () => {
     const seen: string[] = [];
-    daily.registerSpendAlertSink((a) => seen.push(a.crossed));
+    sinks.registerSpendAlertSink((a) => seen.push(a.crossed));
     ledgerHolds(null);
     const day = await daily.openDayLedger(new Date());
     expect(day.ceilingReached()).toBe(true);
@@ -171,7 +173,7 @@ describe("the day ledger a pass carries", () => {
 
   it("a re-read that answers late never takes back a call this pass already ledgered", async () => {
     const seen: string[] = [];
-    daily.registerSpendAlertSink((a) => seen.push(a.crossed));
+    sinks.registerSpendAlertSink((a) => seen.push(a.crossed));
     ledgerHolds(WARN - 1);
     const at = new Date("2026-09-16T12:00:00.000Z");
     const day = await daily.openDayLedger(at);

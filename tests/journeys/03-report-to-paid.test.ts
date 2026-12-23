@@ -64,7 +64,7 @@ import {
 import { newStripeDouble, stripeDouble, subscriptionDouble } from "../account/stripe-double";
 import { blankLead, memoryStore, newMemoryState, type MemoryState } from "../mail/leads/memory-store";
 import type { AccountStore } from "../../src/lib/account/store";
-import { setAccountStore, setBillingStore, setIdentityStore, setLeadStore } from "../stores";
+import { setAccountStore, setBillingStore, setIdentityAuth, setIdentityStore, setLeadStore, setStripe } from "../stores";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
@@ -95,9 +95,7 @@ const { ReportView } = await import(
 const { FIXTURE_REPORT } = await import("../../src/app/(public)/scan/[domain]/_fixture/states");
 const { createCheckoutSession } = await import("../../src/lib/account/checkout/session");
 const { checkoutParams } = await import("../../src/lib/account/checkout/params");
-const { setStripe } = await import("../../src/lib/account/stripe/client");
 const { hasActiveAccess, planOf } = await import("../../src/lib/account/billing");
-const { setIdentityAuth } = await import("../../src/lib/account/identity/auth");
 const { deadLinkPath, LANDING_QUERY_KEY } = await import("../../src/lib/account/identity/addresses");
 const { advanceSequences, scheduleSequence } = await import("../../src/lib/mail/leads/sequence");
 const { __setVendorTransportForTesting } = await import("../mail/resend-stub");

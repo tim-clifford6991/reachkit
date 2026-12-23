@@ -29,22 +29,7 @@ export interface AssetSource {
   read(a: { siteId: string; draftId: string; name: string }): Promise<Uint8Array | null>;
 }
 
-/** No asset store exists. It answers `null` for every name, which is only
- *  ever reached by a page that declared one — and today nothing writes such
- *  a declaration, so no export reaches this at all. */
-const noAssetStore: AssetSource = {
-  async read(): Promise<Uint8Array | null> {
-    return null;
-  },
-};
-
-let source: AssetSource = noAssetStore;
-
+/** No asset store exists, so every name answers `null`; only a page that declares an asset asks, and nothing writes such a declaration. */
 export function assetSource(): AssetSource {
-  return source;
-}
-
-/** Wired by an asset store when one lands; `null` restores the default. */
-export function setAssetSource(next: AssetSource | null): void {
-  source = next ?? noAssetStore;
+  return { read: async () => null };
 }

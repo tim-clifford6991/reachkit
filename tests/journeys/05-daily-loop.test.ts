@@ -19,7 +19,7 @@ import { captureMail } from "./harness";
 import { textRowOf } from "@/lib/measure/text-store";
 import { actionsFor } from "@/app/(account)/app/calendar/actions";
 import { fakeDb, installTransitionRpc, type FakeDb, type Row, installSiteSpendRpc } from "../publish/harness";
-import { setBillingStore, setGenerateStore, setOpportunityStore } from "../stores";
+import { setBillingStore, setGenerateStore, setOpportunityStore, setStripe } from "../stores";
 
 const db: FakeDb = fakeDb();
 
@@ -207,33 +207,27 @@ vi.mock("@anthropic-ai/sdk", () => {
 // ── The modules, after the fixtures above are in place ──────────────────
 
 const { CAPS, VETO, PUBLISH_VERIFY_DELAY_H, PUBLISH_RETRY_BACKOFF_MIN } = await import("../../src/lib/config/constants");
-const { isDraftDue, nextPublishDate, localClock, openDraftDays } = await import("../../src/jobs/site-clock");
+const { isDraftDue, nextPublishDate, openDraftDays } = await import("../../src/jobs/site-clock");
+const { localClock } = await import("../../src/lib/scan/weekly/week");
 const engine = await import("../../src/jobs/engine");
 const { generateDayPage, PageStopped } = await import("../../src/lib/generate");
 const { pageForDay } = await import("../../src/lib/opportunities");
 const { transition, toMachineDraft } = await import("../../src/lib/publish/machine");
 const { publish } = await import("../../src/lib/publish/attempt");
-const {
-  becomesPublishable,
-  hashToken,
-  issueVetoLink,
-  redeemVeto,
-  tellingFor,
-  toldCurrentPair,
-  PUBLISHABLE_RULE,
-} = await import("../../src/lib/publish/publishable");
+const { issueVetoLink, tellingFor, toldCurrentPair } = await import("../../src/lib/publish/publishable");
+const { becomesPublishable } = await import("../../src/lib/publish/publishable/predicate");
+const { hashToken, redeemVeto } = await import("../../src/lib/publish/publishable/veto");
+const { PUBLISHABLE_RULE } = await import("../../src/lib/publish/publishable/rule");
 const { heldPages, resumeOrder, setPublishing } = await import("../../src/lib/publish/switch");
-const { setCalendarSiteReader } = await import("../../src/app/(account)/app/calendar/provider");
 const { readCalendarFacts } = await import("../../src/app/(account)/app/calendar/store");
 const { monthOf, dayKeyOf } = await import("../../src/app/(account)/app/calendar/dates");
-const { CHECK_IDS } = await import("../../src/lib/publish/verify");
+const { CHECK_IDS } = await import("../../src/lib/publish/verify/checks");
 const { dueRetries, retryDueAt } = await import("../../src/lib/publish/attempt/due");
 const { MAX_RETRIES } = await import("../../src/lib/publish/attempt/retry");
 const { onSubscriptionEvent, supabaseBillingStore } = await import("../../src/lib/account/billing");
 const billingDoubles = await import("../account/billing/memory-store");
 const { payingStore } = billingDoubles;
 const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../account/stripe-double");
-const { setStripe } = await import("../../src/lib/account/stripe/client");
 const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { sendDraftReadyMail } = await import("../../src/lib/mail/draft-ready");
 const { enterReview, dueApprovals } = await import("../../src/lib/publish/attempt/window");
@@ -398,7 +392,6 @@ beforeEach(async () => {
 afterEach(() => {
   setGenerateStore(null);
   setOpportunityStore(null);
-  setCalendarSiteReader(null);
   __setVendorTransportForTesting(null);
   setBillingStore(null);
   setStripe(null);
@@ -953,7 +946,6 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
       const draftId = await generateTonightsPage();
       await enterReviewAndTell(draftId);
 
-      setCalendarSiteReader(async () => ({ siteId: SITE_ID, timeZone: TIME_ZONE }));
       const now = new Date("2026-09-02T15:00:00.000Z");
       const month = monthOf(dayKeyOf(now, TIME_ZONE));
       const facts = await readCalendarFacts({

@@ -18,8 +18,6 @@ export interface RequestLine {
   readonly scanId?: string;
 }
 
-export const LINE_FIELDS = Object.freeze(["event", "routeId", "status", "durationMs", "scanId"] as const);
-
 export function lineFor(line: RequestLine): Record<string, unknown> {
   const out: Record<string, unknown> = {
     event: "request",

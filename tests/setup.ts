@@ -44,7 +44,7 @@ import { vi } from "vitest";
 // TZDate extends whichever `Date` is global when it first loads; a suite that fakes `Date` first would get a zone-less one.
 import "@date-fns/tz";
 import { refuseNetwork } from "../src/lib/egress/offline";
-import { registerSiteLocaleStore } from "../src/lib/locale/site";
+import { setSiteLocaleStore } from "./stores";
 
 vi.mock("next/font/local", () => ({
   default: () => ({ className: "", style: {}, variable: "" }),
@@ -70,10 +70,10 @@ if (typeof Range !== "undefined") {
 // store that holds what it was last told for a site and nothing else, so a
 // site nobody has read is the United States in English, as before D66. A
 // suite about the stored locale writes to it; the `db` project's own put
-// the real row back with `registerSiteLocaleStore(null)`.
+// the real row back with `setSiteLocaleStore(null)`.
 {
   const held = new Map<string, { country: unknown; language: unknown }>();
-  registerSiteLocaleStore({
+  setSiteLocaleStore({
     read: async (siteId) => held.get(siteId) ?? null,
     write: async (siteId, locale) => {
       held.set(siteId, locale);

@@ -48,7 +48,7 @@ vi.mock("../../src/lib/costs/cache", () => ({ readCache: readCacheMock }));
 vi.mock("../../src/lib/costs/ledger", () => ({ writeFetchRow: writeFetchRowMock }));
 
 let withCostContext: typeof import("../../src/lib/costs/index").withCostContext;
-let registerSpendAlertSink: typeof import("../../src/lib/costs/daily").registerSpendAlertSink;
+let registerSpendAlertSink: typeof import("../../src/lib/costs/sinks").registerSpendAlertSink;
 let registerPayingSiteCounter: typeof import("../../src/lib/costs/daily").registerPayingSiteCounter;
 
 // No counter is registered here, so every day is the base day.
@@ -75,7 +75,8 @@ beforeEach(async () => {
   writeFetchRowMock.mockResolvedValue(undefined);
   ledgerHolds(0);
   withCostContext = (await import("../../src/lib/costs/index")).withCostContext;
-  ({ registerSpendAlertSink, registerPayingSiteCounter } = await import("../../src/lib/costs/daily"));
+  ({ registerPayingSiteCounter } = await import("../../src/lib/costs/daily"));
+  ({ registerSpendAlertSink } = await import("../../src/lib/costs/sinks"));
   registerSpendAlertSink(null);
   registerPayingSiteCounter(null);
 });

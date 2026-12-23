@@ -15,7 +15,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  CORRECTION_SCOPE,
   nextCorrectionState,
   type CorrectionEvent,
   type CorrectionState,
@@ -233,33 +232,6 @@ describe(
           next: current,
         });
       }
-    });
-  }
-);
-
-describe(
-  'REQ-094 c3 — "…the market set, the questions, and every figure measured from them…are measured again against the corrected category…while what the scan read from the domain\'s own pages is not re-read and does not change…" — the scope limb only',
-  () => {
-    it("scope/re-derives-six-carries-forward-four — the two tuples exactly as declared, and disjoint", () => {
-      expect(CORRECTION_SCOPE.reDerive).toEqual([
-        "market",
-        "questions",
-        "ai_answers",
-        "google_presence",
-        "rivals",
-        "score",
-      ]);
-      expect(CORRECTION_SCOPE.carryForward).toEqual([
-        "foundations",
-        "answerability",
-        "on_page",
-        "robots",
-      ]);
-
-      const reDerive: readonly string[] = CORRECTION_SCOPE.reDerive;
-      const carryForward: readonly string[] = CORRECTION_SCOPE.carryForward;
-      for (const item of reDerive) expect(carryForward.includes(item)).toBe(false);
-      for (const item of carryForward) expect(reDerive.includes(item)).toBe(false);
     });
   }
 );

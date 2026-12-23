@@ -36,7 +36,7 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Clock4, ExternalLink } from "lucide-react";
@@ -178,7 +178,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   // spins from the press until the step answers or the screen moves on.
   const [saving, startSaving] = useTransition();
   // Whether the last step is saved, so a second check does not save it again.
-  const finished = useRef(false);
+  const [finished, setFinished] = useState(false);
   // What the founder's last check said of the hosted address; `undefined` is "not asked".
   const [connection, setConnection] = useState<HostnameState | undefined>(undefined);
 
@@ -291,7 +291,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   /** The last step's save: the whole submission (REQ-025 c1). `true` once
    *  setup is complete, or was already (REQ-025 c4); a refusal is said under the step. */
   async function finish(): Promise<boolean> {
-    if (finished.current) return true;
+    if (finished) return true;
     const carried = submission();
     if (!carried.ok) {
       setRefusal(carried.because);
@@ -300,7 +300,9 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     try {
       const answer = await post<SetupResult>({ step: "finish", ...carried.submission });
       if (answer.ok || answer.refused === "already_complete") {
-        finished.current = true;
+        // The name as saved, over anything typed while the save ran.
+        setLabel(label);
+        setFinished(true);
         setRefusal(null);
         return true;
       }
@@ -463,6 +465,8 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
                 cnameTarget={p.model.cnameTarget}
                 label={label}
                 onLabel={setLabel}
+                saved={finished}
+                prepare={finish}
                 head={head} words={w}
                 publishTime={p.model.publishTime ?? null}
                 {...(connection === undefined ? {} : { connection })}

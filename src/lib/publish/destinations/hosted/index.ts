@@ -15,33 +15,17 @@ import { invalidateHosted } from "./cache";
 import { addressesOwnPage } from "./own-page";
 import { livePagesForSite, siteForDraft } from "./store";
 
-export { invalidateHosted, taggedForHosted, tags } from "./cache";
-export type { HostedOwnPages } from "./own-page";
-export type { LabelCheck, LabelRefusal } from "./label";
-export { slugDescribesTitle } from "./moved";
+export { taggedForHosted } from "./cache";
 export {
   hostedIdentity,
-  hostedOwnPagesOfSite,
-  hostedSiteForHostname,
   livePageBySlug,
   livePagesForSite,
   readDescription,
   readFaq,
   retiredSlugsForSite,
-  hostedAddress,
 } from "./store";
 export { hostedAnswerRow, type HostedAnswerRow } from "./answer";
-export type {
-  HostedAddress,
-  FaqEntry,
-  HostedGrounding,
-  HostedIdentity,
-  HostedListing,
-  HostedPage,
-  HostedPublisher,
-  HostedSite,
-  PublishedPageRecord,
-} from "./store";
+export type { HostedIdentity, HostedListing, HostedPage } from "./store";
 
 export const HOSTED_ADAPTER: DestinationAdapter = Object.freeze({
   kind: "hosted" as const,

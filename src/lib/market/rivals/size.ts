@@ -36,12 +36,11 @@
 // No sentence is written here. `RivalSize`'s arms are states; the words
 // each state picks are the copy registry's and the surface's.
 import type { Locale } from "@/lib/locale/locales";
-import { CACHE_WINDOWS_D, PRICE_BOOK } from "@/lib/config/constants";
+import { PRICE_BOOK } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { measured, measuredZero, NOT_IN_DATABASE, type Measured } from "@/lib/measure/measured";
 import { rankedKeywords } from "@/lib/vendors/dataforseo";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
-import { DAY_MS } from "@/lib/scan/weekly/week";
 import { bandRivalSize, type RivalSizeBand } from "./band";
 // The shape lives one file over so a screen can name it without pulling
 // the vendor client this module imports (issue #223). Re-exported here so
@@ -49,21 +48,6 @@ import { bandRivalSize, type RivalSizeBand } from "./band";
 import type { RivalSize, RivalUnsizedReason } from "./rival-size";
 
 export type { RivalSize, RivalUnsizedReason } from "./rival-size";
-
-/**
- * REQ-096 c3. True when this rival has never been measured, or when its
- * last measurement is a rival cache window or more behind `now` — one
- * number, `CACHE_WINDOWS_D.rival`, read from the pins rather than
- * restated, so the monthly cadence §6.3 gives rival `ranked_keywords`
- * moves here when it moves there.
- *
- * Pure and total: no clock is read, `now` is the caller's.
- */
-export function dueForResizing(a: { lastMeasuredAt?: Date; now: Date }): boolean {
-  if (a.lastMeasuredAt === undefined) return true;
-  const elapsedDays = (a.now.getTime() - a.lastMeasuredAt.getTime()) / DAY_MS;
-  return elapsedDays >= CACHE_WINDOWS_D.rival;
-}
 
 /**
  * Sizes every rival handed in, in the order handed in.

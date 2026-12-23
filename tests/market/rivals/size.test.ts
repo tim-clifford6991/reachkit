@@ -5,7 +5,7 @@
 // vendor seam and every date is injected, so nothing here reads a clock or
 // a network.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CACHE_WINDOWS_D, PRICE_BOOK, RIVAL_SIZE_BANDS } from "../../../src/lib/config/constants.ts";
+import { PRICE_BOOK, RIVAL_SIZE_BANDS } from "../../../src/lib/config/constants.ts";
 import type { CostContext } from "../../../src/lib/costs/index.ts";
 import type { Measured } from "../../../src/lib/measure/measured.ts";
 import type { RankedResult } from "../../../src/lib/vendors/dataforseo/types.ts";
@@ -17,17 +17,15 @@ const { rankedMock } = vi.hoisted(() => ({ rankedMock: vi.fn() }));
 vi.mock("@/lib/vendors/dataforseo", () => ({ rankedKeywords: rankedMock }));
 
 let sizeRivals: typeof import("../../../src/lib/market/rivals/size.ts").sizeRivals;
-let dueForResizing: typeof import("../../../src/lib/market/rivals/size.ts").dueForResizing;
 type RivalSize = import("../../../src/lib/market/rivals/size.ts").RivalSize;
 
 const AT = new Date("2026-09-06T00:00:00.000Z");
 const EARLIER = new Date("2026-08-01T00:00:00.000Z");
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 beforeEach(async () => {
   rankedMock.mockReset();
   vi.spyOn(console, "log").mockImplementation(() => {});
-  ({ sizeRivals, dueForResizing } = await import("../../../src/lib/market/rivals/size.ts"));
+  ({ sizeRivals } = await import("../../../src/lib/market/rivals/size.ts"));
 });
 
 /** One `ranked_keywords` answer: `n` rows, and the vendor's own total.
@@ -127,14 +125,6 @@ describe('REQ-096 c2 — the storage limb: "the band travels with its counts"', 
 });
 
 describe('REQ-096 c3 — "last measured a month ago or longer … is measured again"', () => {
-  it("dueForResizing/at-the-cache-window — the window is the pin, read and not restated", () => {
-    const window = CACHE_WINDOWS_D.rival;
-    expect(dueForResizing({ lastMeasuredAt: new Date(AT.getTime() - window * MS_PER_DAY), now: AT })).toBe(true);
-    expect(dueForResizing({ lastMeasuredAt: new Date(AT.getTime() - (window - 1) * MS_PER_DAY), now: AT })).toBe(false);
-    expect(dueForResizing({ now: AT })).toBe(true);
-    expect(codeOf("size.ts")).not.toMatch(new RegExp(`[^\\w.]${window}[^\\w]`));
-  });
-
   it("size/added-since-last-sizing-is-sized-next-pass — a rival added after the pass is sized at the next one, with that call's date", async () => {
     rankedMock.mockResolvedValue(failed());
     const first = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" },

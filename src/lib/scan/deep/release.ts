@@ -8,13 +8,6 @@ import { dbAdmin } from "@/lib/db";
 /** Closed: a fifth reason needs a change here and to the check constraint on `sites`. */
 export type ReleaseReason = "completed" | "degraded" | "failed" | "deadline";
 
-export const RELEASE_REASONS: readonly ReleaseReason[] = Object.freeze([
-  "completed",
-  "degraded",
-  "failed",
-  "deadline",
-]);
-
 export type Released = { released: true; at: Date; reason: ReleaseReason };
 
 export type ReleaseState = { released: false; deadlineAt: Date } | Released;

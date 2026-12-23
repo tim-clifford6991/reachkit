@@ -207,20 +207,6 @@ export const SITE_ISSUES = Object.freeze({
   CRITICAL_PAGE_SHARE: 0.25,
 } as const);
 
-/** How many `llm()` calls one free pass issues: `profile` and
- *  `question-phrasing`, both `haiku` (`src/lib/market/questions/profile.ts`
- *  and `…/phrase.ts`), one after the other inside the `reading_your_market`
- *  stage. Pinned so the budget arithmetic has a count to multiply the
- *  per-call budget by.
- *
- *  The free pass crawls and stores the site profile's inventory, but the
- *  profile's inference (voice, products, claims) is a third call that does
- *  not fit: two calls already hold 30 s of the 60 the platform allows the
- *  invocation (`INFERENCE_TIMEOUT_MS`), and `tests/llm/budget.test.ts` holds
- *  the pass to leaving half of it for the fetches, the SERPs and the battery.
- *  So the inference derives on the first paid pass and refreshes weekly. */
-export const FREE_PASS_INFERENCE_CALLS = 2 as const;
-
 export const BATTERY = Object.freeze({
   QUESTIONS: 12, TARGET_SERPS_MAX: 13, MEASURED_PAGES_MAX: 25, COMPETITORS_MAX: 5,
   /** The market's buyer prompts a deep pass asks AI Mode beside the twelve,
