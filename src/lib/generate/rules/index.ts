@@ -28,7 +28,6 @@ import {
 } from "./brief";
 import { checkRequiredBlocks, type BlockRuleInputs } from "./blocks";
 import { checkCitesMarket, type CitesRuleInputs } from "./cites";
-import { checkPlaceholderCell } from "./cells";
 import { checkDemoText } from "./demo";
 import { brandSentences, fitCheck, type FitVerdict } from "../claims/fit";
 import type { PromptKnowledge } from "../voice/profile-block";
@@ -210,7 +209,6 @@ export function runDeterministicRules(
     required_blocks:
       checkRequiredBlocks({ markdown: a.laid ?? a.markdown, title: a.title, blocks: a.blocks ?? null }) ??
       (a.blocks == null ? null : checkHonestRow({ ...honest, rivals: a.site.rivals })),
-    no_placeholder_cell: checkPlaceholderCell({ markdown: a.markdown }),
     distinct_headings: checkDistinctHeadings({ markdown: a.markdown, apply: a.distinctHeadings === true }),
     title: checkTitle({ title: a.title, ...(a.heading === undefined ? {} : { heading: a.heading }), rule: a.titleRule ?? null }),
     plain_prose: checkProse({ markdown: a.markdown, prose: a.prose ?? null }),

@@ -140,6 +140,8 @@ export function readRecordedRules(payload: unknown): RuleFailure[] | null {
     // A title figure no source held was stored as a title fault, and is read as the numerals stop it now is.
     const name = blob.rule === "title" && Array.isArray(faults) && faults.some((fault) => fault === "description_figures" || fault === "figure_owner") ? "title_figure" : blob.rule;
     const old = RENAMED[name];
+    // A deleted warning: a name `WARNING_RULES` no longer holds would read as a stop.
+    if (name === "no_placeholder_cell") continue;
     out.push((old === undefined ? blob : { ...blob, rule: old[0], detail: { ...(blob.detail as object | undefined), rule: old[0], ...old[1] } }) as unknown as RuleFailure);
   }
   return out;

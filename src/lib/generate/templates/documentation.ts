@@ -20,7 +20,6 @@ export const documentation: Template = {
       repeat: { min: 0, max: 3 },
     },
     businessSection("Link its product page.", "fit"),
-    { key: "related", task: "Name the related features, linking the pages in `links` that cover them." },
   ],
   blocks: { faq: { min: 3, max: 6 } },
   length: { floor: 800, target: 1100, ceiling: 1500 },

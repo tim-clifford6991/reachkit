@@ -413,8 +413,6 @@ function sentencesFor(
       const read = [...sentences.map((s) => s.text), ...(page?.faq ?? []).flatMap((entry) => sentencesOf(entry.answer).map((s) => s.text))];
       return [...own, ...read.filter((text) => checkRivalNegative({ markdown: text, rivals: page?.rivals ?? [], facts: brief.marketFacts }) !== null)];
     }
-    case "no_placeholder_cell":
-      return failure.detail !== undefined && "cell" in failure.detail ? [failure.detail.cell] : [];
     // By the headings they name; the pipeline and the fix brief say what each asks.
     case "distinct_headings":
     case "standalone_lead":

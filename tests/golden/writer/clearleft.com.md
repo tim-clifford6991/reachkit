@@ -8,7 +8,6 @@
 | unsafe_markup | passed | — |
 | traceable_numerals | passed | — |
 | first_block_answers | passed | — |
-| no_placeholder_cell | passed | — |
 | plain_prose | warns {"faults":[{"tell":"repeated_phrase","count":3,"found":["internal service design product design and design systems"]}]} | — |
 | standalone_lead | warns {"headings":["How does design transformation consulting work?","What options does design transformation consulting offer?","What does a design transformation project look like in practice?"]} | — |
 

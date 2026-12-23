@@ -49,9 +49,6 @@ export type HardRule =
   /** SPEC §7 (2026-09-29, issue 1137): the blocks every generated page
    *  carries (`./blocks.ts`). The one rule about structure. */
   | "required_blocks"
-  /** SPEC §7 (D41 stage 4, issue 1250): no table cell is empty or says a
-   *  value is missing (`./cells.ts`). A warning. */
-  | "no_placeholder_cell"
   /** SPEC §7 (owner, D61; issue 1295): no two H2s of a Q&A share most of
    *  their words or their opening (`./headings.ts`). */
   | "distinct_headings"
@@ -84,7 +81,6 @@ export const HARD_RULES: readonly HardRule[] = Object.freeze([
   "traceable_numerals",
   "first_block_answers",
   "required_blocks",
-  "no_placeholder_cell",
   "distinct_headings",
   "title",
   "plain_prose",
@@ -96,7 +92,7 @@ export const HARD_RULES: readonly HardRule[] = Object.freeze([
 
 /** The rules that only warn (owner, 2026-11-08): recorded on the draft and shown in its Checks list, never a stop.
  *  Every other rule is harm and stops the page, so a new rule stops until it is named here. */
-export const WARNING_RULES: ReadonlySet<HardRule> = new Set<HardRule>(["first_block_answers", "required_blocks", "no_placeholder_cell", "distinct_headings", "title", "plain_prose", "cites_market", "standalone_lead"]);
+export const WARNING_RULES: ReadonlySet<HardRule> = new Set<HardRule>(["first_block_answers", "required_blocks", "distinct_headings", "title", "plain_prose", "cites_market", "standalone_lead"]);
 
 /** The two rules a new site's shortfall shows as (owner, 2026-11-18): recorded and counted in `meta.standard`, never drawn. */
 export const HIDDEN_RULES: readonly HardRule[] = Object.freeze(["required_blocks", "cites_market"] as const);
@@ -174,8 +170,6 @@ export interface RuleFailure {
     | { rule: "traceable_numerals"; figure: string }
     /** Which block the page lacks — a handle, never a sentence; `over`, its length is past the ceiling rather than under the floor. */
     | { rule: "required_blocks"; block: RequiredBlock; length?: true; over?: true }
-    /** The cell's words, as the page has them. */
-    | { rule: "no_placeholder_cell"; cell: string }
     /** The two headings that are too alike, as the page has them. */
     | { rule: "distinct_headings"; headings: [string, string] }
     /** What the title or its description fails — handles, never a sentence. */
