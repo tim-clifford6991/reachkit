@@ -1,10 +1,9 @@
 // SPEC §7 (D42, 1) — listicle / comparison.
 import { RESEARCH } from "@/lib/config/constants";
 import type { PromptProfile } from "../voice/profile-block";
+import { PRICE_OR_FREE_RE } from "../price";
 import { businessSection } from "./how-to";
 import type { Template } from "./types";
-
-const PRICE_RE = /(?:[$€£]\s?\d|\d\s?(?:usd|eur|gbp|€|\$|£)|\bfree\b)/i;
 
 /** What a listicle's needs are judged from: the rivals in force, the
  *  confirmed profile, and the passages of the site's own pages. */
@@ -16,7 +15,7 @@ export interface ListicleHeld {
 
 /** A price of the business's own: a priced offering, or a passage stating one. */
 export function ownPriceHeld(held: Pick<ListicleHeld, "profile" | "passages">): boolean {
-  return (held.profile?.knowledge?.offerings ?? []).some((offering) => offering.prices.length > 0) || held.passages.some((passage) => PRICE_RE.test(passage));
+  return (held.profile?.knowledge?.offerings ?? []).some((offering) => offering.prices.length > 0) || held.passages.some((passage) => PRICE_OR_FREE_RE.test(passage));
 }
 
 /** One point of difference: a differentiator in the knowledge base, or a promise. */

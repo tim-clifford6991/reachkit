@@ -6,8 +6,10 @@ import { topicWords } from "@/lib/opportunities/intent";
 import { escapeRegExp } from "@/lib/regexp";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { CLAIMS_SCHEMA } from "./claims-read";
+import { PRICE_RE } from "../price";
 import { datesOf, type ClaimDates } from "./dated";
-import type { MarketFact, ReadPage, Wanted } from "./research";
+import type { ReadPage } from "./read-page";
+import type { MarketFact, Wanted } from "./research";
 import { TIERS, type SourceTier } from "./source-tier";
 
 export type { ClaimDates } from "./dated";
@@ -100,7 +102,6 @@ export function ownPagesFirst(facts: readonly MarketFact[]): MarketFact[] {
   return facts.filter((fact) => fact.product !== undefined || fact.about === undefined || !plans.has(fact.about) || !priced(fact));
 }
 
-const PRICE_RE = /[$€£¥]\s?\d|\d\s?(?:usd|eur|gbp)\b/i;
 const TIMELY_PAGES: ReadonlySet<MarketFact["kind"]> = new Set(["primary", "recent", "rival_pricing", "rival_features"]);
 
 /** Whether a claim can go out of date, in code so the claims call writes nothing more: any figure, a year included ("only
