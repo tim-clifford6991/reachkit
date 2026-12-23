@@ -114,21 +114,16 @@ describe("the box trigger: its own secret, the owner's daily caps, one send per 
   });
 
   it("a domain that is not a test site answers 409, claims nothing and sends nothing", async () => {
-    for (const domain of ["customer.example.com", "unknown.example.com"]) expect(await call({ kind: "rerun", domain }, "s")).toMatchObject({ status: 409, body: { error: "not_a_test_site" } });
+    for (const domain of ["customer.example.com", "unknown.example.com"]) expect(await call({ kind: "test", domain }, "s")).toMatchObject({ status: 409, body: { error: "not_a_test_site" } });
     expect([claims(), sent.length]).toEqual(["0", 0]);
   });
 
-  it("with one re-run claimed, two concurrent calls send one more and the next answers 429", async () => {
-    const first = await call({ kind: "rerun" }, "s");
-    const pair = await Promise.all([call({ kind: "rerun" }, "s"), call({ kind: "rerun" }, "s")]);
-    expect([first.status, pair.filter((answer) => answer.status === 202).length, sent.length, new Set(sent).size]).toEqual([202, 1, 2, 2]);
-    expect(await call({ kind: "rerun" }, "s")).toMatchObject({ status: 429, body: { kind: "rerun", count: 2, cap: 2 } });
-    expect(sent).toHaveLength(2);
-  });
-
-  it("the ninth test write answers 429; a repeat of a held claim is refused, so its key is sent once", async () => {
-    for (let i = 0; i < 8; i++) expect((await call({ kind: "test", date: "2026-11-12" }, "s")).status).toBe(202);
-    expect(await call({ kind: "test", date: "2026-11-12" }, "s")).toMatchObject({ status: 429, body: { kind: "test", count: 8, cap: 8 } });
+  it("with seven test writes claimed, two concurrent calls send one more and the ninth answers 429; a repeat of a held claim is refused, so its key is sent once", async () => {
+    const write = () => call({ kind: "test", date: "2026-11-12" }, "s");
+    for (let i = 0; i < 7; i++) expect((await write()).status).toBe(202);
+    const pair = await Promise.all([write(), write()]);
+    expect([pair.filter((answer) => answer.status === 202).length, sent.length, new Set(sent).size]).toEqual([1, 8, 8]);
+    expect(await write()).toMatchObject({ status: 429, body: { kind: "test", count: 8, cap: 8 } });
     expect(value(`set role service_role; select box_trigger_claim('${SITE}', 'test:2026-11-12:1', '{}', '2026-11-11T12:00:00Z', 8);`)).toBe("held");
     expect(sent.filter((key) => key === `draft:${SITE}:2026-11-12:test:1`)).toHaveLength(1);
   });
@@ -161,7 +156,7 @@ describe("the box trigger adds a test site", () => {
 
 describe("the test sites' shared day", () => {
   it("a test write starts only while its whole budget fits the shared 1,000¢ and leaves the product's day a page; one started at the product's last allowed moment still leaves the morning page DRAFT_C", async () => {
-    const [{ CAPS, RUN_MAX_C }, { dayRefused }, { writeTestDraft }, daily] = await Promise.all([import("@/lib/config/constants"), import("@/lib/scan/weekly/rerun"), import("@/lib/generate/test-draft"), import("@/lib/costs/daily")]);
+    const [{ CAPS, RUN_MAX_C }, { dayRefused }, { writeTestDraft }, daily] = await Promise.all([import("@/lib/config/constants"), import("@/lib/ops/test-site"), import("@/lib/generate/test-draft"), import("@/lib/costs/daily")]);
     const [two, third, now] = ["00000000-0000-4000-8000-0000000000b2", "00000000-0000-4000-8000-0000000000b3", new Date()];
     const spend = (site: string, cents: number) => run(`with s as (insert into scans (site_id, domain, tier, status) values ('${site}', 'x.example.com', 'weekly', 'done') returning id)
       insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload) select id, 'vendor', 'k', 1, ${cents}, ${cents}, '{}'::jsonb from s;`);
@@ -182,9 +177,6 @@ describe("the test sites' shared day", () => {
     spend(two, 1);
     expect(await writeTestDraft({ siteId: third, publishDate: "2026-12-06", key: "k", now, step: (_name, body) => body() })).toEqual({ outcome: "spend_ceiling", draftId: null });
     expect(value(`select read::jsonb->>'cents' from ops_events where kind = 'draft_test' and site_id = '${third}';`)).toBe("0");
-    // A first pass's room is not a re-run's: with 100¢ of the shared day left, the week is measured again.
-    spend(two, CAPS.TEST_DAY_C - 100 - (await shared()));
-    expect([await dayRefused(third, now, RUN_MAX_C.week), await dayRefused(third, now, RUN_MAX_C.first)]).toEqual([false, true]);
     daily.registerPayingSiteCounter(null);
   });
 });

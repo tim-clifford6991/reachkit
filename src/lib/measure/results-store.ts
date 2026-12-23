@@ -87,6 +87,7 @@ export async function readTileRows(a: { siteId: string; domain: string; week: st
       weekStart: row.week_start,
       at: row.created_at,
       healthy: failingChecks(parseHealth(row.health)).length === 0,
+      googleRead: !failingChecks(parseHealth(row.health)).some((failed) => failed.check === "serp_timeouts"),
       firstPage: firstPageOf(row.questions, row.serps, a.domain),
       prompts: row.prompts,
       overview: row.aiAnswers?.rows?.map((r) => ({ search: r.question.search, cell: r.cell })) ?? null,

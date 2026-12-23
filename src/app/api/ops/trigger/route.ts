@@ -1,4 +1,4 @@
-// The box's trigger for a named test site's re-run and test write. It decides nothing itself: `boxTrigger` checks the secret,
+// The box's trigger for test sites, the re-score and clearing reports. It decides nothing itself: `boxTrigger` checks the secret,
 // the caps and the payload, and this route hands it the request and the one sender, so the event key never leaves the app.
 import { sendSubjectEvents } from "@/jobs/client";
 import { env } from "@/lib/config/env";

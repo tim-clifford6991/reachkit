@@ -23,22 +23,20 @@
 // never in review) is editable too (#1180); the outcome carries the state it
 // was saved in, and the caller takes a passing save into review.
 //
-// The brief the page was written from is not stored, so its three inputs
-// are read back from what is: the customer's own passages (`readFacts`, the
-// set the brief chose among), the headings of the page as ReachKit wrote it
-// (an edit may not add a question heading the written page did not have),
-// and the searches the opportunity targets.
+// The battery's input is the written page's own (`./pipeline/battery.ts`),
+// over the stored pack; `ownWords` is the one way an edit differs.
 import { DRAFT_EDIT_MAX_CHARS } from "@/lib/config/constants";
 import { isEditableDraft } from "@/lib/publish/machine/table";
 import { readFaq } from "@/lib/publish/render/faq";
 import type { State } from "@/lib/publish/types";
 import { withDraftCost } from "./cost";
 import { claimCheck, type ClaimVerdict } from "./claims/check";
-import { readRecordedFact } from "./fact";
-import { allowedFacts, readAllFacts } from "./pipeline/grounding";
-import { siteRulesOf } from "./pipeline/battery";
-import { targetSearches } from "./pipeline";
-import { readPack } from "./pipeline/pack";
+import type { WrittenType } from "@/lib/opportunities/content-type";
+import { batteryInputs } from "./pipeline/battery";
+import type { LaidSection } from "./pipeline/compose";
+import { buildPack, readPack, type ContextPack, type PackClaim, type PackInputs } from "./pipeline/pack";
+import { NO_RESEARCH } from "./pipeline/research";
+import { siteSets, storedBasis } from "./recheck";
 import {
   readRecordedRules,
   readRecordedRun,
@@ -49,11 +47,11 @@ import {
   recordedVerdictValue,
   stops,
 } from "./record";
-import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { runHardRules } from "./rules";
 import { pageText } from "./rules/text";
 import type { RuleFailure } from "./rules/types";
 import { generateStore, type DraftRow } from "./store";
+import { TEMPLATES } from "./templates";
 
 export interface DraftEdit {
   siteId: string;
@@ -94,17 +92,17 @@ function stringAt(meta: Meta, key: string): string | null {
   return typeof value === "string" ? value : null;
 }
 
-/** The market facts the page was handed (`meta.marketFacts`, issue 1135).
- *  `null` on a row written before the research step. */
-function recordedMarketFacts(meta: Meta): { url: string; passage: string }[] | null {
-  const value = meta.marketFacts;
-  if (!Array.isArray(value)) return null;
-  return value.flatMap((entry) => {
-    const fact = entry as { url?: unknown; passage?: unknown } | null;
-    return typeof fact?.url === "string" && typeof fact.passage === "string"
-      ? [{ url: fact.url, passage: fact.passage }]
-      : [];
-  });
+/** What the page was written from: its pack, with any source its row keeps beside it (a page placed by hand), or one
+ *  built from the row where it has none. */
+function packOf(meta: Meta, inputs: Omit<PackInputs, "type" | "category" | "byline" | "voice" | "profile" | "research" | "sitePages" | "links">): ContextPack {
+  const type = String(meta.contentType);
+  const pack = readPack(meta) ?? buildPack({ ...inputs, type: Object.hasOwn(TEMPLATES, type) ? (type as WrittenType) : "documentation", category: "", byline: null, voice: null, profile: null, research: NO_RESEARCH, sitePages: [], links: [] });
+  const kept = (Array.isArray(meta.marketFacts) ? (meta.marketFacts as (Partial<PackClaim> | null)[]) : []).flatMap((fact) =>
+    typeof fact?.url === "string" && typeof fact.passage === "string" && !pack.claims.some((claim) => claim.url === fact.url && claim.passage === fact.passage)
+      ? [{ kind: "guide", title: "", readAt: pack.builtAt, ...fact, product: fact.product ?? undefined, about: fact.about ?? undefined } as PackClaim]
+      : []
+  );
+  return { ...pack, claims: [...pack.claims, ...kept] };
 }
 
 /** A `fix_page` draft (#690) records what the update carries in `meta.fix`,
@@ -245,47 +243,13 @@ async function recheck(
 
     const { opportunityById } = await import("@/lib/opportunities");
     const opportunity = await opportunityById(row.opportunity_id);
-    // Uncapped: this is a lookup of the passage the row already records, not
-    // a set to choose from, and a recorded passage must be findable however
-    // deep the brief's own list had it (issue 900).
-    // An edit may not re-ground on a passage the customer has since switched
-    // off (#927). Through `../voice/confirmed`, which is the one door the
-    // writer and the editor both open.
-    const { refusedPassages } = await import("./voice/confirmed");
-    const facts = allowedFacts(
-      await readAllFacts({ siteId: a.siteId }),
-      await refusedPassages({ siteId: a.siteId })
-    );
-    const recordedFact = readRecordedFact(row.grounded_fact);
-    const source =
-      recordedFact === null ? undefined : facts.find((sourced) => sourced.fact.passage === recordedFact.passage);
-
-    const siteInputs = siteRulesOf(site, report, await (await import("./day-refresh")).newSite(a.siteId, new Date()));
-
-    const marketFacts = recordedMarketFacts(meta);
-    const planned = readPack(meta)?.target.question;
-    const outcome = await runHardRules(cost, {
-      ...words,
-      // No knowledge base is handed over: a founder's own edit is the
-      // founder's word about their business, so the fit check decides
-      // nothing here and the self-ranked "#1" still reads the page.
-      pageType: opportunity === null ? null : pageTypeOf(opportunity),
-      site: siteInputs,
-      grounded:
-        recordedFact === null
-          ? null
-          : { passage: recordedFact.passage, url: recordedFact.url, readAt: recordedFact.readAt ?? source?.fact.readAt ?? new Date() },
-      sourceText: source?.sourceText ?? "",
-      brief: {
-        facts: facts.map((sourced) => sourced.fact.passage),
-        queries: [...(opportunity === null ? [] : targetSearches(opportunity)), ...(planned === undefined ? [] : [planned])],
-        // Issue 1135: the market facts the page was handed, as its row
-        // records them. A row written before the research step records
-        // none, and its rules read as they did then.
-        ...(marketFacts === null ? {} : { marketFacts }),
-      },
-      factPages: facts.map((sourced) => sourced.fact.url),
-    });
-    return { claim: outcome.claim, failed: recordedRulesValue(outcome), run: recordedRunValue(outcome, [], siteInputs.young) };
+    // Without its topic there is nothing to judge the page by, so it stays held.
+    if (opportunity === null) return null;
+    const sets = await siteSets(a.siteId, site, report);
+    const pack = packOf(meta, { opportunity, site: sets.site, facts: sets.facts, report, now: new Date() });
+    const basis = await storedBasis(row, pack, { ...sets, opportunity }, true);
+    const page = { ...words, sections: Array.isArray(meta.sections) ? (meta.sections as LaidSection[]) : [] };
+    const outcome = await runHardRules(cost, batteryInputs(basis, page, a.bodyMd, row.hard_rule_attempts >= 2));
+    return { claim: outcome.claim, failed: recordedRulesValue(outcome), run: recordedRunValue(outcome, [], sets.site.young) };
   });
 }

@@ -104,18 +104,7 @@ export async function listicleHeldOf(a: { siteId: string; scanId: string }): Pro
   return { rivals: site.competitors, profile: confirmed.profile, passages: facts.map((sourced) => sourced.fact.passage) };
 }
 
-/**
- * Just the passages the customer switched off.
- *
- * The edit path holds no profile to have read them with — it re-grounds an
- * edited body against the customer's own pages — so it asks for this alone.
- * It goes through this module rather than reading the store itself so that
- * there is one door the writer and the editor both open, and one seam a
- * suite doubles.
- *
- * A read that failed refuses nothing: there is nothing to subtract, and the
- * edit re-grounds on the passages alone, exactly as it did before #927.
- */
+/** Just the passages the customer switched off, for a recorded passage looked up again. A failed read refuses nothing. */
 export async function refusedPassages(a: { siteId: string }): Promise<readonly string[]> {
   try {
     const { readBusinessEdits } = await import("@/lib/site-profile/business/edits");

@@ -99,13 +99,11 @@ export async function sendWeeklyDigest(a: {
   weekStart: string;
   /** The site's own, which decides whether a stamp is this week's. */
   zone: string;
-  /** The owner's re-run asked for it, so a test site no one pays for has it too. */
-  asked?: boolean;
   now?: Date;
 }): Promise<WeeklyDigestOutcome> {
   const now = a.now ?? new Date();
 
-  // The week's row and its stamp, read first so a re-run reaches neither the digest nor the seam.
+  // The week's row and its stamp, read first so a repeat reaches neither the digest nor the seam.
   const week = await readWeekRow(a);
   if (week === null || (week.status !== "done" && week.status !== "degraded")) return { sent: false, reason: "not-measured" };
   if (mailedInWeek(week.digest_sent_at, a)) return { sent: false, reason: "already-sent" };
@@ -115,7 +113,7 @@ export async function sendWeeklyDigest(a: {
 
   const recipient = await readRecipient(a.siteId);
   if (recipient === null) return { sent: false, reason: "no-account" };
-  const access = a.asked === true ? "active" : await accessCause(a.siteId);
+  const access = await accessCause(a.siteId);
   // Thrown, so the job's step retries it: an unread account is no reason to store.
   if (access === "unreadable") throw new Error(`sendWeeklyDigest(${a.siteId}): could not read the site's access`);
   if (access !== "active") return { sent: false, reason: "access-ended" };
