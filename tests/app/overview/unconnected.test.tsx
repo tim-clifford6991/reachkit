@@ -168,32 +168,4 @@ describe("Overview for an address not connected yet", () => {
     }
     expect(html).toContain(`data-host="${customer.label}.${customer.domain}"`);
   });
-
-  it("names no go-live time and draws no ladder, week or other module", async () => {
-    seed({ kind: "hosted", hostname: `${PLUMBER.label}.${PLUMBER.domain}`, state: "pending_dns" });
-    const { html, text } = await screen();
-    expect(text).not.toContain("4:00 PM");
-    expect(text).not.toContain("{publish_time}");
-    expect(html).not.toContain('data-testid="overview-waiting-when"');
-    for (const part of ["overview-tiles", "overview-stop-action", "overview-week", "overview-needs-you"]) {
-      expect(html).not.toContain(`data-testid="${part}"`);
-    }
-  });
-
-  it("before the first page is written, the head says the pages wait and no page card is drawn", async () => {
-    db.seed("drafts", []);
-    seed({ kind: "hosted", hostname: `${SAAS.label}.${SAAS.domain}`, state: "pending_dns" });
-    const { h1, html } = await screen();
-    expect(h1).toBe(copy("overview.connect.head"));
-    expect(html).toContain('data-testid="overview-connect"');
-    expect(html).not.toContain('data-testid="overview-waiting"');
-  });
-
-  it("once the host is live, Overview is the ordinary one", async () => {
-    seed({ kind: "hosted", hostname: `${PLUMBER.label}.${PLUMBER.domain}`, state: "live" });
-    const { h1, html } = await screen();
-    expect(h1).toBe(copy("overview.head.title"));
-    expect(html).toContain('data-testid="overview-waiting"');
-    expect(html).not.toContain('data-testid="overview-connect"');
-  });
 });

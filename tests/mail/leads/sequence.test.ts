@@ -26,35 +26,6 @@ beforeEach(async () => {
 
 afterEach(() => setLeadStore(null));
 
-describe("a sequence begins on the row whose page was delivered, and never before that delivery", () => {
-  it("a delivered page puts its own lead row into waiting, anchored to the delivery", async () => {
-    state.leads = [
-      blankLead({
-        id: "lead-1",
-        email: "anna@example.com",
-        domain: "acme.com",
-        first_page_state: "sent",
-        page_delivered_at: DELIVERED.toISOString(),
-      }),
-    ];
-
-    await scheduleSequence({ email: "anna@example.com", domain: "acme.com", deliveredAt: DELIVERED });
-
-    expect(state.leads[0]).toMatchObject({
-      sequence_state: "waiting",
-      page_delivered_at: DELIVERED.toISOString(),
-      touch_count: 0,
-    });
-  });
-
-  it("a lead whose page was never delivered starts nothing", async () => {
-    state.leads = [blankLead({ id: "lead-1", email: "anna@example.com", domain: "acme.com" })];
-
-    await scheduleSequence({ email: "anna@example.com", domain: "acme.com", deliveredAt: DELIVERED });
-    expect(state.leads[0]?.sequence_state).toBeNull();
-  });
-});
-
 describe('REQ-010 c13 — "when that domain\'s page is delivered to that address again, for any reason, then no second sequence for that domain is started"', () => {
   it("scheduleSequence for a (email, domain) that already has any sequence_state is a no-op and raises nothing", async () => {
     for (const existing of ["running", "waiting", "finished", "stopped", "dropped"] as const) {

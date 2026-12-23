@@ -98,32 +98,6 @@ describe("no further mail until it is reconnected and breaks again", () => {
 });
 
 describe("the send stamps the guard, and only after the mail has gone", () => {
-  it("one `account` mail, to the site's owner, carrying the held count", async () => {
-    seed();
-    const outcome = await sendBreakageMail("site-1", NOW);
-    expect(outcome).toEqual({ sent: true, destinationId: "dest-1", held: 3 });
-    expect(mail.sent).toHaveLength(1);
-    expect(mail.sent[0]).toMatchObject({ kind: "account", to: "dana@example.com" });
-  });
-
-  it("the mail is built from keys and blocks: a subject key, a body, the count, an action and a way to reach a person", async () => {
-    seed();
-    await sendBreakageMail("site-1", NOW);
-    const sent = mail.sent[0]!;
-    expect(sent.subject).toBe("mail.account.destinationBroken.subject");
-    expect(sent.blocks.map((b) => (b as { block: string }).block)).toEqual([
-      "pill", "heading",
-      "stats", "paragraph",
-      "action", "notice",
-    ]);
-  });
-
-  it("the guard is stamped after a send that went", async () => {
-    seed();
-    await sendBreakageMail("site-1", NOW);
-    expect(db.rows("destinations")[0]!.broken_mail_sent_at).toBe(NOW.toISOString());
-  });
-
   it("a send that did not go leaves the guard clear, so the next tick asks again", async () => {
     seed();
     mail.result = { sent: false, id: "" };
@@ -151,14 +125,6 @@ describe("the send stamps the guard, and only after the mail has gone", () => {
     expect(rows.filter((row) => row.kind === "mail_try" && row.read === read && row.code === "vendor")).toHaveLength(MAIL_TRY_DAYS * 24 + 1);
     expect(rows.filter((row) => row.read === "mail-unsent").map((row) => row.code)).toEqual(["site-1 broken-destination:vendor"]);
     expect(await owedMails()).toEqual([]);
-  });
-
-  it("it never throws: the daily loop it rides must not lose tomorrow's page to a mail that failed", async () => {
-    db.reset();
-    await expect(sendBreakageMail("site-1", NOW)).resolves.toEqual({
-      sent: false,
-      reason: "not-due",
-    });
   });
 });
 

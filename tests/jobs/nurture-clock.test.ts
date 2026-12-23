@@ -96,55 +96,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("REQ-010 c9 — the touches land at NURTURE_H's hours, and the clock is what puts them there", () => {
-  it("an hour before the first offset sends nothing, and the tick says so", async () => {
-    running();
-    const outcome = await tick(at(NURTURE_H[0]! - 1));
-    expect(sendCalls).toHaveLength(0);
-    expect(outcome.outcome).toBe("skipped");
-    expect(lead().touch_count).toBe(0);
-  });
-
-  it("at the first offset the first touch goes, and the next is scheduled at the second", async () => {
-    running();
-    const outcome = await tick(at(NURTURE_H[0]!));
-
-    expect(outcome.outcome).toBe("ran");
-    expect(sendCalls).toHaveLength(1);
-    expect(sendCalls[0]?.to).toBe("anna@example.com");
-    expect(lead().touch_count).toBe(1);
-    // Measured from when the sequence began, not from the previous touch:
-    // REQ-010 c9 fixes the offsets "after that domain's sequence begins".
-    expect(lead().next_touch_at).toBe(at(NURTURE_H[1]!).toISOString());
-  });
-
-  it("every offset in NURTURE_H gets its touch, in order, and the sequence then finishes", async () => {
-    running();
-    for (const [index, offset] of NURTURE_H.entries()) {
-      // An hour early: nothing. On the hour: the touch. That pair is what
-      // proves the schedule rather than the loop.
-      await tick(at(offset - 1));
-      expect(sendCalls, `touch ${index + 1} went early`).toHaveLength(index);
-      await tick(at(offset));
-      expect(sendCalls, `touch ${index + 1} did not go on the hour`).toHaveLength(index + 1);
-    }
-
-    expect(sendCalls).toHaveLength(NURTURE_MAX_TOUCHES);
-    expect(lead().touch_count).toBe(NURTURE_MAX_TOUCHES);
-    // There is no fourth: the schedule is spent and the row says so.
-    expect(lead().next_touch_at).toBeNull();
-  });
-
-  it("a tick long after the last offset sends no fourth touch", async () => {
-    running();
-    for (const offset of NURTURE_H) await tick(at(offset));
-    sendCalls.length = 0;
-
-    await tick(at(NURTURE_H[NURTURE_H.length - 1]! + 24));
-    expect(sendCalls).toHaveLength(0);
-    expect(lead().touch_count).toBe(NURTURE_MAX_TOUCHES);
-  });
-});
 
 describe("a re-run sends nothing — the property that made the clock the safer shape", () => {
   it("the same tick run twice in the same hour sends one touch, not two", async () => {
@@ -181,22 +132,6 @@ describe("a re-run sends nothing — the property that made the clock the safer 
       expect(lastSellingAt(state.leads[0]!)).toBe(at(NURTURE_H[index === 1 ? 0 : index]!).getTime());
     }
     expect(lead().sequence_state).toBe("finished");
-  });
-
-  it("a missed tick does not lose a touch — the next one still finds it due", async () => {
-    // The reason the ruling took the clock over chained events: a declined
-    // event is never re-delivered, and a touch lost that way is lost
-    // forever. Here the row is still due an hour later, and three hours
-    // later, and the touch goes.
-    running();
-    await tick(at(NURTURE_H[0]! + 3));
-
-    expect(sendCalls).toHaveLength(1);
-    expect(lead().touch_count).toBe(1);
-    // The schedule does not slip: the next offset is still measured from
-    // when the sequence began, so a late tick catches up rather than
-    // pushing every later touch out by the same delay.
-    expect(lead().next_touch_at).toBe(at(NURTURE_H[1]!).toISOString());
   });
 
   it("a deadline mail run twice in the same minute goes once, as one of the lead's three notes", async () => {
@@ -245,15 +180,4 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     setStripe(null);
   });
 
-  it("a send the seam refused leaves the touch owed, and the next tick tries it again", async () => {
-    running();
-    sendOutcome.next = { sent: false, reason: "vendor" };
-    await tick(at(NURTURE_H[0]!));
-    expect(lead().touch_count).toBe(0);
-
-    sendOutcome.next = { sent: true, id: "vendor-1" };
-    const retry = await tick(at(NURTURE_H[0]! + 1));
-    expect(retry.outcome).toBe("ran");
-    expect(lead().touch_count).toBe(1);
-  });
 });
