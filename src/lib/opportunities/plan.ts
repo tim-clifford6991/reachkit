@@ -48,7 +48,7 @@ export async function liveTwinIds(siteId: string, now: Date, asNew = false, rows
 export async function plannedTopic(siteId: string, date: string, now: Date = new Date(), tried: readonly string[] = []): Promise<{ open: OpportunityRow[]; topic: Opportunity | null }> {
   const held = await opportunityStore().plannedRows(siteId), twins = await liveTwinIds(siteId, now, true, held);
   const open = held.filter((row) => row.status === "open" && row.ready && row.family !== "fix" && !twins.has(row.id)), left = open.filter((each) => !tried.includes(each.id)), row = left.find((r) => r.planned_for === date) ?? left.find((r) => r.planned_for == null);
-  return { open, topic: row === undefined ? null : planned(row) };
+  return { open, topic: row === undefined ? null : readOpportunity(row) };
 }
 
 /** The rows the Monday commit checks the research of, best first. */
@@ -104,8 +104,8 @@ export async function committedWeek(siteId: string, week?: string): Promise<{ da
   const end = week === undefined ? null : addDays(week, 7);
   const inWeek = (date: string) => week === undefined || (date >= week && date < end!);
   return {
-    days: rows.flatMap((row) => (row.planned_for == null || !inWeek(row.planned_for) ? [] : [{ date: row.planned_for, opportunity: planned(row) }])),
-    spares: rows.filter((row) => row.planned_for == null).map((row) => planned(row)),
+    days: rows.flatMap((row) => (row.planned_for == null || !inWeek(row.planned_for) ? [] : [{ date: row.planned_for, opportunity: readOpportunity(row) }])),
+    spares: rows.filter((row) => row.planned_for == null).map(readOpportunity),
   };
 }
 
@@ -113,11 +113,6 @@ export async function committedWeek(siteId: string, week?: string): Promise<{ da
 export async function weekChosenOn(siteId: string): Promise<string | null> {
   const dates = (await opportunityStore().plannedRows(siteId)).flatMap((row) => (row.planned_for == null ? [] : [row.planned_for]));
   return dates.length === 0 ? null : dates.reduce((a, b) => (a < b ? a : b));
-}
-
-/** The row as the day writes it: as the type the commit stored where it stored one (issue 1455). */
-function planned(row: OpportunityRow): Opportunity {
-  return row.plan_write_as == null ? readOpportunity(row) : { ...readOpportunity(row), writeAs: row.plan_write_as };
 }
 
 // Supply, as Overview and Plan state it; never a target (SPEC §14 guardrail 1). Derived from the rows and stored

@@ -42,7 +42,7 @@ export interface TilePage {
   volume?: number | null;
   /** The first reading it was on Google (`onGoogleSince`); `null` where none was. */
   onGoogle?: string | null;
-  /** The place Search Console holds it at on that search; `null` where its place is read elsewhere. */
+  /** The place Search Console holds it at on that search (`consolePlace`); `null` where it has none. */
   consolePlace?: number | null;
 }
 

@@ -43,7 +43,7 @@
 // point 3).
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import { intentFor, type IntentPrompt, type PageIntent } from "../intent";
-import { addressOf, placeOf } from "@/lib/measure/page-reading";
+import { addressOf, placeOf, consolePlace } from "@/lib/measure/page-reading";
 import { evaluateAcceptance } from "./evaluate";
 import { weekMeasurementsFrom } from "./measurements";
 import { movementFor } from "./movement";
@@ -342,8 +342,8 @@ function measurementOf(page: PublishedPage, week: WeekMeasurements): Measured<nu
 
 /** This week's place where no Google result was bought and the page's reading took Search Console's, so the row records the place its label was read from. */
 function consolePlaceOf(page: PublishedPage, week: WeekMeasurements): Measured<number> | null {
-  const place = page.reading?.place ?? null;
-  if (page.acceptance.form !== "top20" || place?.source !== "gsc" || place.query !== page.acceptance.query) return null;
+  const place = consolePlace(page.reading);
+  if (page.acceptance.form !== "top20" || place === null || place.query !== page.acceptance.query) return null;
   const read = week.positions.get(place.query);
   if (read !== undefined && read.kind !== "unmeasured" && read.value.serp !== null) return null;
   return measured(place.value, week.measuredAt);

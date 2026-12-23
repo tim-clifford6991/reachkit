@@ -265,6 +265,11 @@ export function googleRead(google: GoogleReading | null | undefined): EngineRead
   return google == null || !("impressions" in google) ? null : google;
 }
 
+/** The reading's place where it is Search Console's and Google showed the page for its search lately; a 28-day place alone is not this week's. */
+export function consolePlace(reading: Pick<PageReading, "place" | "google"> | null | undefined): Place | null {
+  return reading?.place?.source === "gsc" && googleRead(reading.google)?.shownLately === true ? reading.place : null;
+}
+
 /** A page's Google reading from its Search Analytics totals (page only), its rows by query and its URL Inspection. */
 export function engineReadingOf(
   totals: readonly { page: string; date?: string; impressions: number; clicks: number }[],

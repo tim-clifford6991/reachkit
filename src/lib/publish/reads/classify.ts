@@ -43,11 +43,13 @@ export type VisitSource = "other" | "none";
 export type OnwardClick = (typeof ONWARD_CLICK_ACTIONS)[number];
 
 export type BlogRead =
-  | { readonly engine: BlogEngine; readonly kind: BlogReadKind }
+  /** An AI fetcher by agent string, still to be checked by address (`crawler.ts`). */
+  | { readonly engine: (typeof AI_ANSWER_FETCHERS)[keyof typeof AI_ANSWER_FETCHERS]; readonly kind: "answer_fetch" }
+  | { readonly engine: (typeof AI_SEARCH_INDEXERS)[keyof typeof AI_SEARCH_INDEXERS]; readonly kind: "index_fetch" }
   /** Googlebot or bingbot by agent string, still to be checked by address (`crawler.ts`). */
   | { readonly engine: CrawlEngine; readonly kind: "crawl" }
-  /** A person arriving from Google search, from another site or directly. */
-  | { readonly engine: CrawlEngine | VisitSource; readonly kind: "referral" }
+  /** A person arriving from an AI answer, from Google search, from another site or directly. */
+  | { readonly engine: BlogEngine | CrawlEngine | VisitSource; readonly kind: "referral" }
   | { readonly engine: OnwardClick; readonly kind: "outbound" };
 
 /** What a request offers; each is absent from some real request, and none is stored. */

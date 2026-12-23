@@ -56,8 +56,6 @@ async function sitePass(input: JobInput): Promise<Outcome> {
   if ([siteId, domain, zone, weekStart, at].some((field) => typeof field !== "string")) {
     throw new TypeError("weekly/refresh: a site run needs siteId, domain, zone, weekStart and at");
   }
-  // A re-run is one run per key the owner sends, so it needs its own.
-  if (input.data.rerun === true && typeof input.data.key !== "string") throw new TypeError("weekly/refresh: a re-run needs its own key");
   const result = await startWeeklyScan({
     siteId: siteId as string,
     domain: domain as string,
@@ -65,7 +63,6 @@ async function sitePass(input: JobInput): Promise<Outcome> {
     weekStart: weekStart as string,
     now: new Date(at as string),
     early: input.data.early === true,
-    ...(input.data.rerun === true && typeof input.data.key === "string" ? { rerun: { key: input.data.key, mail: input.data.mail === true } } : {}),
     ...(input.step === undefined ? {} : { step: input.step }),
     ...(input.attempt === undefined ? {} : { attempt: input.attempt }),
   });
@@ -122,17 +119,14 @@ function mailEvent(mail: OwedMail, now: Date) {
  *  in up to `TIMING.weeklyCollectRounds` steps, the week is judged, and its best rows researched and committed. The judgement
  *  is once per `(publication_id, week_start)` and the week's record once per site and week, so a re-delivery adds nothing. */
 export async function startWeeklyScan(
-  a: DueSite & { readonly now: Date; readonly step?: StepRunner; readonly attempt?: number; readonly early?: boolean; readonly rerun?: Rerun }
+  a: DueSite & { readonly now: Date; readonly step?: StepRunner; readonly attempt?: number; readonly early?: boolean }
 ): Promise<EngineResult> {
   const { siteId, domain, zone, now, weekStart } = a, watch = watchedSteps(a.step ?? ((_name, body) => body()), { siteId, attempt: a.attempt ?? 0 }), step = watch.step;
-  const pass = { siteId, domain, zone, now, ...(a.early === true ? { early: true, weekStart } : {}), ...(a.rerun === undefined ? {} : { rerun: { mail: a.rerun.mail }, weekStart }) };
+  const pass = { siteId, domain, zone, now, ...(a.early === true ? { early: true, weekStart } : {}) };
   // The claim, the scan and its supply are steps of their own: a retried step measures on the row its first attempt claimed, and each fits the function limit.
   const claim = await step(`claim-${siteId}`, () => claimWeekly(pass));
   const scanned = "ran" in claim ? claim : { claim, measured: await step(`scan-${siteId}`, () => measureWeekly(pass, claim)) };
   let outcome: WeeklyOutcome = "ran" in scanned ? scanned : await step(`supply-${siteId}`, () => finishWeekly(pass, scanned.claim, scanned.measured));
-  // A refused re-run touches nothing further; every re-run records what it cost.
-  const recorded = (rerun: Rerun) => step(`rerun-${siteId}`, async () => (await import("@/lib/scan/weekly/rerun")).recordRerun({ siteId, weekStart, key: rerun.key, outcome }));
-  if (a.rerun !== undefined && !outcome.ran) { const { because } = outcome; return recorded(a.rerun).then(() => ({ degraded: because })); }
 
   try {
     if (outcome.ran && outcome.status !== "failed") {
@@ -146,13 +140,13 @@ export async function startWeeklyScan(
         const { left } = await step(`late-answers-${a.siteId}-${round}`, async () => (await import("@/lib/scan/weekly/collect")).collectLateAnswers({ scanId, siteId: a.siteId, domain: a.domain, untilMs: until() }));
         if (left + serps.left === 0) break;
       }
-      await step(`market-changes-${a.siteId}`, async () => (await import("@/lib/scan/weekly/market-changes")).recordMarketChanges({ scanId, siteId: a.siteId, weekStart: a.weekStart, now: a.now, ...(a.rerun === undefined ? {} : { again: true as const }) }));
+      await step(`market-changes-${a.siteId}`, async () => (await import("@/lib/scan/weekly/market-changes")).recordMarketChanges({ scanId, siteId: a.siteId, weekStart: a.weekStart, now: a.now }));
     }
 
     // Search Console and the stored rows, per page, before the week is judged, since `seen` reads URL Inspection. Never throws.
     await step(`search-${a.siteId}`, async () => {
       const { readSearchEngines } = await import("@/lib/publish/destinations/hosted/search-engines");
-      await readSearchEngines({ siteId: a.siteId, now: a.now, again: a.rerun !== undefined });
+      await readSearchEngines({ siteId: a.siteId, now: a.now });
     });
 
     // SPEC §7: the week judged, its best rows' own SERPs bought and their research checked, then committed before it is told.
@@ -164,7 +158,7 @@ export async function startWeeklyScan(
       for (let n = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = await step(`research-collect-${a.siteId}-${n}`, () => askWeekResearch({ ...week, rows, waitMs: RESEARCH_COLLECT.stepMs }));
       const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
       for (let n = 0; at(n).length > 0; n++) checks.push(...(await step(`research-check-${a.siteId}-${n}`, () => checkWeekResearch({ ...week, rows: at(n) }))));
-      await step(`commit-${a.siteId}`, () => commitWeek({ ...week, rows, checks, again: a.rerun !== undefined }));
+      await step(`commit-${a.siteId}`, () => commitWeek({ ...week, rows, checks }));
       for (let n = 1, left = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = (await step(`facts-${a.siteId}-${n}`, async () => (await import("@/lib/fact-changes")).correctChangedFacts({ siteId: a.siteId, domain: a.domain, scanId: week.scanId, now: a.now, untilMs: Date.now() + TIMING.paidPassCeilingS * 1000 }))).left;
       await step(`links-${a.siteId}`, async () => (await import("@/lib/generate/unlink-gone")).unlinkGonePages({ siteId: a.siteId, domain: a.domain, since: a.now }));
     }
@@ -172,11 +166,10 @@ export async function startWeeklyScan(
     // Also where a step above died for good: the week is measured, so its mail is owed whatever became of its plan.
     if (outcome.ran && outcome.status !== "failed") {
       const scanId = outcome.scanId;
-      await step(`mail-owed-${siteId}`, async () => (await import("@/lib/mail/weekly/owed")).mailOwed({ siteId, scanId, asked: a.rerun?.mail === true }));
+      await step(`mail-owed-${siteId}`, async () => (await import("@/lib/mail/weekly/owed")).mailOwed({ siteId, scanId }));
     }
   }
   const hot = await import("@/lib/hot/offer"), scanId = outcome.ran ? outcome.scanId : null, unstored = await step(`hot-${siteId}`, () => hot.topicUnstored(siteId, scanId));
-  if (a.rerun !== undefined) await recorded(a.rerun);
   if (outcome.ran && outcome.status === "degraded") return { degraded: outcome.unmeasured.join(",") };
   // A week the vendor refused for credit is still due.
   if (outcome.ran && outcome.status === "failed" && outcome.because !== undefined) return { degraded: outcome.because };
@@ -194,9 +187,6 @@ async function sendWeeklyMail(a: OwedMail & { readonly now: Date }): Promise<Eng
   const unsent = await (await import("@/lib/mail/weekly/owed")).sendOwedMail(a);
   return unsent === "not-composable" || unsent === "mail-failed" ? { degraded: `digest:${unsent}` } : { done: true };
 }
-
-/** The owner's re-run of a test site's week: its own idempotency key, and whether the Monday mail goes again. */
-type Rerun = { readonly key: string; readonly mail: boolean };
 
 /** A site's first pass (`weekly/refresh` with `first: true`): setup's, and each *Measure again* on the row its request claimed. */
 async function startFirstPass(a: {
