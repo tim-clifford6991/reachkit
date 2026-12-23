@@ -8,7 +8,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { SETTINGS_READS_SQL } from "../../scripts/daily-check/settings-reads.mjs";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "./substrate";
-import { setIdentityAuth } from "../stores";
+
+// Local, not `../stores`: that file would pull every store it mocks into the database job's reach.
+let auth: Partial<import("@/lib/account/identity/auth").IdentityAuth> = {};
+vi.mock(import("@/lib/account/identity/auth"), async (original) => ({ ...(await original()), identityAuth: () => auth as import("@/lib/account/identity/auth").IdentityAuth }));
 
 const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
 const APPLIED = readdirSync(MIGRATIONS).filter((file) => file.endsWith(".sql")).sort();
@@ -133,7 +136,7 @@ describe("the box trigger: its own secret, the owner's daily caps, one send per 
 describe("the box trigger adds a test site", () => {
   it("refuses a customer's domain with nothing written; two concurrent calls leave one account, one site and one send", async () => {
     const sent: string[] = [], USER = "00000000-0000-4000-8000-0000000000c1";
-    setIdentityAuth({ ensureUser: async () => ({ ok: true, userId: USER }) } as unknown as import("@/lib/account/identity/auth").IdentityAuth);
+    auth = { ensureUser: async () => ({ ok: true, userId: USER }) };
     const call = (domain: string) => trigger.boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "site", domain, country: "GB", zone: "Europe/London" }), now: new Date("2026-11-10T12:00:00Z"), send: async (_job, out) => void sent.push(...out.map((e) => e.key)) });
     expect(await call("customer.example.com")).toMatchObject({ status: 409, body: { error: "not_a_test_site" } });
     expect([value(`select count(*) from users where id = '${USER}';`), sent.length]).toEqual(["0", 0]);
@@ -143,7 +146,7 @@ describe("the box trigger adds a test site", () => {
 
   it("forgets a test site through the purge, and refuses the owner's site and a customer's with nothing deleted; the account holds no other site", async () => {
     const gone: string[] = [], USER = "00000000-0000-4000-8000-0000000000c1", rows = () => [Number(value("select count(*) from users;")), Number(value("select count(*) from sites;"))];
-    setIdentityAuth({ deleteUser: async (id: string) => (gone.push(id), { ok: true }) } as unknown as import("@/lib/account/identity/auth").IdentityAuth);
+    auth = { deleteUser: async (id: string) => (gone.push(id), { ok: true }) };
     const forget = (domain: string) => trigger.boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "forget", domain }), now: new Date("2026-11-10T12:00:00Z"), send: async () => {} });
     // One site an account (`sites_one_per_user`), so the purge reaches no site but the test site checked.
     expect(() => run(`insert into sites (user_id, domain) values ('${USER}', 'held.example.com');`)).toThrow(/sites_one_per_user/);
