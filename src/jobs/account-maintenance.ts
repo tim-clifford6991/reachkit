@@ -103,6 +103,17 @@ export async function finishScanLeftRunning(scanId: string): Promise<EngineResul
   return { done: true };
 }
 
+async function correctionsLeftRunning(): Promise<readonly string[]> {
+  const { correctionsLeftRunning: due } = await import("@/lib/scan/correction");
+  return due();
+}
+
+async function freeCorrectionLeftRunning(scanId: string): Promise<EngineResult> {
+  const { freeCorrectionLeftRunning: free } = await import("@/lib/scan/correction");
+  await free(scanId);
+  return { done: true };
+}
+
 async function accountsDueCancellation(): Promise<readonly string[]> {
   const { accountsDueCancellation: due } = await import("@/lib/mail/retention");
   return due();
@@ -147,6 +158,8 @@ const OBLIGATIONS: readonly Obligation[] = Object.freeze([
   // the way in: staleness is a fact about a clock, and the sweep is the
   // one place in the product allowed to decide a pass is not coming back.
   { name: "stuck-scans", due: scansLeftRunning, handOff: finishScanLeftRunning },
+  // A process that died mid-correction left the corrected report's state behind, which offers no retry.
+  { name: "stuck-corrections", due: correctionsLeftRunning, handOff: freeCorrectionLeftRunning },
   // SPEC §8: the cancellation mail, re-decided at send time.
   { name: "cancellation", due: accountsDueCancellation, handOff: noticeCancellation },
   // A mail whose own moment passed before it could be sent: the report, the Goodbye, the onboarding and broken-destination mails.

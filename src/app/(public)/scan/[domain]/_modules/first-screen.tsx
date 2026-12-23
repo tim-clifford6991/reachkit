@@ -7,13 +7,12 @@ import { copy } from "@/lib/presentation/copy";
 import { shownReading } from "@/lib/scan/shown-score";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { FreePageSection, StoredReport } from "@/lib/scan/report";
-import type { CorrectionOffer } from "@/lib/market/coherence/offer";
 import { BAND_TONE } from "@/ui/bands";
 import { SiteMark } from "@/ui/SiteMark";
 import { CategoryCorrection } from "../_address/correction";
 import { dash, Num } from "../_address/measured";
 import { RescanControl } from "../_address/rescan";
-import type { AddressControl, WrittenPage } from "../_address/state";
+import type { AddressControl, ShownCorrection, WrittenPage } from "../_address/state";
 import { correctionWords, rescanWords } from "../_address/words";
 import { BADGE_TONE, ScoreStrip } from "../_address/verdict";
 import type { MissingPage } from "../_problems/model";
@@ -25,7 +24,7 @@ import { PriceCard, Work } from "./pricing";
 type Offer = { refused?: React.ComponentProps<typeof PriceCard>["refused"]; taken?: number | null };
 
 /** The mark, the domain, where Google was searched (the title's line carries the date), the one correction, an old report's Scan Again and the score chip. */
-function HeaderRow(p: { report: StoredReport; measurement: string | null; correction: CorrectionOffer; hasLogo: boolean; rescan: React.ReactNode; unread: boolean }): React.JSX.Element {
+function HeaderRow(p: { report: StoredReport; measurement: string | null; correction: ShownCorrection; hasLogo: boolean; rescan: React.ReactNode; unread: boolean }): React.JSX.Element {
   const shown = shownReading({ verdict: p.report.verdict }, p.report.verdict.measuredAt);
   return (
     <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -34,7 +33,8 @@ function HeaderRow(p: { report: StoredReport; measurement: string | null; correc
         <Num clamp={p.report.domain}>{p.report.domain}</Num>
       </span>
       {p.measurement === null ? null : <span className="text-base-content/70 text-sm">{p.measurement}</span>}
-      <CategoryCorrection domain={p.report.domain} offer={p.correction} words={correctionWords(p.unread)} />
+      {/* A new report resets the control, so a rerun it followed does not outlive its answer. */}
+      <CategoryCorrection key={p.report.scanId} domain={p.report.domain} offer={p.correction} words={correctionWords(p.unread)} />
       {p.rescan}
       {shown.kind === "unmeasured" ? null : (
         <span className={`badge badge-soft ms-auto font-semibold ${BADGE_TONE[BAND_TONE[shown.value.band]]}`}>
@@ -108,7 +108,7 @@ export function FirstScreen(p: {
   shown: Pick<StoredReport, "aiAnswers" | "presence">;
   date: string;
   measurement: string | null;
-  correction: CorrectionOffer;
+  correction: ShownCorrection;
   hasLogo: boolean;
   rescored?: { on: string; before: number };
   missing: readonly MissingPage[] | null;

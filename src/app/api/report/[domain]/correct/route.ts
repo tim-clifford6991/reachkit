@@ -35,7 +35,7 @@ import { startPipeline } from "../../../_start-pipeline";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { correctionOffer } from "@/lib/market/coherence/offer";
 import { nextCorrectionState } from "@/lib/market/coherence/state";
-import { advanceCorrectionState, correctionRunner, readCorrectionFacts } from "@/lib/scan/correction";
+import { advanceCorrectionState, correctionRunner, freeCorrectionLeftRunning, readCorrectionFacts } from "@/lib/scan/correction";
 // Side-effect import: the scan pipeline registers itself as the correction
 // runner at its own module load (`registerCorrectionRunner`, issue #25).
 // Route modules are separate entry points, so without this line nothing is
@@ -43,7 +43,8 @@ import { advanceCorrectionState, correctionRunner, readCorrectionFacts } from "@
 // `scanning_unavailable` — a refusal that would be untrue.
 import "@/lib/scan/run";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
-import { networkAdmits, networkKeyOf, runningFreeScanOf } from "@/lib/scan/admission";
+import { networkAdmits, networkKeyOf } from "@/lib/scan/admission";
+import { runningFreeScanOf } from "@/lib/scan/stuck";
 import { CATEGORY_MAX } from "@/lib/scan/stages";
 
 /** Every way a submission can be turned down, as one flat vocabulary.
@@ -174,10 +175,7 @@ async function handle(
     return refuse("scan_running");
   }
   // A pass that ended with no report frees the report it was correcting, so its one retry is offered rather than a run that is over.
-  startPipeline(run.scanId, requestStartedAt, () => run.finished, async () => {
-    const ended = nextCorrectionState({ current: advanced.next, event: "produced_no_report" });
-    if ("next" in ended) await advanceCorrectionState({ scanId: report.scanId, from: advanced.next, to: ended.next });
-  });
+  startPipeline(run.scanId, requestStartedAt, () => run.finished, () => freeCorrectionLeftRunning(report.scanId));
   log({ outcome: "accepted", scanId: run.scanId, as: offer.as });
   return Response.json({ ok: true, scanId: run.scanId } satisfies CorrectReportResponse, { status: 200 });
 }

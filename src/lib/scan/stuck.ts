@@ -8,6 +8,7 @@
 // and as `failed` its week is due again or told as not measured. Other paid rows run on the jobs queue and are not this module's to guess about.
 import { FREE_BOUNDS, TIMING } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import type { CanonicalDomain } from "./domain";
 import { setScanStatus } from "./store";
 
 /** How long a free row can stay `running` before the sweep calls it a ghost. Exported as the honest upper bound on how long a network is held,
@@ -33,6 +34,20 @@ async function leftRunning(tier: "free" | "weekly", boundS: number, now: Date): 
     .limit(FREE_BOUNDS.scansPerDay);
   if (error) throw new Error(`scansLeftRunning: could not read the running rows: ${error.message}`);
   return (data ?? []).map((row) => row.id);
+}
+
+/** The running free scan of `domain`, whoever started it; `null` where none runs. */
+export async function runningFreeScanOf(domain: CanonicalDomain): Promise<{ id: string; created_at: string } | null> {
+  const { data, error } = await dbAdmin()
+    .from("scans")
+    .select("id, created_at")
+    .eq("domain", domain)
+    .eq("tier", "free")
+    .eq("status", "running")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  return data?.[0] ?? null;
 }
 
 /** Finishes one such row as `failed` (no report exists) with a `finished_at`; `reason` is `time_ceiling` only for the request's own budget cut-off,

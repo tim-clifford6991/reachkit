@@ -108,6 +108,8 @@ export interface ScanStages {
   readonly found: StageSummary;
   /** The stream failed, ended without a report or outran its ceiling, and the one refresh still found the scan running. */
   readonly stalled: boolean;
+  /** The scan itself ended without a report; a dropped stream may still have one running. */
+  readonly failed: boolean;
   /** A scan id is known, so a stall means a scan is running rather than never started. */
   readonly claimed: boolean;
 }
@@ -173,6 +175,7 @@ export function useScanStages(p: {
   const [found, setFound] = useState<StageSummary>({});
   const [refreshing, startRefresh] = useTransition();
   const [stalled, setStalled] = useState(false);
+  const [failed, setFailed] = useState(false);
   const asked = useRef(false);
   // Once only: a failing route is asked again by the visitor's reload, never by a loop.
   const stall = useCallback(() => {
@@ -231,6 +234,7 @@ export function useScanStages(p: {
         router.refresh();
         if (parsed.ending.kind !== "report") {
           setStalled(true);
+          setFailed(true);
           return;
         }
         // Asked again until the report's view replaces this one, which clears the timer; a frame that pressed and is still here reloads.
@@ -282,7 +286,7 @@ export function useScanStages(p: {
   }, [enabled, stall]);
 
   const claimed = scanId !== undefined || p.scanId !== undefined;
-  return { done, active, elapsed, entered, startedAt, found, stale, stalled: stalled && !refreshing, claimed };
+  return { done, active, elapsed, entered, startedAt, found, stale, stalled: stalled && !refreshing, failed, claimed };
 }
 
 /** The named stages themselves: daisyUI `steps steps-vertical` in the
@@ -292,11 +296,12 @@ export function useScanStages(p: {
  *  one — the scanning screen reads the stream once and hands the same
  *  reading to this list and to the report's skeletons. Where no reading is
  *  passed it subscribes itself and says the wait's line above the list; a
- *  stall replaces both, so no stage reads as running after the scan ended. */
+ *  stall replaces both, so no stage reads as running after the scan ended.
+ *  `failed` is the line for a scan that ended without a report. */
 export function ScanProgress(
   p: { domain: CanonicalDomain; words: ProgressWords } & (
-    | { stages: ScanStages; scanId?: undefined; running?: undefined }
-    | { stages?: undefined; scanId: string; running: string }
+    | { stages: ScanStages; scanId?: undefined; running?: undefined; failed?: undefined }
+    | { stages?: undefined; scanId: string; running: string; failed?: string }
   )
 ): React.JSX.Element {
   const w = p.words;
@@ -346,7 +351,7 @@ export function ScanProgress(
   if (p.stages !== undefined) return list;
   return (
     <>
-      <p role="status">{stages.stalled ? w.stalled : p.running}</p>
+      <p role="status">{!stages.stalled ? p.running : stages.failed ? (p.failed ?? w.stalled) : w.stalled}</p>
       {stages.stalled ? null : list}
     </>
   );

@@ -82,9 +82,10 @@ export const REPORT_COPY = Object.freeze({
   "verdict.factor.ai": "AI",
   "verdict.factor.presence": "AI and Google",
   // The `{wait}` the two refusal lines take: the figure is the refusal's
-  // own `retryAfterSeconds` in whole minutes, the unit word is the
+  // own `retryAfterSeconds` in whole minutes, or hours past one, the unit word is the
   // owner's, so no duration is composed in a component.
   "report.wait.minutes": "{minutes} min",
+  "report.wait.hours": "{hours} hours",
   // S2's provenance line under the domain: "measured 28 Aug · [category] ·
   // Not your market?" — approved as written (11a), less the two parts that
   // are not this key's: the category is a measured value and the

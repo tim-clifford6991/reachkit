@@ -96,6 +96,9 @@ export type AddressControl =
   | { kind: "retry" }
   | { kind: "correction_retry" };
 
+/** The correction's offer; `scanId` is the running rerun an `in_progress` one is followed by, absent where none runs. */
+export type ShownCorrection = CorrectionOffer & { scanId?: string };
+
 export type AddressState =
   /** REQ-001 c4: one written line names what is wrong, and the landing
    *  field is offered. The five lines are the landing page's own. */
@@ -115,8 +118,7 @@ export type AddressState =
   /** REQ-003 c12, with no stored report to show: the refusal in writing,
    *  and no scan starts. */
   | { kind: "refused"; domain: CanonicalDomain; refusal: AddressRefusal }
-  /** REQ-001 c16: a scan failed without producing a report less than 24
-   *  hours ago — one line, one manual retry, nothing automatic. */
+  /** A scan failed without producing a report less than 24 hours ago: one line with the wait, nothing automatic. */
   | { kind: "cooldown"; domain: CanonicalDomain; retryAfterSeconds: number }
   | {
       kind: "report";
@@ -125,7 +127,7 @@ export type AddressState =
       control: AddressControl;
       /** Whether the header's "Not your market?" correction is on offer
        *  for this report, decided once against the visit's clock (#786). */
-      correction: CorrectionOffer;
+      correction: ShownCorrection;
       /** SPEC §2 (issue 1481): the deployed code reads this scan
        *  differently and it has not been re-scored yet. Absent is false. */
       readsDifferently?: boolean;

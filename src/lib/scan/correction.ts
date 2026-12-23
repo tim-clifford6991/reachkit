@@ -3,8 +3,10 @@
 // The removal list is asked of `removal.ts`, its one reader.
 // The re-measurement registers itself through `registerCorrectionRunner`; while none is registered a correction is refused before it runs, so no state is stranded.
 import { dbAdmin } from "@/lib/db";
-import type { CorrectionState } from "@/lib/market/coherence/state";
+import { FREE_BOUNDS } from "@/lib/config/constants";
+import { nextCorrectionState, type CorrectionState } from "@/lib/market/coherence/state";
 import type { ReportFacts } from "@/lib/market/coherence/offer";
+import { runningFreeScanOf } from "./stuck";
 import { isDomainRemoved, siteHolds } from "./removal";
 import type { CanonicalDomain } from "./domain";
 import { invalidateReport } from "./report-cache";
@@ -51,6 +53,7 @@ interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
   select(columns: string): MinimalQueryBuilder<T>;
   update(values: Record<string, unknown>): MinimalQueryBuilder<T>;
   eq(column: string, value: string): MinimalQueryBuilder<T>;
+  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
   is(column: string, value: boolean): MinimalQueryBuilder<T>;
   limit(n: number): MinimalQueryBuilder<T>;
 }
@@ -154,4 +157,31 @@ export async function advanceCorrectionState(a: {
   const won = data?.length === 1 ? data[0] : undefined;
   if (won !== undefined) invalidateReport(won.domain);
   return won !== undefined;
+}
+
+/** The current reports whose correction still reads as running. */
+export async function correctionsLeftRunning(): Promise<readonly string[]> {
+  const { data, error } = await untyped(dbAdmin())
+    .from<{ id: string }>("scans")
+    .select("id")
+    .is("is_current", true)
+    .in("correction_state", ["running", "running_retry"] satisfies CorrectionState[])
+    .limit(FREE_BOUNDS.scansPerDay);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => row.id);
+}
+
+/** Ends a correction whose rerun is over without a report, so its one retry is offered; one whose rerun still runs is left alone. */
+export async function freeCorrectionLeftRunning(scanId: string): Promise<void> {
+  const { data, error } = await untyped(dbAdmin())
+    .from<{ domain: CanonicalDomain; correction_state: string }>("scans")
+    .select("domain, correction_state")
+    .eq("id", scanId)
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const row = data?.[0];
+  if (row === undefined || (await runningFreeScanOf(row.domain)) !== null) return;
+  const from = asCorrectionState(row.correction_state);
+  const ended = nextCorrectionState({ current: from, event: "produced_no_report" });
+  if ("next" in ended && ended.next !== from) await advanceCorrectionState({ scanId, from, to: ended.next });
 }
