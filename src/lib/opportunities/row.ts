@@ -132,6 +132,7 @@ export function readOpportunity(row: OpportunityRow): Opportunity {
     unreadyReason: row.unready_reason as UnreadyReason | null,
     restUntil: typeof row.rest_until === "string" ? new Date(row.rest_until) : null,
     createdAt: new Date(row.created_at),
+    ...(row.plan_write_as == null ? {} : { writeAs: row.plan_write_as }),
     ...(row.plan_reason == null ? {} : { planReason: row.plan_reason }),
   };
 }

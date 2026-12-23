@@ -62,8 +62,8 @@ export const RIVAL_DEMAND = Object.freeze({ MIN_VOLUME: 100, REFRESH_DAYS: 30, P
 export const RIVAL_PRESENCE = Object.freeze({ FIRST_PAGE_PLACES: 2, HOLDERS: 3 } as const);
 
 /**
- * SPEC §6 (owner ruling 73, 2026-11-22) — the AI panel, which is the weekly AI measure: `PANEL` items, each asked of each engine `RUNS`
- * times in one weekly pass, 48 asks at the measured 0.12¢ each, 5.76¢ a set. At most `ROTATION_SHARE` of the set is replaced in any
+ * SPEC §6 (owner ruling 73, 2026-11-22) — the AI panel, which is the weekly AI measure: at most `PANEL` distinct questions, each asked of each engine `RUNS`
+ * times in one weekly pass, at most 48 asks at the measured 0.12¢ each, 5.76¢ a set. At most `ROTATION_SHARE` of the set is replaced in any
  * `ROTATION_WEEKS`.
  */
 export const TRACKED_PROMPTS = Object.freeze({

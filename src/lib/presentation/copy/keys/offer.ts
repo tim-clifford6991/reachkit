@@ -113,7 +113,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.tile.publish.3": "Google told every time",
   "offer.tile.track": "We Track",
   "offer.tile.track.1": "ChatGPT and Google AI weekly",
-  "offer.tile.track.2": "{answers} AI answers checked weekly",
+  "offer.tile.track.2": "Up to {answers} AI answers checked weekly",
   "offer.tile.track.3": "Up to {searches} searches, {competitors} competitors",
   "offer.tile.report": "We Report",
   "offer.tile.report.1": "Checked every Monday",
