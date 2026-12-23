@@ -23,6 +23,7 @@ interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
   gte(column: string, value: string): MinimalQueryBuilder<T>;
   order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
   limit(count: number): MinimalQueryBuilder<T>;
+  range(from: number, to: number): MinimalQueryBuilder<T>;
 }
 
 interface MinimalClient {
