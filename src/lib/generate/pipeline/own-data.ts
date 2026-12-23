@@ -1,5 +1,5 @@
-// SPEC §7 *Two pools of facts*: a page carries one fact from the site's own measured data,
-// where one exists and is on its topic.
+// SPEC §7 *Two pools of facts*: a page about a measurement (`./report-scope.ts`) carries one fact from the site's own
+// measured data, where one exists and is on its topic.
 //
 // Read from the stored report at 0¢: a tracked prompt's mention rate with its sample, a page's Google position, or
 // how many tracked AI answers named a rival. Each states the measurement and its date only, in the business's voice
