@@ -130,3 +130,35 @@ $1,597 a month
 ## one-plan
 
 - Lines changed (swaps only): 0 of 1
+
+# a price that ends this week
+
+- Set: price / € / old ["49"] / now: Standard price €79, now €49 a month. Ends 31 Dec, 23:59 UTC
+
+## one-plan
+
+- body call: ReachKit costs €49 a month.
+- Lines changed (swaps only): 0 of 5
+
+## old-date
+
+- body call: New customers after 15 Jan 2027 pay €79.
+- Lines changed (swaps only): 0 of 3
+
+# a cafe whose lunch price rises on New Year's Day
+
+- Set: price / € / old ["14"] / now: From 1 January set lunch is €16.
+
+## lunch-in-galway
+
+- body call: Our set lunch is €14.
+- Lines changed (swaps only): 0 of 1
+
+# a bakery whose offer ends
+
+- Set: price / € / old ["3.5"] / now: Roggenbrot: 3,50 € bis 31.12., danach 4,20 €.
+
+## roggenbrot
+
+- body call: Unser Roggenbrot kostet 3,50 €.
+- Lines changed (swaps only): 0 of 1
