@@ -54,7 +54,7 @@ export const listicle: Template = {
     // the baseline. It has this section and no `option`.
     {
       key: "baseline",
-      task: "Only where `alternativesTo` names a product: what that product offers, from the claims its own page gave, so the reader knows what the options are measured against. On any other page leave this section out.",
+      task: "Only where `alternativesTo` names a product: what that product offers, from at least one claim its own page gave, linked, so the reader knows what the options are measured against. On any other page leave this section out.",
       repeat: { min: 0, max: 1 },
       when: "alternatives",
     },
