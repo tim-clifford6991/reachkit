@@ -72,8 +72,8 @@ function Receipt(p: { name: CopyKey; items: readonly Item[]; total: React.ReactN
 export function Receipts(): React.JSX.Element {
   const { fee, providers, year, url } = AGENCY_BENCHMARK;
   return (
-    // The side padding holds the tilted bills' corners inside the list.
-    <ul className="mt-6 flex w-full flex-col items-stretch gap-8 lg:flex-row lg:items-start lg:px-2">
+    // The side and bottom padding hold the tilted bills' corners inside the list.
+    <ul className="mt-6 flex w-full flex-col items-stretch gap-8 lg:flex-row lg:items-start lg:px-2 lg:pb-1">
       <Receipt name="how.value.agency" items={AGENCY} total={<span className="whitespace-nowrap">{fee}</span>}>
         <a href={url} className="link" target="_blank" rel="noopener">
           {copy("landing.cost.agency.source", { providers, year })}
