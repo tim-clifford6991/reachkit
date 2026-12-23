@@ -8,7 +8,8 @@ import { withCostContext, type CostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { readClaims } from "@/lib/generate/pipeline/claims-read";
 import { newsFit, type NewsVerdict } from "@/lib/generate/pipeline/news-fit";
-import { fetchPage, type MarketFact, type ReadPage } from "@/lib/generate/pipeline/research";
+import { readPage, type ReadPage } from "@/lib/generate/pipeline/read-page";
+import type { MarketFact } from "@/lib/generate/pipeline/research";
 import { similarity } from "@/lib/generate/rules/similarity";
 import { siteWritingMarket, type WritingMarket } from "@/lib/generate/voice/market";
 import type { Locale } from "@/lib/locale/locales";
@@ -119,12 +120,12 @@ export async function buyMarketChanges(
   said.push(...found.map((story): StoryOutcome => ({ title: story[0]!.title, publishers: [...new Set(story.map(publisherOf))], names: null, outcome: "cap" })));
   for (const [n, story] of found.entries()) {
     if (c.capHit()) break;
-    const reads = await Promise.all(story.map((row) => fetchPage(row.url, row.publishedAt)));
+    const reads = await Promise.all(story.map((row) => readPage(c, row.url, row.publishedAt)));
     const held: Report[] = [];
     reads.forEach((read, at) => {
-      const row = story[at]!, publisher = publisherOf(row), publishedAt = read === null ? "" : (read.page.publishedAt ?? row.publishedAt);
-      if (read === null || !inWindow(publishedAt) || held.some((h) => h.publisher === publisher || similarity(h.text, read.page.text) >= MARKET_CHANGES.sameText)) return;
-      held.push({ ...read.page, publisher, source: row.source, publishedAt });
+      const row = story[at]!, publisher = publisherOf(row), publishedAt = read === null ? "" : (read.publishedAt ?? row.publishedAt);
+      if (read === null || !inWindow(publishedAt) || held.some((h) => h.publisher === publisher || similarity(h.text, read.text) >= MARKET_CHANGES.sameText)) return;
+      held.push({ ...read, publisher, source: row.source, publishedAt });
     });
     if (held.length >= MARKET_CHANGES.sources) stories.push({ held, fate: said[n]! });
     else said[n]!.outcome = "one_source";
