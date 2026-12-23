@@ -19,6 +19,7 @@ import { footprintOpen } from "@/lib/market/footprint";
 import { pageTypeOf } from "../page-type";
 import { OUTSIZED, type Opportunity, type PlaceRule, type PlanReason, type PointPart, type Ranked } from "../types";
 import { fitOf, pointsOf, volumeOrder } from "./points";
+import { ownSizeOf, proofOf } from "../winnability/bars";
 import { addTimely, timelyReason } from "@/lib/hot/timely";
 import { addDays, localDay } from "@/lib/scan/weekly/week";
 
@@ -140,8 +141,7 @@ export async function loadRanking(siteId: string, at: Date, only?: ReadonlySet<s
     // Verdicts that cannot be read move no row.
     Promise.resolve().then(() => store.judgedVersions(siteId)).catch(() => [] as readonly JudgedVersion[]),
   ]);
-  // An unmeasured count is the cold-start 0, as the pass reads it.
-  const ownRanked = report === null ? null : report.ownRanked.kind === "measured" ? report.ownRanked.value : 0;
+  const ownRanked = report === null ? null : ownSizeOf(report.ownRanked, proofOf(report));
   // A live page's own searches too, so a twin by its top ten is found at the commit.
   const topTens = await topTensFor(rows, only, live.map((page) => page.row.scanId));
   // A cluster that cannot be read earns no page.

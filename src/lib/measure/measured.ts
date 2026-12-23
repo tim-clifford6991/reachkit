@@ -48,6 +48,9 @@ export function unmeasured<T>(reason: UnmeasuredReason, at: Date, because?: stri
   return { kind: "unmeasured", reason, at, ...(because === undefined ? {} : { because }) };
 }
 
+/** `because` on an answered keyword-database read that holds no row for the domain: absent from it, never a size of 0. */
+export const NOT_IN_DATABASE = "not_in_database";
+
 /** Preserves the arm and the `at`; never touches the `unmeasured` arm's
  *  reason and never calls `f` over it. */
 export function mapMeasured<A, B>(m: Measured<A>, f: (a: A) => B): Measured<B> {

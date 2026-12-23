@@ -25,11 +25,12 @@ import type { RivalSizeBand } from "./band";
  * (`size.ts`). `budget_reached` is issue 901's: a pass sizes the domains
  * its own twelve top tens hold, and where the money for that ran out the
  * report says the candidate is unsized rather than borrowing a reason
- * about a customer's choices it is not about. No surface renders any of
- * the three — they are a state's reason, and the offer
+ * about a customer's choices it is not about. `not_in_database` is a rival
+ * the keyword database answered for with no row. No surface renders any of
+ * the four — they are a state's reason, and the offer
  * (`swapOffer`) reads `state` alone.
  */
-export type RivalUnsizedReason = "awaiting_deep_pass" | "added_since_last_sizing" | "budget_reached";
+export type RivalUnsizedReason = "awaiting_deep_pass" | "added_since_last_sizing" | "budget_reached" | "not_in_database";
 
 /**
  * One tracked rival's size, or the named reason it has none.

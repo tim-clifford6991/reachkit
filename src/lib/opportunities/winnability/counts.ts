@@ -41,7 +41,8 @@ export function rankedCountFrom(
   const cap = PRICE_BOOK.RANKED_RIVAL_ROWS;
   const floor =
     raw.countIs === "rows" ? raw.count >= cap : raw.countIs === undefined && raw.count === cap;
-  if (floor) return unmeasured("undeterminable", raw.at);
+  // A stored 0 was a domain the keyword database does not hold.
+  if (floor || raw.count === 0) return unmeasured("undeterminable", raw.at);
   return measured(raw.count, raw.at);
 }
 

@@ -214,9 +214,8 @@ function rankedCountOf(result: RankedResult): number {
  * same pass", and §7's two winnability bars are `max(500, 5× customer's)`
  * and `max(100, 2× customer's)`. Both want the count itself.
  *
- * Zero rows is a measured 0 (BUILD §6.3: "0 rows is a legal result"), not
- * an absence — a domain that ranks for nothing is the cold-start case the
- * product exists to serve, and `unmeasured` would hide it.
+ * Zero rows is a domain the keyword database does not hold, which arrives
+ * `unmeasured` with its reason and keeps it.
  *
  * **Capped by the row limit the pass bought** (`PRICE_BOOK.RANKED_*_ROWS`),
  * so a customer at the limit reads as exactly the limit. Stated rather
@@ -226,7 +225,7 @@ function rankedCountOf(result: RankedResult): number {
  * with the rival side.
  */
 export function ownRankedOf(a: { ranked: Measured<RankedResult>; at: Date }): Measured<number> {
-  if (a.ranked.kind === "unmeasured") return unmeasured(a.ranked.reason, a.at);
+  if (a.ranked.kind === "unmeasured") return unmeasured(a.ranked.reason, a.at, a.ranked.because);
   return ofValue(rankedCountOf(a.ranked.value), a.at);
 }
 

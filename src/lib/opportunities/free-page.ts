@@ -26,7 +26,7 @@ import { holderOf, sourceReadingOf, writeCandidates } from "./derive/write";
 import { OUTSIZED, type Opportunity, type Winnability } from "./types";
 import { pointsOf, volumeOrder } from "./rank/points";
 import { demandBand } from "./winnability/band";
-import { proofOf } from "./winnability/bars";
+import { ownSizeOf, proofOf } from "./winnability/bars";
 import { rankedCountsFromSizes } from "./winnability/counts";
 
 const BAND_ORDER: Readonly<Record<Winnability, number>> = Object.freeze({ winnable: 0, reach: 1, "not-yet": 2 });
@@ -43,7 +43,7 @@ const volumeOf = (candidate: Candidate): number => (candidate.volume === null ||
 /** The right-sized Write targets the report measured, best first. Pure. */
 export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candidate[] {
   if (report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return [];
-  const ownRanked = report.ownRanked.kind === "unmeasured" ? 0 : report.ownRanked.value;
+  const ownRanked = ownSizeOf(report.ownRanked, proofOf(report));
   // Rivals measured as none sized nothing, so the band is the demand band.
   const sized = report.rivalSizes.kind === "measured";
   const rankedCounts = rankedCountsFromSizes(

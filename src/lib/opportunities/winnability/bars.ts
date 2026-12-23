@@ -9,6 +9,7 @@
 //
 // The numbers are `WINNABILITY`'s and are imported, never restated.
 import { WINNABILITY } from "@/lib/config/constants";
+import type { Measured } from "@/lib/measure/measured";
 
 /** `max(500, 5 × ownRanked)` — the bar a Write target must clear at all. */
 export function qualifyingBar(ownRanked: number): number {
@@ -44,6 +45,10 @@ export type Proof = { volume: number; count: number };
 
 /** The proof a report stored; none on a report stored before it was kept. */
 export const proofOf = (report: { proven?: Partial<Proof> | null } | null | undefined): Proof => ({ volume: report?.proven?.volume ?? 0, count: report?.proven?.count ?? 0 });
+
+/** The site's own size: the vendor's count, or the searches it has proven (Search Console's included) where the vendor
+ *  does not hold it. A stored `zero` is not held either. */
+export const ownSizeOf = (ownRanked: Measured<number>, proof: Proof): number => (ownRanked.kind === "measured" ? ownRanked.value : proof.count);
 
 /** What the difficulty ceilings scale with: the vendor's count or the searches proven, whichever is larger. */
 export const difficultyFootprint = (ownRanked: number, proof: Proof): number => Math.max(ownRanked, proof.count);

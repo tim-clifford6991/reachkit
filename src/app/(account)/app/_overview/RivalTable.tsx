@@ -16,7 +16,7 @@ const INK = "text-base-content/70";
 
 /** Bold is Google's first page: a weight, never a colour. */
 function You(p: { place: number | "map" | null }): React.JSX.Element {
-  if (p.place === null) return <Dash sr={copy("overview.rivals.off-top.sr")} />;
+  if (p.place === null) return <Dash sr={copy("overview.rivals.off-page.sr")} />;
   if (p.place === "map") return <span className="font-semibold">{copy("overview.rivals.map")}</span>;
   return <span className={p.place <= FIRST_PAGE_PLACES ? "font-semibold" : ""}>{formatCount(p.place)}</span>;
 }

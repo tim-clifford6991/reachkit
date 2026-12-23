@@ -53,6 +53,7 @@ import { answerabilityOf, foundationsOf, ownRankedOf } from "./drivers";
 import { measured, measuredZero, unmeasured, type Measured } from "./measured";
 import { OWN_FETCH_OPTS, OWN_FETCH_SOURCE, isStoredDocument, toStoredDocument, type StoredDocument } from "./own-fetch";
 import type { OnPageFacts } from "./parse";
+import { outcomeOf } from "./partition";
 import { pageTextWithoutExamples } from "./prose";
 import { contentOf, detectPricingUrl, factsOf, homeUrlOf, measuredPagesOf, stampedAt, type Tier } from "./pages";
 import type { Drivers } from "./score";
@@ -570,14 +571,13 @@ export async function measureDomain(
       ? null
       : { url: pricingUrl, facts: stampedAt(pricingRead.facts, at) };
   // R11: a paying pass whose listing names another country than the one it
-  // guessed buys its rows again there, so nothing after is bought in the guess.
+  // guessed buys its rows again there, unless that read does not answer.
   const listed = a.listingDecides === true && read.basis === "default" ? listingLocaleOf(presence.ownRankedRows) : null;
   let measuredIn: ResolvedLocale = read;
   let { ownRanked, ownRankedRows } = presence;
   if (listed !== null && listed.country !== read.locale.country) {
     const again = await rankedIn(listed);
-    // A purchase that did not answer leaves the pass where it was guessed.
-    if (again.ownRanked.kind !== "unmeasured") {
+    if (outcomeOf(again.ownRanked).read) {
       ({ ownRanked, ownRankedRows } = again);
       measuredIn = { locale: listed, fellBack: null };
     }

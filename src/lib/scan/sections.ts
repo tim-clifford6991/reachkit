@@ -16,6 +16,7 @@ import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import type { RobotsPolicy } from "@/lib/egress/types";
 import { measured, type Measured } from "@/lib/measure/measured";
+import { outcomeOf } from "@/lib/measure/partition";
 import type { Verdict } from "@/lib/measure/verdict";
 import { isPlaceholder } from "@/lib/measure/placeholder";
 import { copy } from "@/lib/presentation/copy";
@@ -356,5 +357,5 @@ export function sectionMissingOf(
   r: Pick<StoredReport, "ownRanked" | "market" | "questions" | "serps"> & { aiAnswers: unknown; presence: unknown; verdict: Pick<Verdict, "missing"> }
 ): boolean {
   const noQuestionMeasured = r.serps.length > 0 && r.serps.every((serp) => serp.kind === "unmeasured");
-  return r.aiAnswers === null || r.presence === null || r.verdict.missing.length > 0 || r.ownRanked.kind === "unmeasured" || r.market.kind === "unmeasured" || r.questions.kind === "unmeasured" || noQuestionMeasured;
+  return r.aiAnswers === null || r.presence === null || r.verdict.missing.length > 0 || !outcomeOf(r.ownRanked).read || r.market.kind === "unmeasured" || r.questions.kind === "unmeasured" || noQuestionMeasured;
 }
