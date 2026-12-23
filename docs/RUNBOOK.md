@@ -26,9 +26,10 @@ Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Innge
 `{"kind":"rescore","sha":"<shipped sha>"}` on the box's trigger (§4; retried for a minute, and a check that would pass
 is red at `rescore` without a 202), and runs `scripts/smoke.sh --free` against production (`state/prod-check.last`).
 `redeploy.sh` syncs and starts it the same way. A red check files or comments on one
-`[deploy] production check red` issue. The box's changes to these scripts are the patches in
-`docs/ops/` (with dry cases `deployer-dry.sh` and `redeploy-dry.sh`); to recreate a script, apply them
-in date order.
+`[deploy] production check red` issue. `docs/ops/deployer.sh` and
+`docs/ops/redeploy.sh` are exact copies of the box's two scripts, which the box runs from `/root/ops/reachkit/bin/`. To
+recreate one, copy it there with mode 755; a change to one on the box is committed here in the same step.
+`bash docs/ops/redeploy-dry.sh docs/ops/redeploy.sh` runs its dry cases.
 
 | Command | Does |
 |---|---|
