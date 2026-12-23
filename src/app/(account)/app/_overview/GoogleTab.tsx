@@ -34,8 +34,8 @@ function Search(p: { row: GoogleSearchRow; plain?: boolean }): React.JSX.Element
   );
 }
 
-function placeLine({ page }: GoogleSearchRow, next: string): string {
-  const place = googleWords(page.reading, page.state, page.line.kind === "flat" ? page.line.weeks : 0, page.takesTurns ? null : next);
+function placeLine({ page }: GoogleSearchRow, next: string, timeZone: string): string {
+  const place = googleWords(page, next, timeZone);
   // The label looks back to the page's best place, the words one reading: together they are said only where both rise.
   const { place: now = null, prev = null } = page.reading ?? {};
   const up = page.label === "climbing" && now !== null && prev !== null && prev > now.value;
@@ -48,6 +48,7 @@ export function GoogleTable(p: {
   notYet: readonly GoogleSearchRow[];
   /** The next check's day, for a page not checked yet. */
   next: string;
+  timeZone: string;
   /** Each pill's line where it picks no row. */
   empty: Readonly<Record<(typeof GOOGLE_SHOWN)[number], string>>;
   /** "Checked {date}", where a pass read the places. */
@@ -69,7 +70,7 @@ export function GoogleTable(p: {
                   <Search row={row} />
                 </td>
                 <td className="whitespace-nowrap">{row.volume === null ? <Dash sr={copy("overview.google.unmeasured.sr")} /> : formatCount(row.volume)}</td>
-                <td>{placeLine(row, p.next)}</td>
+                <td>{placeLine(row, p.next, p.timeZone)}</td>
                 <td className="break-words">
                   {row.rival === null ? <Dash sr={copy("overview.google.unread.sr")} /> : copy("overview.google.rival", { name: row.rival.name, n: formatCount(row.rival.place) })}
                 </td>
@@ -78,7 +79,7 @@ export function GoogleTable(p: {
             card: (
               <>
                 <Search row={row} plain />
-                <span className="font-semibold">{placeLine(row, p.next)}</span>
+                <span className="font-semibold">{placeLine(row, p.next, p.timeZone)}</span>
               </>
             ),
           }))}

@@ -79,3 +79,14 @@ describe("condition 1 — the four labels, from the reading alone", () => {
     expect(verdict(readingOver(LOCAL, flat(null, 12)), week(12))).toBe("too_early");
   });
 });
+
+it("a place on another search is compared with the week before on that search, never new twice", () => {
+  let reading: PageReading | null = null;
+  const page = { id: "pub", liveUrl: LOCAL.page, search: "another search", crawled: false, aiReads: 0, aiVisits: 0, google: null };
+  const seen = [9, 7, 7].map((place, n) => {
+    const report = readStoredReport(stored(weekWith({ domain: LOCAL.domain, asked: [{ publicationId: "pub", liveUrl: LOCAL.page, search: LOCAL.search, place }] })));
+    reading = readingOf(stored(assembleReading({ before: reading, report, page, now: week(n) }) as never));
+    return reading?.variants[0];
+  });
+  expect(seen).toMatchObject([{ place: 9, prev: null }, { place: 7, prev: 9, weeks: 1 }, { place: 7, prev: 7, weeks: 2 }]);
+});

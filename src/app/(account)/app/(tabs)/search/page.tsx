@@ -104,6 +104,7 @@ export default async function SearchTabPage(): Promise<React.JSX.Element> {
             on={on}
             notYet={notYet}
             next={formatShortDay(nextDueOn, timeZone)}
+            timeZone={timeZone}
             empty={empty}
             checked={read === null ? null : copy("overview.detail.checked", { date: read })}
           />

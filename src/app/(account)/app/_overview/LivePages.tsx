@@ -61,19 +61,14 @@ export function liveRowsOf(view: TilesView & { questions: AiQuestions | null; se
     const address = page.url === null ? null : addressOf(page.url);
     const reading = page.reading ?? null;
     const row = google.get(page.id);
-    const found = reading?.reached.found;
     // Visits are counted by UTC day, so the first full one is the day after it went live.
     const counted = addDays(localDay(page.publishedAt, "UTC"), 2) <= localDay(view.now, "UTC");
-    const words = row === undefined
-      ? copy("overview.google.line.unchecked", { date: formatShortDay(due, timeZone) })
-      : row.state.checked && !row.state.on && found !== undefined
-        ? copy("overview.pages.crawled", { date: formatShortDay(new Date(found), timeZone) })
-        : googleWords(reading, row.state, row.line.kind === "flat" ? row.line.weeks : 2, row.takesTurns ? null : formatShortDay(due, timeZone));
+    const next = formatShortDay(due, timeZone);
     return {
       page,
       href: page.draftId === undefined ? null : `/app/draft/${page.draftId}`,
       search: searches.get(page.id) ?? null,
-      google: words,
+      google: row === undefined ? copy("overview.google.line.unchecked", { date: next }) : googleWords(row, next, timeZone),
       mark: (address === null ? undefined : marks.get(address)) ?? "unchecked",
       asked: (address === null ? undefined : asked.get(address)) ?? null,
       read: read.has(page.id),

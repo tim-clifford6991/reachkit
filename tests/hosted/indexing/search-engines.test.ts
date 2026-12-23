@@ -94,7 +94,7 @@ function seed(): void {
       ),
     },
   ]);
-  db.seed("publication_reads", [{ site_id: "s1", publication_id: "pub-new", day: "2026-10-18", engine: "google", kind: "crawl", hits: 2 }]);
+  db.seed("publication_reads", [{ site_id: "s1", publication_id: "pub-new", day: "2026-10-18", engine: "google", kind: "crawl", hits: 2 }, { site_id: "s1", publication_id: "pub-new", day: "2026-10-18", engine: "chatgpt", kind: "index_fetch", hits: 3 }]);
 }
 
 const stored = (id: string) => readingOf(db.rows("publications").find((row) => row.id === id)?.search_reading);
@@ -126,6 +126,8 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     expect(stored("pub-old")?.google).toMatchObject({ indexed: true, bestPlace: 34.2, bestQuery: "How to  rank", shownLately: true });
     expect(sent.some((r) => r.opts.body?.includes('"startDate":"2026-10-18","endDate":"2026-10-24"'))).toBe(true);
     // The newer page: Googlebot counted, unknown to Google, cited by AI.
+    // An index crawler is not an AI app answering someone.
+    expect(stored("pub-new")).toMatchObject({ aiReads: 0, reached: expect.not.objectContaining({ readByAi: expect.anything() }) });
     expect(ladderOf(stored("pub-new"), 2)).toEqual({ crawled: true, indexed: false, impressions: 0, showing: false, bestPlace: null, placeSource: null, cited: true });
   });
 

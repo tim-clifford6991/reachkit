@@ -385,7 +385,6 @@ export const DRAFT_COPY = Object.freeze({
   "draft.live.up.near": "Up {places} since {date}, {gap} from the first page.",
   "draft.live.down": "Down {places} since {date}.",
   "draft.live.same": "The same place as on {date}.",
-  "draft.live.furthest": "{step} on {date}. Not in results yet.",
   "draft.live.visits.record": "Visits, last 28 days: {n} (Google {a} · AI apps {b} · other sites {c})",
   "draft.live.visits.record.since": "Visits since {date}: {n} (Google {a} · AI apps {b} · other sites {c})",
   "draft.live.visits.unread": "We couldn’t load this page’s visits. Counting goes on, and they show when you reload.",
