@@ -42,8 +42,6 @@ export interface GooglePages extends GoogleCounts {
   rows: readonly GooglePageRow[];
 }
 
-const LABEL_ORDER: Readonly<Record<Label, number>> = { working: 0, climbing: 1, not_moving: 2, too_early: 3 };
-
 function lineOf(page: PublishedPage, now: Date): PlaceLine {
   const reading = page.reading;
   if (reading == null) return { kind: "unread" };
@@ -73,8 +71,6 @@ export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead
       state: googleStateOf(reading, serpRead.has(page.id)),
     };
   });
-  const rank = (row: GooglePageRow): number => (row.label === null ? 4 : LABEL_ORDER[row.label]);
-  rows.sort((a, b) => rank(a) - rank(b) || (a.place ?? Infinity) - (b.place ?? Infinity) || a.title.localeCompare(b.title));
   return { rows, ...googleCountsOf(pages, serpRead, gsc, start) };
 }
 
@@ -86,13 +82,12 @@ export interface GoogleSearchRow {
   volume: number | null;
   /** The best other site on that search where the week read it; `null` where it read none. */
   rival: { name: string; place: number } | null;
-  publishedAt: string;
 }
 
 export interface GoogleSearch {
-  /** The pages the tile counts, top place first. */
+  /** The pages the tile counts, top place first, then the tiles' order. */
   on: readonly GoogleSearchRow[];
-  /** The rest of the tile's live pages, newest live first. */
+  /** The rest of the tile's live pages, in the same order. */
   notYet: readonly GoogleSearchRow[];
   /** The latest pass that read Google, which the competitors were read on. */
   readAt: string | null;
@@ -122,13 +117,13 @@ export function googleSearchOf(google: GooglePages, pages: readonly TilePage[], 
       search,
       volume: stored?.volume ?? null,
       rival: search === null || last === undefined ? null : rivalOn(last.report, search, domain, own),
-      publishedAt: stored?.publishedAt ?? "",
     };
   });
-  const placed = (row: GoogleSearchRow): boolean => row.page.state.on;
+  // Stable: pages with the same place, or none, keep the tiles' order.
+  rows.sort((a, b) => (a.page.place ?? Number.MAX_VALUE) - (b.page.place ?? Number.MAX_VALUE));
   return {
-    on: rows.filter(placed).sort((a, b) => (a.page.place ?? Infinity) - (b.page.place ?? Infinity)),
-    notYet: rows.filter((row) => !placed(row)).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)),
+    on: rows.filter((row) => row.page.state.on),
+    notYet: rows.filter((row) => !row.page.state.on),
     readAt: last?.at ?? null,
   };
 }

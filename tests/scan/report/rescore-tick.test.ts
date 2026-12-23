@@ -2,7 +2,8 @@
 // itself: one guarded apply per derivation, through the store that stands in
 // for the database.
 import { describe, expect, it } from "vitest";
-import { answerRequest, claimRequest, rescoreStored, type RescoreQueue, type RescoreStore } from "../../../src/lib/scan/rescore-run";
+import { answerRequest, claimRequest, rescoreStored } from "../../../src/lib/scan/rescore-run";
+import type { RescoreQueue, RescoreStore } from "../../../src/lib/scan/rescore-port";
 import { heldBecause, type RunRecord } from "../../../src/lib/scan/derivation";
 import { apply, at, dry, fixture, storeOf, type FixtureScan } from "./rescore-store";
 

@@ -1,4 +1,4 @@
-// DESIGN *Pages Live detail* (plate O2) — every page the Pages Live tile counts, newest first: when it went
+// DESIGN *Pages Live detail* (plate O2) — every page the Pages Live tile counts, most visits first: when it went
 // live, its place on Google, its AI mark over the window, its visits and label, and a link to its own screen. Every row is the tile's.
 import type React from "react";
 import { Suspense } from "react";

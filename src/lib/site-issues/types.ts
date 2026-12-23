@@ -63,7 +63,6 @@ export type SiteIssue =
       over: number;
       unit: IssueUnit;
       severity: IssueSeverity;
-      doer: IssueDoer;
       /** For the two missing/duplicate checks: how the count splits. A page
        *  is counted once even when it is both. */
       parts?: { missing: number; duplicate: number };
