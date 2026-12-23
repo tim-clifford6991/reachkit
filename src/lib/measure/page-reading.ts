@@ -3,8 +3,8 @@
 // tiles, the ladder, the verdict and the Monday mail alike.
 //
 // The place is decided once, here, from stored rows: the page's own Google
-// result (the twelve's SERP or its page question's), then the keyword
-// database's own ranked rows, then Search Console. Every reader asks this
+// result (the twelve's SERP or its page question's), then Search Console,
+// then the keyword database's own ranked rows. Every reader asks this
 // file, so a page at #7 on its own result is on the first page everywhere.
 //
 // Pure. Nothing is bought, and a field nothing measured is `null`, never 0.
@@ -33,12 +33,16 @@ export interface SearchRows {
   readonly complete: boolean;
 }
 
+/** Why a page question's Google result was not bought: Search Console already places the page. */
+export const CONSOLE_READ = "search_console";
+
 /** An answer cell as the reading reads it: whether it named the site, and the page addresses it linked. */
 interface LinkCell {
   kind: string;
   namesCustomer?: boolean;
   named?: true;
   ownUrls?: readonly string[];
+  because?: string;
 }
 
 /** The parts of a stored report a page's place is read from. Structural, so
@@ -136,6 +140,8 @@ export function searchRowsFor(report: PlaceReport, query: string, opts: { tracke
   const key = normalised(query);
   let serp: readonly PlacedUrl[] | null = null;
   let deep = false;
+  // A result Search Console stood in for never says the page is not there.
+  const byConsole = (report.pageQuestions?.rows ?? []).some((row) => row.cell.because === CONSOLE_READ && normalised(row.question.search) === key);
   for (const row of report.pageQuestions?.rows ?? []) {
     if (serp !== null || row.organic == null || normalised(row.question.search) !== key) continue;
     serp = row.organic;
@@ -146,7 +152,7 @@ export function searchRowsFor(report: PlaceReport, query: string, opts: { tracke
     if (serp === null) return unmeasured<SearchRows>(report.ownRanked.reason, at);
     return measured<SearchRows>({ serp, ranked: [], complete: deep }, at);
   }
-  return measured<SearchRows>({ serp, ranked: rankedRowsFor(report, query), complete: deep || (opts.tracked && rankedComplete(report)) }, at);
+  return measured<SearchRows>({ serp, ranked: rankedRowsFor(report, query), complete: deep || (opts.tracked && !byConsole && rankedComplete(report)) }, at);
 }
 
 /** The page's best row on its own result, with the title Google showed there, else in the ranked rows. */
@@ -447,8 +453,8 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
     if (own !== null) place = { value: own.value, source: own.source, query: page.search, ...(own.shownAs === undefined ? {} : { shownAs: own.shownAs }) };
   }
   const google = googleRead(page.google);
-  // Search Console's place counts only on the page's own search.
-  if (place === null && google?.bestPlace != null && page.search !== null) {
+  // Search Console's place counts only on the page's own search, and before the keyword database's estimate.
+  if (place?.source !== "serp" && google?.bestPlace != null && page.search !== null) {
     place = { value: Math.round(google.bestPlace), source: "gsc", query: page.search };
   }
 

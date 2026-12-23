@@ -7,11 +7,13 @@ import { readPromptAnswer } from "@/lib/market/prompts/answer";
 import { panelOf } from "@/lib/market/prompts/generate";
 import { promptSiteName } from "@/lib/market/prompts/names";
 import { nextPromptSet, type TrackedPrompt } from "@/lib/market/prompts/set";
-import { slotDepth, trackedQuestions } from "@/lib/market/questions/tracked";
+import { placedByConsole, slotDepth, trackedQuestions } from "@/lib/market/questions/tracked";
 import { askedIn } from "@/lib/locale/place";
 import { classifyReferences } from "@/lib/measure";
 import { unmeasured } from "@/lib/measure/measured";
+import { CONSOLE_READ } from "@/lib/measure/page-reading";
 import { aiMode, llmScraper, serpOrganic } from "@/lib/vendors/dataforseo";
+import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { pageQuestionCandidates, pageQuestionMisses } from "../page-questions";
 import type { MarketPromptAnswer, PromptAnswer, PromptEngine } from "../report";
 import { attempt, cacheScope, failed, localeOfPass, noBattery, queueOf, serpAbortFor, serpWindowOf, type StageArgs, untilCeiling } from "./sections";
@@ -193,7 +195,8 @@ async function storedQuestions(siteId: string): Promise<string[]> {
   }
 }
 
-/** The published pages' own questions, asked after the twelve inside their budget, each with one SERP (its AI Overview free) and the battery's two engines.
+/** The published pages' own questions, asked after the twelve inside their budget, each with the battery's two engines and one SERP (its AI Overview free),
+ *  which a page Search Console already places is not charged for.
  *  Which questions is decided elsewhere and purely (`trackedQuestions`, `page-questions.ts`). It is the first thing a short pass loses: every worker
  *  re-reads cap and clock before a question, so a ceiling stops the pages and never the market. It writes its own three arrays, which no score reads.
  *  Per question at most 0.9¢ at standard prices; only the first twelve slots read deep, so the most is 10.8¢ + 4.32¢ against `CAPS.WEEK_C`,
@@ -218,6 +221,7 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
   logPageQuestions({
     candidates: candidates.length,
     asking: tracked.asked.length,
+    byConsole: tracked.asked.filter((page) => placedByConsole(page, a.startedAt)).length,
     retired: tracked.retired.length,
     waiting: tracked.waiting.length,
     tracked: tracked.tracked,
@@ -255,20 +259,22 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
       if (candidate === undefined) return;
       if (bounds.stopNow() !== null) continue;
       const [serp, battery] = await Promise.all([
-        attempt("asking_the_twelve", () =>
-          serpOrganic(a.cost, {
-            query: candidate.search,
-            locale: localeOfPass(a),
-            mode: "std",
-            ...queueOf(parameters),
-            loadAsyncAiOverview: parameters.asyncAiOverview && !a.correction,
-            scope: cacheScope(a),
-            freshnessDays: serpWindowOf(a),
-            abortMs: serpAbortFor(bounds, parameters),
-            untilMs: untilCeiling(bounds, parameters),
-            depth: slotDepth(candidate, i),
-          })
-        ),
+        placedByConsole(candidate, a.startedAt)
+          ? unmeasured<SerpResult>("not_attempted", at, CONSOLE_READ)
+          : attempt("asking_the_twelve", () =>
+              serpOrganic(a.cost, {
+                query: candidate.search,
+                locale: localeOfPass(a),
+                mode: "std",
+                ...queueOf(parameters),
+                loadAsyncAiOverview: parameters.asyncAiOverview && !a.correction,
+                scope: cacheScope(a),
+                freshnessDays: serpWindowOf(a),
+                abortMs: serpAbortFor(bounds, parameters),
+                untilMs: untilCeiling(bounds, parameters),
+                depth: slotDepth(candidate, i),
+              })
+            ),
         askTheBattery(a, askedIn(candidate.question, localeOfPass(a).place), at, engines),
       ]);
       // The same seal the twelve are written under: a late answer is kept,
@@ -284,10 +290,11 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
   );
 }
 
-/** One line per pass over the page questions: candidates, slots, retired, waiting. No customer, page or question text. */
+/** One line per pass over the page questions: candidates, slots, those Search Console placed, retired, waiting. No customer, page or question text. */
 function logPageQuestions(fields: {
   candidates: number;
   asking: number;
+  byConsole: number;
   retired: number;
   waiting: number;
   tracked: number;

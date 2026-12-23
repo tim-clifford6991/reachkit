@@ -100,14 +100,15 @@ export async function readTileRows(a: { siteId: string; domain: string; week: st
       } as PlaceReport,
     })),
     // The rows the live list can name, so a week before counts what the list counts now.
-    pages: pages.data.filter((row) => listedName(row.drafts?.title, row.live_url) !== "").map((row) => ({
+    pages: pages.data.filter((row) => listedName(row.drafts?.title, row.live_url) !== "").map((row) => ({ row, reading: readingOf(row.search_reading) })).map(({ row, reading }) => ({
       id: row.id,
       liveUrl: row.live_url,
       publishedAt: row.published_at,
       unpublishedAt: row.unpublished_at,
       search: pageSearchOf(row.acceptance ?? row.drafts?.opportunities?.acceptance, row.drafts?.opportunities?.target_query),
       volume: row.drafts?.opportunities?.volume ?? null,
-      onGoogle: onGoogleSince(readingOf(row.search_reading)),
+      onGoogle: onGoogleSince(reading),
+      consolePlace: reading?.place?.source === "gsc" ? reading.place.value : null,
     })),
     gsc: google === undefined ? null : { sitemapAt: typeof sitemapAt === "string" ? sitemapAt : null },
   };

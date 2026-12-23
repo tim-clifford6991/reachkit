@@ -16,6 +16,7 @@
 //  - a failed read retiring anything, which is permanent.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_QUESTION_RETIRE_WEEKS } from "../../src/lib/config/constants";
+import { placedByConsole } from "../../src/lib/market/questions/tracked";
 import "../generate/env";
 
 interface Query {
@@ -151,6 +152,16 @@ describe("the candidates — §9's live pages, each with its own question", () =
     const byId = new Map(candidates.map((c) => [c.publicationId, c]));
     expect(byId.get("pub-1")).toMatchObject({ position: 17, linked: true, publishedAt: "2026-09-28T09:00:00.000Z" });
     expect(byId.get("pub-2")).toMatchObject({ position: null, linked: false, publishedAt: "2026-10-14T09:00:00.000Z" });
+  });
+
+  it("skips the paid read only where last week's Search Console reading placed the page on this search", async () => {
+    const read = (bestQuery: string | null) => ({ at: "2026-10-12T04:00:00.000Z", google: { impressions: 9, bestPlace: bestQuery === null ? null : 7.4, bestQuery } });
+    const readings = [read("Search 1"), read(null), read("another search"), { at: "2026-10-12T04:00:00.000Z", google: { unread: "performance_unread" } }];
+    db.answer = () => ({ data: readings.map((search_reading, i) => ({ ...publication({ n: i + 1 }), search_reading })), error: null });
+    const candidates = await pageQuestionCandidates({ siteId: SITE_ID, ownRankedRows: [] });
+    const skippedAt = (now: string) => candidates.filter((c) => placedByConsole(c, new Date(now))).map((c) => c.publicationId);
+    expect(skippedAt("2026-10-19T04:05:00.000Z")).toEqual(["pub-1"]);
+    expect(skippedAt("2026-10-26T04:05:00.000Z")).toEqual([]);
   });
 
   it("leaves out a page that was taken down, one with no address, and one with no target", async () => {
