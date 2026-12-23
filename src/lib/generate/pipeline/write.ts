@@ -26,9 +26,7 @@ import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import { briefLines } from "../rules/brief-lines";
 import { HONESTY_INSTRUCTION } from "../rules/honest";
 import { AVOID_LIST } from "../rules/prose-english";
-import { bodyWords, type LengthRange } from "../length";
-import { urlKey } from "../links/select";
-import { linksOf } from "../rules/text";
+import type { LengthRange } from "../length";
 import { languageRules, sectionBounds, titleFormulas, type Template } from "../templates";
 import { voiceRules } from "../voice/register";
 import type { ContextPack } from "./pack";
@@ -407,7 +405,7 @@ export async function fixPage(
   a: WriteInputs & { parts: PageParts; fix: readonly FixNote[] }
 ): Promise<Measured<PageParts>> {
   if (c.capHit()) return unmeasured("not_attempted", new Date());
-  const fixed = closed(a, partsOf(await llm(c, {
+  return closed(a, partsOf(await llm(c, {
     site: "generate.fix",
     tier: a.tier ?? "writer",
     schema: ANSWER_SCHEMA,
@@ -425,17 +423,4 @@ export async function fixPage(
       fix: a.fix,
     }),
   })));
-  return fixed.kind === "measured" && padded(a.parts, fixed.value, a.pack.claims) ? unmeasured("undeterminable", fixed.at, "padded") : fixed;
-}
-
-/** A mended sentence may run about a sentence longer than the one it replaces. */
-const MEND_WORDS = 25;
-
-/** Whether the fix gained more words than its new sections that link a pack claim carry: length, not a fix. */
-function padded(before: PageParts, after: PageParts, claims: readonly { url: string }[]): boolean {
-  const words = (sections: PageParts["sections"]): number => sections.reduce((sum, section) => sum + bodyWords(`${section.heading}\n${section.body}`), 0);
-  const had = new Set(before.sections.map((section) => section.heading.trim().toLowerCase()));
-  const sourced = new Set(claims.flatMap((claim) => urlKey(claim.url) ?? []));
-  const added = after.sections.filter((section) => !had.has(section.heading.trim().toLowerCase()) && linksOf(section.body).some((url) => sourced.has(urlKey(url) ?? "")));
-  return words(after.sections) - words(before.sections) > words(added) + MEND_WORDS;
 }

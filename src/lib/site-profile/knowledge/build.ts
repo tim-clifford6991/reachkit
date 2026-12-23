@@ -12,6 +12,7 @@ import { registrableDomain } from "@/lib/market/rivals/domains";
 import { readMeasuredText } from "@/lib/measure/text";
 import { readSiteProfile } from "../store";
 import { readKnowledge, type KnowledgePage, type KnowledgeRead } from "./extract";
+import { listedPages } from "./priority";
 import { isEmptyShell, readRenderedPages } from "./rendered";
 import { readStoredKnowledge, writeStoredKnowledge } from "./store";
 import { NO_KNOWLEDGE } from "./types";
@@ -46,11 +47,6 @@ export function ownPages(
   return [...latest.values()];
 }
 
-/** An address as the inventory and the ledger both spell it. */
-function sameAddress(url: string): string {
-  return url.replace(/\/+$/, "");
-}
-
 /** Reads and stores. A read that came back with nothing leaves what was
  *  stored: an empty base written over a real one would delete a reading. */
 export async function buildKnowledge(
@@ -82,10 +78,7 @@ export async function buildKnowledge(
     );
     return { knowledge: NO_KNOWLEDGE, asked: 0, reused: 0, stoppedBy: "complete" };
   }
-  // In the inventory's order, which is the crawl's: the home page's links first.
-  const byAddress = new Map(held.map((page) => [sameAddress(page.url), page]));
-  const current = (profile?.inventory ?? []).flatMap((row) => byAddress.get(sameAddress(row.url)) ?? []);
-  let pages = current.length > 0 ? current : held;
+  let pages: readonly KnowledgePage[] = listedPages(held, profile?.inventory ?? []);
   const shell = isEmptyShell(pages);
   if (shell) {
     const rendered = await readRenderedPages(c, { domain: a.domain, pages });

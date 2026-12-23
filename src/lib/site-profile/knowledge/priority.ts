@@ -64,6 +64,15 @@ export function isNeverRead(url: string): boolean {
   );
 }
 
+/** The pages the site's latest crawl lists, in its order, the home page's links first; all of them where it lists
+ *  none. A page the site has taken down supplies no fact however recent its last stored read. */
+export function listedPages<P extends { url: string }>(pages: readonly P[], inventory: readonly { url: string }[]): P[] {
+  const address = (url: string): string => url.replace(/\/+$/, "");
+  const at = new Map(inventory.map((row, i) => [address(row.url), i]));
+  const listed = pages.filter((page) => at.has(address(page.url)));
+  return listed.length === 0 ? [...pages] : listed.sort((x, y) => at.get(address(x.url))! - at.get(address(y.url))!);
+}
+
 /** Whether a page is read for facts at all: a legal page never is (§5,
  *  2026-10-03), nor any page `isNeverRead` names (2026-10-04). */
 export function isReadForFacts(url: string): boolean {

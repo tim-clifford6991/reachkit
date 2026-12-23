@@ -21,6 +21,8 @@
 // The semantic half is not here and is not coming here. A paraphrase is a
 // judgement, a judgement costs a call, and a call belongs to the save.
 
+import { escapeRegExp } from "@/lib/regexp";
+
 /** The same normalisation the list hash uses, applied to the draft's text,
  *  so the literal pass is case- and spacing-insensitive in exactly the way
  *  the list is. */
@@ -36,7 +38,8 @@ export function literalClaimMatch(text: string, list: readonly string[]): string
   for (const entry of list) {
     const needle = normaliseClaimText(entry);
     if (needle.length === 0) continue;
-    if (haystack.includes(needle)) return entry;
+    // From the start of a word, so "cure" is not read in "secure"; the end stays open for "cures" and German compounds ("Garantiezeit").
+    if (new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(needle)}`, "u").test(haystack)) return entry;
   }
   return null;
 }
