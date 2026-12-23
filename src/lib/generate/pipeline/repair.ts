@@ -463,8 +463,8 @@ export function onTopicFacts(pack: ContextPack): ContextPack["facts"] {
   return pack.facts.filter((fact) => !offPage(pack, fact.url) && words.some((word) => topicWords(fact.passage).has(word)));
 }
 
-/** A page whose row names its fit fact states it once, word for word and linked, in its business section: code adds the
- *  section where the writer left it out. A founder's fact has no page to link, and a passage that is no sentence is never pasted. */
+/** A page whose row names its fit fact states it once, linked, in its business section: code adds the section where the
+ *  writer left it out, as a sentence and never a quote. A founder's fact has no page to link, and a passage that is no sentence is never pasted. */
 export function withFitFact(parts: PageParts, a: { pack: ContextPack; template: Pick<Template, "sections">; businessName: string | null }): PageParts {
   const fit = a.pack.fitFact;
   if (fit === undefined) return parts;
@@ -472,6 +472,6 @@ export function withFitFact(parts: PageParts, a: { pack: ContextPack; template: 
   const written = parts.sections.some((section) => section.key === "business" && section.body.trim() !== "");
   if (!asked || written || fit.url === null || a.businessName === null || !isSentence(fit.passage)) return parts;
   const heading = languagePack(a.pack.locale?.language ?? "en").businessHeading(a.businessName);
-  const sections = [...parts.sections.filter((section) => section.key !== "business"), { key: "business", heading, body: `> ${linkedPassage(fit.passage, fit.url)}` }];
+  const sections = [...parts.sections.filter((section) => section.key !== "business"), { key: "business", heading, body: linkedPassage(fit.passage, fit.url) }];
   return { ...parts, sections };
 }

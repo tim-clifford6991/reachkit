@@ -13,7 +13,7 @@ export const gapSection: TemplateSection = {
 /** Owner P3 (2026-11-16): the page's one section on how this business answers its question, from its own passages. */
 export const businessSection = (also: string, onlyWith?: SectionFacts): TemplateSection => ({
   key: "business",
-  task: `Say how this business answers the page's question, under a heading in the search's own words that names the business, from \`pack.fitFact\` and the business's passages in \`pack.facts\` and \`pack.profile\` only. Where \`pack.fitFact\` is given, state its \`passage\` word for word, linked to its \`url\`. ${also}`,
+  task: `Say how this business answers the page's question, under a heading in the search's own words that names the business, from \`pack.fitFact\` and the business's passages in \`pack.facts\` and \`pack.profile\` only. Where \`pack.fitFact\` is given, state it, linked to its \`url\`. ${also}`,
   ...(onlyWith === undefined ? {} : { onlyWith: { facts: onlyWith, min: 1 } }),
 });
 
