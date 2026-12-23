@@ -414,13 +414,14 @@ again. A store that cannot answer still mails and logs
 **The outside check.** The heartbeat cannot see *every* job stopping, so `GET /api/health`
 reads the same rows on each request: `200 {"ok":true}` when every scheduled job with a row is within
 twice its interval, `503` with `stale` (the job ids, mailed or not) or `reason` (`no-runs`,
-`read-failed`) otherwise. It needs no session, is never cached, and writes nothing. It judges the
+`read-failed`, `daily-failed`) otherwise. `daily-failed` is `account/daily`'s last run ending
+`failed`: it sends the digest, so no digest can report it. It clears when a later run ends otherwise. It needs no session, is never cached, and writes nothing. It judges the
 crons in `src/jobs/schedule.ts`, which the job files run.
 
 **The outage alarm.** UptimeRobot, run by the owner outside the box and outside Vercel, probes
 `https://reachkit.app/api/health` and alerts the owner by email. Its HTTP monitor counts any
 non-2xx or timeout as down, so the 402 of a Vercel soft-block (2026-11-07), the 503 `DEPLOYMENT_PAUSED`
-of a Spend Management pause and the 503 of stale jobs (2026-11-09) all alert. Nothing else probes production continuously; customers' hosted hosts are
+of a Spend Management pause and the 503 of stale jobs (2026-11-09) or a failed `account/daily` all alert. Nothing else probes production continuously; customers' hosted hosts are
 not watched.
 
 `scripts/deadman.mjs` is a second clock from the box. It is **not installed** and is kept as an
