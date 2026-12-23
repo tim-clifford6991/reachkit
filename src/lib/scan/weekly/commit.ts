@@ -4,7 +4,7 @@
 import { RESEARCH_COLLECT, WEEK_PLAN } from "@/lib/config/constants";
 import type { Checks, WeekRow } from "@/lib/generate/research-queue";
 import { judgeWeek, planWeek } from "@/lib/opportunities";
-import { weekCandidates } from "@/lib/opportunities/plan";
+import { rankWeek, weekCandidates } from "@/lib/opportunities/plan";
 import type { OpportunityRow } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
 import type { PlanReason } from "@/lib/opportunities/types";
@@ -23,11 +23,12 @@ async function topUpOf(siteId: string, scanId: string | undefined): Promise<{ of
   return { offered: sources.reduce((n, s) => n + s.offered, 0), bought: record.sources[2].offered, kept: sources.reduce((n, s) => n + s.added, 0) };
 }
 
-/** The week's events as topics, and its verdicts, then the `WEEK_RESEARCH.rowsMax` best-ranked writable rows the commit checks. */
-export async function judgeWeekRows(a: { siteId: string; scanId?: string; weekStart: string; now: Date }): Promise<WeekRow[]> {
+/** The week's events as topics, and its verdicts, then the `WEEK_RESEARCH.rowsMax` best-ranked writable rows the commit checks, with the ranking it commits from. */
+export async function judgeWeekRows(a: { siteId: string; scanId?: string; weekStart: string; now: Date }): Promise<{ rows: WeekRow[]; ranking: string }> {
   if (a.scanId !== undefined) await (await import("@/lib/hot/offer")).offerHotTopics({ siteId: a.siteId, scanId: a.scanId, now: a.now });
   await judgeWeek({ siteId: a.siteId, week: a.weekStart });
-  return weekRows(await weekCandidates(a.siteId, a.now));
+  const { rows, ranking } = await rankWeek(a.siteId, a.now);
+  return { rows: weekRows(rows), ranking };
 }
 
 /** A new site's best rows, their own target SERPs posted on the normal queue right after derive; none once a week is committed. */
@@ -40,9 +41,9 @@ export async function postFirstWeek(a: { siteId: string; scanId: string; now: Da
 }
 
 /** Commits the week from the checks, then records once per site and week what it was short of (SPEC §7). */
-export async function commitWeek(a: { siteId: string; scanId?: string; weekStart: string; now: Date; rows: readonly WeekRow[]; checks: Checks }): Promise<void> {
+export async function commitWeek(a: { siteId: string; scanId?: string; weekStart: string; now: Date; rows: readonly WeekRow[]; ranking: string; checks: Checks }): Promise<void> {
   // The pass plans a full week from its first unwritten date, and records the span it planned.
-  const week = await planWeek(a.siteId, { now: a.now, record: true, days: WEEK_PLAN.days, research: new Map(a.checks) });
+  const week = await planWeek(a.siteId, { now: a.now, ranking: a.ranking, research: new Map(a.checks) });
   await titleWeek(a.siteId, a.scanId);
   await recordWeek(a, week, { from: week.from, days: week.days });
 }
