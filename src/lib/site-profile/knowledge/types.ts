@@ -87,7 +87,8 @@ export interface PageReading extends Readonly<Record<KnowledgeList, readonly str
 }
 
 /** One page of the stored reading. `hash` is of the text the call read, so
- *  a page that has not changed is not asked about again. */
+ *  a page that has not changed is not asked about again; empty where the
+ *  page's changed text could not be read and its last reading was kept. */
 export interface StoredPage {
   readonly url: string;
   readonly hash: string;

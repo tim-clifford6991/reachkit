@@ -127,7 +127,6 @@
   "src/lib/generate/pipeline/claims.ts": ["export displacedBy"],
   "src/lib/generate/pipeline/compose.ts": ["export answerBox","export faqOf","export fitAnswer","export properNouns","export withPromisesAtMost"],
   "src/lib/generate/pipeline/dated.ts": ["type DatedBy"],
-  "src/lib/generate/pipeline/original.ts": ["export originalSentence"],
   "src/lib/generate/pipeline/pack.ts": ["export correctionsFor","export freshFirst","export measurementsOf","export packAdds","type AddedClaim","type AddsRecord","type PackCorrection","type PackFact","type PackGap"],
   "src/lib/generate/pipeline/repair.ts": ["export MECHANICAL_RULES"],
   "src/lib/generate/pipeline/source-tier.ts": ["export firstHand"],

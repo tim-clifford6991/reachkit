@@ -16,7 +16,8 @@ import { DAY_MS } from "@/lib/scan/weekly/week";
 import { aged, squash, statisticYear } from "./claims";
 import { datesOf } from "./dated";
 import type { PackClaim } from "./pack";
-import type { MarketFact, ReadPage } from "./research";
+import type { ReadPage } from "./read-page";
+import type { MarketFact } from "./research";
 
 /** A passage of a read page with the outside pages it links: where a statistic says it came from. */
 export interface SourcedBlock {
@@ -67,7 +68,7 @@ function figuresOf(text: string): string[] {
 const telling = (figure: string): boolean => figure.endsWith("%") || figure.replace(/\D/g, "").length >= 3;
 
 /** The original's own sentence that states the most of the passage's figures, one of them telling; `null` where none does. */
-export function originalSentence(passage: string, text: string): string | null {
+function originalSentence(passage: string, text: string): string | null {
   const wanted = figuresOf(passage);
   let best: { sentence: string; held: number } | null = null;
   for (const sentence of text.split(/(?<=[.!?])\s+|\n+/).map(squash)) {
@@ -79,43 +80,55 @@ export function originalSentence(passage: string, text: string): string | null {
 }
 
 /** Each statistic read on a page that links its source, cited to that source where it states it, else marked
- *  `secondHand`. The first linked page that states it wins; `read` is the cached page read. */
+ *  `secondHand`. The first linked page that states it wins. The claims are followed at once, a page two share read once. */
 export async function toOriginals(
   facts: readonly MarketFact[],
   pages: readonly { url: string; sourced?: readonly SourcedBlock[] }[],
   read: ReadOriginal
 ): Promise<MarketFact[]> {
-  const out: MarketFact[] = [];
-  for (const fact of facts) {
+  const reads = new Map<string, ReturnType<ReadOriginal>>();
+  const once: ReadOriginal = (url) => {
+    const held = reads.get(url) ?? read(url);
+    reads.set(url, held);
+    return held;
+  };
+  const followed = await Promise.all(facts.map(async (fact) => {
     const hrefs = fact.product !== undefined || statisticYear(fact.passage, null) === null ? [] : linkedFrom(fact, pages);
-    let cited: MarketFact | null = null;
     for (const href of hrefs.slice(0, 2)) {
-      const found = await publisherOf(fact.passage, href, read);
-      if (found === null) continue;
-      const { page, sentence } = found;
-      // The original's own date ranks it, never the repeating page's.
-      cited = { url: page.url, title: page.title, readAt: new Date(page.readAt), passage: sentence, kind: fact.kind, via: fact.url };
-      if (fact.about !== undefined) cited.about = fact.about;
-      Object.assign(cited, aged({ ...datesOf(page), passage: sentence, ...(fact.timeliness === undefined ? {} : { timeliness: fact.timeliness }) }));
-      break;
+      const found = await publisherOf(fact.passage, href, once);
+      if (found !== null) return { fact, cited: citedAt(fact, found) };
     }
-    if (cited !== null && !out.some((held) => held.passage === cited.passage)) out.push(cited);
-    else if (cited === null) out.push(hrefs.length === 0 ? fact : { ...fact, secondHand: true });
-  }
+    return { fact: hrefs.length === 0 ? fact : { ...fact, secondHand: true as const }, cited: null };
+  }));
+  const out: MarketFact[] = [];
+  for (const { fact, cited } of followed) if (cited === null || !out.some((held) => held.passage === cited.passage)) out.push(cited ?? fact);
   return out;
 }
 
+/** The claim in its original's own sentence. The original's own date ranks it, never the repeating page's. */
+function citedAt(fact: MarketFact, { page, sentence }: { page: ReadPage; sentence: string }): MarketFact {
+  return {
+    url: page.url, title: page.title, readAt: new Date(page.readAt), passage: sentence, kind: fact.kind, via: fact.url,
+    ...(fact.about === undefined ? {} : { about: fact.about }),
+    ...aged({ ...datesOf(page), passage: sentence, ...(fact.timeliness === undefined ? {} : { timeliness: fact.timeliness }) }),
+  };
+}
+
+/** The page's sentence for the passage, looked for past the claims call's cut where the words before it hold none. */
+const statedOn = (page: ReadPage, passage: string): string | null =>
+  originalSentence(passage, page.text) ?? (page.rest === undefined ? null : originalSentence(passage, `${page.text} ${page.rest}`));
+
 /** The page `href` leads to that states the passage's figures in its own sentence: a linked page that repeats it in
  *  turn, linking its own source beside it, is followed toward the publisher. `null` where the first does not state it. */
-async function publisherOf(passage: string, href: string, read: ReadOriginal): Promise<{ page: NonNullable<Awaited<ReturnType<ReadOriginal>>>; sentence: string } | null> {
+async function publisherOf(passage: string, href: string, read: ReadOriginal): Promise<{ page: ReadPage; sentence: string } | null> {
   const first = await read(href);
-  const said = first === null ? null : originalSentence(passage, first.text);
+  const said = first === null ? null : statedOn(first, passage);
   if (first === null || said === null) return null;
   let found = { page: first, sentence: said };
   for (let hop = 1; hop < HOPS; hop++) {
     const next = found.page.sourced?.find((block) => block.text.includes(found.sentence))?.hrefs[0];
     const deeper = next === undefined ? null : await read(next);
-    const stated = deeper === null ? null : originalSentence(passage, deeper.text);
+    const stated = deeper === null ? null : statedOn(deeper, passage);
     if (deeper === null || stated === null) break;
     found = { page: deeper, sentence: stated };
   }

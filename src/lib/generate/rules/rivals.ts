@@ -4,6 +4,7 @@ import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
 import type { MarketFactRead } from "./brief";
 import { urlKey } from "../links/select";
+import { PRICE_RE } from "../price";
 import { figuresOf } from "./figures";
 import { linksOf, renderOf, sentencesOf, sourceBlocksOf, splitSentences } from "./text";
 import type { RuleFailure } from "./types";
@@ -120,7 +121,6 @@ const sameHost = (url: string, domain: string): boolean => hostOf(url) === domai
 
 /** A rival's price list, by its address. */
 const PRICE_LIST_RE = /\/(?:pricing|prices?|plans?)(?![a-z])[^/]*\/?$/i;
-const PRICED_RE = /[$€£¥]\s?\d|\d\s?(?:usd|eur|gbp|[$€£¥])/i;
 /** A pricing line that says the price is agreed, not published: how the
  *  whole product is priced, not one plan (D56). */
 const CUSTOM_RE = /\b(?:custom|tailored|bespoke|on request|quote|contact (?:us|sales)|talk to (?:us|sales))\b/i;
@@ -138,8 +138,8 @@ export function planToName(claim: MarketFactRead): string | null | false {
   if (typeof claim.plan === "string") return claim.plan;
   if (claim.plan === null) return null;
   const fromPriceList = claim.kind === "rival_pricing" || PRICE_LIST_RE.test(claim.url);
-  if (!fromPriceList || (CUSTOM_RE.test(claim.passage) && !PRICED_RE.test(claim.passage))) return null;
-  return PRICED_RE.test(claim.passage) && NAMED_PRICE_RE.test(claim.passage) ? null : false;
+  if (!fromPriceList || (CUSTOM_RE.test(claim.passage) && !PRICE_RE.test(claim.passage))) return null;
+  return PRICE_RE.test(claim.passage) && NAMED_PRICE_RE.test(claim.passage) ? null : false;
 }
 
 /** Whether a sentence states this claim: its words stand in it. */
