@@ -229,19 +229,18 @@ or the same ops alert from a later tick that day, is one mail.
 events: `weekly/refresh/subject` with `first: true` when a setup completes (`src/app/(account)/setup/_setup/store.ts`) and on each *Measure again* (`src/lib/scan/deep/remeasure.ts`),
 `scan/finish-reads` after a free pass that left searches unread (`src/lib/scan/run.ts`), and `lead/first-page` for each new lead (`src/lib/mail/leads/capture.ts`).
 
-#### The box's trigger: adding or forgetting a test site, its re-run and test write, and clearing a report
+#### The box's trigger: adding or forgetting a test site, its test write, and clearing a report
 
-`POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends `scan/rescore` ("Re-scoring every stored scan" below) and the two test-site events below, these only
+`POST /api/ops/trigger` (`src/lib/ops/trigger.ts`) sends `scan/rescore` ("Re-scoring every stored scan" below) and the test write below, this only
 for the one `sites` row whose domain is the body's `"domain"` and which is a test site or the owner's own (its account is an
 `OWNER_EMAILS` address, as reachkit.app's is; `is_test` is false there), and builds the payload and key itself. A test site is a `sites` row with `is_test` true, set only by the
-service role (never a customer). The body is `{"kind":"rerun","domain":"<domain>"}`, optionally with `"early":true`
-(next Monday's week) and `"mail":true` (send the Monday mail again, once per re-run row), or `{"kind":"test","domain":"<domain>"}`, optionally with `"date":"YYYY-MM-DD"` (site-local today to
+service role (never a customer). The body is `{"kind":"test","domain":"<domain>"}`, optionally with `"date":"YYYY-MM-DD"` (site-local today to
 today+7; else the earliest open planned date from tomorrow, else tomorrow). Refusals, all at 0¢ and
 before any claim: no or wrong secret 401 (unset secret: every call), any other body 400,
 `KILL_SWITCH` 423, 07:30–08:30 UTC (`BOX_TRIGGER_QUIET`) 409 `quiet_window`, no test site or owner's site with that domain 409 `not_a_test_site`, over the
 day's cap 429 `{kind, count, cap}`. The caps a UTC day per site are `BOX_TRIGGER_CAP` (`src/lib/config/constants/costs.ts`), counted only from
 its `box_trigger` rows in `ops_events`, each claimed before its send through `box_trigger_claim`, which counts the day's claims and inserts under one lock; `<n>` is one more than any
-key already stored for that week or date. A conflicting claim answers 409 `retry`, a claim that
+key already stored for that date. A conflicting claim answers 409 `retry`, a claim that
 cannot be written 503 (so the route refuses every call until migration `20261127120000_jobs_box_trigger_claims`
 is applied), and a send that throws 502 (the claim still counts). Accepted is 202 with the key. Every
 authenticated call adds one owner-digest line `box-trigger`; unauthenticated calls add at most one a
@@ -283,7 +282,7 @@ After the shared refusals, all at 0¢ and before any write: any non-test site wi
 test sites already 409 `test_sites_full`, the test sites' shared day full 429 `spend_ceiling`.
 Accepted is 202 `{siteId, key}` (claim `site:<UTC date>:1`, cap `BOX_TRIGGER_CAP.site`); a domain already a test site creates and sends nothing,
 200 `{siteId, created: false}`, or 429 while today's claim is held. Cost: the first pass at most 150¢ (300¢ if it measures
-again), then about 35¢ a weekly re-run and 20–45¢ a test page. **No real business's domain goes in the repository, its tests,
+again), then 20–45¢ a test page. **No real business's domain goes in the repository, its tests,
 this page or an issue**; the coordinator names them to the owner outside it, and nobody opens `/scan/{domain}` for a test site.
 
 ```bash
@@ -323,24 +322,14 @@ Otherwise the way to run one by hand is **the Inngest dashboard**, on the `reach
   `not_next_week` before spend; a second send for the same week is `already_measured` at 0¢. Never
   send it without `early` and with `at` in the future: that claims next week and plans from that
   Monday, not from the first unwritten date.
-- **A test site's week, measured again on a fresh budget** (temporary). Only a test site (`sites.is_test`) or the owner's site
-  may re-run; any other is refused `not_a_test_site` at 0¢. Neither needs a payment: the re-run
-  skips the access check, and every other path (the Monday pass, the 08:03 write, publishing) keeps it. The owner sends
-  `weekly/refresh/subject` with `{siteId, domain, zone, weekStart: <the site's current local
-  Monday>, at: <now, ISO>, rerun: true, key: "weekly:<siteId>:<weekStart>:rerun:<n>"}`, a new `<n>`
-  each time (the same key twice is one run), and `mail: true` only to send the Monday mail again, on the next hourly tick.
-  It measures on a row of its own under a fresh `WEEK_C` 59¢; the week's row is replaced only when it finishes, so a failed re-run leaves
-  the week as it was. The plan recommits from the first unwritten date, and `market_changes` and
-  `publication_weeks` are written again. **All test sites share one day**: their
-  spend summed, with the owner's site's own when it is the one run, is held to `CAPS.TEST_DAY_C` 1,000¢: a run starts only while its whole budget (`RUN_MAX_C`: 59¢ a re-run, 300¢
-  a first pass, 250¢ a test write) fits that day, and fits the product's ceiling with one `DRAFT_C` page to spare, so a scheduled morning page is still written; a day at either, or one that cannot be read, is refused `spend_ceiling` before spend. Each re-run writes one
-  `weekly_rerun` row in `ops_events`.
-  Add `early: true` with next Monday's `weekStart` to re-run an early pass.
 - **A test site's page for a date, written now** (temporary). The owner sends `draft/generate/subject`
   with `{siteId, publishDate: <the site-local date, YYYY-MM-DD>, hour: <now, ISO>, test: true,
   key: "draft:<siteId>:<publishDate>:test:<n>"}`, a new `<n>` each time (the same key twice is one
   run). Only a test site (`sites.is_test`) or the owner's site may; any other is refused `not_a_test_site` at 0¢, and a
-  day already at the test sites' shared `TEST_DAY_C` or the product's day ceiling is refused `spend_ceiling` before spend.
+  day without room is refused `spend_ceiling` before spend. **All test sites share one day**: their spend summed, with the owner's
+  site's own when it is the one run, is held to `CAPS.TEST_DAY_C` 1,000¢. A run starts only while its whole budget (`RUN_MAX_C`: 300¢ a
+  first pass, 250¢ a test write) fits that day, and fits the product's ceiling with one `DRAFT_C` page to spare, so a scheduled
+  morning page is still written; a day that cannot be read has no room.
   It runs the date's plan row, research, write and rules under a fresh `DRAFT_C` 250¢, and saves the
   page as a **test draft**: undated, `meta.test: true`, moving no topic, taken `in_review` (or
   `needs_attention` when the rules stop it) and then `skipped` by `draft/test`, so it never
