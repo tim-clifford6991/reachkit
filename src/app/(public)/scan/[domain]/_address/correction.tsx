@@ -60,8 +60,7 @@ export function CategoryCorrection(p: { domain: CanonicalDomain; offer: Correcti
   if (step.kind === "running") {
     return (
       <div className="text-base-content flex basis-full flex-col gap-2 text-sm" data-testid="correction-running">
-        <p>{w.running}</p>
-        <ScanProgress domain={p.domain} scanId={step.scanId} words={w.progress} />
+        <ScanProgress domain={p.domain} scanId={step.scanId} running={w.running} words={w.progress} />
       </div>
     );
   }

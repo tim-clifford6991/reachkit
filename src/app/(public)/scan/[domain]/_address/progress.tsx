@@ -291,21 +291,21 @@ export function useScanStages(p: {
  *  Takes the reading rather than subscribing, where a caller already has
  *  one — the scanning screen reads the stream once and hands the same
  *  reading to this list and to the report's skeletons. Where no reading is
- *  passed it subscribes itself, which is what `correction.tsx` and
- *  `rescan.tsx` do: there the stages are the whole of what is shown. */
-export function ScanProgress(p: {
-  domain: CanonicalDomain;
-  scanId?: string;
-  stages?: ScanStages;
-  words: ProgressWords;
-}): React.JSX.Element {
+ *  passed it subscribes itself and says the wait's line above the list; a
+ *  stall replaces both, so no stage reads as running after the scan ended. */
+export function ScanProgress(
+  p: { domain: CanonicalDomain; words: ProgressWords } & (
+    | { stages: ScanStages; scanId?: undefined; running?: undefined }
+    | { stages?: undefined; scanId: string; running: string }
+  )
+): React.JSX.Element {
   const w = p.words;
   // Hooks are unconditional: the hook runs either way, and its own
   // subscription is skipped where a reading was passed in.
   const own = useScanStages({ domain: p.domain, scanId: p.scanId, enabled: p.stages === undefined });
   const stages = p.stages ?? own;
 
-  return (
+  const list = (
     <ol className="flex flex-col" data-testid="scan-stages">
       {STAGES.map((stage) => {
         const seconds = stages.elapsed[stage];
@@ -342,5 +342,12 @@ export function ScanProgress(p: {
         );
       })}
     </ol>
+  );
+  if (p.stages !== undefined) return list;
+  return (
+    <>
+      <p role="status">{stages.stalled ? w.stalled : p.running}</p>
+      {stages.stalled ? null : list}
+    </>
   );
 }

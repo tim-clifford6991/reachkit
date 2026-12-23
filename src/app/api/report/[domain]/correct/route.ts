@@ -173,7 +173,11 @@ async function handle(
     await advanceCorrectionState({ scanId: report.scanId, from: advanced.next, to: report.correctionState });
     return refuse("scan_running");
   }
-  startPipeline(run.scanId, requestStartedAt, () => run.finished);
+  // A pass that ended with no report frees the report it was correcting, so its one retry is offered rather than a run that is over.
+  startPipeline(run.scanId, requestStartedAt, () => run.finished, async () => {
+    const ended = nextCorrectionState({ current: advanced.next, event: "produced_no_report" });
+    if ("next" in ended) await advanceCorrectionState({ scanId: report.scanId, from: advanced.next, to: ended.next });
+  });
   log({ outcome: "accepted", scanId: run.scanId, as: offer.as });
   return Response.json({ ok: true, scanId: run.scanId } satisfies CorrectReportResponse, { status: 200 });
 }

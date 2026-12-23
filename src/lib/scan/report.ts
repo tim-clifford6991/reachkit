@@ -602,10 +602,10 @@ export async function oneScan<T>(columns: string, by: "domain" | "id", value: st
  * there is one report and everyone sees all of it.
  */
 export async function readCurrentReport(domain: string): Promise<StoredReport | null> {
-  const row = await oneScan<{ report: unknown }>("report", "domain", domain);
+  const row = await oneScan<{ report: unknown; correction_state: CorrectionState }>("report, correction_state", "domain", domain);
   if (!row || row.report === null || row.report === undefined) return null;
-  // A report measured off a bot-protection page is read as unmeasured there, by every reader of the current report.
-  return readPastProtection(readStoredReport(row.report));
+  // Bot-protection pages read as unmeasured. The correction's state is the row's: it moves after the blob, which keeps the state it was stored with.
+  return readPastProtection({ ...readStoredReport(row.report), correctionState: row.correction_state });
 }
 
 /** One scan's own stored report by id, or `null`, for a step after the pass that stored it; not the current report, which a later pass may have replaced. */
