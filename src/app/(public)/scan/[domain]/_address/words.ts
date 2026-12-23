@@ -48,6 +48,7 @@ export function progressWords() {
   return {
     stage,
     status: { done: copy("stage.status.done"), active: copy("stage.status.working"), pending: copy("stage.status.next") } satisfies Record<StageState, string>,
+    stalled: copy("scan.waiting.stalled"),
     elapsed: sentence("stage.elapsed"),
     started: sentence("stage.started"),
   };
@@ -149,7 +150,6 @@ export function scanningWords() {
     head: [before, after] as const,
     eyebrow: copy("scan.eyebrow"),
     waiting: copy("scan.waiting.line"),
-    stalled: copy("scan.waiting.stalled"),
     unstarted: copy("scan.waiting.unstarted"),
     openReport: copy("first-page.report"),
     copyLink: copy("copy-link.label"),
