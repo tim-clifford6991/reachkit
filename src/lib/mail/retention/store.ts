@@ -1,7 +1,6 @@
 // SPEC §8, Retention — the rows the sequence reads and the stamps it writes.
 // Due reads narrow by cheap indexed conditions; the rest of each rule is `rules.ts`'s, re-asked against a fresh read.
 import { servingStateOf, type AccessAccount } from "@/lib/account/billing";
-import { RETENTION_MAIL } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { firstLines } from "../draft-ready";
@@ -27,8 +26,6 @@ export interface RetentionStore {
   claimAccount(userId: string, column: AccountStamp, at: Date, before?: Date): Promise<boolean>;
   /** Clears `column` while it still holds this run's `at`. */
   releaseAccount(userId: string, column: AccountStamp, at: Date): Promise<void>;
-  /** A sign-in or an /app visit. Writes only when the stored value is stale. */
-  recordSeen(userId: string, at: Date): Promise<void>;
 }
 
 interface Result<T> {
@@ -149,15 +146,6 @@ export function supabaseRetentionStore(): RetentionStore {
 
     async releaseAccount(userId, column, at) {
       await rows(users().update({ [column]: null }).eq("id", userId).eq(column, at.toISOString()), `release ${column}`);
-    },
-
-    async recordSeen(userId, at) {
-      // One statement, so an /app visit is one write an hour and a sign-in never waits on a retried read.
-      const stale = new Date(at.getTime() - RETENTION_MAIL.seenRefreshMinutes * 60_000).toISOString();
-      await rows(
-        users().update({ last_seen_at: at.toISOString() }).eq("id", userId).or(`last_seen_at.is.null,last_seen_at.lte."${stale}"`).select("id"),
-        "record seen"
-      );
     },
   };
 }

@@ -16,7 +16,6 @@
 // three loops that call this — weekly re-measurement, daily generation,
 // publishing — all *spend money* on a `true`, and spending a departed
 // customer's money because a read failed is the worse of the two errors.
-// The failure is loud in its own way: the tick reports a degraded run.
 import { cache } from "react";
 import { billingStore } from "./store";
 
