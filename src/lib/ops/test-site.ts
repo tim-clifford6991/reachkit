@@ -7,13 +7,12 @@ import { lifecycleStore } from "@/lib/account/lifecycle/store";
 import { isOwnerSite } from "@/lib/account/owner";
 import { accountStore } from "@/lib/account/store";
 import { env } from "@/lib/config/env";
-import { BOX_TRIGGER_CAP, RUN_MAX_C, TEST_SITES_MAX } from "@/lib/config/constants";
+import { BOX_TRIGGER_CAP, CAPS, RUN_MAX_C, TEST_SITES_MAX } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { SUPPORTED_LOCALES, type Country } from "@/lib/locale/locales";
 import { writeSiteLocale } from "@/lib/locale/site";
 import { writePlace } from "@/lib/market/infer/stored";
 import { parseDomain } from "@/lib/scan/domain";
-import { dayRefused } from "@/lib/scan/weekly/rerun";
 import { claimBoxTrigger, opsEventHeld } from "./events";
 import type { Answer, Send } from "./trigger";
 
@@ -35,6 +34,26 @@ export const ForgetBody = z.strictObject({ kind: z.literal("forget"), domain: z.
 function aliasOf(domain: string): string {
   const [local, host] = env.OWNER_EMAILS[0]!.split("@");
   return `${local}+test-${createHash("sha256").update(domain).digest("hex").slice(0, 8)}@${host}`;
+}
+
+/** Whether the box may run the site it names: a marked test site, or the owner's own, which is never marked. */
+export async function boxMayRun(siteId: string): Promise<boolean> {
+  const { data, error } = await dbAdmin().from("sites").select("is_test").eq("id", siteId);
+  if (error !== null) throw new Error(`test site: could not read the site: ${error.message}`);
+  return data[0]?.is_test === true || isOwnerSite(siteId);
+}
+
+/** Whether a run spending up to `runC` would take the test sites' shared day past `CAPS.TEST_DAY_C`, or leave the product's
+ *  day without one full page (`CAPS.DRAFT_C`); a day that cannot be read has none. Checked only at the start, so the run's
+ *  whole budget is counted then, and a scheduled morning page always finds a page's room however far a started run goes. */
+export async function dayRefused(siteId: string, now: Date, runC: number): Promise<boolean> {
+  const daily = await import("@/lib/costs/daily");
+  const tests = await dbAdmin().from("sites").select("id").eq("is_test", true);
+  if (tests.error !== null) return true;
+  const ids = [...new Set([siteId, ...tests.data.map((row) => row.id)])];
+  const [sites, day, ceiling] = await Promise.all([Promise.all(ids.map((id) => daily.readSiteDaySpendCents(id, now))), daily.readDaySpendCents(now), daily.readDayCeilingCents(now)]);
+  if (sites.includes(null) || day === null) return true;
+  return sites.reduce<number>((sum, cents) => sum + (cents ?? 0), 0) + runC > CAPS.TEST_DAY_C || day + runC + CAPS.DRAFT_C > ceiling;
 }
 
 /** Refused at 0¢ before any write (a non-test site's domain, a full set of test sites, a full test day); a domain already a

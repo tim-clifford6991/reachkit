@@ -51,6 +51,9 @@ export function batteryBasis(a: {
   /** The passage the page stands on (§8 hard rule 1), absent where it stands on research alone. */
   grounding?: SourcedFact;
   demoPhrases?: readonly string[];
+  /** The customer's own edit: their word on their business needs no fit check, and any allowed passage of their site
+   *  sources a figure, since they were never held to the ones the pack picked. */
+  ownWords?: true;
 }) {
   const { pack, site } = a;
   // D47: a comparison written as another type for want of two rivals compares
@@ -86,8 +89,9 @@ export function batteryBasis(a: {
   const withList = (markdown: string): string => withSources(markdown, cited, listAs);
   // A stored page laid again keeps the sources its body still links that its pack does not hold.
   const withStoredList = (markdown: string): string => withSources(markdown, cited, listAs, true);
+  const ownFacts = a.ownWords === true ? a.facts.map((sourced) => sourced.fact) : [];
   const brief = {
-    facts: passages,
+    facts: [...passages, ...ownFacts.map((fact) => fact.passage)],
     // A planned title's number was read from the titles that rank, so it is handed to the page.
     queries: [...searches, pack.target.question],
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),
@@ -101,7 +105,8 @@ export function batteryBasis(a: {
   };
   /** What `cites_market` holds the page to, as the writer is told it. */
   const citesMin = sourcesNeed(pack.type, pack.own);
-  return { ...a, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])), rivalsNamed: namedRivals(site.rivals, pack.business.market) };
+  const factPages = [...pack.facts, ...ownFacts].map((fact) => fact.url);
+  return { ...a, factPages, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])), rivalsNamed: namedRivals(site.rivals, pack.business.market) };
 }
 
 export type BatteryBasis = ReturnType<typeof batteryBasis>;
@@ -148,14 +153,14 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     faq: page.faq,
     pageType: b.pageType,
     // D44: the one model check, on a listicle or comparison only.
-    ...(pack.type === "listicle" && pack.profile?.knowledge !== undefined
+    ...(b.ownWords !== true && pack.type === "listicle" && pack.profile?.knowledge !== undefined
       ? { knowledge: pack.profile.knowledge, market: pack.business.market }
       : {}),
     site,
     grounded: b.grounding?.fact ?? null,
     sourceText: b.grounding?.sourceText ?? "",
     brief: b.brief,
-    factPages: pack.facts.map((fact) => fact.url),
+    factPages: b.factPages,
     blocks: blockInputs(b, page),
     titleRule: { ...titleRuleFor(pack, { description: page.description, sections: page.sections }), settled },
     // D61: a Q&A's questions are each their own.
