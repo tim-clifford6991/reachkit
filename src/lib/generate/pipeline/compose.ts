@@ -22,6 +22,7 @@
 //
 // Deterministic, no I/O.
 import { PAGE_BLOCKS, TITLE } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { FACT_LABEL_RE } from "../rules/blocks";
 import { numeralsOf } from "../rules/figures";
 import { SENTENCE_END_RE, isQuestionShaped, renderOf, sourceBlocksOf } from "../rules/text";
@@ -132,20 +133,12 @@ const LABELS_RE = new RegExp(FACT_LABEL_RE.source, "g");
 const LABEL_LINK_RE = new RegExp(`${FACT_LABEL_RE.source}\\(([^)\\s]+)\\)`, "g");
 const MARKER_RE = /^[ \t]*(?:>[ \t]?|#{1,6}[ \t]+|(?:[-*+]|\d+[.)])[ \t]+)/;
 
-function hostOf(href: string): string {
-  try {
-    return new URL(href).hostname.replace(/^www\./, "");
-  } catch {
-    return href;
-  }
-}
-
 /** One string a reader meets, without the labels and without "actually". */
 export function tidyText(text: string): string {
   return text
     // "Link text is the source's name": a label used as a link's text
     // becomes the host of the page it links.
-    .replace(LABEL_LINK_RE, (_match, href: string) => `[${hostOf(href)}](${href})`)
+    .replace(LABEL_LINK_RE, (_match, href: string) => `[${hostOf(href) || href}](${href})`)
     .replace(LABELS_RE, "")
     // A sentence that lost its opening word keeps its capital.
     .replace(ACTUALLY_OPENS_RE, (_match, lead: string, letter: string) => lead + letter.toUpperCase())

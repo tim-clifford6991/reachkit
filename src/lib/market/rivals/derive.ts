@@ -19,6 +19,7 @@
 // Domain normalisation, the platform partition and the own-domain test are
 // all `./domains`' — one implementation in the product, not two.
 import { BATTERY, RIVAL_SCORE } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import type { MarketSerp } from "../views";
 import { googleWrapper, isArticleRow, isArticleUrl, isExplainerTitle, isHomeUrl, isJobHome, isJobRow, isJobSearch, isOccupationTitle, isOthersPage, isOwnContentUrl, isOwnDomain, isPlaceTitle, isRoundupPage, isSourceDomain, pageClass, pageKey, registrableDomain, resolvedOf, servesJobSeekers } from "./domains";
 
@@ -92,7 +93,7 @@ function hostWords(host: string): string[] {
   const domain = registrableDomain(host);
   if (domain === null) return [];
   const suffix = domain.slice(domain.indexOf(".") + 1);
-  const name = host.toLowerCase().replace(/^www\./, "").slice(0, -suffix.length - 1);
+  const name = hostOf(host).slice(0, -suffix.length - 1);
   return name.split(/[.\-_\d]+/).filter((word) => word.length >= 4);
 }
 

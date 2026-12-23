@@ -1,6 +1,7 @@
 // The research claims a page may cite: which are admitted, and in what order.
 import type { z } from "zod";
 import { DATED_AFTER_DAYS, RESEARCH } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { topicWords } from "@/lib/opportunities/intent";
 import { escapeRegExp } from "@/lib/regexp";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -77,8 +78,8 @@ export function admittedClaims(
  *  call named, where it is one of `rivals`, else one the passage names by
  *  its domain or its domain's label. */
 function aboutRival(passage: string, named: string | null, rivals: readonly string[]): string | undefined {
-  const domain = named?.trim().toLowerCase().replace(/^www\./, "");
-  if (domain !== undefined && rivals.includes(domain)) return domain;
+  const domain = hostOf(named ?? "");
+  if (rivals.includes(domain)) return domain;
   const text = passage.toLowerCase();
   return rivals.find((rival) => {
     const label = rival.split(".")[0] ?? "";

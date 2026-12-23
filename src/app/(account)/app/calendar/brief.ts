@@ -1,6 +1,7 @@
 // SPEC §7 *This week* — a planned day's why and what has been read for it, and what a written page adds: every
 // sentence from the reason, evidence and draft the week already read, at 0¢. A field not stored says nothing.
 import { TOO_EARLY_WEEKS } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { copy } from "@/lib/presentation/copy";
 import type { Evidence, PlanReason, PointPart } from "@/lib/opportunities/types";
 import { judgedOf, WHY_LINE, whyOf, writtenDay } from "@/lib/opportunities/why";
@@ -37,14 +38,6 @@ const row = (text: string): ReasonRow => ({ text, link: null });
 function dayOf(value: unknown): string | null {
   const at = new Date(value as string);
   return Number.isNaN(at.getTime()) ? null : writtenDay(at.toISOString().slice(0, 10));
-}
-
-function hostOf(url: string): string | null {
-  try {
-    return new URL(url).host;
-  } catch {
-    return null;
-  }
 }
 
 /** The sentence one stored part says, from the evidence where it holds the detail; `null` where it says nothing. */
@@ -111,7 +104,7 @@ function researchOf(research: PlanReason["research"], search: string, writing: b
   const hosts = new Map<string, string>();
   for (const url of research.urls) {
     const host = hostOf(url);
-    if (host !== null && !hosts.has(host)) hosts.set(host, url);
+    if (host !== "" && !hosts.has(host)) hosts.set(host, url);
   }
   const counted = research.state === "met" || research.state === "at_margin";
   const counts = (

@@ -6,6 +6,7 @@
 // this trims it to one prompt's worth. Nothing here buys anything.
 
 import { EVIDENCE_BOUNDS } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import type { PlaceSignals } from "@/lib/locale/place";
 
 /** One page of the site, as the crawl read it. */
@@ -146,7 +147,7 @@ export function boundEvidence(e: MarketEvidence): MarketEvidence {
  *  seen in the market, not only recalled. */
 export function evidenceDomains(e: MarketEvidence): Set<string> {
   const out = new Set<string>();
-  for (const a of e.answers) for (const d of a.citedDomains) out.add(d.replace(/^www\./, ""));
-  for (const t of e.topTens) out.add(t.domain.replace(/^www\./, ""));
+  for (const a of e.answers) for (const d of a.citedDomains) out.add(hostOf(d));
+  for (const t of e.topTens) out.add(hostOf(t.domain));
   return out;
 }

@@ -1,4 +1,5 @@
 // SPEC §2 — a written free page's opening lines, its links read as sources: the report card, the page's mail and nothing else draw them.
+import { hostOf } from "@/lib/host";
 import { inlineText, parseMarkdown, type Inline } from "@/lib/publish/render/markdown";
 
 /** How much of the written page's opening is shown: a preview, not the page. */
@@ -13,7 +14,7 @@ function sourceOf(href: string): string | null {
     const url = new URL(href);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
     const path = url.pathname.replace(/\/+$/, "");
-    return url.hostname.replace(/^www\./, "") + path;
+    return hostOf(href) + path;
   } catch {
     return null;
   }

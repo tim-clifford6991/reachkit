@@ -13,6 +13,7 @@
 import { z } from "zod";
 import { FIT_CHECK_MAX_SENTENCES } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
+import { hostOf } from "@/lib/host";
 import { llm } from "@/lib/llm";
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
@@ -62,7 +63,7 @@ export function brandSentences(a: {
 }): string[] {
   const tokens = brandTokens(a);
   const pack = a.language === undefined ? undefined : languagePack(a.language), own = pack?.ownVoice;
-  const rivals = (a.claims ?? []).flatMap((claim) => [claim.product, claim.about].flatMap((name) => (name ? [{ domain: URL.canParse(claim.url) && name === claim.product ? new URL(claim.url).hostname.replace(/^www\./, "") : name.toLowerCase(), name }] : [])));
+  const rivals = (a.claims ?? []).flatMap((claim) => [claim.product, claim.about].flatMap((name) => (name ? [{ domain: URL.canParse(claim.url) && name === claim.product ? hostOf(claim.url) : name.toLowerCase(), name }] : [])));
   // After the concession the business may only be what the rival is compared with; any other claim is still checked.
   const conceded = (text: string, at = pack?.prefersRival.exec(text)?.index ?? 0): boolean =>
     rivalsNamedIn(text.slice(0, at), rivals).length > 0 && ![text.slice(0, at), text.slice(at).replace(/\b(?:than|over)\s+\S+/gi, "")].some((part) => namesBrand(part, tokens) || own?.test(part) === true);

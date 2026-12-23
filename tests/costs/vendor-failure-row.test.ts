@@ -273,6 +273,16 @@ describe('BUILD §6.4, "no negative cache" — a ledgered vendor failure is neve
     expect(hit).toBeNull();
   });
 
+  it("an empty own ranked read is bought once in a weekly pass, and again by the next pass", async () => {
+    const vendor = stubVendorFetch(() => envelope({ items: [] }));
+    db.answer = (q) => (q.table !== "fetches" || q.verb !== "select" ? null : fetchInserts().filter((row) => q.filters.every(([column, value]) => column === "created_at" || row[column] === value)));
+    const pass = (scanId: string) =>
+      withCostContext({ scanId, cap: "WEEK", policyVersion: 1, rollUp: "none" }, (c) => rankedKeywords(c, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 300, windowDays: 0 }));
+    expect([(await pass("week-1")).kind, (await pass("week-1")).kind, vendor.requests.length]).toEqual(["zero", "zero", 1]);
+    await pass("week-2");
+    expect(vendor.requests).toHaveLength(2);
+  });
+
   it("an answer bought before the failure is found past it", async () => {
     const answer = { rows: [{ keyword: "crm", position: 3, volume: 100, url: "https://example.com/" }], total: 1 };
     db.rows.set("fetches", [{ payload: failure }, { payload: answer }]);
