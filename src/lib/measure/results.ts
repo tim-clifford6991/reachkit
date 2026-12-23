@@ -129,7 +129,7 @@ const isLive = (page: TilePage, t: number): boolean =>
   page.liveUrl !== null && Date.parse(page.publishedAt) <= t && (page.unpublishedAt === null || Date.parse(page.unpublishedAt) > t);
 
 /** The pages live at `t`, one per address. */
-function liveAt(pages: readonly TilePage[], t: number): Map<string, TilePage> {
+export function liveAt(pages: readonly TilePage[], t: number): Map<string, TilePage> {
   const out = new Map<string, TilePage>();
   for (const page of pages) if (isLive(page, t)) out.set(addressOf(page.liveUrl!), page);
   return out;

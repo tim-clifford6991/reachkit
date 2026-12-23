@@ -4,17 +4,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { offline } from "../../../src/lib/egress/offline";
 import { KEPT_CONTENT_PAGES, KEPT_NO_OVERVIEW_TEXT, KEPT_TOWN_BOUGHT, rehomeSite } from "../../../src/lib/scan/rescore";
-import {
-  livePagesAt,
-  measuredOf,
-  rescoreRow,
-  rescoreStored,
-  type RescoreStore,
-  type StoredProfileName,
-  type StoredRead,
-  type StoredScanRow,
-  type StoredSiteRow,
-} from "../../../src/lib/scan/rescore-run";
+import { livePagesAt, measuredOf } from "../../../src/lib/scan/own-reads";
+import { rescoreRow } from "../../../src/lib/scan/rescore-row";
+import { rescoreStored } from "../../../src/lib/scan/rescore-run";
+import type { RescoreStore, StoredProfileName, StoredScanRow, StoredSiteRow } from "../../../src/lib/scan/rescore-port";
+import type { StoredRead } from "../../../src/lib/scan/home-reads";
 import type { RivalConclusion } from "../../../src/lib/market/infer/types";
 import { apply, dry, fixture, md5, ownOf, read, readOf, storeOf, type FixtureScan } from "./rescore-store";
 
