@@ -73,7 +73,7 @@ export async function transition<To extends State>(
   const guards = guardsOf(from, to, by);
   const gated: MachineDraft = {
     ...draft,
-    ...(to === "publishing" ? { claimRecheckOutstanding: await deps.claimRecheckOutstanding(draftId) } : {}),
+    ...(guards.includes("no_outstanding_claim_recheck") ? { claimRecheckOutstanding: await deps.claimRecheckOutstanding(draftId) } : {}),
     ...(guards.includes("page_not_customers") ? { hold: (await deps.customersHold?.(draftId)) ?? null } : {}),
   };
 

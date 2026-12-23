@@ -196,9 +196,9 @@ export function lastPublishDate(hour: Date, site: DailySite): string {
   return publishDateAtOrAfter(at, settingsOf(site));
 }
 
-/** The guard holding an approved page at publish, or `null`. An unreadable hold is none: the date's one mail is already claimed. */
+/** The guard holding a waiting page at publish, or `null`. An unreadable hold is none: the date's one mail is already claimed. */
 async function heldBy(page: DayPage & { readonly id: string }): Promise<string | null> {
-  if (page.state !== "approved") return null;
+  if (page.state !== "in_review" && page.state !== "approved") return null;
   const { latestOpsEventCode } = await import("@/lib/ops/events");
   const guard = await latestOpsEventCode("publish_held", page.id).catch(() => null);
   return guard === "released" ? null : guard;

@@ -159,7 +159,8 @@ function waitingPage(row: WaitingDraftRow): WaitingPage {
   return {
     draftId: row.id,
     title: pageTitle(row.title, row.sites?.language),
-    goesLiveAt: goesLiveAt !== null && Number.isNaN(goesLiveAt.getTime()) ? null : goesLiveAt,
+    // A page held past its time has none to state; an unreadable date fails the comparison too.
+    goesLiveAt: goesLiveAt !== null && goesLiveAt > clock() ? goesLiveAt : null,
   };
 }
 
