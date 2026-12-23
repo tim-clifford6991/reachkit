@@ -1,7 +1,7 @@
 # R12: Day-14 and day-30 check-ins and the referral ask
 
-**Audience:** a founder-place holder (one of the first 20 customers to start by 23:59 UTC on 15 Jan
-2027), 14 and 30 days after paying. The check-ins are a founder's extra ("Founder Check-ins",
+**Audience:** a founder-place holder (one of the first 20 customers to start by 23:59 UTC on 31 Dec
+2026), 14 and 30 days after paying. The check-ins are a founder's extra ("Founder Check-ins",
 `offer.extras.checkins.*`, `src/lib/presentation/copy/keys/offer.ts:140-142`; due dates from
 `founderDates`, `OFFER_CHECKIN_DAYS` = 14 and 30). **Message:** "Here's what went live
 on your site, and I'm here." **Call to action:** day 14, reply with one thing to change; day 30,
@@ -77,8 +77,8 @@ Stopping a page also keeps that topic away for four weeks (`TOPIC_REST_DAYS` = 2
 >
 > Thanks for being one of the first. A quick favour: who else do you know who owns a business
 > website and never has time for marketing? Could you send them this link, or introduce us:
-> https://reachkit.app/?ref=referral {Only until 23:59 UTC on 15 Jan 2027: "If they start by
-> 15 Jan, they get the launch price too."} {After that: "They can run the free scan on their own
+> https://reachkit.app/?ref=referral {Only until 23:59 UTC on 31 Dec 2026: "If they start by
+> 31 Dec, they get the launch price too."} {After that: "They can run the free scan on their own
 > site and see what you saw."}
 
 **If they say something good**, ask once:
@@ -113,7 +113,7 @@ Evidence: `landing.faq.stop.short` (`report.ts:678`); Terms §4 and §6 (`legal.
 `src/lib/account/billing/hosting-notices.ts`. Apart from the first payment's 30-Day Worth-It Guarantee,
 payments aren't refunded unless the law requires it (Terms §4). A launch customer who cancels and
 later restarts pays the price current then, so say it if they ask: "Cancel and come back after
-15 Jan, and it's €79." (Terms §4 *Launch price lock*).
+31 Dec, and it's €79." (Terms §4 *Launch price lock*).
 
 ## The referral itself
 
@@ -122,7 +122,7 @@ later restarts pays the price current then, so say it if they ask: "Cancel and c
 | They want to refer someone | Thank them. An introduction (a message to both of you) or the link `https://reachkit.app/?ref=referral` works best. If they give you a name instead, ask: "Can I say you sent me?" |
 | You write to the person | Warm opener (`scripts.md` §1), first line: "{customer} said you might like this." Link with `?ref=referral` |
 | The person runs a scan | Same path as everyone: walkthrough, offer, call |
-| They pay | Tell the customer who referred them: "{name} joined, thank you." No reward exists: one plan, no credits or add-ons (SPEC §1 *One plan*; D6 defers any partner or affiliate scheme). Until 23:59 UTC on 15 Jan 2027 they lock in €49 a month like everyone else, and get a founder place if one is left |
+| They pay | Tell the customer who referred them: "{name} joined, thank you." No reward exists: one plan, no credits or add-ons (SPEC §1 *One plan*; D6 defers any partner or affiliate scheme). Until 23:59 UTC on 31 Dec 2026 they lock in €49 a month like everyone else, and get a founder place if one is left |
 
 ## What to measure
 

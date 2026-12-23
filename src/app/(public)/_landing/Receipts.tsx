@@ -59,7 +59,7 @@ function Receipt(p: { name: CopyKey; items: readonly Item[]; total: React.ReactN
         <span className="min-w-0">{copy("landing.cost.total")}</span>
         <span className="text-end text-2xl">{p.total}</span>
       </p>
-      <p className="text-base-content/70 text-xs">{p.children}</p>
+      <p className="text-base-content/70 text-xs empty:hidden">{p.children}</p>
       {p.ours ? (
         <p className="badge badge-outline badge-success badge-lg bg-base-100 absolute -top-4 -right-3 h-auto rotate-6 rounded-md border-4 px-3 py-1 font-mono text-sm font-bold tracking-widest uppercase">
           {copy("landing.cost.ours.refund", offerSlots(now()))}
@@ -101,7 +101,7 @@ export function Receipts(): React.JSX.Element {
           );
         })}
       >
-        {phased((arm) => (arm.ends === null ? copy("offer.locked") : copy("landing.cost.ours.line", slotsOf(arm))))}
+        {phased((arm) => (arm.ends === null ? null : copy("landing.cost.ours.line", slotsOf(arm))))}
       </Receipt>
     </ul>
   );
