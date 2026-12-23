@@ -1,16 +1,18 @@
 // What `/app/review` reads: each site with active access, its stored week, its live pages and how they link, the facts
-// the week's figures are counted from, and the marks. Reads only; `reviewModel` counts.
+// the week's figures are counted from. Reads only; `reviewModel` counts.
 import { hasActiveAccess } from "@/lib/account/billing";
 import { siteLinkMap } from "@/lib/known-content/link-map";
 import { readingOf } from "@/lib/measure/page-reading";
 import { pageLabel, reviewWeek, storedChoice } from "@/lib/opportunities/review/week";
-import { COLUMNS, opportunityStore, readOpportunity, untyped, type OpportunityRow } from "@/lib/opportunities/store";
+import { DAY_MS } from "@/lib/scan/weekly/week";
+import { untyped } from "@/lib/opportunities/client";
+import { COLUMNS, readOpportunity, type OpportunityRow } from "@/lib/opportunities/row";
+import { opportunityStore } from "@/lib/opportunities/store";
+import { isWritingStop } from "@/lib/publish/record/needs-you";
 import { weekStartFor } from "@/lib/scan/weekly/week";
 import type { TargetFacts } from "@/lib/opportunities/types";
-import { readMarks, reviewWeekOf } from "./marks";
 import { reviewModel, type Review, type SiteRead } from "./model";
 
-const DAY_MS = 86_400_000;
 // A page's verdict before this week may be a few weeks old; a draft stopped this week may have been started last week.
 const LOOK_BACK_DAYS = 28;
 
@@ -27,7 +29,7 @@ function difficultyOf(row: OpportunityRow): number | null {
 /** When each move the hard rules made while the draft was written happened. */
 function rulesStops(transitions: unknown): string[] {
   const moves = Array.isArray(transitions) ? (transitions as { from?: string; to?: string; reason?: string; at?: string }[]) : [];
-  return moves.flatMap((m) => (m?.from === "generating" && m.to === "needs_attention" && (m.reason ?? "").startsWith("rules:") && typeof m.at === "string" ? [m.at] : []));
+  return moves.flatMap((m) => (isWritingStop(m) && (m.reason ?? "").startsWith("rules:") && typeof m.at === "string" ? [m.at] : []));
 }
 
 type Site = { id: string; domain: string; timezone: string | null };
@@ -84,7 +86,7 @@ export async function readReview(now: Date): Promise<Review> {
   const paying = (await Promise.all(sites.map(async (site) => ((await hasActiveAccess(site.id)) ? site : null)))).filter(
     (site): site is Site => site !== null
   );
-  const week = reviewWeekOf(now);
-  const [read, marks] = await Promise.all([Promise.all(paying.map((site) => readSite(site, now, week))), readMarks(paying.map((site) => site.id), week)]);
-  return reviewModel(week, read, marks);
+  // One UTC week for every site, whatever its zone: the owner reviews them all at once.
+  const week = weekStartFor({ at: now, zone: "UTC" });
+  return reviewModel(week, await Promise.all(paying.map((site) => readSite(site, now, week))));
 }

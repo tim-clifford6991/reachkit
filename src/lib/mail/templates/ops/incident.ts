@@ -1,6 +1,6 @@
 // The owner's incident alert and daily digest. An alert told at once has one shape: the occasion picks the line, and fact rows carry
 // closed names only (a registry job id, an attempt, an error class, a boot check, a site), and a day's stopped pages with their
-// rule's sentence, for the owner alone. No payload, error message or subject id reaches it. Every other occasion is one digest line: its name, its count and its short codes.
+// rule's sentence, for the owner alone. No payload, error message or subject id reaches it, save the checkout id the owner looks a payment up by. Every other occasion is one digest line: its name, its count and its short codes.
 import { CAPS, SEARCH_READING_WINDOW_D, WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { FactRow, ListRow, MailBlock } from "../../blocks/types";
@@ -15,6 +15,8 @@ export type OpsIncident =
   | { occasion: "boot-refused"; check: string; errorName: string }
   // A sign-in link was not issued or not accepted by the mail vendor, so a customer cannot get in.
   | { occasion: "sign-in-unsent"; cause: "no_link" | "mail" }
+  // A completed payment had no account until the backstop ran. `cause` is `webhook` where only the webhook failed; `open`, whether it has one now, finished or not.
+  | { occasion: "payment-unprovisioned"; checkoutId: string; cause: string; open: boolean }
   // No error: the market was read and was too small. The scan's id and tier, never the domain.
   | { occasion: "market-too-small"; scanId: string; tier: string }
   // No error: a scheduled job has not run for twice its interval. Job id, last run and interval in minutes.
@@ -24,14 +26,6 @@ export type OpsIncident =
   | { occasion: "no-draft-at-publish"; domain: string; date: string; reason: string; attempts?: readonly DayAttempt[]; stalled?: { lastDelivered: string; days: number } }
   // No error: an autopilot site has gone twice its cadence with no page. Owner-only, so the site is named.
   | { occasion: "autopilot-stalled"; domain: string; lastDelivered: string; days: number }
-  // No error: the writing rules stopped one draft twice. Each rule of the last attempt, with its breaking sentences where it points at them.
-  | {
-      occasion: "draft-stopped-twice";
-      domain: string;
-      draftId: string;
-      attempts: number;
-      failed: readonly { rule: string; sentences: readonly string[] }[];
-    }
   // No error: a planner deploy re-committed each site's week. Owner-only, so each site is named with its old and new week.
   | {
       occasion: "replan-committed";
@@ -44,15 +38,17 @@ export type OpsIncident =
   | { occasion: "vendor-low"; balanceCents: number; daysLeft: number | null; dashboard: string }
   // No error: a paying account's address bounced or complained, and its follow-up mail stopped, or it asked to sign in while stopped. Owner-only, so each paying site is named.
   | { occasion: "mail-stopped"; domains: readonly string[]; cause: "bounced" | "complained" | "sign-in-blocked" }
+  // No error: a page's window closed and its page-ready mail never left, and why.
+  | { occasion: "mail-unsent"; draftId: string; reason: string }
   // No error: a weekly step ran again after its attempt died, and what that attempt spent.
   | { occasion: "step-retried"; step: string; attempt: number; cents: number }
-  // No error: a weekly pass ended without a week, so it was released; its week, why, and what retakes it.
-  | { occasion: "weekly-failed"; weekStart: string; reason: "supply_failed" | "failed" | "market_unanswered"; retake: "next pass" | "re-run" }
+  // No error: a weekly pass ended without a week, so it was released and the next pass retakes it; its week and why.
+  | { occasion: "weekly-failed"; weekStart: string; reason: "failed" | "market_unanswered" }
   // No error: a pass's hot step, the stories its news read held (`null`: none read), the events judged, the titles offered, or why none was.
   | { occasion: "hot"; stories: number | null; events: number; offered: readonly string[]; because: string | null };
 
 /** The occasions told at once: a page failed to publish, a payment or sign-in path is down. */
-export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "no-draft-at-publish" | "autopilot-stalled" | "job-stale" }>;
+export type AtOnce = Extract<OpsIncident, { occasion: "job-failed" | "dead-lettered" | "boot-refused" | "sign-in-unsent" | "payment-unprovisioned" | "no-draft-at-publish" | "autopilot-stalled" | "job-stale" }>;
 
 /** One weekly read of the market, the promise, visits, changes and cost, a section of the first digest after the week has ended.
  *  Each paying site's daily promise: last week's days kept, missed with their reason, the standard met, and the coming week's
@@ -74,6 +70,8 @@ export interface MarketWeek {
       low: boolean;
     }[];
   };
+  // The week's measured sites whose Monday mail did not go out, each with its stored reason.
+  unmailed?: readonly { domain: string; reason: string }[];
   // Each paying hosted site's visits by source over the week (`null`: not measured) and its live pages' Search Console clicks.
   visits?: { weekStart: string; sites: readonly { domain: string; visits: readonly { source: string; visits: number }[] | null; clicks: number | null }[] };
   // Each site's market changes its week's pass recorded, and how many of them that week's drafts use.
@@ -119,6 +117,7 @@ const HEALTH_WEEK = "mail.ops.incident.health-week" satisfies CopyKey;
 const UNTOLD_WEEK = "mail.ops.incident.untold-days-week" satisfies CopyKey;
 const DRIFT_WEEK = "ops.cost-drift.week" satisfies CopyKey;
 const UNCRAWLED_WEEK = "ops.uncrawled.week" satisfies CopyKey;
+const UNMAILED_WEEK = "ops.unmailed.week" satisfies CopyKey;
 const VISITS_WEEK = "ops.visits.week" satisfies CopyKey;
 const VISITS_SOURCE = "ops.visits.source" satisfies CopyKey;
 const CHANGES_WEEK = "ops.changes.week" satisfies CopyKey;
@@ -128,7 +127,7 @@ const DIGEST_HEADING = "ops.digest.heading" satisfies CopyKey;
 const DIGEST_LEAD = "ops.digest.lead" satisfies CopyKey;
 const DIGEST_LINE = "ops.digest.line" satisfies CopyKey;
 
-const BODY: Readonly<Record<AtOnce["occasion"], CopyKey>> = Object.freeze({
+const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned">, CopyKey>> = Object.freeze({
   "job-failed": "mail.ops.incident.job-failed",
   "dead-lettered": "mail.ops.incident.dead-lettered",
   "boot-refused": "mail.ops.incident.boot-refused",
@@ -197,6 +196,11 @@ function factsOf(incident: AtOnce): FactRow[] {
       ];
     case "sign-in-unsent":
       return [{ label: "mail.ops.incident.fact.cause", value: closedName(incident.cause) }];
+    case "payment-unprovisioned":
+      return [
+        { label: "mail.ops.incident.fact.checkout", value: /^cs_\w{1,250}$/.test(incident.checkoutId) ? incident.checkoutId : "unknown" },
+        { label: "mail.ops.incident.fact.cause", value: closedName(incident.cause) },
+      ];
     case "job-failed":
       return [
         { label: "mail.ops.incident.fact.job", value: closedName(incident.jobId) },
@@ -331,6 +335,10 @@ function weekBlocks(incident: MarketWeek): MailBlock[] {
       if (group.length > 0) blocks.push({ block: "list", label, items: measured(group.map(promiseRow), new Date(`${closedDate(weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
     }
   }
+  if (incident.unmailed !== undefined) {
+    const rows = incident.unmailed.map((site): ListRow => ({ label: "ops.unmailed.line", vars: { domain: closedDomain(site.domain), reason: closedReason(site.reason) } }));
+    blocks.push({ block: "paragraph", text: UNMAILED_WEEK, vars: { week: closedDate(incident.weekStart) } }, { block: "list", items: measured(rows, new Date(`${closedDate(incident.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
+  }
   if (incident.visits !== undefined) {
     blocks.push({ block: "paragraph", text: VISITS_WEEK, vars: { week: closedDate(incident.visits.weekStart) } }, { block: "list", items: measured(incident.visits.sites.map(visitsRow), new Date(`${closedDate(incident.visits.weekStart)}T00:00:00Z`)), emptyLine: "ops.promise.not-measured" });
   }
@@ -390,12 +398,23 @@ function weekBlocks(incident: MarketWeek): MailBlock[] {
   return blocks;
 }
 
+function bodyOf(incident: AtOnce): CopyKey {
+  if (incident.occasion !== "payment-unprovisioned") return BODY[incident.occasion];
+  if (!incident.open) return "mail.ops.incident.payment-unprovisioned.closed";
+  return incident.cause === "unfinished" ? "mail.ops.incident.payment-unprovisioned.unfinished" : "mail.ops.incident.payment-unprovisioned.opened";
+}
+
+function subjectOf(incident: AtOnce): CopyKey {
+  if (incident.occasion === "payment-unprovisioned") return "mail.ops.incident.subject.payment";
+  return "down" in incident && incident.down ? "mail.ops.incident.subject.down" : SUBJECT;
+}
+
 export function buildIncidentAlert(incident: AtOnce): { subject: CopyKey; blocks: readonly MailBlock[] } {
   return {
-    subject: "down" in incident && incident.down ? ("mail.ops.incident.subject.down" satisfies CopyKey) : SUBJECT,
+    subject: subjectOf(incident),
     blocks: [
       { block: "heading", text: HEADING },
-      { block: "paragraph", text: BODY[incident.occasion] },
+      { block: "paragraph", text: bodyOf(incident) },
       { block: "facts", items: factsOf(incident) },
     ],
   };

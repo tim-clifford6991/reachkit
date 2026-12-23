@@ -99,18 +99,9 @@ async function openPortal(): Promise<ActionOutcome> {
   }
 }
 
-/** §4.7's invoices link, and Update card with it — REQ-097 c1's "no separate
- *  control per item", so both are the one destination. */
+/** §4.7's invoices link, Update card and Cancel plan — REQ-097 c1's "no
+ *  separate control per item", so all are the one destination. */
 export async function openBillingSurface(): Promise<ActionOutcome> {
-  return openPortal();
-}
-
-/** §4.7's Cancel plan. Cancelling is done on Stripe's surface with
- *  `subscription_cancel` in `at_period_end` mode (`PORTAL_FEATURES`), which
- *  is REQ-076 criterion 3's "everything running until that date" — so this
- *  screen shows no cancellation control and no confirmation step of its
- *  own, only the way to the one that exists. */
-export async function cancelPlan(): Promise<ActionOutcome> {
   return openPortal();
 }
 

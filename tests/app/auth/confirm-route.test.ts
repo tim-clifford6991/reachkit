@@ -2,13 +2,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { NextRequest, type NextResponse } from "next/server";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setIdentityStore } from "../../stores";
 
 applyEnvFixture();
 
 const { GET, HEAD } = await import("../../../src/app/(public)/auth/confirm/route");
-const { setIdentityStore } = await import("../../../src/lib/account/identity/store");
 const { setIdentityAuth } = await import("../../../src/lib/account/identity/auth");
-const { __setVendorTransportForTesting } = await import("../../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../../mail/resend-stub");
 const { PENDING_COOKIE, pendingCookieFor } = await import("../../../src/lib/account/signin-pending");
 const { addAccount, memoryIdentityStore, newMemoryIdentity } = await import("../../account/identity/memory-store");
 const { FAKE_AUTH_COOKIE, addAuthUser, fakeIdentityAuth, newFakeAuth } = await import("../../account/identity/fake-auth");

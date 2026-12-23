@@ -10,12 +10,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
-const { PORTAL_FEATURES, portalLink, resetPortalConfiguration, setBillingStore } = await import(
-  "@/lib/account/billing"
-);
+const { PORTAL_FEATURES, portalLink } = await import("@/lib/account/billing");
 const { setStripe } = await import("@/lib/account/stripe/client");
 const { env } = await import("@/lib/config/env");
 const { memoryBillingStore, newMemoryBilling, account, storedUser } = await import("./memory-store");
@@ -50,30 +49,24 @@ beforeEach(() => {
   vendor = newStripeDouble();
   setBillingStore(memoryBillingStore(state));
   setStripe(stripeDouble(vendor));
-  resetPortalConfiguration();
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
 });
 
 afterEach(() => {
   setBillingStore(null);
   setStripe(null);
-  resetPortalConfiguration();
   vi.restoreAllMocks();
 });
 
-describe("REQ-076 c2 — all four customer-owned changes are enabled on the portal", () => {
+describe("REQ-076 c2 — the customer-owned changes are enabled on the portal", () => {
   it("payment_method_update is enabled — the card", () => {
     expect(PORTAL_FEATURES.payment_method_update).toEqual({ enabled: true });
   });
 
-  it("allowed_updates is exactly address, tax_id and email", () => {
+  it("allowed_updates is exactly address and tax_id: the email lives in the app", () => {
     // The billing address invoices go to (c2), and the VAT number (c9).
     expect(PORTAL_FEATURES.customer_update.enabled).toBe(true);
-    expect([...PORTAL_FEATURES.customer_update.allowed_updates]).toEqual([
-      "address",
-      "tax_id",
-      "email",
-    ]);
+    expect([...PORTAL_FEATURES.customer_update.allowed_updates]).toEqual(["address", "tax_id"]);
   });
 
   it("invoice_history is enabled — the invoices", () => {
@@ -104,12 +97,15 @@ describe("REQ-076 c2 — all four customer-owned changes are enabled on the port
     expect(features.subscription_cancel).toEqual({ enabled: true, mode: "at_period_end" });
   });
 
-  it("the configuration is made once, not once per press", async () => {
+  it("two cold starts share one configuration", async () => {
     state.users.push(account({ id: "u1" }));
     await portalLink("u1", RETURN_TO);
-    await portalLink("u1", RETURN_TO);
+    vi.resetModules();
+    const cold = await import("@/lib/account/billing");
+    (await import("@/lib/account/stripe/client")).setStripe(stripeDouble(vendor));
+    await cold.portalLink("u1", RETURN_TO);
     expect(vendor.portalConfigurations).toHaveLength(1);
-    expect(vendor.portalSessions).toHaveLength(2);
+    expect(vendor.portalSessions.map((s) => s.configuration)).toEqual(["bpc_1", "bpc_1"]);
   });
 });
 
@@ -173,9 +169,8 @@ describe("REQ-097 c6 — the surface cannot be produced", () => {
 
 describe("REQ-097 c1 — the portal is the only surface, and the product offers no field for any of the five", () => {
   it("no function under src/lib/account takes a card, billing address, VAT number or invoice parameter", () => {
-    // The half `PORTAL_FEATURES` cannot assert. Checkout *records* the VAT
-    // number the vendor's own form collected (REQ-022 c5/c6) and is named
-    // here as the one file that may; a second one is a failure.
+    // The half `PORTAL_FEATURES` cannot assert. Any file besides
+    // the portal's own configuration is a failure.
     const offenders: string[] = [];
     // A card, a billing address or an invoice, as an identifier a caller
     // could pass. Comments are stripped first: a file that *explains* the
@@ -198,19 +193,9 @@ describe("REQ-097 c1 — the portal is the only surface, and the product offers 
       if (VAT.test(source)) offenders.push(`${relative}: VAT`);
     }
 
-    // Four files name a VAT identifier, and not one of them is a field the
-    // product renders. `record.ts` reads back what Stripe's own checkout
-    // collected, `provision.ts` carries that value to the insert and
-    // `store.ts` writes the column (REQ-022 c5, c6) — a record of what the
-    // vendor's form captured, which is what §13's tax ruling requires exist.
-    // `portal.ts` names `tax_id` inside `PORTAL_FEATURES`, which is the
-    // capability being *delegated* to Stripe and the opposite of a field
-    // here. A fifth is a failure.
+    // `portal.ts` names `tax_id` in `PORTAL_FEATURES`: the capability delegated to Stripe, not a field here.
     expect(offenders.sort()).toEqual([
       "lib/account/billing/portal.ts: VAT",
-      "lib/account/checkout/record.ts: VAT",
-      "lib/account/provisioning/provision.ts: VAT",
-      "lib/account/store.ts: VAT",
     ]);
   });
 

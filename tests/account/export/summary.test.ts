@@ -7,10 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setExportStore } from "../../stores";
 
 applyEnvFixture();
 
-const { contentSummary, ContentSummaryUnreadable, setExportStore } = await import(
+const { contentSummary, ContentSummaryUnreadable } = await import(
   "@/lib/account/export"
 );
 const { memoryExportStore, newMemoryExport, page } = await import("./memory-store");

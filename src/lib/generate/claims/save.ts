@@ -109,9 +109,7 @@ export async function saveDoNotClaim(a: {
 
   const scanId = a.scanId;
   try {
-    const swept = await withDraftCost({ scanId }, (cost) =>
-      sweepOutstandingRechecks(cost, a.siteId)
-    );
+    const swept = await withDraftCost({ scanId }, () => sweepOutstandingRechecks(a.siteId));
     return { doNotClaim, swept };
   } catch {
     // The list is saved and every affected page is already held by the

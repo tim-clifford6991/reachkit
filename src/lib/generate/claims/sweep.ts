@@ -17,8 +17,9 @@
 // sweep's set at all: §8's gates reach every page short of delivery and no
 // further.
 import { CLAIM_RECHECK_SWEEP_MAX } from "@/lib/config/constants";
-import type { CostContext } from "@/lib/costs";
-import { generateStore } from "../store";
+import { readFaq } from "@/lib/publish/render/faq";
+import { pageText } from "../rules/text";
+import { generateStore, type DraftRow } from "../store";
 import { claimCheck } from "./check";
 import { listHash } from "./hash";
 import { readRecordedVerdict, recordedVerdictValue } from "../record";
@@ -43,10 +44,13 @@ function logSweep(siteId: string, hash: string, outcome: SweepOutcome): void {
   );
 }
 
-export async function sweepOutstandingRechecks(
-  c: CostContext,
-  siteId: string
-): Promise<SweepOutcome> {
+function storedText(draft: DraftRow): string {
+  const meta = (draft.meta ?? {}) as Record<string, unknown>;
+  const text = (value: unknown): string => (typeof value === "string" ? value : "");
+  return pageText({ title: text(draft.title), heading: text(meta.heading), description: text(meta.description), markdown: text(draft.body_md), faq: readFaq(meta) });
+}
+
+export async function sweepOutstandingRechecks(siteId: string): Promise<SweepOutcome> {
   const store = generateStore();
   const site = await store.siteFacts(siteId);
   if (site === null) return { checked: 0, failed: 0, deferred: 0 };
@@ -62,7 +66,7 @@ export async function sweepOutstandingRechecks(
     // Already current: re-running it would spend money to learn what the
     // hash already says.
     if (verdict !== null && verdict.state !== "unrun" && verdict.listHash === currentHash) continue;
-    const outcome = claimCheck({ text: `${draft.title ?? ""}\n${draft.body_md ?? ""}`, list: site.doNotClaim });
+    const outcome = claimCheck({ text: storedText(draft), list: site.doNotClaim });
     await store.patchDraft(draft.id, { claim_check: recordedVerdictValue(outcome) });
     // An unrun check is not a check: it leaves the draft outstanding, so
     // it is not counted as one this sweep completed.

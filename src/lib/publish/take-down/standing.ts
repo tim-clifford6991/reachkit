@@ -2,13 +2,12 @@
 // draft's transitions (§9's `published → unpublished` with the customer as actor and reason `take_down`). Derived here
 // alone, so the put-back window, the machine's one guard, readiness and the planners cannot disagree.
 import { TAKE_DOWN } from "@/lib/config/constants";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { State, TransitionRecord, UnpublishOutcome } from "../types";
 
 /** The reasons the customer's take-down and put-back are recorded under. */
 export const TAKE_DOWN_REASON = "take_down";
 export const PUT_BACK_REASON = "put_back";
-
-const DAY_MS = 86_400_000;
 
 function asRecords(transitions: unknown): readonly Partial<TransitionRecord>[] {
   return Array.isArray(transitions) ? (transitions as Partial<TransitionRecord>[]) : [];
@@ -49,21 +48,20 @@ export const holdsOf = async (siteId: string) => ((stopped: ReadonlySet<string>)
  *  was saved after it copied the live meta (edit mark included). Unreadable reads as held. */
 export async function holdFor(draftId: string): Promise<Hold | null> {
   try {
-    const [{ publishDb }, { storedAddressesNow }] = await Promise.all([import("../db"), import("../destinations/hosted/store")]);
+    const { publishDb } = await import("../db");
     const draft = (await publishDb().from<{ site_id: string; meta: { first_edited_at?: unknown; correction?: { at?: unknown; from?: unknown; link?: unknown; unlinked?: unknown } } | null; opportunities: { family: string | null; target_ref: string | null } | null }>("drafts").select("site_id, meta, opportunities(family, target_ref)").eq("id", draftId).single()).data;
     if (draft === null) return "edited";
-    const [now, stopped, live] = await Promise.all([
-      storedAddressesNow(draft.site_id),
+    const [stopped, live] = await Promise.all([
       stoppedRefreshes(draft.site_id),
       publishDb().from<{ draft_id: string; live_url: string; drafts: { meta: unknown; transitions: unknown } | null }>("publications").select("draft_id, live_url, drafts(meta, transitions)").eq("site_id", draft.site_id).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
     ]);
     if (live.error !== null) return "edited";
     const target = typeof draft.meta?.correction?.at === "string" ? draft.meta.correction.at : draft.opportunities?.family === "improve" ? draft.opportunities.target_ref : null;
-    const newest = target == null ? undefined : live.data?.filter((row) => addressKey(now(row.live_url)) === addressKey(now(target))).at(-1);
+    const newest = target == null ? undefined : live.data?.filter((row) => addressKey(row.live_url) === addressKey(target)).at(-1);
     if ((draft.meta?.correction?.link ?? draft.meta?.correction?.unlinked) !== undefined && newest?.draft_id !== draft.meta?.correction?.from) return "edited"; // Its words were since replaced.
     const saved = (meta: unknown) => (meta as { last_saved_at?: unknown } | null | undefined)?.last_saved_at;
     if (newest === undefined || (typeof draft.meta?.first_edited_at === "string" && saved(draft.meta) !== saved(newest.drafts?.meta))) return null;
-    return holdOf({ ...newest.drafts, url: now(newest.live_url) }, stopped);
+    return holdOf({ ...newest.drafts, url: newest.live_url }, stopped);
   } catch {
     return "edited";
   }
@@ -84,16 +82,12 @@ export function canPutBack(transitions: unknown, now: Date): boolean {
   return until !== null && now.getTime() < until.getTime();
 }
 
-/** The outcomes after which the page can stand at the same address again: hosted only, since re-publishing a WordPress
- *  post is a call ADR-084 decision 1 keeps out of that client. */
-export const RESTORABLE: readonly UnpublishOutcome[] = Object.freeze(["removed"] as const);
-
 /** What the page's own screen draws: a live page with *Stop this page*, or
- *  one its customer stopped, with *Put it back* while the window is open on
- *  a hosted page; `null` for any other page. */
+ *  one its customer stopped, with *Put it back* while the window is open;
+ *  `null` for any other page. */
 export type TakeDownStanding =
   | { kind: "live" }
-  | { kind: "stopped"; wordpress: boolean; putBackUntil: Date | null }
+  | { kind: "stopped"; putBackUntil: Date | null }
   | null;
 
 export function takeDownStanding(a: {
@@ -108,7 +102,7 @@ export function takeDownStanding(a: {
   const records = asRecords(a.transitions);
   if (a.state !== "unpublished" || !isTakeDown(records[records.length - 1])) return null;
   const until = putBackUntil(a.transitions);
-  const open = a.unpublishOutcome !== null && RESTORABLE.includes(a.unpublishOutcome) && until !== null && a.now.getTime() < until.getTime();
-  return { kind: "stopped", wordpress: a.unpublishOutcome === "returned_to_draft", putBackUntil: open ? until : null };
+  const open = a.unpublishOutcome === "removed" && until !== null && a.now.getTime() < until.getTime();
+  return { kind: "stopped", putBackUntil: open ? until : null };
 }
 

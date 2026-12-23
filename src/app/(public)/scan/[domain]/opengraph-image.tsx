@@ -83,12 +83,12 @@ async function verdictFor(rawSegment: string): Promise<Verdict | null> {
     // Imported at the call and not at module scope: both modules reach the
     // admin client, and a share image that is never requested should not
     // pull the store into this route's cold start.
-    const [{ isDomainRemoved }, { readShownReport }] = await Promise.all([
+    const [{ isDomainRemoved }, { readCurrentReport }] = await Promise.all([
       import("@/lib/scan/removal"),
-      import("@/lib/scan/shown-report"),
+      import("@/lib/scan/report"),
     ]);
     // Read together; a removed domain's report is never drawn.
-    const [removed, report] = await Promise.all([isDomainRemoved(domain), readShownReport(domain)]);
+    const [removed, report] = await Promise.all([isDomainRemoved(domain), readCurrentReport(domain)]);
     return removed ? null : shownVerdict(report);
   } catch {
     return null;

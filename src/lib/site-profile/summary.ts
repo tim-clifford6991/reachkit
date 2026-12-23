@@ -31,12 +31,12 @@
 // domain, no empty `VoiceSummary` substituted for one that was not read.
 import type { Locale } from "@/lib/locale/locales";
 import { z } from "zod";
-import { SITE_PROFILE } from "@/lib/config/constants";
+import { SITE_PROFILE, VOICE_LIST_MAX } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import type { Tier } from "@/lib/measure";
 import type { Measured } from "@/lib/measure/measured";
-import type { CrawledPage } from "./crawl";
+import type { CrawledPage } from "./crawl-page";
 import { isEmptyShell } from "./knowledge/rendered";
 
 /** The four members of a crawled page the voice is read from — no more. */
@@ -51,19 +51,6 @@ export interface SiteReading {
   claims: readonly string[];
   voice: VoiceSummary;
 }
-
-/** How many entries each list the model answers with may carry. The lists
- *  are bounded for the reason issue #462 bounded the profile's: an
- *  unbounded list is how one answer spends the whole of a call's output
- *  budget. The schema and the instruction below read the same numbers, so
- *  what the model is asked for and what is accepted cannot disagree. */
-export const VOICE_LIST_MAX = Object.freeze({
-  products: 8,
-  claims: 8,
-  vocabulary: 8,
-  claimsToKeep: 6,
-  claimsToAvoid: 6,
-} as const);
 
 // One word past a cap must not lose the reading; `preprocess` (not `transform`) keeps the cap in the tool's JSON Schema.
 function capped(max: number) {
@@ -199,7 +186,7 @@ export function deriveVoice(
     // else of theirs: no keyword, no market, no rival, no score.
     input: { task: SITE_READING_TASK, fields: SITE_READING_FIELDS, domain: a.domain, pages },
     schema: SITE_READING_SCHEMA,
-    tier: "nano",
+    tier: "haiku",
     ...(a.locale === undefined ? {} : { locale: a.locale }),
   }).then((result) => {
     logVoiceOutcome(result);

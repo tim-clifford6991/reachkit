@@ -103,7 +103,7 @@ export function LogoBand(p: { label: string; pause: string; play: string }): Rea
                         {/* A plain <img>: the logo route serves a small stored file; a full logo is its own width, at most 16rem. */}
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={slide.tone ? `${siteLogoSrc(slide.domain)}?full` : siteLogoSrc(slide.domain)}
+                          src={slide.tone ? `${siteLogoSrc(slide.domain)}/full` : siteLogoSrc(slide.domain)}
                           alt={NO_ALT}
                           className={slide.tone ? "h-10 w-auto max-w-64 object-contain" : "size-12 object-contain"}
                         />

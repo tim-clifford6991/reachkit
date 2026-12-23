@@ -70,21 +70,18 @@ export const MAIL_COPY = Object.freeze({
 
   // The message that closes the request when no page is coming (c7), one
   // line per cause.
-  "mail.firstPageUnavailable.subject": "About your free page",
+  "mail.firstPageUnavailable.subject": "No page for {domain} this time",
   "mail.firstPageUnavailable.preheader": "Your report is ready, and your pages start when you do.",
-  "mail.firstPageUnavailable.no-page-to-write": "This scan found no page worth writing for free. Once you start, we research your market in depth.",
+  "mail.firstPageUnavailable.no-page-to-write": "We had too little to write your free page from. Once you start, we research your market in depth.",
   "mail.firstPageUnavailable.writing-failed": "We couldn’t write your page this time. Once you start, we plan your first week from a deeper look.",
   "mail.firstPageUnavailable.writing-refused": "Your page failed our own checks, so we didn’t send it. No page goes live without passing them.",
   "mail.firstPageUnavailable.delivery-failed": "We couldn’t get your page to you in time. Your free report stays online.",
 
-  // The three touches (c9). One subject and one line each; the touch is
+  // The three touches (c9). One subject each; the touch is
   // carried by the key, never by a conditional inside a template.
   "mail.nurture.subject.1": "Your other missing pages",
   "mail.nurture.subject.2": "Who AI mentions instead of you",
   "mail.nurture.subject.3": "Last note: pages done for you",
-  "mail.nurture.body.1": "We write up to {weekPages} new pages a week for {domain} and put them live.",
-  "mail.nurture.body.2": "Each page we write for {domain} answers a search a competitor wins today.",
-  "mail.nurture.body.3": "Your report stays yours. We write the rest and put it live.",
 
   // BUILD §4.3's setup reminder (REQ-025 c6); the last three ask a stamped founder who is not live to connect (R15).
   "mail.setupReminder.subject": "Finish setup for your first page",
@@ -127,14 +124,10 @@ export const MAIL_COPY = Object.freeze({
   "mail.magicLink.paid.heading": "You’re In",
   "mail.magicLink.paid.line": "Two quick checks and one line to paste. Then we do the rest.",
 
-  // The 15-minute chase (REQ-024 c5): the payment succeeded, and either a
-  // working link or a written statement that the account is not open yet.
-  // Two bodies, not one with a conditional: "here is your way in" and "we
-  // are still opening it" are two different things to say.
+  // The 15-minute chase (REQ-024 c5): the payment succeeded, and here is a working link.
   "mail.account.chase.subject": "Payment received",
   "mail.account.chase.preheader": "Your payment went through.",
   "mail.account.chase.link_ready": "Your payment went through and your account is open. Sign in below.",
-  "mail.account.chase.not_open_yet": "Your payment went through, and we're opening your account now. A sign-in link follows soon, and nothing more is charged.",
 
   // The second-purchase mail (REQ-024 c3): what a founder whose second
   // purchase was charged is told.
@@ -175,18 +168,18 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.address_moved": "Your ReachKit account now signs in with a different email address. This address can't sign in, and our mail goes to the new one.",
 
   // The `weekly` mail (owner ruling 78, 2026-11-22): what we did, Overview's tiles in their own words, this week's pages.
-  // A page is named by its search, never by a model-written title (§8, REQ-093). The subject is the first that applies of
-  // blocked, a first-ever event, pages went live, else the week; each is at most six words.
-  "mail.weekly.blocked.subject": "Your pages are waiting on you",
-  "mail.weekly.pages.subject": "{n} new pages went live",
-  "mail.weekly.pages.one.subject": "Your new page went live",
-  "mail.weekly.first-page.subject": "Your page reached Google's first page",
-  "mail.weekly.first-page.preheader": "What we did, how your pages are doing, and this week's pages.",
-  "mail.weekly.first-visit.subject": "Your pages got their first visit",
+  // A page is named by its search, never by a model-written title (§8, REQ-093). The subject is the fixed phrase and the first of
+  // blocked, a first-ever event, pages went live, else the week; at most six words, so the event takes three.
+  "mail.weekly.blocked.subject": "Your Monday check: pages need you",
+  "mail.weekly.pages.subject": "Your Monday check: {n} pages published",
+  "mail.weekly.pages.one.subject": "Your Monday check: one page published",
+  "mail.weekly.first-page.subject": "Your Monday check: Google's first page",
+  "mail.weekly.first-page.preheader": "Your page reached Google's first page. Here is your week.",
+  "mail.weekly.first-visit.subject": "Your Monday check: your first visit",
   "mail.weekly.first-visit.preheader": "Your pages had their first visit. Here is your week.",
-  "mail.weekly.first-click.subject": "First click through to your business",
+  "mail.weekly.first-click.subject": "Your Monday check: first click through",
   "mail.weekly.first-click.preheader": "A visit went on to your business. Here is your week.",
-  "mail.weekly.week.subject": "Week {week} for {business}",
+  "mail.weekly.week.subject": "Your Monday check: week {week}, {business}",
   "mail.weekly.preheader": "What we did, how your pages are doing, and this week's pages.",
   "mail.weekly.preheader.blocked": "One thing needs you before your pages can go live.",
   "mail.weekly.needsYou": "One page needs you: {page}.",
@@ -203,7 +196,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.standing": "Your Overview shows where each page stands this week.",
   // The first row while the hosted address waits for its record, every Monday until it is connected. Drafted (#759).
   "mail.weekly.connect": "Your pages are written but can't go live at {host} yet. Add one line at the company you bought your address from.",
-  "mail.weekly.connect.wordpress": "Your pages are written but can't go live on {host} yet. Connect your WordPress in Settings › Pages.",
   "mail.weekly.connect.action": "Connect Your Website",
   "mail.weekly.next": "This Week’s Pages",
   // An empty week says the week's supply, as This week's supply line does.
@@ -270,10 +262,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.autopilotWindow": "It goes live {publishesAt}. Until then, you can edit or stop it.",
   "mail.draftReady.autopilotZero": "It goes live {publishesAt}. You set no time to stop it.",
 
-  // REQ-057 c9's destination clause for a page bound for the customer's own site. `{site}` is where the page goes live,
-  // never a credential. The two `goesLive` keys differ only in *when*: after the interval, or at once with none.
-  "mail.draftReady.dest.goesLiveThen": "It goes live on {site} for anyone to read.",
-  "mail.draftReady.dest.goesLiveAtOnce": "It goes live on {site} at once, for anyone to read.",
   // A hosted address still waiting for its record: no page goes live there
   // until it is connected, so this mail names no moment. Drafted (#759).
   "mail.draftReady.dest.addressNotConnected": "This page can't go live at {site} until your website is connected. Add the line below at the company you bought your address from.",
@@ -283,10 +271,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.record.value": "Value",
   "mail.draftReady.waiting.subject": "Your page waits for your website",
   "mail.draftReady.waiting.preheader": "Connect your website and it goes live.",
-  // A WordPress set up without its login is named by the site's domain, since no address is stored. Drafted (#759).
-  "mail.draftReady.dest.wordpressNotConnected": "This page can't go live on {site} until your WordPress is connected. Connect it in Settings › Pages.",
-  // The site cannot be published to as things stand: it says what to change, and c9 keeps the date, interval and stop.
-  "mail.draftReady.dest.cannotPublish": "We can't publish to {site} right now. See what to change in Settings › Pages.",
 
   // 2026-09-07, issue #174. The two the mail itself owed, beside the seven
   // the telling already had: §12's `draft-ready` had a decision and no
@@ -405,15 +389,7 @@ export const MAIL_COPY = Object.freeze({
   //
   // REQ-079 criterion 6. Deletion leaves the customer no ReachKit surface to
   // read, so the naming criterion 4 puts on such a surface is carried by
-  // this mail instead — sent to the address being deleted, and only where
-  // something of either kind is left behind. Same `account` kind.
-  //
-  // Criterion 6 gives each of §9's four WordPress outcomes "one sentence of its own, carrying that outcome's own count
-  // and, where there is anywhere to look, its own place — and no sentence carries two outcomes or one count for both".
-  // Three come in two forms, one naming the place and one saying ReachKit cannot point to them there, "and it still
-  // carries its count"; `already_gone` has one form only, "naming no place, because there is nothing there to find".
-  //
-  // Every one carries a `count` slot and none of them lists a post, "whatever the number".
+  // this mail instead, sent to the address being deleted. Same `account` kind.
   "mail.account.deleted.subject": "Goodbye from ReachKit",
   "mail.account.deleted.goodbye": "Your ReachKit account is closed, and your plan has ended with no more charges.",
   "mail.account.deleted.taken_down": "Every page we hosted for you is taken down.",
@@ -421,19 +397,6 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.deleted.kept_removed": "Your name and email are kept to invite you back. To have them removed, reply to this mail.",
   // Pages still live where ReachKit could not reach: the mail "names it and says what they must do about it".
   "mail.account.deleted.still_live": "Pages still live at a destination ReachKit could not reach: {count}. Taking them down there is now yours to do; ReachKit no longer can.",
-  // "The mail says of every post still in that site that it is theirs to
-  // keep or remove" — its own key, because a promise living inside another
-  // sentence is one edit away from being dropped without anything failing.
-  "mail.account.deleted.theirs_to_keep": "Every post still in your site is yours to keep or remove.",
-  "mail.account.deleted.wordpress.returned_to_draft": "Posts ReachKit made live in your WordPress and has now returned to draft: {count}. Nothing else about them changed. They come up together at {place}.",
-  "mail.account.deleted.wordpress.returned_to_draft.no_place": "Posts ReachKit made live in your WordPress and has now returned to draft: {count}. Nothing else about them changed. They are in your site; ReachKit cannot point to them there.",
-  "mail.account.deleted.wordpress.named_for_removal": "Posts ReachKit created in your WordPress and never made live: {count}. Nobody published them, they were never public, and nothing was written into them. They come up together at {place}.",
-  "mail.account.deleted.wordpress.named_for_removal.no_place": "Posts ReachKit created in your WordPress and never made live: {count}. Nobody published them, they were never public, and nothing was written into them. They are in your site; ReachKit cannot point to them there.",
-  // No place form: "this sentence naming no place, because there is nothing
-  // there to find."
-  "mail.account.deleted.wordpress.already_gone": "Posts no longer in your site when ReachKit went to return them: {count}. There was nothing there to change.",
-  "mail.account.deleted.wordpress.unreachable": "Posts in a site ReachKit could not reach: {count}. They may still be live there, and nothing was written into them. They come up together at {place}.",
-  "mail.account.deleted.wordpress.unreachable.no_place": "Posts in a site ReachKit could not reach: {count}. They may still be live there, and nothing was written into them. ReachKit cannot point to them in that site.",
 
   // One mail per breakage (BUILD §9, issue #48): a destination has needed
   // reconnecting for 24 hours and the customer has not signed in since it
@@ -471,7 +434,7 @@ export const MAIL_COPY = Object.freeze({
   // (REQ-002 c1), and a second copy here is exactly what that rule is for.
   "mail.reason.magicLink": "If you didn't ask for this, ignore it. Nothing changes.",
   "mail.reason.report": "Own this site and want the report taken down? Write to {address}.",
-  "mail.reason.firstPage": "Sent once, because you asked for it on the report. Follow-up mail has an opt-out link.",
+  "mail.reason.firstPage": "Sent once, because you asked for it.",
   "mail.reason.draftReady": "Sent for new pages in your first week. Turn it off in Settings › Pages.",
   "mail.reason.published": "Sent once, when your first page goes live. Turn it off in Settings › Pages.",
   "mail.reason.weekly": "You get this one mail each Monday.",
@@ -480,16 +443,21 @@ export const MAIL_COPY = Object.freeze({
   "mail.reason.setupReminder": "Up to 3 reminders, until your first page is live.",
   "mail.reason.nurture": "Opt out of all follow-up: one link, every domain, for good.",
 
-  // The `report` kind — registered in `MAIL_KINDS` since the seam was
-  // built and drawn for the first time by the approved set, so this is
-  // where its sentences arrive. The subject carries the score and its band
-  // word because the set puts them there: a reader decides whether to open
-  // it on the number, not on the domain alone (6a names the number).
-  "mail.report.subject": "{domain}: Visibility Score {score}, {band}",
+  // The reader has just seen the score on screen, so the subject names who buyers find instead (owner, 2026-12-22); `.led` where buyers find the reader too.
+  "mail.report.subject": "{domain}: buyers find {competitor}, not you",
+  "mail.report.subject.led": "AI links {competitor} more than you",
+  "mail.report.subject.scored": "{domain}: Visibility Score {score}, {band}",
   "mail.report.subject.unmeasured": "{domain}: your free report",
-  "mail.report.preheader": "Who gets your buyers, and the searches you’re missing.",
+  "mail.report.preheader": "You’re on Google’s first page for {top10} of {searches} searches.",
+  "mail.report.preheader.page": "You’re on Google’s first page for {top10} of {searches} searches. Your free page follows in minutes.",
+  "mail.report.google": "We checked {searches} searches your buyers make. You are on Google’s first page for {top10} of them.",
+  "mail.report.links": "Google’s AI answers link {competitor} {links} times, and you {ownLinks} times.",
+  "mail.report.links.once": "Google’s AI answers link {competitor} {links} times, and you once.",
+  "mail.report.missing": "No page of yours answers these:",
+  "mail.report.missing.one": "No page of yours answers this:",
+  "mail.report.missing.row": "{search} · {volume} searches a month",
+  "mail.report.page": "Your free page for “{search}” follows in a few minutes.",
   "mail.report.action": "Open My Report",
-  "mail.report.next": "Your free first page follows in its own email. We write the rest, every week.",
 
   // The headings S20 gives these kinds; a page's own title travels in its frame.
   "mail.magicLink.heading": "Sign In to ReachKit",
@@ -576,7 +544,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.ops.incident.job-stale": "A scheduled job has not run for more than twice its usual interval.",
   "mail.ops.incident.fact.last-run": "Last run",
   "mail.ops.incident.fact.interval": "Runs every (minutes)",
-  "mail.ops.incident.no-draft-at-publish": "A site's publish time passed with no page for the day. Edit the stopped page, or press Write It Again.",
+  "mail.ops.incident.no-draft-at-publish": "A site's publish time passed with no page for the day.",
   "mail.ops.incident.fact.date": "Date",
   // Issue 1536: a site on autopilot that has gone twice its cadence without a delivered page.
   "mail.ops.incident.autopilot-stalled": "A site on autopilot has had no page delivered for twice its publishing cadence. Its draft days in the database say why each day had none.",
@@ -586,11 +554,6 @@ export const MAIL_COPY = Object.freeze({
 
   // ── SPEC §8, Retention (issue 569). Slots are named for what the sequence
   // can supply.
-  "mail.paymentFailed.subject": "Your payment didn’t go through",
-  "mail.paymentFailed.heading": "Your Payment Didn’t Go Through",
-  "mail.paymentFailed.line": "Your latest {price} payment didn’t go through. Update your payment details to keep ReachKit running.",
-  "mail.paymentFailed.preheader": "Updating your payment details fixes it.",
-  "mail.paymentFailed.action": "Update Payment Details",
   /** `{accessEndsOn}` is the day access ends (`paid_through`), in the customer's zone — SPEC §8's "cancellation (end date)". */
   "mail.cancellation.subject": "Your subscription is cancelled",
   "mail.cancellation.heading": "Your Subscription Is Cancelled",

@@ -15,8 +15,7 @@
 //
 // **Issuing does not mail.** `../provisioning/sign-in-mail.ts` owns the
 // order "link first, then the mail that carries it, and never the mail
-// without the link" for a sign-in; this module hands it a URL through the
-// seam that file declared (`../provisioning/sign-in-link.ts`). Supabase's
+// without the link" for a sign-in; this module hands it a URL. Supabase's
 // own mailer sends nothing: `generateLink` is the admin call that mails
 // nobody.
 //
@@ -38,7 +37,7 @@
 import { EMAIL_CHANGE_TTL_H, SIGNIN_LINK_REUSE_MIN, SIGNIN_LINK_TTL_H } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { sealer } from "@/lib/crypto/seal";
-import { confirmLinkPath, type ConfirmType } from "./addresses";
+import { confirmLinkPath, landingOn, type ConfirmType } from "./addresses";
 import { identityAuth, type CookieIO, type GeneratedLink } from "./auth";
 import { completeEmailChange } from "./email-change-complete";
 import { deadLink, logLink, type IssuedLink, type RedeemedLink } from "./outcomes";
@@ -61,12 +60,12 @@ interface MintedLink {
 }
 
 /** The stored sign-in link while it is younger than the reuse window; anything unreadable is no link. */
-async function liveSignInLink(userId: string, now: Date): Promise<(MintedLink & { issuedAt: Date }) | null> {
+async function liveSignInLink(userId: string, now: Date, reuseMin: number = SIGNIN_LINK_REUSE_MIN): Promise<(MintedLink & { issuedAt: Date }) | null> {
   const read = await identityStore().signInLink(userId);
   if (!read.ok || read.link === null) return null;
   const issuedAt = new Date(read.link.issuedAt);
   const age = now.getTime() - issuedAt.getTime();
-  if (!(age >= 0 && age < SIGNIN_LINK_REUSE_MIN * 60 * 1000)) return null;
+  if (!(age >= 0 && age < reuseMin * 60 * 1000)) return null;
   try {
     return { ...(signInSeal.unseal(read.link.sealed) as MintedLink), issuedAt };
   } catch {
@@ -92,6 +91,7 @@ export async function issueLink(a: {
   userId: string;
   to: string;
   purpose: LinkPurpose;
+  reuseMin?: number;
   now?: Date;
 }): Promise<IssuedLink> {
   const now = a.now ?? new Date();
@@ -100,7 +100,7 @@ export async function issueLink(a: {
 
   let generated: GeneratedLink;
   if (a.purpose === "sign_in") {
-    const live = await liveSignInLink(a.userId, now);
+    const live = await liveSignInLink(a.userId, now, a.reuseMin);
     if (live !== null) {
       logLink({ event: "auth_link_issued", userId: a.userId, purpose: a.purpose, outcome: "reused" });
       return linkOn(live, a.purpose, live.issuedAt);
@@ -136,6 +136,12 @@ export async function issueLink(a: {
   }
   logLink({ event: "auth_link_issued", userId: a.userId, purpose: a.purpose, outcome: "issued" });
   return linkOn(minted, a.purpose, now);
+}
+
+/** A sign-in link that lands on `landsOn` where the redeem route allows it, or `null`, which is no send. */
+export async function signInLinkTo(a: { userId: string; to: string; landsOn: string; reuseMin?: number }): Promise<string | null> {
+  const link = await issueLink({ userId: a.userId, to: a.to, purpose: "sign_in", reuseMin: a.reuseMin });
+  return link.issued ? landingOn(link.url, a.landsOn) : null;
 }
 
 function purposeOf(type: ConfirmType): LinkPurpose {
@@ -192,9 +198,9 @@ export async function redeemLink(
   const stamp = await store.stampFirstSignedIn(verified.userId, now);
   // Spent, so never re-sent.
   await store.writeSignInLink(verified.userId, null);
-  // SPEC §8 (#569): a sign-in ends an idle spell. Best-effort — a failed
-  // stamp never stands between a customer and their account.
-  await store.stampSeen(verified.userId, now);
+  // Best-effort: a failed stamp never stands between a customer and their account.
+  const { retentionStore } = await import("@/lib/mail/retention/store");
+  await retentionStore().recordSeen(verified.userId, now).catch(() => undefined);
 
   logLink({ event: "auth_link_redeemed", userId: verified.userId, purpose, outcome: "signed_in" });
   return {

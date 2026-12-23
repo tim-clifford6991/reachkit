@@ -2,7 +2,7 @@
 // it after a commit: `choose`'s rows written to the plan columns, and every
 // row held back unready. Not a suite. 0¢.
 import { choose, type Choice } from "@/lib/opportunities/choose";
-import type { OpportunityRow } from "@/lib/opportunities/store";
+import type { OpportunityRow } from "@/lib/opportunities/row";
 import { AT, panelSite, type PanelSite } from "../../golden/plan/panel";
 
 export const FROM = AT.toISOString().slice(0, 10);

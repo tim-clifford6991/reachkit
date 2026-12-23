@@ -41,7 +41,7 @@ vi.mock("@/lib/db", () => ({
         limit: async () => ({ data: [scanRows.get(scanId) ?? { cost_cents: 0, site_id: null }], error: null }),
         update(values: Record<string, unknown>) {
           updates.push({ table, values });
-          return { eq: async () => ({ error: null }) };
+          return { eq: () => ({ eq: () => ({ select: async () => ({ data: [], error: null }) }) }) };
         },
       };
       return builder;
@@ -156,7 +156,7 @@ describe("one site's cap is one site's — the property the product-wide ceiling
         }
       )
     ).resolves.toBeUndefined();
-    expect(updates).toEqual([{ table: "scans", values: { cost_cents: 0, status: "degraded" } }]);
+    expect(updates).toEqual([]);
   });
 
   it("the log names which site, and says it was the site's cap and not the day's", async () => {

@@ -1,5 +1,5 @@
 // BUILD §4.6 — "stage-appropriate actions (review → *Read the full page* +
-// Move/Veto; live → *View live page*; needs-you → *Reconnect*; planned →
+// Move/Veto; live → *View live page*; needs-you → where to fix it; planned →
 // Move/Skip)".
 //
 // **Move is not among them any more** (SPEC §7, 2026-09-20, #908, issue
@@ -21,35 +21,18 @@
 // were not in the transcription, and reconciling them changes what the
 // panel offers (issue #130):
 //
-//  - `generating → skipped` was in the copy and is **not** in §9. The
-//    transcription reasoned from §4.6's "planned → Move/Skip" plus the fact
-//    that a generating page wears the *planned* chip (`stages.ts`), and
-//    invented an edge to match. §9's machine is declared "exact", so §9 is
-//    the side that is right and the edge goes: a page mid-generation no
-//    longer offers Skip. Nothing is stranded by that — generating leads to
-//    `in_review`, where the same `→ skipped` edge is open under the word
-//    Veto, and no page can reach a destination without passing through it.
-//  - `generating → needs_attention` (§8 rule 4: "failure = regenerate,
-//    twice = needs-attention") is in §9 and was not in the copy. It opens
-//    no control: the panel projects controls from the `→ skipped` edge, and
-//    this edge's target is not `skipped`.
+//  - `generating → skipped` is the system's: a page the writing cannot
+//    finish ends in one move. It opens no control, since a page being
+//    written has nothing on file for the customer to judge.
 //  - `needs_attention → skipped` is in §9 (its c3 promise that no page is
 //    left in a state it has no way out of) and was not in the copy. It is
 //    the one edge that **adds** a control: a page in `needs_attention` now
-//    offers Skip beside Reconnect.
-//
-// `needs_attention → generating` — the customer's own restart — is the
-// fourth edge the copy lacked, and it now opens a control (issue #143).
-// §9 opens that edge for the customer and for no one else, and no surface
-// offered it: a page in `needs_attention` could be reconnected or skipped,
-// and not written again, which is the one thing §9 gives the customer at
-// that state.
+//    offers Skip.
 import { isTransition } from "@/lib/publish/machine/table";
 import { waitsOnDestination } from "@/lib/publish/record/needs-you";
-import type { DestinationKind } from "@/lib/publish/types";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { DayCell } from "./month";
-import type { RestartCommand, StopCommand } from "./publishing";
+import type { StopCommand } from "./publishing";
 import type { State } from "./stages";
 
 /**
@@ -64,10 +47,8 @@ import type { State } from "./stages";
  * already calls Skip. Veto is reserved for its own promise, stopping a page
  * in review before its window closes.
  *
- * Total over the ten states so a new state cannot arrive without an answer,
- * and coupled to the table by test: an entry is non-null exactly where the
- * state has the `skipped` edge, which is what makes this a projection
- * rather than a second list.
+ * Total over the ten states so a new state cannot arrive without an answer:
+ * an entry is non-null exactly where the `skipped` edge is the customer's.
  */
 export const STOP_COMMAND: Readonly<Record<State, StopCommand | null>> = Object.freeze({
   planned: "skip",
@@ -82,45 +63,12 @@ export const STOP_COMMAND: Readonly<Record<State, StopCommand | null>> = Object.
   unpublished: null,
 });
 
-/**
- * The tails at which the `→ generating` edge is offered as a control.
- *
- * **Not every tail of that edge, and the difference is a guard.** §9 gives
- * `→ generating` two tails: `planned`, which is §8's own move on the
- * morning a page is due, and `needs_attention`, which is the customer's
- * restart. The edge's guards say which is which — `customer_initiated` is
- * on the second and not the first — so the panel offers a control only
- * where a customer is the one who may take it. A projection that read the
- * edge alone would put a "write it again" control on a page nobody has
- * written yet.
- *
- * Total over the ten states, so a new state cannot arrive without an
- * answer, and coupled to the table by test: an entry is non-null only
- * where the state has the `generating` edge.
- */
-export const RESTART_COMMAND: Readonly<Record<State, RestartCommand | null>> = Object.freeze({
-  planned: null,
-  generating: null,
-  in_review: null,
-  approved: null,
-  publishing: null,
-  published: null,
-  failed: null,
-  needs_attention: "regenerate",
-  skipped: null,
-  unpublished: null,
-});
-
 /** Every key an action can carry, so the screen's server parent reads exactly these. */
 export const ACTION_KEYS = [
-  "calendar.action.read-full-page", "calendar.action.read-page", "calendar.action.view-live-page", "overview.connect.wordpress.action",
-  "calendar.action.reconnect", "calendar.action.check-destination", "calendar.action.regenerate", "calendar.action.skip", "calendar.action.veto",
+  "calendar.action.read-full-page", "calendar.action.read-page", "calendar.action.view-live-page",
+  "calendar.action.check-destination", "calendar.action.skip", "calendar.action.veto",
 ] as const satisfies readonly CopyKey[];
 type ActionKey = (typeof ACTION_KEYS)[number];
-
-const RESTART_COPY_KEY: Record<RestartCommand, ActionKey> = {
-  regenerate: "calendar.action.regenerate",
-};
 
 const STOP_COPY_KEY: Record<StopCommand, ActionKey> = {
   skip: "calendar.action.skip",
@@ -142,48 +90,11 @@ const STOP_COPY_KEY: Record<StopCommand, ActionKey> = {
  *  §4.6 gives it to the draft view alone. Narrowed here rather than left
  *  wide, so a renderer's answer map is total over what can actually
  *  arrive. */
-export type DayCommand = StopCommand | RestartCommand;
+export type DayCommand = StopCommand;
 
 export type DayAction =
   | { key: ActionKey; kind: "link"; href: string }
   | { key: ActionKey; kind: "command"; command: DayCommand; draftId: string };
-
-/** What the site publishes to, as the controls need it (issue 880). */
-export interface DestinationStanding {
-  kind: DestinationKind;
-  healthy: boolean;
-  /** Set up without its login: the act is a first connect, not a reconnect. */
-  neverConnected?: boolean;
-}
-
-/**
- * Whether a **reconnect** is the act this page is waiting for (issue 880).
- *
- * Three conditions, and the fault this replaces failed all three: the
- * control was offered for every page whose stage was `needs_you`.
- *
- *  - the page is waiting on **delivery** — a page the §8 rules stopped was
- *    never sent anywhere, so nothing about the destination is true of it;
- *  - the destination **carries a credential** — a hosted host has none, so
- *    there is nothing to reconnect and the WordPress sentence is not the
- *    founder's situation;
- *  - the destination is **actually broken** — a working destination is not
- *    reconnected, whatever a page that failed once is waiting on.
- *
- * A destination that carries no credential is not left silent: its own
- * control points at where the founder fixes it (`CHECK_DESTINATION`).
- */
-const CREDENTIAL_KINDS: readonly DestinationKind[] = Object.freeze(["wordpress"] as const);
-
-export function offersReconnect(a: {
-  cause: Parameters<typeof waitsOnDestination>[0];
-  destination: DestinationStanding | null;
-}): boolean {
-  if (!waitsOnDestination(a.cause)) return false;
-  const destination = a.destination;
-  if (destination === null) return false;
-  return CREDENTIAL_KINDS.includes(destination.kind) && !destination.healthy;
-}
 
 /** Issue #17's draft view — ARCHITECTURE's `/app/draft/{id}`. */
 export function draftHref(draftId: string): string {
@@ -197,13 +108,7 @@ export function draftHref(draftId: string): string {
  * to read a state from, so there is no filter to forget (REQ-043 c11: an
  * empty day "offers no action that would publish or approve a page").
  */
-export function actionsFor(
-  cell: DayCell,
-  /** What the site publishes to (issue 880). Absent is a page whose
-   *  destination nobody read, which earns no destination control — never a
-   *  reconnect offered on a guess. */
-  destination: DestinationStanding | null = null
-): readonly DayAction[] {
+export function actionsFor(cell: DayCell): readonly DayAction[] {
   const page = cell.page;
   if (page === null) return [];
 
@@ -241,60 +146,11 @@ export function actionsFor(
     actions.push({ key: "calendar.action.view-live-page", kind: "link", href: page.liveUrl });
   }
 
-  // needs-you → the act that matches the cause (issue 880). §9's "expired
-  // credential is a **state** (reconnect prompt, queue holds)" is about a
-  // credential; it was read here as a property of the *stage*, so a page
-  // the §8 hard rules stopped, on a hosted host with nothing to reconnect,
-  // told the founder to reconnect WordPress.
-  //
-  // A page waiting on delivery points at the destination: reconnect where
-  // there is a credential to renew and it is broken, and otherwise the
-  // neutral control that opens where the destination is fixed. A page the
-  // rules or a step stopped points at neither — the restart below is its
-  // act, and the panel states the cause.
+  // needs-you → the act that matches the cause (issue 880). A page waiting on
+  // delivery points at where the destination is fixed. A page the rules or a
+  // step stopped does not: the panel states the cause.
   if (waitsOnDestination(page.needsYou)) {
-    const firstConnect = destination?.kind === "wordpress" && destination.neverConnected === true;
-    actions.push(
-      firstConnect
-        ? { key: "overview.connect.wordpress.action", kind: "link", href: "/app/settings/pages" }
-        : {
-            key: offersReconnect({ cause: page.needsYou, destination })
-              ? "calendar.action.reconnect"
-              : "calendar.action.check-destination",
-            kind: "link",
-            href: "/app/settings/pages#publishing",
-          }
-    );
-  }
-
-  // The customer's own restart — §9's `needs_attention → generating`
-  // (issue #143). Three conditions, and each is a different kind of fact:
-  //
-  //  - the **edge** exists from this state, read off the table;
-  //  - the state is one whose restart is the *customer's* to take
-  //    (`RESTART_COMMAND`, which is where the `customer_initiated` guard's
-  //    consequence lives);
-  //  - the guard `never_entered_review` would let this page through.
-  //
-  // The third is why this control cannot be projected from the state
-  // alone: two pages can both read `needs_attention` and only one of them
-  // may be written again. REQ-043 c9 — "no action is offered that would be
-  // refused" — makes that a condition on the *offer*, so a page that has
-  // been read offers three controls and not four, rather than a fourth
-  // that refuses when it is pressed.
-  const restart = RESTART_COMMAND[page.state];
-  if (
-    isTransition(page.state, "generating") &&
-    restart !== null &&
-    !page.enteredReview &&
-    page.draftId !== null
-  ) {
-    actions.push({
-      key: RESTART_COPY_KEY[restart],
-      kind: "command",
-      command: restart,
-      draftId: page.draftId,
-    });
+    actions.push({ key: "calendar.action.check-destination", kind: "link", href: "/app/settings/pages#publishing" });
   }
 
   // The one `→ skipped` edge, under its own word. Offered exactly where

@@ -20,17 +20,19 @@
 // product stopped matching it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubEnv } from "./env-fixture";
-import { blankLead, memoryStore, newMemoryState, type MemoryState } from "../mail/leads/memory-store";
+import { blankLead, memoryStore, notedState, type MemoryState } from "../mail/leads/memory-store";
 import { sendCalls, sendMock, sendOutcome } from "../mail/leads/send-mock";
+import { setAccountStore, setLeadStore, setOfferStore } from "../stores";
 
 stubEnv(false);
 
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { jobs } = await import("@/jobs");
+const { setStripe } = await import("@/lib/account/stripe/client");
 type JobDefinition = (typeof jobs)[number];
-const { setLeadStore } = await import("@/lib/mail/leads/store");
-const { NURTURE_H, NURTURE_MAX_TOUCHES } = await import("@/lib/config/constants");
+const { lastSellingAt } = await import("@/lib/mail/leads/deadline");
+const { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES } = await import("@/lib/config/constants");
 
 const MS_PER_HOUR = 3_600_000;
 const STARTED = new Date("2026-09-07T09:00:00.000Z");
@@ -81,7 +83,9 @@ function lead(): Record<string, unknown> {
 }
 
 beforeEach(() => {
-  state = newMemoryState();
+  // No checkout was opened: a Stripe this suite cannot reach would fail the run.
+  setStripe({ checkout: { sessions: { list: async () => ({ data: [], has_more: false }) } } } as never);
+  state = notedState();
   setLeadStore(memoryStore(state));
   sendCalls.length = 0;
   sendOutcome.next = { sent: true, id: "vendor-1" };
@@ -91,6 +95,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setLeadStore(null);
+  setStripe(null);
   vi.restoreAllMocks();
 });
 
@@ -169,6 +174,18 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     expect(lead().touch_count).toBe(NURTURE_MAX_TOUCHES);
   });
 
+  it("a note with no fact is skipped once, is no selling mail, and the next goes at its own time", async () => {
+    running();
+    state.reports.set("scan-1", { ...(state.reports.get("scan-1") as object), aiAnswers: null });
+    for (const [index, sent] of [1, 1, 2].entries()) {
+      await tick(at(NURTURE_H[index]!));
+      await tick(at(NURTURE_H[index]!));
+      expect(sendCalls).toHaveLength(sent);
+      expect(lastSellingAt(state.leads[0]!)).toBe(at(NURTURE_H[index === 1 ? 0 : index]!).getTime());
+    }
+    expect(lead().sequence_state).toBe("finished");
+  });
+
   it("a missed tick does not lose a touch — the next one still finds it due", async () => {
     // The reason the ruling took the clock over chained events: a declined
     // event is never re-delivered, and a touch lost that way is lost
@@ -186,10 +203,8 @@ describe("a re-run sends nothing — the property that made the clock the safer 
   });
 
   it("a deadline mail run twice in the same minute goes once, as one of the lead's three notes", async () => {
-    const [{ setAccountStore }, { memoryAccountStore, newMemoryAccounts }, { setOfferStore }, { LAST_HOURS_MS, SALES }] = await Promise.all([
-      import("@/lib/account/store"),
+    const [{ memoryAccountStore, newMemoryAccounts }, { SALES }] = await Promise.all([
       import("../account/memory-store"),
-      import("@/lib/account/offer/places"),
       import("@/lib/account/offer/launch"),
     ]);
     vi.stubEnv("VERCEL_ENV", "production");
@@ -209,6 +224,28 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     setAccountStore(null);
     setOfferStore(null);
     vi.unstubAllEnvs();
+  });
+
+  it("an unpaid checkout is answered once, on the first tick an hour after it, and the next note keeps its time", async () => {
+    const { memoryAccountStore, newMemoryAccounts } = await import("../account/memory-store");
+    setAccountStore(memoryAccountStore(newMemoryAccounts()));
+    const opened = { id: "cs-1", status: "open", created: at(22.5).getTime() / 1000, metadata: { scanId: "scan-1" } };
+    setStripe({ checkout: { sessions: { list: async () => ({ data: [opened], has_more: false }) } } } as never);
+    running();
+    const told: string[] = [];
+    for (let hour = 22; hour <= NURTURE_H[1]!; hour += 1) {
+      for (const run of [at(hour), at(hour)]) {
+        const before = sendCalls.length;
+        await tick(run);
+        told.push(...sendCalls.slice(before).map((call) => `${hour} ${call.subject}`));
+      }
+    }
+    expect(told).toEqual(["24 mail.nurture.subject.1", "24 mail.nurture.subject.checkout", "72 mail.nurture.subject.2"]);
+    expect(lead().touch_count).toBe(2);
+    // The checkout mail is not taken off the notes' count, so the second note still holds the day's place.
+    expect(lastSellingAt(state.leads[0]!)).toBe(at(NURTURE_H[1]!).getTime());
+    setAccountStore(null);
+    setStripe(null);
   });
 
   it("a send the seam refused leaves the touch owed, and the next tick tries it again", async () => {

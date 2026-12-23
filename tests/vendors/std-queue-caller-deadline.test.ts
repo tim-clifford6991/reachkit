@@ -181,4 +181,49 @@ describe("a queued ChatGPT ask read again keeps what the first call keeps", () =
     expect(collected.rows[0]?.fanOuts).toEqual(["onboarding software for startups"]);
     expect(collected.rows[0]?.retrievedUrls).toEqual(["https://retrieved-a.test/a"]);
   });
+
+  it("a retried ask reads the task still on the queue and posts nothing", async () => {
+    const stub = stubVendorFetch(() => envelope({ items: [{ markdown: "Try these.", sources: [{ url: "https://cited-one.test/" }] }] }));
+    const { ctx, ledgered } = fakeCostContext();
+    const keep = vi.fn(async () => {});
+    const queued = { held: async () => ({ id: "row-1", taskId: "queued-902", storedAt: new Date() }), keep };
+    vi.useFakeTimers();
+
+    const pending = ai.llmScraper({ ...ctx, queued }, { locale: { country: "US", language: "en" }, query: "best crm", mode: "std", scope: SCOPE, untilMs: Date.now() + ceilingMs() });
+    await vi.advanceTimersByTimeAsync(constants.VENDOR.stdQueuePollIntervalS * 1000 * 2);
+
+    expect((await pending).kind).toBe("measured");
+    expect(stub.requests.every((request) => request.method === "GET")).toBe(true);
+    expect(ledgered).toEqual([]);
+    expect(keep).toHaveBeenCalledOnce();
+  });
+});
+
+it("a page's question and a tracked question left in the queue are each collected, once and only while unanswered", async () => {
+  const { lateAsksOf } = await import("../../src/lib/scan/weekly/collect.ts");
+  const sources = ai.AI_ANSWER_SOURCES;
+  const unmeasured = { kind: "unmeasured", reason: "undeterminable", because: "deadline" };
+  const page = (text: string, chatgpt: object) => ({ question: { wording: { text } }, engines: [{ engine: "ai_mode", cell: { kind: "no_answer" } }, { engine: "chatgpt", cell: chatgpt }] });
+  const report = {
+    locale: { country: "US", language: "en", place: { name: "Austin" } },
+    prompts: { asked: [{ id: "p1", kind: "category", text: "emergency plumber", question: "Who fixes a burst pipe?" }], answers: [] },
+    pageQuestions: { rows: [page("What does a plumber cost?", unmeasured), page("Is a permit needed?", { kind: "no_answer" })] },
+  } as unknown as Parameters<typeof lateAsksOf>[0];
+  const row = (id: string, engine: "chatgpt" | "ai_mode", key: string) => ({ id, source: sources[engine], cache_key: key, payload: { taskId: `t-${id}` } });
+
+  const asks = lateAsksOf(
+    report,
+    [
+      row("page", "chatgpt", "What does a plumber cost in Austin?|United States|en|site:s"),
+      row("answered", "ai_mode", "What does a plumber cost in Austin?|United States|en|site:s"),
+      row("other", "chatgpt", "Is a permit needed in Austin?|United States|en|site:s"),
+      row("tracked", "chatgpt", "Who fixes a burst pipe?|United States|en|site:s|asof:2026-12-21"),
+    ],
+    sources
+  );
+
+  expect(asks).toEqual([
+    { rowId: "page", taskId: "t-page", engine: "chatgpt", question: "What does a plumber cost in Austin?" },
+    { rowId: "tracked", taskId: "t-tracked", engine: "chatgpt", promptId: "p1", run: 1 },
+  ]);
 });

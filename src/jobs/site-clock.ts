@@ -59,7 +59,7 @@ function windowEnd(instant: Date, site: DraftClock): Date {
 }
 
 function settingsOf(site: DraftClock) {
-  return { mode: "autopilot" as const, vetoHours: site.vetoHours, publishTime: site.publishTime, timezone: site.timeZone };
+  return { vetoHours: site.vetoHours, publishTime: site.publishTime, timezone: site.timeZone };
 }
 
 /** `draft/generate`'s gate: the one hour a day whose window ends at the

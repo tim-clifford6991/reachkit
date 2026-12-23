@@ -25,12 +25,11 @@
 // stored on the evidence, copied at creation like every other value there.
 //
 // Winnability is Write's own `assess` over the same top ten, so an Earn row carries the band a Write row would.
-import { EFFORT_BY_TYPE } from "@/lib/config/constants";
 import { isOwnDomain, isPlatformDomain, ownPlaceIn, registrableDomain, resolvedRows } from "@/lib/market/rivals/domains";
 import { measured } from "@/lib/measure/measured";
 import { measuredLocale } from "@/lib/locale/locales";
 import type { StoredReport } from "@/lib/scan/report";
-import { assess, bandOf } from "../winnability/band";
+import { rightSizedBand, smallestCount } from "../winnability/band";
 import { difficultyFootprint, proofOf } from "../winnability/bars";
 import { rankedCountsFor, type RankedCounts } from "../winnability/counts";
 import { FAMILY_OF, noRejections, type EarnAsset, type Evidence } from "../types";
@@ -104,12 +103,9 @@ export function earnCandidates(a: EarnInput): DerivationResult {
     if (found === null) return;
 
     result.assessed += 1;
-    const verdict = assess({
-      top10RankedCounts: rankedCountsFor(
-        organicHosts.map((host) => registrableDomain(host) ?? host),
-        a.rankedCounts,
-        at
-      ),
+    const topTen = smallestCount(rankedCountsFor(organicHosts.map((host) => registrableDomain(host) ?? host), a.rankedCounts, at), at);
+    const fitBand = rightSizedBand({
+      topTen,
       ownRanked: a.ownRanked,
       proven: proofOf(report),
       volume: question.search.volume,
@@ -131,7 +127,8 @@ export function earnCandidates(a: EarnInput): DerivationResult {
         footprint: difficultyFootprint(a.ownRanked, proofOf(report)),
         answerRow: answerRows[index],
         at,
-        unsized: !verdict.qualified && verdict.because === "unmeasured_top10",
+        topTen,
+        band: fitBand,
       }),
       ...trendRead(question.search.trend, at),
     };
@@ -147,8 +144,7 @@ export function earnCandidates(a: EarnInput): DerivationResult {
       evidence,
       acceptance:
         surface === "ai_answer" ? { form: "named_on", question: question.text } : { form: "top20", query },
-      fitBand: bandOf(verdict),
-      effort: EFFORT_BY_TYPE.listed_page,
+      fitBand,
     } satisfies Candidate);
   });
 

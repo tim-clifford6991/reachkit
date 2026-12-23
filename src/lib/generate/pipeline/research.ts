@@ -39,11 +39,9 @@
 // — a customer count, a statistic about another product or the market — is
 // not kept: it is no fact about the rival to set in a comparison.
 //
-// **Every read is ledgered and free**, like the crawl's: a page read through
-// `safeFetch` lands in `fetches` at zero cents, and is not read again inside
-// `RESEARCH.freshnessDays`. The network runs in parallel and the ledger is
-// written one row at a time, which is the cost seam's own contract
-// (`src/lib/site-profile/crawl.ts` states it). The claim calls and the one
+// **Every read is ledgered and free** (`./read-page.ts`): a page is served
+// from `fetches` where it was read inside `RESEARCH.freshnessDays`, else read
+// at zero cents, all in parallel. The claim calls and the one
 // search are paid, inside `CAPS.DRAFT_C`; a ceiling reached mid-step ends the
 // step with what it has. *Current insights* pays for one more small call, the
 // judgement of its news results.
@@ -63,35 +61,32 @@
 //
 // **Research never stops a page.** A site whose market yields no readable
 // page is written from its business facts alone, as before this step.
-import { parse } from "node-html-parser";
-import { z } from "zod";
-import { CACHE_WINDOWS_D, HEADING_GAPS, RESEARCH } from "@/lib/config/constants";
+import { CACHE_WINDOWS_D, RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
-import { safeFetch } from "@/lib/egress";
-import { llm } from "@/lib/llm";
+import { hostOf } from "@/lib/host";
 import { visibleText } from "@/lib/measure/parse";
 import type { StoredReport } from "@/lib/scan/report";
 import type { WritingMarket } from "../voice/market";
 import { pagePathAlternation, SHAPES } from "@/lib/locale/language";
-import { brandOf, GENERIC_TOKENS } from "@/lib/market/questions/select";
+import { GENERIC_TOKENS } from "@/lib/market/questions/select";
 import { topicWords } from "@/lib/opportunities/intent";
 import { queryKey } from "@/lib/opportunities/cluster";
 import { askedOfReport } from "@/lib/opportunities/derive/topics";
-import { googleWrapper, isPlatformDomain, nameLetters, registrableDomain } from "@/lib/market/rivals/domains";
+import { googleWrapper, isPlatformDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import type { Locale } from "@/lib/locale/locales";
 import type { NewsRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
-import { byTier, cappedSites, compares, hostOf, mixOf, namedIn, pressWire, rivalsInScope, sameSite, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
+import { byTier, cappedSites, compares, mixOf, namedIn, pressWire, rivalsInScope, sameSite, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
 import { readClaims, type SourceLabel } from "./claims-read";
 import { pickSources } from "./source-pick";
-import { sourcedBlocks, toOriginals, type SourcedBlock } from "./original";
-import { datedOf, datesOf, type ClaimDates, type PageDates } from "./dated";
+import { toOriginals } from "./original";
+import { anchorsOf, fetchBody, readPage, type ReadPage } from "./read-page";
+import type { ClaimDates } from "./dated";
 import { keywordOverview, serpOrganic } from "@/lib/vendors/dataforseo";
 import { cachedNews } from "@/lib/vendors/dataforseo/news";
+import { newsFit } from "./news-fit";
+import { addDays } from "@/lib/scan/weekly/week";
 import { DRAFT_POLICY_VERSION } from "../cost";
-
-/** The `fetches.source` of every public page this step reads. */
-export const RESEARCH_READ_SOURCE = "generate.research.read";
 
 export type MarketPageKind = "top_result" | "rival_pricing" | "rival_features" | "study" | "primary" | "recent";
 
@@ -179,94 +174,12 @@ export function storedAsk(report: Pick<StoredReport, "questions" | "serps">, sea
   return { ...NO_RESEARCH, asked: { peopleAlsoAsk: [...new Set(peopleAlsoAsk)], related: [] } };
 }
 
-export interface ReadPage extends PageDates {
-  url: string;
-  title: string;
-  text: string;
-  readAt: string;
-  /** Issue 1521: its H2 and H3 headings. Absent on a read stored before. */
-  headings?: string[];
-  /** Its passages that state a figure and link another site, from a live read only. */
-  sourced?: SourcedBlock[];
-}
-
 export interface Wanted {
   url: string;
   kind: MarketPageKind;
   product?: string;
   publishedAt?: string;
   source?: string;
-}
-
-function words(text: string, limit: number): string {
-  return text.split(/\s+/).filter(Boolean).slice(0, limit).join(" ");
-}
-
-/** What an address answered with, or `null` where it did not answer.
- *  Nothing is thrown: a page that cannot be read is not a fact. */
-export async function fetchBody(url: string): Promise<{ url: string; html: string; readAt: Date } | null> {
-  try {
-    const outcome = await safeFetch(url, { userAgent: "reachkit-measure", timeoutMs: RESEARCH.readTimeoutMs });
-    return outcome.ok ? { url: outcome.url, html: outcome.html, readAt: outcome.readAt } : null;
-  } catch {
-    return null;
-  }
-}
-
-const CHROME_RE = /<(nav|header|footer|aside)\b[^>]*>[\s\S]*?<\/\1>/gi;
-const HEADING_RE = /<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
-
-/**
- * The H2 and H3 headings of a page, in order, read off its markup (issue
- * 1521): inside its `<main>` or `<article>` where it has one, and never in
- * its navigation, header, footer or sidebar. Each once, as a reader sees it.
- * Code only: the page was already read.
- */
-export function headingsOf(html: string): string[] {
-  const scoped = /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(html)?.[1] ?? /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(html)?.[1] ?? html;
-  const body = scoped.replace(CHROME_RE, " ");
-  const seen = new Set<string>();
-  const headings: string[] = [];
-  for (const match of body.matchAll(HEADING_RE)) {
-    const text = visibleText(match[2] ?? "").replace(/\s+/g, " ").trim();
-    const key = text.toLowerCase();
-    if (text === "" || text.length > 120 || seen.has(key)) continue;
-    seen.add(key);
-    headings.push(text);
-    if (headings.length >= HEADING_GAPS.headingsPerPage) break;
-  }
-  return headings;
-}
-
-/** One page off the network, dated from its own markup else the SERP's `serp` day, or `null` where it did not answer with enough to read. */
-export async function fetchPage(url: string, serp?: string): Promise<{ page: ReadPage; html: string } | null> {
-  const body = await fetchBody(url);
-  if (body === null) return null;
-  const text = visibleText(body.html);
-  if (text.split(/\s+/).length < RESEARCH.minWords) return null;
-  const title = visibleText(parse(body.html).querySelector("title")?.innerHTML ?? "").trim();
-  return {
-    page: {
-      url: body.url,
-      title: title.length === 0 ? hostOf(body.url) : title,
-      text: words(text, RESEARCH.readWords),
-      readAt: body.readAt.toISOString(),
-      headings: headingsOf(body.html),
-      sourced: sourcedBlocks(body.html, body.url),
-      ...datedOf(body.html, { url: body.url, readAt: body.readAt, ...(serp === undefined ? {} : { serp }) }),
-    },
-    html: body.html,
-  };
-}
-
-/** A page read at 0¢ and ledgered under its address as research's reads are, with the day its markup says it was
- *  published; `null` where it does not read. */
-export async function readFresh(c: CostContext, url: string): Promise<ReadPage | null> {
-  const read = await fetchPage(url);
-  if (read === null) return null;
-  const { title, text, readAt, headings } = read.page;
-  const row = await c.recordFetch<ReadPage>({ source: RESEARCH_READ_SOURCE, cacheKey: url, freshnessDays: RESEARCH.freshnessDays, costCents: 0, run: async () => ({ url: read.page.url, title, text, readAt, ...(headings === undefined ? {} : { headings }), ...datesOf(read.page) }) });
-  return "skipped" in row ? null : { ...row.payload, sourced: read.page.sourced ?? [], ...datesOf(read.page) };
 }
 
 type RivalPageKind = "rival_pricing" | "rival_features";
@@ -282,11 +195,6 @@ const RIVAL_LABEL_RES = {
   rival_pricing: new RegExp(`^(?:pricing|plans|${pagePathAlternation("pricing")})$`, "i"),
   rival_features: new RegExp(`^(?:features|product|platform|${pagePathAlternation("features", "product")})$`, "i"),
 } as const;
-/** Every `<a href>` of a page and the words it carries; an empty or in-page `#…` address goes nowhere. */
-function anchorsOf(html: string): { href: string; label: string }[] {
-  const anchors = parse(html).querySelectorAll("a[href]").map((a) => ({ href: a.getAttribute("href")?.trim() ?? "", label: visibleText(a.innerHTML).trim() }));
-  return anchors.filter((anchor) => anchor.href !== "" && !anchor.href.startsWith("#"));
-}
 const LOC_RE = /<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)/gi;
 const FILE_RE = /\.(?!html?$)[a-z0-9]{2,5}$/i;
 
@@ -351,18 +259,6 @@ export interface NamedProduct {
   on: number;
 }
 
-/** The shortest run of a link's words that spells the product: its domain's
- *  own label ("Wix", "Visit Wix") or the whole domain ("Peec AI" for
- *  peec.ai). `null` where no run of it does. */
-function productName(label: string, domain: string): string | null {
-  const words = label.split(/\s+/).filter(Boolean), spelled = new Set([brandOf(domain), nameLetters(domain)]);
-  for (let from = 0; from < words.length; from++) {
-    const best = [4, 3, 2, 1].map((size) => words.slice(from, from + size).join(" ")).find((run) => spelled.has(nameLetters(run)));
-    if (best !== undefined) return best.replace(/[.,:;!?)]+$/, "");
-  }
-  return null;
-}
-
 /**
  * The products the top results name (issue 1508): a site at least `namedOn`
  * of the results link by words that spell its domain — a round-up's
@@ -370,22 +266,13 @@ function productName(label: string, domain: string): string | null {
  * listing site or platform are not products. Most-named first, then in the
  * order the results named them.
  */
-export function namedProducts(pages: readonly { url: string; html: string }[], own: string, namedOn: number = RESEARCH.namedOn): NamedProduct[] {
+export function namedProducts(pages: readonly Pick<ReadPage, "url" | "links">[], own: string, namedOn: number = RESEARCH.namedOn): NamedProduct[] {
   const found = new Map<string, { name: string; on: Set<string>; first: number }>();
   let seen = 0;
   for (const page of pages) {
     const site = registrableDomain(page.url) ?? hostOf(page.url);
-    for (const link of anchorsOf(page.html)) {
-      let url: URL;
-      try {
-        url = new URL(link.href, page.url);
-      } catch {
-        continue;
-      }
-      const domain = /^https?:$/.test(url.protocol) ? registrableDomain(url.hostname) : null;
-      if (domain === null || domain === site || sameSite(domain, own) || brandOf(domain).length < 3 || isPlatformDomain(domain)) continue;
-      const name = productName(link.label, domain);
-      if (name === null) continue;
+    for (const { domain, name } of page.links ?? []) {
+      if (sameSite(domain, own)) continue;
       const held = found.get(domain) ?? { name, on: new Set<string>(), first: seen++ };
       held.on.add(site);
       found.set(domain, held);
@@ -419,10 +306,6 @@ export function storedTopTen(report: StoredReport, searches: readonly string[]):
   return serp === undefined || serp.kind === "unmeasured" ? [] : serp.value.organic.map((row) => row.url).filter((url) => googleWrapper(url) === null);
 }
 
-const NEWS_FIT_SCHEMA = z.strictObject({
-  results: z.array(z.strictObject({ result: z.number().int(), about: z.boolean() })),
-});
-
 interface RecentRead extends ReadPage {
   kind: "recent";
   publishedAt: string;
@@ -434,8 +317,8 @@ interface RecentRead extends ReadPage {
  *  no term is the whole page, and read until `RESEARCH.recentJudged` are
  *  held. A page that states its own date is held to it.
  *
- *  The search matches words, so one small call then judges each read result
- *  against the market (issue 1262), and the first `RESEARCH.recentPages` it
+ *  The search matches words, so `newsFit` then judges each read result
+ *  against the market, and the first `RESEARCH.recentPages` it
  *  calls about the market are kept. A result it does not answer for is not
  *  kept, and where the call cannot be made or does not answer, none is. */
 async function recentPages(
@@ -444,8 +327,7 @@ async function recentPages(
   notOurs: (url: string) => boolean,
   taken: ReadonlySet<string>
 ): Promise<{ pages: RecentRead[]; news: JudgedResult[]; held: number }> {
-  const today = a.today.toISOString().slice(0, 10);
-  const since = new Date(a.today.getTime() - a.recent.days * 86_400_000).toISOString().slice(0, 10);
+  const today = a.today.toISOString().slice(0, 10), since = addDays(today, -a.recent.days);
   const inWindow = (day: string): boolean => day >= since && day <= today;
   // Only what the asking step bought: a resolved read can outlast the time the write step has left, and an unresolved one links no page.
   const results = (await Promise.all(newsReads(a).map((read) => cachedNews(read, DRAFT_POLICY_VERSION)))).flatMap((news) => (news === null ? [] : [news.filter((row) => inWindow(row.publishedAt) && notOurs(row.url) && !taken.has(row.url))]));
@@ -459,52 +341,23 @@ async function recentPages(
   const pages: RecentRead[] = [];
   for (let at = 0; at < dated.length && pages.length < RESEARCH.recentJudged; at += RESEARCH.recentRead) {
     const batch = dated.slice(at, at + RESEARCH.recentRead);
-    const reads = await Promise.all(batch.map((row) => fetchPage(row.url)));
+    const reads = await Promise.all(batch.map((row) => readPage(c, row.url)));
     reads.forEach((read, index) => {
       if (read === null) return;
       const row = batch[index]!;
-      const publishedAt = read.page.publishedAt ?? row.publishedAt;
-      if (inWindow(publishedAt)) pages.push({ ...read.page, kind: "recent", publishedAt, datedBy: read.page.publishedAt === undefined ? "serp" : read.page.datedBy!, source: row.source });
+      const publishedAt = read.publishedAt ?? row.publishedAt;
+      if (inWindow(publishedAt)) pages.push({ ...read, kind: "recent", publishedAt, datedBy: read.publishedAt === undefined ? "serp" : read.datedBy!, source: row.source });
     });
   }
   const read = pages.slice(0, RESEARCH.recentJudged);
   if (read.length === 0 || c.capHit()) return { pages: [], news: [], held: results.length };
 
-  const market = a.recent.market;
-  const job = market.market?.job ?? null;
-  const answer = await llm(c, {
-    site: "generate.news_fit",
-    tier: "haiku",
-    locale: a.locale,
-    schema: NEWS_FIT_SCHEMA, instructions: ["task", "locale"],
-    input: {
-      task:
-        "Each of `results` is a news story a search returned for `market.category`. Say for each whether it " +
-        "is about that market: the one named `market.category`, also called `market.synonyms`" +
-        (job === null ? "" : ", where a product is hired for `market.job`") +
-        ". A story is about the market when it reports something in it — a change, a product, a finding, a " +
-        "figure — that someone buying or selling in this market would read as news of their own market. A " +
-        "story that only shares words with the category, or is about one of `market.notOurMarket` or another " +
-        "neighbouring market, is not. Answer for every result by its number; where you cannot tell, answer false.",
-      market: {
-        category: market.category.trim() === "" ? (newsReads(a)[0]?.query ?? "") : market.category,
-        synonyms: market.synonyms,
-        ...(job === null ? {} : { job }),
-        notOurMarket: market.market?.notOurMarket ?? [],
-      },
-      results: read.map((page, index) => ({
-        result: index + 1,
-        title: page.title,
-        source: page.source,
-        text: words(page.text, RESEARCH.judgedWords),
-      })),
-    },
-  });
-  if (answer.kind === "unmeasured") return { pages: [], news: [], held: results.length };
-  const about = new Set(answer.value.results.filter((row) => row.about).map((row) => row.result));
+  const verdicts = await newsFit(c, { locale: a.locale, market: a.recent.market, fallback: newsReads(a)[0]?.query ?? "", results: read });
+  if (verdicts === null) return { pages: [], news: [], held: results.length };
+  const about = (index: number): boolean => { const verdict = verdicts.get(index); return verdict !== undefined && !("not" in verdict); };
   return {
-    pages: read.filter((_, index) => about.has(index + 1)).slice(0, RESEARCH.recentPages),
-    news: read.map((page, index) => ({ url: page.url, title: page.title, publishedAt: page.publishedAt, source: page.source, onMarket: about.has(index + 1) })),
+    pages: read.filter((_, index) => about(index)).slice(0, RESEARCH.recentPages),
+    news: read.map((page, index) => ({ url: page.url, title: page.title, publishedAt: page.publishedAt, source: page.source, onMarket: about(index) })),
     held: results.length,
   };
 }
@@ -578,20 +431,17 @@ export async function researchMarket(
 ): Promise<MarketResearch> {
   const target = a.searches[0];
   if (target === undefined || c.capHit()) return NO_RESEARCH;
-  const own = a.domain.replace(/^www\./, "").toLowerCase();
+  const own = hostOf(a.domain);
   const inForce = [...new Set(a.rivals.map((rival) => rival.trim().toLowerCase()).filter((rival) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(rival)))]
     .filter((rival) => !sameSite(rival, own));
-  const notOurs = (url: string): boolean => {
-    const host = hostOf(url);
-    return host.length > 0 && !sameSite(host, own);
-  };
+  const notOurs = (url: string): boolean => hostOf(url) !== "" && !sameSite(hostOf(url), own);
   const readRival = async (domain: string) => {
     // D56: the rival's own links and sitemap say where its pages are.
     const [home, sitemap] = await Promise.all([fetchBody(`https://${domain}/`), sitemapOf(domain)]);
     const named = RIVAL_PAGE_KINDS.map((kind) => ({ kind, url: rivalPage(kind, domain, home, sitemap) }));
     // One page that is both is read once.
     const wanted = named.filter((page, index) => page.url !== null && named.findIndex((other) => other.url === page.url) === index);
-    const rows = await Promise.all(wanted.map(async (page) => ({ domain, kind: page.kind, read: await fetchPage(page.url!) })));
+    const rows = await Promise.all(wanted.map(async (page) => ({ domain, kind: page.kind, read: await readPage(c, page.url!) })));
     return { domain, home: home === null ? "" : visibleText(home.html), rows };
   };
   const same = (left: string, right: string): boolean => sameSite(left, right) || sameSite(right, left);
@@ -612,10 +462,10 @@ export async function researchMarket(
   const first = [...new Set([...rivalsInScope(inForce, a), ...(compares({ target, options: a.options }) ? namedIn(target, sites.filter((domain) => !inForce.some((rival) => same(domain, rival))).map((domain) => ({ domain }))) : [])])].slice(0, bound);
   // The week's other pages, read at 0¢: a site cited on enough of them ranks last here (`a.page` ends in its date).
   const capped = a.page === undefined ? new Set<string>() : await cappedSites(a.siteId, own, /\d{4}-\d{2}-\d{2}$/.exec(a.page)?.[0] ?? a.today.toISOString().slice(0, 10));
-  const [topReads, firstReads] = await Promise.all([Promise.all(topTen.map((url) => fetchPage(url))), Promise.all(first.map(readRival))]);
+  const [topReads, firstReads] = await Promise.all([Promise.all(topTen.map((url) => readPage(c, url))), Promise.all(first.map(readRival))]);
   const readable = topReads.filter((read) => read !== null);
   // The products named on the top results already read, up to `namedFrom` of them; the claim calls still read `topResults`.
-  const named = a.options === true ? namedProducts(readable.slice(0, RESEARCH.namedFrom).map((read) => ({ url: read.page.url, html: read.html })), own) : [];
+  const named = a.options === true ? namedProducts(readable.slice(0, RESEARCH.namedFrom), own) : [];
   const names = new Map<string, string>(named.map((product) => [product.domain, product.name]));
   // The product an alternatives search is about: a rival in force, a product the results name, or a site of the top ten.
   const baseline =
@@ -641,7 +491,7 @@ export async function researchMarket(
   const fits = (domain: string): boolean => {
     const read = byDomain.get(domain);
     if (read === undefined) return false;
-    const text = [read.home, ...read.rows.map((row) => row.read?.page.text ?? "")].join(" ");
+    const text = [read.home, ...read.rows.map((row) => row.read?.text ?? "")].join(" ");
     const said = topicWords(text);
     const lower = text.toLowerCase();
     return (category.size === 0 || [...category].some((word) => said.has(word))) && (place.length === 0 || place.some((name) => lower.includes(name)));
@@ -664,36 +514,22 @@ export async function researchMarket(
   const results = (c.capHit() ? [] : await Promise.all(lookReads.map((read) => serpOrganic(c, read)))).flatMap((serp) => (serp.kind === "unmeasured" ? [] : serp.value.organic)).sort((x, y) => x.position - y.position);
   for (const site of results.map((row) => registrableDomain(row.url) ?? hostOf(row.url))) if (capped.has(site)) skipped.add(site);
   const picked = await pickSources(c, { locale: a.locale, search: target, results: [...new Map(results.filter(eligible).map((row) => [row.url, row])).values()] });
-  for (const read of await Promise.all(picked.map((row) => fetchPage(row.url, row.publishedAt)))) if (read !== null) found.push({ ...read.page, kind: "study" });
+  for (const read of await Promise.all(picked.map((row) => readPage(c, row.url, row.publishedAt)))) if (read !== null) found.push({ ...read, kind: "study" });
 
   // 2b. A Q&A's related searches measured before the claim calls, so a ceiling met there does not cost the page its
   //     questions. Only the page's own SERP is asked: another search's questions are another page's.
   const asked: BuyersAsk | null = a.questions !== true ? null : { peopleAlsoAsk: [...new Set(beside?.peopleAlsoAsk ?? [])], related: beside === null ? [] : await withVolume(c, a.locale, beside.searches) };
 
   // The recent pages lead on a *current insights* page: they are what it is written from, and the claim calls read the first pages only.
-  const prefetched: (ReadPage & Wanted)[] = [
+  const pages: (ReadPage & Wanted)[] = [
     ...(a.recent === undefined ? [] : found),
     // The page's own searches' results before the rivals' own pages.
-    ...topReads.filter((read) => read !== null).slice(0, RESEARCH.topResults).map((read) => ({ ...read.page, kind: "top_result" as const })),
+    ...readable.slice(0, RESEARCH.topResults).map((read) => ({ ...read, kind: "top_result" as const })),
     ...(a.recent === undefined ? found : []),
-    ...rivalReads.flatMap((row) => (row.read === null ? [] : [{ ...row.read.page, kind: row.kind, product: row.domain }])),
+    ...rivalReads.flatMap((row) => (row.read === null ? [] : [{ ...row.read, kind: row.kind, product: row.domain }])),
   ];
 
-  // 3. The ledger, one row at a time. A page already read inside the window is served as it was read then, with that read's date.
-  const pages: (ReadPage & Wanted)[] = [];
-  for (const page of prefetched) {
-    const row = await c.recordFetch<ReadPage>({
-      source: RESEARCH_READ_SOURCE,
-      cacheKey: page.url,
-      freshnessDays: RESEARCH.freshnessDays, costCents: 0,
-      // The headings are recorded with the read.
-      run: async () => ({ url: page.url, title: page.title, text: page.text, readAt: page.readAt, ...(page.headings === undefined ? {} : { headings: page.headings }), ...datesOf(page) }),
-    });
-    if ("skipped" in row) break;
-    pages.push({ ...page, ...row.payload });
-  }
-
-  // 4. The claims, a few pages a call, each kept only where its page says it. The products the search names lead, each one's own
+  // 3. The claims, a few pages a call, each kept only where its page says it. The products the search names lead, each one's own
   //    pages dealt to both calls, so a comparison is never held for a page cut off.
   const lead = namedIn(target, rivalDomains.map((domain) => ({ domain, name: names.get(domain) ?? a.rivalNames?.find((rival) => rival.domain === domain)?.name ?? null })));
   const facts = await readClaims(c, [...lead.flatMap((domain) => pages.filter((page) => page.product === domain)), ...pages.filter((page) => page.product === undefined || !lead.includes(page.product))], { locale: a.locale, search: target, rivals: rivalDomains, today: a.today, siteId: a.siteId, page: a.page });
@@ -701,7 +537,7 @@ export async function researchMarket(
   // Best tier first, newest credible first and one claim a page in turn inside each, own pages leaving room; originals then read at 0¢.
   const tiers = { rivals: inForce, products: [...inForce, ...named.map((product) => product.domain)], language: a.locale.language, pages, capped };
   const dealt = withRoom(byTier(newestCredible(tiered(ownPagesFirst(facts), tiers), a.today), (tier) => inTurn(tier, pages)), RESEARCH.briefFacts, RESEARCH.outsideRoom);
-  const ordered = byTier(tiered(await toOriginals(dealt, pages, (url) => readFresh(c, url)), tiers));
+  const ordered = byTier(tiered(await toOriginals(dealt, pages, (url) => readPage(c, url)), tiers));
   for (const fact of ordered) if (fact.capped === true) skipped.add(registrableDomain(fact.url) ?? hostOf(fact.url));
   const minimum = compares({ target, options: a.options }) ? 1 : 2;
   const products = rivalDomains

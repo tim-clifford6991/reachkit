@@ -47,7 +47,7 @@ export const NO_KEYS = {
   KILL_SWITCH: "false",
 };
 /** Bindings a shell may hold that would let the run reach a service. */
-export const NEVER = ["POSTHOG_API_KEY", "POSTHOG_HOST", "INNGEST_SIGNING_KEY", "INNGEST_EVENT_KEY", "VERCEL_API_TOKEN", "NANO_API_KEY"];
+export const NEVER = ["POSTHOG_API_KEY", "POSTHOG_HOST", "INNGEST_SIGNING_KEY", "INNGEST_EVENT_KEY", "VERCEL_API_TOKEN"];
 
 /** A recheck reads a stored run: it holds no key and names no database. */
 export const NOTHING = { ANTHROPIC_API_KEY: "panel", DATAFORSEO_LOGIN: "panel", DATAFORSEO_PASSWORD: "panel", SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_ANON_KEY: "panel", SUPABASE_SERVICE_ROLE_KEY: "panel" };

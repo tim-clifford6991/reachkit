@@ -12,11 +12,9 @@
 // returns before the runner is reached, and the runner is the only thing
 // here that can claim a row or buy anything.
 //
-// **This route never calls `admitFreeScan` or `claimFreeScanSlot`.** A
-// retry re-measures inside the scan it retries: it spends no further scan
-// allowance and opens no second spend ceiling (the retried row's
-// `cost_cents` becomes the new pass's `priorCents`, so the 12¢ free cap
-// covers both), and there is no call here through which it could.
+// A retry counts against the visitor's free bounds and runs one at a time per
+// domain, as a correction does: two at once would each spend the same remainder
+// of the 12¢ cap, which the retried row's `cost_cents` carries as `priorCents`.
 //
 // It returns handles, never sentences: every key below is turned into a
 // written line by the copy registry, on the surface that renders it. It is
@@ -24,9 +22,13 @@
 // one request line every API route emits and a thrown error — a database
 // failure reading the report, a vendor payload from inside the
 // re-measurement — answers `unavailable` rather than reaching a body.
-import { after } from "next/server";
 import { adapter } from "../../../_adapter";
+import { startPipeline } from "../../../_start-pipeline";
+import type { PressRefusal } from "@/app/(public)/scan/[domain]/_address/refusal";
+import { refusalOf } from "@/app/(public)/scan/refused/no-report";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
+import { networkAdmits, networkKeyOf } from "@/lib/scan/admission";
+import { runningFreeScanOf } from "@/lib/scan/stuck";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import {
   isRetryPart,
@@ -46,7 +48,9 @@ import "@/lib/scan/run";
 export type RetryPartResponse =
   | { ok: true; scanId: string }
   | { ok: false; problem: DomainProblem }
-  | { ok: false; refused: RetryRefusal };
+  | { ok: false; refused: RetryRefusal }
+  /** One of the visitor's free bounds holds: which one, and how long. */
+  | { ok: false; refused: "limited"; limit: PressRefusal };
 
 /** One status per refusal, so a caller that reads neither the body nor the
  *  registry still gets the right shape of answer. `not_cut_off` and
@@ -59,6 +63,7 @@ const REFUSAL_STATUS: Readonly<Record<RetryRefusal, number>> = {
   no_budget_left: 409,
   domain_removed: 410,
   scanning_unavailable: 503,
+  scan_running: 409,
 };
 
 function refuse(refused: RetryRefusal): Response {
@@ -89,6 +94,7 @@ async function handle(
   request: Request,
   { params }: { params: Promise<{ domain: string }> }
 ): Promise<Response> {
+  const requestStartedAt = Date.now();
   const { domain: segment } = await params;
 
   const parsed = parseDomain(segment);
@@ -117,24 +123,22 @@ async function handle(
   const runner = retryRunner();
   if (killSwitchEngaged() || runner === null || facts === null) return refuse("scanning_unavailable");
 
+  const network = networkKeyOf(request.headers);
+  const admission = await networkAdmits(network);
+  if ("refuse" in admission) {
+    const limit = refusalOf(admission, new Date()) ?? { reason: "unavailable" };
+    log({ outcome: "refused", refused: "limited", limit: limit.reason });
+    return Response.json({ ok: false, refused: "limited", limit } satisfies RetryPartResponse, { status: 429 });
+  }
+  if (await runningFreeScanOf(parsed.domain)) return refuse("scan_running");
+
   // The seam answers once the retry's row exists and the pass has started,
   // so the report can follow its stages at once; the pass itself is handed
-  // to `after()`, which keeps this invocation alive until it settles,
-  // exactly as `POST /api/scan` and the correction route do.
-  const run = await runner({ domain: parsed.domain, tier: "free", retryOf: facts.scanId, part });
-  after(async () => {
-    try {
-      const { status } = await run.finished;
-      log({ outcome: "finished", scanId: run.scanId, part, status });
-    } catch (error: unknown) {
-      log({
-        outcome: "run_failed",
-        scanId: run.scanId,
-        part,
-        because: error instanceof Error ? error.message : String(error),
-      });
-    }
-  });
+  // to `startPipeline`, as every free pass is.
+  const run = await runner({ domain: parsed.domain, tier: "free", retryOf: facts.scanId, part, network });
+  // Another press claimed the domain between the check above and this row.
+  if (run === null) return refuse("scan_running");
+  startPipeline(run.scanId, requestStartedAt, () => run.finished);
   log({ outcome: "accepted", scanId: run.scanId, retryOf: facts.scanId, part });
   return Response.json({ ok: true, scanId: run.scanId } satisfies RetryPartResponse, { status: 200 });
 }

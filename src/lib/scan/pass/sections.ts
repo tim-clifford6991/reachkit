@@ -20,6 +20,7 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/locale/locales";
 import type { PlaceFrom } from "@/lib/locale/place";
 import type { DomainMeasurement } from "@/lib/measure";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
+import type { SerpDepth } from "@/lib/vendors/dataforseo/transport";
 import type { CacheScope, RankedRow, SerpResult } from "@/lib/vendors/dataforseo/types";
 import type { StageOutcome } from "../budgets";
 import type { Bounds } from "../ceilings";
@@ -29,7 +30,7 @@ import type { ThinFootprint } from "../search-footprint";
 import type { PageQuestionsSection, RetiredPageQuestion, AiAnswersSection, MarketPromptAnswer, PromptsSection, StoredReport, Tier } from "../report";
 import { blockedAgentsOf, categoryOf } from "../sections";
 import type { CrawlReading } from "@/lib/site-issues/checks";
-import type { CrawledPage } from "@/lib/site-profile/crawl";
+import type { CrawledPage } from "@/lib/site-profile/crawl-page";
 import type { StageSummary, StageName } from "../stages";
 import type { TierParameters } from "./tier";
 
@@ -47,16 +48,14 @@ export interface Sections {
   placeFrom: PlaceFrom | null;
   marketRows: Measured<readonly SuggestionRow[]>;
   selected: SelectedSearch[];
-  /** The searches after the twelve by the same selection score, which the AI panel is drawn from beside them. */
-  runnersUp: string[];
   questions: Measured<Question[]>;
   serps: Measured<SerpResult>[];
   /** §6.2's battery, one entry per question in question order, parallel to `serps`. It reaches the blob only as the AI-answers card's engine columns:
    *  the engines' prose has no member to travel in. */
   battery: BatteryAnswers[];
   /** The page questions, beside the twelve and never inside them: a page question in `serps` or `battery` would move a published score by being asked.
-   *  Three parallel arrays, in the order asked. */
-  pageAsked: PageQuestionCandidate[];
+   *  Three parallel arrays, in the order asked. `depth` is fixed when asked, since a late read is collected by it. */
+  pageAsked: (PageQuestionCandidate & { depth: SerpDepth })[];
   pageSerps: Measured<SerpResult>[];
   pageBattery: BatteryAnswers[];
   /** The pages whose question ran out of weeks this pass. */
@@ -144,7 +143,6 @@ export function freshSections(at: Date): Sections {
     placeFrom: null,
     marketRows: unmeasured("not_attempted", at),
     selected: [],
-    runnersUp: [],
     sealed: false,
     questions: unmeasured("not_attempted", at),
     serps: [],
@@ -253,8 +251,6 @@ export interface StageArgs {
   category?: string;
   /** `RunScanArgs.locale`. Stages read `localeOfPass`, never this. */
   locale?: Locale;
-  /** `RunScanArgs.concludesMarket`. */
-  concludesMarket?: boolean;
   /** `RunScanArgs.asksTrackedPrompts`. */
   asksTrackedPrompts?: boolean;
   /** `RunScanArgs.measuredSince`, as days before the pass started: the oldest stored read this pass may be served. */

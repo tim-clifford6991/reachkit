@@ -1,11 +1,11 @@
-// BUILD §9 — the `destinations` rows, read and written in one place. There is one select list and it never names
-// `config`, which is how §9's "credentials … never logged" holds; only `config/` names the column.
-// Live is `deleted_at is null`: disconnect keeps the row because publications point at it (ADR-080), and a partial
+// BUILD §9 — the `destinations` rows, read and written in one place.
+// Live is `deleted_at is null`: a released row is kept because publications point at it (ADR-080), and a partial
 // unique index keeps a site to one live row.
-import { publishDb } from "../db";
+import { cache } from "react";
+import { publishDb, type QueryResult } from "../db";
 import type { DestinationHealth, DestinationKind, HealthReason } from "../types";
 
-/** The row as read here: no `config`, and nowhere for a vendor message to live. */
+/** The row as read here, with nowhere for a vendor message to live. */
 export interface DestinationRecord {
   id: string;
   site_id: string;
@@ -16,8 +16,6 @@ export interface DestinationRecord {
   broken_mail_sent_at: string | null;
   last_checked_at: string;
   deleted_at: string | null;
-  publish_capable: boolean | null;
-  stamp_capable: boolean | null;
   /** SPEC §5: the host the pages are served at and the domain list's word for it; null with no host of its own. */
   hostname: string | null;
   hostname_state: "pending_dns" | "live" | null;
@@ -26,11 +24,10 @@ export interface DestinationRecord {
 /** The one select list, written once so no caller can widen it. */
 export const RECORD_COLUMNS =
   "id, site_id, kind, health, health_reason, health_changed_at, " +
-  "broken_mail_sent_at, last_checked_at, deleted_at, publish_capable, stamp_capable, " +
-  // SPEC §5: the host and its state, which a surface states; neither is credential-adjacent.
+  "broken_mail_sent_at, last_checked_at, deleted_at, " +
   "hostname, hostname_state";
 
-/** One destination by id, live or disconnected, since `reconnect` and `disconnect` change its liveness. */
+/** One destination by id, live or released. */
 export async function readDestination(destinationId: string): Promise<DestinationRecord | null> {
   const { data, error } = await publishDb()
     .from<DestinationRecord>("destinations")
@@ -41,16 +38,67 @@ export async function readDestination(destinationId: string): Promise<Destinatio
   return data[0] ?? null;
 }
 
-/** A site's live destinations, oldest first: a list, as surfaces render one, kept to one by the index. */
-export async function liveDestinations(siteId: string): Promise<DestinationRecord[]> {
-  const { data, error } = await publishDb()
-    .from<DestinationRecord>("destinations")
-    .select(RECORD_COLUMNS)
+/** The live row with what only a screen asks of it: when its host was set up and checked, and its search engines' tokens. */
+interface LiveDestination extends DestinationRecord {
+  created_at: string | null;
+  hostname_checked_at: string | null;
+  search_verification: { google?: { token?: unknown; sitemapAt?: unknown } } | null;
+}
+
+/** A site's live destinations, oldest first, read once per request, since every part of a screen asks; a job or an action reads afresh each time. */
+export const readLiveDestinations = cache(async (siteId: string): Promise<QueryResult<LiveDestination>> =>
+  publishDb()
+    .from<LiveDestination>("destinations")
+    .select(`${RECORD_COLUMNS}, created_at, hostname_checked_at, search_verification`)
     .eq("site_id", siteId)
     .is("deleted_at", null)
-    .order("created_at", { ascending: true });
-  if (error !== null || data === null) return [];
-  return data;
+    .order("created_at", { ascending: true })
+);
+
+/** Where a site's hosted pages are served: the one reader of its host, with the domain list's last word and no vendor
+ *  call. It is here, not in `hosted/hostname.ts`, so the edge's graph avoids the vendor seam. `null` with no hosted host:
+ *  such a site has no address. Never checked reads `pending_dns`. */
+export async function hostedHostFor(siteId: string): Promise<HostedHost | null> {
+  return hostedHostIn((await readLiveDestinations(siteId)).data);
+}
+
+interface HostedHost { id: string; hostname: string; state: "pending_dns" | "live"; ok: boolean; reason: HealthReason | null; checkedAt: Date | null; since: Date | null }
+
+/** `hostedHostFor` over rows already read, for a caller that must tell a failed read from no host. Pure. */
+export function hostedHostIn(rows: readonly LiveDestination[] | null): HostedHost | null {
+  const row = rows?.find((one) => one.kind === "hosted");
+  const hostname = row?.hostname?.trim().toLowerCase() ?? "";
+  if (row === undefined || hostname === "") return null;
+  const asked = dateOrNull(row.hostname_checked_at);
+  // The vendor is not asked about a live host, so its hourly check is the later date.
+  const checked = row.hostname_state === "live" ? dateOrNull(row.last_checked_at) : null;
+  return {
+    id: row.id,
+    hostname,
+    state: row.hostname_state ?? "pending_dns",
+    ok: row.health === "ok",
+    reason: row.health_reason,
+    checkedAt: checked !== null && (asked === null || checked > asked) ? checked : asked,
+    since: dateOrNull(row.created_at),
+  };
+}
+
+/** A stored stamp, or `null` where it is absent or unreadable. */
+export function dateOrNull(at: string | null | undefined): Date | null {
+  const ms = at == null ? Number.NaN : Date.parse(at);
+  return Number.isNaN(ms) ? null : new Date(ms);
+}
+
+/** `readLiveDestinations` as a list, as surfaces render one, kept to one by the index. */
+export async function liveDestinations(siteId: string): Promise<DestinationRecord[]> {
+  const { data, error } = await readLiveDestinations(siteId);
+  return error !== null || data === null ? [] : data;
+}
+
+/** Whether an address still has to be connected, so no page can be served at it: the one answer for the daily loop, the
+ *  app and the breakage mail. No host at all is not connected either. */
+export function addressWaiting(row: Pick<DestinationRecord, "hostname" | "hostname_state">): boolean {
+  return row.hostname === null || row.hostname_state !== "live";
 }
 
 /** Records a check. `health_changed_at` moves only on a change, since the breakage mail's 24 hours count from it;
@@ -73,24 +121,6 @@ export async function writeHealth(a: {
     .from<never>("destinations")
     .update(values)
     .eq("id", a.destinationId);
-}
-
-/** Records the capability probe, only where it answered: `null` is "not asked", never `false`; hosted is never asked,
- *  and a failed read leaves the last answer standing (ADR-084 decision 3, ADR-086 decision 1). */
-export async function writePublishCapable(destinationId: string, capable: boolean): Promise<void> {
-  await publishDb()
-    .from<never>("destinations")
-    .update({ publish_capable: capable })
-    .eq("id", destinationId);
-}
-
-/** Records the stamp probe, never folded into `writePublishCapable`: one holds a queue, the other only names a place in
- *  REQ-060 c6's mail (ADR-083 decision 4). `null` is "not asked", as there. */
-export async function writeStampCapable(destinationId: string, capable: boolean): Promise<void> {
-  await publishDb()
-    .from<never>("destinations")
-    .update({ stamp_capable: capable })
-    .eq("id", destinationId);
 }
 
 /** Stamps the once-per-breakage guard after the mail seam has the mail, never before, or a failed send is never told. */

@@ -40,6 +40,7 @@ export interface StripeDoubleState {
    *  `cancel_at_period_end` assertions read it. */
   subscriptionUpdates: { id: string; params: Record<string, unknown> }[];
   portalConfigurations: Record<string, unknown>[];
+  customerUpdates: unknown[][];
   portalSessions: Record<string, unknown>[];
   portalError: Error | null;
   /** Every `refunds.create` call; nothing in billing may make one. */
@@ -47,6 +48,8 @@ export interface StripeDoubleState {
   /** The subscription each payment intent's invoice paid for, as `invoicePayments.list` reads it. */
   paidFor: Map<string, string>;
   invoicePaymentsError: Error | null;
+  /** Each subscription's paid invoices, newest first, as `invoices.list` reads them. */
+  paidInvoices: Map<string, Record<string, unknown>[]>;
 }
 
 export function newStripeDouble(): StripeDoubleState {
@@ -72,11 +75,13 @@ export function newStripeDouble(): StripeDoubleState {
     subscriptionUpdateError: null,
     subscriptionUpdates: [],
     portalConfigurations: [],
+    customerUpdates: [],
     portalSessions: [],
     portalError: null,
     refundsCreated: [],
     paidFor: new Map([["pi_ch_1", "sub_1"]]),
     invoicePaymentsError: null,
+    paidInvoices: new Map(),
   };
 }
 
@@ -232,6 +237,9 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
         data: [...state.subscriptions.values()].filter((s) => s.customer === params.customer && s.status === params.status),
       }),
     },
+    invoices: {
+      list: async (params: { subscription: string; limit: number }) => ({ data: (state.paidInvoices.get(params.subscription) ?? []).slice(0, params.limit) }),
+    },
     invoicePayments: {
       list: async (params: { payment: { payment_intent: string } }) => {
         raise(state.invoicePaymentsError);
@@ -245,8 +253,12 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
         return { id: `re_${state.refundsCreated.length}`, status: "succeeded" };
       },
     },
+    customers: { update: async (...call: unknown[]) => void state.customerUpdates.push(call.slice(0, 2)) },
     billingPortal: {
       configurations: {
+        list: async function* () {
+          yield* state.portalConfigurations.map((c, i) => ({ ...c, id: `bpc_${i + 1}` }));
+        },
         create: async (params: Record<string, unknown>) => {
           raise(state.portalError);
           state.portalConfigurations.push(params);

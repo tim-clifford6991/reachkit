@@ -3,7 +3,7 @@
 // Seconds sum to `TIMING.reportTargetS`, not the ceiling, leaving the ceiling's margin for the ending; cents sum under `CAPS.FREE_C`. `assertBudgetsFit` checks both at load.
 // A stage's budget binds tighter than the model client's timeout, so a slow profile call ends the market stage and the pass is stored incomplete.
 // Time is raced preemptively, since a call may never resolve; money is read cooperatively between calls through the stage's `Bounds`.
-import { ASYNC_AIO_SURCHARGE_MULTIPLIER, CAPS, PRICE_BOOK, SELECTION, TIMING } from "@/lib/config/constants";
+import { ASYNC_AIO_SURCHARGE_MULTIPLIER, CAPS, PHRASING_RESERVE_C, PRICE_BOOK, SELECTION, STAGE_BUDGETS, TIMING } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Bounds } from "./ceilings";
 import type { StageName } from "./stages";
@@ -14,16 +14,6 @@ export interface StageBudget {
   readonly seconds: number;
   readonly cents: number;
 }
-
-/** Frozen and keyed by `StageName` through `satisfies`, so a new stage cannot be added without a budget. Rows run in `STAGES` order: deadlines sum them in this order. */
-export const STAGE_BUDGETS = Object.freeze({
-  reading_your_site: Object.freeze({ seconds: 10, cents: 2.0 }),
-  reading_access_rules: Object.freeze({ seconds: 1, cents: 0 }),
-  reading_your_market: Object.freeze({ seconds: 14, cents: 5.0 }),
-  checking_your_presence: Object.freeze({ seconds: 1, cents: 0 }),
-  asking_the_twelve: Object.freeze({ seconds: 13, cents: 5.0 }),
-  scoring: Object.freeze({ seconds: 1, cents: 0 }),
-}) satisfies Readonly<Record<StageName, StageBudget>>;
 
 /** Seconds from the pass start to the end of `stage`: every row up to and including it, so seconds a fast stage left over pass to the stages after it. */
 // Summed over this table's own order, since importing `STAGES` would load the database client into a constants module.
@@ -43,10 +33,6 @@ export function twelveCentsAfter(marketCents: number): number {
   return Math.max(0, Math.min(STAGE_BUDGETS.asking_the_twelve.cents, MARKET_PURSE_CENTS - marketCents));
 }
 
-/** What one of the free path's two nano calls is budgeted at — the half of
- *  `reading_your_market`'s row the table above gives the phrasing. */
-export const PHRASING_RESERVE_C = 1.3;
-
 /** Whether one more `keyword_suggestions` seed fits: with no questions, while the purse holds the seed; otherwise only while the purse still holds, after it,
  *  the phrasing and a SERP for `SELECTION.freeLadderMinQuestions` or every selected question, whichever is more. Strictly more, so the next read is not spent. */
 export function affordsSeed(a: { remainingCents: number; selected: number }): boolean {
@@ -61,10 +47,6 @@ export function questionsAffordable(cents: number): number {
   if (cents <= 0) return 0;
   return Math.floor((cents + 1e-9) / QUESTION_SERP_RESERVE_C);
 }
-
-/** All twelve at once: a paid question is three calls and waves of four overrun an invocation's ceiling; queued free reads would start late waves after the scan's time.
- *  The cap is still checked against every reservation in flight. */
-export const PAID_SERP_FANOUT = 12;
 
 /** A stage's result, or that it spent its budget first; `spent` is not an error, its sections stay `not_attempted`.
  *  `reason` is the column that ran out, so a stage the pass cannot continue without ends the pass bounded rather than `complete`. */

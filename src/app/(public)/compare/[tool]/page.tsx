@@ -28,6 +28,7 @@ import {
 } from "../../_library/parts";
 import { OfferStrip, TwoDoors } from "../../_offer/asks";
 import { CheckedLine } from "../../_library/sources";
+import { readOwnArticles } from "../../_chrome/own-articles";
 
 /** Every comparison is known at build; any other address is a 404. */
 export const dynamicParams = false;
@@ -205,6 +206,9 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
   const group = COMPARISON_GROUPS.find((g) => g.group === c.group);
   const yours = JOBS.filter((job) => !c.does.includes(job));
   const wordmark = copy("chrome.wordmark");
+  // Our strongest article about the same tool: the first whose title names it.
+  const named = new RegExp(`\\b${c.name}\\b`, "i");
+  const article = (await readOwnArticles())?.articles.find(({ title }) => named.test(title));
 
   return (
     <LibraryPage
@@ -303,6 +307,13 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
       </div>
       <div className={READ}>
         <Trademarks />
+        {article === undefined ? null : (
+          <p>
+            <a href={article.url} className="link link-primary">
+              {article.title}
+            </a>
+          </p>
+        )}
         <BackLink href={INDEX} label={MORE} />
       </div>
     </LibraryPage>

@@ -36,10 +36,9 @@
 // carries the submitted text, verbatim, both as query params. Any
 // value found here should be renamed together with WO-070's own reader,
 // never redefined independently in that WO.
-import { after } from "next/server";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import { networkKeyOf, claimFreeScanSlot } from "@/lib/scan/admission";
-import { TIMING } from "@/lib/config/constants";
+import { startPipeline } from "../_start-pipeline";
 import { refOf, type RefTag } from "@/lib/analytics/ref";
 import { pressRefusalOf } from "@/app/(public)/scan/refused/no-report";
 import { invalidateReportOnly } from "@/lib/scan/report-cache";
@@ -179,68 +178,6 @@ function landingRedirect(request: Request, problem: DomainProblem, value: string
  *  nothing else in the product carries the platform's ceiling. */
 export const maxDuration = 60;
 
-/** Starts the free pass and keeps it alive past the response.
- *
- *  **`after()`, never a dangling promise** (issue #438). This used to
- *  start the pass as an abandoned promise — a dynamic import whose
- *  `.then(runScan)` nobody held — which works on a long-lived server and
- *  does nothing at all on a serverless one: the invocation is frozen
- *  the moment the response is returned, so the pass never ran, the row
- *  stayed `running` at zero cents with no `fetches` rows, and every later
- *  visitor to that domain was refused for a scan in flight that would
- *  never finish. `after` is the seam that says "this work belongs to the
- *  request even though the response has gone" — Next hands it to the
- *  platform's `waitUntil`, which extends the invocation until it settles,
- *  up to `maxDuration` above.
- *
- *  The engine is still reached through a dynamic import, for the reason it
- *  always was: the three responses that start no scan — a malformed value,
- *  a malformed body, a refusal — load none of it.
- *
- *  `runScan` never rejects for a domain it cannot measure — every such
- *  ending is a stored report or a `failed` status — so the `catch` here is
- *  for the unforeseen only, and it logs rather than failing a response
- *  that has already gone out. */
-function startPipeline(domain: string, scanId: string, requestStartedAt: number): void {
-  after(async () => {
-    // **The request's budget ends before the platform freezes it** (issue
-    // 798). A pass still running then is about to be killed with its row
-    // `running`, which refuses every visitor from that network until the
-    // sweep finishes it. So the row is marked `failed / time_ceiling` first
-    // — the sweep's own guarded write, which a report stored in the last
-    // seconds still overwrites; our own limit earns the domain no cool-down.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const budgetMs = (TIMING.platformCeilingS - TIMING.requestBudgetMarginS) * 1000 - (Date.now() - requestStartedAt);
-    const budgetEnded = new Promise<"budget_ended">((resolve) => {
-      timer = setTimeout(() => resolve("budget_ended"), budgetMs);
-    });
-    try {
-      const { runScan } = await import("@/lib/scan/run");
-      const pass = runScan({ domain, tier: "free" }).then(
-        () => ({ failed: false as const }),
-        (error: unknown) => ({ failed: true as const, error })
-      );
-      const outcome = await Promise.race([pass, budgetEnded]);
-      if (outcome === "budget_ended") {
-        const { finishScanLeftRunning } = await import("@/lib/scan/stuck");
-        await finishScanLeftRunning(scanId, "time_ceiling");
-      } else if (outcome.failed) {
-        throw outcome.error;
-      }
-    } catch (error: unknown) {
-      console.log(
-        JSON.stringify({
-          event: "scan_start_failed",
-          scanId,
-          because: error instanceof Error ? error.message : String(error),
-        })
-      );
-    } finally {
-      clearTimeout(timer);
-    }
-  });
-}
-
 export async function POST(request: Request): Promise<Response> {
   const requestStartedAt = Date.now();
   const body = await readBody(request);
@@ -286,7 +223,15 @@ export async function POST(request: Request): Promise<Response> {
   // (`GET /api/scan/{scanId}/progress`), which replays the stages this
   // pass publishes as it runs. Its own two ceilings bound the pass and
   // `maxDuration` bounds the invocation it runs in; nothing here does.
-  if (claim.claimed) startPipeline(parsed.domain, claim.scanId, requestStartedAt);
+  if (claim.claimed) {
+    startPipeline(claim.scanId, requestStartedAt, async () => {
+      // Loaded at the call, so a start that claims nothing loads no engine.
+      const { runScan } = await import("@/lib/scan/run");
+      return runScan({ scanId: claim.scanId, domain: parsed.domain, tier: "free" });
+    });
+    // The scanning screen may have asked for the logo before the claim, and that 404 is cached.
+    invalidateReportOnly(parsed.domain);
+  }
 
   // The press says why it refused, so no page has to ask admission before the press.
   const refused = claim.claimed ? null : pressRefusalOf(claim.refusal, new Date());

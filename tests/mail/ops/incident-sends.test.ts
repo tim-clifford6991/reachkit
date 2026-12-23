@@ -11,7 +11,7 @@ import { applyEnvFixture } from "../env-fixture";
 applyEnvFixture();
 
 const { reportIncident } = await import("../../../src/lib/mail/ops");
-const { __setVendorTransportForTesting } = await import("../../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../resend-stub");
 type OpsIncident = import("../../../src/lib/mail/templates/ops").OpsIncident;
 
 let requests: Record<string, unknown>[] = [];

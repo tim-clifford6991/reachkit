@@ -6,7 +6,7 @@
 // the meta description and the viewport are the two tags that parser has no
 // reason to read.
 import { parse } from "node-html-parser";
-import { AI_READER_AGENTS } from "@/lib/config/constants";
+import { AI_READER_AGENTS, NOSNIPPET_MAIN_CONTENT_SHARE } from "@/lib/config/constants";
 import { asciiLowerCase, MARKUP_OPTIONS, parseOnPage } from "@/lib/measure/parse";
 import { identityOf, type Identity } from "@/lib/business/identity";
 
@@ -40,8 +40,6 @@ const SNIPPET_META_NAMES: ReadonlySet<string> = new Set([
 
 /** The elements Google reads `data-nosnippet` on. */
 const NOSNIPPET_SELECTOR = "div[data-nosnippet], span[data-nosnippet], section[data-nosnippet]";
-/** The share of the main content's text a `data-nosnippet` must cover. */
-const MAIN_CONTENT_SHARE = 0.5;
 
 function forbidsSnippet(content: string): boolean {
   const rules = asciiLowerCase(content).split(",").map((rule) => rule.replace(/\s+/g, ""));
@@ -64,7 +62,7 @@ function mainContentHidden(html: string): boolean {
     if (marked.parentNode?.closest(NOSNIPPET_SELECTOR)) continue;
     hidden += marked.textContent.replace(/\s+/g, "").length;
   }
-  return hidden / total >= MAIN_CONTENT_SHARE;
+  return hidden / total >= NOSNIPPET_MAIN_CONTENT_SHARE;
 }
 
 const COMMENT_RE = /<!--[\s\S]*?-->/g;

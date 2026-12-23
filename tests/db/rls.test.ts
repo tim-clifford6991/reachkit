@@ -204,7 +204,6 @@ const ENV_FIXTURE: Record<string, string> = {
   DATAFORSEO_LOGIN: "dfs-login-fixture",
   DATAFORSEO_PASSWORD: "dfs-password-fixture",
   ANTHROPIC_API_KEY: "sk-ant-fixture",
-  NANO_API_KEY: "nano-fixture",
   IP_HASH_SALT: "salt-fixture-salt-fixture-salt-fixture",
   KILL_SWITCH: "false",
   OWNER_EMAILS: "owner@example.com",
@@ -327,7 +326,7 @@ describe("behavioural — a tombstoned account is invisible through the request-
     const client = asUser(userJwt(USER_ID));
     const { error, status } = await client
       .from("destinations")
-      .insert({ site_id: SITE_ID, kind: "wordpress" });
+      .insert({ site_id: SITE_ID, kind: "hosted" });
     expect(error).not.toBeNull();
     expect(status).toBe(403);
   });

@@ -10,12 +10,13 @@ import { marketSetOf } from "../../../src/lib/market/questions/market-set";
 import type { Profile } from "../../../src/lib/market/questions/profile";
 import { measured } from "../../../src/lib/measure/measured";
 import { deriveForPass } from "../../../src/lib/opportunities/pass";
-import { readOpportunity, setOpportunityStore, type OpportunityRow } from "../../../src/lib/opportunities/store";
+import { readOpportunity, type OpportunityRow } from "../../../src/lib/opportunities/row";
 import { collapse } from "../../../src/lib/opportunities/cluster";
 import { fakeCost } from "../cost";
 import { toolUseMessage } from "../../llm/fixtures";
 import { memoryStore, newMemoryState, type MemoryState } from "../memory-store";
 import { AT, SITE_ID, question, reportOf, search, serp } from "../fixtures";
+import { setOpportunityStore } from "../../stores";
 
 const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
 
@@ -92,6 +93,46 @@ beforeEach(() => {
 
 afterEach(() => setOpportunityStore(null));
 
+// A German bakery's setup pass left all 40 of its rows unscored and told no one.
+describe("a setup pass whose fit call is cut off", () => {
+  it("stores why on every unscored row, names the pass to the owner, and drops the why once a pass scores the row", async () => {
+    const scores = createMock.getMockImplementation()!;
+    createMock.mockImplementation(async () => ({ ...toolUseMessage({}, 900, 4608, FIT_CALL_SITE), stop_reason: "max_tokens" }));
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const whys = () => state.rows.filter((row) => row.family === "write").map((row) => [row.business_fit ?? null, (row.evidence as { unscored?: string }).unscored]);
+    const pass = () => deriveForPass(fakeCost().ctx, { tier: "deep", siteId: SITE_ID, report: report(), hasActiveAccess: true });
+    await pass();
+    expect(whys().length).toBeGreaterThan(0);
+    expect(whys().every(([fit, why]) => fit === null && why === "cut_off")).toBe(true);
+    expect(warned.mock.calls.some(([line]) => String(line).includes('"occasion":"fit-unscored"'))).toBe(true);
+    warned.mockRestore();
+    createMock.mockImplementation(scores);
+    await pass();
+    expect(whys().every(([fit, why]) => fit !== null && why === undefined)).toBe(true);
+  });
+});
+
+describe("a topic a page of the site covers", () => {
+  it("is stored held as covered, and neither this pass nor the next pays for its fit", async () => {
+    const page = (ref: string, title: string) => ({ source: "reachkit" as const, ref, url: `https://austinplumbery.com/${ref}`, title, headings: [], live: true, publishedAt: AT });
+    const [asked, beside] = ["emergency plumber austin", "what is the average cost to repair a water heater"];
+    state.knownContent = [page("emergency", "Emergency Plumber Austin"), page("cost", "What Is the Average Cost to Repair a Water Heater")];
+    const judged: string[] = [], fit = createMock.getMockImplementation()!;
+    createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+      if (request.tools?.[0]?.name === FIT_CALL_SITE) judged.push(...(JSON.parse(request.messages[0]!.content) as { searches: { search: string }[] }).searches.map(({ search }) => search));
+      return fit(request);
+    });
+    const pass = () => deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
+    const held = () => [asked, beside].map((query) => state.rows.filter((row) => row.target_query === query).map((row) => [row.status, row.unready_reason, row.business_fit]));
+    for (let n = 0; n < 2; n++) {
+      await pass();
+      expect(held()).toEqual([asked, beside].map(() => [["open", "destination_cannot_address", null]]));
+    }
+    expect(judged.length).toBeGreaterThan(0);
+    expect(judged.filter((search) => search === asked || search === beside)).toEqual([]);
+  });
+});
+
 describe("one page per distinct results page", () => {
   it("the questions one stored SERP showed are one row that absorbs the others", async () => {
     await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
@@ -129,7 +170,6 @@ describe("one page per distinct results page", () => {
       evidence: { family: "write", volume: { kind: "measured", value: 1000, at: AT.toISOString() } },
       acceptance: { form: "top20", query: TERM },
       fit_band: "winnable",
-      effort: 0.3,
       status: "done",
       business_fit: 3,
       cluster_key: null,

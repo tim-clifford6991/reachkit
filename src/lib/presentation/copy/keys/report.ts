@@ -82,9 +82,10 @@ export const REPORT_COPY = Object.freeze({
   "verdict.factor.ai": "AI",
   "verdict.factor.presence": "AI and Google",
   // The `{wait}` the two refusal lines take: the figure is the refusal's
-  // own `retryAfterSeconds` in whole minutes, the unit word is the
+  // own `retryAfterSeconds` in whole minutes, or hours past one, the unit word is the
   // owner's, so no duration is composed in a component.
   "report.wait.minutes": "{minutes} min",
+  "report.wait.hours": "{hours} hours",
   // S2's provenance line under the domain: "measured 28 Aug · [category] ·
   // Not your market?" — approved as written (11a), less the two parts that
   // are not this key's: the category is a measured value and the
@@ -114,6 +115,7 @@ export const REPORT_COPY = Object.freeze({
   "correction.cancel": "Cancel",
   "correction.line": "You can correct this once. We reuse the AI answers we have.",
   "correction.running": "Scanning again for your market. This page updates when it’s done.",
+  "correction.failed": "The correction didn’t finish. Reload this page to see what you can do next.",
   "correction.refused.running": "A correction is already running for this report.",
   "correction.refused.scan-running": "This site is being scanned right now. Correct its market when the new report is in.",
   "correction.refused.used": "You’ve already used this report’s one correction.",
@@ -167,6 +169,7 @@ export const REPORT_COPY = Object.freeze({
   "scan.filling.found": "found",
   "scan.waiting.line": "This takes under a minute. Your report stays at this link.",
   "scan.waiting.stalled": "Your report isn’t ready yet. Reload this page in a minute.",
+  "scan.waiting.failed": "We couldn’t finish this scan. Reload this page to see when you can scan again.",
   "scan.waiting.unstarted": "Your scan didn’t start. Reload this page to try again.",
   /** A re-measure started from a report on screen: not `scan.waiting.line` (this reader knows the
    *  address survives the wait), nor `correction.running`, which names the market they gave. */
@@ -199,9 +202,9 @@ export const REPORT_COPY = Object.freeze({
 
      None of them borrows the correction's lines: a correction is a market
      the reader gave us and spends one of two attempts, and a retry is one
-     part of a measurement we did not finish and spends only money the
-     report's own 12¢ still holds. Saying so in the same words would tell a
-     reader they had used something they had not.
+     part of a measurement we did not finish and uses up no attempt.
+     Saying so in the same words would tell a reader they had used something
+     they had not.
 
      Drafted in this registry's voice under the 2026-09-16 ruling (#759);
      the owner corrects the wording. */
@@ -295,7 +298,6 @@ export const REPORT_COPY = Object.freeze({
   // The doer words are SPEC §9’s own; the eight card titles and the not-run line are owner-owed.
   "check.doer.free-fix": "Free fix · 10 min",
   "check.doer.reachkit-writes": "ReachKit writes",
-  "check.doer.reachkit-rewrites": "ReachKit rewrites on WordPress",
   "check.not-run": "Not checked on this scan.",
   // The checks that could not run, named once under the list; `{names}` is their plain names.
   "check.not-run.line": "This scan couldn’t run {n} checks: {names}.",
@@ -318,6 +320,8 @@ export const REPORT_COPY = Object.freeze({
   "check.identity.none": "No label says who runs the site.",
   // Issue 1550 (drafted): the one thing to do about each check the customer
   // fixes, on the account's Site Fixes view.
+  "check.page-titles.fix": "In your site builder or plugin, give each of these pages its own title. Say what the page is about.",
+  "check.meta-descriptions.fix": "In your site builder or plugin, give each of these pages its own description. Google can show it under your link.",
   "check.noindex-pages.fix": "In your site builder or plugin, turn off noindex on pages buyers should find. Take the rest out of your sitemap.",
   "check.sitemap.fix": "Turn on your sitemap in your site builder or plugin. Add its address to robots.txt.",
   "check.slow-pages.fix": "Turn on page caching with your host. Shrink the biggest images on these pages.",
@@ -366,8 +370,8 @@ export const REPORT_COPY = Object.freeze({
   "free-page.jump": "Get It Free",
   "free-page.email.label": "Your email",
   "free-page.email.placeholder": "you@yourdomain.example",
-  // True to the nurture sequence: at most NURTURE_MAX_TOUCHES follow-ups, each with a one-click opt-out.
-  "free-page.consent": "We email this report and this page, then up to {touches} short notes. Unsubscribe in one click.",
+  // True to the nurture sequence and the checkout mail outside its three notes: each has a one-click opt-out.
+  "free-page.consent": "We email this report and this page, then a few short notes. Unsubscribe in one click.",
   "free-page.submit": "Email Me My Page",
   "free-page.absent": "This scan found no page to write for free. Once you start, we research your market in depth and plan your first week.",
 

@@ -31,8 +31,10 @@ export interface PublishQuery<T> extends PromiseLike<QueryResult<T>> {
   lt(column: string, value: string): PublishQuery<T>;
   is(column: string, value: null): PublishQuery<T>;
   not(column: string, operator: string, value: unknown): PublishQuery<T>;
+  or(filters: string): PublishQuery<T>;
   order(column: string, opts: { ascending: boolean }): PublishQuery<T>;
   limit(count: number): PublishQuery<T>;
+  range(from: number, to: number): PublishQuery<T>;
   insert<R extends object>(row: R): PublishQuery<T>;
   update<R extends object>(values: R): PublishQuery<T>;
   delete(): PublishQuery<T>;

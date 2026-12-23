@@ -14,8 +14,9 @@
 // One version of an address waits at a time. A version already written and
 // not yet out refuses the save with its id; a refresh only planned gives
 // way to the customer's words.
+import { DRAFT_EDIT_MAX_CHARS } from "@/lib/config/constants";
 import type { Actor, State } from "@/lib/publish/types";
-import { DRAFT_EDIT_MAX_CHARS, saveDraftEdit } from "./edit";
+import { saveDraftEdit } from "./edit";
 import { generateStore } from "./store";
 
 export interface LiveEdit {
@@ -61,14 +62,12 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
     a.description === (typeof meta.description === "string" ? meta.description : "");
   if (unchanged) return { ok: true, changed: false };
 
-  const { opportunityStore, readOpportunity } = await import("@/lib/opportunities/store");
+  const [{ opportunityStore }, { readOpportunity }] = await Promise.all([import("@/lib/opportunities/store"), import("@/lib/opportunities/row")]);
   const opportunities = opportunityStore();
   const own = await opportunities.byId(live.opportunity_id);
   if (own === null) return { ok: false, refused: "not_editable" };
-  const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  const address = (await storedAddressesNow(a.siteId))(served.url);
 
-  const refreshes = await refreshesAt(a.siteId, address);
+  const refreshes = await refreshesAt(a.siteId, served.url);
   const waiting = waitingIn(refreshes);
   if (waiting !== null) return { ok: false, refused: "pending_version", draftId: waiting.id };
 
@@ -86,7 +85,7 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
   const { refreshOfPage } = await import("@/lib/opportunities/refresh");
   const { persist } = await import("@/lib/opportunities/derive/persist");
   const { created } = await persist({
-    candidates: [refreshOfPage({ url: address, publishedAt: served.publishedAt, row: readOpportunity(own) }, "edited", at)],
+    candidates: [refreshOfPage({ url: served.url, publishedAt: served.publishedAt, row: readOpportunity(own) }, "edited", at)],
   });
   const opportunity = created[0];
   if (opportunity === undefined) return { ok: false, refused: "pending_version", draftId: null };
@@ -102,7 +101,6 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
     grounded_fact: live.grounded_fact,
     attribution: live.attribution,
     scheduled_for: null,
-    cost_cents: 0,
     meta,
   });
   await transition(draftId, "needs_attention", by, { at, reason: "live_edit" });
@@ -128,8 +126,7 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
 export async function waitingVersion(siteId: string, liveDraftId: string): Promise<{ id: string; state: State } | null | "not_live"> {
   const served = await servedAt(siteId, liveDraftId);
   if (served === null) return "not_live";
-  const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  return waitingIn(await refreshesAt(siteId, (await storedAddressesNow(siteId))(served.url)));
+  return waitingIn(await refreshesAt(siteId, served.url));
 }
 
 function waitingIn(refreshes: { drafts: { id: string; state: State }[] }[]): { id: string; state: State } | null {

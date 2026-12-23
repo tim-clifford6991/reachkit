@@ -12,7 +12,7 @@
 import { berlinDay } from "@/lib/config/now";
 import type { CostContext } from "@/lib/costs";
 import { heldRowsBefore, readCache } from "@/lib/costs/cache";
-import { ASYNC_AIO_SURCHARGE_MULTIPLIER, PRICE_BOOK, VENDOR } from "@/lib/config/constants";
+import { AI_OVERVIEW_TEXT_MAX_CHARS, ASYNC_AIO_SURCHARGE_MULTIPLIER, PRICE_BOOK, VENDOR } from "@/lib/config/constants";
 import type { Locale } from "@/lib/locale/locales";
 import { mapMeasured, unmeasured, type Measured } from "@/lib/measure/measured";
 import {
@@ -31,7 +31,7 @@ import {
 import { googleWrapper, resolvedHost } from "@/lib/market/rivals/domains";
 import { recordOpsEvent } from "@/lib/ops/events";
 import { operatorRefused, placeCacheKey, type DataForSeoMode, type SerpDepth } from "./transport";
-import { AI_OVERVIEW_TEXT_MAX_CHARS, scopeKey, type CacheScope, type SerpAiOverview, type SerpOrganicRow, type SerpResult } from "./types";
+import { scopeKey, type CacheScope, type SerpAiOverview, type SerpOrganicRow, type SerpResult } from "./types";
 
 export const SERP_SOURCE = "serp/google/organic";
 const SOURCE = SERP_SOURCE;

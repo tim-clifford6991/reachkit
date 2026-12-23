@@ -7,7 +7,7 @@
 //
 // End to end, at the seams and no further in. Everything the product owns
 // is real: the site-local week and its four selection predicates, the
-// claim that makes a measurement once, `runWeekly` over `runScan` at
+// claim that makes a measurement once, the job's steps over `runScan` at
 // `tier: 'weekly'` with the real cost seam and its ledger, §7's weekly
 // top-up, the account of the week, §9's weekly verdicts, the digest read,
 // §12's block list and its omission rule, and the week strip the overview
@@ -26,6 +26,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { envelope } from "./harness";
 import { fakeDb, type DbQuery } from "../scan/run/harness";
 import type { FetchOutcome } from "../../src/lib/egress/types";
+import { setBillingStore, setOpportunityStore } from "../stores";
 
 const db = fakeDb();
 
@@ -261,7 +262,7 @@ interface SiteRow {
   timezone: string | null;
   /** The account that owns the site — read by #181's digest to find the
    *  address to write to. */
-  user_id?: string;
+  user_id?: string; users?: { email: string };
   /** The market the passes concluded for the site (#1185), which the
    *  week's tracked buyer prompts are built from (D19, issue 1162). */
   market?: unknown;
@@ -377,11 +378,10 @@ function answerQuery(query: DbQuery): unknown[] | typeof UNIQUE_VIOLATION | null
 
 // ── The modules, after the fixtures above are in place ──────────────────
 
-const { CAPS, TRACKED_PROMPTS } = await import("../../src/lib/config/constants");
+const { CAPS, TRACKED_QUESTIONS_MAX } = await import("../../src/lib/config/constants");
 const weekly = await import("../../src/lib/scan/weekly");
-const { setBillingStore, supabaseBillingStore } = await import("../../src/lib/account/billing");
+const { supabaseBillingStore } = await import("../../src/lib/account/billing");
 const { payingStore } = await import("../account/billing/memory-store");
-const { setOpportunityStore } = await import("../../src/lib/opportunities");
 const verdicts = await import("../../src/lib/opportunities/verdicts");
 const { readStoredReport } = await import("../../src/lib/scan/report");
 const { buildWeekly } = await import("../../src/lib/mail/templates/weekly");
@@ -391,9 +391,8 @@ const { sendWeeklyDigest } = await import("../../src/lib/mail/weekly");
 const { copy } = await import("../../src/lib/presentation/copy");
 const { COPY, slotsOf } = await import("../../src/lib/presentation/copy/registry");
 const { escapeHtml } = await import("../mail/escape");
-const { readWeek: weekStrip, CALENDAR_HREF } = await import("../../src/app/(account)/app/_overview/week");
 const { measured, unmeasured } = await import("../../src/lib/measure/measured");
-const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 
 const opportunityDoubles = await import("../opportunities/memory-store");
 const verdictDoubles = await import("../opportunities/verdicts/harness");
@@ -470,12 +469,17 @@ function ledger(): { source: string; costCents: number }[] {
     .map((q) => ({ source: String(q.values?.source), costCents: Number(q.values?.cost_cents) }));
 }
 
+/** The claim, the measurement and the supply, in the order the job runs them. */
+async function passOf(a: import("../../src/lib/scan/weekly").WeeklyPass) {
+  const claim = await weekly.claimWeekly(a);
+  return "ran" in claim ? claim : weekly.finishWeekly(a, claim, await weekly.measureWeekly(a, claim));
+}
+
 /** The whole measurement, as the hourly tick starts it. */
 async function measureTheWeek(now = MONDAY) {
   const due = await weekly.dueSites(now);
   expect(due.map((site) => site.siteId)).toEqual([SITE_ID]);
-  const site = due[0]!;
-  return weekly.runWeekly({ siteId: site.siteId, domain: site.domain, zone: site.zone, now });
+  return passOf({ ...due[0]!, now });
 }
 
 /** §12's four weekly sections, and the lines that speak them; none is owed any more. */
@@ -538,29 +542,26 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
       const sources = new Set(rows.map((row) => row.source));
       expect(sources).toContain("ai_optimization/chat_gpt/llm_scraper");
       expect(sources).toContain("serp/google/ai_mode");
-      // The AI panel, each item asked once on both engines and none branded, every one under the cap.
+      // The one tracked set, each question asked once on both engines, never past its cap.
       const asks = rows.filter((row) => row.source !== "serp/google/organic" && row.source.includes("/"));
       const panel = asks.filter((row) => row.source === "ai_optimization/chat_gpt/llm_scraper").length;
-      expect(panel > 0 && panel <= TRACKED_PROMPTS.PANEL).toBe(true);
+      expect(panel > 0 && panel <= TRACKED_QUESTIONS_MAX).toBe(true);
       expect(asks.filter((row) => row.source === "serp/google/ai_mode")).toHaveLength(panel);
 
       // Once, and the claim is what makes it so: the row carries the week,
       // and a second tick inside the same week is refused before any spend.
       const stamped = scans.filter((scan) => scan.tier === "weekly");
-      expect(stamped).toHaveLength(1);
-      expect(stamped[0]?.week_start).toBe("2026-08-31");
+      expect(stamped.map((scan) => scan.week_start)).toEqual(["2026-08-31"]);
       const spentBefore = ledger().length;
-      await expect(
-        weekly.runWeekly({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY })
-      ).resolves.toEqual({ ran: false, because: "already_measured" });
+      await expect(passOf({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY })).resolves.toEqual({ ran: false, because: "already_measured" });
       expect(ledger()).toHaveLength(spentBefore);
 
       // An early pass is next week's, measured on the real clock: claimed once, and that Monday is then not due.
       const early = { siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: new Date("2026-09-02T15:00:00.000Z"), early: true };
-      await expect(weekly.runWeekly({ ...early, weekStart: "2026-09-14" })).resolves.toEqual({ ran: false, because: "not_next_week" });
-      await expect(weekly.runWeekly({ ...early, weekStart: "2026-09-07" })).resolves.toMatchObject({ ran: true });
+      await expect(passOf({ ...early, weekStart: "2026-09-14" })).resolves.toEqual({ ran: false, because: "not_next_week" });
+      await expect(passOf({ ...early, weekStart: "2026-09-07" })).resolves.toMatchObject({ ran: true });
       const spentEarly = ledger().length;
-      await expect(weekly.runWeekly({ ...early, weekStart: "2026-09-07" })).resolves.toEqual({ ran: false, because: "already_measured" });
+      await expect(passOf({ ...early, weekStart: "2026-09-07" })).resolves.toEqual({ ran: false, because: "already_measured" });
       expect(ledger()).toHaveLength(spentEarly);
       expect(scans.filter((scan) => scan.tier === "weekly").map((scan) => scan.week_start)).toEqual(["2026-08-31", "2026-09-07"]);
       await expect(weekly.dueSites(new Date("2026-09-07T10:00:00.000Z"))).resolves.toEqual([]);
@@ -595,15 +596,15 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     JOURNEY_TIMEOUT_MS
   );
 
-  it("a pass whose supply throws reads degraded and is one failure line in the owner's digest, however often its step runs", async () => {
-    const claimed = new Set<unknown>(), told = () => db.queries.filter((q) => q.table === "ops_events" && q.verb === "insert" && JSON.stringify(q.values).includes("weekly-failed"));
-    db.answer = (q) => (q.table === "job_error_mails" ? (claimed.has(q.values?.error_name) ? [] : [claimed.add(q.values?.error_name)]) : ["domain_blocks", "fetches"].includes(q.table) ? [] : null);
+  it("a pass reads Search Console before its supply, and one whose supply throws fails that step alone, owes its mail, and tells no failure", async () => {
+    const told = () => db.queries.filter((q) => (q.table === "ops_events" && q.verb === "insert" && JSON.stringify(q.values).includes("weekly-failed")) || (q.table === "scans" && q.verb === "update" && q.values?.status === "failed"));
+    db.answer = (q) => (["domain_blocks", "fetches"].includes(q.table) ? [] : null);
     setOpportunityStore({ ...opportunityDoubles.memoryStore(opportunities), hostedHostFor: () => Promise.reject(new Error("supply")) });
-    const { startWeeklyScan } = await import("../../src/jobs/engine"), report = () => db.rpcCalls.find((c) => c.fn === "store_current_report")?.args.p_report;
-    // The journey's scans row keeps no report, so the supply step reads the stored one; that step then runs twice, as a retry does.
-    const twice = async <T,>(name: string, body: () => Promise<T>) => (name.startsWith("supply-") ? ((scans.at(-1)!.report = report()), body().then(body)) : body());
-    await expect(startWeeklyScan({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, weekStart: "2026-08-31", now: MONDAY, step: twice })).resolves.toEqual({ degraded: "supply_failed" });
-    expect(told().map((q) => q.values)).toEqual([[{ kind: "owner-digest", read: "weekly-failed", code: "2026-08-31 supply_failed → next pass" }]]);
+    const { startWeeklyScan } = await import("../../src/jobs/weekly-refresh"), report = () => db.rpcCalls.find((c) => c.fn === "store_current_report")?.args.p_report;
+    // The journey's scans row keeps no report, so the supply step reads the stored one; the owed mail is a step called, not a write.
+    const ran: string[] = [], once = async <T,>(name: string, body: () => Promise<T>) => (ran.push(name), name.startsWith("mail-owed-") ? (null as T) : name.startsWith("supply-") ? ((scans.at(-1)!.report = report()), body()) : body());
+    await expect(startWeeklyScan({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, weekStart: "2026-08-31", now: MONDAY, step: once })).rejects.toThrow("supply");
+    expect([told(), ran.filter((name) => /^(search|supply|mail-owed)-/.test(name))]).toEqual([[], [`search-${SITE_ID}`, `supply-${SITE_ID}`, `mail-owed-${SITE_ID}`]]);
   }, JOURNEY_TIMEOUT_MS);
 
   it(
@@ -634,17 +635,13 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     // A site with no stated zone has no local Monday, so no week of its own has begun (REQ-073 c1 forbids a zone we chose).
     sites = [{ id: SITE_ID, domain: DOMAIN, timezone: null, user_id: USER_ID }];
     await expect(weekly.dueSites(MONDAY)).resolves.toEqual([]);
-    await expect(weekly.runWeekly({ siteId: SITE_ID, domain: DOMAIN, now: MONDAY })).resolves.toEqual({ ran: false, because: "week_not_begun" });
+    await expect(passOf({ siteId: SITE_ID, domain: DOMAIN, now: MONDAY })).resolves.toEqual({ ran: false, because: "week_not_begun" });
 
     // Access ended: no week is owed, and none is measured.
-    sites = [{ id: SITE_ID, domain: DOMAIN, timezone: ZONE, user_id: USER_ID }];
+    sites = [{ id: SITE_ID, domain: DOMAIN, timezone: ZONE, user_id: USER_ID, users: { email: "customer@example.com" } }];
     setBillingStore(payingStore(() => false, supabaseBillingStore()));
     await expect(weekly.dueSites(MONDAY)).resolves.toEqual([]);
-    await expect(
-      weekly.runWeekly({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY })
-    ).resolves.toEqual({ ran: false, because: "no_active_access" });
-    // A re-run for a site not on the test list is refused before anything is read or spent.
-    await expect(weekly.runWeekly({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY, rerun: { mail: false }, weekStart: "2000-01-03" })).resolves.toEqual({ ran: false, because: "not_a_test_site" });
+    await expect(passOf({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: MONDAY })).resolves.toEqual({ ran: false, because: "no_active_access" });
 
     expect(ledger()).toEqual([]);
     expect(scans).toEqual([]);
@@ -734,7 +731,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
 
     // The digest's lines are written, so the mail composes: the vendor is handed it once, and the week is stamped so the next tick does not tell it again.
     for (const key of DIGEST_KEYS) expect(COPY[key].trim(), key).not.toBe("");
-    const told = await sendWeeklyDigest({ siteId: SITE_ID, weekStart: "2026-08-31", now: MONDAY });
+    const told = await sendWeeklyDigest({ siteId: SITE_ID, scanId: "scan-told", weekStart: "2026-08-31", zone: ZONE, now: MONDAY });
     expect(told).toEqual({ sent: true, id: "resend-1" });
     expect(vendorSends).toBe(1);
     expect(scans.find((scan) => scan.id === "scan-told")?.digest_sent_at ?? null).not.toBeNull();
@@ -783,31 +780,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     expect((await import("../../src/lib/mail/blocks/text")).renderBlocksText(buildWeekly({ greeting: { name: null, week: 1, business: "acme.example" }, did: { at: MONDAY, pages: [{ search: "gantt charts", liveUrl: `https://${DOMAIN}/gantt`, update: false }] }, next: measured([], MONDAY) }).blocks).text, "a page's kind is on its own row's line").toContain(`gantt charts (New page): https://${DOMAIN}/gantt`);
   });
 
-  it("the screens read the same week the measurement was filed under", async () => {
-    // §4.5's seven-day strip: done, today, still to come — decided on the
-    // site's own calendar date, never the server's.
-    const strip = weekStrip({ today: MONDAY, timeZone: ZONE });
-    expect(strip.days).toHaveLength(7);
-    expect(strip.days.filter((day) => day.state === "today")).toHaveLength(1);
-    expect(strip.days[0]?.state).toBe("today"); // the customer's own Monday
-    expect(strip.days.map((day) => day.state)).toEqual([
-      "today",
-      "to-come",
-      "to-come",
-      "to-come",
-      "to-come",
-      "to-come",
-      "to-come",
-    ]);
-    expect(strip.calendarHref).toBe(CALENDAR_HREF);
-
-    // One instant, two customer-weeks: the strip and the week key agree,
-    // because both are read in the site's own zone and nowhere else.
-    const here = weekStrip({ today: ACROSS_THE_LINE, timeZone: ZONE });
-    const far = weekStrip({ today: ACROSS_THE_LINE, timeZone: FAR_ZONE });
-    expect(here.days.findIndex((day) => day.state === "today")).not.toBe(
-      far.days.findIndex((day) => day.state === "today")
-    );
+  it("one instant is two customer-weeks, each keyed in the site's own zone", async () => {
     // The idempotency key the partial unique index makes unrepresentable
     // twice is `(site, week start)`, and the week start is the site's own.
     expect(
@@ -937,7 +910,7 @@ describe("Monday when DataForSEO refuses for lack of credit", () => {
       const nextTick = new Date(MONDAY.getTime() + 3_600_000);
       const due = await weekly.dueSites(nextTick);
       expect(due.map((site) => site.siteId)).toEqual([SITE_ID]);
-      const again = await weekly.runWeekly({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: nextTick });
+      const again = await passOf({ siteId: SITE_ID, domain: DOMAIN, zone: ZONE, now: nextTick });
       expect(again).toMatchObject({ ran: true });
       if (!again.ran) throw new Error("unreachable");
       expect(again.status === "done" || again.status === "degraded").toBe(true);

@@ -5,7 +5,7 @@
 // `checkLabel`, which costs no round trip. The other half is a row: whether
 // another site already serves at the host this label would compose.
 //
-// **A Server Function and not a route** (`destination-actions.ts`'s idiom).
+// **A Server Function and not a route**.
 // The question is about one account's own site, so the account is the
 // session's and is never a value the browser sent — and a route would have
 // been a new address on a surface whose addresses are enumerated. It reads
@@ -27,7 +27,7 @@
 // gets its reference — and the publishing seam reaches `@/lib/db`, which
 // parses every environment binding the moment it is evaluated. Deferring it
 // keeps merely *rendering* setup free of the database, the same way
-// `change-actions.ts` and `destination-actions.ts` do.
+// `change-actions.ts` does.
 "use server";
 
 import { redirect } from "next/navigation";

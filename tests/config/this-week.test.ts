@@ -75,7 +75,7 @@ describe("ReachKit this week", () => {
     expect(section("Next")).toContain("- Waiting on the owner: Stripe goes live (#1200)");
     expect(section("Next")).not.toMatch(/^- Stripe goes live/m);
     expect(section("Health")).toContain("- Red: [nightly] main is red (#1300)");
-    expect(section("Spend")).toContain("6.5¢ recorded, 2¢ billed");
+    expect(section("Spend")).toContain("6.50¢ recorded, 2.00¢ billed");
     expect(section("Spend")).not.toContain("99");
   });
 

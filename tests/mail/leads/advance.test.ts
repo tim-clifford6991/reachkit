@@ -6,8 +6,9 @@ import {
   NURTURE_MAX_TOUCHES,
   SEQUENCE_START_DEADLINE_DAYS,
 } from "../../../src/lib/config/constants";
-import { blankLead, memoryStore, newMemoryState, type MemoryState } from "./memory-store";
+import { blankLead, memoryStore, notedState, type MemoryState } from "./memory-store";
 import { sendCalls, sendMock, sendOutcome } from "./send-mock";
+import { setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -15,7 +16,7 @@ vi.mock("@/lib/mail/send", () => sendMock());
 
 const { advanceSequences } = await import("../../../src/lib/mail/leads/sequence");
 const { suppressAddress } = await import("../../../src/lib/mail/leads/suppress");
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
+const { setStripe } = await import("@/lib/account/stripe/client");
 
 let state: MemoryState;
 
@@ -23,10 +24,10 @@ const DAY_ZERO = new Date("2026-09-01T00:00:00.000Z");
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-/** Which domain a recorded nurture send is about: the body block's own
+/** Which domain a recorded nurture send is about: the heading's own
  *  `domain` var, which is the only place a touch names it. */
 function domainOf(call: { blocks: readonly unknown[] }): string {
-  const first = call.blocks[1] as { vars?: { domain?: string } };
+  const first = call.blocks[0] as { vars?: { domain?: string } };
   return first.vars?.domain ?? "";
 }
 
@@ -46,13 +47,15 @@ function waitingLead(a: { id: string; email: string; domain: string; deliveredMs
 }
 
 beforeEach(() => {
-  state = newMemoryState();
+  // No checkout was opened: a Stripe this suite cannot reach would fail the run.
+  setStripe({ checkout: { sessions: { list: async () => ({ data: [], has_more: false }) } } } as never);
+  state = notedState();
   setLeadStore(memoryStore(state));
   sendCalls.length = 0;
   sendOutcome.next = { sent: true, id: "vendor-1" };
 });
 
-afterEach(() => setLeadStore(null));
+afterEach(() => (setLeadStore(null), setStripe(null)));
 
 describe('REQ-010 c9 — "then at most three follow-up emails are sent for that domain, at 24, 72 and 168 hours after that domain\'s sequence begins, and none afterwards"', () => {
   it("a released sequence sends exactly three touches, at the pinned offsets from sequence_started_at, and nothing at +336h", async () => {

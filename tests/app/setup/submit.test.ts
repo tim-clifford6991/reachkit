@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import type { SetupProgressState, SetupStepSave, SetupStore, SetupSubmission } from "@/app/(account)/setup/submit";
 import type { SetupStepId } from "@/app/(account)/setup/steps";
+import { setBillingStore } from "../../stores";
 
 const PAID_AT = new Date(Date.UTC(2026, 8, 5, 9, 30, 0));
 const SITE = "site-1";
@@ -16,7 +17,6 @@ const USER = "user-1";
 // The gate reads billing's store, whose module parses the environment when it loads.
 applyEnvFixture();
 const { completeSetup } = await import("@/app/(account)/setup/submit");
-const { setBillingStore } = await import("@/lib/account/billing");
 const { payingStore } = await import("../../account/billing/memory-store");
 
 beforeEach(() => setBillingStore(payingStore()));
@@ -194,19 +194,6 @@ describe('REQ-026 c11 and REQ-028 c4 — "with no competitors selected ... then 
     });
     expect(result.ok).toBe(true);
     expect(recorder.enqueued).toEqual([SITE]);
-  });
-
-  it("WordPress deferred completes, and the connectLater fact reaches the writer", async () => {
-    const { store, recorder } = storeOf();
-    const result = await completeSetup(store, {
-      userId: USER,
-      submission: { ...SUBMISSION, destination: { kind: "wordpress", connectLater: true } },
-    });
-    expect(result.ok).toBe(true);
-    expect(recorder.committed[0]?.submission.destination).toEqual({
-      kind: "wordpress",
-      connectLater: true,
-    });
   });
 });
 

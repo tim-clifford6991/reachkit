@@ -1,17 +1,33 @@
 // SPEC §7 *No day is silent*: a day a due hour left with no page states its stored reason in one fixed sentence.
+import type { HardRule } from "@/lib/generate/rules/types";
 import { publishDb } from "../db";
 
-/** §0's five stops, then the endings the day store records besides them; each is the key `calendar.day.reason.<ending>`. */
-export type DayEnding = "duplicate" | "not-for-you" | "unsupported" | "harm" | "cap" | "not-connected" | "none-left" | "fault" | "stopped" | "paused";
+/** What a day with no page can have ended on; each is the key `calendar.day.reason.<ending>`. */
+export type DayEnding = "unsupported" | "harm" | "cap" | "not-connected" | "none-left" | "fault" | "stopped";
 
 /** A stored reason's first segment, to its first two `:` parts, as the day's writer composes it. */
-const BY_SEGMENT: Readonly<Record<string, DayEnding>> = { waiting_for_address: "not-connected", "review:no_destination": "not-connected", "generate:no_opportunity": "none-left", "generate:no_room": "cap", "generate:no_own_facts": "unsupported", "generate:customer_stop": "stopped" };
+const BY_SEGMENT: Readonly<Record<string, DayEnding>> = { waiting_for_address: "not-connected", "review:no_destination": "not-connected", "generate:no_opportunity": "none-left", "generate:no_room": "cap" };
 
-/** The ending a recorded day states; a fault, and any reason not named above, is the fault, never a blank. */
+/** The stopping rules that are harm (SPEC §0); every other one is a claim no source supports. */
+const HARM: ReadonlySet<string> = new Set<HardRule>(["unsafe_markup", "do_not_claim"]);
+
+/** What ended one topic of the `tried:` trail, `<topic>=<why>`, its rules joined by `+`; what is not named is a fault. */
+function endingOfTry(why: string): DayEnding {
+  if (why === "customer_stop") return "stopped";
+  if (why.startsWith("rules:")) return HARM.has(why.slice("rules:".length).split(/[+,]/)[0]!) ? "harm" : "unsupported";
+  if (why === "budget") return "cap";
+  return why.startsWith("step_failed:pack") ? "none-left" : "fault";
+}
+
+/** The ending a recorded day states, never a blank. */
 export function dayEndingOf(outcome: string, reason: string | null): DayEnding {
-  // What follows `;` is the topics tried and a ceiling, never the day's ending.
-  const first = outcome === "no_page" ? (reason ?? "").split(";")[0]!.split(":").slice(0, 2).join(":") : "";
-  return Object.hasOwn(BY_SEGMENT, first) ? BY_SEGMENT[first]! : "fault";
+  const stored = outcome === "no_page" ? (reason ?? "") : "", first = stored.split(";")[0]!, segment = first.split(":").slice(0, 2).join(":");
+  // A day stored before the trail names its one topic's stop there instead.
+  const day = Object.hasOwn(BY_SEGMENT, segment) ? BY_SEGMENT[segment]! : endingOfTry(first.replace(/^generate:/, ""));
+  if (day !== "none-left" && day !== "cap") return day;
+  // Running out of topics or of room is what followed: the first page stopped by its checks or the customer is why.
+  const tries = [...stored.matchAll(/=([^;,]+)/g)].map((match) => endingOfTry(match[1]!));
+  return tries.find((each) => each === "unsupported" || each === "harm" || each === "stopped") ?? (day === "cap" ? day : (tries.find((each) => each !== "none-left") ?? day));
 }
 
 /** Each of the site's dates `from`…`to` a due hour left with no page, with its ending. Throws when unreadable. */

@@ -9,16 +9,17 @@
 // `NURTURE_H` and never from a literal.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
-import { blankLead, memoryStore, newMemoryState, type MemoryState } from "./memory-store";
+import { blankLead, memoryStore, notedState, type MemoryState } from "./memory-store";
 import { sendCalls, sendMock, sendOutcome } from "./send-mock";
+import { setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { advanceOneTouch, advanceSequences } = await import("../../../src/lib/mail/leads/sequence");
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 const { NURTURE_H, NURTURE_MAX_TOUCHES } = await import("../../../src/lib/config/constants");
+const { setStripe } = await import("@/lib/account/stripe/client");
 
 let state: MemoryState;
 
@@ -33,6 +34,7 @@ function running(over: Record<string, unknown> = {}): void {
       id: "lead-1",
       email: "anna@example.com",
       domain: "acme.com",
+      first_page_state: "sent",
       sequence_state: "running",
       sequence_started_at: STARTED.toISOString(),
       page_delivered_at: STARTED.toISOString(),
@@ -44,13 +46,15 @@ function running(over: Record<string, unknown> = {}): void {
 }
 
 beforeEach(() => {
-  state = newMemoryState();
+  // No checkout was opened: a Stripe this suite cannot reach would fail the run.
+  setStripe({ checkout: { sessions: { list: async () => ({ data: [], has_more: false }) } } } as never);
+  state = notedState();
   setLeadStore(memoryStore(state));
   sendCalls.length = 0;
   sendOutcome.next = { sent: true, id: "vendor-1" };
 });
 
-afterEach(() => setLeadStore(null));
+afterEach(() => (setLeadStore(null), setStripe(null)));
 
 describe("the touch is composed through the real shell and handed to the send seam", () => {
   it("touch 0 sends the first nurture mail to the lead's own address", async () => {
@@ -162,6 +166,15 @@ describe("REQ-010 c10/c11 — converted, suppressed or opted-out advances nothin
     expect(state.leads[0]).toMatchObject({ sequence_state: "stopped", next_touch_at: null });
   });
 
+  it("an opt-out that could not be read leaves the touch owed, and the next tick sends it", async () => {
+    running();
+    state.failSuppressionRead = true;
+    expect((await advanceSequences(NOW)).sent).toBe(0);
+    expect(state.leads[0]).toMatchObject({ sequence_state: "running", touch_count: 0 });
+    state.failSuppressionRead = false;
+    expect((await advanceSequences(NOW)).sent).toBe(1);
+  });
+
   it("conversion outranks the position check — a converted lead is stopped even on a stale event", async () => {
     running({ converted_at: "2026-09-06T09:00:00.000Z", touch_count: 1 });
     const outcome = await advanceOneTouch({ leadId: "lead-1", touchIndex: 0, now: NOW });
@@ -171,7 +184,7 @@ describe("REQ-010 c10/c11 — converted, suppressed or opted-out advances nothin
 
   it("a sequence that never started, was dropped or already stopped advances nothing", async () => {
     for (const sequence_state of [null, "waiting", "dropped", "stopped", "finished"] as const) {
-      state = newMemoryState();
+      state = notedState();
       setLeadStore(memoryStore(state));
       sendCalls.length = 0;
       running({ sequence_state });

@@ -81,30 +81,19 @@ export const PUBLISH_COPY = Object.freeze({
   "record.verification.never.takenDownFirst": "taken down before its check",
   "record.verification.never.noLiveAddress": "not checked",
   "record.unpublished.removed": "removed from your hosted blog",
-  "record.unpublished.returnedToDraft": "returned to draft in your WordPress",
-  "record.unpublished.namedForRemoval": "never live there, yours to remove",
-  "record.unpublished.alreadyGone": "already gone from your site",
-  "record.unpublished.unreachable": "your site couldn’t be reached; the post may still be live",
 
-  // The eight below are the destination lines (§9, issue #48): one written
+  // Below are the destination lines (§9, issue #48): one written
   // line per `HealthReason`, which is what a broken destination says under
   // the state word beside it. The state words themselves are
   // `settings.destination.health.*` and are not restated here — one
   // sentence lives in one key.
   //
   // **These are lines, not error messages.** §9 makes a broken destination
-  // a state the customer can fix — "expired credential is a **state**
-  // (reconnect prompt, queue holds), not an error loop" — so each says what
+  // a state the customer can fix, so each says what
   // is true of their pages and what fixes it, and none is a technical
   // message anybody is asked to interpret. No vendor payload, status code
   // or credential fragment can reach one: the view these hang off carries
   // only a state, a reason token, a count and these keys.
-  //
-  // `publish.destination.line.cannot-publish` carries a second, stated
-  // constraint (ADR-086 decision 3): its sentence must **not** say pages
-  // are being held and nothing has been lost, because in that state the
-  // credential is valid and the page has already failed rather than been
-  // held. Wording that distinction is the owner's.
   // What a short pack lacked, one phrase per handle; the draft's pack card lists them.
   "publish.needs-you.pack.need.options": "three options to compare, each competitor with a fact from its own pricing or feature page",
   "publish.needs-you.pack.need.own_price": "your own price, from your business profile or a page of your site",
@@ -123,15 +112,10 @@ export const PUBLISH_COPY = Object.freeze({
   "publish.needs-you.destination": "This page is written but couldn’t reach your site. It goes live once your site connects again.",
   "publish.needs-you.delivery": "We tried several times, but this page didn’t reach your site. Nothing is lost, so check your connection.",
   "publish.needs-you.live-edit": "Your change to this page breaks one of our checks. Open it to fix your words.",
-  "publish.needs-you.unknown": "This page stopped before going live. Read it to see why, or write it again.",
+  "publish.needs-you.unknown": "This page didn’t go live, and we have no reason on record. You can read it or stop it.",
   "publish.destination.line.never-connected": "Not connected yet. Your pages wait here, and you can read them.",
   "publish.destination.line.dns-unset": "We can’t see your setting yet. Your pages wait, and nothing is lost.",
   "publish.destination.line.dns-elsewhere": "Your pages wait: your setting points elsewhere, or Cloudflare’s proxy is on. Press Check Connection Now to see which.",
-  "publish.destination.line.credentials-expired": "The connection expired. Reconnect and your waiting pages go live.",
-  "publish.destination.line.credentials-invalid": "Your site refused our password, so pages are waiting. Reconnect with a new application password.",
-  "publish.destination.line.unreachable": "We couldn’t reach your site, so pages are waiting. They go live once it’s back.",
-  "publish.destination.line.destination-rejected": "Your site refused the page, so pages are waiting. Reconnect to try again.",
-  "publish.destination.line.cannot-publish": "Connected, but this WordPress account can’t publish. Use an account that can.",
   // A hosted row's own: a once-live host not answering (SPEC §5), and a host never live the vendor refused or not yet secure.
   "publish.destination.line.broken": "Visitors can’t open your pages at {host}. Check your setting is still there and unchanged; we check again every hour.",
   "publish.destination.line.hosted-refused": "Your pages wait: your address needs one more step. Press Check Connection Now to see it.",
@@ -205,33 +189,7 @@ export const PUBLISH_COPY = Object.freeze({
   "publish.veto.planned.moved": "Moved from {day}.",
   "publish.veto.planned.waiting": "Waiting for the Monday check on {date}",
   "publish.veto.written": "This page is written now. Sign in to edit or stop it from This week.",
-  // A page set aside for a newer standard: its old link stops nothing, and what goes live has its own.
-  "publish.veto.set-aside.head": "This Version Was Set Aside",
-  "publish.veto.set-aside": "Our page checks changed, so this version won’t go live. Sign in to stop or edit what goes live on This week.",
 
-  // 2026-09-06, issue #54 (BUILD §9 · REQ-060). The two sentences the
-  // WordPress destination speaks, and they are the only two: everything
-  // else that destination does is a state, an address or an outcome token,
-  // and none of those is a sentence.
-  //
-  // `noSeoPlugin` is REQ-060 criterion 4's line, and its whole job is to
-  // say what did **not** happen to a page that *did*: the page is live on
-  // the customer's own site and no SEO plugin was found to write its title
-  // and description into. It says that on the page's own record and on no
-  // other surface — a delivery with no plugin to write into is not a
-  // failure, is not a degradation, and must not read as one.
-  //
-  // `namedForRemoval` is **kept minted and unreached** (ADR-084 Decision
-  // 4). Its arm has had no members since 2026-09-01: every WordPress post
-  // ReachKit creates is made live, so every WordPress unpublish that
-  // reaches the site is `returned_to_draft`. The key stays because the arm
-  // stays — it is the outcome §9 promises for a page ReachKit created but
-  // did not make live — and because a deleted key is how an empty arm
-  // becomes unrenderable and therefore deletable next. It is not the same
-  // sentence as `already_gone`'s: one tells the customer removing the post
-  // is theirs to do, the other that nothing is theirs to remove, and a
-  // customer sent to delete a post that is not there was told the wrong
-  // one.
   // 2026-09-09, issue #375 (UI-SPEC S19 · REQ-059). The three lines the
   // **hosted page** carries, and they live here rather than in a partition
   // of their own because they are publishing's: a hosted page is what §9
@@ -278,8 +236,8 @@ export const PUBLISH_COPY = Object.freeze({
   // on the customer's host exactly as a page is.
   // SPEC §7 (2026-09-20, issue 929) — the two labels the richer published
   // blocks carry. They are the **body's**, not the hosted chrome's: one
-  // serialiser draws them, so the review screen, the hosted page, the
-  // WordPress post and the copy-out all say the same two words in the same
+  // serialiser draws them, so the review screen, the hosted page
+  // and the copy-out all say the same two words in the same
   // two places. Both are eyebrows over their block in the approved viewer
   // (`R2-VW-C`) rather than headings, so neither joins the page's heading
   // outline — a structural claim about the page is not theirs to make.
@@ -342,13 +300,13 @@ export const PUBLISH_COPY = Object.freeze({
   "hosted.compact.heading.place": "Need {category} in {place}?",
   "hosted.compact.heading.name": "Questions for {publisher}?",
   // SPEC §7 (2026-10-11, issue 1397): how the page was made, under its
-  // byline. Both numbers are read off the page's own row and neither is
+  // byline. The number is read off the page's own row, never
   // typed here; `.one` is the same line for a page with a single fact.
   // `.sources` follows it, as a link, where the body ends with its sources
   // list. None names ReachKit. Drafted under #759's ruling; the owner
   // corrects the wording.
-  "hosted.made": "Written with AI from {facts} facts on {site}, checked against {rules} rules before publishing.",
-  "hosted.made.one": "Written with AI from one fact on {site}, checked against {rules} rules before publishing.",
+  "hosted.made": "Written with AI from {facts} facts on {site}, checked before publishing.",
+  "hosted.made.one": "Written with AI from one fact on {site}, checked before publishing.",
   "hosted.made.sources": "Sources are listed below.",
   // The breadcrumb's name as a landmark; its three parts are the
   // customer's name, `hosted.index.heading` and the page's own title.
@@ -377,10 +335,6 @@ export const PUBLISH_COPY = Object.freeze({
   "hosted.index.browse": "Browse all {count} guides, A to Z",
   "hosted.index.letters": "Guides by first letter",
   "hosted.index.otherLetter": "#",
-
-  // Issue 2091: a plugin was detected but did not take the title and description (drafted).
-  "publish.wordpress.seoNotAccepted": "A plugin was found, and it didn’t take the title and description. The page is live all the same.",
-  "publish.wordpress.noSeoPlugin": "No SEO plugin was found on your site, so the title and description weren’t written into one. The page is live all the same.",
 
   // A changed fact: its Monday line and its stop. A `.one` key says one page where the other says {n}.
   "mail.weekly.fact.now": "On {page}, your site now says: “{new}”.",

@@ -6,13 +6,14 @@ import path from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fakeDb } from "../../publish/harness";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-const { supabaseBillingStore, setBillingStore } = await import("@/lib/account/billing/store");
+const { supabaseBillingStore } = await import("@/lib/account/billing/store");
 const { monthGot } = await import("@/lib/account/billing");
 const { askedOf, readStoredReport } = await import("@/lib/scan/report");
 

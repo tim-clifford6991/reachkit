@@ -1,7 +1,6 @@
 // tests/generate/live-edit-world.ts — two synthetic customers with one live
-// page each, as the database holds them: a SaaS on the hosted destination
-// and a local business on WordPress. Not a suite.
-import { renderOf } from "@/lib/generate/rules/text";
+// page each, as the database holds them: a SaaS
+// and a local business. Not a suite.
 import { insertFor } from "@/lib/opportunities/derive/persist";
 import { installSiteSpendRpc, installTransitionRpc, type FakeDb, type Row } from "../publish/harness";
 import { CLEAN_MARKDOWN, SOURCE_TEXT, opportunity, report } from "./fixtures";
@@ -10,8 +9,8 @@ export interface LiveSite {
   kind: string;
   siteId: string;
   domain: string;
-  destination: "hosted" | "wordpress";
-  hostname: string | null;
+  destination: "hosted";
+  hostname: string;
   liveUrl: string;
   /** The customer's own page the live text's grounded passage is from. */
   sourceUrl: string;
@@ -27,13 +26,13 @@ export const SAAS_HOSTED: LiveSite = {
   sourceUrl: "https://acme-crm.example/pricing",
 };
 
-export const LOCAL_WORDPRESS: LiveSite = {
-  kind: "a local business on WordPress",
+export const LOCAL_SITE: LiveSite = {
+  kind: "a local business",
   siteId: "22222222-bbbb-4bbb-8bbb-222222222222",
   domain: "riverside-plumbing.example",
-  destination: "wordpress",
-  hostname: null,
-  liveUrl: "https://riverside-plumbing.example/blog/onboarding-checklist",
+  destination: "hosted",
+  hostname: "guides.riverside-plumbing.example",
+  liveUrl: "https://guides.riverside-plumbing.example/onboarding-checklist",
   sourceUrl: "https://riverside-plumbing.example/pricing",
 };
 
@@ -48,14 +47,10 @@ const SCAN_ID = "scan-1";
 /** The grounded passage, read off the site's own pricing page. */
 export const GROUNDED_PASSAGE = "Teams on the starter plan get 25 seats and unlimited projects for a flat monthly fee.";
 
-/** What the measurement read of the customer's own pages: a WordPress post
- *  is on the customer's own site, so the crawl read it too. */
+/** What the measurement read of the customer's own pages. */
 export function measuredText(site: LiveSite): { url: string; text: string; measuredAt: Date }[] {
   const measuredAt = new Date("2026-09-20T10:00:00.000Z");
-  return [
-    { url: site.sourceUrl, text: SOURCE_TEXT, measuredAt },
-    ...(site.destination === "wordpress" ? [{ url: site.liveUrl, text: renderOf(liveBody(site)), measuredAt }] : []),
-  ];
+  return [{ url: site.sourceUrl, text: SOURCE_TEXT, measuredAt }];
 }
 
 /** The live body with the grounded link pointed at the site's own page. */
@@ -66,8 +61,6 @@ export function liveBody(site: LiveSite): string {
 /** The columns Postgres fills on insert, which the double does not. */
 const OPPORTUNITY_DEFAULTS: Row = { status: "open", ready: false, unready_reason: null, rest_until: null, stopped: false };
 const DRAFT_DEFAULTS: Row = {
-  approved_at: null,
-  approved_by: null,
   veto_deadline: null,
   publishable_since: null,
   told: null,
@@ -100,6 +93,7 @@ export function seedWorld(db: FakeDb, site: LiveSite): void {
   installTransitionRpc(db);
   installSiteSpendRpc(db);
   db.rpcs.set("fetches_spend_since", () => 0);
+  db.seed("users", [{ id: USER_ID, email: "founder@example.com" }]);
   db.seed("sites", [
     {
       id: site.siteId,
@@ -111,7 +105,6 @@ export function seedWorld(db: FakeDb, site: LiveSite): void {
       competitors: [],
       market: null,
       tracked_prompts: null,
-      mode: "autopilot",
       veto_hours: 24,
       publishing_enabled: true,
       publish_time: "09:00:00",
@@ -145,7 +138,6 @@ export function seedWorld(db: FakeDb, site: LiveSite): void {
       scheduled_for: "2026-09-12",
       veto_deadline: null,
       publishable_since: null,
-      approved_at: null,
       created_at: "2026-09-11T19:00:00.000Z",
       transitions: [
         { from: "generating", to: "in_review", at: "2026-09-11T19:00:00.000Z", actor: { kind: "system", job: "draft/generate" } },
@@ -165,11 +157,8 @@ export function seedWorld(db: FakeDb, site: LiveSite): void {
       attempt_no: 1,
       claimed_at: "2026-09-12T08:59:00.000Z",
       live_url: site.liveUrl,
-      remote_id: site.destination === "wordpress" ? "77" : null,
       published_at: WENT_LIVE,
       unpublished_at: null,
-      mode: "autopilot",
-      made_live_by_us: true,
     },
   ]);
 }

@@ -153,15 +153,15 @@ describe("§4.3 — the mode and the destination are two writes in one transacti
   });
 });
 
-describe("REQ-028 c3 — a founder who uses WordPress can defer connecting it and setup still completes", () => {
+describe("REQ-028 c3 — a destination can wait to be connected and setup still completes", () => {
   it("the destination row is created deferred, with no credential collected", () => {
     const site = makeSite();
-    const [returned] = psqlRows(`select apply_setup_choice('${site}'::uuid, 'autopilot', 'wordpress');`);
+    const [returned] = psqlRows(`select apply_setup_choice('${site}'::uuid, 'autopilot', 'hosted');`);
     expect(
       psqlRows(
         `select kind, coalesce(config::text, 'null'), health from destinations where id = '${returned?.[0]}';`
       )
-    ).toEqual([["wordpress", "null", "expired"]]);
+    ).toEqual([["hosted", "null", "expired"]]);
   });
 
   it("a deferred connection is an ordinary broken destination, not a fourth state", () => {
@@ -180,14 +180,31 @@ describe("REQ-028 c3 — a founder who uses WordPress can defer connecting it an
   });
 });
 
-describe("REQ-028 c5 — nothing is published to any other destination", () => {
-  it("the kind written is the kind chosen, for both kinds, and no third is admitted", () => {
-    for (const kind of ["hosted", "wordpress"]) {
-      const site = makeSite();
-      const [returned] = psqlRows(`select apply_setup_choice('${site}'::uuid, 'autopilot', '${kind}');`);
-      expect(psqlRows(`select kind from destinations where id = '${returned?.[0]}';`)).toEqual([[kind]]);
+describe("a finish that failed after the destination was made is completed by pressing Finish again", () => {
+  beforeAll(() => {
+    // The cases above leave several rows on one site, which the one-live-row index refuses.
+    psql(["-v", "ON_ERROR_STOP=1", "-c", "delete from destinations;"]);
+    for (const file of [
+      "20260906140000_destinations_core.sql",
+      "20260912120000_destinations_hostname.sql",
+      "20261221120000_sites_setup_finish_retry.sql",
+      "20261222180000_publications_mode_unwritten.sql",
+    ]) {
+      psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
     }
+  });
+
+  it("the second press reuses the one live row, and a changed label moves that row to the new host", () => {
     const site = makeSite();
-    expect(raises(`select apply_setup_choice('${site}'::uuid, 'autopilot', 'ghost');`)).toBe(true);
+    const call = (label: string): string =>
+      psqlRows(`select apply_setup_choice(p_site_id => '${site}'::uuid, p_kind => 'hosted', p_hostname => '${label}.example.com');`)[0]?.[0] ?? "";
+    const first = call("content");
+    // The rest of the first finish failed: no stamp, and the second press must not raise.
+    expect(call("content")).toBe(first);
+    expect(psqlRows(`select count(*) from destinations where site_id = '${site}';`)).toEqual([["1"]]);
+    expect(call("blog")).toBe(first);
+    expect(psqlRows(`select hostname, hostname_state from destinations where site_id = '${site}';`)).toEqual([
+      ["blog.example.com", "pending_dns"],
+    ]);
   });
 });

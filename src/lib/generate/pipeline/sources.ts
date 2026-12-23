@@ -1,5 +1,6 @@
 // SPEC §7: code, never the model, writes a page's sources list from the links its body carries, and no
 // table ships with an empty cell; a price keeps its own currency, since no rate is a fact in either pool.
+import { hostOf } from "@/lib/host";
 import type { Language } from "@/lib/locale/locales";
 import { copy } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
@@ -11,8 +12,6 @@ import { whenSaid } from "../rules/prose";
 import { linksOf, renderOf } from "../rules/text";
 import { sourceDate, type ClaimDates } from "./dated";
 
-export { isPlaceholderCell };
-
 export interface CitedSource extends ClaimDates {
   url: string;
   title: string;
@@ -23,12 +22,11 @@ export interface CitedSource extends ClaimDates {
 export interface SourcesAs {
   language: Language;
   tag: string;
-  timeZone: string | null;
+  timeZone: string;
 }
 
 const SEPARATOR_RE = /\s*\|\s*|\s+[-–—·]\s+/;
 const TRAILING_RE = /[\s,:;\-–—·]+$/u;
-const hostOf = (url: string): string => URL.parse(url)?.hostname.replace(/^www\./, "") ?? url;
 const squash = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 // "Peec AI" names peec.ai: the host's labels, with or without its ending, ignoring case and spaces.
@@ -37,7 +35,7 @@ const isSiteName = (part: string, labels: string[]): boolean => [labels.join("")
 /** A title's first part, with the next where the first alone would not say whose page it is; the host when it has none. */
 function linkText(source: Pick<CitedSource, "url" | "title">, keepNext: boolean): string {
   const [first, next] = source.title.replace(/[[\]]/g, " ").split(SEPARATOR_RE).map((part) => part.replace(/\s+/g, " ").trim()).filter(Boolean);
-  return first === undefined ? hostOf(source.url) : next !== undefined && (keepNext || !first.includes(" ") || isSiteName(first, hostOf(source.url).split("."))) ? `${first}, ${next}` : first;
+  return first === undefined ? hostOf(source.url) || source.url : next !== undefined && (keepNext || !first.includes(" ") || isSiteName(first, hostOf(source.url).split("."))) ? `${first}, ${next}` : first;
 }
 
 /** At most 60 characters, cut at a word, never ending on a separator or an open bracket. */

@@ -4,6 +4,7 @@
 // Pure: no I/O. `languagePack` is the one way a stage reaches a language's
 // own words; `SHAPES` is every language's shape words as one pattern each,
 // for the code that reads a search without knowing whose it is.
+import { escapeRegExp } from "@/lib/regexp";
 import { COUNTRIES, DEFAULT_LOCALE, LANGUAGES, type Language, type Locale } from "../locales";
 import { DE } from "./de";
 import { EN } from "./en";
@@ -120,5 +121,5 @@ export function pageHeadingPhrases(kind: PageKind, english: readonly string[]): 
  *  language adds any, which matches nothing. */
 export function pagePathAlternation(...kinds: readonly PageKind[]): string {
   const words = LANGUAGE_PACKS.flatMap((pack) => kinds.flatMap((kind) => pack.pages.paths[kind] ?? []));
-  return words.length === 0 ? "(?!)" : [...new Set(words)].map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return words.length === 0 ? "(?!)" : [...new Set(words)].map(escapeRegExp).join("|");
 }

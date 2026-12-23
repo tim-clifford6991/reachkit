@@ -43,6 +43,7 @@ import { createHmac } from "node:crypto";
 import { ENV_FIXTURE, fakeDb } from "../scan/run/harness";
 import { memoryStore, newMemoryState, type MemoryState } from "../mail/leads/memory-store";
 import { memoryAccountStore, newMemoryAccounts, type MemoryAccounts } from "../account/memory-store";
+import { setAccountStore, setLeadStore } from "../stores";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
@@ -80,17 +81,16 @@ const { NURTURE_H, NURTURE_MAX_TOUCHES, SEQUENCE_START_DEADLINE_DAYS } = await i
 const { AddressView } = await import("../../src/app/(public)/scan/[domain]/_address/view");
 const { FIXTURE_REPORT } = await import("../../src/app/(public)/scan/[domain]/_fixture/states");
 const { fromStored } = await import("../../src/lib/presentation/generated");
-const { setLeadStore } = await import("../../src/lib/mail/leads/store");
-const { setAccountStore } = await import("../../src/lib/account/store");
 const { registerDraftWriter, registerOfferReader } = await import("../../src/lib/mail/leads/ports");
 const { sendEmail } = await import("../../src/lib/mail/send");
-const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { dueFirstPageDeliveries, deliverFirstPage } = await import(
   "../../src/lib/mail/leads/giveaway"
 );
 const { advanceSequences } = await import("../../src/lib/mail/leads/sequence");
 const { leadNurture } = await import("../../src/jobs/lead-nurture");
 const { readOptOutToken } = await import("../../src/lib/mail/leads/optout");
+const { setStripe } = await import("@/lib/account/stripe/client");
 const { handleMailWebhook } = await import("../../src/lib/mail/leads/bounce");
 const { convertLead } = await import("../../src/lib/account/provisioning/lead-conversion");
 const { POST } = await import("../../src/app/api/lead/route");
@@ -173,6 +173,8 @@ let leads: MemoryState;
 let accounts: MemoryAccounts;
 
 beforeEach(() => {
+  // No checkout was opened: a Stripe this suite cannot reach would fail the run.
+  setStripe({ checkout: { sessions: { list: async () => ({ data: [], has_more: false }) } } } as never);
   db.reset();
   inbox.length = 0;
   vendorId = 0;
@@ -193,7 +195,7 @@ beforeEach(() => {
     draftsWritten += 1;
     return {
       written: true,
-      title: a.page.title, card: { ...reportState().report.freePage, built: [{ heading: "Why it fits", from: ["https://example.com/pricing"] }], counts: { pagesRead: 23, searchesChecked: 12, factsUsed: 18 } },
+      title: a.page.title, card: { ...reportState().report.freePage, counts: { pagesRead: 23 } },
       markdown: `# ${a.page.title}\n\nThe finished page, written for ${a.page.targetQuery}.\n\n## Why it fits\n\nOne part.`,
     };
   });
@@ -207,6 +209,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setLeadStore(null);
+  setStripe(null);
   setAccountStore(null);
   registerDraftWriter(null);
   registerOfferReader(null);
@@ -302,7 +305,7 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     // On the visitor's own request only the stored report is mailed (SPEC §8); no page is written.
     expect(draftsWritten).toBe(0);
     expect(inbox).toHaveLength(1);
-    expect(mailsOfKind(`mail.report.subject(${DOMAIN},`)).toHaveLength(1);
+    expect(mailsOfKind("mail.report.subject.led(")).toHaveLength(1);
 
     // A third field is refused rather than silently dropped (REQ-010 c1).
     const extra = await submitTheAddress({ scanId: SCAN_ID, email: ADDRESS, plan: "pro" });
@@ -340,17 +343,9 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     expect(mail.to).toEqual([NORMALISED]);
 
     // The page's first lines arrive, carrying the label that identifies
-    // model text, and the facts the card showed beside them.
+    // model text.
     expect(mail.html).toContain(THE_PAGE.title);
     expect(mail.html).toContain("The finished page, written for amplitude alternative.");
-    // The notes the hosted page draws (the search, then each section's source) and the counts stored with the page.
-    expect(mail.html).toContain("first-page.note.search");
-    expect(mail.html).toContain(THE_PAGE.targetQuery);
-    expect(mail.html).toContain(THE_PAGE.volume.toLocaleString("en-US"));
-    expect(mail.html).toContain("example.com/pricing");
-    expect(mail.html).toContain("mail.firstPage.count.facts");
-    expect(mail.html).toContain("23");
-    expect(mail.text).toContain("Why it fits");
     expect(mail.html).toContain(`mail.firstPage.first_of_n(${THE_PAGE.pagesFound})`);
     // Both bodies, one request.
     expect(mail.text).toContain(THE_PAGE.title);
@@ -443,6 +438,18 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     expect(SEQUENCE_START_DEADLINE_DAYS * 24 + lastTouchHours).toBeLessThanOrEqual(14 * 24);
   });
 
+  it("step 9 — a report mail the vendor refused is stored with its reason, and the maintenance tick sends it", async () => {
+    const deliver = async (payload: string) => (inbox.push(JSON.parse(payload) as SentMail), { status: 200, headers: {}, body: JSON.stringify({ id: "resend-late" }) });
+    __setVendorTransportForTesting(async () => ({ status: 500, headers: {}, body: "" }));
+    expect((await submitTheAddress({ scanId: SCAN_ID, email: ADDRESS })).status).toBe(202);
+    const [tried, owed] = db.queries.filter((query) => query.table === "ops_events" && query.verb === "insert").map((query) => query.values);
+    expect(tried).toMatchObject({ kind: "mail_try", read: `report/${theOneLead().id}`, code: "vendor" });
+    __setVendorTransportForTesting(deliver);
+    const { sendOwedMail } = await import("../../src/lib/mail/unsent");
+    await expect(sendOwedMail(String(owed?.read))).resolves.toEqual({ done: true });
+    expect(mailsOfKind("mail.report.subject.led(")).toHaveLength(1);
+  });
+
   it("step 10 — buying stops the follow-up, and the sequence behind it is released into stopped", async () => {
     await untilThePageIsDelivered();
     await advanceSequences(SUBMITTED_AT);
@@ -504,7 +511,7 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     expect(leads.suppressions.get(NORMALISED)).toBe("opt_out");
     const mail = { to: ADDRESS, event: "e", subject: "mail.firstPage.subject", blocks: [{ block: "heading", text: "mail.firstPage.subject" }] } as const;
     await expect(sendEmail({ ...mail, kind: "nurture" })).resolves.toEqual({ sent: false, reason: "suppressed" });
-    for (const kind of ["magic-link", "payment-failed"] as const) await expect(sendEmail({ ...mail, kind })).resolves.toMatchObject({ sent: true });
+    for (const kind of ["magic-link", "cancellation"] as const) await expect(sendEmail({ ...mail, kind })).resolves.toMatchObject({ sent: true });
   });
 
   it("the whole path spends nothing: no vendor call, no model call, no ledger row", async () => {

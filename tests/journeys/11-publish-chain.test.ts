@@ -10,7 +10,7 @@
 // **Why this file exists.** Nothing has ever been published. Journeys 05
 // and 08 walk a week and journey 09 walks setup → publish → sitemap, but
 // the *live page itself* has never been part of the chain in any of them:
-// 05 publishes to WordPress, 08's "live page" is an HTML string the suite
+// 05 stops at the delivery, 08's "live page" is an HTML string the suite
 // writes by hand, and 09 stops at the sitemap. So the one step the customer
 // pays for — a page rendered by the hosted edge, at their address, that the
 // check then reads back — was proved nowhere. Here the bytes the check
@@ -21,14 +21,14 @@
 // publishes at window end"), the state machine and its guards, the claim,
 // the hosted adapter, the hosted edge (`resolveHost`, the page route, the
 // index, `/sitemap.xml`, `/robots.txt` and the article route that answers
-// 200, 404 and 410), the one Markdown renderer, `publish/verify` through `runJob()`
+// 200, 404 and 410), the one Markdown renderer, the live check in the same tick
 // with §9's four checks, the `draft-ready` and `published` mails through
 // the real compose shell, and the customer's Stop and Put back.
 //
 // **What is doubled, each at the last line of our own code:**
 //
 //   · Postgres         → the storing PostgREST double the §9 suites share
-//   · the job platform → `sendJobEvent`, delivered here through `runJob()`
+//   · the job platform → `sendJobEvent`, sent nowhere
 //   · the clock        → `vi.useFakeTimers`
 //   · the destination  → nothing leaves the process. The hosted destination
 //                        *is* this deployment, so `safeFetch` answers from
@@ -41,12 +41,11 @@
 // Anthropic is absent: this journey starts from a page that is already
 // written, which is where §7's publish chain starts.
 //
-// **The copy registry is a fixture**, as in journeys 02–09: the mails are
-// asserted by their keys.
+// **The copy registry is a fixture**: the mails are asserted by their keys.
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, installTransitionRpc, type FakeDb, type Row } from "../publish/harness";
-import { deliverer, type QueuedEvent, captureMail } from "./harness";
+import { captureMail } from "./harness";
 
 const db: FakeDb = fakeDb();
 
@@ -58,9 +57,6 @@ const COLUMN_DEFAULTS: Readonly<Record<string, () => Row>> = {
     unpublish_outcome: null,
     published_at: null,
     live_url: null,
-    remote_id: null,
-    failure_reason: null,
-    seo_written: null,
     verify: null,
     acceptance: null,
     verify_due_at: null,
@@ -87,9 +83,9 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => client, db: () => client }));
 
 vi.mock("@/lib/presentation/copy", async (importOriginal) => (await import("./harness")).copyByKey(importOriginal));
 
-/** The cache tags the hosted edge's writers clear, recorded so a stop and a put-back are shown to clear the page. */
+/** The cache tags the hosted edge's writers clear, each with the publication's delivery state at that moment. */
 const cleared = vi.hoisted(() => [] as string[]);
-vi.mock("next/cache", async () => ({ ...(await import("./harness")).nextCache(), revalidateTag: (tag: string) => void cleared.push(tag) }));
+vi.mock("next/cache", async () => ({ ...(await import("./harness")).nextCache(), revalidateTag: (tag: string) => void cleared.push(tag, String(db.rows("publications")[0]?.delivery_state)) }));
 
 /** The Host a request to the hosted edge carries. The page route reads it
  *  through `next/headers`, exactly as it does in the deployment. */
@@ -99,10 +95,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ getAll: () => [], get: () => undefined }),
 }));
 
-const queued: QueuedEvent[] = [];
-vi.mock("@/jobs/client", async () =>
-  (await import("./harness")).jobsClient((name, data, at) => queued.push({ name, data, at }))
-);
+vi.mock("@/jobs/client", async () => (await import("./harness")).jobsClient(() => undefined));
 
 // ── The egress seam: answered by the hosted edge itself ─────────────────
 //
@@ -146,20 +139,20 @@ vi.mock("@/lib/egress", () => ({
 }));
 
 const { runJob } = await import("../../src/jobs/run");
-const [{ setBillingStore, supabaseBillingStore }, { payingStore }] = [await import("../../src/lib/account/billing"), await import("../account/billing/memory-store")];
+const [{ supabaseBillingStore }, { payingStore }] = [await import("../../src/lib/account/billing"), await import("../account/billing/memory-store")];
 const { publishRetry } = await import("../../src/jobs/publish-retry");
-const { publishVerify } = await import("../../src/jobs/publish-verify");
 const { enterReview } = await import("../../src/lib/publish/attempt/window");
 const { takeDown, putBack } = await import("../../src/lib/publish/attempt/take-down");
 const { GET: sitemapRoute } = await import("../../src/app/(hosted)/sitemap.xml/route");
 const { GET: robotsRoute } = await import("../../src/app/(hosted)/robots.txt/route");
 const hostedPage = await import("../../src/app/(hosted)/hosted-page/[[...slug]]/page");
 const articleRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/[slug]/route");
-const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { HOSTED_GONE_STATUS } = await import("../../src/lib/config/constants");
 const { listHash } = await import("../../src/lib/generate/claims/hash");
 
 import type { Outcome } from "../../src/jobs/types";
+import { setBillingStore } from "../stores";
 
 // ── The site, its page and its clock ────────────────────────────────────
 
@@ -172,7 +165,6 @@ const SCAN_ID = "77777777-7777-4777-8777-777777777711";
 
 const DOMAIN = "meadowclinic.com";
 const FIRST_HOST = `blog.${DOMAIN}`;
-const MOVED_HOST = `news.${DOMAIN}`;
 const SLUG = "how-often-should-a-clinic-re-test";
 const TITLE = "How Often Should a Clinic Re-Test?";
 const TARGET_QUERY = "how often should a clinic re-test";
@@ -224,7 +216,6 @@ function seedTheDatabase(): void {
       user_id: USER_ID,
       domain: DOMAIN,
       category: "occupational health clinic",
-      mode: "autopilot",
       veto_hours: VETO_HOURS,
       publish_time: "09:00",
       timezone: TIME_ZONE,
@@ -266,7 +257,6 @@ function seedTheDatabase(): void {
       ready: true,
       unready_reason: null,
       fit_band: "winnable",
-      effort: 1,
       cluster_key: null,
       absorbed_queries: [],
       volume: 90,
@@ -307,8 +297,6 @@ function seedTheDatabase(): void {
       hard_rules_passed: true,
       publishable_since: null,
       veto_deadline: null,
-      approved_at: null,
-      approved_by: null,
       told: null,
       transitions: [],
       scheduled_for: "2026-09-24",
@@ -369,10 +357,9 @@ async function answerFor(url: string): Promise<{ status: number; body: string }>
   return servedDocument(parsed.host, segments[0] ?? null);
 }
 
-const deliver = deliverer({ queued, jobs: { "publish/verify": publishVerify, "publish/retry": publishRetry }, runs });
-
 /** The hourly publish tick: a clock job, so it carries no event. */
 async function publishTick(now: Date): Promise<Outcome> {
+  vi.setSystemTime(now);
   const result = await runJob(publishRetry, { data: {}, now });
   runs.push({ job: publishRetry.id, outcome: result });
   return result;
@@ -396,7 +383,6 @@ beforeEach(async () => {
   vi.setSystemTime(WRITTEN_AT);
   seedTheDatabase();
   setBillingStore(payingStore(() => true, supabaseBillingStore())); // This customer pays: the flow under test is publishing's, not billing's.
-  queued.length = 0;
   runs.length = 0;
   inbox.length = 0;
   fetched.length = 0;
@@ -419,23 +405,22 @@ describe("the publish chain, end to end (issue 888)", () => {
       __setVendorTransportForTesting(async () => ({ status: 422, headers: {}, body: "{}" }));
       expect(await enterReview({ draftId: DRAFT_ID, at: WRITTEN_AT })).toEqual({ kind: "entered", told: false });
       await captureMail(inbox);
-      expect(draft().state).toBe("in_review");
+      expect(draft()).toMatchObject({ state: "in_review", told: { mailed: false, unsent: "vendor" } });
       const deadline = new Date(String(draft().veto_deadline));
       expect(deadline.getTime()).toBe(WRITTEN_AT.getTime() + VETO_HOURS * HOUR);
 
       // Nothing goes out while the window is open, and the tick sends the missed mail.
-      expect(await publishTick(new Date(deadline.getTime() - HOUR))).toMatchObject({
-        outcome: "skipped",
-      });
+      expect(await publishTick(new Date(deadline.getTime() - HOUR))).toMatchObject({ outcome: "skipped" });
       expect(inbox.map((mail) => mail.to)).toEqual([[EMAIL]]);
       expect(db.rows("publications")).toEqual([]);
-      expect(draft().state).toBe("in_review");
+      expect(draft()).toMatchObject({ state: "in_review", told: { mailed: true } });
 
       // ── 2. The window runs out; the hourly tick approves and delivers.
       const publishedAt = new Date(deadline.getTime() + HOUR);
-      vi.setSystemTime(publishedAt);
+      cleared.length = 0;
       expect(await publishTick(publishedAt)).toMatchObject({ outcome: "ran" });
       expect(draft().state).toBe("published");
+      expect(cleared).toEqual([`hosted:site:${SITE_ID}`, "delivered", "hosted:own-articles", "delivered"]);
 
       const pub = publication();
       expect(pub).toMatchObject({
@@ -443,7 +428,6 @@ describe("the publish chain, end to end (issue 888)", () => {
         draft_id: DRAFT_ID,
         destination: "hosted",
         delivery_state: "delivered",
-        made_live_by_us: true,
         live_url: `https://${FIRST_HOST}/${SLUG}`,
       });
 
@@ -459,6 +443,10 @@ describe("the publish chain, end to end (issue 888)", () => {
       expect(live.body).toContain("<mark");
       expect(live.body).toContain(DOMAIN);
       expect(live.body).not.toContain("reachkit.app");
+      // A publication read that fails says nothing about the page: it throws, so the cache keeps its last good copy.
+      db.unreadable.add("publications");
+      await expect(servedDocument(FIRST_HOST, SLUG)).rejects.toThrow();
+      db.unreadable.delete("publications");
       // An address this site never published at is not a page, and is not
       // `gone` either — nothing was ever there.
       expect((await servedDocument(FIRST_HOST, "never-published")).status).toBe(404);
@@ -472,13 +460,10 @@ describe("the publish chain, end to end (issue 888)", () => {
       ]);
 
       // ── 4. Twenty-four hours later, the check reads that same address.
-      const verifyEvent = queued.find((event) => event.name === "publish/verify");
-      expect(verifyEvent?.data).toEqual({ publicationId: pub.id });
       const checkedAt = new Date(publishedAt.getTime() + 24 * HOUR);
-      vi.setSystemTime(checkedAt);
-      expect(await deliver("publish/verify", checkedAt)).toEqual([
-        { outcome: "ran", subjectId: pub.id },
-      ]);
+      expect(await publishTick(new Date(checkedAt.getTime() - HOUR))).toMatchObject({ outcome: "skipped" });
+      expect(publication().verify).toBeNull();
+      expect(await publishTick(checkedAt)).toMatchObject({ outcome: "ran" });
       expect(fetched).toContain(`https://${FIRST_HOST}/${SLUG}`);
 
       // Four checks, all four measured true: the page answered at its own
@@ -493,6 +478,11 @@ describe("the publish chain, end to end (issue 888)", () => {
       for (const check of ["reachable", "indexable", "sitemap", "aiReadable"] as const) {
         expect(recorded.checks[check], check).toMatchObject({ kind: "measured", value: true });
       }
+
+      // A second tick finds it recorded: no second fetch, no second mail.
+      const [reads, mails] = [fetched.length, inbox.length];
+      expect(await publishTick(new Date(checkedAt.getTime() + HOUR / 2))).toMatchObject({ outcome: "skipped" });
+      expect([fetched.length, inbox.length]).toEqual([reads, mails]);
 
       // ── 5. The record, and what the founder is told about it.
       const told = inbox.at(-1)!;
@@ -533,62 +523,11 @@ describe("the publish chain, end to end (issue 888)", () => {
     JOURNEY_TIMEOUT_MS
   );
 
-  it(
-    "the host moves under a live page: it is re-served and re-checked at the new address, and the old one is 404 — never 410, never broken",
-    async () => {
-      // A page, live at the host the site had when it published.
-      await enterReview({ draftId: DRAFT_ID, at: WRITTEN_AT });
-      const publishedAt = new Date(WRITTEN_AT.getTime() + (VETO_HOURS + 1) * HOUR);
-      vi.setSystemTime(publishedAt);
-      await publishTick(publishedAt);
-      expect(publication().live_url).toBe(`https://${FIRST_HOST}/${SLUG}`);
-
-      // The host moves under it — the owner's test destination on a deploy,
-      // a customer repointing their record. The stored address does not
-      // move: it is what the page was published at.
-      db.rows("destinations")[0]!.hostname = MOVED_HOST;
-      expect(publication().live_url).toBe(`https://${FIRST_HOST}/${SLUG}`);
-
-      // The page is the site's, so it is served at the site's host now —
-      // and it says so: the canonical it declares and the entry its sitemap
-      // carries are both the new address, never the stored one.
-      const moved = await servedDocument(MOVED_HOST, SLUG);
-      expect(moved.status).toBe(200);
-      expect(moved.body).toContain(`<link rel="canonical" href="https://${MOVED_HOST}/${SLUG}"`);
-      expect(moved.body).toContain(TITLE);
-      // A publication read that fails says nothing about the page: it throws, so the cache keeps its last good copy.
-      db.unreadable.add("publications");
-      await expect(servedDocument(MOVED_HOST, SLUG)).rejects.toThrow();
-      db.unreadable.delete("publications");
-      const listed = await answerFor(`https://${MOVED_HOST}/sitemap.xml`);
-      expect([...listed.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])).toEqual([
-        `https://${MOVED_HOST}/`,
-        `https://${MOVED_HOST}/${SLUG}`,
-      ]);
-
-      // The old host is no longer a host ReachKit serves: 404, and never
-      // 410 — nothing was taken down, the page is live — and never another
-      // site's page.
-      expect((await servedDocument(FIRST_HOST, SLUG)).status).toBe(404);
-
-      // And the 24-hour check reads the address the page answers at now, so
-      // a moved host is never recorded as the customer's page having gone
-      // missing.
-      const checkedAt = new Date(publishedAt.getTime() + 24 * HOUR);
-      vi.setSystemTime(checkedAt);
-      await deliver("publish/verify", checkedAt);
-
-      expect(fetched).toContain(`https://${MOVED_HOST}/${SLUG}`);
-      expect(fetched).not.toContain(`https://${FIRST_HOST}/${SLUG}`);
-      const recorded = publication().verify as { outcome: string };
-      expect(recorded.outcome).toBe("found");
-      expect(recorded.outcome).not.toBe("page_not_found");
-
-      // The mail that says the page is live links where it is live.
-      const told = inbox.at(-1)!;
-      expect(told.html).toContain(`https://${MOVED_HOST}/${SLUG}`);
-      expect(told.html).not.toContain(`https://${FIRST_HOST}/${SLUG}`);
-    },
-    JOURNEY_TIMEOUT_MS
-  );
+  it("a window that closes untold keeps the reason and gives the owner one line", async () => {
+    __setVendorTransportForTesting(async () => ({ status: 422, headers: {}, body: "{}" }));
+    await enterReview({ draftId: DRAFT_ID, at: WRITTEN_AT });
+    for (const hours of [1, VETO_HOURS + 1, VETO_HOURS + 2]) await publishTick(new Date(WRITTEN_AT.getTime() + hours * HOUR));
+    expect(draft()).toMatchObject({ state: "published", told: { unsent: "vendor" } });
+    expect(db.rows("ops_events").filter((row) => row.read === "mail-unsent").map((row) => row.code)).toEqual(["33333333 vendor"]);
+  });
 });

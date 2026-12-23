@@ -7,7 +7,7 @@ import { previousWeekStart } from "./movement";
 import { dbAdmin } from "@/lib/db";
 import { unhealthyScans } from "../health-record";
 import { readSiteZone, readWeekScans } from "./store";
-import { weekStartFor } from "./week";
+import { DAY_MS, weekStartFor } from "./week";
 
 /** One stored section as samples: each answer beside its prompt's kind. An
  *  answer whose prompt has since left the stored set is left out. */
@@ -60,7 +60,7 @@ async function readRemeasures(a: {
   zone: string;
   weekStarts: readonly string[];
 }): Promise<{ scanId: string | null; weekStart: string; at: number; section: PromptsSection }[]> {
-  const since = new Date(Date.parse(`${a.weekStarts[0]}T00:00:00.000Z`) - 86_400_000).toISOString();
+  const since = new Date(Date.parse(`${a.weekStarts[0]}T00:00:00.000Z`) - DAY_MS).toISOString();
   const client = dbAdmin() as unknown as { from(table: string): DeepQuery };
   const { data, error } = await client
     .from("scans")
@@ -85,7 +85,7 @@ async function readRemeasures(a: {
 export async function readPromptWindow(a: { siteId: string; weekStart: string; zone?: string }): Promise<PromptWindow> {
   const weekStarts = promptWindowWeeks(a.weekStart);
   const zone = a.zone ?? (await readSiteZone(a.siteId));
-  const since = new Date(Date.parse(`${weekStarts[0]}T00:00:00.000Z`) - 86_400_000).toISOString();
+  const since = new Date(Date.parse(`${weekStarts[0]}T00:00:00.000Z`) - DAY_MS).toISOString();
   const [scans, remeasures, unhealthy] = await Promise.all([
     readWeekScans({ siteId: a.siteId, weekStarts }),
     zone === null ? [] : readRemeasures({ siteId: a.siteId, zone, weekStarts }).catch(() => []),
@@ -113,7 +113,7 @@ export async function readPromptWindow(a: { siteId: string; weekStart: string; z
   // Where no pass in the window is healthy, the newest pass that asked the prompts is shown as a first measurement: its own week, never a rate.
   if (read.length === 0 && unhealthy.size > 0) {
     const first = weeksOf(new Set()).at(-1);
-    if (first !== undefined) return { weeks: [first.week], prompts: first.section.asked, firstMeasurement: true };
+    if (first !== undefined) return { weeks: [first.week], prompts: first.section.asked };
   }
   return { weeks: newestSet(read, (entry) => entry.section).map((entry) => entry.week), prompts: read.at(-1)?.section.asked ?? [] };
 }

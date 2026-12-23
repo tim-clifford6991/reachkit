@@ -14,12 +14,6 @@
 // file asks for the account and nothing more, and answers §4.3's refusal
 // only for the one case that is really a refusal: no session at all.
 //
-// **No fixture branch here, deliberately.** The `/app` surfaces keep one
-// for the reserved `example.com` account; setup cannot key on a domain,
-// because the domain is the thing being set. #133 made the store live for
-// every founder and this follows it: the fixture stays for the suites that
-// drive `assembleSetup` and `completeSetup` directly.
-//
 // `React.cache` is what makes it one read per request even though the page
 // and the form each ask.
 import { cache } from "react";
@@ -33,7 +27,6 @@ import type { SetupStore } from "../submit";
 import type { ReportFacts } from "@/lib/market/setup/state";
 import type { ConfirmedReadings } from "@/lib/site-profile/business/confirmed";
 import type { OnboardingStage } from "@/lib/scan/deep/progress";
-import { setupChannelName } from "@/lib/scan/deep/channel";
 
 /** The signed-in founder, or §4.3's refusal. `src/middleware.ts` has
  *  already refused a request carrying no cookie at all, so the `null` arm
@@ -71,8 +64,8 @@ const currentFounder = cache(async function currentFounder(): Promise<{
  * **`concluded` is what ReachKit already concluded for the site** (D28,
  * #1185), read from `sites.market` — no vendor call, no model call, nothing
  * written while a page renders. Where nothing is concluded yet the rivals
- * card opens seeking and `POST /api/setup/rivals` concludes, once the
- * founder has given an address.
+ * card opens seeking and `POST /api/setup/rivals` answers with the free
+ * report's own, once the founder has given an address.
  */
 /** The offer lines on setup: the buyer's launch price, their founder place, and whether they started just after the last went. */
 export type SetupOffer = { launchPrice: string | null; founderPlace: number | null; late: boolean };
@@ -86,8 +79,8 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
   const measured = founder.domain === "" ? null : { domain: founder.domain, report: await readReportFor(founder.domain) };
   const questions = measured === null ? null : await readQuestionsFor(founder.domain);
   // D28 (#1185): what ReachKit already concluded for this site, with its
-  // reasons — read, never bought again on a reload. Where it has concluded
-  // nothing yet the card opens seeking, and the route concludes.
+  // reasons — read, never bought on a reload. Where it has concluded nothing
+  // yet the card opens seeking, and the route answers.
   const concluded = await concludedFor(founder.siteId);
 
   // SPEC §5 and §7 (2026-09-20, #970): the three readings step two's lists
@@ -112,8 +105,7 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
     saved: await savedSetupFor(founder.userId),
     locale: await localeFor(founder),
     place: await placeFor(founder),
-    // SPEC §5 (2026-09-20, #923): the pass's step as the server knows it,
-    // and the channel the browser may watch for the next one. Reading it
+    // The pass's step as the server knows it. Reading it
     // here is what makes the status line open on a fact rather than on a
     // spinner. `readPassProgress` is request-cached, and its read is what
     // latches the release deadline — asking here and asking again for the
@@ -146,25 +138,16 @@ export async function publishTimeOf(siteId: string): Promise<string | null> {
     .catch(() => null);
 }
 
-/**
- * The pass's step and this founder's channel, for the status line (#923).
- *
- * A founder with no site row has neither: no pass to name a step of, and no
- * channel to watch. The line is then not drawn, rather than drawn empty.
- */
+/** The pass's step, for the status line. With no site row there is no pass, and the line is not drawn. */
 async function passFor(
   siteId: string
-): Promise<{ passStage: OnboardingStage | null; passChannel: string | null; passStartedAt: string | null }> {
-  if (siteId === "") return { passStage: null, passChannel: null, passStartedAt: null };
+): Promise<{ passStage: OnboardingStage | null; passStartedAt: string | null }> {
+  if (siteId === "") return { passStage: null, passStartedAt: null };
   const progress = await readPassProgress();
   return {
     passStage: progress.running ? progress.stage : null,
     // ISO instants sort as text, so the first is when the pass began.
     passStartedAt: progress.running ? (Object.values(progress.enteredAt ?? {}).sort()[0] ?? null) : null,
-    // `setupChannelName`'s, not a second spelling: the publish, the token
-    // and this screen all read the one template, and a name spelled twice
-    // is a subscription that watches a channel nothing publishes to.
-    passChannel: setupChannelName(siteId),
   };
 }
 
@@ -204,8 +187,8 @@ async function readConfirmedBusiness(founder: {
  * The site the signed-in founder is setting up, or `""` where provisioning
  * has not written the row yet (#923).
  *
- * Exported so the realtime route can mint a token for *this* founder's
- * channel without taking a site id from the request. It is the same
+ * Exported for the Connect step's checks, which take no site id from the
+ * request. It is the same
  * `currentFounder` read every other setup surface makes, request-cached,
  * and it states nothing else about the account.
  */
@@ -245,7 +228,7 @@ export const readPassProgress = cache(async function readPassProgress(): Promise
  *
  * **This is the live store, since #133.** `liveSetupStore()` (issue #36)
  * writes the rows: the three answers, `applySetupChoice()`'s
- * mode-and-destination transaction, the `setup_completed_at` stamp and the
+ * destination transaction, the `setup_completed_at` stamp and the
  * `scan/run` event at tier `deep`. It reads and writes **one account's**
  * rows, which is why it waited on issue #35 — and `currentSession()` has
  * landed, so `POST /api/setup` now hands it the session's own user id
@@ -254,10 +237,6 @@ export const readPassProgress = cache(async function readPassProgress(): Promise
  * exist and throw on the first submit, and a session behind a fixture
  * store would record a real founder's three answers nowhere. Nothing in
  * `submit.ts` changed for either.
- *
- * `fixtureSetupStore()` stays where it is — it is what `submit.test.ts`
- * and the route suite drive `completeSetup` with, and a store that never
- * ships is not a stand-in for one that does.
  */
 export function setupStore(): SetupStore {
   return liveSetupStore();

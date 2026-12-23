@@ -1,12 +1,10 @@
 // SPEC §2 — who buyers find instead, read from the stored report at 0¢: the competitor Google's AI answers link most, and the searches
 // no page of the site answers. The report and the selling notes both read these, so a note's figure is the report's.
+import { HOLDER_MIN_SEARCHES } from "@/lib/config/constants";
 import { rankedFreePages } from "@/lib/opportunities/free-page";
 import type { GeneratedText } from "@/lib/presentation/generated";
 import type { AiAnswersSection, AnswerCell, StoredReport } from "./report";
 import { marketStands } from "./sections";
-
-/** One search is one buyer's question: a competitor linked on a single one is not where buyers are sent. */
-const HOLDER_MIN_SEARCHES = 2;
 
 const linked = (cells: readonly AnswerCell[]): number => cells.filter((c) => c.kind === "answered" && c.citedDomains.length > 0).length;
 

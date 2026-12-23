@@ -2,13 +2,14 @@
 // that move the site's market, from the week's one sum, `CAPS.WEEK_C`, a job step of its own. A story is a market change only where two
 // independent publishers reported it inside 30 days and the judgement holds it to be in the market; each is read
 // for claims, so nothing is speculated. The week's row is inserted before any spend, so a second run of the week buys
-// nothing; an owner's re-run takes the week over, reads the news again and keeps each change the week held.
+// nothing.
 import { CACHE_WINDOWS_D, RESEARCH } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { readClaims } from "@/lib/generate/pipeline/claims-read";
 import { newsFit, type NewsVerdict } from "@/lib/generate/pipeline/news-fit";
-import { fetchPage, type MarketFact, type ReadPage } from "@/lib/generate/pipeline/research";
+import { readPage, type ReadPage } from "@/lib/generate/pipeline/read-page";
+import type { MarketFact } from "@/lib/generate/pipeline/research";
 import { similarity } from "@/lib/generate/rules/similarity";
 import { siteWritingMarket, type WritingMarket } from "@/lib/generate/voice/market";
 import type { Locale } from "@/lib/locale/locales";
@@ -22,6 +23,7 @@ import { serpNews } from "@/lib/vendors/dataforseo";
 import type { NewsRow } from "@/lib/vendors/dataforseo/types";
 import { readScanReport } from "../report";
 import { claimMarketWeek, readMarketChanges, storeMarketChanges } from "./store";
+import { addDays } from "./week";
 
 /** Why a change in the market ranks lower: it reports no dated event, or names nothing new. */
 export type Weak = Extract<NewsVerdict, { weak: string }>["weak"];
@@ -91,7 +93,7 @@ export function newsQueries(stored: Pick<StoredMarket, "current" | "pending">, c
 /** The week's market changes, bought under `c`, and what became of each story read; `[]` where the cap, the vendor or the judgement leaves none. */
 export async function buyMarketChanges(
   c: CostContext,
-  a: { siteId: string; locale: Locale; terms: readonly string[]; notOurs: ReadonlySet<string>; market: WritingMarket; today: Date; again?: true }
+  a: { siteId: string; locale: Locale; terms: readonly string[]; notOurs: ReadonlySet<string>; market: WritingMarket; today: Date }
 ): Promise<{ changes: Omit<MarketChange, "firstSeen" | "lastSeen">[]; stories: StoryOutcome[] }> {
   const counts = { queries: a.terms.slice(0, RESEARCH.newsSearches), rows: 0, stories: 0, judged: 0, events: 0 };
   const said: StoryOutcome[] = [];
@@ -101,12 +103,12 @@ export async function buyMarketChanges(
     return { changes, stories: said };
   };
   const today = a.today.toISOString().slice(0, 10);
-  const since = new Date(a.today.getTime() - MARKET_CHANGES.days * 86_400_000).toISOString().slice(0, 10);
+  const since = addDays(today, -MARKET_CHANGES.days);
   const inWindow = (day: string): boolean => day >= since && day <= today;
   const rows: (NewsRow & { query: string })[] = [];
   // At once, since each waits on the vendor following Google's links; a link it could not follow names no publisher and is skipped alone.
   const reads = c.capHit() ? [] : await Promise.all(counts.queries.map((query) =>
-    serpNews(c, { query, locale: a.locale, scope: { site: a.siteId }, freshnessDays: a.again ? 0 : CACHE_WINDOWS_D.news, resolveRedirects: true, searchParam: "&tbs=qdr:w" })));
+    serpNews(c, { query, locale: a.locale, scope: { site: a.siteId }, freshnessDays: CACHE_WINDOWS_D.news, resolveRedirects: true, searchParam: "&tbs=qdr:w" })));
   reads.forEach((news, at) => {
     if (news.kind === "unmeasured") return;
     for (const row of news.value) if (googleWrapper(row.url) === null && inWindow(row.publishedAt) && !a.notOurs.has(publisherOf(row)) && !rows.some((held) => held.url === row.url)) rows.push({ ...row, query: counts.queries[at]! });
@@ -118,12 +120,12 @@ export async function buyMarketChanges(
   said.push(...found.map((story): StoryOutcome => ({ title: story[0]!.title, publishers: [...new Set(story.map(publisherOf))], names: null, outcome: "cap" })));
   for (const [n, story] of found.entries()) {
     if (c.capHit()) break;
-    const reads = await Promise.all(story.map((row) => fetchPage(row.url, row.publishedAt)));
+    const reads = await Promise.all(story.map((row) => readPage(c, row.url, row.publishedAt)));
     const held: Report[] = [];
     reads.forEach((read, at) => {
-      const row = story[at]!, publisher = publisherOf(row), publishedAt = read === null ? "" : (read.page.publishedAt ?? row.publishedAt);
-      if (read === null || !inWindow(publishedAt) || held.some((h) => h.publisher === publisher || similarity(h.text, read.page.text) >= MARKET_CHANGES.sameText)) return;
-      held.push({ ...read.page, publisher, source: row.source, publishedAt });
+      const row = story[at]!, publisher = publisherOf(row), publishedAt = read === null ? "" : (read.publishedAt ?? row.publishedAt);
+      if (read === null || !inWindow(publishedAt) || held.some((h) => h.publisher === publisher || similarity(h.text, read.text) >= MARKET_CHANGES.sameText)) return;
+      held.push({ ...read, publisher, source: row.source, publishedAt });
     });
     if (held.length >= MARKET_CHANGES.sources) stories.push({ held, fate: said[n]! });
     else said[n]!.outcome = "one_source";
@@ -172,7 +174,7 @@ export async function buyMarketChanges(
 
 /** The weekly pass's market changes, once per site and week: how many were stored, `null` where the week was already
  *  recorded or could not be. It never throws, so the week is still committed and told. */
-export async function recordMarketChanges(a: { scanId: string; siteId: string; weekStart: string; now: Date; again?: true }): Promise<number | null> {
+export async function recordMarketChanges(a: { scanId: string; siteId: string; weekStart: string; now: Date }): Promise<number | null> {
   try {
     return await recordWeek(a);
   } catch (error) {
@@ -181,32 +183,30 @@ export async function recordMarketChanges(a: { scanId: string; siteId: string; w
   }
 }
 
-async function recordWeek(a: { scanId: string; siteId: string; weekStart: string; now: Date; again?: true }): Promise<number | null> {
+async function recordWeek(a: { scanId: string; siteId: string; weekStart: string; now: Date }): Promise<number | null> {
   if (!(await claimMarketWeek(a))) return null;
   const [site, report, locale] = await Promise.all([readSiteMarket(a.siteId), readScanReport(a.scanId), siteLocale(a.siteId)]);
   if (site === null || report === null) return 0;
   const market = siteWritingMarket({ category: site.category, rivals: site.competitors, market: site.stored }, report);
   const notOurs = new Set([site.domain, ...site.competitors, ...market.concluded.map((rival) => rival.domain)].flatMap((host) => registrableDomain(host) ?? []));
   const found = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (c) =>
-    buyMarketChanges(c, { siteId: a.siteId, locale, terms: newsQueries(site.stored, market.category), notOurs, market, today: a.now, ...(a.again ? { again: true as const } : {}) })
+    buyMarketChanges(c, { siteId: a.siteId, locale, terms: newsQueries(site.stored, market.category), notOurs, market, today: a.now })
   );
   return storeWeek(a, found);
 }
 
-/** Stores a read as the week's: its changes, each change the week already held still inside the window, and what became of each story. */
+/** Stores a read as the week's: its changes, and what became of each story. */
 export async function storeWeek(a: { scanId: string; siteId: string; weekStart: string; now: Date }, found: Awaited<ReturnType<typeof buyMarketChanges>>): Promise<number> {
   // A change seen in an earlier week keeps the week it was first seen.
-  const weeks = await readMarketChanges({ siteIds: [a.siteId], from: new Date(Date.parse(`${a.weekStart}T00:00:00Z`) - 5 * 7 * 86_400_000).toISOString().slice(0, 10) });
-  const stored = (week?: string) => weeks.filter((held) => week === undefined || held.weekStart === week).flatMap((held) => held.changes as Partial<MarketChange>[])
+  const weeks = await readMarketChanges({ siteIds: [a.siteId], from: addDays(a.weekStart, -5 * 7) });
+  const earlier = weeks.flatMap((held) => held.changes as Partial<MarketChange>[])
     .filter((change): change is MarketChange => Array.isArray(change.words) && typeof change.firstSeen === "string" && typeof change.reportedOn === "string");
-  const earlier = stored(), day = a.now.toISOString().slice(0, 10), since = new Date(a.now.getTime() - MARKET_CHANGES.days * 86_400_000).toISOString().slice(0, 10);
+  const day = a.now.toISOString().slice(0, 10);
   const changes: MarketChange[] = found.changes.map((change) => {
     const before = earlier.find((held) => sameTopic(new Set(held.words), new Set(change.words)));
     return { ...change, firstSeen: before?.firstSeen ?? day, lastSeen: day };
   });
-  // A re-run adds to the week: each change it already holds inside the window stays, though the news no longer carries it.
-  const kept = stored(a.weekStart).filter((held) => held.reportedOn >= since && !changes.some((change) => sameTopic(new Set(change.words), new Set(held.words))));
-  await storeMarketChanges({ siteId: a.siteId, weekStart: a.weekStart, changes: [...changes, ...kept] });
-  await replaceOpsEvent(MARKET_PASS, a.siteId, a.scanId, JSON.stringify({ stories: found.stories }));
-  return changes.length + kept.length;
+  await storeMarketChanges({ siteId: a.siteId, weekStart: a.weekStart, changes });
+  await replaceOpsEvent(MARKET_PASS, a.siteId, a.scanId, { stories: found.stories });
+  return changes.length;
 }

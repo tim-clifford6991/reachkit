@@ -5,8 +5,8 @@
 // three conditions, each of which is a way a link can be wrong rather than a
 // preference:
 //
-//   **Live.** A draft of ours in review and a WordPress post still unset are
-//   topics the site holds and are not addresses: linking to one is a link to
+//   **Live.** A draft of ours in review is a topic the site holds and is
+//   not an address: linking to one is a link to
 //   nothing. `live` and an address, both.
 //
 //   **On this site.** Every candidate's host must be the customer's own

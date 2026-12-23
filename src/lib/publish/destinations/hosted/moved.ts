@@ -2,6 +2,7 @@
 // No page is moved or merged any more; an address that already was keeps answering 301. A move is an update published at
 // another address than the one it updates (`target_ref`).
 // Pure: the middleware reaches it through `store.ts`, so it imports nothing that reaches a database or a model.
+import { MOVES_FOLLOWED } from "@/lib/config/constants";
 import { linkWords, sameWord } from "@/lib/generate/links/text";
 
 /** One hosted publication of a site, as the address read selects it. */
@@ -16,6 +17,9 @@ export interface AddressRow {
   /** The publication this one was merged into, whose page its address answers with; absent reads as none. */
   merged_into?: string | null;
 }
+
+/** `publications.unpublish_outcome` of a version a newer one at its address replaced as it went live; never a stop. */
+export const REPLACED = "replaced";
 
 /** What one address on a site's host is: serving a page now, moved to
  *  another address, retired from serving one, or neither. */
@@ -38,9 +42,6 @@ export function slugOf(url: string): string | null {
   const segments = pathname.split("/").filter((segment) => segment !== "");
   return segments.length === 0 ? null : (segments[segments.length - 1] ?? null);
 }
-
-/** At one retarget per §6's 30 days, a longer chain of moves is years old. */
-const MOVES_FOLLOWED = 8;
 
 /** What `slug` answers. Live first, whatever moved through it. Then moved: the newest update from it, followed to where
  *  it lives now in one hop; a move later taken down leaves the address `retired`. Then merged: the page it went into.

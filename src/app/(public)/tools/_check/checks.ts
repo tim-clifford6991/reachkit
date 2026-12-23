@@ -2,12 +2,9 @@
 // page, each fine or to fix, with one line saying what was found. The lines
 // are copy keys; what fills them is the page's own text.
 import { identityOf, typeWords } from "@/lib/business/identity";
+import { RESULT_DESCRIPTION_MAX, RESULT_TITLE_MAX } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { PageTags } from "./read";
-
-/** Past these, Google commonly cuts a title or a description in a result. */
-export const TITLE_MAX = 60;
-export const DESCRIPTION_MAX = 160;
 
 /** The three share tags a card needs. */
 const SHARE_NEEDED = ["og:title", "og:description", "og:image"] as const;
@@ -45,12 +42,12 @@ export function onPageChecks(t: PageTags): readonly CheckResult[] {
   const h1 = t.h1.filter((h) => h !== "");
   const missingShare = SHARE_NEEDED.filter((tag) => (t.share[tag] ?? "") === "");
   return [
-    lengthCheck("tools.check.title", t.title, TITLE_MAX, {
+    lengthCheck("tools.check.title", t.title, RESULT_TITLE_MAX, {
       fine: "tools.check.title.fine",
       long: "tools.check.title.long",
       none: "tools.check.title.none",
     }),
-    lengthCheck("tools.check.description", t.description, DESCRIPTION_MAX, {
+    lengthCheck("tools.check.description", t.description, RESULT_DESCRIPTION_MAX, {
       fine: "tools.check.description.fine",
       long: "tools.check.description.long",
       none: "tools.check.description.none",

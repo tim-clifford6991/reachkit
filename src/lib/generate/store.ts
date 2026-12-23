@@ -9,9 +9,12 @@
 //
 // **The voice text is read and never written.** `sites.voice_text` is the customer's field; nothing here copies it
 // onto a draft, caches it, or carries an earlier version of it. See `voice/inputs.ts`.
+import { AsyncLocalStorage } from "node:async_hooks";
+import { DRAFT_RUN_FLOOR_MS } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import type { KnownPage } from "@/lib/known-content/types";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { readStoredCheck } from "@/lib/publish/verify/stored";
 import { parseStoredMarket } from "@/lib/market/infer/stored";
 import { isWritingVoice, type WritingVoice } from "./voice/register";
@@ -20,7 +23,7 @@ import type { StoredMarket } from "@/lib/market/infer/types";
 import { readSiteProfile } from "@/lib/site-profile/store";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import type { ClusterPage } from "./links/select";
-import { waitingForRun } from "./interrupted";
+import { stoppedByWriting, stopReasonOf } from "@/lib/publish/record/needs-you";
 import { withCitations } from "./citations";
 import { inTest } from "./test-draft";
 
@@ -59,7 +62,6 @@ export interface DraftInsert {
   grounded_fact: unknown;
   attribution: string | null;
   scheduled_for: string | null;
-  cost_cents: number;
   /** The page's head facts. A written page stores the description its
    *  draft step wrote (`{ description }`), which the hosted template reads
    *  (issue 697); a `fix_page` draft (#690) stores the metadata the update
@@ -82,7 +84,6 @@ export interface DraftPatch {
   rule_failures?: unknown;
   hard_rule_attempts?: number;
   claim_check?: unknown;
-  cost_cents?: number;
   /** The guard on `generating → in_review`, written here because only the engine that ran §8's battery may assert it. */
   hard_rules_passed?: boolean;
   /** SPEC §7 (D26, issue 1179): only ever set to `null`, and only on a row the generator stopped — the stopped
@@ -105,8 +106,8 @@ export interface SiteFacts {
   /** `sites.tracked_prompts` (D19): what a page's intent is matched
    *  against (D60, issue 1288). Absent reads as none tracked. */
   prompts?: readonly { id: string; text: string }[];
-  /** `sites.timezone`: whose Monday a stopped topic waits for. Absent reads as UTC. */
-  timeZone?: string | null;
+  /** `sites.timezone`: whose Monday a stopped topic waits for. */
+  timeZone: string;
 }
 
 export interface GenerateStore {
@@ -131,8 +132,8 @@ export interface GenerateStore {
   countShortOfHandOff(siteId: string): Promise<number>;
   /** The site profile's page inventory for the domain — every page the last crawl read, with its purpose. Empty where no pass has built one. */
   siteInventory(domain: string): Promise<readonly InventoryRow[]>;
-  /** SPEC §7 (2026-09-20, #928): every page this site already has — ours,
-   *  a connected WordPress's and the crawl's — for the links a new page may
+  /** SPEC §7 (2026-09-20, #928): every page this site already has — ours
+   *  and the crawl's — for the links a new page may
    *  carry. Empty where the index could not be read, which offers no link
    *  rather than a guessed one. */
   knownPages(siteId: string): Promise<readonly KnownPage[]>;
@@ -146,18 +147,21 @@ export interface GenerateStore {
    *  stopped draft the run moved on from carries no date (D26, issue 1179)
    *  and is not counted. */
   draftOnDate(siteId: string, date: string): Promise<boolean>;
-  /** Drafts on these sites in `generating` that no run is still writing: the customer's restart (#788), or a row a
-   *  run saved and then stopped on (`./interrupted.ts`). */
-  restartedDrafts(siteIds: readonly string[], now: Date): Promise<readonly RestartedDraft[]>;
+  /** Drafts on these sites no run will finish: one cut off in `generating`, or one an earlier build left stopped. */
+  leftPages(siteIds: readonly string[], now: Date): Promise<readonly LeftPage[]>;
   /** The `meta` of the site's newest draft of one content type (D42), or `null` where it has none. */
   lastMetaOfType(siteId: string, type: string): Promise<unknown>;
   /** Each dated draft of the site from `from` on, with the market facts it was handed (SPEC §7, a site's week). */
   citedFrom?(siteId: string, from: string): Promise<{ day: string; facts: unknown; claims?: unknown }[]>;
 }
 
-export interface RestartedDraft {
+export interface LeftPage {
   draftId: string;
   siteId: string;
+  scheduledFor: string | null;
+  /** Its run was cut off, so its day was never decided. */
+  interrupted: boolean;
+  why: string;
 }
 
 // ── The states this module has to name ──────────────────────────────────
@@ -292,7 +296,7 @@ export function supabaseGenerateStore(): GenerateStore {
         rivals: stringsOf(row.competitors),
         market: parseStoredMarket(row.market),
         prompts: parsePromptSet(row.tracked_prompts ?? null).prompts,
-        timeZone: row.timezone,
+        timeZone: siteZone(row.timezone),
       };
     },
 
@@ -443,18 +447,20 @@ export function supabaseGenerateStore(): GenerateStore {
       return (result.data ?? [])[0]?.meta ?? null;
     },
 
-    async restartedDrafts(siteIds, now) {
+    async leftPages(siteIds, now) {
       if (siteIds.length === 0) return [];
       const result = await untyped()
-        .from<{ id: string; site_id: string; transitions: unknown; created_at: string }>("drafts")
-        .select("id, site_id, transitions, created_at")
+        .from<{ id: string; site_id: string; state: "generating" | "needs_attention"; scheduled_for: string | null; transitions: unknown; created_at: string; meta: { correction?: unknown } | null }>("drafts")
+        .select("id, site_id, state, scheduled_for, transitions, created_at, meta")
         .in("site_id", siteIds)
-        .eq("state", "generating")
-        .order("created_at", { ascending: true });
+        .in("state", ["generating", "needs_attention"]);
       if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return (result.data ?? [])
-        .filter((row) => waitingForRun(row, now) !== null)
-        .map((row) => ({ draftId: row.id, siteId: row.site_id }));
+      return (result.data ?? []).flatMap((row) => {
+        const interrupted = row.state === "generating";
+        // A stopped version of a live page is its correction's to try again, and an edited page is the customer's.
+        const left = interrupted ? now.getTime() - Date.parse(row.created_at) > DRAFT_RUN_FLOOR_MS : row.meta?.correction == null && stoppedByWriting(row);
+        return left ? [{ draftId: row.id, siteId: row.site_id, scheduledFor: row.scheduled_for, interrupted, why: interrupted ? "step_failed:interrupted" : stopReasonOf(row.transitions)! }] : [];
+      });
     },
 
     async knownPages(siteId) {
@@ -470,12 +476,11 @@ export function supabaseGenerateStore(): GenerateStore {
       const result = await untyped()
         .from<{
           live_url: string | null;
-          destination: string | null;
           published_at: string | null;
           verify: unknown;
           drafts: { title: string | null; opportunities: { cluster_key: string | null } | null } | null;
         }>("publications")
-        .select("live_url, destination, published_at, verify, drafts(title, opportunities(cluster_key))")
+        .select("live_url, published_at, verify, drafts(title, opportunities(cluster_key))")
         .eq("site_id", siteId)
         .not("published_at", "is", null)
         .not("live_url", "is", null)
@@ -483,22 +488,13 @@ export function supabaseGenerateStore(): GenerateStore {
       if (result.error) throw new Error(`generate/store: read from publications failed: ${result.error.message}`);
       const rows = result.data ?? [];
       if (rows.length === 0) return [];
-      // Issue 896: a cross-link names the address the page answers at
-      // **now**. A hosted page follows its site's host (SPEC §7,
-      // 2026-09-18), so a page written after a host move must link to the
-      // new address — writing the stored one would put a 404 inside a page
-      // this product publishes under the customer's own name. The host is
-      // read once for the site; a WordPress page keeps its own address.
-      // Lazily imported to leave this engine leaf's static graph alone.
-      const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-      const addressNow = await hostedAddressesNow(siteId);
       const pages: ClusterPage[] = [];
       for (const row of rows) {
         if (row.live_url === null || row.published_at === null) continue;
         if (row.drafts?.opportunities?.cluster_key !== clusterKey) continue;
         if (readStoredCheck(row.verify)?.result.outcome === "page_not_found") continue;
         pages.push({
-          liveUrl: addressNow({ destination: row.destination, liveUrl: row.live_url }),
+          liveUrl: row.live_url,
           title: row.drafts.title ?? "",
           publishedAt: new Date(row.published_at),
         });
@@ -518,16 +514,12 @@ function stringsOf(payload: unknown): string[] {
 
 // ── The port ────────────────────────────────────────────────────────────
 
-let override: GenerateStore | null = null;
-
-/** Test seam: `generateStore()` is the Postgres store above unless a test has replaced it. */
-export function setGenerateStore(store: GenerateStore | null): void {
-  override = store;
-}
+/** A script's in-memory store for the calls inside it alone, so nothing it writes reaches Postgres. */
+export const storeScope = new AsyncLocalStorage<GenerateStore>();
 
 /** Every write of a body records, in the same write, which source each sentence cites. */
 export function generateStore(): GenerateStore {
-  const store = override ?? supabaseGenerateStore();
+  const store = storeScope.getStore() ?? supabaseGenerateStore();
   // A test draft is undated and marked on every write, so the date it names stays the scheduled write's.
   const marked = <R extends { meta?: unknown }>(row: R): R => (inTest() && row.meta !== undefined ? { ...row, meta: { ...(row.meta as object | null), test: true } } : row);
   return Object.assign(Object.create(store) as GenerateStore, {

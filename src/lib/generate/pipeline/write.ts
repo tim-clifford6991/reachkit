@@ -16,7 +16,7 @@
 // the response is ever logged. The ceiling is read before each call; a call
 // the page cannot afford is `not_attempted`, never a rule that failed.
 import { z } from "zod";
-import { RESEARCH, TITLE, VOICE, WRITE_AIM_MAX_WORDS } from "@/lib/config/constants";
+import { RESEARCH, TITLE, VOICE, WRITE_AIM_MAX_WORDS, WRITE_AIM_SHARE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import type { Tier } from "@/lib/llm/tiers";
@@ -26,9 +26,7 @@ import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import { briefLines } from "../rules/brief-lines";
 import { HONESTY_INSTRUCTION } from "../rules/honest";
 import { AVOID_LIST } from "../rules/prose-english";
-import { AIM, bodyWords, type LengthRange } from "../length";
-import { urlKey } from "../links/select";
-import { linksOf } from "../rules/text";
+import type { LengthRange } from "../length";
 import { languageRules, sectionBounds, titleFormulas, type Template } from "../templates";
 import { voiceRules } from "../voice/register";
 import type { ContextPack } from "./pack";
@@ -309,7 +307,7 @@ function lengthTask(a: WriteInputs): string {
   const counted = "The page's body — the short answer, the takeaways and every section together —";
   const table = tableOf(a);
   const sections = Math.max(1, a.template.sections.reduce((sum, slot) => sum + (table !== null && slot.key === "option" ? table.options.length : table !== null && slot.key === "baseline" ? Number(table.baseline !== null) : (slot.repeat?.min ?? 1)), 0));
-  const each = a.length.each ?? (floor > 0 ? Math.round(target / sections) : Math.round((AIM * ceiling) / sectionBounds(a.template).max));
+  const each = a.length.each ?? (floor > 0 ? Math.round(target / sections) : Math.round((WRITE_AIM_SHARE * ceiling) / sectionBounds(a.template).max));
   const range = floor > 0 ? `between ${floor} and ${ceiling}` : `at most ${ceiling}`;
   const least = floor > 0 ? `, and no section under ${Math.ceil((floor * 1.15) / sections)}` : "";
   return `${counted} must be ${range} words, counted. Write about ${target} words — about ${each} a section${least}. Give every paragraph something the reader can use — detail, an example, a comparison or a consequence drawn from \`pack\` — and never pad or restate a point to reach the length.${a.shorter === true ? ` The last answer to this ran past the room an answer has and was cut off: keep to about ${target} words, each section to its share, and stop there.` : ""}`;
@@ -337,6 +335,20 @@ function taskFor(a: WriteInputs): string {
 }
 
 const tableOf = (a: WriteInputs) => (a.template.blocks.table === undefined || a.pack.type !== "listicle" ? null : comparisonTable(a.pack, a.template.blocks.table.rivals));
+
+/** The pack as the prompt carries it: without what only the record, the standard and the ranking read. The stored pack keeps it all. */
+function packForPrompt(pack: ContextPack): object {
+  return {
+    ...pack,
+    adds: undefined,
+    mix: undefined,
+    ages: undefined,
+    missing: undefined,
+    news: pack.news?.filter((result) => result.onMarket),
+    claims: pack.claims.map((claim) => ({ ...claim, judged: undefined })),
+  };
+}
+
 function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<string, unknown> {
   const table = tableOf(a);
   const unpriced = unpricedProducts(a.pack);
@@ -346,7 +358,7 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
     honesty: a.pageType === null ? null : HONESTY_INSTRUCTION[a.pageType],
     // SPEC §8 hard rule 7: the voice is the customer's own text, verbatim.
     voice: a.pack.business.voice,
-    pack: a.pack,
+    pack: packForPrompt(a.pack),
     titleRules: titleBrief(a.pack),
     ...(table === null ? {} : { table: table.markdown, options: table.options, alternativesTo: table.baseline }),
     ...(unpriced.length === 0 ? {} : { unpriced }),
@@ -407,7 +419,7 @@ export async function fixPage(
   a: WriteInputs & { parts: PageParts; fix: readonly FixNote[] }
 ): Promise<Measured<PageParts>> {
   if (c.capHit()) return unmeasured("not_attempted", new Date());
-  const fixed = closed(a, partsOf(await llm(c, {
+  return closed(a, partsOf(await llm(c, {
     site: "generate.fix",
     tier: a.tier ?? "writer",
     schema: ANSWER_SCHEMA,
@@ -425,17 +437,4 @@ export async function fixPage(
       fix: a.fix,
     }),
   })));
-  return fixed.kind === "measured" && padded(a.parts, fixed.value, a.pack.claims) ? unmeasured("undeterminable", fixed.at, "padded") : fixed;
-}
-
-/** A mended sentence may run about a sentence longer than the one it replaces. */
-const MEND_WORDS = 25;
-
-/** Whether the fix gained more words than its new sections that link a pack claim carry: length, not a fix. */
-function padded(before: PageParts, after: PageParts, claims: readonly { url: string }[]): boolean {
-  const words = (sections: PageParts["sections"]): number => sections.reduce((sum, section) => sum + bodyWords(`${section.heading}\n${section.body}`), 0);
-  const had = new Set(before.sections.map((section) => section.heading.trim().toLowerCase()));
-  const sourced = new Set(claims.flatMap((claim) => urlKey(claim.url) ?? []));
-  const added = after.sections.filter((section) => !had.has(section.heading.trim().toLowerCase()) && linksOf(section.body).some((url) => sourced.has(urlKey(url) ?? "")));
-  return words(after.sections) - words(before.sections) > words(added) + MEND_WORDS;
 }

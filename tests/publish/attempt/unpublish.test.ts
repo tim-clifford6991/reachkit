@@ -1,20 +1,4 @@
-// tests/publish/attempt/unpublish.test.ts — one edge, five outcomes.
-//
-// Two rows here discriminate against implementations that pass everything
-// else:
-//
-//  - **`unreachable`**, which is `ok: true` and must take the same edge as
-//    the other four. An implementation that reads it as a failure and holds
-//    the page in `published` passes every other row in this file and leaves
-//    the customer's stop un-taken.
-//  - **`named_for_removal`**, which no production adapter can return since
-//    2026-09-01. It is the arm that would silently disappear if the union
-//    were narrowed to today's reachable population, so it is driven from a
-//    stub on purpose.
-//
-// The archived plan is WO-214.
-import { readFileSync } from "node:fs";
-import path from "node:path";
+// tests/publish/attempt/unpublish.test.ts — one edge, one outcome, and no row deleted.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, installTransitionRpc, type Row } from "../harness";
 
@@ -26,28 +10,22 @@ import type { DestinationAdapter, UnpublishResult } from "@/lib/publish/types";
 
 const CUSTOMER = { kind: "customer", userId: "u1" } as const;
 const AT = new Date(Date.UTC(2026, 8, 20, 12, 0, 0));
-const SOURCE = path.resolve(import.meta.dirname, "../../../src/lib/publish/attempt/unpublish.ts");
 
 function adapterReturning(result: UnpublishResult): DestinationAdapter {
   return {
     kind: "hosted",
-    servesPublicly: true,
-    hostedByUs: true,
-    deliver: async () => ({ ok: true, madeLive: true }),
+    deliver: async () => ({ ok: true }),
     unpublish: async () => result,
-    health: async () => ({ health: "ok" as const, reason: null }),
+    restore: async () => ({ ok: true }),
   };
 }
 
 function seed(over: Row = {}, pubOver: Row = {}): void {
   db.reset();
   installTransitionRpc(db);
-  db.seed("sites", [{ id: "s1", mode: "autopilot", veto_hours: 24, publishing_enabled: true }]);
-  // A hosted destination stores no credential — `connect` writes
-  // `config: null` and nothing ever fills it — and the adapter is handed an
-  // empty config for that reason (#54).
+  db.seed("sites", [{ id: "s1", veto_hours: 24, publishing_enabled: true }]);
   db.seed("destinations", [
-    { id: "dest-1", site_id: "s1", kind: "hosted", health: "ok", config: null },
+    { id: "dest-1", site_id: "s1", kind: "hosted", health: "ok" },
   ]);
   db.seed("drafts", [
     {
@@ -58,7 +36,6 @@ function seed(over: Row = {}, pubOver: Row = {}): void {
       hard_rules_passed: true,
       publishable_since: null,
       veto_deadline: null,
-      approved_at: null,
       ...over,
     },
   ]);
@@ -74,11 +51,7 @@ function seed(over: Row = {}, pubOver: Row = {}): void {
       published_at: "2026-09-15T12:00:00.000Z",
       unpublished_at: null,
       live_url: "https://c.example/a",
-      remote_id: "post-7",
-      failure_reason: null,
-      mode: "autopilot",
       unpublish_outcome: null,
-      made_live_by_us: true,
       verify_due_at: "2026-09-16T12:00:00.000Z",
       ...pubOver,
     },
@@ -87,57 +60,11 @@ function seed(over: Row = {}, pubOver: Row = {}): void {
 
 beforeEach(() => seed());
 
-const FIVE = [
-  { ok: true, outcome: "removed" },
-  { ok: true, outcome: "returned_to_draft" },
-  { ok: true, outcome: "named_for_removal" },
-  { ok: true, outcome: "already_gone" },
-  { ok: true, outcome: "unreachable", retryOffered: true },
-] as const satisfies readonly UnpublishResult[];
-
-describe("each of the five outcomes is returned unchanged and stored unchanged", () => {
-  it.each(FIVE.map((r) => [r.outcome, r] as const))("%s", async (_name, result) => {
-    seed();
-    const answered = await unpublish({
-      draftId: "d1",
-      by: CUSTOMER,
-      at: AT,
-      adapterFor: () => adapterReturning(result),
-    });
-    expect(answered).toEqual(result);
-    expect(db.rows("publications")[0]?.unpublish_outcome).toBe(result.outcome);
-  });
-
-  it("the state edge is identical in all five — published → unpublished, and unpublished_at set", async () => {
-    for (const result of FIVE) {
-      seed();
-      await unpublish({ draftId: "d1", by: CUSTOMER, at: AT, adapterFor: () => adapterReturning(result) });
-      expect(db.rows("drafts")[0]?.state, result.outcome).toBe("unpublished");
-      expect(db.rows("publications")[0]?.unpublished_at, result.outcome).toBe(AT.toISOString());
-    }
-  });
-
-  it("unreachable is ok: true and takes the edge — the customer's stop is taken either way", async () => {
-    const answered = await unpublish({
-      draftId: "d1",
-      by: CUSTOMER,
-      at: AT,
-      adapterFor: () => adapterReturning({ ok: true, outcome: "unreachable", retryOffered: true }),
-    });
-    expect(answered).toMatchObject({ ok: true, retryOffered: true });
-    expect(db.rows("drafts")[0]?.state).toBe("unpublished");
-  });
-
-  it("named_for_removal survives — the arm with no members in production", async () => {
-    const answered = await unpublish({
-      draftId: "d1",
-      by: CUSTOMER,
-      at: AT,
-      adapterFor: () => adapterReturning({ ok: true, outcome: "named_for_removal" }),
-    });
-    expect(answered).toEqual({ ok: true, outcome: "named_for_removal" });
-    expect(db.rows("publications")[0]?.unpublish_outcome).toBe("named_for_removal");
-  });
+it("a taken-down page is unpublished, with the outcome and the moment on its row", async () => {
+  const answered = await unpublish({ draftId: "d1", by: CUSTOMER, at: AT, adapterFor: () => adapterReturning({ ok: true, outcome: "removed" }) });
+  expect(answered).toEqual({ ok: true, outcome: "removed" });
+  expect(db.rows("drafts")[0]?.state).toBe("unpublished");
+  expect(db.rows("publications")[0]).toMatchObject({ unpublish_outcome: "removed", unpublished_at: AT.toISOString() });
 });
 
 describe("a failed unpublish changes nothing", () => {
@@ -146,9 +73,9 @@ describe("a failed unpublish changes nothing", () => {
       draftId: "d1",
       by: CUSTOMER,
       at: AT,
-      adapterFor: () => adapterReturning({ ok: false, reason: "credentials_expired" }),
+      adapterFor: () => adapterReturning({ ok: false, reason: "network" }),
     });
-    expect(answered).toEqual({ ok: false, reason: "credentials_expired" });
+    expect(answered).toEqual({ ok: false, reason: "network" });
     expect(db.rows("drafts")[0]?.state).toBe("published");
     expect(db.rows("publications")[0]?.unpublish_outcome).toBeNull();
     expect(db.rows("publications")[0]?.unpublished_at).toBeNull();
@@ -210,32 +137,5 @@ describe("unpublish is available for as long as the page is published", () => {
     });
     const records = db.rows("drafts")[0]?.transitions as { from: string; to: string }[];
     expect(records.map((r) => `${r.from}→${r.to}`)).toEqual(["published→unpublished"]);
-  });
-});
-
-describe("ADR-084 Decision 2 — the liveness branch is the adapter's, and not this function's", () => {
-  const source = readFileSync(SOURCE, "utf8");
-  const code = source
-    .split("\n")
-    .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
-    .join("\n");
-
-  it("this file never names hostedByUs or servesPublicly", () => {
-    expect(code).not.toContain("hostedByUs");
-    expect(code).not.toContain("servesPublicly");
-  });
-
-  it("made_live_by_us is carried across once, in the row mapping, and compared with nothing", () => {
-    expect(code.split("made_live_by_us")).toHaveLength(4); // the row shape, the columns it is read with, and the mapping
-    expect(code).not.toMatch(/if\s*\([^)]*made_live_by_us/);
-    expect(code).not.toMatch(/if\s*\([^)]*madeLiveByUs/);
-  });
-
-  it("no outcome is switched on, mapped to a boolean, or given a different edge", () => {
-    expect(code).not.toMatch(/switch\s*\(\s*result/);
-    expect(code).not.toContain('"returned_to_draft"');
-    expect(code).not.toContain('"named_for_removal"');
-    expect(code).not.toContain('"already_gone"');
-    expect(code).not.toContain('"unreachable"');
   });
 });

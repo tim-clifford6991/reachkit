@@ -31,7 +31,6 @@ export const ENV_FIXTURE: Record<string, string> = {
   DATAFORSEO_LOGIN: "dfs-login-fixture-do-not-leak",
   DATAFORSEO_PASSWORD: "dfs-password-fixture-do-not-leak",
   ANTHROPIC_API_KEY: "sk-ant-fixture",
-  NANO_API_KEY: "nano-fixture",
   IP_HASH_SALT: "salt-fixture-salt-fixture-salt-fixture",
   KILL_SWITCH: "false",
   OWNER_EMAILS: "owner@example.com",

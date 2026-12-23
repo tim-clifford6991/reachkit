@@ -9,6 +9,7 @@ import { dbAdmin } from "@/lib/db";
 // A cost context lives exactly as long as a scan, so it scopes the robots memo; `src/lib/egress/` decides what is in it.
 import { withRobotsMemo } from "@/lib/egress/robots-memo";
 import { CAPS } from "@/lib/config/constants";
+import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { now } from "@/lib/config/now";
 import { pendingTask, readCache } from "./cache";
 import { openDayLedger, openSiteDayLedger, type SiteDayLedger } from "./daily";
@@ -43,9 +44,9 @@ interface Tally {
  *  pass) spends from the same sum. */
 const openWeeks = new Map<string, Tally>();
 
-/** Why a call was refused. All three refuse alike (`{ skipped: "cap" }`,
+/** Why a call was refused. All four refuse alike (`{ skipped: "cap" }`,
  *  degrade, never throw), so the reason is logged rather than returned. */
-type CapReason = "scan_cap" | "daily_ceiling" | "site_cap";
+type CapReason = "kill_switch" | "scan_cap" | "daily_ceiling" | "site_cap";
 
 /** One line the first time a context refuses, naming the ceiling; a line per
  *  skipped call would bury it. */
@@ -68,8 +69,8 @@ export interface CostContext {
   readonly cap: CapName;
 
   /** Cache-first, ledger-always. `fresh` false means the payload came from
-   *  cache and cost nothing. An empty payload is always a miss; there is
-   *  no negative cache. */
+   *  cache and cost nothing. An empty payload is a miss, except to a
+   *  `sameScan` call in the scan that bought it. */
   recordFetch<P>(call: {
     source: string; // vendor endpoint or model id
     cacheKey: string;
@@ -90,7 +91,7 @@ export interface CostContext {
     billedCents?: () => number | undefined;
     /** A stored answer this caller must not be served: read past, so the call is bought again. */
     unusable?: (payload: unknown) => boolean;
-    /** Served only from this context's scan, whatever the window: what a retried step already bought is not bought twice. */
+    /** Served first from this context's own scan, whatever the window and `[]` included: what one pass bought is not bought twice. */
     sameScan?: true;
     /** `more` adds `cents` to this call's reservation under the same three ceilings, or refuses and answers false.
      *  A stand-in context may pass none. */
@@ -146,31 +147,23 @@ export async function withCostContext<T>(
     scanId: string;
     cap: CapName;
     policyVersion: number;
-    /** Which row the close writes its roll-up to. `"scan"` (the default,
-     *  and every caller's behaviour before this argument existed) writes
-     *  `scans.cost_cents` and `scans.status`; `"none"` writes nothing.
+    /** What the context spends as: `"scan"`, the default, is the pass itself. No context writes `scans.status`, which the
+     *  report's store does, or a `cost_cents`, which the ledger's triggers sum.
      *
-     *  `"none"` is a draft's (BUILD §8): its rows are keyed to the grounding
-     *  scan, but its spend is `drafts.cost_cents` (BUILD §10), and rolling it
-     *  in would overstate the scan and flip a degraded one to `done`.
+     *  `"none"` is a draft's, or a week's step named by `activity`: it spends beside the scan it is keyed to.
      *
      *  `"add"` is spend against a row outside the pass that closes it, such
-     *  as setup's rival suggestion: the row's `cost_cents` counts against the
-     *  cap and the close writes the total back, leaving the status alone. */
+     *  as setup's rival suggestion: the row's `cost_cents` counts against the cap. */
     rollUp?: "scan" | "add" | "none";
     /** Spend already ledgered against this row by an earlier context: the
      *  claimed onboarding row carries setup's rival suggestion.
-     *  It counts against this cap and is part of the roll-up, so the row's
-     *  `cost_cents` is every paid call made against it, not only this
-     *  context's. `rollUp: "add"` reads it from the row instead. */
+     *  It counts against this cap. `rollUp: "add"` reads it from the row instead. */
     priorCents?: number;
     /** The draft this context spends for, where it already has
      *  a row — an edit, or a rewrite of the date's row. */
     draftId?: string;
     /** Cents of the cap this context may not spend, so a later context on the same row still has them. */
     holdBackCents?: number;
-    /** A close after a refusal for credit rolls the row up `failed`, so it never reads as measured. */
-    failsWhenFundsRefused?: true;
     /** The ledger activity of a context that writes no roll-up and is not a draft's. */
     activity?: "topup" | "weekly";
   },
@@ -180,7 +173,7 @@ export async function withCostContext<T>(
   // The site is read off the row, never taken as an argument: a cap a caller could omit is one it could walk past.
   const row = await readScanRow(ctx.scanId);
   if (ctx.rollUp === "add" && row.costCents === null) {
-    // Counting an unreadable row as nothing would open with headroom already spent, and the close would erase it.
+    // Counting an unreadable row as nothing would open with headroom already spent.
     throw new Error(`withCostContext: could not read ${ctx.scanId}'s cost: ${row.unreadable}`);
   }
   const joined = ctx.cap === "WEEK" ? openWeeks.get(ctx.scanId) : undefined;
@@ -234,6 +227,8 @@ export async function withCostContext<T>(
   /** Reserves `cents` under all three ceilings, or refuses. The last check and the reservation share one tick, so
    *  calls in flight together never all pass the check before any of them has reserved. */
   async function reserve(source: string, cents: number): Promise<boolean> {
+    // The one place spend is stopped, so a paid path nobody guarded is still held.
+    if (killSwitchEngaged()) return refuse("kill_switch", source, 0);
     // The product's day outranks this pass's headroom. Re-read so a pass beside this one is counted, with this
     // pass's in-flight calls added; this call may still carry the day over, and that crossing is the alert.
     await day.refresh(now());
@@ -268,14 +263,15 @@ export async function withCostContext<T>(
       { payload: P; fresh: boolean; costCents: number; storedAt: Date | null } | { skipped: "cap" }
     > {
       // A hit never reaches the vendor, so there is nothing for the cap to protect.
-      const cached = await readCache({
+      const key = {
         source: call.source,
         cacheKey: call.cacheKey,
         policyVersion: ctx.policyVersion,
         freshnessDays: call.freshnessDays,
         ...(call.unusable ? { unusable: call.unusable } : {}),
-        ...(call.sameScan === true ? { scanId: ctx.scanId } : {}),
-      });
+      };
+      const own = call.sameScan === true ? await readCache({ ...key, scanId: ctx.scanId }) : null;
+      const cached = own ?? (call.sameScan === true && call.freshnessDays === 0 ? null : await readCache(key));
       if (cached) {
         return { payload: cached.payload as P, fresh: false, costCents: 0, storedAt: cached.storedAt };
       }
@@ -355,7 +351,7 @@ export async function withCostContext<T>(
 
     capHit(): boolean {
       // A step stops on the first refusal, and the pass ends `spend_ceiling` (`src/lib/scan/ceilings.ts`).
-      return spentCents() >= capValue || day.ceilingReached() || (site?.capReached() ?? false);
+      return killSwitchEngaged() || spentCents() >= capValue || day.ceilingReached() || (site?.capReached() ?? false);
     },
 
     spentCents,
@@ -383,32 +379,10 @@ export async function withCostContext<T>(
       : {}),
   };
 
-  // The roll-up is written on a clean close only: an exception from `body` propagates untouched for the scan's own
-  // error path, and every ledgered row stands, since `fetches` is the source of truth. The robots memo closes with it.
-  const result = await withRobotsMemo(() => body(cost)).finally(() => {
+  // A close writes no status: the row ends in the one write that stores its report, so it never reads `done` without one.
+  return withRobotsMemo(() => body(cost)).finally(() => {
     if (joined === undefined && openWeeks.get(ctx.scanId) === tally) openWeeks.delete(ctx.scanId);
   });
-
-  if (ctx.rollUp === "none") return result;
-
-  // The database replaces this with the ledger's sum (`scans_cost_from_ledger`); it stands where that migration is absent.
-  const { error } = await dbAdmin()
-    .from("scans")
-    .update(
-      ctx.rollUp === "add"
-        ? { cost_cents: cost.spentCents() }
-        : {
-            cost_cents: cost.spentCents(),
-            status:
-              ctx.failsWhenFundsRefused === true && refusedForFunds ? "failed" : cost.degraded() ? "degraded" : "done",
-          }
-    )
-    .eq("id", ctx.scanId);
-  if (error) {
-    throw new Error(`withCostContext: roll-up write to scans failed: ${error.message}`);
-  }
-
-  return result;
 }
 
 /** The two facts the row this context spends against holds: what it has

@@ -20,7 +20,8 @@ import {
   BUSINESS_MAX,
 } from "@/app/(account)/setup/_setup/business";
 import { assembleSetup } from "@/app/(account)/setup/_setup/facts";
-import { FIXTURE_SETUP_FACTS, FIXTURE_SITE_PROFILE } from "@/app/(account)/setup/_setup/fixture";
+import { FIXTURE_SETUP_FACTS, FIXTURE_SITE_PROFILE } from "./facts";
+import { setBillingStore } from "../../stores";
 
 const SITE = "site-1";
 const USER = "user-1";
@@ -28,7 +29,6 @@ const USER = "user-1";
 // The gate reads billing's store, whose module parses the environment when it loads.
 applyEnvFixture();
 const { saveSetupStep } = await import("@/app/(account)/setup/submit");
-const { setBillingStore } = await import("@/lib/account/billing");
 const { payingStore } = await import("../../account/billing/memory-store");
 
 beforeEach(() => setBillingStore(payingStore()));
@@ -300,8 +300,6 @@ describe("a founder who left comes back where they stopped (SPEC §5, 2026-09-20
     expect(saved({ step: "check" }).openAt).toBe("check");
     expect(saved({ step: "publishing" }).openAt).toBe("publishing");
     expect(saved().openAt).toBe("site");
-    // A resume point the five-step build stored opens on the step that holds it now.
-    for (const step of ["business", "rivals", "voice"]) expect(saved({ step }).openAt, step).toBe("check");
     // A handle this build does not know is the beginning, never a stranding.
     expect(saved({ step: "somewhere-else" }).openAt).toBe("site");
   });

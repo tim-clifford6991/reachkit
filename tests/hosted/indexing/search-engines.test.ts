@@ -20,7 +20,6 @@ import { WEBSUB_HUB } from "@/lib/publish/destinations/hosted/announce";
 import { searchVerificationOfSite } from "@/lib/publish/destinations/hosted/store";
 import { ladderOf } from "@/lib/measure/ladder";
 import { readingOf } from "@/lib/measure/page-reading";
-import { verdictStore } from "@/lib/opportunities/verdicts/store";
 import { stored as asStored, weekWith } from "../../measure/reading-fixture";
 
 const NOW = new Date(Date.UTC(2026, 9, 19, 6, 0, 0));
@@ -95,7 +94,7 @@ function seed(): void {
       ),
     },
   ]);
-  db.seed("publication_reads", [{ site_id: "s1", publication_id: "pub-new", day: "2026-10-18", engine: "google", kind: "crawl", hits: 2 }]);
+  db.seed("publication_reads", [{ site_id: "s1", publication_id: "pub-new", day: "2026-10-18", engine: "google", kind: "crawl", hits: 2 }, { site_id: "s1", publication_id: "pub-new", day: "2026-10-18", engine: "chatgpt", kind: "index_fetch", hits: 3 }]);
 }
 
 const stored = (id: string) => readingOf(db.rows("publications").find((row) => row.id === id)?.search_reading);
@@ -106,7 +105,7 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
 
   it("fixture answers verify the host by the meta method, submit its sitemap, and produce each page's ladder", async () => {
     await readSearchEngines({
-      siteId: "s1",
+      siteId: "s1", scanId: "scan-1",
       now: NOW,
       deps: { accounts: [ACCOUNT], gscSend: google, announce: async () => ok({}) },
     });
@@ -119,13 +118,16 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     // The property added this pass is not measured yet: URL Inspection's facts are kept, and no figure is stored.
     expect(stored("pub-old")?.google).toEqual({ unread: "property_new", indexed: true, lastCrawl: "2026-10-12T03:00:00Z", coverageState: "Submitted and indexed" });
 
-    await readSearchEngines({ siteId: "s1", now: new Date(NOW.getTime() + 5 * 86_400_000), deps: { accounts: [ACCOUNT], gscSend: google, announce: async () => ok({}) } });
+    await readSearchEngines({ siteId: "s1", scanId: "scan-1", now: new Date(NOW.getTime() + 5 * 86_400_000), deps: { accounts: [ACCOUNT], gscSend: google, announce: async () => ok({}) } });
 
     // The older page: indexed, shown 40 times by page alone, absent from its own result,
     // so Search Console's place 34 — and its own question's answer linked nobody.
     expect(ladderOf(stored("pub-old"), 0)).toEqual({ crawled: true, indexed: true, impressions: 40, showing: true, bestPlace: 34, placeSource: "gsc", cited: false });
-    expect(stored("pub-old")?.google).toMatchObject({ indexed: true, bestPlace: 34.2, bestQuery: "How to  rank" });
+    expect(stored("pub-old")?.google).toMatchObject({ indexed: true, bestPlace: 34.2, bestQuery: "How to  rank", shownLately: true });
+    expect(sent.some((r) => r.opts.body?.includes('"startDate":"2026-10-18","endDate":"2026-10-24"'))).toBe(true);
     // The newer page: Googlebot counted, unknown to Google, cited by AI.
+    // An index crawler is not an AI app answering someone.
+    expect(stored("pub-new")).toMatchObject({ aiReads: 0, reached: expect.not.objectContaining({ readByAi: expect.anything() }) });
     expect(ladderOf(stored("pub-new"), 2)).toEqual({ crawled: true, indexed: false, impressions: 0, showing: false, bestPlace: null, placeSource: null, cited: true });
   });
 
@@ -139,7 +141,7 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
         ],
       })
     );
-    await readSearchEngines({ siteId: "s1", now: NOW, deps: { accounts: [], announce: async () => ok({}) } });
+    await readSearchEngines({ siteId: "s1", scanId: "scan-1", now: NOW, deps: { accounts: [], announce: async () => ok({}) } });
 
     expect(sent).toEqual([]);
     expect(db.rows("destinations")[0]?.search_verification).toBeNull();
@@ -150,7 +152,7 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
 
   it("a host whose verification Google refuses stores the reason on each hosted page, and no impressions", async () => {
     const refusing = async (url: string, opts: SafeFetchOpts) => (url.includes("/webResource") ? ok({}, 403) : google(url, opts));
-    await readSearchEngines({ siteId: "s1", now: NOW, deps: { accounts: [ACCOUNT], gscSend: refusing, announce: async () => ok({}) } });
+    await readSearchEngines({ siteId: "s1", scanId: "scan-1", now: NOW, deps: { accounts: [ACCOUNT], gscSend: refusing, announce: async () => ok({}) } });
     expect(db.rows("publications").find((row) => row.id === "pub-old")?.search_reading).toMatchObject({ google: { unread: "verify_refused" } });
     expect(ladderOf(stored("pub-old"), 0).impressions).toBeNull();
   });
@@ -162,11 +164,11 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     };
     const deps = { accounts: [], announce: send };
 
-    await readSearchEngines({ siteId: "s1", now: NOW, deps });
+    await readSearchEngines({ siteId: "s1", scanId: "scan-1", now: NOW, deps });
     expect(sent.map((request) => request.url)).toEqual([WEBSUB_HUB, "https://api.indexnow.org/indexnow"]);
     expect(db.rows("publications").find((row) => row.id === "pub-old")?.announced_at).toBe(NOW.toISOString());
 
-    await readSearchEngines({ siteId: "s1", now: new Date(NOW.getTime() + 7 * 86_400_000), deps });
+    await readSearchEngines({ siteId: "s1", scanId: "scan-1", now: new Date(NOW.getTime() + 7 * 86_400_000), deps });
     expect(hub()).toHaveLength(1);
   });
 
@@ -174,7 +176,7 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     db.rows("publication_reads").push({ site_id: "s1", publication_id: "pub-old", day: "2026-10-05", engine: "google", kind: "referral", hits: 3 });
     const aged = (week_start: string) => ({ publication_id: "pub-old", site_id: "s1", week_start, counts: {}, reading: null });
     db.seed("publication_weeks", [aged("2025-09-15"), aged("2025-09-08")]);
-    const run = () => readSearchEngines({ siteId: "s1", now: NOW, deps: { accounts: [], announce: async () => ok({}) } });
+    const run = () => readSearchEngines({ siteId: "s1", scanId: "scan-1", now: NOW, deps: { accounts: [], announce: async () => ok({}) } });
     await run();
     const first = structuredClone(db.rows("publication_weeks"));
     await run();
@@ -182,27 +184,5 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     expect(first.map((row) => `${row.publication_id} ${row.week_start}`).sort()).toEqual(["pub-new 2026-10-12", "pub-old 2025-09-15", "pub-old 2026-09-28", "pub-old 2026-10-05", "pub-old 2026-10-12"]);
     expect(first.find((row) => row.week_start === "2026-10-05")?.counts).toEqual({ "referral:google": 3 });
     expect(first.find((row) => row.publication_id === "pub-new")).toMatchObject({ counts: { "crawl:google": 2 }, reading: { indexed: null, linkedBy: ["ai_overview"] } });
-  });
-
-  it("a re-run writes the newest week's reading again and keeps an older week's stored reading", async () => {
-    db.seed("publication_weeks", [{ publication_id: "pub-old", site_id: "s1", week_start: "2026-10-05", counts: {}, reading: { indexed: true, impressions: 9, clicks: 1, place: null, linkedBy: [] } }]);
-    await readSearchEngines({ siteId: "s1", now: NOW, again: true, deps: { accounts: [], announce: async () => ok({}) } });
-    const week = (start: string) => db.rows("publication_weeks").find((row) => row.publication_id === "pub-old" && row.week_start === start);
-    expect(week("2026-10-05")?.reading).toEqual({ indexed: true, impressions: 9, clicks: 1, place: null, linkedBy: [] });
-    expect(week("2026-10-12")?.reading).not.toBeNull();
-  });
-
-  it("an older version live at the newest's address keeps only its weeks from before the newest went live", async () => {
-    db.seed("publications", db.rows("publications").map((row) => ({ ...row, live_url: OLD })));
-    db.seed("publication_weeks", ["2026-09-28", "2026-10-05", "2026-10-12"].map((week_start) => ({ publication_id: "pub-old", site_id: "s1", week_start, counts: {}, reading: null })));
-    await readSearchEngines({ siteId: "s1", now: NOW, deps: { accounts: [], announce: async () => ok({}) } });
-    expect(db.rows("publication_weeks").map((row) => `${row.publication_id} ${row.week_start}`).sort()).toEqual(["pub-new 2026-10-12", "pub-old 2026-09-28", "pub-old 2026-10-05"]);
-  });
-
-  it("issue 1538's seen state reads URL Inspection: a page Google calls indexed is seen", async () => {
-    await readSearchEngines({ siteId: "s1", now: NOW, deps: { accounts: [ACCOUNT], gscSend: google, announce: async () => ok({}) } });
-    const seen = await verdictStore().seenUrls?.("s1");
-    expect(seen).toContain(OLD);
-    expect(seen).not.toContain(NEW);
   });
 });

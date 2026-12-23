@@ -8,7 +8,7 @@
 // `coherence` is a member of the blob, not of `MarketSet`.
 // Old versions are upgraded here, since `readStoredReport` is the blob's one reader; each upgrade writes frozen literals, never a moving helper.
 import { measuredLocale, type Country, type Locale } from "@/lib/locale/locales";
-import { AI_READER_AGENTS, TIMING } from "@/lib/config/constants";
+import { AI_READER_AGENTS, TIMING, type PROMPT_ENGINES } from "@/lib/config/constants";
 import type { RobotsPolicy } from "@/lib/egress/types";
 import type { SiteIssuesSection } from "@/lib/site-issues/types";
 import type { CoherenceVerdict } from "@/lib/market/coherence/check";
@@ -16,6 +16,7 @@ import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { EngineCell } from "@/lib/market/questions/matrix";
 import type { MarketSet } from "@/lib/market/questions/market-set";
 import type { PromptKind } from "@/lib/market/prompts/generate";
+import { questionsAsked } from "@/lib/market/prompts/rate";
 import type { AnswerStatement } from "@/lib/market/prompts/misstated-types";
 import type { Question } from "@/lib/market/questions/phrase";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
@@ -168,7 +169,7 @@ export interface FreePageSection {
   format: string;
   totalPages: number; // how many pages the scan found in total: "page 1 of {N}"
   built?: readonly { heading: string; from: readonly string[] }[]; // each H2 of the written page and the urls it was written from
-  counts?: { pagesRead: number; searchesChecked: number; factsUsed: number }; // stored when written; a page written before has none
+  counts?: { pagesRead: number }; // stored when written; a page written before has none
 }
 
 /** What `GET /scan/{domain}` renders. One date governs the whole blob:
@@ -283,8 +284,7 @@ export function stillReading(report: Pick<StoredReport, "finishingReads">, now: 
 
 export const localeOfReport: (report: Pick<StoredReport, "locale">) => Locale = measuredLocale;
 
-/** The two engines a tracked prompt is asked on. */
-export const PROMPT_ENGINES = ["ai_mode", "chatgpt"] as const;
+/** The engines a tracked prompt is asked on. */
 export type PromptEngine = (typeof PROMPT_ENGINES)[number];
 
 /** One answer to one tracked prompt as read: whether it named or linked the site, which of its pages it cited and which rivals it named.
@@ -322,12 +322,11 @@ export interface PromptsSection {
   restartedAt?: string;
 }
 
-/** What one pass checked: the searches it read a result page for, and the AI questions it put. A pass with no prompts block measured no
- *  AI question, so its count is `null`, never 0. */
-export function askedOf(report: Pick<StoredReport, "serps" | "prompts">): { searches: number; questions: number | null } {
+/** What one pass checked: the searches it read a result page for, and the tracked questions it put to AI (`questionsAsked`). */
+export function askedOf(report: Pick<StoredReport, "serps" | "prompts" | "pageQuestions">): { searches: number; questions: number | null } {
   return {
     searches: report.serps.filter((serp) => serp.kind !== "unmeasured").length,
-    questions: report.prompts === undefined ? null : report.prompts.asked.length,
+    questions: questionsAsked(report),
   };
 }
 
@@ -603,10 +602,10 @@ export async function oneScan<T>(columns: string, by: "domain" | "id", value: st
  * there is one report and everyone sees all of it.
  */
 export async function readCurrentReport(domain: string): Promise<StoredReport | null> {
-  const row = await oneScan<{ report: unknown }>("report", "domain", domain);
+  const row = await oneScan<{ report: unknown; correction_state: CorrectionState }>("report, correction_state", "domain", domain);
   if (!row || row.report === null || row.report === undefined) return null;
-  // A report measured off a bot-protection page is read as unmeasured there, by every reader of the current report.
-  return readPastProtection(readStoredReport(row.report));
+  // Bot-protection pages read as unmeasured. The correction's state is the row's: it moves after the blob, which keeps the state it was stored with.
+  return readPastProtection({ ...readStoredReport(row.report), correctionState: row.correction_state });
 }
 
 /** One scan's own stored report by id, or `null`, for a step after the pass that stored it; not the current report, which a later pass may have replaced. */

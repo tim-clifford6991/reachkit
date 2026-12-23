@@ -55,19 +55,26 @@ export interface RecheckFixes {
 type Meta = Record<string, unknown>;
 const metaOf = (row: DraftRow): Meta => (typeof row.meta === "object" && row.meta !== null ? (row.meta as Meta) : {});
 
+/** What the checks read of a stored row that its words do not change. */
+export async function storedBasis(row: DraftRow, pack: ContextPack, world: Omit<RecheckWorld, "now">, ownWords?: true): Promise<BatteryBasis> {
+  const recorded = readRecordedFact(row.grounded_fact);
+  const grounding = recorded === null ? undefined : ((await recordedRead(row.site_id, recorded, world.facts)) ?? { fact: { passage: recorded.passage, url: recorded.url, readAt: recorded.readAt ?? new Date(0) }, sourceText: "" });
+  const { opportunity, site, facts, demoPhrases } = world;
+  return batteryBasis({ pack, opportunity, site, facts, ...(grounding === undefined ? {} : { grounding }), ...(demoPhrases === undefined ? {} : { demoPhrases }), ...(ownWords === undefined ? {} : { ownWords }) });
+}
+
 /** A stored page's words as `body` under today's whole battery, every model call refused: what code mends of them,
- *  what still fails, and what to record. A row with no body, pack or grounded fact was never a page to check. */
-export async function checkStoredAt0(row: DraftRow, body: string, world: RecheckWorld): Promise<RecheckOutcome> {
+ *  what still fails, and what to record; a promise figure the live title `was` already carried holds nothing. A row with no body, pack or grounded fact was never a page to check. */
+export async function checkStoredAt0(row: DraftRow, body: string, world: RecheckWorld, was?: string): Promise<RecheckOutcome> {
   const pack = readPack(row.meta);
   const recorded = readRecordedFact(row.grounded_fact);
   if (body === "" || pack === null || recorded === null) return { kind: "skipped", reason: "no_page" };
   const meta = metaOf(row);
-  const grounding = (await recordedRead(row.site_id, recorded, world.facts)) ?? { fact: { passage: recorded.passage, url: recorded.url, readAt: recorded.readAt ?? new Date(0) }, sourceText: "" };
-  const basis = batteryBasis({ pack, opportunity: world.opportunity, site: world.site, facts: world.facts, grounding, ...(world.demoPhrases === undefined ? {} : { demoPhrases: world.demoPhrases }) });
+  const basis = await storedBasis(row, pack, world);
   const stopped = readRecordedRules(row.rule_failures) ?? [];
   const { page, markdown, fixes } = mend(row, body, pack, basis, stopped);
   const { title } = page;
-  const figures = promiseFigures(title, pack);
+  const carried = was === undefined ? [] : promiseFigures(was, pack), figures = promiseFigures(title, pack).filter((figure) => !carried.includes(figure));
   if (figures.length > 0) return { kind: "held", reason: "title_promise_figure", figures };
   const fit = storedFit(row, stopped, { title, markdown, site: world.site, titleOwed: (titleRuleFor(pack, page).business?.length ?? 0) > 0 });
   const broken = new Set<HardRule>();

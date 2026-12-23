@@ -27,8 +27,8 @@ import type {
   VerdictStore,
 } from "../../../src/lib/opportunities/verdicts/store";
 import type { VerifyChecks, VerifyOutcome } from "../../../src/lib/publish/types";
-import { setVerdictStore } from "../../../src/lib/opportunities/verdicts/store";
 import { AT, DOMAIN, SITE_ID, question, reportOf, serp } from "../fixtures";
+import { setVerdictStore } from "../../stores";
 
 export { AT, DOMAIN, SITE_ID };
 
@@ -200,10 +200,6 @@ export function fakeStore(a: {
       return [];
     },
     async recordIntent() {},
-    // A store whose scans cannot be read states no page's index state.
-    async seenUrls() {
-      throw new Error("fake store: no stored scans");
-    },
   };
   setVerdictStore(store);
   return store;

@@ -7,13 +7,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { transformJSONSchema } from "@anthropic-ai/sdk/lib/transform-json-schema";
 import { createHash } from "node:crypto";
 import { z, type ZodType } from "zod";
-import { INFERENCE_ATTEMPTS, INFERENCE_INPUT_RESERVE, INFERENCE_MAX_OUTPUT_TOKENS, INFERENCE_MAX_RETRIES, INFERENCE_REUSE_D, INFERENCE_TEMPERATURE } from "@/lib/config/constants";
+import { INFERENCE_ATTEMPTS, INFERENCE_DEFAULT_ATTEMPTS, INFERENCE_INPUT_RESERVE, INFERENCE_MAX_OUTPUT_TOKENS, INFERENCE_MAX_RETRIES, INFERENCE_REUSE_D, INFERENCE_TEMPERATURE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { costCentsFor, tierBinding, type Tier, type TierBinding } from "./tiers";
-
-/** One retry, two attempts, both inside the same `binding.timeoutMs`, so a retry never doubles the call's bound. */
-const MAX_ATTEMPTS = 2;
 
 /** Every site with a pinned output budget, which bounds both `max_tokens` and the cost reservation. */
 export type LlmCallSite = keyof typeof INFERENCE_MAX_OUTPUT_TOKENS;
@@ -533,13 +530,13 @@ export async function llm<T>(
   }
 ): Promise<Measured<T>> {
   const at = new Date();
-  const binding = tierBinding(call.tier);
+  const binding = tierBinding(call.tier, call.site);
   const prompt = promptOf(call.input, call.locale, call.instructions);
   const inputText = call.instructions === undefined ? prompt.user : `${prompt.system}\n${prompt.user}`;
   const maxOutputTokens = INFERENCE_MAX_OUTPUT_TOKENS[call.site];
   const tool = answerToolFor(call.site, call.schema);
   const cacheKey = createHash("sha256").update(`${call.site}:${call.tier}:${inputText}`).digest("hex");
-  const attempts = INFERENCE_ATTEMPTS[call.site] ?? MAX_ATTEMPTS;
+  const attempts = INFERENCE_ATTEMPTS[call.site] ?? INFERENCE_DEFAULT_ATTEMPTS;
   const attemptCents = costCentsFor(call.tier, estimateTokens(inputText) * (INFERENCE_INPUT_RESERVE[call.site] ?? 1), maxOutputTokens);
 
   const result = await c.recordFetch<AttemptOutcome>({

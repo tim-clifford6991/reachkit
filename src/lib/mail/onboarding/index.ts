@@ -1,7 +1,7 @@
 // SPEC §8, Onboarding mails — the two once-per-site `account` notices after payment: "setup done" with what the first check
 // found, at the later of setup's finish and the first pass's end, then "connected" once the address is first live, never
 // before the first. The first page's own mail asks here first, so neither ever follows it. Each trigger only asks; each mail is claimed on its `sites` stamp before the send, so a second delivery
-// of any trigger sends nothing, and a send that failed gives its claim back for the next trigger.
+// of any trigger sends nothing, and a send that failed gives its claim back for the maintenance tick (*Sent, or stores why*).
 import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import { trackedRivals } from "@/lib/market/rivals/tracked";
@@ -9,11 +9,12 @@ import { committedWeek } from "@/lib/opportunities";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { liveDestinations } from "@/lib/publish/destinations/store";
 import { lastPass } from "@/lib/scan/deep/pass-end";
-import { localDay } from "@/lib/scan/weekly/week";
+import { localDay, siteZone } from "@/lib/scan/weekly/week";
 import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import { buildConnected, buildSetupDone } from "../templates/account/onboarding";
 import type { AccountMail } from "../templates/magic-link";
+import { mailWaits, oweMail } from "../unsent";
 
 type Stamp = "setup_done_mail_sent_at" | "connected_mail_sent_at";
 
@@ -51,32 +52,33 @@ function untyped(): MinimalClient {
 const SITE_COLUMNS =
   "id, user_id, domain, category, timezone, setup_completed_at, setup_done_mail_sent_at, connected_mail_sent_at";
 
-export type OnboardingMailsOutcome = { sent: readonly Stamp[] };
+const STAMPS = { "setup-done": "setup_done_mail_sent_at", connected: "connected_mail_sent_at" } as const satisfies Record<string, Stamp>;
 
-/** Sends whichever onboarding mail is due for the site, in order. Never throws: a trigger is setup, a pass or a check. */
-export async function sendOnboardingMails(siteId: string, now: Date = new Date()): Promise<OnboardingMailsOutcome> {
-  const sent: Stamp[] = [];
+/** Sends whichever onboarding mail is due for the site, in order; one that fails is left to the maintenance tick.
+ *  Never throws: a trigger is setup, a pass or a check. */
+export async function sendOnboardingMails(siteId: string, now: Date = new Date()): Promise<void> {
+  for (const mail of ["setup-done", "connected"] as const) {
+    const unsent = await tryOnboardingMail(mail, siteId, now);
+    // Another run is sending this one, and asks about the next itself.
+    if (unsent === "taken") return;
+    if (unsent !== null) await oweMail({ mail, id: siteId }, unsent, siteId);
+  }
+}
+
+/** One try of one mail: `null` once sent, not due or stopped; `taken` while another run sends it; otherwise why it did not go. */
+export async function tryOnboardingMail(mail: keyof typeof STAMPS, siteId: string, now: Date = new Date()): Promise<string | null> {
   try {
     const site = await readSite(siteId);
-    if (site === null || site.connected_mail_sent_at !== null) return { sent };
-    const to = await emailOf(site.user_id);
-    if (to === null) return { sent };
-
-    let setupDone = site.setup_done_mail_sent_at !== null;
-    if (!setupDone && (await setupDoneDue(site))) {
-      setupDone = (await sendOnce(onSite(site, "setup_done_mail_sent_at", to, now, () => setupDoneMail(site, now)))).sent;
-      if (setupDone) sent.push("setup_done_mail_sent_at");
-    }
-    if (!setupDone || site.connected_mail_sent_at !== null) return { sent };
-    const host = await connectedHost(site);
-    if (host === null) return { sent };
-    if ((await sendOnce(onSite(site, "connected_mail_sent_at", to, now, () => connectedMail(site, host, now)))).sent) {
-      sent.push("connected_mail_sent_at");
-    }
-  } catch (error) {
-    console.warn(JSON.stringify({ event: "onboarding_mail_failed", siteId, detail: String(error) }));
+    if (site === null || site[STAMPS[mail]] !== null || site.connected_mail_sent_at !== null) return null;
+    if ((await mailWaits(`${mail}/${siteId}`)) === "stopped") return null;
+    const build = mail === "setup-done" ? await setupDoneDue(site, now) : await connectedDue(site, now);
+    const to = build === null ? null : await emailOf(site.user_id);
+    if (build === null || to === null) return null;
+    const result = await sendOnce(onSite(site, STAMPS[mail], to, now, build));
+    return result.sent ? null : result.reason;
+  } catch {
+    return "store";
   }
-  return { sent };
 }
 
 async function readSite(siteId: string): Promise<SiteRow | null> {
@@ -92,9 +94,16 @@ async function emailOf(userId: string): Promise<string | null> {
 }
 
 /** Setup finished and the first pass's row has ended; the release latch is later, after the first draft. */
-async function setupDoneDue(site: SiteRow): Promise<boolean> {
-  if (site.setup_completed_at === null) return false;
-  return (await lastPass(site.id))?.kind === "ended";
+async function setupDoneDue(site: SiteRow, now: Date): Promise<(() => Promise<AccountMail>) | null> {
+  if (site.setup_completed_at === null || (await lastPass(site.id))?.kind !== "ended") return null;
+  return () => setupDoneMail(site, now);
+}
+
+/** The address is live and the setup-done mail has gone, or has used its tries. */
+async function connectedDue(site: SiteRow, now: Date): Promise<(() => Promise<AccountMail>) | null> {
+  if (site.setup_done_mail_sent_at === null && (await mailWaits(`setup-done/${site.id}`)) !== "stopped") return null;
+  const host = await connectedHost(site);
+  return host === null ? null : () => connectedMail(site, host, now);
 }
 
 /** The mail's claim and release on its `sites` stamp. */
@@ -140,16 +149,14 @@ async function setupDoneMail(site: SiteRow, now: Date): Promise<AccountMail> {
   });
 }
 
-/** The address pages go live at: the hosted host once the domain list says live, else a healthy WordPress site's domain. */
+/** The address pages go live at, once the domain list says live. */
 async function connectedHost(site: SiteRow): Promise<string | null> {
   const destination = (await liveDestinations(site.id))[0];
-  if (destination === undefined) return null;
-  if (destination.kind === "hosted") return destination.hostname_state === "live" ? destination.hostname : null;
-  return destination.health === "ok" ? site.domain : null;
+  return destination?.hostname_state === "live" ? destination.hostname : null;
 }
 
 async function connectedMail(site: SiteRow, host: string, now: Date): Promise<AccountMail> {
-  const today = localDay(now, site.timezone);
+  const today = localDay(now, siteZone(site.timezone));
   const days = (await committedWeek(site.id)).days.map((day) => day.date).filter((date) => date >= today).sort();
   return buildConnected({ host, firstDay: days[0] ?? null });
 }

@@ -103,8 +103,7 @@ export function RescanControl(p: {
   if (step.kind === "running") {
     return (
       <div className="flex min-w-0 basis-full flex-col gap-2 text-sm" data-testid={`${p.testId}-running`}>
-        <p role="status">{p.words.running}</p>
-        <ScanProgress domain={p.domain} scanId={step.scanId} words={p.words.progress} />
+        <ScanProgress domain={p.domain} scanId={step.scanId} running={p.words.running} failed={p.words.failed} words={p.words.progress} />
       </div>
     );
   }

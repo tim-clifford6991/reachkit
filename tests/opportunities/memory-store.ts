@@ -13,17 +13,12 @@
 import "./env";
 import type { KnownPage } from "@/lib/known-content/types";
 import { linkBackOf } from "@/lib/opportunities/types";
-import type {
-  DraftedPage,
-  InsertOutcome,
-  OpportunityInsert,
-  OpportunityRow,
-  OpportunityStore,
-} from "../../src/lib/opportunities/store";
+import type { DraftedPage, InsertOutcome, OpportunityStore } from "../../src/lib/opportunities/port";
+import type { OpportunityInsert, OpportunityRow } from "../../src/lib/opportunities/row";
 import type { MarketConclusion } from "../../src/lib/market/infer/types";
 import type { Profile } from "../../src/lib/market/questions/profile";
 import type { HostedOwnPages } from "../../src/lib/publish/destinations/hosted/own-page";
-import { dismissedSearchesOf } from "../../src/lib/opportunities/store";
+import { dismissedSearchesOf } from "../../src/lib/opportunities/row";
 import { topTensOf } from "../../src/lib/opportunities/cluster";
 import type { AskedBeside } from "../../src/lib/opportunities/derive/topics";
 import type { OwnLivePage } from "../../src/lib/opportunities/refresh";
@@ -64,16 +59,11 @@ export interface MemoryState {
   report: StoredReport | null;
   /** The pages the crawl read of the site's domain (#780). */
   inventory: InventoryRow[];
-  /** SPEC §7 (2026-09-20, #928): the pages this site already has — ours,
-   *  a connected WordPress's and the crawl's, as `known_content` holds them.
+  /** SPEC §7 (2026-09-20, #928): the pages this site already has — ours
+   *  and the crawl's, as `known_content` holds them.
    *  A suite that gives none is a site whose index is empty, which is the
    *  state of every site before its first refresh: nothing is covered. */
   knownContent: KnownPage[];
-  /** Every refresh the pass asked for, in order. The refresh itself is the
-   *  index's own suite's subject (`tests/known-content/`); what this records
-   *  is that the pass asks for one before it derives. */
-  knownRefreshes: { siteId: string; domain: string; pages: number }[];
-
   /** The site's live pages of ours, as `refreshPages` answers them; absent
    *  reads as none. */
   livePages?: OwnLivePage[];
@@ -93,7 +83,6 @@ export function newMemoryState(over: Partial<MemoryState> = {}): MemoryState {
     report: null,
     inventory: [],
     knownContent: [],
-    knownRefreshes: [],
     ...over,
   };
 }
@@ -151,7 +140,6 @@ export function memoryStore(state: MemoryState): OpportunityStore {
         business_fit: insert.business_fit ?? null,
         source: insert.source ?? null,
         page_type: insert.page_type ?? null,
-        effort: insert.effort,
         // The readiness migration's defaults: nothing has clustered or
         // assessed a row at the moment it is written.
         cluster_key: insert.cluster_key ?? null,
@@ -391,9 +379,7 @@ export function memoryStore(state: MemoryState): OpportunityStore {
       return query.trim() === "" ? [] : state.knownContent;
     },
 
-    async refreshKnownContent({ siteId, domain, inventory }) {
-      state.knownRefreshes.push({ siteId, domain, pages: inventory.length });
-    },
+    async refreshKnownContent() {},
 
     async refreshPages() {
       return state.livePages ?? [];
@@ -405,10 +391,6 @@ export function memoryStore(state: MemoryState): OpportunityStore {
 
     async topTenRows() {
       return new Map();
-    },
-
-    async trackedPrompts() {
-      return [];
     },
 
     async setVolume(opportunityId, volume, evidence) {

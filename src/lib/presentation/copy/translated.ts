@@ -4,7 +4,7 @@
 //
 // ReachKit's own screens and mail are English, whatever a site is measured
 // in. What is printed on the customer's own site — a written page, its
-// facts, the hosted blog and the WordPress post — is the customer's content
+// facts and the hosted blog — is the customer's content
 // and is in the site's language. English stays the registry
 // (`./registry.ts`): its keys and its slots are the one
 // definition. A language other than English is an overlay of sentences on

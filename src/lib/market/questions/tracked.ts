@@ -5,9 +5,10 @@
 // "Each published page's own question may join the tracked set: **at most
 // 24 tracked questions in all** (the twelve plus twelve) … and a page's
 // question leaves the set after **8 weeks** without a mention. The set never
-// grows past the cap, so its cost is flat." The page slots go to the pages
-// due a reading first, newest first, then to pages climbing at 11–30, then
-// pages seen at 31–100, then to pages AI linked (owner B2 and D2, 2026-10-19).
+// grows past the cap, so its cost is flat." The page slots go to the
+// pages new this week, then to pages no answer came back for in the last three
+// passes, then to the others; in both, climbing at 11–30 comes first, then
+// pages due a reading, then the rest, the longest unasked first within each.
 //
 // **The cap is the feature.** The owner's worry was a set that grows with
 // every page published — a site with thirty live pages costing fifteen
@@ -28,6 +29,7 @@
 // the history".
 import { BATTERY, PAGE_QUESTION_READ, PAGE_QUESTION_RETIRE_WEEKS, TRACKED_QUESTIONS_MAX, VENDOR } from "@/lib/config/constants";
 import type { SerpDepth } from "@/lib/vendors/dataforseo/transport";
+import { millisecondsInDay, millisecondsInWeek } from "date-fns/constants";
 
 /** One published page that could carry a tracked question. */
 export interface PageQuestionCandidate {
@@ -51,11 +53,17 @@ export interface PageQuestionCandidate {
   linked: boolean;
   /** The page has never had a stored reading, so it is due one. */
   unread?: boolean;
+  /** When Search Console was read, where it had shown the page for this search in the days before; absent where it had not. */
+  consoleAt?: string;
 }
 
 /** How many consecutive weekly passes have asked this page's question and
  *  heard nothing — counted back from the newest pass that asked it. */
 export type MissesByPage = ReadonlyMap<string, number>;
+
+/** How many stored passes back each page's question was last answered, 0 the
+ *  newest. A page no stored pass answered for is absent. */
+export type LastAskedByPage = ReadonlyMap<string, number>;
 
 export interface TrackedQuestions {
   /** The page questions this pass asks, in slot order. */
@@ -72,35 +80,46 @@ export interface TrackedQuestions {
   tracked: number;
 }
 
-const WEEK_MS = 7 * 86_400_000;
-
 /** Whole weeks since the page went live, or `null` where that is unknown. */
-function weeksLive(candidate: PageQuestionCandidate, now: Date): number | null {
+function weeksLive(candidate: Pick<PageQuestionCandidate, "publishedAt">, now: Date): number | null {
   const at = candidate.publishedAt === null ? Number.NaN : Date.parse(candidate.publishedAt);
-  return Number.isNaN(at) ? null : Math.floor(Math.max(0, now.getTime() - at) / WEEK_MS);
+  return Number.isNaN(at) ? null : Math.floor(Math.max(0, now.getTime() - at) / millisecondsInWeek);
 }
 
-/** The slot tier: due this week, then climbing, then seen deeper, then linked, then the rest. */
+const TIER = { NEW: 0, CLIMBING: 1, DUE: 2, REST: 3 } as const;
+
+/** The slot tier: new this week, then climbing, then due a reading, then the rest. */
 function tierOf(candidate: PageQuestionCandidate, now: Date): number {
   const weeks = weeksLive(candidate, now);
-  if (candidate.unread === true || (weeks !== null && (PAGE_QUESTION_READ.DUE_WEEKS as readonly number[]).includes(weeks))) return 0;
+  if (weeks === 0) return TIER.NEW;
   const { from, to } = PAGE_QUESTION_READ.CLIMBING;
-  if (candidate.position !== null && candidate.position >= from && candidate.position <= to) return 1;
-  if (candidate.position !== null && candidate.position > to && candidate.position <= PAGE_QUESTION_READ.DEPTH_MAX) return 2;
-  return candidate.linked ? 3 : 4;
+  if (candidate.position !== null && candidate.position >= from && candidate.position <= to) return TIER.CLIMBING;
+  if (candidate.unread === true || (weeks !== null && (PAGE_QUESTION_READ.DUE_WEEKS as readonly number[]).includes(weeks))) return TIER.DUE;
+  return TIER.REST;
 }
 
-/** Due pages newest first; every other tier nearest the first page first.
- *  Ties break on the publication id so two passes over the same data ask
- *  the same questions in the same order. */
-function slotOrder(now: Date): (a: PageQuestionCandidate, b: PageQuestionCandidate) => number {
+/** Among the rest asked equally long ago: seen past the climbing band, then linked by AI, then the others. */
+function restOf(candidate: PageQuestionCandidate): number {
+  const { CLIMBING, DEPTH_MAX } = PAGE_QUESTION_READ;
+  if (candidate.position !== null && candidate.position > CLIMBING.to && candidate.position <= DEPTH_MAX) return 0;
+  return candidate.linked ? 1 : 2;
+}
+
+/** After the new pages, one unanswered in the last three passes goes ahead of
+ *  one that was, so climbing pages asked last week cannot hold every slot.
+ *  Within a tier the longest unasked goes first. Ties break on the publication id so two passes
+ *  over the same data ask the same questions in the same order. */
+function slotOrder(now: Date, lastAsked: LastAskedByPage): (a: PageQuestionCandidate, b: PageQuestionCandidate) => number {
+  const passesAgo = (c: PageQuestionCandidate): number => lastAsked.get(c.publicationId) ?? Number.MAX_SAFE_INTEGER;
+  const owed = (c: PageQuestionCandidate, t: number): number => (t === TIER.NEW ? 0 : passesAgo(c) >= 3 ? 1 : 2);
   return (a, b) => {
-    const tier = tierOf(a, now) - tierOf(b, now);
+    const at = tierOf(a, now);
+    const tier = owed(a, at) - owed(b, tierOf(b, now)) || at - tierOf(b, now) || passesAgo(b) - passesAgo(a);
     if (tier !== 0) return tier;
-    if (tierOf(a, now) === 0) {
-      const newer = (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "");
-      if (newer !== 0) return newer;
-    }
+    const within = at === TIER.NEW || at === TIER.DUE
+      ? (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "")
+      : at === TIER.REST ? restOf(a) - restOf(b) : 0;
+    if (within !== 0) return within;
     const left = a.position ?? Number.MAX_SAFE_INTEGER;
     const right = b.position ?? Number.MAX_SAFE_INTEGER;
     return left - right || a.publicationId.localeCompare(b.publicationId);
@@ -111,15 +130,20 @@ function slotOrder(now: Date): (a: PageQuestionCandidate, b: PageQuestionCandida
  *  page of ten, so the weekly spend stays flat whatever the market selects. */
 const DEEP_SLOTS = TRACKED_QUESTIONS_MAX - BATTERY.QUESTIONS;
 
-/** How deep a page's own result is read: all the way until it is seen, then
- *  a page of ten past where it was last seen, never shallower than the
- *  verdict's own line. `slot` is its place among the asked, from 0. */
-export function slotDepth(candidate: Pick<PageQuestionCandidate, "position">, slot: number): SerpDepth {
+/** How deep a page's own result is read: until it is seen, all the way in its
+ *  deep weeks only; then a page of ten past where it was last seen, never
+ *  shallower than the verdict's own line. `slot` is its place among the asked, from 0. */
+export function slotDepth(candidate: Pick<PageQuestionCandidate, "position" | "publishedAt">, slot: number, now: Date): SerpDepth {
   if (slot >= DEEP_SLOTS) return VENDOR.serpDepth;
-  const { DEPTH_MAX, DEPTH_MIN, DEPTH_PAST } = PAGE_QUESTION_READ;
-  if (candidate.position === null) return DEPTH_MAX;
+  const { DEEP_WEEKS, DEPTH_MAX, DEPTH_MIN, DEPTH_PAST } = PAGE_QUESTION_READ;
+  if (candidate.position === null) return (DEEP_WEEKS as readonly (number | null)[]).includes(weeksLive(candidate, now)) ? DEPTH_MAX : DEPTH_MIN;
   const depth = Math.ceil((candidate.position + DEPTH_PAST) / 10) * 10;
   return Math.min(DEPTH_MAX, Math.max(DEPTH_MIN, depth)) as SerpDepth;
+}
+
+/** Search Console's last weekly reading placed the page, so its Google result is not bought. */
+export function placedByConsole(candidate: Pick<PageQuestionCandidate, "consoleAt">, now: Date): boolean {
+  return candidate.consoleAt !== undefined && now.getTime() - Date.parse(candidate.consoleAt) < PAGE_QUESTION_READ.CONSOLE_MAX_AGE_D * millisecondsInDay;
 }
 
 /**
@@ -138,6 +162,8 @@ export function trackedQuestions(a: {
   selected: number;
   candidates: readonly PageQuestionCandidate[];
   misses: MissesByPage;
+  /** Absent reads as a site with no stored pass: every page is unasked. */
+  lastAsked?: LastAskedByPage;
   /** The pass's own clock, which decides the pages due this week. */
   now: Date;
   /** Both pins are parameters with the pin as the default, so the
@@ -152,7 +178,7 @@ export function trackedQuestions(a: {
 
   const retired: PageQuestionCandidate[] = [];
   const live: PageQuestionCandidate[] = [];
-  for (const candidate of [...a.candidates].sort(slotOrder(a.now))) {
+  for (const candidate of [...a.candidates].sort(slotOrder(a.now, a.lastAsked ?? new Map()))) {
     const missed = a.misses.get(candidate.publicationId) ?? 0;
     if (missed >= retireAfter) retired.push(candidate);
     else live.push(candidate);
@@ -203,4 +229,13 @@ export function missesByPage(
     }
   }
   return misses;
+}
+
+/** The newest of the same stored weeks to have answered for each page. */
+export function lastAskedByPage(weeks: readonly { asked: readonly string[] }[]): LastAskedByPage {
+  const last = new Map<string, number>();
+  weeks.forEach((week, passesAgo) => {
+    for (const id of week.asked) if (!last.has(id)) last.set(id, passesAgo);
+  });
+  return last;
 }

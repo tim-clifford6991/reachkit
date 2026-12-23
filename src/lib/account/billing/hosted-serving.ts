@@ -16,33 +16,13 @@
 // departing customer wants. The reason is returned so the caller can log
 // which ending it was, never so it can answer differently.
 //
-// **Computed from timestamps; no job flips a boolean.** `stopHosting` in
-// the maintenance tick is a notifier and a stamper, not a switch. That is
-// what makes the stop idempotent: a tick that runs twice, late, or not at
-// all still yields the right answer here, because the answer is a
-// comparison and not a stored state.
-//
-// **A failed read is neither answer.** It is `unreadable`: nothing is
-// served, because an erasure request may be behind the row, and nothing is
-// declared gone, because a 410 on a short outage would de-index a paying
-// customer's live pages. The edge answers it 503, which crawlers retry.
-import { billingStore } from "./store";
-
-export type HostedServingState =
+// **Computed from the stored day; no job stops anything.** The hosted cache keeps no answer past its hour, so a page
+// answers 410 within the hour its day is reached.
+type HostedServingState =
   | { serve: true }
-  | { serve: false; because: "retention_elapsed" | "account_deleted" | "unreadable" };
+  | { serve: false; because: "retention_elapsed" | "account_deleted" };
 
-/** REQ-076 criterion 10 — what the hosted edge asks before serving a hosted
- *  address, read through the billing store. */
-export async function hostedServingState(siteId: string): Promise<HostedServingState> {
-  const read = await billingStore().hosting(siteId);
-
-  // Whether this account was erased is unknown, so it is neither served nor gone.
-  if (!read.ok) return { serve: false, because: "unreadable" };
-  return servingStateOf(read.site, new Date());
-}
-
-/** The serving rule itself, pure, so the edge's own read and the billing store answer by one function. `null` is a
+/** The serving rule, pure: every reader of a site's row answers by this one function. `null` is a
  *  site, or an owner, that no longer exists. */
 export function servingStateOf(
   site: { owner_deleted_at: string | null; hosted_serving_ends_at: string | null } | null,

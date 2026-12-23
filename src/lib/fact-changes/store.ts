@@ -1,6 +1,9 @@
 // The stored sets: one row per site and changed fact, claimed before any page is corrected, with each page's outcome.
 import { dbAdmin } from "@/lib/db";
+import { isWritingStop } from "@/lib/publish/record/needs-you";
 import type { Span } from "./correct";
+import { daysNear } from "@/lib/generate/pipeline/dated";
+import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import type { FactChange } from "./detect";
 
 /** One page that states a set's old figure: the version that corrects it, or why it was left, and how often it was tried. */
@@ -20,9 +23,6 @@ export interface SetPage {
   spans?: readonly Span[];
 }
 
-/** The places one page's row keeps. */
-export const SPANS_KEPT = 3;
-
 /** Claims each set once; a set already stored is left as it is. */
 export async function claimSets(siteId: string, scanId: string, changes: readonly FactChange[]): Promise<void> {
   const rows = changes.map((change) => ({ site_id: siteId, set_key: change.key, kind: change.kind, unit: change.unit, old: change.old, was: change.was, now: change.now, source_url: change.url, read_at: change.readAt, scan_id: scanId }));
@@ -35,6 +35,16 @@ export async function setPages(siteId: string, keys: readonly string[]): Promise
   const { data, error } = await dbAdmin().from("fact_changes").select("set_key, pages").eq("site_id", siteId).in("set_key", [...keys]);
   if (error) throw new Error(`fact-changes: could not read the sets: ${error.message}`);
   return new Map((data ?? []).map((row) => [row.set_key, Array.isArray(row.pages) ? (row.pages as unknown as SetPage[]) : []]));
+}
+
+/** The prices this week's pass read as ending before the next one, each with its last day, until that next pass reads the site again. */
+export async function endingPrices(siteId: string, now: Date): Promise<FactChange[]> {
+  const { data, error } = await dbAdmin().from("fact_changes").select("set_key, unit, old, was, now, source_url, read_at").eq("site_id", siteId).eq("kind", "price").gte("read_at", new Date(now.getTime() - 8 * DAY_MS).toISOString());
+  if (error) throw new Error(`fact-changes: could not read the ending prices: ${error.message}`);
+  return (data ?? []).flatMap((row): FactChange[] => {
+    const read = row.read_at.slice(0, 10), until = daysNear(row.now, new Date(row.read_at)).find((day) => day >= read && day <= addDays(read, 8));
+    return until === undefined ? [] : [{ key: row.set_key, kind: "price", unit: row.unit, old: row.old as string[], was: row.was, now: row.now, url: row.source_url, readAt: row.read_at, until }];
+  });
 }
 
 /** The business's own passages this site's live pages were written from. */
@@ -51,16 +61,16 @@ export async function storePages(siteId: string, key: string, pages: readonly Se
   if (error) throw new Error(`fact-changes: could not store a set's pages: ${error.message}`);
 }
 
-/** The sets a version at this page's topic already holds, in any state but set aside (a stopped one is the customer's no),
+/** The sets a version at this page's topic already holds, in any state but set aside by the system (a stopped one is the customer's no),
  *  and whether such a version is still on its way out: a set raised again under a new key never makes a second one. */
 export async function setsHeld(siteId: string, opportunityId: string): Promise<{ keys: Set<string>; open: boolean }> {
-  const { data, error } = await dbAdmin().from("drafts").select("state, correction:meta->correction").eq("site_id", siteId).eq("opportunity_id", opportunityId);
+  const { data, error } = await dbAdmin().from("drafts").select("state, transitions, correction:meta->correction").eq("site_id", siteId).eq("opportunity_id", opportunityId);
   if (error) throw new Error(`fact-changes: could not read the page's versions: ${error.message}`);
   const held = new Set<string>();
   let open = false;
-  for (const row of (data ?? []) as unknown as { state: string; correction: { sets?: unknown } | null }[]) {
+  for (const row of (data ?? []) as unknown as { state: string; transitions: unknown; correction: { sets?: unknown } | null }[]) {
     const sets: unknown = row.correction?.sets;
-    if (row.state === "needs_attention" || !Array.isArray(sets)) continue;
+    if (row.state === "needs_attention" || (Array.isArray(row.transitions) && isWritingStop(row.transitions.at(-1))) || !Array.isArray(sets)) continue;
     for (const key of sets) if (typeof key === "string") held.add(key);
     open ||= ["generating", "in_review", "approved", "publishing"].includes(row.state);
   }

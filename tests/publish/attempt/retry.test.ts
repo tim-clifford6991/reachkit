@@ -26,8 +26,6 @@ const ALL_REASONS: FailureReason[] = [
   "timeout",
   "destination_unavailable",
   "rate_limited",
-  "credentials_expired",
-  "credentials_invalid",
   "dns_not_pointed",
   "destination_rejected",
   "no_destination",
@@ -36,7 +34,7 @@ const ALL_REASONS: FailureReason[] = [
 function seed(state = "failed", over: Row = {}): void {
   db.reset();
   installTransitionRpc(db);
-  db.seed("sites", [{ id: "s1", mode: "autopilot", veto_hours: 24, publishing_enabled: true }]);
+  db.seed("sites", [{ id: "s1", veto_hours: 24, publishing_enabled: true }]);
   db.seed("drafts", [
     {
       id: "d1",
@@ -46,7 +44,6 @@ function seed(state = "failed", over: Row = {}): void {
       hard_rules_passed: true,
       publishable_since: "2026-09-10T00:00:00.000Z",
       veto_deadline: null,
-      approved_at: null,
       ...over,
     },
   ]);
@@ -72,7 +69,7 @@ describe("retried only while the reason is one a repeated attempt could clear", 
   });
 
   it("a reason that needs the customer goes to needs_attention even while publishing is off", () => {
-    expect(decideRetry({ reason: "credentials_expired", attemptNo: 1, switchOn: false }, AT)).toEqual({
+    expect(decideRetry({ reason: "destination_rejected", attemptNo: 1, switchOn: false }, AT)).toEqual({
       kind: "needs_attention",
       because: "reason_needs_customer",
     });
@@ -129,7 +126,7 @@ describe("the move to needs_attention is taken in the same invocation", () => {
     const decision = await scheduleRetry({
       draftId: "d1",
       siteId: "s1",
-      reason: "credentials_expired",
+      reason: "destination_rejected",
       attemptNo: 1,
       by: SYSTEM,
       at: AT,

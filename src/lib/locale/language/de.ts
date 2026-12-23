@@ -60,10 +60,10 @@ export const DE: LanguagePack = {
   language: "de",
   pages: {
     paths: {
-      legal: ["datenschutz", "datenschutzerklaerung", "datenschutzerklärung", "agb", "widerruf", "widerrufsbelehrung", "widerrufsrecht", "rechtliches", "nutzungsbedingungen", "haftungsausschluss"],
+      legal: ["datenschutz", "datenschutzerklaerung", "datenschutzerklärung", "agb", "widerruf", "widerrufsbelehrung", "widerrufsrecht", "rechtliches", "nutzungsbedingungen", "haftungsausschluss", "barrierefreiheitserklaerung", "barrierefreiheitserklärung"],
       contact: ["kontakt", "anfahrt", "hilfe"],
       pricing: ["preise", "preis", "preisliste", "tarife", "kosten"],
-      about: ["ueber-uns", "über-uns", "uber-uns", "unternehmen", "geschichte", "karriere", "stellenangebote"],
+      about: ["ueber-uns", "über-uns", "uber-uns", "unternehmen", "geschichte"],
       blog: ["aktuelles", "neuigkeiten", "magazin", "ratgeber", "presse"],
       features: ["funktionen", "leistungen", "so-funktionierts", "vorteile"],
       product: ["produkte", "produkt", "loesungen", "lösungen", "sortiment", "angebot", "angebote", "dienstleistungen", "service"],
@@ -77,7 +77,7 @@ export const DE: LanguagePack = {
       legal: ["datenschutzerklärung", "datenschutz", "allgemeine geschäftsbedingungen", "agb", "widerrufsbelehrung", "nutzungsbedingungen"],
       contact: ["kontakt", "so erreichen sie uns", "anfahrt"],
       pricing: ["preise", "preisliste", "unsere tarife", "was es kostet"],
-      about: ["über uns", "unsere geschichte", "unser team", "wer wir sind", "karriere"],
+      about: ["über uns", "unsere geschichte", "unser team", "wer wir sind"],
       blog: ["aktuelles", "neuigkeiten", "pressemitteilung", "fallstudie"],
       features: ["funktionen", "so funktioniert", "leistungen"],
       product: ["unsere produkte", "unser sortiment", "lösungen", "unsere leistungen"],

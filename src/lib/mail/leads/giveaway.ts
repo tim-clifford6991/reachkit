@@ -16,6 +16,7 @@ import { buildFirstPageUnavailable } from "../templates/first-page-unavailable";
 import { hoursAfter, minutesAfter } from "./clock";
 import { readFirstPageOffer, type FirstPageOffer } from "./offer";
 import { writeDraft } from "./ports";
+import { noteFacts } from "./report";
 import { scheduleSequence } from "./sequence";
 import { leadStore, type LeadRow } from "./store";
 
@@ -64,7 +65,7 @@ export function nextAttemptAt(lead: LeadRow): Date | null {
 /** Every lead owed one of the two things and ready for its next attempt. */
 export async function dueFirstPageDeliveries(now: Date): Promise<readonly string[]> {
   const read = await leadStore().leadsInFirstPageState(["pending", "written"]);
-  if (!read.ok) return [];
+  if (!read.ok) throw new Error("leads unreadable: first pages");
   return read.leads
     .filter((lead) => {
       const due = nextAttemptAt(lead);
@@ -255,6 +256,7 @@ async function sendNotice(
     email: lead.email,
     domain: lead.domain,
     causeLine: FIRST_PAGE_UNAVAILABLE_COPY[cause],
+    missing: (await noteFacts(lead)).missing,
     at: now,
   });
   const result = await sendEmail({
@@ -262,6 +264,7 @@ async function sendNotice(
     to: lead.email,
     event: lead.id,
     subject: mail.subject,
+    subjectVars: mail.subjectVars,
     preheader: mail.preheader,
     blocks: mail.blocks,
     optOut: mail.optOut,

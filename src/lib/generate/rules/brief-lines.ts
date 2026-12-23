@@ -5,13 +5,12 @@
 // (`../pipeline/write.ts`), the fix call and the title brief (`../pipeline/title.ts`) render this list and no other
 // copy of it, for exactly the rules `rulesAsked` switches on for the same inputs. The `Record` is total over
 // `HardRule`, so a rule with no line is a compile error. Model-facing only, never shown.
-import { DISTINCT_HEADINGS, PAGE_BLOCKS, PROSE, TITLE } from "@/lib/config/constants";
+import { DISTINCT_HEADINGS, PAGE_BLOCKS, PROSE, REGISTER_FLOOR, TITLE } from "@/lib/config/constants";
 import { languagePack } from "@/lib/locale/language";
 import type { PageType } from "@/lib/opportunities/types";
 import { UNSUPPORTED_CLAIM } from "../claims/fit";
 import type { ContextPack } from "../pipeline/pack";
 import { sourcesNeed } from "../templates";
-import { REGISTER_FLOOR } from "./figures";
 import { rulesAsked } from "./index";
 import type { TitleRuleInputs } from "./title";
 import type { HardRule } from "./types";

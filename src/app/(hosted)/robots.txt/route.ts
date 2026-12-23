@@ -16,6 +16,7 @@
 // **Never cached**: a customer who leaves stops being served immediately,
 // and a robots document held in a proxy would outlive them.
 import { env } from "@/lib/config/env";
+import { isProduction } from "@/lib/config/now";
 import { appRobotsDocument } from "@/app/(public)/_seo/policies";
 import { customerRobotsDocument } from "../policies";
 import { isAppHost, resolveHost, unavailableResponse } from "../resolve-host";
@@ -26,9 +27,10 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET(request: Request): Promise<Response> {
-  // A deployment other than production names no sitemap and asks every crawler to stay out, on every host.
-  if (process.env.VERCEL_ENV !== "production") {
-    return new Response("User-agent: *\nDisallow: /\n", {
+  // A deployment other than production names no sitemap and is crawlable, because a crawler must fetch a page to read its `noindex` header.
+  // `/api/` stays shut: a crawler that runs a report page's script would start a paid scan there.
+  if (!isProduction()) {
+    return new Response("User-agent: *\nAllow: /\nDisallow: /api/\n", {
       status: 200,
       headers: { "Cache-Control": "no-store", "Content-Type": TEXT },
     });

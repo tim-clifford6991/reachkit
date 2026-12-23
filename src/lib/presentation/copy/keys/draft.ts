@@ -108,17 +108,12 @@ export const DRAFT_COPY = Object.freeze({
   // SPEC §7 (owner D59, 2026-10-06; issue 1287, drafted): each fact's age,
   // beside the fact — how long ago the page it stands on was read.
   // SPEC §7 (2026-09-29, D12; issue 1143): what the page says that neither
-  // the top results for its search nor the customer's own pages say, and —
-  // where a new page says too little of that — the one line that asks the
-  // founder for the missing fact. Drafted under issue 759's ruling; the
-  // owner corrects the wording.
-  "draft.adds.title": "What This Page Adds",
+  // the top results for its search nor the customer's own pages say.
+  // Drafted under issue 759's ruling; the owner corrects the wording.
   "draft.adds.lead": "What it says that the pages ranking today don’t.",
   "draft.adds.none": "Nothing yet. All of it is already on your site or in Google’s top results.",
   "draft.adds.business": "About your business",
-  "draft.adds.ask": "We set this page aside. It added too little that’s new, so the next topic took its place.",
   // Links on this page (SPEC §7, 2026-10-10, issue 1391).
-  "draft.links.title": "Links on This Page",
   "draft.links.lead": "Links to your service pages and to your other live pages.",
   "draft.links.site": "Your site",
   "draft.links.articles": "Your pages",
@@ -182,9 +177,6 @@ export const DRAFT_COPY = Object.freeze({
   // The back link §4.6 asks for, the unsaved indicator c7 asks for, and the
   // one written line an unknown draft id resolves to.
   "draft.back": "Back to This Week",
-  /** Issue 1196: a page pressed *Write it again*, while the draft tick has
-   *  not written it yet. Drafted; the owner may correct it. */
-  "draft.rewriting": "We’re writing this page again. It’s ready within the hour, and this screen updates itself when it is.",
   "draft.unsaved": "Not saved. Your text is kept here; check your connection, then make any change to save it.",
   "draft.not-found": "This page isn’t here. It may have been stopped or replaced.",
 
@@ -201,11 +193,8 @@ export const DRAFT_COPY = Object.freeze({
   // The rail's go-live line: an absolute time in the site's zone, and no clock.
   "draft.decide.goes-live": "Goes live",
 
-  // SPEC §7 (2026-10-10, issue 1394): the Checks list. The headline is the
-  // glance; the closed note under it holds every hard rule in plain words,
-  // in three groups. Every number is a slot: the total is the length of
-  // the rule list.
-  "draft.checks.headline": "Checks: {passed} of {total} passed",
+  // SPEC §7 (2026-10-10, issue 1394): the Checks list, every hard rule
+  // in plain words, in three groups. Every number is a slot.
   "draft.checks.count.fixed": "{n} fixed automatically",
   "draft.checks.status.skipped": "Not needed for this page",
   "draft.checks.status.failed": "Not passed",
@@ -396,7 +385,6 @@ export const DRAFT_COPY = Object.freeze({
   "draft.live.up.near": "Up {places} since {date}, {gap} from the first page.",
   "draft.live.down": "Down {places} since {date}.",
   "draft.live.same": "The same place as on {date}.",
-  "draft.live.furthest": "{step} on {date}. Not in results yet.",
   "draft.live.visits.record": "Visits, last 28 days: {n} (Google {a} · AI apps {b} · other sites {c})",
   "draft.live.visits.record.since": "Visits since {date}: {n} (Google {a} · AI apps {b} · other sites {c})",
   "draft.live.visits.unread": "We couldn’t load this page’s visits. Counting goes on, and they show when you reload.",
@@ -421,8 +409,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.next.climbing": "still climbing, so we leave it alone. We check it again every Monday.",
   "draft.next.not_moving": "it has stopped gaining, and that steers what we write next. The page itself stays as it is.",
   "draft.next.too_early": "it’s too early to tell. We check it again every Monday.",
-  "draft.next.unmeasured": "we check it on Google and in AI answers every Monday.",
-  "draft.live.stop-note": "Stop takes this page off your site and drops its topic. Tomorrow’s page is not affected.",
+  "draft.next.unmeasured": "we check it on Google every Monday. We ask AI about your pages in turn.",
   "draft.live.stop-note.hosted": "Stop takes this page off your site and drops its topic. You can put it back for {putBackDays} days.",
   "draft.live.pause-lead": "To pause every page:",
   "draft.live.pause-link": "Settings › Pages",
@@ -430,7 +417,6 @@ export const DRAFT_COPY = Object.freeze({
   "draft.stop.refused": "That didn’t work, so the page is still live. Try again.",
   "draft.stopped.badge": "Stopped",
   "draft.stopped.line": "Tomorrow’s page goes live as planned.",
-  "draft.stopped.wordpress": "Your WordPress post was returned to draft. To bring it back, publish it in WordPress.",
   "draft.action.put-back": "Put It Back Live",
   "draft.put-back.until": "You can put it back until {date}.",
   "draft.put-back.done": "It’s back on your site.",

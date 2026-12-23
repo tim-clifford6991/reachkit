@@ -3,12 +3,11 @@
 export type { DueSite } from "./due";
 export { dueSites } from "./due";
 export type { WeeklyClaim, WeeklyOutcome, WeeklyPass, WeeklyRefusal } from "./run";
-export { claimWeekly, finishWeekly, measureWeekly, refreshWeeklyKnowledge, runWeekly } from "./run";
+export { claimWeekly, finishWeekly, measureWeekly, refreshWeeklyKnowledge } from "./run";
 export { watchedSteps } from "./dead-attempts";
 export type { UnmeasuredPart, WeekAccount } from "./account";
 export { accountForWeek, nextDueOn, unmeasuredPartsOf } from "./account";
-export type { WeekMovement } from "./movement";
-export { previousWeekStart, weekMovement } from "./movement";
+export { previousWeekStart, windowWeeks } from "./movement";
 export type { LocalClock, SiteZone } from "./week";
 export { isWeeklyDue, localClock, nextDueAfter, weekKey, weekStartFor } from "./week";
 // The shell's "Week n" counts through `weeksAlreadyStamped`, so "a week was measured" has one meaning and one spelling (`weekKey`).

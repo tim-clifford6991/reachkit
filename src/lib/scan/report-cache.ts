@@ -3,9 +3,10 @@
 // `{ expire: 0 }`, as the hosted surface clears: a rewritten or removed report is not served stale.
 // The middleware imports this file, so the boundary read loads its database and rules at the call.
 import { revalidateTag, unstable_cache } from "next/cache";
+import { CACHE_CEILING_S } from "@/lib/config/constants/scan";
 
 export const tags = Object.freeze({
-  /** One domain's report page and its share image. */
+  /** One domain's report page, its share image and its logo. */
   // Kept exactly: a clear reaches every deployment of the environment, so older deployments are cleared only by this string.
   report: (domain: string): string => `report:${domain}`,
   /** The /scans listing, which any report's change may reorder or empty. */
@@ -13,9 +14,6 @@ export const tags = Object.freeze({
   /** The founder offer's price and places left, on every report. */
   offer: "offer",
 });
-
-/** The longest a cached copy lives: a clear that never landed waits at most this. */
-export const CACHE_CEILING_S = 3600;
 
 /** The hour a cached copy belongs to, put in its key: an expired entry is still served once while it refreshes, so the
  *  hour must change the key for the first request after it to be a blocking miss. */
@@ -27,6 +25,11 @@ export function ceilingHour(at: number = Date.now()): number {
  *  `null`: the rendered page is the cache. */
 export async function taggedForReport(domain: string): Promise<void> {
   await unstable_cache(async () => null, ["report-tag", domain], { tags: [tags.report(domain), tags.offer] })();
+}
+
+/** Puts the domain's report tag alone on the logo render that awaits this: an offer clear must not empty every logo. */
+export async function taggedForLogo(domain: string): Promise<void> {
+  await unstable_cache(async () => null, ["logo-tag", domain], { tags: [tags.report(domain)] })();
 }
 
 /** One offer fact, kept until a place is taken or the deadline passes, and at most the hour. A read that throws is not kept. */

@@ -1,5 +1,5 @@
-// The owner's review screen, `/app/review`: each paying site's week, why each
-// page was chosen, and the owner's marks. Owner-only; no customer reads these.
+// The owner's review screen, `/app/review`: each paying site's week and why
+// each page was chosen. Owner-only; no customer reads these.
 import type { CopyPartition } from "../registry.ts";
 
 export const REVIEW_COPY = Object.freeze({
@@ -11,7 +11,6 @@ export const REVIEW_COPY = Object.freeze({
   "review.tabs": "Review sections",
   "review.tab.week": "Week",
   "review.tab.pages": "Pages",
-  "review.tab.flagged": "Flagged",
   "review.site": "Site",
   "review.export": "Export (.md)",
   "review.fig.sites": "Sites",
@@ -22,15 +21,6 @@ export const REVIEW_COPY = Object.freeze({
   "review.fig.flips": "Verdict flips",
   "review.fig.flips.since": "since Monday",
   "review.fig.flips.pending": "Not measured yet this week",
-  "review.fig.flags": "Flags open",
-  "review.col.mark": "Mark",
-  "review.mark.ok": "OK",
-  "review.mark.flag": "Flag",
-  "review.mark.group": "Mark {row}",
-  "review.mark.failed": "Not saved. Press again.",
-  "review.note": "Note",
-  "review.note.save": "Save Note",
-  "review.flagged.empty": "No row is flagged this week.",
   "review.difficulty.title": "Difficulty per Search",
   "review.aside.title": "Topics Set Aside",
   "review.aside.empty": "No topic is set aside.",

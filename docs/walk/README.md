@@ -11,7 +11,6 @@ Where it quotes RUNBOOK and they disagree, RUNBOOK is right and this one is stal
 | `docs/walk/findings-form.md` | the tester fills it in; the owner files it | during the walk, one block per step |
 | `docs/walk/watch.md` | the owner | open in a second window for the whole walk |
 | `docs/walk/refund.md` | the owner | after the walk ends |
-| `docs/walk/d19-cost.md` | the owner, ruling on issue 1162 | rewritten by `node scripts/d19-cost.mjs --run`; not part of the walk |
 | `docs/walk/panel/` | whoever changes market understanding, the knowledge base, rivals, terms, searches or topics (#1304) | `sites.json` is the customer panel; `<date>.json` and `<date>.md` are written by `npm run panel`; not part of the walk |
 | `tests/fixtures/walk/free/` | whoever changes the free scan's score, questions or rivals (#1438) | the kept runs; a new `npm run free-scan` run, and its `--recheck`, write to the gitignored `.review/walk/free/`; not part of the walk |
 
@@ -26,7 +25,7 @@ none behind them. The demo video (#1030) is optional.
 | # | Must be true | Blocks the walk? | Whose |
 |---|---|---|---|
 | 1 | **The jobs fire on production.** On the day, every `job_runs` row is inside its interval (`docs/walk/watch.md`). | **Yes** | owner |
-| 2 | **The owner has picked the tester and the site** (#2916). A WordPress site with an application password, or a domain whose DNS the tester can change. | **Yes** | owner |
+| 2 | **The owner has picked the tester and the site** (#2916). A domain whose DNS the tester can change. | **Yes** | owner |
 
 ## How long the walk takes
 

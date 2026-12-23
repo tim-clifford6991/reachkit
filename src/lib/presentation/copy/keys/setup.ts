@@ -8,8 +8,7 @@
 // `BUILD.md` §4.3 itself prints** — on the same footing as the thirteen
 // band words and the five `shell.*` keys issue #9 filled: "**Your market**
 // — inferred category chip, Change", "**Competitors**", "*Hosted blog*",
-// "*WordPress*", and the footer's own verb, "Start". Nothing here is
-// composed.
+// and the footer's own verb, "Start". Nothing here is composed.
 //
 // **No sentence on this screen states how long anything takes.** REQ-025
 // c1: "nothing on the screen states how long the deep pass, or the
@@ -73,7 +72,7 @@ export const SETUP_COPY = Object.freeze({
   // ── Competitors (REQ-026) ───────────────────────────────────────────
   "setup.competitors.title": "Competitors",
   // D28 (owner, 2026-10-02, #1185): drafted, named in the pull request.
-  "setup.competitors.concluded": "We found these competitors and update them every Monday. Remove or add any.",
+  "setup.competitors.concluded": "We found these competitors and update them every month. Remove or add any.",
   "setup.market.concluded": "We read this from your site and update it every Monday. Change it only if it’s wrong.",
   /** REQ-026 c10, first limb: waiting on the market, never "none found". */
   "setup.competitors.awaiting-market": "We suggest competitors once you describe your market.",
@@ -100,11 +99,6 @@ export const SETUP_COPY = Object.freeze({
   // ── Destination (REQ-028) ───────────────────────────────────────────
   // No mode pair and no mode title (SPEC §7, #476): the card is headed with
   // `settings.publishing.title`.
-  "setup.destination.where": "Where Should Pages Live?",
-  "setup.destination.hosted.name": "On your web address, run by us",
-  "setup.destination.hosted": "One setting, once. Recommended.",
-  "setup.destination.wordpress.name": "On my WordPress site",
-  "setup.destination.wordpress": "You create an app password for us.",
   /** Issue 759 (owner ruling 2026-09-16): where that provider is — beside
    *  the record on `/setup` and in Settings. Since issue 760 it is the
    *  fallback for a lookup that could not answer. */
@@ -273,7 +267,6 @@ export const SETUP_COPY = Object.freeze({
    *  finished reading the market. Not a market too small, and nothing for
    *  the founder to change. Drafted under issue 759's ruling. */
   "setup.release.measuring": "We’re still checking your market. Your first pages follow on their own.",
-  "setup.release.own-facts": "Your site doesn’t say enough about what you sell to write a new page. Add what you sell and who you serve in Settings › Your business.", // The newest day wrote no page, not even from the site's own facts.
 
   // Issue 837 (owner ruling 2026-09-17): the choice a thin market offers —
   // two or three broader categories from the site's own profile, and the
@@ -416,7 +409,7 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.steps.4": "Save. Come back here and press Check Connection Now.",
   "setup.connect.steps.guide": "Steps for Where You Bought Your Address",
   // Sending the steps to whoever runs the address; optional, and the address typed is never kept.
-  "setup.connect.send.label": "Or send these steps to your web person",
+  "setup.connect.send.label": "Or email these steps to your web person",
   "setup.connect.send.action": "Send",
   "setup.connect.send.sent": "Sent. When they reply, it comes to you.",
   "setup.connect.send.limited": "You’ve sent this as often as you can today. Try again tomorrow.",
@@ -430,7 +423,6 @@ export const SETUP_COPY = Object.freeze({
   // The week after setup, with the site's own publish time, as plate F7 draws it.
   "setup.connect.week.1": "Every Monday we plan your week: up to {weekPages} new pages.",
   "setup.connect.week.2": "Each page goes live at {time} on its day, by itself.",
-  "setup.wordpress.later": "You’ll connect it in Settings › Pages, with your site address, username and an app password.",
   "setup.connect.week.3": "You can edit or stop any page first. You never have to.",
 
   // SPEC §6, owner D66 (issue 1311): the site step's one question — where

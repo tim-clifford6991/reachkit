@@ -1,14 +1,6 @@
 // tests/publish/destinations/health/breakage-mail.test.ts — BUILD §9: one
 // mail per breakage, for the customer who has not signed in since it
 // broke.
-//
-// **Each of the four conjuncts is falsified alone**, so the suite
-// discriminates the guard rather than agreeing with the happy path. The
-// one that matters most is the last — an implementation that re-evaluates
-// daily without reading `broken_mail_sent_at` passes every other
-// assertion here and writes to the customer every morning.
-//
-// The archived plan is WO-227.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type Row } from "../../harness";
 
@@ -27,12 +19,12 @@ vi.mock("@/lib/mail/send", () => ({
   },
 }));
 
-import { DESTINATION_BREAKAGE_MAIL_DELAY_H } from "@/lib/config/constants";
+import { DESTINATION_BREAKAGE_MAIL_DELAY_H, MAIL_TRY_DAYS } from "@/lib/config/constants";
+import { owedMails, sendOwedMail } from "@/lib/mail/unsent";
 import { setIdentityAuth } from "@/lib/account/identity/auth";
-import { unwireSignInLinkIssuer } from "@/lib/account/identity/wire";
-import { registerSignInLinkIssuer, type IssuedLink } from "@/lib/account/provisioning/sign-in-link";
-import { addAuthUser, fakeIdentityAuth, newFakeAuth, type FakeAuthState } from "../../../account/identity/fake-auth";
-import { breakageMailDue, sendBreakageMail } from "@/lib/publish/destinations/health";
+import { issuingLinks, resetLinks } from "../../../account/identity/issuing";
+import { addAuthUser, fakeIdentityAuth, newFakeAuth } from "../../../account/identity/fake-auth";
+import { sendBreakageMail } from "@/lib/publish/destinations/health";
 
 const HOUR_MS = 3_600_000;
 /** The moment every case below is evaluated at. */
@@ -40,9 +32,7 @@ const NOW = new Date("2026-09-06T12:00:00.000Z");
 /** Exactly 24 hours before `NOW`. */
 const BROKE_AT = new Date(NOW.getTime() - DESTINATION_BREAKAGE_MAIL_DELAY_H * HOUR_MS);
 
-let auth: FakeAuthState = newFakeAuth();
-
-function seed(destination: Row = {}, user: Row = {}, links: Row[] = []): void {
+function seed(destination: Row = {}, user: Row = {}): void {
   db.seed("sites", [{ id: "site-1", user_id: "user-1", domain: "example.com", publishing_enabled: true }]);
   db.seed("users", [
     { id: "user-1", email: "dana@example.com", first_signed_in_at: null, ...user },
@@ -51,30 +41,20 @@ function seed(destination: Row = {}, user: Row = {}, links: Row[] = []): void {
     {
       id: "dest-1",
       site_id: "site-1",
-      kind: "wordpress",
-      config: null,
+      kind: "hosted",
+      hostname_state: "live",
       health: "expired",
-      health_reason: "credentials_expired",
+      health_reason: "unreachable",
       health_changed_at: BROKE_AT.toISOString(),
       broken_mail_sent_at: null,
       last_checked_at: NOW.toISOString(),
       created_at: "2026-09-01T00:00:00.000Z",
       deleted_at: null,
-      publish_capable: null,
       ...destination,
     },
   ]);
-  // #468: the last sign-in is Supabase Auth's `last_sign_in_at`. The cases
-  // below still speak in redeemed sign-in links — the event that moves it —
-  // so each seeds the newest of *this* customer's redeemed `sign_in` links
-  // as the auth user's stamp, and every other row stays what it was: not a
-  // sign-in at all.
-  auth = newFakeAuth();
-  const authUser = addAuthUser(auth, { id: "user-1", email: "dana@example.com" });
-  const redeemed = links
-    .filter((l) => l["user_id"] === "user-1" && l["purpose"] === "sign_in" && typeof l["spent_at"] === "string")
-    .map((l) => Date.parse(l["spent_at"] as string));
-  authUser.lastSignInAt = redeemed.length === 0 ? null : new Date(Math.max(...redeemed));
+  const auth = newFakeAuth();
+  addAuthUser(auth, { id: "user-1", email: "dana@example.com" });
   setIdentityAuth(fakeIdentityAuth(auth));
   db.seed("drafts", [
     { id: "d1", site_id: "site-1", state: "approved", publishable_since: "2026-09-02T00:00:00.000Z" },
@@ -90,138 +70,11 @@ beforeEach(() => {
   mail.result = { sent: true, id: "mail-1" };
 });
 
-describe("at 24 hours with no sign-in since it broke, one mail is due", () => {
-  it("it is due at exactly 24 hours — the boundary is inclusive, as the criterion states it", async () => {
-    seed();
-    expect(await breakageMailDue("site-1", NOW)).toEqual({
-      due: true,
-      destinationId: "dest-1",
-      held: 3,
-      to: "dana@example.com",
-      copy: "mail.account.destinationBroken.subject",
-    });
-  });
-
-  it("its payload is a copy key and a count — never a sentence", async () => {
-    seed();
-    const due = await breakageMailDue("site-1", NOW);
-    expect(due.due && due.copy).toBe("mail.account.destinationBroken.subject");
-    expect(due.due && typeof due.held).toBe("number");
-    expect(JSON.stringify(due)).not.toMatch(/[a-z]{4}\s[a-z]{4}\s[a-z]{4}/);
-  });
-
-  it("the count is how many pages are waiting, derived and never stored", async () => {
-    seed();
-    db.seed("drafts", []);
-    const due = await breakageMailDue("site-1", NOW);
-    expect(due.due && due.held).toBe(0);
-  });
-});
-
-describe("each of the four conjuncts, falsified alone, makes it not due", () => {
-  it("a destination that is working — health = 'ok'", async () => {
-    seed({ health: "ok", health_reason: null });
-    expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
-  });
-
-  it("a breakage one minute short of 24 hours", async () => {
-    seed({ health_changed_at: new Date(BROKE_AT.getTime() + 60_000).toISOString() });
-    expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
-  });
-
-  it("a breakage already written about — broken_mail_sent_at is set", async () => {
-    seed({ broken_mail_sent_at: "2026-09-06T06:00:00.000Z" });
-    expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
-  });
-
-  it("a customer who signed in since it broke", async () => {
-    seed({}, { first_signed_in_at: new Date(BROKE_AT.getTime() + HOUR_MS).toISOString() });
-    expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
-  });
-});
-
-describe("the last sign-in is the newest redeemed sign-in link — Supabase Auth's `last_sign_in_at` (#35, #468)", () => {
-  /** One redeemed link, `offsetH` hours from the moment it broke. */
-  function link(offsetH: number, over: Row = {}): Row {
-    return {
-      token_hash: `hash-${offsetH}`,
-      user_id: "user-1",
-      purpose: "sign_in",
-      spent_at: new Date(BROKE_AT.getTime() + offsetH * HOUR_MS).toISOString(),
-      ...over,
-    };
-  }
-
-  it("a link redeemed since the breakage is a sign-in since the breakage — even where the first sign-in was long before it", async () => {
-    // The discriminating case: `first_signed_in_at` alone says "before",
-    // and would write to a customer who has been here this morning.
-    seed({}, { first_signed_in_at: "2026-08-01T00:00:00.000Z" }, [link(2)]);
-    expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
-  });
-
-  it("a link redeemed before the breakage leaves it due", async () => {
-    seed({}, { first_signed_in_at: "2026-08-01T00:00:00.000Z" }, [link(-6)]);
-    expect((await breakageMailDue("site-1", NOW)).due).toBe(true);
-  });
-
-  it("the newest of several is the one that counts", async () => {
-    seed({}, { first_signed_in_at: "2026-08-01T00:00:00.000Z" }, [link(-10), link(3), link(-2)]);
-    expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
-  });
-
-  it("a link that was never redeemed is not a sign-in", async () => {
-    seed({}, { first_signed_in_at: "2026-08-01T00:00:00.000Z" }, [
-      { token_hash: "unspent", user_id: "user-1", purpose: "sign_in", spent_at: null },
-    ]);
-    expect((await breakageMailDue("site-1", NOW)).due).toBe(true);
-  });
-
-  it("an email-change link is not somebody arriving at the product", async () => {
-    seed({}, { first_signed_in_at: "2026-08-01T00:00:00.000Z" }, [
-      link(2, { purpose: "email_change", token_hash: "change" }),
-    ]);
-    expect((await breakageMailDue("site-1", NOW)).due).toBe(true);
-  });
-
-  it("another customer's link is not this one's sign-in", async () => {
-    seed({}, { first_signed_in_at: "2026-08-01T00:00:00.000Z" }, [
-      link(2, { user_id: "user-2", token_hash: "someone-else" }),
-    ]);
-    expect((await breakageMailDue("site-1", NOW)).due).toBe(true);
-  });
-});
-
-describe("a customer who has never signed in is the strongest form of the condition, not an exception", () => {
-  it("no recorded sign-in at all is due", async () => {
-    seed({}, { first_signed_in_at: null });
-    expect((await breakageMailDue("site-1", NOW)).due).toBe(true);
-  });
-
-  it("a sign-in before the breakage is due", async () => {
-    seed({}, { first_signed_in_at: new Date(BROKE_AT.getTime() - HOUR_MS).toISOString() });
-    expect((await breakageMailDue("site-1", NOW)).due).toBe(true);
-  });
-
-  it("a site whose owner cannot be read is not mailed — there is nobody to write to", async () => {
-    seed();
-    db.seed("users", []);
-    expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
-  });
-});
-
-describe("a disconnected destination is not a broken one", () => {
-  it("a soft-deleted row is out of the live set and raises no occasion", async () => {
-    seed({ deleted_at: "2026-09-05T00:00:00.000Z" });
-    expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
-  });
-});
-
 describe("no further mail until it is reconnected and breaks again", () => {
   it("a second evaluation on the following day is not due", async () => {
     seed();
     await sendBreakageMail("site-1", NOW);
     const tomorrow = new Date(NOW.getTime() + 24 * HOUR_MS);
-    expect(await breakageMailDue("site-1", tomorrow)).toEqual({ due: false });
     expect(await sendBreakageMail("site-1", tomorrow)).toEqual({ sent: false, reason: "not-due" });
     expect(mail.sent).toHaveLength(1);
   });
@@ -237,7 +90,6 @@ describe("no further mail until it is reconnected and breaks again", () => {
     const later = new Date(NOW.getTime() + 7 * 24 * HOUR_MS);
     row.health = "expired";
     row.health_changed_at = new Date(later.getTime() - 24 * HOUR_MS).toISOString();
-    expect((await breakageMailDue("site-1", later)).due).toBe(true);
     // A second breakage is a second vendor key, so the vendor cannot swallow it as a repeat of the first.
     await sendBreakageMail("site-1", later);
     const [first, second] = mail.sent.map((m) => (m as { event?: string }).event);
@@ -275,12 +127,30 @@ describe("the send stamps the guard, and only after the mail has gone", () => {
   it("a send that did not go leaves the guard clear, so the next tick asks again", async () => {
     seed();
     mail.result = { sent: false, id: "" };
-    expect(await sendBreakageMail("site-1", NOW)).toEqual({ sent: false, reason: "mail" });
+    expect(await sendBreakageMail("site-1", NOW)).toMatchObject({ sent: false, reason: "vendor" });
     expect(db.rows("destinations")[0]!.broken_mail_sent_at).toBeNull();
-    // And it is still due, which is the point of not stamping; the retry carries the same vendor key.
-    expect((await breakageMailDue("site-1", NOW)).due).toBe(true);
+    // The retry carries the same vendor key.
     await sendBreakageMail("site-1", NOW);
     expect((mail.sent[1] as { event?: string }).event).toBe((mail.sent[0] as { event?: string }).event);
+  });
+
+  it("one that always fails stops at the bound, with its reason stored and one line for the owner", async () => {
+    seed();
+    mail.result = { sent: false, id: "" };
+    vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(NOW);
+    await sendBreakageMail("site-1", NOW);
+    for (let hour = 1; hour < MAIL_TRY_DAYS * 24 + 5; hour += 1) {
+      vi.setSystemTime(NOW.getTime() + hour * 3_600_000);
+      for (const read of await owedMails()) await sendOwedMail(read);
+    }
+    vi.useRealTimers();
+    expect(await sendBreakageMail("site-1", NOW)).toEqual({ sent: false, reason: "stopped" });
+    expect(mail.sent).toHaveLength(MAIL_TRY_DAYS * 24 + 1);
+    const rows = db.rows("ops_events");
+    const read = `broken-destination/site-1/${BROKE_AT.toISOString()}`;
+    expect(rows.filter((row) => row.kind === "mail_try" && row.read === read && row.code === "vendor")).toHaveLength(MAIL_TRY_DAYS * 24 + 1);
+    expect(rows.filter((row) => row.read === "mail-unsent").map((row) => row.code)).toEqual(["site-1 broken-destination:vendor"]);
+    expect(await owedMails()).toEqual([]);
   });
 
   it("it never throws: the daily loop it rides must not lose tomorrow's page to a mail that failed", async () => {
@@ -296,68 +166,34 @@ describe("a destination that never worked raises no breakage, at any age", () =>
   /** A day and an hour past the change, from an owner who last signed in before the row was created. */
   const LATE = new Date(BROKE_AT.getTime() - HOUR_MS).toISOString();
   const SIGNED_IN_BEFORE = { first_signed_in_at: "2026-08-01T00:00:00.000Z" };
-  const HOSTED = { kind: "hosted", hostname: "blog.example.com", hostname_state: "pending_dns" };
 
-  it("(a) a deferred WordPress row exactly as setup writes it, before any check has read the site", async () => {
-    seed({ config: null, health_reason: null, health_changed_at: LATE }, SIGNED_IN_BEFORE);
-    expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
+  it("(a) a deferred row exactly as setup writes it, before any check has read the site", async () => {
+    seed({ hostname_state: "pending_dns", health_reason: null, health_changed_at: LATE }, SIGNED_IN_BEFORE);
     expect(await sendBreakageMail("site-1", NOW)).toEqual({ sent: false, reason: "not-due" });
     expect(mail.sent).toHaveLength(0);
-  });
-
-  it("(a2) a row the check found has nothing to connect with", async () => {
-    seed({ health_reason: "never_connected", health_changed_at: LATE }, SIGNED_IN_BEFORE);
-    expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
-  });
-
-  it("(b) a hosted host still waiting for DNS on a site with no page delivered", async () => {
-    seed({ ...HOSTED, health_reason: "dns_unset", health_changed_at: LATE }, SIGNED_IN_BEFORE);
-    expect(await breakageMailDue("site-1", NOW)).toEqual({ due: false });
-  });
-
-  it("(c) a hosted host that delivered a page and now fails is a breakage, and is due", async () => {
-    seed({ ...HOSTED, health: "error", health_reason: "unreachable", health_changed_at: LATE }, SIGNED_IN_BEFORE);
-    db.seed("publications", [
-      { id: "pub-1", site_id: "site-1", draft_id: "d1", destination: "hosted", published_at: "2026-09-02T00:00:00.000Z" },
-    ]);
-    expect((await breakageMailDue("site-1", NOW)).due).toBe(true);
   });
 });
 
 describe("the mail's action signs in and lands on Settings › Pages", () => {
-  const ISSUED = "https://app.example.test/auth/confirm?token_hash=abc&type=magiclink";
-  const asked: { userId: string; to: string }[] = [];
-
-  afterEach(() => {
-    unwireSignInLinkIssuer();
-    asked.length = 0;
-  });
-
-  function issuing(link: IssuedLink): void {
-    registerSignInLinkIssuer(async (a) => {
-      asked.push({ userId: a.userId, to: a.to });
-      return link;
-    });
-  }
+  afterEach(resetLinks);
 
   it("the href is the issuer's link for the owner, asking for /app/settings/pages", async () => {
     seed();
-    issuing({ issued: true, url: ISSUED, expiresAt: NOW });
+    const asked: string[] = [];
+    issuingLinks(() => "user-1", (email) => asked.push(email));
     expect((await sendBreakageMail("site-1", NOW)).sent).toBe(true);
-    expect(asked).toEqual([{ userId: "user-1", to: "dana@example.com" }]);
+    expect(asked).toEqual(["dana@example.com"]);
     const action = mail.sent[0]!.blocks.find((b) => (b as { block: string }).block === "action") as { href: string };
     const href = new URL(action.href);
     expect(href.searchParams.get("next")).toBe("/app/settings/pages");
-    href.searchParams.delete("next");
-    expect(href.toString()).toBe(ISSUED);
+    expect(href.searchParams.get("token_hash")).toBe("tok");
   });
 
   it("no link issued, no mail: the guard stays clear so the next daily run asks again", async () => {
     seed();
-    issuing({ issued: false, reason: "vendor" });
-    expect(await sendBreakageMail("site-1", NOW)).toEqual({ sent: false, reason: "no-link" });
+    issuingLinks(() => null);
+    expect(await sendBreakageMail("site-1", NOW)).toMatchObject({ sent: false, reason: "no-link" });
     expect(mail.sent).toHaveLength(0);
     expect(db.rows("destinations")[0]!.broken_mail_sent_at).toBeNull();
-    expect((await breakageMailDue("site-1", NOW)).due).toBe(true);
   });
 });

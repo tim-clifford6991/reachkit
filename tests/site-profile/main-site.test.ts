@@ -79,7 +79,7 @@ describe("whether the main site links the content host", () => {
 
   it("a content-host page linking itself is not the main site linking it", () => {
     expect(linkOf([home([]), ourPage], OURS, "content.example.com")).toBe("not_linked");
-    // A WordPress post ReachKit published on the main site is ours too.
+    // A page ReachKit published on the main site is ours too.
     expect(linkOf([{ url: "https://example.com/blog/our-post", links: ["https://content.example.com/"] }], OURS, "content.example.com")).toBe("not_linked");
   });
 

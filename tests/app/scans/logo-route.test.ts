@@ -38,10 +38,10 @@ vi.mock("@/lib/db", () => {
   return { dbAdmin: () => ({ from: query }) };
 });
 
-const { GET } = await import("@/app/(public)/scans/logo/[domain]/route");
+const { GET } = await import("@/app/(public)/scans/logo/[...logo]/route");
 
 const get = (domain: string): Promise<Response> =>
-  GET(new Request(`https://reachkit.app/scans/logo/${domain}`), { params: Promise.resolve({ domain }) });
+  GET(new Request(`https://reachkit.app/scans/logo/${domain}`), { params: Promise.resolve({ logo: [domain] }) });
 
 function scanned(domain: string, row: Partial<ScanRow> = {}): void {
   db.scans.push({ domain, is_current: true, report: { domain }, tier: "free", stopped_reason: null, ...row });
@@ -60,19 +60,11 @@ describe("the logo route serves every public report's logo", () => {
     expect(Buffer.from(await response.arrayBuffer()).equals(PNG)).toBe(true);
   });
 
-  it("is kept at most 240 s by browsers and the CDN, with no stale copy, so a removal lands within 5 minutes", async () => {
-    scanned("fernwoodtea.example");
-    const cache = (await get("fernwoodtea.example")).headers.get("Cache-Control");
-    expect(cache).toBe("public, max-age=240, s-maxage=240");
-  });
-
-  it("a removed domain answers 404 at the next request, its cached logo never served", async () => {
+  it("a removed domain answers 404 at the next render, its cached logo never served", async () => {
     scanned("fernwoodtea.example");
     expect((await get("fernwoodtea.example")).status).toBe(200);
     db.blocks.push({ domain: "fernwoodtea.example" });
-    const response = await get("fernwoodtea.example");
-    expect(response.status).toBe(404);
-    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect((await get("fernwoodtea.example")).status).toBe(404);
   });
 
   it("a never-scanned domain answers 404, even with a profile row", async () => {
@@ -92,7 +84,7 @@ describe("the logo route serves every public report's logo", () => {
     expect(Buffer.from(await response.arrayBuffer()).equals(PNG)).toBe(true);
   });
 
-  it("a running scan's logo answers 200, and 404 at the next request once the scan fails without a report", async () => {
+  it("a running scan's logo answers 200, and 404 at the next render once the scan fails without a report", async () => {
     scanned("fernwoodtea.example", { report: null, is_current: false, status: "running" });
     expect((await get("fernwoodtea.example")).status).toBe(200);
     db.scans[0]!.status = "failed";

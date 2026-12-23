@@ -1,7 +1,6 @@
 // BUILD §4.4 — the shell's facts, for a real signed-in account.
 //
-// The other half of `provider.ts`: what `readShell` assembles from when the
-// account is a customer's rather than the reserved fixture account. Every
+// The other half of `provider.ts`: what `readShell` assembles from. Every
 // value here is a projection of rows another block already wrote — this
 // file measures nothing, buys nothing and **creates nothing**.
 //
@@ -48,7 +47,6 @@ export interface ShellSite {
   siteId: string;
   domain: string;
   timeZone: string;
-  mode: "autopilot";
   createdAt: Date;
 }
 
@@ -122,23 +120,14 @@ interface WaitingDraftRow extends DraftStateRow {
   meta?: unknown;
 }
 
-/** One hosted destination, as the *Visit your blog* shortcut needs it: the
- *  host, whether the domain list has seen it go live, and whether the row
- *  is still there at all. */
-interface BlogDestinationRow {
-  hostname: string | null;
-  hostname_state: string | null;
-  deleted_at: string | null;
-}
-
 /**
  * How many pages are waiting on this customer right now, and which one the
  * side panel sends them to. A true count, derived; never a sentence.
  *
  * **One read for both** (SPEC §4, 2026-09-20). The count beside Overview and
  * the *Waiting for you* card are the same fact seen twice, so reading them
- * apart would let the nav say one page waits while the card named another —
- * or none. The card takes the soonest of them, by the time it goes live,
+ * apart would let the nav say one page waits while the card named another.
+ * The card takes the soonest page in review, by the time it goes live,
  * because that is the one the customer has least time to act on.
  */
 async function waiting(siteId: string): Promise<{ count: number; review: WaitingPage | null }> {
@@ -149,12 +138,13 @@ async function waiting(siteId: string): Promise<{ count: number; review: Waiting
     .in("state", WAITING_STATES);
   if (error !== null || data === null) return { count: 0, review: null };
 
-  // The card holds the page in review or one whose cause is critical (owner O7);
-  // the count only the latter, the pages that wait on the customer (SPEC §4 2026-10-17, #1477).
+  // The count is the pages that wait on the customer (SPEC §4 2026-10-17, #1477); the card is the page in review,
+  // never a stuck page or one version of a fact or link change, which has its own notice.
   const needsYou = (row: WaitingDraftRow): boolean =>
     row.state !== "in_review" && critical(needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta }), clock());
-  const rows = data.filter((row) => row.state === "in_review" || needsYou(row));
-  const pages = rows.map(waitingPage);
+  const inReview = (row: WaitingDraftRow): boolean =>
+    row.state === "in_review" && (row.meta as { correction?: unknown } | null | undefined)?.correction == null;
+  const pages = data.filter(inReview).map(waitingPage);
   // A page with no time yet sorts last: a time the customer can act before
   // is more urgent than one nobody has set.
   const soonest = [...pages].sort(
@@ -180,19 +170,17 @@ function waitingPage(row: WaitingDraftRow): WaitingPage {
  *
  * A host is an address only once the domain list has seen it go live: a
  * `pending_dns` host answers nothing, and a link to it is a link to a
- * browser error. A WordPress destination is somebody else's site whose
- * address we do not keep here, so it is not one of ours to offer either.
+ * browser error.
  */
 async function blogAddress(siteId: string): Promise<string | null> {
-  const [{ data, error }, live] = await Promise.all([
-    client().from<BlogDestinationRow>("destinations").select("hostname, hostname_state, deleted_at").eq("site_id", siteId).eq("kind", "hosted").limit(2),
+  const { liveDestinations } = await import("@/lib/publish/destinations/store");
+  const [destinations, live] = await Promise.all([
+    liveDestinations(siteId),
     // An index with no page on it is not a destination.
     client().from<{ id: string }>("drafts").select("id").eq("site_id", siteId).eq("state", "published").limit(1),
   ]);
-  if (error !== null || data === null || (live.data ?? []).length === 0) return null;
-  const row = data.find(
-    (d) => d.deleted_at === null && d.hostname !== null && d.hostname_state === "live"
-  );
+  if ((live.data ?? []).length === 0) return null;
+  const row = destinations.find((d) => d.kind === "hosted" && d.hostname !== null && d.hostname_state === "live");
   return row === undefined || row.hostname === null ? null : `https://${row.hostname}`;
 }
 
@@ -252,10 +240,10 @@ function goesLiveAtOf(row: ScheduledDraftRow): Date | null {
   return Number.isNaN(moment.getTime()) ? null : moment;
 }
 
-/** Whether the site still has its destination to connect, hosted or WordPress. A read that fails is not waiting. */
+/** Whether the site still has its address to connect. A read that fails is not waiting. */
 async function destinationWaiting(siteId: string): Promise<boolean> {
   const { destinationWaitingToConnect } = await import("@/lib/publish/destinations");
-  return (await destinationWaitingToConnect(siteId).catch(spare(null))) !== null;
+  return destinationWaitingToConnect(siteId).catch(spare(false));
 }
 
 /** Whether the site's own logo is stored: the one column the free scan's
@@ -380,7 +368,6 @@ export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
     domain: site.domain,
     hasLogo,
     timeZone: site.timeZone,
-    mode: site.mode,
     weeks,
     firstDueOn,
     pass,

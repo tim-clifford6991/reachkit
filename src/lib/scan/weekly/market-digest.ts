@@ -4,10 +4,8 @@
 // Once: `scans.market_digest_at` is stamped on every weekly row read, only when the digest was accepted; a refusal stamps nothing and the
 // next digest retries. `running` and `failed` rows are not read; one that later finishes too small is told in a later digest.
 // The same section carries, each left out where its read fails and never holding the digest back: each paying site's daily-promise line
-// (`./promise-week`), its visits and clicks (`./visits-week`) and its untold empty days; the week's cost (`./cost-week`); the passes a health check failed on;
+// (`./promise-week`), each measured week whose Monday mail did not go out, its visits and clicks (`./visits-week`) and its untold empty days; the week's cost (`./cost-week`); the passes a health check failed on;
 // live hosted pages Google has not crawled `UNCRAWLED_AFTER_D` days after going live; and each site's market changes and how many pages used.
-import { tz } from "@date-fns/tz";
-import { addDays, format } from "date-fns";
 import { UNCRAWLED_AFTER_D } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { marketTooSmall, stoppedOnCeiling } from "../market-floor";
@@ -18,6 +16,7 @@ import type { UnhealthyPass } from "../health-record";
 import type { CostWeek } from "./cost-week";
 import type { PromiseWeek } from "./promise-week";
 import type { VisitsWeek } from "./visits-week";
+import { addDays, DAY_MS, localDay, mondayOf } from "./week";
 
 // `scans.week_start` and `scans.market_digest_at` are not in the generated `Database` type; the same narrow cast as `./store`.
 interface QueryResult<T> {
@@ -45,6 +44,8 @@ function untyped(): MinimalClient {
 interface DigestRow {
   id: string;
   report: unknown;
+  site_id: string | null;
+  digest_sent_at: string | null;
 }
 
 interface SiteRow {
@@ -52,16 +53,11 @@ interface SiteRow {
   domain: string;
 }
 
-/** `day` moved by whole days, as the calendar date it lands on. */
-function shiftDay(day: string, delta: number): string {
-  return format(addDays(day, delta, { in: tz("UTC") }), "yyyy-MM-dd");
-}
-
 /** Each paying site's promise line (`./promise-week`), or `null` where none pays or it could not be read. */
 async function promiseOf(weekStart: string): Promise<PromiseWeek | null> {
   try {
     const { readPromiseWeek } = await import("./promise-week");
-    return await readPromiseWeek(shiftDay(weekStart, -7), weekStart);
+    return await readPromiseWeek(addDays(weekStart, -7), weekStart);
   } catch (error) {
     console.warn(JSON.stringify({ event: "market_digest_promise_unread", error: error instanceof Error ? error.name : "unknown" }));
     return null;
@@ -72,7 +68,7 @@ async function promiseOf(weekStart: string): Promise<PromiseWeek | null> {
 async function visitsOf(weekStart: string): Promise<VisitsWeek | null> {
   try {
     const { readVisitsWeek } = await import("./visits-week");
-    return await readVisitsWeek(shiftDay(weekStart, -7));
+    return await readVisitsWeek(addDays(weekStart, -7));
   } catch (error) {
     console.warn(JSON.stringify({ event: "market_digest_visits_unread", error: error instanceof Error ? error.name : "unknown" }));
     return null;
@@ -86,7 +82,7 @@ type UntoldWeek = NonNullable<MarketWeek["untold"]>;
 async function untoldBefore(weekStart: string): Promise<UntoldWeek | null> {
   try {
     const { untoldMisses } = await import("@/lib/publish/daily");
-    const days = await untoldMisses({ from: shiftDay(weekStart, -7), to: shiftDay(weekStart, -1) });
+    const days = await untoldMisses({ from: addDays(weekStart, -7), to: addDays(weekStart, -1) });
     if (days.length === 0) return null;
     const sites = await untyped()
       .from<SiteRow>("sites")
@@ -109,7 +105,7 @@ type ChangesWeek = NonNullable<MarketWeek["changes"]>;
  *  where no site recorded a week or they could not be read. */
 async function changesBefore(weekStart: string): Promise<ChangesWeek | null> {
   try {
-    const from = shiftDay(weekStart, -7);
+    const from = addDays(weekStart, -7);
     const { readMarketChanges } = await import("./store");
     const weeks = await readMarketChanges({ from, to: from });
     if (weeks.length === 0) return null;
@@ -145,7 +141,7 @@ async function changesBefore(weekStart: string): Promise<ChangesWeek | null> {
 async function costBefore(weekStart: string): Promise<CostWeek | null> {
   try {
     const { readCostWeek } = await import("./cost-week");
-    return await readCostWeek(shiftDay(weekStart, -7));
+    return await readCostWeek(addDays(weekStart, -7));
   } catch (error) {
     console.warn(JSON.stringify({ event: "market_digest_costs_unread", error: error instanceof Error ? error.name : "unknown" }));
     return null;
@@ -161,6 +157,20 @@ async function unhealthyBefore(weekStart: string): Promise<UnhealthyPass[] | nul
     return passes.length === 0 ? null : passes;
   } catch (error) {
     console.warn(JSON.stringify({ event: "market_digest_health_unread", error: error instanceof Error ? error.name : "unknown" }));
+    return null;
+  }
+}
+
+type UnmailedWeek = NonNullable<MarketWeek["unmailed"]>;
+
+/** The week's measured passes whose Monday mail has not gone out, or `null` where there are none or they could not be read. */
+async function unmailedOf(weekStart: string, rows: readonly DigestRow[]): Promise<UnmailedWeek | null> {
+  try {
+    const { unmailedWeeks } = await import("@/lib/mail/weekly/owed");
+    const sites = await unmailedWeeks(weekStart, rows);
+    return sites.length === 0 ? null : sites;
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "market_digest_unmailed_unread", error: error instanceof Error ? error.name : "unknown" }));
     return null;
   }
 }
@@ -198,13 +208,10 @@ async function uncrawledAt(now: Date): Promise<UncrawledWeek | null> {
 
 /** Monday 00:00 → Tuesday 12:00 UTC: the moment Monday has ended in UTC−12. */
 const MONDAY_ENDS_EVERYWHERE_MS = 36 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The latest Monday, as `YYYY-MM-DD`, that has ended in every zone. */
 export function lastEndedMonday(now: Date): string {
-  const t = new Date(now.getTime() - MONDAY_ENDS_EVERYWHERE_MS);
-  const sinceMonday = (t.getUTCDay() + 6) % 7;
-  return new Date(t.getTime() - sinceMonday * DAY_MS).toISOString().slice(0, 10);
+  return mondayOf(localDay(now.getTime() - MONDAY_ENDS_EVERYWHERE_MS, "UTC"));
 }
 
 /** A `failed` row is not a measured pass, and a later retry retakes it. */
@@ -230,7 +237,7 @@ const ROWS_PER_DIGEST = 500;
  */
 export async function marketWeekSection(now: Date): Promise<WeekSection> {
   const weekStart = lastEndedMonday(now);
-  const { data, error } = await unread("id, report", weekStart).limit(ROWS_PER_DIGEST);
+  const { data, error } = await unread("id, report, site_id, digest_sent_at", weekStart).limit(ROWS_PER_DIGEST);
   if (error) throw new Error(`marketWeekSection: could not read the week's passes: ${error.message}`);
   const rows = data ?? [];
   if (rows.length === 0) return null;
@@ -249,17 +256,19 @@ export async function marketWeekSection(now: Date): Promise<WeekSection> {
   }
 
   const promise = await promiseOf(weekStart);
+  const unmailed = await unmailedOf(weekStart, rows);
   const visits = await visitsOf(weekStart);
   const untold = await untoldBefore(weekStart);
   const costs = await costBefore(weekStart);
   const unhealthy = await unhealthyBefore(weekStart);
   const uncrawled = await uncrawledAt(now);
   const changes = await changesBefore(weekStart);
-  const told = tooSmall.length > 0 || promise !== null || visits !== null || untold !== null || costs !== null || unhealthy !== null || uncrawled !== null || changes !== null;
+  const told = tooSmall.length > 0 || promise !== null || unmailed !== null || visits !== null || untold !== null || costs !== null || unhealthy !== null || uncrawled !== null || changes !== null;
   const week: MarketWeek = {
     weekStart,
     scanIds: tooSmall,
     ...(promise === null ? {} : { promise }),
+    ...(unmailed === null ? {} : { unmailed }),
     ...(visits === null ? {} : { visits }),
     ...(untold === null ? {} : { untold }),
     ...(costs === null ? {} : { costs }),
@@ -277,7 +286,7 @@ export async function marketWeekSection(now: Date): Promise<WeekSection> {
         .in("id", ids)
         .is("market_digest_at", null);
       if (stamped.error) throw new Error(`marketWeekSection: could not stamp the week: ${stamped.error.message}`);
-      console.log(JSON.stringify({ event: "market_digest", weekStart, read: ids.length, tooSmall: tooSmall.length, promiseSites: promise?.sites.length ?? 0, visitsSites: visits?.sites.length ?? 0, untold: untold?.length ?? 0, costs: costs !== null, drifting: costs?.drift?.sources.length ?? 0, unhealthy: unhealthy?.length ?? 0, uncrawled: uncrawled?.length ?? 0, changesSites: changes?.sites.length ?? 0 }));
+      console.log(JSON.stringify({ event: "market_digest", weekStart, read: ids.length, tooSmall: tooSmall.length, promiseSites: promise?.sites.length ?? 0, unmailed: unmailed?.length ?? 0, visitsSites: visits?.sites.length ?? 0, untold: untold?.length ?? 0, costs: costs !== null, drifting: costs?.drift?.sources.length ?? 0, unhealthy: unhealthy?.length ?? 0, uncrawled: uncrawled?.length ?? 0, changesSites: changes?.sites.length ?? 0 }));
     },
   };
 }

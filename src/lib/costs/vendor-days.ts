@@ -3,10 +3,10 @@
 // The ledger's figures are the price book's estimate, and DataForSEO's own
 // charge where a response carried one. This is the vendors' side,
 // stored where the owner's cost page and `npm run costs` read it, and read by
-// `account/maintenance` with no owner step (`src/jobs/vendor-days.ts`):
+// `account/daily` with no owner step (`src/jobs/vendor-days.ts`):
 //
-//   * **DataForSEO, a day.** The balance and deposits are read at the first
-//     tick of each UTC day. A day's bill is its opening balance less the next
+//   * **DataForSEO, a day.** The balance and deposits are read just
+//     after each UTC day begins. A day's bill is its opening balance less the next
 //     day's, deposits added back — so it is written the day after.
 //   * **Anthropic, a day.** The organisation's cost report, where the
 //     deployment holds `ANTHROPIC_ADMIN_KEY`. Without it no row is written
@@ -20,11 +20,12 @@
 //     the owner once a Berlin day; a balance not read tells nobody.
 //
 // Every reading is free. A vendor that does not answer leaves its row
-// unwritten and the next tick asks again.
+// unwritten; the step is retried, then asked again the next day.
 import { VENDOR_LOW } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { berlinDay } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
+import { addDays } from "@/lib/scan/weekly/week";
 
 export const FIXED_VENDORS = ["vercel", "supabase", "jobs", "resend", "stripe"] as const;
 export type FixedVendor = (typeof FIXED_VENDORS)[number];
@@ -32,16 +33,13 @@ export type FixedVendor = (typeof FIXED_VENDORS)[number];
 /** Anthropic's report is asked for today and the seven days before it, so
  *  a late correction to a closed day is taken too. */
 const REPORT_DAYS = 8;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface VendorDayRow {
   vendor: string;
   day: string;
-  kind: "usage" | "fixed" | "box";
-  domain?: string;
+  kind: "usage" | "fixed";
   billed_cents: number | null;
   currency?: "usd" | "eur";
-  estimated_cents?: number | null;
   balance_cents?: number | null;
   deposited_cents?: number | null;
   source: string;
@@ -73,10 +71,6 @@ function untyped(): MinimalClient {
 
 export function utcDay(at: Date): string {
   return at.toISOString().slice(0, 10);
-}
-
-function dayBefore(day: string): string {
-  return utcDay(new Date(Date.parse(`${day}T00:00:00.000Z`) - DAY_MS));
 }
 
 /** The first day of the month before `at`'s. */
@@ -150,7 +144,7 @@ export function runwayOf(balanceCents: number, weekSpendCents: number | null): {
 /** The ledger's DataForSEO estimate over the seven UTC days before `day`, or
  *  `null` where it could not be read. */
 async function weekSpendCents(day: string): Promise<number | null> {
-  const from = utcDay(new Date(Date.parse(`${day}T00:00:00.000Z`) - SPEND_DAYS * DAY_MS));
+  const from = addDays(day, -SPEND_DAYS);
   const { data, error } = await untyped()
     .from<{ estimated_cents: number | string | null }>("cost_site_day")
     .select("estimated_cents")
@@ -168,7 +162,7 @@ async function readUsage(day: string, now: Date): Promise<{ done: true } | { deg
   // Not measured is never a balance of 0, so nothing is told.
   if (reading === null) console.warn(JSON.stringify({ event: "vendor_balance_unread", vendor: "dataforseo" }));
   if (reading !== null) {
-    const before = dayBefore(day);
+    const before = addDays(day, -1);
     const { data, error } = await untyped()
       .from<{ balance_cents: number | string | null; deposited_cents: number | string | null; read_at: string | null }>("vendor_days")
       .select("balance_cents, deposited_cents, read_at")

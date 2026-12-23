@@ -11,11 +11,11 @@
 //      response**, not a re-selection — and an unparseable response is
 //      `llm()`'s own `unmeasured`, which degrades to the template below.
 //
-// **This is the free path's second nano call, and that is deliberate.** BUILD
-// §6.7 step 4 reads "nano, same call as step 1", which is arithmetically
+// **This is the free path's second Haiku call, and that is deliberate.** BUILD
+// §6.7 step 4 reads "same call as step 1", which is arithmetically
 // impossible: deterministic selection sits between step 1 and step 4, so this
 // call's input does not exist when the profile call is issued. BP-025
-// decision 2 settles it at two nano calls, ≈0.6¢ against a 12¢ cap. Folding
+// decision 2 settles it at two Haiku calls, ≈0.6¢ against a 12¢ cap. Folding
 // them back into one would let the model see the candidate set before
 // selection runs — exactly the coupling §6.7 forbids.
 //
@@ -126,7 +126,7 @@ export async function phraseQuestions(
       keywords: a.selected.map((search, index) => ({ id: ids[index], keyword: search.keyword })),
     },
     schema: PHRASING_SCHEMA,
-    tier: "nano",
+    tier: "haiku",
     ...(a.locale === undefined ? {} : { locale: a.locale }),
   });
 

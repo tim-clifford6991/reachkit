@@ -4,7 +4,7 @@
 // rate is read, and nothing here returns a rate. A refusal is a hold naming the ceiling and when it lifts.
 import { addDays, startOfDay } from "date-fns";
 import { RATE_LIMITS } from "@/lib/config/constants";
-import { inZone } from "@/lib/scan/weekly/week";
+import { inZone, siteZone } from "@/lib/scan/weekly/week";
 import { publishDb } from "../db";
 
 /** The instant the customer's calendar day containing `at` begins; a skipped midnight is the day's first instant. */
@@ -25,9 +25,8 @@ export type CeilingRoom =
 
 /** Room to publish now? A site with no zone counts its day in UTC, so a missing zone never holds a page. */
 export async function ceilingRoom(siteId: string, at: Date): Promise<CeilingRoom> {
-  const zone = await siteTimeZone(siteId);
-  if (zone === UNREADABLE) return unreadable(siteId, "sites");
-  const timeZone = zone ?? "UTC";
+  const timeZone = await siteTimeZone(siteId);
+  if (timeZone === UNREADABLE) return unreadable(siteId, "sites");
 
   // A page counts even if later unpublished: the day it went out is used. A fact's correction is no day's page.
   const published = await publishedSince(siteId, startOfLocalDay(at, timeZone));
@@ -51,16 +50,15 @@ function unreadable(siteId: string, table: string): CeilingRoom {
   return { room: false, blockedBy: "unreadable" };
 }
 
-/** `null` is no zone or no site; a read that errored is `UNREADABLE`. */
-async function siteTimeZone(siteId: string): Promise<string | null | typeof UNREADABLE> {
+/** A read that errored is `UNREADABLE`. */
+async function siteTimeZone(siteId: string): Promise<string | typeof UNREADABLE> {
   const { data, error } = await publishDb()
     .from<{ timezone: string | null }>("sites")
     .select("timezone")
     .eq("id", siteId)
     .limit(1);
   if (error !== null || data === null) return UNREADABLE;
-  const timezone = data[0]?.timezone;
-  return typeof timezone === "string" && timezone.length > 0 ? timezone : null;
+  return siteZone(data[0]?.timezone);
 }
 
 async function publishedSince(siteId: string, from: Date): Promise<Date[] | typeof UNREADABLE> {

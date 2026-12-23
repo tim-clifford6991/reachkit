@@ -13,7 +13,7 @@ import type { StageState } from "./progress";
 import type { FillingCardName } from "./scanning";
 import type { RetryRefusal } from "@/lib/scan/retry";
 import type { CorrectionRefusal } from "@/app/api/report/[domain]/correct/route";
-import { REFUSAL_KEY, type PressRefusal } from "./refusal";
+import { pressRefusalWords, REFUSAL_KEY, waitWords, type PressRefusal } from "./refusal";
 import type { AddressRefusal } from "./state";
 
 /** The searches a free scan checks, from the battery's own count. */
@@ -48,6 +48,7 @@ export function progressWords() {
   return {
     stage,
     status: { done: copy("stage.status.done"), active: copy("stage.status.working"), pending: copy("stage.status.next") } satisfies Record<StageState, string>,
+    stalled: copy("scan.waiting.stalled"),
     elapsed: sentence("stage.elapsed"),
     started: sentence("stage.started"),
   };
@@ -60,7 +61,7 @@ export function rescanWords() {
   // "We can't show this report" would be false beside the report that is shown.
   refused.unavailable = sentence("retry-part.refused.unavailable");
   refused.cooldown = sentence("notice.refused.cooldown");
-  return { running: copy("scan.rescanning.line"), progress: progressWords(), refused, wait: sentence("report.wait.minutes") };
+  return { running: copy("scan.rescanning.line"), failed: copy("notice.measurement-failed"), progress: progressWords(), refused, wait: waitWords() };
 }
 
 /** The three that mean "this part is not missing" share one line because
@@ -72,6 +73,7 @@ const RETRY_REFUSAL = {
   no_current_report: "retry-part.refused.unavailable",
   domain_removed: "retry-part.refused.unavailable",
   scanning_unavailable: "retry-part.refused.unavailable",
+  scan_running: "retry-part.refused.unavailable",
 } as const satisfies Record<RetryRefusal, CopyKey>;
 
 export type RetryPartWords = ReturnType<typeof retryPartWords>;
@@ -79,7 +81,9 @@ export function retryPartWords() {
   return {
     label: copy("control.retry-part"),
     running: copy("retry-part.running"),
+    failed: copy("notice.measurement-failed"),
     refused: written(RETRY_REFUSAL),
+    press: pressRefusalWords(),
     progress: progressWords(),
   };
 }
@@ -104,6 +108,8 @@ export function correctionWords(unread = false) {
   return {
     open: copy(unread ? "correction.open.unread" : "verdict.not-your-market"),
     running: copy("correction.running"),
+    failed: copy("correction.failed"),
+    ended: copy("notice.correction-failed"),
     label: copy("correction.field.label"),
     submit: copy("correction.submit"),
     line: copy(unread ? "correction.line.unread" : "correction.line"),
@@ -147,7 +153,7 @@ export function scanningWords() {
     head: [before, after] as const,
     eyebrow: copy("scan.eyebrow"),
     waiting: copy("scan.waiting.line"),
-    stalled: copy("scan.waiting.stalled"),
+    failed: copy("scan.waiting.failed"),
     unstarted: copy("scan.waiting.unstarted"),
     openReport: copy("first-page.report"),
     copyLink: copy("copy-link.label"),

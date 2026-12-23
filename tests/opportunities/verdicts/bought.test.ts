@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { weekMeasurementsFrom } from "../../../src/lib/opportunities/verdicts/measurements";
 import { placeOf, type PageReading } from "../../../src/lib/measure/page-reading";
 import { judgeWeek } from "../../../src/lib/opportunities/verdicts/judge";
-import { urlsIn } from "../../../src/lib/opportunities/verdicts/seen";
 import { pageQuestionsSectionOf } from "../../../src/lib/scan/sections";
 import { measured } from "../../../src/lib/measure/measured";
 import type { StoredReport } from "../../../src/lib/scan/report";
@@ -22,7 +21,7 @@ const PAGE = "https://content.example.com/onboarding-checklist";
  *  question asked and its Google result bought: `organic` is that result. */
 function weekWithPageSerp(organic: { position: number; url: string }[], over: Partial<StoredReport> = {}): StoredReport {
   const pageQuestions = pageQuestionsSectionOf({
-    asked: [{ publicationId: "pub-1", liveUrl: PAGE, question: "What goes in an onboarding checklist?", search: TARGET, position: null, publishedAt: null, linked: false }],
+    asked: [{ publicationId: "pub-1", liveUrl: PAGE, question: "What goes in an onboarding checklist?", search: TARGET, position: null, publishedAt: null, linked: false, depth: 100 }],
     serps: [measured(serp({ organic: organic.map((row) => ({ ...row, domain: new URL(row.url).hostname, title: "A page" })) }), AT)],
     battery: [],
     retired: [],
@@ -46,12 +45,9 @@ describe("condition 1 — the result already bought for the page's question is i
     expect(place).toMatchObject({ kind: "measured", value: 37 });
   });
 
-  it("the page is found through its own addresses, and that result counts as the page seen", () => {
+  it("the page is found through its own addresses", () => {
     const report = weekWithPageSerp([{ position: 6, url: "http://www.content.example.com/onboarding-checklist/" }]);
     expect(placeIn(report)).toMatchObject({ kind: "measured", value: 6 });
-    expect(urlsIn({ serps: [], ranked: [], pages: report.pageQuestions?.rows })).toContain(
-      "http://www.content.example.com/onboarding-checklist/"
-    );
   });
 });
 

@@ -11,9 +11,8 @@ import { dayNumber, weekdayShort } from "../calendar/dates";
 import type { WeekModel } from "../calendar/month";
 import { searchKey, type Planned } from "./search-model";
 import { googleCountsOf, type GoogleConsole, type GoogleCounts, type TilePage, type TilePass } from "@/lib/measure/results";
+import { WEEK_MS } from "@/lib/scan/weekly/week";
 import { spare } from "../_session/demo";
-
-const MS_PER_WEEK = 7 * 86_400_000;
 
 /** The one line under a page's search, as facts; the screen speaks them. */
 export type PlaceLine =
@@ -37,13 +36,15 @@ export interface GooglePageRow {
   reading: PageReading | null;
   /** Added, shown, on Google and checked: the one rule every count here is taken from. */
   state: GoogleState;
+  /** Live since the newest pass, so the next one reads it. */
+  isNew: boolean;
+  /** Search Console reads every page weekly; without it an older page is read only in its turn, so no date is promised. */
+  takesTurns: boolean;
 }
 
 export interface GooglePages extends GoogleCounts {
   rows: readonly GooglePageRow[];
 }
-
-const LABEL_ORDER: Readonly<Record<Label, number>> = { working: 0, climbing: 1, not_moving: 2, too_early: 3 };
 
 function lineOf(page: PublishedPage, now: Date): PlaceLine {
   const reading = page.reading;
@@ -53,11 +54,11 @@ function lineOf(page: PublishedPage, now: Date): PlaceLine {
   if (first !== null && first.place > place.value) {
     return { kind: "up", place: place.value, search: place.query, gain: first.place - place.value, since: first.at };
   }
-  const weeks = best === null ? 0 : Math.round((now.getTime() - Date.parse(best.at)) / MS_PER_WEEK);
+  const weeks = best === null ? 0 : Math.round((now.getTime() - Date.parse(best.at)) / WEEK_MS);
   return weeks >= 2 ? { kind: "flat", place: place.value, search: place.query, weeks } : { kind: "now", place: place.value, search: place.query };
 }
 
-export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead: ReadonlySet<string>, gsc: GoogleConsole | null, start: string | null): GooglePages {
+export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead: ReadonlySet<string>, gsc: GoogleConsole | null, start: string | null, isNew: (publishedAt: Date) => boolean): GooglePages {
   const pages = all.filter((page) => page.publishedAt <= now);
   const rows = pages.map((page): GooglePageRow => {
     const reading = page.reading ?? null;
@@ -72,10 +73,10 @@ export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead
       place: reading?.place?.value ?? null,
       reading,
       state: googleStateOf(reading, serpRead.has(page.id)),
+      isNew: isNew(page.publishedAt),
+      takesTurns: gsc?.sitemapAt == null && !isNew(page.publishedAt),
     };
   });
-  const rank = (row: GooglePageRow): number => (row.label === null ? 4 : LABEL_ORDER[row.label]);
-  rows.sort((a, b) => rank(a) - rank(b) || (a.place ?? Infinity) - (b.place ?? Infinity) || a.title.localeCompare(b.title));
   return { rows, ...googleCountsOf(pages, serpRead, gsc, start) };
 }
 
@@ -87,15 +88,14 @@ export interface GoogleSearchRow {
   volume: number | null;
   /** The best other site on that search where the week read it; `null` where it read none. */
   rival: { name: string; place: number } | null;
-  publishedAt: string;
 }
 
 export interface GoogleSearch {
-  /** The pages the tile counts, top place first. */
+  /** The pages the tile counts, top place first, then the tiles' order. */
   on: readonly GoogleSearchRow[];
-  /** The rest of the tile's live pages, newest live first. */
+  /** The rest of the tile's live pages, in the same order. */
   notYet: readonly GoogleSearchRow[];
-  /** The healthy pass the competitors were read on. */
+  /** The latest pass that read Google, which the competitors were read on. */
   readAt: string | null;
 }
 
@@ -113,7 +113,7 @@ function rivalOn(report: PlaceReport, search: string, domain: string, own: strin
 /** On Google's detail rows: the tile's own pages, split as the tile counts them, so the pills and the tile state one number. */
 export function googleSearchOf(google: GooglePages, pages: readonly TilePage[], passes: readonly TilePass[], domain: string): GoogleSearch {
   const byId = new Map(pages.map((page) => [page.id, page]));
-  const healthy = [...passes].filter((pass) => pass.healthy).sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
+  const last = [...passes].filter((pass) => pass.googleRead).sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
   const rows = google.rows.map((page): GoogleSearchRow => {
     const stored = byId.get(page.id);
     const search = stored?.search ?? page.search;
@@ -122,15 +122,15 @@ export function googleSearchOf(google: GooglePages, pages: readonly TilePage[], 
       page,
       search,
       volume: stored?.volume ?? null,
-      rival: search === null || healthy === undefined ? null : rivalOn(healthy.report, search, domain, own),
-      publishedAt: stored?.publishedAt ?? "",
+      rival: search === null || last === undefined ? null : rivalOn(last.report, search, domain, own),
     };
   });
-  const placed = (row: GoogleSearchRow): boolean => row.page.state.on;
+  // Stable: pages with the same place, or none, keep the tiles' order.
+  rows.sort((a, b) => (a.page.place ?? Number.MAX_VALUE) - (b.page.place ?? Number.MAX_VALUE));
   return {
-    on: rows.filter(placed).sort((a, b) => (a.page.place ?? Infinity) - (b.page.place ?? Infinity)),
-    notYet: rows.filter((row) => !placed(row)).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)),
-    readAt: healthy?.at ?? null,
+    on: rows.filter((row) => row.page.state.on),
+    notYet: rows.filter((row) => !row.page.state.on),
+    readAt: last?.at ?? null,
   };
 }
 

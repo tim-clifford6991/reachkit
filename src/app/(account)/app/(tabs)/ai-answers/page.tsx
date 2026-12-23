@@ -23,10 +23,11 @@ import { readTiles } from "../../_overview/tiles-provider";
 export const metadata: Metadata = { title: copy("meta.app.ai-answers.title") };
 
 export default async function AiAnswersTabPage(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
-  const [timeZone, nextDueOn, tiles, { all }] = await Promise.all([readZone(), readNextDueOn(), readTiles(0, false), p.searchParams.then(loadShowAll)]);
+  const [timeZone, nextDueOn, tiles, { all }] = await Promise.all([readZone(), readNextDueOn(), readTiles(), p.searchParams.then(loadShowAll)]);
   // Unread rows are an error, never the first-check line.
   if (tiles === null) throw new Error("ai-answers: tiles unreadable");
   const model = tiles.questions;
+  const fresh = new Set(tiles.google.rows.filter((row) => row.isNew).map((row) => row.id));
   const shown = model !== null && model.rows.length > 0 ? model : null;
 
   return (
@@ -35,7 +36,7 @@ export default async function AiAnswersTabPage(p: { searchParams: Promise<Record
       <TabHead
         title={copy("overview.tile.ai-answers.label")}
         testId="ai-answers"
-        lead={aiLead(tiles.tiles.find((tile) => tile.key === "ai"), tiles.answers)}
+        lead={aiLead(tiles.tiles.find((tile) => tile.key === "ai"))}
         measured={
           shown?.checkedAt == null ? null : (
             <p className="text-base-content/70" data-testid="ai-answers-measured">
@@ -44,7 +45,7 @@ export default async function AiAnswersTabPage(p: { searchParams: Promise<Record
           )
         }
       />
-      {shown === null ? <AiNone due={nextDueOn} timeZone={timeZone} /> : <AiQuestionsCard model={shown} all={all} timeZone={timeZone} />}
+      {shown === null ? <AiNone due={nextDueOn} timeZone={timeZone} /> : <AiQuestionsCard model={shown} all={all} due={nextDueOn} fresh={fresh} timeZone={timeZone} />}
     </div>
   );
 }

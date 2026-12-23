@@ -1,24 +1,13 @@
 // BUILD §4.7 — every settings fact, read for the account that owns it.
 //
-// Until #228 `readSettings` spread `FIXTURE_SETTINGS_FACTS` and overrode
-// four groups, so ten facts reached a real signed-in customer from the
-// fixture: the mode their pages publish under, the veto window, the publish
-// time, the zone, whether publishing is on at all, their voice, their
-// do-not-claim list, their notification switches, their page count and
-// REQ-071's pending market change. Every one is now read.
-//
-// **The fixture is behind `isReservedFixtureAccount` and nowhere else**
-// (DECISIONS 2026-09-06, and #192's rule): `example.com` is IANA-reserved,
-// so no customer can hold the name that reaches it.
-//
 // **Billing degrades; the other reads leave their panel unread, and that asymmetry is the
-// point.** A fixture value is a *claim* — a mode the customer never chose,
+// point.** A stand-in value is a *claim* — a mode the customer never chose,
 // a date nobody measured — and a customer acting on one is worse off than a
 // customer told the product could not read it. Billing has a stated
 // degraded arm because REQ-097 c5 and c6 design one for it.
 // The rest have none: there is no honest way to draw a veto window or a
 // do-not-claim list that was not read, and a default in its place is the
-// same defect as the fixture with a different provenance. Those reads are
+// same defect. Those reads are
 // named in `unread`, and every panel that states one draws its error line
 // while the tab's other panels, and billing, still draw.
 //
@@ -31,9 +20,7 @@ import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import { recorded } from "@/lib/ops/events";
 import type { AccountFacts, BillingFacts, SettingsFacts, SettingsRead } from "./model";
 import { paymentFailedOf } from "./billing";
-import { OVERVIEW_TRAILING_WEEKS } from "@/lib/config/constants";
 import { swapOffer } from "@/lib/market/rivals/offer";
-import { monthWeekOf } from "@/lib/measure/figures";
 import { spare } from "../_session/demo";
 
 /** One read, its module resolved at the call; a real failure is recorded under its name and rethrown. */
@@ -150,7 +137,7 @@ export async function readLiveSettingsFacts(
       return undefined;
     });
 
-  const [answers, measured, publishing, publishingOn, site, notify, pages, destinations, card, concluded, locale, writingVoice, cnameTarget] =
+  const [answers, measured, publishing, publishingOn, site, notify, destinations, card, concluded, locale, writingVoice, cnameTarget] =
     await Promise.all([
       settle("answers", logged("answers", () => import("@/lib/market/changes"), (m) => m.declaredAnswers(siteId), siteId)),
       settle("measured", logged("measured", () => import("@/lib/market/changes"), (m) => m.measuredAnswers(siteId), siteId)),
@@ -158,7 +145,6 @@ export async function readLiveSettingsFacts(
       settle("publishingOn", logged("publishingOn", () => import("@/lib/publish/switch"), (m) => m.isPublishingOn(siteId), siteId)),
       settle("site", logged("site", () => import("@/lib/generate/store"), (m) => m.generateStore().siteFacts(siteId), siteId)),
       settle("notify", demo ? Promise.resolve({ "draft-ready": false }) : logged("notify", () => import("@/lib/mail/notifications"), (m) => m.readNotifyPrefs(userId), siteId)),
-      settle("pages", logged("pages", () => import("./pages"), (m) => m.livePageCount(siteId), siteId)),
       settle("destinations", logged("destinations", () => import("@/lib/publish/destinations"), (m) => m.listDestinations(siteId), siteId)),
       settle("card", demo ? Promise.resolve(undefined) : readAccountFacts(userId)),
       concludedFor(siteId),
@@ -206,7 +192,7 @@ export async function readLiveSettingsFacts(
     domain: account.domain,
 
     pendingChange: change === undefined ? null : { kind: change.kind, effectiveOn: change.effectiveOn },
-    // Not a read, and not the fixture's `null` either: `editing` is the
+    // Not a read: `editing` is the
     // kind the customer is part-way through typing, which exists in their
     // browser and nowhere a server could look. The server render states no
     // unsaved change (#204's `saved: false` line belongs to the client), so
@@ -214,11 +200,7 @@ export async function readLiveSettingsFacts(
     editing: null,
 
     // A site whose market has not been named yet reads as the empty
-    // category. The read this replaced answered `FIXTURE_SETTINGS_FACTS
-    // .category` here, on the reasoning that "an empty string would be a
-    // category" — but the fixture's value is a category, and a real one:
-    // it told a customer who had named no market that theirs was user
-    // onboarding software. A blank beside the label is the fact; the card
+    // category. A blank beside the label is the fact; the card
     // states it and offers the control that names one.
     category: answers?.category ?? "",
     competitors: answers?.rivals ?? [],
@@ -226,8 +208,7 @@ export async function readLiveSettingsFacts(
     concluded,
     ...locale,
 
-    // §9's four publishing settings, and the switch; an unread one is never drawn.
-    mode: publishing?.mode ?? "autopilot",
+    // §9's three publishing settings, and the switch; an unread one is never drawn.
     vetoHours: publishing?.vetoHours ?? 0,
     publishTime: publishing?.publishTime ?? "",
     timeZone: account.timeZone,
@@ -243,7 +224,6 @@ export async function readLiveSettingsFacts(
     ...(card ?? { name: null, email: "", pendingEmail: null, noteKeys: ACCOUNT_NOTE_KEYS }),
     notifyPrefs: notify ?? {},
 
-    publishedPages: pages ?? 0,
     unread,
   };
 }
@@ -264,15 +244,17 @@ async function localeFor(siteId: string): Promise<Pick<SettingsFacts, "locale">>
       (dbAdmin() as unknown as { from(t: string): { select(c: string): LocaleQuery<R> } }).from(table).select(columns);
     const [site, newest] = await Promise.all([
       from<{ country: unknown; language: unknown }>("sites", "country, language").eq("id", siteId).limit(1),
-      // The one array, not the multi-MB report it sits in.
-      from<{ alsoServes: unknown }>("scans", "alsoServes:report->locale->alsoServes")
+      from<{ id: string }>("scans", "id")
         .eq("site_id", siteId)
         .not("report", "is", null)
         .order("created_at", { ascending: false })
         .limit(1),
     ]);
+    // The id first: a path sorted over a site's rows unpacks every stored report to answer from one.
+    const id = newest.data?.[0]?.id;
+    const read = id === undefined ? null : await from<{ alsoServes: unknown }>("scans", "alsoServes:report->locale->alsoServes").eq("id", id).limit(1);
     const row = site.data?.[0];
-    const tags = newest.data?.[0]?.alsoServes;
+    const tags = read?.data?.[0]?.alsoServes;
     return {
       locale: {
         current: localeOf(row?.country, row?.language) ?? DEFAULT_LOCALE,
@@ -305,26 +287,13 @@ async function concludedFor(siteId: string): Promise<SettingsFacts["concluded"]>
   }
 }
 
-/** The Market card's two facts by Overview's window and rules, without the rest of Overview's reads: the tracked rivals far in the standing report, and the month's measured week. */
-export async function readMarketWeek(site: { siteId: string; timeZone: string }): Promise<{ leaders: readonly string[]; monthWeek: string | null }> {
-  const [{ previousWeekStart, readWeekScans, weekStartFor }, { trackedRivals }] = await Promise.all([import("@/lib/scan/weekly"), import("@/lib/market/rivals/tracked")]);
-  const weeks = [weekStartFor({ at: clock(), zone: site.timeZone })];
-  while (weeks.length < OVERVIEW_TRAILING_WEEKS) weeks.unshift(previousWeekStart(weeks[0] as string));
-  const [scans, tracked] = await Promise.all([readWeekScans({ siteId: site.siteId, weekStarts: weeks }), trackedRivals(site.siteId)]);
-  const measured = weeks.filter((week) => scans.get(week)?.report != null);
-  // The deep pass stands only before any weekly report, and only where it precedes the first weekly row.
-  const firstScanned = weeks.find((week) => scans.has(week));
-  const deep = measured.length > 0 ? undefined : await import("@/lib/scan/deep/report").then((m) => m.readDeepReport(site.siteId));
-  const latest =
-    measured.length > 0
-      ? (scans.get(measured.at(-1) as string)?.report ?? null)
-      : deep !== undefined && (firstScanned === undefined || weekStartFor({ at: deep.on, zone: site.timeZone }) < firstScanned)
-        ? deep.report
-        : null;
-  const sizes = latest === null || latest.rivalSizes.kind === "unmeasured" ? [] : latest.rivalSizes.value;
-  const leaders = (tracked ?? []).filter((domain) => {
+/** The tracked rivals far in the report Overview stands on, without the rest of Overview's reads. */
+export async function readMarketLeaders(site: { siteId: string; timeZone: string }): Promise<readonly string[]> {
+  const [{ standingReport }, { trackedRivals }] = await Promise.all([import("@/lib/scan/deep/report"), import("@/lib/market/rivals/tracked")]);
+  const [{ report }, tracked] = await Promise.all([standingReport(site), trackedRivals(site.siteId)]);
+  const sizes = report === null || report.rivalSizes.kind === "unmeasured" ? [] : report.rivalSizes.value;
+  return (tracked ?? []).filter((domain) => {
     const size = sizes.find((entry) => entry.domain === domain);
     return size !== undefined && swapOffer(size).offered;
   });
-  return { leaders, monthWeek: monthWeekOf(measured) };
 }

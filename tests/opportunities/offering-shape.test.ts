@@ -13,11 +13,12 @@ import { offeringTopTen, resultClass, type KindOfBusiness, type TopTenRead } fro
 import { pageTypeOf } from "../../src/lib/opportunities/page-type";
 import { pageForDay } from "../../src/lib/opportunities/plan";
 import { assessReadiness } from "../../src/lib/opportunities/readiness";
-import { readOpportunity, setOpportunityStore, type OpportunityRow } from "../../src/lib/opportunities/store";
+import { readOpportunity, type OpportunityRow } from "../../src/lib/opportunities/row";
 import { TEMPLATES } from "../../src/lib/generate/templates";
 import { memoryStore, newMemoryState } from "./memory-store";
 import { AT, SITE_ID } from "./fixtures";
 import { businessOf, storedSerps } from "../golden/plan/panel";
+import { setOpportunityStore } from "../stores";
 
 /** The newest stored SERP a panel site's passes bought for `search`, in any market. */
 function storedSerp(domain: string, search: string): TopTenRead {
@@ -135,7 +136,7 @@ function row(id: string, search: string, type: "keyword_page" | "answer_page" | 
     id, site_id: SITE_ID, scan_id: "scan", target_ref: search, proposed_slug: null, title: null,
     type, family: type === "listed_page" ? "earn" : "write", target_query: search,
     volume: 880, evidence, acceptance: { form: "top20", query: search },
-    fit_band: "winnable", effort: 0.3, status: "open", business_fit: 3,
+    fit_band: "winnable", status: "open", business_fit: 3,
     cluster_key: null, absorbed_queries: [], ready: false, unready_reason: "not_assessed", created_at: AT.toISOString(),
   } as OpportunityRow;
 }

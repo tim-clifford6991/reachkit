@@ -4,11 +4,13 @@
 //
 // `unblock` never appears here: the store's `openRankable` excludes the Fix
 // family. A `not-yet` target is ranked, with fewer points (`points.ts`).
-import { PLAN_DEPTH } from "@/lib/config/constants";
+import { NEW_SITE, PLAN_DEPTH, POINTS } from "@/lib/config/constants";
 import type { Profile } from "@/lib/market/questions/profile";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import type { OwnLivePage } from "../refresh";
-import { opportunityStore, readOpportunity, type DraftedPage, type OpportunityRow } from "../store";
+import type { DraftedPage } from "../port";
+import { readOpportunity, type OpportunityRow } from "../row";
+import { opportunityStore } from "../store";
 import { sameTopic } from "../cluster";
 import { contentTypeOf, type ContentType } from "../content-type";
 import { waitsForFootprint } from "../readiness";
@@ -16,11 +18,9 @@ import { kindPart, kindsOf, type JudgedVersion, type KindRecord } from "./kinds"
 import { footprintOpen } from "@/lib/market/footprint";
 import { pageTypeOf } from "../page-type";
 import { OUTSIZED, type Opportunity, type PlaceRule, type PlanReason, type PointPart, type Ranked } from "../types";
-import { fitOf, POINTS, pointsOf, volumeOrder } from "./points";
+import { fitOf, pointsOf, volumeOrder } from "./points";
 import { addTimely, timelyReason } from "@/lib/hot/timely";
-
-/** A site ranking fewer than `rankedBelow` searches is new, and its own offering or asked questions earn `points` (R31). */
-export const NEW_SITE = Object.freeze({ rankedBelow: 30, points: 1 });
+import { addDays, localDay } from "@/lib/scan/weekly/week";
 
 /** A row with its points. */
 export interface Scored {
@@ -63,12 +63,9 @@ function actionOf(entry: Scored): PlaceRule | null {
   return entry.opportunity.family === "write" && entry.parts.some((part) => part.part === "linked_by_ai") ? "linked by AI: one more in its cluster" : null;
 }
 
-const DAY_MS = 86_400_000;
-
-/** The first day, as a count of days, that the week plans: the day after the latest drafted date, never before `at`'s own. */
-export function firstOpenDay(drafted: readonly DraftedPage[], at: Date): number {
-  const days = drafted.map((page) => Math.floor(Date.parse(`${page.date}T00:00:00Z`) / DAY_MS) + 1);
-  return Math.max(Math.floor(at.getTime() / DAY_MS), ...days);
+/** The first date the week plans: the day after the latest drafted date, never before `at`'s own. */
+export function firstOpenDay(drafted: readonly DraftedPage[], at: Date): string {
+  return [localDay(at, "UTC"), ...drafted.map((page) => addDays(page.date, 1))].sort().at(-1)!;
 }
 
 /** The site's open, rankable opportunities in ranked order. */
@@ -154,7 +151,8 @@ export async function loadRanking(siteId: string, at: Date, only?: ReadonlySet<s
   return { rows, profile, topTens, linkedClusters, ownRanked, market, live, footprint, kinds: kindsOf(judged) };
 }
 
-function topTensFor(rows: readonly OpportunityRow[], only?: ReadonlySet<string>, live: readonly string[] = []) {
+/** The stored top tens of the eligible rows' scans and of the `live` ones. */
+export function topTensFor(rows: readonly OpportunityRow[], only?: ReadonlySet<string>, live: readonly string[] = []) {
   return opportunityStore().topTens([...new Set([...rows.filter((row) => named(row, only) && eligible(row) === null).map((row) => row.scan_id), ...live])]);
 }
 

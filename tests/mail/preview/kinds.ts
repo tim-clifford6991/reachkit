@@ -13,7 +13,7 @@
 // this is it: every fixture below is a literal and `composeMail` is pure.
 //
 // The fixtures are the set's own figures where the set states them — 62 ·
-// Hard to find, 0 of 9, 0 of 12 on the report, and the digest's ▲8, ▲1 and
+// Hard to find, 0 of 12 on the report, and the digest's ▲8, ▲1 and
 // its two judged pages — because a preview that showed different numbers
 // from the screen it is checked against would be checking nothing.
 import { measured, unmeasured as notRead } from "../../../src/lib/measure/measured";
@@ -175,19 +175,20 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
           domain: "example.com",
           score: measured(62, AT),
           band: "band.score.hard-to-find",
-          ai: { n: 0, of: 9 },
           google: { n: 0, of: 12 },
-          limiting: "presence",
+          rival: { domain: "rival.example", links: 5, ownLinks: 0, siteUnseen: true },
+          missing: NOTE_FACTS.missing,
+          freeSearch: NOTE_FACTS.page.search,
         },
         href: `${APP}/scan/example.com`,
         removalAddress: "remove@reachkit.app",
-        freePage: true,
       });
       return composeMail({
         kind,
         subject: mail.subject,
         subjectVars: mail.subjectVars,
         preheader: mail.preheader,
+        preheaderVars: mail.preheaderVars,
         blocks: mail.blocks,
         reason: mail.reason,
         reasonVars: mail.reasonVars,
@@ -199,8 +200,7 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
         leadId: "00000000-0000-4000-8000-000000000000", email: "you@example.com", domain: "example.com",
         pageTitle: "How to choose onboarding software",
         markdown: "# How to choose onboarding software\n\nThe complete page, as written.\n\n## What to look for\n\nOne part.\n\n## Questions buyers ask\n\nAnother.",
-        section: { opportunityId: "preview", title: { source: "model", text: "How to choose onboarding software" }, slug: { source: "model", text: "onboarding-software" }, target: { keyword: "best onboarding tools", volume: 2400 }, beats: "rival.example", format: "comparison_page", totalPages: 14,
-          built: [{ heading: "What to look for", from: ["https://example.com/pricing", "https://example.com/features"] }, { heading: "Questions buyers ask", from: [] }], counts: { pagesRead: 23, searchesChecked: 12, factsUsed: 18 } },
+        section: { opportunityId: "preview", title: { source: "model", text: "How to choose onboarding software" }, slug: { source: "model", text: "onboarding-software" }, target: { keyword: "best onboarding tools", volume: 2400 }, beats: "rival.example", format: "comparison_page", totalPages: 14, counts: { pagesRead: 23 } },
         pagesFound: 14,
       });
       return composeMail({
@@ -250,17 +250,24 @@ export async function composePreview(kind: PreviewKind): Promise<PreviewMail> {
 }
 
 /** A lead whose report holds every reason: a written page, a competitor AI links more, and six missing searches. */
-export const NOTE_FACTS = {
+const NOTE_FACTS = {
   page: { leadId: "00000000-0000-4000-8000-000000000000", title: "How to Choose Onboarding Software", markdown: "# How to Choose Onboarding Software\n\nThe complete page, as written.\n\n## What to look for\n\nOne part.", search: "best onboarding tools", volume: 2400 },
   rival: { domain: "rival.example", links: 5, mentions: 1, of: 9 },
   missing: ["best onboarding tools", "employee onboarding checklist", "onboarding software pricing", "remote onboarding ideas", "hr onboarding app", "onboarding email template"].map((search, i) => ({ search, volume: i === 3 ? null : 2400 - i * 300, written: i === 0 })),
 } as const;
 
-/** A follow-up note on `at`, from `facts`; the preview's places count is 7. */
+/** A follow-up note on `at`, from `facts`. */
 export async function composeNurture(touch: 1 | 2 | 3, facts: NoteFacts = NOTE_FACTS, at = SELLING_AT): Promise<PreviewMail> {
   const composeMail = await composer();
   const { buildNurture } = await import("../../../src/lib/mail/templates/nurture");
-  return composeMail({ kind: "nurture", ...buildNurture({ email: "you@example.com", domain: "example.com", touch, at, facts, left: 7 }) });
+  return composeMail({ kind: "nurture", ...buildNurture({ email: "you@example.com", domain: "example.com", touch, at, facts })! });
+}
+
+/** The mail an unpaid checkout gets, for a lead whose free page was written. */
+export async function composeCheckout(): Promise<PreviewMail> {
+  const composeMail = await composer();
+  const { buildCheckout } = await import("../../../src/lib/mail/templates/nurture/checkout");
+  return composeMail({ kind: "nurture", ...buildCheckout({ email: "you@example.com", domain: "example.com", at: SELLING_AT, search: NOTE_FACTS.page.search }) });
 }
 
 /** What last week did, by search, at its live address. */
@@ -271,28 +278,29 @@ const DID_PAGES = ["water heater repair austin", "drain cleaning cost austin", "
 }));
 const DUE = "2026-10-26";
 /** Visits over its 28-day window, as a hosted site's real send carries it beside the other three. */
-const visits = (n: number | null, change: Tile["change"]): Tile => (n === null ? { key: "visits", n, of: { kind: "unread" }, change, series: null } : { key: "visits", n, of: { kind: "window", since: null }, clicks: 3, change, series: null });
-const tile = (key: Tile["key"], n: number | null, m: number | null, change: Tile["change"], mentioned?: Tile["mentioned"]): Tile => ({ key, n, of: m === null ? { kind: "due" } : { kind: "count", m }, ...(mentioned === undefined ? {} : { mentioned }), change, series: null });
+const visits = (n: number | null): Tile => (n === null ? { key: "visits", n, of: { kind: "unread" }, change: null, series: [] } : { key: "visits", n, of: { kind: "window", since: null }, fromGoogle: Math.round(n / 2), clicks: 3, change: null, series: [] });
+const tile = (key: Tile["key"], n: number | null, m: number | null, more: Partial<Tile> = {}): Tile => ({ key, n, of: m === null ? { kind: "due" } : key === "pages" ? { kind: "all" } : { kind: "count", m }, change: null, series: [], ...more });
+const shown = (n: number, change: Tile["change"]): Partial<Tile> => ({ shown: { kind: "shown", n }, change });
 
 /** The four weeks `mail:samples` renders (SPEC §8): every tile rose; only a page did; a hard week with a fall and a
  *  short plan; and a site's first week, waiting on its address, before anything was counted. */
 export const SAMPLE_WEEKS = {
   gains: {
     did: { at: AT, pages: DID_PAGES, setAside: { n: 2, arm: "replaced" } },
-    tiles: [tile("pages", 12, 12, { kind: "up", n: 1 }), tile("google", 8, 12, { kind: "up", n: 3 }), tile("ai", 6, 12, null, { k: 6, n: 40 }), visits(48, { kind: "up", n: 9 })],
+    tiles: [tile("pages", 12, 12, { fresh: 4 }), tile("google", 8, 12, shown(1240, { kind: "up", n: 310 })), tile("ai", 6, 12, { mentioned: { k: 6, n: 40 } }), visits(48)],
   },
   page: {
     did: { at: AT, pages: DID_PAGES.slice(0, 1) },
-    tiles: [tile("pages", 13, 13, { kind: "up", n: 1 }), tile("google", 8, 13, { kind: "same" }), tile("ai", 5, 13, null, { k: 5, n: 40 }), visits(31, { kind: "same" })],
+    tiles: [tile("pages", 13, 13, { fresh: 1 }), tile("google", 8, 13, shown(1240, { kind: "same" })), tile("ai", 5, 13, { mentioned: { k: 1, n: 40 } }), visits(31)],
   },
   hard: {
     did: { at: AT, pages: [], setAside: { n: 1, arm: "unreplaced" }, checked: { searches: 12, questions: 12 } },
-    tiles: [tile("pages", 5, 5, { kind: "same" }), tile("google", 3, 5, { kind: "down", n: 1 }), tile("ai", 0, 5, null, { k: 0, n: 36 }), visits(12, { kind: "down", n: 4 })],
+    tiles: [tile("pages", 5, 5), tile("google", 3, 5, shown(90, { kind: "down", n: 25 })), tile("ai", 0, 5, { mentioned: { k: 0, n: 36 } }), visits(12)],
     days: 4,
   },
   first: {
     did: { at: AT, pages: DID_PAGES.slice(0, 1), setAside: { n: 1, arm: "unreplaced" } },
-    tiles: [tile("pages", 1, 1, { kind: "first", at: AT }), tile("google", null, null, { kind: "due" }), tile("ai", 0, 1, null), visits(null, null)],
+    tiles: [tile("pages", 1, 1, { fresh: 1 }), tile("google", null, null), tile("ai", 0, 1), visits(null)],
     blocked: true,
   },
 } as const satisfies Record<string, { did: WeeklyDid; tiles: readonly Tile[]; days?: number; blocked?: boolean }>;
@@ -312,7 +320,7 @@ export async function composeWeekly(
       ? { connect, needsYou: { line: "mail.weekly.needsYou", vars: { page: "emergency plumber austin" }, href: `${APP}/app/draft/preview` } }
       : {}),
     did: sample.did,
-    results: { tiles: sample.tiles, at: AT, due: DUE, goLive: null, zone: PREVIEW_ZONE, firstPage: false },
+    results: { tiles: sample.tiles, at: AT, due: DUE, goLive: null, firstPage: false },
     next: measured(WEEKLY_NEXT.slice(0, sample.days ?? WEEKLY_NEXT.length), AT),
   });
   return composeMail({
@@ -328,13 +336,14 @@ export async function composeWeekly(
   });
 }
 
-/** A launch deadline mail on its own day: a `nurture` note, so a state of that kind, filed in `variants/`. The last day shows the places gone. */
+/** A launch deadline mail on its own day: a `nurture` note, so a state of that kind, filed in `variants/`. */
 export async function composeDeadline(mail: "open" | "three" | "last"): Promise<PreviewMail> {
   const composeMail = await composer();
   const { buildDeadline } = await import("../../../src/lib/mail/templates/nurture/deadline");
-  const { LAST_HOURS_MS, SALES } = await import("../../../src/lib/account/offer/launch");
+  const { SALES } = await import("../../../src/lib/account/offer/launch");
+  const { LAST_HOURS_MS } = await import("../../../src/lib/config/constants");
   const at = { open: SELLING_AT, three: new Date(SALES[0].ends - LAST_HOURS_MS), last: new Date(SALES[0].ends - 86_400_000) }[mail];
-  const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at, left: mail === "last" ? 0 : 7, page: NOTE_FACTS.page });
+  const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at, page: NOTE_FACTS.page });
   return composeMail({ kind: "nurture", ...letter });
 }
 
@@ -364,7 +373,7 @@ export async function composeWaitingForAddress(): Promise<PreviewMail> {
   const mail = buildDraftReady({
     telling: {
       ...PREVIEW_TELLING,
-      destination: { says: "cannot_go_live_there", site: "help.harborplumbing.example", copy: "mail.draftReady.dest.addressNotConnected" },
+      destination: { site: "help.harborplumbing.example", copy: "mail.draftReady.dest.addressNotConnected" },
     } as TellableTelling,
     stopHref: `${APP}/veto/preview`,
     readHref: `${APP}/app/draft/preview`,
@@ -377,7 +386,6 @@ export async function composeWaitingForAddress(): Promise<PreviewMail> {
 /** SPEC §8's retention mails (issue 641). Their lines are owner-owed, so a
  *  preview shows each `TODO(copy)` marker where a sentence will go. */
 export const RETENTION_PREVIEW_KINDS = [
-  "payment-failed",
   "cancellation",
   "win-back",
 ] as const;
@@ -389,8 +397,6 @@ export async function composeRetentionPreview(
   const email = "you@example.com";
   const mail = await (async () => {
     switch (kind) {
-      case "payment-failed":
-        return (await import("../../../src/lib/mail/templates/payment-failed")).buildPaymentFailed({ price: "€49", launch: true, at: new Date() });
       case "cancellation":
         return (await import("../../../src/lib/mail/templates/cancellation")).buildCancellation({
           accessEndsOn: "Oct 8, 2026",
@@ -447,10 +453,10 @@ export async function composeRemainingPreview(
       const { buildFirstPageUnavailable } = await import(
         "../../../src/lib/mail/templates/first-page-unavailable"
       );
-      const mail = buildFirstPageUnavailable({ email: "you@example.com", domain: "example.com", causeLine: PREVIEW_CAUSE });
+      const mail = buildFirstPageUnavailable({ email: "you@example.com", domain: "example.com", causeLine: PREVIEW_CAUSE, missing: NOTE_FACTS.missing });
       return composeMail({
         kind,
-        subject: mail.subject,
+        subject: mail.subject, subjectVars: mail.subjectVars,
         preheader: mail.preheader,
         blocks: mail.blocks,
         reason: mail.reason,

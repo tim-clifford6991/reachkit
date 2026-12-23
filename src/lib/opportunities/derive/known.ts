@@ -1,9 +1,10 @@
 // SPEC §7 *Known content*: a candidate that repeats a page the site has is turned into that page's update, which the pass
 // then takes as answered and never stores; where it cannot be, it stays as it was and readiness holds it
 // `destination_cannot_address`. Pure: the matches are handed in and the destination's answer is a predicate.
-import { EFFORT_BY_TYPE, REFRESH_MIN_AGE_DAYS } from "@/lib/config/constants";
+import { REFRESH_MIN_AGE_DAYS } from "@/lib/config/constants";
 import { measured } from "@/lib/measure/measured";
 import type { KnownMatch } from "@/lib/known-content/types";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { FAMILY_OF, type Evidence } from "../types";
 import type { Candidate } from "./candidate";
 
@@ -13,6 +14,8 @@ export interface KnownContentGate {
   covered: (candidate: Candidate) => KnownMatch | null;
   /** The same answer for a search the report did not ask, read when it is needed. */
   read?: (candidate: Candidate) => Promise<KnownMatch | null>;
+  /** Whether readiness will hold this candidate as covered whatever title it is given, so no fit or title is bought for it. */
+  held?: (candidate: Candidate) => Promise<boolean>;
   /** Whether the site's destination can publish an update of this page.
    *  The same predicate readiness applies (`canUpdateFrom`). */
   canUpdate: (url: string) => boolean;
@@ -54,7 +57,6 @@ export function asUpdate(candidate: Candidate, match: KnownMatch, at: Date): Can
     targetRef: url,
     // The page exists and has its own title; ours would be a second one.
     title: null,
-    effort: EFFORT_BY_TYPE.refresh_page,
     evidence,
   };
 }
@@ -68,7 +70,7 @@ export function tooYoungToRefresh(page: KnownMatch["page"], at: Date): boolean {
 }
 
 /** §6's floor, the one comparison against `REFRESH_MIN_AGE_DAYS`: a page exactly that old is past it. */
-export const pastRefreshFloor = (publishedAt: Date, at: Date): boolean => at.getTime() - publishedAt.getTime() >= REFRESH_MIN_AGE_DAYS * 86_400_000;
+export const pastRefreshFloor = (publishedAt: Date, at: Date): boolean => at.getTime() - publishedAt.getTime() >= REFRESH_MIN_AGE_DAYS * DAY_MS;
 
 /**
  * The candidates, with every repeat either turned into an update or left to

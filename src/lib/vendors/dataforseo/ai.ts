@@ -6,7 +6,7 @@
 // The key carries whose purchase it is (`CacheScope`), so customers sharing a search do not share a bill.
 // No answer is the vendor's zero-result `[]`, never cached (§6.4), and surfaces as `answered: false`.
 import type { CostContext } from "@/lib/costs";
-import { CACHE_WINDOWS_D, PRICE_BOOK } from "@/lib/config/constants";
+import { AI_FAN_OUTS_MAX, AI_RETRIEVED_MAX, CACHE_WINDOWS_D, PRICE_BOOK } from "@/lib/config/constants";
 import type { Locale } from "@/lib/locale/locales";
 import { mapMeasured, unmeasured, type Measured } from "@/lib/measure/measured";
 import {
@@ -59,10 +59,6 @@ export function parseAiMode(result: unknown): AiAnswer[] | undefined {
   }
   return [];
 }
-
-/** Caps on what a stored ChatGPT answer keeps of its searches and reads, so each payload grows by about 2 KB at most. */
-export const AI_FAN_OUTS_MAX = 8;
-export const AI_RETRIEVED_MAX = 20;
 
 /** Absent where the vendor sent no list, so an older or search-less answer stays "not measured", never "none". */
 function searchedAndRead(item: Record<string, unknown>): Pick<AiAnswer, "fanOuts" | "retrievedUrls"> {
@@ -130,6 +126,11 @@ function runKey(run: number | undefined, asOf?: string): string {
   return `${asOf === undefined ? "" : `|asof:${asOf}`}${run === undefined || run <= 1 ? "" : `|run:${run}`}`;
 }
 
+/** A re-ask of a task still on the queue reads it (free `task_get`): a retried step never pays for the same answer twice. */
+function adoptOf(paths: EndpointPaths, untilMs?: number) {
+  return { read: (taskId: string, until: number) => collectTask(paths, taskId, until), ...(untilMs === undefined ? {} : { untilMs }) };
+}
+
 function paidOnly<T>(c: CostContext, at: Date): Measured<T> | undefined {
   return c.cap === "FREE" ? unmeasured<T>("not_attempted", at) : undefined;
 }
@@ -173,8 +174,7 @@ export async function aiMode(
     costCents: a.mode === "live" ? PRICE_BOOK.AI_MODE_LIVE_C : PRICE_BOOK.AI_MODE_STD_C,
     fetch: () => callEndpoint(AI_MODE_PATHS, a.mode, a.locale, { keyword: a.query }, a.abortMs, a.untilMs),
     parse: parseAiMode,
-    // A re-ask of a task still on the queue reads it (free `task_get`): a retried step never pays for the same answer twice.
-    ...(a.mode === "std" ? { adopt: { read: (taskId: string, untilMs: number) => collectTask(AI_MODE_PATHS, taskId, untilMs), ...(a.untilMs === undefined ? {} : { untilMs: a.untilMs }) } } : {}),
+    ...(a.mode === "std" ? { adopt: adoptOf(AI_MODE_PATHS, a.untilMs) } : {}),
     ...(a.onFailure ? { onFailure: a.onFailure } : {}),
     onReused: () => {
       reused = true;
@@ -206,6 +206,7 @@ export async function llmScraper(
     fetch: () => callEndpoint(LLM_SCRAPER_PATHS, a.mode, a.locale, { keyword: a.query }, undefined, a.untilMs),
     parse: parseLlmScraper,
     unusable: olderParse,
+    adopt: adoptOf(LLM_SCRAPER_PATHS, a.untilMs),
     ...(a.onFailure ? { onFailure: a.onFailure } : {}),
   });
   return mapMeasured(rows, (r) => r[0] ?? NO_ANSWER);

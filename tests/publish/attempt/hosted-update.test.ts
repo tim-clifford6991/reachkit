@@ -13,7 +13,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 vi.mock("next/cache", () => ({ revalidateTag: () => undefined }));
 
 import { publish } from "@/lib/publish/attempt";
-import { livePageBySlug, livePagesForSite, hostedOwnPagesOfSite } from "@/lib/publish/destinations/hosted";
+import { hostedAddress, livePageBySlug, livePagesForSite, hostedOwnPagesOfSite } from "@/lib/publish/destinations/hosted";
 import type { GuardDeps } from "@/lib/publish/machine";
 import type { Actor } from "@/lib/publish/types";
 
@@ -39,7 +39,6 @@ const DRAFT: Row = {
   hard_rules_passed: true,
   publishable_since: null,
   veto_deadline: null,
-  approved_at: null,
   meta: {},
 };
 
@@ -47,7 +46,7 @@ function seed(targetRef: string): void {
   db.reset();
   installTransitionRpc(db);
   db.seed("sites", [
-    { id: "s1", domain: "example.com", mode: "autopilot", veto_hours: 24, publishing_enabled: true, timezone: "UTC" },
+    { id: "s1", domain: "example.com", veto_hours: 24, publishing_enabled: true, timezone: "UTC" },
   ]);
   db.seed("destinations", [
     { id: "dest-1", site_id: "s1", kind: "hosted", hostname: "blog.example.com", health: "ok", config: null, deleted_at: null },
@@ -72,7 +71,6 @@ function seed(targetRef: string): void {
       live_url: OWN_PAGE,
       published_at: "2026-09-12T09:00:00.000Z",
       unpublished_at: null,
-      mode: "autopilot",
     },
   ]);
 }
@@ -102,6 +100,18 @@ describe("a hosted site updates a page ReachKit published there", () => {
     expect((await livePageBySlug("s1", "onboarding-checklist", "blog.example.com"))?.page.title).toBe("The Checklist, Answered");
     expect((await livePagesForSite("s1", "blog.example.com")).map((page) => page.slug)).toEqual(["onboarding-checklist"]);
   });
+
+  it("replaces the version before it: one live row at the address, which a read counts on and which keeps its reading", async () => {
+    db.rows("publications")[0]!.search_reading = { at: "2026-09-14T00:00:00.000Z" };
+    await publishUpdate();
+
+    const update = db.rows("publications").find((row) => row.draft_id === "d1")!;
+    expect(db.rows("publications").filter((row) => row.unpublished_at == null).map((row) => row.id)).toEqual([update.id]);
+    expect(db.rows("publications").find((row) => row.id === "pub-0")).toMatchObject({ unpublished_at: AT.toISOString(), unpublish_outcome: "replaced" });
+    expect(update.search_reading).toEqual({ at: "2026-09-14T00:00:00.000Z" });
+    expect(await hostedAddress("s1", "onboarding-checklist")).toEqual({ state: "live", publicationId: update.id });
+    expect((await livePagesForSite("s1", "blog.example.com"))[0]?.firstPublishedAt).toEqual(new Date("2026-09-12T09:00:00.000Z"));
+  });
 });
 
 describe("a hosted site cannot update a page outside ReachKit", () => {
@@ -118,4 +128,20 @@ describe("a hosted site cannot update a page outside ReachKit", () => {
       expect((await livePagesForSite("s1", "blog.example.com")).map((page) => page.title)).toEqual(["The Checklist"]);
     });
   }
+});
+
+describe("the blog's list read", () => {
+  beforeEach(() => seed(OWN_PAGE));
+
+  it("throws on a failed read, never an empty blog", async () => {
+    db.unreadable.add("publications");
+    await expect(livePagesForSite("s1", "blog.example.com")).rejects.toThrow();
+  });
+
+  it("keeps the oldest live page past 1,000 rows, and dates it by when it first went live", async () => {
+    db.rows("drafts")[0]!.meta = { datedAs: "2026-12-18T10:00:00.000Z" };
+    db.seed("publications", [...db.rows("publications"), ...Array.from({ length: 1000 }, (_, n) => ({ ...db.rows("publications")[0], id: `p${n}`, live_url: `${OWN_PAGE}-${n}`, published_at: "2026-12-01T00:00:00.000Z" }))]);
+    const oldest = (await livePagesForSite("s1", "blog.example.com")).find((page) => page.slug === "onboarding-checklist");
+    expect([oldest?.firstPublishedAt, oldest?.publishedAt]).toEqual([new Date("2026-09-12T09:00:00.000Z"), new Date("2026-12-18T10:00:00.000Z")]);
+  });
 });

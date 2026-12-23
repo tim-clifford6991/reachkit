@@ -17,7 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Surface } from "@/ui/layout";
-import { SITE_PROFILE, WORDPRESS_CONNECT } from "@/lib/config/constants";
+import { SITE_PROFILE } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { parseDomain } from "@/lib/scan/domain";
 import { HOW_FACTS } from "../_how/facts";
@@ -156,7 +156,6 @@ export function CompareCard(): React.JSX.Element {
 /** Every figure a closing sentence states, read from the constants that run the product. */
 export const FIGURES = {
   weekPages: HOW_FACTS.weekPages,
-  checks: HOW_FACTS.checks,
   windowHours: HOW_FACTS.windowHours,
   searches: HOW_FACTS.searches,
   pages: SITE_PROFILE.MAX_PAGES,
@@ -270,7 +269,7 @@ const COMPARES = {
     ...TOOL,
     rows: [
       ["library.close.tool.1.them", "library.close.meta.1.us"],
-      ["library.close.meta.2.them", WORDPRESS_CONNECT ? "library.close.tool.wordpress" : "library.close.tools.2.us"],
+      ["library.close.meta.2.them", "library.close.tools.2.us"],
       ["library.close.meta.3.them", "library.close.meta.3.us"],
     ],
   },
@@ -278,7 +277,7 @@ const COMPARES = {
     ...TOOL,
     rows: [
       ["library.close.tool.1.them", "library.close.onpage.1.us"],
-      ["library.close.onpage.2.them", WORDPRESS_CONNECT ? "library.close.tool.wordpress" : "library.close.tools.2.us"],
+      ["library.close.onpage.2.them", "library.close.tools.2.us"],
       ["library.close.onpage.3.them", "library.close.onpage.3.us"],
     ],
   },

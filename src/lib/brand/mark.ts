@@ -23,7 +23,7 @@
 // each size, and the rule exists precisely to forbid that.
 //
 // **The chip's violet is fixed, and does not follow the theme.** `--color-primary`
-// is `#5b4be0` in light and `#9bb4ff` in dark, and `--color-primary` reads
+// is `#5b4be0` in light and `#b4a9ff` in dark, and `--color-primary` reads
 // it — so `bg-primary` would repaint the mark in dark. The ruling is "the
 // chip stays violet; the wordmark takes the dark theme's ink. One drawing,
 // two inks", so the chip carries the brand's own colour and only the word

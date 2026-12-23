@@ -5,13 +5,16 @@
 // Each site is dry-run first (`week_replan_dry_run`): a week dating fewer writable days than the committed one is held (`replan-held`); one dating none
 // is claimed `empty` (`replan-empty`); either is reported on the tick that claims it, and the next planner retries it. The owner is mailed the old and new weeks of the sites where a date's topic changed, once a day per site. One claim per (planner, site)
 // in `ops_events`; the tick runs one at a time. Before its dry run, a site's stored fit facts its pages do not say are set to none.
+import { isProduction } from "@/lib/config/now";
 import { unmeasuredPartsOf } from "@/lib/scan/weekly/account";
 import { reportIncident } from "@/lib/mail/ops/incident";
-import { claimOpsEvent } from "@/lib/ops/events";
+import { claimOpsEvent, opsEvents, writeOpsEvents } from "@/lib/ops/events";
 import { publishDateAtOrAfter } from "@/lib/publish/settings/clock";
 import { planWeek } from "@/lib/opportunities/plan";
 import { firstOpenDay } from "@/lib/opportunities/rank/open";
-import { opportunityStore, storeScope, type OpportunityRow, type OpportunityStore } from "@/lib/opportunities/store";
+import type { OpportunityStore } from "@/lib/opportunities/port";
+import type { OpportunityRow } from "@/lib/opportunities/row";
+import { opportunityStore, storeScope } from "@/lib/opportunities/store";
 import type { Evidence, PlanReason, UnreadyReason, Winnability } from "@/lib/opportunities/types";
 import { fitFactsQuoted } from "@/lib/site-profile/knowledge/read";
 
@@ -20,7 +23,6 @@ const KIND = "week_replanned";
 /** The owner's mail of a site's changed week, sent; keyed by the UTC day. */
 const TOLD = "week_replan_told";
 const HOUR_MS = 3_600_000;
-const DAY_MS = 86_400_000;
 
 /** The deployed planner; `null` where the build carried none (a test, a local run), which asks for nothing. */
 export function deployedPlanner(): string | null {
@@ -64,7 +66,6 @@ export interface Replan {
 
 /** A named, durable piece of the tick, as `src/jobs/types.ts` states it. */
 type Step = <T>(name: string, body: () => Promise<T>) => Promise<T>;
-type Event = { kind: string; site_id: string | null; read: string; code: string };
 
 /**
  * Each paying site not yet re-planned at the deployed planner: its dry run,
@@ -76,14 +77,14 @@ export async function replanSites(
   a: { now: Date; step?: Step }
 ): Promise<{ replanned: string[]; held: string[]; empty: string[] } | null> {
   const fingerprint = deployedPlanner();
-  if (process.env.VERCEL_ENV !== "production" || fingerprint === null) return null;
+  if (!isProduction() || fingerprint === null) return null;
   const inStep = <T>(name: string, body: () => Promise<T>) => (a.step === undefined ? body() : a.step(`${name}-${fingerprint}`, body));
   // Read inside steps, so a replay after its own claim keeps the first invocation's view and still tells the owner.
   const sites = await inStep("replan-paying", paying);
   const day = a.now.toISOString().slice(0, 10);
   const events = await inStep("replan-events", () => eventsAt(fingerprint, day));
-  const claimed = new Map(events.filter((e) => e.kind === KIND && e.code === fingerprint).map((e) => [e.site_id, e.read]));
-  const toldToday = new Set(events.filter((e) => e.kind === TOLD && e.code === day).map((e) => e.site_id));
+  const claimed = new Set(events.filter((e) => e.kind === KIND).map((e) => e.site_id));
+  const toldToday = new Set(events.filter((e) => e.kind === TOLD).map((e) => e.site_id));
   const due = sites.filter((site) => !claimed.has(site.siteId));
   const [held, empty, replanned] = [[] as string[], [] as string[], [] as string[]];
   if (due.length === 0) return null;
@@ -94,7 +95,7 @@ export async function replanSites(
     await inStep(`replan-fit-facts-${id}`, () => unquoteFitFacts(id).catch((error: unknown) => (console.warn(JSON.stringify({ event: "fit_facts_unread", siteId: id, errorClass: error instanceof Error ? error.name : "unknown" })), 0)));
     const plan = await inStep(`replan-dry-${id}`, () => dryReplan(id, { now: a.now, clock: site, fingerprint }));
     const state = plan === null ? "no-week" : plan.empty !== null ? "empty" : plan.held !== null ? "held" : sameWeek(plan) ? "unchanged" : plan.from;
-    // Claimed only after the apply, so an apply that never ran is tried again on the next tick; a changed week's claim time is a commit the daily tick reads.
+    // Claimed only after the apply, so an apply that never ran is tried again on the next run; a changed week's claim time is a commit the daily tick reads.
     if (plan !== null && (state === plan.from || state === "unchanged")) await inStep(`replan-apply-${id}`, () => applyReplan(id, plan.from, a.now));
     if (!(await inStep(`replan-claim-${id}`, () => claimOpsEvent(KIND, id, fingerprint, state))) || plan === null) continue;
     if (state === plan.from && !toldToday.has(id)) told.push(plan);
@@ -128,40 +129,27 @@ const sameWeek = (plan: Replan) => {
 
 /** Mails the owner each site's old and new week, then marks each site told for the day. */
 async function tellOwner(plans: readonly Replan[], fingerprint: string, day: string): Promise<void> {
-  const db = await opsDb();
-  const { data } = await db.from("sites").select("id, domain").in("id", plans.map((plan) => plan.siteId));
+  const { dbAdmin } = await import("@/lib/db");
+  const { data } = await dbAdmin().from("sites").select("id, domain").in("id", plans.map((plan) => plan.siteId));
   const domains = new Map((data ?? []).map((row) => [row.id, row.domain]));
   const sites = plans.map((plan) => ({ ...plan, domain: domains.get(plan.siteId) ?? "unknown" }));
   if (await reportIncident({ occasion: "replan-committed", fingerprint, sites })) {
-    for (const plan of plans) await db.from("ops_events").insert({ kind: TOLD, site_id: plan.siteId, read: fingerprint, code: day });
+    for (const plan of plans) await writeOpsEvents(TOLD, { siteId: plan.siteId, read: fingerprint, code: day }).catch(() => undefined);
   }
 }
 
 /** Every re-plan row at this planner, and the day's mails. */
-async function eventsAt(fingerprint: string, day: string): Promise<Event[]> {
-  const db = await opsDb();
-  const { data, error } = await db.from("ops_events").select("kind, site_id, read, code").in("code", [fingerprint, day]).in("kind", [KIND, TOLD]);
-  if (error !== null) throw new Error(`replan: ${error.message}`);
-  return data ?? [];
-}
-
-type Answer<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
-async function opsDb() {
-  return (await import("@/lib/db")).dbAdmin() as unknown as {
-    from(t: "sites"): { select(c: string): { in(c: string, v: readonly string[]): Answer<{ id: string; domain: string }> } };
-    from(t: "ops_events"): {
-      select(c: string): { in(c: string, v: readonly string[]): { in(c: string, v: readonly string[]): Answer<Event> } };
-      insert(row: object): PromiseLike<{ error: { message: string } | null }>;
-    };
-  };
+async function eventsAt(fingerprint: string, day: string): Promise<{ kind: typeof KIND | typeof TOLD; site_id: string | null }[]> {
+  const [claimed, told] = await Promise.all([opsEvents(KIND, { code: fingerprint }), opsEvents(TOLD, { code: day })]);
+  return [...claimed.map((row) => ({ kind: KIND, site_id: row.siteId }) as const), ...told.map((row) => ({ kind: TOLD, site_id: row.siteId }) as const)];
 }
 
 /** The first date no draft holds and whose daily run has not started: its due hour is after this one. */
 export async function firstUnwritten(siteId: string, now: Date, clock: SiteClock | null): Promise<string> {
-  const open = new Date(firstOpenDay(await opportunityStore().draftedPages(siteId, 1), now) * DAY_MS).toISOString().slice(0, 10);
+  const open = firstOpenDay(await opportunityStore().draftedPages(siteId, 1), now);
   if (clock === null) return open;
   const nextHour = Math.floor(now.getTime() / HOUR_MS) * HOUR_MS + HOUR_MS;
-  const settings = { mode: "autopilot" as const, vetoHours: clock.vetoHours, publishTime: clock.publishTime, timezone: clock.timeZone };
+  const settings = { vetoHours: clock.vetoHours, publishTime: clock.publishTime, timezone: clock.timeZone };
   const unclaimed = publishDateAtOrAfter(new Date(nextHour + clock.vetoHours * HOUR_MS), settings);
   return open > unclaimed ? open : unclaimed;
 }
@@ -232,7 +220,7 @@ const READS = new Set<keyof OpportunityStore>([
   "openRankable", "countUnused", "clusterable", "draftedOpportunityIds", "liveOpportunityIds", "draftedPages", "citedPages", "clustersAt", "topTens",
   "topTenRows", "askedBeside", "dismissedSearches", "plannedRows", "weeklyCommit", "currentReport",
   "lastStatusChangeAt", "latestCompletedScanAt", "byId", "byIds", "marketFor", "judgedVersions", "hostedHostFor",
-  "hostedOwnPages", "inventoryFor", "profileForSite", "knownContentNear", "refreshPages", "trackedPrompts", "footprintOpened",
+  "hostedOwnPages", "inventoryFor", "profileForSite", "knownContentNear", "refreshPages", "footprintOpened",
   "draftsOnTopics", "researchHeld",
 ]);
 

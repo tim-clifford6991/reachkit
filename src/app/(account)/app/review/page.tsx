@@ -1,6 +1,5 @@
 // The owner's review, at `/app/review`: each paying site's week and why each
-// page was chosen, read from stored rows, with the owner's marks. Owner-only
-// and not in the navigation; any other account gets the screen's 404.
+// page was chosen, read from stored rows. Owner-only and not in the navigation; any other account gets the screen's 404.
 import type React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";

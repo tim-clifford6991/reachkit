@@ -2,45 +2,18 @@
 // read from `publications`: published and not taken down, the predicate the
 // hosted sitemap and Settings' count read. Overview reaches it through
 // `content-provider.ts` at the call, and the Monday mail reads it the same way.
-import { dbAdmin } from "@/lib/db";
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { pageTitle } from "@/lib/presentation/page-title";
+import { readPublications, type PublicationRow } from "@/lib/measure/publications";
 import { readLadders } from "@/lib/publish/reads/store";
 import { listedName, standingAt, type PublishedPage } from "./published";
-
-interface PublicationRow {
-  id: string;
-  draft_id?: string | null;
-  live_url: string | null;
-  published_at: string | null;
-  unpublished_at: string | null;
-  drafts: { title: string | null; first_edited_at?: unknown } | null;
-  sites?: { language: string | null } | null;
-}
-
-interface MinimalClient {
-  from(table: string): {
-    select(columns: string): {
-      eq(column: string, value: string): {
-        not(column: string, operator: string, value: null): PromiseLike<{
-          data: PublicationRow[] | null;
-          error: { message: string } | null;
-        }>;
-      };
-    };
-  };
-}
 
 /** The pages, or `null` where they could not be read — never an empty
  *  list, which would say nothing was published. */
 export async function readPublishedPages(siteId: string, at: Date = new Date()): Promise<readonly PublishedPage[] | null> {
   let read: { data: PublicationRow[] | null; error: { message: string } | null };
   try {
-    read = await (dbAdmin() as unknown as MinimalClient)
-      .from("publications")
-      .select("id, draft_id, live_url, published_at, unpublished_at, drafts(title, first_edited_at:meta->first_edited_at), sites(language)")
-      .eq("site_id", siteId)
-      .not("published_at", "is", null);
+    read = await readPublications(siteId);
   } catch {
     return null;
   }
@@ -71,7 +44,7 @@ export async function readPublishedPages(siteId: string, at: Date = new Date()):
       url: row.live_url,
       publishedAt,
       ...(typeof row.draft_id === "string" ? { draftId: row.draft_id } : {}),
-      ...(ladder === undefined ? {} : { ladder: ladder.ladder, reading: ladder.reading, wordpress: ladder.wordpress }),
+      ...(ladder === undefined ? {} : { ladder: ladder.ladder, reading: ladder.reading }),
     });
   }
   return pages;

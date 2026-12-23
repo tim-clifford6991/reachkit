@@ -1,6 +1,6 @@
 // BUILD §9, §4.6 — why a page needs the customer, read from its own record, never guessed: a stage alone would offer
 // "Reconnect" to a page the writing rules stopped on a healthy destination.
-// The cause is the last `→ needs_attention` transition's `reason`, parsed here and nowhere else:
+// The cause is the `reason` on the move that stopped it, parsed here and nowhere else:
 //   `rules:<rule,rule>`             §8 rule 4, the hard rules stopped the writing (`generate`'s `rulesReason`)
 //   `step_failed:<step>`            a step could not run, twice
 //   `step_failed:adds`              the page adds too little
@@ -11,6 +11,7 @@
 //   `live_edit`                     the customer's own edit of a live page, held until it passes
 // Anything else is `unknown`, which claims nothing about why. Pure, so every surface reads one derivation without a db client.
 import { DELIVERY_REATTEMPT_DAYS } from "@/lib/config/constants";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { State } from "../types";
 
 /** Every reason a writer may record on a move into `needs_attention`; closed, so a new one is classified before it compiles. */
@@ -55,12 +56,15 @@ interface TransitionLike {
   reason?: unknown;
 }
 
-/** The reason on the last move into `needs_attention`, or `null`; a malformed blob has no cause, never a throw. */
-export function restedReasonOf(transitions: unknown): string | null {
+/** Whether the writing stopped the page with this move: out of `generating` and not into review. */
+export const isWritingStop = (move: { from?: unknown; to?: unknown } | null | undefined): boolean => move?.from === "generating" && (move.to === "skipped" || move.to === "needs_attention");
+
+/** The reason on the last move that stopped the page, or `null`; a malformed blob has no cause, never a throw. */
+export function stopReasonOf(transitions: unknown): string | null {
   if (!Array.isArray(transitions)) return null;
   const rested = [...(transitions as TransitionLike[])]
     .reverse()
-    .find((move) => move !== null && typeof move === "object" && move.to === "needs_attention");
+    .find((move) => move !== null && typeof move === "object" && (move.to === "needs_attention" || isWritingStop(move)));
   return typeof rested?.reason === "string" && rested.reason !== "" ? rested.reason : null;
 }
 
@@ -102,18 +106,18 @@ const WRITING_STOPS: ReadonlySet<NeedsYouKind> = new Set(["rules", "step", "adds
  *  holds their words, so it is theirs to act on. */
 export function needsYouOf(a: { state: State; transitions: unknown; meta: unknown }): NeedsYouCause | null {
   if (a.state !== "needs_attention") return null;
-  const cause = needsYouCauseOf(restedReasonOf(a.transitions));
+  const cause = needsYouCauseOf(stopReasonOf(a.transitions));
   const edited = typeof (a.meta as { first_edited_at?: unknown } | null)?.first_edited_at === "string";
   if (edited && WRITING_STOPS.has(cause.kind)) return { kind: "live_edit" };
   const since = cause.kind === "delivery" ? exhaustedSince(a.transitions) : null;
   return since === null ? cause : { kind: "delivery", since };
 }
 
-/** The reason a waiting page below a newer standard is set aside with, its date then written again. */
-export const STANDARD_CHANGED = "retired:standard_changed";
-
-/** Whether the last move set the page aside for a newer standard. */
-export const setAsideForStandard = (transitions: unknown): boolean => Array.isArray(transitions) && (transitions as TransitionLike[]).at(-1)?.reason === STANDARD_CHANGED;
+/** Whether the page rests where the writing stopped it with no words of the customer's on it, so it is the system's to end. */
+export function stoppedByWriting(a: Parameters<typeof needsYouOf>[0]): boolean {
+  const cause = needsYouOf(a);
+  return cause !== null && WRITING_STOPS.has(cause.kind);
+}
 
 /** Whether the daily re-check set the page aside: `skipped`, its last move carrying a `retired:<cause>` reason. */
 export function setAsideOf(a: { state: State; transitions: unknown }): boolean {
@@ -155,7 +159,7 @@ export function critical(cause: NeedsYouCause | null, now: Date): boolean {
     case "unknown":
       return true;
     case "delivery":
-      return cause.since === undefined || now.getTime() - Date.parse(cause.since) > DELIVERY_REATTEMPT_DAYS * 86_400_000;
+      return cause.since === undefined || now.getTime() - Date.parse(cause.since) > DELIVERY_REATTEMPT_DAYS * DAY_MS;
     case "rules":
     case "step":
     case "adds":

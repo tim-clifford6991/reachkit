@@ -20,7 +20,7 @@ import Link from "next/link";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
-import { actionsFor, type DayCommand, type DestinationStanding } from "./actions";
+import { actionsFor, type DayCommand } from "./actions";
 import { DayStateBadge } from "./DayCard";
 import { STAGE_OF } from "./stages";
 import { COMMAND_TARGET, publishing } from "./publishing";
@@ -42,20 +42,16 @@ import type { State } from "@/lib/publish/types";
 export const ANSWER_COPY_KEY = Object.freeze({
   skip: "calendar.answer.skip",
   veto: "calendar.answer.veto",
-  regenerate: "calendar.answer.regenerate",
 } as const satisfies Record<DayCommand, string>);
 
-/** The writes the pane can ask for. All three are §9 edges and go to the state machine through the seam. */
+/** The writes the pane can ask for. Both are §9 edges and go to the state machine through the seam. */
 export function ask(command: DayCommand, draftId: string): ReturnType<typeof publishing.skip> {
-  if (command === "skip") return publishing.skip({ draftId });
-  if (command === "veto") return publishing.veto({ draftId });
-  return publishing.regenerate({ draftId });
+  return publishing[command]({ draftId });
 }
 
 /** The day's controls, from `actionsFor`: the one way in is primary, the live page opens in a new tab, a stop warns. */
 function DayActions(p: {
   cell: DayCell;
-  destination: DestinationStanding | null;
   onCommand: (command: DayCommand, draftId: string) => void;
   /** A write is in flight: every command is inert, so a second press cannot ask for an edge the page has left. */
   busy: boolean;
@@ -68,7 +64,7 @@ function DayActions(p: {
 }): React.JSX.Element | null {
   const writable = useWritable();
   // Where nothing may be written only the links stay.
-  const actions = actionsFor(p.cell, p.destination).filter((action) => (p.commandsOnly !== true || action.kind === "command") && (writable || action.kind === "link"));
+  const actions = actionsFor(p.cell).filter((action) => (p.commandsOnly !== true || action.kind === "command") && (writable || action.kind === "link"));
   if (actions.length === 0 && (p.takeDown === null || !writable)) return null;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="day-actions">
@@ -102,12 +98,11 @@ function DayActions(p: {
             </Link>
           );
         }
-        const stop = action.command === "veto" || action.command === "skip";
         return (
           <button
             key={action.key}
             type="button"
-            className={`btn btn-ghost min-h-11 ${stop ? "btn-warning" : ""}`}
+            className="btn btn-ghost btn-warning min-h-11"
             data-testid={`day-action-${action.key}`}
             disabled={p.busy}
             onClick={() => p.onCommand(action.command, action.draftId)}
@@ -122,7 +117,7 @@ function DayActions(p: {
   );
 }
 
-/** What Tab can reach inside the pane. */
+/** What Tab can reach inside the pane, once hidden ones are dropped: a closed `modal` is laid out, only `visibility: hidden`. */
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"]), summary';
 
 function Panel(p: {
@@ -147,7 +142,7 @@ function Panel(p: {
   /** While the pane covers the screen, Tab wraps inside it rather than leaving for the document. */
   function wrap(event: React.KeyboardEvent<HTMLElement>): void {
     if (!takesFocus || event.key !== "Tab") return;
-    const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null);
+    const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.checkVisibility({ visibilityProperty: true }));
     const first = focusable[0];
     const last = focusable.at(-1);
     if (first === undefined || last === undefined) return;
@@ -188,7 +183,6 @@ export function DayPanelView(p: {
   card: CardModel;
   /** The page's body as written, rendered on the server. */
   body?: React.ReactNode;
-  destination?: DestinationStanding | null;
   hiddenOnPhone?: boolean;
   /** The pane covers the list, so it takes the focus. */
   takesFocus?: boolean;
@@ -200,7 +194,7 @@ export function DayPanelView(p: {
   const pane = card.pane;
   const page = card.cell.page;
   if (pane.kind === "page" && page !== null) {
-    return <PageDayPanel {...frame} pane={pane} state={page.state} body={p.body} destination={p.destination ?? null} />;
+    return <PageDayPanel {...frame} pane={pane} state={page.state} body={p.body} />;
   }
   if (pane.kind === "planned") {
     return (
@@ -279,7 +273,7 @@ function PlannedStop(p: { cell: DayCell; words: CalendarWords }): React.JSX.Elem
       say(p.words[outcome.ok ? ANSWER_COPY_KEY[asked] : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
     });
   }
-  return <DayActions cell={p.cell} destination={null} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={null} commandsOnly words={p.words} />;
+  return <DayActions cell={p.cell} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={null} commandsOnly words={p.words} />;
 }
 
 /** The arm for a written or live page, and the one place on this screen that owns a write in flight. */
@@ -288,7 +282,6 @@ function PageDayPanel(p: {
   pane: Extract<PaneModel, { kind: "page" }>;
   state: State;
   body: React.ReactNode;
-  destination: DestinationStanding | null;
   hiddenOnPhone: boolean;
   takesFocus: boolean;
   onClose: () => void;
@@ -329,7 +322,7 @@ function PageDayPanel(p: {
         </p>
       ))}
       {pane.next === null ? null : <p className="grow-0 text-sm" data-testid="day-next">{pane.next}</p>}
-      <DayActions cell={shown} destination={p.destination} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={stage === null ? null : takeDown} words={p.words} />
+      <DayActions cell={shown} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={stage === null ? null : takeDown} words={p.words} />
       {pane.why === null ? null : <p className="grow-0 text-sm">{pane.why}</p>}
       {pane.adds === null ? null : <p className="grow-0 text-sm" data-testid="day-adds">{pane.adds}</p>}
       {pane.unread !== null ? (

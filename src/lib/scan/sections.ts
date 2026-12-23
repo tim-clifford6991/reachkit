@@ -2,6 +2,7 @@
 // Nothing here measures: it re-shapes, filters and labels, and a missing input is `null` or an empty list, never a zero.
 import { AI_READER_AGENTS, AI_TRAINING_CRAWLERS, TRACKED_QUESTIONS_MAX } from "@/lib/config/constants";
 import {
+  cellForAnswer,
   engineColumns,
   overviewCellFor,
   type AiAnswersCard,
@@ -14,7 +15,7 @@ import type { MarketSet } from "@/lib/market/questions/market-set";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import type { RobotsPolicy } from "@/lib/egress/types";
-import type { Measured } from "@/lib/measure/measured";
+import { measured, type Measured } from "@/lib/measure/measured";
 import type { Verdict } from "@/lib/measure/verdict";
 import { isPlaceholder } from "@/lib/measure/placeholder";
 import { copy } from "@/lib/presentation/copy";
@@ -22,14 +23,15 @@ import { fromStored } from "@/lib/presentation/generated";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
-import type { MarketSerp } from "@/lib/market/views";
-import { slotDepth, type PageQuestionCandidate } from "@/lib/market/questions/tracked";
+import type { MarketAiAnswer, MarketSerp } from "@/lib/market/views";
+import type { PageQuestionCandidate } from "@/lib/market/questions/tracked";
 import type {
   AiAnswersSection,
   AnswerCell,
   PresenceSection,
   PageQuestionRow,
   PageQuestionsSection,
+  PromptEngine,
   RetiredPageQuestion,
   StoredQuestion,
   StoredReport,
@@ -149,11 +151,57 @@ function withRivals(
   });
 }
 
+type SerpRead = Measured<MarketSerp> | undefined;
+
+/** What a result's AI Overview said, for `withRivals`. */
+function overviewSaid(serp: SerpRead): { text?: string; citedDomains: readonly string[] } | undefined {
+  return serp === undefined || serp.kind === "unmeasured" ? undefined : { text: serp.value.aiOverview.text, citedDomains: serp.value.aiOverview.referenceDomains };
+}
+
+/** The result is bought for the page's own search, so its rows are kept for the page's place, not only its AI cell. */
+function organicOf(serp: SerpRead): PageQuestionRow["organic"] {
+  if (serp === undefined || serp.kind === "unmeasured") return null;
+  return serp.value.organic.flatMap((row) =>
+    typeof row.url === "string" && row.url !== "" ? [{ url: row.url, position: row.position, ...(row.title ? { title: row.title } : {}) }] : []
+  );
+}
+
+/** What a result or an answer read after the pass is read for. */
+export interface LateReading {
+  ownDomain: string;
+  siteName: string | null;
+  town?: string;
+  rivals: readonly { name: string; domain: string }[] | null;
+}
+
+/** A stored page question with its Google result read after the pass: only what that result says changes, and the battery's columns stand. */
+export function withLateSerp(
+  row: PageQuestionRow,
+  serp: Measured<MarketSerp>,
+  a: LateReading
+): PageQuestionRow {
+  const cell = overviewCellFor(serp, a.ownDomain, a.siteName, a.town);
+  const engines = row.engines.map((engine) =>
+    engine.engine === "ai_overview" ? withRivals([{ engine: engine.engine, cell }], [overviewSaid(serp)], a.ownDomain, a.rivals)[0]! : engine
+  );
+  return { ...row, cell, engines, organic: organicOf(serp) };
+}
+
+/** A stored page question with one engine's answer read after the pass: only that column changes, and only where it held no answer. */
+export function withLateAnswer(row: PageQuestionRow, engine: PromptEngine, answer: MarketAiAnswer, a: LateReading): PageQuestionRow {
+  const engines = row.engines.map((held) =>
+    held.engine !== engine || held.cell.kind !== "unmeasured"
+      ? held
+      : withRivals([{ engine, cell: cellForAnswer(measured(answer, new Date()), a.ownDomain, a.siteName, a.town) }], [answer], a.ownDomain, a.rivals)[0]!
+  );
+  return { ...row, engines };
+}
+
 /** The page questions as the report stores them, beside the twelve, rows shaped by `engineColumns` like the card's.
  *  It counts nothing: the score's AI Presence counts are `aiAnswers`', and a second set here would invite the wrong sum.
  *  Numbered on from the twelve, since the screen draws one list and the cap is on it. `null` where none were asked or retired, never an empty section. */
 export function pageQuestionsSectionOf(a: {
-  asked: readonly PageQuestionCandidate[];
+  asked: readonly (PageQuestionCandidate & { depth: number })[];
   /** One per asked question, in the order they were asked — the same
    *  positional pairing `serps` and `battery` keep for the twelve. */
   serps: readonly Measured<MarketSerp>[];
@@ -195,20 +243,14 @@ export function pageQuestionsSectionOf(a: {
           town: a.town,
         }),
         [
-          serp === undefined || serp.kind === "unmeasured" ? undefined : { text: serp.value.aiOverview.text, citedDomains: serp.value.aiOverview.referenceDomains },
+          overviewSaid(serp),
           ...[a.battery[index]?.aiMode, a.battery[index]?.chatgpt].map((m) => (m === undefined || m.kind === "unmeasured" ? undefined : m.value)),
         ],
         ownDomain,
         a.rivals ?? null
       ),
-      // The result is bought for the page's own search, so its rows are kept for the page's place, not only its AI cell.
-      organic:
-        serp === undefined || serp.kind === "unmeasured"
-          ? null
-          : serp.value.organic.flatMap((row) =>
-              typeof row.url === "string" && row.url !== "" ? [{ url: row.url, position: row.position, ...(row.title ? { title: row.title } : {}) }] : []
-            ),
-      depth: slotDepth(candidate, index),
+      organic: organicOf(serp),
+      depth: candidate.depth,
     };
   });
 

@@ -4,11 +4,10 @@
 //   * `fetches`: the ledger's product-wide total; the week's Google SERP reads, how many met our request bound and what timed-out ones were billed;
 //     and each source's priced rows, billed beside estimated, so price-book drift reaches the owner.
 // No cost figure is ever rendered to a customer: this is for the owner's mail only.
+import { BILLED_DRIFT } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { FAILURE_KIND, SERP_SOURCES } from "../health-record";
-
-/** A source billed more than this many times its estimate is named in the digest. The caps still decide on estimates. */
-export const BILLED_DRIFT = 1.1;
+import { addDays, DAY_MS } from "./week";
 
 export interface CostLine {
   count: number;
@@ -182,8 +181,6 @@ function untyped(): MinimalClient {
   return dbAdmin() as unknown as MinimalClient;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 function rowsOf<T>(result: QueryResult<T>, what: string): T[] {
   if (result.error) throw new Error(`readCostWeek: could not read ${what}: ${result.error.message}`);
   return result.data ?? [];
@@ -255,7 +252,7 @@ async function billedRows(start: string, end: string): Promise<CostFetchRow[] | 
 export async function readCostWeek(from: string): Promise<CostWeek | null> {
   const start = `${from}T00:00:00.000Z`;
   const end = new Date(Date.parse(start) + 7 * DAY_MS).toISOString();
-  const lastDate = new Date(Date.parse(start) + 6 * DAY_MS).toISOString().slice(0, 10);
+  const lastDate = addDays(from, 6);
 
   const [scans, drafts, sinceStart, sinceEnd, serp, billed] = await Promise.all([
     untyped().from<CostScanRow>("scans").select("domain, tier, smoke, cost_cents").gte("created_at", start).lt("created_at", end),

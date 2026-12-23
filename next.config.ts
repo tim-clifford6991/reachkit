@@ -108,8 +108,8 @@ const nextConfig: NextConfig = {
   // hosted `/style.css` route runs them once, during `next build`.
   serverExternalPackages: ["@supabase/supabase-js", "@tailwindcss/postcss", "@tailwindcss/oxide", "lightningcss"],
   // Issue 1481: the deployment's derivation — a fingerprint of the files the
-  // re-score reads a scan with. The `scan/rescore` tick asks for a dry run
-  // and an apply by itself when it finds no run at this value. The facts
+  // re-score reads a scan with. The `scan/rescore` run after a deploy asks
+  // one guarded apply by itself when it finds none at this value. The facts
   // version keys the stored page facts it scores from (`fetch_facts`); the
   // text version keys the stored text the grounding reads (`fetch_text`). The planner re-commits each week once it moves;
   // the standard reads each waiting draft again.
@@ -119,7 +119,7 @@ const nextConfig: NextConfig = {
   // then has no root layout to render in; `src/app/global-not-found.tsx` is
   // Next's file for exactly that case.
   // SRI on Next's bootstrap and preinit script files; client-component and lazily loaded chunks load under `'self'` only.
-  // A tab link prefetched in full is reused for 30 s; every other signed-in screen keeps `dynamic`'s 0 and is read fresh.
+  // A tab link prefetched in full, on hover or touch, is reused for 30 s; every other signed-in screen keeps `dynamic`'s 0 and is read fresh.
   experimental: { globalNotFound: true, sri: { algorithm: "sha256" }, staleTimes: { static: 30 } },
   // Equal to the hosted route's revalidate, so no stale-while-revalidate is sent: a cleared copy waits for a fresh render.
   expireTime: 3600,

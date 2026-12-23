@@ -13,9 +13,7 @@
 // `drafts.rule_failures` (the battery's failure list), and no code in
 // `src/` has ever written either `meta` key. So on every generated draft
 // the S16 claim badge said `outstanding` whatever the check had found, and
-// the Checks list was empty whatever the battery had passed — while the
-// reserved fixture account's draft, whose states are typed in by hand,
-// showed both.
+// the Checks list was empty whatever the battery had passed.
 //
 // **A pass is read out of the failure list, never deduced from the state.**
 // `runHardRules` decides every rule but `do_not_claim` on every run and

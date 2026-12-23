@@ -135,7 +135,6 @@ const ENV_FIXTURE: Record<string, string> = {
   DATAFORSEO_LOGIN: "dfs-login-fixture",
   DATAFORSEO_PASSWORD: "dfs-password-fixture",
   ANTHROPIC_API_KEY: "sk-ant-fixture",
-  NANO_API_KEY: "nano-fixture",
   IP_HASH_SALT: "salt-fixture-salt-fixture-salt-fixture",
   KILL_SWITCH: "false",
   OWNER_EMAILS: "owner@example.com",
@@ -181,12 +180,6 @@ function fetchesRowsFor(scanId: string): Array<{ source: string; cache_key: stri
     reserved_cents: r[4] ?? "",
     payload: r[5] ?? "",
   }));
-}
-
-function scanRow(scanId: string): { cost_cents: string; status: string } {
-  const rows = psqlRows(`select cost_cents, status from scans where id = '${scanId}';`);
-  const [row] = rows;
-  return { cost_cents: row?.[0] ?? "", status: row?.[1] ?? "" };
 }
 
 describe('BP-007 `## Error & edge behavior` — "Caps degrade, never throw."', () => {
@@ -393,8 +386,8 @@ describe(
   }
 );
 
-describe('BP-007 `## NFR budget` — "a per-scan roll-up (`spentCents`, `degraded`) is written to `scans.cost_cents` and `scans.status` at close"', () => {
-  it("a free pass of twelve sub-cent SERPs rolls up 0.72¢ — the run that produced `cost_cents 0` on production", async () => {
+describe("BP-007 `## NFR budget` — a close leaves `scans.status` to the report's store, and every call is ledgered at its own figure", () => {
+  it("a free pass of twelve sub-cent SERPs ledgers each at 0.06¢ and leaves the row `running`", async () => {
     // Issue #449, end to end through the real stack: twelve calls at
     // `SERP_STD_C` 0.06¢. Under `integer` every one of these inserts
     // failed with `invalid input syntax for type integer: "0.06"`, the
@@ -414,12 +407,10 @@ describe('BP-007 `## NFR budget` — "a per-scan roll-up (`spentCents`, `degrade
     });
     expect(fetchesRowsFor(scanId)).toHaveLength(12);
     expect(fetchesRowsFor(scanId)[0]?.cost_cents).toBe("0.0600");
-    const row = scanRow(scanId);
-    expect(row.cost_cents).toBe("0.7200");
-    expect(row.status).toBe("done");
+    expect(psqlRows(`select status from scans where id = '${scanId}';`)).toEqual([["running"]]);
   });
 
-  it("a settled figure of 1.12928¢ is ledgered and rolled up at the column's four places", async () => {
+  it("a settled figure of 1.12928¢ is ledgered at the column's four places", async () => {
     // The other literal from the production log. The reservation is a
     // whole cent, the settlement is not, and both go into the row.
     const scanId = freshScanId("rollup-settled-subcent");
@@ -436,7 +427,6 @@ describe('BP-007 `## NFR budget` — "a per-scan roll-up (`spentCents`, `degrade
     const [ledgered] = fetchesRowsFor(scanId);
     expect(ledgered?.cost_cents).toBe("1.1293");
     expect(ledgered?.reserved_cents).toBe("4.0000");
-    expect(scanRow(scanId).cost_cents).toBe("1.1293");
   });
 });
 

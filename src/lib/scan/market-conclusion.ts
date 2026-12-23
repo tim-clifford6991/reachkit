@@ -2,6 +2,7 @@
 // 1. The market, before anything is bought for it: the freshly crawled pages, the last report as a check, and the stability rule.
 // 2. The rivals, once this pass's answers are in: who the AI answers name and who holds the top tens of the market just measured.
 // A founder's override stands. Every failure leaves what is stored alone: a pass never loses its market because a model call did not come back.
+import { RIVAL_CANDIDATES } from "@/lib/config/constants";
 import type { Locale, Place } from "@/lib/locale/locales";
 import type { PlaceSignals, ServingArea, ServingEvidence } from "@/lib/locale/place";
 import { siteLocale } from "@/lib/locale/site";
@@ -10,11 +11,6 @@ import { evidenceDomains, type EvidencePage } from "@/lib/market/infer/evidence"
 import type { BrandDemand, MarketConclusion, RivalConclusion } from "@/lib/market/infer/types";
 import { marketEvidence } from "./market-evidence";
 import type { StoredReport } from "./report";
-
-/** How many rivals the second call is asked for: more than the five kept,
- *  so a standing rival concluded again further down still counts as seen
- *  (`settleRivals`). */
-const RIVAL_CANDIDATES = 10;
 
 function log(event: string, fields: Record<string, unknown>): void {
   console.log(JSON.stringify({ event, ...fields }));
@@ -138,7 +134,9 @@ export async function concludeMarketForPass(a: {
   // listing seeds a market the site lacks and never displaces one standing.
   const own = a.pages.filter((p) => p.unread === undefined);
   const pages = own.length > 0 || site.stored.current !== null || a.listing === undefined ? own : [{ url: `https://${a.domain}/`, title: "", text: a.listing }];
-  if (site.stored.categoryOverridden || pages.length === 0) {
+  // A market the founder stated before any was concluded is concluded once, under their name for it: its buyer, words and rivals hang on it.
+  const founders = site.stored.categoryOverridden && site.stored.current === null ? (site.category ?? "").trim() : "";
+  if ((site.stored.categoryOverridden && founders === "") || pages.length === 0) {
     if (a.pages.length > 0 && !site.stored.categoryOverridden) log("market_conclusion_unmeasured", { siteId: a.siteId, because: a.pages[0]!.unread });
     // No market is concluded here. A founder's place is still looked up,
     // and the next pass, which reads it stored, is made from that city.
@@ -178,7 +176,7 @@ export async function concludeMarketForPass(a: {
   const settled = settleMarket({
     stored: site.stored,
     standing: site.category,
-    fresh: fresh.value,
+    fresh: founders === "" ? fresh.value : { ...fresh.value, category: founders, synonyms: [], categoryReason: "" },
     siteText: [evidence.headline ?? "", ...pages.map((p) => `${p.title} ${p.text}`)].join(" "),
     scanId: a.scanId,
     at: a.at,
@@ -346,7 +344,7 @@ export async function recheckRivals(a: {
   // A conclusion reached, with or without the model, is the month's re-check.
   const checkedAt = a.at.toISOString();
   // A founder's own rivals stand. Their brand volumes are still read, since a comparison is derived only for a searched name, never under the category's words.
-  if (site.stored.rivalsOverridden) {
+  if (site.stored.rivalsOverridden && market.rivals.length > 0) {
     const weighed = await weighByDemand({ ...a, siteName: text.siteName, demand, rivals: withoutCategoryNames(market.rivals, market, locale.language) });
     let current = market;
     if (weighed !== null) {

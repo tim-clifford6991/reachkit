@@ -7,13 +7,14 @@
 // rather than against a stored column, because there is no stored column
 // and that is the design.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeDb, type Row } from "../harness";
+import { fakeDb, installTransitionRpc, type Row } from "../harness";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 import { dueRetries, retryDueAt } from "@/lib/publish/attempt/due";
 import { MAX_RETRIES } from "@/lib/publish/attempt/retry";
+import { settleStaleClaims } from "@/lib/publish/attempt/stale";
 import { PUBLISH_RETRY_BACKOFF_MIN } from "@/lib/config/constants";
 
 const CLAIMED = new Date(Date.UTC(2026, 8, 15, 12, 0, 0));
@@ -30,18 +31,17 @@ function seed(over: { publication?: Row; draft?: Row; destination?: Row | null }
     "destinations",
     over.destination === null
       ? []
-      : [{ id: "dest-1", site_id: "s1", kind: "wordpress", deleted_at: null, ...over.destination }]
+      : [{ id: "dest-1", site_id: "s1", kind: "hosted", deleted_at: null, ...over.destination }]
   );
   db.seed("drafts", [{ id: "d1", site_id: "s1", state: "failed", ...over.draft }]);
   db.seed("publications", [
     {
       id: "pub-1",
       draft_id: "d1",
-      destination: "wordpress",
+      destination: "hosted",
       delivery_state: "failed",
       attempt_no: 1,
       claimed_at: CLAIMED.toISOString(),
-      failure_reason: "network",
       ...over.publication,
     },
   ]);
@@ -166,9 +166,9 @@ describe("many pages", () => {
       { id: "d3", site_id: "s1", state: "needs_attention" },
     ]);
     db.seed("publications", [
-      { id: "p1", draft_id: "d1", destination: "wordpress", delivery_state: "failed", attempt_no: 1, claimed_at: CLAIMED.toISOString() },
-      { id: "p2", draft_id: "d2", destination: "wordpress", delivery_state: "failed", attempt_no: 1, claimed_at: CLAIMED.toISOString() },
-      { id: "p3", draft_id: "d3", destination: "wordpress", delivery_state: "failed", attempt_no: 1, claimed_at: CLAIMED.toISOString() },
+      { id: "p1", draft_id: "d1", destination: "hosted", delivery_state: "failed", attempt_no: 1, claimed_at: CLAIMED.toISOString() },
+      { id: "p2", draft_id: "d2", destination: "hosted", delivery_state: "failed", attempt_no: 1, claimed_at: CLAIMED.toISOString() },
+      { id: "p3", draft_id: "d3", destination: "hosted", delivery_state: "failed", attempt_no: 1, claimed_at: CLAIMED.toISOString() },
     ]);
     expect((await dueRetries(after(5))).map((r) => r.draftId)).toEqual(["d1", "d2"]);
   });
@@ -199,8 +199,18 @@ describe("a page resting on its exhausted retries", () => {
     expect(await dueRetries(after(8 * DAY + 1))).toEqual([]);
   });
 
-  it("an expired credential is never offered", async () => {
-    seed({ draft: exhausted("reason_needs_customer"), publication: { attempt_no: 1, failure_reason: "credentials_expired" } });
+  it("a refused page is never offered", async () => {
+    seed({ draft: exhausted("reason_needs_customer"), publication: { attempt_no: 1 } });
     expect(await dueRetries(after(2 * DAY))).toEqual([]);
+  });
+});
+
+describe("a page a dead attempt left in publishing", () => {
+  it("is failed into the retry once, and a second tick settles nothing", async () => {
+    seed({ publication: { delivery_state: "claimed" }, draft: { state: "publishing", hard_rules_passed: true, transitions: [{ from: "approved", to: "publishing", at: CLAIMED.toISOString() }] } });
+    installTransitionRpc(db);
+    expect(await settleStaleClaims(after(16))).toBe(1);
+    expect(await settleStaleClaims(after(17))).toBe(0);
+    expect(await dueRetries(after(17))).toEqual([{ draftId: "d1", destinationId: "dest-1" }]);
   });
 });

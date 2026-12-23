@@ -21,8 +21,7 @@
 // `public` schema.
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "../../../src/lib/db/topics";
-import type { StoryOutcome } from "../../../src/lib/scan/weekly/market-changes";
+import { topicOf } from "../../db/topics";
 import {
   REST_URL,
   psql,
@@ -324,34 +323,13 @@ describe("ADR-050 · issue #180 — the weekly selection decides who pays, throu
     expect(await dueSites(MONDAY_0600_UTC)).toEqual([]);
   });
 
-  it("a re-run whose news read finds nothing keeps the week's change, and its pass row holds each story's outcome", async () => {
-    clearRows();
-    const site = givenSite("market", "2026-12-31T00:00:00Z"), week = { siteId: site, weekStart: "2026-11-23", now: new Date("2026-11-27T08:00:00Z") };
-    const scan = () => psqlRows(`insert into scans (site_id, domain, tier, status) values ('${site}', 'market.example.com', 'weekly', 'done') returning id;`)[0]![0]!;
-    const [monday, rerun] = [scan(), scan()];
-    // PostgREST reads the tables this suite applied only once its schema cache reloads.
-    psql(["-c", "NOTIFY pgrst, 'reload schema';"]);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const { claimMarketWeek } = await import("../../../src/lib/scan/weekly/store");
-    const { storeWeek } = await import("../../../src/lib/scan/weekly/market-changes");
-    const claims = ["a.com", "b.com"].map((host) => ({ url: `https://${host}/x`, publisher: host, publishedAt: "2026-11-24", quote: "Acme 5 ships today." }));
-    const held = { title: "Acme 5 ships", names: "Acme 5", reportedOn: "2026-11-24", words: ["acme", "5", "ships"], claims };
-    expect(await claimMarketWeek({ ...week, scanId: monday })).toBe(true);
-    await storeWeek({ ...week, scanId: monday, now: new Date("2026-11-24T08:00:00Z") }, { changes: [held], stories: [{ title: held.title, publishers: ["a.com", "b.com"], names: "Acme 5", outcome: "change" }] });
-    expect(await claimMarketWeek({ ...week, scanId: rerun })).toBe(true);
-    const stories = [{ title: "Acme 5 ships", outcome: "not_our_market" }, { title: "Acme rivals", outcome: "one_source" }, { title: "Acme 6", outcome: "cap" }].map((s) => ({ ...s, publishers: ["a.com"], names: null })) as StoryOutcome[];
-    expect(await storeWeek({ ...week, scanId: rerun }, { changes: [], stories: [...stories] })).toBe(1);
-    const [changes] = psqlRows(`select changes from market_changes where site_id = '${site}' and week_start = '2026-11-23';`)[0]!;
-    expect((JSON.parse(changes!) as { title: string; firstSeen: string }[]).map((c) => [c.title, c.firstSeen])).toEqual([["Acme 5 ships", "2026-11-24"]]);
-    const [read] = psqlRows(`select read from ops_events where kind = 'market_changes_pass' and code = '${rerun}';`)[0]!;
-    expect((JSON.parse(read!) as { stories: unknown[] }).stories).toEqual(stories);
-    psql(["-c", "delete from market_changes; delete from ops_events;"]);
-  });
-
   it("a story that names nothing is still the week's change, its event named by its title and its row ranked at most a fortnight's", async () => {
     clearRows();
     const site = givenSite("weak", "2026-12-31T00:00:00Z"), now = new Date("2026-11-27T00:00:00Z");
     const scanId = psqlRows(`insert into scans (site_id, domain, tier, status) values ('${site}', 'weak.example.com', 'weekly', 'done') returning id;`)[0]![0]!;
+    // PostgREST reads the tables this suite applied only once its schema cache reloads.
+    psql(["-c", "NOTIFY pgrst, 'reload schema';"]);
+    await new Promise((resolve) => setTimeout(resolve, 300));
     const { storeWeek } = await import("../../../src/lib/scan/weekly/market-changes"), { readHotEvents } = await import("../../../src/lib/hot/detect");
     await (await import("../../../src/lib/scan/weekly/store")).claimMarketWeek({ siteId: site, weekStart: "2026-11-23", scanId });
     const { hotRow } = await import("../../../src/lib/hot/offer"), { timelyOf } = await import("../../../src/lib/hot/timely");

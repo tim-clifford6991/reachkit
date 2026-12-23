@@ -27,7 +27,7 @@ import { staticMetadata } from "./_seo/metadata";
 import { JsonLd, homeSchemas } from "./_seo/structured";
 import { marked } from "./_library/head";
 import { START_ID } from "./_library/parts";
-import { GuaranteeCard, OfferStrip, PurpleBand, ScoreTeaser, ShortGuarantee, Start, TwoDoors } from "./_offer/asks";
+import { BESIDE_START, GuaranteeCard, OfferStrip, PurpleBand, ScoreTeaser, ShortGuarantee, Start, TwoDoors } from "./_offer/asks";
 import { startCheckout } from "./pricing/actions";
 import { PriceHeading, PricingCard } from "./scan/[domain]/_modules/pricing";
 
@@ -48,9 +48,9 @@ const INNER = "rise mx-auto w-full max-w-6xl px-4";
 const LABEL = "text-sm font-semibold uppercase tracking-wide text-primary";
 const BODY = "text-base-content/70";
 
-/** An ask between two sections. */
-const Ask = (p: { children: React.ReactNode }): React.JSX.Element => (
-  <div className="border-base-300 border-t py-12 lg:py-16">
+/** An ask between two sections, on a white band where `white`. */
+const Ask = (p: { white?: true; children: React.ReactNode }): React.JSX.Element => (
+  <div className={`border-base-300 border-t py-12 lg:py-16 ${p.white ? "bg-base-100" : ""}`}>
     <div className={INNER}>{p.children}</div>
   </div>
 );
@@ -63,24 +63,31 @@ const TODO = [
 ] as const;
 
 /** A section's head, centred. */
-const Head = (p: { id?: string; eyebrow: string; heading: string; lead: string }): React.JSX.Element => (
-  <div className="flex flex-col items-center gap-3 text-center">
+const Head = (p: { id?: string; eyebrow: string; heading: string; mark?: string; lead: string }): React.JSX.Element => (
+  <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
     <p className={LABEL}>{p.eyebrow}</p>
-    <h2 id={p.id} className={SECTION_HEADING}>
-      {p.heading}
+    {/* A catch word's box is taller than its line; the padding holds it inside the heading. */}
+    <h2 id={p.id} className={`${SECTION_HEADING} ${p.mark === undefined ? "" : "py-1.5"}`}>
+      {marked(p.heading, p.mark)}
     </h2>
-    <p className={`${BODY} text-lg`}>{p.lead}</p>
+    <p className={`${BODY} max-w-2xl text-xl`}>{p.lead}</p>
   </div>
 );
 
 /** Radios, so the browser alone changes the tab: by keyboard, and without scripts. */
 function JobTabs(): React.JSX.Element {
   return (
-    <div role="group" aria-labelledby={JOBS_HEADING_ID} className="tabs tabs-box justify-center [--tab-height:2.75rem]">
+    <div role="group" aria-labelledby={JOBS_HEADING_ID} className="tabs justify-center gap-2 [--tab-height:2.75rem]">
       {JOB_NAMES.map((name, i) => (
         <Fragment key={name}>
-          <input type="radio" name={HOW_SECTION_ID} className="tab checked:text-primary!" aria-label={copy(`job.${name}.tab`)} defaultChecked={i === 0} />
-          <div className="tab-content p-4 lg:p-10">
+          <input
+            type="radio"
+            name={HOW_SECTION_ID}
+            className="tab rounded-field border-base-300 bg-base-100 checked:border-primary checked:bg-primary checked:text-primary-content! border font-semibold"
+            aria-label={copy(`job.${name}.tab`)}
+            defaultChecked={i === 0}
+          />
+          <div className="tab-content rounded-box bg-base-200 mt-6 p-6 lg:p-10">
             <Job name={name}>
               <See name={name} />
             </Job>
@@ -97,13 +104,16 @@ function Chapter(p: (typeof CHAPTERS)[number]): React.JSX.Element {
   const heading = `chapter-${p.n}`;
   return (
     <section aria-labelledby={heading} className={`${SECTION} ${p.n % 2 === 1 ? "bg-base-100" : ""}`}>
-      <div className={`${INNER} grid grid-cols-1 items-center gap-10 lg:grid-cols-2`}>
-        <div className="flex min-w-0 flex-col items-start gap-4">
-          <p className={LABEL}>{copy("chapter.eyebrow", { n: p.n, name: copy(`chapter.${p.n}.name`) })}</p>
+      <div className={`${INNER} grid grid-cols-1 items-center gap-12 lg:grid-cols-2`}>
+        <div className={`flex min-w-0 flex-col items-start gap-5 ${p.n % 2 === 0 ? "lg:order-2" : ""}`}>
+          <p className="flex items-center gap-3">
+            <span className="text-primary text-6xl font-extrabold tracking-tight">{p.n}</span>
+            <span className={LABEL}>{copy(`chapter.${p.n}.name`)}</span>
+          </p>
           <h2 id={heading} className={SECTION_HEADING}>
             {copy(`chapter.${p.n}.heading`)}
           </h2>
-          <p className={`${BODY} text-lg`}>{copy(`chapter.${p.n}.line`)}</p>
+          <p className={`${BODY} text-xl`}>{copy(`chapter.${p.n}.line`)}</p>
           {jobs.map((name) => (
             <div key={name} className="flex min-w-0 flex-col items-start gap-2">
               <h3 className={`${BODY} font-semibold italic`}>{copy(`job.${name}.q`)}</h3>
@@ -173,11 +183,6 @@ export default function LandingPage(props: {
                   <ScanForm hero soft initial={prefill} words={words} />
                 )}
               </div>
-              <p className={BODY}>{copy("landing.hero.or")}</p>
-              <div className="flex flex-col items-center gap-2">
-                <Start offer={OFFER} />
-                <ShortGuarantee />
-              </div>
               {/* Centred as a block, left-aligned inside, each check on its line's first row when it wraps. */}
               <ul className="flex flex-col gap-1.5 text-left">
                 {offer().map((line) => (
@@ -187,6 +192,11 @@ export default function LandingPage(props: {
                   </li>
                 ))}
               </ul>
+              <p className="divider text-base-content/70 my-0 w-full text-sm">{copy("landing.hero.or")}</p>
+              <div className="flex w-full flex-col items-center gap-2">
+                <Start offer={OFFER} className="btn-primary btn-block min-h-11" />
+                <ShortGuarantee />
+              </div>
               <Suspense fallback={null}>
                 <HeroProof />
               </Suspense>
@@ -211,13 +221,13 @@ export default function LandingPage(props: {
         <Walkthrough src={WALKTHROUGH_SRC} />
 
         <section id={WORK_ID} aria-labelledby={WORK_HEADING_ID} className={`${SECTION} bg-base-100`}>
-          <div className={`${INNER} grid grid-cols-1 items-start gap-10 lg:grid-cols-2`}>
-            <div className="flex min-w-0 flex-col items-start gap-4">
+          <div className={`${INNER} grid grid-cols-1 items-start gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]`}>
+            <div className="flex min-w-0 flex-col items-start gap-5 lg:sticky lg:top-24">
               <p className={LABEL}>{copy("landing.work.eyebrow")}</p>
               <h2 id={WORK_HEADING_ID} className={SECTION_HEADING}>
                 {copy("landing.work.heading")}
               </h2>
-              <p className={`${BODY} text-lg`}>{copy("landing.work.lead", { business: EXAMPLES.plumber.business })}</p>
+              <p className={`${BODY} text-xl`}>{copy("landing.work.lead", { business: EXAMPLES.plumber.business })}</p>
               <Points lines={[copy("landing.work.point.1"), copy("landing.work.point.2"), copy("landing.work.point.3")]} className="text-lg" />
               <See />
             </div>
@@ -225,7 +235,7 @@ export default function LandingPage(props: {
           </div>
         </section>
 
-        <Ask>
+        <Ask white>
           <ScoreTeaser id={SCORE_ID} offer={OFFER} />
         </Ask>
 
@@ -234,8 +244,9 @@ export default function LandingPage(props: {
             <Head id={JOBS_HEADING_ID} eyebrow={copy("landing.jobs.eyebrow")} heading={copy("landing.jobs.heading")} lead={copy("landing.jobs.lead")} />
             <JobTabs />
             <Numbers />
-            <div className="text-center">
-              <Start offer={OFFER} />
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <See />
+              <Start offer={OFFER} className="btn-primary" />
             </div>
           </div>
         </section>
@@ -248,42 +259,47 @@ export default function LandingPage(props: {
           <Chapter key={chapter.n} {...chapter} />
         ))}
 
-        <Ask>
+        <Ask white>
           <GuaranteeCard offer={OFFER} scanFirst={`#${START_ID}`} />
         </Ask>
 
-        <section className={`${SECTION} bg-base-100`}>
+        <section className={SECTION}>
           <div className={`${INNER} flex flex-col gap-10`}>
             <h2 className={`text-center ${SECTION_HEADING}`}>{copy("landing.road.heading")}</h2>
             <Road />
           </div>
         </section>
 
-        <section className={SECTION}>
-          <div className={`${INNER} flex flex-col gap-10`}>
-            <Head eyebrow={copy("landing.cost.eyebrow")} heading={copy("landing.cost.heading")} lead={copy("landing.cost.lead")} />
+        <section className={`${SECTION} bg-base-100`}>
+          <div className={`${INNER} flex flex-col gap-6`}>
+            <Head
+              eyebrow={copy("landing.cost.eyebrow")}
+              heading={copy("landing.cost.heading")}
+              mark={copy("landing.cost.heading.mark")}
+              lead={copy("landing.cost.lead")}
+            />
             <Receipts />
-            <div className="flex flex-col items-center gap-2 text-center">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
               <Start offer={OFFER} />
-              <a href={`#${START_ID}`} className="link link-primary inline-flex min-h-6 items-center text-sm">
+              <a href={`#${START_ID}`} className={BESIDE_START}>
                 {copy("pricing.scan.first")}
               </a>
             </div>
           </div>
         </section>
 
-        <Ask>
+        <Ask white>
           <OfferStrip offer={OFFER} />
         </Ask>
 
-        <section className={`${SECTION} bg-base-100`}>
-          <div className={`${INNER} flex flex-col gap-10`}>
+        <section className={SECTION}>
+          <div className={`${INNER} flex flex-col gap-8`}>
             <h2 className={`text-center ${SECTION_HEADING}`}>{copy("landing.todo.heading")}</h2>
-            <ul className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <ul className="flex flex-wrap justify-center gap-4">
               {TODO.map(([task, count]) => (
-                <li key={task} className="card card-border min-w-0 items-center gap-1 p-5 text-center">
-                  <span className="text-primary text-5xl font-extrabold tracking-tight">{count}</span>
-                  <span className="text-lg font-bold">{copy(task)}</span>
+                <li key={task} className="rounded-box border-base-300 bg-base-100 flex w-72 flex-col items-center gap-2 border p-8 text-center">
+                  <span className="text-primary text-7xl font-extrabold tracking-tight">{count}</span>
+                  <span className="text-xl font-bold">{copy(task)}</span>
                   <span className={BODY}>{copy(`${task}.line`)}</span>
                 </li>
               ))}

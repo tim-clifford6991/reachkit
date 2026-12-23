@@ -4,11 +4,13 @@
 // check, and a second source (this pass's crawl no longer lists it; for a page of ours, it was taken down past put-back).
 import { TAKE_DOWN } from "@/lib/config/constants";
 import { setsHeld } from "@/lib/fact-changes/store";
+import { hostOf } from "@/lib/host";
 import { opportunityById } from "@/lib/opportunities";
 import { checkLinks, withoutGoneLinks, type AskAddress } from "@/lib/publish/links/live";
 import { holdsOf } from "@/lib/publish/take-down/standing";
 import type { Actor, State } from "@/lib/publish/types";
 import { readSiteProfile } from "@/lib/site-profile";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { waitingVersion } from "./edit-live";
 import { onSite, urlKey } from "./links/select";
 import { siteSets, versionAt0, type RecheckWorld } from "./recheck";
@@ -16,7 +18,6 @@ import { linksOf } from "./rules/text";
 import { generateStore } from "./store";
 
 const BY: Actor = { kind: "system", job: "draft/generate" };
-const DAY_MS = 86_400_000;
 /** The states a version copied from a live page waits in, so a second run finds the first's. */
 const WAITING: readonly State[] = ["generating", "in_review", "approved", "publishing", "failed"];
 
@@ -49,21 +50,21 @@ export async function unlinkGonePages(a: { siteId: string; domain: string; since
 }
 
 /** The `urlKey`s, as the pages spell them, of the customer's own pages that are gone; none where the home page did not
- *  answer 2xx, and none on the hosted host unless its own root did. Both sides are read at the address they serve at now. */
+ *  answer 2xx, and none on the hosted host unless its own root did. */
 async function goneAddresses(a: { siteId: string; domain: string; now: Date; urls: string[]; listed: ReadonlySet<string | null>; ask?: AskAddress }): Promise<Set<string>> {
-  const [{ publishDb }, { hostedHostOfSite, storedAddressesNow }] = await Promise.all([import("@/lib/publish/db"), import("@/lib/publish/destinations/hosted/store")]);
-  const [host, addressNow] = await Promise.all([hostedHostOfSite(a.siteId), storedAddressesNow(a.siteId)]);
+  const [{ publishDb }, { hostedHostFor }] = await Promise.all([import("@/lib/publish/db"), import("@/lib/publish/destinations/store")]);
+  const host = (await hostedHostFor(a.siteId))?.hostname ?? null;
   const roots = [`https://${a.domain}/`, ...(host === null ? [] : [`https://${host}/`])], answers = await checkLinks([...roots, ...a.urls], a.ask);
   const up = roots.map((root) => answers.find((link) => urlKey(link.url) === urlKey(root))?.http ?? 0).map((http) => http >= 200 && http < 300);
   if (!up[0]) return new Set();
   const { data, error } = await publishDb().from<{ live_url: string | null; unpublished_at: string | null }>("publications").select("live_url, unpublished_at").eq("site_id", a.siteId);
   if (error !== null) throw new Error(`unlink-gone: reading publications: ${error.message}`);
-  const settled = a.now.getTime() - TAKE_DOWN.PUT_BACK_DAYS * DAY_MS, served = (url: string) => urlKey(addressNow(url));
-  const hosted = (key: string) => host !== null && key.split(/[/?]/)[0] === host.replace(/^www\./, "");
+  const settled = a.now.getTime() - TAKE_DOWN.PUT_BACK_DAYS * DAY_MS;
+  const hosted = (key: string) => host !== null && key.split(/[/?]/)[0] === hostOf(host);
   return new Set(answers.flatMap((link) => {
-    const key = served(link.url);
+    const key = urlKey(link.url);
     if (link.status !== "gone" || key === null || (hosted(key) && !up[1])) return [];
-    const ours = (data ?? []).filter((row) => row.live_url !== null && served(row.live_url) === key);
+    const ours = (data ?? []).filter((row) => row.live_url !== null && urlKey(row.live_url) === key);
     // The crawl reads the customer's own host only, so a hosted address with no publication is never gone by it.
     const agrees = ours.length === 0 ? !hosted(key) && !a.listed.has(key) : ours.every((row) => row.unpublished_at !== null && Date.parse(row.unpublished_at) < settled);
     return agrees ? [urlKey(link.url)!] : [];
@@ -95,13 +96,12 @@ async function unlinkPage(a: { siteId: string; domain: string; url: string; now:
   const unlinked = removed.map((link) => link.url), { checked } = judged;
   const links = Array.isArray(meta.links) ? (meta.links as { url?: unknown }[]).filter((link) => !a.gone.has(urlKey(String(link.url)) ?? "")) : meta.links;
   const draftId = await store.insertDraft({
-    site_id: a.siteId, opportunity_id: live.draft.opportunity_id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null, cost_cents: 0,
+    site_id: a.siteId, opportunity_id: live.draft.opportunity_id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null,
     meta: { ...meta, links, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : live.publishedAt.toISOString(), checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { at: a.url, from: live.draft.id, unlinked } },
   });
   const { transition } = await import("@/lib/publish/machine");
-  // No edge leaves `generating` for `skipped`, so a version that cannot enter review passes through and ends at once.
   const ended = async (why: string): Promise<null> => {
-    if ((await transition(draftId, "needs_attention", BY, { at: a.now, reason: `step_failed:unlink_${why}` })).ok) await transition(draftId, "skipped", BY, { at: a.now, reason: `unlink_${why}` });
+    await transition(draftId, "skipped", BY, { at: a.now, reason: `step_failed:unlink_${why}` });
     return skip(why);
   };
   try {

@@ -1,6 +1,7 @@
 // Where the facts about another company were read, and when: a teardown's dated block, or a comparison's and an answer's one line.
 import type React from "react";
 import Link from "next/link";
+import { hostOf } from "@/lib/host";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { longDate, type Source } from ".";
 import { LIST } from "./parts";
@@ -12,7 +13,7 @@ const LINE = "text-base-content/70 min-w-0 text-sm";
 const CHECKED = "library.checked.sites" satisfies CopyKey;
 const FROM = "library.from" satisfies CopyKey;
 const own = (source: Source): boolean => source.href.startsWith("/");
-const host = (source: Source): string => new URL(source.href).hostname.replace(/^www\./, "");
+const host = (source: Source): string => hostOf(source.href);
 
 /** A teardown's sources: the dated line, then each source as "label (host)". */
 export function Sources(p: { checked: string; sources: readonly Source[]; id?: string }): React.JSX.Element {

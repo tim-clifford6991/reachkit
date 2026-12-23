@@ -37,16 +37,25 @@ const LEARN: readonly { href: string; key: "chrome.nav.scans" | "chrome.nav.comp
   { href: "/teardowns", key: "chrome.nav.teardowns" },
 ];
 
-/** Issue 1512: the index of the articles ReachKit publishes on its own
- *  content host, as a plain link off this site. Drawn only where the stored
- *  rows name one, and streamed, so no public page waits on the read. */
-async function ArticlesLink(): Promise<React.JSX.Element | null> {
+/** How many articles the footer names: full rows at two and at three across. */
+const ARTICLES_SHOWN = 6;
+
+/** The articles ReachKit publishes on its own content host, their index first,
+ *  as plain links Google follows from every public page. Streamed, so no public page waits on the read. */
+async function Articles(): Promise<React.JSX.Element | null> {
   const own = await readOwnArticles();
   if (own === null) return null;
   return (
-    <a href={own.index} className={LINK}>
-      {copy("chrome.nav.articles")}
-    </a>
+    <nav aria-label={copy("chrome.nav.articles")} className="col-span-full w-full sm:grid-cols-2 lg:grid-cols-3">
+      <a href={own.index} className={`${LINK} col-span-full font-semibold`}>
+        {copy("chrome.nav.articles")}
+      </a>
+      {own.articles.slice(0, ARTICLES_SHOWN).map((article) => (
+        <a key={article.url} href={article.url} className={`${LINK} min-w-0 wrap-anywhere`}>
+          {article.title}
+        </a>
+      ))}
+    </nav>
   );
 }
 
@@ -101,9 +110,6 @@ export function Footer(): React.JSX.Element {
               {copy(link.key)}
             </Link>
           ))}
-          <Suspense fallback={null}>
-            <ArticlesLink />
-          </Suspense>
         </nav>
 
         <nav aria-label={copy("chrome.footer.legal")}>
@@ -124,6 +130,10 @@ export function Footer(): React.JSX.Element {
             {copy("chrome.footer.contact.address")}
           </a>
         </nav>
+
+        <Suspense fallback={null}>
+          <Articles />
+        </Suspense>
       </div>
       <p className="border-base-300 text-base-content/70 mx-auto flex max-w-6xl flex-wrap items-center border-t px-4 py-3 text-sm">
         <span className="whitespace-pre-wrap">{copy("chrome.footer.rights")}</span>

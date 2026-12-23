@@ -1,12 +1,13 @@
 // BUILD §11: every statement the weekly measurement sends, so the selection, run and account each hold a rule and no SQL. Nothing here decides.
 // `claimWeek` inserts the `running` row with `week_start` before any spend, and the partial unique index `(site_id, week_start) where tier = 'weekly'`
-// rejects a second insert: that rejection is "already measured", not a race. `week_start` moves only when a test site's re-run supersedes the week.
+// rejects a second insert: that rejection is "already measured", not a race.
 // `releaseWeek` marks a reportless claim `failed` and keeps it (`fetches.scan_id` references it); `claimWeek` retakes it on the next tick, and
 // readers treat `failed` as no week. A `done` or `degraded` row is never retried.
 // `scans.week_start` and `scans.finished_at` are not in the generated `Database` type, so every query uses one narrow cast against a local row shape.
 import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
 import { readStoredReport, type StoredReport } from "../report";
+import { setScanStatus } from "../store";
 
 /** One site, as the weekly tick needs it: who it is, what it measures and
  *  which clock decides its Monday. */
@@ -132,51 +133,26 @@ export async function claimWeek(a: {
   if (error === null) return { claimed: true, scanId };
   if (error.code !== UNIQUE_VIOLATION) throw new Error(`weekly: could not claim the week: ${error.message}`);
 
-  // The week's row exists; a released one is taken back, and the status filter lets only one tick win it.
-  const retaken = await untyped()
+  // The week's row exists; a released one is taken back, and the status guard lets only one tick win it. Asked for again now, so the sweep's bound starts here.
+  const released = await untyped()
     .from<WeekRow>("scans")
-    .update({ status: "running" })
+    .select("id")
     .eq("site_id", a.siteId)
     .eq("tier", "weekly")
     .eq("week_start", a.weekStart)
     .eq("status", "failed")
-    .select("id");
-  if (retaken.error) throw new Error(`weekly: could not claim the week: ${retaken.error.message}`);
-  const row = retaken.data?.[0];
-  return row === undefined ? { claimed: false } : { claimed: true, scanId: row.id, retaken: true };
-}
-
-/** A re-run's own `running` row, stamped with no week until it finishes, so its `WEEK` budget reads 0¢ and the week's row stands meanwhile. */
-export async function claimRerun(a: { siteId: string; domain: string }): Promise<Claim> {
-  const scanId = crypto.randomUUID();
-  const { error } = await untyped().from<WeekRow>("scans").insert({ id: scanId, site_id: a.siteId, domain: a.domain, tier: "weekly", status: "running" });
-  if (error) throw new Error(`weekly: could not claim the re-run: ${error.message}`);
-  return { claimed: true, scanId };
-}
-
-/** A finished re-run takes the week: the standing row leaves it, kept for its ledger, and the re-run's row is stamped with it. The owner's
- *  market digest stays sent, and so does the Monday mail unless the re-run sends it again. */
-export async function supersedeWeek(a: { siteId: string; weekStart: string; scanId: string; mail: boolean }): Promise<void> {
-  const left = await untyped()
-    .from<{ market_digest_at: string | null; digest_sent_at: string | null }>("scans")
-    .update({ week_start: null })
-    .eq("site_id", a.siteId)
-    .eq("tier", "weekly")
-    .eq("week_start", a.weekStart)
-    .select("market_digest_at, digest_sent_at");
-  if (left.error) throw new Error(`weekly: could not supersede the week: ${left.error.message}`);
-  const standing = left.data?.[0];
-  const told = standing === undefined ? {} : { market_digest_at: standing.market_digest_at, ...(a.mail ? {} : { digest_sent_at: standing.digest_sent_at }) };
-  const took = await untyped().from<WeekRow>("scans").update({ week_start: a.weekStart, ...told }).eq("id", a.scanId);
-  if (took.error) throw new Error(`weekly: could not supersede the week: ${took.error.message}`);
+    .limit(1);
+  if (released.error) throw new Error(`weekly: could not claim the week: ${released.error.message}`);
+  const row = released.data?.[0];
+  if (row === undefined || !(await setScanStatus(row.id, "failed", "running", { created_at: new Date().toISOString() }))) return { claimed: false };
+  return { claimed: true, scanId: row.id, retaken: true };
 }
 
 /** Releases a claim that measured nothing, so the next hourly tick retries
  *  the site inside the same site-local week. The row stays: the ledger's
  *  rows reference it. */
 export async function releaseWeek(scanId: string): Promise<void> {
-  const { error } = await untyped().from<WeekRow>("scans").update({ status: "failed" }).eq("id", scanId);
-  if (error) throw new Error(`weekly: could not release the claim: ${error.message}`);
+  await setScanStatus(scanId, ["running", "done", "degraded"], "failed");
 }
 
 /** What the row's ledger holds so far, in cents; the database keeps `cost_cents` summed from it. */
@@ -214,28 +190,52 @@ export async function readWeekScan(a: { siteId: string; weekStart: string }): Pr
   };
 }
 
-/** The report paths the window's readers use; a reader that needs another adds it here. `robots` is the one the upgrade from version 12 reads. */
-const WEEK_PATHS = ["version", "domain", "verdict", "robots", "ownRanked", "aiAnswers", "pageQuestions", "presence", "serps", "rivalSizes", "siteIssues", "measuredCategory", "locale", "prompts"] as const;
-// A stored `null` and an absent key read alike through a path; only these may be absent, and only they are left out where null.
+/** The report keys `tile_reads_of` stores (its migration holds the same list): a new one is added to both. */
+export const TILE_READ_KEYS = ["version", "domain", "verdict", "robots", "questions", "serps", "pageQuestions", "ownRankedRows", "ownRanked", "presence", "aiAnswers", "rivalSizes", "siteIssues", "measuredCategory", "locale", "prompts"] as const;
+// A stored `null` and an absent key read alike; only these may be absent, and only they are left out where null.
 const ABSENT_WHERE_NULL: ReadonlySet<string> = new Set(["locale", "prompts"]);
-export type WeekReport = Pick<StoredReport, (typeof WEEK_PATHS)[number]>;
-export interface WindowScan { readonly scanId: string; readonly status: string; readonly report: WeekReport | null }
-
-function weekReportOf(row: Record<string, unknown>): WeekReport | null {
-  if (row.version === null || row.version === undefined) return null;
-  return readStoredReport(Object.fromEntries(WEEK_PATHS.filter((path) => !(ABSENT_WHERE_NULL.has(path) && row[path] === null)).map((path) => [path, row[path]])));
+export type WeekReport = Pick<StoredReport, (typeof TILE_READ_KEYS)[number]>;
+export interface WindowScan {
+  readonly scanId: string;
+  readonly status: string;
+  readonly report: WeekReport | null;
+  /** When the pass started, and its stored health, as the tiles count them. */
+  readonly createdAt: string;
+  readonly health: unknown;
+  /** The stored keys as written, for a reader that takes them unrevived. */
+  readonly tileReads: Readonly<Record<string, unknown>> | null;
 }
 
-// Cached per request on the window's spelling, so Overview's readers of one window share one read.
+function weekReportOf(tileReads: unknown): WeekReport | null {
+  const stored = (tileReads ?? {}) as Record<string, unknown>;
+  if ((stored.version ?? null) === null) return null;
+  return readStoredReport(Object.fromEntries(TILE_READ_KEYS.map((path): [string, unknown] => [path, stored[path] ?? null]).filter(([path, value]) => !(ABSENT_WHERE_NULL.has(path) && value === null))));
+}
+
+// Cached per request on the window's spelling, so every reader of one window in a request shares one read.
+// `tile_reads` is the report's small stored projection: one `->` per path would decompress the whole report once each.
 const readWindow = cache(async (siteId: string, weekStarts: string): Promise<ReadonlyMap<string, WindowScan>> => {
   const { data, error } = await untyped()
-    .from<Record<string, unknown> & { id: string; week_start: string; status: string }>("scans")
-    .select(`id, week_start, status, ${WEEK_PATHS.map((path) => `${path}:report->${path}`).join(", ")}`)
+    .from<{ id: string; week_start: string; status: string; created_at: string; health: unknown; tile_reads: Record<string, unknown> | null }>("scans")
+    .select("id, week_start, status, created_at, health, tile_reads")
     .eq("site_id", siteId)
     .eq("tier", "weekly")
     .in("week_start", weekStarts.split(","));
   if (error) throw new Error(`weekly: could not read the weeks: ${error.message}`);
-  return new Map((data ?? []).filter(isAWeek).map((row): [string, WindowScan] => [row.week_start, { scanId: row.id, status: row.status, report: weekReportOf(row) }]));
+  return new Map(
+    (data ?? []).filter(isAWeek).map((row): [string, WindowScan] => {
+      // Parsed on first read: the tiles take the stored keys as written and never need it.
+      let report: WeekReport | null | undefined;
+      return [row.week_start, {
+        scanId: row.id,
+        status: row.status,
+        get report() { return report === undefined ? (report = weekReportOf(row.tile_reads)) : report; },
+        createdAt: row.created_at,
+        health: row.health,
+        tileReads: row.tile_reads,
+      }];
+    })
+  );
 });
 
 /** Several of one site's weeks in one read, so Overview's series costs one round trip. Only weeks with a row come back: an absent week is a break
@@ -261,10 +261,7 @@ export async function claimMarketWeek(a: { siteId: string; weekStart: string; sc
   const { error } = await dbAdmin().from("market_changes").insert({ site_id: a.siteId, week_start: a.weekStart, scan_id: a.scanId });
   if (error === null) return true;
   if (error.code !== UNIQUE_VIOLATION) throw new Error(`weekly: could not claim the market week: ${error.message}`);
-  // Only a re-run's row differs from the week's claimant, and it takes the week over, its changes kept to add to; the same row again is one claim.
-  const taken = await dbAdmin().from("market_changes").update({ scan_id: a.scanId }).eq("site_id", a.siteId).eq("week_start", a.weekStart).neq("scan_id", a.scanId).select("site_id");
-  if (taken.error) throw new Error(`weekly: could not claim the market week: ${taken.error.message}`);
-  return (taken.data ?? []).length > 0;
+  return false;
 }
 
 export async function storeMarketChanges(a: { siteId: string; weekStart: string; changes: readonly object[] }): Promise<void> {

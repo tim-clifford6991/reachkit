@@ -72,7 +72,7 @@ function Fact(p: { fact: FactRow; held: boolean }): React.JSX.Element {
             <ul className="flex min-w-0 flex-col">
               {left.map((page) => (
                 <li key={page.live} className="min-w-0 break-words">
-                  <Link prefetch className="link link-primary inline-flex min-h-11 min-w-0 items-center" href={`/app/draft/${encodeURIComponent(page.live)}`}>
+                  <Link className="link link-primary inline-flex min-h-11 min-w-0 items-center" href={`/app/draft/${encodeURIComponent(page.live)}`}>
                     {copy("mail.weekly.fact.left.item", { search: page.title?.trim() || new URL(page.url).pathname })}
                   </Link>
                 </li>

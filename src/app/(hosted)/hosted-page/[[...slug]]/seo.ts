@@ -9,6 +9,7 @@
 //
 // Every address here is on the customer's own host. None names ReachKit.
 import type { Metadata } from "next";
+import { META_DESCRIPTION } from "@/lib/config/constants";
 import type { Language } from "@/lib/locale/locales";
 import { copy, copyInto, readerLanguage, readerTag } from "@/lib/presentation/copy/reader";
 import type { HostedListing, HostedPage } from "@/lib/publish/destinations/hosted";
@@ -75,9 +76,6 @@ export function indexTitle(business: HostedBusiness, language: Language = reader
   return [copyInto(language, "hosted.index.heading"), paging, business.name].filter((part) => part !== "").join(" · ");
 }
 
-/** How long a description is (SPEC §7, D51 and D53): a search result shows
- *  about this much, and a shorter one is replaced by a snippet. */
-const DESCRIPTION = { min: 120, max: 155 } as const;
 const ELLIPSIS = "…";
 
 /** A line as one closed sentence: one space between words, a capital first,
@@ -99,7 +97,7 @@ function sentenceOf(line: string): string {
 export function indexDescription(business: HostedBusiness, language: Language = readerLanguage(), paging = ""): string {
   // A later page's sentence is kept whole, so the rest gives up its room.
   const tail = paging === "" ? "" : ` ${sentenceOf(paging)}`;
-  const max = DESCRIPTION.max - tail.length;
+  const max = META_DESCRIPTION.max - tail.length;
   const lead = copyInto(language, "hosted.index.description", { publisher: business.name });
   const does = sentenceOf(business.line ?? "");
   if (does === "") return `${lead}${tail}`;
@@ -108,7 +106,7 @@ export function indexDescription(business: HostedBusiness, language: Language = 
     return `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:.]$/, "")}${ELLIPSIS}${tail}`;
   }
   const both = `${does} ${lead}`;
-  return `${does.length < DESCRIPTION.min && both.length <= max ? both : does}${tail}`;
+  return `${does.length < META_DESCRIPTION.min && both.length <= max ? both : does}${tail}`;
 }
 
 /** A schema object as a script body. Next's own JSON-LD guidance:

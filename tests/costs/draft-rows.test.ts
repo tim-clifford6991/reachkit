@@ -19,7 +19,7 @@ vi.mock("@/lib/db", () => ({
     rpc: async () => ({ data: 0, error: null }),
     from: () => ({
       select: () => ({ eq: () => ({ limit: async () => ({ data: [{ cost_cents: 0, site_id: null }], error: null }) }) }),
-      update: () => ({ eq: async () => ({ error: null }) }),
+      update: () => ({ eq: () => ({ eq: () => ({ select: async () => ({ data: [], error: null }) }) }) }),
     }),
   }),
 }));

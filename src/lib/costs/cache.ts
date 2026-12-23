@@ -1,7 +1,8 @@
 // BUILD §6.5 — the cache read — a fetch already paid for is never bought twice.
 // Keyed `source + cacheKey + policyVersion`; bumping `policyVersion` invalidates, and nothing is ever deleted.
-// An empty payload is excluded at the read, not the write, so it is re-bought rather than served.
+// An empty payload is excluded at the read, not the write, so it is re-bought rather than served, except inside one scan.
 import { dbAdmin } from "@/lib/db";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { untypedFetches, type FetchesRow } from "./ledger";
 import { isFetchRefusal, isVendorFailure } from "./refusal";
 
@@ -34,11 +35,11 @@ export async function readCache(params: {
   freshnessDays: number;
   /** The caller's own rule for a stored answer it must not be served; such a row stays and is read past. */
   unusable?: (payload: unknown) => boolean;
-  /** Read this scan's own rows, whatever their age, in place of the window. */
+  /** Read this scan's own rows, whatever their age, in place of the window. Its own zero-result `[]` is served; a failure never is. */
   scanId?: string;
 }): Promise<{ payload: unknown; storedAt: Date } | null> {
   const cutoff = new Date(
-    Date.now() - params.freshnessDays * 24 * 60 * 60 * 1000
+    Date.now() - params.freshnessDays * DAY_MS
   ).toISOString();
 
   const keyed = untypedFetches(dbAdmin())
@@ -56,7 +57,8 @@ export async function readCache(params: {
   }
 
   for (const row of data ?? []) {
-    if (isEmptyPayload(row.payload) || params.unusable?.(row.payload) === true) continue;
+    const ownZero = params.scanId !== undefined && Array.isArray(row.payload);
+    if ((isEmptyPayload(row.payload) && !ownZero) || params.unusable?.(row.payload) === true) continue;
     // An unreadable `created_at` is still a hit; its date falls back to the cutoff, the oldest a row in the window can be.
     const storedAt = new Date(row.created_at ?? cutoff);
     return { payload: row.payload, storedAt: Number.isNaN(storedAt.getTime()) ? new Date(cutoff) : storedAt };

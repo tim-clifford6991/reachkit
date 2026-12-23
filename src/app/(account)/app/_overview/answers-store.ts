@@ -31,11 +31,11 @@
 // with no row and a week in which nobody was named are two different facts,
 // and an empty week would lower the four-week rate as though twelve
 // questions had been asked and every one of them ignored the site.
-import { dbAdmin } from "@/lib/db";
-import { ANSWER_RATE_WEEKS, OVERVIEW_TRAILING_WEEKS } from "@/lib/config/constants";
+import { readPublications } from "@/lib/measure/publications";
+import { ANSWER_RATE_WEEKS } from "@/lib/config/constants";
 import { classifyReferences } from "@/lib/measure/drivers";
 import type { AnswerCell } from "@/lib/scan/report";
-import { previousWeekStart, readWeekScans, weekStartFor, type WeekReport } from "@/lib/scan/weekly";
+import { readWeekScans, windowWeeks, type WeekReport } from "@/lib/scan/weekly";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import {
   ANSWER_ENGINES,
@@ -118,16 +118,6 @@ export async function readAnswerFacts(site: AnswersSite, at: Date): Promise<Answ
     // verdict's own `measuredAt`, from the newest pass this window read.
     measuredAt: newest(scans, weekStarts),
   };
-}
-
-/** Overview's window of Mondays, oldest first, in the site's own zone — the same
- *  `week_start` strings the weekly pass stamps its rows with. */
-function windowWeeks(at: Date, timeZone: string): string[] {
-  const weeks: string[] = [weekStartFor({ at, zone: timeZone })];
-  for (let back = 1; back < OVERVIEW_TRAILING_WEEKS; back += 1) {
-    weeks.unshift(previousWeekStart(weeks[0] as string));
-  }
-  return weeks;
 }
 
 /** A `week_start` as the instant a surface states it at. Midday UTC, so a
@@ -215,55 +205,16 @@ function newest(
   return null;
 }
 
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  not(column: string, operator: string, value: unknown): MinimalQuery<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-/** §9's live pages, joined through the draft to the opportunity each was
- *  written for — the same predicate the Overview's count and the Search
- *  tab's two position tiles read: delivered, and not taken down. */
-interface LivePageRow {
-  live_url: string | null;
-  /** Issue 896: only the destination ReachKit serves may have its address
-   *  re-composed for the host the site is on now. */
-  destination: string | null;
-  unpublished_at: string | null;
-  drafts: { title: string | null; opportunities: { target_query: string | null } | null } | null;
-}
-
 /** The customer's own page per question's search. Keyed by the search the
  *  opportunity targets, because that is the key a question carries
  *  (`StoredQuestion.search`); a search with two live pages keeps the first,
  *  so a row links to one page and never to a list. */
 async function readOwnPages(siteId: string): Promise<ReadonlyMap<string, AnswerPage>> {
-  const client = dbAdmin() as unknown as MinimalClient;
-  const { data, error } = await client
-    .from<LivePageRow>("publications")
-    .select("live_url, destination, unpublished_at, drafts(title, opportunities(target_query))")
-    .eq("site_id", siteId)
-    .not("published_at", "is", null);
+  const { data, error } = await readPublications(siteId);
   if (error !== null || data === null) throw new Error(`answers: live pages — ${error?.message ?? "no rows"}`);
 
   const pages = new Map<string, AnswerPage>();
   if (data.length === 0) return pages;
-  // Issue 896: this row links to the customer's own page, so it names the
-  // address that page answers at **now**. A hosted page follows its site's
-  // host (SPEC §7, 2026-09-18) and the stored address is where it was put,
-  // which after a host move is a link that 404s. The host is read once for
-  // the site; a WordPress page keeps its own address.
-  const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  const addressNow = await hostedAddressesNow(siteId);
   for (const row of data) {
     if (row.unpublished_at !== null || row.live_url === null) continue;
     const draft = row.drafts;
@@ -272,7 +223,7 @@ async function readOwnPages(siteId: string): Promise<ReadonlyMap<string, AnswerP
     if (search === null || title === null) continue;
     const key = normalise(search);
     if (!pages.has(key)) {
-      pages.set(key, { title, url: addressNow({ destination: row.destination, liveUrl: row.live_url }) });
+      pages.set(key, { title, url: row.live_url });
     }
   }
   return pages;

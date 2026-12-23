@@ -1,19 +1,18 @@
 // SPEC §7 *The content standard*: which rivals' own pages a page reads, and where each read page stands as a source.
 // The address decides a rival's or a wire's page; the claims call's label decides the rest, at 0¢.
+import { OUTSIDE_SITE_PAGES_A_WEEK } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { brandOf, stemKey } from "@/lib/market/questions/select";
 import { nameLetters, registrableDomain } from "@/lib/market/rivals/domains";
+import { addDays, mondayOf } from "@/lib/scan/weekly/week";
 import type { SourceLabel } from "./claims-read";
 import type { MarketFact } from "./research";
 
 export type SourceTier = "primary" | "original" | "publication" | "review" | "vendor" | "other" | "wire";
 /** Best first: the order a pack deals its claims in, which is the trust rank. */
 export const TIERS: readonly SourceTier[] = ["primary", "original", "publication", "review", "vendor", "other", "wire"];
-/** No outside site is cited on more of a site's pages in one committed week. */
-const WEEK_PAGES_PER_SITE = 3;
-
-export const hostOf = (url: string): string => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "").toLowerCase() : "");
 
 export const sameSite = (host: string, domain: string): boolean => host === domain || host.endsWith(`.${domain}`);
 const siteOf = (url: string): string => registrableDomain(url) ?? hostOf(url);
@@ -111,20 +110,18 @@ export function withRoom<T extends { tier?: SourceTier }>(facts: readonly T[], l
   return facts.filter((fact) => fact.tier !== "vendor" || vendors-- > 0).slice(0, limit);
 }
 
-/** The outside sites already cited on `WEEK_PAGES_PER_SITE` of the site's other pages in the Monday-to-Sunday week of
+/** The outside sites already cited on `OUTSIDE_SITE_PAGES_A_WEEK` of the site's other pages in the Monday-to-Sunday week of
  *  `day`, read from their stored `meta.marketFacts`. A rival's own page is not counted. None where the read fails. */
 export async function cappedSites(siteId: string, own: string, day: string): Promise<Set<string>> {
-  const monday = new Date(`${day}T00:00:00Z`);
-  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
-  const sunday = new Date(monday.getTime() + 6 * 86_400_000).toISOString().slice(0, 10);
-  const week = (await import("../store").then(({ generateStore }) => generateStore().citedFrom?.(siteId, monday.toISOString().slice(0, 10))).catch(() => undefined)) ?? [];
+  const monday = mondayOf(day), sunday = addDays(monday, 6);
+  const week = (await import("../store").then(({ generateStore }) => generateStore().citedFrom?.(siteId, monday)).catch(() => undefined)) ?? [];
   const pages = new Map<string, number>();
   for (const row of week.filter((row) => row.day <= sunday && row.day !== day)) {
     const facts = Array.isArray(row.facts) ? (row.facts as { url?: unknown; product?: unknown }[]) : [];
     const sites = new Set(facts.flatMap((fact) => (typeof fact?.url === "string" && fact.product === undefined ? [siteOf(fact.url)] : [])));
     for (const site of sites) if (!sameSite(site, own)) pages.set(site, (pages.get(site) ?? 0) + 1);
   }
-  return new Set([...pages].filter(([, count]) => count >= WEEK_PAGES_PER_SITE).map(([site]) => site));
+  return new Set([...pages].filter(([, count]) => count >= OUTSIDE_SITE_PAGES_A_WEEK).map(([site]) => site));
 }
 
 /** What a draft's research cites, by tier (`meta.research.mix`). */

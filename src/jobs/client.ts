@@ -5,9 +5,7 @@
 // `BUILD.md` §1's stack table: "Jobs | **Inngest** (or Vercel cron +
 // queue)". Inngest is taken, on §1's own bolding and on what the seven jobs
 // need that a bare cron does not: at-least-once delivery with durable
-// retry, an idempotency key per delivery, a per-function concurrency bound,
-// and a scheduled delay (`publish/verify`'s +24h) that is not a table of
-// pending rows this product would otherwise have to grow and sweep itself.
+// retry, an idempotency key per delivery and a per-function concurrency bound.
 // It adds no dependency — `inngest` is already pinned in `package.json` —
 // so the alternative's only advantage does not apply.
 //
@@ -117,8 +115,6 @@ export function boundsOf(definition: JobDefinition) {
  *  applied to every run by construction rather than by each definition
  *  remembering. */
 export function defineJobs(definition: JobDefinition): PlatformFunction[] {
-  const afterHours =
-    definition.trigger.kind === "event" ? definition.trigger.afterHours : undefined;
   // Issue 330: every retry failed — the platform's dead-letter. The owner is
   // told the job and the error's class, never the event.
   const onFailure = async ({ error }: { error: unknown }) => {
@@ -139,9 +135,6 @@ export function defineJobs(definition: JobDefinition): PlatformFunction[] {
       onFailure,
     },
     async ({ event, step, attempt }) => {
-      if (afterHours !== undefined) {
-        await step.sleep("declared-delay", `${afterHours}h`);
-      }
       // The body runs outside any one step, and a job that splits its work
       // names its steps through `input.step` (issue 798): a step cannot
       // hold another, so wrapping the whole body in one would forbid the
@@ -153,6 +146,7 @@ export function defineJobs(definition: JobDefinition): PlatformFunction[] {
         now: new Date(),
         attempt,
         step: (name, body) => step.run(name, body) as Promise<Awaited<ReturnType<typeof body>>>,
+        waitUntil: async (name, at) => step.sleepUntil(name, at),
         // A step, so a tick re-entered after the send does not send again.
         send: async (events) => {
           if (events.length > 0) await step.sendEvent("send-subjects", subjectEvents(definition.id, events));

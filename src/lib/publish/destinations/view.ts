@@ -1,9 +1,8 @@
 // BUILD §9 — the read model: all a surface may see about a destination. Pure, so Settings, Overview and the calendar
-// share one mapping. The state selects the band; the reason selects the line and the action (ADR-086): `health` stays
+// share one mapping. The state selects the band; the reason selects the line (ADR-086): `health` stays
 // §10's three words, and a new breakage is a new reason, never a fourth state.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type {
-  DestinationAction,
   DestinationHealth,
   DestinationKind,
   DestinationView,
@@ -17,45 +16,20 @@ export const STATE_KEY = {
   error: "settings.destination.health.error",
 } as const satisfies Record<DestinationHealth, CopyKey>;
 
-/** One line per reason, total over the union. `cannot_publish` is never REQ-074's "pages are being held and nothing has
- *  been lost" (ADR-086): its credential is valid and its page already failed. */
+/** One line per reason, total over the union. */
 export const LINE_KEY = {
   never_connected: "publish.destination.line.never-connected",
   dns_unset: "publish.destination.line.dns-unset",
   dns_elsewhere: "publish.destination.line.dns-elsewhere",
-  credentials_expired: "publish.destination.line.credentials-expired",
-  credentials_invalid: "publish.destination.line.credentials-invalid",
-  unreachable: "publish.destination.line.unreachable",
-  destination_rejected: "publish.destination.line.destination-rejected",
-  cannot_publish: "publish.destination.line.cannot-publish",
+  unreachable: "publish.destination.line.hosted-securing",
+  destination_rejected: "publish.destination.line.hosted-refused",
 } as const satisfies Record<HealthReason, CopyKey>;
 
-/** A hosted row's own lines: once live, one sentence whatever the reason (SPEC §5); never live, a refusal or HTTPS. */
-export const HOSTED_LINE_KEY = {
-  broken: "publish.destination.line.broken",
-  destination_rejected: "publish.destination.line.hosted-refused",
-  unreachable: "publish.destination.line.hosted-securing",
-} as const satisfies Record<string, CopyKey>;
+/** Once live, one sentence whatever the reason (SPEC §5). */
+export const BROKEN_LINE_KEY = "publish.destination.line.broken" satisfies CopyKey;
 
-export function lineFor(f: Pick<DestinationFacts, "kind" | "hostnameState">, reason: HealthReason): NonNullable<DestinationView["copy"]["line"]> {
-  if (f.kind === "hosted" && f.hostnameState === "live") return HOSTED_LINE_KEY.broken;
-  return f.kind === "hosted" && (reason === "destination_rejected" || reason === "unreachable") ? HOSTED_LINE_KEY[reason] : LINE_KEY[reason];
-}
-
-/** The one action offered. `cannot_publish` takes `reconnect_other_account`, never `reconnect`, which would change
- *  nothing (ADR-086 decision 2); hosted takes `set_dns`, as there is no credential to re-enter. */
-function actionFor(kind: DestinationKind, reason: HealthReason | null): DestinationAction {
-  if (reason === null) return "none";
-  if (kind === "hosted") return "set_dns";
-  switch (reason) {
-    case "never_connected":
-      // WordPress needs its first credential, so `connect`, not `reconnect`.
-      return "connect";
-    case "cannot_publish":
-      return "reconnect_other_account";
-    default:
-      return "reconnect";
-  }
+export function lineFor(hostnameState: DestinationFacts["hostnameState"], reason: HealthReason): NonNullable<DestinationView["copy"]["line"]> {
+  return hostnameState === "live" ? BROKEN_LINE_KEY : LINE_KEY[reason];
 }
 
 /** Stored or derived facts only; no message, status or payload, as `DestinationView` has nowhere for one. */
@@ -84,13 +58,12 @@ export function destinationView(facts: DestinationFacts): DestinationView {
     reason: facts.reason,
     lastCheckedAt: facts.lastCheckedAt,
     heldPages: facts.heldPages,
-    action: facts.health === "ok" ? "none" : actionFor(facts.kind, facts.reason),
     hostname,
     // No state recorded means nobody has pointed it yet: "waiting for DNS", never a blank.
     hostnameState,
     copy: {
       state: STATE_KEY[facts.health],
-      line: facts.health === "ok" || facts.reason === null ? null : lineFor(facts, facts.reason),
+      line: facts.health === "ok" || facts.reason === null ? null : lineFor(facts.hostnameState, facts.reason),
     },
   };
 }

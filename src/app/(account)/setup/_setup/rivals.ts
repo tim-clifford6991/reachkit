@@ -98,19 +98,11 @@ export async function seekRivals(a: {
       scanId === null
         ? () => Promise.reject(new Error("no claimed row to spend against"))
         : async (body) => {
-            const [{ killSwitchEngaged }, { withCostContext }, { FREE_SCAN_POLICY_VERSION }] = await Promise.all([
-              import("@/jobs/kill-switch"),
+            const [{ withCostContext }, { FREE_SCAN_POLICY_VERSION }] = await Promise.all([
               import("@/lib/costs"),
               import("@/lib/scan/ceilings"),
             ]);
-            // The kill switch stops every paid call (issue 798), and this
-            // one runs on a request rather than a job, so no runner's guard
-            // reads it first. Refused, the card settles "none found".
-            if (killSwitchEngaged()) throw new Error("the kill switch is engaged");
-            // `rollUp: "add"`: the row is the pass's, still running, so its
-            // status is not touched — a full roll-up would close it `done`
-            // before the pass has begun — but what the call cost is added
-            // to its `cost_cents`, which the pass then carries (issue 798).
+            // `rollUp: "add"`: the row is the pass's, so what it already carries counts against the cap.
             return withCostContext(
               { scanId, cap: "DEEP", policyVersion: FREE_SCAN_POLICY_VERSION, rollUp: "add" },
               body

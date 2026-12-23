@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock } from "../../account/send-mock";
+import { setAccountStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -13,8 +14,7 @@ vi.mock("@/lib/mail/send", () => sendMock());
 
 const { sendLink } = await import("@/app/(public)/signin/actions");
 const { SIGN_IN_INITIAL, EMAIL_FIELD } = await import("@/app/(public)/signin/state");
-const { registerSignInLinkIssuer } = await import("@/lib/account/provisioning/sign-in-link");
-const { setAccountStore } = await import("@/lib/account/store");
+const { issuingLinks, resetLinks } = await import("../../account/identity/issuing");
 const { memoryAccountStore, newMemoryAccounts } = await import("../../account/memory-store");
 
 const MINUTE = 60_000;
@@ -49,7 +49,7 @@ async function openAccount(email: string) {
   await memoryAccountStore(accounts).insertAccount({
     email,
     checkoutSessionId: `cs_${email}`,
-    facts: { stripe_customer_id: "cus_x", billing_country: null, vat_number: null },
+    stripeCustomerId: "cus_x",
   });
 }
 
@@ -78,11 +78,11 @@ beforeEach(() => {
       return store.accountByEmail(email);
     },
   });
-  registerSignInLinkIssuer(async () => ({ issued: true, url: "https://reachkit.example/signin?t=tok", expiresAt: new Date() }));
+  issuingLinks((email) => accounts.users.find((u) => u.email === email)?.id ?? null);
 });
 
 afterEach(() => {
-  registerSignInLinkIssuer(null);
+  resetLinks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });

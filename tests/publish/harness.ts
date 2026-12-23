@@ -9,9 +9,7 @@
 // not any of them held.
 import { applyEnvFixture } from "../mail/env-fixture";
 
-// The publishing subsystem seals destination credentials
-// (`src/lib/publish/destinations/config/seal.ts`), and `src/lib/config/env`
-// validates `process.env` once, at module load, throwing on a missing
+// `src/lib/config/env` validates `process.env` once, at module load, throwing on a missing
 // binding. Applying the fixture here — at the top of the module every
 // publishing suite imports before the module under test — is what makes
 // that load succeed. Reused rather than copied a third time: the bindings
@@ -59,7 +57,9 @@ const UNIQUE_VIOLATION = "23505";
 
 function matches(row: Row, filters: RecordedQuery["filters"]): boolean {
   return filters.every((f) => {
-    const value = row[f.column];
+    // A `meta->>key` filter reads the key inside the column.
+    const [column, key] = f.column.split("->>"), held = row[column!];
+    const value = key === undefined ? held : (held as Record<string, unknown> | null | undefined)?.[key];
     switch (f.op) {
       case "eq":
         return value === f.value;
@@ -205,7 +205,8 @@ export function fakeDb(): FakeDb {
           return (av < bv ? -1 : av > bv ? 1 : 0) * (order.ascending ? 1 : -1);
         });
       }
-      if (cap !== null) out = out.slice(skip, skip + cap);
+      // PostgREST answers at most 1,000 rows a request.
+      out = out.slice(skip, skip + Math.min(cap ?? 1000, 1000));
       return out.map((row) => embed(db, table, query.columns ?? "", row));
     }
 
@@ -299,7 +300,11 @@ export function fakeDb(): FakeDb {
         [skip, cap] = [from, to - from + 1];
         return self;
       },
-      insert(values: Row) {
+      insert(values: Row | Row[]) {
+        if (Array.isArray(values)) {
+          for (const one of values) self.insert(one);
+          return self;
+        }
         query.verb = "insert";
         query.values = values;
         const index = db.uniqueIndexes.find((i) => i.table === table);
@@ -369,11 +374,12 @@ export function fakeDb(): FakeDb {
     rpc: (fn: string, args: Row) => {
       db.rpcCalls.push({ fn, args });
       const impl = db.rpcs.get(fn);
-      return Promise.resolve(
-        impl === undefined
-          ? { data: null, error: { message: `no such function: ${fn}` } }
-          : { data: impl(args), error: null }
-      );
+      if (impl === undefined) return Promise.resolve({ data: null, error: { message: `no such function: ${fn}` } });
+      try {
+        return Promise.resolve({ data: impl(args), error: null });
+      } catch (error) {
+        return Promise.resolve({ data: null, error: { message: String(error) } });
+      }
     },
   };
 
@@ -417,6 +423,20 @@ export function installSiteSpendRpc(db: FakeDb): void {
  * race on.
  */
 export function installTransitionRpc(db: FakeDb): void {
+  // `publish_delivered`, as the migration writes it: the delivery and the versions it replaces, in one write.
+  db.rpcs.set("publish_delivered", (args: Row) => {
+    if (db.unwritable.has("publications")) throw new Error("stubbed write failure: publications");
+    const values = args.p_row as Row;
+    if (values.made_live_by_us == null) throw new Error("null value in column made_live_by_us violates not-null constraint");
+    const row = db.rows("publications").find((each) => each.id === args.p_id);
+    if (row !== undefined) Object.assign(row, values, { search_reading: values.search_reading ?? row.search_reading ?? null });
+    for (const old of db.rows("publications")) {
+      if ((args.p_replaced as string[]).includes(old.id as string) && old.published_at != null && old.unpublished_at == null) {
+        Object.assign(old, { unpublished_at: values.published_at, unpublish_outcome: "replaced" });
+      }
+    }
+    return null;
+  });
   db.rpcs.set("publish_transition", (args: Row) => {
     const draftId = args.p_draft_id as string;
     const from = args.p_from as string;
@@ -429,12 +449,6 @@ export function installTransitionRpc(db: FakeDb): void {
       row.publishable_since = row.publishable_since ?? new Date().toISOString();
     } else if (["published", "skipped", "unpublished"].includes(to)) {
       row.publishable_since = null;
-    }
-    // A customer's approval is recorded in the same statement (issue #790).
-    const record = args.p_record as { at?: string; actor?: { kind?: string } };
-    if (to === "approved" && record.actor?.kind === "customer") {
-      row.approved_at = record.at ?? new Date().toISOString();
-      row.approved_by = record.actor;
     }
     return true;
   });

@@ -22,7 +22,7 @@ import { contentTypeOf } from "@/lib/opportunities/content-type";
 import { askedOfReport, askedOnMarket, askedTopics, type AskedBeside } from "@/lib/opportunities/derive/topics";
 import { queryKey } from "@/lib/opportunities/cluster";
 import { pageForDay, planFirstWeek } from "@/lib/opportunities/plan";
-import { setOpportunityStore, type OpportunityRow } from "@/lib/opportunities/store";
+import type { OpportunityRow } from "@/lib/opportunities/row";
 import { SHAPES } from "@/lib/locale/language";
 import { brandOf } from "@/lib/market/questions/select";
 import type { CanonicalDomain } from "@/lib/scan/domain";
@@ -31,6 +31,7 @@ import { assembleReport } from "@/lib/scan/store";
 import { memoryStore, newMemoryState } from "../../opportunities/memory-store";
 import { fullSections, SELECTED } from "../../scan/report/fixtures";
 import { AT, panelDomains, panelSite, rowOf, SITE_ID, storedPayloads, storedSerps, type PanelSite } from "../plan/panel";
+import { setOpportunityStore } from "../../stores";
 
 const DAY_MS = 86_400_000;
 const DAYS = 7;
@@ -131,7 +132,7 @@ async function day(w: World, date: string): Promise<string> {
       return tried.length === 0 ? cell : `${cell} (after ${tried.length} short)`;
     }
     tried.push(cell);
-    await restTopic(o.id, AT, { zone: null });
+    await restTopic(o.id, AT, { zone: "UTC" });
   }
   if (first === null) return "no_opportunity";
   const own = packed(w, first, "documentation");

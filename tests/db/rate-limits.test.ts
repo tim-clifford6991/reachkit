@@ -93,8 +93,8 @@ describe("rate_limits — one count every instance shares", () => {
     expect(value("select count(*) from rate_limits;")).toBe("1");
   });
 
-  it("the tick forgets hashes older than two days, and a second run is harmless", async () => {
-    run(`insert into rate_limits (scope, key, window_start) values ('x', '${"d".repeat(64)}', now() - interval '3 days'), ('x', '${"e".repeat(64)}', now() - interval '1 day'); insert into scans (domain, tier, status, network_hash, created_at) values ('a.example', 'free', 'done', 'h', now() - interval '3 days'), ('b.example', 'free', 'done', 'h', now() - interval '1 day');`);
+  it("the daily run forgets hashes that would pass two days before the next, and a second run is harmless", async () => {
+    run(`insert into rate_limits (scope, key, window_start) values ('x', '${"d".repeat(64)}', now() - interval '25 hours'), ('x', '${"e".repeat(64)}', now() - interval '23 hours'); insert into scans (domain, tier, status, network_hash, created_at) values ('a.example', 'free', 'done', 'h', now() - interval '25 hours'), ('b.example', 'free', 'done', 'h', now() - interval '23 hours');`);
     for (let i = 0; i < 2; i++) await limits.forgetOldHashes();
     expect([value("select string_agg(left(key, 1), '') from rate_limits;"), value("select string_agg(domain || ':' || coalesce(network_hash, '-'), ',' order by domain) from scans;")]).toEqual(["e", "a.example:-,b.example:h"]);
   });

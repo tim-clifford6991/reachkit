@@ -12,11 +12,11 @@ import { serveJobs } from "./client";
 import { installHeartbeat } from "./heartbeat";
 import { draftGenerate } from "./draft-generate";
 import { publishExecute } from "./publish-execute";
-import { publishVerify } from "./publish-verify";
 import { publishRetry } from "./publish-retry";
 import { weeklyRefresh } from "./weekly-refresh";
 import { leadNurture } from "./lead-nurture";
 import { accountMaintenance } from "./account-maintenance";
+import { accountDaily } from "./account-daily";
 import { scanRescore } from "./scan-rescore";
 import { scanFinishReads } from "./scan-finish-reads";
 import { leadFirstPage } from "./lead-first-page";
@@ -26,11 +26,11 @@ import type { JobDefinition } from "./types";
 export const jobs: readonly JobDefinition[] = Object.freeze([
   draftGenerate,
   publishExecute,
-  publishVerify,
   publishRetry,
   weeklyRefresh,
   leadNurture,
   accountMaintenance,
+  accountDaily,
   scanRescore,
   scanFinishReads,
   leadFirstPage,

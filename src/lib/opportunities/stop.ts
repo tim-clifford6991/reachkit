@@ -3,7 +3,7 @@
 import { readToken, signToken } from "@/lib/crypto/keys";
 import { dbAdmin } from "@/lib/db";
 import { vetoLinkPath } from "@/lib/publish/publishable/veto";
-import { weekStartFor } from "@/lib/scan/weekly/week";
+import { addDays, mondayOf } from "@/lib/scan/weekly/week";
 import { opportunityStore } from "./store";
 import type { PlanReason } from "./types";
 
@@ -59,7 +59,7 @@ export async function previewPlannedStop(token: string, at: Date = new Date()): 
   const today = at.toISOString().slice(0, 10), day = row.plan_place == null ? read.day : (row.planned_for ?? null);
   if (day !== null && day < today) return { ok: false, reason: "expired" };
   if (row.status !== "open") return { ok: false, reason: "written" };
-  const waitsFor = day === null ? new Date(Date.parse(`${weekStartFor({ at, zone: "UTC" })}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10) : null;
+  const waitsFor = day === null ? addDays(mondayOf(today), 7) : null;
   return { ok: true, planned: { query: row.target_query, volume: row.volume, domain, day, waitsFor, movedFrom: row.plan_reason?.moved?.from ?? null, reason: row.plan_reason ?? null } };
 }
 

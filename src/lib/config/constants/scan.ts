@@ -1,5 +1,30 @@
 // src/lib/config/constants/scan.ts — reading a site, the free and paid pass bounds, scoring and the report. Imports nothing.
 
+/** Every AI engine the product knows, with the steps that ask it: `battery` the answer columns, `prompts` the tracked prompts, `visits` the
+ *  readers and visitors a hosted page counts. The order is the order each step lists them in. */
+export const AI_ENGINES = Object.freeze({
+  ai_overview: ["battery"],
+  ai_mode: ["battery", "prompts"],
+  chatgpt: ["battery", "prompts", "visits"],
+  perplexity: ["visits"],
+  claude: ["visits"],
+  gemini: ["visits"],
+  copilot: ["visits"],
+} as const);
+
+type AiEngine = keyof typeof AI_ENGINES;
+type EngineStep = (typeof AI_ENGINES)[AiEngine][number];
+type EngineOf<S extends EngineStep> = { [E in AiEngine]: S extends (typeof AI_ENGINES)[E][number] ? E : never }[AiEngine];
+
+function enginesOf<S extends EngineStep>(step: S): readonly EngineOf<S>[] {
+  const all = Object.keys(AI_ENGINES) as AiEngine[];
+  return Object.freeze(all.filter((engine): engine is EngineOf<S> => (AI_ENGINES[engine] as readonly EngineStep[]).includes(step)));
+}
+
+export const BATTERY_ENGINES = enginesOf("battery");          // SPEC §6.2
+export const PROMPT_ENGINES = enginesOf("prompts");
+export const AI_BLOG_ENGINES = enginesOf("visits");           // SPEC §6 (d)
+
 /**
  * The knowledge base's bounds — SPEC §5. Drafted defaults the owner may
  * correct.
@@ -19,9 +44,9 @@
  * changed since the last read is not asked about again.
  *
  * `PAGE_ITEMS` bounds what one page may answer with, per list,
- * `PAGE_QUESTIONS` how many buyer questions one page may hold once its own
- * FAQ is added, and `ITEMS` what the whole base keeps per list once the
- * pages are merged.
+ * `PAGE_QUESTIONS` the most buyer questions one page yields, its own FAQ
+ * and the model's read together, and `ITEMS` what the whole base keeps per
+ * list once the pages are merged.
  */
 export const KNOWLEDGE_BASE = Object.freeze({
   MAX_PAGES: 20,
@@ -183,7 +208,7 @@ export const SITE_ISSUES = Object.freeze({
 } as const);
 
 /** How many `llm()` calls one free pass issues: `profile` and
- *  `question-phrasing`, both `nano` (`src/lib/market/questions/profile.ts`
+ *  `question-phrasing`, both `haiku` (`src/lib/market/questions/profile.ts`
  *  and `…/phrase.ts`), one after the other inside the `reading_your_market`
  *  stage. Pinned so the budget arithmetic has a count to multiply the
  *  per-call budget by.
@@ -207,7 +232,7 @@ export const BATTERY = Object.freeze({
 /** BUILD §11's free-path bounds, plus two that stop a script walking past
  *  them.
  *
- *  `scansPerIpPerHour`, `inFlightPerIp` and `scansPerDay` alone would let one
+ *  `scansPerIpPerHour` and `scansPerDay` alone would let one
  *  network run 5 scans an hour for 24 hours — 120 scans, 1440¢ — and let one
  *  domain be claimed over and over from different networks, because the
  *  stored report that makes a repeat free is read at the report address and
@@ -224,8 +249,31 @@ export const BATTERY = Object.freeze({
  *     networks ask for it. A correction re-measures inside the report and
  *     never through admission, so it does not spend one of the three. */
 export const FREE_BOUNDS = Object.freeze({
-  scansPerIpPerHour: 5, inFlightPerIp: 1, scansPerDay: 200,
+  scansPerIpPerHour: 5, scansPerDay: 200,
   scansPerIpPerDay: 20, scansPerDomainPerDay: 3,
+} as const);
+
+/** Every abuse limit, counted in Postgres by `src/lib/limits`: at most `max` tries per `key` in `windowS` seconds. */
+export const ABUSE_LIMITS = Object.freeze({
+  sign_in: [
+    { key: "email", windowS: 900, max: 3 },
+    { key: "email", windowS: 86_400, max: 10 },
+    { key: "network", windowS: 3600, max: 20 },
+  ],
+  lead: [
+    { key: "email", windowS: 86_400, max: 3 },
+    { key: "network", windowS: 3600, max: 10 },
+    { key: "scanId", windowS: 86_400, max: 5 },
+  ],
+  tool_check: [{ key: "network", windowS: 3600, max: 30 }],
+  checkout: [{ key: "network", windowS: 3600, max: 10 }],
+  web_person: [{ key: "site", windowS: 86_400, max: 3 }],
+  free_scan: [
+    { key: "product", windowS: 86_400, max: FREE_BOUNDS.scansPerDay },
+    { key: "network", windowS: 3600, max: FREE_BOUNDS.scansPerIpPerHour },
+    { key: "network", windowS: 86_400, max: FREE_BOUNDS.scansPerIpPerDay },
+    { key: "domain", windowS: 86_400, max: FREE_BOUNDS.scansPerDomainPerDay },
+  ],
 } as const);
 
 export const TIMING = Object.freeze({
@@ -238,7 +286,7 @@ export const TIMING = Object.freeze({
   //
   // 50 leaves ten seconds under the platform bound for the ending to be
   // decided and the partial report stored, and still clears the free pass's
-  // two nano calls with room. `reportTargetS` is the p95 the pass aims at:
+  // two Haiku calls with room. `reportTargetS` is the p95 the pass aims at:
   // ten seconds under the ceiling, the same margin the ceiling keeps under
   // the platform's.
   reportTargetS: 40, reportCeilingS: 50, deepReleaseMin: 10, progressHeartbeatS: 30,
@@ -277,6 +325,8 @@ export const TIMING = Object.freeze({
    *  invocation and buys nothing; three rounds give a task about a quarter
    *  of an hour from its post. */
   weeklyCollectRounds: 3,
+  /** Longer than any weekly pass, its step retries included, takes to end: a row `running` past it is dead, and a finished one is planned. */
+  weeklyPassEndsWithinS: 3 * 3_600,
   /** How long before `reportCeilingS` a free scan stops waiting for a
    *  queued Google read (SPEC §6): the time it keeps to score, compose and
    *  store the report inside its ceiling. A read still queued then is that
@@ -383,8 +433,6 @@ export const AI_READER_AGENTS = Object.freeze([              // SPEC §9 D14
 export const FREE_RESCAN_WINDOW_D = 7 as const;              // BUILD §6.4
 export const FAILURE_COOLDOWN_H = 24 as const;               // BUILD §6.4
 export const MARKET_REMEASURE_H = 24 as const;               // an unread market on a ranked site, measured again at most this often
-export const HOURLY_WINDOW_H = 1 as const;                   // BUILD §11 bounds
-export const DAILY_WINDOW_H = 24 as const;                   // BUILD §11 bounds
 
 /** How often a founder may have their market measured again now (SPEC §6),
  *  so it cannot be spammed. `perDay` counts every paid deep pass the site
@@ -429,3 +477,68 @@ export const OWN_DOCUMENT_MAX_BYTES = 6_000_000 as const;     // BUILD §6.4
  *  request, and the one written line served with it names the address that
  *  brings it back. */
 export const REPORT_REMOVED_STATUS = 410 as const;
+
+/** The free pass's seconds and cents per stage. Rows run in `STAGES` order: deadlines sum them in this order. */
+export const STAGE_BUDGETS = Object.freeze({
+  reading_your_site: Object.freeze({ seconds: 10, cents: 2.0 }),
+  reading_access_rules: Object.freeze({ seconds: 1, cents: 0 }),
+  reading_your_market: Object.freeze({ seconds: 14, cents: 5.0 }),
+  checking_your_presence: Object.freeze({ seconds: 1, cents: 0 }),
+  asking_the_twelve: Object.freeze({ seconds: 13, cents: 5.0 }),
+  scoring: Object.freeze({ seconds: 1, cents: 0 }),
+});
+
+/** What one of the free path's two Haiku calls is budgeted at — the half of
+ *  `reading_your_market`'s row the table above gives the phrasing. */
+export const PHRASING_RESERVE_C = 1.3;
+
+/** All twelve at once: a paid question is three calls and waves of four overrun an invocation's ceiling; queued free reads would start late waves after the scan's time.
+ *  The cap is still checked against every reservation in flight. */
+export const PAID_SERP_FANOUT = 12;
+
+/** The share of a pass's SERP reads that may time out. More fails. */
+export const SERP_TIMEOUT_SHARE = 0.2;
+
+/** How many failures in a row, counted per pass, before an AI engine is asked no more. */
+export const ENGINE_GIVE_UP_AFTER = 2;
+
+/** Fewer market questions than this and the pass has nothing to plan pages from. */
+export const MARKET_QUESTION_FLOOR = 1;
+
+/** The longest a cached copy of a report or the gallery lives: a clear that never landed waits at most this. */
+export const CACHE_CEILING_S = 3600;
+
+/** A targeted noindex (a reader named, not every reader) halves the gate. */
+export const TARGETED_NOINDEX_GATE_FACTOR = 0.5;
+
+/** Where the saturating log curve reads the full scale: this many evidence
+ *  tokens per 1k visible chars, or more, is "dense". */
+export const EVIDENCE_SATURATION_PER_1K = 20;
+
+/** AIPresence is `max(1, 100 × answers naming or linking the site ÷ answers
+ *  read)`; the floor is §5's. */
+export const AI_PRESENCE_FLOOR = 1;
+
+/** Presence's own floor, apart from `SCORING.answerabilityFloor`: §5 states the two independently. */
+export const PRESENCE_FLOOR = 1;
+
+/** A question read off a page holds this many words, and at most this many characters. */
+export const PAGE_QUESTION_MIN_WORDS = 3;
+export const PAGE_QUESTION_MAX_CHARS = 300;
+
+/** The share of the main content's text a `data-nosnippet` must cover. */
+export const NOSNIPPET_MAIN_CONTENT_SHARE = 0.5;
+
+/** How many social profiles one page contributes: a footer lists a handful. */
+export const MAX_PROFILES = 10;
+
+/** Google's floor for a result's icon (SPEC §7). */
+export const ICON_MIN_PX = 48;
+
+/** Caps on what a stored ChatGPT answer keeps of its searches and reads, so each payload grows by about 2 KB at most. */
+export const AI_FAN_OUTS_MAX = 8;
+export const AI_RETRIEVED_MAX = 20;
+
+/** How much of an AI answer's text is kept: enough to read whom
+ *  it names, never the whole page of a long answer on every stored SERP. */
+export const AI_OVERVIEW_TEXT_MAX_CHARS = 4000;

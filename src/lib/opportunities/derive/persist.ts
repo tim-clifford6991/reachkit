@@ -10,8 +10,8 @@
 // An application-side "does this already exist?" read would be a second
 // statement of the same predicate, and would race against a concurrent
 // derivation besides.
-import type { OpportunityInsert } from "../store";
-import { opportunityStore, readOpportunity } from "../store";
+import { readOpportunity, type OpportunityInsert } from "../row";
+import { opportunityStore } from "../store";
 import { pageTypeOf } from "../page-type";
 import type { Opportunity } from "../types";
 import type { ClusteredCandidate } from "../cluster";
@@ -44,7 +44,6 @@ export function insertFor(candidate: Candidate | ClusteredCandidate): Opportunit
     source: candidate.source ?? null,
     // SPEC §7: written last, after the type was refined, so the page's type is the stored row's own.
     page_type: pageTypeOf(candidate),
-    effort: candidate.effort,
     // SPEC §6: the parent topic and the siblings it absorbed, where the collapse gave the row one.
     ...("clusterKey" in candidate
       ? { cluster_key: candidate.clusterKey, absorbed_queries: candidate.absorbedQueries }

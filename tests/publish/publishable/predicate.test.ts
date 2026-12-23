@@ -2,7 +2,7 @@
 //
 // The one expression of "a page becomes publishable when …" in the
 // codebase. Each of criterion 2's four conjuncts is falsified alone and
-// returns its own reason; copilot expiry is not an approval; a zero window
+// returns its own reason; a zero window
 // is publishable at once.
 //
 // The archived plan is WO-215.
@@ -17,7 +17,7 @@ const ENTERED = new Date("2026-09-01T10:00:00Z");
 const DEADLINE = new Date(ENTERED.getTime() + 24 * HOUR); // 2026-09-02T10:00Z
 
 function pair(over: Partial<GoverningPair> = {}): GoverningPair {
-  return { mode: "autopilot", vetoHours: 24, publishTime: "09:00", timezone: "UTC", ...over };
+  return { vetoHours: 24, publishTime: "09:00", timezone: "UTC", ...over };
 }
 
 function view(over: Partial<DraftView> = {}): DraftView {
@@ -26,8 +26,6 @@ function view(over: Partial<DraftView> = {}): DraftView {
     siteId: "s1",
     state: "in_review",
     vetoDeadline: DEADLINE,
-    approvedAt: null,
-    approvedBy: null,
     hasUnsavedEdit: false,
     claimRecheckOutstanding: false,
     told: null,
@@ -66,7 +64,6 @@ describe('REQ-057 c2 — "it publishes under this rule and no other"', () => {
     // The window expires at 10:00 UTC; the publish time is 09:00 UTC, so the
     // first publish time at or after it is the next day's.
     expect(answer.at.getTime()).toBe(nextPublishTimeAtOrAfter(DEADLINE, {
-      mode: "autopilot",
       vetoHours: 24,
       publishTime: "09:00",
       timezone: "UTC",
@@ -78,14 +75,6 @@ describe('REQ-057 c2 — "it publishes under this rule and no other"', () => {
     const first = becomesPublishable(view());
     const second = becomesPublishable(view());
     expect(first).toEqual(second);
-  });
-
-  it("the system's approval is the moment it became publishable", () => {
-    const approvedAt = new Date("2026-09-05T08:00:00Z");
-    const answer = becomesPublishable(view({ approvedAt }));
-    expect(answer.publishable).toBe(true);
-    if (!answer.publishable) return;
-    expect(answer.at.toISOString()).toBe("2026-09-05T09:00:00.000Z");
   });
 
   it("the unsaved_edit arm is present and returns its own reason — the arm is a guard, not a behaviour", () => {

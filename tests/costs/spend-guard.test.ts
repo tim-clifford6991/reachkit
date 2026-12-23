@@ -38,7 +38,7 @@ vi.mock("@/lib/db", () => ({
         },
         update(values: Record<string, unknown>) {
           updates.push({ table, values });
-          return { eq: async () => ({ error: null }) };
+          return { eq: () => ({ eq: () => ({ select: async () => ({ data: [], error: null }) }) }) };
         },
       };
     },
@@ -120,7 +120,7 @@ describe("a day that has reached its ceiling refuses new work, and holds the pas
     // It holds: `capHit()` is true, so a multi-call step stops asking, and
     // the pass ends `degraded` with its report rather than failing.
     expect(hitAfter).toBe(true);
-    expect(updates).toEqual([{ table: "scans", values: { cost_cents: 0, status: "degraded" } }]);
+    expect(updates).toEqual([]);
   });
 
   it("a cache hit is still served: it reaches no vendor, so there is nothing for a ceiling to protect", async () => {
@@ -146,7 +146,7 @@ describe("a day with headroom spends normally, until this pass takes the last of
     });
     expect(ran).toEqual(["vendor"]);
     expect(result).toEqual({ payload: {}, fresh: true, costCents: 2, storedAt: null });
-    expect(updates).toEqual([{ table: "scans", values: { cost_cents: 2, status: "done" } }]);
+    expect(updates).toEqual([]);
   });
 
   it.each(["FREE", "DEEP", "WEEK", "DRAFT"] as const)(
@@ -263,7 +263,7 @@ describe("issue #792 — a ledger nobody can read spends nothing", () => {
       expect(result).toEqual({ skipped: "cap" });
       expect(hitAfter).toBe(true);
       expect(writeFetchRowMock).not.toHaveBeenCalled();
-      expect(updates).toEqual([{ table: "scans", values: { cost_cents: 0, status: "degraded" } }]);
+      expect(updates).toEqual([]);
       const events = warned.mock.calls.map((c) => JSON.parse(String(c[0])).event);
       expect(events).toContain("daily_spend_unreadable");
     } finally {
@@ -339,5 +339,26 @@ describe("the cap holds when several calls are in flight at once (issue #539)", 
     // not only against the money already written down.
     expect(second).toEqual({ skipped: "cap" });
     expect(ran).toEqual(["vendor"]);
+  });
+});
+
+describe("the kill switch refuses every paid call at the seam", () => {
+  it.each(["FREE", "DEEP", "WEEK", "DRAFT"] as const)("a %s context reaches no vendor and writes no fetches row", async (cap) => {
+    vi.stubEnv("KILL_SWITCH", "true");
+    vi.resetModules();
+    const killed = (await import("../../src/lib/costs/index")).withCostContext;
+    const ran: string[] = [];
+    let refused: unknown;
+    let hit = false;
+    await killed({ ...CTX, cap }, async (cost) => {
+      refused = await call(cost, 1, ran);
+      hit = cost.capHit();
+    });
+    vi.unstubAllEnvs();
+    vi.resetModules();
+    expect(refused).toEqual({ skipped: "cap" });
+    expect(hit).toBe(true);
+    expect(ran).toEqual([]);
+    expect(writeFetchRowMock).not.toHaveBeenCalled();
   });
 });

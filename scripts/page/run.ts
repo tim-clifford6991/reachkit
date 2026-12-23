@@ -33,7 +33,7 @@ import { DEFAULT_LOCALE, localeOf, type Language } from "@/lib/locale/locales";
 import { slugify } from "@/lib/opportunities/derive/candidate";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { CAPS, EFFORT_BY_TYPE, RESEARCH } from "@/lib/config/constants";
+import { CAPS, RESEARCH } from "@/lib/config/constants";
 import { bodyWords } from "@/lib/generate/length";
 import { clusterLinkTargets, siteLinkTargets } from "@/lib/generate/links/select";
 import { generateDraft, targetSearches, type GenerateOutcome } from "@/lib/generate/pipeline";
@@ -43,9 +43,9 @@ import { newsReads, researchMarket, storedAsk, type MarketResearch } from "@/lib
 import { serpNews } from "@/lib/vendors/dataforseo";
 import { readRecordedRules, readRecordedVerdict } from "@/lib/generate/record";
 import { HARD_RULES } from "@/lib/generate/rules/types";
-import { setGenerateStore, type DraftInsert, type DraftPatch, type DraftRow, type GenerateStore } from "@/lib/generate/store";
+import { storeScope, type DraftInsert, type DraftPatch, type DraftRow, type GenerateStore } from "@/lib/generate/store";
 import { sourcesNeed, TEMPLATES } from "@/lib/generate/templates";
-import { writingMarket } from "@/lib/generate/voice/market";
+import { readingInForce, writingMarket } from "@/lib/generate/voice/market";
 import { promptProfile } from "@/lib/generate/voice/profile-block";
 import { parseStoredMarket } from "@/lib/market/infer/stored";
 import { measured } from "@/lib/measure/measured";
@@ -57,6 +57,7 @@ import { NO_EDITS } from "@/lib/site-profile/business/types";
 import { knowledgeBase } from "@/lib/site-profile/knowledge/merge";
 import type { FounderAnswers, StoredKnowledge } from "@/lib/site-profile/knowledge/types";
 import { inventoryOf, type Snapshot } from "../eval-content/snapshot";
+import { cents } from "../lib/money.mjs";
 import { proofLedger } from "./ledger";
 import { servePages } from "./measured-text";
 
@@ -89,7 +90,6 @@ function reviveResearch(cached: CachedResearch): CachedResearch {
 }
 
 const SITE_ID = "00000000-0000-4000-8000-000000000001";
-const cents = (n: number): string => `${n.toFixed(2)}¢`;
 const slugOf = (text: string): string => slugify(text).slice(0, 60);
 
 /** Each type's topic where `--topic` names none, in the site's language. */
@@ -135,7 +135,7 @@ export function memoryStore(snapshot: PageSnapshot, report: ReturnType<typeof re
         hard_rule_attempts: 0,
         rule_failures: null,
         claim_check: null,
-        cost_cents: row.cost_cents,
+        cost_cents: 0,
         scheduled_for: row.scheduled_for,
         veto_deadline: null,
         created_at: new Date().toISOString(),
@@ -167,7 +167,7 @@ export function memoryStore(snapshot: PageSnapshot, report: ReturnType<typeof re
     async draftOnDate() {
       return false;
     },
-    async restartedDrafts() {
+    async leftPages() {
       return [];
     },
     async writingVoice() {
@@ -247,7 +247,6 @@ export async function main(opts: Options): Promise<number> {
     evidence: { family: "write", query: topic, volume, ...(type === "offering" ? { shape: "offering" } : {}) },
     acceptance: { form: "top20", query: topic },
     fitBand: "winnable",
-    effort: (EFFORT_BY_TYPE as Record<string, number>)[opportunityType] ?? 0.5,
     status: "open",
     clusterKey: null,
     absorbedQueries: [],
@@ -260,7 +259,7 @@ export async function main(opts: Options): Promise<number> {
   const pages = snapshot.pages.map((page) => ({ url: page.url, text: page.text, measuredAt: new Date(page.readAt) }));
   const site = { businessName, domain: opts.site, doNotClaim: snapshot.site?.doNotClaim ?? [], rivals };
   const store = memoryStore(snapshot, report);
-  setGenerateStore(store);
+  storeScope.enterWith(store);
   servePages({ siteId: SITE_ID, domain: opts.site, pages });
 
   // The product's own ceiling bounds the calls; `--cap-cents` is what the
@@ -301,7 +300,7 @@ export async function main(opts: Options): Promise<number> {
                     pagesRead: inventory.length,
                     refreshedAt: new Date(snapshot.scan.finishedAt),
                   },
-            market: profile,
+            market: readingInForce(profile, snapshot.market === undefined ? null : parseStoredMarket(snapshot.market).current, snapshot.knowledge?.answers.buyers ?? null),
             edits: NO_EDITS,
           }),
           snapshot.knowledge === undefined ? null : knowledgeBase(snapshot.knowledge)
@@ -440,7 +439,6 @@ export async function main(opts: Options): Promise<number> {
     writeFileSync(path.join(opts.outDir, `${type}.run.json`), `${JSON.stringify(state, null, 1)}\n`);
     return outcome.ok ? 0 : 2;
   } finally {
-    setGenerateStore(null);
     servePages(null);
   }
 }

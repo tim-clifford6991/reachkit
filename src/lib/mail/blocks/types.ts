@@ -135,19 +135,12 @@ export type MailBlock =
       readonly lang?: string;
       /** Where the page itself is read: the frame then draws its title, linked there. */
       readonly pageHref?: string;
-      /** Where each part came from, under the first lines: the opening's note, then section headings (model text) with theirs. */
-      readonly notes?: readonly { readonly heading: string | null; readonly lines: readonly { readonly text: CopyKey; readonly vars?: CopyVars }[] }[];
     }
   | {
       /** A tinted status word, never a solid fill: its text carries the state. */
       readonly block: "pill";
       readonly text: CopyKey;
       readonly vars?: CopyVars;
-    }
-  | {
-      /** The sale's name, drawn only while a sale is open at `at`; the figures are `launch.ts`'s. */
-      readonly block: "offerBand";
-      readonly at: Date;
     }
   | {
       /** The founder's photo, name and one line. `name` is the stored byline's, filled in at the send; unread draws the line alone. */
@@ -161,13 +154,6 @@ export type MailBlock =
       readonly block: "priceBlock";
       readonly at: Date;
       readonly action: { readonly label: CopyKey; readonly labelVars?: CopyVars; readonly href: string };
-    }
-  | {
-      /** The sale's clock: the end as text, then the picture `src` draws at each open. The text twin says `twin`, true at send. */
-      readonly block: "clock";
-      readonly src: string;
-      readonly vars: CopyVars;
-      readonly twin: CopyKey;
     };
 
 /** The arms that depend on a measurement; `shell/compose.ts`'s nothing-to-report line counts over these.

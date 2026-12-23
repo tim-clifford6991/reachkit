@@ -1,21 +1,20 @@
 // BUILD §9 — everything the hosted edge reads, in one place. The edge answers strangers with no session, so it reads
 // through `publishDb()` and writes nothing: nothing under `src/app/(hosted)/` can advance the state machine.
-// Every column named is one the page, the sitemap or §9's record needs; `sites.user_id`, `destinations.config` and
-// every credential-adjacent column are absent by construction.
+// Every column named is one the page, the sitemap or §9's record needs; `sites.user_id` is absent by construction.
 // "Live" is one predicate, written once (`published_at` set, `unpublished_at` null), so the page, the sitemap and the
 // 410 cannot disagree.
 import { readRecordedFact, type RecordedFact } from "@/lib/generate/fact";
 import { madeCounts, type MadeCounts } from "../../render/made-counts";
 import { readFaq, type FaqEntry } from "../../render/faq";
-import { cache } from "react";
 import { publishDb } from "../../db";
+import { hostedHostIn, readLiveDestinations } from "../store";
 import { liveUrlOnHost } from "./address";
-import { hostFor } from "./label";
-import { addressOf, slugOf as addressSlug, type AddressRow, type HostedAddress } from "./moved";
+import { addressOf, REPLACED, slugOf as addressSlug, type AddressRow, type HostedAddress } from "./moved";
 import { ADDRESS_COLUMNS, toAddressRow, type AddressJoin } from "./answer";
 import type { HostedOwnPages } from "./own-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { pageTitle } from "@/lib/presentation/page-title";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { datedAt, emptyToNull, readDescription, readHeading, readSectionHeading } from "./page-fields";
 import { mainSiteOf, type MainSite } from "@/lib/site-profile/main-site-row";
 
@@ -29,17 +28,16 @@ const CARDED = ["included", "price", "where_when"] as const;
 export interface HostedSite {
   siteId: string;
   domain: string;
-  /** `<label>.<domain>` (SPEC §5): the stored host, else the default label. */
+  /** `<label>.<domain>` (SPEC §5): the stored host. */
   host: string;
 }
 
-/** §9: "Every published page records: opportunity id, target query, measurement date, approved-vs-autopilot, live URL",
+/** §9: "Every published page records: opportunity id, target query, measurement date, live URL",
  *  checkable as a type. `measuredOn` is null where the scan row was purged, never a fabricated date. */
 export interface PublishedPageRecord {
   opportunityId: string;
   targetQuery: string;
   measuredOn: Date | null;
-  mode: "approved" | "autopilot";
   liveUrl: string;
 }
 
@@ -49,7 +47,7 @@ export interface PublishedPageRecord {
 export interface HostedPublisher {
   name: string;
   category: string | null;
-  timeZone: string | null;
+  timeZone: string;
 }
 
 /** §8's grounded fact from `drafts.grounded_fact` (hard rule 1) and nowhere else, marked in the body with its source.
@@ -94,7 +92,7 @@ export interface HostedPage extends HostedListing {
   faq: readonly FaqEntry[];
   /** What the page is grounded in, or `null` where nothing was recorded. */
   grounded: HostedGrounding | null;
-  /** SPEC §7: the made-with note's two numbers, or `null` where the row records neither. */
+  /** SPEC §7: the made-with note's number, or `null` where the row records none. */
   made: MadeCounts | null;
   /** The heading of an offering page's "Where and when" section, as
    *  generation recorded it (`drafts.meta.sections`); absent or `null` where
@@ -102,11 +100,6 @@ export interface HostedPage extends HostedListing {
   whereWhen?: string | null;
   /** The headings of an offering page's sections the board draws as cards (included, price, where and when), as recorded. */
   carded?: readonly string[];
-}
-
-interface SiteRow {
-  id: string;
-  domain: string;
 }
 
 /** A live hosted destination and its site, as the Host lookup reads it. */
@@ -121,7 +114,7 @@ interface PublicationRow {
   site_id: string;
   live_url: string | null;
   published_at: string | null;
-  mode: "approved" | "autopilot";
+  unpublished_at: string | null;
   sites: { domain: string | null; category: string | null; timezone: string | null; language?: string | null } | null;
   drafts: {
     title: string | null;
@@ -145,7 +138,7 @@ interface PublicationRow {
 /** The list's one select, through the two relationships §9's record needs: only the meta fields a list draws, never a
  *  body, the grounded fact or the whole meta, since every list read would carry each page's text. */
 const LIST_COLUMNS = (body: boolean): string =>
-  "id, site_id, live_url, published_at, mode, " +
+  "id, site_id, live_url, published_at, unpublished_at, " +
   // The publisher's three off `sites`: name, eyebrow, and the byline date's zone; and the language its titles are cased in.
   "sites!inner(domain, category, timezone, language), " +
   "drafts!inner(title, attribution, opportunity_id, " +
@@ -211,19 +204,19 @@ function toListing(row: PublicationRow, host: string): HostedListing | null {
     publisher: {
       name: domain,
       category: emptyToNull(row.sites?.category ?? null),
-      timeZone: emptyToNull(row.sites?.timezone ?? null),
+      timeZone: siteZone(row.sites?.timezone),
     },
     byline: emptyToNull(draft.attribution ?? null),
     offering: draft.content_type === "offering",
     businessFit: opportunity.business_fit ?? null,
     publishedAt: datedAt(meta) ?? new Date(row.published_at),
-    firstPublishedAt: datedAt(meta) ?? new Date(row.published_at),
+    // A version dated later than it went live first went live then.
+    firstPublishedAt: new Date(Math.min(datedAt(meta)?.getTime() ?? Infinity, Date.parse(row.published_at))),
     liveUrl,
     record: {
       opportunityId: opportunity.id,
       targetQuery: opportunity.target_query,
       measuredOn: measured === null ? null : new Date(measured),
-      mode: row.mode,
       liveUrl,
     },
   };
@@ -256,22 +249,16 @@ export interface IdentityRow {
 }
 
 /** The adopted market off the stored `sites.market` blob, never the market module, which must stay out of the hosted graph. */
-function marketOf(market: unknown): { job: string | null; offer: HostedIdentity["offer"] } {
-  const current = (market as { current?: { job?: unknown; category?: unknown; serves?: { name?: unknown; region?: unknown } | null } } | null)?.current;
+function offerOf(market: unknown): HostedIdentity["offer"] {
+  const current = (market as { current?: { category?: unknown; serves?: { name?: unknown; region?: unknown } | null } } | null)?.current;
   const text = (value: unknown): string | null => (typeof value === "string" ? emptyToNull(value) : null);
   const category = text(current?.category);
-  return {
-    job: text(current?.job),
-    offer:
-      category === null
-        ? null
-        : { category, place: text(current?.serves?.name), region: text(current?.serves?.region) },
-  };
+  return category === null ? null : { category, place: text(current?.serves?.name), region: text(current?.serves?.region) };
 }
 
-/** The site's identity: three profile columns and one line, the founder's own wording of what it does, else its
- *  market's job, else the first kept claim. Never a setup answer (SPEC §7, D53), which is a note for the writer. A failed
- *  read draws the domain and a tile, never taking the page down. */
+/** The site's identity: three profile columns and one line, the founder's own wording of what it does, else what its
+ *  market says it sells (never the market's job, which speaks of the buyer), else the first kept claim. Never a setup
+ *  answer (SPEC §7, D53), which is a note for the writer. A failed read draws the domain and a tile, never taking the page down. */
 export async function hostedIdentity(a: { siteId: string; domain: string }): Promise<HostedIdentity> {
   const fallback: HostedIdentity = { name: a.domain, logoType: null, line: null };
   try {
@@ -300,44 +287,59 @@ export async function hostedIdentity(a: { siteId: string; domain: string }): Pro
 /** The identity off its stored rows, pure, so the scorecard (`scripts/panel/score.ts`) draws the page the host does. */
 export function identityOfRows({ domain, profile: row, market: stored, job, mainSite }: { domain: string; profile: IdentityRow | undefined; market: unknown; job: string | null; mainSite: MainSite | null }): HostedIdentity {
   const claim = Array.isArray(row?.claims) ? row.claims.find((entry): entry is string => typeof entry === "string" && entry.trim() !== "") : undefined;
-  const market = marketOf(stored);
+  const offer = offerOf(stored);
+  const sells = offer ? offer.category.charAt(0).toUpperCase() + offer.category.slice(1) : null;
   return {
     // The main site's own Organization name where given, so page and markup never contradict it; else the stored brand.
     name: mainSite?.organization.name ?? (row === undefined ? null : storedSiteName(row, row.home_title)) ?? domain,
     logoType: emptyToNull(row?.logo_type ?? null),
-    line: emptyToNull(job) ?? market.job ?? emptyToNull(claim ?? null),
+    line: emptyToNull(job) ?? sells ?? emptyToNull(claim ?? null),
     ...(mainSite === null ? {} : { mainSite }),
-    ...(market.offer === null ? {} : { offer: market.offer }),
+    ...(offer === null ? {} : { offer }),
   };
 }
 
+/** PostgREST answers at most this many rows a request, and drops the rest without an error. */
+const PAGE = 1000;
+
 /** Every live hosted page, newest first, on `host`: the sitemap is exactly this list and the render finds its page in
  *  it. `host` is an argument (SPEC §7), so a page states the address it answers at by construction. One page per
- *  address: the newest live row at a slug, never listed beside the versions it replaced. Bodies only for a search, or for `only` ids. */
-export async function livePagesForSite(siteId: string, host: string, a?: { orThrow: true }): Promise<HostedListing[]>;
+ *  address: the live row at a slug; the versions it replaced give only its first date. Bodies only for a search, or for `only` ids.
+ *  A failed read throws, because an empty list says the blog has no pages. */
+export async function livePagesForSite(siteId: string, host: string): Promise<HostedListing[]>;
 export async function livePagesForSite(siteId: string, host: string, a: { withBody: true; only?: readonly string[] }): Promise<(HostedListing & { bodyMd: string })[]>;
-export async function livePagesForSite(siteId: string, host: string, a?: { withBody?: true; orThrow?: true; only?: readonly string[] }): Promise<HostedListing[]> {
-  const rows = publishDb()
-    .from<PublicationRow>("publications")
-    .select(LIST_COLUMNS(a?.withBody === true))
-    .eq("site_id", siteId)
-    .eq("destination", "hosted")
-    .not("published_at", "is", null)
-    .is("unpublished_at", null);
-  const { data, error } = await (a?.only === undefined ? rows : rows.in("id", [...a.only])).order("published_at", { ascending: false });
-  if ((error !== null || data === null) && a?.orThrow === true) throw new Error("hosted pages read failed");
-  if (error !== null || data === null) return [];
-  // The first row at a slug is the page; later ones are older versions, giving its first date.
+export async function livePagesForSite(siteId: string, host: string, a?: { withBody?: true; only?: readonly string[] }): Promise<HostedListing[]> {
+  const data: PublicationRow[] = [];
+  for (let from = 0, more = true; more; from += PAGE) {
+    const rows = publishDb()
+      .from<PublicationRow>("publications")
+      .select(LIST_COLUMNS(a?.withBody === true))
+      .eq("site_id", siteId)
+      .eq("destination", "hosted")
+      .not("published_at", "is", null)
+      .or(`unpublished_at.is.null,unpublish_outcome.eq.${REPLACED}`);
+    const read = await (a?.only === undefined ? rows : rows.in("id", [...a.only]))
+      .order("published_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + PAGE - 1);
+    if (read.error !== null || read.data === null) throw new Error("hosted pages read failed");
+    data.push(...read.data);
+    more = read.data.length === PAGE;
+  }
+  // The live row at a slug is the page, newest first so it leads; the versions it replaced give its first date.
   const bySlug = new Map<string, HostedListing>();
-  for (const row of data) {
+  const live = (row: PublicationRow): boolean => (row.unpublished_at ?? null) === null;
+  for (const row of data.sort((x, y) => Number(live(y)) - Number(live(x)))) {
     const listing = toListing(row, host);
     if (listing === null) continue;
     const page = a?.withBody === true ? { ...listing, bodyMd: row.drafts?.body_md ?? "" } : listing;
     const newest = bySlug.get(page.slug);
-    if (newest === undefined) bySlug.set(page.slug, page);
-    else if (page.publishedAt < newest.firstPublishedAt) newest.firstPublishedAt = page.publishedAt;
+    if (newest === undefined) {
+      if (live(row)) bySlug.set(page.slug, page);
+    } else if (page.firstPublishedAt < newest.firstPublishedAt) newest.firstPublishedAt = page.firstPublishedAt;
   }
-  return [...bySlug.values()];
+  // By the date a reader sees: a corrected page keeps its old one, so the row's own order is not newest first.
+  return [...bySlug.values()].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
 }
 
 /** One live page whole, by slug, and the site's other pages as listed: the list, then the one body, by its publication.
@@ -347,7 +349,7 @@ export async function livePageBySlug(
   slug: string,
   host: string
 ): Promise<{ page: HostedPage; others: HostedListing[] } | null> {
-  const pages = await livePagesForSite(siteId, host, { orThrow: true });
+  const pages = await livePagesForSite(siteId, host);
   const listing = pages.find((page) => page.slug === slug);
   if (listing === undefined) return null;
   const { data, error } = await publishDb()
@@ -416,144 +418,36 @@ export async function movedSlugsForSite(siteId: string): Promise<ReadonlyMap<str
   }
 }
 
-/** The draft's site and domain, the hosted adapter's one read, since `deliver` is handed no domain. No domain is `null`,
- *  and delivery fails with a reason rather than composing on a blank. */
-export async function siteForDraft(draftId: string): Promise<HostedSite | null> {
-  const { data, error } = await publishDb()
-    .from<{ site_id: string; sites: { domain: string | null } | null }>("drafts")
-    .select("site_id, sites!inner(domain)")
-    .eq("id", draftId)
-    .single();
-  if (error !== null || data === null) return null;
-  const domain = data.sites?.domain ?? null;
-  if (domain === null || domain.trim() === "") return null;
-  // The chosen host, else the default label, never a blank first label.
-  const chosen = await hostnameOfSite(data.site_id);
-  return {
-    siteId: data.site_id,
-    domain,
-    host: chosen ?? hostFor({ label: null, domain }),
-  };
+/** The draft's site and its host, since `deliver` is handed neither. No host is `null`: a destination with no hostname has
+ *  no address, and delivery fails with a reason rather than composing one. A failed read throws, which `publish()` retries: the
+ *  customer's connection is not what failed. */
+export async function siteForDraft(draftId: string): Promise<Pick<HostedSite, "siteId" | "host"> | null> {
+  // `.limit(1)`, as `.single()` reports a missing row as an error too.
+  const { data, error } = await publishDb().from<{ site_id: string }>("drafts").select("site_id").eq("id", draftId).limit(1);
+  if (error !== null || data === null) throw new Error(`siteForDraft(${draftId}): ${error?.message ?? "no answer"}`);
+  const draft = data[0];
+  if (draft === undefined) return null;
+  const destinations = await readLiveDestinations(draft.site_id);
+  if (destinations.error !== null) throw new Error(`siteForDraft(${draftId}): ${destinations.error.message}`);
+  const host = hostedHostIn(destinations.data);
+  return host === null ? null : { siteId: draft.site_id, host: host.hostname };
 }
 
-/** The host and live slugs a hosted destination could update; `null` where not hosted. A failed read offers no page,
- *  never a guess, as an update is offered only where deliverable. */
+/** The host and live slugs a hosted destination could update; `null` where the site has no destination. A failed read, or
+ *  no host, offers no page, never a guess, as an update is offered only where deliverable. */
 export async function hostedOwnPagesOfSite(siteId: string): Promise<HostedOwnPages | null> {
-  const NONE: HostedOwnPages = { host: "", slugs: [] };
-  const { data, error } = await publishDb()
-    .from<{ kind: string; hostname: string | null; sites: { domain: string | null } | null }>("destinations")
-    .select("kind, hostname, sites!inner(domain)")
-    .eq("site_id", siteId)
-    .is("deleted_at", null)
-    .limit(1);
-  if (error !== null || data === null) return NONE;
-  const row = data[0];
-  if (row === undefined || row.kind !== "hosted") return null;
-  const domain = row.sites?.domain ?? null;
-  if (domain === null || domain.trim() === "") return NONE;
-  const chosen = row.hostname === null || row.hostname.trim() === "" ? null : row.hostname.trim().toLowerCase();
-  const host = chosen ?? hostFor({ label: null, domain });
-  const pages = await livePagesForSite(siteId, host);
+  const { data, error } = await readLiveDestinations(siteId);
+  if (error === null && data?.length === 0) return null;
+  const host = hostedHostIn(data)?.hostname;
+  if (host === undefined) return { host: "", slugs: [] };
+  // Offered only where deliverable: a failed read offers no page, and the next read offers it again.
+  const pages = await livePagesForSite(siteId, host).catch(() => []);
   return { host, slugs: pages.map((page) => page.slug) };
-}
-
-/** The host the pages are served at now (SPEC §7): stored, else the default label, as `siteForDraft` composes it.
- *  `null` is "cannot say", and callers keep the address they had. Once per request: a render reaches it from many callers. */
-export const hostedHostOfSite = cache(async (siteId: string): Promise<string | null> => {
-  const chosen = await hostnameOfSite(siteId);
-  if (chosen !== null) return chosen;
-  const { data, error } = await publishDb()
-    .from<SiteRow>("sites")
-    .select("id, domain")
-    .eq("id", siteId)
-    .limit(1);
-  if (error !== null || data === null) return null;
-  const domain = data[0]?.domain ?? null;
-  if (domain === null || domain.trim() === "") return null;
-  return hostFor({ label: null, domain });
-});
-
-/** One publication's address now, for the 24-hour check and the `published` mail (SPEC §7): its slug on the site's
- *  current host, else the stored address, never a blank. */
-export async function hostedAddressNow(a: {
-  siteId: string;
-  liveUrl: string;
-}): Promise<string> {
-  const addressNow = await hostedAddressesNow(a.siteId);
-  return addressNow({ destination: "hosted", liveUrl: a.liveUrl });
-}
-
-/**
- * One publication's address now, given the destination it was delivered to
- * and the address it was published at.
- *
- * Pure: the host it composes on was read once for the whole site. A
- * destination that is not `hosted` hands its stored address straight back.
- */
-export type AddressNow = (row: { destination: string | null; liveUrl: string }) => string;
-
-/** The re-addresser for a whole site: the host read once and applied, so thirty pages cost one query. The `hosted` test
- *  is inside: a WordPress address is the only one there is (SPEC §7). Falls back to the stored address, never a blank. */
-export async function hostedAddressesNow(siteId: string): Promise<AddressNow> {
-  const host = await hostedHostOfSite(siteId);
-  return (row) => {
-    if (row.destination !== "hosted" || host === null) return row.liveUrl;
-    const slug = slugOf(row.liveUrl);
-    return slug === null ? row.liveUrl : liveUrlOnHost({ host, slug });
-  };
-}
-
-/** The re-addresser for an address copied off a publication, like a refresh's `target_ref`, which a moved host would
- *  leave undeliverable (SPEC §7: "every live page is served at whatever host the site's hosted destination carries now").
- *  Only addresses our hosted publications were recorded at move; anything else comes back as is. A failed read moves nothing. */
-export async function storedAddressesNow(siteId: string): Promise<(url: string) => string> {
-  const same = (url: string): string => url;
-  const host = await hostedHostOfSite(siteId);
-  if (host === null) return same;
-  const { data, error } = await publishDb()
-    .from<{ live_url: string | null }>("publications")
-    .select("live_url")
-    .eq("site_id", siteId)
-    .eq("destination", "hosted")
-    .not("live_url", "is", null);
-  if (error !== null || data === null) return same;
-  const now = new Map<string, string>();
-  for (const row of data) {
-    if (row.live_url === null) continue;
-    const slug = slugOf(row.live_url);
-    if (slug !== null) now.set(addressKey(row.live_url), liveUrlOnHost({ host, slug }));
-  }
-  return (url) => now.get(addressKey(url)) ?? url;
-}
-
-/** One address as two spellings share it: no trailing slash, no case. */
-function addressKey(url: string): string {
-  return url.trim().replace(/\/+$/, "").toLowerCase();
-}
-
-/** The live hosted destination's host, or `null`; read here, not via `hostname.ts`, so the edge's graph avoids the vendor seam. */
-async function hostnameOfSite(siteId: string): Promise<string | null> {
-  const { data, error } = await publishDb()
-    .from<{ hostname: string | null }>("destinations")
-    .select("hostname")
-    .eq("site_id", siteId)
-    .eq("kind", "hosted")
-    .is("deleted_at", null)
-    .limit(1);
-  if (error !== null || data === null) return null;
-  const host = data[0]?.hostname ?? null;
-  return host === null || host.trim() === "" ? null : host.trim().toLowerCase();
 }
 
 /** The index's `google-site-verification` token, public by design; `null` for one never issued. */
 export async function searchVerificationOfSite(siteId: string): Promise<string | null> {
-  const { data, error } = await publishDb()
-    .from<{ search_verification: { google?: { token?: unknown } } | null }>("destinations")
-    .select("search_verification")
-    .eq("site_id", siteId)
-    .eq("kind", "hosted")
-    .is("deleted_at", null)
-    .limit(1);
-  const token = error === null ? data?.[0]?.search_verification?.google?.token : null;
+  const { data } = await readLiveDestinations(siteId);
+  const token = data?.find((row) => row.kind === "hosted")?.search_verification?.google?.token;
   return typeof token === "string" && token !== "" ? token : null;
 }

@@ -1,466 +1,31 @@
-// BUILD §7 — the one door between the opportunity engine and Postgres: the only place in the engine that names a
-// table or a column. `dbAdmin()`, not `db()`: RLS gives `opportunities` no insert or update policy, the engine runs in
-// jobs with no `auth.uid()`, and every call below is scoped by an explicit `site_id` predicate instead.
-import type { OwnLivePage } from "./refresh";
-import type { DraftOnTopic } from "./drafted";
-import type { KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
+// BUILD §7 — the opportunity engine's store in Postgres (`port.ts`).
 import { AsyncLocalStorage } from "node:async_hooks";
-import { revalidateTag } from "next/cache";
-import { dbAdmin } from "@/lib/db";
 import { canonicalUrl } from "@/lib/measure/page-reading";
-import type { KnownPage } from "@/lib/known-content/types";
-import type { Profile } from "@/lib/market/questions/profile";
-import type { HostedOwnPages } from "@/lib/publish/destinations/hosted/own-page";
-import { readStoredReport, type StoredReport } from "@/lib/scan/report";
-import type { InventoryRow } from "@/lib/site-profile/types";
-import type { MarketConclusion } from "@/lib/market/infer/types";
-import {
-  linkBackOf,
-  type Acceptance,
-  type BusinessFit,
-  type Evidence,
-  type Family,
-  type Opportunity,
-  type OpportunityStatus,
-  type OpportunityType,
-  type PageType,
-  type PlanReason,
-  type PlanWriteAs,
-  type TopicSource,
-  type UnreadyReason, type Winnability,
-} from "./types";
-import { isSourceHost } from "@/lib/market/rivals/domains";
+import { readStoredReport, REPORT_VERSION, type StoredReport } from "@/lib/scan/report";
+import { linkBackOf, type Evidence, type Opportunity, type OpportunityType } from "./types";
+import { DAY_MS } from "@/lib/scan/weekly/week";
+import { moveRow, supplyChanged, untyped, updateRow } from "./client";
 import { topTenRowsOf, topTensOf } from "./cluster";
-import type { TopTenRead } from "./derive/top-ten-kind";
-import type { AskedBeside } from "./derive/topics";
+import type { OpportunityStore } from "./port";
 import type { JudgedVersion } from "./rank/kinds";
-
-/** The row as `opportunities` stores it. `jsonb` members arrive parsed and
- *  with their dates still ISO strings — `readOpportunity` revives them. */
-export interface OpportunityRow {
-  id: string;
-  site_id: string;
-  scan_id: string;
-  type: string;
-  family: string;
-  target_query: string | null;
-  target_ref: string;
-  proposed_slug: string | null;
-  title: string | null;
-  /** §10's denormalised integer for sorts; the measurement itself lives in `evidence`, which nothing derives back from it. */
-  volume: number | null;
-  evidence: unknown;
-  acceptance: unknown;
-  fit_band: string | null;
-  business_fit?: number | null;
-  source?: string | null;
-  page_type?: string | null;
-  effort: string | number;
-  status: string;
-  cluster_key: string | null;
-  absorbed_queries: string[];
-  /** The customer stopped this topic: it is never proposed again. */
-  stopped?: boolean;
-  ready: boolean;
-  unready_reason: string | null;
-  rest_until?: string | null;
-  /** The week the last weekly pass committed: the row's place in it (0 first), the site-local date it is planned
-   *  for (none for a spare), and the type it is written as where that is not its own. */
-  plan_place?: number | null;
-  planned_for?: string | null;
-  plan_write_as?: PlanWriteAs | null;
-  /** Why the commit placed it: its points, their parts and the rule. */
-  plan_reason?: PlanReason | null;
-  created_at: string;
-}
-
-/** What `persist` writes. Not `Opportunity`: `id`, `status` and
- *  `createdAt` are the database's to assign, and `status_changed_at` is
- *  its default. */
-export interface OpportunityInsert {
-  site_id: string;
-  scan_id: string;
-  type: OpportunityType;
-  family: Family;
-  target_query: string | null;
-  target_ref: string;
-  proposed_slug: string | null;
-  title: string | null;
-  volume: number | null;
-  evidence: Evidence;
-  acceptance: Acceptance;
-  fit_band: Winnability | null;
-  business_fit?: BusinessFit | null;
-  source?: TopicSource | null;
-  page_type?: PageType | null;
-  effort: number;
-  /** Optional because the database defaults both: a row nothing has clustered carries no cluster and no absorbed sibling. */
-  cluster_key?: string | null;
-  absorbed_queries?: readonly string[];
-}
-
-export type InsertOutcome =
-  | { outcome: "created"; row: OpportunityRow }
-  /** The partial unique index refused it: an equivalent open or queued
-   *  opportunity already exists. A normal return, never an error — a
-   *  weekly top-up re-deriving the same target must add nothing. */
-  | { outcome: "duplicate" };
-
-/** One row of a committed week (issue 1559). */
-export interface PlanEntry {
-  opportunityId: string;
-  place: number;
-  plannedFor: string | null; // the site-local date, `YYYY-MM-DD`; `null` for a spare
-  writeAs: PlanWriteAs | null;
-  reason: PlanReason;
-  /** What the commit also writes on the row: the update a live page's twin becomes, or the searches it absorbed. */
-  set?: Partial<Pick<OpportunityInsert, "type" | "family" | "target_ref" | "proposed_slug" | "title" | "effort" | "evidence" | "absorbed_queries">>;
-}
-
-/** One of the site's own pages, as `draftedPages` returns it. */
-export interface DraftedPage {
-  /** The site-local date the page holds, `YYYY-MM-DD`. */
-  date: string;
-  state: string;
-  title: string | null;
-  row: OpportunityRow;
-  /** The type the page was written as (`drafts.meta.contentType`), where
-   *  the draft records one (issue 1455). */
-  writtenAs?: string | null;
-}
-
-export interface OpportunityStore {
-  insert(row: OpportunityInsert): Promise<InsertOutcome>;
-  /** Open, non-`fix` rows for one site — the unused-supply set, and the set the ranking orders. `unblock` is excluded
-   *  here, once, so no caller downstream has to restate the predicate. */
-  openRankable(siteId: string): Promise<readonly OpportunityRow[]>;
-  /** The count behind supply depth: open, not the Fix family, and ready (SPEC §6: an unready row is no day of supply). */
-  countUnused(siteId: string): Promise<number>;
-  /** Open, queued and done non-Fix rows a cluster collapse runs over, so a pass never plans a second page on a published topic. */
-  clusterable(siteId: string): Promise<readonly OpportunityRow[]>;
-  /** The ids of rows a draft was ever written from, published or not: the rows a pass's relevance prune never touches. */
-  draftedOpportunityIds(siteId: string): Promise<ReadonlySet<string>>;
-  /** When each row behind the site's live pages first went live, whatever its status: a published page's row may still read `queued`. */
-  liveOpportunityIds?(siteId: string): Promise<ReadonlyMap<string, Date>>;
-  /** The site's drafted pages, newest date first, at most `limit`: what a brief is told is covered, and where the week starts. */
-  draftedPages(siteId: string, limit: number): Promise<readonly DraftedPage[]>;
-  /** Q8: every draft of the site, newest first, with its row and what its pack's research read. Optional: absent reads none. */
-  draftsOnTopics?(siteId: string): Promise<readonly DraftOnTopic[]>;
-  /** The site's pages a tracked prompt's answer cited in the four weeks ending at `at`, from stored passes; nothing is bought. */
-  citedPages(siteId: string, at: Date): Promise<readonly string[]>;
-  /** The clusters of the site's live pages at any of `urls`. */
-  clustersAt(siteId: string, urls: readonly string[]): Promise<readonly string[]>;
-  /** The top tens the given scans bought, by `queryKey`, a later scan's over an earlier one's; never the whole report. */
-  topTens(scanIds: readonly string[]): Promise<ReadonlyMap<string, readonly string[]>>;
-  /** The same top tens with each result's domain, address and title, and when the scan bought them (issue 1506). */
-  topTenRows(scanIds: readonly string[]): Promise<ReadonlyMap<string, TopTenRead>>;
-  /** The "People also ask" and related searches of this site's research SERPs, each with its search, bought in the last `days`. */
-  askedBeside(siteId: string, days: number): Promise<readonly AskedBeside[]>;
-  /** The searches of this site's dismissed non-Fix rows, each with the volume it was dismissed at (`null` where none was
-   *  measured), and whether the customer stopped it — a stopped row's absorbed searches with it. */
-  dismissedSearches(siteId: string): Promise<readonly DismissedSearch[]>;
-  /** Replaces the site's committed week with `entries`, keeping the rows dated after `keepAfter` where it is given. */
-  commitPlan(siteId: string, entries: readonly PlanEntry[], keepAfter?: string): Promise<void>;
-  /** The site's committed week, in place order, whatever each row's status is now. */
-  plannedRows(siteId: string): Promise<readonly OpportunityRow[]>;
-  /** The `week_start` of the site's last measured weekly pass, which names the commit it made; `null` before the first. */
-  weeklyCommit(siteId: string): Promise<string | null>;
-  /** Records the one recommit `date` allows; `false` where it is held. */
-  claimRecommit(siteId: string, date: string): Promise<boolean>;
-  /** Whether the site's market footprint was recorded open (SPEC §7 `no_footprint`; absent: never), and its one record. */
-  footprintOpened?(siteId: string): Promise<boolean>;
-  openFootprint?(siteId: string, row: string): Promise<void>;
-  /** Each row's research as the cache holds it, at 0¢; absent, none is read and the week keeps the ranking's order. */
-  researchHeld?(siteId: string, rows: readonly OpportunityRow[], now: Date): Promise<ReadonlyMap<string, import("@/lib/generate/standard").ResearchRead | null>>;
-  /** SPEC §5: the search the free page of the scan the site was bought from was written for; absent or `null`, none. */
-  freePageSearch?(siteId: string): Promise<string | null>;
-  /** Writes a row's cluster and the searches it absorbed. */
-  setCluster(opportunityId: string, clusterKey: string | null, absorbedQueries: readonly string[]): Promise<void>;
-  /** The site's current stored report, or `null` where it has no readable one. */
-  currentReport(siteId: string): Promise<StoredReport | null>;
-  /** The moment the site's last non-`fix` opportunity left `open`, which is
-   *  the moment supply hit zero. `null` where the site has never held one. */
-  lastStatusChangeAt(siteId: string): Promise<Date | null>;
-  /** Fallback for `exhaustedSince` on a site that has never held an
-   *  opportunity: the completion time of its most recent completed scan, other than `except`. */
-  latestCompletedScanAt(siteId: string, except?: string): Promise<Date | null>;
-  byId(opportunityId: string): Promise<OpportunityRow | null>;
-  byIds(opportunityIds: readonly string[]): Promise<OpportunityRow[]>;
-  /** Open `fix_page` rows for one site, ready or not, oldest first — the
-   *  rows readiness assesses and a week's scan retires. */
-  openFixPages(siteId: string): Promise<readonly OpportunityRow[]>;
-  /** Records whether a row passes readiness, with its reason when it does
-   *  not. The two are written together, as the schema's biconditional asks. */
-  setReadiness(opportunityId: string, reason: UnreadyReason | null): Promise<void>;
-  /** The band a row carries, brought up to today's right-sizing law from
-   *  the evidence already on it (issue 884). Written only where it changed,
-   *  and never from a new measurement — `rebandFor` is arithmetic over
-   *  stored numbers. */
-  setFitBand(opportunityId: string, band: Winnability): Promise<void>;
-  /** The volume a pass read for a row it already held unmeasured (SPEC §6,
-   *  D64, issue 1301): the column, and the same figure in its evidence. */
-  setVolume(opportunityId: string, volume: number, evidence: Evidence): Promise<void>;
-  /** The row's evidence with the shape its stored results page gives it (`readiness.ts`), and its title where one is given. */
-  setEvidence(opportunityId: string, evidence: Evidence, title?: string): Promise<void>;
-  /** Stores the pass's business-fit judgement on a row it already held
-   *  (issue 1134): judged once, read by readiness and the ranking. */
-  setBusinessFit(opportunityId: string, fit: BusinessFit, source: TopicSource, pageType: PageType | null): Promise<void>;
-  /** The site's structured market in force (`null` where none has been
-   *  concluded) — what the fit is judged against — and the rivals it is
-   *  measured against, as registrable domains; `quoted` marks the digest's passages no page says, for a caller that stores a fit fact. */
-  marketFor(siteId: string, a?: { quoted: true }): Promise<{
-    market: MarketConclusion | null;
-    competitors: readonly string[];
-    /** The site's tracked buyer prompts, the branded ones left out (issue 1208). Absent reads as none. */
-    prompts?: readonly string[];
-    /** The site's knowledge base as fit is shown it (issue 1133). Absent or `null` reads as none. */
-    knowledge?: KnowledgeDigest | null;
-    /** Where the business serves (`sites.market.area`, D67). Absent or `null` reads as nowhere named. */
-    area?: MarketConclusion["serves"];
-  }>;
-  /** SPEC §6: each live version of the site's pages, oldest first, with its row and its own latest Monday verdict. */
-  judgedVersions(siteId: string): Promise<readonly JudgedVersion[]>;
-  /** A row whose acceptance test passed: its status moves to `done`. */
-  markDone(opportunityId: string): Promise<void>;
-  /** A row a draft was written from: `open` moves to `queued`, and no other
-   *  status moves (SPEC §7, 2026-09-15 — issue 712). `true` says it moved. */
-  markQueued(opportunityId: string): Promise<boolean>;
-  /** A claim whose draft was never saved is given back: `queued` moves to `open` in one conditional update, and no other status moves. */
-  reopenIfQueued(opportunityId: string): Promise<void>;
-  /** A row whose draft the customer stopped: `open` or `queued` moves to
-   *  `dismissed`, and `done` stays done (SPEC §7, 2026-09-15 — issue 712). */
-  markDismissed(opportunityId: string, a?: { stopped: true }): Promise<void>;
-  /** A planned page the customer stopped: `open` moves to `dismissed` in one
-   *  conditional update, and `true` says it moved. */
-  dismissIfOpen(opportunityId: string): Promise<boolean>;
-  /** A row whose draft the generator stopped for the last time, or whose
-   *  stopped draft the founder skipped (SPEC §7, D26, issue 1179): it is
-   *  `open` and not ready (`resting`) until `until`. `open` and `queued`
-   *  move; `done` and `dismissed` stay. */
-  rest(opportunityId: string, until: Date): Promise<void>;
-  /** The host the site's live hosted destination serves at, or `null`. */
-  hostedHostFor(siteId: string): Promise<string | null>;
-  /** The pages the site's hosted destination could update — its host and
-   *  the slugs of ReachKit's live publications there (issue 781) — or `null`
-   *  where the site's destination is not hosted. A read that fails updates
-   *  nothing: an update is never made ready on a guess. */
-  hostedOwnPages(siteId: string): Promise<HostedOwnPages | null>;
-  /** The pages the crawl read of this domain (`site_profiles.inventory`) —
-   *  the update candidates the Improve family matches to the market's
-   *  questions (SPEC §7, 2026-09-16). Empty where no profile could be read:
-   *  Improve then reads only the ranked urls, never a guessed page. */
-  inventoryFor(domain: string): Promise<readonly InventoryRow[]>;
-  /** The profile the ranking's intent term is classified against — §6.7's
-   *  own, read out of the current report's `market` alone. `null` where it
-   *  has none, which makes the ranking empty rather than guessed. */
-  profileForSite(siteId: string): Promise<Profile | null>;
-  /** SPEC §7 (2026-09-20, #928): the pages this site already has that are
-   *  worth scoring against one planned topic — the database's own narrowing
-   *  (full text, then trigram) over `known_content`. Empty where the index
-   *  could not be read, which reads as "nothing is covered": an index that
-   *  did not answer must never refuse a topic. */
-  knownContentNear(a: { siteId: string; query: string }): Promise<readonly KnownPage[]>;
-  /** SPEC §7 (2026-09-20, #928): re-reads the three sources of known content
-   *  and writes what they say, before a pass derives. Never throws — a
-   *  source that could not be read leaves its own rows as they were. */
-  refreshKnownContent(a: {
-    siteId: string;
-    domain: string;
-    inventory: readonly InventoryRow[];
-  }): Promise<void>;
-  /** The live pages ReachKit wrote for this site, each at its current version and marked with the customer's hold on it. */
-  refreshPages(siteId: string): Promise<readonly OwnLivePage[]>;
-  /** SPEC §6 (D60, issue 1288): the prompts the site tracks today, which a
-   *  topic's intent is matched against. */
-  trackedPrompts(siteId: string): Promise<readonly { id: string; text: string }[]>;
-}
-
-// ── Reviving a row ──────────────────────────────────────────────────────
-
-const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
-
-function reviveDates(value: unknown): unknown {
-  if (typeof value === "string") return ISO_INSTANT.test(value) ? new Date(value) : value;
-  if (Array.isArray(value)) return value.map(reviveDates);
-  if (typeof value === "object" && value !== null) {
-    const out: Record<string, unknown> = {};
-    for (const [key, member] of Object.entries(value as Record<string, unknown>)) {
-      out[key] = reviveDates(member);
-    }
-    return out;
-  }
-  return value;
-}
-
-export interface DismissedSearch {
-  query: string;
-  volume: number | null;
-  stopped: boolean;
-}
-
-/** A dismissed row's searches: its own, and a stopped topic's absorbed ones. */
-export function dismissedSearchesOf(row: Pick<OpportunityRow, "target_query" | "volume" | "stopped" | "absorbed_queries">): DismissedSearch[] {
-  const stopped = row.stopped === true;
-  const queries = [row.target_query, ...(stopped ? (row.absorbed_queries ?? []) : [])];
-  return queries.flatMap((query) => (query === null ? [] : [{ query, volume: row.volume, stopped }]));
-}
-
-/** The row as the engine reads it: the schema's check constraints keep each cast's closed set, and dates in `evidence`
- *  and `volume` are revived, so an explanation reads back with the dates it was measured on. */
-export function readOpportunity(row: OpportunityRow): Opportunity {
-  const stored = reviveDates(row.evidence) as Evidence;
-  // A row stored before rivals left sources out can still name one as its holder.
-  const evidence = stored.family === "write" && stored.rival != null && isSourceHost(stored.rival.domain) ? { ...stored, rival: null } : stored;
-  return {
-    id: row.id,
-    siteId: row.site_id,
-    scanId: row.scan_id,
-    type: row.type as OpportunityType,
-    family: row.family as Family,
-    targetQuery: row.target_query,
-    targetRef: row.target_ref,
-    title: row.title,
-    volume: evidence.family === "fix" ? null : evidence.volume,
-    evidence,
-    acceptance: reviveDates(row.acceptance) as Acceptance,
-    fitBand: row.fit_band as Winnability | null,
-    businessFit: (row.business_fit ?? null) as BusinessFit | null,
-    source: (row.source ?? null) as TopicSource | null,
-    pageType: (row.page_type ?? null) as PageType | null,
-    effort: typeof row.effort === "number" ? row.effort : Number(row.effort),
-    status: row.status as OpportunityStatus,
-    clusterKey: row.cluster_key,
-    absorbedQueries: row.absorbed_queries ?? [],
-    ready: row.ready,
-    unreadyReason: row.unready_reason as UnreadyReason | null,
-    restUntil: typeof row.rest_until === "string" ? new Date(row.rest_until) : null,
-    createdAt: new Date(row.created_at),
-    ...(row.plan_reason == null ? {} : { planReason: row.plan_reason }),
-  };
-}
-
-// ── The default, Postgres-backed store ──────────────────────────────────
-//
-// One cast boundary: the generated `Database` type lacks this table's newer
-// columns and types `target_query` as non-nullable, which Fix rows are not.
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string; code?: string } | null;
-}
-
-export interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  insert(rows: object): MinimalQueryBuilder<T>;
-  update(values: object): MinimalQueryBuilder<T>;
-  eq(column: string, value: string | boolean): MinimalQueryBuilder<T>;
-  neq(column: string, value: string): MinimalQueryBuilder<T>;
-  is(column: string, value: boolean | null): MinimalQueryBuilder<T>;
-  not(column: string, operator: string, value: null): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly unknown[]): MinimalQueryBuilder<T>;
-  like(column: string, pattern: string): MinimalQueryBuilder<T>;
-  or(filters: string): MinimalQueryBuilder<T>;
-  gte(column: string, value: string): MinimalQueryBuilder<T>;
-  order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-}
-
-export interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** The cast client, for the reads of this directory that are not the
- *  store's own (`refresh.ts`). */
-export function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
-/** The tag the cached supply count reads under; every write here clears it for its site. */
-export const supplyTag = (siteId: string): string => `supply:${siteId}`;
-
-/** One row's columns written by id, only from a `from` status where given; whether it moved. A failure names the method. */
-async function moveRow(method: string, opportunityId: string, values: object, from?: readonly string[]): Promise<boolean> {
-  const query = untyped().from<{ site_id: string }>("opportunities").update(values).eq("id", opportunityId);
-  const { data, error } = await (from === undefined ? query : query.in("status", from)).select("site_id");
-  if (error) throw new Error(`opportunities.${method}: ${error.message}`);
-  for (const row of data ?? []) supplyChanged(row.site_id);
-  return (data ?? []).length > 0;
-}
-const updateRow = async (...a: Parameters<typeof moveRow>): Promise<void> => void (await moveRow(...a));
-
-/** Never throws: outside a request (a suite, a script) there is no cache to clear, and the count's TTL bounds it. */
-function supplyChanged(siteId: string): void {
-  try {
-    revalidateTag(supplyTag(siteId), { expire: 0 });
-  } catch {}
-}
+import { COLUMNS, dismissedSearchesOf, readOpportunity, type OpportunityRow } from "./row";
 
 /** Postgres' unique-violation class. The partial unique index raises it,
  *  and it is the one error this module reports as an outcome. */
 const UNIQUE_VIOLATION = "23505";
 
-/**
- * The rows, with an update's page named at the address it answers at **now**
- * (SPEC §7, 2026-09-18; issue 1182).
- *
- * An Improve row's `target_ref` — and the page its evidence names — is an
- * address copied off a page on the day the row was derived. Where that page
- * is one of the site's own hosted publications and its host has moved
- * since, the stored address names a host that serves nothing: readiness
- * would refuse the row as a page the destination cannot address, and the
- * calendar would name a dead link. So every read of a row goes through
- * here, and the address stays stored as it was written.
- *
- * A site with no Improve row costs no read, and a failure moves nothing.
- */
-async function atCurrentHost<T extends { family: string; target_ref: string; evidence?: unknown }>(siteId: string, rows: readonly T[]): Promise<T[]> {
-  if (!rows.some((row) => row.family === "improve")) return [...rows];
-  let now: (url: string) => string;
-  try {
-    const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-    now = await storedAddressesNow(siteId);
-  } catch {
-    return [...rows];
-  }
-  return rows.map((row) => {
-    if (row.family !== "improve") return row;
-    const targetRef = now(row.target_ref);
-    if (targetRef === row.target_ref) return row;
-    return { ...row, target_ref: targetRef, evidence: evidenceAt(row.evidence, now) };
-  });
-}
-
-/** The two places an Improve row's evidence repeats its page's address. */
-function evidenceAt(evidence: unknown, now: (url: string) => string): unknown {
-  if (typeof evidence !== "object" || evidence === null) return evidence;
-  const held = evidence as { pageUrl?: unknown; shortfall?: { page?: { url?: unknown } } };
-  const page = held.shortfall?.page;
-  return {
-    ...held,
-    ...(typeof held.pageUrl === "string" ? { pageUrl: now(held.pageUrl) } : {}),
-    ...(typeof page?.url === "string"
-      ? { shortfall: { ...held.shortfall, page: { ...page, url: now(page.url) } } }
-      : {}),
-  };
-}
-
-export const COLUMNS =
-  "id, site_id, scan_id, type, family, target_query, target_ref, proposed_slug, " +
-  "title, volume, evidence, acceptance, fit_band, business_fit, source, page_type, effort, status, cluster_key, " +
-  "absorbed_queries, ready, unready_reason, rest_until, plan_place, planned_for, plan_write_as, plan_reason, created_at";
-
-/** Rows by id in one read, each at its own site's current host; an id with no row is left out. */
+/** Rows by id in one read; an id with no row is left out. */
 async function rowsById(ids: readonly string[]): Promise<OpportunityRow[]> {
   const { data, error } = await untyped().from<OpportunityRow>("opportunities").select(COLUMNS).in("id", [...ids]);
   if (error) throw new Error(`opportunities.byIds: ${error.message}`);
-  const sites = [...new Set((data ?? []).map((row) => row.site_id))];
-  return (await Promise.all(sites.map((site) => atCurrentHost(site, (data ?? []).filter((row) => row.site_id === site))))).flat();
+  return data ?? [];
 }
 
 export function supabaseOpportunityStore(): OpportunityStore {
   return {
     async insert(row) {
-      const { data, error } = await untyped().from<OpportunityRow>("opportunities").insert(row).select(COLUMNS);
+      // `effort` is not null in the database and nothing reads it.
+      const { data, error } = await untyped().from<OpportunityRow>("opportunities").insert({ ...row, effort: 0 }).select(COLUMNS);
       if (error) {
         if (error.code === UNIQUE_VIOLATION) return { outcome: "duplicate" };
         throw new Error(`opportunities.insert: ${error.message}`);
@@ -475,7 +40,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await untyped().from<OpportunityRow>("opportunities").select(COLUMNS).eq("site_id", siteId)
         .eq("status", "open").neq("family", "fix").order("created_at", { ascending: true });
       if (error) throw new Error(`opportunities.openRankable: ${error.message}`);
-      return atCurrentHost(siteId, (data ?? []).filter((row) => linkBackOf(row) === null));
+      return (data ?? []).filter((row) => linkBackOf(row) === null);
     },
 
     async countUnused(siteId) {
@@ -489,7 +54,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await untyped().from<OpportunityRow>("opportunities").select(COLUMNS).eq("site_id", siteId)
         .in("status", ["open", "queued", "done"]).neq("family", "fix").order("created_at", { ascending: true });
       if (error) throw new Error(`opportunities.clusterable: ${error.message}`);
-      return atCurrentHost(siteId, data ?? []);
+      return data ?? [];
     },
 
     async draftedOpportunityIds(siteId) {
@@ -521,16 +86,11 @@ export function supabaseOpportunityStore(): OpportunityStore {
         .order("scheduled_for", { ascending: false })
         .limit(limit);
       if (error) throw new Error(`opportunities.draftedPages: ${error.message}`);
-      const pages = (data ?? []).flatMap((draft) =>
+      return (data ?? []).flatMap((draft) =>
         draft.scheduled_for === null || draft.opportunities === null
           ? []
           : [{ date: draft.scheduled_for, state: draft.state, title: draft.title, writtenAs: draft.written_as ?? null, row: draft.opportunities }]
       );
-      const rows = await atCurrentHost(
-        siteId,
-        pages.map((page) => page.row)
-      );
-      return pages.map((page, index) => ({ ...page, row: rows[index] ?? page.row }));
     },
 
     async draftsOnTopics(siteId) {
@@ -566,14 +126,11 @@ export function supabaseOpportunityStore(): OpportunityStore {
         .not("live_url", "is", null)
         .is("unpublished_at", null);
       if (error) throw new Error(`opportunities.clustersAt: ${error.message}`);
-      // An AI answer links the address a page answers at now (issue 1182).
-      const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-      const now = await storedAddressesNow(siteId);
       const wanted = new Set(urls.map(canonicalUrl));
       const keys = (data ?? []).flatMap((row) => {
         const key = row.drafts?.opportunities?.cluster_key ?? null;
         if (key === null || row.live_url === null) return [];
-        return wanted.has(canonicalUrl(row.live_url)) || wanted.has(canonicalUrl(now(row.live_url))) ? [key] : [];
+        return wanted.has(canonicalUrl(row.live_url)) ? [key] : [];
       });
       return [...new Set(keys)];
     },
@@ -587,7 +144,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
     },
 
     async askedBeside(siteId, days) {
-      const since = new Date(Date.now() - days * 86_400_000).toISOString();
+      const since = new Date(Date.now() - days * DAY_MS).toISOString();
       const { data, error } = await untyped()
         .from<{ cache_key: string; created_at: string; paa: unknown; related: unknown; listedPaa: unknown; listedRelated: unknown }>("fetches")
         // The two lists only, from a stored SERP object or the vendor's one-row list: the rest of the SERP never leaves the database.
@@ -693,7 +250,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await untyped().from<OpportunityRow>("opportunities").select(COLUMNS)
         .eq("site_id", siteId).not("plan_place", "is", null).order("plan_place", { ascending: true });
       if (error) throw new Error(`opportunities.plannedRows: ${error.message}`);
-      return atCurrentHost(siteId, data ?? []);
+      return data ?? [];
     },
     async weeklyCommit(siteId) {
       const { data, error } = await untyped().from<{ week_start: string }>("scans").select("week_start")
@@ -746,9 +303,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { data, error } = await untyped()
         .from<{ hostname: string | null }>("destinations")
         .select("hostname")
-        .eq("site_id", siteId)
-        .eq("kind", "hosted")
-        .is("deleted_at", null)
+        .eq("site_id", siteId).eq("kind", "hosted").is("deleted_at", null)
         .limit(1);
       if (error) throw new Error(`opportunities.hostedHostFor: ${error.message}`);
       return data?.[0]?.hostname ?? null;
@@ -773,12 +328,11 @@ export function supabaseOpportunityStore(): OpportunityStore {
         await refreshKnownContentFor(a);
       } catch {
         // `refreshKnownContentFor` logs what it could not read; a pass does
-        // not fail because a customer's blog did not answer.
+        // not fail because of it.
       }
     },
 
     refreshPages: async (siteId) => (await import("./refresh")).ownLivePages(siteId),
-    trackedPrompts: async (siteId) => (await (await import("@/lib/market/prompts/store")).readPromptSet(siteId)).prompts,
 
     inventoryFor: (domain) => import("@/lib/site-profile/store").then(async (m) => (await m.readSiteProfile(domain))?.inventory ?? []).catch(() => []),
 
@@ -797,8 +351,10 @@ async function currentOf<T>(siteId: string, columns: string): Promise<T | undefi
   return data?.[0];
 }
 
-async function currentReportOf(siteId: string): Promise<StoredReport | null> {
-  const blob = (await currentOf<{ report: unknown }>(siteId, "report"))?.report;
+async function currentReportOf(siteId: string, only?: readonly (keyof StoredReport)[]): Promise<StoredReport | null> {
+  const parts = only && (await currentOf<{ version: unknown }>(siteId, ["version", ...only].map((key) => `${key}:report->${key}`).join(", ")));
+  // An older version's report is lifted whole, since its parts are not yet stored as this build reads them.
+  const blob = parts?.version === REPORT_VERSION ? parts : (await currentOf<{ report: unknown }>(siteId, "report"))?.report;
   return blob === undefined || blob === null ? null : readStoredReport(blob);
 }
 
@@ -811,15 +367,10 @@ export function opportunityStore(): OpportunityStore {
   return storeScope.getStore() ?? (store ??= supabaseOpportunityStore());
 }
 
-/** One opportunity by id: a restarted draft is written again for the one it was written for. */
+/** One opportunity by id. */
 export async function opportunityById(opportunityId: string): Promise<Opportunity | null> {
   const row = await opportunityStore().byId(opportunityId);
   return row === null ? null : readOpportunity(row);
-}
-
-/** The suites' one door in; `null` restores the real one. */
-export function setOpportunityStore(next: OpportunityStore | null): void {
-  store = next;
 }
 
 /** The stored bought results of the scans, oldest first, so a later scan's top ten wins; only `topTens` joins on the page questions, so only it reads them. */

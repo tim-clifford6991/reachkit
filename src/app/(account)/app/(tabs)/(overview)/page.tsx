@@ -14,7 +14,6 @@ import Link from "next/link";
 import { Wrench } from "lucide-react";
 import { readNextDueOn, readPublishNext, readWeeks, readZone } from "../../_shell/provider";
 import { readFacts, readOverview } from "../../_overview/provider";
-import { readWordPressWaiting } from "../../_overview/wordpress-provider";
 import { readTiles } from "../../_overview/tiles-provider";
 import { Tiles } from "../../_overview/Tiles";
 import { overviewNotice, readOnboarding, readReleaseNotice } from "../../_shell/onboarding";
@@ -23,6 +22,7 @@ import { writtenLine } from "../../_shell/written";
 import { formatDate, formatDay, formatShortDay, formatTime, SHELL_LOCALE } from "../../_shell/format";
 import { copy } from "@/lib/presentation/copy";
 import { dayKeyOf } from "../../calendar/dates";
+import { readBlog } from "../../issues/provider";
 import { ISSUES_HREF } from "../../_overview/alerts";
 import { OverviewHead } from "../../_overview/OverviewHead";
 import { FactsCard } from "../../_overview/FactsCard";
@@ -57,12 +57,9 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
     .catch(spare(null));
   const noticeRead = readReleaseNotice();
   const factsRead = readFacts();
-  const tilesRead = readTiles(
-    Promise.all([onboardingRead, thisWeekRead]).then(([state, read]) => (state.kind === "running" ? 0 : (read?.week?.coming ?? 0))),
-    publishingRead.then((publishing) => publishing.next !== null)
-  );
+  const tilesRead = readTiles();
   for (const read of [noticeRead, factsRead, tilesRead]) read.catch(() => null);
-  const [timeZone, weeks, nextDueOn, publishing, overview, onboarding, wordpressWaiting] = await Promise.all([readZone(), readWeeks(), readNextDueOn(), publishingRead, readOverview(), onboardingRead, readWordPressWaiting()]);
+  const [timeZone, weeks, nextDueOn, publishing, overview, onboarding, blog] = await Promise.all([readZone(), readWeeks(), readNextDueOn(), publishingRead, readOverview(), onboardingRead, readBlog()]);
   // Until the address is connected no page can go live: the screen is the
   // connect arm alone, and no part of it names a go-live time or a total.
   if (overview.connect !== null) {
@@ -75,24 +72,6 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
           timeZone={timeZone}
           today={overview.today}
         />
-      </div>
-    );
-  }
-
-  // A WordPress set up without its credentials holds every page the same way: the head asks for it, then the page that waits.
-  if (wordpressWaiting) {
-    const { ConnectWaiting } = await import("../../_overview/ConnectAddress");
-    return (
-      <div className={OVERVIEW} data-testid="overview">
-        <div className={HEAD}>
-          <OverviewHead
-            eyebrow={copy("overview.connect.eyebrow.plain")}
-            title={copy(overview.waitingPage === null ? "overview.connect.head" : "overview.connect.head.ready")}
-            action={{ label: copy("overview.connect.wordpress.action"), href: PUBLISHING_SETTINGS }}
-            lead={copy(overview.waitingPage === null ? "overview.connect.lead" : "overview.connect.lead.ready")}
-          />
-        </div>
-        <ConnectWaiting page={overview.waitingPage} />
       </div>
     );
   }
@@ -138,9 +117,9 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
       ? supplyLine
       : null;
 
-  // The customer's own site: every check worth fixing, counted past the alert cap.
+  // The customer's own site: every check worth fixing, counted past the alert cap, and the missing blog link.
   const fixes =
-    overview.alerts.filter((alert) => alert.kind === "site_issue").length + (overview.issuesOverflow?.remaining ?? 0);
+    overview.alerts.filter((alert) => alert.kind === "site_issue").length + (overview.issuesOverflow?.remaining ?? 0) + (blog === null ? 0 : 1);
   const supply = weekPages === 0 ? supplyLine : null;
 
   return (

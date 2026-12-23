@@ -15,12 +15,11 @@
 // own" is not a lexical property. Deleting that test because the lint rule
 // exists would leave a check that looks like it holds and does not.
 //
-// **`billingStore` and `setBillingStore` are exported.** The store is this
-// module's internals, but the suites need a door and the fence closes every
-// other one. Nothing in `src/` outside the tests imports either —
-// `tests/account/billing/single-gate.test.ts` is what holds that true.
+// `billingStore` is exported for the suites alone: nothing in `src/` outside
+// this module imports it, which `tests/account/billing/single-gate.test.ts` holds.
 export { accessCause, hasActiveAccess, sitesWithActiveAccess, type AccessCause } from "./gate";
-export { hostedServingState, servingStateOf, type HostedServingState } from "./hosted-serving";
+export { accessEndedAt, type AccessAccount } from "./status";
+export { servingStateOf } from "./hosted-serving";
 export {
   billingSummary,
   pagesOfflineOn,
@@ -29,32 +28,26 @@ export {
   type PlanState,
 } from "./summary";
 export { monthEnding, monthGot, periodEnding, type MonthGot } from "./month";
-export {
-  PORTAL_FEATURES,
-  portalLink,
-  resetPortalConfiguration,
-  type PortalLinkResult,
-} from "./portal";
-export { cancelSubscription, type CancelResult } from "./cancel";
+export { PORTAL_FEATURES, portalLink, type PortalLinkResult } from "./portal";
 export { endSubscriptionNow, onRefundOrDispute, type EndSubscriptionNow } from "./end-now";
 export { applyPaidRestart, restartFromCheckout, startAgain, type RestartOutcome, type StartAgain } from "./restart";
 export { planOf, planOfUser, type PlanPrice } from "./plan-price";
 export {
   onSubscriptionEvent,
   openSubscription,
+  renewalsAwaited,
+  renewFromStripe,
   type SubscriptionEventOutcome,
 } from "./events";
 export {
   hostingEndNoticesDue,
   hostedServingEndsAt,
   sitesDueHostingEndNotice,
-  sitesDueHostingStop,
   type HostingNoticeDue,
 } from "./hosting-end";
 export { sendHostingEndNotice, type HostingNoticeOutcome } from "./hosting-notices";
 export {
   billingStore,
-  setBillingStore,
   supabaseBillingStore,
   type BillingStore,
   type BillingRow,

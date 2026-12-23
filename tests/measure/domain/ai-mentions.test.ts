@@ -7,8 +7,11 @@ import "../../generate/env";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
+import { aiPagesFor, aiQuestionsOf, type AiPages } from "../../../src/app/(account)/app/_overview/ai-pages.ts";
+import type { PublishedPage } from "../../../src/lib/measure/published.ts";
 import { aiPresenceOf, classifyReferences, isOrdinaryName } from "../../../src/lib/measure/drivers.ts";
 import { measured } from "../../../src/lib/measure/measured.ts";
+import { aiAnswersOf, aiWindowOf, type TilePage, type TilePass } from "../../../src/lib/measure/results.ts";
 import { parseSerp } from "../../../src/lib/vendors/dataforseo/serp.ts";
 
 const AT = new Date("2026-10-14T00:00:00.000Z");
@@ -48,6 +51,46 @@ describe("issue 1420 — what an AI answer names", () => {
       possiblyOther: false,
     });
   });
+});
+
+it("a local business stored as named beside a cited host that carries its name counts once and alike in the one AI count and the tile's marks", () => {
+  const read = classifyReferences(["joesplumbing.net"], "joesplumbing.com", { text: "Joes Plumbing in Leeds is well reviewed.", siteName: "Joes Plumbing", town: "Leeds" });
+  const cell = { kind: "answered", citedDomains: ["joesplumbing.net"], namesCustomer: read.cited, ...(read.mentioned ? { named: true } : {}) } as const;
+  const report = { pageQuestions: { rows: [{ publicationId: "p", question: { search: "plumber leeds" }, engines: [], cell }] } };
+  const pass = { weekStart: "2026-12-21", at: AT.toISOString(), healthy: true, report, prompts: null, overview: [{ search: "plumber leeds", cell }] } as unknown as TilePass;
+  const page = { id: "p", liveUrl: "https://joesplumbing.com/a", publishedAt: "2026-01-01", unpublishedAt: null } as unknown as TilePage;
+  expect(aiWindowOf([pass], [page], "2026-12-21").mentioned.size).toBe(1);
+  const republished = { weeks: 4, rows: [{ id: "p2", address: "joesplumbing.com/a", mark: "mentions", question: null }] } as unknown as AiPages;
+  expect(aiQuestionsOf(republished, [pass], [page])!.rows.map((row) => row.best)).toEqual(["mentions"]);
+  expect(aiAnswersOf([pass], "2026-12-21", "joesplumbing.com")).toMatchObject({ k: 1, n: 1 });
+});
+
+it("a pass that failed a health check still counts the page questions it read, and never one it did not", () => {
+  const row = (publicationId: string, cell: object) => ({ publicationId, question: { search: `${publicationId} leeds` }, engines: [{ engine: "chatgpt", cell }] });
+  const pass = (rows: object[]) => ({ weekStart: "2026-12-14", at: AT.toISOString(), healthy: false, report: { pageQuestions: { rows } } }) as unknown as TilePass;
+  const page = (id: string) => ({ id, liveUrl: `https://joesplumbing.com/${id}`, publishedAt: "2026-01-01", unpublishedAt: null }) as unknown as TilePage;
+  const listed = { weeks: 4, rows: ["a", "b"].map((id) => ({ id, title: id, address: `joesplumbing.com/${id}`, question: null, mark: "unchecked" })) } as unknown as AiPages;
+  const [read, cut] = [row("a", { kind: "answered", namesCustomer: true }), row("b", { kind: "unmeasured", reason: "not_attempted" })];
+  expect([...aiWindowOf([pass([read, cut])], [page("a"), page("b")], "2026-12-14").asked]).toHaveLength(1);
+  expect(aiQuestionsOf(listed, [pass([read, cut])], [page("a"), page("b")])!.rows.map((r) => [r.page.id, r.best])).toEqual([["a", "mentions"], ["b", "unchecked"]]);
+  expect(aiWindowOf([pass([cut])], [page("b")], "2026-12-14").asked.size).toBe(0);
+  expect(aiQuestionsOf(listed, [pass([cut])], [page("b")])!.checkedAt).toBeNull();
+});
+
+it("only an answer that left the site out reads as not mentioned; no answer shown and a failed read never do", () => {
+  const cells = { silent: { kind: "no_answer" }, failed: { kind: "unmeasured", reason: "not_attempted" }, other: { kind: "answered", namesCustomer: false } };
+  const rows = Object.entries(cells).map(([id, cell]) => ({ publicationId: id, question: { search: id }, engines: [{ engine: "chatgpt", cell }], cell }));
+  const pass = { weekStart: "2026-12-21", at: AT.toISOString(), healthy: true, report: { pageQuestions: { rows } } } as unknown as TilePass;
+  const pages = Object.keys(cells).map((id) => ({ id, title: id, url: `https://joesplumbing.com/${id}`, liveUrl: `https://joesplumbing.com/${id}`, publishedAt: new Date("2026-01-01"), unpublishedAt: null }));
+  const { asked, answered, linked, mentioned } = aiWindowOf([pass], pages as unknown as TilePage[], "2026-12-21");
+  const listed = aiPagesFor(pages as unknown as PublishedPage[], [], AT, { weeks: 4, asked: [...asked], answered: [...answered], linked: [...linked], mentioned: [...mentioned] }, []);
+  expect(listed!.rows.map((row) => [row.id, row.mark])).toEqual([["silent", "no_answer"], ["other", "none"]]);
+  expect(aiQuestionsOf(listed, [pass], pages as unknown as TilePage[])!.rows.map((row) => row.marks.chatgpt)).toEqual(["none", "no_answer"]);
+});
+
+it("a name is another company's where the answer cites that company's domain and never the site's, town or none", () => {
+  const read = (...hosts: string[]) => classifyReferences(hosts, "tattly.com", { text: "Tattly is one option." }).mentioned;
+  expect([read("tattly.io"), read("tattly.io", "tattly.com"), read("g2.com")]).toEqual([false, true, true]);
 });
 
 describe("issue 1420 — the AI Overview's text is kept from the SERP already bought, and AI presence reads it", () => {

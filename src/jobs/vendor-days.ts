@@ -1,6 +1,6 @@
 // src/jobs/vendor-days.ts — issue 1478, SPEC §6
 //
-// `account/maintenance`'s obligation that reads what the vendors billed: a
+// `account/daily`'s obligation that reads what the vendors billed: a
 // day's DataForSEO balance and Anthropic cost report, and each month's fixed
 // vendors. The rule (what is due, how a day's bill is read) is
 // `src/lib/costs/vendor-days.ts`'s; this file is the hand-off.
@@ -10,8 +10,8 @@
 // together write the same row twice.
 //
 // Everything reaching `@/lib/db` is imported at the call, for the reason
-// `engine.ts` gives.
-import type { EngineResult } from "./engine";
+// `account-maintenance.ts` gives.
+import type { EngineResult } from "./types";
 
 export const vendorDayReading = Object.freeze({
   async due(): Promise<readonly string[]> {

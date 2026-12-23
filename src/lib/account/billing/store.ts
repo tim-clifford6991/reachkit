@@ -4,22 +4,22 @@
 // suites can supply a store instead of a database and so no file below
 // holds a query of its own. The shape is `src/lib/account/store.ts`'s and
 // `src/lib/mail/leads/store.ts`'s, deliberately: same three-answer
-// discipline, same `dbAdmin()` cast at one boundary, same swap door.
+// discipline, same `dbAdmin()` cast at one boundary.
 //
 // **Nothing here throws.** Every method says what it did or says it could
 // not. A store that cannot be read is a different fact from a store that
-// holds nothing, and the two failure directions this module needs —
-// `hostedServingState` fails *closed* on deletion and *open* on retention —
-// are only expressible if "we could not tell" survives as its own answer.
+// holds nothing, and callers can only tell the two
+// apart if "we could not tell" survives as its own answer.
 //
 // It reads through `dbAdmin()` throughout. A tombstoned row is hidden from
 // `db()` by BP-002's policy (ADR-051 point 3), and the one question this
 // module must still answer about a deleted account is whether to keep
 // serving its pages — a question a policy that hid the row would answer
 // wrong by hiding it.
-import { env } from "@/lib/config/env";
 import { dbAdmin } from "@/lib/db";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
+import { siteZone } from "@/lib/scan/weekly/week";
+import { accessEndedAt, type AccessAccount } from "./status";
 
 /** The `users` row, as billing reads it. Narrow on purpose: a column not
  *  named here cannot be read by accident. `plan_status` is on the list
@@ -28,6 +28,7 @@ import { SITE_PASS_TIERS } from "@/lib/scan/report";
 export interface BillingRow {
   readonly id: string;
   readonly email: string;
+  readonly checkout_session_id: string | null;
   readonly plan_status: string;
   readonly stripe_customer_id: string | null;
   readonly stripe_subscription_id: string | null;
@@ -40,8 +41,10 @@ export interface BillingRow {
 /** What a subscription event writes. Every member is a value the vendor
  *  reported; nothing here is derived from another member. */
 export interface SubscriptionFacts {
-  readonly stripe_subscription_id: string;
-  readonly paid_through: Date;
+  /** `null` leaves the stored id alone. */
+  readonly stripe_subscription_id: string | null;
+  /** `null` leaves the stored date alone. */
+  readonly paid_through: Date | null;
   readonly plan_status: string;
   /** The vendor event this write came from, or `null` where it came from
    *  something that is not an event (a resume the customer asked for). The
@@ -58,18 +61,18 @@ export interface HostingRow {
   readonly hosted_serving_ends_at: string | null;
   readonly hosting_end_notice_at: string | null;
   readonly hosting_end_reminder_at: string | null;
-  /** The site's own stated zone, or `null` where the customer has stated
-   *  none (REQ-073 c1 forbids one they did not state). Every day this
-   *  module tells a customer about is expressed in it. */
-  readonly timezone: string | null;
+  /** The site's zone, which every day this module tells a customer about is
+   *  expressed in. */
+  readonly timezone: string;
   readonly owner_deleted_at: string | null;
   readonly owner_email: string;
   readonly owner_paid_through: string;
+  readonly owner_plan_status: string;
+  readonly owner_cancelled_at: string | null;
+  readonly owner_stripe_subscription_id: string | null;
   /** Whether this site has a hosted destination — the `destinations` row of
    *  kind `hosted` (§10). Everything in this module about the end of
-   *  hosting is about sites that have one: a customer publishing only to
-   *  their own WordPress has no hosted page to lose, no day to be told and
-   *  nothing for the stop to stop. */
+   *  hosting is about sites that have one. */
   readonly hasHostedPages: boolean;
 }
 
@@ -88,9 +91,8 @@ export interface PeriodPageRow {
 export type HostingNotice = "access_ended" | "seven_days";
 
 export interface BillingStore {
-  /** How many sites' accounts are paid through past `at` or are the owner's own, of `siteId` alone
-   *  where given: the access gate's one comparison, for one site or for the
-   *  day's spend ceiling. */
+  /** How many sites' accounts have access at `at` (`accessEndedAt`), of `siteId` alone where given: for one site or for
+   *  the day's spend ceiling. */
   payingSiteCount(at: Date, siteId?: string): Promise<{ ok: true; count: number } | { ok: false }>;
 
   account(userId: string): Promise<{ ok: true; account: BillingRow | null } | { ok: false }>;
@@ -123,27 +125,22 @@ export interface BillingStore {
    *  pages at all". */
   hostingForAccount(userId: string): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
 
-  /** Sites whose owner's access has ended and whose retention window has
-   *  not been stamped yet — the moment REQ-076 c11's first notice falls
-   *  due, and the moment `hosted_serving_ends_at` is set. */
-  sitesWithEndedAccess(now: Date): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
+  /** Sites whose first notice has not gone and whose paid-through day has passed. `hosting-end.ts` decides
+   *  which of them have ended. */
+  sitesPastPaidThrough(now: Date): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
 
-  /** Sites whose serving stops on or before `before` — the reminder's
-   *  window, and, at `now`, the stop's own queue. */
+  /** Sites whose serving stops on or before `before`: the reminder's window. */
   sitesServingEndingBy(before: Date): Promise<{ ok: true; sites: readonly HostingRow[] } | { ok: false }>;
 
-  /** The retention window, stamped when access ends and cleared on resume
-   *  (`at` of `null`). Clearing also clears both notice stamps: a customer
-   *  who came back was never told a day, so there is no notice to have
-   *  sent. */
-  stampHostedServingEndsAt(siteId: string, at: Date | null): Promise<{ ok: true } | { ok: false }>;
+  /** Clears the day serving stops and both notice stamps, for a customer who came back. */
+  clearHostingEnd(siteId: string): Promise<{ ok: true } | { ok: false }>;
 
-  /** One notice's stamp. Written only after the mail seam reports a send
-   *  (BP-060 decision 3). */
+  /** One notice's stamp and the day it told, in one write. Written only after the mail seam reports a send. */
   stampHostingNotice(
     siteId: string,
     which: HostingNotice,
-    at: Date
+    at: Date,
+    stopsOn: Date
   ): Promise<{ ok: true } | { ok: false }>;
 
   /** The pages delivered to a site in `[from, to)` that are still up, when
@@ -163,12 +160,11 @@ export interface BillingStore {
 interface QueryResult<T> {
   data: T[] | null;
   error: { message: string; code?: string } | null;
-  count?: number | null;
 }
 
 interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string, options?: { count: "exact"; head: true }): MinimalQueryBuilder<T>;
-  or(filters: string, options: { referencedTable: string }): MinimalQueryBuilder<T>;
+  select(columns: string): MinimalQueryBuilder<T>;
+  range(from: number, to: number): MinimalQueryBuilder<T>;
   update(patch: object): MinimalQueryBuilder<T>;
   eq(column: string, value: string): MinimalQueryBuilder<T>;
   is(column: string, value: null): MinimalQueryBuilder<T>;
@@ -198,7 +194,7 @@ function untyped(): MinimalClient {
 }
 
 const BILLING_COLUMNS =
-  "id, email, plan_status, stripe_customer_id, stripe_subscription_id, " +
+  "id, email, checkout_session_id, plan_status, stripe_customer_id, stripe_subscription_id, " +
   "paid_through, cancelled_at, last_subscription_event_id, deleted_at";
 
 /** The join `sites` needs to answer both hosting questions in one read.
@@ -206,7 +202,8 @@ const BILLING_COLUMNS =
  *  flattened by `toHostingRow` so no caller below meets the nesting. */
 const HOSTING_COLUMNS =
   "id, user_id, hosted_serving_ends_at, hosting_end_notice_at, " +
-  "hosting_end_reminder_at, timezone, users!inner(deleted_at, email, paid_through), " +
+  "hosting_end_reminder_at, timezone, " +
+  "users!inner(deleted_at, email, paid_through, plan_status, cancelled_at, stripe_subscription_id), " +
   // A left join, deliberately: a site with no destination at all must still
   // come back, as a site with no hosted pages. An `!inner` here would drop
   // it from every query in this module.
@@ -219,7 +216,7 @@ interface HostingJoinRow {
   hosting_end_notice_at: string | null;
   hosting_end_reminder_at: string | null;
   timezone: string | null;
-  users: { deleted_at: string | null; email: string; paid_through: string };
+  users: AccessAccount;
   destinations: { kind: string }[] | null;
 }
 
@@ -230,10 +227,13 @@ function toHostingRow(row: HostingJoinRow): HostingRow {
     hosted_serving_ends_at: row.hosted_serving_ends_at,
     hosting_end_notice_at: row.hosting_end_notice_at,
     hosting_end_reminder_at: row.hosting_end_reminder_at,
-    timezone: row.timezone,
+    timezone: siteZone(row.timezone),
     owner_deleted_at: row.users.deleted_at,
     owner_email: row.users.email,
     owner_paid_through: row.users.paid_through,
+    owner_plan_status: row.users.plan_status,
+    owner_cancelled_at: row.users.cancelled_at,
+    owner_stripe_subscription_id: row.users.stripe_subscription_id,
     hasHostedPages: (row.destinations ?? []).some((d) => d.kind === "hosted"),
   };
 }
@@ -247,6 +247,9 @@ const NOTICE_COLUMN: Readonly<Record<HostingNotice, string>> = Object.freeze({
   access_ended: "hosting_end_notice_at",
   seven_days: "hosting_end_reminder_at",
 });
+
+/** PostgREST answers at most this many rows, so the day's count is read page by page. */
+const PAGE = 1000;
 
 export function supabaseBillingStore(): BillingStore {
   async function oneAccount(
@@ -264,19 +267,19 @@ export function supabaseBillingStore(): BillingStore {
 
   return {
     async payingSiteCount(at, siteId) {
-      // No account or no date is excluded by the inner join and `gt`, so the gate fails closed; an outstanding invoice is `past_due`.
-      // The owner's own account needs no payment until it is deleted; `_` is escaped because `ilike` reads it as any character.
-      const owners = env.OWNER_EMAILS.map((email) => `email.ilike."${email.replaceAll("_", "\\\\_")}"`).join(",");
-      const paying = untyped()
-        .from("sites")
-        .select("id, users!inner(paid_through, plan_status)", { count: "exact", head: true })
-        .or(
-          `and(paid_through.gt.${at.toISOString()},plan_status.neq.past_due),and(deleted_at.is.null,or(${owners}))`,
-          { referencedTable: "users" }
-        );
-      const { count, error } = await (siteId === undefined ? paying : paying.eq("id", siteId));
-      if (error || typeof count !== "number") return { ok: false };
-      return { ok: true, count };
+      // A site with no account is excluded by the inner join, so the gate fails closed.
+      let count = 0;
+      for (let from = 0; ; from += PAGE) {
+        const sites = untyped()
+          .from<{ users: AccessAccount }>("sites")
+          .select("id, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
+        const { data, error } = await (siteId === undefined ? sites : sites.eq("id", siteId))
+          .order("id", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (error || data === null) return { ok: false };
+        count += data.filter((site) => accessEndedAt(site.users, at) === null).length;
+        if (data.length < PAGE) return { ok: true, count };
+      }
     },
 
     account: (userId) => oneAccount("id", userId),
@@ -287,12 +290,9 @@ export function supabaseBillingStore(): BillingStore {
       const { error } = await untyped()
         .from<BillingRow>("users")
         .update({
-          stripe_subscription_id: facts.stripe_subscription_id,
-          paid_through: facts.paid_through.toISOString(),
+          ...(facts.stripe_subscription_id === null ? {} : { stripe_subscription_id: facts.stripe_subscription_id }),
+          ...(facts.paid_through === null ? {} : { paid_through: facts.paid_through.toISOString() }),
           plan_status: facts.plan_status,
-          // SPEC §8 (#569): a plan that is no longer `past_due` ends the
-          // failed-payment spell, so the next failure is mailed afresh.
-          ...(facts.plan_status === "past_due" ? {} : { payment_failed_mailed_at: null }),
           ...(facts.eventId === null ? {} : { last_subscription_event_id: facts.eventId }),
         })
         .eq("id", userId);
@@ -327,11 +327,11 @@ export function supabaseBillingStore(): BillingStore {
       return { ok: true, sites: (data ?? []).map(toHostingRow) };
     },
 
-    async sitesWithEndedAccess(now) {
+    async sitesPastPaidThrough(now) {
       const { data, error } = await untyped()
         .from<HostingJoinRow>("sites")
         .select(HOSTING_COLUMNS)
-        .is("hosted_serving_ends_at", null)
+        .is("hosting_end_notice_at", null)
         .lte("users.paid_through", now.toISOString());
       if (error) return { ok: false };
       return { ok: true, sites: (data ?? []).map(toHostingRow) };
@@ -347,23 +347,16 @@ export function supabaseBillingStore(): BillingStore {
       return { ok: true, sites: (data ?? []).map(toHostingRow) };
     },
 
-    async stampHostedServingEndsAt(siteId, at) {
-      const patch =
-        at === null
-          ? {
-              hosted_serving_ends_at: null,
-              hosting_end_notice_at: null,
-              hosting_end_reminder_at: null,
-            }
-          : { hosted_serving_ends_at: at.toISOString() };
+    async clearHostingEnd(siteId) {
+      const patch = { hosted_serving_ends_at: null, hosting_end_notice_at: null, hosting_end_reminder_at: null };
       const { error } = await untyped().from<HostingJoinRow>("sites").update(patch).eq("id", siteId);
       return error ? { ok: false } : { ok: true };
     },
 
-    async stampHostingNotice(siteId, which, at) {
+    async stampHostingNotice(siteId, which, at, stopsOn) {
       const { error } = await untyped()
         .from<HostingJoinRow>("sites")
-        .update({ [NOTICE_COLUMN[which]]: at.toISOString() })
+        .update({ [NOTICE_COLUMN[which]]: at.toISOString(), hosted_serving_ends_at: stopsOn.toISOString() })
         .eq("id", siteId);
       return error ? { ok: false } : { ok: true };
     },
@@ -420,9 +413,4 @@ let store: BillingStore | null = null;
 export function billingStore(): BillingStore {
   if (store === null) store = supabaseBillingStore();
   return store;
-}
-
-/** Swaps the store. The suites' one door in; `null` restores the real one. */
-export function setBillingStore(next: BillingStore | null): void {
-  store = next;
 }

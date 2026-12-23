@@ -15,6 +15,7 @@ import {
   SEARCH_CRAWLERS,
   SEARCH_REFERRER_HOSTS,
 } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 
 /** The AI apps we can tell apart, as handles; every word a customer reads for one is a registry key. */
 export type BlogEngine = (typeof AI_BLOG_ENGINES)[number];
@@ -42,11 +43,13 @@ export type VisitSource = "other" | "none";
 export type OnwardClick = (typeof ONWARD_CLICK_ACTIONS)[number];
 
 export type BlogRead =
-  | { readonly engine: BlogEngine; readonly kind: BlogReadKind }
+  /** An AI fetcher by agent string, still to be checked by address (`crawler.ts`). */
+  | { readonly engine: (typeof AI_ANSWER_FETCHERS)[keyof typeof AI_ANSWER_FETCHERS]; readonly kind: "answer_fetch" }
+  | { readonly engine: (typeof AI_SEARCH_INDEXERS)[keyof typeof AI_SEARCH_INDEXERS]; readonly kind: "index_fetch" }
   /** Googlebot or bingbot by agent string, still to be checked by address (`crawler.ts`). */
   | { readonly engine: CrawlEngine; readonly kind: "crawl" }
-  /** A person arriving from Google search, from another site or directly. */
-  | { readonly engine: CrawlEngine | VisitSource; readonly kind: "referral" }
+  /** A person arriving from an AI answer, from Google search, from another site or directly. */
+  | { readonly engine: BlogEngine | CrawlEngine | VisitSource; readonly kind: "referral" }
   | { readonly engine: OnwardClick; readonly kind: "outbound" };
 
 /** What a request offers; each is absent from some real request, and none is stored. */
@@ -61,24 +64,17 @@ function carries(agent: string, token: string): boolean {
   return agent.includes(token);
 }
 
-/** The referrer's host, parsed rather than searched since `Referer` is attacker-controlled: a path containing
- *  `chatgpt.com` is not a referral from ChatGPT. */
-export function hostOf(referer: string): string | null {
-  try {
-    return new URL(referer).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
-}
+/** The referrer's host; a value that is not a full address names nobody, since `Referer` is attacker-controlled. */
+const referrerHost = (referer: string | null): string | null => (referer !== null && URL.canParse(referer) ? hostOf(referer) : null);
 
-/** The host itself, or a subdomain of it — `www.perplexity.ai` is
+/** The host itself, or a subdomain of it — `labs.perplexity.ai` is
  *  Perplexity, `perplexity.ai.example.com` is not. */
 function isHostOrSubdomain(host: string, of: string): boolean {
   return host === of || host.endsWith(`.${of}`);
 }
 
 function engineOfReferrer(referer: string | null, utmSource: string | null): BlogEngine | null {
-  const host = referer === null ? null : hostOf(referer);
+  const host = referrerHost(referer);
   if (host !== null) {
     for (const [known, engine] of Object.entries(AI_REFERRER_HOSTS)) {
       if (isHostOrSubdomain(host, known)) return engine;
@@ -115,7 +111,7 @@ export function classifyBlogRead(facts: RequestFacts): BlogRead | null {
 
   const referred = engineOfReferrer(facts.referer, facts.utmSource);
   if (referred !== null) return { engine: referred, kind: "referral" };
-  const host = facts.referer === null ? null : hostOf(facts.referer);
+  const host = referrerHost(facts.referer);
   // Own keys only: a host named `constructor` must not read the prototype.
   if (host === null || !Object.hasOwn(SEARCH_REFERRER_HOSTS, host)) return null;
   return { engine: SEARCH_REFERRER_HOSTS[host] as CrawlEngine, kind: "referral" };

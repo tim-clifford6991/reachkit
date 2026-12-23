@@ -4,7 +4,7 @@ import { applyEnvFixture } from "../../env-fixture";
 
 applyEnvFixture();
 
-const { buildAddressMoved, buildChaseWithLink, buildChaseWithoutLink, buildSecondPurchase } =
+const { buildAddressMoved, buildChaseWithLink, buildSecondPurchase } =
   await import("../../../../src/lib/mail/templates/account");
 const { MAIL_KINDS } = await import("../../../../src/lib/mail/kinds");
 const { COPY, slotsOf } = await import("../../../../src/lib/presentation/copy");
@@ -13,12 +13,11 @@ const { escapeHtml } = await import("../../escape");
 
 const HREF = "https://reachkit.example/signin?t=tok";
 
-/** Every sentence the `account` kind speaks. Six from REQ-024 (#33), two
+/** Every sentence the `account` kind speaks. Five from REQ-024 (#33), two
  *  from REQ-077 c3 (#35). */
 const ACCOUNT_MAIL_KEYS = [
   "mail.account.chase.subject",
   "mail.account.chase.link_ready",
-  "mail.account.chase.not_open_yet",
   "mail.account.second_purchase.subject",
   "mail.account.no_second_subscription",
   "mail.account.reach_a_person",
@@ -26,8 +25,8 @@ const ACCOUNT_MAIL_KEYS = [
   "mail.account.address_moved",
 ] as const;
 
-describe('REQ-024 c5 — the chase: a working link where the account is open, or a statement that it is not', () => {
-  it("the open arm carries the link", () => {
+describe('REQ-024 c5 — the chase carries a working link', () => {
+  it("carries the link", () => {
     expect(buildChaseWithLink({ href: HREF }).blocks.slice(1)).toEqual([
       { block: "paragraph", text: "mail.account.chase.link_ready" },
       { block: "action", label: "mail.magicLink.action", href: HREF },
@@ -35,20 +34,8 @@ describe('REQ-024 c5 — the chase: a working link where the account is open, or
     ]);
   });
 
-  it("the unopened arm carries no action — an action here could only point somewhere that does not work", () => {
-    const blocks = buildChaseWithoutLink().blocks;
-    expect(blocks.some((block) => block.block === "action")).toBe(false);
-    expect(blocks[1]).toEqual({ block: "paragraph", text: "mail.account.chase.not_open_yet" });
-  });
-
-  it("the two arms speak different lines — they are two statements, not one with a variable", () => {
-    const open = buildChaseWithLink({ href: HREF }).blocks[1] as { text: string };
-    const notOpen = buildChaseWithoutLink().blocks[1] as { text: string };
-    expect(open.text).not.toBe(notOpen.text);
-  });
-
-  it("neither arm names a price key or a checkout URL — it never asks for payment again", () => {
-    for (const mail of [buildChaseWithLink({ href: HREF }), buildChaseWithoutLink()]) {
+  it("names no price key or checkout URL — it never asks for payment again", () => {
+    for (const mail of [buildChaseWithLink({ href: HREF })]) {
       const serialised = JSON.stringify(mail);
       expect(serialised).not.toMatch(/price\./);
       expect(serialised).not.toContain("checkout.stripe.com");
@@ -99,7 +86,6 @@ describe('REQ-077 c3 (issue #35) — the address has moved, and the old one is t
 describe('REQ-024 c3/c5, REQ-077 c3 — every account mail names one way to reach a person', () => {
   it.each([
     ["chase, open", buildChaseWithLink({ href: HREF })],
-    ["chase, not open", buildChaseWithoutLink()],
     ["second purchase", buildSecondPurchase()],
     ["address moved", buildAddressMoved()],
   ])("%s", (_name, mail) => {
@@ -118,8 +104,8 @@ describe("the register row, and the sentences it speaks", () => {
     for (const key of ACCOUNT_MAIL_KEYS) expect(Object.keys(COPY)).toContain(key);
   });
 
-  it("all eight are written (issue #458, the owner's 2026-09-10 approval), so every account mail composes and speaks them", async () => {
-    expect(ACCOUNT_MAIL_KEYS).toHaveLength(8);
+  it("all seven are written (issue #458, the owner's 2026-09-10 approval), so every account mail composes and speaks them", async () => {
+    expect(ACCOUNT_MAIL_KEYS).toHaveLength(7);
     for (const key of ACCOUNT_MAIL_KEYS) {
       expect(COPY[key], key).not.toBe("");
     }
@@ -127,7 +113,6 @@ describe("the register row, and the sentences it speaks", () => {
     const spoken = new Set<string>();
     for (const mail of [
       buildChaseWithLink({ href: HREF }),
-      buildChaseWithoutLink(),
       buildSecondPurchase(),
       buildAddressMoved(),
     ]) {

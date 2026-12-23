@@ -13,7 +13,6 @@ import { COUNTRIES, isCountry, isLanguage, measuredLocale } from "@/lib/locale/l
 import { countryOfDomain } from "@/lib/locale/read";
 import { localeOfReport, type StoredReport } from "@/lib/scan/report";
 import type { CanonicalDomain } from "@/lib/scan/domain";
-import type { CorrectionOffer } from "@/lib/market/coherence/offer";
 import { AiAnswersAbsent, AiAnswersDetail } from "../_modules/ai-answers";
 import { GooglePresenceAbsent, GooglePresenceDetail } from "../_modules/google-presence";
 import { beatsOf } from "@/lib/opportunities/free-page";
@@ -24,7 +23,7 @@ import { reportChecksOf } from "../_problems/checks";
 import { MethodSections } from "../_problems/method";
 import { answerReadersOf, cardsOf, missingPagesOf, PROBLEM_ORDER, type ProblemCard, type ProblemName } from "../_problems/model";
 import { unblockLines } from "../_problems/unblock";
-import type { AddressControl, AddressNotice, WrittenPage } from "./state";
+import type { AddressControl, AddressNotice, ShownCorrection, WrittenPage } from "./state";
 import { ReadAsBlock, type ReadAsChip } from "./verdict";
 import { rescoredOf } from "./rescored";
 import { RescanControl } from "./rescan";
@@ -181,7 +180,7 @@ function FinishingReadsLine(p: { report: StoredReport }): React.JSX.Element | nu
  */
 function ReadsDifferentlyLine(p: { report: StoredReport; shown: boolean }): React.JSX.Element | null {
   if (!p.shown) return null;
-  const readOn = writePageDate(new Date(p.report.rescoredAt ?? p.report.verdict.measuredAt), null);
+  const readOn = writePageDate(new Date(p.report.rescoredAt ?? p.report.verdict.measuredAt), "UTC");
   return (
     <p className="col-span-full text-sm text-base-content/70" data-testid="report-reads-differently">
       {copy("report.reads-differently", { date: readOn })}
@@ -387,26 +386,28 @@ export function ReportView(p: {
     report: StoredReport;
     notice: AddressNotice | null;
     control: AddressControl;
-    correction: CorrectionOffer;
+    correction: ShownCorrection;
     readsDifferently?: boolean;
     writtenPage?: WrittenPage;
     hasLogo?: boolean;
+    site?: boolean;
   };
   offer?: Pick<NonNullable<Parameters<typeof PricingCard>[0]>, "refused" | "taken">;
 }): React.JSX.Element {
   const { report, notice, control, correction } = p.state;
-  const measuredOn = writePageDate(report.verdict.measuredAt, null);
+  const measuredOn = writePageDate(report.verdict.measuredAt, "UTC");
   const stands = marketStands(report);
   const rescored = rescoredOf(report);
   const cards = cardsOf(report, unblockLines(report.blockedAgents));
-  const cutOff = cutByCeiling(report);
+  const cutOff = cutByCeiling(report) && p.state.site !== true;
   const aiAnswers = stands ? report.aiAnswers : null;
   const presence = stands ? report.presence : null;
   const missingPages = missingPagesOf(report);
   const unread = nothingMeasured({ aiAnswers, presence }, missingPages);
   // A page we write is a row of the first screen's list, so it is not a fix here.
   const fixes = fixesOf(cards.filter((card) => card.fix.kind !== "we_write"), reportChecksOf(report));
-  const opensOn = writePageDate(nextFreeScanAt(report), null);
+  // No free scan opens for a site's domain, so no date is promised.
+  const opensOn = p.state.site === true ? null : writePageDate(nextFreeScanAt(report), "UTC");
   const profile = profileOfReport(report);
   const understanding =
     profile === null ? null : understandBusiness({ domain: report.domain, profile, locale: measuredLocale(report) });
@@ -437,7 +438,7 @@ export function ReportView(p: {
             <>
               <NoticeLine notice={notice} />
               <ControlButton domain={report.domain} control={control} />
-              {notice?.kind === "incomplete" && control.kind === "none" ? (
+              {notice?.kind === "incomplete" && control.kind === "none" && opensOn !== null ? (
                 <p className="text-base-content/70 text-sm">{copy("report.unread.after.closed", { date: opensOn })}</p>
               ) : null}
             </>
@@ -451,8 +452,9 @@ export function ReportView(p: {
           date={measuredOn}
           measurement={stands ? (measurementLine(report) ?? copy("report.measurement")) : null}
           correction={correction}
+          correctionSaid={!unread && notice?.kind === "correction_failed"}
           hasLogo={p.state.hasLogo === true}
-          {...(rescored === null ? {} : { rescored: { on: writePageDate(rescored.at, null), before: rescored.before } })}
+          {...(rescored === null ? {} : { rescored: { on: writePageDate(rescored.at, "UTC"), before: rescored.before } })}
           missing={missingPages}
           freePage={report.freePage === null ? null : { ...report.freePage, beats: beatsOf(report) }}
           written={p.state.writtenPage}
@@ -465,7 +467,7 @@ export function ReportView(p: {
           underTitle={
             <>
               <FinishingReadsLine report={report} />
-              <ReadsDifferentlyLine report={report} shown={p.state.readsDifferently === true} />
+              <ReadsDifferentlyLine report={report} shown={p.state.readsDifferently === true && p.state.site !== true} />
             </>
           }
         />

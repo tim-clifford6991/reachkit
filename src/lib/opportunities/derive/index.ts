@@ -3,7 +3,7 @@
 import type { Locale } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import type { KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
-import { ASKED_TOPICS, PLAN_DEPTH, TOPIC_FIT, WEEK_RESEARCH } from "@/lib/config/constants";
+import { ASKED_TOPICS, HELD_ROWS_JUDGED, PLAN_DEPTH, TOPIC_FIT, WEEK_RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { ownSearched } from "@/lib/market/infer/demand";
 import type { MarketConclusion } from "@/lib/market/infer/types";
@@ -21,7 +21,8 @@ import { improveCandidates } from "./improve";
 import { brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
 import { rebandFor } from "../readiness";
 import { proofOf } from "../winnability/bars";
-import { opportunityStore, readOpportunity, type DismissedSearch } from "../store";
+import { readOpportunity, type DismissedSearch } from "../row";
+import { opportunityStore } from "../store";
 import { persist } from "./persist";
 import { judgeSameQuestion, LIVE_ASK_BATCH, liveAsk } from "./same-question";
 import { refineType } from "./typing";
@@ -70,9 +71,6 @@ export interface DeriveInput {
   rivalRows?: ReadonlyMap<string, readonly RankedRow[]>;
 }
 
-/** How many held rows one pass's judgement may also score. */
-const HELD_ROWS_JUDGED = 20;
-
 export interface DeriveOutcome {
   created: Opportunity[];
   /** Targets looked at, whether or not they became opportunities. */
@@ -80,6 +78,9 @@ export interface DeriveOutcome {
   rejected: RejectionCount;
   supply: SupplyLedger;
 }
+
+/** Why a row a page of the site covers has no fit: none was bought. */
+const COVERED = "covered";
 
 export const ownRankedValue = (ownRanked: Measured<number>): number => (ownRanked.kind === "unmeasured" ? 0 : ownRanked.value);
 
@@ -206,9 +207,9 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // The top-up checked its own offers with the same predicate.
   const offered = [...topping, ...ownLive];
 
-  // "Would a buyer search this?" over every unmeasured search; a seen-asked search needs no check, as Google showed it, nor a row its stored research read as asked.
+  // "Would a buyer search this?" over every unmeasured search; a seen-asked search needs no check, as Google showed it, held or new, nor a row its stored research read as asked.
   const unmeasuredOffers = offered.filter((topic) => topic.volume === null && topic.asked === undefined);
-  const unmeasuredRows = held.filter((row) => row.status === "open" && !gone.has(row.id) && !dated.has(row.id) && row.family === "write" && row.targetQuery !== null && row.source !== "ai_gap" && (row.volume === null || row.volume.kind === "unmeasured") && !(row.planReason?.research != null && showsDemand(row.planReason.research)));
+  const unmeasuredRows = held.filter((row) => row.status === "open" && !gone.has(row.id) && !dated.has(row.id) && row.family === "write" && row.targetQuery !== null && row.source !== "ai_gap" && !(row.evidence.family === "write" && row.evidence.askedBeside !== undefined) && (row.volume === null || row.volume.kind === "unmeasured") && !(row.planReason?.research != null && showsDemand(row.planReason.research)));
   const typed = await judgeTyped(c, {
     searches: [...unmeasuredOffers.map((topic) => topic.query), ...unmeasuredRows.map((row) => row.targetQuery!)],
     market,
@@ -216,13 +217,11 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     locale,
   });
   const proposals = offered.filter(
-    (topic) => topic.volume !== null || topic.asked !== undefined || typed?.has(unmeasuredOffers.indexOf(topic)) === true
+    (topic) => topic.volume !== null || topic.asked !== undefined || typed.get(unmeasuredOffers.indexOf(topic)) === true
   );
-  if (typed !== null) {
-    unmeasuredRows.forEach((row, index) => {
-      if (!typed.has(unmeasuredOffers.length + index)) gone.set(row.id, "not_typed");
-    });
-  }
+  unmeasuredRows.forEach((row, index) => {
+    if (typed.get(unmeasuredOffers.length + index) === false) gone.set(row.id, "not_typed");
+  });
   // An open comparison row written down unmeasured takes the volume this pass read for its search.
   const readVolumes = market?.demand?.searches ?? {};
   const readAt = new Date(market?.demand?.at ?? a.report.verdict.measuredAt);
@@ -242,8 +241,9 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   }
 
   const isNewPage = (row: { family: Opportunity["family"] }) => row.family === "write" || row.family === "earn";
-  const open = existing.filter((row) => row.status === "open" && row.family !== "fix" && row.targetQuery !== null);
+  const open = existing.filter((row) => row.status === "open" && row.family !== "fix" && row.targetQuery !== null && row.unreadyReason !== "destination_cannot_address");
   // Every unscored row is judged, as it is held until it is; a new page judged without a passage is judged again, up to the cap.
+  // One readiness holds as covered is judged only once it no longer is.
   const unjudged = [
     ...open.filter((row) => (row.businessFit ?? null) === null),
     ...open.filter((row) => isNewPage(row) && (row.businessFit ?? 0) >= TOPIC_FIT.gate && !("fitFact" in row.evidence)).slice(0, HELD_ROWS_JUDGED),
@@ -264,14 +264,24 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // What already ranks for each search, from its stored top ten at 0¢: an angle promises what these titles do not.
   const ranked = topTenRowsOf(a.report);
   const ranks = (query: string): string[] => (ranked.get(queryKey(query))?.rows ?? []).slice(0, 5).map((row) => row.title);
+  // A topic a page of the site covers is held by readiness whatever its fit, so neither its fit nor its title is bought.
+  const covers = async (candidate: Candidate): Promise<boolean> => isNewPage(candidate) && (await a.known?.held?.(candidate)) === true;
+  const coveredHere = new Set<unknown>();
+  for (const candidate of judgedHere) if (await covers(candidate)) coveredHere.add(candidate);
+  for (const topic of [...proposals, ...scoredAsked]) {
+    const candidate = candidateFor(topic, { ...base, market, ownRanked });
+    if (candidate !== null && (await covers(candidate))) coveredHere.add(topic);
+  }
   const searches: FitSearch[] = [
     ...judgedHere.map((candidate) => ({ query: candidate.targetQuery!, source: sourceFor(candidate), update: !isNewPage(candidate) })),
     ...unjudged.map((row) => ({ query: row.targetQuery!, source: sourceFor(row), update: !isNewPage(row) })),
     ...proposals.map((topic) => ({ query: topic.query, source: topic.source })),
     ...scoredAsked.map((topic) => ({ query: topic.query, source: topic.source })),
   ].map((search) => ({ ...search, ranks: ranks(search.query) }));
-  const fits = await judgeFit(c, {
-    searches,
+  // The searches sent, by their place in `searches`, which every read below indexes.
+  const sent = [...judgedHere, ...unjudged, ...proposals, ...scoredAsked].flatMap((one, index) => (coveredHere.has(one) ? [] : [index]));
+  const judgement = await judgeFit(c, {
+    searches: sent.map((index) => searches[index]!),
     market,
     profile: a.report.market.kind === "unmeasured" ? null : a.report.market.value.profile,
     domain: a.report.domain,
@@ -279,6 +289,11 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     locale,
   });
 
+  const fits = new Map([...judgement.fits].map(([at, judged]) => [sent[at]!, judged]));
+  const whyUnscored = new Map([
+    ...searches.flatMap((search, index) => (sent.includes(index) ? [] : [[queryKey(search.query), COVERED] as const])),
+    ...[...judgement.unscored].map(([at, why]) => [queryKey(searches[sent[at]!]!.query), why] as const),
+  ]);
   const angle = new Map<Candidate, string>();
   const scored = derived.map((candidate) => {
     if (candidate.family === "fix" || candidate.targetQuery === null) return candidate;
@@ -292,10 +307,13 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   });
   for (const [index, row] of unjudged.entries()) {
     const judged = fits.get(judgedHere.length + index);
-    if (judged === undefined) continue;
+    if (judged === undefined) {
+      if ((row.businessFit ?? null) === null) await store.setEvidence(row.id, withWhy(row, whyUnscored).evidence);
+      continue;
+    }
     const source = sourceFor(row);
     await store.setBusinessFit(row.id, judged.fit, source, pageTypeOf({ ...row, source }));
-    if (isNewPage(row)) await store.setEvidence(row.id, withFact(row, judged).evidence);
+    if (isNewPage(row) || row.evidence.unscored !== undefined) await store.setEvidence(row.id, withFact(row, judged).evidence);
   }
   // Fit ranks a proposal and gates only what the business does not sell; one the fit call left unanswered is kept unscored for the next pass.
   const proposed: Candidate[] = [];
@@ -337,10 +355,10 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   });
 
   const labelled: Candidate[] = [];
-  for (const candidate of scored) {
-    // A target the business is not the answer to is stored with its reason and never written, so no label is bought.
+  for (const [index, candidate] of scored.entries()) {
+    // A target the business is not the answer to, or a page of the site covers, is stored with its reason and never written, so no label is bought.
     const fit = candidate.businessFit ?? null;
-    if (fit !== null && fit < TOPIC_FIT.gate) {
+    if (coveredHere.has(derived[index]) || (fit !== null && fit < TOPIC_FIT.gate)) {
       labelled.push(candidate);
       continue;
     }
@@ -395,7 +413,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
 
   const plan = collapse({
     existing,
-    candidates: [...labelled, ...questions],
+    candidates: [...labelled, ...questions].map((row) => withWhy(row, whyUnscored)),
     brandTokens,
     topTens,
     sameQuestion,
@@ -429,6 +447,11 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const unjudgedFit = new Map(unjudged.map((row, index) => [row.id, fits.get(judgedHere.length + index)?.fit ?? row.businessFit ?? null]));
   const dismissedNow = new Set(plan.dismiss.map(({ id }) => id));
   const rowOf = (into: string) => created.find((row) => queryKey(row.targetQuery ?? "") === queryKey(into))?.id ?? into;
+  const leftUnscored: Record<string, number> = {};
+  for (const row of [...unjudged.filter((row) => !dismissedNow.has(row.id) && unjudgedFit.get(row.id) === null), ...created]) {
+    const why = withWhy(row, whyUnscored).evidence.unscored;
+    if (why !== undefined && why !== COVERED) leftUnscored[why] = (leftUnscored[why] ?? 0) + 1;
+  }
   const supply = supplyLedger({
     stages: {
       offered: [...derivedClasses, ...offeredClasses],
@@ -448,7 +471,8 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     folded: plan.folded.map((fold) => ({ ...fold, into: rowOf(fold.into) })),
     dismissed: lost.map((row) => ({ ...row, into: row.into === null ? null : rowOf(row.into) })),
     ...(topUp === undefined ? {} : { topUp }),
-    fitUnmeasured: searches.length > 0 && fits.size === 0,
+    fitUnmeasured: sent.length > 0 && fits.size === 0,
+    unscored: leftUnscored,
   });
   // A candidate the collapse folded into a held row is that row's duplicate: an equivalent open or queued row exists.
   const folded = labelled.length + questions.length - plan.insert.length;
@@ -473,5 +497,12 @@ export function dismissedUnchanged(
 
 /** A new page's evidence with the passage its fit was judged on and the angle it keeps, `null` where judged with none; unjudged has neither key. */
 function withFact<T extends { evidence: Evidence }>(row: T, judged: Pick<FitJudgement, "fact" | "angle">): T {
-  return row.evidence.family === "write" || row.evidence.family === "earn" ? { ...row, evidence: { ...row.evidence, fitFact: judged.fact, angle: judged.angle } } : row;
+  const evidence = { ...row.evidence, unscored: undefined };
+  return { ...row, evidence: evidence.family === "write" || evidence.family === "earn" ? { ...evidence, fitFact: judged.fact, angle: judged.angle } : evidence };
+}
+
+/** A row no pass has scored, with why; a scored row and a Fix, which has no fit, as they are. */
+function withWhy<T extends Pick<Candidate, "family" | "targetQuery" | "businessFit" | "evidence">>(row: T, why: ReadonlyMap<string, string>): T {
+  if (row.family === "fix" || row.targetQuery === null || (row.businessFit ?? null) !== null) return row;
+  return { ...row, evidence: { ...row.evidence, unscored: why.get(queryKey(row.targetQuery)) ?? "not_asked" } };
 }

@@ -42,7 +42,6 @@ export const DANGER_COPY = Object.freeze({
   "danger.delete-account.sure.plan": "Your subscription ends now, with no more charges. In your first {guaranteeDays} days, reply to any of our emails for a refund first.",
   "danger.delete-account.sure.closed": "Your account closes, and you are signed out on every device.",
   "danger.delete-account.sure.erased": "The rest is erased within {days} days and cannot be recovered.",
-  "danger.delete-account.sure.wordpress": "Pages already copied into your WordPress stay there.",
   "danger.delete-account.sure.kept": "We keep invoices, refund records, your name and email, and any opt-out from our mail.",
   "danger.delete-account.keep": "Keep My Account",
 

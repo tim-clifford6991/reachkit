@@ -16,18 +16,20 @@ import { widenNumberLinks } from "../links/text";
 import { INVENTED_PROVENANCE_RES, INVENTED_TEST_RES, isPhraseBreach, pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
 import { ownMeasurementIn } from "../rules/figures";
 import { PAGE_BLOCKS } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { answerBoxOf, renumberSteps } from "../rules/blocks";
 import { brandTokens, namesBrand } from "../rules/brand";
 import { checkInventedPeople, checkUnsourcedTestimonial } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
 import { checkRivalNegative, checkRivalScope, checkRivalSource, deniedRivals, factPageKeys, misplacedClaims, namedRivals, statedPrices, unsourcedRivalFigure, type NamedRival } from "../rules/rivals";
-import { blocksOf, hasLink, linksOf, renderOf, sentencesOf, sourceBlocksOf, splitSentences } from "../rules/text";
+import { blocksOf, hasLink, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences } from "../rules/text";
 import { selfRankedIn } from "../rules/honest";
 import { leaningSections } from "../rules/standalone";
 import type { Language } from "@/lib/locale/locales";
 import type { HardRule, RuleFailure } from "../rules/types";
 import { languagePack } from "@/lib/locale/language";
 import { GENERIC_TOKENS } from "@/lib/market/questions/select";
+import { escapeRegExp } from "@/lib/regexp";
 import { topicWords } from "../rules/gaps";
 import { urlKey } from "../links/select";
 import type { Template } from "../templates";
@@ -37,7 +39,7 @@ import type { PageParts } from "./write";
 
 /** The rules a repair in code is tried for, in the order it is applied. */
 export const MECHANICAL_RULES: readonly HardRule[] = Object.freeze([
-  // An invented case study is dropped; the rest of what it catches takes a writer.
+  // An invented test or case study is dropped; the rest of what it catches takes a writer.
   "nothing_invented",
   "traceable_numerals",
   // A rival's figure left without its page is linked to the fact's page that states it; a sentence still unsourced, or
@@ -114,12 +116,11 @@ const NOTE_SENTENCES_MAX = 5;
 
 const collapse = (text: string): string => text.replace(/\s+/g, " ").trim();
 const wordsOf = (markdownFragment: string): string => collapse(renderOf(markdownFragment));
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** The numeral standing alone — not the "12" inside "120" or "1.25", and
  *  not the "2" glued into "B2B" (issue 1507). */
 function numeralRe(raw: string): RegExp {
-  return new RegExp(`(?<![\\p{L}\\d.,])${escaped(raw)}(?![\\p{L}\\d])`, "u");
+  return new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(raw)}(?![\\p{L}\\d])`, "u");
 }
 
 interface Edit { from: number; to: number; text: string }
@@ -167,7 +168,7 @@ function sourceOf(raw: string, words: string, sources: RepairInputs["sources"]):
   // A price in its currency is specific alone: "€29 a month" is what "Lite €29 /month" states.
   for (const each of [needle, /^[$€£]/.test(raw) ? raw : null]) {
     // On number boundaries, so "4 of" is never read off "14 of".
-    const states = each === null ? null : new RegExp(`(?<![\\p{L}\\d.,])${escaped(each.toLowerCase())}(?![\\p{L}\\d])`, "u");
+    const states = each === null ? null : new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(each.toLowerCase())}(?![\\p{L}\\d])`, "u");
     const url = states === null ? undefined : sources.find((source) => states.test(collapse(source.text).toLowerCase()))?.url;
     if (url !== undefined) return url;
   }
@@ -207,10 +208,9 @@ function repairRivalFigures(markdown: string, inputs: RepairInputs): string {
     const figure = unsourcedRivalFigure({ text, hasLink: hasLink(piece), links: linksOf(piece) }, rivals, pages);
     if (figure === null) return piece;
     const named = rivals.map((rival) => rival.trim().toLowerCase().split(/[.\s]/)[0] ?? "").filter((label) => label.length > 2 && text.toLowerCase().includes(label));
-    const host = (url: string) => (/^[a-z]+:\/\/(?:www\.)?([^/]+)/i.exec(url)?.[1] ?? "").toLowerCase();
-    const own = (url: string) => named.some((label) => host(url).includes(label));
-    const d = inputs.domain?.toLowerCase().replace(/^www\./, "");
-    const theirs = inputs.sources.filter((source) => d === undefined || (host(source.url) !== d && !host(source.url).endsWith(`.${d}`)));
+    const own = (url: string) => named.some((label) => hostOf(url).includes(label));
+    const d = inputs.domain === undefined ? undefined : hostOf(inputs.domain);
+    const theirs = inputs.sources.filter((source) => d === undefined || (hostOf(source.url) !== d && !hostOf(source.url).endsWith(`.${d}`)));
     const url = sourceOf(figure, text, theirs.sort((a, b) => Number(own(b.url)) - Number(own(a.url))));
     return url === null ? piece : piece.replace(numeralRe(figure), `[${figure}](${url})`);
   });
@@ -253,7 +253,7 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
     let linked = out;
     const prior = out;
     if (rule === "nothing_invented") {
-      out = mapSentences(out, (piece) => (isPhraseBreach({ raw: piece, text: wordsOf(piece) }, INVENTED_PROVENANCE_RES, inputs.brief) ? null : piece), language);
+      out = mapSentences(out, (piece) => (isPhraseBreach({ raw: piece, text: wordsOf(piece) }, [...INVENTED_TEST_RES, ...INVENTED_PROVENANCE_RES], inputs.brief) ? null : piece), language);
     } else if (rule === "traceable_numerals") {
       out = repairNumerals(out, inputs);
     } else if (rule === "rival_claim") {
@@ -282,8 +282,7 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
 }
 
 /** A stored FAQ without the pairs whose answer the rival-negative rule fails on its own: all of them go, or none where
- *  what is left would fall short of the template's least, and the battery then keeps the failure. Of the rules whose
- *  sentence a repair drops, only this one reads the FAQ. */
+ *  what is left would fall short of the template's least, and the battery then keeps the failure. */
 export function withoutBrokenPairs(
   faq: readonly { question: string; answer: string }[],
   a: { min: number; rivals: readonly NamedRival[]; facts: BriefRuleInputs["marketFacts"] }
@@ -395,9 +394,10 @@ function sentencesFor(
       ];
     }
     case "traceable_numerals": {
-      const traceable = pageTraceableNumerals(markdown, brief);
+      const read = pageText({ title: title ?? "", description: "", markdown, faq: page?.faq ?? [] });
+      const traceable = pageTraceableNumerals(read, brief);
       const withheld = withheldMeasurements(brief);
-      return sourceBlocksOf(markdown)
+      return sourceBlocksOf(read)
         .flatMap((block) => splitSentences(block.raw))
         .filter((piece) => untraceable(piece, traceable).length > 0 || ownMeasurementIn(wordsOf(piece), withheld) !== null)
         .map(wordsOf);

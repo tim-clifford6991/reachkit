@@ -4,10 +4,10 @@ import { meetsStandard, mustShowDemand, typeTheResearchFills, type ResearchRead 
 import { liveQuestion, oneHead, oneQuestion, queryKey, shownFor } from "./cluster";
 import { orderRanked, rankingOf, type RankLoad, type Rejection } from "./rank/open";
 import { hotResearch, timelyFirst } from "@/lib/hot/timely";
-import { readOpportunity, type PlanEntry } from "./store";
+import { addDays } from "@/lib/scan/weekly/week";
+import type { PlanEntry } from "./port";
+import { readOpportunity } from "./row";
 import { PLAN_WRITE_AS, type Opportunity, type Ranked } from "./types";
-
-const DAY_MS = 86_400_000;
 
 export interface ChooseInput extends RankLoad {
   at: Date;
@@ -41,8 +41,7 @@ export function choose(input: ChooseInput): Choice {
   const why = lead === undefined ? "not_a_candidate" : lead.family === "improve" ? "improve" : carried?.reason.research?.state === "short" ? "short" : (rejected.find((r) => r.opportunityId === lead.id)?.reason ?? (carried === undefined ? "not_a_candidate" : null));
   // A row it cannot lift leaves the week exactly as without it: the duplicate stop and the standard win.
   if (input.carry !== undefined && why !== null) return { ...choose({ ...input, carry: undefined }), carried: { reason: why } };
-  const first = Math.floor(Date.parse(`${input.from}T00:00:00Z`) / DAY_MS);
-  const days = input.days ?? WEEK_PLAN.days, dates = Array.from({ length: days }, (_, place) => new Date((first + place) * DAY_MS).toISOString().slice(0, 10));
+  const days = input.days ?? WEEK_PLAN.days, dates = Array.from({ length: days }, (_, place) => addDays(input.from, place));
   const kept = (entry: Joined) => dates.includes(input.keep?.get(entry.opportunityId) ?? "") && entry.reason.research?.state !== "short", pinned = new Map(ranked.filter(kept).map((entry) => [input.keep!.get(entry.opportunityId)!, entry]));
   const lift = carried !== undefined && !kept(carried) ? [carried] : [], rest = ranked.filter((entry) => !kept(entry) && !lift.includes(entry)), dated = [...lift, ...timelyFirst(rest.splice(0, dates.length - pinned.size - lift.length))], week = [...dates.map((date) => pinned.get(date) ?? dated.shift()), ...rest.splice(0, WEEK_PLAN.spares)];
   return {

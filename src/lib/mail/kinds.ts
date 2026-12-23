@@ -31,8 +31,7 @@ export const MAIL_KINDS = Object.freeze({
   account: { occasionsFrom: "§13", stoppable: false },
   // The owner's alarm (§6.5): sent to `OWNER_EMAILS` about unasked spend, with no address to unsubscribe. A stoppable alarm is not an alarm.
   ops: { occasionsFrom: "§6.5", stoppable: false },
-  // SPEC §8, Retention: the address-wide opt-out stops the win-back; payment-failed and cancellation are account notices nothing stops.
-  "payment-failed": { occasionsFrom: "SPEC §8", stoppable: false },
+  // SPEC §8, Retention: the address-wide opt-out stops the win-back; the cancellation is an account notice nothing stops.
   cancellation: { occasionsFrom: "SPEC §8", stoppable: false },
   "win-back": { occasionsFrom: "SPEC §8", stoppable: "opt-out" },
   // SPEC §5: the buyer's own setup steps, sent at their request to a typed address; not marketing, so an opt-out does not stop it.

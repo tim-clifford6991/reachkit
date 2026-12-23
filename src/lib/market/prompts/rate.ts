@@ -35,10 +35,6 @@ export interface PromptWindow {
   weeks: readonly PromptWeek[];
   /** The set as the newest of those weeks asked it. */
   prompts: readonly { id: string; kind: PromptKind; text: string }[];
-  /** D64 (issue 1301): no pass in the window passed its own health checks,
-   *  so the one week here is the newest pass as it was measured, shown as a
-   *  first measurement rather than as nothing. */
-  firstMeasurement?: true;
 }
 
 /** The entries, oldest first, that asked the newest set: a rebuilt set carries a new restart mark, so a count never mixes two sets. */
@@ -48,7 +44,12 @@ export function newestSet<T>(entries: readonly T[], sectionOf: (entry: T) => { r
   return entries.filter((entry) => sectionOf(entry)?.restartedAt === mark);
 }
 
-export interface MentionRate {
+/** How many tracked questions a pass asked AI: its searches and its pages' own. `null` where it asked no set, never 0. */
+export function questionsAsked(report: { prompts?: { asked: readonly unknown[] } | null; pageQuestions?: { rows: readonly unknown[] } | null }): number | null {
+  return Array.isArray(report.prompts?.asked) ? report.prompts.asked.length + (report.pageQuestions?.rows.length ?? 0) : null;
+}
+
+interface MentionRate {
   /** Answers read. */
   samples: number;
   /** Answers that linked a page of the site. */

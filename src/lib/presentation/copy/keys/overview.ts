@@ -7,46 +7,23 @@ export const OVERVIEW_COPY = Object.freeze({
   "place.overview.weekly-presence.partial-week": "Part of this week wasn’t checked. What was checked shows its date.",
   // ── The tiles.
   "overview.tile.ai-answers.label": "AI",
-  // The set's own two lines on the pages tile, both unbracketed and so
-  // approved (11a): the badge beside the count, and the dim line under it.
-  // Both numbers are slots — the ranking count is measured and the three
-  // weeks are `TOO_EARLY_WEEKS`, which is a pin and is never re-written.
-  "overview.tile.pages.ranking": "{count} already showing on Google",
 
-  // §4.5's "goal: 6", with the number left to `GOAL_VALUES`.
-  "overview.delta.up": "▲",
-  "overview.delta.down": "▼",
-
-  // ── How far ahead each rival is.
-  "overview.rivals.line.shrinking": "A line going down means the gap is closing.",
+  // ── The competitors.
   // §6.6's own "render the rivals' absolute numbers with `you: 0`" — the
   // word that names whose number the cold-start arm shows beside the rivals'.
   "overview.rivals.you": "you",
-  // The cold-start arm's line, and the one key on this screen whose value is
-  // constrained by what it must **not** say: nothing is shrinking yet, so it
-  // can never be `overview.rivals.line.shrinking` (REQ-041 c9).
-  "overview.rivals.line.absolute": "Each line is a competitor’s own count beside yours.",
 
   // ── This week.
   "overview.week.title": "This Week",
-  // SPEC §4 (2026-09-20, #914): *Plan* is the calendar's on-screen name;
-  // the key still says where the link goes.
   "overview.week.calendar-link": "See Why Each Page →",
-  "overview.week.day.done": "done",
-  "overview.week.day.today": "today",
-  "overview.week.day.to-come": "next",
 
-  // ── The alerts, and the one remainder line.
+  // ── The alerts.
   // A page in review is the next page of the daily autopilot, not something
   // to read before it can go out (owner 2026-10-09, issue 1362).
   "overview.alert.pending-veto": "{title} goes live on its own",
   "overview.alert.pending-veto.action": "Read or Edit",
   "overview.alert.needs-you": "{title} needs you before it can go out",
-  // "Reconnect" is unbracketed in the approved set (ruling 11a) — the word
-  // on the accent panel's outline pill. The alert's own title and the line
-  // saying what broke are bracketed there; their words below are the
-  // owner's (#460).
-  "overview.alert.needs-you.action": "Reconnect WordPress",
+  "overview.alert.needs-you.action": "Open Settings › Pages",
   // The cause: "[cause line — owner's]" in the set, written by the owner
   // (#460). One short line
   // under the title, never a paragraph (§2.5's dim line).
@@ -66,11 +43,9 @@ export const OVERVIEW_COPY = Object.freeze({
   // a clock, so the line states no countdown. Drafted (issue 794); the
   // owner corrects the wording.
   "overview.alert.pending-veto.no-window": "has no go-live time yet",
-  "overview.alert.overflow": "{remaining} more in This week.",
   // A technical issue the customer fixes (SPEC §9): its title is the check's own, its line the severity word.
-  // The control's word and the count of the issues not shown are owner-owed.
+  // The control's word is owner-owed.
   "overview.alert.site-issue.action": "See the Fix",
-  "overview.alert.site-issue.overflow": "{remaining} more in Site Fixes.",
   /* ── Site Fixes, the account's view of the checks it fixes (issue 1550, drafted) */
   "overview.issues.title": "Site Fixes",
   "overview.issues.lead": "Optional. Send these to whoever runs your website.",
@@ -95,10 +70,10 @@ export const OVERVIEW_COPY = Object.freeze({
   "check.blog-link.title": "Link your pages from your website",
   "check.blog-link.fix": "We found no link to {host} on your website. Paste this in your menu or footer, so visitors and Google can reach it.",
   "check.blog-link.fix.not-followed": "Your website links to {host}, but asks Google not to follow it. Remove nofollow, sponsored or ugc from that link, or paste this one instead.",
+  "check.blog-link.next": "We look for it again on {next}.",
   "check.blog-link.anchor": "Blog",
   "check.blog-link.field": "Menu link",
   "mail.weekly.blog-link": "{host} needs a link from your website that Google can follow. Copy the link in Site Fixes.",
-  "overview.alerts.empty": "Nothing needs you today.",
 
   // ── The one supply statement Overview may make, resolved in this order.
   "overview.supply.exhausted": "Every page worth writing now is planned. Monday’s check looks for more.",
@@ -112,26 +87,6 @@ export const OVERVIEW_COPY = Object.freeze({
   // Issue 1559: the depth is a week and its spares, not a month. Drafted.
   "overview.supply.first-arrival": "Your first check found less than a week of pages. We look for more every Monday.",
 
-  // 2026-09-07, issue #205 — the account a broken series puts on its own
-  // break. REQ-071 c12/c13 forbid drawing a difference across a date the
-  // site's answers changed, so every week-spanning form on this screen
-  // stops at one; these are the lines that say which answer changed. One
-  // key per `ChangeKind` and no default: a change this screen cannot name
-  // is a change it must not stand a nameless rule for.
-  //
-  // The marker they name is a value the customer chose (a domain, a
-  // category), and the value itself renders beside the line as a value
-  // rather than as voice — §2.3's rule, the same one the draft screen's
-  // matched-entry line follows.
-  "overview.change.domain": "Website changed. Figures start again from here.",
-  "overview.change.category": "Market changed. Your searches start again from here.",
-  "overview.change.rivals": "Competitors changed. Comparison starts again from here.",
-  "overview.change.locale": "Country or language changed. Figures start again from here.",
-  // REQ-071 c13's other half: a card that compares two readings has to say
-  // which span it compared over when a change falls inside it, rather than
-  // quietly comparing across one.
-  "overview.comparison.window": "Shown from {since}, when your settings changed. Older figures are kept apart.",
-
   // The detail screens' names.
   "overview.tab.rivals": "Competitors",
 
@@ -139,16 +94,6 @@ export const OVERVIEW_COPY = Object.freeze({
   // A page in review with no window running: nothing publishes it on a
   // clock, so the line states no time.
   "overview.waiting.waits": "Its go-live time isn’t set yet.",
-  // The four arms of the reason, one per shape of evidence the opportunity
-  // carries. Never composed at a call site: the screen picks the arm and the
-  // registry says the sentence.
-  "overview.waiting.why.answered-by": "{volume} people a month search “{search}”. {rival} shows up, and you don’t.",
-  "overview.waiting.why.not-high-enough": "{volume} people a month search “{search}”. Your page for it isn’t high enough yet.",
-  // The search was chosen but its demand was never read back: the screen
-  // states what the page is for and claims no number (REQ-004).
-  "overview.waiting.why.search": "This page is written to win “{search}”.",
-  // A Fix page has no market target at all (SPEC §9).
-  "overview.waiting.why.fix": "This page fixes something on your own site that is holding your pages back.",
   // The screen's second control. "Stop this page" is the product's word on
   // every screen and in every mail (SPEC §4 · §7, 2026-09-20); "veto" stays
   // internal.
@@ -158,20 +103,8 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.waiting.stopped": "Stopped. We won’t write this one.",
   "overview.waiting.stop-refused": "Not stopped: this page may already be going live. You can still stop it in This Week.",
 
-  // ── This week: the word a day carries when nothing is scheduled on it.
-  // The five stage words are the calendar's own (`calendar.stage.*`).
-  "overview.week.day.no-page": "No page",
-
-  // ── The search words Competitors and On Google share: the head's date, the columns, and what is done this week.
-  "overview.search.measured": "Checked {on}.",
-  "overview.search.column.search": "Search",
-  "overview.search.column.volume": "Searches a month",
-  // The phone shape has no column heads, so a volume says what it counts.
-  "overview.search.a-month": "a month",
+  // ── The search words Competitors and On Google share: what is done this week.
   "overview.search.status.live": "Page is live",
-  "overview.search.show-all": "Show All {total} Searches",
-  "overview.tab.eyebrow": "Overview · week {n}",
-  "overview.means": "What this means",
   "overview.search.doing.today": "Goes live today",
   "overview.search.doing.page": "Page {day}",
   "overview.search.doing.climbing": "Climbing, so we wait",
@@ -187,7 +120,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.google.col.volume": "Searches a Month",
   "overview.google.col.place": "Place",
   "overview.google.col.rival": "Best Competitor",
-  "overview.google.col.doing": "What We’re Doing",
   "overview.google.rival": "{name}, place {n}",
   // A dash alone reads as "none"; these say why the cell is empty.
   "overview.google.unread.sr": "Not read this week",
@@ -199,12 +131,18 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.google.empty.due": "Google is first checked {date}. Until then, All shows your live pages.",
   "overview.google.empty.not-yet": "Every live page is on Google.",
   "overview.google.line.added": "Added by Google. Not shown in a search yet.",
+  "overview.google.line.visited": "Visited by Google {date}. Not in results yet.",
+  "overview.google.line.unvisited": "Not visited by Google yet.",
   "overview.google.line.unchecked": "Not checked yet. Next check {date}.",
+  "overview.google.line.turns": "Not checked this week. New pages go first.",
+  "overview.google.first": "{n} on the first page for their own search.",
+  "overview.google.unchecked": "{u} not checked yet.",
+  "overview.google.blog-link": "We found no link Google can follow from your website to {host}. Copy one in Site Fixes.",
   "overview.google.unread": "We couldn’t check Google this week. These are the places from {date}.",
 
   // ── Linked by AI's detail (plate O3): each page's question, one mark per engine asked, and who else the answer named.
   "overview.ai.lead.read": "AI apps read {r} of your {m} live pages in the last 28 days.",
-  "overview.ai.lead.mentioned": "{k} of {n} AI answers mentioned or linked you in the last {weeks} weeks.",
+  "overview.ai.lead.mentioned": "{k} of {n} AI answers mentioned or linked you in the last {weeks} weeks. This counts your market’s and your pages’ questions, except any with your business name.",
   "overview.ai.caption": "Your pages’ questions in AI answers",
   "overview.ai.col.question": "Question",
   "overview.ai.col.page": "Your Page",
@@ -213,6 +151,10 @@ export const OVERVIEW_COPY = Object.freeze({
   // A phone's engine line: "ChatGPT:" before its mark.
   "overview.ai.engine": "{engine}:",
   "overview.ai.from": "from {search} · last asked {date}",
+  "overview.ai.asked": "last asked {date}",
+  "overview.ai.unasked": "AI answers not checked in the last {weeks} weeks",
+  "overview.ai.unasked.new": "Next AI answer check {date}",
+  "overview.ai.unasked.sr": "Not checked",
   "overview.ai.also.none": "no one else",
   // A report from before rivals were kept: not recorded is not "no one".
   "overview.ai.also.unrecorded.sr": "Not recorded that week",
@@ -235,10 +177,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.caption.map": "Map means Google’s map listings at the top of the page.",
   "overview.rivals.caption": "We read Google’s first page for competitors, and your place down to 100. A dash means not on page 1.",
   // Questions with the business's own name are answered about it, so they are not counted.
-  "overview.rivals.ai": "AI answers that mentioned each, last {w} weeks: {list}, of {m}. Questions with your business name are left out.",
-  // A pass no check passed yet: its count is the first, with no rate.
-  "overview.tile.mention-rate.first": "First check. A rate shows after {weeks} weeks.",
-  "overview.prompts.share.you": "You",
+  "overview.rivals.ai": "AI answers to your market’s questions that mentioned each, last {w} weeks: {list}, of {m}. Questions with your business name are left out.",
   // The hosted pages' readers, on a live page's screen.
   "overview.answers.visits.label": "Visits from AI",
   "overview.answers.who.title": "Which AI Read and Sent Visits",
@@ -294,9 +233,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.connect.checked": "Last checked {time}.",
   "overview.connect.unchecked": "Not checked yet.",
   "overview.connect.other": "Help with this step",
-  "overview.connect.wordpress": "On WordPress? Connect with an app password instead.",
-  "overview.connect.wordpress.link": "Connect WordPress →",
-  "overview.connect.wordpress.action": "Connect WordPress",
   "overview.connect.later": "The setting is also in your mail, to add later from a computer.",
   "overview.connect.page.eyebrow": "Ready to go live",
   "overview.connect.page.read": "Read or Edit It →",
@@ -364,7 +300,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.costs.activities.sub": "Writing, measuring, scans and checks.",
   "overview.costs.vendors.title": "Against the vendors",
   "overview.costs.vendors.sub": "Our estimate against each vendor's bill.",
-  "overview.costs.vendors.note": "Recorded is the ledger and the box: billed where the vendor said, estimated where not. Vendor billed is the vendor's own account for that UTC day; it is read the day after.",
+  "overview.costs.vendors.note": "Recorded is the ledger: billed where the vendor said, estimated where not. Vendor billed is the vendor's own account for that UTC day; it is read the day after.",
   "overview.costs.vendors.no-ai": "Anthropic's own bill is not read, so AI spend is our estimate. The deployment needs an admin key to read it.",
   "overview.costs.cap.title": "The test sites' day",
   "overview.costs.cap.summary": "{over}, {warn}",
@@ -408,8 +344,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.today.eyebrow.on": "Goes live {day} at {time}",
   "overview.today.stop-note": "Stop: it won’t go live, and we won’t write this topic again. Tomorrow’s page is not affected.",
   "overview.today.stop-note.update": "Stop: your live page stays as it is, and we won’t write this topic again. Tomorrow’s page is not affected.",
-  // A page published since the last reading is left out of each step's count.
-  "overview.ladder.unread": "{k} not checked yet",
   // ── The head, this week's pages, the site-fix line and the states without
   // a today card (board Main). Drafted (#759), the owner corrects them.
   "overview.head.eyebrow": "Week {n} · {day}",
@@ -432,16 +366,12 @@ export const OVERVIEW_COPY = Object.freeze({
   // ── Overview's four tiles (owner, 2026-11-20, #2982). A week down is information, never an alarm.
   "overview.tiles.label": "Your results",
   "overview.tile.pages.name": "Pages Live",
-  "overview.tile.pages.of": "of {total} published",
+  "overview.tile.of": "of {m} pages",
+  "overview.tile.of.one": "of 1 page",
+  "overview.tile.pages.new": "{n} new in 7 days",
   "overview.tile.pages.none.of": "None live yet",
   "overview.tile.pages.none.change": "First page goes live {day}",
-  // "Up to": a planned day can still be stopped or skipped.
-  "overview.tile.pages.coming": "Up to {n} more this week",
-  "overview.tile.google.name": "Pages on Google",
-  "overview.tile.google.of": "of {m} live",
-  "overview.tile.google.of.unchecked": "of {m} live · {u} not checked yet",
-  "overview.tile.google.of.first": "of {m} live · {n} on the first page",
-  "overview.tile.google.of.unchecked.first": "of {m} live · {n} on the first page · {u} not checked yet",
+  "overview.tile.google.name": "On Google",
   "overview.tile.google.shown": "Shown {n} times in 28 days",
   "overview.tile.google.shown.one": "Shown once in 28 days",
   "overview.tile.google.shown.none": "Not shown in a search in 28 days",
@@ -449,17 +379,17 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.tile.google.visited.not-in": "{c} visited by Google · Google’s counts are not in yet",
   "overview.tile.google.counts-start": "Google’s counts start {date}",
   "overview.tile.google.not-in": "Google’s counts are not in yet",
-  "overview.tile.google.no-console": "Google’s counts need Search Console",
+  "overview.tile.google.no-console": "We’re still setting up Google’s counts",
   "overview.tile.google.none.of": "No live pages yet",
-  "overview.tile.ai.name": "Pages Read by AI Apps",
-  "overview.tile.ai.of": "of {m} live, last 28 days",
-  "overview.tile.ai.mentioned": "Mentioned in {k} of {n} AI answers, last {weeks} weeks",
-  "overview.tile.ai.wordpress": "We can’t see AI apps reading WordPress sites.",
-  "overview.tile.visits.name": "Visits to Your Pages",
-  "overview.tile.visits.of": "visits in the last 28 days",
-  "overview.tile.visits.since": "visits since {date}",
+  "overview.tile.ai.name": "Read by AI",
+  "overview.tile.ai.window": "In the last 28 days",
+  "overview.tile.ai.named": "Mentioned in {k} AI answers",
+  "overview.tile.ai.named.one": "Mentioned in 1 AI answer",
+  "overview.tile.visits.name": "Visits",
+  "overview.tile.visits.of": "in 28 days",
+  "overview.tile.visits.since": "since {date}",
+  "overview.tile.visits.google": "{c} from Google",
   "overview.tile.visits.due": "Counting starts when your first page goes live.",
-  "overview.tile.visits.wordpress": "We can’t see visits on WordPress sites.",
   "overview.tile.visits.clicks": "{c} clicked through to you",
   "overview.tile.visits.clicks.one": "1 clicked through to you",
   "overview.tile.visits.clicks.none": "No clicks through to you yet",
@@ -469,18 +399,11 @@ export const OVERVIEW_COPY = Object.freeze({
   "google.rivals.line": "First page on {k} of {m} · {competitor} {n}",
   "google.rivals.line.alone": "First page on {k} of {m}",
   "google.rivals.all": "See All {m} Against Competitors",
-  "overview.tile.see": "See Details",
-  "overview.tile.trend.soon": "Your line starts {date}.",
-  "overview.tile.trend.sr": "Last {weeks} weeks, oldest first: {values}.",
-  "overview.tile.trend.gap": "not checked",
+  "overview.tile.trend.label": "{name}, last {weeks} weeks",
+  "overview.tile.trend.shown": "Times shown on Google",
+  "overview.tile.trend.gap": "no data",
   "overview.tile.change.up": "Up {n} on last week",
   "overview.tile.change.down": "Down {n} on last week",
-  "overview.tile.change.same": "Same as last week",
-  // The change compares only the searches both weeks checked; this says how many were swapped.
-  "overview.tile.change.moved": "{change} · {n} searches changed",
-  "overview.tile.change.moved.one": "{change} · 1 search changed",
-  // The first count is a starting point, never "+n".
-  "overview.tile.change.first": "First count, {date}",
   "overview.tile.change.unread": "We couldn’t check {what} this week.",
   "overview.tile.unread.ai": "AI app reads",
   "overview.tile.due.of": "Not counted yet",
@@ -507,5 +430,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.place.new": "Place {n}, new this week",
   "overview.place.same": "Place {n}, same for {k} weeks",
   "overview.place.gsc": "About place {n}, from your Search Console",
+  "overview.place.other": "{place}, for “{search}”",
   "overview.place.none": "Not in results yet",
 }) satisfies CopyPartition;

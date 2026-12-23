@@ -17,7 +17,6 @@ export const ENV_FIXTURE: Record<string, string> = {
   DATAFORSEO_LOGIN: "dfs-login-fixture-do-not-leak",
   DATAFORSEO_PASSWORD: "dfs-password-fixture-do-not-leak",
   ANTHROPIC_API_KEY: "sk-ant-fixture",
-  NANO_API_KEY: "nano-fixture",
   IP_HASH_SALT: "salt-fixture-salt-fixture-salt-fixture",
   KILL_SWITCH: "false",
   OWNER_EMAILS: "owner@example.com",
@@ -37,7 +36,7 @@ setEnvFixture();
 
 export interface DbQuery {
   table: string;
-  verb: "select" | "update" | "insert" | "upsert";
+  verb: "select" | "update" | "insert" | "upsert" | "delete";
   values?: Record<string, unknown>;
   filters: [string, unknown][];
 }
@@ -74,7 +73,7 @@ export function fakeDb(): FakeDb {
       from: (table: string) => builder(table),
       rpc: (fn: string, args: unknown) => {
         db.rpcCalls.push({ fn, args: args as Record<string, unknown> });
-        return Promise.resolve({ data: null, error: null });
+        return Promise.resolve({ data: fn === "take_rate_limits" ? true : null, error: null });
       },
     },
     reset() {
@@ -107,6 +106,10 @@ export function fakeDb(): FakeDb {
       upsert(values: Record<string, unknown>) {
         query.verb = "upsert";
         query.values = values;
+        return self;
+      },
+      delete() {
+        query.verb = "delete";
         return self;
       },
       eq(column: string, value: unknown) {

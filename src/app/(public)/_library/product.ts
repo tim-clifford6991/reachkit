@@ -13,7 +13,7 @@ export const PRODUCT = Object.freeze({
   price: priceAt(now()),
   /** Google searches measured per site: "12". */
   searches: String(HOW_FACTS.searches),
-  /** Questions put to AI each Monday: "24". */
+  /** Questions put to AI each Monday, at most: "24". */
   prompts: String(HOW_FACTS.prompts),
   /** The AI answers asked. */
   engines: "ChatGPT and Google AI Mode",
@@ -21,8 +21,6 @@ export const PRODUCT = Object.freeze({
   competitors: String(HOW_FACTS.rivals),
   /** New pages in a week at most: "7". */
   weekPages: String(HOW_FACTS.weekPages),
-  /** Checks a page passes before it goes live: "20". */
-  checks: String(HOW_FACTS.checks),
   /** Hours before a written page goes live on its own: "24". */
   windowHours: String(HOW_FACTS.windowHours),
   /** Pages of a site a paid pass reads at most: "100". */

@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pageFactsOf } from "../../../src/lib/scan/page-facts";
-import { rescoreRow } from "../../../src/lib/scan/rescore-run";
+import { rescoreRow } from "../../../src/lib/scan/rescore-row";
 import { fixture, readOf } from "./rescore-store";
 
 type Read = { created_at: string; payload: unknown };

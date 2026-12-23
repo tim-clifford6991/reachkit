@@ -46,7 +46,9 @@ export type AddressRefusal =
    *  cause that is also true, and is never dressed as one of them. */
   | { reason: "stopped" }
   /** The report or admission could not be read: no removal, no pause, and no wait anyone can name. */
-  | { reason: "unavailable" };
+  | { reason: "unavailable" }
+  /** A site holds the domain and its first paid scan is not stored yet: no free scan starts, and the report opens once it is. */
+  | { reason: "first-scan" };
 
 /** At most one line ever renders (REQ-001 c14/c16, REQ-003 c12). `null`
  *  is an arm of the switch, not a missing value. */
@@ -94,6 +96,9 @@ export type AddressControl =
   | { kind: "retry" }
   | { kind: "correction_retry" };
 
+/** The correction's offer; `scanId` is the running rerun an `in_progress` one is followed by, absent where none runs. */
+export type ShownCorrection = CorrectionOffer & { scanId?: string };
+
 export type AddressState =
   /** REQ-001 c4: one written line names what is wrong, and the landing
    *  field is offered. The five lines are the landing page's own. */
@@ -113,8 +118,7 @@ export type AddressState =
   /** REQ-003 c12, with no stored report to show: the refusal in writing,
    *  and no scan starts. */
   | { kind: "refused"; domain: CanonicalDomain; refusal: AddressRefusal }
-  /** REQ-001 c16: a scan failed without producing a report less than 24
-   *  hours ago — one line, one manual retry, nothing automatic. */
+  /** A scan failed without producing a report less than 24 hours ago: one line with the wait, nothing automatic. */
   | { kind: "cooldown"; domain: CanonicalDomain; retryAfterSeconds: number }
   | {
       kind: "report";
@@ -123,7 +127,7 @@ export type AddressState =
       control: AddressControl;
       /** Whether the header's "Not your market?" correction is on offer
        *  for this report, decided once against the visit's clock (#786). */
-      correction: CorrectionOffer;
+      correction: ShownCorrection;
       /** SPEC §2 (issue 1481): the deployed code reads this scan
        *  differently and it has not been re-scored yet. Absent is false. */
       readsDifferently?: boolean;
@@ -131,4 +135,6 @@ export type AddressState =
       writtenPage?: WrittenPage;
       /** Whether the scan kept the site's logo; absent draws the letter tile. */
       hasLogo?: boolean;
+      /** A customer's site holds the domain: no free scan, part retry or correction is offered. Absent is false. */
+      site?: boolean;
     };

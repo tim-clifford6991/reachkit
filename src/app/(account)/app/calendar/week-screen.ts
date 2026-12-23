@@ -11,6 +11,8 @@ import type { PublishedPage, PublishedRead } from "@/lib/measure/published";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import type { CitationEntry, PageCitations } from "@/lib/generate/citations";
 import { whenSaid } from "@/lib/generate/rules/prose";
+import { hostOf } from "@/lib/host";
+import { mondayOf } from "@/lib/scan/weekly/week";
 import { formatCount, formatDate, formatDateTime, formatShortDay, formatTime } from "../_shell/format";
 import { writtenLine } from "../_shell/written";
 import { ENGINE_LABEL, ENGINE_STANDING } from "../_shell/page-target-words";
@@ -142,14 +144,6 @@ function shortDay(day: DayKey): string {
   return formatShortDay(new Date(`${day}T12:00:00.000Z`), "UTC");
 }
 
-function hostOf(url: string): string | null {
-  try {
-    return new URL(url).host;
-  } catch {
-    return null;
-  }
-}
-
 function weekdayLong(day: DayKey): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" }).format(new Date(`${day}T12:00:00.000Z`));
 }
@@ -179,7 +173,7 @@ export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
   const next = shortDay(check.next);
   const chosen = check.chosen === null ? null : shortDay(check.chosen);
   return {
-    eyebrow: facts.week === null ? copy("shell.nav.plan") : copy("calendar.eyebrow", { n: formatCount(facts.week) }),
+    eyebrow: facts.week === null ? copy("shell.nav.week") : copy("calendar.eyebrow", { n: formatCount(facts.week) }),
     title: pages === 0 ? copy("calendar.title.none") : pages === 1 ? copy("calendar.title.one") : copy("calendar.title", { n: formatCount(pages) }),
     pages,
     line:
@@ -288,7 +282,7 @@ function entryOf(entry: CitationEntry, timeZone: string): SourceEntryModel {
     kind: entry.kind,
     name: n === null ? null : copy(entry.kind === "site" ? "calendar.sources.mark.site" : "calendar.sources.mark.public", { n }),
     // A market fact saved before the pack kept no title: its host names it.
-    kindLine: entry.kind === "site" ? copy("calendar.sources.kind.site") : copy("calendar.sources.kind.public", { title: entry.title ?? hostOf(entry.url) ?? entry.url }),
+    kindLine: entry.kind === "site" ? copy("calendar.sources.kind.site") : copy("calendar.sources.kind.public", { title: entry.title ?? (hostOf(entry.url) || entry.url) }),
     url: entry.url,
     passages: entry.passages,
     many: entry.many > 1 ? copy("calendar.sources.many", { k: formatCount(entry.many) }) : null,
@@ -466,7 +460,7 @@ function cardOf(
       kind: "page",
       draftId: page.draftId ?? "",
       date,
-      host: page.liveUrl === null ? null : hostOf(page.liveUrl),
+      host: page.liveUrl === null ? null : hostOf(page.liveUrl) || null,
       title: page.title,
       ...(page.titleLabel === undefined ? {} : { titleLabel: page.titleLabel }),
       why: page.whyLine,
@@ -494,7 +488,7 @@ function movedLine(page: PageOnDay, day: DayKey): string | null {
 
 /** The pages a hot page pushed out of the week, each waiting for the next Monday's check. */
 function movedOut(page: PageOnDay): string[] {
-  const monday = (day: string) => writtenDay(addDays(day as DayKey, 7 - ((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7)), true);
+  const monday = (day: string) => writtenDay(addDays(mondayOf(day), 7), true);
   return (page.movedOut ?? []).map((out) => copy("calendar.pane.moved-out", { search: out.search, day: `${weekdayShort(out.day as DayKey)} ${dayNumber(out.day as DayKey)}`, date: monday(out.day) }));
 }
 

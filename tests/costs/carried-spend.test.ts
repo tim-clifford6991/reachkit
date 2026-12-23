@@ -3,7 +3,7 @@
 // A row can be spent against by more than one context: setup's rival
 // suggestion before the onboarding pass, and the opportunity typing after
 // its report is stored. What an earlier context spent counts against the
-// cap of the next, and the row's `cost_cents` ends as the sum of them.
+// cap of the next. The row's `cost_cents` is the ledger triggers' alone.
 import "../generate/env";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPS, TYPING_RESERVE_C } from "@/lib/config/constants";
@@ -19,19 +19,21 @@ vi.mock("@/lib/db", () => ({
     from: () => ({
       select: () => ({ eq: () => ({ limit: async () => ({ data: [{ cost_cents: rowCents.value }], error: null }) }) }),
       update: (values: Record<string, unknown>) => ({
-        eq: async (_column: string, id: unknown) => {
+        eq: (_column: string, id: unknown) => {
           updates.push({ values, id });
-          // The row holds what the close wrote, so the next context to open
-          // on it reads that — and nothing a close did not write.
-          rowCents.value = values.cost_cents;
-          return { error: null };
+          return { eq: () => ({ select: async () => ({ data: [], error: null }) }) };
         },
       }),
     }),
   }),
 }));
 vi.mock("../../src/lib/costs/cache", () => ({ readCache: async () => null }));
-vi.mock("../../src/lib/costs/ledger", () => ({ writeFetchRow: async () => undefined }));
+// Stands in for the ledger trigger: a row that is not a draft's moves the scan's figure.
+vi.mock("../../src/lib/costs/ledger", () => ({
+  writeFetchRow: async (row: { costCents: number; activity?: string }) => {
+    if (row.activity !== "draft") rowCents.value = Number(rowCents.value) + row.costCents;
+  },
+}));
 
 const { withCostContext } = await import("../../src/lib/costs/index");
 
@@ -45,13 +47,13 @@ beforeEach(() => {
 });
 
 describe("`rollUp: \"add\"` — a context that adds to a row already carrying spend", () => {
-  it("counts the row's cost against the cap and writes the total to `cost_cents` alone", async () => {
+  it("counts the row's cost against the cap and writes nothing at close", async () => {
     rowCents.value = "1.5000"; // numeric(12,4), as PostgREST may answer it
     await withCostContext({ scanId: "scan-1", cap: "DEEP", policyVersion: 1, rollUp: "add" }, async (cost) => {
       expect(cost.spentCents()).toBeCloseTo(1.5, 6);
       await cost.recordFetch(call(0.2));
     });
-    expect(updates).toEqual([{ values: { cost_cents: expect.closeTo(1.7, 6) }, id: "scan-1" }]);
+    expect(updates).toEqual([]);
   });
 
   it("a row already at the cap buys nothing more", async () => {
@@ -65,11 +67,12 @@ describe("`rollUp: \"add\"` — a context that adds to a row already carrying sp
 });
 
 describe("`priorCents` — a pass that adopts a row setup already spent against", () => {
-  it("is part of the pass's spend, its cap and its roll-up", async () => {
+  it("is part of the pass's spend, and the close writes nothing to the row", async () => {
     await withCostContext({ scanId: "scan-1", cap: "DEEP", policyVersion: 1, priorCents: 1.5 }, async (cost) => {
       await cost.recordFetch(call(0.2));
+      expect(cost.spentCents()).toBeCloseTo(1.7, 6);
     });
-    expect(updates).toEqual([{ values: { cost_cents: expect.closeTo(1.7, 6), status: "done" }, id: "scan-1" }]);
+    expect(updates).toEqual([]);
   });
 });
 
@@ -104,7 +107,7 @@ describe("a week of drafts ledgered under the weekly pass's row", () => {
       expect(cost.capHit()).toBe(false);
     });
     expect(run).toHaveBeenCalledTimes(1);
-    expect(updates).toEqual([{ values: { cost_cents: expect.closeTo(passOwnCents + 12, 6) }, id: "scan-1" }]);
+    expect(rowCents.value).toBeCloseTo(passOwnCents + 12, 6);
   });
 });
 

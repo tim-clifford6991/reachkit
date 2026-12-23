@@ -8,8 +8,6 @@
 import type React from "react";
 import { CircleAlert, CircleCheck, CirclePause, PenLine } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { Linked } from "../settings/Linked";
-import { SETTINGS_TAB_HREF } from "../settings/tabs";
 import { CategoryChoice } from "./CategoryChoice";
 import { PassSteps, stepsFor } from "./PassSteps";
 import { OnboardingPanel } from "./OnboardingPanel";
@@ -28,8 +26,6 @@ export function OnboardingStatus(p: {
   timeZone: string;
   /** The weekly clock's next date, already formatted, for a pass that ended early or released short. */
   due: string;
-  /** The site's setup channel, so the running panel hears the pass. */
-  channel: string | null;
 }): React.JSX.Element | null {
   if (p.state.kind === "none") return null;
   if (p.state.kind === "ended") return <PassEndLine end={p.state.end} timeZone={p.timeZone} due={p.due} />;
@@ -56,7 +52,6 @@ export function OnboardingStatus(p: {
       stage={p.state.stage}
       since={p.state.since}
       timeZone={p.timeZone}
-      channel={p.channel}
       words={passWords()}
     />
   );
@@ -162,14 +157,7 @@ export function ReleaseNoticeLine(p: { noticeKey: CopyKey | null; due: string })
   if (p.noticeKey === null) return null;
   return (
     <div role="status" className="alert alert-warning items-start text-sm" data-testid="overview-release-notice">
-      {/* The one notice that names a field, so its place in Settings is a link to the tab that holds it. */}
-      {p.noticeKey === "setup.release.own-facts" ? (
-        <span>
-          <Linked sentence={copy(p.noticeKey)} word={`${copy("shell.nav.settings")} › ${copy("settings.tab.business")}`} href={SETTINGS_TAB_HREF.business} />
-        </span>
-      ) : (
-        copy(p.noticeKey, { due: p.due })
-      )}
+      {copy(p.noticeKey, { due: p.due })}
     </div>
   );
 }

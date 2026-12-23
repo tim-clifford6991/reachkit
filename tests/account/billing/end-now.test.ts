@@ -3,18 +3,15 @@
 // "the subscription ends at once with no further charge and no remaining
 // paid access."
 //
-// The discriminating case is the one that separates this from `cancel.ts`:
-// after `cancelSubscription`, `hasActiveAccess` is still **true** to the
-// paid-through date (REQ-076 c3); after `endSubscriptionNow` it is **false**
-// immediately. Two functions, two promises, and folding them into one with a
-// flag would put the customer-facing cancellation one boolean away from
-// taking a paying customer's access away on the day they cancelled.
+// A cancellation in Stripe's portal keeps access to the paid-through date
+// (REQ-076 c3); after `endSubscriptionNow` it is **false** immediately.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore } from "../../stores";
 
 applyEnvFixture();
 
-const { endSubscriptionNow, hasActiveAccess, setBillingStore } = await import(
+const { endSubscriptionNow, hasActiveAccess } = await import(
   "@/lib/account/billing"
 );
 const { setStripe } = await import("@/lib/account/stripe/client");

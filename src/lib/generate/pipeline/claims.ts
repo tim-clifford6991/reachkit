@@ -1,10 +1,15 @@
 // The research claims a page may cite: which are admitted, and in what order.
 import type { z } from "zod";
-import { RESEARCH } from "@/lib/config/constants";
+import { DATED_AFTER_DAYS, RESEARCH } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { topicWords } from "@/lib/opportunities/intent";
+import { escapeRegExp } from "@/lib/regexp";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { CLAIMS_SCHEMA } from "./claims-read";
+import { PRICE_RE } from "../price";
 import { datesOf, type ClaimDates } from "./dated";
-import type { MarketFact, ReadPage, Wanted } from "./research";
+import type { ReadPage } from "./read-page";
+import type { MarketFact, Wanted } from "./research";
 import { TIERS, type SourceTier } from "./source-tier";
 
 export type { ClaimDates } from "./dated";
@@ -75,8 +80,8 @@ export function admittedClaims(
  *  call named, where it is one of `rivals`, else one the passage names by
  *  its domain or its domain's label. */
 function aboutRival(passage: string, named: string | null, rivals: readonly string[]): string | undefined {
-  const domain = named?.trim().toLowerCase().replace(/^www\./, "");
-  if (domain !== undefined && rivals.includes(domain)) return domain;
+  const domain = hostOf(named ?? "");
+  if (rivals.includes(domain)) return domain;
   const text = passage.toLowerCase();
   return rivals.find((rival) => {
     const label = rival.split(".")[0] ?? "";
@@ -92,12 +97,11 @@ function aboutRival(passage: string, named: string | null, rivals: readonly stri
 export function ownPagesFirst(facts: readonly MarketFact[]): MarketFact[] {
   const plans = new Map<string, string[]>();
   for (const fact of facts) if (fact.product !== undefined) plans.set(fact.product, [...(plans.get(fact.product) ?? []), ...(fact.plan ? [fact.plan] : [])]);
-  const named = (passage: string, plan: string): boolean => new RegExp(`(?<![\\p{L}\\p{N}])${plan.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(passage);
+  const named = (passage: string, plan: string): boolean => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(plan)}(?![\\p{L}\\p{N}])`, "iu").test(passage);
   const priced = (fact: MarketFact): boolean => PRICE_RE.test(fact.passage) || (plans.get(fact.about!) ?? []).some((plan) => named(fact.passage, plan));
   return facts.filter((fact) => fact.product !== undefined || fact.about === undefined || !plans.has(fact.about) || !priced(fact));
 }
 
-const PRICE_RE = /[$€£¥]\s?\d|\d\s?(?:usd|eur|gbp)\b/i;
 const TIMELY_PAGES: ReadonlySet<MarketFact["kind"]> = new Set(["primary", "recent", "rival_pricing", "rival_features"]);
 
 /** Whether a claim can go out of date, in code so the claims call writes nothing more: any figure, a year included ("only
@@ -121,11 +125,8 @@ export function aged(claim: ClaimDates & { passage: string; secondHand?: true },
 export function ageDays(ageAt: string | undefined, now: Date, oldest = false): number | null {
   if (ageAt === undefined) return null;
   const at = /^\d{4}$/.test(ageAt) ? Date.UTC(Number(ageAt), oldest ? 0 : 11, oldest ? 1 : 31) : Date.parse(ageAt);
-  return Number.isNaN(at) ? null : Math.max(0, Math.floor((now.getTime() - at) / 86_400_000));
+  return Number.isNaN(at) ? null : Math.max(0, Math.floor((now.getTime() - at) / DAY_MS));
 }
-
-/** SPEC §7: a time-sensitive source older than this many days states its month and year. */
-export const DATED_AFTER_DAYS = 365;
 
 /** Freshness bands, newest first: three, six and twelve months, then older; undated after them all. */
 const BANDS = [92, 183, DATED_AFTER_DAYS, Infinity] as const;

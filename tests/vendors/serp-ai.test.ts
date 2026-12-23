@@ -524,8 +524,8 @@ describe("BUILD §6.2 — the paid battery's two engines and their pinned prices
     }) ?? [];
     const [aiMode] = ai.parseAiMode({ items: [aiOverviewItem({ async: false, domains: ["cited-one.test"] })] }) ?? [];
 
-    expect(chatgpt?.fanOuts).toHaveLength(ai.AI_FAN_OUTS_MAX);
-    expect(chatgpt?.retrievedUrls).toHaveLength(ai.AI_RETRIEVED_MAX);
+    expect(chatgpt?.fanOuts).toHaveLength(constants.AI_FAN_OUTS_MAX);
+    expect(chatgpt?.retrievedUrls).toHaveLength(constants.AI_RETRIEVED_MAX);
     expect(aiMode).not.toHaveProperty("fanOuts");
     expect(aiMode).not.toHaveProperty("retrievedUrls");
   });

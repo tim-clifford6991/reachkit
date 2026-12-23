@@ -1,21 +1,17 @@
 // tests/journeys/07-account-and-leaving.test.ts — BUILD §4.7, §13
 //
-// Journey: a customer decides to go — cancel at the period end and keep
-// what they paid for until it runs out, change their mind and come back,
+// Journey: a customer whose plan ended changes their mind and comes back, or they
 // take everything with them, and then have the account erased and the
 // pages stop being served (JN-004).
 //
 // End to end, at the seams and no further in. Everything the product owns
-// is real: `cancelSubscription` and the running-until date, Start Again
-// (`startAgain`, `restartFromCheckout`), `exportEverything` and the archive it builds, the
+// is real: Start Again (`startAgain`, `restartFromCheckout`), `exportEverything` and the archive it builds, the
 // danger zone's ticket and its confirmation, `deleteAccount` in its own
-// order, the WordPress adapter's four unpublish arms, the hosted edge's
-// two answers, and the thirty-day purge. Four things outside the process
+// order, the hosted edge's
+// two answers, and the thirty-day purge. Three things outside the process
 // are doubled, each at the last line of our own code:
 //
 //   · Stripe                   → the SDK object `setStripe()` takes
-//   · the customer's WordPress → `safeFetch`, the one door its REST client
-//                                has
 //   · Resend                   → `__setVendorTransportForTesting`
 //   · Postgres                 → the storing PostgREST double the §9 suites
 //                                share, plus billing's, the export's and
@@ -50,106 +46,32 @@
 // never existed. Both are asserted, on the same host, in the same test.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, installTransitionRpc, type FakeDb } from "../publish/harness";
-import type { Publication } from "../../src/lib/publish/types";
+import { setBillingStore, setExportStore, setLifecycleStore } from "../stores";
 
 const db: FakeDb = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 const cleared = vi.hoisted(() => [] as string[]); // the hosted cache tags an ending clears
 vi.mock("next/cache", async () => ({ ...(await import("./harness")).nextCache(), revalidateTag: (tag: string) => void cleared.push(tag) }));
 
-// ── The customer's own WordPress ────────────────────────────────────────
-
-interface WpRequest {
-  method: string;
-  path: string;
-}
-
-const wordpress = {
-  requests: [] as WpRequest[],
-  /** What the site says about the post the customer is taking down. */
-  post: { status: "publish" } as Record<string, unknown> | null,
-  reachable: true,
-};
-
-const WP_BASE = "https://blog.acme.com";
 const DOMAIN = "acme.com";
-
-function jsonAnswer(status: number, value: unknown, url: string) {
-  const body = JSON.stringify(value);
-  return {
-    // `ok` on a `FetchOutcome` means an answer came back, not a 2xx: a 404
-    // from their site is an answer, and reading it as a transport failure
-    // is what would turn "already gone" into "unreachable".
-    ok: true as const,
-    status,
-    url,
-    html: body,
-    bytes: body.length,
-    readAt: new Date("2026-10-02T12:00:00.000Z"),
-    headers: { "content-type": "application/json" },
-  };
-}
-
-vi.mock("@/lib/egress", () => ({
-  resolvesInDns: async () => true,
-  readRobots: async (origin: string) => ({
-    ok: true,
-    origin,
-    readAt: new Date("2026-10-02T12:00:00.000Z"),
-    disallowsAll: false,
-    disallowedAgents: {},
-    sitemaps: [],
-    absent: false,
-  }),
-  safeFetch: async (url: string, opts: Record<string, unknown> = {}) => {
-    const parsed = new URL(url);
-    const path = parsed.pathname.replace("/wp-json", "") + parsed.search;
-    const method = (opts.method as string) ?? "GET";
-    wordpress.requests.push({ method, path });
-
-    if (!wordpress.reachable) {
-      return { ok: false as const, status: 0, url, reason: "network" as const, readAt: new Date() };
-    }
-    if (path === "/") return jsonAnswer(200, { namespaces: ["wp/v2"] }, url);
-    if (path.startsWith("/wp/v2/users/me")) {
-      return jsonAnswer(200, { id: 1, capabilities: { publish_posts: true, edit_posts: true } }, url);
-    }
-    if (path.startsWith("/wp/v2/posts")) {
-      if (wordpress.post === null) return jsonAnswer(404, { code: "rest_post_invalid_id" }, url);
-      if (method === "POST") {
-        wordpress.post = { ...wordpress.post, status: "draft" };
-        return jsonAnswer(200, wordpress.post, url);
-      }
-      return jsonAnswer(200, wordpress.post, url);
-    }
-    return jsonAnswer(404, {}, url);
-  },
-}));
 
 // ── The modules, after the fixtures above are in place ──────────────────
 
-const { ERASURE_DAYS, HOSTED_RETENTION_DAYS, HOSTED_GONE_STATUS } = await import(
+const { ERASURE_DAYS, HOSTED_GONE_STATUS } = await import(
   "../../src/lib/config/constants"
 );
 const billingApi = await import("../../src/lib/account/billing");
-const { setBillingStore } = await import("../../src/lib/account/billing/store");
 const { setStripe } = await import("../../src/lib/account/stripe/client");
 const exportApi = await import("../../src/lib/account/export");
 const lifecycle = await import("../../src/lib/account/lifecycle");
 const { deleteAccount } = await import("../../src/lib/account/lifecycle/delete-account");
-const { WORDPRESS_ADAPTER } = await import(
-  "../../src/lib/publish/destinations/wordpress/adapter"
-);
-const { unpublishWordPress } = await import(
-  "../../src/lib/publish/destinations/wordpress/unpublish"
-);
 const { resolveHost, normaliseHost } = await import("../../src/app/(hosted)/resolve-host");
 const articleRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/[slug]/route");
 const { COPY } = await import("../../src/lib/presentation/copy/registry");
 const { copy } = await import("../../src/lib/presentation/copy");
-const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { sendEmail } = await import("../../src/lib/mail/send");
-const { buildAccountDeleted } = await import("../../src/lib/mail/templates/account");
+const { buildGoodbye } = await import("../../src/lib/mail/templates/account");
 
 const billingDoubles = await import("../account/billing/memory-store");
 const exportDoubles = await import("../account/export/memory-store");
@@ -166,11 +88,7 @@ const EMAIL = "founder@acme.example";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** The clock this journey runs on is the real one, not a fixed date: every
- *  assertion below is about *which side of `paid_through` we are on*, and
- *  `hasActiveAccess` — ADR-050's whole gate — compares that column against
- *  `Date.now()`. A fixed future date would make "no longer theirs" read as
- *  "still theirs" for as long as the fixture stayed in the future. */
+/** The real clock: the access gate compares `paid_through` with `Date.now()`. */
 const TODAY = new Date();
 /** The day the customer's own month runs out — a fortnight off. */
 const PAID_THROUGH = new Date(TODAY.getTime() + 14 * MS_PER_DAY);
@@ -195,14 +113,7 @@ let mails: number;
 const MAIL_KEYS = ["mail.account.deleted.subject"] as const;
 
 /** The marked kind: a *screen's*. Renderable, so an unfinished sentence is
- *  visible on a preview rather than absent from it.
- *
- *  The two consequence lines joined this list in #259: they had been empty
- *  and rendered as nothing, which the screen rule has no exception for
- *  (#242, #255) — and they are the sentence REQ-079 c1 puts between a press
- *  and a destroyed page, so a customer reading nothing there was the worst
- *  case the exception had left. The five below them are the handshake's
- *  own, minted by the same issue. */
+ *  visible on a preview rather than absent from it. */
 const MARKED_KEYS = [
   "export.failed",
   "danger.export-failed",
@@ -233,9 +144,6 @@ function seedBilling(over: Partial<ReturnType<typeof billingDoubles.account>> = 
 beforeEach(() => {
   db.reset();
   installTransitionRpc(db);
-  wordpress.requests.length = 0;
-  wordpress.post = { status: "publish" };
-  wordpress.reachable = true;
   mails = 0;
 
   billing = billingDoubles.newMemoryBilling();
@@ -243,12 +151,12 @@ beforeEach(() => {
   setBillingStore(billingDoubles.memoryBillingStore(billing));
 
   exported = exportDoubles.newMemoryExport();
-  exportApi.setExportStore(exportDoubles.memoryExportStore(exported));
+  setExportStore(exportDoubles.memoryExportStore(exported));
 
   lifecycleState = lifecycleDoubles.newMemoryLifecycle();
   lifecycleState.accounts = [lifecycleDoubles.account({ id: USER_ID, email: EMAIL })];
-  lifecycleState.sites = [{ id: SITE_ID, user_id: USER_ID }];
-  lifecycle.setLifecycleStore(lifecycleDoubles.memoryLifecycleStore(lifecycleState));
+  lifecycleState.sites = [{ id: SITE_ID, user_id: USER_ID, timezone: "UTC" }];
+  setLifecycleStore(lifecycleDoubles.memoryLifecycleStore(lifecycleState));
 
   vendor = stripeDoubles.newStripeDouble();
   vendor.subscriptions.set(
@@ -269,51 +177,16 @@ beforeEach(() => {
 
 afterEach(() => {
   setBillingStore(null);
-  exportApi.setExportStore(null);
-  lifecycle.setLifecycleStore(null);
+  setExportStore(null);
+  setLifecycleStore(null);
   setStripe(null);
   __setVendorTransportForTesting(null);
 });
 
 describe("settings → cancel → export → erasure, and the pages stop being served (JN-004)", () => {
-  it("cancel is at the period end: they keep what they paid for, and are told the day it runs out", async () => {
-    const cancelled = await billingApi.cancelSubscription(USER_ID);
-    expect(cancelled.ok).toBe(true);
-    if (!cancelled.ok) throw new Error("unreachable");
-
-    // The date is the stored gate's, not the vendor's answer to this call.
-    expect(cancelled.accessEndsAt.getTime()).toBe(PAID_THROUGH.getTime());
-    // §9's hosted retention runs from that day, and is stated only because
-    // this customer has hosted pages to lose.
-    expect(cancelled.hostedServingEndsAt?.getTime()).toBe(
-      PAID_THROUGH.getTime() + HOSTED_RETENTION_DAYS * MS_PER_DAY
-    );
-
-    // The vendor was told to stop at the period end and nothing else — no
-    // cancel now, and no charge.
-    expect(vendor.subscriptionUpdates).toEqual([
-      { id: SUBSCRIPTION_ID, params: { cancel_at_period_end: true } },
-    ]);
-    expect(vendor.cancelled).toEqual([]);
-    expect(vendor.chargesCreated).toBe(0);
-
-    // Still theirs until the date: the gate is `paid_through` alone.
-    expect(await billingApi.hasActiveAccess(SITE_ID)).toBe(true);
-    expect(billingDoubles.storedUser(billing).cancelled_at).not.toBeNull();
-
-    // A second cancel is not a second write: the plan already ends when it
-    // ends.
-    await expect(billingApi.cancelSubscription(USER_ID)).resolves.toEqual({
-      ok: false,
-      reason: "already_cancelled",
-    });
-    expect(vendor.subscriptionUpdates).toHaveLength(1);
-  });
-
   it("before the end Start Again is not offered; after it, a restart Checkout on the same customer puts the same account back", async () => {
     const { env } = await import("../../src/lib/config/env");
     const back = new URL("/app/settings/account", env.NEXT_PUBLIC_APP_URL).toString();
-    await billingApi.cancelSubscription(USER_ID);
     await expect(billingApi.startAgain(USER_ID, back)).resolves.toEqual({ kind: "not_ended" });
 
     // The month ran out: Stripe ended the subscription and the day passed.
@@ -349,11 +222,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
   });
 
   it("and the screen's own three controls reach that seam rather than answering `not-yet` (#259)", async () => {
-    // The journey below drives the engine directly. This step closes the
-    // loop the gap audit found open: until #259 the customer's export and
-    // danger-zone controls answered `{ done: "not-yet" }` while every
-    // engine under them was built, so the screen offered three actions that
-    // did nothing.
+    // The journey below drives the engine directly; this step proves the screen reaches it.
     const { SETTINGS_ACTIONS } = await import("@/app/(account)/app/settings/actions");
 
     expect(await SETTINGS_ACTIONS.export()).toEqual({ done: "elsewhere", href: "/api/export" });
@@ -368,11 +237,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       href: "/api/danger/delete_account",
     });
 
-    // The other four are not called here: `sign_out` deletes a cookie and
-    // the three billing controls mint a Stripe session, none of which this
-    // journey has a request for. That no action anywhere answers the
-    // retired arm is `tests/app/settings/actions.test.ts`'s, over the whole
-    // map with those modules doubled.
+    // The other four need a request, which this journey has none of.
   });
 
   it("the danger zone hands the archive over before it will take a confirmation", async () => {
@@ -424,10 +289,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       if (!deleted.ok) throw new Error("unreachable");
       expect(cleared).toContain(`hosted:site:${SITE_ID}`); // no page was live, so this clear is the tombstone's
 
-      // Signed out everywhere, not on this device alone.
       expect(deleted.result.signedOut).toBe(true);
-      // The subscription ends at once — `hasActiveAccess` is false from
-      // here, and no further charge was made.
       expect(deleted.result.subscriptionEndedAt.getTime()).toBe(now.getTime());
       expect(await billingApi.hasActiveAccess(SITE_ID)).toBe(false);
       expect(vendor.chargesCreated).toBe(0);
@@ -435,79 +297,39 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       // The promised date is stored rather than computed by whoever asks.
       expect(deleted.result.purgeDueAt.getTime()).toBe(now.getTime() + ERASURE_DAYS * MS_PER_DAY);
 
-      // ADR-051: nothing is deleted on the way out. The rows go with the
-      // purge, thirty days later, and not before.
+      // ADR-051: the rows go with the purge, thirty days later.
       expect(lifecycleState.deleted).toEqual([]);
 
       // Every deletion sends one Goodbye, composed and delivered, even where nothing is left behind.
       expect(deleted.result.mailSent).toBe(true);
       expect(mails).toBe(1);
-      // What it would have said about the destinations is read off the
-      // take-down's own outcomes rather than assumed.
       expect(Array.isArray(deleted.result.stillLive)).toBe(true);
       expect(deleted.result.stillLive).toEqual([]);
-      expect(deleted.result.leftInWordPress).toEqual({});
     }
   );
 
-  it("the destination's four arms, each said as what it is", async () => {
-    const publication: Publication = {
-      id: "pub-1",
-      draftId: "draft-1",
-      siteId: SITE_ID,
-      destination: "wordpress",
-      deliveryState: "delivered",
-      attemptNo: 1,
-      claimedAt: new Date(TODAY.getTime() - 30 * MS_PER_DAY),
-      publishedAt: new Date(TODAY.getTime() - 30 * MS_PER_DAY),
-      unpublishedAt: null,
-      liveUrl: `${WP_BASE}/?p=500`,
-      remoteId: "500",
-      failureReason: null,
-      mode: "autopilot",
-      unpublishOutcome: null,
-      madeLiveByUs: true,
-      verifyDueAt: null,
-    };
-    const config = { baseUrl: WP_BASE, username: "reachkit", applicationPassword: "abcd efgh ijkl mnop" };
+  it("a Stripe that cannot cancel leaves the pages up and publishing on, and the deletion says it failed", async () => {
+    vendor.cancelError = new Error("stripe is down");
+    const store = lifecycleDoubles.memoryLifecycleStore(lifecycleState);
+    let takeDowns = 0;
+    setLifecycleStore({ ...store, livePublications: (siteId) => ((takeDowns += 1), store.livePublications(siteId)) });
+    expect(await deleteAccount({ siteId: SITE_ID, now: new Date() })).toEqual({ ok: false, reason: "subscription" });
+    expect([takeDowns, await billingApi.hasActiveAccess(SITE_ID)]).toEqual([0, true]);
+    vendor.cancelError = null;
+    expect((await deleteAccount({ siteId: SITE_ID, now: new Date() })).ok).toBe(true);
+    expect(takeDowns).toBe(1);
+  });
 
-    // Made live by us and still there: returned to draft.
-    await expect(unpublishWordPress(publication, config)).resolves.toEqual({
-      ok: true,
-      outcome: "returned_to_draft",
-    });
-
-    // Already gone from the site: nothing to remove, and saying so is not
-    // a failure.
-    wordpress.post = null;
-    await expect(unpublishWordPress(publication, config)).resolves.toEqual({
-      ok: true,
-      outcome: "already_gone",
-    });
-
-    // Their site did not answer: the customer's stop stands, and a retry
-    // is offered rather than the page being recorded as taken down.
-    wordpress.post = { status: "publish" };
-    wordpress.reachable = false;
-    await expect(unpublishWordPress(publication, config)).resolves.toEqual({
-      ok: true,
-      outcome: "unreachable",
-      retryOffered: true,
-    });
-
-    // Never made live by us: there is nothing of ours to take down, so the
-    // page is named for the customer to remove — and nothing leaves the
-    // process at all.
-    wordpress.reachable = true;
-    wordpress.requests.length = 0;
-    await expect(
-      unpublishWordPress({ ...publication, madeLiveByUs: false }, config)
-    ).resolves.toEqual({ ok: true, outcome: "named_for_removal" });
-    expect(wordpress.requests).toEqual([]);
-
-    // The adapter this journey drove is the one the product registers.
-    expect(WORDPRESS_ADAPTER.kind).toBe("wordpress");
-    expect(WORDPRESS_ADAPTER.hostedByUs).toBe(false);
+  it("a Goodbye the vendor refused is stored with its reason, and the maintenance tick sends it", async () => {
+    __setVendorTransportForTesting(async () => ({ status: 500, headers: {}, body: "" }));
+    const deleted = await deleteAccount({ siteId: SITE_ID, now: new Date() });
+    expect(deleted.ok && deleted.result.mailSent).toBe(false);
+    expect(db.rows("ops_events").find((row) => row.kind === "mail_try")).toMatchObject({ read: `goodbye/${USER_ID}`, code: "vendor" });
+    __setVendorTransportForTesting(async () => ((mails += 1), { status: 200, headers: {}, body: JSON.stringify({ id: "late" }) }));
+    const { owedMails, sendOwedMail } = await import("../../src/lib/mail/unsent");
+    for (const read of await owedMails()) await expect(sendOwedMail(read)).resolves.toEqual({ done: true });
+    expect(mails).toBe(1);
+    expect(await owedMails()).toEqual([]);
   });
 
   it(
@@ -586,7 +408,7 @@ describe("settings → cancel → export → erasure, and the pages stop being s
       payloads.push(payload);
       return { status: 200, headers: {}, body: JSON.stringify({ id: `resend-${mails}` }) };
     });
-    const mail = buildAccountDeleted({ stillLive: 2, leftInWordPress: {} });
+    const mail = buildGoodbye({ stillLive: 2, erasedBy: "2026-11-01" });
     const sent = await sendEmail({ event: "e",
       kind: "account",
       to: EMAIL,
