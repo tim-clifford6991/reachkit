@@ -250,6 +250,9 @@ export const HOSTED_SITE_EDGE_FROM = "2026-11-24T00:00:00.000Z" as const;
  *  attempt is retried within the first backoff step
  *  (`PUBLISH_RETRY_BACKOFF_MIN[0]`, 5 minutes). */
 export const PUBLISH_DELIVER_TIMEOUT_MS = 20_000 as const;   // BUILD §9
+/** A page still `publishing` this long after its claim has no attempt left alive: every attempt runs inside the jobs
+ *  route's 300 s `maxDuration`, so 15 minutes never takes over a slow one. */
+export const PUBLISH_CLAIM_STALE_MIN = 15 as const;          // BUILD §9
 
 /** The veto token's entropy, in bytes from a CSPRNG: the single action that
  *  stops a draft. 32 bytes is the width every other single-use secret in the
