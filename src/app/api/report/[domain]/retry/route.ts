@@ -27,7 +27,8 @@ import { startPipeline } from "../../../_start-pipeline";
 import type { PressRefusal } from "@/app/(public)/scan/[domain]/_address/refusal";
 import { refusalOf } from "@/app/(public)/scan/refused/no-report";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
-import { networkAdmits, networkKeyOf, runningFreeScanOf } from "@/lib/scan/admission";
+import { networkAdmits, networkKeyOf } from "@/lib/scan/admission";
+import { runningFreeScanOf } from "@/lib/scan/stuck";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import {
   isRetryPart,

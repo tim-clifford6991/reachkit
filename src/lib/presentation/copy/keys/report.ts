@@ -82,9 +82,10 @@ export const REPORT_COPY = Object.freeze({
   "verdict.factor.ai": "AI",
   "verdict.factor.presence": "AI and Google",
   // The `{wait}` the two refusal lines take: the figure is the refusal's
-  // own `retryAfterSeconds` in whole minutes, the unit word is the
+  // own `retryAfterSeconds` in whole minutes, or hours past one, the unit word is the
   // owner's, so no duration is composed in a component.
   "report.wait.minutes": "{minutes} min",
+  "report.wait.hours": "{hours} hours",
   // S2's provenance line under the domain: "measured 28 Aug · [category] ·
   // Not your market?" — approved as written (11a), less the two parts that
   // are not this key's: the category is a measured value and the
@@ -167,6 +168,7 @@ export const REPORT_COPY = Object.freeze({
   "scan.filling.found": "found",
   "scan.waiting.line": "This takes under a minute. Your report stays at this link.",
   "scan.waiting.stalled": "Your report isn’t ready yet. Reload this page in a minute.",
+  "scan.waiting.failed": "We couldn’t finish this scan. Reload this page to see when you can scan again.",
   "scan.waiting.unstarted": "Your scan didn’t start. Reload this page to try again.",
   /** A re-measure started from a report on screen: not `scan.waiting.line` (this reader knows the
    *  address survives the wait), nor `correction.running`, which names the market they gave. */

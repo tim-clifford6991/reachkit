@@ -26,7 +26,7 @@ import { readAllowances, takeLimits, type Allowance } from "@/lib/limits";
 import { isDomainRemoved, siteHolds } from "./removal";
 import { offersFreeScan } from "./free-scan-offer";
 import { readCurrentReport } from "./report";
-import { finishScanLeftRunning } from "./stuck";
+import { finishScanLeftRunning, runningFreeScanOf } from "./stuck";
 import type { CanonicalDomain } from "./domain";
 import type { RefTag } from "@/lib/analytics/ref";
 
@@ -238,23 +238,9 @@ function refusalAt(allowances: Allowances, bound: keyof typeof BOUND_SCOPE): Adm
 }
 
 /** A running free scan of this domain from any network: a second press joins it rather than paying twice. */
-async function runningOnDomain(client: Client, domain: CanonicalDomain): Promise<Admission | null> {
-  const { data, error } = await client
-    .from("scans")
-    .select("id, created_at")
-    .eq("domain", domain)
-    .eq("tier", "free")
-    .eq("status", "running")
-    .order("created_at", { ascending: false })
-    .limit(1);
-  if (error) throw new Error(error.message);
-  const running = data?.[0];
+async function runningOnDomain(domain: CanonicalDomain): Promise<Admission | null> {
+  const running = await runningFreeScanOf(domain);
   return running ? { refuse: "in_flight", sameDomain: true, runningScanId: running.id, ...sinceOf(running.created_at) } : null;
-}
-
-/** The running free scan of `domain`, if any; a correction is refused while one runs. */
-export async function runningFreeScanOf(domain: CanonicalDomain): Promise<boolean> {
-  return (await runningOnDomain(dbAdmin(), domain)) !== null;
 }
 
 // A clock that does not parse is left off rather than guessed at: the reader of `runningSince` then falls back to the whole bound.
@@ -269,7 +255,7 @@ async function checkInFlight(
   domain: CanonicalDomain | null
 ): Promise<Admission | null> {
   if (domain !== null) {
-    const joined = await runningOnDomain(client, domain);
+    const joined = await runningOnDomain(domain);
     if (joined) return joined;
   }
   const { data, error } = await untyped(client)

@@ -9,6 +9,15 @@ export function slotsOf(text: string): string[] {
   return [...new Set(Array.from(text.matchAll(/\{([A-Za-z0-9_]+)\}/g), (match) => match[1]!))];
 }
 
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+
+/** A refusal's wait, rounded up: whole minutes up to an hour, whole hours past it. */
+export function fillWait(words: { minutes: string; hours: string }, retryAfterSeconds: number): string {
+  const minutes = Math.ceil(retryAfterSeconds / SECONDS_PER_MINUTE);
+  return minutes > MINUTES_PER_HOUR ? fill(words.hours, { hours: Math.ceil(minutes / MINUTES_PER_HOUR) }) : fill(words.minutes, { minutes });
+}
+
 /** The sentence with every slot filled; a slot not supplied throws naming it, so a half-filled sentence never reaches a screen. */
 export function fill(text: string, vars?: Record<string, string | number>): string {
   let filled = text;

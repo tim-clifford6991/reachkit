@@ -28,6 +28,7 @@
 // prefetch from spending money; robots.txt shuts `/api/` to crawlers.
 import { BOT_PROTECTION } from "@/lib/measure/challenge";
 import { offersFreeScan } from "@/lib/scan/free-scan-offer";
+import { runningFreeScanOf } from "@/lib/scan/stuck";
 import { isDomainRemoved, siteHolds } from "@/lib/scan/removal";
 import { leadStore } from "@/lib/mail/leads/store";
 import { parseDomain, type CanonicalDomain } from "@/lib/scan/domain";
@@ -152,13 +153,15 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
     ]);
     // A site's market is changed in Settings, and its report is the paid pass's, so nothing here measures it again.
     const offer: CorrectionOffer = site ? { offered: false, because: "used" } : correctionOfferOn(report, now);
+    // The same for every visitor, so the cached page may hold it; an unread or finished rerun draws no line.
+    const rerun = !offer.offered && offer.because === "in_progress" ? await runningFreeScanOf(domain).catch(() => null) : null;
     const correctionRetryOffered = correction.retryOffered && offer.offered;
     return {
       kind: "report",
       report,
       notice: noticeFor({ report, correctionFailed: correction.failed }),
       control: site ? { kind: "none" } : controlFor({ report, correctionRetryOffered, now }),
-      correction: offer,
+      correction: rerun === null ? offer : { ...offer, scanId: rerun.id },
       site,
       readsDifferently: differently,
       hasLogo,

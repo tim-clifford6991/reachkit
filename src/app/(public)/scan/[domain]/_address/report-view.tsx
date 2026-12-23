@@ -13,7 +13,6 @@ import { COUNTRIES, isCountry, isLanguage, measuredLocale } from "@/lib/locale/l
 import { countryOfDomain } from "@/lib/locale/read";
 import { localeOfReport, type StoredReport } from "@/lib/scan/report";
 import type { CanonicalDomain } from "@/lib/scan/domain";
-import type { CorrectionOffer } from "@/lib/market/coherence/offer";
 import { AiAnswersAbsent, AiAnswersDetail } from "../_modules/ai-answers";
 import { GooglePresenceAbsent, GooglePresenceDetail } from "../_modules/google-presence";
 import { beatsOf } from "@/lib/opportunities/free-page";
@@ -24,7 +23,7 @@ import { reportChecksOf } from "../_problems/checks";
 import { MethodSections } from "../_problems/method";
 import { answerReadersOf, cardsOf, missingPagesOf, PROBLEM_ORDER, type ProblemCard, type ProblemName } from "../_problems/model";
 import { unblockLines } from "../_problems/unblock";
-import type { AddressControl, AddressNotice, WrittenPage } from "./state";
+import type { AddressControl, AddressNotice, ShownCorrection, WrittenPage } from "./state";
 import { ReadAsBlock, type ReadAsChip } from "./verdict";
 import { rescoredOf } from "./rescored";
 import { RescanControl } from "./rescan";
@@ -387,7 +386,7 @@ export function ReportView(p: {
     report: StoredReport;
     notice: AddressNotice | null;
     control: AddressControl;
-    correction: CorrectionOffer;
+    correction: ShownCorrection;
     readsDifferently?: boolean;
     writtenPage?: WrittenPage;
     hasLogo?: boolean;

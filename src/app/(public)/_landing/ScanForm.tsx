@@ -24,7 +24,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, CircleAlert } from "lucide-react";
-import { fill } from "@/lib/presentation/copy/fill";
+import { fill, fillWait } from "@/lib/presentation/copy/fill";
 import type { ScanFormWords } from "./scan-form-words";
 import type { DomainProblem } from "@/lib/scan/domain";
 import type { StartScanResponse } from "@/app/api/scan/route";
@@ -144,9 +144,9 @@ export function ScanForm(props: ScanFormProps): React.JSX.Element {
   );
 }
 
-/** A refused press's line under its button, with the wait in whole minutes, filled from the server's unfilled sentences. */
+/** A refused press's line under its button, with its wait, filled from the server's unfilled sentences. */
 export function PressRefused(p: { words: PressRefusalWords; refused: PressRefusal; testId?: string }): React.JSX.Element {
-  const wait = "retryAfterSeconds" in p.refused ? fill(p.words.wait, { minutes: Math.ceil(p.refused.retryAfterSeconds / 60) }) : "";
+  const wait = "retryAfterSeconds" in p.refused ? fillWait(p.words.wait, p.refused.retryAfterSeconds) : "";
   return (
     <div role="alert" className={`alert mt-2 basis-full text-sm ${p.refused.reason === "cooldown" ? "alert-warning" : ""}`} data-testid={p.testId}>
       <CircleAlert size={20} strokeWidth={1.75} aria-hidden />
