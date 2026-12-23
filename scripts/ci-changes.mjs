@@ -29,7 +29,6 @@ import { LIVE_SCHEMA_TESTS } from "./live-schema-tests.mjs";
 
 const UI = [
   /^src\/app\//,
-  /^src\/components\//,
   /^src\/ui\//,
   /^src\/lib\/presentation\//,
   // The src/lib modules whose output a screen puts on the page as it is: the

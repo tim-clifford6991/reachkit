@@ -33,9 +33,7 @@ const EMPTY_CELL_RE = new RegExp(
 );
 
 /** Whether a table cell's words, as a reader meets them, say nothing: a
- *  blank, a dash, or a phrase that stands in for a value nobody read. The
- *  grader counts with this same test (`scripts/eval-content/grade.ts`), so
- *  what the page pass takes out and what the count calls empty cannot part. */
+ *  blank, a dash, or a phrase that stands in for a value nobody read. */
 export function isPlaceholderCell(rendered: string): boolean {
   return EMPTY_CELL_RE.test(rendered.trim());
 }
