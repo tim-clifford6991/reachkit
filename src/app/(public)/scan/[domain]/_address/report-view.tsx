@@ -452,6 +452,7 @@ export function ReportView(p: {
           date={measuredOn}
           measurement={stands ? (measurementLine(report) ?? copy("report.measurement")) : null}
           correction={correction}
+          correctionSaid={!unread && notice?.kind === "correction_failed"}
           hasLogo={p.state.hasLogo === true}
           {...(rescored === null ? {} : { rescored: { on: writePageDate(rescored.at, "UTC"), before: rescored.before } })}
           missing={missingPages}
