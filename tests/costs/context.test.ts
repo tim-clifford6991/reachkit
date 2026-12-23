@@ -386,8 +386,8 @@ describe(
   }
 );
 
-describe('BP-007 `## NFR budget` — a close writes `scans.status`, and every call is ledgered at its own figure', () => {
-  it("a free pass of twelve sub-cent SERPs ledgers each at 0.06¢ and closes `done`", async () => {
+describe("BP-007 `## NFR budget` — a close leaves `scans.status` to the report's store, and every call is ledgered at its own figure", () => {
+  it("a free pass of twelve sub-cent SERPs ledgers each at 0.06¢ and leaves the row `running`", async () => {
     // Issue #449, end to end through the real stack: twelve calls at
     // `SERP_STD_C` 0.06¢. Under `integer` every one of these inserts
     // failed with `invalid input syntax for type integer: "0.06"`, the
@@ -407,7 +407,7 @@ describe('BP-007 `## NFR budget` — a close writes `scans.status`, and every ca
     });
     expect(fetchesRowsFor(scanId)).toHaveLength(12);
     expect(fetchesRowsFor(scanId)[0]?.cost_cents).toBe("0.0600");
-    expect(psqlRows(`select status from scans where id = '${scanId}';`)).toEqual([["done"]]);
+    expect(psqlRows(`select status from scans where id = '${scanId}';`)).toEqual([["running"]]);
   });
 
   it("a settled figure of 1.12928¢ is ledgered at the column's four places", async () => {
