@@ -232,7 +232,6 @@ async function startFirstPass(a: {
 async function kickOffFirstDraft(a: { readonly siteId: string; readonly now: Date }): Promise<EngineResult> {
   try {
     const selection = await activeSites();
-    if (selection.held !== null) return { degraded: `first-draft:held:${selection.held}` };
     const site = selection.sites.find((row) => row.siteId === a.siteId);
     if (site === undefined) return { degraded: "first-draft:not-selected" };
     const outcome = await generateDraft({

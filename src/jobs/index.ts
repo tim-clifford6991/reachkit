@@ -22,7 +22,7 @@ import { scanFinishReads } from "./scan-finish-reads";
 import { leadFirstPage } from "./lead-first-page";
 import type { JobDefinition } from "./types";
 
-/** In `JOB_IDS` order. */
+/** In `JobId` order. */
 export const jobs: readonly JobDefinition[] = Object.freeze([
   draftGenerate,
   publishExecute,
@@ -43,4 +43,4 @@ export function serve() {
   return serveJobs(jobs);
 }
 
-export type { JobDefinition, JobId, JobInput, Outcome } from "./types";
+export type { JobDefinition } from "./types";

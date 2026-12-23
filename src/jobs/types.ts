@@ -45,22 +45,6 @@ export type JobId =
   | "scan/finish-reads" // sent by a free pass that left searches unread (issue 1440)
   | "lead/first-page"; // sent by a captured lead
 
-/** The same ids as a value, so the registry's closure is assertable. The
- *  `satisfies` pins it to the union: a member missing here or an id not in
- *  the union is a type error, not a test failure discovered later. */
-export const JOB_IDS = Object.freeze([
-  "draft/generate",
-  "publish/execute",
-  "publish/retry",
-  "weekly/refresh",
-  "lead/nurture",
-  "account/maintenance",
-  "account/daily",
-  "scan/rescore",
-  "scan/finish-reads",
-  "lead/first-page",
-] as const) satisfies readonly JobId[];
-
 /** The event names the product sends. One per event-triggered job; the
  *  clock-triggered jobs have none. */
 export type JobEvent = Extract<

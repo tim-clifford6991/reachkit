@@ -8,7 +8,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { stopCause, type StopShape, type WorkStop } from "@/lib/presentation/stopped";
+import { stopCause, type WorkStop } from "@/lib/presentation/stopped";
+import { type StopShape } from "@/lib/presentation/stopped/stop";
 
 const SOURCE = path.resolve(import.meta.dirname, "../../../src/lib/presentation/stopped/stop.ts");
 const SINCE = new Date("2026-09-06T09:00:00.000Z");

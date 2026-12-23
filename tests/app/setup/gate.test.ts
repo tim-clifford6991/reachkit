@@ -29,8 +29,8 @@ import {
 } from "@/app/(account)/setup/gate";
 import type { SetupProgressState } from "@/app/(account)/setup/submit";
 import { middleware } from "@/middleware";
-import { setIdentityAuth } from "@/lib/account/identity/auth";
 import { addAuthUser, fakeIdentityAuth, newFakeAuth, signedInCookie } from "../../account/identity/fake-auth";
+import { setIdentityAuth } from "../../stores";
 
 /** #468: the middleware asks Supabase (`getUser()`) who a session cookie
  *  belongs to; this is the in-memory double, with one live session. */
@@ -55,9 +55,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { resetSetupGateReader, setSetupGateReader } = await import(
-  "@/app/(account)/setup/gate-state"
-);
+let readGate = async (): Promise<SetupProgressState | null> => null;
+vi.mock("@/app/(account)/setup/gate-state", () => ({ readSetupGateState: () => readGate() }));
 const { default: AccountLayout } = await import("@/app/(account)/layout");
 
 const PAID_AT = new Date(Date.UTC(2026, 8, 5, 9, 30, 0));
@@ -80,7 +79,7 @@ const WAY_OUT = [
 ] as const;
 
 afterEach(() => {
-  resetSetupGateReader();
+  readGate = async () => null;
 });
 
 describe("REQ-025 c5 — an incomplete founder is returned to /setup from every app path except the allow-list", () => {
@@ -189,40 +188,40 @@ describe("src/app/(account)/layout.tsx applies the gate, and holds no setup know
   });
 
   it("an incomplete founder asking for /app is redirected to /setup", async () => {
-    setSetupGateReader(async () => INCOMPLETE);
+    readGate = async () => INCOMPLETE;
     expect(await layoutFor("/app")).toBe(SETUP_PATH);
   });
 
   it.each(GATED_PATHS)("%s is redirected while setup is unfinished", async (path) => {
-    setSetupGateReader(async () => INCOMPLETE);
+    readGate = async () => INCOMPLETE;
     expect(await layoutFor(path)).toBe(SETUP_PATH);
   });
 
   it("the same founder asking for Settings is served", async () => {
-    setSetupGateReader(async () => INCOMPLETE);
+    readGate = async () => INCOMPLETE;
     expect(await layoutFor("/app/settings")).toBeNull();
   });
 
   it("setup's own screens are served, so the gate is never a loop", async () => {
-    setSetupGateReader(async () => INCOMPLETE);
+    readGate = async () => INCOMPLETE;
     expect(await layoutFor(SETUP_PATH)).toBeNull();
     expect(await layoutFor("/setup/waiting")).toBeNull();
   });
 
   it("a complete founder asking for /setup is taken onward to /app", async () => {
-    setSetupGateReader(async () => COMPLETE);
+    readGate = async () => COMPLETE;
     expect(await layoutFor(SETUP_PATH)).toBe(APP_PATH);
   });
 
   it("a complete founder is never sent back to /setup from anywhere", async () => {
-    setSetupGateReader(async () => COMPLETE);
+    readGate = async () => COMPLETE;
     for (const path of [...GATED_PATHS, ...WAY_OUT, "/setup/waiting"]) {
       expect(await layoutFor(path), path).toBeNull();
     }
   });
 
   it("an account the process cannot name is let through, never guessed at", async () => {
-    setSetupGateReader(async () => null);
+    readGate = async () => null;
     for (const path of [...GATED_PATHS, SETUP_PATH]) {
       expect(await layoutFor(path), path).toBeNull();
     }
@@ -230,7 +229,7 @@ describe("src/app/(account)/layout.tsx applies the gate, and holds no setup know
 
   it("a request with no forwarded path is let through, and costs no read at all", async () => {
     const reader = vi.fn(async () => INCOMPLETE);
-    setSetupGateReader(reader);
+    readGate = reader;
     expect(await layoutFor(null)).toBeNull();
     expect(reader).not.toHaveBeenCalled();
   });
@@ -270,9 +269,9 @@ describe("src/middleware.ts forwards the path the layout cannot ask for", () => 
   });
 
   it("holds no setup knowledge of its own: it redirects nobody on account of setup", async () => {
-    setSetupGateReader(async () => {
+    readGate = async () => {
       throw new Error("the middleware must not read the gate's state");
-    });
+    };
     for (const path of [...GATED_PATHS, SETUP_PATH]) {
       expect((await middleware(requestTo(path))).status, path).toBe(200);
     }
@@ -288,7 +287,7 @@ describe("src/middleware.ts forwards the path the layout cannot ask for", () => 
   });
 
   it("a public route is never gated, however incomplete the founder", async () => {
-    setSetupGateReader(async () => INCOMPLETE);
+    readGate = async () => INCOMPLETE;
     expect((await middleware(requestTo("/pricing"))).status).toBe(200);
     expect((await middleware(requestTo("/scan/example.com"))).status).toBe(200);
   });

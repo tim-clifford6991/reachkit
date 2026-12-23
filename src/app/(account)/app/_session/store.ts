@@ -1,5 +1,5 @@
 // BUILD §4.4 — the `/app` session's own reads beside the account: the
-// visit stamp and the day panel's draft-ownership check. The account and its
+// demo's site and the day panel's draft-ownership check. The account and its
 // site arrive with the session (`@/lib/account/identity`).
 //
 // The generated `Database` type lags the migrations, so this module reaches
@@ -20,13 +20,6 @@ interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
 
 interface MinimalClient {
   from<T>(table: string): MinimalQuery<T>;
-}
-
-/** SPEC §8 (#569): an /app visit ends an idle spell. The retention store
- *  writes at most once an hour; this is the session's door to it. */
-export async function recordAccountSeen(userId: string, at: Date): Promise<void> {
-  const { retentionStore } = await import("@/lib/mail/retention");
-  await retentionStore().recordSeen(userId, at);
 }
 
 /** The live demo's site, by its bound domain; `null` where none is held. A failed read throws: the demo's copy is cached. */

@@ -36,7 +36,6 @@ import { sendEmail } from "../send";
 import {
   buildWeekly,
   nameOf,
-  type WeeklyBlogLink,
   type WeeklyCalendar,
   type WeeklyDid,
   type WeeklyDidPage,
@@ -121,7 +120,6 @@ export async function sendWeeklyDigest(a: {
 
   const connect = await addressToConnect(a.siteId);
   const needsYou = await oneNeedsYou(a.siteId, now);
-  const blogLink = await blogLinkToName(a.siteId, recipient.domain);
   const settings = await readPublishingSettings(a.siteId).catch(() => null);
   const { zone } = a;
   // `created_at` is not null in the schema; a row read without one counts this as its first week.
@@ -135,7 +133,7 @@ export async function sendWeeklyDigest(a: {
           time: formatMailClock(settings.publishTime),
           planHref: appHref("/app/calendar"),
         };
-  const head = { greeting, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }), ...(blogLink === undefined ? {} : { blogLink }) };
+  const head = { greeting, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
   const mail = buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, zone, now })) });
 
   // The footer's ways out: pause every page, the mail settings, and this mail's unsubscribe, which an inbox can press too.
@@ -195,21 +193,6 @@ async function addressToConnect(siteId: string): Promise<Connect | undefined> {
     if (host === null || (host.state === "live" && host.ok) || host.hostname === "") return undefined;
     if (host.state === "live") return { host: host.hostname, href: appHref(PAGES_LANDING_PATH), text: BROKEN_LINE, action: BROKEN_ACTION };
     return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString() };
-  } catch {
-    return undefined;
-  }
-}
-
-/** The hosted blog the main site does not link, named in the first mail sent after a reading found it and never again:
- *  a digest already sent since then has named it. A failed read names nothing. */
-async function blogLinkToName(siteId: string, domain: string): Promise<WeeklyBlogLink | undefined> {
-  try {
-    const { BLOG_LINK, readBlogLink } = await import("@/lib/site-profile/blog-link");
-    const blog = await readBlogLink({ siteId, domain });
-    if (blog?.since == null) return undefined;
-    const { data, error } = await untyped().from<{ id: string }>("scans").select("id").eq("site_id", siteId).gte("digest_sent_at", blog.since.toISOString()).limit(1);
-    if (error !== null || data === null || data.length > 0) return undefined;
-    return { host: blog.host, href: appHref(`/app/issues?fix=${BLOG_LINK}`), at: blog.since };
   } catch {
     return undefined;
   }

@@ -43,7 +43,7 @@ export interface ScoredRow {
   profile?: IdentityRow | null;
   main_site?: unknown;
   market?: unknown;
-  job?: string | null;
+  removed_claims?: string[] | null;
 }
 
 /** Pages a site gives the panel at most, so no one site outweighs the rest. */
@@ -53,7 +53,7 @@ export const PER_SITE = 4;
  *  one, test and paying alike, so a new customer joins with its first page and there is no list to keep. A test draft is
  *  stored undated, so it counts on the day it was written. */
 export const selectSql = (days: number): string =>
-  `select coalesce(json_agg(p order by p.scheduled_for, p.id), '[]') from (select d.id, s.id as site_id, s.domain, s.category, d.title, d.body_md, d.meta, dd.day as scheduled_for, coalesce(d.meta->>'test', 'false') = 'true' as test, d.cost_cents, pu.live_url, case when sp.domain is null then null else json_build_object('domain', sp.domain, 'site_name', sp.site_name, 'home_title', sp.inventory->0->>'title', 'logo_type', sp.logo_type, 'claims', sp.claims) end as profile, sp.main_site, s.market, e.job, (pu.published_at at time zone coalesce(s.timezone, 'UTC'))::date as published_day, row_number() over (partition by s.id order by dd.day desc, d.id) as nth from drafts d cross join lateral (select coalesce(d.scheduled_for, d.created_at::date) as day) dd join sites s on s.id = d.site_id left join site_profiles sp on sp.domain = s.domain left join site_profile_edits e on e.site_id = s.id left join lateral (select live_url, published_at from publications where draft_id = d.id and published_at is not null order by published_at limit 1) pu on true where d.body_md is not null and dd.day between current_date - ${Math.floor(days)} and current_date - 1) p where p.nth <= ${PER_SITE};`;
+  `select coalesce(json_agg(p order by p.scheduled_for, p.id), '[]') from (select d.id, s.id as site_id, s.domain, s.category, d.title, d.body_md, d.meta, dd.day as scheduled_for, coalesce(d.meta->>'test', 'false') = 'true' as test, d.cost_cents, pu.live_url, case when sp.domain is null then null else json_build_object('domain', sp.domain, 'site_name', sp.site_name, 'home_title', sp.inventory->0->>'title', 'logo_type', sp.logo_type, 'claims', sp.claims) end as profile, sp.main_site, s.market, e.removed->'claims' as removed_claims, (pu.published_at at time zone coalesce(s.timezone, 'UTC'))::date as published_day, row_number() over (partition by s.id order by dd.day desc, d.id) as nth from drafts d cross join lateral (select coalesce(d.scheduled_for, d.created_at::date) as day) dd join sites s on s.id = d.site_id left join site_profiles sp on sp.domain = s.domain left join site_profile_edits e on e.site_id = s.id left join lateral (select live_url, published_at from publications where draft_id = d.id and published_at is not null order by published_at limit 1) pu on true where d.body_md is not null and dd.day between current_date - ${Math.floor(days)} and current_date - 1) p where p.nth <= ${PER_SITE};`;
 
 export const QUESTIONS = ["targeted title", "about this business", "strong sources", "claims hold", "q&a pairs", "machine-readable", "day's best move"] as const;
 type Answer = boolean | null;
@@ -85,7 +85,7 @@ const dated = (value: unknown): boolean => typeof value === "string" && !Number.
  *  drawn on its scheduled day. */
 export function readable(row: ScoredRow, meta: Record<string, unknown>): boolean {
   const at = new Date(`${row.published_day ?? row.scheduled_for}T00:00:00Z`), canonical = row.live_url ?? `https://${row.domain}/${row.id}`;
-  const business = { ...identityOfRows({ domain: row.domain, profile: row.profile ?? undefined, market: row.market, job: row.job ?? null, mainSite: mainSiteOf(row.main_site) }), domain: row.domain };
+  const business = { ...identityOfRows({ domain: row.domain, profile: row.profile ?? undefined, market: row.market, removedClaims: row.removed_claims ?? [], mainSite: mainSiteOf(row.main_site) }), domain: row.domain };
   const faq = readFaq(meta), place = servesOf(business);
   const record = { opportunityId: row.id, targetQuery: row.title ?? "", measuredOn: null, liveUrl: canonical };
   const page: HostedPage = { publicationId: row.id, siteId: row.id, slug: row.id, title: row.title ?? "", heading: readHeading(meta), description: readDescription(meta), publisher: { name: row.domain, category: null, timeZone: "UTC" }, byline: null, offering: meta.contentType === "offering", publishedAt: at, firstPublishedAt: at, liveUrl: canonical, record, bodyMd: row.body_md, faq, grounded: null, made: null };

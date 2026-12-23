@@ -109,6 +109,3 @@ export async function sendWinback(userId: string, now: Date = new Date()): Promi
   const mail = buildWinback({ email: account.email, at: now, page });
   return sendTouch({ kind, userId, column: "winback_sent_at", now }, { kind, to: account.email, event: userId, ...mail });
 }
-
-export { retentionStore, type RetentionStore } from "./store";
-export type { RetentionAccount } from "./rules";

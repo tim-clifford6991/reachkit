@@ -15,7 +15,6 @@ import { literalClaimMatch } from "../claims/literal";
 import { widenNumberLinks } from "../links/text";
 import { INVENTED_PROVENANCE_RES, INVENTED_TEST_RES, isPhraseBreach, pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
 import { ownMeasurementIn } from "../rules/figures";
-import { PAGE_BLOCKS } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import { answerBoxOf, renumberSteps } from "../rules/blocks";
 import { brandTokens, namesBrand } from "../rules/brand";
@@ -31,7 +30,6 @@ import { languagePack } from "@/lib/locale/language";
 import { GENERIC_TOKENS } from "@/lib/market/questions/select";
 import { escapeRegExp } from "@/lib/regexp";
 import { topicWords } from "../rules/gaps";
-import { urlKey } from "../links/select";
 import type { Template } from "../templates";
 import type { ContextPack } from "./pack";
 import { isSentence, linkedPassage } from "./compose";
@@ -237,13 +235,8 @@ export function repairable(failed: readonly RuleFailure[]): HardRule[] {
   return MECHANICAL_RULES.filter((rule) => rules.has(rule));
 }
 
-/** The page with each named rule repaired in code. Returns the input
- *  unchanged where no repair applied; the caller re-runs the battery. */
-export function repairMechanical(markdown: string, rules: readonly HardRule[], inputs: RepairInputs): string {
-  return repairRecorded(markdown, rules, inputs).markdown;
-}
-
-/** `repairMechanical`, with the sentences each rule's repair dropped where it records them. */
+/** The page with each named rule repaired in code, with the sentences each repair dropped where it records them. Returns the
+ *  input unchanged where no repair applied; the caller re-runs the battery. */
 export function repairRecorded(markdown: string, rules: readonly HardRule[], inputs: RepairInputs): { markdown: string; dropped: Partial<Record<HardRule, string[]>> } {
   const dropped: Partial<Record<HardRule, string[]>> = {};
   const language = inputs.prose?.language, leaned = (text: string) => (language === undefined ? [] : leaningSections(text, language));
@@ -413,8 +406,6 @@ function sentencesFor(
       const read = [...sentences.map((s) => s.text), ...(page?.faq ?? []).flatMap((entry) => sentencesOf(entry.answer).map((s) => s.text))];
       return [...own, ...read.filter((text) => checkRivalNegative({ markdown: text, rivals: page?.rivals ?? [], facts: brief.marketFacts }) !== null)];
     }
-    case "no_placeholder_cell":
-      return failure.detail !== undefined && "cell" in failure.detail ? [failure.detail.cell] : [];
     // By the headings they name; the pipeline and the fix brief say what each asks.
     case "distinct_headings":
     case "standalone_lead":
@@ -458,8 +449,6 @@ export function fixNotes(
   }));
 }
 
-const wordCount = (text: string): number => (text.match(/\S+/g) ?? []).length;
-
 /** A fact off a page comparing a product the page does not name: `/compare/semrush` on a page about Analyze AI. */
 export function offPage(pack: Pick<ContextPack, "target" | "products">, url: string): boolean {
   const compared = /\/compare\/([^/?#.-]+)/i.exec(url)?.[1]?.toLowerCase();
@@ -467,44 +456,22 @@ export function offPage(pack: Pick<ContextPack, "target" | "products">, url: str
 }
 
 /** The pack's own facts on the page's subject, in its order: each shares a content word with the target or the market,
- *  and none is `offPage`. Only these are pasted into the short answer, or ground the page ahead of its fit fact. */
+ *  and none is `offPage`. Only these ground the page ahead of its fit fact. */
 export function onTopicFacts(pack: ContextPack): ContextPack["facts"] {
   const job = (pack.business.market as { job?: unknown } | null)?.job;
   const words = [...topicWords([pack.target.question, ...pack.target.searches, pack.business.category, typeof job === "string" ? job : ""].join(" "))].filter((word) => !GENERIC_TOKENS.has(word));
   return pack.facts.filter((fact) => !offPage(pack, fact.url) && words.some((word) => topicWords(fact.passage).has(word)));
 }
 
-/** The short answer with a linked business passage after the writer's leading sentences that leave room for it: the fit
- *  fact where it has a page and `withFit`, else the first of the pack's own that fits. Unchanged where it links one already or none fits. */
-function answerWithFact(answer: string, pack: ContextPack, withFit: boolean): string {
-  const fit = pack.fitFact?.url == null ? [] : [{ passage: pack.fitFact.passage, url: pack.fitFact.url }];
-  const linked = withFit ? [...fit, ...onTopicFacts(pack)] : onTopicFacts(pack).filter((fact) => fact.passage !== pack.fitFact?.passage);
-  const own = new Set([...fit, ...linked].flatMap((fact) => urlKey(fact.url) ?? []));
-  if (linksOf(answer).some((url) => own.has(urlKey(url) ?? ""))) return answer;
-  const sentences = splitSentences(answer.trim());
-  const { min, max } = PAGE_BLOCKS.answerWords;
-  const boxes = linked.filter((fact) => isSentence(fact.passage)).map((fact) => linkedPassage(fact.passage, fact.url)).flatMap((fact) => {
-    let kept = 0;
-    while (kept < sentences.length && wordCount([...sentences.slice(0, kept + 1), fact].join(" ")) <= max) kept++;
-    return kept === 0 ? [] : [[...sentences.slice(0, kept), fact].join(" ")];
-  });
-  // A box within its words is preferred, the fit fact first.
-  return boxes.find((box) => wordCount(box) >= min) ?? boxes[0] ?? answer;
-}
-
-/** Owner P2b and P3 (2026-11-16): a page whose row names its fit fact states a business passage, word for word and
- *  linked, in its short answer, and the fit fact in its business section, never twice. Code adds what the writer left
- *  out and writes no other word but the section's heading. A founder's fact has no page to link, and a passage that is no sentence is never pasted: either section is left to the writer. */
+/** A page whose row names its fit fact states it once, word for word and linked, in its business section: code adds the
+ *  section where the writer left it out. A founder's fact has no page to link, and a passage that is no sentence is never pasted. */
 export function withFitFact(parts: PageParts, a: { pack: ContextPack; template: Pick<Template, "sections">; businessName: string | null }): PageParts {
   const fit = a.pack.fitFact;
   if (fit === undefined) return parts;
   const asked = a.template.sections.some((slot) => slot.key === "business");
   const written = parts.sections.some((section) => section.key === "business" && section.body.trim() !== "");
-  // The pitch is said once: where the business section states the fit fact, the box takes another of the pack's.
-  const inSection = fit.url !== null && asked && (written || a.businessName !== null);
-  const answer = answerWithFact(parts.answer, a.pack, !inSection && a.pack.type !== "listicle");
-  if (!inSection || written || fit.url === null || a.businessName === null || !isSentence(fit.passage)) return { ...parts, answer };
+  if (!asked || written || fit.url === null || a.businessName === null || !isSentence(fit.passage)) return parts;
   const heading = languagePack(a.pack.locale?.language ?? "en").businessHeading(a.businessName);
   const sections = [...parts.sections.filter((section) => section.key !== "business"), { key: "business", heading, body: `> ${linkedPassage(fit.passage, fit.url)}` }];
-  return { ...parts, answer, sections };
+  return { ...parts, sections };
 }

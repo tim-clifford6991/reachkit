@@ -143,13 +143,6 @@ function readPhrase(text: string): PhraseReading {
   };
 }
 
-/** The kind a phrase names on its own, `null` where it names none or its
- *  head is a word that is a trade or a product. */
-export function kindOfWords(text: string): BusinessKind | null {
-  const read = readPhrase(text);
-  return read.firm ? read.kind : null;
-}
-
 /**
  * The kind a stored category and offering type name together (issue 1474).
  * Where both name one kind by a word that decides it, it is that kind. A

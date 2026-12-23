@@ -18,7 +18,7 @@
 // at. The five that were real are #1040 and #1041. So the widths below
 // 1280 are walked by hand now, on the box, and the answer is read the same
 // day — `docs/PROCESS.md`, Gates.
-import { BAND_MIN } from "@/ui/layout/bands";
+import { BAND_MIN } from "./bands";
 import { widths } from "./widths";
 
 export type LayoutTheme = "light" | "dark";

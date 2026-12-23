@@ -94,13 +94,6 @@ export function cardLabel(a: {
   return copy("calendar.card.aria.date", { date });
 }
 
-/** What a page is: an update of a page the site already has, or a new one
- *  (SPEC §7, 2026-09-20 — "a mark for an update"). One word, from the
- *  registry, used as the mark's own label and as the panel's chip. */
-export function kindWord(update: boolean): string {
-  return copy(update ? "calendar.card.update" : "calendar.card.new-page");
-}
-
 /** A page's one why label, from the reason the week stored for it, or
  *  `null` where none is stored or no part says more than the fit. */
 export function whyLineOf(reason: PlanReason | null | undefined): string | null {

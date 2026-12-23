@@ -122,7 +122,7 @@ export function BuyersTable(p: { ai: AiAnswersSection | null; presence: Presence
 
 export function BuyersSection(p: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <section id="buyers" aria-labelledby="buyers-h" className="col-span-full grid scroll-mt-20 grid-cols-subgrid gap-y-5">
+    <section id="buyers" aria-labelledby="buyers-h" className="col-span-full grid grid-cols-subgrid gap-y-5">
       <h2 id="buyers-h" className="col-span-full text-xl font-bold">
         {copy("report.buyers.title")}
       </h2>

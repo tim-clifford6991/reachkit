@@ -11,7 +11,7 @@
 // down or a site whose access ended answers is the journeys' (07, 11): the
 // cached route decides it, and every writer of an ending clears the copy.
 import { describe, expect, it } from "vitest";
-import { BAND_MIN } from "@/ui/layout/bands";
+import { BAND_MIN } from "./bands";
 import { getBaseURL, withPage } from "./browser";
 import { PUBLISHED_HOST_FIXTURES } from "./routes";
 import { PUBLISHER_PAGE } from "./seed-rows";

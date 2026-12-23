@@ -292,7 +292,6 @@ export function supabaseLifecycleStore(): LifecycleStore {
             name: a.name,
             churned_at: a.at.toISOString(),
             reason: "account_deleted",
-            invited_at: null,
           },
           { onConflict: "email" }
         );

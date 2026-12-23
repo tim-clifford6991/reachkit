@@ -65,17 +65,3 @@ export function checkoutParams(at: Date, restart = false): CheckoutParams {
     custom_text: Object.freeze({ submit: Object.freeze({ message: submitMessage(at, restart) }) }),
   } as const);
 }
-
-/** The key set after the launch, named once, so "exactly these and no more" is one list the
- *  test reads rather than a list the test repeats; the launch adds `discounts`. */
-export const CHECKOUT_PARAM_KEYS: readonly (keyof CheckoutParams)[] = Object.freeze([
-  "mode",
-  "line_items",
-  "billing_address_collection",
-  "tax_id_collection",
-  "automatic_tax",
-  "phone_number_collection",
-  "custom_fields",
-  "currency",
-  "custom_text",
-] as const);

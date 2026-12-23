@@ -192,7 +192,7 @@ async function sendDueTouches(now: Date): Promise<number> {
     // One selling mail a day per address: a touch waits, still due, while another of the address's leads was mailed.
     const address = await store.leadsForAddress(lead.email);
     if (!address.ok || Math.max(...address.leads.map(lastSellingAt)) > now.getTime() - DAY_MS) continue;
-    const outcome = await advanceLead(lead, now, null);
+    const outcome = await advanceLead(lead, now);
     if (outcome.advanced) sent += 1;
   }
   return sent;
@@ -204,12 +204,8 @@ export type TouchOutcome =
   | {
       advanced: false;
       reason:
-        /** No such lead, or a store that could not be read. */
-        | "no-lead"
         /** Not running: never started, dropped, stopped or finished. */
         | "not-running"
-        /** Already recorded or not yet reached: per-touch dedupe, so a re-run sends nothing (REQ-010 c9). */
-        | "already-recorded"
         /** REQ-010 c10 — they bought. */
         | "converted"
         /** REQ-010 c11 — they opted out. */
@@ -230,13 +226,8 @@ async function touchNotSent(lead: LeadRow, reason: string): Promise<TouchOutcome
   return { advanced: false, reason: "not-sent" };
 }
 
-/** One lead, one touch, run by the sweep and the job. `expected` is the caller's touch index (`null` for the sweep);
- *  `(leadId, touchIndex)` dedupes inside a sequence, whose key stays the `(lower(email), domain)` index. */
-async function advanceLead(
-  lead: LeadRow,
-  now: Date,
-  expected: number | null
-): Promise<TouchOutcome> {
+/** One lead, one touch, run by the sweep. */
+async function advanceLead(lead: LeadRow, now: Date): Promise<TouchOutcome> {
   const store = leadStore();
 
   if (lead.sequence_state !== "running") {
@@ -256,19 +247,6 @@ async function advanceLead(
     await store.patchLead(lead.id, { sequence_state: "stopped", next_touch_at: null });
     log({ leadId: lead.id, domain: lead.domain, outcome: "stopped", cause: suppression, rule: "REQ-010 c11" });
     return { advanced: false, reason: "suppressed" };
-  }
-
-  // Touch `n` is sent while `touch_count` is `n`; any other index is a duplicate or out of order.
-  if (expected !== null && expected !== lead.touch_count) {
-    log({
-      leadId: lead.id,
-      domain: lead.domain,
-      outcome: "touch-not-sent",
-      reason: "already-recorded",
-      touch: expected,
-      at: lead.touch_count,
-    });
-    return { advanced: false, reason: "already-recorded" };
   }
 
   const touch = (lead.touch_count + 1) as NurtureTouch;
@@ -312,19 +290,4 @@ async function advanceLead(
   log({ leadId: lead.id, domain: lead.domain, outcome: mail === null ? "touch-skipped" : "touch-sent", touch: count });
   if (mail === null) return { advanced: false, reason: "nothing-to-say" };
   return { advanced: true, touch: count, nextTouchAt };
-}
-
-/** One lead's touch by its index, outside the tick: the job itself runs `advanceSequences`.
- *  The event's arrival is the due-ness: re-checking the stored clock would lose a touch to skew; the position check stops a double send. */
-export async function advanceOneTouch(a: {
-  leadId: string;
-  touchIndex: number;
-  now: Date;
-}): Promise<TouchOutcome> {
-  const read = await leadStore().readLead(a.leadId);
-  if (!read.ok || read.lead === null) {
-    log({ leadId: a.leadId, outcome: "touch-not-sent", reason: "no-lead" });
-    return { advanced: false, reason: "no-lead" };
-  }
-  return advanceLead(read.lead, a.now, a.touchIndex);
 }

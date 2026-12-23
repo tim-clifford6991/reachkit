@@ -70,12 +70,3 @@ export const DRAFT_BODY_CLASSES: HtmlClasses = Object.freeze({
   em: "italic",
 });
 
-/**
- * Every heading in the body, one level down. It moved to the one Markdown
- * renderer (issue #493) because the legal screen (S5) needs the same shift
- * for the same reason — a body under the screen's own `<h1>` — and a second
- * copy here would be a second rule for one thing. Re-exported so this
- * screen's callers read it from where they always have; `markdown.ts`
- * carries the reasoning.
- */
-export { demoteHeadings } from "@/lib/publish/render/markdown";

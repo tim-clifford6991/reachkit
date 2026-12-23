@@ -77,7 +77,7 @@ function Ticks(p: { lines: readonly string[] }): React.JSX.Element {
 /** Both ways in, side by side: the free scan, and Start. */
 export function TwoDoors(p: Offer & { domain?: string }): React.JSX.Element {
   return (
-    <section id={START_ID} className="flex min-w-0 scroll-mt-20 flex-col gap-6">
+    <section id={START_ID} className="flex min-w-0 flex-col gap-6">
       <h2 className={`text-center ${SECTION_HEADING}`}>{copy("ask.doors.heading")}</h2>
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="card card-border bg-base-100 min-w-0">
@@ -180,7 +180,7 @@ export function OfferStrip(p: Offer): React.JSX.Element {
  *  Two Doors gives this its own `id`, so `#start` names one field. */
 export function ScoreTeaser(p: Offer & { id?: string }): React.JSX.Element {
   return (
-    <section id={p.id ?? START_ID} className="card bg-base-200 scroll-mt-20">
+    <section id={p.id ?? START_ID} className="card bg-base-200">
       <div className="card-body grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:p-10">
         <div className="flex min-w-0 flex-col items-start gap-3">
           <span aria-hidden data-score className="radial-progress text-primary text-4xl font-bold after:hidden" style={{ "--value": 100, "--size": "6rem", "--thickness": "8px" } as React.CSSProperties}>

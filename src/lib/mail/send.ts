@@ -195,7 +195,4 @@ function compose(m: SendInput): ReturnType<typeof composeMail> {
 
 /** One import for the seam. `copy` is not re-exported: callers compose with keys, never sentences. */
 export type { MailKind } from "./kinds";
-export { MAIL_KINDS } from "./kinds";
-export type { MailBlock } from "./blocks/types";
-export type { MeasurementState, OptOutControl } from "./shell/compose";
-export { composeMail } from "./shell/compose";
+export type { MeasurementState } from "./shell/compose";

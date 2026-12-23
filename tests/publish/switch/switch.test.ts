@@ -175,7 +175,7 @@ describe("REQ-092 c5 — a ReachKit stop is a second reason to hold, not a secon
     applyEnvFixture();
     process.env.KILL_SWITCH = engaged ? "true" : "false";
     vi.resetModules();
-    const { DEFAULT_GUARD_DEPS: deps } = await import("@/lib/publish/machine");
+    const { DEFAULT_GUARD_DEPS: deps } = await import("@/lib/publish/machine/guards");
     return deps.reachKitStopped("s1");
   }
 

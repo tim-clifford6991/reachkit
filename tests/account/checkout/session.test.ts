@@ -10,12 +10,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 // `env` at load the way the dynamic value imports below deliberately do.
 import type { CheckoutOrigin } from "@/lib/account/checkout/origin";
 import { applyEnvFixture, ENV_FIXTURE } from "../../mail/env-fixture";
-import { setAccountStore } from "../../stores";
+import { setAccountStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
 const { createCheckoutSession } = await import("@/lib/account/checkout/session");
-const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
 

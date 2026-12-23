@@ -410,7 +410,7 @@ export function PricingCard(
           {phased((arm) => (arm.phase === "launch" ? <Bonuses taken={p.taken} /> : null))}
         </div>
         {/* Start Now lands here, so the price and the paying button show together. */}
-        <div id="offer" className="min-w-0 shrink-0 scroll-mt-20 lg:w-96">
+        <div id="offer" className="min-w-0 shrink-0 lg:w-96">
           {phased((arm) => <Panel arm={arm} start={start(copy("offer.start.priced", slotsOf(arm)))} refused={p.refused} taken={p.taken} firstPage={p.firstPage} scanFirst={p.scanFirst} />)}
         </div>
       </div>

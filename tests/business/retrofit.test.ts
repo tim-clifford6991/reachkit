@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { kindOfProfile, kindOfWords, linesOfCategory, retrofitReading } from "../../src/lib/business/retrofit";
+import { kindOfProfile, linesOfCategory, retrofitReading } from "../../src/lib/business/retrofit";
 import { profileOfReport, understandBusiness } from "../../src/lib/business/understanding";
 import { DEFAULT_LOCALE } from "../../src/lib/locale/locales";
 import { rescoreRow } from "../../src/lib/scan/rescore-row";
@@ -73,20 +73,6 @@ describe("a stored free scan gains its reading at 0¢", () => {
 });
 
 describe("what the stored words decide", () => {
-  it.each([
-    ["accounting software", "software"],
-    ["software consultancy", "professional-services"],
-    ["software for restaurants", "software"],
-    ["plumbers in Austin", "local-service"],
-    ["coffee shop", "hospitality"],
-    ["e-commerce platform", "software"],
-    ["Handwerksbäckerei mit Einzelhandel", "shop"],
-    ["temporary tattoos", null],
-    ["website builder", null],
-  ])("%s → %s", (words, kind) => {
-    expect(kindOfWords(words)).toBe(kind);
-  });
-
   it("splits a category that lists its lines, and only one", () => {
     expect(linesOfCategory("payroll and HR software", "en").map((o) => o.category)).toEqual(["payroll software", "HR software"]);
     expect(linesOfCategory("project management and team collaboration", "en").map((o) => o.category)).toEqual([

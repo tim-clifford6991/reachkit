@@ -8,8 +8,6 @@ import "../../generate/env";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { classifyBlogRead } from "@/lib/publish/reads/classify";
-import { forgetCrawlerRanges, crawlerVerdict } from "@/lib/publish/reads/crawler";
-import { countHostedRequest } from "@/lib/publish/reads/count";
 import { AI_ANSWER_FETCHERS, AI_FETCHER_RANGES, AI_SEARCH_INDEXERS, SEARCH_CRAWLER_RANGES } from "@/lib/config/constants";
 
 const GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
@@ -23,7 +21,14 @@ async function ranges(url: string): Promise<unknown> {
   return { prefixes: [{ ipv4Prefix: "157.55.39.0/24" }] };
 }
 
-beforeEach(forgetCrawlerRanges);
+// A fresh module each time, so no list read by one case answers another.
+let crawlerVerdict: typeof import("@/lib/publish/reads/crawler").crawlerVerdict;
+let countHostedRequest: typeof import("@/lib/publish/reads/count").countHostedRequest;
+beforeEach(async () => {
+  vi.resetModules();
+  ({ crawlerVerdict } = await import("@/lib/publish/reads/crawler"));
+  ({ countHostedRequest } = await import("@/lib/publish/reads/count"));
+});
 
 describe("issue 1553 — a search crawler is a claim until its address proves it", () => {
   it("Googlebot and bingbot are each claimed as a crawl by its agent string", () => {

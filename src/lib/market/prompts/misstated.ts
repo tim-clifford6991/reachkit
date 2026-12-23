@@ -31,7 +31,7 @@ import { figuresOf } from "@/lib/generate/rules/figures";
 import { escapeRegExp } from "@/lib/regexp";
 import type { AnswerStatement, MisstatedFact, SiteFact, SiteFacts } from "./misstated-types";
 
-export type { AnswerStatement, MisstatedFact, SiteFact, SiteFacts, StatedKind } from "./misstated-types";
+export type { AnswerStatement, MisstatedFact, SiteFacts } from "./misstated-types";
 
 /** The longest excerpt of an answer kept with a statement. */
 export const SAYS_MAX = 160;

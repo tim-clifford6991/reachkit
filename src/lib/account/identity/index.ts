@@ -16,7 +16,6 @@ export {
 } from "./addresses";
 export {
   identityAuth,
-  setIdentityAuth,
   type CookieIO,
   type CookieToSet,
   type IdentityAuth,

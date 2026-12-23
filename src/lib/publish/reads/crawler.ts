@@ -36,11 +36,6 @@ async function fetchJson(url: string): Promise<unknown> {
 
 const held = new Map<string, { list: BlockList; at: number }>();
 
-/** Forgets the ranges read so far; for the suites. */
-export function forgetCrawlerRanges(): void {
-  held.clear();
-}
-
 /** Why a crawler or fetcher claim was not counted, as the skip line names it. */
 export type CrawlerVerdict = "verified" | "unverified_crawler" | "ranges_unreadable";
 

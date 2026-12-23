@@ -2,9 +2,6 @@
 import type { CopyPartition } from "../registry.ts";
 
 export const OVERVIEW_COPY = Object.freeze({
-  "place.overview.weekly-presence.chart": "No Monday check yet. The line starts with the first one.",
-  "place.overview.weekly-presence.week": "Not checked this week yet. Next check: Monday.",
-  "place.overview.weekly-presence.partial-week": "Part of this week wasn’t checked. What was checked shows its date.",
   // ── The tiles.
   "overview.tile.ai-answers.label": "AI",
 
@@ -66,14 +63,14 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.issues.pages": "The {count} Pages",
   "overview.issues.pages.one": "The Page",
   "overview.issues.back": "Back to Site Fixes",
-  // Where ReachKit hosts the blog and the main site does not link it: Site Fixes' row, and the weekly mail's one line.
+  // Where ReachKit hosts the blog and the main site does not link it: Site Fixes' row. The connected mail asks for the same link.
   "check.blog-link.title": "Link your pages from your website",
   "check.blog-link.fix": "We found no link to {host} on your website. Paste this in your menu or footer, so visitors and Google can reach it.",
   "check.blog-link.fix.not-followed": "Your website links to {host}, but asks Google not to follow it. Remove nofollow, sponsored or ugc from that link, or paste this one instead.",
   "check.blog-link.next": "We look for it again on {next}.",
   "check.blog-link.anchor": "Blog",
   "check.blog-link.field": "Menu link",
-  "mail.weekly.blog-link": "{host} needs a link from your website that Google can follow. Copy the link in Site Fixes.",
+  "mail.account.connected.link": "Add “Blog” to your website’s menu, linked to {host}, so Google can find your pages. Or send this code to whoever runs your website.",
 
   // ── The one supply statement Overview may make, resolved in this order.
   "overview.supply.exhausted": "Every page worth writing now is planned. Monday’s check looks for more.",

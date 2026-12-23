@@ -15,7 +15,6 @@
 // nothing here to drift the day §9 gains a member. What this module still
 // owns is the *projection*: five stages, and which state is shown as which.
 import type { CopyKey } from "@/lib/presentation/copy";
-import { STATES } from "@/lib/publish/machine/table";
 import { critical, type NeedsYouCause } from "@/lib/publish/record/needs-you";
 import type { State } from "@/lib/publish/types";
 import type { Tone } from "@/ui/types";
@@ -102,11 +101,6 @@ export const TONE_BADGE: Readonly<Record<Tone, string>> = Object.freeze({
   neutral: "badge-ghost",
 });
 
-/** §9's ten, re-exported under the machine's own name so a reader of this
- *  module can see the set the projection is total over without following a
- *  second import. It is the machine's array — not a copy, not a re-listing
- *  — so there is one place a state is added. */
-export { STATES };
 export type { State };
 
 /**

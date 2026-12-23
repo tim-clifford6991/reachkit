@@ -63,14 +63,12 @@ export {
   aiSampleOf,
   classifyReferences,
   searchPresenceOf,
-  type AiSample,
 } from "./drivers";
-export { parseOnPage, visibleText, type OnPageFacts } from "./parse";
-export type { Measured, UnmeasuredReason } from "./measured";
-export { BOT_PROTECTION, type ProtectionVendor } from "./challenge";
+export { type OnPageFacts } from "./parse";
+export type { Measured } from "./measured";
+export { type ProtectionVendor } from "./challenge";
 
 export type { Tier } from "./pages";
-export { detectPricingUrl } from "./pages";
 
 /** The one place `tier` is read: three parameter tables. Free buys the free
  *  row count, measures the home and the detected pricing page only, and
@@ -152,7 +150,6 @@ interface DocumentRead {
    *  pass read it or the cache served it. `null` otherwise. */
   error: { status: number; retryAfterMs: number | null; fresh: boolean } | null;
 }
-
 
 /** One own-document read, through `recordFetch` at zero cents so the bytes
  *  are ledgered under `OWN_FETCH_SOURCE`. Maps the outcome to the
@@ -270,8 +267,6 @@ async function renderedHome(
     clearTimeout(timer);
   }
 }
-
-
 
 export interface DomainMeasurement extends BlankHome {
   drivers: Drivers;

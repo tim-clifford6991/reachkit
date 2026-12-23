@@ -19,6 +19,10 @@ import { fakeDb, type FakeDb } from "../../publish/harness";
 
 const db: FakeDb = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
+vi.mock(import("@/lib/account/identity/session"), async (original) => {
+  const signedIn = async () => ({ userId: ACCOUNT.userId, site: { id: SITE_ID, user_id: ACCOUNT.userId, domain: ACCOUNT.domain, timezone: ZONE, created_at: ACCOUNT.createdAt.toISOString(), setup_completed_at: null } });
+  return { ...(await original()), pageAccount: signedIn, currentAccount: signedIn };
+});
 vi.mock("@/lib/opportunities", () => ({
   supplyDepth: async () => ({ unused: 9, total: 12 }),
   supplyMeasured: async () => true,
@@ -26,7 +30,7 @@ vi.mock("@/lib/opportunities", () => ({
   readWeek: async () => [],
 }));
 
-const { LIVE_ACCOUNT, resetAccount, signedInAs } = await import("../account-door");
+import { LIVE_ACCOUNT } from "../accounts";
 const { default: OverviewPage } = await import("@/app/(account)/app/(tabs)/(overview)/page");
 const { copy } = await import("@/lib/presentation/copy");
 
@@ -107,7 +111,6 @@ beforeEach(() => {
   db.reset();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  signedInAs(ACCOUNT);
   db.seed("sites", [
     {
       id: SITE_ID,
@@ -138,7 +141,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  resetAccount();
 });
 
 beforeAll(async () => {

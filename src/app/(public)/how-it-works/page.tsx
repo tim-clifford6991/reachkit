@@ -45,7 +45,7 @@ const BODY = "text-base-content/70";
 const FIRST_WEEK = { week: 1 };
 
 const bandClass = (band: boolean | undefined, pad = "py-12 lg:py-20"): string =>
-  `border-base-300 scroll-mt-20 border-t ${pad} ${band === true ? "bg-base-100" : ""}`;
+  `border-base-300 border-t ${pad} ${band === true ? "bg-base-100" : ""}`;
 
 function Section(p: {
   id: string;
@@ -109,7 +109,7 @@ function Chapters(): React.JSX.Element {
 
 function Top(): React.JSX.Element {
   return (
-    <section id="top" aria-labelledby="top-h" className="scroll-mt-16 pt-12 pb-12 lg:pt-16">
+    <section id="top" aria-labelledby="top-h" className="pt-12 pb-12 lg:pt-16">
       <div className={INNER}>
         <Head
           id="top-h"

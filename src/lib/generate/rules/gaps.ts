@@ -37,13 +37,6 @@ export function topicWords(text: string): Set<string> {
 const BOILERPLATE_HEADING_RE =
   /^(?:faqs?|frequently asked questions|conclusions?|summary|in summary|final thoughts|key takeaways|table of contents|contents|related(?:\s.*)?|sources|references|comments?|leave a (?:reply|comment)|share(?: this(?: \w+)?)?|newsletter|subscribe|about the author|contact(?: us)?|recent posts|categories|tags|fazit|zusammenfassung|inhaltsverzeichnis|inhalt|häufig gestellte fragen|häufige fragen|quellen|kommentare?|ähnliche artikel|verwandte artikel|über den autor|kontakt)$/iu;
 
-const HEADING_LINE_RE = /^[ \t]*#{2,3}[ \t]+(.+?)[ \t]*#*[ \t]*$/gm;
-
-/** The H2 and H3 headings of a Markdown page, in order. */
-export function headingLines(markdown: string): string[] {
-  return [...markdown.matchAll(HEADING_LINE_RE)].map((match) => match[1] ?? "");
-}
-
 /** A heading's subtopic: its content words, its numbering and closing
  *  mark aside. Empty for a heading that is no subtopic. */
 export function subtopicOf(heading: string): Set<string> {

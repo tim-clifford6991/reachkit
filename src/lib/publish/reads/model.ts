@@ -42,12 +42,6 @@ export interface BlogReadsModel {
   show: boolean;
 }
 
-/** One week of visits from Google search, keyed by its first day. */
-export interface VisitWeek {
-  start: string;
-  visits: number;
-}
-
 /** The window's first day as the stored `date`, inclusive: seven days is today and the six before, never eight. */
 export function windowStartDay(at: Date, windowDays: number): string {
   return addDays(localDay(at, "UTC"), 1 - windowDays);

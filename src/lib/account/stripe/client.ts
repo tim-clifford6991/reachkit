@@ -32,12 +32,4 @@ export function stripe(): Stripe {
   return client;
 }
 
-/** Swaps the SDK. The suites' one door in; `null` restores the real one.
- *  Typed as the SDK itself so a double that drifts from the API is a
- *  compile error at the double, not a green test against a shape Stripe
- *  stopped having. */
-export function setStripe(next: Stripe | null): void {
-  client = next;
-}
-
 export type { Stripe };

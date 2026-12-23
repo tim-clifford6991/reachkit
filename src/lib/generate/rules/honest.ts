@@ -38,9 +38,10 @@ import type { RuleFailure } from "./types";
 /** What the drafting prompts tell the model, per type. Model-facing only. */
 export const HONESTY_INSTRUCTION: Readonly<Record<PageType, string>> = Object.freeze({
   product:
-    "This page is anchored on this business's product: the product is the page's subject. Name the " +
-    "business in the title where it reads naturally, and say plainly what the product does for the " +
-    "reader's case — from `facts` and `profile.knowledge` only, with nothing invented.",
+    "Where the search names this business, or this page is its own offering, its product is the page's " +
+    "subject: name the business in the title where it reads naturally, and say plainly what the product does " +
+    "for the reader's case — from `facts` and `profile.knowledge` only, with nothing invented. For any other " +
+    "search, answer the reader first and name this business in the text only where a section's `task` gives it a place.",
   market_comparison:
     "This page compares the market, and may frame it in this business's favour without faking anything. " +
     "Put the options in a Markdown comparison table whose first row is this business, state its " +
@@ -50,8 +51,9 @@ export const HONESTY_INSTRUCTION: Readonly<Record<PageType, string>> = Object.fr
     "every claim. Never rank this business \"#1\" or call it the best of the category — not in the " +
     "title, a heading, the table or the text.",
   answer:
-    "This page answers the reader's question, and answers it first. This business may be named where " +
-    "its product is part of the answer, for the uses `profile.knowledge` supports.",
+    "This page answers the reader's question, and answers it first. Name this business only where a " +
+    "section's `task` gives it a place or, where none does, at most once where its product is part of the " +
+    "answer, for the uses `profile.knowledge` supports.",
 });
 
 export interface HonestRowInputs {

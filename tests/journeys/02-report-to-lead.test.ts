@@ -43,7 +43,7 @@ import { createHmac } from "node:crypto";
 import { ENV_FIXTURE, fakeDb } from "../scan/run/harness";
 import { memoryStore, newMemoryState, type MemoryState } from "../mail/leads/memory-store";
 import { memoryAccountStore, newMemoryAccounts, type MemoryAccounts } from "../account/memory-store";
-import { setAccountStore, setLeadStore } from "../stores";
+import { setAccountStore, setDraftWriter, setLeadStore, setOfferReader, setStripe } from "../stores";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
@@ -81,7 +81,6 @@ const { NURTURE_H, NURTURE_MAX_TOUCHES, SEQUENCE_START_DEADLINE_DAYS } = await i
 const { AddressView } = await import("../../src/app/(public)/scan/[domain]/_address/view");
 const { FIXTURE_REPORT } = await import("../../src/app/(public)/scan/[domain]/_fixture/states");
 const { fromStored } = await import("../../src/lib/presentation/generated");
-const { registerDraftWriter, registerOfferReader } = await import("../../src/lib/mail/leads/ports");
 const { sendEmail } = await import("../../src/lib/mail/send");
 const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 const { dueFirstPageDeliveries, deliverFirstPage } = await import(
@@ -90,7 +89,6 @@ const { dueFirstPageDeliveries, deliverFirstPage } = await import(
 const { advanceSequences } = await import("../../src/lib/mail/leads/sequence");
 const { leadNurture } = await import("../../src/jobs/lead-nurture");
 const { readOptOutToken } = await import("../../src/lib/mail/leads/optout");
-const { setStripe } = await import("@/lib/account/stripe/client");
 const { handleMailWebhook } = await import("../../src/lib/mail/leads/bounce");
 const { convertLead } = await import("../../src/lib/account/provisioning/lead-conversion");
 const { POST } = await import("../../src/app/api/lead/route");
@@ -190,8 +188,8 @@ beforeEach(() => {
 
   const at = FIXTURE_REPORT.verdict.measuredAt;
   const { title, pagesFound, targetQuery, format } = THE_PAGE;
-  registerOfferReader(async () => ({ read: true, page: { title, pagesFound, targetQuery, format, volume: { kind: "measured", value: THE_PAGE.volume, at }, rival: { kind: "measured", value: THE_PAGE.rival, at } } }));
-  registerDraftWriter(async (a) => {
+  setOfferReader(async () => ({ read: true, page: { title, pagesFound, targetQuery, format, volume: { kind: "measured", value: THE_PAGE.volume, at }, rival: { kind: "measured", value: THE_PAGE.rival, at } } }));
+  setDraftWriter(async (a) => {
     draftsWritten += 1;
     return {
       written: true,
@@ -211,8 +209,8 @@ afterEach(() => {
   setLeadStore(null);
   setStripe(null);
   setAccountStore(null);
-  registerDraftWriter(null);
-  registerOfferReader(null);
+  setDraftWriter(null);
+  setOfferReader(null);
   __setVendorTransportForTesting(null);
 });
 

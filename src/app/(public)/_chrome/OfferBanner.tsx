@@ -15,8 +15,7 @@ function bannerWords(): BannerWords {
       phase: sale.phase,
       ends: sale.ends,
       name: copy("offer.banner.name", { name: copy(sale.name, offerSlots(new Date(sale.ends - 1))) }),
-      price: copy("offer.banner.price", { price }),
-      lastPrice: copy("offer.banner.last.price", { price }),
+      price,
       timer: copy("offer.banner.timer", { endsOn: offerSlots(new Date(sale.ends - 1)).endsOn }),
     };
   });
@@ -25,6 +24,7 @@ function bannerWords(): BannerWords {
     sales,
     struck: euros(LIST_PRICE_EUR_CENTS),
     standard: copy("offer.banner.standard", { standardPrice: euros(LIST_PRICE_EUR_CENTS) }),
+    interval: copy("price.interval"),
     last: copy("offer.banner.last"),
     never: copy("offer.banner.never"),
     endsIn: copy("offer.banner.ends"),

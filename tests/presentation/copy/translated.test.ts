@@ -3,7 +3,8 @@
 // promises: it fills the same slots, and a key with no translation is shown
 // in English rather than breaking the screen.
 import { describe, expect, it } from "vitest";
-import { COPY, copy, slotsOf, type CopyKey } from "@/lib/presentation/copy";
+import { COPY, copy, type CopyKey } from "@/lib/presentation/copy";
+import { slotsOf } from "@/lib/presentation/copy/fill";
 import { TRANSLATIONS, copyIn, translationOf } from "@/lib/presentation/copy/translated";
 
 const slotsIn = (text: string): string[] => [...new Set([...text.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((match) => match[1]!))].sort();

@@ -47,12 +47,6 @@
 // builder ("the empty state says so") and never says it to the customer.
 // Listed in issue #16's PR under "Owner owes".
 //
-// 2026-09-06, issue #20 (REQ-091 c2): these three keys are the ones the
-// arbiter `src/lib/presentation/place/account.ts` resolves — the baseline
-// cold-start line for a date carrying no page, and the two cause lines. They
-// were registered **owner-owed and empty**, deliberately, so `account()`
-// threw naming the key rather than handing a place a blank; #460 wrote
-// them.
 // 2026-09-06, separately again: issue #116 (REQ-092 c5) adds one —
 // `calendar.empty.page-held`, the account a date carries when a page was
 // planned for it and did not go live on it because a ReachKit stop held it.
@@ -80,8 +74,6 @@
 import type { CopyPartition } from "../registry.ts";
 
 export const CALENDAR_COPY = Object.freeze({
-  "place.calendar.date.page": "No page on this date yet. The Monday check fills dates in.",
-  "cause.unrecognised": "Nothing here yet, because of something on our side. It isn’t your market.",
   // 2026-09-08, issue #354. The approved screen set (S14) draws this line
   // on the one grid cell that has it, and ruling 11a makes its unbracketed
   // strings approved copy: "nothing worth publishing". Filled from the set,

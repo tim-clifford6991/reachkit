@@ -193,9 +193,9 @@ export interface DraftBody {
 const HOUSE_RULES = [
   "A source is cited by a Markdown link and in no other way: never a bare source name in brackets or parentheses after a sentence.",
   // Issue 1248: the market in force. It places the page; it is no fact pool.
-  "Where `pack.business.market` is given, it is the market this business is in: its `category`, who buys (`buyer`) and what they hire it for (`job`). Write for that buyer and that job, and never describe the business as one of `notOurMarket`. Its `rivals` say who it competes with and are not a source. The first time the page names the business, say in the same sentence its domain (`pack.business.domain`), what it sells (`category`) and, where the market names one place it serves (`serves`), that place; never repeat them.",
-  "A GFM table is a header row, a delimiter row with one `---` for every column, then one row per option.",
-  "Do not write a sources list: one is added from the pages you linked.",
+  "Where `pack.business.market` is given, it is the market this business is in: its `category`, who buys (`buyer`) and what they hire it for (`job`). Write for that buyer and that job, and never describe the business as one of `notOurMarket`. Its `rivals` say who it competes with and are not a source.",
+  "A GFM table is a header row, a delimiter row with one `---` for every column, then one row per option. Call an option the cheapest only where its price in the table is the lowest, currencies compared.",
+  "Do not write a sources list or a list of related pages: code adds both.",
   "Never state a ranking position or a search volume, and never another company's scan score.",
   "A section's `body` is Markdown without its heading: paragraphs, flat lists, links, emphasis, GFM tables and one-paragraph blockquotes; a sub-point may be an H3 (###), never deeper.",
   "Each section's `heading` is the question a reader asks, in the reader's words, in sentence case, ending in a question mark. Open its `body` with a paragraph of two or three sentences, before any list or table, whose first sentence is the answer itself: the option, figure, step, place, or yes or no that `pack` supports. Where the answer differs by buyer, that sentence still gives one, for the commonest case, and the next says who should choose otherwise; it never opens on what the answer depends on.",
@@ -212,7 +212,7 @@ const HOUSE_RULES = [
   "A claim of `pack.claims` whose `tier` is `review`, `vendor`, `other` or `wire` is one company's or writer's word: state it as theirs, naming who says it (\"Position Digital's roundup lists…\"), or of its own `product` or `about`; never as a general fact in a sentence that names no one, unless a claim of another tier says the same.",
 ];
 
-/** A table the writer lays out itself: every cell a fact (`no_placeholder_cell` says what a cell never is). */
+/** A table the writer lays out itself: every cell a fact. */
 const WRITTEN_TABLE_RULE =
   "A comparison table names only this business and the products in `pack.products`. Every cell states what a fact says, with each price or figure linked to that fact's url inside the cell. State each price in the currency its fact states it in, and never convert one.";
 /** SPEC §7 (owner, D47): the listicle's table is built in code from `pack`
@@ -309,8 +309,7 @@ function lengthTask(a: WriteInputs): string {
   const sections = Math.max(1, a.template.sections.reduce((sum, slot) => sum + (table !== null && slot.key === "option" ? table.options.length : table !== null && slot.key === "baseline" ? Number(table.baseline !== null) : (slot.repeat?.min ?? 1)), 0));
   const each = a.length.each ?? (floor > 0 ? Math.round(target / sections) : Math.round((WRITE_AIM_SHARE * ceiling) / sectionBounds(a.template).max));
   const range = floor > 0 ? `between ${floor} and ${ceiling}` : `at most ${ceiling}`;
-  const least = floor > 0 ? `, and no section under ${Math.ceil((floor * 1.15) / sections)}` : "";
-  return `${counted} must be ${range} words, counted. Write about ${target} words — about ${each} a section${least}. Give every paragraph something the reader can use — detail, an example, a comparison or a consequence drawn from \`pack\` — and never pad or restate a point to reach the length.${a.shorter === true ? ` The last answer to this ran past the room an answer has and was cut off: keep to about ${target} words, each section to its share, and stop there.` : ""}`;
+  return `${counted} must be ${range} words, counted. Write about ${target} words — about ${each} a section. Give every paragraph something the reader can use — detail, an example, a comparison or a consequence drawn from \`pack\` — and never pad or restate a point to reach the length.${a.shorter === true ? ` The last answer to this ran past the room an answer has and was cut off: keep to about ${target} words, each section to its share, and stop there.` : ""}`;
 }
 
 function taskFor(a: WriteInputs): string {

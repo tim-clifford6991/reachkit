@@ -80,14 +80,6 @@ export type NotJudgeableCause =
    *  website (REQ-071 c14). */
   | "domain_changed";
 
-export const NOT_JUDGEABLE_CAUSES: readonly NotJudgeableCause[] = Object.freeze([
-  "search_untracked",
-  "unpublished",
-  "page_not_found",
-  "question_left_set",
-  "domain_changed",
-]);
-
 /**
  * The four checks the one look at 24 hours makes.
  *

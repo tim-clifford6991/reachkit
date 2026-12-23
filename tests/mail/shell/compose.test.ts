@@ -1,7 +1,7 @@
 // BUILD §12 — composeMail(): one call, both bodies, one omission decision.
 import { describe, expect, it } from "vitest";
 import { composeMail, type ComposeInput } from "../../../src/lib/mail/shell/compose";
-import { renderBlocksHtml } from "../../../src/lib/mail/blocks/html";
+import { renderBlocksHtml } from "../blocks/html";
 import { renderBlocksText } from "../../../src/lib/mail/blocks/text";
 import { MAIL_KINDS, type MailKind } from "../../../src/lib/mail/kinds";
 import { measured } from "../../../src/lib/measure/measured";
