@@ -198,9 +198,6 @@ export async function redeemLink(
   const stamp = await store.stampFirstSignedIn(verified.userId, now);
   // Spent, so never re-sent.
   await store.writeSignInLink(verified.userId, null);
-  // Best-effort: a failed stamp never stands between a customer and their account.
-  const { retentionStore } = await import("@/lib/mail/retention/store");
-  await retentionStore().recordSeen(verified.userId, now).catch(() => undefined);
 
   logLink({ event: "auth_link_redeemed", userId: verified.userId, purpose, outcome: "signed_in" });
   return {

@@ -142,14 +142,6 @@ export const draftGenerate: JobDefinition = {
   throttle: LLM_RUN_THROTTLE,
   async run(input): Promise<Outcome> {
     const selection = await activeSites();
-    // A tick that could not decide who is paying prepares no page and says
-    // so (#201). It is not a skip: a quiet hour and an unanswerable one
-    // must not look alike in the run record, because one of them needs an
-    // operator. Nothing is moved and the next tick asks again.
-    if (selection.held !== null) {
-      return { outcome: "degraded", subjectId: null, step: `held:${selection.held}` };
-    }
-
     const left = await leftPages(selection.sites.map((site) => site.siteId), input.now);
     const stopped = await fanOut(left, (page) => stopLeftPage(page, input.now));
 
@@ -187,9 +179,9 @@ export const draftGenerate: JobDefinition = {
  *  sent nothing here; the tick sends its first page once it is selected. */
 export async function sendFirstDraft(a: { siteId: string; now?: Date }): Promise<void> {
   const selection = await activeSites();
-  const site = selection.held === null ? selection.sites.find((row) => row.siteId === a.siteId) : undefined;
+  const site = selection.sites.find((row) => row.siteId === a.siteId);
   if (site === undefined) {
-    console.log(JSON.stringify({ event: "first_draft_not_selected", siteId: a.siteId, reason: selection.held ?? "not-selected" }));
+    console.log(JSON.stringify({ event: "first_draft_not_selected", siteId: a.siteId, reason: "not-selected" }));
     return;
   }
   const now = a.now ?? new Date();

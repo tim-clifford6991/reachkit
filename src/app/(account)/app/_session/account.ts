@@ -22,7 +22,6 @@
 // for that would sign a paying customer out of their own account.
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { after } from "next/server";
 import { inDemo } from "./demo";
 
 /** Everything a `/app` surface may know about who is asking. Five members
@@ -72,27 +71,6 @@ async function fromSession(check: SessionCheck): Promise<AppAccountResult> {
   // A site the account does not own is not this account's site.
   if (row === null || row.user_id !== session.userId) {
     return { ok: false, because: "no_site" };
-  }
-
-  // SPEC §8 (#569): an /app visit ends an idle spell, as a sign-in does.
-  // At most one write an hour, written after the response so the screen
-  // never waits on it; `after` itself throws outside a request.
-  const userId = session.userId;
-  const seenAt = new Date();
-  const unrecorded = (error: unknown): void => {
-    console.warn(JSON.stringify({ event: "retention_seen_unrecorded", detail: String(error) }));
-  };
-  try {
-    after(async () => {
-      try {
-        const { recordAccountSeen } = await import("./store");
-        await recordAccountSeen(userId, seenAt);
-      } catch (error) {
-        unrecorded(error);
-      }
-    });
-  } catch (error) {
-    unrecorded(error);
   }
 
   return {

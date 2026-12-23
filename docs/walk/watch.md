@@ -44,7 +44,7 @@ The tester's rows, with one query:
 ```sql
 select u.email, u.plan_status, u.paid_through, u.first_signed_in_at,
        s.id as site_id, s.domain, s.setup_stage, s.setup_released_reason, s.setup_completed_at,
-       d.kind, d.hostname, d.hostname_state, d.health, d.publish_capable
+       d.kind, d.hostname, d.hostname_state, d.health
   from users u
   left join sites s on s.user_id = u.id
   left join destinations d on d.site_id = s.id and d.deleted_at is null

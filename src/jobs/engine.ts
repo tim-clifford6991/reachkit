@@ -25,8 +25,7 @@ import type { EngineResult, StepRunner } from "./types";
 
 /** What one draft tick found: every site ReachKit is still working for
  *  that a page could actually reach and whose owner is paying, with its
- *  own time zone, publish time and veto window — and, where the access
- *  gate could not be read, no site and the reason. Read by
+ *  own time zone, publish time and veto window. Read by
  *  `draft/generate`'s fan-out, which gates each row on the site's own due
  *  hour. */
 export async function activeSites(): Promise<DailySelection> {
