@@ -248,22 +248,16 @@ export interface IdentityRow {
 }
 
 /** The adopted market off the stored `sites.market` blob, never the market module, which must stay out of the hosted graph. */
-function marketOf(market: unknown): { job: string | null; offer: HostedIdentity["offer"] } {
-  const current = (market as { current?: { job?: unknown; category?: unknown; serves?: { name?: unknown; region?: unknown } | null } } | null)?.current;
+function offerOf(market: unknown): HostedIdentity["offer"] {
+  const current = (market as { current?: { category?: unknown; serves?: { name?: unknown; region?: unknown } | null } } | null)?.current;
   const text = (value: unknown): string | null => (typeof value === "string" ? emptyToNull(value) : null);
   const category = text(current?.category);
-  return {
-    job: text(current?.job),
-    offer:
-      category === null
-        ? null
-        : { category, place: text(current?.serves?.name), region: text(current?.serves?.region) },
-  };
+  return category === null ? null : { category, place: text(current?.serves?.name), region: text(current?.serves?.region) };
 }
 
-/** The site's identity: three profile columns and one line, the founder's own wording of what it does, else its
- *  market's job, else the first kept claim. Never a setup answer (SPEC §7, D53), which is a note for the writer. A failed
- *  read draws the domain and a tile, never taking the page down. */
+/** The site's identity: three profile columns and one line, the founder's own wording of what it does, else what its
+ *  market says it sells (never the market's job, which speaks of the buyer), else the first kept claim. Never a setup
+ *  answer (SPEC §7, D53), which is a note for the writer. A failed read draws the domain and a tile, never taking the page down. */
 export async function hostedIdentity(a: { siteId: string; domain: string }): Promise<HostedIdentity> {
   const fallback: HostedIdentity = { name: a.domain, logoType: null, line: null };
   try {
@@ -292,14 +286,15 @@ export async function hostedIdentity(a: { siteId: string; domain: string }): Pro
 /** The identity off its stored rows, pure, so the scorecard (`scripts/panel/score.ts`) draws the page the host does. */
 export function identityOfRows({ domain, profile: row, market: stored, job, mainSite }: { domain: string; profile: IdentityRow | undefined; market: unknown; job: string | null; mainSite: MainSite | null }): HostedIdentity {
   const claim = Array.isArray(row?.claims) ? row.claims.find((entry): entry is string => typeof entry === "string" && entry.trim() !== "") : undefined;
-  const market = marketOf(stored);
+  const offer = offerOf(stored);
+  const sells = offer ? offer.category.charAt(0).toUpperCase() + offer.category.slice(1) : null;
   return {
     // The main site's own Organization name where given, so page and markup never contradict it; else the stored brand.
     name: mainSite?.organization.name ?? (row === undefined ? null : storedSiteName(row, row.home_title)) ?? domain,
     logoType: emptyToNull(row?.logo_type ?? null),
-    line: emptyToNull(job) ?? market.job ?? emptyToNull(claim ?? null),
+    line: emptyToNull(job) ?? sells ?? emptyToNull(claim ?? null),
     ...(mainSite === null ? {} : { mainSite }),
-    ...(market.offer === null ? {} : { offer: market.offer }),
+    ...(offer === null ? {} : { offer }),
   };
 }
 
