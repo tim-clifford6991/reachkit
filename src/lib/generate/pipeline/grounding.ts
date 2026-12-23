@@ -203,7 +203,7 @@ export async function readAllFacts(a: FactRead): Promise<SourcedFact[]> {
 }
 
 /** `readAllFacts` once its rows are read: pure, so a stored site replays at no cost. */
-export function factsInOrder(a: { measured: readonly MeasuredText[]; report: MeasuredText | null; language: Language; inventory: readonly { url: string }[]; target?: string }): SourcedFact[] {
+function factsInOrder(a: { measured: readonly MeasuredText[]; report: MeasuredText | null; language: Language; inventory: readonly { url: string }[]; target?: string }): SourcedFact[] {
   const { report, language } = a;
   // Freshest first where the site lists no page: `readMeasuredText` orders by read date.
   const own = sitePassages(listedPages(newestReads(a.measured).reverse(), a.inventory), language);
