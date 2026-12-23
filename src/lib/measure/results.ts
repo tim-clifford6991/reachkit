@@ -442,7 +442,8 @@ function withHeldPlaces(published: PublishedRead, passes: readonly TilePass[], r
   const byId = new Map(rows.map((row) => [row.id, row]));
   const pages = published.pages.map((page): PublishedPage => {
     const { search = null, liveUrl = null } = byId.get(page.id) ?? {};
-    if (page.reading == null || search === null || liveUrl === null) return page;
+    // Search Console's place is this week's own, whatever the pass could not read.
+    if (page.reading == null || page.reading.place?.source === "gsc" || search === null || liveUrl === null) return page;
     const placeIn = (pass: TilePass | undefined): ReturnType<typeof ownPlaceIn> => {
       const read = pass === undefined ? null : searchRowsFor(pass.report, search, { tracked: false });
       return read === null || read.kind === "unmeasured" ? null : ownPlaceIn(read.value, [liveUrl]);
