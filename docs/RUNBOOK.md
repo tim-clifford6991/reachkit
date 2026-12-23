@@ -983,8 +983,7 @@ It then empties those reads' html once (`fetches_html_prune`). The log line is `
 `page_html_prune`, and the prune logs `backoff` and does nothing for 6 h. To stop it, revoke execute on
 both functions from `service_role`: each run then fails soft into back-off. The daily check reports the
 database's size against the plan's limit.
-Emptied rows free space inside the table; returning it to the plan's count (`vacuum full fetches`)
-is an operator step, done and recorded on its own.
+Emptied rows free space inside the table, which later reads fill (§9, Returning freed disk).
 
 ### Where the free scans and payments came from
 
@@ -1125,6 +1124,25 @@ buffers touched × 8 KB ÷ 5 MB/s × calls a day.
 3. A jsonb operator over `payload` (`?`, `->`, `#>`, `@>`) is never a filter.
 4. DDL against `fetches` runs with `set lock_timeout = '3s'`. An index on it is built `concurrently`,
    in its own migration file.
+
+### Returning freed disk
+
+The nightly prune needs no rewrite: autovacuum marks what it empties reusable, and new reads fill it.
+Only a bulk emptying, such as a backlog or a shorter retention, leaves disk the table will not refill
+soon. `vacuum (full, analyze) public.fetches` was run once for that, on 2026-12-23: the table went from
+358 MB to 59 MB, the database from 469 MB to 170 MB, and all 15,621 rows stayed.
+
+Repeat it only when no read is due for pruning and `toast` here is over twice `live`:
+
+```sql
+-- a TOAST chunk is about 2 kB; no payload is read
+select pg_size_pretty(pg_relation_size(t.relid)) as toast, pg_size_pretty(t.n_live_tup * 2048) as live
+  from pg_class c join pg_stat_all_tables t on t.relid = c.reltoastrelid
+ where c.oid = 'public.fetches'::regclass;
+```
+
+It locks the table against reads and writes until it ends, so each run needs the owner's yes, no active
+statement on the table, and a time outside 07:30–08:30 UTC and Sunday 20:00 to Monday 09:00 UTC.
 
 ### Advisor findings — the standing dispositions
 
