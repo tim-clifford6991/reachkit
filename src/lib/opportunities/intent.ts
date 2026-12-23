@@ -4,6 +4,7 @@
 //
 // A leaf, and pure: readiness, the generator and Monday's verdict read the same answer from it, and none asks a model.
 import { INTENT_MATCH } from "@/lib/config/constants";
+import type { Language } from "@/lib/locale/locales";
 import type { Measured } from "@/lib/measure/measured";
 import { stemKey } from "@/lib/market/questions/select";
 
@@ -23,8 +24,8 @@ export interface IntentPrompt {
 
 /** The words a wording is about, as the product reads every search
  *  (`stemKey`): stop-words dropped, a plural read as its singular. */
-export function topicWords(text: string): Set<string> {
-  return new Set(stemKey(text).split(" ").filter((word) => word !== ""));
+export function topicWords(text: string, language: Language = "en"): Set<string> {
+  return new Set(stemKey(text, language).split(" ").filter((word) => word !== ""));
 }
 
 /**

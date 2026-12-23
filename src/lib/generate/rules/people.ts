@@ -51,7 +51,7 @@ const ATTRIBUTION_RES: readonly RegExp[] = Object.freeze([
 ]);
 
 /** The phrases that make a block a reported opinion of the business: what
- *  customers are said to say, a rating, a recommendation. A closed list, and
+ *  customers are said to say, a recommendation. A closed list, and
  *  each is a claim, never a word.
  *
  *  It held bare words until issue 1187 — "review", "testimonial", "our
@@ -62,7 +62,6 @@ const ATTRIBUTION_RES: readonly RegExp[] = Object.freeze([
 const TESTIMONIAL_RES: readonly RegExp[] = Object.freeze([
   /\b(?:customers?|clients?|users?|reviewers?)\s+(?:say|says|said)\b/i,
   /\brated us\b/i,
-  /\b(?:star rating|(?:five|5|four|4(?:\.\d)?)[- ]stars?)\b/i,
   /\b(?:recommends us|would recommend|highly recommend(?:s|ed)?)\b/i,
   /\bendorsed by\b/i,
 ]);

@@ -143,19 +143,19 @@ export async function startWeeklyScan(
     readsDied = true;
     console.warn(JSON.stringify({ event: "weekly_reads_died", siteId, detail: String(error) }));
   }
-  const outcome: WeeklyOutcome = "ran" in scanned ? scanned : await step(`supply-${siteId}`, () => finishWeekly(pass, scanned.claim, scanned.measured));
-
+  const scanId = "ran" in scanned ? undefined : scanned.claim.scanId;
+  let outcome: WeeklyOutcome | undefined;
   try {
-    if (outcome.ran && outcome.status !== "failed") {
-      const scanId = outcome.scanId;
-      await step(`market-changes-${a.siteId}`, async () => (await import("@/lib/scan/weekly/market-changes")).recordMarketChanges({ scanId, siteId: a.siteId, weekStart: a.weekStart, now: a.now }));
-    }
-
-    // Search Console and the stored rows, per page, before the week is judged, since `seen` reads URL Inspection. Never throws.
+    // Search Console and this week's rows, per page, before topics are derived and the week judged, since `seen` reads URL Inspection. Never throws.
     await step(`search-${a.siteId}`, async () => {
       const { readSearchEngines } = await import("@/lib/publish/destinations/hosted/search-engines");
-      await readSearchEngines({ siteId: a.siteId, now: a.now });
+      await readSearchEngines({ siteId: a.siteId, now: a.now, ...(scanId === undefined ? {} : { scanId }) });
     });
+    outcome = "ran" in scanned ? scanned : await step(`supply-${siteId}`, () => finishWeekly(pass, scanned.claim, scanned.measured));
+
+    if (scanId !== undefined && outcome.ran && outcome.status !== "failed") {
+      await step(`market-changes-${a.siteId}`, async () => (await import("@/lib/scan/weekly/market-changes")).recordMarketChanges({ scanId, siteId: a.siteId, weekStart: a.weekStart, now: a.now }));
+    }
 
     // SPEC §7: the week judged, its best rows' own SERPs bought and their research checked, then committed before it is told.
     if (outcome.ran && outcome.status !== "failed") {
@@ -171,13 +171,13 @@ export async function startWeeklyScan(
       await step(`links-${a.siteId}`, async () => (await import("@/lib/generate/unlink-gone")).unlinkGonePages({ siteId: a.siteId, domain: a.domain, since: a.now }));
     }
   } finally {
-    // Also where a step above died for good: the week is measured, so its mail is owed whatever became of its plan.
-    if (outcome.ran && outcome.status !== "failed") {
-      const scanId = outcome.scanId;
+    // Also where a step above died for good, supply too: the week is measured, so its mail is owed whatever became of its plan.
+    const failed = outcome === undefined ? "ran" in scanned || scanned.measured.status === "failed" : !outcome.ran || outcome.status === "failed";
+    if (scanId !== undefined && !failed) {
       await step(`mail-owed-${siteId}`, async () => (await import("@/lib/mail/weekly/owed")).mailOwed({ siteId, scanId }));
     }
   }
-  const hot = await import("@/lib/hot/offer"), scanId = outcome.ran ? outcome.scanId : null, unstored = await step(`hot-${siteId}`, () => hot.topicUnstored(siteId, scanId));
+  const hot = await import("@/lib/hot/offer"), unstored = await step(`hot-${siteId}`, () => hot.topicUnstored(siteId, scanId ?? null));
   if (outcome.ran && outcome.status === "degraded") return { degraded: outcome.unmeasured.join(",") };
   // A week the vendor refused for credit is still due.
   if (outcome.ran && outcome.status === "failed" && outcome.because !== undefined) return { degraded: outcome.because };
