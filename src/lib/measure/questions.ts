@@ -21,7 +21,7 @@
 // Read from the parsed document before `prose.ts` removes its chrome: an
 // accordion's question is usually a `button`, and the schema is a `script`.
 import type { HTMLElement } from "node-html-parser";
-import { PAGE_QUESTIONS_MAX, PAGE_QUESTION_MAX_CHARS, PAGE_QUESTION_MIN_WORDS } from "@/lib/config/constants";
+import { KNOWLEDGE_BASE, PAGE_QUESTION_MAX_CHARS, PAGE_QUESTION_MIN_WORDS } from "@/lib/config/constants";
 
 /** The marks a question ends with: Latin, full-width, Arabic. */
 const ENDS_AS_QUESTION = /[?？؟]$/;
@@ -131,7 +131,7 @@ export function pageQuestions(root: HTMLElement): string[] {
     if (question === null || key === undefined || seen.has(key)) continue;
     seen.add(key);
     out.push(question);
-    if (out.length >= PAGE_QUESTIONS_MAX) break;
+    if (out.length >= KNOWLEDGE_BASE.PAGE_QUESTIONS) break;
   }
   return out;
 }

@@ -84,6 +84,14 @@ export function oneQuestion(a: JoinOf): (x: TopicOf, y: TopicOf) => boolean {
   return (x, y) => sameTopic(x, y, a.topTens, a.shown) || (keyOf(x) !== null && keyOf(x) === keyOf(y));
 }
 
+/** B1's join between two searches as typed: a stored row's own search and those it absorbed are one question already. */
+export function sameSearch(a: JoinOf, rows: readonly Pick<Opportunity, "targetQuery" | "absorbedQueries">[]): (x: string, y: string) => boolean {
+  const joined = oneQuestion(a), held = rows.map((row) => [row.targetQuery ?? [], row.absorbedQueries].flat().map(queryKey));
+  const topics = new Map<string, TopicOf>();
+  const topicOf = (search: string, key = queryKey(search)) => topics.get(key) ?? topics.set(key, { targetQuery: search, clusterKey: null, absorbedQueries: held.filter((each) => each.includes(key)).flat() }).get(key)!;
+  return (x, y) => joined(topicOf(x), topicOf(y));
+}
+
 /** What planning's tests read of a live page; a body left out reads no answer-box question. */
 export type LivePageText = Pick<OwnLivePage, "row" | "url" | "publishedAt" | "title" | "markdown">;
 
