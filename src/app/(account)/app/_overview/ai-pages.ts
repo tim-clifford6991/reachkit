@@ -55,7 +55,6 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
       mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : answered.has(address) ? "none" : asked.has(address) ? "no_answer" : "unchecked",
     };
   });
-  rows.sort((a, b) => MARK_RANK[a.mark] - MARK_RANK[b.mark] || a.title.localeCompare(b.title));
   return { rows, weeks: window.weeks };
 }
 
@@ -132,6 +131,7 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
       },
     ];
   });
-  rows.sort((a, b) => MARK_RANK[a.best] - MARK_RANK[b.best] || (b.lastAsked?.getTime() ?? 0) - (a.lastAsked?.getTime() ?? 0));
+  // Stable: pages with the same mark keep the tiles' order.
+  rows.sort((a, b) => MARK_RANK[a.best] - MARK_RANK[b.best]);
   return { engines, rows, weeks: pages.weeks, checkedAt: inWindow.length === 0 ? null : new Date(inWindow.at(-1)!.at) };
 }
