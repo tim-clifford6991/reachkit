@@ -58,9 +58,17 @@ export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_coun
   return Math.max(touch, ...marks);
 }
 
-/** The lead an address's mail is about: its newest finished report with a note left, a skipped one being no note, never a test site's. */
-function target(leads: readonly DeadlineLead[], testDomains: ReadonlySet<string>): DeadlineLead | null {
-  const open = leads.filter((lead) => lead.touch_count - skipsOf(lead).length < NURTURE_MAX_TOUCHES && !testDomains.has(lead.domain.toLowerCase()));
+/** Follow-ups wait through the day before the last-day mail: one sent then would block it, and it is never sent late. */
+export function heldForLastDay(now: Date): boolean {
+  const last = SALES[0].ends - DAY_MS;
+  return isProduction() && now.getTime() >= last - DAY_MS && now.getTime() < last;
+}
+
+/** The lead an address's mail is about: its newest finished report with a note left, a skipped one being no note, never a test site's.
+ *  The 3-days mail never takes the third place, which is the last day's. */
+function target(leads: readonly DeadlineLead[], testDomains: ReadonlySet<string>, mail: DeadlineMail): DeadlineLead | null {
+  const most = mail === "three" ? NURTURE_MAX_TOUCHES - 1 : NURTURE_MAX_TOUCHES;
+  const open = leads.filter((lead) => lead.touch_count - skipsOf(lead).length < most && !testDomains.has(lead.domain.toLowerCase()));
   return open.sort((left, right) => right.scanned_at.localeCompare(left.scanned_at))[0] ?? null;
 }
 
@@ -97,7 +105,7 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
   let sent = 0;
   for (const [address, leads] of byAddress) {
     if (isOwnerEmail(address) || leads.some((lead) => lead.converted_at !== null || lead.deadline_mails[due] !== undefined)) continue;
-    const lead = target(leads, testDomains);
+    const lead = target(leads, testDomains, due);
     if (lead === null) continue;
     // One selling mail a day: a lead mailed in the last 24 hours waits, inside the window, or misses this one.
     if (Math.max(...leads.map(lastSellingAt)) > at - DAY_MS) continue;

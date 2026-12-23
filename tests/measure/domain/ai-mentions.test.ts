@@ -85,7 +85,7 @@ it("only an answer that left the site out reads as not mentioned; no answer show
   const pages = Object.keys(cells).map((id) => ({ id, title: id, url: `https://joesplumbing.com/${id}`, liveUrl: `https://joesplumbing.com/${id}`, publishedAt: new Date("2026-01-01"), unpublishedAt: null }));
   const { asked, answered, linked, mentioned } = aiWindowOf([pass], pages as unknown as TilePage[], "2026-12-21");
   const listed = aiPagesFor(pages as unknown as PublishedPage[], [], AT, { weeks: 4, asked: [...asked], answered: [...answered], linked: [...linked], mentioned: [...mentioned] }, []);
-  expect(listed!.rows.map((row) => [row.id, row.mark])).toEqual([["other", "none"], ["silent", "no_answer"]]);
+  expect(listed!.rows.map((row) => [row.id, row.mark])).toEqual([["silent", "no_answer"], ["other", "none"]]);
   expect(aiQuestionsOf(listed, [pass], pages as unknown as TilePage[])!.rows.map((row) => row.marks.chatgpt)).toEqual(["none", "no_answer"]);
 });
 
