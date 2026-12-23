@@ -41,7 +41,7 @@ export const JOBS_COPY = Object.freeze({
   "job.competitors.2": "We name up to {rivals} real competitors, each with its reason.",
   "job.competitors.3": "Know better? Change the list any time.",
   "job.competitors.more.1": "You never have to confirm the list.",
-  "job.competitors.more.2": "We look again every month.",
+  "job.competitors.more.2": "We update the list every month.",
 
   "job.searches.tab": "Searches",
   "job.searches.link": "See How We Pick",

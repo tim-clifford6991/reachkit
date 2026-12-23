@@ -378,7 +378,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.tile.google.visited.not-in": "{c} visited by Google · Google’s counts are not in yet",
   "overview.tile.google.counts-start": "Google’s counts start {date}",
   "overview.tile.google.not-in": "Google’s counts are not in yet",
-  "overview.tile.google.no-console": "We’re still setting up Google’s counts.",
+  "overview.tile.google.no-console": "We’re still setting up Google’s counts",
   "overview.tile.google.none.of": "No live pages yet",
   "overview.tile.ai.name": "Read by AI",
   "overview.tile.ai.window": "In the last 28 days",
