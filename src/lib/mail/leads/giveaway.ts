@@ -54,7 +54,7 @@ export function asFailure(value: string | null): FirstPageFailure {
 }
 
 /** When the next attempt is due, from stored facts since the job is re-entrant. Never attempted is now; past `FIRST_PAGE_RETRY_MINUTES` is never. */
-export function nextAttemptAt(lead: LeadRow): Date | null {
+function nextAttemptAt(lead: LeadRow): Date | null {
   if (lead.first_page_first_attempt_at === null) return new Date(0);
   const first = new Date(lead.first_page_first_attempt_at);
   const spacing = FIRST_PAGE_RETRY_MINUTES[lead.first_page_attempts - 1];

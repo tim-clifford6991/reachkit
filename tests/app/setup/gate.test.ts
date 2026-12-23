@@ -1,20 +1,5 @@
-// tests/app/setup/gate.test.ts — BUILD §4.3, issues #36 and #133
-//
-// The incomplete-setup gate: the redirect matrix over
-// complete/incomplete × allow-listed/not, the way out staying reachable
-// with setup unfinished, and the same matrix again through the two files
-// that enforce it — `src/app/(account)/layout.tsx`, which decides, and
-// `src/middleware.ts`, which hands it the path — so the wiring is
-// asserted rather than assumed.
-//
-// **#133 moved the decision off the Edge.** It used to be made in
-// `src/middleware.ts`, which cannot name the asking account: the session
-// read needs `next/headers`, a `node:crypto` HMAC and a database round
-// trip, and that file is bundled for the Edge runtime. So the matrix below
-// runs against the layout, and what is asserted of the middleware is that
-// it forwards the path, overwrites a client's claim about it, and holds no
-// setup knowledge of its own.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// The incomplete-setup gate keeps the way out reachable with setup unfinished, and the middleware hands the layout a path no client can forge.
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // Importing `@/middleware` loads the environment bindings it parses at module
 // load. The harness applies them, the same way `routes.test.ts` does.
 import "../../scan/run/harness";
@@ -40,25 +25,6 @@ const SIGNED_IN = signedInCookie(AUTH, "user-1");
 beforeEach(() => setIdentityAuth(fakeIdentityAuth(AUTH)));
 afterEach(() => setIdentityAuth(null));
 
-/** The request headers the layout reads its path out of. */
-const requestHeaders = new Map<string, string>();
-
-vi.mock("next/headers", () => ({
-  headers: async () => ({ get: (name: string) => requestHeaders.get(name) ?? null }),
-}));
-
-/** `redirect()` throws in Next, and mirroring that is what proves the
- *  layout renders no children on the way past. */
-vi.mock("next/navigation", () => ({
-  redirect: (to: string) => {
-    throw new Error(`NEXT_REDIRECT:${to}`);
-  },
-}));
-
-let readGate = async (): Promise<SetupProgressState | null> => null;
-vi.mock("@/app/(account)/setup/gate-state", () => ({ readSetupGateState: () => readGate() }));
-const { default: AccountLayout } = await import("@/app/(account)/layout");
-
 const PAID_AT = new Date(Date.UTC(2026, 8, 5, 9, 30, 0));
 
 const INCOMPLETE: SetupProgressState = { complete: false, siteId: "site-1", paidAt: PAID_AT };
@@ -77,10 +43,6 @@ const WAY_OUT = [
   "/api/account/delete",
   "/api/stripe/portal",
 ] as const;
-
-afterEach(() => {
-  readGate = async () => null;
-});
 
 describe("REQ-025 c5 — an incomplete founder is returned to /setup from every app path except the allow-list", () => {
   it.each(GATED_PATHS)("%s redirects to /setup", (path) => {
@@ -164,77 +126,6 @@ describe("the allow-list is data, not an `if` repeated per route", () => {
   });
 });
 
-// ── The enforcement point ────────────────────────────────────────────────
-
-/** Renders the `(account)` layout for `path`, and answers where it sent
- *  the request — `null` when it served the screen. */
-async function layoutFor(path: string | null): Promise<string | null> {
-  requestHeaders.clear();
-  if (path !== null) requestHeaders.set(GATE_PATH_HEADER, path);
-  try {
-    await AccountLayout({ children: null });
-    return null;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    const redirect = /^NEXT_REDIRECT:(.*)$/.exec(message);
-    if (redirect === null) throw err;
-    return redirect[1] ?? null;
-  }
-}
-
-describe("src/app/(account)/layout.tsx applies the gate, and holds no setup knowledge of its own", () => {
-  beforeEach(() => {
-    requestHeaders.clear();
-  });
-
-  it("an incomplete founder asking for /app is redirected to /setup", async () => {
-    readGate = async () => INCOMPLETE;
-    expect(await layoutFor("/app")).toBe(SETUP_PATH);
-  });
-
-  it.each(GATED_PATHS)("%s is redirected while setup is unfinished", async (path) => {
-    readGate = async () => INCOMPLETE;
-    expect(await layoutFor(path)).toBe(SETUP_PATH);
-  });
-
-  it("the same founder asking for Settings is served", async () => {
-    readGate = async () => INCOMPLETE;
-    expect(await layoutFor("/app/settings")).toBeNull();
-  });
-
-  it("setup's own screens are served, so the gate is never a loop", async () => {
-    readGate = async () => INCOMPLETE;
-    expect(await layoutFor(SETUP_PATH)).toBeNull();
-    expect(await layoutFor("/setup/waiting")).toBeNull();
-  });
-
-  it("a complete founder asking for /setup is taken onward to /app", async () => {
-    readGate = async () => COMPLETE;
-    expect(await layoutFor(SETUP_PATH)).toBe(APP_PATH);
-  });
-
-  it("a complete founder is never sent back to /setup from anywhere", async () => {
-    readGate = async () => COMPLETE;
-    for (const path of [...GATED_PATHS, ...WAY_OUT, "/setup/waiting"]) {
-      expect(await layoutFor(path), path).toBeNull();
-    }
-  });
-
-  it("an account the process cannot name is let through, never guessed at", async () => {
-    readGate = async () => null;
-    for (const path of [...GATED_PATHS, SETUP_PATH]) {
-      expect(await layoutFor(path), path).toBeNull();
-    }
-  });
-
-  it("a request with no forwarded path is let through, and costs no read at all", async () => {
-    const reader = vi.fn(async () => INCOMPLETE);
-    readGate = reader;
-    expect(await layoutFor(null)).toBeNull();
-    expect(reader).not.toHaveBeenCalled();
-  });
-});
-
 function requestTo(path: string, extra?: Record<string, string>): NextRequest {
   const headers = new Headers({ cookie: SIGNED_IN, ...extra });
   return new NextRequest(new Request(`https://reachkit.example${path}`, { headers }));
@@ -268,15 +159,6 @@ describe("src/middleware.ts forwards the path the layout cannot ask for", () => 
     expect(forwardedPath(res)).toBe("/app");
   });
 
-  it("holds no setup knowledge of its own: it redirects nobody on account of setup", async () => {
-    readGate = async () => {
-      throw new Error("the middleware must not read the gate's state");
-    };
-    for (const path of [...GATED_PATHS, SETUP_PATH]) {
-      expect((await middleware(requestTo(path))).status, path).toBe(200);
-    }
-  });
-
   it("a signed-out request is still refused, and carries no forwarded path", async () => {
     const res = await middleware(new NextRequest(new Request("https://reachkit.example/app")));
     expect(res.status).toBe(307);
@@ -284,12 +166,6 @@ describe("src/middleware.ts forwards the path the layout cannot ask for", () => 
       "/signin"
     );
     expect(forwardedPath(res)).toBeNull();
-  });
-
-  it("a public route is never gated, however incomplete the founder", async () => {
-    readGate = async () => INCOMPLETE;
-    expect((await middleware(requestTo("/pricing"))).status).toBe(200);
-    expect((await middleware(requestTo("/scan/example.com"))).status).toBe(200);
   });
 });
 

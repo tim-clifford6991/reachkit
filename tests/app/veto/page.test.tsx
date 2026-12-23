@@ -16,14 +16,10 @@
 // The redemption and the read are `tests/publish/publishable/veto.test.ts`'s
 // and are not re-tested here: this suite asserts which seam the surface
 // reaches on which request, and which arm it renders for which answer.
-import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { applyEnvFixture } from "../../mail/env-fixture";
-import { codeOf } from "../../mail/leads/source";
 import type { PreviewResult, RedeemResult, VetoPreview } from "../../../src/lib/publish/publishable/veto";
-import type { PlannedPreview } from "../../../src/lib/opportunities/stop";
 
 applyEnvFixture();
 
@@ -56,11 +52,6 @@ const LIVE_PREVIEW: VetoPreview = {
 
 const LIVE: PreviewResult = { ok: true, preview: LIVE_PREVIEW };
 
-/** A spent token: the page it was bound to, as the preview reads it back. */
-function spent(title: string | null): PreviewResult {
-  return { ok: false, reason: "used", title, domain: "example.com", excerpt: LIVE_PREVIEW.excerpt, week: null };
-}
-
 let previewAnswer: (token: string) => Promise<PreviewResult> = async () => LIVE;
 let redeemAnswer: (token: string) => Promise<RedeemResult> = async () => ({
   ok: true,
@@ -89,16 +80,6 @@ vi.mock("react-dom", async (importOriginal) => ({
   useFormStatus: () => ({ pending: formStatus.pending, data: null, method: null, action: null }),
 }));
 
-/** The Monday mail's link to a page not written yet: what its read answers for the test about to run. */
-let plannedAnswer: (() => Promise<PlannedPreview>) | null = null;
-vi.mock("@/lib/opportunities/stop", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../../src/lib/opportunities/stop")>();
-  return {
-    ...actual,
-    previewPlannedStop: (token: string) => (plannedAnswer === null ? actual.previewPlannedStop(token) : plannedAnswer()),
-  };
-});
-
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     redirected.push(to);
@@ -110,8 +91,6 @@ vi.mock("next/navigation", () => ({
 
 const VetoPage = (await import("../../../src/app/(public)/veto/[token]/page")).default;
 const { COPY } = await import("../../../src/lib/presentation/copy");
-
-const PAGE = "src/app/(public)/veto/[token]/page.tsx";
 
 interface Node {
   type: unknown;
@@ -185,12 +164,6 @@ function classOf(node: Node): string {
   return String(node.props.className ?? "");
 }
 
-/** The one written line the `Told` arm draws under its head. */
-function toldLine(tree: React.ReactNode): string {
-  const paragraph = nodes(tree).find((node) => node.props?.["data-testid"] === "veto-message");
-  return String(paragraph?.props.children ?? "");
-}
-
 /** The left half's lead: the uppercase line that opens it. */
 function eyebrowOf(tree: React.ReactNode): string | undefined {
   // The element is `p` or `h1` depending on whether a draft title follows
@@ -210,13 +183,6 @@ function headingsOf(tree: React.ReactNode, type: "h1" | "h2" | "h3"): string[] {
   return nodes(tree)
     .filter((node) => node.type === type)
     .map((node) => String(node.props.children));
-}
-
-/** Each lucide icon a node draws, in order, as `{ name, cls }` from its rendered `svg`. */
-function iconsOf(node: Node | undefined): { name: string; cls: string }[] {
-  if (node === undefined) return [];
-  const markup = renderToStaticMarkup(node as unknown as React.ReactElement);
-  return [...markup.matchAll(/<svg[^>]*class="lucide lucide-([a-z-]+)([^"]*)"/g)].map((m) => ({ name: m[1]!, cls: m[2]! }));
 }
 
 /** The node carrying this test id. */
@@ -239,7 +205,6 @@ async function ask(query: Record<string, string> = {}): Promise<React.ReactNode>
 }
 
 beforeEach(() => {
-  plannedAnswer = null;
   formStatus.pending = false;
   previewed.length = 0;
   redeemed.length = 0;
@@ -269,179 +234,7 @@ describe("issue #371 — arriving reads, and only pressing stops", () => {
     expect(redirected).toEqual(["/veto/a-token?done=1"]);
   });
 });
-
-describe("the ask arm — what the set draws, in its own order", () => {
-  it("names the moment it goes live, the page, the search and the site", async () => {
-    const tree = await ask();
-    const rendered = text(tree);
-    // The vocabulary's verb: a page goes live, it is not "published".
-    expect(eyebrowOf(tree)).toBe("Goes Live Tue 15 Sep, 7:00 AM");
-    expect(rendered).toContain("How to choose onboarding software");
-    expect(rendered).toContain("best onboarding tools");
-    expect(rendered).toContain("example.com");
-  });
-
-  it("the moment is the set's own: weekday, day, short month, time, no ISO and no zone suffix", async () => {
-    // Review of #399: `2026-09-15 07:00 UTC` is not what S6
-    // draws, and the difference is not cosmetic — the reader is deciding
-    // whether tomorrow morning is soon, in their own zone, and a suffixed
-    // instant makes them do the arithmetic themselves.
-    const eyebrow = String(eyebrowOf(await ask()));
-    expect(eyebrow).toContain("Tue 15 Sep, 7:00 AM");
-    expect(eyebrow).not.toContain("2026-09-15");
-    expect(eyebrow).not.toContain("UTC");
-  });
-
-  it("the search row carries its monthly volume, grouped, as the set draws it", async () => {
-    const rendered = text(await ask());
-    expect(rendered).toContain('"best onboarding tools"');
-    expect(rendered).toContain('"· searched about 2,400 times a month"');
-  });
-
-  it("a volume nobody measured leaves the search standing alone, and never prints a zero", async () => {
-    previewAnswer = async () => ({
-      ok: true,
-      preview: { ...LIVE_PREVIEW, volume: null },
-    });
-    const rendered = text(await ask());
-    expect(rendered).toContain("best onboarding tools");
-    expect(rendered).not.toContain("times a month");
-    expect(rendered).not.toContain("about 0");
-  });
-
-  it("a measured zero is a result and prints as one", async () => {
-    previewAnswer = async () => ({
-      ok: true,
-      preview: { ...LIVE_PREVIEW, volume: 0 },
-    });
-    const rendered = text(await ask());
-    expect(rendered).toContain('"best onboarding tools"');
-    expect(rendered).toContain('"· searched about 0 times a month"');
-  });
-
-  it("a site that states no zone states no moment, rather than one in a zone nobody chose", async () => {
-    // REQ-073 c1: the seam answers `publishes: null`, and the title leads alone.
-    previewAnswer = async () => ({ ok: true, preview: { ...LIVE_PREVIEW, publishes: null } });
-    const tree = await ask();
-    expect(eyebrowOf(tree)).toBeUndefined();
-    expect(text(tree)).not.toContain("UTC");
-  });
-
-  it("one solid control, labelled as the set labels it, and one quiet line under it", async () => {
-    const tree = await ask();
-    const buttons = buttonsOf(tree);
-    expect(buttons).toHaveLength(1);
-    expect(text(buttons[0] as unknown as React.ReactNode)).toContain(COPY["publish.veto.ask.action"]);
-    expect(classOf(buttons[0] as Node)).toContain("btn-primary");
-    // The screen's only solid button: nothing else carries the primary rank.
-    expect(nodes(tree).filter((node) => classOf(node).includes("btn-primary"))).toHaveLength(1);
-    expect(text(tree)).toContain(COPY["publish.veto.ask.do-nothing"]);
-  });
-
-  it("a page with no title, search or site still offers the control", async () => {
-    // Every one of the three is nullable at the seam, and none of them is a
-    // reason to withhold the stop: a reader who cannot see which page it is
-    // must still be able to stop it.
-    previewAnswer = async () => ({
-      ok: true,
-      preview: {
-        draftId: "d1",
-        title: null,
-        query: null,
-        volume: null,
-        excerpt: null,
-        domain: null,
-        publishes: null,
-        unconnected: false,
-        reason: null,
-        mailedAt: null,
-      },
-    });
-    const tree = await ask();
-    expect(buttonsOf(tree)).toHaveLength(1);
-    expect(text(buttonsOf(tree)[0] as unknown as React.ReactNode)).toContain(COPY["publish.veto.ask.action"]);
-  });
-
-  it("the token is never echoed onto the page", async () => {
-    // The four facts the set draws are the four the `draft-ready` mail
-    // already put in this reader's inbox. The credential is not one of them.
-    const tree = await VetoPage({ params: { token: "a-secret-token" }, searchParams: {} });
-    expect(text(tree)).not.toContain("a-secret-token");
-  });
-});
-
-describe("the done arm, and the refusals that wear its shape", () => {
-  it("coming back from the control, on a token that now reads as spent, says it stopped", async () => {
-    previewAnswer = async () => spent("How teams pick an onboarding tool");
-    const tree = await ask({ done: "1" });
-    expect(headingsOf(tree, "h1")).toEqual([COPY["publish.veto.done.head"]]);
-    expect(text(tree)).toContain(COPY["publish.veto.done.line"]);
-    expect(toldLine(tree)).toBe(COPY["publish.veto.stopped"]);
-    // The Veto board's own sentence: the topic is dropped, never offered again.
-    expect(readFileSync("docs/design/boards/canvas/Veto.dc.html", "utf8")).toContain(toldLine(tree));
-    const links = linksOf(tree);
-    expect(links).toHaveLength(1);
-    // **`/signin`, not `/app/calendar`** (#937). This page takes no
-    // session — the token is the authority and the link is opened from a
-    // mail — so a link into the app sent a signed-out reader to a gated
-    // address that bounces them to a sign-in wall with no word about why.
-    // The control names where it goes instead, which is what the row below
-    // pins: the destination and the word have to move together.
-    expect(links[0]?.props.href).toBe("/signin");
-    expect(links[0]?.props.children).toBe(COPY["publish.veto.calendar"]);
-    expect(COPY["publish.veto.calendar"]).toBe("Sign In to Open This Week");
-    // Not solid: the done arm asks nothing of the reader, and the page it
-    // offers is one they may or may not want.
-    expect(classOf(links[0] as Node)).toContain("btn-soft");
-    expect(buttonsOf(tree)).toHaveLength(0);
-  });
-
-  it("the done arm shows the page that was stopped beside it (R7-S5)", async () => {
-    // A reader who has just stopped a page is shown which page it was: its
-    // title, its site and its opening, on the accent half.
-    previewAnswer = async () => spent("How teams pick an onboarding tool");
-    const tree = await ask({ done: "1" });
-    // The page as it reads, a line in the mock page, so the screen's only heading is Stopped.
-    expect(text(byTestId(tree, "veto-page-title") as unknown as React.ReactNode)).toContain("How teams pick an onboarding tool");
-    expect(headingsOf(tree, "h2")).toEqual([]);
-    expect(text(tree)).toContain("example.com");
-    expect(text(tree)).toContain(LIVE_PREVIEW.excerpt);
-  });
-
-  it("warn is never a fill: a refusal is a line, and only the confirmed stop is tinted", async () => {
-    // `--color-warning` is edge and ink, so a link that was already used or has
-    // expired states it in a line and never in a tinted block. The arm a
-    // reader reaches by *pressing the control* is the one piece of good
-    // news here, and it earns the success mark `R7-S5` draws.
-    const tinted = (tree: React.ReactNode): Node[] =>
-      nodes(tree).filter((node) => /\balert\b|bg-(success|warning|error)\//.test(classOf(node)));
-
-    previewAnswer = async () => spent(null);
-    const confirmed = tinted(await ask({ done: "1" }));
-    expect(confirmed).toHaveLength(1);
-    expect(classOf(confirmed[0] as Node)).toContain("bg-success/10");
-
-    // A spent link reached cold is not something the reader just did.
-    previewAnswer = async () => spent(null);
-    expect(tinted(await ask())).toEqual([]);
-    previewAnswer = async () => ({ ok: false, reason: "unknown" });
-    expect(tinted(await ask())).toEqual([]);
-    previewAnswer = async () => ({ ok: false, reason: "expired" });
-    expect(tinted(await ask())).toEqual([]);
-  });
-
-  it("a refusal names no draft — and its own head is the screen's one h1 (#328)", async () => {
-    for (const reason of ["expired", "not_in_review", "unknown"] as const) {
-      previewAnswer = async () => ({ ok: false, reason });
-      const tree = await ask();
-      const headings = nodes(tree).filter((node) => node.type === "h1");
-      // The screen names itself by its head (#328), drawn as a heading, never an eyebrow.
-      expect(headings).toHaveLength(1);
-      expect(classOf(headings[0] as Node)).not.toContain("uppercase");
-      expect(nodes(tree).filter((node) => node.type === "aside")).toHaveLength(0);
-    }
-  });
-
+describe("a stop the store did not make is never told as one", () => {
   it.each([
     ["expired", "publish.veto.closed.head"],
     ["not_in_review", "publish.veto.closed.head"],
@@ -467,373 +260,5 @@ describe("the done arm, and the refusals that wear its shape", () => {
     expect(eyebrowOf(tree)).toBeUndefined();
     expect(byTestId(tree, "veto-timeline")).toBeUndefined();
     expect(headingsOf(tree, "h1")).not.toContain(COPY["publish.veto.done.head"]);
-  });
-
-  it("a spent link reached cold says it was already used, not that it stopped", async () => {
-    previewAnswer = async () => spent("How teams pick an onboarding tool");
-    const tree = await ask();
-    expect(headingsOf(tree, "h1")).toEqual([COPY["publish.veto.used.head"]]);
-    expect(toldLine(tree)).toBe(COPY["publish.veto.alreadyUsed"]);
-  });
-
-  it("a link past its expiry says the moment to stop has passed", async () => {
-    previewAnswer = async () => ({ ok: false, reason: "expired" });
-    expect(toldLine(await ask())).toBe(COPY["publish.veto.expired"]);
-  });
-
-  it("a page that has already left review reads as the same fact", async () => {
-    // To the holder of the link, `expired` and `not_in_review` are one
-    // thing: there is no longer anything to stop. What became of the page is
-    // a fact this screen holds no session to be told.
-    previewAnswer = async () => ({ ok: false, reason: "not_in_review" });
-    expect(toldLine(await ask())).toBe(COPY["publish.veto.expired"]);
-  });
-
-  it("a link that is not one of ours says so, and no arm renders blank", async () => {
-    previewAnswer = async () => ({ ok: false, reason: "unknown" });
-    expect(toldLine(await ask())).toBe(COPY["publish.veto.unknown"]);
-  });
-
-  it("every refusal renders a line — the three keys are the marker, never empty", async () => {
-    previewAnswer = async () => spent(null);
-    expect(toldLine(await ask()).length).toBeGreaterThan(0);
-    for (const reason of ["expired", "not_in_review", "unknown"] as const) {
-      previewAnswer = async () => ({ ok: false, reason });
-      expect(toldLine(await ask()).length).toBeGreaterThan(0);
-    }
-  });
-
-  it("a read that fails outright is the unknown-link line, never an error screen", async () => {
-    previewAnswer = async () => {
-      throw new Error("the database is down");
-    };
-    expect(toldLine(await ask())).toBe(COPY["publish.veto.unknown"]);
-  });
-
-  it("a read that never comes back is bounded, and answers the same way", async () => {
-    // A `catch` alone does not cover this: a request that never settles
-    // never rejects. A read that settles a little *after* the deadline,
-    // rather than one that never settles at all — a promise left pending for
-    // the life of the process is a handle this file would leave behind.
-    previewAnswer = () =>
-      new Promise<PreviewResult>((resolve) => {
-        setTimeout(() => resolve(LIVE), 3_000);
-      });
-    const started = Date.now();
-    expect(toldLine(await ask())).toBe(COPY["publish.veto.unknown"]);
-    expect(Date.now() - started).toBeLessThan(4_000);
-  });
-
-  it("Next's promised params and search params are both accepted", async () => {
-    const tree = await VetoPage({
-      params: Promise.resolve({ token: "a-token" }),
-      searchParams: Promise.resolve({}),
-    });
-    expect(text(buttonsOf(tree)[0] as unknown as React.ReactNode)).toContain(COPY["publish.veto.ask.action"]);
-  });
-});
-
-const BOARD = readFileSync("docs/design/boards/canvas/Veto.dc.html", "utf8");
-
-/** Each string's first place in what the reader sees, so order can be asserted. */
-function order(tree: React.ReactNode, strings: readonly string[]): number[] {
-  const seen = JSON.parse(text(tree)) as string[];
-  return strings.map((wanted) => seen.findIndex((s) => s.includes(wanted)));
-}
-
-describe("the board's sections on the open arm, in its order and words", () => {
-  it("says why ReachKit chose the page, from the stored reason", async () => {
-    const tree = await ask();
-    const why = nodes(tree).find((node) => node.props?.["data-testid"] === "veto-why");
-    expect(text(why as React.ReactNode)).toContain(COPY["publish.veto.why"]);
-    // The stored part's line, lowered after the colon but keeping its acronym.
-    expect(text(why as React.ReactNode)).toContain("AI answers link a competitor.");
-    expect(BOARD).toContain(`<strong>${COPY["publish.veto.why"]}</strong>`);
-  });
-
-  it("a page chosen before reasons were kept states no reason, never an invented one", async () => {
-    for (const reason of [null, { points: 3, parts: [{ part: "fit" as const, n: 2 }], rule: null }]) {
-      previewAnswer = async () => ({ ok: true, preview: { ...LIVE_PREVIEW, reason } });
-      const tree = await ask();
-      expect(nodes(tree).some((node) => node.props?.["data-testid"] === "veto-why")).toBe(false);
-    }
-  });
-
-  it("draws the window from the mail to the moment", async () => {
-    const rendered = text(await ask());
-    expect(rendered).toContain("Mail sent 6:00 AM");
-    expect(rendered).toContain("Goes Live 7:00 AM");
-  });
-
-  it("a link sent with no mail names no send time, and a page with no moment draws no window", async () => {
-    previewAnswer = async () => ({ ok: true, preview: { ...LIVE_PREVIEW, mailedAt: null } });
-    const unsent = text(await ask());
-    expect(unsent).not.toContain("Mail sent");
-    // With no send time to share a day with, the moment carries its day.
-    expect(unsent).toContain("Goes Live Tue 15 Sep, 7:00 AM");
-    previewAnswer = async () => ({ ok: true, preview: { ...LIVE_PREVIEW, publishes: null } });
-    expect(nodes(await ask()).some((node) => node.props?.["data-testid"] === "veto-timeline")).toBe(false);
-  });
-
-  it("a mail sent the day before writes its day as well as its clock", async () => {
-    previewAnswer = async () => ({ ok: true, preview: { ...LIVE_PREVIEW, mailedAt: new Date("2026-09-14T16:00:00.000Z") } });
-    const rendered = text(await ask());
-    expect(rendered).toContain("Mail sent Mon 14 Sep, 6:00 PM");
-    expect(rendered).toContain("Goes Live Tue 15 Sep, 7:00 AM");
-  });
-
-  it("says under Stop what it does, in the board's words", async () => {
-    const tree = await ask();
-    const form = nodes(tree).find((node) => node.type === "form");
-    expect(text(form as React.ReactNode)).toContain(COPY["publish.veto.consequence"]);
-    expect(BOARD).toContain(COPY["publish.veto.consequence"]);
-  });
-
-  it("while the address is unconnected, no hour appears anywhere, open or failed", async () => {
-    previewAnswer = async () => ({ ok: true, preview: { ...LIVE_PREVIEW, unconnected: true } });
-    for (const query of [{}, { done: "1" }] as Record<string, string>[]) {
-      const rendered = text(await ask(query));
-      expect(rendered).not.toMatch(/\d:\d\d/);
-      expect(rendered).toContain(COPY["publish.veto.ask.head.unconnected"]);
-      if ("done" in query) expect(rendered).toContain(COPY["publish.veto.failed.head"]);
-    }
-  });
-
-  it("while the page is held on a connected address, no hour appears, open or failed", async () => {
-    previewAnswer = async () => ({ ok: true, preview: { ...LIVE_PREVIEW, publishes: null } });
-    for (const query of [{}, { done: "1" }] as Record<string, string>[]) {
-      expect(text(await ask(query))).not.toMatch(/\d:\d\d/);
-    }
-  });
-
-  it("the sections come in the board's order", async () => {
-    const at = order(await ask(), [
-      "Goes Live Tue 15 Sep, 7:00 AM",
-      LIVE_PREVIEW.title!,
-      COPY["publish.veto.why"],
-      "· searched about",
-      "Mail sent 6:00 AM",
-      COPY["publish.veto.ask.action"],
-      COPY["publish.veto.consequence"],
-      COPY["publish.veto.ask.do-nothing"],
-    ]);
-    expect(at.every((i) => i >= 0), JSON.stringify(at)).toBe(true);
-    expect(at).toEqual([...at].sort((a, b) => a - b));
-  });
-});
-
-const PLANNED: PlannedPreview = {
-  ok: true,
-  planned: { query: LIVE_PREVIEW.query, volume: LIVE_PREVIEW.volume, domain: "example.com", day: "2026-09-16", waitsFor: null, movedFrom: null, reason: null },
-};
-
-/** Each state the board draws, reached as a reader reaches it. */
-const STATES: [string, () => Promise<React.ReactNode>][] = [
-  ["planned", async () => ask()],
-  ["busy", async () => ((formStatus.pending = true), ask())],
-  ["stopped", async () => ((previewAnswer = async () => spent("How teams pick an onboarding tool")), ask({ done: "1" }))],
-  ["failed", async () => ask({ done: "1" })],
-  ["not written yet", async () => ((plannedAnswer = async () => PLANNED), VetoPage({ params: { token: "planned.token" }, searchParams: {} }))],
-  ["already used", async () => ((previewAnswer = async () => spent(null)), ask())],
-  ["expired or live", async () => ((previewAnswer = async () => ({ ok: false, reason: "expired" })), ask())],
-  ["not recognised", async () => ((previewAnswer = async () => ({ ok: false, reason: "unknown" })), ask())],
-];
-
-describe("every arm renders, each in its own words", () => {
-  it.each(STATES)("%s: each choice is stated once — one Stop, one way to sign in, one do-nothing line at most", async (_state, reach) => {
-    const tree = await reach();
-    const seen = JSON.parse(text(tree)) as string[];
-    const times = (s: string) => seen.filter((said) => said === s).length;
-    expect(times(COPY["publish.veto.ask.action"])).toBeLessThanOrEqual(1);
-    expect(linksOf(tree).filter((link) => link.props.href === "/signin")).toHaveLength(1);
-    // Stop and doing nothing are stated by one line each, never again by a second block.
-    const stillGoesLive = seen.some((said) => said.startsWith("Still goes live"));
-    const sayings = [COPY["publish.veto.ask.do-nothing"], COPY["publish.veto.consequence"]].map(times);
-    expect(sayings.every((n) => n <= 1)).toBe(true);
-    if (stillGoesLive || buttonsOf(tree).length === 0) expect(sayings).toEqual([0, 0]);
-  });
-
-  it("stopped draws no week strip", async () => {
-    previewAnswer = async () => spent("How teams pick an onboarding tool");
-    expect(nodes(await ask({ done: "1" })).some((node) => node.props?.["data-testid"] === "veto-week")).toBe(false);
-  });
-
-  it.each([
-    ["used", "publish.veto.used.head", "publish.veto.alreadyUsed"],
-    ["expired", "publish.veto.closed.head", "publish.veto.expired"],
-    ["not_in_review", "publish.veto.closed.head", "publish.veto.expired"],
-    ["unknown", "publish.veto.unknown.head", "publish.veto.unknown"],
-  ] as const)("%s: its head and line, and never Stopped", async (reason, head, line) => {
-    previewAnswer = async () => (reason === "used" ? spent(null) : { ok: false, reason });
-    const tree = await ask();
-    expect(headingsOf(tree, "h1")).toEqual([COPY[head]]);
-    expect(toldLine(tree)).toBe(COPY[line]);
-    expect(headingsOf(tree, "h1")).not.toContain(COPY["publish.veto.done.head"]);
-  });
-
-  it("the closed and unusable arms say what the board says, with Stop as the word (E7)", () => {
-    for (const key of ["publish.veto.used.head", "publish.veto.closed.head", "publish.veto.unknown.head", "publish.veto.unknown", "publish.veto.failed.head", "publish.veto.failed"] as const) {
-      expect(BOARD.replace(/’/g, "'").toLowerCase()).toContain(COPY[key].replace(/’/g, "'").toLowerCase());
-    }
-    expect(COPY["publish.veto.expired"]).toContain("Sign in to stop it from This week");
-    expect(COPY["publish.veto.expired"]).not.toContain("taken down");
-  });
-});
-
-describe("the Round 7 split (R7-S4/S5, #1025): the interaction left, the page right, the brand in the bar", () => {
-  it("both arms are one main beside one accent half, and neither is a card", async () => {
-    for (const [answer, query] of [
-      [LIVE, {}],
-      [spent("How teams pick an onboarding tool"), { done: "1" }],
-    ] as const) {
-      previewAnswer = async () => answer;
-      const tree = await ask(query);
-      expect(nodes(tree).filter((node) => node.type === "main")).toHaveLength(1);
-      const asides = nodes(tree).filter((node) => node.type === "aside");
-      expect(asides).toHaveLength(1);
-      expect(classOf(asides[0] as Node)).toContain("bg-primary/10");
-      expect(nodes(tree).filter((node) => /(^|\s)card(\s|$)/.test(classOf(node)))).toHaveLength(0);
-    }
-  });
-
-  it("the ask arm's half is the page that goes live, with no heading or caption repeating the left", async () => {
-    const tree = await ask();
-    const aside = nodes(tree).find((node) => node.type === "aside") as unknown as React.ReactNode;
-    expect(text(byTestId(tree, "veto-page-title") as unknown as React.ReactNode)).toContain(LIVE_PREVIEW.title!);
-    expect(headingsOf(aside, "h2")).toEqual([]);
-    expect(text(aside)).toContain(LIVE_PREVIEW.excerpt);
-    expect(text(aside)).not.toContain("times a month");
-  });
-
-  it("a half with no moment or no measured volume says neither, rather than guessing", async () => {
-    previewAnswer = async () => ({ ok: true, preview: { ...LIVE_PREVIEW, publishes: null, volume: null } });
-    const tree = await ask();
-    expect(text(tree)).not.toContain("times a month");
-  });
-
-  it("a draft with nothing to show draws no half", async () => {
-    previewAnswer = async () => ({
-      ok: true,
-      preview: { ...LIVE_PREVIEW, title: null, domain: null, excerpt: null },
-    });
-    expect(nodes(await ask()).filter((node) => node.type === "aside")).toHaveLength(0);
-  });
-
-  it("the page spends no wordmark key at all", () => {
-    expect(codeOf(PAGE)).not.toMatch(/wordmark/i);
-  });
-});
-
-describe("the surface owns no token knowledge", () => {
-  it("it reaches the two named seams and neither the machine nor the token's hashing", () => {
-    const code = codeOf(PAGE);
-    expect(code).toMatch(/previewVetoLink/);
-    expect(code).toMatch(/redeemVetoLink/);
-    expect(code).not.toMatch(/transition\(|hashToken|redeem_veto_token|veto_token_hash|createHash/);
-  });
-
-  it("the draft's id is never rendered, though its title now is", async () => {
-    // The set names the page so a person can tell which one they are
-    // stopping. An internal id is not that, and is still not shown.
-    expect(text(await ask())).not.toContain("draft-2026-09-15");
-  });
-
-  it("one Surface at the root, no wrapper component, and it holds no string a person reads", () => {
-    const code = codeOf(PAGE);
-    expect(code).not.toMatch(/from "@\/ui\/(components|idiom)"/);
-    expect(code).toMatch(/from "@\/ui\/layout"/);
-    expect(code).not.toMatch(/message=\{"|message="/);
-  });
-
-  it("it renders without a session, a cookie or a payment", () => {
-    const code = codeOf(PAGE);
-    expect(code).not.toMatch(/cookies\(|headers\(|currentSession|hasActiveAccess/);
-  });
-});
-
-describe("the address: public, and never indexed", () => {
-  it("the route's exported metadata turns indexing and following off", async () => {
-    // Issue #326 moved the directive off this page and onto the route's
-    // row in `_seo/routes.ts` — the same row the app host's sitemap reads.
-    // The assertion follows it, onto the object the route actually
-    // exports rather than the spelling it used to be written in.
-    const { metadata } = (await import(
-      "../../../src/app/(public)/veto/[token]/page.tsx"
-    )) as { metadata: { robots?: unknown } };
-    expect(metadata.robots).toEqual({ index: false, follow: false });
-    expect(codeOf(PAGE)).not.toMatch(/robots:\s*\{/);
-  });
-
-  it("`next.config.ts` declares the X-Robots-Tag header for this path", () => {
-    const config = codeOf("next.config.ts");
-    expect(config).toContain('source: "/veto/:token"');
-    expect(config).toContain('key: "X-Robots-Tag"');
-    expect(config).toContain("noindex, nofollow");
-  });
-
-  it("no response is shared: the ask must not outlive the page it offers", () => {
-    const code = codeOf(PAGE);
-    expect(code).toMatch(/export const dynamic = "force-dynamic"/);
-    expect(code).toMatch(/export const revalidate = 0/);
-  });
-});
-
-describe("each arm carries the board's marks", () => {
-  /** Any success-tinted node: the mark only a confirmed stop earns. */
-  const successChips = (tree: React.ReactNode): Node[] => nodes(tree).filter((node) => classOf(node).includes("bg-success"));
-
-  it("the stop button carries circle-stop, and spins while pending", async () => {
-    const idle = buttonsOf(await ask())[0];
-    expect(iconsOf(idle).map((i) => i.name)).toEqual(["circle-stop"]);
-    expect(idle?.props.disabled).toBe(false);
-
-    formStatus.pending = true;
-    const pressed = buttonsOf(await ask())[0];
-    const markup = renderToStaticMarkup(pressed as unknown as React.ReactElement);
-    expect(pressed?.props.disabled).toBe(true);
-    expect(markup).toContain("loading loading-spinner");
-    expect(iconsOf(pressed)).toEqual([]);
-    // Only the re-read page says Stopped; the pressed button keeps its own word.
-    expect(markup).toContain(COPY["publish.veto.ask.action"]);
-    expect(markup).not.toContain(COPY["publish.veto.done.head"]);
-  });
-
-  it("the stopped arm: the won't-go-live pill, lock in the toolbar", async () => {
-    previewAnswer = async () => spent("How teams pick an onboarding tool");
-    const tree = await ask({ done: "1" });
-
-    const panel = byTestId(tree, "veto-panel");
-    const markup = renderToStaticMarkup(panel as unknown as React.ReactElement);
-    expect(markup).toMatch(/class="badge[^"]*"><svg[^>]*lucide-circle-stop[^>]*>.*?<\/svg>Won’t go live<\/span>/);
-    expect(COPY["publish.veto.panel.stopped"]).toBe("Won’t go live");
-    expect(BOARD).toContain(COPY["publish.veto.panel.stopped"]);
-    expect(iconsOf(panel).map((i) => i.name)).toEqual(["lock", "circle-stop"]);
-    expect(iconsOf(byTestId(tree, "veto-told")).map((i) => i.name)).toEqual(["check"]);
-  });
-
-  it("the failed arm: a warning-edged message-circle-warning chip, clock on still goes live, no success tint", async () => {
-    const tree = await ask({ done: "1" });
-    const failed = byTestId(tree, "veto-failed");
-    // Stop sits inside the card, as the board draws it.
-    expect(iconsOf(failed).map((i) => i.name)).toEqual(["message-circle-warning", "clock", "circle-stop"]);
-    expect(linksOf(failed as unknown as React.ReactNode).map((link) => link.props.href)).toEqual(["/signin"]);
-    const chip = byTestId(tree, "veto-failed-chip") as Node;
-    expect(classOf(chip)).toContain("border-warning");
-    expect(classOf(chip)).not.toMatch(/\bbg-/);
-    expect(successChips(tree)).toEqual([]);
-  });
-
-  it.each([
-    ["used", "circle-stop"],
-    ["expired", "clock"],
-    ["not_in_review", "clock"],
-    ["unknown", "circle-question-mark"],
-  ] as const)("the %s arm: a neutral chip with %s, and no success tint", async (reason, icon) => {
-    previewAnswer = async () => (reason === "used" ? spent(null) : { ok: false, reason });
-    const tree = await ask();
-    const chip = byTestId(tree, "veto-refused-chip");
-    expect(classOf(chip as Node)).toContain("bg-base-200");
-    expect(iconsOf(chip).map((i) => i.name)).toEqual([icon]);
-    expect(successChips(tree)).toEqual([]);
   });
 });

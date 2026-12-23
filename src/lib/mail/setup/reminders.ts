@@ -13,8 +13,6 @@ import { mailWaits, noteUnsent } from "../unsent";
 /** Re-exported from the pins: `constants.ts` is the one home of a pinned number. */
 export const REMINDER_OFFSETS_H = SETUP_REMINDER_OFFSETS_H;
 
-export { SETUP_LANDING_PATH };
-
 const MS_PER_HOUR = 3_600_000;
 
 /** A stamped site past its last offset by a day is not reminded, so one stamped before R15 is never sent all three at once. */
