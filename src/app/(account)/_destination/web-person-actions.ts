@@ -1,4 +1,4 @@
-// SPEC §5 — a signed-in buyer sends the connect steps to whoever runs their web address, from `/setup` and Settings.
+// SPEC §5 — a signed-in buyer sends the connect steps to whoever runs their web address, from `/setup`, Overview and Settings.
 // The host is only compared with the site's own address, as `check-actions.ts` does, so no account mails a record for
 // somebody else's domain. The typed address goes to the vendor and nowhere else; the limiter keeps a hashed site count.
 // Imports are at the call: a client component imports this module, and the store reaches `@/lib/db`.

@@ -31,8 +31,6 @@ import { tellOwner } from "@/lib/mail/ops/incident";
 import { buildSecondPurchase } from "@/lib/mail/templates/account";
 import { stripe } from "../stripe/client";
 
-export type DuplicateKind = "replay" | "second_purchase";
-
 /** Only "not cancelled" is worth a redelivery; the other two are final. */
 export type SecondCancel = "cancelled" | "not cancelled" | "no subscription";
 

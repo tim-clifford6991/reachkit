@@ -16,7 +16,6 @@
 import type {
   AccountRow,
   AccountStore,
-  BillingFacts,
   ScanStatus,
 } from "../../src/lib/account/store";
 
@@ -85,27 +84,11 @@ export function memoryAccountStore(state: MemoryAccounts): AccountStore {
         checkout_session_id: a.checkoutSessionId,
         first_signed_in_at: null,
         sign_in_chased_at: null,
-        stripe_customer_id: a.facts.stripe_customer_id,
-        billing_country: a.facts.billing_country,
-        vat_number: a.facts.vat_number,
+        stripe_customer_id: a.stripeCustomerId,
         created_at: new Date().toISOString(),
       };
       state.users.push(row);
       return { ok: true, id: row.id };
-    },
-
-    async writeBillingFacts(sessionId, facts: BillingFacts) {
-      const index = state.users.findIndex((u) => u.checkout_session_id === sessionId);
-      if (index === -1) return { ok: true };
-      const existing = state.users[index];
-      if (existing === undefined) return { ok: true };
-      state.users[index] = {
-        ...existing,
-        stripe_customer_id: facts.stripe_customer_id,
-        billing_country: facts.billing_country,
-        vat_number: facts.vat_number,
-      };
-      return { ok: true };
     },
 
     async insertSite(a) {

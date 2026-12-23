@@ -1,7 +1,7 @@
 // SPEC §4 *Competitors tab* (plate O5) — the twelve main searches, the site's
 // place beside each tracked competitor's, and who is on the first page, from
-// the stored weekly report. Pure: facts in, model out; `rivals-store.ts` and
-// `rivals-fixture.ts` read the facts.
+// the stored weekly report. Pure: facts in, model out; `rivals-store.ts`
+// reads the facts.
 import { namedCount, type AiAnswers } from "@/lib/measure/results";
 
 /** One site on the first-page count: a tracked competitor, or the customer. */
@@ -27,7 +27,7 @@ export type RivalSearchStatus = "in_review" | "up_next" | "needs_page" | "too_bi
 export interface RivalSearchRow {
   search: string;
   volume: number;
-  /** The site's place, 1–100, or "map" for Google's map listings alone; `null` where it is not in the top 100. */
+  /** The site's place, 1–100, or "map" for Google's map listings alone; `null` where it is not on page 1 and no place further down is held. */
   you: number | "map" | null;
   /** Each tracked competitor's place, 1–10 or "map", by domain; absent is not on page 1. */
   places: Readonly<Record<string, number | "map">>;
@@ -92,7 +92,7 @@ function cardOf(rivals: readonly string[], ownDomain: string, counts: ReadonlyMa
   };
 }
 
-/** Who the AI tile's panel answers mention: the customer, and each tracked competitor, on the tile's own N.
+/** Who the tracked questions' answers mention: the customer, and each tracked competitor, on one N.
  *  Read by the Competitors tab and by Settings › Market, so both state one figure. */
 export function namedOf(answers: AiAnswers | null, rivals: readonly string[]): PresenceCard {
   if (answers === null) return { rivals: [], you: { domain: "", count: 0 }, of: 0, noRival: false };

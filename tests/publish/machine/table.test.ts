@@ -11,7 +11,6 @@ import { describe, expect, it } from "vitest";
 import {
   GUARDS,
   STATES,
-  TERMINAL,
   TRANSITIONS,
   edgeKey,
   isTransition,
@@ -31,6 +30,7 @@ const EDGES: [State, State][] = [
   ["planned", "generating"],
   ["planned", "skipped"],
   ["generating", "in_review"],
+  ["generating", "skipped"],
   ["generating", "needs_attention"],
   ["in_review", "approved"],
   ["in_review", "skipped"],
@@ -40,7 +40,6 @@ const EDGES: [State, State][] = [
   ["failed", "publishing"],
   ["failed", "needs_attention"],
   ["needs_attention", "publishing"],
-  ["needs_attention", "generating"],
   ["needs_attention", "skipped"],
   ["needs_attention", "in_review"],
   ["published", "unpublished"],
@@ -100,28 +99,14 @@ describe("TRANSITIONS is exactly the seventeen", () => {
 });
 
 describe("skipped is the only state from which no change is possible", () => {
-  it("TERMINAL is exactly the set of states that are the source of no edge — derived, not a second list", () => {
+  it("skipped is the only state that is the source of no edge", () => {
     const sources = new Set(TRANSITIONS.map(([from]) => from));
-    const stranded = STATES.filter((state) => !sources.has(state));
-    expect([...stranded].sort()).toEqual([...TERMINAL].sort());
-  });
-
-  it("the terminal state is the source of no edge, so a page the customer stopped never goes to a destination", () => {
-    for (const state of TERMINAL) {
-      expect(TRANSITIONS.some(([from]) => from === state)).toBe(false);
-    }
-  });
-
-  it("every non-terminal state has at least one exit, so no page is left in a state it has no way out of", () => {
-    for (const state of STATES) {
-      if (TERMINAL.includes(state)) continue;
-      expect(TRANSITIONS.some(([from]) => from === state), state).toBe(true);
-    }
+    expect(STATES.filter((state) => !sources.has(state))).toEqual(["skipped"]);
   });
 
   it("needs_attention has a way out whichever route brought a page to it", () => {
     const exits = TRANSITIONS.filter(([from]) => from === "needs_attention").map(([, to]) => to);
-    expect([...exits].sort()).toEqual(["generating", "in_review", "publishing", "skipped"]);
+    expect([...exits].sort()).toEqual(["in_review", "publishing", "skipped"]);
   });
 });
 
@@ -194,13 +179,6 @@ describe("GUARDS names guards only on edges that exist", () => {
     for (const [from, to] of TRANSITIONS.filter(([, t]) => t === "publishing")) {
       expect(GUARDS[edgeKey(from, to)]?.[0], `${from}→${to}`).toBe("reachkit_not_stopped");
     }
-  });
-
-  it("needs_attention → generating is open only to a customer, and only before review", () => {
-    expect(GUARDS[edgeKey("needs_attention", "generating")]).toEqual([
-      "never_entered_review",
-      "customer_initiated",
-    ]);
   });
 
   it("needs_attention → in_review is open to the system's re-check, only before review and after the hard rules pass", () => {

@@ -43,15 +43,14 @@ export interface SuggestionRow {
   trend?: SearchTrend;
 }
 
-/** The monthly search volume a `keywordSuggestions` call buys between,
- *  both ends inclusive: the vendor filters and orders by it, so
- *  the rows returned are the largest right-sized ones rather than the
- *  seed's top rows by volume. */
+/** The monthly search volume a `keywordSuggestions` call returns between,
+ *  both ends inclusive. The vendor filters by the window's band and orders
+ *  by volume, so the rows are the largest near-sized ones. */
 export interface VolumeWindow {
   min: number;
   max: number;
-  /** The hardest keyword difficulty bought. A row the vendor
-   *  gives no difficulty is still bought. */
+  /** The hardest keyword difficulty returned. A row the vendor
+   *  gives no difficulty is still returned. */
   maxDifficulty: number;
 }
 
@@ -162,8 +161,8 @@ export interface AiAnswer {
  * One `ranked_keywords` answer: the rows this call bought, and the vendor's
  * own count of every search the domain ranks for.
  *
- * `total` is `null` where the vendor did not report one, never `0` or the row count, so "ranks for nothing" and
- * "unknown" stay apart. It sits beside the rows because it belongs to the domain, not to a keyword.
+ * `total` is `null` where the vendor did not report one, never `0` or the row count, so an unknown
+ * total is never a count. It sits beside the rows because it belongs to the domain, not to a keyword.
  */
 export interface RankedResult {
   readonly rows: readonly RankedRow[];
@@ -191,6 +190,3 @@ export const AI_ANSWER_SOURCES = Object.freeze({
   chatgpt: "ai_optimization/chat_gpt/llm_scraper",
 } as const);
 
-/** How much of an AI answer's text is kept: enough to read whom
- *  it names, never the whole page of a long answer on every stored SERP. */
-export const AI_OVERVIEW_TEXT_MAX_CHARS = 4000;

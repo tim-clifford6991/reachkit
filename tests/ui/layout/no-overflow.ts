@@ -21,7 +21,7 @@
 //     clipped sparkline reached design review on 2026-09-20 past a harness
 //     that could not see its own charts.
 //   * **through the door each screen is reachable in.** `/setup` signed in
-//     as the reserved account is a redirect to `/app` (`browser.ts`), so a
+//     as the sweep's account is a redirect to `/app` (`browser.ts`), so a
 //     sweep that sent one cookie to every `(account)` address measured the
 //     Overview twice and the five-step setup screen never — the one screen
 //     whose step labels overflowed.
@@ -34,7 +34,7 @@ import {
   TRUNCATION_ALLOWLIST,
   type Offender,
 } from "./checks";
-import { BAND_MIN } from "@/ui/layout/bands";
+import { BAND_MIN } from "./bands";
 import { enumerateRoutes, PUBLISHED_HOST_FIXTURES, type EnumeratedRoute } from "./routes";
 
 /**
@@ -585,11 +585,11 @@ export function knownDefectFor(route: string, offender: Offender): KnownDefect |
  *
  * Two things this adds to it:
  *
- *   * **`/setup` and `/setup/zone` take the unfinished founder's session.**
- *     Those two addresses answer with a screen *only* for an account that
- *     has paid and not finished setup; for the reserved account `/setup` is
+ *   * **`/setup` and `/setup/connect` take the unfinished founder's session.**
+ *     Those addresses answer with a screen *only* for an account that
+ *     has paid and not finished setup; for the sweep's account `/setup` is
  *     a redirect to `/app` (`browser.ts`'s `getSetupAccountCookie`). A sweep
- *     that sent the reserved cookie everywhere therefore measured `/app`
+ *     that sent one cookie everywhere therefore measured `/app`
  *     three times and the five-step setup screen never, which is the screen
  *     #908's design review found labels overflowing on.
  *   * **the `(hosted)` route is here, through the host that has published
@@ -638,13 +638,13 @@ export function knownDefectFor(route: string, offender: Offender): KnownDefect |
  */
 export function noOverflowRoutes(
   appRoot: string,
-  cookies: { reserved: string; setup: string },
+  cookies: { account: string; setup: string },
 ): EnumeratedRoute[] {
   const published = enumerateRoutes(appRoot, {
     hostFixtures: PUBLISHED_HOST_FIXTURES,
   }).filter((route) => route.host !== undefined);
 
-  return enumerateRoutes(appRoot, { accountCookie: cookies.reserved })
+  return enumerateRoutes(appRoot, { accountCookie: cookies.account })
     .filter((route) => route.host === undefined)
     .map((route) =>
       route.path === "/setup" || route.path.startsWith("/setup/")

@@ -10,8 +10,7 @@
 // **One correction per report** (SPEC §2). Whether the control is drawn
 // at all is the offer's to say, decided on the server against the visit's
 // clock (`resolve.ts`); this component only renders it. A correction
-// already under way when the page was served names itself in one line —
-// that visit does not hold the rerun's id, so it draws no stages.
+// already under way when the page was served is followed by its scan id.
 //
 // Every refusal the route answers is a handle, turned into a line by `words.ts`. No
 // refusal sentence names an attempt count or the offer's age bound: both
@@ -24,16 +23,18 @@
 
 import { useState, type FormEvent } from "react";
 import { CircleAlert } from "lucide-react";
+import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { CanonicalDomain } from "@/lib/scan/domain";
-import type { CorrectionOffer } from "@/lib/market/coherence/offer";
 import type { CorrectReportResponse, CorrectionRefusal } from "@/app/api/report/[domain]/correct/route";
 import { ScanProgress } from "./progress";
+import type { ShownCorrection } from "./state";
 import type { CorrectionWords } from "./words";
 
 type Step =
   | { kind: "closed" }
   | { kind: "open"; sending: boolean; refused: CorrectionRefusal | null }
-  | { kind: "running"; scanId: string };
+  /** `from` is the report's state when the rerun began: a retry starts on a report that already reads as failed. */
+  | { kind: "running"; scanId: string; from: CorrectionState };
 
 /** What a submission came back with: the rerun's id, or the line to show. */
 async function submit(domain: CanonicalDomain, category: string): Promise<{ scanId: string } | { refused: CorrectionRefusal }> {
@@ -52,38 +53,46 @@ async function submit(domain: CanonicalDomain, category: string): Promise<{ scan
   return { refused: "scanning_unavailable" };
 }
 
-export function CategoryCorrection(p: { domain: CanonicalDomain; offer: CorrectionOffer; words: CorrectionWords }): React.JSX.Element | null {
+export function CategoryCorrection(p: {
+  domain: CanonicalDomain;
+  offer: ShownCorrection;
+  /** The shown report's own correction state, as the last refresh read it. */
+  state: CorrectionState;
+  /** The report's notice already says the correction failed, so this control does not. */
+  said: boolean;
+  words: CorrectionWords;
+}): React.JSX.Element | null {
   const w = p.words;
-  const [step, setStep] = useState<Step>({ kind: "closed" });
+  const [held, setStep] = useState<Step>(p.offer.scanId === undefined ? { kind: "closed" } : { kind: "running", scanId: p.offer.scanId, from: p.state });
   const [category, setCategory] = useState("");
+  const failed = p.state === "failed_once" || p.state === "exhausted";
+  // The refreshed report carries this rerun's failure, so the report speaks for it from here.
+  const step: Step = held.kind === "running" && failed && held.from !== p.state ? { kind: "closed" } : held;
 
   if (step.kind === "running") {
     return (
       <div className="text-base-content flex basis-full flex-col gap-2 text-sm" data-testid="correction-running">
-        <p>{w.running}</p>
-        <ScanProgress domain={p.domain} scanId={step.scanId} words={w.progress} />
+        <ScanProgress domain={p.domain} scanId={step.scanId} running={w.running} failed={w.failed} words={w.progress} />
       </div>
     );
   }
 
-  if (!p.offer.offered) {
-    return p.offer.because === "in_progress" ? (
-      <p className="text-base-content basis-full text-sm" data-testid="correction-in-progress">
-        {w.running}
-      </p>
-    ) : null;
-  }
+  const ended = failed && !p.said ? <p role="status" className="basis-full text-sm">{w.ended}</p> : null;
+  if (!p.offer.offered) return ended;
 
   if (step.kind === "closed") {
     return (
-      <button
-        type="button"
-        className="btn btn-link h-auto min-h-11 px-0 text-sm font-semibold no-underline"
-        aria-expanded={false}
-        onClick={() => setStep({ kind: "open", sending: false, refused: null })}
-      >
-        {w.open}
-      </button>
+      <>
+        {ended}
+        <button
+          type="button"
+          className="btn btn-link h-auto min-h-11 px-0 text-sm font-semibold no-underline"
+          aria-expanded={false}
+          onClick={() => setStep({ kind: "open", sending: false, refused: null })}
+        >
+          {w.open}
+        </button>
+      </>
     );
   }
 
@@ -93,7 +102,7 @@ export function CategoryCorrection(p: { domain: CanonicalDomain; offer: Correcti
     if (trimmed.length === 0) return;
     setStep({ kind: "open", sending: true, refused: null });
     const answer = await submit(p.domain, trimmed);
-    setStep("scanId" in answer ? { kind: "running", scanId: answer.scanId } : { kind: "open", sending: false, refused: answer.refused });
+    setStep("scanId" in answer ? { kind: "running", scanId: answer.scanId, from: p.state } : { kind: "open", sending: false, refused: answer.refused });
   };
 
   return (

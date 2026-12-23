@@ -1,5 +1,5 @@
 // src/lib/scan/pass/market.ts — reading the market: the profile, the searches and the twelve chosen.
-import { BATTERY, PRICE_BOOK, SELECTION, TRACKED_PROMPTS } from "@/lib/config/constants";
+import { BATTERY, PRICE_BOOK, SELECTION, STAGE_BUDGETS } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { deriveMarketSet, joinMarketSets, type SuggestionRow } from "@/lib/market/questions/market-set";
 import { phraseQuestions } from "@/lib/market/questions/phrase";
@@ -13,13 +13,15 @@ import { localSearch } from "@/lib/locale/place";
 import type { DomainMeasurement } from "@/lib/measure";
 import { unmeasured } from "@/lib/measure/measured";
 import { readSiteCategory } from "../site-category";
-import { STAGE_BUDGETS, affordsSeed, questionsAffordable } from "../budgets";
+import { affordsSeed, questionsAffordable } from "../budgets";
 import type { Bounds } from "../ceilings";
 import { searchFootprintOf, type ThinFootprint } from "../search-footprint";
-import { attempt, failed, localeOfPass, ownRankedValue, poolOf, type StageArgs, type StageFailure, untyped } from "./sections";
+import { attempt, failed, localeOfPass, poolOf, type StageArgs, type StageFailure, untyped } from "./sections";
 import { holdsTown, inPlace, outOfPlace, townFromPage } from "./place";
 import { sizeTrackedRivals } from "./rivals";
 import { provenBeforeBuying } from "@/lib/market/footprint";
+import { ownSizeOf } from "@/lib/opportunities/winnability/bars";
+import { DAY_MS } from "../weekly/week";
 
 /** What the profile call reads (§6.7 step 1): the site's own home and pricing text, or `null` where there is none.
  *  A site bot protection kept the reader off, whose home page did not answer in time or says nothing of what it sells has no text of its own;
@@ -127,7 +129,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   // pass was claimed; a site holding none has no market, and none is guessed.
   let measuredUnder = a.category;
   if (profile.kind !== "unmeasured" && profile.value.category === "") {
-    measuredUnder = a.concludesMarket === true && a.siteId !== undefined ? ((await readSiteCategory(a.siteId).catch(() => undefined)) ?? a.category) : undefined;
+    measuredUnder = !a.parameters.measuresStatedPlace && a.siteId !== undefined ? ((await readSiteCategory(a.siteId).catch(() => undefined)) ?? a.category) : undefined;
     if (abandoned()) return;
     if (measuredUnder === undefined) {
       sections.marketThin = "market_not_named";
@@ -140,18 +142,18 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   sections.profile = profile;
   if (profile.kind === "unmeasured") return;
   // On a paying site the customer's corrections to who buys and what the business does choose its searches; the report keeps the profile as read.
-  const selecting = a.siteId !== undefined && a.concludesMarket === true ? await withFounderEdits(a.siteId, profile.value) : profile.value;
+  const selecting = a.siteId !== undefined && !a.parameters.measuresStatedPlace ? await withFounderEdits(a.siteId, profile.value) : profile.value;
   if (abandoned()) return;
   // A town is the market of a business that sells there, by the rule a paid pass holds its place to; one read as selling nationally or beyond,
   // or as software, is measured in its country whatever address its home page states. The seeds below first read the town.
   const placedIn = sections.measurement?.locale.place;
-  if (a.concludesMarket !== true && sections.placeFrom !== null && placedIn !== undefined && !holdsTown(placedIn, selecting, measurement, a.domain)) {
+  if (a.parameters.measuresStatedPlace && sections.placeFrom !== null && placedIn !== undefined && !holdsTown(placedIn, selecting, measurement, a.domain)) {
     outOfPlace(sections);
   }
 
   // The market is ReachKit's to keep current: re-checked here, before anything is bought, so this pass seeds and measures the market that stands.
   let synonyms: readonly string[] = [];
-  if (a.concludesMarket === true && a.siteId !== undefined && sections.pagesRead !== null) {
+  if (!a.parameters.measuresStatedPlace && a.siteId !== undefined && sections.pagesRead !== null) {
     try {
       const { concludeMarketForPass } = await import("../market-conclusion");
       const concluded = await concludeMarketForPass({
@@ -174,7 +176,8 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
         sections.concludedCategory = concluded.category;
         sections.market = concluded.market;
         sections.founderBuyer = concluded.founderBuyer;
-        if (!concluded.rivalsOverridden) {
+        // A market concluded for the first time holds no rivals yet: the tracked ones stand, never none.
+        if (!concluded.rivalsOverridden && concluded.market.rivals.length > 0) {
           sections.poolRivals = new Set(concluded.market.rivals.map((r) => r.domain));
         }
       }
@@ -189,7 +192,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   }
 
   // Where the structured data named no town, the town the profile call read off the page's own words, once the vendor's list holds it.
-  if (a.parameters.measuresStatedPlace && a.concludesMarket !== true && sections.measurement !== null && localeOfPass(a).place === undefined) {
+  if (a.parameters.measuresStatedPlace && sections.measurement !== null && localeOfPass(a).place === undefined) {
     const fromPage = await townFromPage(selecting.town, sections.measurement);
     if (abandoned()) return;
     if (fromPage !== null && holdsTown(fromPage.place, selecting, measurement, a.domain)) inPlace(sections, fromPage);
@@ -212,9 +215,10 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   const upfront = Math.min(leading === -1 ? seeds.length - 1 : leading, a.parameters.extraSeeds);
   // The site's footprint, read before any market is bought: each suggestions purchase asks only for rows inside its window,
   // and selection never takes a search outsized for it (SPEC §0 *Footprint*).
-  const ownRanked = ownRankedValue(measurement.ownRanked);
   const proven = await provenBeforeBuying({ ...(a.siteId === undefined ? {} : { siteId: a.siteId }), domain: a.domain, profile: selecting, market: sections.market, ranked: measurement.ownRankedRows, at: a.startedAt });
   if (abandoned() || bounds.stopNow() !== null) return;
+  sections.proven = proven;
+  const ownRanked = ownSizeOf(measurement.ownRanked, proven);
   const market = await attempt("reading_your_market", () =>
     deriveMarketSet(cost, { seeds: seeds.slice(0, 1 + upfront), ownRanked, proven, locale: localeOfPass(a) })
   );
@@ -259,7 +263,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
       limit
     );
   };
-  // Before a search is worded and asked, those the market holds no judgement for are judged (the twelve and runners-up in one call)
+  // Before a search is worded and asked, those the market holds no judgement for are judged (the twelve and the next twelve in one call)
   // and the twelve are chosen again without the off-market ones.
   const judgeThenPhrase = async (): Promise<void> => {
     const marketNow = sections.market;
@@ -279,10 +283,6 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
           sections.selected = widen();
         }
       }
-    }
-    if (a.parameters.trackedPrompts || a.asksTrackedPrompts === true) {
-      const twelve = new Set(sections.selected.map((search) => search.keyword));
-      sections.runnersUp = widen(undefined, TRACKED_PROMPTS.PANEL + SELECTION.maxRivalBrand).map((search) => search.keyword).filter((keyword) => !twelve.has(keyword));
     }
     return phrase(a, abandoned);
   };
@@ -324,7 +324,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
 /** The searches this site's passes measured in the `SELECTION.freshWeeks` weeks before `at`, from stored reports; none where unreadable. */
 async function recentSearches(siteId: string, at: Date): Promise<string[]> {
   try {
-    const since = new Date(at.getTime() - SELECTION.freshWeeks * 7 * 86_400_000).toISOString();
+    const since = new Date(at.getTime() - SELECTION.freshWeeks * 7 * DAY_MS).toISOString();
     const { data, error } = await untyped(dbAdmin())
       .from<{ questions: unknown }>("scans")
       .select("questions:report->questions")

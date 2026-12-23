@@ -1,14 +1,10 @@
 // tests/app/overview/alerts.test.ts — BUILD §4.5 item 5.
 //
-// "up to two alerts" and, where more exist, "how many remain and where to
-// see them". The cap, the ordering that makes it deterministic, the one
-// control per alert, and the empty list that is a success state.
+// "up to two alerts": the cap, the ordering that makes it deterministic and
+// the one control per alert.
 import { describe, expect, it } from "vitest";
 import { OVERVIEW_ALERT_CAP } from "@/lib/config/constants";
 import {
-  ALERTS_EMPTY_KEY,
-  ISSUE_OVERFLOW_WHERE_KEY,
-  OVERFLOW_WHERE_KEY,
   readAlerts,
   waitingIssues,
   type WaitingDraft,
@@ -30,17 +26,10 @@ const item = (over: Partial<WaitingDraft> = {}): WaitingDraft => ({
 });
 
 describe("the cap and the remainder", () => {
-  it("with five waiting items exactly two alerts come back and overflow carries three", () => {
+  it("with five waiting items exactly two alerts come back", () => {
     const five = Array.from({ length: 5 }, (_, i) => item({ href: `/app/draft/${i}` }));
-    const { alerts, overflow } = readAlerts(five, AT);
+    const { alerts } = readAlerts(five, AT);
     expect(alerts).toHaveLength(OVERVIEW_ALERT_CAP);
-    expect(overflow).toEqual({ remaining: 3, whereKey: OVERFLOW_WHERE_KEY });
-  });
-
-  it("with exactly two waiting there is no overflow at all", () => {
-    const { alerts, overflow } = readAlerts([item(), item({ href: "/app/draft/2" })], AT);
-    expect(alerts).toHaveLength(2);
-    expect(overflow).toBeUndefined();
   });
 
   it("the remainder is never a third alert", () => {
@@ -120,6 +109,7 @@ describe("issue 880 — a needs-you alert says why, from the page's own record",
     const alert = needsYou({ kind: "live_edit" });
     expect(alert.lineKey).toBe(NEEDS_YOU_COPY.live_edit);
     expect(alert.actionKey).toBe("overview.alert.needs-you.read");
+    expect(alert.href).toBe("/app/draft/1");
   });
 
   it("a publish tried to exhaustion is re-attempted for seven days, and only then an alert", () => {
@@ -129,10 +119,11 @@ describe("issue 880 — a needs-you alert says why, from the page's own record",
     expect(needsYou({ kind: "delivery", since: since(8) }).lineKey).toBe(NEEDS_YOU_COPY.delivery);
   });
 
-  it("a page waiting on the destination keeps the reconnect and the delivery line", () => {
+  it("a page waiting on the destination opens the settings and keeps the delivery line", () => {
     for (const cause of [{ kind: "destination" }, { kind: "delivery" }] as const) {
       const alert = needsYou(cause);
       expect(alert.actionKey, cause.kind).toBe("overview.alert.needs-you.action");
+      expect(alert.href, cause.kind).toBe("/app/settings/pages#publishing");
       expect(alert.lineKey, cause.kind).toBe(NEEDS_YOU_COPY[cause.kind]);
     }
   });
@@ -149,46 +140,6 @@ describe("issue 880 — a needs-you alert says why, from the page's own record",
   });
 });
 
-describe("nothing waiting", () => {
-  it("returns an empty list and no overflow — and the screen has a line for it", () => {
-    expect(readAlerts([], AT)).toEqual({ alerts: [] });
-    expect(ALERTS_EMPTY_KEY).toBe("overview.alerts.empty");
-  });
-});
-
-describe("the veto window the panel's line states (S12)", () => {
-  it("a window closing at 18:12 has 6 h 12 m left at noon", () => {
-    const vetoDeadline = new Date(Date.UTC(2026, 8, 3, 18, 12));
-    const { alerts } = readAlerts([item({ vetoDeadline })], AT);
-    expect(alerts[0]?.timeLeft).toEqual({ hours: 6, minutes: 12 });
-    expect(alerts[0]?.lineKey).toBe("overview.alert.pending-veto.due");
-  });
-
-  it("the countdown is the stored deadline, never a default length from when it started waiting (issue 794)", () => {
-    // Written 17 h 48 m ago, but the site's window was 20 hours: 2 h 12 m left.
-    const since = new Date(Date.UTC(2026, 8, 2, 18, 12));
-    const vetoDeadline = new Date(Date.UTC(2026, 8, 3, 14, 12));
-    const { alerts } = readAlerts([item({ since, vetoDeadline })], AT);
-    expect(alerts[0]?.timeLeft).toEqual({ hours: 2, minutes: 12 });
-  });
-
-  it("a window that has already closed states no time rather than a negative one", () => {
-    const { alerts } = readAlerts([item({ vetoDeadline: new Date(Date.UTC(2026, 8, 1)) })], AT);
-    expect(alerts[0]?.timeLeft).toEqual({ hours: 0, minutes: 0 });
-  });
-
-  it("a page in review with no window running carries no countdown and says it waits", () => {
-    const { alerts } = readAlerts([item({ vetoDeadline: null })], AT);
-    expect(alerts[0]?.timeLeft).toBeUndefined();
-    expect(alerts[0]?.lineKey).toBe("overview.alert.pending-veto.no-window");
-  });
-
-  it("a needs-you item is not on a clock and carries no window at all", () => {
-    const { alerts } = readAlerts([item({ kind: "needs_you" })], AT);
-    expect(alerts[0]?.timeLeft).toBeUndefined();
-  });
-});
-
 // ── SPEC §9 on the dashboard (#572) ───────────────────────────────────
 const addresses = (count: number): string[] => Array.from({ length: count }, (_, i) => `https://example.com/${i}`);
 const ran = (check: SiteIssue["check"], count: number, over: Partial<SiteIssue> = {}): SiteIssue =>
@@ -199,7 +150,6 @@ const ran = (check: SiteIssue["check"], count: number, over: Partial<SiteIssue> 
     over: 40,
     unit: "pages",
     severity: count === 0 ? "nothing_to_fix" : "worth_fixing",
-    doer: "free_fix",
     pages: addresses(count),
     ...(check === "slow_pages" ? { ms: addresses(count).map(() => 3_500) } : {}),
     ...over,
@@ -213,17 +163,18 @@ const section = (issues: SiteIssue[]): SiteIssuesSection => ({
 const MONDAY = { measuredAt: AT };
 
 describe("technical issues in Needs you", () => {
-  it("only the customer's own open issues wait: not a zero, not ReachKit's, not one that could not run", () => {
+  it("only the customer's own open issues wait: an older report's titles among them, not a zero, not ReachKit's, not one that could not run", () => {
     const waiting = waitingIssues(
       section([
         ran("slow_pages", 3),
         ran("broken_links", 0),
-        ran("page_titles", 5, { doer: "reachkit_rewrites" }),
+        ran("page_titles", 5, { doer: "reachkit_rewrites" } as never),
+        ran("structured_data", 5, { doer: "free_fix" } as never),
         { check: "sitemap", ran: false, because: "sitemap_unreadable" },
       ]),
       MONDAY
     );
-    expect(waiting.map((w) => w.check)).toEqual(["slow_pages"]);
+    expect(waiting.map((w) => w.check)).toEqual(["slow_pages", "page_titles"]);
     expect(waiting[0]).toMatchObject({ count: 3, over: 40, href: "/app/issues?fix=slow_pages" });
   });
 
@@ -240,11 +191,10 @@ describe("technical issues in Needs you", () => {
       section([ran("slow_pages", 3), ran("sitemap", 1, { severity: "critical", unit: "site", over: 1, pages: null }), ran("broken_links", 7)]),
       MONDAY
     );
-    const { alerts, overflow, issuesOverflow } = readAlerts([...issues, item()], AT);
+    const { alerts, issuesOverflow } = readAlerts([...issues, item()], AT);
     expect(alerts.map((a) => a.kind)).toEqual(["pending_veto", "site_issue"]);
     expect(alerts[1]).toMatchObject({ severity: "critical", figure: { count: 1, over: 1 }, href: "/app/issues?fix=sitemap" });
-    expect(overflow).toBeUndefined();
-    expect(issuesOverflow).toEqual({ remaining: 2, whereKey: ISSUE_OVERFLOW_WHERE_KEY });
+    expect(issuesOverflow).toEqual({ remaining: 2 });
   });
 });
 

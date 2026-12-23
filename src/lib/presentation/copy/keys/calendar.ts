@@ -47,12 +47,6 @@
 // builder ("the empty state says so") and never says it to the customer.
 // Listed in issue #16's PR under "Owner owes".
 //
-// 2026-09-06, issue #20 (REQ-091 c2): these three keys are the ones the
-// arbiter `src/lib/presentation/place/account.ts` resolves — the baseline
-// cold-start line for a date carrying no page, and the two cause lines. They
-// were registered **owner-owed and empty**, deliberately, so `account()`
-// threw naming the key rather than handing a place a blank; #460 wrote
-// them.
 // 2026-09-06, separately again: issue #116 (REQ-092 c5) adds one —
 // `calendar.empty.page-held`, the account a date carries when a page was
 // planned for it and did not go live on it because a ReachKit stop held it.
@@ -80,8 +74,6 @@
 import type { CopyPartition } from "../registry.ts";
 
 export const CALENDAR_COPY = Object.freeze({
-  "place.calendar.date.page": "No page on this date yet. The Monday check fills dates in.",
-  "cause.unrecognised": "Nothing here yet, because of something on our side. It isn’t your market.",
   // 2026-09-08, issue #354. The approved screen set (S14) draws this line
   // on the one grid cell that has it, and ruling 11a makes its unbracketed
   // strings approved copy: "nothing worth publishing". Filled from the set,
@@ -132,15 +124,7 @@ export const CALENDAR_COPY = Object.freeze({
   // word above, which asks for a judgement; every other stage says plainly
   // what the way in opens. Drafted under issue 759's ruling.
   "calendar.action.read-page": "Read the Page as Written",
-  // The approved S15 names the destination the control reconnects: a page
-  // that stalled because WordPress refused the connection is reconnected to
-  // WordPress, and "Reconnect" alone left the customer to guess which of
-  // their settings it meant (ruling 11a, issue #354).
-  "calendar.action.reconnect": "Reconnect WordPress",
-  // Issue 880: a destination that carries no credential has nothing to
-  // reconnect, so a page waiting on it opens where the founder fixes it
-  // instead — and the WordPress sentence above is never shown to a hosted
-  // site. Drafted under issue 759's ruling.
+  // A page waiting on delivery opens where the customer fixes it.
   "calendar.action.check-destination": "Open Settings › Pages",
   "calendar.action.skip": "Stop This Page",
   // SPEC §7 (2026-09-20, #908, issue #914) — "Screens and mail say *Stop
@@ -148,27 +132,11 @@ export const CALENDAR_COPY = Object.freeze({
   // mechanism in this file." The key, the command, the column and the
   // route are all still `veto`; only what the customer reads changed.
   // The short form, and it is short because the canvas draws this control
-  // in the day panel's two-column secondary row beside *Skip* and *Write
-  // it again* — the full sentence belongs on the page itself, where the
+  // in the day panel's two-column secondary row beside *Skip* — the full sentence belongs on the page itself, where the
   // draft screen says it in full.
   "calendar.action.veto": "Stop This Page",
-  // 2026-09-07, issue #143. The customer's own restart — §9 opens
-  // `needs_attention → generating` for them and for no one else, and no
-  // surface offered it.
-  //
-  // **Not a spec word.** §4.6's control list for needs-you is *Reconnect*
-  // and nothing more, so unlike the five above this key is not transcribed
-  // from the spec — its word is the owner's.
-  //
-  // What it has to say is what happens: ReachKit writes the page again,
-  // from the same opportunity, and it returns to the queue as a fresh
-  // draft. What it must not say is that anything is being retried
-  // automatically — nothing is, which is the whole reason the control
-  // exists.
-  "calendar.action.regenerate": "Write It Again",
-
   // SPEC §7 (2026-09-20, #908, issue #913) — "every action answers". Each
-  // of the three writes the day panel offers says, in words, what became
+  // of the writes the day panel offers says, in words, what became
   // of the page; a write the machine refused says that nothing changed.
   // The sentences are drafts in the registry's voice under issue 759's
   // ruling, and the owner may correct them.
@@ -178,10 +146,7 @@ export const CALENDAR_COPY = Object.freeze({
   // there is no moment at which one of these is a guess.
   "calendar.answer.veto": "Stopped. We won’t write this one.",
   "calendar.answer.skip": "Stopped. We won’t write this one.",
-  // Issue 1196: "about two minutes" was not true — a page written again is
-  // rewritten by the hourly draft tick (`src/jobs/draft-generate.ts`).
-  "calendar.answer.regenerate": "We’re writing it again. It’s ready within the hour, and its page updates itself.",
-  // One refusal sentence for all three. What a refused write has in common
+  // One refusal sentence for every write. What a refused write has in common
   // is the only thing the customer needs: nothing moved. The machine's own
   // word for why (`not_a_transition`, a guard name) is a developer's
   // signal and is never shown.
@@ -209,7 +174,6 @@ export const CALENDAR_COPY = Object.freeze({
   // shipped under the owner ruling of 2026-09-16 (#759).
   "calendar.empty.customer-change-holds-pages.publishing-off": "Publishing is paused, so this page is waiting. It goes live once you turn publishing on in Settings.",
   "calendar.empty.customer-change-holds-pages.destination-pending-dns": "This page is ready. It goes live once your website is connected.",
-  "calendar.empty.customer-change-holds-pages.destination-pending-connect": "This page is ready. It goes live once you connect your WordPress in Settings › Pages.",
   "calendar.empty.customer-change-holds-pages.destination-disconnected": "This page is ready. It goes live once you reconnect your website in Settings.",
   "calendar.empty.page-held": "We stopped our own work, so this page waited. It goes live, in turn, once we start again.",
   // The day panel's whole account of an exhausted supply — S15's `empty`
@@ -339,19 +303,18 @@ export const CALENDAR_COPY = Object.freeze({
 
   // The panel's two section heads, and the one control that closes it.
 
-  // 2026-09-06, issue #50 (REQ-043 c12). The three grounds on which the
+  // 2026-09-06, issue #50 (REQ-043 c12). The two grounds on which the
   // day panel says a way through leads nowhere **in place of** offering
-  // it. Three keys, three sentences, all the owner's.
+  // it. Two keys, two sentences, all the owner's.
   //
-  // There is no fourth ground, and in particular **there is no ground for
+  // There is no third ground, and in particular **there is no ground for
   // "the check could not be confirmed"**: that outcome's whole content is
   // that ReachKit does not know, and refusing a way on it would take a
   // page the record says nothing against and tell the customer the way
   // leads nowhere (ADR-085). The offered way claims only that this is
   // where the page was put, never that it is there now.
   "waythrough.unpublished-by-us": "This page was taken down through ReachKit, so its address isn’t offered.",
-  "waythrough.page-not-found": "Our one check found no page at its address, so there’s nothing to open there.",
-  "waythrough.no-admin-address": "No address inside your WordPress could be formed for this post.",
+  "waythrough.page-not-found": "We found no page at its address when we checked, so there’s nothing to open.",
 
   // Board Plan: the head, the four numbers, the week card, how the week was
   // chosen, the day states and the live pages. Drafted (#759).
@@ -388,8 +351,14 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.day.held-for-fix": "Waiting on your fix: {fix}.",
   "calendar.day.held-for-fix.link": "Open This Fix in Site Fixes",
   "calendar.day.stopped.line": "Stopped by you on {day}. Other days are not affected.",
-  "calendar.day.skipped.line": "Nothing worth writing for this day, so no page.",
-  "calendar.day.past.none.line": "No page went live on this day.",
+  // A past day's stored reason, one sentence per ending (`src/lib/publish/daily/day-reason.ts`).
+  "calendar.day.reason.unsupported": "No page this day: it made a claim we could not prove from a source.",
+  "calendar.day.reason.harm": "No page this day: it touched something we never publish on your site.",
+  "calendar.day.reason.cap": "No page this day: we reached our own writing limit. Nothing is needed from you.",
+  "calendar.day.reason.not-connected": "No new page this day. We write more once your website is connected.",
+  "calendar.day.reason.none-left": "No page this day: nothing worth publishing was left. The Monday check looks for more.",
+  "calendar.day.reason.fault": "No page this day: a fault on our side stopped it, not anything you did.",
+  "calendar.day.reason.stopped": "You stopped this day’s page. Other days are not affected.",
   "calendar.day.written.past.line": "Written, but did not go live on its day.",
   "calendar.card.day.today": "Today, {day}",
   "calendar.live.showing": "Showing in results",
@@ -463,7 +432,7 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.card.after-check": "The weekly check on {day} may change this page.",
   "calendar.week.next": "Next Week",
   "calendar.chosen.title": "How this week’s pages were chosen",
-  "calendar.chosen.body": "Every Monday we check where your pages stand on Google and in AI answers. Then we pick the {n} most likely to bring you buyers.",
+  "calendar.chosen.body": "Every Monday we check where you stand on Google and in AI answers. Then we pick the {n} pages most likely to bring you buyers.",
   "calendar.chosen.stored": "Each reason is the one saved when the page was chosen.",
   "calendar.pane.body.unread": "We couldn’t load the page here. Read the Full Page to see it.",
   "calendar.sources.summary": "In its paragraphs: {n} sentences. {a} from your site · {b} from {m} public pages · {c} with no source linked",

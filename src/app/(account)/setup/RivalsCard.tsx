@@ -82,6 +82,7 @@ export function RivalsCard(p: {
   // D28 (#1185): rivals ReachKit concluded arrive chosen, each with its
   // reason; the pills then offer back only the ones the founder removed.
   const reasons = p.suggestions.reasons ?? null;
+  const explained = Object.keys(reasons ?? {}).length > 0;
   const offered =
     reasons === null ? p.suggestions.candidates : p.suggestions.candidates.filter((domain) => !chosen.has(domain));
 
@@ -157,7 +158,7 @@ export function RivalsCard(p: {
         </p>
       )}
 
-      {reasons === null ? null : (
+      {reasons === null || p.suggestions.candidates.length === 0 ? null : (
         <p className="text-sm text-base-content/70" data-testid="setup-competitors-concluded">
           {w["setup.competitors.concluded"]}
         </p>
@@ -182,7 +183,7 @@ export function RivalsCard(p: {
 
       {p.rivals.length === 0 ? null : (
         <ul
-          className={reasons === null ? "flex flex-wrap gap-2" : "flex flex-col gap-3"}
+          className={explained ? "flex flex-col gap-3" : "flex flex-wrap gap-2"}
           data-testid="setup-competitors-selected"
         >
           {p.rivals.map((rival) => {

@@ -6,16 +6,15 @@
 // store in memory, for a local plumber and a SaaS scheduler.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
 const { POST } = await import("@/app/api/stripe/webhook/route");
-const { registerSubscriptionHandler } = await import("@/lib/account/provisioning/webhook");
-const { hasActiveAccess, setBillingStore } = await import("@/lib/account/billing");
-const { setStripe } = await import("@/lib/account/stripe/client");
+const { hasActiveAccess } = await import("@/lib/account/billing");
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser } = await import("./memory-store");
 const { newStripeDouble, paidInvoiceDouble, stripeDouble, subscriptionDouble } = await import("../stripe-double");
-const { __setVendorTransportForTesting } = await import("@/lib/mail/vendor/resend");
+const { __setVendorTransportForTesting } = await import("../../mail/resend-stub");
 
 const DAY = 24 * 60 * 60 * 1000;
 const PAID = new Date("2026-10-01T09:00:00.000Z");
@@ -37,7 +36,6 @@ beforeEach(() => {
   });
   setBillingStore(memoryBillingStore(state));
   setStripe(stripeDouble(vendor));
-  registerSubscriptionHandler(null);
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
 });
@@ -120,7 +118,7 @@ describe("a first renewal with no page live is never refunded by itself", () => 
     const event = {
       id: `evt_paid_${id}`,
       type: "invoice.paid",
-      data: { object: { ...invoice, parent: { type: "subscription_details", subscription_details: { subscription: `sub_${id}` } } } },
+      data: { object: { ...invoice, lines: { data: [{ period: { end: nextEnd.getTime() / 1000 } }] }, parent: { type: "subscription_details", subscription_details: { subscription: `sub_${id}` } } } },
     };
 
     expect(await deliver(event)).toBe(200);

@@ -16,7 +16,7 @@ import dns from "node:dns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readRobots } from "../../src/lib/egress/robots";
 import { safeFetch } from "../../src/lib/egress/safe-fetch";
-import { robotsMemoSize, withRobotsMemo } from "../../src/lib/egress/robots-memo";
+import { withRobotsMemo } from "../../src/lib/egress/robots-memo";
 
 const PUBLIC_IP = "93.184.216.34";
 const ORIGIN = "https://example.com";
@@ -94,7 +94,6 @@ describe("within one scope, an origin's robots.txt is fetched at most once", () 
       await readRobots(ORIGIN);
     });
     expect(transport.robotsReads()).toBe(2);
-    expect(robotsMemoSize()).toBeNull(); // the scope is closed by now
   });
 
   it("two spellings of one origin are one entry", async () => {
@@ -102,7 +101,6 @@ describe("within one scope, an origin's robots.txt is fetched at most once", () 
     await withRobotsMemo(async () => {
       await readRobots(`${ORIGIN}/some/page?q=1`);
       await readRobots(ORIGIN);
-      expect(robotsMemoSize()).toBe(1);
     });
     expect(transport.robotsReads()).toBe(1);
   });
@@ -158,7 +156,6 @@ describe("the memo does not outlive its scope", () => {
       await readRobots(ORIGIN);
     });
     expect(transport.robotsReads()).toBe(2);
-    expect(robotsMemoSize()).toBeNull();
   });
 });
 
@@ -168,7 +165,6 @@ describe("readRobots is unchanged when called outside a scope", () => {
     await readRobots(ORIGIN);
     await readRobots(ORIGIN);
     expect(transport.robotsReads()).toBe(2);
-    expect(robotsMemoSize()).toBeNull();
   });
 
   it("the answer is the same one it always gave", async () => {
@@ -187,7 +183,6 @@ describe("readRobots is unchanged when called outside a scope", () => {
     const outside = await readRobots("not a url");
     const inside = await withRobotsMemo(async () => {
       const answer = await readRobots("not a url");
-      expect(robotsMemoSize()).toBe(0);
       return answer;
     });
     expect(inside).toEqual(outside);

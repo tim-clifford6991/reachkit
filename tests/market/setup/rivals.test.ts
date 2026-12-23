@@ -11,6 +11,7 @@ import {
 } from "@/lib/market/setup/rivals";
 import { BATTERY } from "@/lib/config/constants";
 import { registrableDomain } from "@/lib/market/rivals/domains";
+import { initialSetupState, onMarketConcluded } from "@/lib/market/setup/state";
 
 // The canonicalisation the *caller* performs before `addRival` sees a
 // value — on the server, in `POST /api/setup/domain` and in
@@ -185,4 +186,10 @@ describe('c11 — "Given a founder with no competitors selected ... then setup c
     expect(isFull([])).toBe(false);
     expect(clearSuggested([])).toEqual([]);
   });
+});
+
+it("opens a corrected report as the founder's stated market, which a conclusion does not replace", () => {
+  const opened = initialSetupState({ domain: "cakes.example", report: { scanId: "s", category: "bakery", rivals: [], namedRivals: [], corrected: "wedding cakes" } });
+  expect(opened.market).toEqual({ state: "stated", category: "wedding cakes" });
+  expect(onMarketConcluded(opened, { category: "bakery", reason: "r" }).market).toEqual(opened.market);
 });

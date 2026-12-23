@@ -4,7 +4,7 @@
 // commit's research already read for each search, at 0¢. A search
 // whose every angle fails is asked once more with its failed gates named, then keeps its angle with the fewest faults once
 // repaired, else its stored title, else its own words in Title Case: a title gate ranks and never leaves a row untitled.
-// A call that does not answer leaves its rows, named, to the site's next daily run.
+// A row is asked once a pass, passing or not; a call that does not answer leaves its rows, named, to the site's next daily run.
 import { z } from "zod";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { RESEARCH } from "@/lib/config/constants";
@@ -12,11 +12,13 @@ import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { llm } from "@/lib/llm";
 import { siteLocale } from "@/lib/locale/site";
 import { researchSerps } from "@/lib/generate/pipeline/research";
-import type { Locale } from "@/lib/locale/locales";
+import type { Language, Locale } from "@/lib/locale/locales";
 import { ANGLE_ASK, ANGLE_PATTERNS, angleGates, casedTitle, claimsNothing, pickAngle, repairedAngle, UNSUPPORTED, type AngleContext, type ProposedAngle } from "@/lib/market/questions/angle";
 import { brandOf } from "@/lib/market/questions/select";
 import { queryKey, topTenRowsOf } from "@/lib/opportunities/cluster";
-import { opportunityStore, readOpportunity, type OpportunityRow } from "@/lib/opportunities/store";
+import { readOpportunity, type OpportunityRow } from "@/lib/opportunities/row";
+import { opportunityStore } from "@/lib/opportunities/store";
+import type { Evidence } from "@/lib/opportunities/types";
 import { readScanReport, type StoredReport } from "@/lib/scan/report";
 import { cachedSerp } from "@/lib/vendors/dataforseo/serp";
 
@@ -30,9 +32,9 @@ const SCHEMA = z.strictObject({
   ),
 });
 
-const TASK = [`Each of \`searches\` is a page this business will write this week. For each, give \`angles\`: ${ANGLE_ASK.pages}`, ANGLE_ASK.title, "A search with `news` is a page on that event: its title leads with `news.event` and a figure `news.claims` state, then the reader's outcome (\"{Event} Cut {What} {Figure}: How to …\"), and never this business's product, cadence or method.", "Give each search `look`: three Google searches, in this site's language and country (`locale`, else US English), each for one claim the page will state on its own subject, worded as the page that states that claim first-hand would title it; for a page that compares named options, a fact from or about a named option."].join(" ");
-const RETRY = [
-  TASK,
+const taskIn = (language: Language): string => [`Each of \`searches\` is a page this business will write this week. For each, give \`angles\`: ${ANGLE_ASK.pages}`, ANGLE_ASK.title(language), "A search with `news` is a page on that event: its title leads with `news.event` and a figure `news.claims` state, then the reader's outcome (\"{Event} Cut {What} {Figure}: How to …\"), and never this business's product, cadence or method.", "Give each search `look`: three Google searches, in this site's language and country (`locale`, else US English), each for one claim the page will state on its own subject, worded as the page that states that claim first-hand would title it; for a page that compares named options, a fact from or about a named option."].join(" ");
+const retryIn = (language: Language): string => [
+  taskIn(language),
   "Each search's `rejected` angles failed the `gates` named: term, it does not lead with the search's main noun phrase; banned, a hype word, a trope or a word said twice; year, it carries a year; claim, a clause about this business after the search's words, with or without a break, what it sells or promises, or a buyer the site does not state; promise_figure, a price leading a page not about price, or a news page's title without its event and a figure its claims state; pattern, the pattern does not fit the search; names, it names what no source writes; rival, it names a rival the search does not; restates, it adds nothing to the search; ask, it drops a word the search asks for, or the question it asks; fact, its passage was not shown. Give new angles that pass them.",
 ].join(" ");
 
@@ -42,13 +44,14 @@ export async function titleWeek(siteId: string, scanId?: string): Promise<number
   try {
     const store = opportunityStore();
     // A new page's stored title is read again in `angleTitles`: a title planned by older rules would be published as it stands.
-    const rows = (await store.plannedRows(siteId)).filter((row) => row.status === "open" && (row.family === "write" || row.family === "earn"));
+    // One a page of the site now covers is never written, so no title is bought for it.
+    const rows = (await store.plannedRows(siteId)).filter((row) => row.status === "open" && row.unready_reason !== "destination_cannot_address" && (row.family === "write" || row.family === "earn"));
     if (rows.length === 0) return 0;
     const at = scanId ?? (await latestPass(siteId));
     const report = at === null ? null : await readScanReport(at);
     if (at === null || report === null) return 0;
     const spend = { scanId: at, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" } as const;
-    const { titled, unreached } = await withCostContext(spend, (c) => angleTitles(c, siteId, rows, report));
+    const { titled, unreached } = await withCostContext(spend, (c) => angleTitles(c, siteId, rows, report, at));
     console.log(JSON.stringify({ event: "week_titled", siteId, untitled: rows.length, titled, unreached }));
     return titled;
   } catch (error) {
@@ -60,7 +63,7 @@ export async function titleWeek(siteId: string, scanId?: string): Promise<number
 /** One call for the week's new pages untitled or titled by older rules (`staleTitle`), and one more for the searches it
  *  kept no angle for; each keeps the angle `pickAngle` keeps, stored as the fit call's is, else a repaired one, else its
  *  search in Title Case. */
-async function angleTitles(c: CostContext, siteId: string, rows: readonly OpportunityRow[], report: StoredReport): Promise<{ titled: number; unreached: string[] }> {
+async function angleTitles(c: CostContext, siteId: string, rows: readonly OpportunityRow[], report: StoredReport, pass: string): Promise<{ titled: number; unreached: string[] }> {
   const store = opportunityStore();
   const [{ market, knowledge }, locale] = await Promise.all([store.marketFor(siteId), siteLocale(siteId)]);
   const profile = report.market.kind === "unmeasured" ? null : report.market.value.profile;
@@ -86,7 +89,9 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
   };
   // A page with no searches for its sources is asked once, its title kept where it passes.
   const unlooked = (row: OpportunityRow): boolean => { const evidence = readOpportunity(row).evidence; return (evidence.family === "write" || evidence.family === "earn") && evidence.lookFor === undefined; };
-  const searches = all.filter((search) => staleTitle(search.row.title ?? "", context(search)) || unlooked(search.row));
+  // Asked already for this pass, a title that still fails waits for the next one.
+  const askedFor = (row: OpportunityRow): boolean => (row.evidence as Evidence).titledFor === pass;
+  const searches = all.filter((search) => !askedFor(search.row) && (staleTitle(search.row.title ?? "", context(search)) || unlooked(search.row)));
   if (searches.length === 0) return { titled: 0, unreached: [] };
   const ask = (task: string, list: readonly Record<string, unknown>[]) =>
     llm(c, {
@@ -124,20 +129,20 @@ async function angleTitles(c: CostContext, siteId: string, rows: readonly Opport
     for (const each of rejected) console.log(JSON.stringify({ event: "week_title_rejected", siteId, round, search: each.search, angles: each.rejected.map(({ title, pattern, gates }) => ({ title, pattern, gates })) }));
     return rejected;
   };
-  const first = await ask(TASK, searches.map(shown));
+  const first = await ask(taskIn(locale.language), searches.map(shown));
   if (first.kind === "unmeasured") return { titled: 0, unreached: searches.map((search) => search.query) };
   take(first);
   const rejected = rejectedAfter("first");
   if (rejected.length > 0) {
     const asked = new Map([...proposed].map(([i, angles]) => [i, angles.length]));
-    take(await ask(RETRY, rejected));
+    take(await ask(retryIn(locale.language), rejected));
     rejectedAfter("again", asked);
   }
   let titled = 0;
   for (const [i, search] of searches.entries()) {
     const read = readOpportunity(search.row).evidence;
     if (search.query.trim() === "" || (read.family !== "write" && read.family !== "earn")) continue;
-    const evidence = { ...read, lookFor: looks.get(i) ?? read.lookFor ?? [] };
+    const evidence = { ...read, titledFor: pass, lookFor: looks.get(i) ?? read.lookFor ?? [] };
     const stored = (search.row.title ?? "").trim();
     // A stored claim is challenged by the best angle that neither claims nor restates its search, wherever the model ranked it.
     const unclaimed = storedFaults(stored, context(search)).includes("claim") ? repairedAngle((proposed.get(i) ?? []).filter((each) => claimsNothing(angleGates(each, context(search)))), context(search)) : null;

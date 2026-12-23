@@ -24,7 +24,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CopyLink } from "../scan/[domain]/_address/copy-link";
 import { focusField } from "../_landing/FieldCta";
-import { FIELD_SECTION_ID } from "../_landing/sections";
+import { FIELD_SECTION_ID, SCAN_LOOK } from "../_landing/sections";
 import { headerActionFor, type HeaderAction } from "./action";
 import { ByPhase } from "./launch-leaf";
 import type { Phase } from "@/lib/account/offer/launch";
@@ -68,7 +68,8 @@ export type CtaWords = { scan: string; start: Partial<Record<Phase, string>>; bu
 const STARTS = ["/scan/", "/first-page/"];
 const CTA = "btn btn-primary btn-sm px-3 sm:btn-md sm:px-4";
 
-const SCAN = "btn btn-soft btn-primary max-md:hidden group-has-[[data-paid]]/shell:hidden";
+/** Narrower from `lg` to `xl`, where a report's copy link and the nav share the bar. */
+const SCAN = `${SCAN_LOOK} lg:max-xl:px-2 max-md:hidden group-has-[[data-paid]]/shell:hidden`;
 /** On a page with its own price card or a paid first page the plain Start gives way; the price card is a `div`, so the scan section the landing names `#start` is not one. */
 const GIVES_WAY = "group-has-[div#start]/shell:hidden group-has-[[data-paid]]/shell:hidden";
 

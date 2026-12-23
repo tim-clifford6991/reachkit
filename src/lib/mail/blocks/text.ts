@@ -2,7 +2,7 @@
 // `composeMail()` renders both bodies from one list, so no template can author or forget the text body; only layout differs.
 import { copy } from "@/lib/presentation/copy";
 import { generatedLabel } from "@/lib/presentation/generated";
-import { bandLinesOf, priceLinesOf } from "./offer";
+import { priceLinesOf } from "./offer";
 import { formatStat } from "./format";
 import { factRowsOf, rowsOf, statRowsOf, type RenderedRow } from "./rows";
 import { isMeasuredEmpty, omittedIndexes } from "./omit";
@@ -68,7 +68,7 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
       case "list":
         parts.push(
           isMeasuredEmpty(block)
-            ? rowLines(block.label === undefined ? null : copy(block.label), [], copy(block.emptyLine))
+            ? rowLines(block.label === undefined ? null : copy(block.label), [], copy(block.emptyLine, block.emptyVars))
             : rowLines(block.label === undefined ? null : copy(block.label), rowsOf(block), null)
         );
         break;
@@ -115,7 +115,6 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
             ...(block.pageHref === undefined ? [] : [actionLine(block.pageTitle, block.pageHref)]),
             generatedLabel({ pageTitle: block.pageTitle, written: block.written }).label,
             block.markdown,
-            ...(block.notes ?? []).flatMap((note) => [...(note.heading === null ? [] : [note.heading]), ...note.lines.map((line) => copy(line.text, line.vars))]),
           ].join("\n")
         );
         break;
@@ -124,14 +123,6 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
         break;
       case "founder":
         parts.push([...(block.name == null ? [] : [copy("mail.founder.byline", { name: block.name })]), copy(block.text, block.vars)].join("\n"));
-        break;
-      case "offerBand": {
-        const band = bandLinesOf(block.at);
-        if (band !== null) parts.push([band.eyebrow, band.launch].join("\n"));
-        break;
-      }
-      case "clock":
-        parts.push(copy(block.twin, block.vars));
         break;
       case "priceBlock": {
         // The same order the block is read in, the standard price and the price as one sentence.

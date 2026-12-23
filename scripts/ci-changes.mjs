@@ -29,7 +29,6 @@ import { LIVE_SCHEMA_TESTS } from "./live-schema-tests.mjs";
 
 const UI = [
   /^src\/app\//,
-  /^src\/components\//,
   /^src\/ui\//,
   /^src\/lib\/presentation\//,
   // The src/lib modules whose output a screen puts on the page as it is: the
@@ -71,7 +70,7 @@ const DB = [
   // What the live-schema suites import at run time; the test walks them.
   /^src\/lib\/config\/((env|now|constants)\.ts$|constants\/)/,
   /^src\/lib\/opportunities\/(verdicts\/)?types\.ts$/,
-  /^src\/lib\/(opportunities\/store|hot\/(offer|detect|timely))\.ts$/,
+  /^src\/lib\/(opportunities\/(client|row|store)|hot\/(offer|detect|timely))\.ts$/,
   /^src\/lib\/ops\/(events|trigger|test-site)\.ts$/,
   /^scripts\/lib\/budgets\.mjs$/,
   /^src\/lib\/costs\/(index|daily|ledger)\.ts$/,
@@ -81,7 +80,7 @@ const DB = [
   /^src\/lib\/publish\/attempt\/unpublish\.ts$/,
   /^src\/lib\/limits\//,
   /^src\/lib\/known-content\/store\.ts$/,
-  /^src\/lib\/scan\/weekly\/(index|access|store|market-changes|rerun)\.ts$/,
+  /^src\/lib\/scan\/weekly\/(index|access|store|market-changes)\.ts$/,
   /^src\/lib\/generate\/test-draft\.ts$/,
   /^src\/lib\/account\/billing\/(index|gate|store)\.ts$/,
   /^src\/app\/\(account\)\/app\/(_session\/account|settings\/(provider|store|model))\.ts$/,

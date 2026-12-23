@@ -1,32 +1,35 @@
-// SPEC §4 *Overview's four tiles* — a page's place on its own search, said one way on every Overview detail.
+// SPEC §4 *Overview's four tiles* — a page's state on Google, said one way on every screen that states it.
 import { copy } from "@/lib/presentation/copy";
-import type { GoogleState } from "@/lib/measure/ladder";
-import { googleRead, type PageReading } from "@/lib/measure/page-reading";
-import { formatCount } from "../_shell/format";
+import { googleRead, uncrawled } from "@/lib/measure/page-reading";
+import { formatCount, formatShortDay } from "../_shell/format";
+import type { GooglePageRow } from "./google-pages";
 
-/** `weeks` is how long the place has held, for "same for {k} weeks". */
-export function placeWords(reading: Pick<PageReading, "place" | "prev"> | null, weeks: number): string {
-  const place = reading?.place ?? null;
-  if (place === null) return copy("overview.place.none");
-  const n = formatCount(place.value);
-  if (place.source === "gsc") return copy("overview.place.gsc", { n });
-  const prev = reading?.prev ?? null;
+/** `prev` is the place before on the same search: `null` where it held none, `undefined` where nothing compares. */
+function placeWords(place: number, prev: number | null | undefined, weeks: number): string {
+  const n = formatCount(place);
+  if (prev === undefined) return copy("calendar.card.place.now", { n });
   if (prev === null) return copy("overview.place.new", { n });
-  if (prev > place.value) return copy("overview.place.up", { n, k: formatCount(prev - place.value) });
-  if (prev < place.value) return copy("overview.place.down", { n, k: formatCount(place.value - prev) });
+  if (prev > place) return copy("overview.place.up", { n, k: formatCount(prev - place) });
+  if (prev < place) return copy("overview.place.down", { n, k: formatCount(place - prev) });
   // Equal to the reading before, so it has held at least two weeks.
   return copy("overview.place.same", { n, k: formatCount(Math.max(weeks, 2)) });
 }
 
-/** A live page's one line on Google, said alike on `/app/search` and `/app/pages`: not checked, shown, added, or not yet. */
-export function googleWords(reading: PageReading | null, state: GoogleState, weeks: number, next: string): string {
-  if (!state.checked) return copy("overview.google.line.unchecked", { date: next });
+/** A live page's one line on Google: shown, added, visited or not visited, or when it is checked. `next` is the next check's day. */
+export function googleWords(row: Pick<GooglePageRow, "reading" | "state" | "line" | "takesTurns">, next: string, timeZone: string): string {
+  const { reading, state, line } = row;
+  if (!state.checked) return row.takesTurns ? copy("overview.google.line.turns") : copy("overview.google.line.unchecked", { date: next });
   if (state.shown === true && reading !== null) {
-    if (reading.place !== null) return placeWords(reading, weeks);
+    const { place } = reading;
+    if (place?.source === "gsc") return copy("overview.place.gsc", { n: formatCount(place.value) });
+    if (place !== null) return placeWords(place.value, reading.prev, line.kind === "flat" ? line.weeks : 2);
     const impressions = googleRead(reading.google)?.impressions ?? 0;
     if (impressions > 0) return impressions === 1 ? copy("overview.tile.google.shown.one") : copy("overview.tile.google.shown", { n: formatCount(impressions) });
-    const variant = reading.variants[0];
-    if (variant !== undefined) return placeWords({ place: { value: variant.place, source: "serp", query: variant.query }, prev: null }, weeks);
+    const other = reading.variants[0];
+    if (other !== undefined) return copy("overview.place.other", { place: placeWords(other.place, other.prev, other.weeks ?? 2), search: other.query });
   }
-  return state.added === true ? copy("overview.google.line.added") : copy("overview.place.none");
+  if (state.added === true) return copy("overview.google.line.added");
+  const found = reading?.reached.found;
+  if (found !== undefined) return copy(state.added === false ? "overview.pages.crawled" : "overview.google.line.visited", { date: formatShortDay(new Date(found), timeZone) });
+  return copy(uncrawled(reading?.google) ? "overview.google.line.unvisited" : "overview.place.none");
 }

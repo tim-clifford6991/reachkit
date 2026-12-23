@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import row from "../fixtures/q4-0f95686d-2026-11.json";
 import october from "../fixtures/fit-claim-stopped-2026-10.json";
 import { FACTS, SITE_ID, fakeCost, memoryStore, opportunity } from "../fixtures";
+import { setGenerateStore } from "../../stores";
 
 const { llmMock, runSpy } = vi.hoisted(() => ({ llmMock: vi.fn(), runSpy: vi.fn() }));
 vi.mock("@/lib/llm", () => ({ llm: llmMock }));
@@ -21,7 +22,6 @@ const { repairRecorded, withoutUnfit } = await import("../../../src/lib/generate
 const { answerBoxOf, missingBlock } = await import("../../../src/lib/generate/rules/blocks");
 const { sentencesOf } = await import("../../../src/lib/generate/rules/text");
 const { checkStandaloneLead } = await import("../../../src/lib/generate/rules/standalone");
-const { setGenerateStore } = await import("../../../src/lib/generate/store");
 type ContextPack = import("../../../src/lib/generate/pipeline/pack").ContextPack;
 type FitVerdict = import("../../../src/lib/generate/claims/fit").FitVerdict;
 

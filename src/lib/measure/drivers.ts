@@ -18,8 +18,10 @@
 // (the "/ 3") live here beside the sentence they transcribe. The two that are pins — the direct-answer window and
 // the answerability floor — are read from `SCORING`; the closed reader
 // list is `AI_READER_AGENTS`. Nothing here is customer-visible.
-import { AI_READER_AGENTS, SCORE_ESTIMATE, SCORING } from "@/lib/config/constants";
+import { AI_PRESENCE_FLOOR, AI_READER_AGENTS, EVIDENCE_SATURATION_PER_1K, SCORE_ESTIMATE, SCORING, TARGETED_NOINDEX_GATE_FACTOR } from "@/lib/config/constants";
 import type { RobotsPolicy } from "@/lib/egress/types";
+import { hostOf } from "@/lib/host";
+import { escapeRegExp } from "@/lib/regexp";
 import type { RankedResult, SerpAiOverview } from "@/lib/vendors/dataforseo/types";
 import { measured, measuredZero, unmeasured, worseReason, type Measured, type UnmeasuredReason } from "./measured";
 import ORDINARY_WORDS from "./ordinary-words.json";
@@ -67,8 +69,6 @@ function unmeasuredReasonOf(parts: readonly Measured<unknown>[]): UnmeasuredReas
 
 /** Two halves, equal weight. */
 const FOUNDATIONS_HALVES = 2;
-/** A targeted noindex (a reader named, not every reader) halves the gate. */
-const TARGETED_NOINDEX_GATE_FACTOR = 0.5;
 /** The four clarity signals, each worth a quarter of the scale. */
 const CLARITY_SIGNALS = 4;
 
@@ -138,10 +138,6 @@ export function foundationsOf(a: {
 const SHAPE_TERMS = 3;
 /** BUILD §5: "… per 1k chars". */
 const EVIDENCE_PER_CHARS = 1000;
-/** Where the saturating log curve reads the full scale: this many evidence
- *  tokens per 1k visible chars, or more, is "dense" (formula shape,
- *  BP-010 decision 2 — §5 names the curve, not its knee). */
-const EVIDENCE_SATURATION_PER_1K = 20;
 
 /** BUILD §5: "`evidenceDensity` = saturating log curve over (numerals +
  *  dates + outbound citations per 1k chars)". A log curve through the
@@ -218,9 +214,8 @@ function rankedCountOf(result: RankedResult): number {
  * same pass", and §7's two winnability bars are `max(500, 5× customer's)`
  * and `max(100, 2× customer's)`. Both want the count itself.
  *
- * Zero rows is a measured 0 (BUILD §6.3: "0 rows is a legal result"), not
- * an absence — a domain that ranks for nothing is the cold-start case the
- * product exists to serve, and `unmeasured` would hide it.
+ * Zero rows is a domain the keyword database does not hold, which arrives
+ * `unmeasured` with its reason and keeps it.
  *
  * **Capped by the row limit the pass bought** (`PRICE_BOOK.RANKED_*_ROWS`),
  * so a customer at the limit reads as exactly the limit. Stated rather
@@ -230,7 +225,7 @@ function rankedCountOf(result: RankedResult): number {
  * with the rival side.
  */
 export function ownRankedOf(a: { ranked: Measured<RankedResult>; at: Date }): Measured<number> {
-  if (a.ranked.kind === "unmeasured") return unmeasured(a.ranked.reason, a.at);
+  if (a.ranked.kind === "unmeasured") return unmeasured(a.ranked.reason, a.at, a.ranked.because);
   return ofValue(rankedCountOf(a.ranked.value), a.at);
 }
 
@@ -260,44 +255,13 @@ export function searchPresenceRangeOf(
 
 // ── AIPresence ──────────────────────────────────────────────────────────
 
-/** AIPresence is `max(1, 100 × answers naming or linking the site ÷ answers
- *  read)`; the floor is §5's. */
-const AI_PRESENCE_FLOOR = 1;
-
-/** A reference as DataForSEO returns it — a bare host, a host with a path,
- *  or a full URL — to its ASCII-lowercased host with any port and any
- *  leading `www.` removed. Never throws; a reference no `URL` can parse
- *  falls back to the text before its first `/`, which is the host in every
- *  form the vendor's own `referenceDomains` field takes. */
-function hostOf(reference: string): string {
-  const trimmed = reference.trim();
-  let host = trimmed;
-  if (trimmed.includes("://")) {
-    try {
-      host = new URL(trimmed).hostname;
-    } catch {
-      host = trimmed;
-    }
-  }
-  host = asciiLowerCase(host);
-  // A protocol-relative reference (`//host/path`) and a bare `host/path`
-  // both reduce to the same host; a `host:port` drops the port.
-  host = host.replace(/^\/+/, "").split("/")[0] ?? "";
-  host = host.split(":")[0] ?? "";
-  return host.startsWith("www.") ? host.slice("www.".length) : host;
-}
-
-function escapeForRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 /** The phrase as a whole word or phrase, case-insensitive: never inside a
  *  longer word ("app" is not named by "apple"). Shorter than three characters names nothing.
  *  Exported for the tracked prompts' rivals (`readPromptAnswer`). */
 export function says(text: string, phrase: string): boolean {
   const wanted = phrase.trim();
   if (wanted.length < 3) return false;
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeForRegExp(wanted)}(?![\\p{L}\\p{N}])`, "iu").test(text);
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(wanted)}(?![\\p{L}\\p{N}])`, "iu").test(text);
 }
 
 /** The text names the site (issue 1420; SPEC §6, D19): its name, else its
@@ -347,11 +311,6 @@ function ordinaryOf(name: string): "common" | "less" | null {
   return words.some((word) => COMMON.has(word) || CALENDAR.has(word)) ? "common" : "less";
 }
 
-/** The name is made of ordinary English words. */
-export function isOrdinaryName(name: string): boolean {
-  return ordinaryOf(name) !== null;
-}
-
 /** The name as a name is written: the profile's own casing where it has a
  *  capital, else with one. */
 function casedName(name: string): string {
@@ -371,7 +330,7 @@ const LEADING_MARKS = /[\s*_[\]()>"'“”‘’`]+$/u;
  *  word ("Make sure") unless a list of names or a gloss follows it; a less
  *  common one keeps it ("Rippling and ADP lead"). */
 function namedAsName(text: string, name: string, ordinary: "common" | "less"): boolean {
-  const n = escapeForRegExp(name);
+  const n = escapeRegExp(name);
   const marked = [
     new RegExp(`(\\*\\*|__)\\s*${n}\\s*\\1`, "iu"),
     new RegExp(`\\[\\s*${n}\\s*\\]\\(`, "iu"),
@@ -442,18 +401,20 @@ export interface AnswerSaid {
 
 const compact = (phrase: string): string => asciiLowerCase(phrase).replace(/[^\p{L}\p{N}]+/gu, "");
 
-/** A local business's name, said without its town, while another cited site carries that name: possibly another business, so not counted. */
+/** A host that is not the site's carries its name: the domain's first label, or the site's name. */
+function anotherCarries(hosts: readonly string[], ownDomain: string, siteName: string | null): boolean {
+  const own = hostOf(ownDomain);
+  const names = [own.split(".")[0] ?? "", siteName ?? ""].map(compact).filter((name) => name.length >= 4);
+  return hosts.map(hostOf).some((host) => host !== own && !host.endsWith(`.${own}`) && names.some((name) => compact(host).includes(name)));
+}
+
+/** The name, while another cited site carries it: possibly another business, so not counted. A local business named with its town is counted. */
 export function possiblyAnother(a: { text?: string; hosts: readonly string[]; ownDomain: string; siteName: string | null; town?: string }): boolean {
   // The town counts said apart from the name: "Austin Plumbery" alone does not name Austin.
   const name = a.siteName?.trim() ?? "";
-  const rest = name === "" ? a.text : a.text?.replace(new RegExp(escapeForRegExp(name), "giu"), " ");
-  if (a.town === undefined || a.town.trim() === "" || (rest !== undefined && says(rest, a.town))) return false;
-  const own = hostOf(a.ownDomain);
-  const names = [own.split(".")[0] ?? "", a.siteName ?? ""].map(compact).filter((name) => name.length >= 4);
-  return a.hosts.some((reference) => {
-    const host = hostOf(reference);
-    return host !== own && !host.endsWith(`.${own}`) && names.some((name) => compact(host).includes(name));
-  });
+  const rest = name === "" ? a.text : a.text?.replace(new RegExp(escapeRegExp(name), "giu"), " ");
+  if (a.town !== undefined && a.town.trim() !== "" && rest !== undefined && says(rest, a.town)) return false;
+  return anotherCarries(a.hosts, a.ownDomain, a.siteName);
 }
 
 /** BUILD §6.3. A *citation* is a reference or cited address on the site's
@@ -462,10 +423,7 @@ export function possiblyAnother(a: { text?: string; hosts: readonly string[]; ow
  *  (`g2.com/products/rippling`), or its text naming it (`namesSite`). A
  *  host merely containing the brand token is neither. A mention without a
  *  citation that `possiblyAnother` reads as another business's is not one.
- *
- *  **Exported for the AI answers tab** (SPEC §6, 2026-09-20), which draws
- *  *named* and *linked* as two marks: one implementation, so a cell on that
- *  screen and the rate inside `aiPresenceOf` never disagree. Pure, no clock. */
+ *  The AI answers tab's marks read it too. Pure, no clock. */
 export function classifyReferences(
   references: readonly string[],
   ownDomain: string,
@@ -486,8 +444,8 @@ export function classifyReferences(
 
 /** An AI answer counts for the site where it named it or linked it: the one
  *  reading the AI bar, the AI-answers card's x of N and its row marks share. */
-export function namesOrLinks(cell: { namesCustomer: boolean; ownUrls?: readonly string[]; named?: true }): boolean {
-  return cell.named === true || cell.namesCustomer || (cell.ownUrls?.length ?? 0) > 0;
+export function namesOrLinks(cell: { namesCustomer?: boolean; ownUrls?: readonly string[]; named?: true }): boolean {
+  return cell.named === true || cell.namesCustomer === true || (cell.ownUrls?.length ?? 0) > 0;
 }
 
 /** What AIPresence reads of one SERP: its AI Overview's references, and its

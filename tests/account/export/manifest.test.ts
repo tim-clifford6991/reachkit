@@ -5,10 +5,11 @@
 // `frontmatter.test.ts`.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setExportStore } from "../../stores";
 
 applyEnvFixture();
 
-const { buildManifest, ManifestUnreadable, setExportStore } = await import("@/lib/account/export");
+const { buildManifest, ManifestUnreadable } = await import("@/lib/account/export/manifest");
 const { memoryExportStore, newMemoryExport, page, publication } = await import("./memory-store");
 
 let state = newMemoryExport();

@@ -41,7 +41,7 @@ function statusOf(outcome: FetchOutcome | null): number | string {
   return outcome.ok ? outcome.status : (outcome.status ?? outcome.reason);
 }
 
-/** Tells the WebSub hub and IndexNow that `urls` changed on the hosted host; answers whether the hub accepted. Never throws, never retries. */
+/** Tells the WebSub hub and IndexNow that `urls` changed on the hosted host; answers whether they were sent, not whether either accepted. Never throws, never retries. */
 export async function announceHosted(a: { siteId: string; urls: readonly string[]; send?: AnnounceSend; at?: Date }): Promise<boolean> {
   try {
     const live = await hostedHostFor(a.siteId);
@@ -59,13 +59,14 @@ export async function announceHosted(a: { siteId: string; urls: readonly string[
     ]);
     log(accepted(indexNow) ? "indexnow_sent" : "indexnow_dropped", { siteId: a.siteId, status: statusOf(indexNow), urls: urlList.length });
     log(accepted(hub) ? "websub_sent" : "websub_dropped", { siteId: a.siteId, status: statusOf(hub), urls: urlList.length });
-    if (!accepted(hub)) return false;
-    await publishDb()
-      .from("publications")
-      .update({ announced_at: (a.at ?? new Date()).toISOString() })
-      .eq("site_id", a.siteId)
-      .in("live_url", urlList)
-      .is("unpublished_at", null);
+    if (accepted(hub)) {
+      await publishDb()
+        .from("publications")
+        .update({ announced_at: (a.at ?? new Date()).toISOString() })
+        .eq("site_id", a.siteId)
+        .in("live_url", urlList)
+        .is("unpublished_at", null);
+    }
     return true;
   } catch (error) {
     log("announce_failed", { siteId: a.siteId, message: String(error) });

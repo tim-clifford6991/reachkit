@@ -3,7 +3,7 @@
 //
 // **Risk: high — seams: money, and data leaving the system.** This is the
 // order that turns a domain's own home (and optional pricing) text into a
-// billable nano call, and decides which of that customer's own text
+// billable Haiku call, and decides which of that customer's own text
 // crosses to the vendor. Mutation-tested (doctrine 0.13.2, rule 2b):
 //   1. **Spend** — the call is issued through `llm()`, which is the one
 //      seam every model call's cost passes through (`CostContext.
@@ -32,7 +32,7 @@ import { BUSINESS_KIND_NAMES, isBusinessKind } from "@/lib/market/kinds";
 import { profileTown } from "@/lib/market/rivals/reach";
 import { REACHES, type Offering, type Profile, type Reach } from "./profile-types";
 
-export { REACHES, type Offering, type Profile, type Reach };
+export { REACHES, type Profile };
 
 /**
  * A list of short strings bounded by its `PROFILE_LIST_BOUNDS` row.
@@ -237,7 +237,7 @@ export function boundPageText(
 }
 
 /** BP-025 `## Public interface`, verbatim signature. One `llm()` call,
- *  `site: 'profile'`, `tier: 'nano'`; the `CostContext` passed straight
+ *  `site: 'profile'`, `tier: 'haiku'`; the `CostContext` passed straight
  *  through and the `Measured<Profile>` `llm()` returns handed back
  *  unaltered but for a placeholder category, which is emptied (issue
  *  1377) — no default category, no fallback to the site's own
@@ -260,7 +260,7 @@ export function deriveProfile(
         ? { task: PROFILE_SEARCH_TASK, fields: PROFILE_FIELDS, search: boundPageText({ home: a.search }, PROFILE_INPUT_MAX_CHARS).home }
         : { task: PROFILE_TASK, fields: PROFILE_FIELDS, ...boundPageText(a, PROFILE_INPUT_MAX_CHARS) },
     schema: PROFILE_SCHEMA,
-    tier: "nano",
+    tier: "haiku",
     ...(a.locale === undefined ? {} : { locale: a.locale }),
     signal,
   }).then((result): Measured<Profile> => {

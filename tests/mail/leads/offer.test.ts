@@ -3,12 +3,17 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
 import { memoryStore, newMemoryState, type MemoryState } from "./memory-store";
 import { defaultReport } from "../../opportunities/fixtures";
+import { setLeadStore, setOfferReader } from "../../stores";
 
 applyEnvFixture();
 
-const { firstPageOffer, readFirstPageOffer } = await import("../../../src/lib/mail/leads/offer");
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
-const { registerOfferReader } = await import("../../../src/lib/mail/leads/ports");
+const { readFirstPageOffer } = await import("../../../src/lib/mail/leads/offer");
+
+async function offerOf(scanId: string) {
+  const read = await readFirstPageOffer(scanId);
+  if (!read.read) throw new Error("expected a readable offer");
+  return read.offer;
+}
 
 let state: MemoryState;
 
@@ -42,19 +47,19 @@ function storeReport(scanId: string, freePage: Record<string, unknown> | null): 
 beforeEach(() => {
   state = newMemoryState();
   setLeadStore(memoryStore(state));
-  registerOfferReader(null);
+  setOfferReader(null);
 });
 
 afterEach(() => {
   setLeadStore(null);
-  registerOfferReader(null);
+  setOfferReader(null);
 });
 
 describe('REQ-010 c6 — "then it states in writing that no page is offered for this domain and shows no control to have one emailed; no page is invented to fill the slot"', () => {
   it("a scan with no qualifying opportunity returns { offered: false } and no other field", async () => {
-    storeReport("scan-1", null);
+    setOfferReader(async () => ({ read: true, page: null }));
 
-    const offer = await firstPageOffer("scan-1");
+    const offer = await offerOf("scan-1");
     expect(offer).toEqual({ offered: false });
     // A surface cannot render a card from this arm: there is no title on it
     // to render, which is what makes "no card" the only possible rendering.
@@ -62,7 +67,7 @@ describe('REQ-010 c6 — "then it states in writing that no page is offered for 
   });
 
   it("no page is invented: with no opportunities, nothing about the offer is fabricated", async () => {
-    const offer = await firstPageOffer("scan-never-seen");
+    const offer = await offerOf("scan-never-seen");
     expect(offer).toEqual({ offered: false });
   });
 });
@@ -72,29 +77,24 @@ describe("a scan whose offer could not be read is not a scan with no offer", () 
     state.failReportRead = true;
     await expect(readFirstPageOffer("scan-1")).resolves.toEqual({ read: false });
   });
-
-  it("the card, which has nothing honest to show either way, renders no offer", async () => {
-    state.failReportRead = true;
-    await expect(firstPageOffer("scan-1")).resolves.toEqual({ offered: false });
-  });
 });
 
 describe('REQ-010 c5 — "when they use the report, then every other part of it remains fully readable"', () => {
-  it("firstPageOffer reads the report and writes nothing, and takes no lead id", async () => {
+  it("reads the report and writes nothing, and takes no lead id", async () => {
     storeReport("scan-1", {});
 
-    await firstPageOffer("scan-1");
+    await readFirstPageOffer("scan-1");
     // Nothing about a lead was created, read or required to produce the
     // offer: this module's half of "the rest of the report is never held
     // back to force the trade".
     expect(state.leads).toEqual([]);
-    expect(firstPageOffer.length).toBe(1);
+    expect(readFirstPageOffer.length).toBe(1);
   });
 });
 
 describe("the ranking is the opportunity engine's, and this module holds none of its own", () => {
   it("a registered reader replaces the default projection wholesale", async () => {
-    registerOfferReader(async () => ({
+    setOfferReader(async () => ({
       read: true,
       page: {
         title: "from the engine",
@@ -106,7 +106,7 @@ describe("the ranking is the opportunity engine's, and this module holds none of
       },
     }));
 
-    const offer = await firstPageOffer("scan-1");
+    const offer = await offerOf("scan-1");
     if (!offer.offered) throw new Error("expected an offer");
     expect(offer.title).toBe("from the engine");
     expect(offer.pagesFound).toBe(9);

@@ -1,19 +1,22 @@
 // src/lib/scan/pass/prompts.ts — asking the AI engines the market's prompts, the tracked prompts and the page questions.
-import { PAGE_QUESTION_RETIRE_WEEKS, TRACKED_PROMPTS } from "@/lib/config/constants";
-import { EVIDENCE_BOUNDS } from "@/lib/market/infer/evidence";
+import { EVIDENCE_BOUNDS, PAGE_QUESTION_RETIRE_WEEKS, PROMPT_ENGINES, TRACKED_PROMPTS } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
+import type { MarketConclusion } from "@/lib/market/infer/types";
 import { spokenMarket } from "@/lib/market/infer/terms";
 import { buyerPrompts } from "@/lib/market/questions/buyer-prompts";
 import { readPromptAnswer } from "@/lib/market/prompts/answer";
-import { panelOf } from "@/lib/market/prompts/generate";
+import { panelOf, type SameQuestion } from "@/lib/market/prompts/generate";
 import { promptSiteName } from "@/lib/market/prompts/names";
 import { nextPromptSet, type TrackedPrompt } from "@/lib/market/prompts/set";
-import { slotDepth, trackedQuestions } from "@/lib/market/questions/tracked";
+import { placedByConsole, slotDepth, trackedQuestions } from "@/lib/market/questions/tracked";
 import { askedIn } from "@/lib/locale/place";
 import { classifyReferences } from "@/lib/measure";
 import { unmeasured } from "@/lib/measure/measured";
+import { CONSOLE_READ } from "@/lib/measure/page-reading";
 import { aiMode, llmScraper, serpOrganic } from "@/lib/vendors/dataforseo";
-import { pageQuestionCandidates, pageQuestionMisses } from "../page-questions";
-import { PROMPT_ENGINES, type MarketPromptAnswer, type PromptAnswer, type PromptEngine } from "../report";
+import type { SerpResult } from "@/lib/vendors/dataforseo/types";
+import { pageQuestionCandidates, pageQuestionHistory } from "../page-questions";
+import type { MarketPromptAnswer, PromptAnswer, PromptEngine } from "../report";
 import { attempt, cacheScope, failed, localeOfPass, noBattery, queueOf, serpAbortFor, serpWindowOf, type StageArgs, untilCeiling } from "./sections";
 import { askTheBattery, newEngineWatch } from "./battery";
 
@@ -38,10 +41,10 @@ export async function askTheMarketPrompts(a: StageArgs): Promise<void> {
         })
       );
       if (sections.sealed || failed(got) || got.kind === "unmeasured" || !got.value.answered) return;
-      const cited = got.value.citedDomains.map((d) => d.toLowerCase().replace(/^www\./, ""));
+      const cited = got.value.citedDomains.map(hostOf);
       const text = got.value.text;
       // The score's own reading of linked and named.
-      const reading = classifyReferences(got.value.citedDomains, a.domain, { urls: got.value.citedUrls ?? [], text, siteName: sections.siteName });
+      const reading = classifyReferences(got.value.citedDomains, a.domain, { urls: got.value.citedUrls ?? [], text, siteName: sections.siteName, town: localeOfPass(a).place?.name });
       sections.marketPrompts.push({
         prompt,
         citedDomains: cited,
@@ -56,7 +59,7 @@ export async function askTheMarketPrompts(a: StageArgs): Promise<void> {
 }
 
 /** The site's AI panel, asked by the weekly pass and a founder's re-measure beside the twelve, inside the same clock, `WEEK` cap and deadline.
- *  The set is `sites.tracked_prompts`: drawn from the twelve and their runners-up once, then rotated only as `nextPromptSet` allows. Each item is asked
+ *  The set is `sites.tracked_prompts`: drawn from the twelve once, then rotated only as `nextPromptSet` allows. Each item is asked
  *  of AI Mode as searched and of ChatGPT as its closest "People also ask" question on the current report, `TRACKED_PROMPTS.RUNS` times, each run with its own cache key.
  *  Each answer's reading is stored, never the prose; an unanswered ask leaves the denominator. Its answers join the rival evidence. Never throws. */
 export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
@@ -81,12 +84,13 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
     const siteName = promptSiteName(profile?.siteName ?? null, a.domain);
     const pages = await import("@/lib/known-content/ours").then(({ readServedPages }) => readServedPages(siteId, profile?.inventory));
     const stored = await readPromptSet(siteId);
-    // The twelve as this pass asks them, then the runners-up.
+    // The twelve as this pass asks them.
     const twelve = sections.questions.kind === "unmeasured" ? sections.selected : sections.questions.value.map((question) => question.search);
-    const searches = [...twelve.map((search) => search.keyword), ...sections.runnersUp];
+    const searches = twelve.map((search) => search.keyword);
     const { language, place } = localeOfPass(a);
-    const panel = searches.length === 0 ? [] : panelOf({ searches, questions: await storedQuestions(siteId), siteName, rivals: market.rivals, language, ...(place === undefined ? {} : { place }) });
-    const set = nextPromptSet(stored, panel, new Date());
+    const { questions, same } = await storedSearches(siteId, market);
+    const panel = searches.length === 0 ? [] : panelOf({ searches, questions, same, siteName, rivals: market.rivals, language, ...(place === undefined ? {} : { place }) });
+    const set = nextPromptSet(stored, panel, new Date(), same);
     if (set.prompts.length === 0 || sections.sealed) return;
     if (set !== stored) await writePromptSet(siteId, set);
     if (set.rebuiltAt !== undefined && set.rebuiltAt !== stored.rebuiltAt) {
@@ -136,7 +140,7 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
       if (prompt.kind !== "branded" && prompt.kind !== "comparison" && !evidence.has(prompt.id)) {
         evidence.set(prompt.id, {
           prompt: prompt.text,
-          citedDomains: got.value.citedDomains.map((d) => d.toLowerCase().replace(/^www\./, "")),
+          citedDomains: got.value.citedDomains.map(hostOf),
           namesSite: reading.named || reading.linked,
           excerpt: got.value.text.slice(0, EVIDENCE_BOUNDS.excerptChars),
         });
@@ -182,18 +186,31 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
   }
 }
 
-/** The "People also ask" questions on the SERPs of the site's current report; none where it cannot be read. Read from `scans`, never `fetches`. */
-async function storedQuestions(siteId: string): Promise<string[]> {
-  try {
-    const [{ opportunityStore }, { askedOfReport }] = await Promise.all([import("@/lib/opportunities/store"), import("@/lib/opportunities/derive/topics")]);
-    const report = await opportunityStore().currentReport(siteId);
-    return report === null ? [] : askedOfReport(report).flatMap((serp) => serp.peopleAlsoAsk);
-  } catch {
-    return [];
-  }
+/** What the site's stored passes say of its searches, never bought: the "People also ask" questions on the current
+ *  report's SERPs, and whether two searches ask one question, by the join that keeps one page per question (`sameSearch`), whose stored
+ *  topics hold the searches already judged the same. A read that fails leaves the market's own words to tell. */
+async function storedSearches(siteId: string, market: MarketConclusion): Promise<{ questions: string[]; same: SameQuestion }> {
+  const [{ opportunityStore }, { readOpportunity }, { askedOfReport }, { brandTokensOf, sameSearch, topTensOf }] = await Promise.all([
+    import("@/lib/opportunities/store"),
+    import("@/lib/opportunities/row"),
+    import("@/lib/opportunities/derive/topics"),
+    import("@/lib/opportunities/cluster"),
+  ]);
+  const store = opportunityStore();
+  const [report, rows] = await Promise.all([
+    store.currentReport(siteId).catch(() => null),
+    store.clusterable(siteId).then((stored) => stored.map(readOpportunity)).catch(() => []),
+  ]);
+  const older = await store.topTens([...new Set(rows.map((row) => row.scanId))]).catch(() => new Map<string, readonly string[]>());
+  const topTens = new Map([...older, ...(report === null ? [] : topTensOf(report))]);
+  return {
+    questions: report === null ? [] : askedOfReport(report).flatMap((serp) => serp.peopleAlsoAsk),
+    same: sameSearch({ topTens, market, brandTokens: report === null ? [] : brandTokensOf(report) }, rows),
+  };
 }
 
-/** The published pages' own questions, asked after the twelve inside their budget, each with one SERP (its AI Overview free) and the battery's two engines.
+/** The published pages' own questions, asked after the twelve inside their budget, each with the battery's two engines and one SERP (its AI Overview free),
+ *  which a page Search Console already places is not charged for.
  *  Which questions is decided elsewhere and purely (`trackedQuestions`, `page-questions.ts`). It is the first thing a short pass loses: every worker
  *  re-reads cap and clock before a question, so a ceiling stops the pages and never the market. It writes its own three arrays, which no score reads.
  *  Per question at most 0.9¢ at standard prices; only the first twelve slots read deep, so the most is 10.8¢ + 4.32¢ against `CAPS.WEEK_C`,
@@ -205,19 +222,22 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
 
   const at = sections.questions.at;
   const selected = sections.questions.kind === "unmeasured" ? 0 : sections.questions.value.length;
-  const [candidates, misses, market] = await Promise.all([
+  const [candidates, { misses, lastAsked }, held, market] = await Promise.all([
     pageQuestionCandidates({ siteId, ownRankedRows: sections.measurement?.ownRankedRows ?? [] }),
-    pageQuestionMisses(siteId),
+    pageQuestionHistory(siteId),
+    // The stored searches are asked whatever this week selected, so a thin week gives the pages no more than the set's room.
+    import("@/lib/market/prompts/store").then(({ readPromptSet }) => readPromptSet(siteId)).then((set) => Math.min(set.prompts.length, TRACKED_PROMPTS.PANEL), () => 0),
     // The rivals the tracked prompts read answers for; an unreadable market leaves each answer's rivals unread, never none.
     sections.market ?? import("@/lib/market/infer/stored").then(({ readSiteMarket }) => readSiteMarket(siteId)).then((m) => m?.stored.current ?? null, () => null),
   ]);
   if (candidates.length === 0) return;
   sections.pageRivals = market?.rivals ?? null;
 
-  const tracked = trackedQuestions({ selected, candidates, misses, now: a.startedAt });
+  const tracked = trackedQuestions({ selected: Math.max(selected, held), candidates, misses, lastAsked, now: a.startedAt });
   logPageQuestions({
     candidates: candidates.length,
     asking: tracked.asked.length,
+    byConsole: tracked.asked.filter((page) => placedByConsole(page, a.startedAt)).length,
     retired: tracked.retired.length,
     waiting: tracked.waiting.length,
     tracked: tracked.tracked,
@@ -239,8 +259,8 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
   // Every asked question's slot, on the arm that says we did not get to
   // it — the same shape `askTheTwelve` writes, so a page question a
   // ceiling stopped is `not_attempted` and never a miss.
-  for (const candidate of tracked.asked) {
-    sections.pageAsked.push(candidate);
+  for (const [slot, candidate] of tracked.asked.entries()) {
+    sections.pageAsked.push({ ...candidate, depth: slotDepth(candidate, slot, a.startedAt) });
     sections.pageSerps.push(unmeasured("not_attempted", at));
     sections.pageBattery.push(noBattery(at));
   }
@@ -251,24 +271,26 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
     for (;;) {
       const i = next;
       next += 1;
-      const candidate = tracked.asked[i];
+      const candidate = sections.pageAsked[i];
       if (candidate === undefined) return;
       if (bounds.stopNow() !== null) continue;
       const [serp, battery] = await Promise.all([
-        attempt("asking_the_twelve", () =>
-          serpOrganic(a.cost, {
-            query: candidate.search,
-            locale: localeOfPass(a),
-            mode: "std",
-            ...queueOf(parameters),
-            loadAsyncAiOverview: parameters.asyncAiOverview && !a.correction,
-            scope: cacheScope(a),
-            freshnessDays: serpWindowOf(a),
-            abortMs: serpAbortFor(bounds, parameters),
-            untilMs: untilCeiling(bounds, parameters),
-            depth: slotDepth(candidate, i),
-          })
-        ),
+        placedByConsole(candidate, a.startedAt)
+          ? unmeasured<SerpResult>("not_attempted", at, CONSOLE_READ)
+          : attempt("asking_the_twelve", () =>
+              serpOrganic(a.cost, {
+                query: candidate.search,
+                locale: localeOfPass(a),
+                mode: "std",
+                ...queueOf(parameters),
+                loadAsyncAiOverview: parameters.asyncAiOverview && !a.correction,
+                scope: cacheScope(a),
+                freshnessDays: serpWindowOf(a),
+                abortMs: serpAbortFor(bounds, parameters),
+                untilMs: untilCeiling(bounds, parameters),
+                depth: candidate.depth,
+              })
+            ),
         askTheBattery(a, askedIn(candidate.question, localeOfPass(a).place), at, engines),
       ]);
       // The same seal the twelve are written under: a late answer is kept,
@@ -284,10 +306,11 @@ export async function askThePageQuestions(a: StageArgs, abandoned: () => boolean
   );
 }
 
-/** One line per pass over the page questions: candidates, slots, retired, waiting. No customer, page or question text. */
+/** One line per pass over the page questions: candidates, slots, those Search Console placed, retired, waiting. No customer, page or question text. */
 function logPageQuestions(fields: {
   candidates: number;
   asking: number;
+  byConsole: number;
   retired: number;
   waiting: number;
   tracked: number;

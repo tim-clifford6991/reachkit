@@ -1,8 +1,10 @@
 // tests/opportunities/read-opportunity.test.ts — a Write row stored before
 // rivals left sources out reads as having no rival when it names a source.
 import "../generate/env";
-import { describe, expect, it } from "vitest";
-import { readOpportunity } from "@/lib/opportunities/store";
+import { describe, expect, it, vi } from "vitest";
+import { dayTypes } from "@/lib/generate/research-queue";
+import { readOpportunity } from "@/lib/opportunities/row";
+import { opportunityById, storeScope } from "@/lib/opportunities/store";
 import { AT, storedWriteRow } from "./stored-write-row";
 
 function rivalOf(domain: string): unknown {
@@ -29,4 +31,11 @@ describe("a stored Write rival is read as no rival when it is a source", () => {
     delete evidence.rival;
     expect(readOpportunity({ ...row, evidence }).evidence).not.toHaveProperty("rival");
   });
+});
+
+it("the day writes a committed row as its stored type, reading only its cached results page", async () => {
+  const row = { ...storedWriteRow("bulle-baeckerei.de"), plan_write_as: "documentation" as const }, asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: unknown) => (asked.push(new URL(String(url)).pathname), Response.json([])));
+  const topic = (await storeScope.run({ byId: async () => row } as never, () => opportunityById(row.id)))!;
+  expect([topic.writeAs, (await dayTypes(row.site_id, topic, new Date(AT))).type, asked]).toEqual(["documentation", "documentation", ["/rest/v1/fetches"]]);
 });

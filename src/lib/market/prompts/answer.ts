@@ -13,6 +13,7 @@
 // Issue 1539: what the answer states of the business — a price, a count, a
 // country — is read here too (`./misstated.ts`), so the stored row can be
 // held against the site's own facts later without the answer's prose.
+import { hostOf } from "@/lib/host";
 import type { Language } from "@/lib/locale/locales";
 import { namesSite, possiblyAnother, says } from "@/lib/measure/drivers";
 import { isHomeUrl } from "@/lib/market/rivals/domains";
@@ -37,10 +38,6 @@ export interface PromptAnswerReading {
   possiblyOther: boolean;
 }
 
-function bare(host: string): string {
-  return host.trim().toLowerCase().replace(/^www\./, "");
-}
-
 function within(host: string, domain: string): boolean {
   return host === domain || host.endsWith(`.${domain}`);
 }
@@ -63,33 +60,22 @@ export function pageOf(url: string): string | null {
 /** The pages `citedUrls` holds on other sites than `ownDomain`, each once
  *  and none a site's home. */
 export function citedPagesOf(citedUrls: readonly string[], ownDomain: string): string[] {
-  const own = bare(ownDomain);
+  const own = hostOf(ownDomain);
   const pages = new Set<string>();
   for (const url of citedUrls) {
     const page = pageOf(url);
-    if (page !== null && !within(bare(new URL(page).hostname), own) && !isHomeUrl(page)) pages.add(page);
+    if (page !== null && !within(hostOf(page), own) && !isHomeUrl(page)) pages.add(page);
   }
   return [...pages];
 }
 
-/** ChatGPT read the page while answering but did not link it; `null` where the answer kept no reads, so unknown is never "not found". */
-export function foundNotLinked(
-  answer: { readonly citedUrls?: readonly string[]; readonly retrievedUrls?: readonly string[] },
-  pageUrl: string
-): boolean | null {
-  if (answer.retrievedUrls === undefined || answer.citedUrls === undefined) return null;
-  const page = pageOf(pageUrl);
-  const holds = (urls: readonly string[]) => page !== null && urls.some((url) => pageOf(url) === page);
-  return holds(answer.retrievedUrls) && !holds(answer.citedUrls);
-}
-
 /** The market's rivals an answer named or cited, by domain: the one reading a tracked prompt's and a page question's answers share. */
 export function rivalsNamed(a: { text: string; citedDomains: readonly string[]; ownDomain: string; rivals: readonly { name: string; domain: string }[] }): string[] {
-  const own = bare(a.ownDomain);
-  const cited = a.citedDomains.map(bare);
+  const own = hostOf(a.ownDomain);
+  const cited = a.citedDomains.map(hostOf);
   const rivals: string[] = [];
   for (const rival of a.rivals) {
-    const domain = bare(rival.domain);
+    const domain = hostOf(rival.domain);
     if (domain === own || rivals.includes(domain)) continue;
     if (says(a.text, rival.name) || says(a.text, domain) || cited.some((host) => within(host, domain))) rivals.push(domain);
   }
@@ -100,7 +86,7 @@ export function rivalsNamed(a: { text: string; citedDomains: readonly string[]; 
 function pathKey(url: string): string {
   try {
     const parsed = new URL(url);
-    return `${bare(parsed.hostname)}${parsed.pathname.replace(/\/+$/u, "")}`;
+    return `${hostOf(parsed.hostname)}${parsed.pathname.replace(/\/+$/u, "")}`;
   } catch {
     return url;
   }
@@ -140,12 +126,12 @@ export function readPromptAnswer(a: {
   /** The pages the site serves; `null` where none are known. */
   pages?: readonly string[] | null;
 }): PromptAnswerReading {
-  const own = bare(a.ownDomain);
-  const cited = a.citedDomains.map(bare);
+  const own = hostOf(a.ownDomain);
+  const cited = a.citedDomains.map(hostOf);
   const ownUrls = new Set<string>();
   for (const url of a.citedUrls) {
     const page = pageOf(url);
-    if (page !== null && within(bare(new URL(page).hostname), own)) ownUrls.add(page);
+    if (page !== null && within(hostOf(page), own)) ownUrls.add(page);
   }
   const counted = countedFor({
     ...a,

@@ -1,5 +1,5 @@
 // A Write row as stored before rivals left sources out, naming `rivalDomain`.
-import type { OpportunityRow } from "@/lib/opportunities/store";
+import type { OpportunityRow } from "@/lib/opportunities/row";
 
 export const AT = "2026-10-20T09:00:00.000Z";
 
@@ -27,7 +27,6 @@ export function storedWriteRow(rivalDomain: string, id = "opp-1"): OpportunityRo
     },
     acceptance: { form: "top20", query: "sourdough bakery" },
     fit_band: "now",
-    effort: 1,
     status: "open",
     cluster_key: null,
     absorbed_queries: [],

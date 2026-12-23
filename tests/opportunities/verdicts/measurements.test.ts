@@ -29,8 +29,11 @@ describe("positions — each search's rows, from which a page takes its own plac
     expect(place?.kind === "measured" && place.value).toBe(4);
   });
 
-  it("a SERP the week read, with the page absent, is a measured zero and never a missing measurement", () => {
-    expect(placeAt(reportWithOwnPlace(null))?.kind).toBe("zero");
+  it("a SERP the week read, with the page absent, is a measured zero only where the site's ranked rows are held", () => {
+    const held = { ownRanked: measured(1, AT), ownRankedRows: [{ keyword: "other search", position: 3, searchVolume: 90, url: `https://${DOMAIN}/` }] };
+    expect(placeAt(reportWithOwnPlace(null, held))?.kind).toBe("zero");
+    // A site the keyword database does not hold: a stored 0 says nothing of places 11 to 20.
+    expect(placeAt(reportWithOwnPlace(null))?.kind).toBe("unmeasured");
   });
 
   it("a SERP the week could not read keeps its key, carrying an unmeasured reading", () => {
@@ -66,7 +69,7 @@ describe("positions — each search's rows, from which a page takes its own plac
       questions: [question()],
       serps: [serp({ organic: [{ position: 3, domain: DOMAIN, url: `https://${DOMAIN}/`, title: "Home" }] })],
     });
-    expect(placeAt(report)?.kind).toBe("zero");
+    expect(placeAt(report)?.kind).toBe("unmeasured");
     const home = placeAt(report, `https://www.${DOMAIN}`);
     expect(home?.kind === "measured" && home.value).toBe(3);
   });

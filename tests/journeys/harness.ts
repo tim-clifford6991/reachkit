@@ -13,8 +13,8 @@
 // questions, and this file imports neither.
 import { vi } from "vitest";
 import type { FetchOutcome, RobotsPolicy } from "../../src/lib/egress/types";
-import type { JobDefinition, Outcome } from "../../src/jobs/types";
 import type { FakeDb, Row } from "../publish/harness";
+import { setIdentityAuth } from "../stores";
 
 export const JOURNEY_TIMEOUT_MS = 60_000;
 
@@ -46,12 +46,9 @@ export async function packStandIn(importOriginal: <T>() => Promise<T>) {
   return fixtures.packStandIn(await importOriginal<object>());
 }
 
-/** The job platform: `sendJobEvent` hands each event to the journey, and
- *  #971's stage push (`client.realtime`) is the no-op it is outside a run —
- *  a double without it throws on every stage. */
+/** The job platform: `sendJobEvent` hands each event to the journey. */
 export function jobsClient(onSend: (name: string, data: Record<string, unknown>, at: Date | null) => void) {
   return {
-    client: { realtime: { publish: async () => undefined } },
     sendJobEvent: async (name: string, data: Record<string, unknown>, options: { at?: Date } = {}) => {
       onSend(name, data, options.at ?? null);
     },
@@ -296,10 +293,6 @@ const PASS_DEFAULTS: Readonly<Record<string, () => Row>> = {
     transitions: [],
     publishable_since: null,
     hard_rules_passed: false,
-    opened_at: null,
-    veto_reminded_at: null,
-    approved_at: null,
-    approved_by: null,
     told: null,
     veto_token_hash: null,
     veto_token_expires_at: null,
@@ -361,18 +354,14 @@ export async function installPassRpcs(db: FakeDb, destinationId: string): Promis
   db.rpcs.set("apply_setup_choice", (args: Row) => {
     const site = db.rows("sites").find((row) => row.id === args.p_site_id);
     if (site === undefined) throw new Error("apply_setup_choice: no site");
-    site.mode = args.p_mode;
     db.rows("destinations").push({
       id: destinationId,
       site_id: args.p_site_id,
       kind: args.p_kind,
-      config: null,
       health: "expired",
       health_reason: null,
       health_changed_at: new Date().toISOString(),
       last_checked_at: new Date().toISOString(),
-      publish_capable: null,
-      stamp_capable: null,
       hostname: args.p_hostname,
       hostname_state: args.p_hostname === null ? null : "pending_dns",
       hostname_checked_at: null,
@@ -412,7 +401,6 @@ export async function installPassRpcs(db: FakeDb, destinationId: string): Promis
 
 /** The founder's own signed session in the journey's cookie jar. */
 export async function signIn(cookieJar: Map<string, string>, user: { id: string; email: string }): Promise<void> {
-  const { setIdentityAuth } = await import("../../src/lib/account/identity/auth");
   const { addAuthUser, fakeIdentityAuth, newFakeAuth, signedInCookie } = await import("../account/identity/fake-auth");
   cookieJar.clear();
   const auth = newFakeAuth();
@@ -430,7 +418,7 @@ export interface SentMail {
 
 /** Resend's transport, writing every mail into `inbox`. */
 export async function captureMail<T = SentMail>(inbox: T[]): Promise<void> {
-  const { __setVendorTransportForTesting } = await import("../../src/lib/mail/vendor/resend");
+  const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
   __setVendorTransportForTesting(async (payload: string) => {
     inbox.push(JSON.parse(payload) as T);
     return { status: 200, headers: {}, body: JSON.stringify({ id: `resend-${inbox.length}` }) };
@@ -473,34 +461,6 @@ export function collapseTimers(): void {
  *  timeout, and a timeout that fires at once is a delivery that timed out. */
 export function realTimers(): void {
   vi.stubGlobal("setTimeout", realSetTimeout);
-}
-
-export interface QueuedEvent {
-  name: string;
-  data: Record<string, unknown>;
-  at: Date | null;
-}
-
-/** Delivers every queued event of a name whose moment has come, through
- *  `runJob()`, recording each outcome in `runs`. */
-export function deliverer(a: {
-  queued: QueuedEvent[];
-  jobs: Readonly<Record<string, JobDefinition>>;
-  runs: { job: string; outcome: Outcome }[];
-}): (name: string, now: Date) => Promise<Outcome[]> {
-  return async (name, now) => {
-    const { runJob } = await import("../../src/jobs/run");
-    const job = a.jobs[name]!;
-    const out: Outcome[] = [];
-    for (;;) {
-      const next = a.queued.find((event) => event.name === name && (event.at === null || event.at <= now));
-      if (next === undefined) return out;
-      a.queued.splice(a.queued.indexOf(next), 1);
-      const result = await runJob(job, { data: next.data, now });
-      a.runs.push({ job: job.id, outcome: result });
-      out.push(result);
-    }
-  };
 }
 
 /** The founder's one setup submit, through `POST /api/setup`. */

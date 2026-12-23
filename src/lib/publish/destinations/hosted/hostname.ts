@@ -11,15 +11,24 @@ import {
 } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { publishDb } from "../../db";
+import type { DestinationHealth } from "../../types";
+import { dateOrNull, hostedHostFor, writeHealth } from "../store";
 import { invalidateHosted } from "./cache";
-import { addProjectDomain } from "@/lib/vendors/vercel/domains";
-import { edgeForSite, keepsSharedEdge } from "../../setup/cards";
-import { checkPublicDns } from "./dns-check";
+import { addProjectDomain, type TxtChallenge } from "@/lib/vendors/vercel/domains";
+import { edgeForSite } from "../../setup/cards";
+import { checkPublicDns, type PublicDns } from "./dns-check";
+import { dnsZoneOf } from "./dns-provider";
+import { httpsRead } from "@/lib/egress";
+
+export { hostedHostFor };
 
 const HOUR_MS = 3_600_000;
 
 /** The domain list's word for a host: SPEC §5's two, "waiting for DNS" then "live". */
 export type HostnameState = "pending_dns" | "live";
+
+/** Why an answered host waits: another project holds it, the vendor wants its TXT proof, or HTTPS does not answer yet. */
+type HostHold = { why: "in_use"; host: string } | { why: "challenge"; record: TxtChallenge; zone: string } | { why: "securing" };
 
 /** The rows read here; one select list per question, none naming `config`. */
 interface HostnameRow {
@@ -33,6 +42,7 @@ interface HostnameCheckRow {
   id: string;
   site_id: string;
   created_at: string | null;
+  health: DestinationHealth;
   hostname_state: HostnameState | null;
   hostname_checked_at: string | null;
 }
@@ -71,18 +81,18 @@ export async function hostnameTakenStrict(a: {
 
 /** Attaches the host and records the domain list's word: attached and verified, and (`askVendor`) the record names this
  *  site, is "live", else "waiting for DNS".
- *  A pass that could not ask leaves the word standing. At most one call per host per `DESTINATION_HOSTNAME_RECHECK_H`,
- *  gated on `hostname_checked_at`. No vendor message reaches a screen. */
+ *  A host already live is not asked about. A pass that could not ask leaves the word standing. At most one call per
+ *  host per `DESTINATION_HOSTNAME_RECHECK_H`, gated on `hostname_checked_at`. No vendor message reaches a screen. */
 export async function syncHostname(a: {
   destinationId: string;
   hostname: string;
   /** The clock, passed in so the throttle is decidable without waiting. */
   now?: Date;
-}): Promise<HostnameState> {
+}): Promise<{ state: HostnameState; asked: boolean; hold?: HostHold; dns?: PublicDns }> {
   const now = a.now ?? new Date();
   const row = await readHostnameCheck(a.destinationId);
   const recorded: HostnameState = row?.hostname_state ?? "pending_dns";
-  if (askedRecently(row?.hostname_checked_at ?? null, now)) return recorded;
+  if (recorded === "live" || askedRecently(row?.hostname_checked_at ?? null, now)) return { state: recorded, asked: false };
 
   // A `/setup` press that verified this host is already the vendor's answer, kept rather than lost to a second ask.
   const proof = { siteId: row?.site_id ?? "", since: dateOrNull(row?.created_at) };
@@ -90,30 +100,33 @@ export async function syncHostname(a: {
   const answer: VendorAnswer =
     proof.siteId === ""
       ? { asked: false }
-      : (takeVerifiedAtSetup(proof.siteId, a.hostname, now) ?? (await askVendor(a.hostname, proof)));
+      : (takeVerifiedAtSetup(proof.siteId, a.hostname, now) ?? (await askVendor(a.hostname, proof, false)));
   await writeHostnameState({
     destinationId: a.destinationId,
     state: answer.asked ? answer.state : null,
     at: now,
   });
-  return answer.asked ? answer.state : recorded;
+  return answer.asked ? answer : { state: recorded, ...answer };
 }
 
-/** "Nothing was asked" kept apart from "waiting for DNS": a scheduled pass folds it, a founder's press reports it. */
-type VendorAnswer = { asked: true; state: HostnameState } | { asked: false };
+/** "Nothing was asked" kept apart from "waiting for DNS": a scheduled pass folds it, a founder's press reports it.
+ *  `dns` is what public DNS said on the way, so no caller reads it twice. */
+type VendorAnswer = { asked: true; state: HostnameState; hold?: HostHold; dns?: PublicDns } | { asked: false; dns?: PublicDns };
 
-/** Attaches the host (idempotent, per `addProjectDomain`) and judges the answer, in one place for every caller. The
- *  vendor verifies any record that reaches our edge, so a host is this site's only once its record names this site's own
- *  edge; a host connected before the cutover keeps the vendor's word alone, as it was live on. */
-async function askVendor(hostname: string, proof: { siteId: string; since: Date | null }): Promise<VendorAnswer> {
+/** Attaches the host (idempotent, per `addProjectDomain`) and judges every host one way: attached and verified, public
+ *  DNS names `edgeForSite(...)`, then its page answers over HTTPS. `verified` is ownership only, never the record. */
+async function askVendor(hostname: string, proof: { siteId: string; since: Date | null }, onceLive: boolean): Promise<VendorAnswer> {
   const vendor = await addProjectDomain(hostname);
-  // "Could not ask" is no answer; `elsewhere` is one: another project holds the host.
-  if (!vendor.ok && vendor.because !== "elsewhere") return { asked: false };
-  if (!(vendor.ok && vendor.verified)) return { asked: true, state: "pending_dns" };
-  if (keepsSharedEdge(proof.since)) return { asked: true, state: "live" };
+  if (!vendor.ok) return vendor.because === "elsewhere" ? { asked: true, state: "pending_dns", hold: { why: "in_use", host: hostname } } : { asked: false };
+  // Only a challenge the customer can answer is a refusal; with no record to show, the record decides as before.
+  if (!vendor.verified) return { asked: true, state: "pending_dns", ...(vendor.challenge === null ? {} : { hold: { why: "challenge", record: vendor.challenge, zone: dnsZoneOf(hostname) ?? "" } }) };
   const dns = await checkPublicDns({ hostname, edge: edgeForSite({ edge: env.HOSTED_EDGE_CNAME_TARGET, ...proof }) });
-  if (dns.state === "unknown") return { asked: false };
-  return { asked: true, state: dns.state === "points_here" ? "live" : "pending_dns" };
+  if (dns.state === "unknown") return { asked: false, dns };
+  // Behind Cloudflare's proxy a once-live host is still up while its page answers.
+  if (dns.state !== "points_here" && !(onceLive && dns.state === "proxied")) return { asked: true, state: "pending_dns", dns };
+  const https = await httpsRead(hostname);
+  if (https === "unknown") return { asked: false, dns };
+  return https === "pass" ? { asked: true, state: "live" } : { asked: true, state: "pending_dns", hold: { why: "securing" } };
 }
 
 /** The record value this site is shown and judged by, from its hosted row's age; no row is a new connection. */
@@ -135,7 +148,7 @@ export async function siteEdgeOf(siteId: string): Promise<string> {
  *     it was asked, so an old answer is shown as old rather than not at all.
  */
 export type HostnameCheck =
-  | { outcome: "asked"; state: HostnameState }
+  | { outcome: "asked"; state: HostnameState; hold?: HostHold }
   | { outcome: "could_not_ask" }
   | {
       outcome: "too_soon";
@@ -196,7 +209,7 @@ export async function checkHostnameNow(a: {
   }
 
   lastPressed.set(a.siteId, now.getTime());
-  const answer = await askVendor(a.hostname, { siteId: a.siteId, since: dateOrNull(row?.created_at) });
+  const answer = await askVendor(a.hostname, { siteId: a.siteId, since: dateOrNull(row?.created_at) }, row?.hostname_state === "live");
   if (a.destinationId !== null) {
     await writeHostnameState({
       destinationId: a.destinationId,
@@ -206,66 +219,14 @@ export async function checkHostnameNow(a: {
   } else if (answer.asked && answer.state === "live") {
     verifiedAtSetup.set(`${a.siteId} ${a.hostname}`, now.getTime());
   }
-  return answer.asked ? { outcome: "asked", state: answer.state } : { outcome: "could_not_ask" };
-}
-
-/** The site's live hosted destination and its host, or `null` (WordPress, or setup not submitted). */
-export async function hostedDestinationOf(
-  siteId: string
-): Promise<{ id: string; hostname: string } | null> {
-  const { data, error } = await publishDb()
-    .from<HostnameRow & { kind: string }>("destinations")
-    .select("id, site_id, hostname, kind")
-    .eq("site_id", siteId)
-    .eq("kind", "hosted")
-    .is("deleted_at", null)
-    .limit(1);
-  if (error !== null || data === null) return null;
-  const row = data[0];
-  return row === undefined || row.hostname === null ? null : { id: row.id, hostname: row.hostname };
-}
-
-/** The hosted host and the domain list's last word, in one select with no vendor call, for screens that only draw "which
- *  host, and is it live yet". `null` with no hosted host; never checked reads `pending_dns`. */
-export async function hostedHostFor(
-  siteId: string
-): Promise<{ hostname: string; state: HostnameState; checkedAt: Date | null; since: Date | null } | null> {
-  const { data, error } = await publishDb()
-    .from<
-      HostnameRow & {
-        kind: string;
-        hostname_state: HostnameState | null;
-        hostname_checked_at: string | null;
-        created_at: string | null;
-      }
-    >("destinations")
-    .select("id, site_id, hostname, kind, hostname_state, hostname_checked_at, created_at")
-    .eq("site_id", siteId)
-    .eq("kind", "hosted")
-    .is("deleted_at", null)
-    .limit(1);
-  if (error !== null || data === null) return null;
-  const row = data[0];
-  if (row === undefined || row.hostname === null) return null;
-  return {
-    hostname: row.hostname,
-    state: row.hostname_state ?? "pending_dns",
-    checkedAt: dateOrNull(row.hostname_checked_at),
-    since: dateOrNull(row.created_at),
-  };
-}
-
-/** A stored stamp, or `null` where it is absent or unreadable. */
-function dateOrNull(at: string | null | undefined): Date | null {
-  const ms = at == null ? Number.NaN : Date.parse(at);
-  return Number.isNaN(ms) ? null : new Date(ms);
+  return answer.asked ? { outcome: "asked", state: answer.state, ...(answer.hold === undefined ? {} : { hold: answer.hold }) } : { outcome: "could_not_ask" };
 }
 
 /** What the domain list last said about this destination's host, and when. */
 async function readHostnameCheck(destinationId: string): Promise<HostnameCheckRow | null> {
   const { data, error } = await publishDb()
     .from<HostnameCheckRow>("destinations")
-    .select("id, site_id, created_at, hostname_state, hostname_checked_at")
+    .select("id, site_id, created_at, health, hostname_state, hostname_checked_at")
     .eq("id", destinationId)
     .limit(1);
   if (error !== null || data === null) return null;
@@ -280,46 +241,26 @@ function askedRecently(at: string | null, now: Date): boolean {
   return now.getTime() - last < DESTINATION_HOSTNAME_RECHECK_H * HOUR_MS;
 }
 
-/** Records the domain list's word and when; `state: null` stamps the date only. `live` is also health `ok` in the same
- *  write, so `destination_working` stops reading an old `expired`. A host once proved stays `live` (SPEC §5): a later
- *  miss, or an unreadable row, is health's to hold new pages by (`health/check.ts`), never a 404 on the live ones. */
+/** Records the domain list's word and when; `state: null` stamps the date only. The cache is cleared and the mails asked
+ *  for only when the word changes. `live` has just passed DNS and HTTPS, so it is stored healthy before the mail. A host
+ *  once proved stays `live` (SPEC §5): a later miss, or an unreadable row, holds new pages through `health/check.ts`,
+ *  never a 404 on the live ones. */
 export async function writeHostnameState(a: {
   destinationId: string;
   state: HostnameState | null;
   at: Date;
 }): Promise<void> {
-  const at = a.at.toISOString();
-  const recorded = a.state === null ? null : await readRecorded(a.destinationId);
+  const recorded = a.state === null ? null : await readHostnameCheck(a.destinationId);
   const state = a.state === "pending_dns" && (recorded === null || recorded.hostname_state === "live") ? null : a.state;
-  let values: Record<string, unknown> =
-    state === null ? { hostname_checked_at: at } : { hostname_state: state, hostname_checked_at: at };
-  if (state === "live") {
-    values = {
-      ...values,
-      health: "ok",
-      health_reason: null,
-      last_checked_at: at,
-      broken_mail_sent_at: null,
-      ...(recorded?.health === "ok" ? {} : { health_changed_at: at }),
-    };
-  }
-  const written = await publishDb().from<{ site_id: string; hostname: string | null }>("destinations").update(values).eq("id", a.destinationId).select("site_id, hostname");
-  const siteId = written.data?.[0]?.site_id;
-  if (state !== null && siteId !== undefined) invalidateHosted({ siteId, host: written.data?.[0]?.hostname });
+  const written = await publishDb()
+    .from<{ site_id: string; hostname: string | null }>("destinations")
+    .update({ ...(state === null ? {} : { hostname_state: state }), hostname_checked_at: a.at.toISOString() })
+    .eq("id", a.destinationId)
+    .select("site_id, hostname");
+  if (state === "live") await writeHealth({ destinationId: a.destinationId, health: "ok", reason: null, checkedAt: a.at, changed: recorded?.health !== "ok" });
+  const row = written.data?.[0];
+  if (row === undefined || state === null || state === recorded?.hostname_state) return;
+  invalidateHosted({ siteId: row.site_id, host: row.hostname });
   // Live is the "connected" mail's trigger; imported here so no edge-reachable file reaches the mail seam.
-  if (state === "live" && siteId !== undefined) {
-    const { sendOnboardingMails } = await import("@/lib/mail/onboarding");
-    await sendOnboardingMails(siteId);
-  }
-}
-
-/** The recorded health and word; a failed read is `null`, a changed health that no customer sees. */
-async function readRecorded(destinationId: string): Promise<{ health: string; hostname_state: HostnameState | null } | null> {
-  const { data, error } = await publishDb()
-    .from<{ health: string; hostname_state: HostnameState | null }>("destinations")
-    .select("health, hostname_state")
-    .eq("id", destinationId)
-    .limit(1);
-  if (error !== null || data === null) return null;
-  return data[0] ?? null;
+  if (state === "live") await (await import("@/lib/mail/onboarding")).sendOnboardingMails(row.site_id);
 }

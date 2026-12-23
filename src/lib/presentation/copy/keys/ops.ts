@@ -5,6 +5,11 @@ import type { CopyPartition } from "../registry.ts";
 
 export const OPS_COPY = Object.freeze({
   "mail.ops.pill": "Owner alert",
+  "mail.ops.incident.subject.payment": "A customer paid: check their account",
+  "mail.ops.incident.payment-unprovisioned.opened": "A customer paid, but Stripe's webhook did not open their account. ReachKit has opened it now. Check the webhook's deliveries in Stripe.",
+  "mail.ops.incident.payment-unprovisioned.unfinished": "A customer paid, but their account is not finished. ReachKit may not finish it by itself, so check this customer today.",
+  "mail.ops.incident.payment-unprovisioned.closed": "A customer paid, but their account is not open. ReachKit tries again every 15 minutes, for up to two days after the checkout started. This is the only alert for this checkout, so check it again tomorrow.",
+  "mail.ops.incident.fact.checkout": "Checkout",
   "ops.cost-drift.week": "These sources were billed more than {over} times what we estimated for the same calls last week. The caps still decide on the estimates, so the price book needs updating.",
   "ops.cost-drift.fact.source": "Source",
   "ops.cost-drift.fact.billed": "Billed",
@@ -20,6 +25,8 @@ export const OPS_COPY = Object.freeze({
   "ops.promise.not-measured": "not measured",
   "ops.promise.missed": "Missed {date}: {reason}",
   "ops.promise.unresearched": "Committed days with research still queued: {queued} · short: {short}",
+  "ops.unmailed.week": "These sites were measured in the week of {week}, and their Monday mail did not go out. Each shows the site and the recorded reason.",
+  "ops.unmailed.line": "{domain} · {reason}",
   "ops.visits.week": "Visits to each paying hosted site's pages for the week of {week}, counted on the pages ReachKit serves, and the clicks Search Console reports for its live pages. Robots reading a page are not visits. Anything else counted on those pages is listed under the site by its source.",
   "ops.visits.line": "{domain} · Google search visits: {google} · visits from AI apps: {ai} · Search Console clicks, last {days} days: {clicks}",
   "ops.visits.source": "Also counted, {source}: {n}",

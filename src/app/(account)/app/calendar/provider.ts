@@ -2,23 +2,14 @@
 //
 // The typed seam WO-164 calls `readMonth`. The screen calls it and nothing
 // else; what it reads behind the type is now §7's own rows for a real site
-// (`store.ts`) and this issue's fixture (`fixture.ts`) for the reserved
-// fixture account and nothing else — one request-cached read, no second
-// caller, no second shape.
+// (`store.ts`) — one request-cached read, no second caller, no second
+// shape.
 //
-// **Which account, and why the fixture still answers.** Which site a
-// request belongs to is the session's, through `_session/account.ts`
-// (issue #169) — and a request with no session never reaches this file at
-// all, because `requireAppAccount()` answers §4.3's refusal first. What is
-// left for the fixture is the reserved fixture account, `example.com`,
-// IANA-reserved, the same name the shell and the report fixtures are hung
-// on (DECISIONS 2026-09-06: "`*.example.com` fixtures answer only for
-// reserved names").
-//
-// A real site never reaches the fixture and the fixture never pads a real
-// site's month: the two are different branches of one `if`, and §4.6's
-// "the calendar is never padded" is held on the live branch by `store.ts`,
-// which creates nothing.
+// **Which account.** Which site a request belongs to is the session's,
+// through `_session/account.ts` (issue #169) — and a request with no
+// session never reaches this file at all, because `requireAppAccount()`
+// answers §4.3's refusal first. §4.6's "the calendar is never padded" is
+// held by `store.ts`, which creates nothing.
 //
 // **A site with no stated zone is not drawn in one nobody chose**
 // (REQ-073 c1). `timeZone` is nullable on the account and the calendar
@@ -27,10 +18,8 @@
 //
 // **`./store` is reached through `await import`, and that is not style.**
 // It resolves `@/lib/opportunities`, which resolves `@/lib/db`, which parses
-// the deployment's own bindings at module load. The reserved fixture
-// account's calendar reaches no database at all, and a static import would
-// make rendering it depend on bindings it never uses — the same reason
-// `src/jobs/engine.ts` reaches its provisioning modules this way.
+// the deployment's own bindings at module load — the same reason
+// `src/jobs/account-maintenance.ts` reaches its provisioning modules this way.
 //
 // `React.cache` is what makes it one read per request even though the page
 // and, later, its sibling reads each ask.
@@ -41,77 +30,42 @@
 import { cache } from "react";
 import { now as clock } from "@/lib/config/now";
 import type { CalendarSupplyNotice } from "./supply";
-import { isReservedFixtureAccount, redirectForMissingZone, requireAppAccount } from "../_session/account";
+import { requireAppAccount, storedZoneOf } from "../_session/account";
 import { assembleMonth, weekOf, type MonthModel, type WeekModel } from "./month";
 import { addDays, commitEnd, dayKeyOf, monthOf, serviceWeek, type DayKey, type MonthKey } from "./dates";
 import type { StalledCount } from "@/lib/publish/record/stalled";
-import { FIXTURE_CALENDAR_FACTS, FIXTURE_PLAN_HEAD } from "./fixture";
-import { FIXTURE_DOMAIN } from "../_shell/fixture";
 import type { CalendarSite, StoredBody } from "./store";
 import { readPublishedFor } from "../_overview/content-provider";
 import type { PublishedRead } from "@/lib/measure/published";
 import { spare } from "../_session/demo";
 
-/** The reserved fixture account: the one site whose calendar is drawn from
- *  `fixture.ts`. `example.com` is IANA-reserved and can never be a
- *  customer's domain, which is what makes "fixtures only for the reserved
- *  fixture account" a fact about the name rather than a flag someone has
- *  to remember to unset. */
-export const RESERVED_FIXTURE_DOMAIN = FIXTURE_DOMAIN;
-
-/** Answers which site a request's calendar belongs to. `null` is the
- *  reserved fixture account. */
-export type CalendarSiteReader = () => Promise<CalendarSite | null>;
-
-/** The signed-in account's site, or `null` for the reserved fixture
- *  account. A request with no session does not reach here: it is refused
- *  at `requireAppAccount()`, which redirects to `/signin`. */
-const fromSession: CalendarSiteReader = async () => {
-  const account = await requireAppAccount();
-  if (isReservedFixtureAccount(account)) return null;
-  // REQ-073 c1: a site with no stated zone is never drawn in the server's.
-  if (account.timeZone === null) return redirectForMissingZone();
-  return { siteId: account.siteId, timeZone: account.timeZone, createdAt: account.createdAt };
-};
-
-let siteReader: CalendarSiteReader = fromSession;
-
-/** The one door in, for suites. `null` restores the session-backed reader,
- *  which is what makes a suite that registers a real site unable to leak
- *  one into the next. */
-export function setCalendarSiteReader(next: CalendarSiteReader | null): void {
-  siteReader = next ?? fromSession;
-}
-
-/** The site this request's calendar belongs to, or `null` for the reserved
- *  fixture account. Request-cached, so the month read and the supply read
+/** The signed-in account's site, which this request's calendar belongs to; a request with no session is refused at
+ *  `requireAppAccount()`. Request-cached, so the month read and the supply read
  *  resolve the same account without asking twice. */
 export const currentCalendarSite = cache(
-  async function currentCalendarSite(): Promise<CalendarSite | null> {
-    return siteReader();
+  async function currentCalendarSite(): Promise<CalendarSite> {
+    const account = await requireAppAccount();
+    return { siteId: account.siteId, timeZone: await storedZoneOf(account), createdAt: account.createdAt };
   }
 );
 
 /** Every page published, for Plan's list: the shared read, through this screen's site. */
 export const readPlanPublished = cache(async function readPlanPublished(): Promise<PublishedRead> {
-  return readPublishedFor((await currentCalendarSite())?.siteId ?? null);
+  return readPublishedFor((await currentCalendarSite()).siteId);
 });
 
 /**
- * The site-local today Plan is drawn for: the fixture's own day for the
- * reserved fixture account, the clock in the site's zone for every other.
+ * The site-local today Plan is drawn for: the clock in the site's zone.
  * It is the `today` `readMonth` assembles.
  */
 export async function planToday(): Promise<DayKey> {
   const site = await currentCalendarSite();
-  if (site === null) return dayKeyOf(FIXTURE_CALENDAR_FACTS.now, FIXTURE_CALENDAR_FACTS.timeZone);
   return dayKeyOf(clock(), site.timeZone);
 }
 
 export const readMonth = cache(async function readMonth(month: MonthKey): Promise<MonthModel> {
   const site = await currentCalendarSite();
   const planEnd = commitEnd(await planToday(), (await readPlanHead()).commitStart);
-  if (site === null) return assembleMonth(FIXTURE_CALENDAR_FACTS, month, planEnd);
   const { readCalendarFacts } = await import("./store");
   return assembleMonth(await readCalendarFacts({ site, month, now: clock(), planEnd }), month, planEnd);
 });
@@ -128,7 +82,6 @@ export const readWeek = cache(async function readWeek(today: DayKey): Promise<We
 export const readWeekToGo = cache(async function readWeekToGo(today: DayKey): Promise<readonly DayKey[]> {
   const site = await currentCalendarSite();
   const toGo = (week: WeekModel) => week.cells.flatMap((cell) => (cell.page !== null && cell.page.stage !== "live" ? [cell.day] : []));
-  if (site === null) return toGo(await readWeek(today));
   const now = clock();
   const { weekStart, setupDay } = await weekHead(site, now);
   const { readCalendarFacts } = await import("./store");
@@ -143,8 +96,6 @@ export const readWeekToGo = cache(async function readWeekToGo(today: DayKey): Pr
  *
  * At most one, and the precedence between the three arms is the engine's
  * (`supplyNotice`): "the customer reads one statement of supply, not two".
- * The reserved fixture account has no rows to count, so it reads the arm
- * its own `unusedSupply` fixes — zero, exhausted — without a database.
  *
  * An exhausted notice is told apart by `supplyMeasured` (issue 765, issue 784): a
  * market never measured reads `unmeasured`, and one whose distinction could
@@ -152,29 +103,18 @@ export const readWeekToGo = cache(async function readWeekToGo(today: DayKey): Pr
  */
 export const readSupplyNotice = cache(async function readSupplyNotice(): Promise<CalendarSupplyNotice | null> {
   const site = await currentCalendarSite();
-  if (site === null) {
-    const unused = FIXTURE_CALENDAR_FACTS.unusedSupply;
-    return unused === 0 ? { kind: "exhausted", days: 0, since: null } : null;
-  }
-  const [{ supplyNotice, supplyState }, { siteDepth }] = await Promise.all([import("@/lib/opportunities"), import("./store")]);
-  const notice = await supplyNotice({ siteId: site.siteId, depth: await siteDepth(site.siteId) });
-  if (notice?.kind !== "exhausted") return notice;
-  const state = await supplyState(site.siteId).catch(spare(null));
-  if (state === null) return null;
-  // Issue 855: a pass stopped on a ceiling is still being measured.
-  if (state === "measuring") return { kind: "measuring" };
-  return state === "measured" ? notice : { kind: "unmeasured" };
+  const [{ weekSupply }, { siteDepth }] = await Promise.all([import("@/lib/opportunities"), import("./store")]);
+  return weekSupply(site.siteId, await siteDepth(site.siteId), spare(null));
 });
 
 /**
  * Issue 1184: the last seven site-local dates' pages and how many of them
- * stopped before review. `null` for the fixture account, for a site with no
+ * stopped before review. `null` for a site with no
  * page in the window, and where the read could not answer — a count that
  * could not be read is not a week in which nothing stopped.
  */
 export const readStalledWeek = cache(async function readStalledWeek(): Promise<StalledCount | null> {
   const site = await currentCalendarSite();
-  if (site === null) return null;
   const today = dayKeyOf(clock(), site.timeZone);
   const { stalledBySite } = await import("@/lib/publish/record/stalled-read");
   const counts = await stalledBySite({ siteId: site.siteId, from: addDays(today, -6), to: today }).catch(spare(null));
@@ -199,7 +139,6 @@ export interface PlanHeadFacts {
 
 export const readPlanHead = cache(async function readPlanHead(): Promise<PlanHeadFacts> {
   const site = await currentCalendarSite();
-  if (site === null) return FIXTURE_PLAN_HEAD;
   const now = clock();
   const [commitStart, settings, lastCheck, head] = await Promise.all([
     import("@/lib/opportunities").then(({ weekChosenOn }) => weekChosenOn(site.siteId)).catch(spare(null)),
@@ -223,10 +162,10 @@ async function weekHead(site: CalendarSite, now: Date): Promise<{ weekStart: Day
   return { weekStart: weekStartFor({ at: now, zone: site.timeZone }), setupDay: site.createdAt === undefined ? null : dayKeyOf(site.createdAt, site.timeZone) };
 }
 
-/** The body as written of each of the week's written pages, by draft; empty for the fixture account. */
+/** The body as written of each of the week's written pages, by draft. */
 export const readWeekBodies = cache(async function readWeekBodies(draftIds: readonly string[]): Promise<ReadonlyMap<string, StoredBody>> {
   const site = await currentCalendarSite();
-  if (site === null || draftIds.length === 0) return new Map();
+  if (draftIds.length === 0) return new Map();
   const { bodiesOf } = await import("./store");
   return bodiesOf(site.siteId, draftIds);
 });

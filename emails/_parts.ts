@@ -12,7 +12,6 @@ const SLOTS = offerSlots(AT);
 const SITE = "https://lonestar-plumbing.example";
 
 const BLOCKS: readonly MailBlock[] = [
-  { block: "offerBand", at: AT },
   { block: "pill", text: "calendar.day.written" },
   {
     block: "stats",
@@ -32,7 +31,7 @@ const BLOCKS: readonly MailBlock[] = [
       ],
       AT
     ),
-    emptyLine: "mail.weekly.next.none",
+    emptyLine: "mail.weekly.next.exhausted",
   },
   {
     block: "pageBody",

@@ -17,6 +17,7 @@
 // moving a threshold re-renders correctly against every report already
 // stored.
 import { CORRECTION } from "@/lib/config/constants";
+import { millisecondsInDay } from "date-fns/constants";
 import type { CorrectionState } from "./state";
 
 /** What this node needs from a stored report, supplied by its caller.
@@ -34,10 +35,6 @@ export interface ReportFacts {
   domainRemoved: boolean;
 }
 
-export type CategoryOnReport =
-  | { shown: true; category: string }
-  | { shown: false; reason: "not_reached" };
-
 export type CorrectionOffer =
   | { offered: true; as: "first" | "retry" }
   | {
@@ -45,24 +42,10 @@ export type CorrectionOffer =
       because: "used" | "exhausted" | "in_progress" | "report_too_old" | "domain_removed";
     };
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-/**
- * The category the report measured, shown on the face of a report of
- * **any** age — only the *control* expires. Where the scan never reached
- * one, nothing is named and nothing is guessed; what the report already
- * requires of that unmeasured input stands there instead.
- */
-export function categoryOnReport(report: ReportFacts): CategoryOnReport {
-  return report.category === null
-    ? { shown: false, reason: "not_reached" }
-    : { shown: true, category: report.category };
-}
-
 /** Whole days between two instants, floored — the unit the offer's age
  *  bound is stated in. */
 function wholeDaysBetween(from: Date, to: Date): number {
-  return Math.floor((to.getTime() - from.getTime()) / MS_PER_DAY);
+  return Math.floor((to.getTime() - from.getTime()) / millisecondsInDay);
 }
 
 /**
@@ -85,7 +68,6 @@ function wholeDaysBetween(from: Date, to: Date): number {
  *
  * Where the scan never reached a category the control is still offered, on
  * the same terms: correcting supplies the category the scan never reached.
- * `categoryOnReport` and `correctionOffer` share no branch.
  *
  * The offer is per report. This function holds no state across calls, so a
  * re-scan — a new stored report, carrying `correctionState: 'none'` of its

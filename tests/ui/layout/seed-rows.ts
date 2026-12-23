@@ -9,6 +9,8 @@
 // parses `src/lib/config/env.ts` the moment it is imported. `seed.ts`
 // re-exports everything here, so no other file learns that this file exists.
 
+import type { SiteIssuesSection } from "@/lib/site-issues/types";
+
 /**
  * The live account's drafts, one per state the `/app` screens draw
  * differently (#206).
@@ -39,9 +41,33 @@ export const LIVE_DRAFTS: readonly {
   scheduledIn: number;
 }[] = Object.freeze([
   { id: "00000000-0000-0000-0000-0000000000e1", state: "in_review", title: "How teams pick an onboarding tool", scheduledIn: 1 },
-  { id: "00000000-0000-0000-0000-0000000000e2", state: "published", title: "Onboarding checklists that survive week one", scheduledIn: -2 },
+  { id: "00000000-0000-0000-0000-0000000000e2", state: "published", title: "Onboarding checklists that survive week one", scheduledIn: -1 },
   { id: "00000000-0000-0000-0000-0000000000e3", state: "planned", title: "What to measure after a rollout", scheduledIn: 3 },
 ]);
+
+/** Where and when the live account's published page went live: the sweep's Monday, before its today. */
+export const LIVE_PUBLISHED = Object.freeze({ slug: "onboarding-checklists", at: "2026-09-07T11:30:00.000Z" });
+
+/** A page of the live account's own whose address is longer than a phone is wide, with nowhere to break. */
+const LONG_PATH = "/journal/2026/10/0f8c2a7e5b9d4c1aa3e6f0b2d8c4e1a9b7f3d5c2e8a0b4f6d1c3e5a7b9d2f4e6";
+
+/** Site Fixes with a fix per shape it draws: slow pages with times, broken links with their holders, a fault of the whole site. */
+export function liveSiteIssues(domain: string): SiteIssuesSection {
+  const page = (path: string) => `https://${domain}${path}`;
+  const own = [page("/"), page(LONG_PATH), page("/pricing")];
+  const fix = { ran: true, severity: "worth_fixing" } as const;
+  return {
+    pagesChecked: 40,
+    checkedPages: own,
+    stoppedBy: "complete",
+    issues: [
+      { ...fix, check: "slow_pages", count: 2, over: 38, unit: "pages", pages: own.slice(0, 2), ms: [4_210, 5_380] },
+      { ...fix, check: "broken_links", count: 1, over: 61, unit: "links", pages: [page("/blog/old-post")], from: [page("/pricing")] },
+      { ...fix, check: "phone_usability", count: 1, over: 40, unit: "pages", severity: "critical", pages: [page("/pricing")] },
+      { ...fix, check: "ai_readers_blocked", count: 2, over: 6, unit: "ai_readers", pages: [] },
+    ],
+  };
+}
 
 /**
  * The instant the whole sweep calls now — the seed's rows and the app's own
@@ -267,7 +293,7 @@ export const PUBLISHER_PAGE = Object.freeze({
     readAt: "2026-09-01T09:00:00.000Z",
   }),
   /** What the made line counts (SPEC §7, 2026-10-11): a fact read from the
-   *  site's own pages, and the rules the page was checked against. */
+   *  site's own pages. */
   made: Object.freeze({
     factsUsed: Object.freeze([
       Object.freeze({
@@ -275,7 +301,6 @@ export const PUBLISHER_PAGE = Object.freeze({
         url: "https://publisher.test/features",
       }),
     ]),
-    rulesChecked: 14,
   }),
   faq: Object.freeze([
     Object.freeze({
@@ -298,7 +323,7 @@ export const LONG_READ_AS = Object.freeze({
 });
 
 /**
- * Two of the live site's own pages as the scan read them, so the facts card on a live page's detail (board
+ * Three of the live site's own pages as the scan read them, so the facts card on a live page's detail (board
  * PageDetail) draws passages from the database, as a customer's does. Paths only: the seed puts the domain in front.
  */
 export const LIVE_OWN_PAGES: readonly { path: string; html: string }[] = Object.freeze([
@@ -317,6 +342,10 @@ export const LIVE_OWN_PAGES: readonly { path: string; html: string }[] = Object.
       "<p>Plans start at 29 euros a month and you can cancel from your account page at any time.</p>" +
       "<p>We set up your first checklist with you on a call before you pay anything.</p>" +
       "</main></body></html>",
+  },
+  {
+    path: LONG_PATH,
+    html: "<html><head><title>Journal</title></head><body><main><h1>Journal</h1><p>Teams that name one owner per step finish setup in under 10 days.</p></main></body></html>",
   },
 ]);
 

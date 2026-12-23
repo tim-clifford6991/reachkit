@@ -6,9 +6,10 @@
 // makes and reports. A field the founder overrode is never replaced.
 //
 // Pure: no I/O, no clock. The caller reads and writes `sites.market`.
+import { BATTERY, MARKET_CLEARLY_BETTER } from "@/lib/config/constants";
 import { direct, searched } from "./demand";
 import { chooseRivals, type SeenByDomain } from "./presence";
-import { RIVALS_MAX, type MarketConclusion, type RivalConclusion, type StoredMarket } from "./types";
+import type { MarketConclusion, RivalConclusion, StoredMarket } from "./types";
 
 export type MarketFields = Omit<MarketConclusion, "rivals">;
 
@@ -25,6 +26,8 @@ export interface MarketChange {
 /** `sites.market` with the change the latest pass made. */
 export interface StoredMarketWithChange extends StoredMarket {
   lastChange?: MarketChange | null;
+  /** ReachKit's market and rivals, each where the founder left it as shown at setup before any was concluded. */
+  accepted?: { category?: string; rivals?: readonly string[] };
   /** A market the re-score withdrew as read off no words of the site's,
    *  kept as it was; no pass reads it. */
   withdrawn?: Readonly<Record<string, unknown>>;
@@ -69,14 +72,10 @@ export function support(m: Pick<MarketFields, "category" | "synonyms">, siteText
   return found / named.size;
 }
 
-/** How much more of its own name the site must carry for a new market to be
- *  "clearly better on evidence" and replace the standing one at once. */
-export const CLEARLY_BETTER = 0.5;
-
 /**
  * The market after one pass's conclusion.
  *
- * - The founder's category stands: nothing is adopted.
+ * - The founder's category stands: nothing is adopted over it.
  * - No market concluded yet: the fresh one is adopted.
  * - The same market again: the standing one is kept, and a pending one is
  *   forgotten.
@@ -96,7 +95,7 @@ export function settleMarket(a: {
   at: Date;
 }): { next: StoredMarketWithChange; adopted: boolean } {
   const { stored, fresh } = a;
-  if (stored.categoryOverridden) return { next: stored, adopted: false };
+  if (stored.categoryOverridden && stored.current !== null) return { next: stored, adopted: false };
 
   const adopt = (): { next: StoredMarketWithChange; adopted: boolean } => {
     const from = stored.current?.category ?? a.standing;
@@ -127,7 +126,7 @@ export function settleMarket(a: {
     return { next: { ...stored, pending: null }, adopted: false };
   }
   if (stored.pending !== null && sameMarket(stored.pending, fresh)) return adopt();
-  if (support(fresh, a.siteText) - support(current, a.siteText) >= CLEARLY_BETTER) return adopt();
+  if (support(fresh, a.siteText) - support(current, a.siteText) >= MARKET_CLEARLY_BETTER) return adopt();
   return { next: { ...stored, pending: { ...fresh, rivals: [] } }, adopted: false };
 }
 
@@ -144,10 +143,11 @@ export function settleMarket(a: {
  * - A new rival enters at once only where a place is free and buyers search
  *   it more than the weakest rival in force; otherwise it waits one pass,
  *   and enters on the next pass that wants it again, where a place is free.
- * - Never more than `RIVALS_MAX`.
+ * - Never more than `BATTERY.COMPETITORS_MAX`.
  *
  * A site with no rivals yet takes the pass's own. A pass that concluded
- * none changes nothing, and the founder's own set stands.
+ * none changes nothing, and the founder's own set stands; the rivals first
+ * concluded beside it are kept for their names and volumes.
  *
  * `seen` is what the pass's own evidence shows of each candidate (issue
  * 1365): the five the pass wants are `chooseRivals`'s.
@@ -161,10 +161,12 @@ export function settleRivals(a: {
   at: Date;
 }): { next: StoredMarketWithChange; rivals: readonly string[]; changed: boolean } {
   const { stored } = a;
-  if (stored.rivalsOverridden || stored.current === null || a.fresh.length === 0) {
-    return { next: stored, rivals: a.standing, changed: false };
-  }
+  if (stored.current === null || a.fresh.length === 0) return { next: stored, rivals: a.standing, changed: false };
   const wanted = chooseRivals({ fresh: a.fresh, standing: a.standing, ...(a.seen === undefined ? {} : { seen: a.seen }) });
+  if (stored.rivalsOverridden) {
+    const next = stored.current.rivals.length > 0 ? stored : { ...stored, current: { ...stored.current, rivals: wanted } };
+    return { next, rivals: a.standing, changed: false };
+  }
   const wants = new Set(wanted.map((r) => r.domain));
 
   // A rival in force as this pass read it, else as it is stored.
@@ -192,7 +194,7 @@ export function settleRivals(a: {
   const waiting: string[] = [];
   for (const rival of wanted) {
     if (a.standing.includes(rival.domain)) continue;
-    const room = kept.length + entering.length < RIVALS_MAX;
+    const room = kept.length + entering.length < BATTERY.COMPETITORS_MAX;
     const outranks = kept.length === 0 || (searched(rival.volume) && (rival.volume ?? 0) > weakest);
     if (room && (outranks || waitedBefore.has(rival.domain))) entering.push(rival);
     else waiting.push(rival.domain);

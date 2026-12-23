@@ -21,7 +21,9 @@
 // and `editsRead` is why it is visible here at all — see
 // `confirmedForWriting` below.
 import { confirmedProfile } from "@/lib/site-profile/business/confirm";
+import type { MarketConclusion } from "@/lib/market/infer/types";
 import type { ListicleHeld } from "../templates/listicle";
+import { readingInForce } from "./market";
 import { promptProfile, type PromptProfile } from "./profile-block";
 
 export interface ConfirmedForWriting {
@@ -37,6 +39,8 @@ export interface ConfirmedForWriting {
    *  outranks the buyer a market conclusion inferred (SPEC §6, D49, issue
    *  1270). `null` where they gave none. */
   readonly buyers: string | null;
+  /** The founder's own wording of what the business does; `null` where they gave none. */
+  readonly job: string | null;
 }
 
 /** What a site with nothing read and nothing refused looks like. The prompt
@@ -45,6 +49,7 @@ const NOTHING_CONFIRMED: ConfirmedForWriting = Object.freeze({
   profile: null,
   factsOff: Object.freeze([]),
   buyers: null,
+  job: null,
 });
 
 /**
@@ -70,6 +75,8 @@ const NOTHING_CONFIRMED: ConfirmedForWriting = Object.freeze({
 export async function confirmedForWriting(a: {
   siteId: string;
   domain: string;
+  /** The site's market in force. Absent, the profile keeps the report's own reading. */
+  market?: MarketConclusion | null;
 }): Promise<ConfirmedForWriting> {
   const { readConfirmedBusiness } = await import("@/lib/site-profile/business/confirmed");
   const readings = await readConfirmedBusiness({ siteId: a.siteId, domain: a.domain });
@@ -81,13 +88,14 @@ export async function confirmedForWriting(a: {
     profile: promptProfile(
       confirmedProfile({
         profile: readings.profile,
-        market: readings.market,
+        market: readingInForce(readings.market, a.market ?? null, readings.edits.answers.buyers ?? null),
         edits: readings.edits,
       }),
       knowledgeBase({ stored: readings.knowledge, answers: readings.edits.answers })
     ),
     factsOff: [...readings.edits.factsOff, ...readings.knowledge.demoPhrases.flatMap(examplePhrases)],
     buyers: readings.edits.answers.buyers ?? null,
+    job: readings.edits.job,
   };
 }
 
@@ -104,18 +112,7 @@ export async function listicleHeldOf(a: { siteId: string; scanId: string }): Pro
   return { rivals: site.competitors, profile: confirmed.profile, passages: facts.map((sourced) => sourced.fact.passage) };
 }
 
-/**
- * Just the passages the customer switched off.
- *
- * The edit path holds no profile to have read them with — it re-grounds an
- * edited body against the customer's own pages — so it asks for this alone.
- * It goes through this module rather than reading the store itself so that
- * there is one door the writer and the editor both open, and one seam a
- * suite doubles.
- *
- * A read that failed refuses nothing: there is nothing to subtract, and the
- * edit re-grounds on the passages alone, exactly as it did before #927.
- */
+/** Just the passages the customer switched off, for a recorded passage looked up again. A failed read refuses nothing. */
 export async function refusedPassages(a: { siteId: string }): Promise<readonly string[]> {
   try {
     const { readBusinessEdits } = await import("@/lib/site-profile/business/edits");

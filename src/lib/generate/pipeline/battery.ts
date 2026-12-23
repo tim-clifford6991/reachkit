@@ -1,6 +1,7 @@
 // SPEC §7 (D41 stage 4) — what the hard rules read of a page, and the one pass over it: the checks and the repairs
 // code can make. Built here once so a page as written and a stored page re-checked (`../recheck.ts`) are read by the
 // same inputs.
+import { DATED_AFTER_DAYS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Opportunity } from "@/lib/opportunities";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
@@ -9,16 +10,17 @@ import { stillAsked, type FitVerdict } from "../claims/fit";
 import { lengthRangeFor } from "../length";
 import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
-import { headingsOf, renderOf } from "../rules/text";
+import { headingsOf } from "../rules/text";
 import type { HardRule, SiteRuleInputs } from "../rules/types";
 import type { SiteFacts } from "../store";
 import type { StoredReport } from "@/lib/scan/report";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { localeTag } from "@/lib/locale/locales";
 import { PAGE_LOCALE } from "@/lib/publish/render/byline";
 import { voiceLength } from "../voice/register";
 import type { LaidSection } from "./compose";
 import type { SourcedFact } from "./grounding";
-import { ageDays, DATED_AFTER_DAYS } from "./claims";
+import { ageDays } from "./claims";
 import { sourcingUrls } from "./original";
 import { packStatements, type ContextPack, type PackClaim } from "./pack";
 import { fittedTemplate } from "../standard";
@@ -35,7 +37,7 @@ import type { FaqEntry } from "./write";
  *  off their own home page: what the site calls itself. */
 export function siteRulesOf(site: Pick<SiteFacts, "domain" | "doNotClaim" | "rivals" | "timeZone">, report: StoredReport, young = false): SiteRuleInputs {
   const businessName = report.market.kind === "unmeasured" ? null : (report.market.value.profile.brandTokens[0] ?? null);
-  return { businessName, domain: site.domain, doNotClaim: site.doNotClaim, rivals: site.rivals, timeZone: site.timeZone ?? null, ...(young ? { young } : {}) };
+  return { businessName, domain: site.domain, doNotClaim: site.doNotClaim, rivals: site.rivals, timeZone: site.timeZone, ...(young ? { young } : {}) };
 }
 
 /** What one page's checks read that its words do not change: its pack, its type and the customer's own sets. */
@@ -48,6 +50,9 @@ export function batteryBasis(a: {
   /** The passage the page stands on (§8 hard rule 1), absent where it stands on research alone. */
   grounding?: SourcedFact;
   demoPhrases?: readonly string[];
+  /** The customer's own edit: their word on their business needs no fit check, and any allowed passage of their site
+   *  sources a figure, since they were never held to the ones the pack picked. */
+  ownWords?: true;
 }) {
   const { pack, site } = a;
   // D47: a comparison written as another type for want of two rivals compares
@@ -79,13 +84,15 @@ export function batteryBasis(a: {
   const names = [site.businessName ?? "", site.domain.split(".")[0] ?? "", ...site.rivals];
   const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
   const cited = pack.claims.map((claim) => ({ ...claim, readAt: new Date(claim.readAt) }));
-  const listAs = { language: pack.locale?.language ?? "en", tag: pack.locale === undefined ? PAGE_LOCALE : localeTag(pack.locale), timeZone: site.timeZone ?? null };
+  const listAs = { language: pack.locale?.language ?? "en", tag: pack.locale === undefined ? PAGE_LOCALE : localeTag(pack.locale), timeZone: siteZone(site.timeZone) };
   const withList = (markdown: string): string => withSources(markdown, cited, listAs);
   // A stored page laid again keeps the sources its body still links that its pack does not hold.
   const withStoredList = (markdown: string): string => withSources(markdown, cited, listAs, true);
+  const ownFacts = a.ownWords === true ? a.facts.map((sourced) => sourced.fact) : [];
   const brief = {
-    facts: passages,
-    queries: searches,
+    facts: [...passages, ...ownFacts.map((fact) => fact.passage)],
+    // A planned title's number was read from the titles that rank, so it is handed to the page.
+    queries: [...searches, pack.target.question],
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),
     // Issue 1490: the report's own sentences, withheld from every page that
     // is not research.
@@ -97,7 +104,8 @@ export function batteryBasis(a: {
   };
   /** What `cites_market` holds the page to, as the writer is told it. */
   const citesMin = sourcesNeed(pack.type, pack.own);
-  return { ...a, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
+  const factPages = [...pack.facts, ...ownFacts].map((fact) => fact.url);
+  return { ...a, factPages, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
 }
 
 export type BatteryBasis = ReturnType<typeof batteryBasis>;
@@ -140,17 +148,18 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     markdown,
     ...(laid === undefined ? {} : { laid }),
     title: page.title,
-    rendered: renderOf(laid ?? markdown),
+    description: page.description,
+    faq: page.faq,
     pageType: b.pageType,
     // SPEC §0 *Stop: unsupported*: the one judgement, on every page whose business has a knowledge base.
-    ...(pack.profile?.knowledge !== undefined
+    ...(b.ownWords !== true && pack.profile?.knowledge !== undefined
       ? { knowledge: pack.profile.knowledge, market: pack.business.market }
       : {}),
     site,
     grounded: b.grounding?.fact ?? null,
     sourceText: b.grounding?.sourceText ?? "",
     brief: b.brief,
-    factPages: pack.facts.map((fact) => fact.url),
+    factPages: b.factPages,
     blocks: blockInputs(b, page),
     titleRule: { ...titleRuleFor(pack, { description: page.description, sections: page.sections }), settled },
     // D61: a Q&A's questions are each their own.

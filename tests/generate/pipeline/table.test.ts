@@ -10,7 +10,6 @@ import { describe, expect, it } from "vitest";
 import type { ContextPack, PackClaim } from "../../../src/lib/generate/pipeline/pack";
 import { completeTables } from "../../../src/lib/generate/pipeline/sources";
 import { comparisonTable, withTable } from "../../../src/lib/generate/pipeline/table";
-import { checkPlaceholderCell } from "../../../src/lib/generate/rules/cells";
 
 /** The pack issue 1252's proof wrote its stopped listicle from: Meltwater's
  *  pricing page states no price and no feature page of its was read. */
@@ -43,7 +42,6 @@ describe("the table is laid out from the pack", () => {
     expect(rows[4]).toMatch(/Pricing: \[Custom pricing\]\(https:\/\/[^)]*meltwater/);
     expect(rows[4]).not.toContain("What it does");
     expect(rows[3]).toContain("What it does: [30-60 Articles/Month");
-    expect(checkPlaceholderCell({ markdown: table!.markdown })).toBeNull();
     // The page pass has nothing to take out of it.
     expect(completeTables(table!.markdown)).toBe(table!.markdown);
   });

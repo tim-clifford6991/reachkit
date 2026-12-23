@@ -24,8 +24,8 @@ import type { SiteCheck } from "@/lib/site-issues/types";
 import type { WorkStop } from "@/lib/presentation/stopped";
 
 /** The saved setting holding pages back (REQ-043 c4). A hosted host still
- *  waiting for its CNAME, and a WordPress never given its login, are each
- *  their own member, apart from a destination that broke, because each has
+ *  waiting for its CNAME is
+ *  its own member, apart from a destination that broke, because each has
  *  its own remedy (#754). */
 export type HeldBySetting =
   /** The site is not paid for (SPEC §3): an invoice outstanding, a term ended, or a billing store that cannot say. */
@@ -34,7 +34,6 @@ export type HeldBySetting =
   | "billing_unreadable"
   | "publishing_off"
   | "destination_pending_dns"
-  | "destination_pending_connect"
   | "destination_disconnected";
 
 /** REQ-043 criteria 3, 4 and 5. One account per date, resolved in one fixed
@@ -58,28 +57,6 @@ export type EmptyAccount =
   | { cause: "unattributed" };
 
 export type EmptyCause = EmptyAccount["cause"];
-
-/**
- * **Why this union is not `place/account.ts`'s `CauseTag`** (ADR-011 point
- * 6, and issue #113's fourth question).
- *
- * They answer two different questions and are arbitrated over two
- * different subjects. `CAUSE_PRECEDENCE` orders the causes a *place* is
- * empty for — REQ-091's "why does this market/answer/page-set show
- * nothing" — and its members (`named`, `unrecognised`, `no-presence-yet`)
- * are facts about a measurement. This one orders the causes a *date* is
- * empty for (REQ-043 c3–c5), and its members (`page_cannot_go_live`,
- * `page_held`, `customer_change_holds_pages`) are facts about a page's
- * passage through §9. Neither union's members are statable of the other's
- * subject, so merging them would produce one list on which most members
- * are unreachable from most callers — which is how a precedence stops
- * being readable as a decision.
- *
- * What the two **do** share is ADR-061 point 4's one requirement, and it
- * is a property rather than a shared list: ReachKit's own stop is first in
- * both. `tests/app/calendar/law-lines.test.ts` asserts that over both
- * orders, so the agreement is checked rather than remembered.
- */
 
 /** ADR-061's decision block, transcribed. `instruction` outranks everything
  *  (REQ-043 c5); `reachkit_stopped` outranks the customer's own causes
@@ -199,9 +176,6 @@ export const EMPTY_COPY_KEY: Record<OneLineCause, CopyKey> = {
   unattributed: "calendar.empty.unexplained",
 };
 
-/** The holds the paid check keeps: no next page's time is drawn under them, and "Held back" stands in its place. */
-export const BILLING_HOLDS: readonly HeldBySetting[] = Object.freeze(["unpaid", "ended", "billing_unreadable"] as const);
-
 /** REQ-043 c4's held date, one line per setting (#754). The app knows which
  *  setting it is, so the date says that one — and a host waiting for its
  *  CNAME points the customer at the record — rather than one sentence
@@ -213,7 +187,6 @@ export const HELD_BY_SETTING_COPY_KEY: Record<HeldBySetting, CopyKey> = {
   billing_unreadable: "calendar.empty.page-held",
   publishing_off: "calendar.empty.customer-change-holds-pages.publishing-off",
   destination_pending_dns: "calendar.empty.customer-change-holds-pages.destination-pending-dns",
-  destination_pending_connect: "calendar.empty.customer-change-holds-pages.destination-pending-connect",
   destination_disconnected: "calendar.empty.customer-change-holds-pages.destination-disconnected",
 };
 

@@ -23,9 +23,10 @@ addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a
 
 export const metadata: Metadata = { title: copy("chrome.wordmark"), robots: { index: false } };
 
-// Fresh for half the global `expireTime`, then served stale while one render refreshes it, so no visitor waits on a render.
+// One day. Longer than the global `expireTime`, so no stale window is sent: a GET after the day waits for its render,
+// and `scripts/warm-demo.sh` therefore refreshes one address after another, never all at once.
 export const dynamic = "force-static";
-export const revalidate = 1800;
+export const revalidate = 86400;
 
 // No copy at build: each page renders on its first request, so a deploy never waits on the live database.
 export function generateStaticParams(): { copy: string }[] {
@@ -37,7 +38,6 @@ export default async function DemoLayout({ children }: { children: React.ReactNo
   const { timeZone } = await requireSetUpAccount();
   const asOf = formatShortDay(now(), timeZone);
 
-  // No `BrowserZone`: it writes the visitor's zone onto the account.
   return (
     <ReachKitDocument>
       <script dangerouslySetInnerHTML={{ __html: FRAMED }} />

@@ -14,7 +14,7 @@ export function inDemo(): boolean {
   return demoRender().on;
 }
 
-/** A failed read's stand-in; the demo rethrows instead, because its copy is cached for the hour. */
+/** A failed read's stand-in; the demo rethrows instead, because its copy is cached for the day. */
 export function spare<T>(fallback: T): (error: unknown) => T {
   return (error) => {
     if (inDemo()) throw error;

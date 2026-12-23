@@ -1,23 +1,20 @@
 // src/lib/account/billing/end-now.ts — BUILD §13
 //
 // Ending a subscription **at once**, which is a different act from
-// cancelling and lives beside it rather than inside it.
+// cancelling.
 //
-// `cancel.ts` cuts nothing off now: REQ-076 criterion 3 keeps everything
-// running to the paid-through date, and its discriminating test is that
-// `hasActiveAccess` is still true afterwards. REQ-079 criterion 6 asks for
+// Cancelling in Stripe's portal cuts nothing off now: REQ-076 criterion 3
+// keeps everything running to the paid-through date. REQ-079 criterion 6 asks for
 // the opposite and asks for it only once, when an account is deleted: "the
 // subscription ends at once with no further charge and no remaining paid
-// access". Folding the two into one function with a flag would put the
-// customer-facing cancellation one boolean away from taking a paying
-// customer's access away on the day they cancelled.
+// access".
 //
 // Two writes, in this order: the vendor stops billing, then the stored gate
 // moves. `paid_through = now()` is what makes `hasActiveAccess` false at
 // once (the gate needs that column after now), and it is also what stops
 // the hosted retention window ever beginning: REQ-076 criterion 10's window
 // runs from the paid-through date, and REQ-079 criterion 6 ends serving at
-// the moment of deletion instead, which `hostedServingState` reads from the
+// the moment of deletion instead, which `servingStateOf` reads from the
 // tombstone and not from a second switch.
 //
 // **The vendor first.** A store write that landed before the vendor call
@@ -25,7 +22,7 @@
 // still charging them.
 import { stripe, type Stripe } from "../stripe/client";
 import { isTransient, redeliver } from "../stripe/transient";
-import { hasEnded } from "./status";
+import { hasEnded, testOnLiveAccount } from "./status";
 import { billingStore } from "./store";
 
 export type EndSubscriptionNow =
@@ -57,7 +54,7 @@ export async function endSubscriptionNow(
   // An account with no subscription still has its gate closed: there is
   // nothing at the vendor to stop, and paid access is what criterion 6 ends.
   const written = await store.writeSubscriptionFacts(userId, {
-    stripe_subscription_id: account.stripe_subscription_id ?? "",
+    stripe_subscription_id: null,
     paid_through: at,
     plan_status: "canceled",
     eventId: null,
@@ -92,6 +89,10 @@ export async function onRefundOrDispute(event: Stripe.Event): Promise<{ ended: b
   const read = await billingStore().accountByStripeCustomer(typeof charge.customer === "string" ? charge.customer : charge.customer.id);
   if (!read.ok) redeliver("account");
   const account = read.account;
+  if (testOnLiveAccount(event.livemode, account)) {
+    console.warn(JSON.stringify({ event: "billing_test_mode_refused", type: event.type }));
+    return { ended: false };
+  }
   // Already ended, so a redelivery calls Stripe for nothing and moves no date.
   if (account === null || hasEnded(account, new Date())) return { ended: false };
   // A restart shares the customer with its old charges and any cancelled duplicate: only the held subscription's charge ends it.

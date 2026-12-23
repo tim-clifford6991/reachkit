@@ -13,7 +13,7 @@ import type React from "react";
 import type { Metadata } from "next";
 import { ChevronDown } from "lucide-react";
 import { notFound } from "next/navigation";
-import { PLAN_NET_EUR_CENTS, PRICE_EUR_CENTS, TEST_DAY_EUR } from "@/lib/config/constants";
+import { TEST_DAY_EUR } from "@/lib/config/constants";
 import { now } from "@/lib/config/now";
 import { readCostPage, usdCentsToEur, WEEKS_A_MONTH, type Activity, type Cell, type CostPage, type Who } from "@/lib/costs/site-day";
 import type { FixedVendor } from "@/lib/costs/vendor-days";
@@ -277,8 +277,6 @@ export default async function CostsPage(): Promise<React.JSX.Element> {
       </div>
     );
   }
-  const net = TWO_PLACES.format(PLAN_NET_EUR_CENTS / 100);
-  const price = euros(PRICE_EUR_CENTS / 100);
 
   return (
     <div className="flex min-w-0 flex-col gap-6" data-testid="costs">
@@ -299,7 +297,7 @@ export default async function CostsPage(): Promise<React.JSX.Element> {
           <Scroll label={copy("overview.costs.week.title")}>
             <table className={`${TABLE} ${STACKED}`}>
               <Head
-                cols={[copy("overview.costs.col.site"), copy("overview.costs.col.estimated"), copy("overview.costs.col.billed"), copy("overview.costs.col.month", { price })]}
+                cols={[copy("overview.costs.col.site"), copy("overview.costs.col.estimated"), copy("overview.costs.col.billed"), copy("overview.costs.col.month")]}
                 opt={[copy("overview.costs.col.estimated"), copy("overview.costs.col.billed")]}
               />
               <tbody>
@@ -317,12 +315,12 @@ export default async function CostsPage(): Promise<React.JSX.Element> {
                     </td>
                     <td className={`${NUM} ${STACKED_OFF}`}>{cents(line.cell.estimatedCents)}</td>
                     <td className={`${NUM} ${STACKED_OFF}`}>{billed(line.cell)}</td>
-                    {line.monthEurCents === null || line.shareOfNet === null ? (
+                    {line.monthEurCents === null || line.shareOfNet === null || line.priceEurCents === null ? (
                       <td className={`text-base-content/70 ${STACKED_OFF}`}>{NONE}</td>
                     ) : (
                       <td className={NUM}>
                         <span className="flex min-w-0 items-center gap-2.5 max-sm:mt-1.5">
-                          <span className="text-sm whitespace-nowrap text-base-content/70 sm:hidden">{copy("overview.costs.week.month", { price })}</span>
+                          <span className="text-sm whitespace-nowrap text-base-content/70 sm:hidden">{copy("overview.costs.week.month", { price: euros(line.priceEurCents / 100) })}</span>
                           <progress className="progress progress-primary w-30 shrink" value={Math.min(line.shareOfNet, 1)} max={1} aria-hidden="true" />
                           <span className="whitespace-nowrap">{copy("overview.costs.share", { eur: TWO_PLACES.format(line.monthEurCents / 100), share: WHOLE.format(line.shareOfNet * 100) })}</span>
                         </span>
@@ -334,7 +332,7 @@ export default async function CostsPage(): Promise<React.JSX.Element> {
             </table>
           </Scroll>
         )}
-        <p className="text-xs text-base-content/70">{copy("overview.costs.week.note", { weeks: TWO_PLACES.format(WEEKS_A_MONTH), net })}</p>
+        <p className="text-xs text-base-content/70">{copy("overview.costs.week.note", { weeks: TWO_PLACES.format(WEEKS_A_MONTH) })}</p>
       </Section>
 
       <Closed title={copy("overview.costs.days.title")} sub={copy("overview.costs.days.sub")} testId="costs-days">

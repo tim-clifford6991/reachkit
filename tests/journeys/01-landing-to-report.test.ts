@@ -442,7 +442,7 @@ describe("/ → /scan/{domain}: a stranger scans and reads a report (JN-001, JN-
       expect(request.task.location_name).toBe("United States");
     }
 
-    // Two model calls — the profile and the wording — both nano, both
+    // Two model calls — the profile and the wording — both Haiku, both
     // ledgered through the same seam as the vendor rows.
     expect(modelCalls).toHaveLength(2);
     expect(rows.filter((row) => row.source === "profile" || row.source === "question-phrasing")).toHaveLength(2);
@@ -572,7 +572,7 @@ describe("SPEC §2 — a refused press says why, with the wait, claims nothing, 
   const headers = { "x-forwarded-for": "203.0.113.42" };
   async function press(form: boolean, step: "failed" | "day" | "current" | "removed"): Promise<Response> {
     const report = { version: REPORT_VERSION, complete: true, fromIncompleteRescan: false, verdict: { measuredAt: ago }, market: { kind: "measured" }, onPage: { kind: "unmeasured" }, ownRankedRows: [] };
-    db.answer = (q) => { const f = new Map(q.filters); return step === "removed" && q.table === "domain_blocks" ? [{ domain: DOMAIN }] : q.verb !== "select" || q.table !== "scans" ? answerQuery(q) : step === "failed" && f.get("status") === "failed" ? [{ created_at: ago }] : step === "day" && f.get("tier") === "free" && f.has("network_hash") ? Array.from({ length: FREE_BOUNDS.scansPerIpPerDay }, () => ({ created_at: ago })) : step === "current" && f.get("is_current") === true ? [{ report }] : answerQuery(q); };
+    db.answer = (q) => { const f = new Map(q.filters); return step === "day" && q.table === "rate_limits" ? [{ scope: "free_scan.network.86400", window_start: new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000).toISOString(), hits: FREE_BOUNDS.scansPerIpPerDay }] : step === "removed" && q.table === "domain_blocks" ? [{ domain: DOMAIN }] : q.verb !== "select" || q.table !== "scans" ? answerQuery(q) : step === "failed" && f.get("status") === "failed" ? [{ created_at: ago }] : step === "current" && f.get("is_current") === true ? [{ report }] : answerQuery(q); };
     const { POST } = await import("../../src/app/api/scan/route");
     const [type, body] = form ? ["application/x-www-form-urlencoded", `value=${DOMAIN}`] : ["application/json", JSON.stringify({ value: DOMAIN })];
     return POST(new Request("https://app.example.com/api/scan", { method: "POST", headers: { ...headers, "content-type": type }, body }));

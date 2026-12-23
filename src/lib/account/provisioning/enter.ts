@@ -13,6 +13,7 @@
 // **It signs in once, soon after paying.** The id outlives the visit, in
 // browser history and Stripe's dashboard, so a later visit, or one after
 // the account's first sign-in, is `spent` and asks for a mailed link.
+import { CHECKOUT_RETURN_WINDOW_MS } from "@/lib/config/constants";
 import { issueLink, redeemLink, type CookieIO } from "../identity";
 import { accountStore } from "../store";
 import { provisionFromPayment } from "./provision";
@@ -20,9 +21,6 @@ import { provisionFromPayment } from "./provision";
 export type EnterAfterPayment =
   | { ok: true }
   | { ok: false; because: "not_paid" | "no_account" | "no_session" | "spent" };
-
-/** How long after the payment its checkout return still signs the buyer in. */
-const RETURN_WINDOW_MS = 60 * 60 * 1000;
 
 export async function enterAfterPayment(
   sessionId: string,
@@ -37,7 +35,7 @@ export async function enterAfterPayment(
   const { first_signed_in_at, created_at } = read.account;
   // Stripe's own time too: an account first opened by this visit is new, the payment may not be.
   const startedAt = Math.min(Date.parse(created_at), (provisioned.openedAt ?? Number.NaN) * 1000);
-  if (first_signed_in_at !== null || !(startedAt + RETURN_WINDOW_MS > now.getTime())) {
+  if (first_signed_in_at !== null || !(startedAt + CHECKOUT_RETURN_WINDOW_MS > now.getTime())) {
     return { ok: false, because: "spent" };
   }
 

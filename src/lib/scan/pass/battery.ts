@@ -1,6 +1,7 @@
 // src/lib/scan/pass/battery.ts — the AI battery: two engines per search, each dropped after repeated failures.
+import { ENGINE_GIVE_UP_AFTER } from "@/lib/config/constants";
 import type { VendorFailure } from "@/lib/costs";
-import type { BatteryAnswers } from "@/lib/market/questions/matrix";
+import type { BatteryAnswers, BatteryEngine } from "@/lib/market/questions/matrix";
 import { unmeasured, type Measured } from "@/lib/measure/measured";
 import { aiMode, llmScraper } from "@/lib/vendors/dataforseo";
 import type { AiAnswer } from "@/lib/vendors/dataforseo/types";
@@ -46,18 +47,15 @@ export async function askTheBattery(
 }
 
 /** The two engines the battery buys, as this pass watches them. */
-type BatteryEngine = "chatgpt" | "ai_mode";
+type BoughtEngine = Exclude<BatteryEngine, "ai_overview">;
 
 /** An engine refusing twice running is not bought for the rest of the pass; its cells are `unmeasured` with what it last said, not "no answer".
  *  A zero is not a failure and never counts here. It bites on asks after a refusal is known (page questions, retries): the twelve go at once,
  *  so an outage costs at most one ask per question, inside the `WEEK` cap. */
 interface EngineWatch {
-  readonly failures: Map<BatteryEngine, number>;
-  readonly because: Map<BatteryEngine, string>;
+  readonly failures: Map<BoughtEngine, number>;
+  readonly because: Map<BoughtEngine, string>;
 }
-
-/** Two in a row, counted per pass. */
-const ENGINE_GIVE_UP_AFTER = 2;
 
 export function newEngineWatch(): EngineWatch {
   return { failures: new Map(), because: new Map() };
@@ -67,7 +65,7 @@ export function newEngineWatch(): EngineWatch {
  *  The failure kind is heard here, so a refusing engine stops being bought and the cell says what it was told. */
 async function engineAnswer(
   at: Date,
-  engine: BatteryEngine,
+  engine: BoughtEngine,
   watch: EngineWatch,
   work: (onFailure: (failure: VendorFailure) => void) => Promise<Measured<AiAnswer>>
 ): Promise<Measured<AiAnswer>> {
@@ -104,6 +102,6 @@ async function engineAnswer(
 }
 
 /** One line the first time a pass gives up on an engine, with the engine and what it last said, never the query. */
-function logEngineDropped(fields: { engine: BatteryEngine; because: string; after: number }): void {
+function logEngineDropped(fields: { engine: BoughtEngine; because: string; after: number }): void {
   console.log(JSON.stringify({ event: "battery_engine_dropped", ...fields }));
 }

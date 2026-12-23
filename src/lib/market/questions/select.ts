@@ -7,7 +7,7 @@
 // asserts that over the resolved import graph rather than trusting the prose.
 //
 // It is also the product's **single** classification of a search: the
-// opportunity engine ranks with the same `intentWeight` the twelve were
+// opportunity engine ranks with the same intent weights the twelve were
 // selected by, so a second classifier is a defect, not an alternative.
 //
 // **Cold-start law (§6.6).** A market of nothing selects nothing and
@@ -25,6 +25,7 @@
 import { SHAPES, languagePack } from "@/lib/locale/language";
 import type { Language, Place } from "@/lib/locale/locales";
 import { BATTERY, SELECTION, WINNABILITY } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { difficultyCeiling, difficultyFootprint, qualifyingDemand, type Proof } from "@/lib/opportunities/winnability/bars";
 import { namesPlace, saysNearMe, withoutPlace } from "@/lib/locale/place";
 import { BUSINESS_KINDS, type BusinessKind } from "@/lib/market/kinds";
@@ -218,18 +219,6 @@ export function asksForService(keyword: string, p: Profile, where: PlacedBusines
 }
 
 /**
- * `SELECTION.intentWeights[intent]`, and `0` for `own_brand` — so a caller
- * that ranks by weight drops an own-brand search without a second branch.
- * The second parameter is required and there is no one-argument form: the
- * own-brand drop set is the profile's, and a weight derived without it would
- * be a second classifier.
- */
-export function intentWeight(keyword: string, p: Profile): number {
-  const intent = classifyIntent(keyword, p);
-  return intent === "own_brand" ? 0 : SELECTION.intentWeights[intent];
-}
-
-/**
  * The near-duplicate collapse key: two searches differing only in plural
  * form, word order, punctuation or stop-words produce the same key, and two
  * differing in any content token do not.
@@ -335,7 +324,7 @@ function supportSet(p: Profile, category?: string, rivals: readonly string[] = [
  *  with its hyphens closed up — `user-pilot.com` → `userpilot`. Never the
  *  label's parts, which would let "user" support any search. */
 export function brandOf(domain: string): string {
-  const label = domain.toLowerCase().replace(/^www\./, "").split(".")[0] ?? "";
+  const label = hostOf(domain).split(".")[0] ?? "";
   return label.replace(/[^a-z0-9]/g, "");
 }
 
@@ -369,7 +358,7 @@ function byRank(a: Candidate, b: Candidate): number {
 /**
  * The twelve — or as many as the market yielded.
  *
- * `score = intentWeight × log10(volume + 1)` (× `SELECTION.longTailWeight`
+ * `score = intent weight × log10(volume + 1)` (× `SELECTION.longTailWeight`
  * for a long-tail search at cold start, issue 858), volume floor 50/mo unless
  * the caller steps it down (SPEC §6 thin markets, `widen.ts`), difficulty
  * ceiling `difficultyCeiling` of the footprint where the vendor gave one, else volume

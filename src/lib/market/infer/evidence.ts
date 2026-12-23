@@ -5,6 +5,8 @@
 // Pure and bounded: the caller hands over what a pass already holds, and
 // this trims it to one prompt's worth. Nothing here buys anything.
 
+import { EVIDENCE_BOUNDS } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import type { PlaceSignals } from "@/lib/locale/place";
 
 /** One page of the site, as the crawl read it. */
@@ -60,20 +62,6 @@ export interface MarketEvidence {
   ownSearches: readonly EvidenceSearch[];
   topTens: readonly EvidenceTopTen[];
 }
-
-/** How much of each kind one prompt carries. */
-export const EVIDENCE_BOUNDS = Object.freeze({
-  pages: 12,
-  pageChars: 900,
-  allPageChars: 7000,
-  answers: 24,
-  domainsPerAnswer: 10,
-  excerptChars: 600,
-  ownSearches: 25,
-  topTens: 25,
-  listItems: 8,
-  itemChars: 160,
-});
 
 /** Pages that say nothing about what the business sells. */
 const QUIET_PAGE = /\/(privacy|terms|imprint|legal|cookies?|signin|sign-in|login|signup|register|careers|jobs)(\/|$|\?)/i;
@@ -159,7 +147,7 @@ export function boundEvidence(e: MarketEvidence): MarketEvidence {
  *  seen in the market, not only recalled. */
 export function evidenceDomains(e: MarketEvidence): Set<string> {
   const out = new Set<string>();
-  for (const a of e.answers) for (const d of a.citedDomains) out.add(d.replace(/^www\./, ""));
-  for (const t of e.topTens) out.add(t.domain.replace(/^www\./, ""));
+  for (const a of e.answers) for (const d of a.citedDomains) out.add(hostOf(d));
+  for (const t of e.topTens) out.add(hostOf(t.domain));
   return out;
 }

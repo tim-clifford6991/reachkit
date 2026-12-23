@@ -15,6 +15,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { cents } from "./lib/money.mjs";
 import { readSpend, spendLogPath } from "./spend-log.mjs";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -86,7 +87,6 @@ export function spend(file, since, until) {
 }
 
 const notRead = (what) => `- Not read: ${what}.`;
-const cents = (n) => `${Math.round(n * 100) / 100}¢`;
 const issue = (i) => `${i.title} (#${i.number})`;
 
 export function render({ since, until, shipped, decided, github, spend, spendFile }) {

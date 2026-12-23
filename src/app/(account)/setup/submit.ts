@@ -13,10 +13,7 @@
 // changed when they became real.** `SetupStore` is the seam: the account,
 // the site row and the deep-pass queue are all written behind it.
 // `liveSetupStore` in `_setup/store.ts` is the implementation
-// `_setup/provider.ts` returns for every founder; the fixture in
-// `_setup/fixture.ts` remains, recording what it was asked to do, for the
-// suites that drive `completeSetup` without a database. This file holds
-// neither, and nothing here pretends a row was written.
+// `_setup/provider.ts` returns for every founder. Nothing here pretends a row was written.
 import type { FounderAnswers } from "@/lib/site-profile/knowledge/types";
 import type { BusinessList } from "@/lib/site-profile/business/types";
 import { hasActiveAccess } from "@/lib/account/billing";
@@ -37,13 +34,10 @@ export interface SetupSubmission {
   category: string;
   /** At most `BATTERY.COMPETITORS_MAX`; an empty set is legal (REQ-026 c11). */
   competitors: readonly string[];
-  /** REQ-028 c3: WordPress can be deferred and setup still completes.
-   *
-   *  The hosted arm carries the subdomain label the founder chose (SPEC §5,
-   *  2026-09-12). It is a required member of that arm and not an optional
-   *  one: a hosted destination with no label is a host with an empty first
-   *  segment, and the screen always has a value — the default. */
-  destination: { kind: "hosted"; label: string } | { kind: "wordpress"; connectLater: true };
+  /** The subdomain label the founder chose (SPEC §5, 2026-09-12), required: a
+   *  destination with no label is a host with an empty first segment, and the
+   *  screen always has a value — the default. */
+  destination: { kind: "hosted"; label: string };
   /**
    * SPEC.md §5 (2026-09-12), "The site profile is confirmed here": the
    * brand-voice summary as the founder leaves it — the text the scan read
@@ -76,9 +70,9 @@ export interface SetupSubmission {
    * it — that selection, the evening tick and the weekly pass all skip a
    * site with no zone. `null` where the browser reported none.
    *
-   * Stored only while `sites.timezone` is null, through the same check
-   * `adoptBrowserTimezone` gives `BrowserZone` (#753), which stays the
-   * fallback for a submit that carried none.
+   * Stored only while `sites.timezone` is null, by `adoptBrowserTimezone`;
+   * a submit that carried none gets the fallback on the first signed-in
+   * screen.
    */
   timezone: string | null;
 }
@@ -144,7 +138,7 @@ export type SetupProgressState =
  *                      than imported so this function stays decidable
  *                      without a network stub
  *   readProgress     → `sites.setup_completed_at`
- *   commitSetup      → the three decisions plus `setup_completed_at`
+ *   commitSetup      → the destination plus `setup_completed_at`; the step saves wrote the rest
  *   enqueueDeepPass  → `weekly/refresh`'s first pass, keyed `first:{site}` (§5, §11)
  *   enqueueFirstDraft → `draft/generate`'s per-site event (§5)
  *
@@ -214,13 +208,11 @@ export async function completeSetup(
   // refusal sits here rather than in `shapeRefusal`. The browser asked the
   // same two questions as the founder typed; they are asked again because
   // an answer from a browser is not a fact (SPEC §5).
-  if (a.submission.destination.kind === "hosted") {
-    const label = checkLabel(a.submission.destination.label);
-    if (!label.ok) return { ok: false, refused: "invalid_label" };
-    const hostname = hostFor({ label: label.label, domain });
-    if (await store.hostnameTaken({ hostname, siteId: progress.siteId })) {
-      return { ok: false, refused: "label_taken" };
-    }
+  const label = checkLabel(a.submission.destination.label);
+  if (!label.ok) return { ok: false, refused: "invalid_label" };
+  const hostname = hostFor({ label: label.label, domain });
+  if (await store.hostnameTaken({ hostname, siteId: progress.siteId })) {
+    return { ok: false, refused: "label_taken" };
   }
 
   try {

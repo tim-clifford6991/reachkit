@@ -76,7 +76,7 @@ describe("plain_prose", () => {
     const outcome = await runHardRules(fakeCost(), {
       markdown: reframed,
       title: "How to read a scan",
-      rendered: reframed,
+      description: "", faq: [],
       pageType: null,
       site: siteInputs(),
       grounded: null,

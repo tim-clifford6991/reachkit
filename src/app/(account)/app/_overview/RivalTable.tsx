@@ -2,6 +2,7 @@
 // competitor's: a table from `md`, one line per search on a phone. Competitors are read to place 10, the site to 100.
 import type React from "react";
 import { Fragment, Suspense } from "react";
+import { FIRST_PAGE_PLACES } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { rowClass } from "./frame";
 import { Dash } from "./GoogleTab";
@@ -12,13 +13,12 @@ import { searchKey, type Planned } from "./search-model";
 import { ShowAll } from "./ShowAll";
 
 const INK = "text-base-content/70";
-const FIRST_PAGE = 10;
 
 /** Bold is Google's first page: a weight, never a colour. */
 function You(p: { place: number | "map" | null }): React.JSX.Element {
-  if (p.place === null) return <Dash sr={copy("overview.rivals.off-top.sr")} />;
+  if (p.place === null) return <Dash sr={copy("overview.rivals.off-page.sr")} />;
   if (p.place === "map") return <span className="font-semibold">{copy("overview.rivals.map")}</span>;
-  return <span className={p.place <= FIRST_PAGE ? "font-semibold" : ""}>{formatCount(p.place)}</span>;
+  return <span className={p.place <= FIRST_PAGE_PLACES ? "font-semibold" : ""}>{formatCount(p.place)}</span>;
 }
 
 function Theirs(p: { place: number | "map" | undefined }): React.JSX.Element {

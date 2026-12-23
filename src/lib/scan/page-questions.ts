@@ -1,16 +1,16 @@
-// The two reads behind the page questions: a published page's own question may join the tracked set (at most 24 in all, those nearest the first page),
+// The two reads behind the page questions: a published page's own question may join the tracked set (at most 24 in all),
 // and leaves after `PAGE_QUESTION_RETIRE_WEEKS` without a mention. The arithmetic is `src/lib/market/questions/tracked.ts`, pure; this file answers it:
 // the candidates   live publications joined through the draft to their opportunity, carrying its question, its search and the page's stored reading;
-// the misses       the site's last `PAGE_QUESTION_RETIRE_WEEKS` weekly reports' `pageQuestions` sections.
+// the history      the site's last `PAGE_QUESTION_RETIRE_WEEKS` weekly reports' `pageQuestions` sections.
 // No new table: both facts are already stored, and a copy could fall behind them.
 // Every read degrades to nothing: an unreadable list is no page questions this week, never an invented row or a throw out of a paid pass.
 import { dbAdmin } from "@/lib/db";
 import { PAGE_QUESTION_RETIRE_WEEKS } from "@/lib/config/constants";
 import { classifyReferences } from "@/lib/measure/drivers";
-import { readingOf } from "@/lib/measure/page-reading";
+import { googleRead, readingOf } from "@/lib/measure/page-reading";
 import { templateQuestion } from "@/lib/market/questions/template";
-import type { MissesByPage, PageQuestionCandidate } from "@/lib/market/questions/tracked";
-import { missesByPage } from "@/lib/market/questions/tracked";
+import type { LastAskedByPage, MissesByPage, PageQuestionCandidate } from "@/lib/market/questions/tracked";
+import { lastAskedByPage, missesByPage } from "@/lib/market/questions/tracked";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import { readStoredReport, type PageQuestionsSection, type StoredReport } from "./report";
 
@@ -39,7 +39,6 @@ function untyped(): MinimalClient {
 interface LivePageRow {
   id: string;
   live_url: string | null;
-  destination: string | null;
   published_at: string | null;
   unpublished_at: string | null;
   search_reading: unknown;
@@ -58,7 +57,7 @@ export async function pageQuestionCandidates(a: {
 }): Promise<readonly PageQuestionCandidate[]> {
   const { data, error } = await untyped()
     .from<LivePageRow>("publications")
-    .select("id, live_url, destination, published_at, unpublished_at, search_reading, drafts(opportunities(target_query, acceptance))")
+    .select("id, live_url, published_at, unpublished_at, search_reading, drafts(opportunities(target_query, acceptance))")
     .eq("site_id", a.siteId)
     .not("published_at", "is", null);
   if (error !== null || data === null) return [];
@@ -74,10 +73,6 @@ export async function pageQuestionCandidates(a: {
     if (held === undefined || row.position < held) places.set(key, row.position);
   }
 
-  // The page a tracked question is asked about is named at its site's host now, the address an answer would cite. A site with no page costs no read.
-  const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  const addressNow = data.length === 0 ? null : await hostedAddressesNow(a.siteId).catch(() => null);
-
   const candidates: PageQuestionCandidate[] = [];
   const seen = new Set<string>();
   for (const row of data) {
@@ -92,16 +87,18 @@ export async function pageQuestionCandidates(a: {
     if (seen.has(key)) continue;
     seen.add(key);
     const reading = readingOf(row.search_reading);
+    const google = googleRead(reading?.google);
     candidates.push({
       publicationId: row.id,
-      liveUrl:
-        addressNow === null ? row.live_url : addressNow({ destination: row.destination, liveUrl: row.live_url }),
+      liveUrl: row.live_url,
       question: askedAsOf(opportunity?.acceptance, search),
       search,
       position: reading?.place?.value ?? places.get(key) ?? null,
       publishedAt: row.published_at ?? null,
       linked: (reading?.linkedBy ?? []).length > 0,
       unread: reading === null,
+      // A place on another search, or one Google has stopped showing the page for, says nothing of this week.
+      ...(reading !== null && google?.shownLately === true && google.bestPlace !== null && normalise(google.bestQuery ?? "") === key ? { consoleAt: reading.at } : {}),
     });
   }
   return candidates;
@@ -127,10 +124,10 @@ interface WeekReportRow {
   report: unknown;
 }
 
-/** How many weekly passes running asked each page's question and heard nothing, over the last `PAGE_QUESTION_RETIRE_WEEKS` weekly reports.
+/** How many weekly passes running asked each page's question and heard nothing, and how long ago each was last answered, over the last `PAGE_QUESTION_RETIRE_WEEKS` weekly reports.
  *  A week counts only where it answered: an all-`unmeasured` row is the pass's failure, not a miss.
- *  An empty map on any failure retires nothing: a question kept a week longer costs 0.3¢, a wrongly retired one loses its slot for good. */
-export async function pageQuestionMisses(siteId: string): Promise<MissesByPage> {
+ *  Empty maps on any failure retire nothing: a question kept a week longer costs 0.3¢, a wrongly retired one loses its slot for good. */
+export async function pageQuestionHistory(siteId: string): Promise<{ misses: MissesByPage; lastAsked: LastAskedByPage }> {
   const { data, error } = await untyped()
     .from<WeekReportRow>("scans")
     .select("week_start, report")
@@ -140,7 +137,7 @@ export async function pageQuestionMisses(siteId: string): Promise<MissesByPage> 
     .not("report", "is", null)
     .order("week_start", { ascending: false })
     .limit(PAGE_QUESTION_RETIRE_WEEKS);
-  if (error !== null || data === null) return new Map();
+  if (error !== null || data === null) return { misses: new Map(), lastAsked: new Map() };
 
   const weeks: { asked: string[]; mentioned: string[] }[] = [];
   for (const row of data) {
@@ -148,7 +145,7 @@ export async function pageQuestionMisses(siteId: string): Promise<MissesByPage> 
     if (section === null) continue;
     weeks.push(weekOf(section));
   }
-  return missesByPage(weeks);
+  return { misses: missesByPage(weeks), lastAsked: lastAskedByPage(weeks) };
 }
 
 /** One stored week's page-questions section, or `null` where that week

@@ -13,13 +13,9 @@ import { fakeDb, installTransitionRpc, type Row } from "../harness";
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-import {
-  DEFAULT_GUARD_DEPS,
-  STATES,
-  TRANSITIONS,
-  transition,
-  type GuardDeps,
-} from "@/lib/publish/machine";
+import { STATES, transition, type GuardDeps } from "@/lib/publish/machine";
+import { DEFAULT_GUARD_DEPS } from "@/lib/publish/machine/guards";
+import { TRANSITIONS } from "@/lib/publish/machine/table";
 import type { Actor, State, TransitionRecord } from "@/lib/publish/types";
 
 const CUSTOMER: Actor = { kind: "customer", userId: "u1" };
@@ -43,14 +39,13 @@ function openDeps(over: Partial<GuardDeps> = {}): GuardDeps {
 function seedDraft(state: State, over: Row = {}): void {
   db.reset();
   installTransitionRpc(db);
-  db.seed("sites", [{ id: "s1", mode: "autopilot", veto_hours: 24, publishing_enabled: true }]);
+  db.seed("sites", [{ id: "s1", veto_hours: 24, publishing_enabled: true }]);
   db.seed("drafts", [
     {
       id: "d1",
       site_id: "s1",
       state,
       veto_deadline: null,
-      approved_at: null,
       transitions: [],
       hard_rules_passed: true,
       publishable_since: null,
@@ -361,29 +356,6 @@ describe("the named guards refuse the edge, each in its turn", () => {
     expect(result).toMatchObject({ failedGuard: "draft_passed_hard_rules", state: "needs_attention" });
   });
 
-  it("needs_attention → generating is refused for a system actor", async () => {
-    seedDraft("needs_attention");
-    const result = await transition("d1", "generating", SYSTEM, { at: AT, deps: openDeps() });
-    expect(result).toMatchObject({ failedGuard: "customer_initiated" });
-  });
-
-  it("needs_attention → generating is refused for a draft that entered review", async () => {
-    seedDraft("needs_attention", {
-      transitions: [
-        { from: "generating", to: "in_review", actor: SYSTEM, at: AT.toISOString() },
-        { from: "in_review", to: "skipped", actor: CUSTOMER, at: AT.toISOString() },
-      ],
-    });
-    const result = await transition("d1", "generating", CUSTOMER, { at: AT, deps: openDeps() });
-    expect(result).toMatchObject({ failedGuard: "never_entered_review" });
-  });
-
-  it("needs_attention → generating is open to a customer whose draft never entered review", async () => {
-    seedDraft("needs_attention");
-    const result = await transition("d1", "generating", CUSTOMER, { at: AT, deps: openDeps() });
-    expect(result).toEqual({ ok: true, state: "generating" });
-  });
-
   it("the stop edges carry no guard, so a customer can always stop a page", async () => {
     for (const [from, to] of [
       ["planned", "skipped"],
@@ -459,16 +431,16 @@ describe("a draft that does not exist moves nothing", () => {
   });
 });
 
-describe("a system move never crosses the customer's hold on a live page (SPEC §6, §7), hosted and WordPress alike", () => {
+describe("a system move never crosses the customer's hold on a live page (SPEC §6, §7)", () => {
   const ALL = ["edited", "taken_down", "stopped"] as const;
   const HOLD: Record<(typeof ALL)[number], Row> = { edited: { meta: { first_edited_at: "2026-09-01T00:00:00.000Z", last_saved_at: "2026-09-01T00:00:00.000Z" } }, taken_down: { transitions: [{ from: "published", to: "unpublished", actor: CUSTOMER, reason: "take_down", at: "2026-09-01T00:00:00.000Z" }] }, stopped: {} };
-  const URL_OF = { hosted: "https://content.example.com/page", wordpress: "https://example.com/blog/page/" } as const;
+  const url = "https://content.example.com/page";
   // An update's hold is the live version's at its address; a take-down's, the live draft's own.
-  function seedHeld(hold: (typeof ALL)[number], destination: keyof typeof URL_OF, state: State, d1: Row = {}): void {
-    const url = URL_OF[destination], live = state === "published" ? "d1" : "v0";
+  function seedHeld(hold: (typeof ALL)[number], state: State, d1: Row = {}): void {
+    const live = state === "published" ? "d1" : "v0";
     seedDraft(state, { opportunity_id: "o1", meta: {}, ...d1, ...(live === "d1" ? HOLD[hold] : {}) });
     if (live === "v0") db.seed("drafts", [...db.rows("drafts"), { id: "v0", site_id: "s1", state: "published", meta: {}, transitions: [], ...HOLD[hold] }]);
-    db.seed("publications", [{ id: "p0", site_id: "s1", draft_id: live, destination, live_url: url, published_at: "2026-09-01T00:00:00.000Z", unpublished_at: null }]);
+    db.seed("publications", [{ id: "p0", site_id: "s1", draft_id: live, destination: "hosted", live_url: url, published_at: "2026-09-01T00:00:00.000Z", unpublished_at: null }]);
     db.seed("opportunities", [{ id: "o1", site_id: "s1", family: "improve", target_ref: url }, ...(hold === "stopped" ? [{ id: "o0", site_id: "s1", type: "refresh_page", target_ref: url, status: "dismissed", stopped: true }] : [])]);
   }
   // A copied row is a system version of the live page, its meta the live meta plus its own mark.
@@ -476,15 +448,14 @@ describe("a system move never crosses the customer's hold on a live page (SPEC �
     ["update", "approved", "publishing", undefined, undefined, ALL],
     ["update retried", "failed", "publishing", undefined, undefined, ALL],
     ["update resumed", "needs_attention", "publishing", undefined, undefined, ALL],
-    ["fact correction", "approved", "publishing", undefined, { correction: { at: URL_OF.hosted } }, ALL],
+    ["fact correction", "approved", "publishing", undefined, { correction: { at: url } }, ALL],
     ["mend", "approved", "publishing", undefined, { mendOf: "v0" }, ALL],
     ["snippet", "approved", "publishing", undefined, { snippetOf: "v0" }, ALL],
   ];
-  const cases = MOVES.flatMap((move) => ALL.flatMap((hold) => (["hosted", "wordpress"] as const).map((dest) => [...move, hold, dest] as const)));
+  const cases = MOVES.flatMap((move) => ALL.map((hold) => [...move, hold] as const));
 
-  it.each(cases)("%s (%s → %s) of a page the customer holds", async (_, from, to, reason, mark, refusedBy, hold, dest) => {
-    const own = mark?.correction === undefined ? mark : { correction: { at: URL_OF[dest] } };
-    seedHeld(hold, dest, from, own === undefined ? {} : { meta: { ...(HOLD[hold].meta as Row), ...own } });
+  it.each(cases)("%s (%s → %s) of a page the customer holds", async (_, from, to, reason, mark, refusedBy, hold) => {
+    seedHeld(hold, from, mark === undefined ? {} : { meta: { ...(HOLD[hold].meta as Row), ...mark } });
     const result = await transition("d1", to, SYSTEM, { at: AT, deps: { ...openDeps(), customersHold: DEFAULT_GUARD_DEPS.customersHold! }, ...(reason === undefined ? {} : { reason }) });
     expect(result).toEqual(refusedBy.includes(hold) ? { ok: false, refused: "guard", failedGuard: "page_not_customers", state: from } : { ok: true, state: to });
     expect(draftRow().state).toBe(refusedBy.includes(hold) ? from : to);
@@ -492,11 +463,11 @@ describe("a system move never crosses the customer's hold on a live page (SPEC �
 
   it("the customer's own edit publishes over the page, and their take-down is theirs", async () => {
     const deps = { ...openDeps(), customersHold: DEFAULT_GUARD_DEPS.customersHold! };
-    seedHeld("stopped", "wordpress", "approved", { meta: { first_edited_at: "2026-09-02T00:00:00.000Z", last_saved_at: "2026-09-02T00:00:00.000Z" } });
+    seedHeld("stopped", "approved", { meta: { first_edited_at: "2026-09-02T00:00:00.000Z", last_saved_at: "2026-09-02T00:00:00.000Z" } });
     expect(await transition("d1", "publishing", SYSTEM, { at: AT, deps })).toEqual({ ok: true, state: "publishing" });
-    seedHeld("edited", "hosted", "approved", { meta: { first_edited_at: "2026-09-01T00:00:00.000Z", last_saved_at: "2026-09-03T00:00:00.000Z" } });
+    seedHeld("edited", "approved", { meta: { first_edited_at: "2026-09-01T00:00:00.000Z", last_saved_at: "2026-09-03T00:00:00.000Z" } });
     expect(await transition("d1", "publishing", SYSTEM, { at: AT, deps })).toEqual({ ok: true, state: "publishing" });
-    seedHeld("edited", "hosted", "published");
+    seedHeld("edited", "published");
     expect(await transition("d1", "unpublished", CUSTOMER, { at: AT, deps, reason: "take_down" })).toEqual({ ok: true, state: "unpublished" });
   });
 });

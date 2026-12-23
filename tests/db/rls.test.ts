@@ -69,10 +69,9 @@ import {
 } from "./substrate";
 
 // `env.ts` parses `process.env` at module load (BP-005), and `src/lib/db/
-// index.ts` imports `env` — so `db`/`dbAdmin` are imported dynamically,
+// index.ts` imports `env` — so `dbAdmin` is imported dynamically,
 // after `process.env` is populated below, exactly like
 // `tests/config/env.test.ts`'s own `importEnvModule()` pattern.
-let db: (typeof import("../../src/lib/db/index"))["db"];
 let dbAdmin: (typeof import("../../src/lib/db/index"))["dbAdmin"];
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
@@ -97,21 +96,18 @@ function resetAndApplySchema(): void {
 // existing manifest (`tests/db/clients.test.ts` file-plan note applies here
 // too: a new package is out of this work order's file plan).
 
-// `db()` and `dbAdmin()` (`src/lib/db/index.ts`) construct
-// `@supabase/supabase-js` clients with no `fetch` override — BP-002's `##
-// Public interface` takes both functions with zero parameters, so there is
+// `dbAdmin()` (`src/lib/db/index.ts`) constructs its client with no `fetch`
+// override and takes no parameter, so there is
 // no call-site hook to pass `loopbackFetch` through. `tests/setup.ts`
 // refuses the real `globalThis.fetch` process-wide; this file's own
 // narrow, documented allowance (see module header) is to replace it with
-// `loopbackFetch` itself, before any client is constructed, so `db()` and
-// `dbAdmin()` reach the loopback PostgREST instance exactly as `asUser()`
+// `loopbackFetch` itself, before any client is constructed, so
+// `dbAdmin()` reaches the loopback PostgREST instance exactly as `asUser()`
 // already does explicitly. The regex inside `loopbackFetch` is what keeps
 // this from becoming a general network allowance.
 globalThis.fetch = loopbackFetch as unknown as typeof fetch;
 
-/** Models what `db()` will send once request-identity wiring lands (a
- * later work order — `db()` itself takes no parameters, per BP-002 `##
- * Public interface`): the same URL and anon key `db()` uses, with the
+/** What a signed-in browser could send: the public URL and anon key, with the
  * caller's JWT as the `Authorization` override. This is the "request-scoped
  * client" the behavioural assertions below exercise. */
 function asUser(jwt: string): SupabaseClient<Database> {
@@ -119,6 +115,11 @@ function asUser(jwt: string): SupabaseClient<Database> {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: loopbackFetch, headers: { Authorization: `Bearer ${jwt}` } },
   });
+}
+
+/** The anon key alone, with no session. */
+function asAnon(): SupabaseClient<Database> {
+  return createClient<Database>(REST_URL, ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: loopbackFetch } });
 }
 
 const EIGHT_TABLES = [
@@ -204,7 +205,6 @@ const ENV_FIXTURE: Record<string, string> = {
   DATAFORSEO_LOGIN: "dfs-login-fixture",
   DATAFORSEO_PASSWORD: "dfs-password-fixture",
   ANTHROPIC_API_KEY: "sk-ant-fixture",
-  NANO_API_KEY: "nano-fixture",
   IP_HASH_SALT: "salt-fixture-salt-fixture-salt-fixture",
   KILL_SWITCH: "false",
   OWNER_EMAILS: "owner@example.com",
@@ -214,7 +214,7 @@ const ENV_FIXTURE: Record<string, string> = {
 
 beforeAll(async () => {
   for (const [key, value] of Object.entries(ENV_FIXTURE)) process.env[key] = value;
-  ({ db, dbAdmin } = await import("../../src/lib/db/index"));
+  ({ dbAdmin } = await import("../../src/lib/db/index"));
   resetAndApplySchema();
 });
 
@@ -327,7 +327,7 @@ describe("behavioural — a tombstoned account is invisible through the request-
     const client = asUser(userJwt(USER_ID));
     const { error, status } = await client
       .from("destinations")
-      .insert({ site_id: SITE_ID, kind: "wordpress" });
+      .insert({ site_id: SITE_ID, kind: "hosted" });
     expect(error).not.toBeNull();
     expect(status).toBe(403);
   });
@@ -374,7 +374,7 @@ describe("behavioural — a tombstoned account is invisible through the request-
 
 describe('BP-002 `## Error & edge behavior` — "The public report is served by `dbAdmin()` from the server, never by an anon read of `scans`"', () => {
   it("an anon-key select on `scans` returns zero rows and no error", async () => {
-    const { data, error } = await db().from("scans").select("id, cost_cents, report");
+    const { data, error } = await asAnon().from("scans").select("id, cost_cents, report");
     expect(error).toBeNull();
     expect(data).toEqual([]);
   });
@@ -400,7 +400,7 @@ describe("a session reads its own rows and writes none; every write goes through
     `);
     expect(writable).toEqual([]);
 
-    for (const client of [owner, db()]) {
+    for (const client of [owner, asAnon()]) {
       expect((await client.from("users").update({ plan_status: "active" }).eq("id", OWNER)).error).not.toBeNull();
       expect((await client.from("users").delete().eq("id", OWNER)).error).not.toBeNull();
       expect((await client.from("users").insert({ email: "new@example.com", plan_status: "active" })).error).not.toBeNull();

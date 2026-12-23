@@ -15,6 +15,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../../account/send-mock";
+import { setIdentityAuth, setIdentityStore } from "../../stores";
 
 applyEnvFixture();
 
@@ -67,8 +68,6 @@ vi.mock("next/navigation", () => ({
 }));
 
 const { SIGNIN_PATH } = await import("@/lib/account/identity/addresses");
-const { setIdentityStore } = await import("@/lib/account/identity/store");
-const { setIdentityAuth } = await import("@/lib/account/identity/auth");
 const {
   FAKE_AUTH_COOKIE: SESSION_COOKIE_NAME,
   addAuthUser,

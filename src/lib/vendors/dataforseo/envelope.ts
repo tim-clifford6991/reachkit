@@ -5,15 +5,16 @@
 //    or the earlier of `VENDOR.stdQueueDeadlineMin` and the caller's `untilMs`, since no between-calls check reaches this wait.
 // 3. The seam mapping: every call runs inside `CostContext.recordFetch` (BUILD §6.5) and never throws. A failure is a row,
 //    never a `null`, because `fetches.payload` is `not null`. A failure and `[]` are both "empty payload", never served from
-//    cache (BUILD §6.4: "an empty payload is always a miss; no negative cache"). Cap-skipped → `unmeasured / not_attempted`,
-//    failure → `unmeasured / undeterminable`, `[]` → `zero`, rows → `measured`. Zero rows is billed, never `unmeasured` (§6.6).
+//    cache (BUILD §6.4: "an empty payload is always a miss; no negative cache"), except `[]` inside one pass (`sameScan`) or for a rival (`emptyHolds`). Cap-skipped → `unmeasured / not_attempted`,
+//    failure → `unmeasured / undeterminable`, rows → `measured`, `[]` → `zero`, billed (§6.6); an empty `ranked_keywords` is `NOT_IN_DATABASE`.
 // 4. What a failure costs: an `http_<n>` or `task_<code>` refusal of a live call or of a `task_post` ran nothing and is
 //    ledgered at 0. Anything else may have been charged (§6.5: "money already spent is always ledgered"), so it is ledgered
 //    at the task's own `cost` where the vendor reported one, else at the reservation. A funds refusal is always 0.
 import type { CostContext, VendorFailure } from "@/lib/costs";
 import { isVendorFailure } from "@/lib/costs";
 import { VENDOR } from "@/lib/config/constants";
-import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
+import { sleep } from "@/lib/config/sleep";
+import { measured, measuredZero, NOT_IN_DATABASE, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Locale } from "@/lib/locale/locales";
 import { resolvedHost } from "@/lib/market/rivals/domains";
 import { sendGet, sendRequest, type DataForSeoMode, type SerpDepth, type TransportFailure } from "./transport";
@@ -192,10 +193,6 @@ function chargedCents(payload: unknown): number | undefined {
 function withCharge(out: VendorOutcome, payload: unknown): VendorOutcome {
   const vendorCents = chargedCents(payload);
   return vendorCents === undefined ? out : { ...out, vendorCents };
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** One vendor endpoint, both surfaces: `live` is the vendor's
@@ -459,7 +456,7 @@ export async function ledgered<T>(
 /**
  * `ledgered`, for a call whose answer is more than its rows: `ranked_keywords`' `total_count` must be cached with them,
  * or every cache hit would lose it.
- * No rows is stored as `[]`, the zero `src/lib/costs/cache.ts` recognises, so it stays a miss and is bought again (§6.6).
+ * No rows is stored as `[]`, which only a `sameScan` or `emptyHolds` call is served (§6.6), and read as not in the database, never 0.
  */
 export async function ledgeredWithTotal<T>(
   c: CostContext,
@@ -471,6 +468,8 @@ export async function ledgeredWithTotal<T>(
     fetch: () => Promise<VendorOutcome>;
     parse: (result: unknown) => { rows: T[]; total: number | null } | undefined;
     onFailure?: OnVendorFailure;
+    sameScan?: true;
+    emptyHolds?: true;
   }
 ): Promise<Measured<{ rows: readonly T[]; total: number | null }>> {
   const at = new Date();
@@ -486,6 +485,8 @@ export async function ledgeredWithTotal<T>(
     freshnessDays: call.freshnessDays,
     costCents: call.costCents,
     billedCents: () => vendorCents,
+    ...(call.sameScan ? { sameScan: call.sameScan } : {}),
+    ...(call.emptyHolds ? { emptyHolds: call.emptyHolds } : {}),
     run: async (): Promise<Payload> => {
       const out = await call.fetch();
       vendorCents = out.vendorCents;
@@ -498,7 +499,6 @@ export async function ledgeredWithTotal<T>(
         reason = "dataforseo: unparseable result";
         return failureRow(call.source, failure("unparseable", true, reason));
       }
-      // The vendor's own zero-result, in the shape the cache reads as one.
       return parsed.rows.length === 0 ? [] : parsed;
     },
   });
@@ -527,9 +527,7 @@ export async function ledgeredWithTotal<T>(
     call.onFailure?.(failed);
     return unmeasured("undeterminable", at);
   }
-  // A domain that ranks for nothing: zero rows and a total of zero, which
-  // is a measurement and not an absence.
-  if (Array.isArray(payload)) return measuredZero<{ rows: readonly T[]; total: number | null }>({ rows: [], total: 0 }, at);
+  if (Array.isArray(payload)) return unmeasured("undeterminable", at, NOT_IN_DATABASE);
   const answer = payload as { rows: T[]; total: number | null };
   return measured({ rows: answer.rows, total: answer.total }, at);
 }

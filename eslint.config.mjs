@@ -592,6 +592,12 @@ const RAW_SITE_NAME = {
   message: "Issue 1479: read site_profiles.site_name through storedSiteName (src/lib/site-profile/site-name.ts), never raw.",
 };
 
+// One reader, so a new paid path cannot forget the halt or read it another way.
+const KILL_SWITCH_READ = {
+  selector: "MemberExpression[object.name='env'][property.name='KILL_SWITCH'], ObjectPattern > Property[key.name='KILL_SWITCH']",
+  message: "Read the kill switch through killSwitchEngaged() (src/jobs/kill-switch.ts), never env.KILL_SWITCH.",
+};
+
 // One place derives every key, so rotating the root secret has one place to change.
 const ROOT_SECRET_READERS = ["src/lib/crypto/**", "src/lib/config/env.ts"];
 const ROOT_SECRET = {
@@ -615,11 +621,9 @@ export default tseslint.config(
             "@/lib/account/billing/gate",
             "@/lib/costs/daily",
             "@/lib/costs/sinks",
-            "@/lib/account/lifecycle/left-in-wordpress",
           ],
           lazy: {
             "@/lib/mail/ops": ["tellOwnersOfRefusal", "opsMail"],
-            "@/lib/publish/destinations/wordpress/stamp-place": ["wordpressPlace"],
           },
         },
       ],
@@ -637,7 +641,7 @@ export default tseslint.config(
     rules: {
       "local/no-network-in-middleware": ["error", {
         allow: [
-          "next/server", "@/lib/config/constants/publish", "@/lib/config/env", "@/lib/publish/reads/count",
+          "next/server", "@/lib/config/constants/publish", "@/lib/config/env", "@/lib/config/now", "@/lib/publish/reads/count",
           "@/app/(account)/setup/gate", "@/app/(public)/_seo/moved", "@/app/_root/csp", "@/lib/account/identity/addresses",
           "@/lib/scan/report-cache", // the hour in the hosted cache key; no network
         ],
@@ -650,7 +654,7 @@ export default tseslint.config(
   {
     files: ["src/jobs/schedule.ts"],
     plugins: { local: localImportRules },
-    rules: { "local/health-imports": ["error", { allow: [] }] },
+    rules: { "local/health-imports": ["error", { allow: ["@/lib/config/constants/costs"] }] },
   },
   {
     files: ["src/jobs/heartbeat.ts"],
@@ -698,9 +702,9 @@ export default tseslint.config(
   {
     // (e) — all server source; the screens' .tsx call only our own /api.
     // Exempt: the audited boundary, and the vendor clients whose host is
-    // fixed in code (DataForSEO, Anthropic, Resend), so no SSRF can reach them.
+    // fixed in code (DataForSEO, Anthropic), so no SSRF can reach them.
     files: ["src/**/*.ts", "src/lib/**/*.tsx"],
-    ignores: ["src/lib/egress/**", "src/lib/vendors/**", "src/lib/mail/vendor/resend.ts"],
+    ignores: ["src/lib/egress/**", "src/lib/vendors/**"],
     plugins: { local: localImportRules },
     rules: { "local/no-fetch-outside-egress": "error" },
   },
@@ -795,10 +799,11 @@ export default tseslint.config(
     // action was shown and counted as naming the business.
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/lib/site-profile/**", ...ROOT_SECRET_READERS],
-    rules: { "no-restricted-syntax": ["error", RAW_SITE_NAME, ROOT_SECRET] },
+    rules: { "no-restricted-syntax": ["error", RAW_SITE_NAME, ROOT_SECRET, KILL_SWITCH_READ] },
   },
-  { files: ["src/lib/site-profile/**/*.{ts,tsx}"], rules: { "no-restricted-syntax": ["error", ROOT_SECRET] } },
-  { files: ROOT_SECRET_READERS, rules: { "no-restricted-syntax": ["error", RAW_SITE_NAME] } },
+  { files: ["src/jobs/kill-switch.ts"], rules: { "no-restricted-syntax": ["error", RAW_SITE_NAME, ROOT_SECRET] } },
+  { files: ["src/lib/site-profile/**/*.{ts,tsx}"], rules: { "no-restricted-syntax": ["error", ROOT_SECRET, KILL_SWITCH_READ] } },
+  { files: ROOT_SECRET_READERS, rules: { "no-restricted-syntax": ["error", RAW_SITE_NAME, KILL_SWITCH_READ] } },
   {
     // (i) Plan shows the week the weekly pass committed and never ranks
     // again, so a view cannot disagree with the job that writes the days.

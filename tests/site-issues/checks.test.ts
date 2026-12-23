@@ -94,7 +94,6 @@ describe("the nine checks, over the crawled set", () => {
     // 3 of 12 is 25%: the share at which a per-page fault turns Critical.
     expect(3 / 12).toBe(SITE_ISSUES.CRITICAL_PAGE_SHARE);
     expect(titles.severity).toBe("critical");
-    expect(titles.doer).toBe("reachkit_rewrites");
   });
 
   it("counts duplicate meta descriptions the same way, and one affected page in many is Worth fixing", () => {
@@ -116,7 +115,7 @@ describe("the nine checks, over the crawled set", () => {
     const broken = ran(issue(checkSite({ crawl: reading, robots: ROBOTS, blockedAgents: [] }), "broken_links"));
     // One broken target, linked twice, counted once — over the two linked
     // targets the crawl fetched. The page it never read is not counted.
-    expect(broken).toMatchObject({ count: 1, over: 2, unit: "links", severity: "critical", doer: "free_fix" });
+    expect(broken).toMatchObject({ count: 1, over: 2, unit: "links", severity: "critical" });
     // Issue 1550: the address is kept, so the customer is told which one.
     expect(broken.pages).toEqual(["https://example.com/gone"]);
   });
@@ -143,7 +142,7 @@ describe("the nine checks, over the crawled set", () => {
       robots: ROBOTS,
       blockedAgents: [AI_READER_AGENTS[0]],
     });
-    expect(ran(issue(section, "sitemap"))).toMatchObject({ count: 1, severity: "critical", doer: "free_fix" });
+    expect(ran(issue(section, "sitemap"))).toMatchObject({ count: 1, severity: "critical" });
     expect(ran(issue(section, "ai_readers_blocked"))).toMatchObject({
       count: 1,
       over: AI_READER_AGENTS.length + 1,
@@ -161,7 +160,6 @@ describe("the nine checks, over the crawled set", () => {
     expect(ran(issue(section, "ai_readers_blocked"))).toMatchObject({
       count: 1,
       severity: "worth_fixing",
-      doer: "free_fix",
       pages: ["https://example.com/p2"],
     });
   });
@@ -190,8 +188,8 @@ describe("the nine checks, over the crawled set", () => {
   it("counts pages a phone cannot use and pages with no structured data", () => {
     const pages = [pageAt(1, { facts: { phoneViewport: false, schemaTypes: 0 } }), pageAt(2)];
     const section = checkSite({ crawl: crawl(pages), robots: ROBOTS, blockedAgents: [] });
-    expect(ran(issue(section, "phone_usability"))).toMatchObject({ count: 1, over: 2, doer: "free_fix" });
-    expect(ran(issue(section, "structured_data"))).toMatchObject({ count: 1, over: 2, doer: "reachkit_writes" });
+    expect(ran(issue(section, "phone_usability"))).toMatchObject({ count: 1, over: 2 });
+    expect(ran(issue(section, "structured_data"))).toMatchObject({ count: 1, over: 2 });
   });
 });
 

@@ -7,7 +7,6 @@
 | unsafe_markup | passed | passed |
 | traceable_numerals | failed {"figure":"11"} | passed |
 | first_block_answers | passed | passed |
-| no_placeholder_cell | passed | passed |
 | plain_prose | passed | passed |
 | standalone_lead | passed | passed |
 

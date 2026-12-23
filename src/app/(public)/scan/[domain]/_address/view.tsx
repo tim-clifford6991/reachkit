@@ -11,7 +11,7 @@
 // five more: same union, same wording obligation, one home per claim.
 import type React from "react";
 import Link from "next/link";
-import { Clock, RefreshCw } from "lucide-react";
+import { Clock } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import { QuietPage } from "@/app/_quiet/QuietCard";
 import LandingPage from "@/app/(public)/page";
@@ -43,10 +43,15 @@ export function AddressView(p: {
   hasReport?: boolean;
 }): React.JSX.Element {
   const state = p.state;
-  const ownReport = (domain: string, className: string) => (
-    <Link href={`/scan/${domain}`} className={className}>
-      {copy("first-page.report")}
-    </Link>
+  const readInstead = (domain: string) => (
+    <>
+      <Link href={p.hasReport === true ? `/scan/${domain}` : EXAMPLE_REPORT} className="btn btn-soft btn-primary btn-sm">
+        {copy(p.hasReport === true ? "first-page.report" : "control.example-report")}
+      </Link>
+      <Link href="/" className="btn btn-ghost btn-sm">
+        {copy("control.back-to-start")}
+      </Link>
+    </>
   );
   switch (state.kind) {
     // REQ-001 c4: one written line names what is wrong, and the landing
@@ -127,56 +132,23 @@ export function AddressView(p: {
                 </Link>
               </>
             ) : (
-              <>
-                {p.hasReport === true ? (
-                  ownReport(state.domain, "btn btn-soft btn-primary btn-sm")
-                ) : (
-                  <Link href={EXAMPLE_REPORT} className="btn btn-soft btn-primary btn-sm">
-                    {copy("control.example-report")}
-                  </Link>
-                )}
-                <Link href="/" className="btn btn-ghost btn-sm">
-                  {copy("control.back-to-start")}
-                </Link>
-              </>
+              readInstead(state.domain)
             )
           }
         />
       );
 
-    // REQ-001 c16: one line says what happened, one manual retry is
-    // offered, and no scan starts by itself.
-    //
-    // **The retry now retries** (#936). It was a `<button type="button">`
-    // with no handler — drawn, focusable, and doing nothing, which is the
-    // defect SPEC §1 Every control acts names ("every control on them does
-    // something"). It is a form posting the domain to the scan API, which
-    // is the same door the landing field goes through and answers a form
-    // post with `303` to the address (`api/scan/route.ts`). So it works
-    // with no JavaScript at all, and nothing starts by itself: the scan
-    // begins when the visitor presses it and not before.
+    // Every retry is refused until the wait ends, so the card says how long and offers a report to read, never a button.
     case "cooldown":
       return (
         <QuietPage
-          icon={RefreshCw}
+          icon={Clock}
           tone="warn"
           testId="scan-cooldown"
           eyebrow={<Num>{state.domain}</Num>}
           heading={copy("quiet.cooldown.head")}
           lines={[cooldownLine(state.retryAfterSeconds)]}
-          actions={
-            // Every retry is refused until the wait ends, so a visitor with a report is led back to it instead.
-            p.hasReport === true ? (
-              ownReport(state.domain, "btn btn-primary btn-sm")
-            ) : (
-              <form action="/api/scan" method="post">
-                <input type="hidden" name="value" value={state.domain} />
-                <button type="submit" className="btn btn-primary btn-sm" data-testid="scan-cooldown-retry">
-                  {copy("control.retry")}
-                </button>
-              </form>
-            )
-          }
+          actions={readInstead(state.domain)}
         />
       );
 

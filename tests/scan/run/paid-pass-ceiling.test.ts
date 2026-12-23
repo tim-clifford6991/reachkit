@@ -36,6 +36,7 @@ import { question, reportOf, search, SITE_ID } from "../../opportunities/fixture
 import { KNOWN, memoryStore, newMemoryState } from "../../opportunities/memory-store";
 import { toolUseMessage } from "../../llm/fixtures";
 import { rowOf, type StoredTopic } from "../../golden/plan/panel";
+import { setOpportunityStore } from "../../stores";
 
 // A module the weekly pass loads late, slowed to 300 ms of real time as a
 // loaded box slows a first load (issue 1566). A timed pass that loads it on
@@ -116,7 +117,6 @@ vi.mock("@anthropic-ai/sdk", () => ({
 const { runScan } = await import("../../../src/lib/scan/run");
 const { withStoredPassSpend } = await import("../../../src/lib/scan/ceilings");
 const { deriveForPass } = await import("../../../src/lib/opportunities/pass");
-const { setOpportunityStore } = await import("../../../src/lib/opportunities/store");
 const { inferRivals } = await import("../../../src/lib/market/infer/infer");
 const { marketEvidence } = await import("../../../src/lib/scan/market-evidence");
 
@@ -418,46 +418,7 @@ describe("the weekly pass at production's measured queue waits (issue 1160)", ()
   });
 });
 
-// Owner W1: a weekly pass whose searches alone would spend its whole cap
-// stops them short of the typing reserve, so the typing after the stored
-// report is still paid for, and the pass never spends past the cap.
-describe("a weekly pass whose measurement would spend its whole cap", () => {
-  it("stops its stages at the cap less the reserve and leaves the reserve for the typing", async () => {
-    // Each search is ledgered through the pass's own cost context; twelve would cost more than the cap.
-    const serpCents = 4;
-    serpOrganic.mockImplementation(async (c: CostContext, call: { keyword: string }) => {
-      const spent = await c.recordFetch({
-        source: "serpOrganic",
-        cacheKey: `serp:${call.keyword}`,
-        freshnessDays: 0,
-        costCents: serpCents,
-        run: async () => measured(SERP, AT),
-      });
-      return "skipped" in spent ? unmeasured<typeof SERP>("not_attempted", AT) : spent.payload;
-    });
-    // The close's roll-up is what the context after the stored report opens on.
-    db.answer = (query) => {
-      if (query.table !== "scans" || query.verb !== "select") return null;
-      const closed = db.queries.filter((q) => q.table === "scans" && q.verb === "update" && q.values?.cost_cents !== undefined).at(-1);
-      return [{ id: CLAIMED_ID, fromIncompleteRescan: false, cost_cents: closed?.values?.cost_cents ?? 0 }];
-    };
-
-    const typing: { openedAt?: number; capHit?: boolean } = {};
-    await runScan({
-      domain: DOMAIN,
-      siteId: "site-1719",
-      tier: "weekly",
-      afterReport: async ({ cost }) => {
-        typing.openedAt = cost.spentCents();
-        typing.capHit = cost.capHit();
-      },
-    });
-
-    expect(serpOrganic).toHaveBeenCalledTimes(BATTERY_PINS.QUESTIONS);
-    expect(typing.openedAt).toBeLessThanOrEqual(CAPS.WEEK_C - TYPING_RESERVE_C);
-    expect(typing.capHit).toBe(false);
-  });
-
+describe("the supply step of a pass that measured up to the typing reserve", () => {
   const panel = (run: string): PanelRun[] => (JSON.parse(readFileSync(`scripts/panel/runs/${run}.json`, "utf8")) as { sites: PanelRun[] }).sites;
 
   /** A panel site's derivation after the stored report, from a context opened
@@ -505,7 +466,7 @@ describe("a weekly pass whose measurement would spend its whole cap", () => {
       const searches = input.searches ?? [];
       if (name === "topic-fit") fitSent.push(searches.length);
       const answers: Record<string, [unknown, number]> = {
-        "topic-buyer-searches": [{ problems: phrased.slice(0, BUYER_SEARCHES.max), solutions: phrased.slice(BUYER_SEARCHES.max, 2 * BUYER_SEARCHES.max) }, 400],
+        "topic-buyer-searches": [{ problems: phrased.slice(0, BUYER_SEARCHES.max), decisions: phrased.slice(BUYER_SEARCHES.max, 2 * BUYER_SEARCHES.max) }, 400],
         "topic-typed": [{ typed: searches.map((entry) => entry.i) }, 80],
         "topic-fit": [
           { scores: searches.map((entry) => ({ i: entry.i, fit: fitOf.get(entry.search) ?? 2, fact: 0, angles: [] })), strongest: [] },

@@ -30,7 +30,6 @@ export function fakeDb(tables: Record<string, Row[]> = {}): FakeDb {
         const siteId = String(args.p_site_id);
         const site = (tables.sites ?? []).find((row) => row.id === siteId);
         if (site === undefined) return { data: null, error: null };
-        site.mode = args.p_mode;
         const id = `dest-${(tables.destinations ?? []).length + 1}`;
         (tables.destinations ??= []).push({
           id,
@@ -128,7 +127,7 @@ export function fakeDb(tables: Record<string, Row[]> = {}): FakeDb {
                 const error = { message: "duplicate key value violates unique constraint", code: "23505" };
                 return Promise.resolve({ data: [], error }).then(resolve);
               }
-              rows().push({ ...row });
+              rows().push(...[row].flat().map((one) => ({ ...one })));
               return Promise.resolve({ data: [{ ...row }], error: null }).then(resolve);
             }
             const hit = matched();

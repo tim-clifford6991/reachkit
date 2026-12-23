@@ -67,7 +67,6 @@
 
 import { literalClaimMatch } from "@/lib/generate/claims/literal";
 import { checkFirstBlockAnswers, checkTraceableNumerals, type BriefRuleInputs } from "@/lib/generate/rules/brief";
-import { checkPlaceholderCell } from "@/lib/generate/rules/cells";
 import { checkHiddenText, checkMachineAddress } from "@/lib/generate/rules/hidden";
 import { checkUnsourcedTestimonial } from "@/lib/generate/rules/people";
 import { checkRivalSource } from "@/lib/generate/rules/rivals";
@@ -114,7 +113,6 @@ export const BREAK_COPY_KEY = Object.freeze({
   unsafe_markup: "draft.editor.break.no-hidden-text",
   traceable_numerals: "draft.editor.break.traceable-numerals",
   first_block_answers: "draft.editor.break.first-block-answers",
-  no_placeholder_cell: "draft.editor.break.no-placeholder-cell",
   do_not_claim: "draft.editor.break.do-not-claim",
 } as const satisfies Readonly<Partial<Record<HardRule, string>>>);
 
@@ -216,8 +214,6 @@ const BLOCK_SCOPED: Readonly<Record<string, (markdown: string) => RuleFailure | 
     hidden: (markdown) => checkHiddenText({ markdown }),
     machine: (markdown) => checkMachineAddress({ rendered: renderOf(markdown) }),
     testimonial: (markdown) => checkUnsourcedTestimonial({ markdown }),
-    // A table is one block, so the block the rule still reports is the table.
-    no_placeholder_cell: (markdown) => checkPlaceholderCell({ markdown }),
   });
 
 /** The first block the rule, or its kind, still reports when handed that block alone. */
@@ -277,10 +273,6 @@ export function liveBreaks(source: string, inputs: MarkInputs): Break[] {
     push(checkTraceableNumerals({ markdown: body, brief: inputs.brief }));
   }
   push(checkFirstBlockAnswers({ markdown: body }));
-  // SPEC §7 (D41 stage 4): a table cell that is empty or only says a value
-  // is missing. The text alone decides it, and it is what an edit is held
-  // to (`rules/cells.ts`).
-  push(checkPlaceholderCell({ markdown: body }));
 
   const breaks = failures.map((failure) => place(body, failure, inputs));
 

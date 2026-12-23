@@ -1,33 +1,30 @@
-// SPEC §7 *A live page changes three ways only*: an older live page gains one sentence linking a newer page. Code copies
+// SPEC §7 *A live page changes four ways only*: an older live page gains one sentence linking a newer page. Code copies
 // the live version, one small call writes the sentence, code puts it at the end of the section it names, and the version
 // enters review undated, as a fact's correction does. A reply that is not that sentence writes no version.
 import { z } from "zod";
-import { CAPS } from "@/lib/config/constants";
+import { CAPS, LINK_BACKS_A_RUN, LINK_BACK_CALL_C } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { setsHeld } from "@/lib/fact-changes/store";
 import { llm } from "@/lib/llm";
 import type { Locale } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import { opportunityById } from "@/lib/opportunities";
-import { opportunityStore, readOpportunity } from "@/lib/opportunities/store";
+import { readOpportunity } from "@/lib/opportunities/row";
+import { opportunityStore } from "@/lib/opportunities/store";
 import { linkBackOf, type Opportunity } from "@/lib/opportunities/types";
 import { holdsOf } from "@/lib/publish/take-down/standing";
 import type { Actor } from "@/lib/publish/types";
 import { DRAFT_POLICY_VERSION } from "./cost";
 import { waitingVersion } from "./edit-live";
 import { linkTextProblem } from "./links/text";
-import { checkStoredAt0, siteSets, stoppedBy, type RecheckWorld } from "./recheck";
+import { siteSets, versionAt0, type RecheckWorld } from "./recheck";
 import { hasLink, linksOf, renderOf, splitSentences } from "./rules/text";
 import { generateStore } from "./store";
 
-/** The most one link's call may spend, in cents. */
-const LINK_CALL_C = 1;
-/** The links one run adds, so a backlog never fills the run's step. */
-const LINKS_A_RUN = 10;
 /** The characters of a section's opening the call reads. */
 const OPENING_CHARS = 240;
 
-const BY: Actor = { kind: "system", job: "draft/generate" };
+const BY: Actor = { kind: "system", job: "draft/links" };
 const SOURCES_RE = /^(?:sources|references|quellen)$/i;
 /** A line that is not prose: the sentence goes under it, never on it. */
 const MARKED_RE = /^(?:\s|#|[-*+>|]|\d+[.)]\s|:::|```)/;
@@ -76,7 +73,7 @@ export function withSentence(markdown: string, reply: LinkReply): string {
 export async function askSentence(cost: CostContext, a: { markdown: string; link: { url: string; title: string }; locale: Locale }): Promise<LinkReply | null> {
   const reply = await llm(cost, {
     site: "generate.link_back",
-    tier: "nano",
+    tier: "haiku",
     schema: z.strictObject({ heading: z.string(), sentence: z.string() }),
     instructions: ["task"],
     locale: a.locale,
@@ -101,7 +98,7 @@ export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<st
   if (site === null || report === null) return [];
   const sets = await siteSets(a.siteId, site, report);
   const entered: string[] = [];
-  for (const row of rows.slice(0, LINKS_A_RUN)) {
+  for (const row of rows.slice(0, LINK_BACKS_A_RUN)) {
     const draftId = await addLink({ ...a, row, scanId: report.scanId, locale, holdAt, sets }).catch((error: unknown) => (log(a.siteId, row, error instanceof Error ? error.message : "error"), null));
     if (draftId !== null) entered.push(draftId);
   }
@@ -131,28 +128,26 @@ async function addLink(a: { siteId: string; now: Date; row: Opportunity; scanId:
   if ((await setsHeld(a.siteId, live.draft.opportunity_id)).open) return null;
   const opportunity = await opportunityById(live.draft.opportunity_id);
   if (opportunity === null) return ended("no_topic");
-  return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", holdBackCents: CAPS.DRAFT_C - LINK_CALL_C }, async (cost) => {
+  return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", holdBackCents: CAPS.DRAFT_C - LINK_BACK_CALL_C }, async (cost) => {
     const reply = await askSentence(cost, { markdown: body, link, locale: a.locale });
     if (reply === null) return (log(a.siteId, a.row, "no_answer"), null);
     const refused = refusedReply(reply, body, link.url);
     if (refused !== null) return ended(refused);
-    const body_md = withSentence(body, reply), world = { ...a.sets, opportunity, now: a.now }, unjudged = { ...live.draft, rule_failures: null, hard_rule_attempts: 0 };
-    const checked = await checkStoredAt0(unjudged, body_md, world);
-    if (checked.kind !== "checked") return ended(checked.reason);
+    const body_md = withSentence(body, reply), judged = await versionAt0(live.draft, body, body_md, { ...a.sets, opportunity, now: a.now });
+    if ("reason" in judged) return ended(judged.reason);
+    const { checked } = judged;
     // The verdict is on the battery's mended copy, so a sentence the mending cut was never judged.
     if (!(checked.patch.body_md ?? "").includes(reply.sentence.trim())) return ended("repair");
-    const stops = stoppedBy(checked), before = stops.length === 0 ? null : await checkStoredAt0(unjudged, body, world);
-    const added = stops.filter((rule) => before?.kind !== "checked" || !stoppedBy(before).includes(rule));
-    if (added.length > 0) return ended(`rules:${added.join(",")}`);
+    if (judged.added.length > 0) return ended(`rules:${judged.added.join(",")}`);
     const links = [...(Array.isArray(meta.links) ? meta.links : []), { url: link.url, label: link.title, source: "known", why: { kind: "newer" } }];
     const draftId = await store.insertDraft({
-      site_id: a.siteId, opportunity_id: a.row.id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null, cost_cents: cost.spentCents(),
+      site_id: a.siteId, opportunity_id: a.row.id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null,
       meta: { ...meta, links, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : live.publishedAt.toISOString(), checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { at: url, from: live.draft.id, link: link.url } },
     });
     await cost.forDraft?.(draftId);
     await store.patchDraft(draftId, { claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: true });
     const { enterReview } = await import("@/lib/publish/attempt/window");
-    const entry = await enterReview({ draftId, at: a.now });
+    const entry = await enterReview({ draftId, at: a.now, by: BY });
     if (entry.kind !== "entered") {
       log(a.siteId, a.row, entry.reason);
       await transition(draftId, "needs_attention", BY, { at: a.now, reason: `step_failed:link_${entry.reason}` });

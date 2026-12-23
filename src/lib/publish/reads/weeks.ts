@@ -1,13 +1,10 @@
 // SPEC §7 *Hosted reads are counts* — each hosted page's closed UTC weeks, folded from the daily rows kept, held 13 months.
 // A week is written once all seven of its days are past and still kept, and an existing week is never rewritten, so a
 // step retry or a catch-up writes what the first pass wrote. A week no pass saw has no row: a gap, never a 0.
-import { BLOG_WEEKS_KEPT_W } from "@/lib/config/constants";
+import { BLOG_WEEKS_KEPT_W, READS_KEPT_D } from "@/lib/config/constants";
 import { googleRead, type PageReading } from "@/lib/measure/page-reading";
+import { addDays, localDay, mondayOf, WEEK_MS } from "@/lib/scan/weekly/week";
 import { publishDb } from "../db";
-import { READS_KEPT_D } from "./model";
-
-const DAY_MS = 86_400_000;
-const WEEK_MS = 7 * DAY_MS;
 
 /** The week's own Google reading, compact; only the pass in the week after it takes one. */
 export interface WeekReading {
@@ -29,19 +26,15 @@ export interface WeekRow {
   reading: WeekReading | null;
 }
 
-const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
-const midnightOf = (at: Date): number => Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
-const mondayOf = (at: Date): number => midnightOf(at) - ((at.getUTCDay() + 6) % 7) * DAY_MS;
-
 /** The closed weeks whose seven days are all still kept, newest first: four on a Monday, three on any other day. */
 export function closedWeeks(now: Date): string[] {
-  const weeks: string[] = [];
-  for (let start = mondayOf(now) - WEEK_MS; start >= midnightOf(now) - READS_KEPT_D * DAY_MS; start -= WEEK_MS) weeks.push(dayOf(start));
+  const today = localDay(now, "UTC"), oldest = addDays(today, -READS_KEPT_D), weeks: string[] = [];
+  for (let start = addDays(mondayOf(today), -7); start >= oldest; start = addDays(start, -7)) weeks.push(start);
   return weeks;
 }
 
 /** The oldest week kept; a row starting before it is trimmed. */
-export const weeksKeptFrom = (now: Date): string => dayOf(mondayOf(now) - BLOG_WEEKS_KEPT_W * WEEK_MS);
+export const weeksKeptFrom = (now: Date): string => addDays(mondayOf(localDay(now, "UTC")), -7 * BLOG_WEEKS_KEPT_W);
 
 /** One live hosted page's closed weeks since it went live; the newest carries this pass's reading. */
 export function pageWeeks(a: {
@@ -67,22 +60,34 @@ export function pageWeeks(a: {
     .map((start) => {
       const counts: Record<string, number> = {};
       for (const row of a.reads) {
-        if (row.publication_id !== a.page.id || row.day < start || row.day >= dayOf(Date.parse(start) + WEEK_MS)) continue;
+        if (row.publication_id !== a.page.id || row.day < start || row.day >= addDays(start, 7)) continue;
         counts[`${row.kind}:${row.engine}`] = (counts[`${row.kind}:${row.engine}`] ?? 0) + row.hits;
       }
       return { publication_id: a.page.id, site_id: a.siteId, week_start: start, counts, reading: start === weeks[0] ? reading : null };
     });
 }
 
-/** Writes the weeks not yet on file, then trims the site's weeks past 57; never on a request. `again` writes the newest week over what is
- *  on file too, since only it carries this pass's reading: an older week's reading cannot be measured again. `superseded` names an older
- *  version live at a newer one's address with the newer one's `published_at`: its weeks from then on are the newer one's. */
-export async function keepWeeks(a: { siteId: string; rows: readonly WeekRow[]; now: Date; again?: boolean; superseded?: readonly { id: string; until: string }[] }): Promise<void> {
-  const db = publishDb(), upsert = (rows: WeekRow[], over: boolean) => db.from("publication_weeks").upsert(rows, { onConflict: "publication_id,week_start", ignoreDuplicates: !over });
-  const newest = a.rows.filter((row) => a.again === true && row.reading !== null), rest = a.rows.filter((row) => !newest.includes(row));
-  const kept = newest.length > 0 ? await upsert(newest, true) : { error: null };
-  const added = rest.length > 0 ? await upsert(rest, false) : { error: null };
+/** Each address's newest stored impressions, by slug: a refresh is a new publication at the same address. Empty where unread. */
+export async function shownBySlug(siteId: string): Promise<Map<string, number>> {
+  const { data } = await publishDb()
+    .from<{ impressions: number | null; publications: { live_url: string | null } | null }>("publication_weeks")
+    .select("impressions:reading->impressions, publications!inner(live_url)")
+    .eq("site_id", siteId)
+    .not("reading->impressions", "is", null)
+    // Newest first, so the API's row cap only ever drops old weeks.
+    .order("week_start", { ascending: false });
+  const shown = new Map<string, number>();
+  for (const { impressions, publications } of data ?? []) {
+    const slug = publications?.live_url?.split("/").pop();
+    if (slug && impressions !== null && !shown.has(slug)) shown.set(slug, impressions);
+  }
+  return shown;
+}
+
+/** Writes the weeks not yet on file, then trims the site's weeks past 57; never on a request. */
+export async function keepWeeks(a: { siteId: string; rows: readonly WeekRow[]; now: Date }): Promise<void> {
+  const db = publishDb();
+  const added = a.rows.length > 0 ? await db.from("publication_weeks").upsert([...a.rows], { onConflict: "publication_id,week_start", ignoreDuplicates: true }) : { error: null };
   const trimmed = await db.from("publication_weeks").delete().eq("site_id", a.siteId).lt("week_start", weeksKeptFrom(a.now));
-  const dropped = await Promise.all((a.superseded ?? []).map((page) => db.from("publication_weeks").delete().eq("publication_id", page.id).gte("week_start", dayOf(Date.parse(page.until) - WEEK_MS + DAY_MS))));
-  for (const { error } of [kept, added, trimmed, ...dropped]) if (error !== null) console.log(JSON.stringify({ event: "publication_weeks_unwritten", siteId: a.siteId, message: error.message }));
+  for (const { error } of [added, trimmed]) if (error !== null) console.log(JSON.stringify({ event: "publication_weeks_unwritten", siteId: a.siteId, message: error.message }));
 }

@@ -209,7 +209,7 @@ export function PartSection(p: { section: TeardownSection }): React.JSX.Element 
   return (
     <section className="border-base-300 flex min-w-0 flex-col gap-3 border-t pt-6" aria-labelledby={anchorOf(s.heading)}>
       {s.part === undefined ? null : <p className={EYEBROW}>{partEyebrow(s.part)}</p>}
-      <h2 id={anchorOf(s.heading)} className="text-base-content scroll-mt-24">
+      <h2 id={anchorOf(s.heading)} className="text-base-content">
         {s.heading}
       </h2>
       <PartFigure section={s} />
@@ -223,7 +223,7 @@ export function PartSection(p: { section: TeardownSection }): React.JSX.Element 
 /** Every heading of the article, linked. */
 export function OnThisPage(p: { headings: readonly { id: string; label: string }[] }): React.JSX.Element {
   return (
-    <nav aria-labelledby="on-this-page" className="rounded-box bg-base-200 flex min-w-0 flex-col gap-2 p-4 lg:sticky lg:top-24 lg:self-start">
+    <nav aria-labelledby="on-this-page" className="rounded-box bg-base-200 flex min-w-0 flex-col gap-2 p-4 lg:sticky lg:top-(--head-clear) lg:self-start">
       <p id="on-this-page" className={EYEBROW}>
         {copy("teardowns.toc")}
       </p>

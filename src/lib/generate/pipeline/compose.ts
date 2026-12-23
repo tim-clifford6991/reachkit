@@ -22,6 +22,9 @@
 //
 // Deterministic, no I/O.
 import { PAGE_BLOCKS, TITLE } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
+import { languagePack } from "@/lib/locale/language";
+import type { Language } from "@/lib/locale/locales";
 import { FACT_LABEL_RE } from "../rules/blocks";
 import { numeralsOf } from "../rules/figures";
 import { SENTENCE_END_RE, isQuestionShaped, renderOf, sourceBlocksOf } from "../rules/text";
@@ -34,6 +37,8 @@ export interface TidyInputs {
   facts: readonly string[];
   /** What the business promises, in its own words (`profile.promises`). */
   promises: readonly string[];
+  /** The page's language, whose capitals its title and headings take. Absent is English. */
+  language?: Language;
   /** The target search and the searches it absorbed. */
   queries: readonly string[];
   /** Names that keep their capital in a heading: the business, its rivals. */
@@ -53,7 +58,7 @@ const lower = (text: string): string => collapse(text).toLowerCase();
 // ── One title case across the site ──────────────────────────────────────
 
 /** A word that is capitalised because of what it is, not where it stands:
- *  an acronym (`SEO`), a camel-cased name (`ChatGPT`, `WordPress`), a word
+ *  an acronym (`SEO`), a camel-cased name (`ChatGPT`, `YouTube`), a word
  *  with a digit (`GA4`). */
 function ownsItsCapital(word: string): boolean {
   const letters = word.replace(/[^\p{L}\d]/gu, "");
@@ -80,18 +85,34 @@ export function properNouns(texts: readonly string[], names: readonly string[]):
   return out;
 }
 
+const bareOf = (token: string): string => token.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "");
+const opened = (text: string): string => text.replace(/\p{L}/u, (letter) => letter.toUpperCase());
+
+/** A title or heading where nouns keep their capital: as written, save in Title Case, which a function word and one
+ *  more word capitalised mid-clause show; then a function word is plain, and each word the page's prose writes only so. */
+export function nounCase(text: string, texts: readonly string[], proper: ReadonlySet<string>, a: { filler: ReadonlySet<string>; polite: RegExp }): string {
+  const plain = new Set(texts.flatMap((each) => renderOf(each).match(/(?<![\p{L}\d])\p{Ll}+(?![\p{L}\d])/gu) ?? []).filter((word) => !proper.has(word)));
+  const tokens = text.split(/\s+/).filter(Boolean);
+  const wrong = tokens.map((token, at) => {
+    const word = bareOf(token), low = word.toLowerCase();
+    if (at === 0 || /[:?!.–—]$/.test(tokens[at - 1]!) || !/^\p{Lu}\p{Ll}+$/u.test(word) || a.polite.test(low)) return null;
+    return a.filler.has(low) ? "function" : plain.has(low) ? "plain" : null;
+  });
+  const titled = wrong.includes("function") && wrong.filter((each) => each !== null).length > 1;
+  return opened(titled ? tokens.map((token, at) => (wrong[at] === null ? token : token.toLowerCase())).join(" ") : text);
+}
+
 /** A title or heading in sentence case (issue 1137, the round-1 review's
  *  "one title case across the site"): the first word capitalised, and after
  *  it only the words that own their capital or are proper nouns. A heading
  *  with at most one other capitalised word is already in sentence case — the
  *  one word is a name — and is left exactly as written. */
 export function sentenceCase(text: string, proper: ReadonlySet<string>): string {
-  const bareOf = (token: string): string => token.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "");
   const tokens = text.split(/\s+/).filter(Boolean);
   const plain = tokens.slice(1).map(bareOf).filter((bare) => bare.length >= 4 && !ownsItsCapital(bare));
   const capitalised = plain.filter((bare) => /^\p{Lu}/u.test(bare)).length;
   if (capitalised < 2 || capitalised * 2 < plain.length) {
-    return text.replace(/\p{L}/u, (letter) => letter.toUpperCase());
+    return opened(text);
   }
   let afterBreak = false;
   return tokens
@@ -100,7 +121,7 @@ export function sentenceCase(text: string, proper: ReadonlySet<string>): string 
       const keep = afterBreak;
       afterBreak = /[:?!.]$/.test(token);
       if (bare === "" || keep || ownsItsCapital(bare)) return token;
-      if (index === 0) return token.replace(/\p{L}/u, (letter) => letter.toUpperCase());
+      if (index === 0) return opened(token);
       if (proper.has(bare.toLowerCase().replace(/[’']s$/, ""))) return token;
       return token.replace(bare, bare.toLowerCase());
     })
@@ -132,20 +153,12 @@ const LABELS_RE = new RegExp(FACT_LABEL_RE.source, "g");
 const LABEL_LINK_RE = new RegExp(`${FACT_LABEL_RE.source}\\(([^)\\s]+)\\)`, "g");
 const MARKER_RE = /^[ \t]*(?:>[ \t]?|#{1,6}[ \t]+|(?:[-*+]|\d+[.)])[ \t]+)/;
 
-function hostOf(href: string): string {
-  try {
-    return new URL(href).hostname.replace(/^www\./, "");
-  } catch {
-    return href;
-  }
-}
-
 /** One string a reader meets, without the labels and without "actually". */
 export function tidyText(text: string): string {
   return text
     // "Link text is the source's name": a label used as a link's text
     // becomes the host of the page it links.
-    .replace(LABEL_LINK_RE, (_match, href: string) => `[${hostOf(href)}](${href})`)
+    .replace(LABEL_LINK_RE, (_match, href: string) => `[${hostOf(href) || href}](${href})`)
     .replace(LABELS_RE, "")
     // A sentence that lost its opening word keeps its capital.
     .replace(ACTUALLY_OPENS_RE, (_match, lead: string, letter: string) => lead + letter.toUpperCase())
@@ -337,8 +350,8 @@ export function withClosing(bodyMarkdown: string, closing: string, action: strin
 
 /** What a section's heading reads as on the page: tidied, in sentence case,
  *  and a question — a heading shaped as one gets its mark. */
-function headingOf(text: string, proper: ReadonlySet<string>, cased: ReadonlyMap<string, string>): string {
-  const heading = recased(sentenceCase(tidyText(collapse(text.replace(/^[#\s]+/, ""))), proper), cased);
+function headingOf(text: string, cleaned: (text: string) => string): string {
+  const heading = cleaned(text.replace(/^[#\s]+/, ""));
   return heading.endsWith("?") || !isQuestionShaped(heading) ? heading : `${heading.replace(/[.:!]+$/, "")}?`;
 }
 
@@ -446,8 +459,12 @@ function withTitleFigure(takeaways: string[], title: string, near: string, sourc
  * (`../links/apply.ts` may append the chosen pages the text did not reach), and the closing line is its last word after that.
  */
 export function layoutPage(parts: PageParts, template: Template, a: TidyInputs): LaidPage {
-  const proper = properNouns([...parts.sections.map((section) => section.body), ...a.facts], a.names);
+  const prose = [...parts.sections.map((section) => section.body), ...a.facts];
+  const proper = properNouns(prose, a.names);
+  const { nounCapitals, title: words } = languagePack(a.language ?? "en");
+  const capitals = (text: string): string => (nounCapitals !== undefined ? nounCase(text, prose, proper, { filler: words.filler, ...nounCapitals }) : sentenceCase(text, proper));
   const cased = ownCapitals([...parts.sections.map((section) => section.body), parts.answer, ...a.facts]);
+  const cleaned = (text: string): string => recased(capitals(tidyText(collapse(text))), cased);
   const written = parts.sections.filter((section) => section.body.trim() !== "" && section.heading.trim() !== "");
   // E10: steps a section may leave out stand only where they are as many as the template's least.
   const short = (slot: Template["sections"][number], body: string): boolean =>
@@ -457,7 +474,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
   );
   const seen = new Set<string>();
   const sections = ordered.flatMap((section) => {
-    const heading = headingOf(section.heading, proper, cased);
+    const heading = headingOf(section.heading, cleaned);
     const key = lower(heading);
     if (heading === "" || seen.has(key)) return [];
     seen.add(key);
@@ -471,7 +488,6 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
     .slice(0, PAGE_BLOCKS.takeaways.max);
   const box = answerBox(parts.answer);
   const text = sections.map((section) => `## ${section.heading}${section.body === "" ? "" : `\n\n${section.body}`}`);
-  const cleaned = (text: string): string => recased(sentenceCase(tidyText(collapse(text)), proper), cased);
   const unclaimed = a.unclaimed ?? ((line: string) => line);
   const description = fitDescription(tidyText(collapse(unclaimed(parts.description))), parts.answer);
   const laid = sections.map(({ key, heading, body, from }) => {
@@ -479,7 +495,9 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
     return { key, heading, ...(items > 1 ? { items } : {}), ...(from === undefined ? {} : { from }) };
   });
   const proposed = parts.titles.map((each) => cleaned(unclaimed(each))).filter((each) => each !== "");
-  const title = a.pickTitle?.(proposed, { description, sections: laid }) ?? proposed[0] ?? "";
+  const picked = a.pickTitle?.(proposed, { description, sections: laid }) ?? proposed[0] ?? "";
+  // A planned title was never cleaned above.
+  const title = nounCapitals !== undefined ? capitals(picked) : picked;
   const takeaways = withTitleFigure(listed, title, [box, ...listed, text[0] ?? ""].join("\n"), a.sources ?? []);
   const lead = [box, `:::takeaways\n${takeaways.map((item) => `- ${item}`).join("\n")}\n:::`];
   return {

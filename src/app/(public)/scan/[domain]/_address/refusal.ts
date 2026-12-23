@@ -7,6 +7,7 @@
 // No sentence is written here: every string is the copy registry's, and
 // the unit word around the wait figure is the owner's too.
 import { copy, sentence, type CopyKey } from "@/lib/presentation/copy";
+import { fillWait } from "@/lib/presentation/copy/fill";
 import type { AddressRefusal } from "./state";
 
 /** What a refused press answers: a refusal with its line, or the failed scan's cooldown, which has its own card and retry. */
@@ -21,6 +22,7 @@ export const REFUSAL_KEY = {
   "scan-running": "notice.refused.scan-running",
   stopped: "notice.refused.stopped",
   unavailable: "notice.refused.unavailable",
+  "first-scan": "notice.refused.first-scan",
 } as const satisfies Record<AddressRefusal["reason"], CopyKey>;
 
 /** One heading per reason, the same shape and the same totality guarantee
@@ -33,9 +35,8 @@ const REFUSAL_HEAD = {
   "scan-running": "quiet.refused.head.scan-running",
   stopped: "quiet.refused.head.stopped",
   unavailable: "quiet.refused.head.unavailable",
+  "first-scan": "quiet.refused.head.first-scan",
 } as const satisfies Record<AddressRefusal["reason"], CopyKey>;
-
-const SECONDS_PER_MINUTE = 60;
 
 /** Every line a refused landing press draws under its button, with `{wait}` left for the browser; server-only. */
 export type PressRefusalWords = ReturnType<typeof pressRefusalWords>;
@@ -45,21 +46,17 @@ export function pressRefusalWords() {
   // "We can't show this report" would be false under a button.
   refused.unavailable = sentence("retry-part.refused.unavailable");
   refused.cooldown = sentence("notice.refused.cooldown");
-  return { refused, wait: sentence("report.wait.minutes") };
+  return { refused, wait: waitWords() };
 }
 
-/** The `{wait}` every refusal but `stopped` carries: the refusal's own
- *  `retryAfterSeconds`, rounded up to whole minutes, with the unit word
- *  around it read from the registry and never composed here. */
-function formatWait(retryAfterSeconds: number): string {
-  return copy("report.wait.minutes", {
-    minutes: String(Math.ceil(retryAfterSeconds / SECONDS_PER_MINUTE)),
-  });
+/** The wait's two units, unfilled. */
+export function waitWords() {
+  return { minutes: sentence("report.wait.minutes"), hours: sentence("report.wait.hours") };
 }
 
 /** The cooldown's line, with the failed scan's own wait. */
 export function cooldownLine(retryAfterSeconds: number): string {
-  return copy("notice.refused.cooldown", { wait: formatWait(retryAfterSeconds) });
+  return copy("notice.refused.cooldown", { wait: fillWait(waitWords(), retryAfterSeconds) });
 }
 
 /** The one written line for a refusal. ReachKit's own stop names no wait —
@@ -67,7 +64,7 @@ export function cooldownLine(retryAfterSeconds: number): string {
  *  there is no figure to invent for it (ADR-011). */
 export function refusalLine(refusal: AddressRefusal): string {
   if (!("retryAfterSeconds" in refusal)) return copy(REFUSAL_KEY[refusal.reason]);
-  return copy(REFUSAL_KEY[refusal.reason], { wait: formatWait(refusal.retryAfterSeconds) });
+  return copy(REFUSAL_KEY[refusal.reason], { wait: fillWait(waitWords(), refusal.retryAfterSeconds) });
 }
 
 /**
@@ -80,7 +77,7 @@ export function refusalLine(refusal: AddressRefusal): string {
  * of the message.
  *
  * So this takes no `{wait}` and does no formatting: there is one heading
- * per reason and nothing to compose. `formatWait` stays the line's alone,
+ * per reason and nothing to compose. `fillWait` stays the line's alone,
  * which is also why the two can no longer disagree about a figure — only
  * one of them states one.
  */

@@ -21,7 +21,7 @@ let serp: typeof import("../../src/lib/vendors/dataforseo/serp.ts");
 let ai: typeof import("../../src/lib/vendors/dataforseo/ai.ts");
 let types: typeof import("../../src/lib/vendors/dataforseo/types.ts");
 let pins: typeof import("../../src/lib/config/constants.ts");
-let run: typeof import("../../src/lib/scan/run.ts");
+let TIER_PARAMETERS: typeof import("../../src/lib/scan/pass/tier").TIER_PARAMETERS;
 
 beforeAll(async () => {
   setEnvFixture();
@@ -29,7 +29,7 @@ beforeAll(async () => {
   ai = await import("../../src/lib/vendors/dataforseo/ai.ts");
   types = await import("../../src/lib/vendors/dataforseo/types.ts");
   pins = await import("../../src/lib/config/constants.ts");
-  run = await import("../../src/lib/scan/run.ts");
+  ({ TIER_PARAMETERS } = await import("../../src/lib/scan/pass/tier"));
 });
 
 beforeEach(() => {
@@ -142,16 +142,16 @@ describe("the weekly target re-check is the exception, and it is the tier that s
     // The defect: at the 30-day window, three weeks in four the re-check
     // would be served a cached SERP wearing this week's date, and REQ-065's
     // "measured once a week" would be met by a monthly measurement.
-    expect(run.TIER_PARAMETERS.weekly.serpWindowDays).toBe(pins.CACHE_WINDOWS_D.serpWeeklyRecheck);
-    expect(run.TIER_PARAMETERS.weekly.serpWindowDays).toBeLessThan(pins.CACHE_WINDOWS_D.serp);
+    expect(TIER_PARAMETERS.weekly.serpWindowDays).toBe(pins.CACHE_WINDOWS_D.serpWeeklyRecheck);
+    expect(TIER_PARAMETERS.weekly.serpWindowDays).toBeLessThan(pins.CACHE_WINDOWS_D.serp);
   });
 
   it("the free pass a human waits for asks at the pinned 30 — the exception is one tier's, not a new default", () => {
-    expect(run.TIER_PARAMETERS.free.serpWindowDays).toBe(pins.CACHE_WINDOWS_D.serp);
+    expect(TIER_PARAMETERS.free.serpWindowDays).toBe(pins.CACHE_WINDOWS_D.serp);
   });
 
   it("every tier states a window — a tier added later cannot inherit one by omission", () => {
-    for (const [tier, parameters] of Object.entries(run.TIER_PARAMETERS)) {
+    for (const [tier, parameters] of Object.entries(TIER_PARAMETERS)) {
       expect(typeof parameters.serpWindowDays, tier).toBe("number");
       expect(parameters.serpWindowDays, tier).toBeGreaterThan(0);
     }

@@ -2,7 +2,7 @@
 // No page is moved or merged any more; an address that already was keeps answering 301. A move is an update published at
 // another address than the one it updates (`target_ref`).
 // Pure: the middleware reaches it through `store.ts`, so it imports nothing that reaches a database or a model.
-import { linkWords, sameWord } from "@/lib/generate/links/text";
+import { MOVES_FOLLOWED } from "@/lib/config/constants";
 
 /** One hosted publication of a site, as the address read selects it. */
 export interface AddressRow {
@@ -17,9 +17,8 @@ export interface AddressRow {
   merged_into?: string | null;
 }
 
-/** What one address on a site's host is: serving a page now, moved to
- *  another address, retired from serving one, or neither. */
-export type HostedAddressState = "live" | "moved" | "retired" | "none";
+/** `publications.unpublish_outcome` of a version a newer one at its address replaced as it went live; never a stop. */
+export const REPLACED = "replaced";
 
 /** The address's state, and the publication it serves where it is live.
  *  A moved address names the publication it moved to and that page's slug. */
@@ -38,9 +37,6 @@ export function slugOf(url: string): string | null {
   const segments = pathname.split("/").filter((segment) => segment !== "");
   return segments.length === 0 ? null : (segments[segments.length - 1] ?? null);
 }
-
-/** At one retarget per §6's 30 days, a longer chain of moves is years old. */
-const MOVES_FOLLOWED = 8;
 
 /** What `slug` answers. Live first, whatever moved through it. Then moved: the newest update from it, followed to where
  *  it lives now in one hop; a move later taken down leaves the address `retired`. Then merged: the page it went into.
@@ -96,14 +92,4 @@ function addressAt(rows: readonly AddressRow[], slug: string, depth: number): Ho
     (row) => row.live_url !== null && slugOf(row.live_url) === slug && (row.unpublished_at ?? null) !== null
   );
   return { state: retired ? "retired" : "none", publicationId: null };
-}
-
-/** Whether address and title describe one topic: at least half the slug's words are the title's, read as the link text
- *  check reads them ("scan" and "scans" are one word). A slug with no words is not held to it. */
-export function slugDescribesTitle(slug: string, title: string): boolean {
-  const wanted = [...new Set(linkWords(slug.replace(/[-_+]+/g, " ")))];
-  if (wanted.length === 0) return true;
-  const said = linkWords(title);
-  const held = wanted.filter((word) => said.some((other) => sameWord(word, other)));
-  return held.length * 2 >= wanted.length;
 }

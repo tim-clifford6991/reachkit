@@ -26,7 +26,7 @@ import { holderOf, sourceReadingOf, writeCandidates } from "./derive/write";
 import { OUTSIZED, type Opportunity, type Winnability } from "./types";
 import { pointsOf, volumeOrder } from "./rank/points";
 import { demandBand } from "./winnability/band";
-import { proofOf } from "./winnability/bars";
+import { ownSizeOf, proofOf } from "./winnability/bars";
 import { rankedCountsFromSizes } from "./winnability/counts";
 
 const BAND_ORDER: Readonly<Record<Winnability, number>> = Object.freeze({ winnable: 0, reach: 1, "not-yet": 2 });
@@ -43,7 +43,7 @@ const volumeOf = (candidate: Candidate): number => (candidate.volume === null ||
 /** The right-sized Write targets the report measured, best first. Pure. */
 export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candidate[] {
   if (report.questions.kind === "unmeasured" || report.market.kind === "unmeasured") return [];
-  const ownRanked = report.ownRanked.kind === "unmeasured" ? 0 : report.ownRanked.value;
+  const ownRanked = ownSizeOf(report.ownRanked, proofOf(report));
   // Rivals measured as none sized nothing, so the band is the demand band.
   const sized = report.rivalSizes.kind === "measured";
   const rankedCounts = rankedCountsFromSizes(
@@ -61,9 +61,8 @@ export function rankedFreePages(report: Omit<StoredReport, "freePage">): Candida
     .filter(({ targetQuery }) => report.locale?.place === undefined || targetQuery === null || localTo(targetQuery, report.locale.place))
     .map((candidate) => {
       // A keyword page over a top ten no one sized is not offered, nor is an outsized search.
-      const unsized = candidate.evidence.family === "write" && candidate.evidence.target?.topTen !== undefined;
-      const unread = !sized && candidate.type === "keyword_page" && unsized;
-      const band: Winnability = sized || unread || (candidate.fitBand === OUTSIZED && !unsized) ? (candidate.fitBand ?? OUTSIZED) : demandBand({ volume: volumeOf(candidate), proven: proofOf(report) });
+      const unsized = candidate.evidence.family === "write" && candidate.evidence.target?.topTen?.kind === "unmeasured";
+      const band: Winnability = unsized && candidate.type === "keyword_page" ? OUTSIZED : sized || candidate.fitBand === OUTSIZED ? (candidate.fitBand ?? OUTSIZED) : demandBand({ volume: volumeOf(candidate), proven: proofOf(report) });
       const { points } = pointsOf(candidate);
       return { candidate, band, points, rival: rivalsOnly(candidate.targetQuery) };
     })

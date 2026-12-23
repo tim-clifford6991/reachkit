@@ -3,6 +3,7 @@
 // dated days and outside "one page a day"; a claim that breaks a rival rule is removed alone in the same step.
 // Every version enters review in this step, so the set takes one window from this step's
 // clock, and the Monday mail that follows it is the set's one notice, with its one stop (`./stop.ts`).
+import { FACT_CHANGE_RECENT_SCANS, FACT_CHANGE_SPANS_KEPT, FACT_CHANGE_TRIES } from "@/lib/config/constants";
 import { siteRulesOf } from "@/lib/generate/pipeline/battery";
 import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
@@ -18,13 +19,7 @@ import { askedChanges, changedPages, hash, lastTwoReads, stillOffered, type Fact
 import { mentionsOn, type LiveWords, type Mention, type Whose } from "./match";
 import { standingSettings } from "./settings";
 import { setAsideUnconfirmed } from "./stop";
-import { SPANS_KEPT, citedPassages, claimSets, setPages, setsHeld, storePages, type SetPage } from "./store";
-
-/** How often a page left uncorrected is tried, its first pass and the next. */
-const TRIES = 2;
-
-/** The newest scans of each kind read for a change (RUNBOOK §9): at most ~1,040 buffers on reachkit.app's history. */
-const RECENT_SCANS = 12;
+import { citedPassages, claimSets, setPages, setsHeld, storePages, type SetPage } from "./store";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
@@ -44,7 +39,7 @@ function liveWords(title: string | null, body: string, meta: Record<string, unkn
 export async function correctChangedFacts(a: { siteId: string; domain: string; scanId: string; now: Date; untilMs: number }): Promise<{ left: number }> {
   try {
     const locale = await siteLocale(a.siteId), { language } = locale;
-    const reads = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, recent: RECENT_SCANS })).map((read) => ({ url: read.url, text: read.text, at: read.measuredAt, ...(read.rendered === true ? { rendered: true as const } : {}) }));
+    const reads = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, recent: FACT_CHANGE_RECENT_SCANS })).map((read) => ({ url: read.url, text: read.text, at: read.measuredAt, ...(read.rendered === true ? { rendered: true as const } : {}) }));
     const judged = changedPages(lastTwoReads(reads), language, await citedPassages(a.siteId));
     const asked = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: judged, locale }));
     const found = (asked ?? []).filter((change) => !stillOffered(change, reads));
@@ -92,10 +87,10 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
       };
       const row = (outcome: PageOutcome & { live?: string }, before: SetPage | undefined, key: string): SetPage => {
         const { spans, ...rest } = outcome, own = (spans ?? []).filter((span) => span.set === key);
-        return { url, ...rest, cents: (before?.cents ?? 0) + outcome.cents, tries: (before?.tries ?? 0) + (outcome.draftId === null ? 0 : 1), scan: a.scanId, ...(spans === undefined ? {} : { spans: (own.length > 0 ? own : spans).slice(0, SPANS_KEPT) }) };
+        return { url, ...rest, cents: (before?.cents ?? 0) + outcome.cents, tries: (before?.tries ?? 0) + (outcome.draftId === null ? 0 : 1), scan: a.scanId, ...(spans === undefined ? {} : { spans: (own.length > 0 ? own : spans).slice(0, FACT_CHANGE_SPANS_KEPT) }) };
       };
       const tried = (change: FactChange) => pages.get(change.key)?.get(url);
-      const spent = (page: SetPage | undefined) => page?.draftId != null && page.outcome.startsWith("left:") && (page.tries >= TRIES || page.scan === a.scanId);
+      const spent = (page: SetPage | undefined) => page?.draftId != null && page.outcome.startsWith("left:") && (page.tries >= FACT_CHANGE_TRIES || page.scan === a.scanId);
       // A false claim about a named company goes first, at 0¢ and with no window; the page's changed facts follow next pass.
       if (claims !== null && claims.length > 0) {
         const old = claims.map((claim) => claim.text.trim()), key = hash([a.siteId, url, "rival", live.draft.id]);

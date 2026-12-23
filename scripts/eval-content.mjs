@@ -10,10 +10,6 @@
 //                                                 # stores a domain's snapshot from a
 //                                                 # connector export (snapshot.ts says how);
 //                                                 # --as <name> stores a frozen copy
-//   npm run eval:content -- --ab --regrade [--fetch | --run] [--round 1] [--cap-cents 50]
-//                                                 # #1158: a stored round graded again —
-//                                                 # code checks at 0¢; --fetch reads the
-//                                                 # evidence (free); --run judges the pairs
 //   npm run eval:content -- --rules [--baseline]  # issue 1187: each hard rule's false
 //                                                 # positives on stored text; no model, 0¢
 //   npm run eval:content -- --prose [--cached]    # issue 1390: the prose check's counts on
@@ -25,17 +21,12 @@
 //   npm run eval:content -- --prose --judge       # reachkit.app's stored pages against
 //                                                 # pages written now from the same packs
 //
-// The runs that wrote pages through the retired pipeline — the set's own
-// run, `--ab`, `--round2` and `--repair` — went with it (D41, D43: "Round
-// 2's remaining pairs are skipped"). Their stored rounds stay under
-// `scripts/eval-content/snapshot/` and `scripts/eval-content/ab-reachkit/`.
-//
 // # The credential
 //
 // `src/lib/config/env.ts` parses the whole binding list the moment product
 // code is imported, so the bindings are read from the environment or from
-// `--env-file` (`.env.local` by default, gitignored). `--regrade --run`
-// needs `ANTHROPIC_API_KEY` to be a real one. Nothing here logs a value.
+// `--env-file` (`.env.local` by default, gitignored). `--prose --write`
+// and `--judge` need `ANTHROPIC_API_KEY` to be a real one. Nothing here logs a value.
 //
 // # Why a loader
 //
@@ -54,7 +45,6 @@ const flag = (name, fallback) => {
   return at === -1 || at + 1 >= argv.length ? fallback : argv[at + 1];
 };
 
-const run = argv.includes("--run");
 const snapshotOf = flag("--snapshot", null);
 const envFile = path.resolve(ROOT, flag("--env-file", ".env.local"));
 
@@ -75,7 +65,7 @@ function assertCredential() {
     throw new Error("ANTHROPIC_API_KEY is not set. Export it, or pass --env-file <path to a .env.local that carries it>.");
   }
   if (key.startsWith("PENDING")) {
-    throw new Error("ANTHROPIC_API_KEY is still the PENDING_… placeholder; put the real key in the env file before --run.");
+    throw new Error("ANTHROPIC_API_KEY is still the PENDING_… placeholder; put the real key in the env file first.");
   }
 }
 
@@ -84,7 +74,6 @@ async function main() {
     if (!loadEnvFile(envFile) && process.env.SUPABASE_URL === undefined) {
       throw new Error(`No env file at ${envFile} and no bindings in this shell. Pass --env-file <path>, or export them.`);
     }
-    if (run) assertCredential();
   }
 
   const server = await createServer({
@@ -109,16 +98,6 @@ async function main() {
       console.log(`${snapshotOf}: scan ${taken.scan.id}, ${taken.pages.length} pages stored.`);
       return 0;
     }
-    if (argv.includes("--ab") && argv.includes("--regrade")) {
-      const round = await server.ssrLoadModule("/scripts/eval-content/round.ts");
-      return await round.main({
-        run,
-        fetch: argv.includes("--fetch"),
-        root: ROOT,
-        round: Number(flag("--round", "1")),
-        capCents: Number(flag("--cap-cents", "50")),
-      });
-    }
     if (argv.includes("--prose") && (argv.includes("--write") || argv.includes("--judge"))) {
       if (!loadEnvFile(envFile)) throw new Error(`No env file at ${envFile}. Pass --env-file <path to a .env.local that carries the model key>.`);
       assertCredential();
@@ -142,7 +121,7 @@ async function main() {
         baseline: argv.includes("--baseline"),
       });
     }
-    throw new Error("Pass --rules, --prose, --ab --regrade, or --snapshot <domain> --from <export.json>. A page is tested with `npm run page`.");
+    throw new Error("Pass --rules, --prose, or --snapshot <domain> --from <export.json>. A page is tested with `npm run page`.");
   } finally {
     await server.close();
   }

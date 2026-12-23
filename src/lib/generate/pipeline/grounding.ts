@@ -30,19 +30,18 @@
 // sentences by `report-facts.ts` and read here as one more page, sourced to
 // the report's own address and dated by the measurement.
 //
-// **One page is never the whole grounding.** The pages are taken in turn, one passage each per round, the pages that
-// share the target search's words first, so the facts come from as many pages as there are and speak to the question.
+// **One page is never the whole grounding.** The pages are taken in turn, one passage each per round, the passages that
+// share the target search's topic words first, so the facts come from as many pages as there are and speak to the question.
 import nlp from "compromise";
+import { PASSAGE_MAX_CHARS, PASSAGE_MIN_CHARS, REPEATED_ON_PAGES, REPEATED_ON_SHARE } from "@/lib/config/constants";
 import { readLatestMeasuredText, readMeasuredText, readPageText, type MeasuredText } from "@/lib/measure/text";
-import { isReadForFacts } from "@/lib/site-profile/knowledge/priority";
+import type { Language } from "@/lib/locale/locales";
+import { topicWords } from "@/lib/opportunities/intent";
+import { isReadForFacts, listedPages } from "@/lib/site-profile/knowledge/priority";
 import { readReportPage } from "./report-facts";
 import type { GroundedFact } from "../rules/types";
 import { checkGrounding } from "../rules/grounding";
 import { urlKey } from "../links/select";
-
-/** A passage short enough to quote and long enough to say something. */
-const PASSAGE_MIN_CHARS = 40;
-const PASSAGE_MAX_CHARS = 300;
 
 /** A sentence carrying a numeral says something a reader can check against
  *  the page. Preferred over one that does not; a page with none still
@@ -55,14 +54,6 @@ const SENTENCE_SPLIT_RE = /(?<=[.!?])\s+/;
 /** Ends as a sentence ends, allowing a closing quote or bracket. */
 const SENTENCE_END_RE = /[.!?]["'”’)\]]?$/;
 
-/** A passage is the site's chrome, not something one page says, where it
- *  repeats on at least this many of the site's pages **and** on more than
- *  half of them (SPEC §5, 2026-10-03, issue 1163). The count alone cut real
- *  claims on a small site: on six pages, a promise made on three is the
- *  site saying it three times, not a menu. */
-const REPEATED_ON_PAGES = 3;
-const REPEATED_ON_SHARE = 0.5;
-
 /** A skip link or a doubled search label run into a sentence, and all before
  *  it: what follows is still the page's own words, quotable as they stand. */
 const CHROME_LEAD_RE =
@@ -73,9 +64,10 @@ const CHROME_RE =
 
 /** Prose, not a label: it ends in punctuation and it has a verb (SPEC §5,
  *  2026-09-29 — "keeps a sentence only where it is prose"). Menus, tiles
- *  and figures ("Discoverability Score 62") fail one or both. */
-function readsAsProse(sentence: string): boolean {
-  return SENTENCE_END_RE.test(sentence) && nlp(sentence).verbs().length > 0;
+ *  and figures ("Discoverability Score 62") fail one or both. The verb is
+ *  found by an English tagger, so another language's sentence is held to its punctuation only. */
+function readsAsProse(sentence: string, language: Language = "en"): boolean {
+  return SENTENCE_END_RE.test(sentence) && (language !== "en" || nlp(sentence).verbs().length > 0);
 }
 
 /** The text is one block per line (`@/lib/measure/prose`): a sentence
@@ -122,7 +114,8 @@ export function examplePhrases(line: string): string[] {
  * sentence is dropped however the facts are read.
  */
 export function sitePassages<P extends { url: string; text: string; examples?: readonly string[] }>(
-  pages: readonly P[]
+  pages: readonly P[],
+  language: Language = "en"
 ): { page: P; passages: string[] }[] {
   // The verb check is the costly step and reads one sentence alone, so it runs once a page's passages are read: a reader that stops early skips it.
   const read = pages.map((page) => ({ page, passages: orderedPassages(page.text, () => true) }));
@@ -137,41 +130,8 @@ export function sitePassages<P extends { url: string; text: string; examples?: r
   const demo = new Set(pages.flatMap((page) => (page.examples ?? []).flatMap(examplePhrases)));
   return read.map(({ page, passages }) => {
     let kept: string[] | undefined;
-    return { page, get passages() { return (kept ??= isReadForFacts(page.url) ? passages.filter((passage) => !repeated(passage) && !demo.has(passage) && readsAsProse(passage)) : []); } };
+    return { page, get passages() { return (kept ??= isReadForFacts(page.url) ? passages.filter((passage) => !repeated(passage) && !demo.has(passage) && readsAsProse(passage, language)) : []); } };
   });
-}
-
-/** Content words, as both sides of the overlap count them. Two letters or
- *  fewer is not a word that tells two pages apart. */
-function wordsOf(text: string): Set<string> {
-  return new Set(
-    text
-      .toLowerCase()
-      .split(/[^\p{L}\p{N}]+/u)
-      .filter((word) => word.length > 2)
-  );
-}
-
-/** How many of the target's own words a page's text carries. */
-function sharedWords(wanted: ReadonlySet<string>, held: ReadonlySet<string>): number {
-  let shared = 0;
-  for (const word of wanted) if (held.has(word)) shared++;
-  return shared;
-}
-
-/** The pages that speak to the target search first, freshest first within
- *  a tie — and plain freshest-first where no target is given, which is what
- *  every caller that asks only "has this site a fact at all" wants. Stable:
- *  the same pages always order the same way, so a regeneration is not a
- *  different fact by accident. */
-function aboutTheQuestionFirst(pages: readonly MeasuredText[], target?: string): MeasuredText[] {
-  const ordered = [...pages].reverse(); // freshest first: `readMeasuredText` orders by read date, then URL
-  const wanted = wordsOf(target ?? "");
-  if (wanted.size === 0) return ordered;
-  return ordered
-    .map((page, index) => ({ page, index, shared: sharedWords(wanted, wordsOf(page.text)) }))
-    .sort((x, y) => y.shared - x.shared || x.index - y.index)
-    .map((row) => row.page);
 }
 
 /** One passage of the customer's own page, with the page text it was read
@@ -224,20 +184,29 @@ export interface FactRead {
 }
 
 /**
- * Every passage of the customer's own measured pages, in the order a brief
- * should meet them: the pages that speak to the target search first, then
+ * Every passage of the customer's own measured pages that the site still lists, in the order a brief
+ * should meet them: the passages that share the target search's topic words first, then
  * one passage from each page in turn.
  *
  * Uncapped, because the callers that look a *recorded* passage back up
- * (`../edit.ts`, and the pinned-fact check on a rewrite) have to be able to
+ * (`../recheck.ts`, and the pinned-fact check on a rewrite) have to be able to
  * find one the brief chose however deep it sat.
  */
 export async function readAllFacts(a: FactRead): Promise<SourcedFact[]> {
-  const [measured, report] = await Promise.all([
+  const [measured, report, { language }, inventory] = await Promise.all([
     a.latest ? readLatestMeasuredText(a.siteId) : readMeasuredText({ siteId: a.siteId, newest: true, customerOnly: true }),
     readReportPage(a.siteId),
+    import("@/lib/locale/site").then(({ siteLocale }) => siteLocale(a.siteId)),
+    siteInventory(a.siteId),
   ]);
-  const own = sitePassages(aboutTheQuestionFirst(newestReads(measured), a.target));
+  return factsInOrder({ measured, report, language, inventory, target: a.target });
+}
+
+/** `readAllFacts` once its rows are read: pure, so a stored site replays at no cost. */
+function factsInOrder(a: { measured: readonly MeasuredText[]; report: MeasuredText | null; language: Language; inventory: readonly { url: string }[]; target?: string }): SourcedFact[] {
+  const { report, language } = a;
+  // Freshest first where the site lists no page: `readMeasuredText` orders by read date.
+  const own = sitePassages(listedPages(newestReads(a.measured).reverse(), a.inventory), language);
   // The report is one more page in the rotation, after the site's own — and
   // only beside them: a site none of whose pages yields a passage is not
   // written from its measurements alone.
@@ -247,22 +216,28 @@ export async function readAllFacts(a: FactRead): Promise<SourcedFact[]> {
       : // Its address is under the gallery's own path on reachkit.app, and it
         // is composed here, not crawled: it is read as it stands.
         [...own, { page: report, passages: orderedPassages(report.text) }];
+  const wanted = topicWords(a.target ?? "", language);
+  const shared = (passage: string): number => [...topicWords(passage, language)].filter((word) => wanted.has(word)).length;
+  const rows = queues.flatMap((queue, at) => queue.passages.map((passage, round) => ({ queue, passage, round, at, shared: shared(passage) })));
   const out: SourcedFact[] = [];
   const seen = new Set<string>();
-  const rounds = Math.max(0, ...queues.map((queue) => queue.passages.length));
-  for (let round = 0; round < rounds; round++) {
-    for (const queue of queues) {
-      const passage = queue.passages[round];
-      if (passage === undefined || seen.has(passage)) continue;
-      seen.add(passage);
-      out.push({
-        fact: { url: queue.page.url, readAt: queue.page.measuredAt, passage },
-        sourceText: queue.page.text,
-        ...(report !== null && queue.page.url === report.url ? { report: true as const } : {}),
-      });
-    }
+  for (const { queue, passage } of rows.sort((x, y) => y.shared - x.shared || x.round - y.round || x.at - y.at)) {
+    if (seen.has(passage)) continue;
+    seen.add(passage);
+    out.push({
+      fact: { url: queue.page.url, readAt: queue.page.measuredAt, passage },
+      sourceText: queue.page.text,
+      ...(report !== null && queue.page.url === report.url ? { report: true as const } : {}),
+    });
   }
   return out;
+}
+
+/** The pages the site's latest crawl listed; none where it cannot be read, which narrows nothing. */
+async function siteInventory(siteId: string): Promise<readonly { url: string }[]> {
+  const [{ siteDomainOf }, { readSiteProfile }] = await Promise.all([import("@/lib/known-content/store"), import("@/lib/site-profile/store")]);
+  const domain = await siteDomainOf(siteId).catch(() => null);
+  return domain === null ? [] : ((await readSiteProfile(domain).catch(() => null))?.inventory ?? []);
 }
 
 /**

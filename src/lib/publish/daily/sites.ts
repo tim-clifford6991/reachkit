@@ -5,8 +5,7 @@
 //   3. a live destination row, whatever its health (SPEC §5): the page waits in review, and `destination_working` decides at publish;
 //   4. active access, from the gate the weekly tick asks (ADR-050, one rule, one reader); grace is `hasActiveAccess()`'s alone.
 // Two statements per tick whatever the number of sites, and the gate asked once, for the survivors.
-// An unreadable gate holds the tick loudly: no sites, recorded as degraded, never "everyone" and never a quiet "nobody".
-// A hold is not a stop: nothing moves, and the next tick asks again.
+// The gate fails closed: a site whose access cannot be read is not selected, and the next tick asks again.
 import { publishDb } from "../db";
 import { toPublishingSettings } from "../settings/settings";
 
@@ -20,10 +19,8 @@ export interface DailySite {
   readonly vetoHours: number;
 }
 
-/** `held` is non-null exactly where the tick could not decide who pays; then no site is returned and the run records it. */
 export interface DailySelection {
   readonly sites: readonly DailySite[];
-  readonly held: "access-unreadable" | null;
 }
 
 interface SiteRow {
@@ -52,7 +49,7 @@ export async function sitesForDailyTick(): Promise<DailySelection> {
   );
   if (withAZone.length === 0) {
     logSelection({ sites: 0, withDestination: 0, paying: 0 });
-    return { sites: [], held: null };
+    return { sites: [] };
   }
 
   const destinations = await publishDb()
@@ -73,7 +70,6 @@ export async function sitesForDailyTick(): Promise<DailySelection> {
     .filter((row) => hasDestination.has(row.id))
     .map((row): DailySite => {
       const { publishTime, vetoHours } = toPublishingSettings({
-        mode: null,
         timezone: row.timezone,
         veto_hours: row.veto_hours ?? null,
         publish_time: row.publish_time ?? null,
@@ -82,24 +78,12 @@ export async function sitesForDailyTick(): Promise<DailySelection> {
     });
   if (candidates.length === 0) {
     logSelection({ sites: withAZone.length, withDestination: 0, paying: 0 });
-    return { sites: [], held: null };
+    return { sites: [] };
   }
 
   // ADR-050's one reader, imported at the call: billing's store parses the environment when it loads.
-  let paying: ReadonlySet<string>;
-  try {
-    const { sitesWithActiveAccess } = await import("@/lib/account/billing");
-    paying = await sitesWithActiveAccess(candidates.map((site) => site.siteId));
-  } catch (error) {
-    // The error's class, never its message, so the hold is diagnosable from this line alone.
-    logSelection({
-      sites: withAZone.length,
-      withDestination: candidates.length,
-      paying: null,
-      errorClass: error instanceof Error ? error.name : "unknown",
-    });
-    return { sites: [], held: "access-unreadable" };
-  }
+  const { sitesWithActiveAccess } = await import("@/lib/account/billing");
+  const paying = await sitesWithActiveAccess(candidates.map((site) => site.siteId));
 
   const paid = candidates.filter((site) => paying.has(site.siteId));
   logSelection({
@@ -107,15 +91,10 @@ export async function sitesForDailyTick(): Promise<DailySelection> {
     withDestination: candidates.length,
     paying: paid.length,
   });
-  return { sites: paid, held: null };
+  return { sites: paid };
 }
 
-/** One line per tick, counts only; `paying: null` is the hold. */
-function logSelection(fields: {
-  sites: number;
-  withDestination: number;
-  paying: number | null;
-  errorClass?: string;
-}): void {
+/** One line per tick, counts only. */
+function logSelection(fields: { sites: number; withDestination: number; paying: number }): void {
   console.log(JSON.stringify({ event: "daily_site_selection", ...fields }));
 }

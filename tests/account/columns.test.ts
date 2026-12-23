@@ -231,63 +231,6 @@ describe(
 // ── BUILD §13 (issue #33) — the payment columns and the two idempotency keys
 
 describe(
-  '§13, quoted: "collect the buyer\'s country (Stripe does automatically) and VAT ID field on, so the records exist when registration is set up"',
-  () => {
-    it("users.billing_country, users.vat_number and users.checkout_session_id are text, nullable, with no default", () => {
-      const rows = psqlRows(
-        `select column_name, data_type, is_nullable, coalesce(column_default, '') from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name in ('billing_country', 'vat_number', 'checkout_session_id') order by column_name;`
-      );
-      expect(rows).toEqual([
-        ["billing_country", "text", "YES", ""],
-        ["checkout_session_id", "text", "YES", ""],
-        ["vat_number", "text", "YES", ""],
-      ]);
-    });
-
-    it("a users row inserts with all three absent — the row exists before checkout fills them", () => {
-      const userId = freshUserId();
-      const rows = psqlRows(
-        `select coalesce(billing_country, '<null>'), coalesce(vat_number, '<null>'), coalesce(checkout_session_id, '<null>') from users where id = '${userId}';`
-      );
-      expect(rows).toEqual([["<null>", "<null>", "<null>"]]);
-    });
-  }
-);
-
-describe(
-  'REQ-022 c7, quoted: "the purchase completes whatever any registry would say about that number — no check against VIES or any other registry stands between them and their purchase" (the schema half)',
-  () => {
-    it("vat_number carries no check constraint, no trigger and no normalising default", () => {
-      const checks = psqlRows(
-        `select count(*)::text from information_schema.constraint_column_usage u join information_schema.table_constraints c on c.constraint_name = u.constraint_name where u.table_name = 'users' and u.column_name = 'vat_number' and c.constraint_type = 'CHECK';`
-      );
-      expect(checks).toEqual([["0"]]);
-      const triggers = psqlRows(
-        `select count(*)::text from information_schema.triggers where event_object_table = 'users';`
-      );
-      expect(triggers).toEqual([["0"]]);
-    });
-
-    it("an obviously invalid VAT number, and one with internal spaces and mixed case, both store byte-identical", () => {
-      const userId = freshUserId();
-      expect(
-        raises(`update users set vat_number = 'not a vat number at all' where id = '${userId}';`)
-      ).toBe(false);
-      psql(["-v", "ON_ERROR_STOP=1", "-c", `update users set vat_number = 'ie 1234 567 Xy' where id = '${userId}';`]);
-      expect(psqlRows(`select vat_number from users where id = '${userId}';`)).toEqual([
-        ["ie 1234 567 Xy"],
-      ]);
-    });
-
-    it("a lowercase country is stored lowercase — the schema maps nothing", () => {
-      const userId = freshUserId();
-      psql(["-v", "ON_ERROR_STOP=1", "-c", `update users set billing_country = 'ie' where id = '${userId}';`]);
-      expect(psqlRows(`select billing_country from users where id = '${userId}';`)).toEqual([["ie"]]);
-    });
-  }
-);
-
-describe(
   'REQ-024 c3, quoted: "once that processing ends the address still has exactly one account, one site and one running subscription" — the two idempotency keys, at the database level',
   () => {
     it("a second users row carrying an already-used checkout_session_id is refused", () => {
@@ -555,7 +498,6 @@ describe("`structure.md` rule 3a — a column added after the baseline arrives i
     for (const column of [
       "notify",
       "timezone",
-      "vat_number",
       "checkout_session_id",
       "first_signed_in_at",
       "provisioned_from_scan_id",
@@ -636,8 +578,6 @@ describe("REQ-076 c10, c11 — the hosted-retention clock and the two notice sta
   });
 
   it("the two notices are two columns, so which one is missing is visible", () => {
-    // BP-060 decision 3: `sitesDueHostingStop` refuses a site missing
-    // either, and an operator needs to know which. A count could not say.
     const userId = freshUserId();
     const siteId = freshSiteId(userId);
     psql([

@@ -16,6 +16,7 @@ import { LANGUAGE_PACKS, SHAPES } from "@/lib/locale/language";
 import { contentTokens } from "@/lib/market/questions/select";
 import type { Place } from "@/lib/locale/locales";
 import { localSearch } from "@/lib/locale/place";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { MarketConclusion, MarketTerm } from "./types";
 
 /** One proposed term, and whether the phrase mostly means something else. */
@@ -117,13 +118,6 @@ export function spoken(market: Pick<MarketConclusion, "category" | "synonyms" | 
   return { category, synonyms };
 }
 
-/** The market's name as a prompt says it, where the market holds a searched
- *  term; `null` where its terms were never read or none is searched. */
-export function searchedName(market: Pick<MarketConclusion, "category" | "synonyms" | "terms" | "searchTerm" | "termsAt">): string | null {
-  if (market.termsAt === undefined || (market.searchTerm ?? "").trim() === "") return null;
-  return spoken(market).category;
-}
-
 /**
  * The market's names that are never printed (D49): its concluded category
  * and synonyms and its proposed terms, less the ones `spoken` prints. Empty
@@ -169,7 +163,7 @@ export function spokenMarket<M extends MarketConclusion>(market: M, founderBuyer
 export function termsDue(market: Pick<MarketConclusion, "termsAt">, at: Date): boolean {
   if (market.termsAt === undefined) return true;
   const read = Date.parse(market.termsAt);
-  return Number.isNaN(read) || at.getTime() - read >= MARKET_TERMS.REFRESH_DAYS * 86_400_000;
+  return Number.isNaN(read) || at.getTime() - read >= MARKET_TERMS.REFRESH_DAYS * DAY_MS;
 }
 
 /** What joining reads of a market: its own names and its buyer. */

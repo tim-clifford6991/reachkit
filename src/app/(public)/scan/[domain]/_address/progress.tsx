@@ -106,8 +106,10 @@ export interface ScanStages {
   readonly stale: boolean;
   /** What the finished stages found, the last value of each field kept. */
   readonly found: StageSummary;
-  /** The stream failed or outran its ceiling, and the one refresh still found the scan running. */
+  /** The stream failed, ended without a report or outran its ceiling, and the one refresh still found the scan running. */
   readonly stalled: boolean;
+  /** The scan itself ended without a report; a dropped stream may still have one running. */
+  readonly failed: boolean;
   /** A scan id is known, so a stall means a scan is running rather than never started. */
   readonly claimed: boolean;
 }
@@ -173,6 +175,7 @@ export function useScanStages(p: {
   const [found, setFound] = useState<StageSummary>({});
   const [refreshing, startRefresh] = useTransition();
   const [stalled, setStalled] = useState(false);
+  const [failed, setFailed] = useState(false);
   const asked = useRef(false);
   // Once only: a failing route is asked again by the visitor's reload, never by a loop.
   const stall = useCallback(() => {
@@ -229,7 +232,11 @@ export function useScanStages(p: {
         asked.current = true;
         source.close();
         router.refresh();
-        if (parsed.ending.kind !== "report") return;
+        if (parsed.ending.kind !== "report") {
+          setStalled(true);
+          setFailed(true);
+          return;
+        }
         // Asked again until the report's view replaces this one, which clears the timer; a frame that pressed and is still here reloads.
         const settle = (i: number): void => {
           settling.current = setTimeout(() => {
@@ -279,7 +286,7 @@ export function useScanStages(p: {
   }, [enabled, stall]);
 
   const claimed = scanId !== undefined || p.scanId !== undefined;
-  return { done, active, elapsed, entered, startedAt, found, stale, stalled: stalled && !refreshing, claimed };
+  return { done, active, elapsed, entered, startedAt, found, stale, stalled: stalled && !refreshing, failed, claimed };
 }
 
 /** The named stages themselves: daisyUI `steps steps-vertical` in the
@@ -288,21 +295,22 @@ export function useScanStages(p: {
  *  Takes the reading rather than subscribing, where a caller already has
  *  one — the scanning screen reads the stream once and hands the same
  *  reading to this list and to the report's skeletons. Where no reading is
- *  passed it subscribes itself, which is what `correction.tsx` and
- *  `rescan.tsx` do: there the stages are the whole of what is shown. */
-export function ScanProgress(p: {
-  domain: CanonicalDomain;
-  scanId?: string;
-  stages?: ScanStages;
-  words: ProgressWords;
-}): React.JSX.Element {
+ *  passed it subscribes itself and says the wait's line above the list; a
+ *  stall replaces both, so no stage reads as running after the scan ended.
+ *  `failed` is the line for a scan that ended without a report. */
+export function ScanProgress(
+  p: { domain: CanonicalDomain; words: ProgressWords } & (
+    | { stages: ScanStages; scanId?: undefined; running?: undefined; failed?: undefined }
+    | { stages?: undefined; scanId: string; running: string; failed?: string }
+  )
+): React.JSX.Element {
   const w = p.words;
   // Hooks are unconditional: the hook runs either way, and its own
   // subscription is skipped where a reading was passed in.
   const own = useScanStages({ domain: p.domain, scanId: p.scanId, enabled: p.stages === undefined });
   const stages = p.stages ?? own;
 
-  return (
+  const list = (
     <ol className="flex flex-col" data-testid="scan-stages">
       {STAGES.map((stage) => {
         const seconds = stages.elapsed[stage];
@@ -339,5 +347,12 @@ export function ScanProgress(p: {
         );
       })}
     </ol>
+  );
+  if (p.stages !== undefined) return list;
+  return (
+    <>
+      <p role="status">{!stages.stalled ? p.running : stages.failed ? (p.failed ?? w.stalled) : w.stalled}</p>
+      {stages.stalled ? null : list}
+    </>
   );
 }

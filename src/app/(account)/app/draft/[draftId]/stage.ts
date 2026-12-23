@@ -9,7 +9,7 @@ export type DraftStage = Stage | null;
 
 export interface Standing {
   /** Whether §9's record shows the page in review at any point (#1180): a stopped page that never did may be
-   *  edited, written again or skipped. */
+   *  edited or skipped. */
   enteredReview: boolean;
   /** The stage This week names the page at; absent reads `state` through `STAGE_OF`. */
   stage?: DraftStage;

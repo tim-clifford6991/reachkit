@@ -30,6 +30,28 @@ const QUESTIONS: ReadonlyArray<readonly [RegExp, (m: RegExpMatchArray) => string
 
 export const EN: LanguagePack = {
   language: "en",
+  machine: {
+    tells: [
+      { pattern: "this-matters", re: /\b(?:(?:why|here(?:'|’)s why) (?:this|it|that) matters|this matters|that matters because)\b/gi },
+      { pattern: "more-than", re: /\b(?:is|are|was) (?:far |much |so much )?more than (?:just )?(?:an? |the )?[^.!?;]{2,60}?[,;—–-]+\s*(?:it|they|this)(?:'|’)?(?: is|s| are|re)\b/gi },
+      { pattern: "less-more", re: /\bless (?:like |of |about )?[^.!?,;]{2,40}(?:,| and| —| –) (?:and )?more (?:like |of |about )?\b/gi },
+      { pattern: "looking-ahead", re: /\b(?:looking ahead|moving forward|going forward|in the years to come)\b/gi },
+      { pattern: "serves-as", re: /\b(?:serves?|stands?) as (?:an? |the )|\ba testament to\b/gi },
+    ],
+    avoid: [
+      '"this matters", "why it matters", "here\'s why"',
+      '"is more than a …, it is …"',
+      '"less X, more Y"',
+      '"not X, it\'s Y", "isn\'t just X — it\'s Y", "not only … but also"',
+      '"looking ahead", "moving forward"',
+      '"serves as", "stands as", "a testament to"',
+      'an ending that sums up: "in summary", "in conclusion", "ultimately", "the bottom line", "at the end of the day"',
+      'signposting: "let\'s dive in", "here\'s what you need to know", "in this guide", "it\'s worth noting", "when it comes to"',
+      '"delve", "tapestry", "landscape", "realm", "leverage", "seamless", "robust", "pivotal", "crucial", "elevate", "unlock", "empower", "harness", "streamline", "game-changer", "cutting-edge"',
+      "three items in a row where one or two would do",
+      "a label repeated down a list (\"— result:\", \"Why it matters:\")",
+    ],
+  },
   // The English words are where they always were, beside the code that
   // reads an address: every site may use them.
   pages: { paths: {}, headings: {} },
@@ -90,6 +112,7 @@ export const EN: LanguagePack = {
   slugLetters: {},
   unreadReading: "(?:could ?n[o']t|cannot|can't) be (?:read|loaded|accessed)|unable to (?:read|load|access)|no (?:content|text) (?:was |were )?(?:provided|available)",
   title: {
+    casing: "Title Case",
     filler: new Set(
       "a an and are as at be best but by can do does for from how i in is it my of on or our that the to top vs was we what when which who why will with you your".split(" ")
     ),

@@ -15,6 +15,7 @@ import path from "node:path";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import type { NetworkKey } from "@/lib/scan/admission";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
+import { setAccountStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
@@ -23,9 +24,7 @@ const refused = vi.hoisted(() => new Set<string>());
 vi.mock("resend", () => ({ Resend: class { suppressions = { get: async (a: string) => ({ data: refused.has(a) ? { email: a } : null }) }; } }));
 
 const { requestMagicLink } = await import("@/lib/account/provisioning/magic-link");
-const { registerSignInLinkIssuer } = await import("@/lib/account/provisioning/sign-in-link");
-const { setStripe } = await import("@/lib/account/stripe/client");
-const { setAccountStore } = await import("@/lib/account/store");
+const { issuingLinks, resetLinks } = await import("../identity/issuing");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
 
@@ -52,7 +51,7 @@ async function openAccount(email: string, patch: Record<string, unknown> = {}) {
   await store.insertAccount({
     email,
     checkoutSessionId: `cs_${email}`,
-    facts: { stripe_customer_id: "cus_x", billing_country: null, vat_number: null },
+    stripeCustomerId: "cus_x",
   });
   const index = accounts.users.length - 1;
   const existing = accounts.users[index];
@@ -69,14 +68,11 @@ beforeEach(() => {
   sendOutcome.next = { sent: true, id: "vendor-1" };
   vendor = newStripeDouble();
   setStripe(stripeDouble(vendor));
-  registerSignInLinkIssuer(async () => {
-    links += 1;
-    return { issued: true, url: "https://reachkit.example/signin?t=tok", expiresAt: new Date() };
-  });
+  issuingLinks((email) => accounts.users.find((u) => u.email === email)?.id ?? null, () => (links += 1));
 });
 
 afterEach(() => {
-  registerSignInLinkIssuer(null);
+  resetLinks();
   vi.unstubAllGlobals();
 });
 

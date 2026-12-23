@@ -48,20 +48,16 @@ function openDeps(over: Partial<GuardDeps> = {}): GuardDeps {
  *  subsystem resolved, not about one the adapter invented. */
 function recordingAdapter(seen: { page: RenderedPage | null }): DestinationAdapter {
   return {
-    kind: "wordpress",
-    servesPublicly: true,
-    hostedByUs: false,
+    kind: "hosted",
     deliver: async (page: RenderedPage) => {
       seen.page = page;
       return {
         ok: true,
-        madeLive: page.updateOf === undefined,
         liveUrl: page.updateOf ?? `https://content.example.com/${page.slug}`,
-        remoteId: "41",
       };
     },
     unpublish: async (): Promise<UnpublishResult> => ({ ok: true, outcome: "removed" }),
-    health: async () => ({ health: "ok" as const, reason: null }),
+    restore: async () => ({ ok: true }),
   };
 }
 
@@ -71,14 +67,13 @@ function seed(opportunity: Row, draft: Row = {}): void {
   db.seed("sites", [
     {
       id: "s1",
-      mode: "autopilot",
       veto_hours: 24,
       publishing_enabled: true,
       timezone: "America/New_York",
     },
   ]);
   db.seed("destinations", [
-    { id: "dest-1", site_id: "s1", kind: "wordpress", health: "ok", config: null },
+    { id: "dest-1", site_id: "s1", kind: "hosted", health: "ok" },
   ]);
   db.seed("opportunities", [{ id: "o1", ...opportunity }]);
   db.seed("drafts", [
@@ -94,7 +89,6 @@ function seed(opportunity: Row, draft: Row = {}): void {
       hard_rules_passed: true,
       publishable_since: null,
       veto_deadline: null,
-      approved_at: null,
       ...draft,
     },
   ]);
@@ -114,7 +108,7 @@ function pub(): Row {
 async function deliverOnce(seen: { page: RenderedPage | null }): Promise<unknown> {
   return publish({
     draftId: "d1",
-    destination: "wordpress",
+    destination: "hosted",
     by: SYSTEM,
     at: AT,
     deps: openDeps(),

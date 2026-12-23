@@ -4,7 +4,7 @@
 // The shape is `src/lib/account/store.ts`'s and `billing/store.ts`'s: three
 // answers (`ok: false` for a store that could not be read, an empty list or
 // a `null` for one that holds nothing), one `dbAdmin()` cast at one
-// boundary, one swap door for the suites.
+// boundary.
 //
 // **`dbAdmin()` throughout, and that is load-bearing rather than
 // convenient** (ADR-051 point 3). Deletion stamps a tombstone, and every RLS
@@ -21,6 +21,7 @@
 // key in this schema carries a cascade that could do it by accident, and
 // `tests/account/lifecycle/schema.test.ts` holds that true.
 import { dbAdmin } from "@/lib/db";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { removeProjectDomain } from "@/lib/vendors/vercel/domains";
 import { identityAuth } from "../identity/auth";
 
@@ -34,7 +35,7 @@ export const HOSTED_HOSTS_TABLE = "vercel.project_domains";
 export interface LifecycleSiteRow {
   readonly id: string;
   readonly user_id: string;
-  readonly timezone?: string | null;
+  readonly timezone: string;
 }
 
 export interface LifecycleAccountRow {
@@ -178,12 +179,13 @@ export function supabaseLifecycleStore(): LifecycleStore {
   return {
     async site(siteId) {
       const { data, error } = await untyped()
-        .from<LifecycleSiteRow>("sites")
+        .from<{ id: string; user_id: string; timezone: string | null }>("sites")
         .select("id, user_id, timezone")
         .eq("id", siteId)
         .limit(1);
       if (error !== null || data === null) return { ok: false };
-      return { ok: true, site: data[0] ?? null };
+      const row = data[0];
+      return { ok: true, site: row === undefined ? null : { ...row, timezone: siteZone(row.timezone) } };
     },
 
     async account(userId) {
@@ -247,22 +249,7 @@ export function supabaseLifecycleStore(): LifecycleStore {
         .not("published_at", "is", null)
         .is("unpublished_at", null);
       if (error !== null || data === null) return { ok: false };
-      // SPEC §7 (2026-09-18): the pages named as still live are named at
-      // the host they answer at now.
-      const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-      const addressNow = await hostedAddressesNow(siteId);
-      return {
-        ok: true,
-        publications: data.map((row) => ({
-          ...row,
-          // Carried, never compared (ADR-084): a row with no address has
-          // none to re-address.
-          live_url:
-            typeof row.live_url === "string"
-              ? addressNow({ destination: row.destination, liveUrl: row.live_url })
-              : row.live_url,
-        })),
-      };
+      return { ok: true, publications: data };
     },
 
     async destinations(siteId) {
@@ -305,7 +292,6 @@ export function supabaseLifecycleStore(): LifecycleStore {
             name: a.name,
             churned_at: a.at.toISOString(),
             reason: "account_deleted",
-            invited_at: null,
           },
           { onConflict: "email" }
         );
@@ -421,9 +407,4 @@ let store: LifecycleStore | null = null;
 export function lifecycleStore(): LifecycleStore {
   store ??= supabaseLifecycleStore();
   return store;
-}
-
-/** The suites' door. `null` restores the Supabase store. */
-export function setLifecycleStore(next: LifecycleStore | null): void {
-  store = next;
 }

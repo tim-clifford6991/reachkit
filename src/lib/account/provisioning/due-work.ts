@@ -1,8 +1,8 @@
 // src/lib/account/provisioning/due-work.ts — BUILD §13
 //
 // The two due-work queries behind REQ-024's backstops, so that a founder
-// who has paid is written to at 15 minutes and has an open account at 24
-// hours, whatever the webhook did.
+// who has paid is written to at 15 minutes and has an open account within
+// the hour, whatever the webhook did.
 //
 // Both take an explicit `now`. Due-ness is then a pure function of a clock
 // this module is handed, testable at 14:59 and 15:01 without travelling in
@@ -27,7 +27,7 @@
 //
 // Neither writes anything. `chase.ts` and `backstop.ts` own what happens to
 // what these return.
-import { PAYMENT_BACKSTOP_H, PAYMENT_CHASE_MINUTES } from "@/lib/config/constants";
+import { PAYMENT_BACKSTOP_LOOKBACK_H, PAYMENT_BACKSTOP_MINUTES, PAYMENT_CHASE_MINUTES } from "@/lib/config/constants";
 import { accountStore } from "../store";
 import { stripe, type Stripe } from "../stripe/client";
 
@@ -38,41 +38,35 @@ import { stripe, type Stripe } from "../stripe/client";
 export async function paymentsAwaitingSignIn(now: Date): Promise<readonly string[]> {
   const before = new Date(now.getTime() - PAYMENT_CHASE_MINUTES * 60 * 1000);
   const read = await accountStore().accountsAwaitingSignIn(before);
-  if (!read.ok) return [];
+  // An unread store is not an empty one: the runner reports the throw, and the next tick asks again.
+  if (!read.ok) throw new Error("accounts awaiting sign-in unreadable");
   return read.accounts
     .map((account) => account.checkout_session_id)
     .filter((sessionId): sessionId is string => sessionId !== null);
 }
 
-/** Every completed Checkout Session charged at least `PAYMENT_BACKSTOP_H`
- *  ago for which no account exists. */
+/** Every completed Checkout Session charged at least
+ *  `PAYMENT_BACKSTOP_MINUTES` ago for which no account exists. */
 export async function paymentsWithoutAccounts(now: Date): Promise<readonly string[]> {
-  const cutoff = Math.floor((now.getTime() - PAYMENT_BACKSTOP_H * 60 * 60 * 1000) / 1000);
+  const cutoff = Math.floor((now.getTime() - PAYMENT_BACKSTOP_MINUTES * 60 * 1000) / 1000);
   // A lower bound as well as an upper one: without it this listing walks
-  // every session this product has ever taken, every tick, forever. Two
-  // backstop windows back is the oldest a session can be and still be one
-  // the previous tick could plausibly have missed.
-  const floor = cutoff - PAYMENT_BACKSTOP_H * 60 * 60;
+  // every session this product has ever taken, every tick, forever.
+  const floor = cutoff - PAYMENT_BACKSTOP_LOOKBACK_H * 60 * 60;
 
-  let sessions;
-  try {
-    sessions = await stripe().checkout.sessions.list({
-      created: { gte: floor, lte: cutoff },
-      status: "complete",
-      limit: 100,
-      // The subscription rides the same listing, so a second purchase
-      // already settled is recognised without a further vendor call.
-      expand: ["data.subscription"],
-    });
-  } catch {
-    // A vendor we cannot list is not a set of payments with no accounts.
-    // Returning nothing is what is true; the next tick asks again.
-    return [];
-  }
+  // A vendor that cannot list throws: the runner reports it, where an empty list would hide the backstop going blind.
+  const sessions = await stripe().checkout.sessions.list({
+    created: { gte: floor, lte: cutoff },
+    status: "complete",
+    limit: 100,
+    // The subscription rides the same listing, so a second purchase
+    // already settled is recognised without a further vendor call.
+    expand: ["data.subscription"],
+  });
 
   const store = accountStore();
   const due: string[] = [];
   for (const session of sessions.data) {
+    if (paidAt(session) > cutoff) continue;
     const existing = await store.accountByCheckoutSession(session.id);
     // An unreadable store must not make a session look unprovisioned: the
     // backstop would then try to open an account that already exists.
@@ -83,6 +77,13 @@ export async function paymentsWithoutAccounts(now: Date): Promise<readonly strin
     due.push(session.id);
   }
   return due;
+}
+
+/** When the buyer paid, in Stripe's seconds. The listing is bounded by when the checkout opened, which can be hours
+ *  earlier; the subscription is created as it completes. */
+function paidAt(session: Stripe.Checkout.Session): number {
+  const { subscription } = session;
+  return subscription !== null && typeof subscription === "object" ? subscription.created : session.created;
 }
 
 /** A second purchase whose subscription has already been cancelled

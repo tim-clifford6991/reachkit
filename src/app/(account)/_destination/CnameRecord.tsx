@@ -24,7 +24,7 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { DnsRecord } from "@/lib/publish/setup/cards";
@@ -49,10 +49,9 @@ export function CnameRecord(p: {
   record: DnsRecord;
   /** The domain list's word for the host, where a "check connection" press
    *  on `/setup` has just asked it (#757). Absent is "waiting for DNS" — the
-   *  word a record nobody has checked is shown under. */
-  state?: HostnameState;
-  /** `false` where the screen draws the send control itself, outside this block. */
-  send?: false;
+   *  word a record nobody has checked is shown under; `null` draws no word,
+   *  for a host once live that is broken now. */
+  state?: HostnameState | null;
   words: DestinationWords;
 }): React.JSX.Element {
   const w = p.words;
@@ -86,12 +85,12 @@ export function CnameRecord(p: {
         <span className={`${QUIET} min-w-0`} data-testid="dns-where" data-where={found?.where.kind ?? "unknown"}>
           {fill(w[view.where.key], view.where.vars)}
         </span>
-        <span
+        {p.state === null ? null : <span
           className={live ? "badge badge-success badge-soft" : "badge badge-warning badge-soft"}
           data-testid="dns-state"
         >
           {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}
-        </span>
+        </span>}
       </div>
 
       <ol className="steps steps-vertical text-sm" data-testid="dns-steps">
@@ -147,8 +146,6 @@ export function CnameRecord(p: {
           <ExternalLink aria-hidden size={16} strokeWidth={1.75} />
         </a>
       )}
-
-      {p.send === false ? null : <SendSteps host={p.record.name} words={w} />}
     </div>
   );
 }
@@ -163,28 +160,31 @@ const SEND_ANSWER = {
 } as const satisfies Record<Said, keyof DestinationWords>;
 
 /** One address and one press: the steps above go to whoever runs the address, and their reply comes to the buyer. */
-export function SendSteps(p: { host: string; words: DestinationWords }): React.JSX.Element {
+export function SendSteps(p: {
+  host: string;
+  /** Runs before the send; `false` sends nothing. Setup saves its last step here, so no mail names an unsaved address. */
+  prepare?: () => Promise<boolean>;
+  words: DestinationWords;
+}): React.JSX.Element {
   const w = p.words;
   const id = useId();
   const [to, setTo] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, startSending] = useTransition();
   const [answer, setAnswer] = useState<WebPersonSend | null>(null);
   const key = answer === null ? null : SEND_ANSWER[answer.outcome === "refused" ? answer.because : answer.outcome];
   return (
     <form
-      className="grid min-w-0 gap-2"
+      className="grid w-full max-w-md min-w-0 gap-2"
       data-testid="web-person"
       onSubmit={(event) => {
         event.preventDefault();
-        setBusy(true);
         setAnswer(null);
-        void sendToWebPerson({ host: p.host, to })
-          .catch((): WebPersonSend => ({ outcome: "failed" }))
-          .then((sent) => {
-            setAnswer(sent);
-            setBusy(false);
-            if (sent.outcome === "sent") setTo("");
-          });
+        startSending(async () => {
+          if (p.prepare !== undefined && !(await p.prepare())) return;
+          const sent = await sendToWebPerson({ host: p.host, to }).catch((): WebPersonSend => ({ outcome: "failed" }));
+          setAnswer(sent);
+          if (sent.outcome === "sent") setTo("");
+        });
       }}
     >
       <label htmlFor={id} className="text-sm font-semibold">
@@ -199,7 +199,8 @@ export function SendSteps(p: { host: string; words: DestinationWords }): React.J
           value={to}
           onChange={(event) => setTo(event.target.value)}
         />
-        <button type="submit" className="btn btn-outline join-item h-11" disabled={busy} data-testid="web-person-send">
+        <button type="submit" className="btn btn-soft btn-primary join-item h-11" disabled={busy} data-testid="web-person-send">
+          {busy ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
           {w["setup.connect.send.action"]}
         </button>
       </div>

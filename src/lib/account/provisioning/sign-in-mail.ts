@@ -10,13 +10,12 @@
 // spends their one attempt on it.
 //
 // So: no link, no mail, and the outcome says which. The 15-minute chase
-// (`chase.ts`) is what covers the gap, and it is written for both states.
+// (`chase.ts`) is what covers the gap.
 import { planOf } from "@/lib/account/billing";
 import { sendEmail } from "@/lib/mail/send";
 import { buildMagicLink, buildPaidMagicLink } from "@/lib/mail/templates/magic-link";
 import { SETUP_LANDING_PATH, landingOn } from "../identity/addresses";
-import { wireSignInLinkIssuer } from "../identity/wire";
-import { issueSignInLink } from "./sign-in-link";
+import { issueLink } from "../identity/links";
 
 export type SignInMailOutcome =
   | { sent: true }
@@ -28,14 +27,7 @@ export async function sendSignInLink(a: {
   /** Sent by a completed payment: it says so with the founding place and the plan, and opens setup. */
   afterPayment?: { place: number | null; subscriptionId: string | null };
 }): Promise<SignInMailOutcome> {
-  // Issue #35 fills the port declared below. Wiring here, and not only at
-  // some entry point's module load, is the same move
-  // `src/lib/mail/leads/**` makes with its own seam: idempotent, so no
-  // caller has to remember it and no ordering of imports can leave a paid
-  // customer's link unissued.
-  wireSignInLinkIssuer();
-
-  const link = await issueSignInLink({ userId: a.userId, to: a.email });
+  const link = await issueLink({ userId: a.userId, to: a.email, purpose: "sign_in" });
   if (!link.issued) {
     // Recorded loudly: an account is open and its owner has no way in yet.
     console.warn(JSON.stringify({ event: "sign_in_link_not_issued", reason: link.reason }));

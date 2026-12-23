@@ -7,7 +7,6 @@
 | unsafe_markup | passed | — |
 | traceable_numerals | passed | — |
 | first_block_answers | passed | — |
-| no_placeholder_cell | passed | — |
 | distinct_headings | passed | — |
 | plain_prose | passed | — |
 | standalone_lead | warns {"headings":["Does Zuni Café take reservations?"]} | — |

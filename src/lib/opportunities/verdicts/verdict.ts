@@ -3,11 +3,10 @@
 // at a best under the window old (a week the search went unread), or linked by
 // AI, or shown on any Google search; climbing on a gain of `CLIMB_PLACES` inside the window; not moving
 // once its best place is a window old with no AI link; too early otherwise.
-import { CLIMB_PLACES, TOO_EARLY_WEEKS } from "@/lib/config/constants";
-import { TRACKED_DEPTH, googleRead, type PageReading } from "@/lib/measure/page-reading";
+import { CLIMB_PLACES, TOO_EARLY_WEEKS, TRACKED_DEPTH } from "@/lib/config/constants";
+import { googleRead, type PageReading } from "@/lib/measure/page-reading";
+import { WEEK_MS } from "@/lib/scan/weekly/week";
 import type { Label, Verdict } from "./types";
-
-const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 
 /** Climbing is working by gain; the four labels store as three verdicts. */
 export const VERDICT_OF: Readonly<Record<Label, Verdict>> = Object.freeze({
@@ -23,7 +22,7 @@ export function verdict(reading: PageReading, now: Date): Label {
   const { best } = reading;
   if ((reading.place !== null && reading.place.value <= TRACKED_DEPTH) || (reading.linkedBy ?? []).length > 0 || (googleRead(reading.google)?.impressions ?? 0) > 0) return "working";
   if (best === null) return "too_early";
-  const weeksSinceBest = Math.round((now.getTime() - Date.parse(best.at)) / MS_PER_WEEK);
+  const weeksSinceBest = Math.round((now.getTime() - Date.parse(best.at)) / WEEK_MS);
   if (weeksSinceBest >= TOO_EARLY_WEEKS) return "not_moving";
   if (best.place <= TRACKED_DEPTH) return "working";
   return climbing(reading, now) ? "climbing" : "too_early";
@@ -33,5 +32,5 @@ export function verdict(reading: PageReading, now: Date): Label {
 export function climbing(reading: Pick<PageReading, "first" | "best">, now: Date): boolean {
   const { best, first } = reading;
   if (best === null || first === null) return false;
-  return Math.round((now.getTime() - Date.parse(best.at)) / MS_PER_WEEK) < TOO_EARLY_WEEKS && first.place - best.place >= CLIMB_PLACES;
+  return Math.round((now.getTime() - Date.parse(best.at)) / WEEK_MS) < TOO_EARLY_WEEKS && first.place - best.place >= CLIMB_PLACES;
 }

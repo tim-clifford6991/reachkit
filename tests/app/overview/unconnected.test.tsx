@@ -3,9 +3,9 @@
 // draws it.
 //
 // The real `/app` page, driven from rows: the head, the one setting in three
-// steps with its values and the check, other ways to connect, and the first
+// steps with its values and the check, help with this step, and the first
 // page waiting to go live; no ladder and no go-live time (Q11). The same page
-// over a live host, or a WordPress site, is the ordinary Overview.
+// over a live host is the ordinary Overview.
 import { applyEnvFixture } from "../../mail/env-fixture";
 
 applyEnvFixture();
@@ -19,6 +19,10 @@ import { fakeDb, type FakeDb } from "../../publish/harness";
 
 const db: FakeDb = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
+vi.mock(import("@/lib/account/identity/session"), async (original) => {
+  const signedIn = async () => ({ userId: ACCOUNT.userId, site: { id: SITE_ID, user_id: ACCOUNT.userId, domain: ACCOUNT.domain, timezone: ZONE, created_at: ACCOUNT.createdAt.toISOString(), setup_completed_at: null } });
+  return { ...(await original()), pageAccount: signedIn, currentAccount: signedIn };
+});
 vi.mock("@/lib/opportunities", () => ({
   supplyDepth: async () => ({ unused: 9, total: 12 }),
   supplyMeasured: async () => true,
@@ -26,7 +30,7 @@ vi.mock("@/lib/opportunities", () => ({
   readWeek: async () => [],
 }));
 
-const { LIVE_ACCOUNT, resetAccount, signedInAs } = await import("../account-door");
+import { LIVE_ACCOUNT } from "../accounts";
 const { default: OverviewPage } = await import("@/app/(account)/app/(tabs)/(overview)/page");
 const { copy } = await import("@/lib/presentation/copy");
 
@@ -43,19 +47,19 @@ const TITLE = "Emergency Plumber in Austin: What to Do in the First Hour";
 const PLUMBER = { label: "help", domain: "harborplumbing.example" };
 const SAAS = { label: "guides", domain: "acmecrm.example" };
 
-function seed(destination: { kind: "hosted" | "wordpress"; hostname?: string; state?: "pending_dns" | "live"; neverConnected?: boolean }): void {
+function seed(destination: { kind: "hosted"; hostname: string; state: "pending_dns" | "live" }): void {
   db.seed("destinations", [
     {
       id: "dest-1",
       site_id: SITE_ID,
       kind: destination.kind,
-      hostname: destination.hostname ?? null,
-      hostname_state: destination.state ?? null,
+      hostname: destination.hostname,
+      hostname_state: destination.state,
       hostname_checked_at: CHECKED_AT,
       created_at: SET_UP_AT,
       config: null,
-      health: destination.neverConnected === true ? "expired" : "ok",
-      health_reason: destination.neverConnected === true ? "never_connected" : null,
+      health: "ok",
+      health_reason: null,
       deleted_at: null,
     },
   ]);
@@ -91,10 +95,10 @@ function boardOrder(customer: { label: string; domain: string }): string[] {
     "Value",
     EDGE,
     copy("overview.connect.check"),
-    copy("overview.connect.guide"),
     copy("overview.connect.checked", { time: "9:00 AM" }),
-    copy("overview.connect.hourly"),
+    copy("settings.destination.check.wait"),
     copy("overview.connect.other"),
+    copy("setup.connect.steps.guide"),
     copy("overview.connect.later"),
     copy("overview.connect.page.eyebrow"),
     TITLE,
@@ -107,7 +111,6 @@ beforeEach(() => {
   db.reset();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  signedInAs(ACCOUNT);
   db.seed("sites", [
     {
       id: SITE_ID,
@@ -138,7 +141,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  resetAccount();
 });
 
 beforeAll(async () => {
@@ -165,8 +167,6 @@ describe("Overview for an address not connected yet", () => {
       expect(html).toContain(`aria-label="${copy(key)}"`);
     }
     expect(html).toContain(`data-host="${customer.label}.${customer.domain}"`);
-    // DNS is the only connect path while WordPress is switched off.
-    expect(text).not.toMatch(/wordpress/i);
   });
 
   it("names no go-live time and draws no ladder, week or other module", async () => {
@@ -195,64 +195,5 @@ describe("Overview for an address not connected yet", () => {
     expect(h1).toBe(copy("overview.head.title"));
     expect(html).toContain('data-testid="overview-waiting"');
     expect(html).not.toContain('data-testid="overview-connect"');
-  });
-
-  it("a WordPress site never sees the record box", async () => {
-    seed({ kind: "wordpress" });
-    const { html } = await screen();
-    expect(html).not.toContain('data-testid="dns-record"');
-    expect(html).not.toContain('data-testid="overview-connect"');
-    expect(html).toContain('data-testid="overview-head"');
-  });
-});
-
-describe("Overview for a WordPress not connected yet", () => {
-  /** Where each link with these words goes. */
-  const linksTo = (html: string, words: string) =>
-    [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/gu)].filter((m) => m[2] === words).map((m) => m[1]);
-  /** Where the screen's one link with the action's words goes. */
-  const action = (html: string) => linksTo(html, copy("overview.connect.wordpress.action"));
-
-  it("the head says the first page waits, and its one action is Settings › Pages", async () => {
-    seed({ kind: "wordpress", neverConnected: true });
-    const { h1, html, text } = await screen();
-    expect(h1).toBe(copy("overview.connect.head.ready"));
-    expect(h1).not.toBe(copy("overview.head.title"));
-    expect(text).toContain(copy("overview.connect.lead.ready"));
-    expect(action(html)).toEqual(["/app/settings/pages"]);
-    expect(html).not.toContain('data-testid="dns-record"');
-    expect(html).not.toContain('data-testid="overview-tiles"');
-    expect(text).not.toContain("4:00 PM");
-  });
-
-  it("the page that waits is drawn under the head, to read or edit, then the progress line", async () => {
-    seed({ kind: "wordpress", neverConnected: true });
-    const { text, html } = await screen();
-    expect(linksTo(html, copy("overview.connect.page.read"))).toEqual(["/app/draft/d1"]);
-    let at = -1;
-    for (const line of [copy("overview.connect.head.ready"), copy("overview.connect.page.eyebrow"), TITLE, copy("overview.connect.page.read"), copy("overview.connect.progress")]) {
-      const next = text.indexOf(line, at + 1);
-      expect(next, `"${line}" after position ${at}`).toBeGreaterThan(at);
-      at = next;
-    }
-  });
-
-  it("before the first page is written, the head says the pages wait", async () => {
-    db.seed("drafts", []);
-    seed({ kind: "wordpress", neverConnected: true });
-    const { h1, html, text } = await screen();
-    expect(h1).toBe(copy("overview.connect.head"));
-    expect(text).toContain(copy("overview.connect.lead"));
-    expect(action(html)).toEqual(["/app/settings/pages"]);
-    expect(html).not.toContain('data-testid="overview-waiting"');
-    expect(linksTo(html, copy("overview.connect.page.read"))).toEqual([]);
-    expect(text).toContain(copy("overview.connect.progress"));
-  });
-
-  it("a connected WordPress is the ordinary Overview", async () => {
-    seed({ kind: "wordpress" });
-    const { h1, html } = await screen();
-    expect(h1).toBe(copy("overview.head.title"));
-    expect(html).not.toContain(copy("overview.connect.wordpress.action"));
   });
 });

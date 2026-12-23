@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import path from "node:path";
 import { BATTERY, PAGE_QUESTION_RETIRE_WEEKS, TRACKED_QUESTIONS_MAX, VENDOR } from "../../../src/lib/config/constants.ts";
 import {
+  lastAskedByPage,
   missesByPage,
   slotDepth,
   trackedQuestions,
@@ -118,17 +119,16 @@ describe("SPEC §6 — the tracked set never grows past 24, whatever the custome
   });
 });
 
-describe("owner B2 and D2 — the page slots go to the pages due a reading, newest first", () => {
-  it("of 20 candidates, the newest 7 are asked first, newest first", () => {
+describe("SPEC §6 — the order the page slots are given in", () => {
+  it("this week's pages are asked first, newest first, then the climbing ones", () => {
     const thisWeek = Array.from({ length: 7 }, (_, i) => live(i + 1, i));
-    // Last week's pages are not due, even where one is climbing.
     const lastWeek = Array.from({ length: 7 }, (_, i) => live(i + 8, 7 + i, { position: 15 }));
     const twoWeeks = Array.from({ length: 6 }, (_, i) => live(i + 15, 14 + i));
     const candidates = [...twoWeeks, ...lastWeek, ...thisWeek];
 
     const asked = trackedQuestions({ selected: 12, candidates, misses: NO_MISSES, now: NOW }).asked.map((c) => c.publicationId);
     expect(asked.slice(0, 7)).toEqual(thisWeek.map((c) => c.publicationId));
-    expect(asked.slice(7)).toEqual(twoWeeks.slice(0, 5).map((c) => c.publicationId));
+    expect(asked.slice(7)).toEqual(lastWeek.slice(0, 5).map((c) => c.publicationId));
   });
 
   it("a page is due at weeks 2, 4 and 8 after going live, and not in the weeks between", () => {
@@ -149,21 +149,41 @@ describe("owner B2 and D2 — the page slots go to the pages due a reading, newe
     expect(asked.map((c) => c.publicationId)).toEqual(["pub-05", "pub-02", "pub-04", "pub-03", "pub-01"]);
   });
 
-  it("a page's result is read 100 deep until it is seen, then ten places past where it was last seen, never under 20", () => {
-    expect(slotDepth({ position: null }, 0)).toBe(100);
-    expect(slotDepth({ position: 64 }, 0)).toBe(80);
-    expect(slotDepth({ position: 14 }, 0)).toBe(30);
-    expect(slotDepth({ position: 95 }, 0)).toBe(100);
+  it("a climbing page is asked ahead of the due pages, and the longest unasked ahead of last week's, in the same slots", () => {
+    const due = Array.from({ length: 14 }, (_, i) => live(i + 1, 14));
+    const climbing = live(15, 40, { position: 12 });
+    const first = trackedQuestions({ selected: 12, candidates: [...due, climbing], misses: NO_MISSES, now: NOW });
+    expect(first.asked[0]?.publicationId).toBe("pub-15");
+    expect(first.asked).toHaveLength(12);
+
+    const lastAsked = lastAskedByPage([{ asked: ["pub-01"] }, { asked: [] }, { asked: [] }, { asked: ["pub-02", "pub-01"] }]);
+    const next = trackedQuestions({ selected: 23, candidates: [page(1, 4), page(2, 9)], misses: NO_MISSES, lastAsked, now: NOW });
+    expect(next.asked.map((c) => c.publicationId)).toEqual(["pub-02"]);
+
+    const climbers = Array.from({ length: 12 }, (_, i) => live(i + 1, 40, { position: 12 + i }));
+    const full = trackedQuestions({
+      selected: 12, candidates: [...climbers, live(13, 40)], misses: NO_MISSES, now: NOW,
+      lastAsked: lastAskedByPage([{ asked: climbers.map((c) => c.publicationId) }, { asked: [] }, { asked: [] }, { asked: ["pub-13"] }]),
+    });
+    expect(full.asked.map((c) => c.publicationId)).toContain("pub-13");
+  });
+
+  it("a page's result is read 100 deep at weeks 0 and 4 until it is seen, then ten places past where it was last seen, never under 20", () => {
+    expect([0, 1, 2, 4, 5, 8].map((week) => slotDepth(live(1, week * 7 + 6), 0, NOW))).toEqual([100, 20, 20, 100, 20, 20]);
+    expect(slotDepth(page(1, null), 0, NOW)).toBe(20);
+    expect(slotDepth(page(1, 64), 0, NOW)).toBe(80);
+    expect(slotDepth(page(1, 14), 0, NOW)).toBe(30);
+    expect(slotDepth(page(1, 95), 0, NOW)).toBe(100);
     // On the first page the read is shallow, and still deep enough to see page two.
-    expect(slotDepth({ position: 1 }, 0)).toBe(20);
-    expect(slotDepth({ position: 10 }, 0)).toBe(20);
+    expect(slotDepth(page(1, 1), 0, NOW)).toBe(20);
+    expect(slotDepth(page(1, 10), 0, NOW)).toBe(20);
   });
 
   it("only the first twelve asked slots read deep; a thin market's slots past them read one page of ten", () => {
     const deep = TRACKED_QUESTIONS_MAX - BATTERY.QUESTIONS;
-    expect(slotDepth({ position: null }, deep - 1)).toBe(100);
-    expect(slotDepth({ position: null }, deep)).toBe(VENDOR.serpDepth);
-    expect(slotDepth({ position: 64 }, TRACKED_QUESTIONS_MAX - 1)).toBe(VENDOR.serpDepth);
+    expect(slotDepth(live(1, 0), deep - 1, NOW)).toBe(100);
+    expect(slotDepth(live(1, 0), deep, NOW)).toBe(VENDOR.serpDepth);
+    expect(slotDepth(page(1, 64), TRACKED_QUESTIONS_MAX - 1, NOW)).toBe(VENDOR.serpDepth);
   });
 });
 

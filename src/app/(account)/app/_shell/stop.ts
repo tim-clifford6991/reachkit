@@ -22,7 +22,6 @@
 import { unstable_cache } from "next/cache";
 import { now as clock } from "@/lib/config/now";
 import { stopCause, type WorkStop } from "@/lib/presentation/stopped";
-import { inDemo } from "../_session/demo";
 
 /** Whether the day's product-wide spend has reached the day's ceiling,
  *  over the same ledger the cost seam refuses calls from. A ledger that
@@ -35,12 +34,13 @@ async function dayCeilingReached(at: Date): Promise<boolean> {
   return spent !== null && ceilingReached(spent, ceilingCents);
 }
 
-// Product-wide, so one value serves every site; a minute late is nothing beside a spend read on every render.
-const cachedCeilingReached = unstable_cache(async () => dayCeilingReached(clock()), ["day-ceiling-reached"], { revalidate: 60 });
+// Product-wide, so one value serves every site; a minute late is nothing beside a spend read on every render. The minute
+// is in the key, not in `revalidate`, which would cut the life of the demo's daily copy to a minute as well.
+const cachedCeilingReached = unstable_cache(async (minute: number) => dayCeilingReached(new Date(minute * 60_000)), ["day-ceiling-reached"], { revalidate: false });
 
 async function ceilingReachedNow(): Promise<boolean> {
   try {
-    return await cachedCeilingReached();
+    return await cachedCeilingReached(Math.floor(clock().getTime() / 60_000));
   } catch (error) {
     // Outside a Next request there is no data cache to hold it, so the read runs uncached.
     if (!(error instanceof Error && error.message.includes("incrementalCache missing"))) throw error;
@@ -60,10 +60,9 @@ async function ceilingReachedNow(): Promise<boolean> {
  * same stop.
  */
 export async function readStop(): Promise<WorkStop | null> {
-  const { reachKitStopped } = await import("@/lib/publish/switch");
+  const { killSwitchEngaged } = await import("@/jobs/kill-switch");
   const foundAt = clock();
-  // The demo's copy renders once per revalidate, so it reads the sum itself; a 60 s cache would shorten the copy's own.
-  const [killSwitch, capHit] = await Promise.all([reachKitStopped(), inDemo() ? dayCeilingReached(foundAt) : ceilingReachedNow()]);
+  const [killSwitch, capHit] = await Promise.all([killSwitchEngaged(), ceilingReachedNow()]);
   const cause = stopCause({ capHit, killSwitch });
   if (cause === null) return null;
   return {

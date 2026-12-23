@@ -4,6 +4,7 @@
 // No job runtime is installed anywhere here: the request path (free-scan admission) never runs `installHeartbeat`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
+import { __setVendorTransportForTesting } from "../mail/resend-stub";
 
 const db = vi.hoisted(() => ({ claims: new Set<string>(), ledgerReadable: false, claimTableDown: false }));
 
@@ -54,7 +55,7 @@ type CanonicalDomain = import("@/lib/scan/domain").CanonicalDomain;
 
 // Fresh modules per case: each is one cold process, so no case inherits another's memory of what it told.
 let daily: typeof import("@/lib/costs/daily");
-let heartbeat: typeof import("@/jobs/heartbeat");
+let sinks: typeof import("@/lib/costs/sinks");
 let admission: typeof import("@/lib/scan/admission");
 
 let mails: string[] = [];
@@ -76,22 +77,18 @@ async function settled(reads: number): Promise<void> {
 async function coldProcess(): Promise<typeof import("@/lib/mail/ops/spend-ceiling")> {
   vi.resetModules();
   daily = await import("@/lib/costs/daily");
-  heartbeat = await import("@/jobs/heartbeat");
+  sinks = await import("@/lib/costs/sinks");
   admission = await import("@/lib/scan/admission");
-  const vendor = await import("@/lib/mail/vendor/resend");
-  vendors.push(vendor);
-  vendor.__setVendorTransportForTesting(async (payload) => {
+  __setVendorTransportForTesting(async (payload) => {
     if (refuseNext-- > 0) return { status: 422, headers: {}, body: "{}" };
     mails.push(payload);
     return { status: 200, headers: {}, body: JSON.stringify({ id: `vendor-${mails.length}` }) };
   });
   const ops = await import("@/lib/mail/ops/spend-ceiling");
-  daily.registerSpendAlertSink(ops.spendAlertSink);
-  daily.registerLedgerUnreadableSink(ops.ledgerUnreadableSink);
+  sinks.registerSpendAlertSink(ops.spendAlertSink);
+  sinks.registerLedgerUnreadableSink(ops.ledgerUnreadableSink);
   return ops;
 }
-
-const vendors: (typeof import("@/lib/mail/vendor/resend"))[] = [];
 
 beforeEach(async () => {
   db.claims.clear();
@@ -108,9 +105,9 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  daily.registerSpendAlertSink(null);
-  daily.registerLedgerUnreadableSink(null);
-  for (const vendor of vendors.splice(0)) vendor.__setVendorTransportForTesting(null);
+  sinks.registerSpendAlertSink(null);
+  sinks.registerLedgerUnreadableSink(null);
+  __setVendorTransportForTesting(null);
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -145,7 +142,7 @@ describe("the once-a-day claim is the database's, and needs no job runtime", () 
   it("two processes racing on an unreadable ledger give 1 mail: the claim decides, not either process's memory", async () => {
     const racers = [await coldProcess(), await coldProcess()];
     let turn = 0;
-    daily.registerLedgerUnreadableSink((unreadable) => void racers[turn++ % 2]!.reportLedgerUnreadable(unreadable));
+    sinks.registerLedgerUnreadableSink((unreadable) => void racers[turn++ % 2]!.reportLedgerUnreadable(unreadable));
     const at = new Date("2026-11-03T09:00:00Z");
     await Promise.all([daily.readDaySpendCents(at), daily.readDaySpendCents(at)]);
     await settled(2);
@@ -157,7 +154,6 @@ describe("the once-a-day claim is the database's, and needs no job runtime", () 
   });
 
   it("on the request path, with no heartbeat installed, 3 free-scan admissions are refused and give 1 mail", async () => {
-    expect(heartbeat.heartbeatInstalled()).toBe(false);
     const network = admission.networkKeyOf(new Headers({ "x-forwarded-for": "203.0.113.10" }));
     for (let i = 0; i < 3; i += 1) {
       expect(await admission.admitFreeScan({ domain: "example.com" as CanonicalDomain, network })).toEqual({ refuse: "unreadable" });

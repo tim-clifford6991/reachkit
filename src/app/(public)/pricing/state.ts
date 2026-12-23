@@ -18,7 +18,3 @@ export function refusalIn(value: string | null | undefined): CheckoutRefusal | n
 /** This surface's own address — the one both `returnTo` and the refused
  *  landing are built from. */
 export const PRICING_PATH = "/pricing";
-
-export interface PricingSearchParams {
-  [CHECKOUT_QUERY_KEY]?: string;
-}

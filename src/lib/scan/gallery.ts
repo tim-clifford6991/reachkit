@@ -4,7 +4,7 @@
 import { unstable_cache } from "next/cache";
 import nlp from "compromise";
 import { kindOfProfile } from "@/lib/business/retrofit";
-import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
+import { CACHE_CEILING_S, PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import type { BusinessKind } from "@/lib/market/kinds";
 import { HOME_WORDLESS } from "@/lib/measure/blank-page";
@@ -13,7 +13,7 @@ import { isPlaceholder } from "@/lib/measure/placeholder";
 import { brandName, domainBrand } from "@/lib/site-profile/site-name";
 import { challengedHomes } from "./challenged";
 import { deployedDerivation, deployedFactsVersion } from "./derivation";
-import { CACHE_CEILING_S, ceilingHour, tags } from "./report-cache";
+import { ceilingHour, tags } from "./report-cache";
 import panel from "../../../docs/walk/panel/sites.json";
 
 export const GALLERY_SORTS = ["newest", "highest", "lowest", "az"] as const;
@@ -352,26 +352,4 @@ export async function isListed(domain: string): Promise<boolean> {
   if (error)
     throw new Error(`gallery: could not read ${domain}: ${error.message}`);
   return (data?.length ?? 0) > 0;
-}
-
-/** A listed domain's score as its gallery card states it: `null` where it is
- *  not listed, unscored, or scored off a bot-protection page. */
-export async function listedScore(domain: string): Promise<number | null> {
-  return (await listedCard(domain))?.score ?? null;
-}
-
-/** A listed domain's score and whether its logo is stored, as its gallery
- *  card draws them: `null` wherever `listedScore` is. */
-export async function listedCard(domain: string): Promise<{ score: number; hasLogo: boolean } | null> {
-  const { data, error } = await untyped()
-    .from<Pick<Row, "score" | "scanned_at" | "has_logo">>("free_scan_listing")
-    .select("score, scanned_at, has_logo")
-    .eq("domain", domain)
-    .limit(1);
-  if (error)
-    throw new Error(`gallery: could not read ${domain}'s score: ${error.message}`);
-  const row = data?.[0];
-  if (row === undefined || row.score === null) return null;
-  const challenged = await challengedHomes([{ domain, at: new Date(row.scanned_at) }]);
-  return challenged.has(domain) ? null : { score: row.score, hasLogo: row.has_logo };
 }

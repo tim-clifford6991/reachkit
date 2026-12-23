@@ -2,13 +2,12 @@
 // `tellingFor` picks the telling, `issueVetoLink` mints the link, `recordTold` marks it sent. It is best-effort and holds no page.
 // `recordTold` is written only after the seam accepted the mail, so a refused send is owed again next tick; a mail the customer
 // switched off is a telling declined, so it is recorded.
-// Once per pair, not per page: changing mode or window is owed a fresh telling (REQ-057 c8), and `toldCurrentPair` is that key.
+// Once per pair, not per page: changing the window, publish time or time zone is owed a fresh telling (REQ-057 c8), and `toldCurrentPair` is that key.
 // It refuses a draft not `in_review`, since a mail at the wrong moment is a false statement the caller is least able to see.
 // It lives here, not in the veto leaf, so publishing does not import the mail seam for one occasion.
 import { dbAdmin } from "@/lib/db";
 import { sendOnboardingMails } from "../onboarding";
 import { env } from "@/lib/config/env";
-import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { MAIL_PAGE_LINES } from "@/lib/config/constants";
 import { readRecordedFact } from "@/lib/generate/fact";
 import type { TargetEngine } from "@/lib/opportunities/types";
@@ -27,9 +26,9 @@ import {
   toldCurrentPair,
   vetoLinkPath,
 } from "@/lib/publish/publishable";
-import type { DestinationKind } from "@/lib/publish/types";
-import { sendEmail } from "../send";
+import { sendEmail, type SendResult } from "../send";
 import { pairKeyOf } from "@/lib/publish/settings/pair";
+import { siteZone } from "@/lib/scan/weekly/week";
 import {
   buildDraftReady,
   type DraftReadyPage,
@@ -49,8 +48,7 @@ export type DraftReadyOutcome =
         | "already-told"
         | "not-yet-tellable"
         | "no-account"
-        | "preference-off"
-        | "mail";
+        | Extract<SendResult, { sent: false }>["reason"];
     };
 
 interface MinimalResult<T> {
@@ -78,20 +76,12 @@ function stopHref(token: string): string {
 
 /** The setting an unconnected hosted address needs, written as the Overview writes it, with this site's own value. */
 async function withRecord(telling: TellableTelling, siteId: string): Promise<{ record?: DraftReadyRecord }> {
-  if (telling.destination?.copy !== "mail.draftReady.dest.addressNotConnected") return {};
+  if (telling.destination === null) return {};
   const host = telling.destination.site;
   const { siteEdgeOf } = await import("@/lib/publish/destinations/hosted/hostname");
   const record = recordForHost({ hostname: host, siteEdge: await siteEdgeOf(siteId) });
   if (record === null) return {};
   return { record: { type: record.type, name: nameInZone(record.name, host.slice(host.indexOf(".") + 1)), value: record.value } };
-}
-
-/** A WordPress waiting for its login gets a signed link onto Settings › Pages; with no link issued, the same page unsigned. */
-async function withConnect(telling: TellableTelling, account: { userId: string; email: string }): Promise<{ connectHref?: string }> {
-  if (telling.destination?.copy !== "mail.draftReady.dest.wordpressNotConnected") return {};
-  const { signInLinkTo } = await import("@/lib/account/identity/wire");
-  const signed = await signInLinkTo({ userId: account.userId, to: account.email, landsOn: PAGES_LANDING_PATH }).catch(() => null);
-  return { connectHref: signed ?? new URL(PAGES_LANDING_PATH, env.NEXT_PUBLIC_APP_URL).toString() };
 }
 
 /** The publish moment in the customer's zone, else UTC, the zone the page publishes in. */
@@ -110,7 +100,6 @@ function writePublishesAt(at: Date, timeZone: string): string {
 /** Tells the customer their page is in review, called right after the `generating → in_review` move, never before. */
 export async function sendDraftReadyMail(a: {
   draftId: string;
-  destination: DestinationKind;
   at?: Date;
 }): Promise<DraftReadyOutcome> {
   const at = a.at ?? new Date();
@@ -123,7 +112,7 @@ export async function sendDraftReadyMail(a: {
 
   // The link is minted before the telling that carries it; at a zero window it is empty and the telling offers no interval.
   const stopAction = await issueVetoLink(a.draftId, at);
-  const telling = await tellingFor({ draft, destination: a.destination, stopAction });
+  const telling = await tellingFor({ draft, stopAction });
   if (telling.kind === "not_yet_tellable") return { sent: false, reason: "not-yet-tellable" };
 
   const account = await recipient(draft.siteId, a.draftId);
@@ -143,7 +132,6 @@ export async function sendDraftReadyMail(a: {
       ? { stopHref: stopHref(telling.stopAction.token) }
       : {}),
     ...(await withRecord(telling as TellableTelling, draft.siteId)),
-    ...(await withConnect(telling as TellableTelling, account)),
   });
 
   // Setup done and connected, where due, go first, so the sequence reads in order.
@@ -151,7 +139,7 @@ export async function sendDraftReadyMail(a: {
   const result = await sendEmail({
     kind: "draft-ready",
     to: account.email,
-    // The draft and its pair, not its date: a new draft, or a changed mode or window, is owed a fresh telling.
+    // The draft and its pair, not its date: a new draft, or a changed window, publish time or time zone, is owed a fresh telling.
     event: `${a.draftId}/${pairKeyOf(draft.governing)}`,
     userId: account.userId,
     subject: mail.subject,
@@ -167,7 +155,7 @@ export async function sendDraftReadyMail(a: {
     await recordTold(a.draftId, telling, draft.governing, at, false);
     return { sent: false, reason: "preference-off" };
   }
-  if (!result.sent) return { sent: false, reason: "mail" };
+  if (!result.sent) return { sent: false, reason: result.reason };
 
   // Recorded only after the send; see the module header.
   await recordTold(a.draftId, telling, draft.governing, at, true);
@@ -215,7 +203,7 @@ async function readPage(
     query: evidence.query,
     volume: evidence.volume,
     ...(answered === undefined ? {} : { answeredBy: copy(answered) }),
-    ...(choice.fitBand === null || evidence.target?.topTen !== undefined ? {} : { chances: copy(BAND_LABELS.winnability[choice.fitBand]) }),
+    ...(choice.fitBand === null || evidence.target?.topTen?.kind === "unmeasured" ? {} : { chances: copy(BAND_LABELS.winnability[choice.fitBand]) }),
     ...(source === undefined ? {} : { writtenFrom: source }),
   };
 
@@ -275,7 +263,7 @@ async function recipient(
   const email = users?.[0]?.email;
   if (email === undefined) return null;
 
-  return { email, userId: site.user_id, timeZone: site.timezone ?? "UTC" };
+  return { email, userId: site.user_id, timeZone: siteZone(site.timezone) };
 }
 
 /** SPEC §8's "page's first lines": cut at a paragraph boundary within `MAIL_PAGE_LINES`, since a mid-clause cut reads as broken. */

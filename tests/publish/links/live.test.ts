@@ -1,7 +1,13 @@
 // tests/publish/links/live.test.ts — SPEC §7 (2026-10-10, issue 1391): the
 // page that goes out links no address that answered gone.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { checkPageLinks, type AskAddress } from "@/lib/publish/links/live";
+import { pack } from "../../generate/fixtures";
+import { LIVE_DRAFT, LOCAL_SITE as SITE, liveBody, seedWorld } from "../../generate/live-edit-world";
+import { fakeDb, type Row } from "../harness";
+
+const db = fakeDb();
+vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const AT = new Date("2026-10-10T09:00:00.000Z");
 const BODY = [
@@ -77,4 +83,20 @@ describe("the live check at publish", () => {
     expect(checked.markdown).toBe(BODY);
     expect(checked.record.links.filter((link) => link.status === "unchecked")).toHaveLength(3);
   });
+});
+
+// The weekly link step's duplicate-run case (PROCESS rule 6): run twice for one site and pass, it writes one version.
+describe("a live page's gone link, unwrapped by the weekly pass", () => {
+  it("run twice for one pass, it writes one version, and the second run finds it waiting", async () => {
+    const [since, now, gone] = [new Date("2026-12-21T06:00:00.000Z"), new Date("2026-12-21T07:00:00.000Z"), `https://${SITE.domain}/old-prices`];
+    seedWorld(db, SITE);
+    const live = db.rows("drafts").find((row) => row.id === LIVE_DRAFT)!;
+    Object.assign(live, { body_md: `${liveBody(SITE)}\n\nOur [old price list](${gone}) has the rest.`, meta: { ...(live.meta as Row), pack: pack() } });
+    const home = { url: `https://${SITE.domain}/`, title: "Riverside Plumbing", h1: "Riverside Plumbing", purpose: "home" };
+    db.seed("site_profiles", [{ domain: SITE.domain, site_name: null, products: [], claims: [], voice: null, inventory: [home], pages_read: 1, refreshed_at: now.toISOString(), logo_type: null }]);
+    const { unlinkGonePages } = await import("@/lib/generate/unlink-gone");
+    const run = () => unlinkGonePages({ siteId: SITE.siteId, domain: SITE.domain, since, now, ask: async (url) => ({ status: url === gone ? 404 : 200 }) });
+    const [first, second] = [await run(), await run()], versions = db.rows("drafts").filter((row) => row.id !== LIVE_DRAFT);
+    expect([first.length, second, versions.map((row) => [row.state, String(row.body_md).endsWith("Our old price list has the rest.")])]).toEqual([1, [], [["in_review", true]]]);
+  }, 60_000);
 });

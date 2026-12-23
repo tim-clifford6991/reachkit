@@ -18,7 +18,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 
-// `@/jobs/engine` parses the environment the moment it is imported (its
+// `@/jobs/account-maintenance` parses the environment the moment it is imported (its
 // own static half reaches the deep pass, which reaches the model tiers),
 // and the seam suite at the foot of this file imports it. Fixture values;
 // no vendor and no database is reached with them.
@@ -28,6 +28,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: vi.fn() }));
 
 import { dbAdmin } from "@/lib/db";
 import { FREE_BOUNDS, TIMING } from "@/lib/config/constants";
+import { progress } from "@/lib/scan/stages";
 import { finishScanLeftRunning, scansLeftRunning } from "@/lib/scan/stuck";
 
 /** One recorded call: the table, the verb, every filter in the order the
@@ -103,9 +104,10 @@ beforeEach(() => {
 const STALE_AFTER_MS = (TIMING.platformCeilingS + TIMING.sweepMarginS) * 1000;
 
 describe("scansLeftRunning — which free passes are not coming back", () => {
-  it("asks for free rows still running older than the invocation a free pass runs in can be", async () => {
+  it("asks for free rows still running older than their invocation, and weekly rows older than the bound a weekly pass ends within", async () => {
     answer = { data: [{ id: GHOST }], error: null };
-    expect(await scansLeftRunning(NOW)).toEqual([GHOST]);
+    expect(await scansLeftRunning(NOW)).toEqual([GHOST, GHOST]);
+    expect(calls[1]!.filters).toEqual([["tier", "eq", "weekly"], ["status", "eq", "running"], ["created_at", "lt", new Date(NOW.getTime() - TIMING.weeklyPassEndsWithinS * 1000).toISOString()]]);
 
     const call = calls[0]!;
     expect(call.table).toBe("scans");
@@ -187,20 +189,26 @@ describe("finishScanLeftRunning — the row stops blocking the next visitor", ()
   });
 });
 
+it.each([[null, "no_report"], [1, "report"]])("a `done` row whose report version is %s ends its stream as %s", async (reportVersion, kind) => {
+  answer = { data: [{ stage_events: [], status: "done", stopped_reason: "complete", reportVersion }], error: null };
+  for await (const event of progress(GHOST)) expect(event).toMatchObject({ ending: { kind } });
+  expect.assertions(1);
+});
+
 describe("the engine seam holds no rule of its own", () => {
   it("both members are one call into the module that owns the rule", async () => {
-    const engine = await import("@/jobs/engine");
+    const engine = await import("@/jobs/account-maintenance");
 
     answer = { data: [{ id: GHOST }], error: null };
-    expect(await engine.scansLeftRunning()).toEqual([GHOST]);
+    expect(await engine.scansLeftRunning()).toEqual([GHOST, GHOST]);
     expect(calls[0]!.filters).toContainEqual(["status", "eq", "running"]);
 
     expect(await engine.finishScanLeftRunning(GHOST)).toEqual({ done: true });
-    expect(calls[1]!.verb).toBe("update");
+    expect(calls[2]!.verb).toBe("update");
   });
 
   it("a row that had already finished itself is not a degraded tick", async () => {
-    const engine = await import("@/jobs/engine");
+    const engine = await import("@/jobs/account-maintenance");
     answer = { data: [], error: null };
     expect(await engine.finishScanLeftRunning(GHOST)).toEqual({ done: true });
   });

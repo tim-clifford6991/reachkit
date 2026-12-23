@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderedDocumentOf } from "../../../src/lib/measure/own-fetch";
 import { homeReadsFor, type HomeReadRow, type StoredRead } from "../../../src/lib/scan/home-reads";
-import { rescoreStored, type RescoreStore } from "../../../src/lib/scan/rescore-run";
+import { rescoreStored } from "../../../src/lib/scan/rescore-run";
+import type { RescoreStore } from "../../../src/lib/scan/rescore-port";
 import { readOf } from "./rescore-store";
 
 interface FixtureScan {

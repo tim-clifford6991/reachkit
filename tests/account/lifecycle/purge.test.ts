@@ -12,12 +12,13 @@
 // remove raises rather than reporting success.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setLifecycleStore } from "../../stores";
 
 applyEnvFixture();
 const cleared = vi.hoisted(() => [] as string[]);
 vi.mock("next/cache", () => ({ revalidateTag: (tag: string) => void cleared.push(tag), unstable_cache: <F>(fn: F) => fn }));
 
-const { accountsDueForPurge, purgeAccount, PurgeIncomplete, PURGE_ORDER, setLifecycleStore } =
+const { accountsDueForPurge, purgeAccount, PurgeIncomplete, PURGE_ORDER } =
   await import("@/lib/account/lifecycle");
 const { memoryLifecycleStore, newMemoryLifecycle, account } = await import("./memory-store");
 const { HOSTED_HOSTS_TABLE } = await import("@/lib/account/lifecycle/store");
@@ -27,7 +28,7 @@ let state = newMemoryLifecycle();
 
 beforeEach(() => {
   state = newMemoryLifecycle();
-  state.sites.push({ id: "site-1", user_id: "u-1" });
+  state.sites.push({ id: "site-1", user_id: "u-1", timezone: "UTC" });
   state.accounts.push(
     account({
       id: "u-1",
@@ -168,14 +169,10 @@ describe("REQ-079 c7 — idempotent, resumable, and loud when it cannot finish",
     expect(tables().indexOf(HOSTED_HOSTS_TABLE)).toBeLessThan(tables().indexOf("destinations"));
   });
 
-  it("the purge and the hosting stop each clear the site's cached hosted pages", async () => {
+  it("the purge clears the site's cached hosted pages", async () => {
     cleared.length = 0;
     await purgeAccount("u-1");
     expect(cleared).toContain("hosted:site:site-1");
-    cleared.length = 0;
-    const { stopHosting } = await import("@/jobs/engine");
-    await stopHosting("site-2");
-    expect(cleared).toContain("hosted:site:site-2");
   });
 
   it("an interrupted purge resumes and completes on the next run", async () => {

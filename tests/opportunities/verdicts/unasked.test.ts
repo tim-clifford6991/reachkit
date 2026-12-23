@@ -31,6 +31,7 @@ function thirteenPagesTwelveAsked() {
       position: null,
       publishedAt: null,
       linked: false,
+      depth: 100,
     })),
     // Each answer read its sources, and cited a rival.
     serps: asked.map(() =>

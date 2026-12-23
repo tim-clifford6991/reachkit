@@ -4,7 +4,6 @@
 // check two ways.
 import { EyeOff, Gauge, Heading, ListTree, Lock, Smartphone, Tags, TextAlignStart, Unlink, type LucideIcon } from "lucide-react";
 import type { IssueDoer, IssueSeverity, SiteCheck } from "@/lib/site-issues/types";
-import { WORDPRESS_CONNECT } from "@/lib/config/constants";
 import type { CopyKey } from "./copy";
 import { SEVERITY } from "./bands";
 
@@ -40,8 +39,6 @@ export const SITE_CHECK_ICON: Readonly<Record<SiteCheck, LucideIcon>> = Object.f
 export const SITE_CHECK_DOER: Readonly<Record<IssueDoer, CopyKey>> = Object.freeze({
   free_fix: "check.doer.free-fix",
   reachkit_writes: "check.doer.reachkit-writes",
-  // ReachKit rewrites only inside a WordPress it can connect; without one the fix is the customer's.
-  reachkit_rewrites: WORDPRESS_CONNECT ? "check.doer.reachkit-rewrites" : "check.doer.free-fix",
 });
 
 /** §9's three severity words, from the ordered `SEVERITY` keys. */
@@ -56,6 +53,8 @@ export const SITE_SEVERITY_WORD: Readonly<Record<IssueSeverity, CopyKey>> = Obje
  *  item with nothing to do is not one. The checks ReachKit fixes have none:
  *  they are its Fix work. */
 export const SITE_CHECK_FIX: Readonly<Partial<Record<SiteCheck, CopyKey>>> = Object.freeze({
+  page_titles: "check.page-titles.fix",
+  meta_descriptions: "check.meta-descriptions.fix",
   noindex_pages: "check.noindex-pages.fix",
   sitemap: "check.sitemap.fix",
   slow_pages: "check.slow-pages.fix",

@@ -40,14 +40,8 @@ import { marketsServed, readLocale, type Locale, type ResolvedLocale } from "@/l
 import { listingLocaleOf } from "@/lib/locale/listing";
 import { readPlaceSignals, type PlaceSignals } from "@/lib/locale/place";
 import { CACHE_WINDOWS_D, CHALLENGE_RENDER_MS, HOME_RETRY, PRICE_BOOK, SLOW_HOME } from "@/lib/config/constants";
-import {
-  isFetchRefusal,
-  refusalOf,
-  type CostContext,
-  type FetchRefusal,
-  type FetchRefusalReason,
-  type VendorFailure,
-} from "@/lib/costs";
+import { sleep } from "@/lib/config/sleep";
+import { isFetchRefusal, refusalOf, type CostContext, type FetchRefusal, type FetchRefusalReason, type VendorFailure } from "@/lib/costs";
 import { safeFetch, type SafeFetchOpts } from "@/lib/egress/safe-fetch";
 import { readRobots } from "@/lib/egress/robots";
 import type { FetchOutcome, RobotsPolicy } from "@/lib/egress/types";
@@ -59,6 +53,7 @@ import { answerabilityOf, foundationsOf, ownRankedOf } from "./drivers";
 import { measured, measuredZero, unmeasured, type Measured } from "./measured";
 import { OWN_FETCH_OPTS, OWN_FETCH_SOURCE, isStoredDocument, toStoredDocument, type StoredDocument } from "./own-fetch";
 import type { OnPageFacts } from "./parse";
+import { outcomeOf } from "./partition";
 import { pageTextWithoutExamples } from "./prose";
 import { contentOf, detectPricingUrl, factsOf, homeUrlOf, measuredPagesOf, stampedAt, type Tier } from "./pages";
 import type { Drivers } from "./score";
@@ -69,14 +64,12 @@ export {
   aiSampleOf,
   classifyReferences,
   searchPresenceOf,
-  type AiSample,
 } from "./drivers";
-export { parseOnPage, visibleText, type OnPageFacts } from "./parse";
-export type { Measured, UnmeasuredReason } from "./measured";
-export { BOT_PROTECTION, type ProtectionVendor } from "./challenge";
+export { type OnPageFacts } from "./parse";
+export type { Measured } from "./measured";
+export { type ProtectionVendor } from "./challenge";
 
 export type { Tier } from "./pages";
-export { detectPricingUrl } from "./pages";
 
 /** The one place `tier` is read: three parameter tables. Free buys the free
  *  row count, measures the home and the detected pricing page only, and
@@ -159,7 +152,6 @@ interface DocumentRead {
   error: { status: number; retryAfterMs: number | null; fresh: boolean } | null;
 }
 
-
 /** One own-document read, through `recordFetch` at zero cents so the bytes
  *  are ledgered under `OWN_FETCH_SOURCE`. Maps the outcome to the
  *  trichotomy once, here, so no call site invents a second mapping:
@@ -237,7 +229,7 @@ async function readHomeAgain(c: CostContext, ports: MeasurePorts, first: Documen
   const waitMs = error.fresh ? (error.retryAfterMs ?? HOME_RETRY.WAIT_MS) : 0;
   let again: DocumentRead | null = null;
   if (waitMs <= HOME_RETRY.MAX_WAIT_MS) {
-    if (waitMs > 0) await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
+    if (waitMs > 0) await sleep(waitMs);
     // A window of none: the answer just stored is not served back.
     again = await readDocument(c, ports, first.url, 0);
     if (again.error === null && !(again.facts.kind === "unmeasured" && again.facts.reason === "not_attempted")) return again;
@@ -276,8 +268,6 @@ async function renderedHome(
     clearTimeout(timer);
   }
 }
-
-
 
 export interface DomainMeasurement extends BlankHome {
   drivers: Drivers;
@@ -576,14 +566,13 @@ export async function measureDomain(
       ? null
       : { url: pricingUrl, facts: stampedAt(pricingRead.facts, at) };
   // R11: a paying pass whose listing names another country than the one it
-  // guessed buys its rows again there, so nothing after is bought in the guess.
+  // guessed buys its rows again there, unless that read does not answer.
   const listed = a.listingDecides === true && read.basis === "default" ? listingLocaleOf(presence.ownRankedRows) : null;
   let measuredIn: ResolvedLocale = read;
   let { ownRanked, ownRankedRows } = presence;
   if (listed !== null && listed.country !== read.locale.country) {
     const again = await rankedIn(listed);
-    // A purchase that did not answer leaves the pass where it was guessed.
-    if (again.ownRanked.kind !== "unmeasured") {
+    if (outcomeOf(again.ownRanked).read) {
       ({ ownRanked, ownRankedRows } = again);
       measuredIn = { locale: listed, fellBack: null };
     }

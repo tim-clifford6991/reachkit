@@ -139,23 +139,19 @@ describe("BUILD §6.3 — rankedKeywords parses the vendor's own shape into Rank
   });
 });
 
-describe('BP-008 error behaviour — "Zero rows is a legal, billed result … never `unmeasured`": the cold-start law, BUILD §6.3\'s "0 rows is a legal result"', () => {
+describe("an empty answer is a site the keyword database does not hold, never a 0", () => {
   it.each([
     ["an empty items array", { items: [] }],
     ["a null items field", { items: null }],
     ["no items field at all", {}],
-  ])("%s yields the `zero` arm, not `unmeasured`", async (_name, result) => {
+  ])("%s is not in the database, and billed", async (_name, result) => {
     stubVendorFetch(() => envelope(result));
     const { ctx, ledgered } = fakeCostContext();
     const measured = await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "cold-start.example", rows: 50 });
 
-    expect(measured.kind).toBe("zero");
-    if (measured.kind !== "zero") throw new Error("unreachable");
-    // Zero rows and a total of zero: a domain that ranks for nothing is a
-    // measurement, not an absence.
-    expect(measured.value).toEqual({ rows: [], total: 0 });
+    expect(measured).toMatchObject({ kind: "unmeasured", because: "not_in_database" });
     // Billed: the vendor was reached and charged, so the ledger carries the
-    // price whether or not the domain ranks for anything.
+    // price whether or not the database holds the domain.
     expect(ledgered).toEqual([constants.PRICE_BOOK.RANKED_FREE_COST_C]);
   });
 });
@@ -301,7 +297,7 @@ describe('BUILD §6.4 — "Cache windows: own domain 7d · rivals 30d … sugges
 });
 
 describe("keywordSuggestions buys inside the right-sizing window (issue 846)", () => {
-  it("the request for a site ranking for 848 with a proven search of 2120 filters search volume to 10–8480, difficulty to its ceiling, and orders by volume, largest first", async () => {
+  it("the request for a site ranking for 848 with a proven search of 2120 filters search volume and difficulty to their bands, and orders by volume, largest first", async () => {
     const { suggestionsWindow } = await import("../../src/lib/market/questions/market-set.ts");
     const stub = stubVendorFetch(() => envelope({ items: [] }));
     const { ctx } = fakeCostContext();
@@ -313,21 +309,28 @@ describe("keywordSuggestions buys inside the right-sizing window (issue 846)", (
       filters: [
         ["keyword_info.search_volume", ">=", 10],
         "and",
-        ["keyword_info.search_volume", "<=", 8480],
+        ["keyword_info.search_volume", "<=", 9600],
         "and",
-        [["keyword_properties.keyword_difficulty", "<=", 59], "or", ["keyword_properties.keyword_difficulty", "=", null]],
+        [["keyword_properties.keyword_difficulty", "<=", 70], "or", ["keyword_properties.keyword_difficulty", "=", null]],
       ],
       order_by: ["keyword_info.search_volume,desc"],
     });
   });
 
-  it("the cache key differs between two ceilings, so rows bought for one are never served for the other", async () => {
-    stubVendorFetch(() => envelope({ items: [] }));
+  it("two passes in one band share a key and each reads only its own window; a band change is a miss", async () => {
+    const items = [{ keyword: "crm", keyword_info: { search_volume: 900 }, keyword_properties: { keyword_difficulty: 38 } }, { keyword: "small crm", keyword_info: { search_volume: 700 } }];
+    stubVendorFetch(() => envelope({ items }));
     const { ctx, calls } = fakeCostContext();
-    await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: { min: 10, max: 1000, maxDifficulty: 30 } });
-    await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: { min: 10, max: 8480, maxDifficulty: 30 } });
-    await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: { min: 10, max: 8480, maxDifficulty: 59 } });
-
+    const read = async (max: number, maxDifficulty: number) => {
+      const got = await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: { min: 10, max, maxDifficulty } });
+      return got.kind === "unmeasured" ? null : got.value.map((row) => row.keyword);
+    };
+    expect(await read(1000, 30)).toEqual(["small crm"]);
+    expect(await read(800, 33)).toEqual(["small crm"]);
+    expect(await read(1200, 41)).toEqual(["crm", "small crm"]);
+    expect(new Set(calls.map((call) => call.cacheKey)).size).toBe(1);
+    await read(1000, 51);
+    await read(1201, 33);
     expect(new Set(calls.map((call) => call.cacheKey)).size).toBe(3);
   });
 });
@@ -344,7 +347,7 @@ describe("BUILD §6.3 — keywordSuggestions and competitorsDomain parse into th
       })
     );
     const { ctx } = fakeCostContext();
-    const result = await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: WINDOW });
+    const result = await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: { min: 0, max: 30_000, maxDifficulty: 80 } });
 
     expect(result.kind).toBe("measured");
     if (result.kind !== "measured") throw new Error("unreachable");

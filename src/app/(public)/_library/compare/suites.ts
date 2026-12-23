@@ -18,7 +18,7 @@ export const SUITES: readonly Comparison[] = [
     intro:
       "Ahrefs is one of the largest SEO data platforms there is, and it is built for people whose job is search. ReachKit is built for a business owner with no time to learn SEO. If you want to research keywords and backlinks yourself, pick Ahrefs. If you want to see where buyers go instead of you and have pages put live to change it, pick ReachKit.",
     theirs: {
-      heading: "What Ahrefs does well",
+      heading: "What Ahrefs Does Well",
       paragraphs: [
         "Ahrefs runs on its own web data, collected over more than ten years. Site Explorer shows what any site ranks for and who links to it. Keywords Explorer researches searches. Rank Tracker follows positions, Site Audit crawls a site for technical issues, and Brand Radar tracks how a brand appears in AI chatbots.",
         "There is a free plan, Ahrefs Free, for data on your own site, plus free SEO tools and an AI visibility checker. In December 2026, paid plans started with Starter at €27 a month, and Lite, at €119 a month, added Site Explorer, Keywords Explorer, Rank Tracker, Site Audit and Brand Radar for one user.",

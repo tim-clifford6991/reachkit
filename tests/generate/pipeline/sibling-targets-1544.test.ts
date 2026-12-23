@@ -5,7 +5,7 @@
 import "../env";
 import { describe, expect, it } from "vitest";
 import { buildPack, type PackInputs } from "../../../src/lib/generate/pipeline/pack";
-import type { SitePage } from "../../../src/lib/opportunities";
+import type { SitePage } from "../../../src/lib/opportunities/site-pages";
 import type { Locale } from "../../../src/lib/locale/locales";
 import { AT, GROUNDED, opportunity, report } from "../fixtures";
 

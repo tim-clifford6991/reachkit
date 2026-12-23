@@ -39,6 +39,7 @@ import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
 import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants/publish";
 import { env } from "@/lib/config/env";
+import { isProduction } from "@/lib/config/now";
 import { countHostedRequest } from "@/lib/publish/reads/count";
 import { ceilingHour } from "@/lib/scan/report-cache";
 import { GATE_PATH_HEADER } from "@/app/(account)/setup/gate";
@@ -200,14 +201,11 @@ const HOSTED_DOCUMENT_PATHS: readonly string[] = ["/robots.txt", "/sitemap.xml"]
  *  string, which matches nothing. Exact and lower-cased — never a suffix,
  *  never a pattern, never a second host.
  *
- *  **Refused on production.** `VERCEL_ENV` is the platform's own name for
- *  the environment and is read raw, as `@/lib/config/now` reads `VERCEL`:
- *  when it is `production` the binding is ignored, so a stray value can
- *  never turn a production host into a customer's blog. **Never the app's
- *  own host** either: a typo there must not stop the app serving its own
- *  screens. */
+ *  **Refused on production**, so a stray value can never turn a production
+ *  host into a customer's blog. **Never the app's own host** either: a typo
+ *  there must not stop the app serving its own screens. */
 function hostedTestHost(): string {
-  if (process.env.VERCEL_ENV === "production") return "";
+  if (isProduction()) return "";
   const named = (env.HOSTED_TEST_HOST ?? "").trim().toLowerCase();
   return named === appHost() ? "" : named;
 }
@@ -428,7 +426,7 @@ export async function middleware(
   // out of `content-security-policy` there and stamps it on every script tag
   // it emits, so a caller's own value is deleted and only a nonce route's
   // policy is set onto it. No `x-nonce`: the app shell reads the nonce off this same header.
-  const toolbar = process.env.VERCEL_ENV !== "production";
+  const toolbar = !isProduction();
   const forwarded = new Headers(req.headers);
   forwarded.delete(CSP_HEADER);
 
@@ -536,17 +534,17 @@ export async function middleware(
 }
 
 export const config = {
-  // `proxy.md` "Negative matching": static internals never invoke this function. The machine endpoints and the static pages
+  // `proxy.md` "Negative matching": static internals never invoke this function. The machine endpoints, the logos (their route states its own policy) and the static pages
   // (`@/app/_root/csp`, the same two lists) skip it only on ReachKit's own hosts, where
   // `next.config.ts` gives them a fixed policy and a CDN hit runs no function; elsewhere the
   // hosted edge answers. The live demo's host never runs it: `next.config.ts` answers that host whole.
   matcher: [
     {
-      source: "/((?!_next/static|_next/image|favicon.ico|api/jobs(?:/|$)|api/stripe/webhook$|api/health$|(?:pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools)?$|(?:compare|teardowns|answers)/[^/]+$).*)",
+      source: "/((?!_next/static|_next/image|favicon.ico|api/jobs(?:/|$)|api/stripe/webhook$|api/health$|(?:pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools)?$|(?:compare|teardowns|answers)/[^/]+$|scans/logo/).*)",
       missing: [{ type: "host", value: "demo\\.(?:(?:dev\\.)?reachkit\\.app|localhost)" }],
     },
     { source: "/api/(jobs|jobs/.*|stripe/webhook|health)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
-    { source: "/((?:pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools)?|(?:compare|teardowns|answers)/[^/]+)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
+    { source: "/((?:pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools)?|(?:compare|teardowns|answers)/[^/]+|scans/logo/.+)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
   ],
   // **Node.js, not Edge** (issue #49): `proxy.ts`, this convention's successor, defaults to Node and
   // refuses the option (`proxy.md`, "Runtime"); setting it here gets there without the rename, which

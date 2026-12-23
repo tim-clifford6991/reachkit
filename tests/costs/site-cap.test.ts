@@ -41,7 +41,7 @@ vi.mock("@/lib/db", () => ({
         limit: async () => ({ data: [scanRows.get(scanId) ?? { cost_cents: 0, site_id: null }], error: null }),
         update(values: Record<string, unknown>) {
           updates.push({ table, values });
-          return { eq: async () => ({ error: null }) };
+          return { eq: () => ({ eq: () => ({ select: async () => ({ data: [], error: null }) }) }) };
         },
       };
       return builder;
@@ -52,7 +52,7 @@ vi.mock("../../src/lib/costs/cache", () => ({ readCache: readCacheMock }));
 vi.mock("../../src/lib/costs/ledger", () => ({ writeFetchRow: writeFetchRowMock }));
 
 let withCostContext: typeof import("../../src/lib/costs/index").withCostContext;
-let registerSpendAlertSink: typeof import("../../src/lib/costs/daily").registerSpendAlertSink;
+let registerSpendAlertSink: typeof import("../../src/lib/costs/sinks").registerSpendAlertSink;
 
 const SITE_CAP = CAPS.DAILY_SITE_C;
 const SITE_A = "11111111-1111-4111-8111-111111111111";
@@ -90,7 +90,7 @@ beforeEach(async () => {
     return { data: productSpend, error: null };
   });
   withCostContext = (await import("../../src/lib/costs/index")).withCostContext;
-  registerSpendAlertSink = (await import("../../src/lib/costs/daily")).registerSpendAlertSink;
+  registerSpendAlertSink = (await import("../../src/lib/costs/sinks")).registerSpendAlertSink;
   registerSpendAlertSink(null);
 });
 
@@ -156,7 +156,7 @@ describe("one site's cap is one site's — the property the product-wide ceiling
         }
       )
     ).resolves.toBeUndefined();
-    expect(updates).toEqual([{ table: "scans", values: { cost_cents: 0, status: "degraded" } }]);
+    expect(updates).toEqual([]);
   });
 
   it("the log names which site, and says it was the site's cap and not the day's", async () => {

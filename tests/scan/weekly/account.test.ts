@@ -7,11 +7,12 @@
 // announces a measurement to somebody we owe none).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DB, captureLog } from "./harness";
-import { accountForWeek, nextDueOn, unmeasuredPartsOf } from "@/lib/scan/weekly";
-import { setBillingStore } from "@/lib/account/billing";
+import { accountForWeek, nextDueOn } from "@/lib/scan/weekly";
+import { unmeasuredPartsOf } from "@/lib/scan/weekly/account";
 import { payingStore } from "../../account/billing/memory-store";
 import { assembleReport } from "@/lib/scan/store";
 import { fullSections, unreachedSections, AT } from "../report/fixtures";
+import { setBillingStore } from "../../stores";
 
 const SITE = "site-1";
 const WEEK = "2026-09-07";

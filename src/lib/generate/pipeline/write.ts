@@ -16,19 +16,17 @@
 // the response is ever logged. The ceiling is read before each call; a call
 // the page cannot afford is `not_attempted`, never a rule that failed.
 import { z } from "zod";
-import { RESEARCH, TITLE, VOICE, WRITE_AIM_MAX_WORDS } from "@/lib/config/constants";
+import { RESEARCH, TITLE, VOICE, WRITE_AIM_MAX_WORDS, WRITE_AIM_SHARE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import type { Tier } from "@/lib/llm/tiers";
 import { languagePack } from "@/lib/locale/language";
+import type { Language } from "@/lib/locale/locales";
 import { unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import { briefLines } from "../rules/brief-lines";
 import { HONESTY_INSTRUCTION } from "../rules/honest";
-import { AVOID_LIST } from "../rules/prose-english";
-import { AIM, bodyWords, type LengthRange } from "../length";
-import { urlKey } from "../links/select";
-import { linksOf } from "../rules/text";
+import type { LengthRange } from "../length";
 import { languageRules, sectionBounds, titleFormulas, type Template } from "../templates";
 import { voiceRules } from "../voice/register";
 import type { ContextPack } from "./pack";
@@ -192,12 +190,12 @@ export interface DraftBody {
 
 /** House guidance: how a page is laid out, linked and voiced. Every line that states a hard rule is that rule's own,
  *  in `../rules/brief-lines.ts`, and is told only where the battery asks it (issue 2378). */
-const HOUSE_RULES = [
+const houseRules = (language: Language): string[] => [
   "A source is cited by a Markdown link and in no other way: never a bare source name in brackets or parentheses after a sentence.",
   // Issue 1248: the market in force. It places the page; it is no fact pool.
-  "Where `pack.business.market` is given, it is the market this business is in: its `category`, who buys (`buyer`) and what they hire it for (`job`). Write for that buyer and that job, and never describe the business as one of `notOurMarket`. Its `rivals` say who it competes with and are not a source. The first time the page names the business, say in the same sentence its domain (`pack.business.domain`), what it sells (`category`) and, where the market names one place it serves (`serves`), that place; never repeat them.",
-  "A GFM table is a header row, a delimiter row with one `---` for every column, then one row per option.",
-  "Do not write a sources list: one is added from the pages you linked.",
+  "Where `pack.business.market` is given, it is the market this business is in: its `category`, who buys (`buyer`) and what they hire it for (`job`). Write for that buyer and that job, and never describe the business as one of `notOurMarket`. Its `rivals` say who it competes with and are not a source.",
+  "A GFM table is a header row, a delimiter row with one `---` for every column, then one row per option. Call an option the cheapest only where its price in the table is the lowest, currencies compared.",
+  "Do not write a sources list or a list of related pages: code adds both.",
   "Never state a ranking position or a search volume, and never another company's scan score.",
   "A section's `body` is Markdown without its heading: paragraphs, flat lists, links, emphasis, GFM tables and one-paragraph blockquotes; a sub-point may be an H3 (###), never deeper.",
   "Each section's `heading` is the question a reader asks, in the reader's words, in sentence case, ending in a question mark. Open its `body` with a paragraph of two or three sentences, before any list or table, whose first sentence is the answer itself: the option, figure, step, place, or yes or no that `pack` supports. Where the answer differs by buyer, that sentence still gives one, for the commonest case, and the next says who should choose otherwise; it never opens on what the answer depends on.",
@@ -205,7 +203,7 @@ const HOUSE_RULES = [
   "A link's text is words of the sentence that name what the reader finds at the other end — the page's `label` or a plain description of it. Never a bare number, never an address, never \"here\", \"click here\" or \"read more\", and never the page's slogan.",
   "`pack.pages` are the pages this site has published or planned: write nothing that repeats one of them, and where one answers something this page raises, send the reader to it.",
   "Print no label, index or id for a fact — link text is the source's name. Write no sentence of legal, removal or refund terms.",
-  "Write the title in Title Case; write headings in sentence case.",
+  `Write the title in ${languagePack(language).title.casing}; write headings in sentence case.`,
   "Write only to the reader. Never write about `pack`, this brief, the sources or facts you were given, held or available, or what this page can or cannot state: where `pack` holds nothing on a point, say nothing of it.",
   "State one opinion of the business's own, once: its judgement on a fact of its own in `pack` (that a number is low, which step it would take first, what it would not bother with), in the paragraph that states that fact and in plain words, without labelling it an opinion. It is never a claim about what most people, businesses or sites do or get wrong: `pack` holds no such fact.",
   "Do not sum the page up at its end, and do not announce what a section is about to say: the last section ends on its last fact or instruction.",
@@ -214,7 +212,7 @@ const HOUSE_RULES = [
   "A claim of `pack.claims` whose `tier` is `review`, `vendor`, `other` or `wire` is one company's or writer's word: state it as theirs, naming who says it (\"Position Digital's roundup lists…\"), or of its own `product` or `about`; never as a general fact in a sentence that names no one, unless a claim of another tier says the same.",
 ];
 
-/** A table the writer lays out itself: every cell a fact (`no_placeholder_cell` says what a cell never is). */
+/** A table the writer lays out itself: every cell a fact. */
 const WRITTEN_TABLE_RULE =
   "A comparison table names only this business and the products in `pack.products`. Every cell states what a fact says, with each price or figure linked to that fact's url inside the cell. State each price in the currency its fact states it in, and never convert one.";
 /** SPEC §7 (owner, D47): the listicle's table is built in code from `pack`
@@ -309,10 +307,9 @@ function lengthTask(a: WriteInputs): string {
   const counted = "The page's body — the short answer, the takeaways and every section together —";
   const table = tableOf(a);
   const sections = Math.max(1, a.template.sections.reduce((sum, slot) => sum + (table !== null && slot.key === "option" ? table.options.length : table !== null && slot.key === "baseline" ? Number(table.baseline !== null) : (slot.repeat?.min ?? 1)), 0));
-  const each = a.length.each ?? (floor > 0 ? Math.round(target / sections) : Math.round((AIM * ceiling) / sectionBounds(a.template).max));
+  const each = a.length.each ?? (floor > 0 ? Math.round(target / sections) : Math.round((WRITE_AIM_SHARE * ceiling) / sectionBounds(a.template).max));
   const range = floor > 0 ? `between ${floor} and ${ceiling}` : `at most ${ceiling}`;
-  const least = floor > 0 ? `, and no section under ${Math.ceil((floor * 1.15) / sections)}` : "";
-  return `${counted} must be ${range} words, counted. Write about ${target} words — about ${each} a section${least}. Give every paragraph something the reader can use — detail, an example, a comparison or a consequence drawn from \`pack\` — and never pad or restate a point to reach the length.${a.shorter === true ? ` The last answer to this ran past the room an answer has and was cut off: keep to about ${target} words, each section to its share, and stop there.` : ""}`;
+  return `${counted} must be ${range} words, counted. Write about ${target} words — about ${each} a section. Give every paragraph something the reader can use — detail, an example, a comparison or a consequence drawn from \`pack\` — and never pad or restate a point to reach the length.${a.shorter === true ? ` The last answer to this ran past the room an answer has and was cut off: keep to about ${target} words, each section to its share, and stop there.` : ""}`;
 }
 
 function taskFor(a: WriteInputs): string {
@@ -337,6 +334,20 @@ function taskFor(a: WriteInputs): string {
 }
 
 const tableOf = (a: WriteInputs) => (a.template.blocks.table === undefined || a.pack.type !== "listicle" ? null : comparisonTable(a.pack, a.template.blocks.table.rivals));
+
+/** The pack as the prompt carries it: without what only the record, the standard and the ranking read. The stored pack keeps it all. */
+function packForPrompt(pack: ContextPack): object {
+  return {
+    ...pack,
+    adds: undefined,
+    mix: undefined,
+    ages: undefined,
+    missing: undefined,
+    news: pack.news?.filter((result) => result.onMarket),
+    claims: pack.claims.map((claim) => ({ ...claim, judged: undefined })),
+  };
+}
+
 function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<string, unknown> {
   const table = tableOf(a);
   const unpriced = unpricedProducts(a.pack);
@@ -346,16 +357,16 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
     honesty: a.pageType === null ? null : HONESTY_INSTRUCTION[a.pageType],
     // SPEC §8 hard rule 7: the voice is the customer's own text, verbatim.
     voice: a.pack.business.voice,
-    pack: a.pack,
+    pack: packForPrompt(a.pack),
     titleRules: titleBrief(a.pack),
     ...(table === null ? {} : { table: table.markdown, options: table.options, alternativesTo: table.baseline }),
     ...(unpriced.length === 0 ? {} : { unpriced }),
     ...(a.competitor === undefined ? {} : { competitor: a.competitor }),
     // Issue 1390: the habits stage 4 counts, so the page is asked not to
     // write what it would be stopped for.
-    avoid: AVOID_LIST,
+    avoid: languagePack(a.pack.locale?.language ?? "en").machine.avoid,
     rules: [
-      ...HOUSE_RULES,
+      ...houseRules(a.pack.locale?.language ?? "en"),
       // Issue 2378: each hard rule the battery will ask of this page, from its own line.
       ...briefLines(a),
       ...((a.pack.corrections ?? []).length === 0 ? [] : [CORRECTIONS_RULE]),
@@ -407,7 +418,7 @@ export async function fixPage(
   a: WriteInputs & { parts: PageParts; fix: readonly FixNote[] }
 ): Promise<Measured<PageParts>> {
   if (c.capHit()) return unmeasured("not_attempted", new Date());
-  const fixed = closed(a, partsOf(await llm(c, {
+  return closed(a, partsOf(await llm(c, {
     site: "generate.fix",
     tier: a.tier ?? "writer",
     schema: ANSWER_SCHEMA,
@@ -425,17 +436,4 @@ export async function fixPage(
       fix: a.fix,
     }),
   })));
-  return fixed.kind === "measured" && padded(a.parts, fixed.value, a.pack.claims) ? unmeasured("undeterminable", fixed.at, "padded") : fixed;
-}
-
-/** A mended sentence may run about a sentence longer than the one it replaces. */
-const MEND_WORDS = 25;
-
-/** Whether the fix gained more words than its new sections that link a pack claim carry: length, not a fix. */
-function padded(before: PageParts, after: PageParts, claims: readonly { url: string }[]): boolean {
-  const words = (sections: PageParts["sections"]): number => sections.reduce((sum, section) => sum + bodyWords(`${section.heading}\n${section.body}`), 0);
-  const had = new Set(before.sections.map((section) => section.heading.trim().toLowerCase()));
-  const sourced = new Set(claims.flatMap((claim) => urlKey(claim.url) ?? []));
-  const added = after.sections.filter((section) => !had.has(section.heading.trim().toLowerCase()) && linksOf(section.body).some((url) => sourced.has(urlKey(url) ?? "")));
-  return words(after.sections) - words(before.sections) > words(added) + MEND_WORDS;
 }

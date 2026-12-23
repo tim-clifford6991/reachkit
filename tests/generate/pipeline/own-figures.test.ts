@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { buildPack, type PackInputs } from "@/lib/generate/pipeline/pack";
 import { reportAddress, reportSentences } from "@/lib/generate/pipeline/report-facts";
 import { reportFactsAllowed } from "@/lib/generate/pipeline/report-scope";
-import { repairMechanical } from "@/lib/generate/pipeline/repair";
+import { repairRecorded } from "@/lib/generate/pipeline/repair";
 import type { SourcedFact } from "@/lib/generate/pipeline/grounding";
 import { checkTraceableNumerals } from "@/lib/generate/rules/brief";
 import { readStoredReport } from "@/lib/scan/report";
@@ -82,6 +82,6 @@ describe("a page that is not research states none of the site's own measurements
 
   it("the repair drops the sentence, rather than linking the figure to the report", () => {
     const body = "We write one page a day. AI answers named reachkit.app in 0 of the 12 buyer searches.";
-    expect(repairMechanical(body, ["traceable_numerals"], { brief: brief(true), sources: [] }).trim()).toBe("We write one page a day.");
+    expect(repairRecorded(body, ["traceable_numerals"], { brief: brief(true), sources: [] }).markdown.trim()).toBe("We write one page a day.");
   });
 });

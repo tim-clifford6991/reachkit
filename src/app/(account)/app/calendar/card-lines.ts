@@ -28,7 +28,7 @@ import { whyOf } from "@/lib/opportunities/why";
 import { writtenLine } from "../_shell/written";
 import { cardDate, dayNumber, weekdayShort, type DayKey } from "./dates";
 import type { EmptyCause } from "./empty";
-import { dayStateOf, type DayCell, type PageOnDay } from "./month";
+import type { DayCell, PageOnDay } from "./month";
 import type { StageFilter } from "./stages";
 
 /**
@@ -94,13 +94,6 @@ export function cardLabel(a: {
   return copy("calendar.card.aria.date", { date });
 }
 
-/** What a page is: an update of a page the site already has, or a new one
- *  (SPEC §7, 2026-09-20 — "a mark for an update"). One word, from the
- *  registry, used as the mark's own label and as the panel's chip. */
-export function kindWord(update: boolean): string {
-  return copy(update ? "calendar.card.update" : "calendar.card.new-page");
-}
-
 /** A page's one why label, from the reason the week stored for it, or
  *  `null` where none is stored or no part says more than the fit. */
 export function whyLineOf(reason: PlanReason | null | undefined): string | null {
@@ -138,8 +131,8 @@ export const LED_TO = { merged: "calendar.day.merged.line", moved: "calendar.day
 const named = (day: DayKey): string => `${weekdayShort(day)} ${dayNumber(day)}`;
 
 /** A day's state line: where a page moved, merged or rolled back lives now; who took a
- *  page off its day and when; what became of a past day; else the week's first skip. */
-export function stateLineOf(cell: DayCell, firstSkip: boolean): string | null {
+ *  page off its day and when; why a past day has no page. A coming day's reason is the week's supply line. */
+export function stateLineOf(cell: DayCell): string | null {
   const ended = cell.page?.ended ?? cell.ended;
   if (ended !== undefined && "into" in ended && ended.kind !== "version")
     return ended.kind === "restored" ? copy("calendar.day.restored.line", { day: named(ended.on) }) : copy(LED_TO[ended.kind], { title: ended.into.title });
@@ -149,7 +142,7 @@ export function stateLineOf(cell: DayCell, firstSkip: boolean): string | null {
   }
   const cause = cell.empty?.cause;
   if (cause === "page_cannot_go_live" && ended !== undefined) return copy(ended.kind === "stopped" ? "calendar.day.stopped.line" : "calendar.day.withdrawn.line", { day: named(ended.on) });
-  if (cell.when === "past" && dayStateOf(cell) === "skipped") return copy(cause === "page_held" ? "calendar.day.held.line" : "calendar.day.past.none.line");
-  if (cause === "page_cannot_go_live") return copy("calendar.empty.page-cannot-go-live");
-  return firstSkip ? copy("calendar.day.skipped.line") : null;
+  if (cell.when === "past" && cause === "page_held") return copy("calendar.day.held.line");
+  if (cell.when === "past" && cell.ending !== undefined) return copy(`calendar.day.reason.${cell.ending}`);
+  return cause === "page_cannot_go_live" ? copy("calendar.empty.page-cannot-go-live") : null;
 }

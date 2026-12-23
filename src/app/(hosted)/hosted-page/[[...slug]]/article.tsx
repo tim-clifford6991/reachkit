@@ -10,7 +10,9 @@ import type React from "react";
 import { HOSTED_BODY_CLASSES, HOSTED_GUIDES_CLASSES } from "../body-classes";
 import { sectionAt, whereWhenOf } from "./sections";
 import { readingMinutes, withoutRepeatedTitle } from "./body";
+import { hostOf } from "@/lib/host";
 import { copy, readIn, readerLanguage, readerTag, readingIn } from "@/lib/presentation/copy/reader";
+import { RESULT_DESCRIPTION_MAX } from "@/lib/config/constants";
 import { localeTag } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import {
@@ -104,21 +106,13 @@ async function loadArticle(host: string, slug: string): Promise<Resolved | null>
     retired: await retiredSlugsForSite(disposition.siteId),
     moved: await movedSlugsForSite(disposition.siteId),
     // Always the customer's own domain, and always the page's own address:
-    // the store composed it from the host that resolved (`liveUrlOnHost`,
-    // which `liveUrlFor` is itself written in terms of), so the canonical,
+    // the store composed it from the host that resolved (`liveUrlOnHost`), so the canonical,
     // the sitemap entry and §9's record are one string rather than three
-    // compositions that can disagree. The host is the one that resolved —
-    // the label is the customer's since SPEC §5's ruling of 2026-09-12, and
-    // a host that moved under this page re-addresses it (SPEC §7,
-    // 2026-09-18, issue 888) — so the canonical names the address the
-    // visitor actually typed and never a stored guess at it. There is no
+    // compositions that can disagree. There is no
     // argument to it that yields a ReachKit address.
     canonical: page.liveUrl,
   };
 }
-
-/** A description's length in a search result, past which it is cut. */
-const DESCRIPTION_CHARS = 160;
 
 /**
  * The page's meta description: the one generation wrote for it, or — for a
@@ -134,8 +128,8 @@ function descriptionOf(page: HostedPage): string | undefined {
   );
   const text = first === undefined ? "" : inlineText(first.children).replace(/\s+/g, " ").trim();
   if (text === "") return undefined;
-  if (text.length <= DESCRIPTION_CHARS) return text;
-  const cut = text.slice(0, DESCRIPTION_CHARS);
+  if (text.length <= RESULT_DESCRIPTION_MAX) return text;
+  const cut = text.slice(0, RESULT_DESCRIPTION_MAX);
   const space = cut.lastIndexOf(" ");
   return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
@@ -302,7 +296,7 @@ function redrawn(href: string, canonical: string, moved: ReadonlyMap<string, str
   try {
     const target = new URL(href, canonical);
     const host = new URL(canonical).host;
-    const own = domain.replace(/^www\./, "").toLowerCase();
+    const own = hostOf(domain);
     if (target.host !== host) return target.hostname === own || target.hostname.endsWith(`.${own}`) ? { ping: pingOf("link") } : null;
     if (moved === undefined || moved.size === 0) return null;
     const slug = slugOf(target.href);
@@ -417,8 +411,11 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
   const made = madeText === null || sources === undefined ? madeText : `${madeText} `;
   // Related guides: the site's own live pages on this host, minted by
   // `guidesBlock` (SPEC §7, 2026-09-20: "chosen in code, never by the
-  // model") and drawn by the one serialiser, as cards.
-  const guides = toHtml(
+  // model") and drawn by the one serialiser, as cards. None where the body
+  // has its See also: a page has one block of related links.
+  const lead = `${copy("body.related.lead")}:`;
+  const seeAlso = blocks.some((block) => block.kind === "paragraph" && inlineText(block.children).startsWith(lead));
+  const guides = seeAlso ? "" : toHtml(
     [
       guidesBlock({
         publisher: business.name,

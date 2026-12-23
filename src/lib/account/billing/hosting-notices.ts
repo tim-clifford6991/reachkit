@@ -2,19 +2,9 @@
 //
 // One notice, sent once, stamped only after it was sent.
 //
-// REQ-076 criterion 11: "no customer's live pages go dark without both
-// notices having been sent". `hosting-end.ts` refuses to stop a site
-// missing either stamp, which makes the order below the whole guarantee:
-//
-//   1. open the retention window if it is not open yet — the day the
-//      customer is about to be told is the day the column will hold;
-//   2. send the mail;
-//   3. stamp, **only** on `sent: true`.
-//
-// A send that failed leaves the stamp unset, so the next tick asks again
-// and the stop queue keeps excluding the site in the meantime. That is the
-// failure direction BP-060 decision 3 chose: the site goes on serving until
-// somebody has actually been told.
+// The day serving stops is stored in the same write as the notice's stamp, so no page goes dark on a day the customer
+// was never told. A first notice that failed stores neither: the pages stay up and the next tick asks again until its
+// tries are used. Once the day is stored it alone decides, whether or not the reminder goes.
 //
 // **It writes no sentence.** The two lines are copy keys and the day is a
 // slot; what a customer reads is the owner's, in the registry.
@@ -24,15 +14,19 @@
 // and `sendEmail` consults no suppression store for it.
 import { sendEmail } from "@/lib/mail/send";
 import { formatMailDate } from "@/lib/mail/blocks/format";
+import { mailWaits, noteUnsent } from "@/lib/mail/unsent";
 import { buildHostingEnd } from "@/lib/mail/templates/account";
-import { hostedServingEndsAt, hostingCanEnd } from "./hosting-end";
+import { DAY_MS } from "@/lib/scan/weekly/week";
+import { renewFromStripe } from "./events";
+import { hostedServingEndsAt, hostingCanEnd, ownerOf } from "./hosting-end";
+import { renews } from "./status";
 import { billingStore, type HostingNotice } from "./store";
 
 export type HostingNoticeOutcome =
   | { sent: true; which: HostingNotice }
   /** `not_due` is not a failure: a subject the tick handed over that has
    *  since been sent, deleted or resumed is a subject with nothing owed. */
-  | { sent: false; because: "not_due" | "store" | "mail" };
+  | { sent: false; because: "not_due" | "stopped" | "store" | "mail" };
 
 /** REQ-076 criterion 11 — one of the two notices, for one site.
  *
@@ -56,22 +50,18 @@ export async function sendHostingEndNotice(siteId: string): Promise<HostingNotic
         ? "seven_days"
         : null;
   if (which === null) return { sent: false, because: "not_due" };
+  // A renewal Stripe charged but whose event was lost is applied before anyone is told it lapsed; an unread Stripe throws.
+  if (which === "access_ended" && renews(ownerOf(site)) && (await renewFromStripe(site.user_id))) return { sent: false, because: "not_due" };
 
   const stopsOn = hostedServingEndsAt(site);
-
-  // The window is opened before the mail goes, never after: the day the
-  // customer is about to read must be the day the column holds, and a
-  // stamp written afterwards could be a different day if the tick were
-  // interrupted between the two.
-  if (site.hosted_serving_ends_at === null) {
-    const opened = await store.stampHostedServingEndsAt(siteId, stopsOn);
-    if (!opened.ok) return { sent: false, because: "store" };
-  }
+  // The day in the key gives a later lapse its own tries. A stopped first notice stores no day, so the pages stay up.
+  const tried = `hosting-${which}/${siteId}/${stopsOn.toISOString().slice(0, 10)}`;
+  if ((await mailWaits(tried)) !== null) return { sent: false, because: "stopped" };
 
   const mail = buildHostingEnd({
     occasion: which,
     stopsOn: formatMailDate(stopsOn, site.timezone),
-    daysLeft: Math.max(1, Math.ceil((stopsOn.getTime() - Date.now()) / 86_400_000)),
+    daysLeft: Math.max(1, Math.ceil((stopsOn.getTime() - Date.now()) / DAY_MS)),
   });
 
   const result = await sendEmail({
@@ -82,11 +72,16 @@ export async function sendHostingEndNotice(siteId: string): Promise<HostingNotic
     preheader: mail.preheader,
     blocks: mail.blocks,
   });
-  if (!result.sent) return { sent: false, because: "mail" };
+  if (!result.sent) {
+    await noteUnsent(tried, result.reason);
+    return { sent: false, because: "mail" };
+  }
 
-  // Only now. A stamp written before the send would let a mail that never
-  // left take a customer's pages down on schedule.
-  const stamped = await store.stampHostingNotice(siteId, which, new Date());
+  // A customer who started again while the mail went keeps their pages: storing the day now would end them.
+  const after = await store.hosting(siteId);
+  if (after.ok && after.site?.owner_paid_through !== site.owner_paid_through) return { sent: true, which };
+
+  const stamped = await store.stampHostingNotice(siteId, which, new Date(), stopsOn);
   if (!stamped.ok) {
     // The mail went and the stamp did not. Loud, because the next tick will
     // send a second copy of a notice the customer has already read — the

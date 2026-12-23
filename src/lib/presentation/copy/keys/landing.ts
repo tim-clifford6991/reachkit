@@ -43,7 +43,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.road.1": "Written",
   "landing.road.1.line": "From your site, your answers and linked sources.",
   "landing.road.2": "Checked",
-  "landing.road.2.line": "Up to {checks} checks before it goes live.",
+  "landing.road.2.line": "For facts, honesty and spam, before it goes live.",
   "landing.road.3": "Yours to Stop",
   "landing.road.3.line": "Edit it, stop it, or do nothing.",
   "landing.road.4": "Live",
@@ -65,7 +65,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.work.once.voice": "Learned the voice from the site’s own words",
   "landing.work.monday": "Monday, {scanAt} · every week",
   "landing.work.monday.google": "Checked {searches} buyer searches on Google",
-  "landing.work.monday.ai": "Asked Google’s AI and ChatGPT {prompts} buyer questions. Read {answers} answers",
+  "landing.work.monday.ai": "Asked Google’s AI and ChatGPT what buyers ask. Read every answer",
   "landing.work.monday.pages": "Checked how every live page is doing",
   "landing.work.monday.plan": "Planned {weekPages} pages, with {spares} in reserve. Each has its reason",
   "landing.work.page": "Tuesday · one of the week’s pages",
@@ -83,6 +83,7 @@ export const LANDING_COPY = Object.freeze({
   /** The three receipts; an agency's fee and its source are `AGENCY_BENCHMARK`. */
   "landing.cost.eyebrow": "Itemised",
   "landing.cost.heading": "What Getting Found Costs",
+  "landing.cost.heading.mark": "Found",
   "landing.cost.lead": "The work is the same, whoever does it. Here are the three bills.",
   "landing.cost.research": "Research",
   "landing.cost.choose": "Choosing what to write",
@@ -113,6 +114,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.cost.agency.source": "The most common fee. Ahrefs, {providers} providers, {year}.",
   "landing.cost.diy.total": "Hours",
   "landing.cost.diy.line": "Every week, after the actual job.",
+  "landing.cost.ours.refund": "{guaranteeDays}-day refund",
   "landing.cost.ours.line": "Locked while you stay. Offer ends {endsOn}.",
   /** The customer's whole part, beside its figures 1, 0 and 0. */
   "landing.todo.heading": "Your Whole To-Do List",
@@ -125,5 +127,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.faq.apps.q": "Which AI apps does it cover?",
   "landing.faq.apps.a": "Every AI app can read your pages. We track Google’s AI and ChatGPT every week.",
   "landing.faq.true.q": "Will it make things up about my business?",
-  "landing.faq.true.short": "No. Facts about you come only from your site and from you.",
+  "landing.faq.true.short": "No. Facts about you come from your site and from you, never pages we wrote.",
+  "landing.faq.true.a":
+    "No. Facts about you come from your site and from you, never pages we wrote. Every page is checked before it goes live.\nChange a price on your site, and we change our pages to match. List words to never use, and no new page uses them.",
 }) satisfies CopyPartition;

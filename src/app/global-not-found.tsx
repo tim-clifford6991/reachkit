@@ -20,7 +20,7 @@
 // public screen gets ruling 3a's header and footer from
 // `(public)/layout.tsx`; this file renders above all three groups, inside
 // ReachKit's document alone, so the shell is written here — the same
-// `data-public-shell` column, the same `Header` and the same `Footer`, so a
+// `data-public-shell` column, the same `Header` (with its offer banner) and `Footer`, so a
 // stranger who mistypes an address lands somewhere that looks like the
 // product and carries the way out of it.
 //

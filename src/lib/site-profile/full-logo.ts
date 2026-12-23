@@ -14,6 +14,7 @@
 // The square mark is never read or written here; it stays the fallback for every reader.
 import { safeFetch } from "@/lib/egress/safe-fetch";
 import { SITE_LOGO } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { attributes, resolve, sniffLogo, type LogoFetch, type SiteLogo } from "./logo";
 
 export type LogoTone = "light" | "dark";
@@ -42,7 +43,7 @@ const words = (text: string): string[] => text.toLowerCase().split(/[^a-z0-9]+/)
 export function namesCompany(evidence: string, company: string, domain: string): boolean {
   const tokens = words(evidence);
   const squashed = tokens.join("");
-  const label = domain.replace(/^www\./, "").split(".")[0] ?? "";
+  const label = hostOf(domain).split(".")[0] ?? "";
   const name = words(company.replace(/['’]/g, ""));
   const long = name.filter((w) => w.length >= 3);
   const initials = long.length >= 2 ? long.map((w) => w[0]).join("") : "";
@@ -99,13 +100,12 @@ function ldLogos(html: string): string[] {
 /** The full-logo candidates that name the company: inline SVG first because it needs no fetch, then the
  *  home link's and the headers' logo images, then the JSON-LD logo. */
 export function fullLogoCandidates(a: { html: string; homeUrl: string; company: string; domain: string }): Candidate[] {
-  const bare = (host: string): string => host.replace(/^www\./, "");
   const homeLinks = [...a.html.matchAll(LINK_RE)]
     .filter((m) => {
       const href = resolve(attributes(m[1] ?? "").get("href"), a.homeUrl);
       if (href === null) return false;
       const url = new URL(href);
-      return bare(url.hostname) === bare(new URL(a.homeUrl).hostname) && /^\/?$/.test(url.pathname);
+      return hostOf(href) === hostOf(a.homeUrl) && /^\/?$/.test(url.pathname);
     })
     .map((m) => m[2] ?? "");
   const headers = [...a.html.matchAll(HEADERS_RE)].map((m) => m[0]);

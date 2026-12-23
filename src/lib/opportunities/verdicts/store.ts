@@ -20,6 +20,7 @@
 // address", and the only look there has ever been is the one check at 24
 // hours, whose *record* is read below (`publications.verify`) and never
 // re-taken. `no-look.test.ts` asserts it at source level.
+import { MOVES_FOLLOWED } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 // The shapes the one check at 24 hours records, declared by the publishing
 // module that owns them (#45's `src/lib/publish/types.ts`) and read here,
@@ -33,7 +34,6 @@ import { readStoredCheck } from "@/lib/publish/verify/stored";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import type { Acceptance } from "../types";
 import { addressOf } from "@/lib/measure/page-reading";
-import { urlsIn } from "./seen";
 import { readingOf, type PageReading } from "@/lib/measure/page-reading";
 import { readIntent, type IntentPrompt, type PageIntent } from "../intent";
 import type { CheckId, Movement, NotJudgeableCause, PageMeasured, Verdict, VerifyNote, WeekStart } from "./types";
@@ -41,13 +41,7 @@ import type { CheckId, Movement, NotJudgeableCause, PageMeasured, Verdict, Verif
 /**
  * One published page, as the judgement needs it.
  *
- * **No destination kind.** ADR-084 made `servesPublicly` true at both
- * destinations, so the judged population is every publication that has
- * been published, and there is no `kind === 'hosted'` test anywhere in
- * this directory: a third adapter could not join the population by
- * defaulting into it, and could not be excluded from it by an omission
- * here either. `judge.test.ts` asserts a WordPress page is judged exactly
- * as a hosted one is.
+ * The judged population is every publication that has been published.
  */
 export interface PublishedPage {
   readonly publicationId: string;
@@ -67,23 +61,13 @@ export interface PublishedPage {
    *  decides and this node does not. */
   readonly verification: VerifyOutcome | null;
   /** The address the page is served at. It is what makes the page a
-   *  member of the judged population — ADR-084 made `servesPublicly` true
-   *  at both destinations, and it is the field that governs whether
-   *  `publications.live_url` is set — so the population is read off this
-   *  and there is no `kind === 'hosted'` test anywhere in this directory.
+   *  member of the judged population.
    *  It is also how a mail names the page: an address is measured fact,
    *  where a page's title is model-written text a mail may not speak in
-   *  ReachKit's own voice (§8, REQ-093).
-   *
-   *  **It is the address the page answers at now, not the one it was
-   *  published at** (issue 896). A hosted page follows its site's host
-   *  (SPEC §7, 2026-09-18), and the Monday mail linking a host that moved
-   *  out from under a live page is a link that 404s. A WordPress page is
-   *  on a host this product does not own and keeps its stored address. */
+   *  ReachKit's own voice (§8, REQ-093). */
   readonly liveUrl: string;
-  /** The addresses this page answered at before (issue 1487, 1518): the one
-   *  its row recorded where its host has moved since, and each address it
-   *  moved from by a retarget. A row at any of them is this page's place.
+  /** The addresses this page answered at before (issue 1487, 1518): each
+   *  one it moved from by a retarget. A row at any of them is this page's place.
    *  Absent reads as none. */
   readonly earlierUrls?: readonly string[];
   /** SPEC §6 (D60, issue 1288): what the page is for, as its draft
@@ -152,9 +136,6 @@ export interface VerdictStore {
   trackedPrompts(siteId: string): Promise<readonly IntentPrompt[]>;
   /** Writes a page's intent onto its draft (`drafts.meta.intent`). */
   recordIntent(a: { draftId: string; intent: PageIntent }): Promise<void>;
-  /** Issue 1538: every address any of the site's stored scans held in a
-   *  SERP or a ranked row, the page questions' results included (1548). */
-  seenUrls(siteId: string): Promise<readonly string[]>;
 }
 
 // ── Reading the two stored blobs ────────────────────────────────────────
@@ -274,9 +255,6 @@ const UNIQUE_VIOLATION = "23505";
 interface PublicationRow {
   id: string;
   live_url: string | null;
-  /** Issue 896: which destination delivered the page. Only the one
-   *  ReachKit serves may have its address re-composed. */
-  destination: string | null;
   published_at: string | null;
   unpublished_at: string | null;
   verify: unknown;
@@ -305,30 +283,23 @@ function acceptanceOf(row: PublicationRow): unknown {
   return row.acceptance ?? opportunity?.acceptance ?? (query === "" ? null : { form: "top20", query });
 }
 
-/** A chain of moves is followed at most this far, as `moved.ts` follows it. */
-const MOVES_FOLLOWED = 8;
-
 /**
  * The addresses a page answered at before (issue 1487, 1518), from the
  * site's publications already read. An Improve row's `target_ref` is the
  * address the page it updates had; where that is another address, the page
  * moved from it, and the publication that served it may itself have moved.
- * An address of the page's own row that differs from where it answers now
- * is its address before its host moved (issue 896).
  */
 export function earlierAddresses(
   row: Pick<PublicationRow, "id" | "live_url" | "drafts">,
-  rows: readonly Pick<PublicationRow, "id" | "live_url" | "drafts">[],
-  liveUrl: string
+  rows: readonly Pick<PublicationRow, "id" | "live_url" | "drafts">[]
 ): string[] {
-  const now = addressOf(liveUrl);
+  const now = addressOf(row.live_url ?? "");
   const found: string[] = [];
   const add = (url: string | null | undefined) => {
     if (url == null || url === "") return;
     const at = addressOf(url);
     if (at !== now && !found.some((held) => addressOf(held) === at)) found.push(url);
   };
-  add(row.live_url);
   const seen = new Set([row.id]);
   let at = row;
   for (let hop = 0; hop < MOVES_FOLLOWED; hop++) {
@@ -381,7 +352,7 @@ export function supabaseVerdictStore(): VerdictStore {
       const { data, error } = await untyped()
         .from<PublicationRow>("publications")
         .select(
-          "id, live_url, destination, published_at, unpublished_at, verify, acceptance, search_reading, draft_id, " +
+          "id, live_url, published_at, unpublished_at, verify, acceptance, search_reading, draft_id, " +
             "drafts(meta, opportunities(acceptance, target_query, volume, family, target_ref)), sites(domain)"
         )
         .eq("site_id", siteId)
@@ -390,14 +361,6 @@ export function supabaseVerdictStore(): VerdictStore {
       if (error) throw new Error(`page_verdicts.publishedPages: ${error.message}`);
       const rows = data ?? [];
       if (rows.length === 0) return [];
-      // Issue 896: the site's current host, read once for the whole
-      // population and not read at all for a site with nothing published.
-      // Lazily imported so this leaf's static graph is unchanged — the job
-      // suites load this module and the composer lives under
-      // `src/lib/publish`. It reaches no network: it is one indexed read
-      // of `destinations`, which is what `no-look.test.ts` is about.
-      const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-      const addressNow = await hostedAddressesNow(siteId);
       const pages: PublishedPage[] = [];
       for (const row of rows) {
         const acceptance = acceptanceOf(row);
@@ -407,15 +370,14 @@ export function supabaseVerdictStore(): VerdictStore {
         // invented here.
         if (row.published_at === null || row.live_url === null) continue;
         if (acceptance == null || domain == null) continue;
-        const liveUrl = addressNow({ destination: row.destination, liveUrl: row.live_url });
         pages.push({
           publicationId: row.id,
           acceptance: reviveDates(acceptance) as Acceptance,
           publishedAt: new Date(row.published_at),
           unpublishedAt: row.unpublished_at === null ? null : new Date(row.unpublished_at),
           domain,
-          liveUrl,
-          earlierUrls: earlierAddresses(row, rows, liveUrl),
+          liveUrl: row.live_url,
+          earlierUrls: earlierAddresses(row, rows),
           verification: readVerification(row.verify),
           intent: readIntent(row.drafts?.meta?.intent),
           draftId: row.draft_id,
@@ -467,26 +429,6 @@ export function supabaseVerdictStore(): VerdictStore {
       return (await readPromptSet(siteId)).prompts;
     },
 
-    async seenUrls(siteId) {
-      const { data, error } = await untyped()
-        .from<{ serps: unknown; ranked: unknown; pages: unknown; domain: string }>("scans")
-        .select("domain, serps:report->serps, ranked:report->ownRankedRows, pages:report->pageQuestions->rows")
-        .eq("site_id", siteId)
-        .not("report", "is", null);
-      if (error) throw new Error(`page_verdicts.seenUrls: ${error.message}`);
-      // Issue 1553: a page Search Console's URL Inspection calls indexed is
-      // seen, whatever the SERPs held.
-      const inspected = await untyped()
-        .from<{ live_url: string | null; search_reading: unknown }>("publications")
-        .select("live_url, search_reading")
-        .eq("site_id", siteId)
-        .not("search_reading", "is", null);
-      const indexed = (inspected.data ?? [])
-        .filter((row) => readingOf(row.search_reading)?.google?.indexed === true)
-        .flatMap((row) => (row.live_url === null ? [] : [row.live_url]));
-      return [...new Set([...(data ?? []).flatMap((scan) => urlsIn(scan)), ...indexed])];
-    },
-
     async recordIntent(a) {
       // A write to the page's draft, made by the module that owns the
       // intent: nothing under `verdicts/` updates a row.
@@ -528,9 +470,4 @@ let store: VerdictStore | null = null;
 export function verdictStore(): VerdictStore {
   if (store === null) store = supabaseVerdictStore();
   return store;
-}
-
-/** The suites' one door in; `null` restores the real one. */
-export function setVerdictStore(next: VerdictStore | null): void {
-  store = next;
 }

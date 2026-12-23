@@ -36,7 +36,7 @@ export function HeroDemo({ origin, title }: { origin: string; title: string }): 
   }, [origin]);
 
   return (
-    <div className={`mockup-browser border-base-300 bg-base-100 w-full scroll-mt-20 border ${FLOAT} max-md:hidden`}>
+    <div className={`mockup-browser border-base-300 bg-base-100 w-full border ${FLOAT} max-md:hidden`}>
       <div className="mockup-browser-toolbar">
         <div className="input min-w-0">{new URL(origin).host}</div>
       </div>

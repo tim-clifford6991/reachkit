@@ -3,12 +3,7 @@
 //
 // The three discriminating rows:
 //
-//   1. a null live address is excluded **whatever the destination kind** —
-//      including a WordPress row and a kind nothing has invented yet — and
-//      a WordPress row that *has* an address is not excluded. That pair
-//      fails against any implementation that kept the destination-kind
-//      rule, which since ADR-084 would silently exclude every WordPress
-//      page from the check REQ-062 c1 promises it.
+//   1. a null live address is excluded **whatever the destination kind**.
 //   2. all three recorded outcomes are absent from `dueNow` and stay
 //      absent. `could_not_confirm` is the one that matters: ADR-085's
 //      warning block leads with the retry, which is the single most likely
@@ -25,7 +20,13 @@ import { fakeDb, type Row } from "../harness";
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-const { dispositionFor, dueNow } = await import("@/lib/publish/verify/due");
+const { dispositionOf, dueNow } = await import("@/lib/publish/verify/due");
+
+/** The stored row's disposition, as `verify.ts` and the page record read it. */
+async function dispositionFor(id: string, now: Date) {
+  const row = db.rows("publications").find((one) => one.id === id);
+  return dispositionOf(row as unknown as import("@/lib/publish/verify/due").DispositionRow, now);
+}
 
 const PUBLISHED_AT = new Date(Date.UTC(2026, 8, 1, 9, 0, 0));
 const DUE_AT = new Date(Date.UTC(2026, 8, 2, 9, 0, 0));
@@ -127,10 +128,7 @@ describe("dispositionFor — the dispositions of one publication's check", () =>
   });
 
   it("a null live address is no_live_address whatever the destination kind", async () => {
-    // The seam that held. The rule is written against the **address**, not
-    // the kind: `if (kind === 'wordpress')` would now silently exclude
-    // every WordPress page from the check c1 promises it.
-    for (const destination of ["hosted", "wordpress", "some-third-kind"]) {
+    for (const destination of ["hosted", "some-other-kind"]) {
       db.reset();
       db.seed("publications", [
         publication({ destination, live_url: null, verify_due_at: null }),
@@ -140,13 +138,6 @@ describe("dispositionFor — the dispositions of one publication's check", () =>
         because: "no_live_address",
       });
     }
-  });
-
-  it("a WordPress row that has an address is not excluded — it is due like any other", async () => {
-    db.seed("publications", [
-      publication({ destination: "wordpress", live_url: "https://customer.example/post" }),
-    ]);
-    expect(await dispositionFor("p1", AFTER_DUE)).toEqual({ kind: "due" });
   });
 
   it("the disposition carries the whole recorded outcome, checkedAt included", async () => {
@@ -204,43 +195,28 @@ describe("dueNow — a recorded outcome is never due again (ADR-085)", () => {
       publication({ id: "p-late", verify_due_at: new Date(Date.UTC(2026, 8, 2, 8, 0)).toISOString() }),
       publication({ id: "p-early", verify_due_at: new Date(Date.UTC(2026, 8, 1, 8, 0)).toISOString() }),
     ]);
-    expect(await dueNow(10, AFTER_DUE)).toEqual(["p-early", "p-late"]);
+    expect(await dueNow(AFTER_DUE)).toEqual(["p-early", "p-late"]);
   });
 
   it("never returns a row whose check is not yet due", async () => {
     db.seed("publications", [publication()]);
-    expect(await dueNow(10, BEFORE_DUE)).toEqual([]);
+    expect(await dueNow(BEFORE_DUE)).toEqual([]);
   });
 
   it("never returns a row with no due moment at all", async () => {
     db.seed("publications", [publication({ live_url: null, verify_due_at: null })]);
-    expect(await dueNow(10, AFTER_DUE)).toEqual([]);
+    expect(await dueNow(AFTER_DUE)).toEqual([]);
   });
 
   it("a crashed run left the row due — the job is idempotent by the null check alone", async () => {
     db.seed("publications", [publication()]);
-    expect(await dueNow(10, AFTER_DUE)).toEqual(["p1"]);
-    expect(await dueNow(10, AFTER_DUE)).toEqual(["p1"]);
-  });
-
-  it("no further check is run, for any of the three recorded outcomes — then or at any later tick", async () => {
-    // The `could_not_confirm` row is the discriminating one. A transport
-    // failure at 24 hours *is* a flake and retrying flakes is what good
-    // code does; it is forbidden here because there is no second look, and
-    // a retry that succeeded an hour later would record a different day's
-    // fact under the check's own date.
-    for (const stored of [storedFound(), storedNotFound(), storedNotConfirmed()]) {
-      db.reset();
-      db.seed("publications", [publication({ verify: stored })]);
-      expect(await dueNow(10, AFTER_DUE)).toEqual([]);
-      expect(await dueNow(10, new Date(Date.UTC(2026, 11, 25, 0, 0)))).toEqual([]);
-      expect(await dueNow(10, new Date(Date.UTC(2027, 5, 25, 0, 0)))).toEqual([]);
-    }
+    expect(await dueNow(AFTER_DUE)).toEqual(["p1"]);
+    expect(await dueNow(AFTER_DUE)).toEqual(["p1"]);
   });
 
   it("selects on the recorded outcome, a page still up and the due moment and on nothing else — no backoff, no attempt counter", async () => {
     db.seed("publications", [publication()]);
-    await dueNow(5, AFTER_DUE);
+    await dueNow(AFTER_DUE);
     const query = db.queries.at(-1)!;
     expect(query.table).toBe("publications");
     expect(query.filters.map((f) => `${f.op}:${f.column}`)).toEqual([

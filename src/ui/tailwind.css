@@ -86,17 +86,6 @@
    * component depends on a fallback a later release may drop. */
   --size-field: 0.25rem;
   --size-selector: 0.25rem;
-
-  /* The four v2 colours with no v3 token (`docs/DESIGN.md`, "Inherited from
-   * ReachKit v2"), spent by the ten inherited components. The gradient is
-   * the canvas's own (`docs/design/canvas/`). `tint-violet`'s line is
-   * #ddd8fa, which is `--accent-line`; it takes that token rather than a
-   * fifth name. DESIGN.md states one value for each and no dark value, so
-   * all four are theme-invariant until a dark value is ruled. */
-  --gradient-violet: linear-gradient(150deg, #7056e4 0%, #4e3fba 100%);
-  --tint-violet: #f7f5ff;
-  --on-dark-muted: #b7b4c4;
-  --brand-arc: #c3b2ff;
 }
 
 /* `dark:` is the theme's two dark states, as `theme.css` states them: the
@@ -132,6 +121,11 @@ body {
  * above. `--color-base-300` is the colour of the same edge. */
 :root {
   --border-hair: 1px;
+}
+
+/* A ground that stays white in the dark theme: `error` keeps its light value there. */
+[data-on-white] {
+  --color-error: #b84029;
 }
 
 /* An inactive tab, readable (owner ruling 2026-09-22, #946).

@@ -36,7 +36,7 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Clock4, ExternalLink } from "lucide-react";
@@ -46,14 +46,13 @@ import { Surface } from "@/ui/layout";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { SetupWords } from "./words";
 import {
-  onMarketConcluded,
   onRivalsConcluded,
   onSuggestionsSettled,
   settledCategory,
   validateSetup,
   type SetupState,
 } from "@/lib/market/setup/state";
-import { preselected, type DestinationKind } from "@/lib/publish/setup/cards";
+import { DEFAULT_HOSTED_LABEL } from "@/lib/publish/destinations/hosted/label";
 import { businessFrom, jobFrom, type BusinessDraft } from "./_setup/business";
 import { CheckStep } from "./CheckStep";
 import { SiteCard } from "./MarketCard";
@@ -151,7 +150,6 @@ function statedCategory(state: SetupState): string | null {
 export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string | null; founderPlace?: number | null; late?: boolean; publishTime?: string | null }; words: SetupWords }): React.JSX.Element {
   const w = p.words;
   const router = useRouter();
-  const defaults = preselected(p.model.cards);
 
   const [step, setStep] = useQueryState(
     "step",
@@ -171,16 +169,15 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   // once it holds something or the founder has touched it: an empty field
   // nobody touched is no answer.
   const [place, setPlace] = useState<{ value: string; answered: boolean }>({ value: p.model.place, answered: p.model.place !== "" });
-  const [destination, setDestination] = useState<DestinationKind>(defaults.destination);
   // SPEC §5 (2026-09-12): the subdomain label is the customer's, and the
   // card is drawn with the default until they change it.
-  const [label, setLabel] = useState(hostedLabel(p.model));
+  const [label, setLabel] = useState<string>(DEFAULT_HOSTED_LABEL);
   const [refusal, setRefusal] = useState<keyof typeof REFUSAL_COPY | null>(null);
   // Issue 1196: React's pending state, so the step's button is disabled and
   // spins from the press until the step answers or the screen moves on.
   const [saving, startSaving] = useTransition();
   // Whether the last step is saved, so a second check does not save it again.
-  const finished = useRef(false);
+  const [finished, setFinished] = useState(false);
   // What the founder's last check said of the hosted address; `undefined` is "not asked".
   const [connection, setConnection] = useState<HostnameState | undefined>(undefined);
 
@@ -197,25 +194,22 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     void seekRivals(soughtDomain, soughtCategory)
       .then(
         (answer) => answer,
-        (): SeekRivalsResponse => ({ candidates: [], reasons: {}, market: null }),
+        (): SeekRivalsResponse => ({ candidates: [], chosen: false }),
       )
       .then((answer) => {
         if (!current) return;
         setState((now) => {
           if (now.siteDomain !== soughtDomain || statedCategory(now) !== soughtCategory) return now;
-          // D28 (#1185): the market ReachKit concluded takes the card, unless
-          // the founder stated one — then theirs stands.
-          const known = answer.market === null ? now : onMarketConcluded(now, answer.market);
           // Only a card that is seeking settles. `null` — no market known —
           // leaves a card waiting on its market as it is; a seeking card
           // told there is none settles as none found rather than seeking on.
-          if (known.suggestions.state !== "seeking") return known;
+          if (now.suggestions.state !== "seeking") return now;
           const candidates = answer.candidates ?? [];
-          // Rivals ReachKit concluded are the set; leaving the step as it is
-          // accepts them (D28). Anything else is offered to pick from.
-          return Object.keys(answer.reasons).length > 0
-            ? onRivalsConcluded(known, candidates, answer.reasons, p.model.competitorsMax)
-            : onSuggestionsSettled(known, candidates);
+          // The report's own rivals are the set; leaving the step as it is
+          // accepts them. Anything else is offered to pick from.
+          return answer.chosen
+            ? onRivalsConcluded(now, candidates, {}, p.model.competitorsMax)
+            : onSuggestionsSettled(now, candidates);
         });
       });
     return () => {
@@ -241,10 +235,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
         domain: state.siteDomain,
         category,
         competitors: state.rivals.map((rival) => rival.domain),
-        destination:
-          destination === "hosted"
-            ? { kind: "hosted", label }
-            : { kind: "wordpress", connectLater: true },
+        destination: { kind: "hosted", label },
         voiceText: voiceDraft,
         // Issue #783: the site has a zone before its first draft is selected.
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -296,7 +287,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   /** The last step's save: the whole submission (REQ-025 c1). `true` once
    *  setup is complete, or was already (REQ-025 c4); a refusal is said under the step. */
   async function finish(): Promise<boolean> {
-    if (finished.current) return true;
+    if (finished) return true;
     const carried = submission();
     if (!carried.ok) {
       setRefusal(carried.because);
@@ -305,7 +296,9 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     try {
       const answer = await post<SetupResult>({ step: "finish", ...carried.submission });
       if (answer.ok || answer.refused === "already_complete") {
-        finished.current = true;
+        // The name as saved, over anything typed while the save ran.
+        setLabel(label);
+        setFinished(true);
         setRefusal(null);
         return true;
       }
@@ -317,7 +310,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     return false;
   }
 
-  /** Saving the last step and going into the app: WordPress's Continue, and the hosted address's *Do this later*. */
+  /** Saving the last step and going into the app: *Do this later*. */
   async function finishAndLeave(): Promise<void> {
     if (await finish()) router.push(APP_PATH);
   }
@@ -418,7 +411,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
           </p>
         ) : null}
         {step === "publishing" ? (
-          <PassStatusLine stage={p.model.passStage} channel={p.model.passChannel} started={started} words={w} />
+          <PassStatusLine stage={p.model.passStage} started={started} words={w} />
         ) : null}
       </SetupHeader>
 
@@ -464,13 +457,12 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
 
             {step === "publishing" ? (
               <PublishingCard
-                cards={p.model.cards}
                 siteDomain={state.siteDomain}
                 cnameTarget={p.model.cnameTarget}
-                destination={destination}
-                onDestination={setDestination}
                 label={label}
                 onLabel={setLabel}
+                saved={finished}
+                prepare={finish}
                 head={head} words={w}
                 publishTime={p.model.publishTime ?? null}
                 {...(connection === undefined ? {} : { connection })}
@@ -494,10 +486,11 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
           as a `<div>` it was content in no landmark at all. Edge to edge and
           pinned, so the step's action is always on screen (SPEC §5, 2026-09-20). */}
       <footer className={BAR}>
-        {/* On the hosted address the check is the one primary, and it saves the step first. */}
-        {connecting && destination === "hosted" ? (
+        {/* On the last step the check is the one primary, and it saves the step first. */}
+        {connecting ? (
           <ConnectBar back={backButton} live={connection === "live"} onLater={() => startSaving(finishAndLeave)} busy={saving} words={w}>
             <CheckConnection
+              key={label} // An answer about another name is no answer about this one.
               draft={null}
               keys={CHECK_KEYS}
               words={w}
@@ -528,18 +521,6 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       </footer>
     </div>
   );
-}
-
-/** The label the hosted card was composed with — the founder's own, or the
- *  default they have not changed. Read off the card rather than named again
- *  here, so "the value they were shown" and "the value the field opens on"
- *  are one fact (SPEC §5). */
-function hostedLabel(model: SetupScreenModel): string {
-  const hosted = model.cards.destination.find((option) => option.kind === "hosted");
-  if (hosted?.label === undefined) {
-    throw new Error("SetupForm: the hosted destination must always carry a subdomain label.");
-  }
-  return hosted.label;
 }
 
 /** The site step's offer line, keyed by the founder place, never the clock: a holder is offered the call, everyone else an email. */

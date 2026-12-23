@@ -4,7 +4,7 @@
 import "../env";
 import { describe, expect, it } from "vitest";
 import { checkTraceableNumerals, type BriefRuleInputs } from "../../../src/lib/generate/rules/brief";
-import { fixNotes, onTopicFacts, repairMechanical, repairRecorded } from "../../../src/lib/generate/pipeline/repair";
+import { fixNotes, onTopicFacts, repairRecorded } from "../../../src/lib/generate/pipeline/repair";
 import type { ContextPack } from "../../../src/lib/generate/pipeline/pack";
 import { stillAsked } from "../../../src/lib/generate/claims/fit";
 
@@ -15,10 +15,10 @@ const BRIEF: BriefRuleInputs = {
 const OPENING = "Pick the tool whose plan covers every person who opens it daily, then check the limits.";
 const SOURCES = [{ url: "https://acme.test/pricing", text: "Acme is trusted by 1,200 teams across Europe." }];
 
-describe("repairMechanical", () => {
+describe("repairRecorded", () => {
   it("links a figure to the customer's page that states it, and drops one no page states", () => {
     const markdown = `${OPENING}\n\n## What decides it\n\nAcme serves 1,200 teams. It once won 47 awards. Seats matter most.`;
-    const repaired = repairMechanical(markdown, ["traceable_numerals"], { brief: BRIEF, sources: SOURCES });
+    const repaired = repairRecorded(markdown, ["traceable_numerals"], { brief: BRIEF, sources: SOURCES }).markdown;
     // Issue 1391: the link takes in the words the figure counts.
     expect(repaired).toContain("[1,200 teams](https://acme.test/pricing).");
     expect(repaired).not.toContain("47 awards");
@@ -30,14 +30,14 @@ describe("repairMechanical", () => {
     const sources = [{ url: "https://reachkit.app/compare/moz", text: "Moz shows 14 of 20 rows, is SOC 2 Type II, and costs 3 credits." }, { url: "https://otterly.ai/pricing", text: "Lite: 4 of 7 AI engines. SOC 2 Type II." }];
     sources.unshift({ url: "https://content.reachkit.app/otterly", text: "Otterly bills 3 credits a Claude answer." });
     const markdown = `${OPENING}\n\n## Otterly\n\nOtterly's Lite plan covers 4 of 7 AI engines. Otterly holds SOC 2 Type II. On Otterly each Claude answer counts as 3 credits.`;
-    const repaired = repairMechanical(markdown, ["rival_claim"], { brief: BRIEF, sources, rivals: ["otterly.ai"], domain: "reachkit.app" });
+    const repaired = repairRecorded(markdown, ["rival_claim"], { brief: BRIEF, sources, rivals: ["otterly.ai"], domain: "reachkit.app" }).markdown;
     expect(repaired).toContain("covers [4](https://otterly.ai/pricing) of 7 AI engines");
     expect(repaired).not.toContain("reachkit.app");
   });
 
   it("test 6 (6fa22c97): a stored €29 is linked to its pricing page, and a fit verdict naming the business heading drops only the sentence", () => {
     const sources = [{ url: "https://otterly.ai/pricing", text: "Lite €29 /month 16 prompts" }];
-    const lead = repairMechanical("Profound, Peec AI and Otterly track AI answers, at prices from €29 a month.", ["rival_claim"], { brief: BRIEF, sources, rivals: ["otterly.ai", "profound.com"], domain: "reachkit.app" });
+    const lead = repairRecorded("Profound, Peec AI and Otterly track AI answers, at prices from €29 a month.", ["rival_claim"], { brief: BRIEF, sources, rivals: ["otterly.ai", "profound.com"], domain: "reachkit.app" }).markdown;
     expect(lead).toContain("[€29](https://otterly.ai/pricing)");
     const heading = "Is ReachKit an Analyze AI alternative that writes pages?";
     const fit = repairRecorded(`${OPENING}\n\n## ${heading}\n\nReachKit sits in a different column. Seats matter most.`, ["fit_claim"], { brief: BRIEF, sources: [], fit: [heading, "ReachKit sits in a different column."] });

@@ -9,21 +9,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock } from "../send-mock";
+import { setBillingStore, setOfferStore, setStripe } from "../../stores";
+import { fakeDb } from "../../publish/harness";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
+const db = fakeDb();
+vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
 
-const { onSubscriptionEvent, openSubscription, hasActiveAccess, setBillingStore } = await import(
-  "@/lib/account/billing"
-);
+const { hostingEndNoticesDue, onSubscriptionEvent, openSubscription, hasActiveAccess, renewalsAwaited, renewFromStripe, sendHostingEndNotice } =
+  await import("@/lib/account/billing");
 const { STRIPE_EVENTS } = await import("@/lib/account/provisioning/events");
 const { POST } = await import("@/app/api/stripe/webhook/route");
-const { registerSubscriptionHandler } = await import("@/lib/account/provisioning/webhook");
-const { setStripe } = await import("@/lib/account/stripe/client");
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser } = await import("./memory-store");
 const { newStripeDouble, stripeDouble, stripeErrors, subscriptionDouble } = await import("../stripe-double");
-const { placesTaken, setOfferStore } = await import("@/lib/account/offer/places");
+const { placesTaken } = await import("@/lib/account/offer/places");
 
 let state = newMemoryBilling();
 let vendor = newStripeDouble();
@@ -31,13 +32,13 @@ const NOW = new Date("2026-09-06T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
 
 beforeEach(() => {
+  db.reset();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   state = newMemoryBilling();
   vendor = newStripeDouble();
   setBillingStore(memoryBillingStore(state));
   setStripe(stripeDouble(vendor));
-  registerSubscriptionHandler(null);
   sendCalls.length = 0;
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -85,7 +86,7 @@ function subscriptionEvent(a: {
 }
 
 /** An invoice event, whose subscription is named by the invoice's parent. */
-function invoiceEvent(a: { id?: string; type: string }): Parameters<typeof onSubscriptionEvent>[0] {
+function invoiceEvent(a: { id?: string; type: string; paidTo?: Date }): Parameters<typeof onSubscriptionEvent>[0] {
   return {
     id: a.id ?? "evt_inv",
     type: a.type,
@@ -93,6 +94,7 @@ function invoiceEvent(a: { id?: string; type: string }): Parameters<typeof onSub
       object: {
         id: "in_1",
         parent: { type: "subscription_details", subscription_details: { subscription: "sub_1" } },
+        lines: { data: a.paidTo === undefined ? [] : [{ period: { end: a.paidTo.getTime() / 1000 } }] },
       },
     },
   } as unknown as Parameters<typeof onSubscriptionEvent>[0];
@@ -129,50 +131,98 @@ describe("the five routed types are the five this module handles", () => {
   });
 });
 
-describe("REQ-076 c8 — a renewal advances the gate", () => {
-  it("paid_through moves to the subscription's period end", async () => {
-    const was = new Date(NOW.getTime() + DAY);
-    const now = new Date(NOW.getTime() + 31 * DAY);
-    paying({ paidThrough: was });
+/** What Stripe holds for sub_1 now: its period moves on at renewal, paid or not. */
+function vendorHolds(periodEnd: Date, status = "active"): void {
+  vendor.subscriptions.set("sub_1", subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd, status }));
+}
 
-    expect(await onSubscriptionEvent(subscriptionEvent({ periodEnd: now }))).toEqual({
-      applied: true,
-    });
-    expect(storedUser(state).paid_through).toBe(now.toISOString());
+describe("SPEC §3 — only a paid invoice moves paid_through", () => {
+  const paidTo = new Date(NOW.getTime() + DAY);
+  const nextEnd = new Date(NOW.getTime() + 31 * DAY);
+
+  it("a paid renewal advances it to the period its invoice bought", async () => {
+    paying({ paidThrough: paidTo });
+    vendorHolds(nextEnd);
+    expect(await onSubscriptionEvent(invoiceEvent({ type: "invoice.paid", paidTo: nextEnd }))).toEqual({ applied: true });
+    expect(storedUser(state).paid_through).toBe(nextEnd.toISOString());
     expect(await hasActiveAccess("s1")).toBe(true);
   });
 
-  it("an invoice event advances it too, through the subscription its parent names", async () => {
-    const later = new Date(NOW.getTime() + 31 * DAY);
-    paying({ paidThrough: new Date(NOW.getTime() + DAY) });
-    vendor.subscriptions.set(
-      "sub_1",
-      subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd: later })
-    );
+  it("a renewal that fails and is then cancelled leaves it at the last paid period's end, and access ends there", async () => {
+    paying({ paidThrough: paidTo });
+    vendorHolds(nextEnd);
+    await onSubscriptionEvent(subscriptionEvent({ id: "evt_renewed", periodEnd: nextEnd }));
+    vi.setSystemTime(new Date(paidTo.getTime() + 60 * 60 * 1000));
+    // Stripe charges about an hour after the period ends: a paying customer is not cut off or mailed meanwhile.
+    expect([await hasActiveAccess("s1"), await hostingEndNoticesDue(new Date())]).toEqual([true, []]);
 
-    expect(await onSubscriptionEvent(invoiceEvent({ type: "invoice.paid" }))).toEqual({
-      applied: true,
-    });
-    expect(storedUser(state).paid_through).toBe(later.toISOString());
+    vendorHolds(nextEnd, "past_due");
+    await onSubscriptionEvent(invoiceEvent({ id: "evt_failed", type: "invoice.payment_failed", paidTo: nextEnd }));
+    expect([await hasActiveAccess("s1"), await hostingEndNoticesDue(new Date())]).toEqual([false, []]);
+
+    vendorHolds(nextEnd, "canceled");
+    await onSubscriptionEvent(subscriptionEvent({ id: "evt_ended", type: "customer.subscription.deleted", periodEnd: nextEnd, status: "canceled" }));
+    expect(storedUser(state)).toMatchObject({ paid_through: paidTo.toISOString(), plan_status: "canceled" });
+    expect([await hasActiveAccess("s1"), await hostingEndNoticesDue(new Date())]).toEqual([false, [{ siteId: "s1", which: "access_ended" }]]);
   });
 
-  it("the first event finds the account by customer, before any row names the subscription", async () => {
-    state.users.push(
-      account({
-        id: "u1",
-        stripe_customer_id: "cus_u1",
-        stripe_subscription_id: null,
-        paid_through: NOW.toISOString(),
-      })
-    );
-    const periodEnd = new Date(NOW.getTime() + 30 * DAY);
-    expect(
-      await onSubscriptionEvent(
-        subscriptionEvent({ type: "customer.subscription.created", periodEnd })
-      )
-    ).toEqual({ applied: true });
-    expect(storedUser(state).stripe_subscription_id).toBe("sub_1");
-    expect(storedUser(state).paid_through).toBe(periodEnd.toISOString());
+  it("a status event never carries the date, so it cannot undo the payment that arrived beside it", async () => {
+    paying({ paidThrough: paidTo });
+    const store = memoryBillingStore(state);
+    const written: unknown[] = [];
+    setBillingStore({ ...store, writeSubscriptionFacts: async (id, facts) => (written.push(facts.paid_through), store.writeSubscriptionFacts(id, facts)) });
+    await onSubscriptionEvent(subscriptionEvent({ periodEnd: nextEnd }));
+    expect(written).toEqual([null]);
+  });
+
+  it("an account holding no subscription takes one from a paid invoice, never from a status event", async () => {
+    state.users.push(account({ id: "u1", stripe_customer_id: "cus_u1", stripe_subscription_id: null, paid_through: NOW.toISOString() }));
+    vendorHolds(nextEnd);
+    expect(await onSubscriptionEvent(subscriptionEvent({ type: "customer.subscription.created", periodEnd: nextEnd }))).toEqual({ applied: false, because: "no_account" });
+    expect(await onSubscriptionEvent(invoiceEvent({ type: "invoice.paid", paidTo: nextEnd }))).toEqual({ applied: true });
+    expect(storedUser(state)).toMatchObject({ stripe_subscription_id: "sub_1", paid_through: nextEnd.toISOString() });
+  });
+});
+
+describe("a renewal Stripe charged keeps access when its invoice.paid is lost", () => {
+  const paidTo = new Date(NOW.getTime() - 2 * DAY);
+  const nextEnd = new Date(NOW.getTime() + 29 * DAY);
+  const invoiceTo = (end: Date) => ({ id: `in_${end.getTime()}`, lines: { data: [{ period: { end: end.getTime() / 1000 } }] } });
+  const lapse = () => vi.setSystemTime(new Date(paidTo.getTime() + 8 * DAY));
+
+  it("the tick applies the paid invoice, and the notice reads Stripe before it tells anyone", async () => {
+    paying({ paidThrough: paidTo });
+    vendorHolds(nextEnd);
+    vendor.paidInvoices.set("sub_1", [invoiceTo(nextEnd)]);
+    expect(await renewalsAwaited(NOW)).toEqual(["u1"]);
+    lapse();
+    expect([await sendHostingEndNotice("s1"), sendCalls.length]).toEqual([{ sent: false, because: "not_due" }, 0]);
+    expect([storedUser(state).paid_through, await hasActiveAccess("s1")]).toEqual([nextEnd.toISOString(), true]);
+  });
+
+  it("a renewal truly unpaid still ends, and is told", async () => {
+    paying({ paidThrough: paidTo });
+    vendorHolds(nextEnd);
+    vendor.paidInvoices.set("sub_1", [invoiceTo(paidTo)]);
+    expect(await renewFromStripe("u1")).toBe(false);
+    lapse();
+    expect((await sendHostingEndNotice("s1")).sent).toBe(true);
+    expect(storedUser(state).paid_through).toBe(paidTo.toISOString());
+  });
+
+  it("a cancelled plan is not asked of Stripe and keeps only what it paid for", async () => {
+    paying({ paidThrough: paidTo });
+    state.users[0] = { ...storedUser(state), cancelled_at: paidTo.toISOString() };
+    vendor.subscriptionRetrieveError = stripeErrors.unavailable();
+    expect([await renewalsAwaited(NOW), await renewFromStripe("u1"), await hasActiveAccess("s1")]).toEqual([[], false, false]);
+  });
+
+  it("a Stripe it cannot read ends nothing on that tick", async () => {
+    paying({ paidThrough: paidTo });
+    vendor.subscriptionRetrieveError = stripeErrors.unavailable();
+    lapse();
+    await expect(sendHostingEndNotice("s1")).rejects.toThrow();
+    expect([sendCalls.length, state.sites[0]?.hosted_serving_ends_at]).toEqual([0, null]);
   });
 });
 
@@ -219,7 +269,7 @@ describe("REQ-076 non-goal — nothing is invented for a failed renewal", () => 
         "sub_1",
         subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd })
       );
-      await onSubscriptionEvent(invoiceEvent({ id: `evt_${type}`, type }));
+      await onSubscriptionEvent(invoiceEvent({ id: `evt_${type}`, type, paidTo: periodEnd }));
     }
     expect(sendCalls).toHaveLength(0);
   });
@@ -230,7 +280,8 @@ describe("idempotence, and the direction the gate may move", () => {
     const periodEnd = new Date(NOW.getTime() + 30 * DAY);
     paying({ paidThrough: NOW });
 
-    const event = subscriptionEvent({ id: "evt_once", periodEnd });
+    vendorHolds(periodEnd);
+    const event = invoiceEvent({ id: "evt_once", type: "invoice.paid", paidTo: periodEnd });
     expect(await onSubscriptionEvent(event)).toEqual({ applied: true });
     expect(storedUser(state).last_subscription_event_id).toBe("evt_once");
 
@@ -243,11 +294,12 @@ describe("idempotence, and the direction the gate may move", () => {
     // would take access from somebody who has it.
     const later = new Date(NOW.getTime() + 31 * DAY);
     paying({ paidThrough: NOW });
-    await onSubscriptionEvent(subscriptionEvent({ id: "evt_new", periodEnd: later }));
+    vendorHolds(later);
+    await onSubscriptionEvent(invoiceEvent({ id: "evt_new", type: "invoice.paid", paidTo: later }));
     expect(storedUser(state).paid_through).toBe(later.toISOString());
 
     const earlier = new Date(NOW.getTime() + DAY);
-    await onSubscriptionEvent(subscriptionEvent({ id: "evt_old", periodEnd: earlier }));
+    await onSubscriptionEvent(invoiceEvent({ id: "evt_old", type: "invoice.paid", paidTo: earlier }));
     expect(storedUser(state).paid_through).toBe(later.toISOString());
   });
 
@@ -270,7 +322,7 @@ describe("idempotence, and the direction the gate may move", () => {
     const periodEnd = new Date(NOW.getTime() + 31 * DAY);
     paying({ paidThrough: was });
     vendor.subscriptions.set("sub_1", subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd }));
-    const event = invoiceEvent({ type: "invoice.paid" });
+    const event = invoiceEvent({ type: "invoice.paid", paidTo: periodEnd });
     state.failWrite = true;
 
     expect(await deliver(event)).toBe(500);
@@ -285,7 +337,7 @@ describe("idempotence, and the direction the gate may move", () => {
     const periodEnd = new Date(NOW.getTime() + 31 * DAY);
     paying({ paidThrough: NOW });
     vendor.subscriptions.set("sub_1", subscriptionDouble({ id: "sub_1", customer: "cus_u1", periodEnd }));
-    const event = invoiceEvent({ type: "invoice.paid" });
+    const event = invoiceEvent({ type: "invoice.paid", paidTo: periodEnd });
     vendor.subscriptionRetrieveError = stripeErrors.connection();
 
     expect(await deliver(event)).toBe(500);
@@ -307,7 +359,8 @@ describe("idempotence, and the direction the gate may move", () => {
   it("an account that cannot be read answers 500, and the redelivery advances the gate", async () => {
     const periodEnd = new Date(NOW.getTime() + 31 * DAY);
     paying({ paidThrough: NOW });
-    const event = subscriptionEvent({ periodEnd });
+    vendorHolds(periodEnd);
+    const event = invoiceEvent({ type: "invoice.paid", paidTo: periodEnd });
     state.failAccountRead = true;
 
     expect(await deliver(event)).toBe(500);
@@ -370,14 +423,11 @@ describe("events with nothing to apply", () => {
     expect(storedUser(state).paid_through).toBe(NOW.toISOString());
   });
 
-  it("a subscription with no period is `no_period` — a month is never invented", async () => {
+  it("a paid invoice naming no period is redelivered, and writes nothing", async () => {
     paying({ paidThrough: NOW });
-    const noPeriod = {
-      id: "evt_np",
-      type: "customer.subscription.updated",
-      data: { object: { id: "sub_1", customer: "cus_u1", status: "active", items: { data: [] } } },
-    } as unknown as Parameters<typeof onSubscriptionEvent>[0];
-    expect(await onSubscriptionEvent(noPeriod)).toEqual({ applied: false, because: "no_period" });
+    vendorHolds(new Date(NOW.getTime() + 30 * DAY));
+    await expect(onSubscriptionEvent(invoiceEvent({ type: "invoice.paid" }))).rejects.toThrow("redelivered");
+    expect(storedUser(state).paid_through).toBe(NOW.toISOString());
   });
 });
 

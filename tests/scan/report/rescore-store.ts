@@ -3,7 +3,9 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { pageFactsOf } from "../../../src/lib/scan/page-facts";
-import { databaseRescore, type ProfileNameWrite, type RescoreStore, type ScanWrite, type SiteWrite, type StoredProfileName, type StoredRead, type StoredScanRow, type StoredSiteRow } from "../../../src/lib/scan/rescore-run";
+import { databaseRescore } from "../../../src/lib/scan/rescore-db";
+import type { ProfileNameWrite, RescoreStore, ScanWrite, SiteWrite, StoredProfileName, StoredScanRow, StoredSiteRow } from "../../../src/lib/scan/rescore-port";
+import type { StoredRead } from "../../../src/lib/scan/home-reads";
 
 export const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 
@@ -67,9 +69,10 @@ export function storeOf(scans: readonly FixtureScan[], sites: StoredSiteRow[] = 
       const report = structuredClone(row.report) as Record<string, unknown>;
       const original = { previous: report.previous ?? structuredClone(report), previousColumns: report.previousColumns ?? { score: row.score, status: row.status, drivers: row.drivers } };
       for (const change of w.changes) {
+        if (change.path.length === 0) Object.assign(report, change.value);
         let at = report as Record<string | number, unknown>;
         for (const key of change.path.slice(0, -1)) at = at[key] as Record<string | number, unknown>;
-        at[change.path[change.path.length - 1]!] = JSON.parse(JSON.stringify(change.value));
+        if (change.path.length > 0) at[change.path[change.path.length - 1]!] = JSON.parse(JSON.stringify(change.value));
       }
       const next = { ...report, ...original, rescoredAt: w.at, rescoredBy: w.by };
       rows.set(w.id, { ...row, report: next, md5: md5(next), score: w.score, status: w.status, drivers: JSON.parse(JSON.stringify(w.drivers)) });

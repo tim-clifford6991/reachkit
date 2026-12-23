@@ -21,9 +21,8 @@
 // in the free scan and the crawl, the purposes, the inventory and the site
 // name are all there. The voice summary, the products and the claims are
 // the half that needs a model call, and the free pass has no room for a
-// third one: two nano calls already hold half the invocation the platform
-// allows it (`FREE_PASS_INFERENCE_CALLS`, and `tests/llm/budget.test.ts`
-// is that arithmetic). So they derive on the first paid pass — the deep
+// third one: two Haiku calls already hold half the invocation the platform
+// allows it (`tests/llm/budget.test.ts` is that arithmetic). So they derive on the first paid pass — the deep
 // pass, in the background after setup is submitted, which is why setup
 // usually shows no voice yet and invites one (issue 839) — and refresh
 // every Monday with the weekly pass. A free re-scan after that
@@ -43,33 +42,17 @@ import { brandName, imageAlts, publishedNames } from "./site-name";
 import { deriveVoice, voicePages } from "./summary";
 import { readsAsUnread } from "@/lib/locale/language";
 import { isEmptyShell } from "./knowledge/rendered";
-import { readMainSite as readStoredMainSite, writeFullLogo, writeMainSite, writeSiteLogo, writeSiteProfile } from "./store";
-import { keepSince, readMainSite } from "./main-site";
+import { writeFullLogo, writeMainSite, writeSiteLogo, writeSiteProfile } from "./store";
+import { readMainSite } from "./main-site";
 import type { OurPages } from "@/lib/known-content/ours";
 import { captureLogo } from "./logo";
 import { captureFullLogo } from "./full-logo";
 import type { InventoryRow, SiteProfile } from "./types";
 
-export { readSiteProfile, adoptVoiceText, saveVoiceText, saveWritingVoice, readSiteLogo, hasSiteLogo } from "./store";
-export type { MainSite, MainSiteLink } from "./main-site-row";
-export { iconWorthy, type SiteLogo } from "./logo";
-export { type SiteReading } from "./summary";
-export { type CrawledPage, type CrawlOutcome } from "./crawl";
-export { type InventoryRow, type PagePurpose, type SiteProfile, type VoiceSummary } from "./types";
-
-/**
- * Builds one site's profile and stores it, or answers `null` where there
- * was nothing to store.
- *
- * `homeHtml` is the home document the measurement already read, handed
- * over rather than re-fetched — §2's cap is on what the scan reads, and a
- * second read of a document in hand spends a page of it for nothing. Where
- * the caller does not hold it (`null`), the crawl reads the home page
- * itself through its own ledgered, cached fetch.
- */
-export async function buildSiteProfile(c: CostContext, a: ProfileArgs): Promise<SiteProfile | null> {
-  return (await buildSiteProfileWithCrawl(c, a)).profile;
-}
+export { readSiteProfile, adoptVoiceText, saveVoiceText, saveWritingVoice, readSiteLogo } from "./store";
+export { iconWorthy } from "./logo";
+export { type CrawlOutcome } from "./crawl";
+export { type SiteProfile } from "./types";
 
 interface ProfileArgs {
   domain: string;
@@ -118,7 +101,7 @@ async function customerPages<P extends { url: string }>(ours: OurPages | null, p
 }
 
 /**
- * `buildSiteProfile`, handing back the crawl it read as well — SPEC §9's
+ * Builds one site's profile and stores it, handing back the crawl it read as well — SPEC §9's
  * technical-issue checks run over exactly that set (2026-09-12), so the
  * scan reads the site once and both consumers share the one run.
  */
@@ -206,7 +189,7 @@ export async function buildSiteProfileWithCrawl(
   if (home !== undefined) {
     try {
       const read = readMainSite({ domain: a.domain, homeUrl: home.url, homeHtml: crawl.homeHtml ?? a.homeHtml, pages: crawl.pages, ours });
-      await writeMainSite(a.domain, keepSince(read, await readStoredMainSite(a.domain), new Date()));
+      await writeMainSite(a.domain, read);
     } catch (error) {
       console.log(JSON.stringify({ event: "site_main_unstored", because: error instanceof Error ? error.message : String(error) }));
     }

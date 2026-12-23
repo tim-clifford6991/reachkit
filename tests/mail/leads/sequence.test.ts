@@ -4,20 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../env-fixture";
 import { blankLead, memoryStore, newMemoryState, type MemoryState } from "./memory-store";
 import { sendCalls, sendMock } from "./send-mock";
+import { setAccountStore, setLeadStore } from "../../stores";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { scheduleSequence } = await import("../../../src/lib/mail/leads/sequence");
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 
 let state: MemoryState;
 
 const DELIVERED = new Date("2026-09-05T12:00:00.000Z");
 
 beforeEach(async () => {
-  const [{ setAccountStore }, { memoryAccountStore, newMemoryAccounts }] = await Promise.all([import("@/lib/account/store"), import("../../account/memory-store")]);
+  const { memoryAccountStore, newMemoryAccounts } = await import("../../account/memory-store");
   setAccountStore(memoryAccountStore(newMemoryAccounts()));
   state = newMemoryState();
   setLeadStore(memoryStore(state));
@@ -152,7 +152,7 @@ describe('REQ-010 c11, last limb — "any sequence a future delivery would other
     expect(state.leads[0]?.sequence_state).toBeNull();
   });
 
-  it("an unreadable suppression store starts nothing either — the fail-closed direction", async () => {
+  it("an unreadable suppression store leaves the sequence waiting, and its release asks again", async () => {
     state.failSuppressionRead = true;
     state.leads = [
       blankLead({
@@ -165,6 +165,6 @@ describe('REQ-010 c11, last limb — "any sequence a future delivery would other
     ];
 
     await scheduleSequence({ email: "anna@example.com", domain: "acme.com", deliveredAt: DELIVERED });
-    expect(state.leads[0]?.sequence_state).toBeNull();
+    expect(state.leads[0]?.sequence_state).toBe("waiting");
   });
 });

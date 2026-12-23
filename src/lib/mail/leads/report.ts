@@ -1,48 +1,57 @@
 // SPEC §8: the free-scan sequence's `report` mail, sent at capture because the report is stored and costs nothing to send.
 import { stripe } from "@/lib/account/stripe/client";
 import { env } from "@/lib/config/env";
-import { shownLimitingOf } from "@/lib/measure/verdict";
 import { copy } from "@/lib/presentation/copy";
 import { SCORE_BANDS } from "@/lib/presentation/bands";
 import { freeFirst, linkedMost, missingPagesOf } from "@/lib/scan/buyers";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { sendEmail } from "../send";
-import { NO_FACTS, type NoteFacts, type NurtureTouch } from "../templates/nurture";
+import { NO_FACTS, type NoteFacts } from "../templates/nurture";
 import type { NotePage } from "../templates/nurture/selling";
 import { buildReport, type ReportFacts } from "../templates/report";
 import { leadStore, type LeadRow } from "./store";
 
-/** The report's first-screen figures at this moment, by the rules its own chips use: a count over no search is not drawn. */
+/** What the mail says, read from the stored report by the readers its own screen uses. */
 export function reportFacts(report: StoredReport): ReportFacts {
   const reading = report.verdict.scoreAndBand;
   const { aiAnswers: ai, presence } = report;
+  const rival = ai === null ? null : linkedMost(ai);
+  const freeSearch = report.freePage?.target.keyword ?? null;
+  const google = presence === null || presence.measuredSearches < 2 ? null : { n: presence.you.top10Count, of: presence.measuredSearches };
   return {
     domain: report.domain,
     score: reading.kind === "unmeasured" ? reading : { ...reading, value: reading.value.score },
     band: reading.kind === "unmeasured" ? null : SCORE_BANDS[reading.value.band],
-    google: presence === null || presence.measuredSearches === 0 ? null : { n: presence.you.top10Count, of: presence.measuredSearches },
-    ai: ai === null || ai.answeredSearches === 0 ? null : { n: ai.customerCitations, of: ai.answeredSearches },
-    limiting: reading.kind === "unmeasured" ? null : shownLimitingOf(report.verdict),
+    google,
+    // `customerCitations` also counts answers that only name the site, so its links are counted from the answers.
+    rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, ownLinks: ai.rows.filter(({ cell }) => cell.kind === "answered" && cell.namesCustomer).length, siteUnseen: google?.n === 0 && ai.customerCitations === 0 },
+    missing: freeFirst(missingPagesOf(report) ?? [], freeSearch).pages,
+    freeSearch,
   };
 }
 
-/** Never throws; `false` where there is no stored report or the send did not go. `event` is the scan, so a double submit shares one vendor key. */
-export async function mailReport(a: { scanId: string; email: string; event: string }): Promise<boolean> {
+/** Postgres reads any case, braces and hyphens of a uuid as one scan, so a scan's key is its hex digits alone. */
+export const scanKeyOf = (scanId: string): string => scanId.toLowerCase().replace(/[^0-9a-f]/g, "");
+
+/** `null` once sent, else why not; never throws. The event is the scan, so a double submit shares one vendor key. */
+export async function mailReport(a: { scanId: string; email: string }): Promise<string | null> {
   const read = await leadStore().scanReport(a.scanId);
-  if (!read.ok || read.report === null) return false;
+  if (!read.ok) return "store";
+  if (read.report === null) return "no-report";
   let report: StoredReport;
+  let facts: ReportFacts;
   try {
     report = readStoredReport(read.report);
+    facts = reportFacts(report);
   } catch {
-    return false;
+    return "report-unreadable";
   }
 
   const mail = buildReport({
-    facts: reportFacts(report),
+    facts,
     href: new URL(`/scan/${encodeURIComponent(report.domain)}`, env.NEXT_PUBLIC_APP_URL).toString(),
     removalAddress: copy("removal.address"),
     issues: report.siteIssues,
-    freePage: report.freePage !== null,
   });
   const result = await sendEmail({
     kind: "report",
@@ -50,20 +59,32 @@ export async function mailReport(a: { scanId: string; email: string; event: stri
     subject: mail.subject,
     subjectVars: mail.subjectVars,
     preheader: mail.preheader,
+    preheaderVars: mail.preheaderVars,
     blocks: mail.blocks,
     reason: mail.reason,
     reasonVars: mail.reasonVars,
-    event: a.event,
+    event: scanKeyOf(a.scanId),
   });
-  return result.sent;
+  return result.sent ? null : result.reason;
 }
 
-/** The free page this lead was mailed, or `null` where none was written. */
-export function notePageOf(lead: Pick<LeadRow, "id" | "first_page_title" | "first_page_markdown">): NotePage | null {
-  return lead.first_page_title === null || lead.first_page_markdown === null ? null : { leadId: lead.id, title: lead.first_page_title, markdown: lead.first_page_markdown };
+/** The same mail for a stored lead, for the tick that tries it again; `null` too where the lead is gone. */
+export async function mailLeadReport(leadId: string): Promise<string | null> {
+  const read = await leadStore().readLead(leadId);
+  if (!read.ok) return "store";
+  return read.lead === null ? null : mailReport({ scanId: read.lead.scan_id, email: read.lead.email });
 }
 
-// A sequence's last note comes 168 hours after its start; a day more covers a checkout opened just before it began.
+/** The free page this lead was mailed, `null` where none was written, or `"unread"` where the store could not be read. */
+export async function notePageOf(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_state">): Promise<NotePage | "unread" | null> {
+  // The page lives on the scan; only a lead whose own state reached it was given it.
+  if (lead.first_page_state !== "written" && lead.first_page_state !== "sent") return null;
+  const read = await leadStore().scanFirstPage(lead.scan_id);
+  if (!read.ok) return "unread";
+  return read.page?.state === "written" ? { leadId: lead.id, title: read.page.title, markdown: read.page.markdown } : null;
+}
+
+// Longer than an unpaid checkout is answered in, so one paid earlier in the week under another address still counts as paid.
 const CHECKOUT_LOOKBACK_S = 8 * 86_400;
 const CHECKOUT_PAGES = 10;
 
@@ -98,26 +119,27 @@ export async function openedCheckouts(now: Date): Promise<ReadonlyMap<string, re
   return opened;
 }
 
-/** What a selling note may say, read from the lead's stored report at send; a failed read says nothing, and the note falls back. */
-export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_title" | "first_page_markdown">, checkout: readonly NurtureTouch[] = []): Promise<NoteFacts> {
+/** What a selling note may say, read from the lead's stored report at send; a failed read says so, and the note is still owed. */
+export async function noteFacts(lead: Pick<LeadRow, "id" | "scan_id" | "first_page_state">): Promise<NoteFacts> {
   const read = await leadStore().scanReport(lead.scan_id);
-  if (!read.ok || read.report === null) return { ...NO_FACTS, checkout };
-  // One try over the read and everything derived from it: a bad stored report falls back and never throws out of the touch.
+  if (!read.ok) return { ...NO_FACTS, unread: true };
+  if (read.report === null) return NO_FACTS;
+  // One try over the read and everything derived from it: a bad stored report says nothing and never throws out of the touch.
   try {
     const report = readStoredReport(read.report);
-    const mailed = notePageOf(lead);
+    const mailed = await notePageOf(lead);
     const target = report.freePage?.target ?? null;
-    const page = mailed === null || target === null ? null : { ...mailed, search: target.keyword, volume: target.volume };
+    const page = mailed === null || mailed === "unread" || target === null ? null : { ...mailed, search: target.keyword, volume: target.volume };
     const ai = report.aiAnswers !== null && report.aiAnswers.answeredSearches > 0 ? report.aiAnswers : null;
     const rival = ai === null ? null : linkedMost(ai);
     const { pages, free } = freeFirst(missingPagesOf(report) ?? [], target?.keyword ?? null);
     return {
-      checkout,
+      ...(mailed === "unread" ? { unread: true as const } : {}),
       page,
       rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, mentions: ai.customerCitations, of: ai.answeredSearches },
-      missing: pages.length < 2 ? [] : pages.map((row, at) => ({ search: row.search, volume: row.volume, written: page !== null && free && at === 0 })),
+      missing: pages.map((row, at) => ({ search: row.search, volume: row.volume, written: page !== null && free && at === 0 })),
     };
   } catch {
-    return { ...NO_FACTS, checkout };
+    return NO_FACTS;
   }
 }

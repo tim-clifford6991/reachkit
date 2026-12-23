@@ -209,6 +209,9 @@ function SortMenu(p: { view: View }): React.JSX.Element {
   );
 }
 
+/** The Score Teaser's name below `lg`; the wide one holds `#start`. */
+const BELOW_LIST_ID = "start-below-list";
+
 export default async function ScansPage(props: {
   searchParams: Promise<Params>;
 }): Promise<React.JSX.Element> {
@@ -254,8 +257,8 @@ export default async function ScansPage(props: {
           />
         </section>
 
-        {/* Below `lg` it follows the reports, so a phone opens on them (SPEC §2 *Gallery board*). */}
-        <div className="mx-auto w-full max-w-6xl px-4 pb-8 max-lg:order-1 max-lg:pt-8">
+        {/* Drawn twice, one per width, so focus follows the screen in every browser. */}
+        <div className="mx-auto w-full max-w-6xl px-4 pb-8 max-lg:hidden">
           <ScoreTeaser />
         </div>
 
@@ -265,7 +268,7 @@ export default async function ScansPage(props: {
           </h2>
           <div
             data-testid="gallery-toolbar"
-            className="bg-base-100 border-base-300 sticky top-16 z-20 border-y backdrop-blur-md"
+            className="bg-base-100 border-base-300 sticky top-(--head-h) z-20 border-y backdrop-blur-md"
           >
             <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2 sm:gap-3 sm:py-3">
               <nav
@@ -377,10 +380,15 @@ export default async function ScansPage(props: {
           </div>
         </section>
 
-        <div className="rise mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 pb-12 max-lg:order-1">
+        {/* Below `lg` it follows the reports, so a phone opens on them (SPEC §2 *Gallery board*). */}
+        <div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-8 lg:hidden">
+          <ScoreTeaser id={BELOW_LIST_ID} />
+        </div>
+
+        <div className="rise mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 pb-12">
           <Compare variant="scans" />
           <OfferStrip />
-          <PurpleBand variant="scans" />
+          <PurpleBand variant="scans" otherField={BELOW_LIST_ID} />
         </div>
       </main>
     </Surface>

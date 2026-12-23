@@ -29,7 +29,6 @@ function seedSite(over: Record<string, unknown> = {}): void {
   db.seed("sites", [
     {
       id: "s1",
-      mode: "autopilot",
       veto_hours: VETO.defaultHours,
       publish_time: "09:00:00",
       timezone: "Europe/Lisbon",
@@ -40,13 +39,8 @@ function seedSite(over: Record<string, unknown> = {}): void {
 
 beforeEach(() => seedSite());
 
-describe('REQ-073 c1 — "they can set the publishing mode … the veto window to any whole number of days from 0 to 7 … the time of day … and the time zone"', () => {
-  it("the four values are settable within their stated ranges and nothing else is", () => {
-    expect(invalidFields({ mode: "autopilot" })).toEqual([]);
-    // Autopilot only (owner 2026-10-08, issue 1337).
-    expect(invalidFields({ mode: "copilot" as never })).toEqual(["mode"]);
-    expect(invalidFields({ mode: "supervised" as never })).toEqual(["mode"]);
-
+describe('REQ-073 c1 — "they can set … the veto window to any whole number of days from 0 to 7 … the time of day … and the time zone"', () => {
+  it("the three values are settable within their stated ranges and nothing else is", () => {
     for (let days = VETO.minDays; days <= VETO.maxDays; days++) {
       expect(invalidFields({ vetoHours: vetoHoursFromDays(days) }), `${days}d`).toEqual([]);
     }
@@ -67,8 +61,7 @@ describe('REQ-073 c1 — "they can set the publishing mode … the veto window t
   });
 
   it("an invalid patch names every field that failed, so nothing is partially saved", () => {
-    expect(invalidFields({ mode: "x" as never, vetoHours: 36, publishTime: "nope", timezone: "" })).toEqual([
-      "mode",
+    expect(invalidFields({ vetoHours: 36, publishTime: "nope", timezone: "" })).toEqual([
       "vetoHours",
       "publishTime",
       "timezone",
@@ -105,13 +98,13 @@ describe('REQ-073 c1 — "they can set the publishing mode … the veto window t
 
   it("adoptBrowserTimezone writes a null zone once", async () => {
     seedSite({ timezone: null });
-    expect(await adoptBrowserTimezone("s1", "America/Denver")).toEqual({ adopted: true });
+    expect(await adoptBrowserTimezone("s1", "America/Denver")).toEqual({ zone: "America/Denver", adopted: true });
     expect(db.rows("sites")[0]?.timezone).toBe("America/Denver");
   });
 
   it("adoptBrowserTimezone takes the site's country's zone for a non-IANA value, else UTC", async () => {
     seedSite({ timezone: null, country: "DE" });
-    expect(await adoptBrowserTimezone("s1", "Mars/Olympus")).toEqual({ adopted: true });
+    expect(await adoptBrowserTimezone("s1", "Mars/Olympus")).toEqual({ zone: "Europe/Berlin", adopted: true });
     expect(db.rows("sites")[0]?.timezone).toBe("Europe/Berlin");
     seedSite({ timezone: null, country: "US" });
     await adoptBrowserTimezone("s1", null);
@@ -121,7 +114,7 @@ describe('REQ-073 c1 — "they can set the publishing mode … the veto window t
   it("adoptBrowserTimezone leaves a set zone untouched — removing the null guard fails this case", async () => {
     seedSite({ timezone: "Europe/Lisbon" });
     expect(await adoptBrowserTimezone("s1", "America/Denver")).toEqual({
-      adopted: false,
+      zone: "Europe/Lisbon", adopted: false,
       reason: "already_set",
     });
     expect(db.rows("sites")[0]?.timezone).toBe("Europe/Lisbon");
@@ -136,17 +129,16 @@ describe('REQ-073 c1 — "they can set the publishing mode … the veto window t
 
 describe('REQ-073 c2 — "one written line states what that selected pair does to a draft the customer never acts on"', () => {
   const base: PublishingSettings = {
-    mode: "autopilot",
     vetoHours: 24,
     publishTime: "09:00",
     timezone: "UTC",
   };
 
   it("a window above zero and a window of zero each get their own key", () => {
-    expect(explainPair({ ...base, mode: "autopilot", vetoHours: 24 })).toBe(
+    expect(explainPair({ ...base, vetoHours: 24 })).toBe(
       "settings.publishing.pair.autopilotWindow"
     );
-    expect(explainPair({ ...base, mode: "autopilot", vetoHours: 0 })).toBe(
+    expect(explainPair({ ...base, vetoHours: 0 })).toBe(
       "settings.publishing.pair.autopilotZero"
     );
   });
@@ -170,17 +162,11 @@ describe('REQ-073 c2 — "one written line states what that selected pair does t
   });
 });
 
-describe("REQ-073 c5 / REQ-070 c3 — one home for the mode, and no rate on this screen", () => {
+describe("REQ-073 c5 / REQ-070 c3 — no rate on this screen", () => {
   it("this module exports no function that returns a rate", () => {
     const rateNames = Object.keys(settingsModule).filter((name) =>
       /perDay|perWeek|ceiling|rate|cadence|limit/i.test(name)
     );
     expect(rateNames).toEqual([]);
-  });
-
-  it("the mode is read through this module — `sites.mode` is selected here and nowhere else in the leaf", async () => {
-    await readPublishingSettings("s1");
-    const read = db.queries.filter((q) => q.table === "sites" && q.columns?.includes("mode"));
-    expect(read.length).toBe(1);
   });
 });

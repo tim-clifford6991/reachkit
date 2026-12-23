@@ -1,6 +1,7 @@
 // The example business the public pages draw, Harbor Plumbing; a library page also names Tidyslot. Values only: what ReachKit itself says is in the copy registry. Every domain ends in `.example`,
 // so no stranger's site is ever drawn.
 import type { CopyKey } from "@/lib/presentation/copy";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 
 /** A fact the example site states, and the page it came from. */
 interface Fact {
@@ -85,7 +86,7 @@ const WEEK_MONDAY = Date.UTC(2026, 9, 19);
 /** Monday to Sunday of the drawn week, as "Mon 19". */
 export function weekDays(): readonly string[] {
   return Array.from({ length: 7 }, (_, day) => {
-    const date = new Date(WEEK_MONDAY + day * 86_400_000);
+    const date = new Date(WEEK_MONDAY + day * DAY_MS);
     const name = date.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
     return `${name} ${date.getUTCDate()}`;
   });
@@ -94,7 +95,8 @@ export function weekDays(): readonly string[] {
 /** The published benchmark the value comparison quotes, shown with its
  *  source: Ahrefs, "SEO Pricing", 439 providers polled, updated 2024-08-15. */
 export const AGENCY_BENCHMARK = Object.freeze({
-  fee: "$501–$1,000",
+  /** Word joiners round the dash, so the figure never breaks across lines. */
+  fee: "US$501\u2060–\u20601,000",
   /** The same fee on the cost chart's scale, in dollars a month. */
   low: 501,
   high: 1000,

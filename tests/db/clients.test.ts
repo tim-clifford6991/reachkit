@@ -24,6 +24,7 @@ import {
   DB_USER,
   REST_URL,
   psql,
+  psqlRows,
 } from "./substrate";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
@@ -87,7 +88,6 @@ const ENV_FIXTURE: Record<string, string> = {
   DATAFORSEO_LOGIN: "dfs-login-fixture",
   DATAFORSEO_PASSWORD: "dfs-password-fixture",
   ANTHROPIC_API_KEY: "sk-ant-fixture",
-  NANO_API_KEY: "nano-fixture",
   IP_HASH_SALT: "salt-fixture-salt-fixture-salt-fixture",
   KILL_SWITCH: "false",
   OWNER_EMAILS: "owner@example.com",
@@ -103,12 +103,11 @@ beforeAll(async () => {
 });
 
 describe('BP-002 responsibility — "expose exactly two clients … so no other module chooses how it reaches the database"', () => {
-  it("the module's exported (runtime) value set is exactly db and dbAdmin", () => {
+  it("the module's exported (runtime) value set is exactly dbAdmin", () => {
     // `export type { Database } from './types.generated'` is type-only and
     // carries no runtime property — the compiled namespace object holds
-    // only the two functions.
-    expect(Object.keys(dbIndexModule).sort()).toEqual(["db", "dbAdmin"]);
-    expect(typeof dbIndexModule.db).toBe("function");
+    // only the one function.
+    expect(Object.keys(dbIndexModule).sort()).toEqual(["dbAdmin"]);
     expect(typeof dbIndexModule.dbAdmin).toBe("function");
   });
 });
@@ -145,12 +144,6 @@ describe('BP-002 error behaviour — "A `dbAdmin()` import from a client compone
 });
 
 describe('BP-002 NFR budget — "the request-scoped client per request, the admin client as a module singleton in server code only"', () => {
-  it("two db() calls yield two distinct clients", () => {
-    const a = dbIndexModule.db();
-    const b = dbIndexModule.db();
-    expect(a).not.toBe(b);
-  });
-
   it("two dbAdmin() calls yield the same singleton client", () => {
     const a = dbIndexModule.dbAdmin();
     const b = dbIndexModule.dbAdmin();
@@ -170,6 +163,20 @@ describe('BP-002 public interface — "export type { Database } from \'./types.g
   it("matches a fresh generation against the applied schema", () => {
     const fresh = generateTypes();
     expect(normalize(fresh)).toEqual(normalize(checkedInBody()));
+  });
+
+  it("the drop removes only what no code reads: the mention tables, the retired lead, draft and account columns and the reminder index", () => {
+    const gone = psqlRows(
+      "select table_name || '.' || column_name from information_schema.columns where table_schema = 'public' and " +
+        "(table_name in ('llm_mentions', 'llm_mention_reads') or (table_name, column_name) in (('drafts', 'veto_reminded_at'), ('drafts', 'opened_at'), ('users', 'payment_failed_mailed_at'), ('users', 'inactivity_nudged_at'), ('leads', 'draft_sent_at'), ('leads', 'first_page_title'), ('leads', 'first_page_markdown')));"
+    );
+    expect(gone).toEqual([]);
+    expect(psqlRows("select 1 from pg_indexes where schemaname = 'public' and indexname = 'idx_drafts_veto_reminder_due';")).toEqual([]);
+    const kept = psqlRows(
+      "select table_name || '.' || column_name from information_schema.columns where table_schema = 'public' and " +
+        "(table_name, column_name) in (('drafts', 'veto_deadline'), ('leads', 'first_page_state'), ('leads', 'scan_id'), ('scans', 'listing_category'), ('users', 'cancellation_mailed_at')) order by 1;"
+    );
+    expect(kept.map((row) => row[0])).toEqual(["drafts.veto_deadline", "leads.first_page_state", "leads.scan_id", "scans.listing_category", "users.cancellation_mailed_at"]);
   });
 
   it("watch it fail first: a column added without regenerating types is caught", () => {

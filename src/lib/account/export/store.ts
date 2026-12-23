@@ -10,7 +10,7 @@
 // The shape is `src/lib/account/store.ts`'s, deliberately: same
 // three-answer discipline (`ok: false` for a store that could not be read,
 // an empty list for a store that holds nothing), same `dbAdmin()` cast at
-// one boundary, same swap door for the suites. Collapsing "unreadable" into
+// one boundary. Collapsing "unreadable" into
 // "empty" here is what would hand a customer an archive with none of their
 // pages in it and call it complete, which is exactly REQ-078 criterion 5's
 // failure.
@@ -103,25 +103,11 @@ export function supabaseExportStore(): ExportStore {
 
     async publications(siteId) {
       const { data, error } = await untyped()
-        .from<ExportPublicationRow & { destination: string | null }>("publications")
-        .select(`${PUBLICATION_COLUMNS}, destination`)
+        .from<ExportPublicationRow>("publications")
+        .select(PUBLICATION_COLUMNS)
         .eq("site_id", siteId);
       if (error !== null || data === null) return { ok: false };
-      // SPEC §7 (2026-09-18): a live hosted page is at its site's host now,
-      // never at the one stored when it was published. A page taken down
-      // keeps the address it was last live at.
-      const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-      const addressNow = await hostedAddressesNow(siteId);
-      return {
-        ok: true,
-        publications: data.map(({ destination, ...row }) => ({
-          ...row,
-          live_url:
-            row.live_url === null || row.unpublished_at !== null
-              ? row.live_url
-              : addressNow({ destination, liveUrl: row.live_url }),
-        })),
-      };
+      return { ok: true, publications: data };
     },
   };
 }
@@ -131,9 +117,4 @@ let store: ExportStore | null = null;
 export function exportStore(): ExportStore {
   store ??= supabaseExportStore();
   return store;
-}
-
-/** The suites' door. `null` restores the Supabase store. */
-export function setExportStore(next: ExportStore | null): void {
-  store = next;
 }

@@ -34,7 +34,7 @@
 // after script execution (there is no headless browser — §6). A sixth
 // barrier is a change to what the product measures, not a string a caller
 // may pass.
-import { EFFORT_BY_TYPE } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import type { StoredReport } from "@/lib/scan/report";
 import { FAMILY_OF, noRejections, PAGE_FIXES, type Barrier, type PageFix } from "../types";
 import { type Candidate, type DerivationResult } from "./candidate";
@@ -61,17 +61,7 @@ function unblockCandidate(a: FixInput, barrier: Barrier, foundOnUrl: string): Ca
     evidence: { family: "fix", barrier, foundOnUrl },
     acceptance: { form: "gate_cleared", gate: barrier },
     fitBand: null,
-    // Written so the column's `not null` holds; the Fix family is never ranked.
-    effort: EFFORT_BY_TYPE.answerable_page,
   };
-}
-
-function hostOf(url: string): string | null {
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
 }
 
 /** The pages that failed a check ReachKit fixes, each with the checks it
@@ -106,8 +96,6 @@ function fixPageCandidate(a: FixInput, pageUrl: string, issues: readonly PageFix
     evidence: { family: "fix", issues, pageUrl },
     acceptance: { form: "issues_cleared", issues, pageUrl },
     fitBand: null,
-    // Written so the column's `not null` holds; nothing reads it, as a `fix_page` is never ranked.
-    effort: EFFORT_BY_TYPE.answerable_page,
   };
 }
 
@@ -136,7 +124,7 @@ export function fixCandidates(a: FixInput): DerivationResult {
     }
   }
 
-  const hosted = a.hostedHost?.toLowerCase() ?? null;
+  const hosted = a.hostedHost ? hostOf(a.hostedHost) : null;
   for (const [pageUrl, issues] of pageFixesOf(report)) {
     result.assessed += 1;
     if (hosted !== null && hostOf(pageUrl) === hosted) continue;

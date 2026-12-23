@@ -8,8 +8,7 @@
 // `BUILD.md` §4.3 itself prints** — on the same footing as the thirteen
 // band words and the five `shell.*` keys issue #9 filled: "**Your market**
 // — inferred category chip, Change", "**Competitors**", "*Hosted blog*",
-// "*WordPress*", and the footer's own verb, "Start". Nothing here is
-// composed.
+// and the footer's own verb, "Start". Nothing here is composed.
 //
 // **No sentence on this screen states how long anything takes.** REQ-025
 // c1: "nothing on the screen states how long the deep pass, or the
@@ -73,7 +72,7 @@ export const SETUP_COPY = Object.freeze({
   // ── Competitors (REQ-026) ───────────────────────────────────────────
   "setup.competitors.title": "Competitors",
   // D28 (owner, 2026-10-02, #1185): drafted, named in the pull request.
-  "setup.competitors.concluded": "We found these competitors and update them every Monday. Remove or add any.",
+  "setup.competitors.concluded": "We found these competitors and update them every month. Remove or add any.",
   "setup.market.concluded": "We read this from your site and update it every Monday. Change it only if it’s wrong.",
   /** REQ-026 c10, first limb: waiting on the market, never "none found". */
   "setup.competitors.awaiting-market": "We suggest competitors once you describe your market.",
@@ -100,11 +99,6 @@ export const SETUP_COPY = Object.freeze({
   // ── Destination (REQ-028) ───────────────────────────────────────────
   // No mode pair and no mode title (SPEC §7, #476): the card is headed with
   // `settings.publishing.title`.
-  "setup.destination.where": "Where Should Pages Live?",
-  "setup.destination.hosted.name": "On your web address, run by us",
-  "setup.destination.hosted": "One setting, once. Recommended.",
-  "setup.destination.wordpress.name": "On my WordPress site",
-  "setup.destination.wordpress": "You create an app password for us.",
   /** Issue 759 (owner ruling 2026-09-16): where that provider is — beside
    *  the record on `/setup` and in Settings. Since issue 760 it is the
    *  fallback for a lookup that could not answer. */
@@ -230,19 +224,6 @@ export const SETUP_COPY = Object.freeze({
   "setup.waiting.stage.writing-your-first-page": "Writing your first page",
   "setup.waiting.stage.checking-it": "Checking it against your facts",
 
-  // ── No stated time zone yet (issue 753) ─────────────────────────────
-  //
-  // Where a founder who finished setup lands while their site has no zone:
-  // the app draws every date in the site's own zone and never in the
-  // server's (REQ-073 c1), so it cannot open yet. The browser reports its
-  // zone from this screen and the founder is taken on to the app. Drafted
-  // and shipped under the owner ruling of 2026-09-16 (#759); the owner
-  // corrects the wording.
-  "setup.zone.head": "Setting Your Time Zone",
-  "setup.zone.line": "So every date shows in your time. A few seconds, once, with nothing to press.",
-  /** Shown once the browser has said nothing for ten seconds; the support address follows it as a link. */
-  "setup.zone.slow": "We don’t have your time zone yet. Reload this page, or write to",
-
   // ── Your voice (SPEC.md §5, 2026-09-12; renamed 2026-09-17, issue 839) ─
   //
   // §5's "The site profile is confirmed here": the page inventory, the site
@@ -286,7 +267,6 @@ export const SETUP_COPY = Object.freeze({
    *  finished reading the market. Not a market too small, and nothing for
    *  the founder to change. Drafted under issue 759's ruling. */
   "setup.release.measuring": "We’re still checking your market. Your first pages follow on their own.",
-  "setup.release.own-facts": "Your site doesn’t say enough about what you sell to write a new page. Add what you sell and who you serve in Settings › Your business.", // The newest day wrote no page, not even from the site's own facts.
 
   // Issue 837 (owner ruling 2026-09-17): the choice a thin market offers —
   // two or three broader categories from the site's own profile, and the
@@ -368,7 +348,7 @@ export const SETUP_COPY = Object.freeze({
   // what you do, sell, serve, promise, the words you use, the facts.
 
   /** The owner's own sentence (issue #922), under the pages-read chips. */
-  "setup.business.assurance": "We never invent prices, people or reviews. If a fact isn’t on your site, it won’t be in your pages.",
+  "setup.business.assurance": "We never invent prices, people or reviews. Facts about you come from your site and from you.",
   "setup.business.group.job": "What You Do",
   "setup.business.group.products": "What You Sell",
   "setup.business.group.audienceTerms": "Who you serve",
@@ -429,23 +409,20 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.steps.4": "Save. Come back here and press Check Connection Now.",
   "setup.connect.steps.guide": "Steps for Where You Bought Your Address",
   // Sending the steps to whoever runs the address; optional, and the address typed is never kept.
-  "setup.connect.send.label": "Or send these steps to your web person",
+  "setup.connect.send.label": "Or email these steps to your web person",
   "setup.connect.send.action": "Send",
   "setup.connect.send.sent": "Sent. When they reply, it comes to you.",
   "setup.connect.send.limited": "You’ve sent this as often as you can today. Try again tomorrow.",
   "setup.connect.send.invalid": "Enter their email address.",
   "setup.connect.send.failed": "We couldn’t send it just now. Try again in a minute.",
 
-  // The press and its two answers on this screen.
+  // The press and its answer on this screen.
   "setup.connect.check": "Check Connection Now",
-  "setup.connect.notfound.title": "Not Found Yet",
-  "setup.connect.notfound": "It can take a few minutes to show. We keep checking every hour, so you can leave this page.",
   "setup.connect.connected": "Connected. Your first page goes live on its day, with nothing more to do.",
 
   // The week after setup, with the site's own publish time, as plate F7 draws it.
   "setup.connect.week.1": "Every Monday we plan your week: up to {weekPages} new pages.",
   "setup.connect.week.2": "Each page goes live at {time} on its day, by itself.",
-  "setup.wordpress.later": "You’ll connect it in Settings › Pages, with your site address, username and an app password.",
   "setup.connect.week.3": "You can edit or stop any page first. You never have to.",
 
   // SPEC §6, owner D66 (issue 1311): the site step's one question — where

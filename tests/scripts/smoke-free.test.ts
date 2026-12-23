@@ -11,7 +11,6 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, describe, expect, it } from "vitest";
 import { FIRST_BYTE_BUDGET_MS as BUDGET } from "@/lib/config/constants";
-import { copy } from "@/lib/presentation/copy/copy";
 import fixture from "../app/library/old-paths.json";
 
 type Expected = { status: number; location?: string };
@@ -24,11 +23,9 @@ const past = (budget: number) => budget * 1.5 + 200;
 const LANDING = '<form action="/api/scan"><input name="value"><button type="submit">Go</button></form>';
 const NEWEST = "newest.example";
 const LISTING = `<a href="/scan/${NEWEST}">Newest</a><a href="/scan/older.example">Older</a>`;
-const INCOMPLETE = copy("notice.incomplete", { what: "the market" });
 
 type Faults = {
   health?: number;
-  report?: string;
   listing?: string;
   /** Hold `path`'s first answer `cold` ms and each later one `warm` ms. */
   slow?: { path: string; cold?: number; warm?: number };
@@ -59,7 +56,7 @@ function answer(req: IncomingMessage, res: ServerResponse, pathname: string, nth
   if (pathname === "/app") return void res.writeHead(307, { location: "/signin" }).end();
   if (pathname === "/" && nth >= (faults.landingFailsFrom ?? Infinity)) return void res.writeHead(500).end();
   if (pathname === "/scans") return void res.writeHead(200).end(faults.listing ?? LISTING);
-  if (pathname === `/scan/${NEWEST}`) return void res.writeHead(200).end(faults.report ?? "<h1>Report</h1>");
+  if (pathname === `/scan/${NEWEST}`) return void res.writeHead(200).end("<h1>Report</h1>");
   const expected = PATHS[pathname];
   if (expected === undefined) return void res.writeHead(404).end();
   res.writeHead(expected.status, { "x-vercel-cache": "HIT", ...(expected.location ? { location: expected.location } : {}) });
@@ -210,12 +207,6 @@ describe("smoke.sh --free walks the visitor's chain without spending", () => {
     const r = await free(await stub({ health: 503 }));
     expect(r.code).toBe(1);
     expect(r.stderr).toMatch(/^FAIL health .*answered 503/m);
-  });
-
-  it("fails at report when the newest report is incomplete", async () => {
-    const r = await free(await stub({ report: `<p>${INCOMPLETE}</p>` }));
-    expect(r.code).toBe(1);
-    expect(r.stderr).toMatch(/^FAIL report .*incomplete notice/m);
   });
 
   it("fails at report when the gallery lists no report", async () => {

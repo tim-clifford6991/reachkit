@@ -40,13 +40,9 @@ export const PRICE_BOOK = Object.freeze({
  *  other customer's pass, draft and publish until midnight. It is read over
  *  the same ledger, for every paid call made against a scan row that carries
  *  a `site_id`; a free scan has no site and is bounded by `FREE_BOUNDS`.
- *  A drafted default the owner may correct, sized from two readings:
- *   - one deep pass (`DEEP_C` 150¢) plus a day's draft (`DRAFT_C` 250¢) is
- *     400¢; a date with no page may spend past 250¢ by one page an attempt, inside this ceiling;
- *   - the largest day SPEC §6 allows a site, 3 deep passes in 24 hours (450¢)
- *     and the day's one draft (250¢), is 700¢, 150¢ over this ceiling.
- *  550¢ covers the first, and is about half the product's smallest day (1000¢), so
- *  one runaway site never takes the whole of it.
+ *  30 days at it stay under the launch price a month (SPEC §6 *Per-site daily cap*). No recorded day lost a kept page
+ *  at it. It is under `DRAFT_C`, so in one UTC day it ends a site's writing first, and a deep pass that spends all
+ *  of `DEEP_C` leaves that day's page to the next. The call that reaches it may finish past it.
  *
  *  The UTC day and not the site's, because the two figures are read off one
  *  ledger in one call, and a site-local day would make "today" mean two
@@ -55,7 +51,7 @@ export const CAPS = Object.freeze({
   FREE_C: 12, DEEP_C: 150,
   /** SPEC §6 *Weekly cap*: everything a site's week buys (the pass, its top-up, the Monday research, market changes and
    *  the hot offer) spends from this one sum; only `WEEK_AFTER_C` is held for the steps after the pass. */
-  WEEK_C: 59,
+  WEEK_C: 75,
   /** A day's pages on Opus 5.5, reserved at the vendor's own input count (`INFERENCE_INPUT_RESERVE`): research on
    *  Sonnet 5.5 (two calls of ~7.3¢ reserved, ~13¢ billed), a write reserved at its 12 288-token cap (~36¢, ~23¢
    *  billed), its one retry (~36¢), the fit check on the whole page (~0.6–1¢) and the fix (~29¢ reserved) come to ~116¢, so a retried
@@ -63,7 +59,7 @@ export const CAPS = Object.freeze({
    *  expensive failed attempts (~164¢ on one day) plus one more full write and its fix. It paces a day's
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
   DRAFT_C: 250,
-  DAILY_SITE_C: 550,
+  DAILY_SITE_C: 150,
   /** The test sites' one shared day, summed across them, while the owner proves sources on them (owner, 2026-12-06). */
   TEST_DAY_C: 1000,
 } as const);
@@ -114,24 +110,12 @@ export const USD_PER_EUR = Object.freeze({
 const TEST_DAY_CAP_EUR = CAPS.TEST_DAY_C / 100 / USD_PER_EUR.rate;
 export const TEST_DAY_EUR = Object.freeze({ cap: TEST_DAY_CAP_EUR, warn: TEST_DAY_CAP_EUR * 0.75 } as const);
 
-/** What one site's month brings in, in euro cents, net of sales tax:
- *  `PRICE_EUR_CENTS` with 21% tax taken out. The owner's cost page sets each
- *  site's monthly cost against it. */
-export const PLAN_NET_EUR_CENTS = 4050 as const;
-
 /** Per-token model prices, cents per million tokens. `costCents` for one call
  *  is `tokensIn/1e6 * inCentsPerM + tokensOut/1e6 * outCentsPerM`, computed at
  *  the call site (`src/lib/llm/tiers.ts`): this file holds the price, never
- *  the formula.
- *
- *  `nano` and `haiku` both call `claude-haiku-4-5`, so they share one frozen
- *  row rather than a retyped copy and cannot drift apart. A genuinely cheaper
- *  nano model is a new row. */
-const HAIKU_INFERENCE_PRICE = Object.freeze({ inCentsPerM: 100, outCentsPerM: 500 } as const);
-
+ *  the formula. */
 export const INFERENCE_PRICE_BOOK = Object.freeze({
-  nano: HAIKU_INFERENCE_PRICE,
-  haiku: HAIKU_INFERENCE_PRICE,
+  haiku: Object.freeze({ inCentsPerM: 100, outCentsPerM: 500 } as const),
   /** `claude-sonnet-5`'s list price per million tokens, in cents: the pass's
    *  market, rival and business-fit judgements (SPEC §6). */
   sonnet: Object.freeze({ inCentsPerM: 200, outCentsPerM: 1000 } as const),
@@ -148,19 +132,18 @@ export const INFERENCE_PRICE_BOOK = Object.freeze({
 /** The wall clock one `llm()` call may hold, per tier, in milliseconds: the
  *  whole call, every attempt inside it included.
  *
- *  `nano` is 15 000 because a structured call to `claude-haiku-4-5` from a
+ *  `haiku` is 15 000 because a structured call to `claude-haiku-4-5` from a
  *  cold serverless function does not answer inside 3 s.
  *
  *  The budget is the call and not the attempt because how many attempts
  *  `llm()` spends is its own retry policy, which no caller can see, so one
  *  budget per call is the only figure the pass's arithmetic can be written
- *  from: `FREE_PASS_INFERENCE_CALLS` × `nano` = 30 s of the 60 the platform
+ *  from: two calls × `haiku` = 30 s of the 60 the platform
  *  allows the free pass's invocation (`maxDuration`,
  *  `src/app/api/scan/route.ts`), leaving the other 30 to everything else that
- *  pass buys. `tests/llm/budget.test.ts` asserts that arithmetic against
- *  these pins and the route's own literal. */
+ *  pass buys. */
 export const INFERENCE_TIMEOUT_MS = Object.freeze({
-  nano: 15_000, haiku: 20_000,
+  haiku: 15_000,
   /** One judgement over every candidate of a pass: a longer answer on a
    *  slower model, made once, in the paid pass's derivation step and never on
    *  the free path. */
@@ -229,7 +212,7 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** `{ titles: { i, angles }[] }` over a committed week's untitled new pages, at most `PLAN_DEPTH` (10): ~60 an
    *  angle, two each, ~1,300 at 10. About 3¢ reserved at the Sonnet price, under `CAPS.WEEK_C`. */
   "topic-title": 2048,
-  /** `{ problems: string[], solutions: string[] }`, at most
+  /** `{ problems: string[], decisions: string[] }`, at most
    *  `BUYER_SEARCHES.max` searches of under ten words: ~15 each. */
   "topic-buyer-searches": 700,
   /** `{ typed: number[] }` over at most `BUYER_SEARCHES.maxChecked`
@@ -252,8 +235,9 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  documentation page, at most 1,500. */
   "generate.write_free": 3072,
   /** The claims read off at most `RESEARCH.pagesPerCall` public pages — up to
-   *  `RESEARCH.claimsPerPage` quotations of a sentence or two each, ~60
-   *  tokens a claim. */
+   *  `RESEARCH.claimsPerPage` quotations of a sentence or two each, with its
+   *  labels, and a label a page. A full batch's answer can pass this figure;
+   *  one cut off is asked again as two halves (`readClaims`). */
   "generate.research": 2560,
   /** `{ results: { result, about }[] }` over at most
    *  `RESEARCH.recentJudged` news results: ~12 a result. */
@@ -268,20 +252,16 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  customer reads. Prose the customer edits, not a set of tokens: an answer
    *  with every list the schema allows filled is ~800 tokens, and a smaller
    *  pin truncates the tool's input and stores `voice: null` on a site
-   *  that read fine. Paid only, never on the free pass
-   *  (`FREE_PASS_INFERENCE_CALLS`); two attempts at 1 200 reserve 1.2¢.
+   *  that read fine. Paid only, never on the free pass; two attempts at 1 200 reserve 1.2¢.
    *  `tests/site-profile/your-voice.test.tsx` holds a full answer to this pin. */
   "site-profile": 1200,
-  /** SPEC §9: a page's own title and meta description, rewritten —
-   *  `{ title, description }`, two short strings: ~80 needed. */
-  "generate.page_fix": 256,
   /** The places a changed fact stands on one live page, each rewritten to the new sentence: up to ~12 titles, cells or
    *  sentences of ~60 tokens on reachkit.app's pages; 1,024 out is 0.5¢, inside the page's 2¢. */
   "generate.fact_correct": 1024,
   /** `{ heading, sentence }`: a heading of the page and one sentence with its link, ~120 needed. */
   "generate.link_back": 300,
   /** `{ changes }` for a site's changed pages, at most 12,000 characters read: a few figures with a sentence each,
-   *  ~300 needed; two attempts reserve ~1.3¢ at the nano price. */
+   *  ~300 needed; two attempts reserve ~1.3¢ at the Haiku price. */
   "generate.fact_change": 600,
   /** The market ReachKit concludes for a site: every list at its schema's most (4 synonyms, 5 differentiators, 6 not
    *  our market, 4 watch) and buyer, job and reason a long sentence each is ~3,700 characters, ~1,250 tokens at a
@@ -315,6 +295,15 @@ export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFEREN
     "site-knowledge": 0,
   });
 
+/** A call site whose whole call may outlast its tier's `INFERENCE_TIMEOUT_MS`, in milliseconds; none is on the free path. */
+export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
+  "opportunity-typing": 20_000,
+  "topic-same-question": 20_000,
+  "topic-buyer-searches": 20_000,
+  "topic-typed": 20_000,
+  "generate.news_fit": 20_000,
+});
+
 /** A call site asked fewer times than the seam's two, where a retry buys
  *  nothing: what it missed is asked again next pass. */
 export const INFERENCE_ATTEMPTS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, 1>>> = Object.freeze({
@@ -328,7 +317,14 @@ export const INFERENCE_ATTEMPTS: Readonly<Partial<Record<keyof typeof INFERENCE_
 
 /** A call site whose answer is a judgement of its input alone, served again for the same input inside this many days:
  *  a changed fact is judged once per change, however often the site is read. */
-export const INFERENCE_REUSE_D: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({ "generate.fact_change": 90 });
+export const INFERENCE_REUSE_D: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
+  "generate.fact_change": 90,
+  profile: 30,
+  "site-profile": 30,
+  "question-phrasing": 30,
+  "topic-buyer-searches": 30,
+  "opportunity-typing": 30,
+});
 
 export const CACHE_WINDOWS_D = Object.freeze({
   own: 7, rival: 30, serp: 30, suggestions: 30,
@@ -351,10 +347,14 @@ export const EMAIL_CHANGE_TTL_H = 24 as const;
 export const SIGNIN_LINK_TTL_H = 24 as const;
 /** A sign-in link asked for again inside this many minutes is the same link (REQ-024 c4). */
 export const SIGNIN_LINK_REUSE_MIN = 15 as const;
+/** A chase or a reminder carries the unspent link of its last try, so a retry never cancels it, with half the link's life left. */
+export const MAILED_LINK_REUSE_MIN = SIGNIN_LINK_TTL_H * 30;
 export const ERASURE_DAYS = 30 as const;
 export const DANGER_TICKET_TTL_MINUTES = 30 as const;
 export const EXPORT_DEADLINE_MS = 120_000 as const;
 export const HOSTED_RETENTION_DAYS = 30 as const;
+/** How long a renewal Stripe has not reported paid or failed keeps access: up to 72 h to finalise the invoice, then up to 3 days of webhook retries. */
+export const RENEWAL_COLLECT_DAYS = 7 as const;
 export const HOSTING_END_REMINDER_DAYS = 7 as const;
 export const MAINTENANCE_TICK_MINUTES = 15 as const;
 
@@ -376,6 +376,8 @@ export const ASYNC_AIO_SURCHARGE_MULTIPLIER = 2 as const;
  *  throw — at `stdQueueDeadlineMin`. */
 export const VENDOR = Object.freeze({
   suggestionsRows: 50,          // BUILD §6.1: "SUGGESTIONS_COST | 1.8¢ / call @ 50 rows"
+  /** The difficulty ceiling is bought rounded up to one of these, so a site growing week by week stays a cache hit. */
+  suggestionsDifficultyBands: Object.freeze([50, 70, 90, 100] as const),
   competitorsDomainRows: 25,
   /** How deep an organic or news SERP is bought. A page past it is read
    *  from the site's ranked rows. */
@@ -420,6 +422,13 @@ export const JOB_SUBJECT_CONCURRENCY = 5 as const;
 /** Per-site runs that call a model start at most this often, so a zone's
  *  due hour does not arrive at the model vendor as one burst. */
 export const LLM_RUN_THROTTLE = Object.freeze({ limit: 10, periodSeconds: 60 } as const);
+/** The hourly draft tick's minute, off the minute the other hourly jobs read in. */
+export const DRAFT_TICK_MINUTE = 3 as const;
+/** The box trigger's claims a UTC day, per test site. */
+export const BOX_TRIGGER_CAP = Object.freeze({ test: 8, site: 1 } as const);
+const MORNING_DRAFT_TICK = 8 * 60 + DRAFT_TICK_MINUTE;
+/** The minutes of the UTC day around the 08:00 hour's draft tick, 07:30 up to 08:30, when the box trigger sends nothing. */
+export const BOX_TRIGGER_QUIET = Object.freeze({ from: MORNING_DRAFT_TICK - 33, until: MORNING_DRAFT_TICK + 27 } as const);
 
 // ── Payments — BUILD §13
 /** The price, in minor units of its currency: the three pins the Stripe
@@ -441,7 +450,39 @@ export const PRICE_INTERVAL = "month" as const;
  *  runs: a five-minute tick would not change when a founder is chased. */
 export const PAYMENT_CHASE_MINUTES = 15 as const;
 /** How long after a completed payment with no account opened before the
- *  backstop opens one from the payment alone. Deliberately not
- *  `PUBLISH_VERIFY_DELAY_H`, which also holds 24 and bounds a publication
- *  check. */
-export const PAYMENT_BACKSTOP_H = 24 as const;
+ *  backstop opens one from the payment alone and tells the owner. With the
+ *  15-minute tick behind it, both happen within the hour. */
+export const PAYMENT_BACKSTOP_MINUTES = 30 as const;
+/** How far back the backstop lists checkouts by when they opened: one stays
+ *  payable for 24 hours, and a day is left for the retries. */
+export const PAYMENT_BACKSTOP_LOOKBACK_H = 48 as const;
+
+/** How long a `job_days` row is kept: past it, `account/daily` deletes it. */
+export const JOB_DAYS_KEPT_DAYS = 35;
+
+/** How long an own or rendered page read keeps its html; past it the facts and text kept from it stand in. */
+export const PAGE_HTML_KEPT_DAYS = 30;
+
+/** How long a hashed network address or limit count is kept; the privacy page promises it. */
+export const HASHES_KEPT_DAYS = 2;
+
+/** How long after the payment its checkout return still signs the buyer in. */
+export const CHECKOUT_RETURN_WINDOW_MS = 60 * 60 * 1000;
+
+/** The most one page's correction call may spend, in cents, inside the site's day (owner, 2026-12-04). */
+export const FACT_CORRECTION_CALL_C = 2;
+
+/** The most the call that links an older page to a new one may spend, in cents. */
+export const LINK_BACK_CALL_C = 1;
+
+/** A model call's attempts unless `INFERENCE_ATTEMPTS` names its site: one retry, both inside the same `binding.timeoutMs`, so a retry never doubles the call's bound. */
+export const INFERENCE_DEFAULT_ATTEMPTS = 2;
+
+/** The most one box-triggered run may spend: a test site's first pass and its one measuring again, and a test write. */
+export const RUN_MAX_C = Object.freeze({ first: 2 * CAPS.DEEP_C, write: CAPS.DRAFT_C } as const);
+
+/** A source billed more than this many times its estimate is named in the digest. The caps still decide on estimates. */
+export const BILLED_DRIFT = 1.1;
+
+/** The most test sites the box may hold at once. */
+export const TEST_SITES_MAX = 4;

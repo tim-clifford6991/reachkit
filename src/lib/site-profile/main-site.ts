@@ -34,10 +34,12 @@ import { parse } from "node-html-parser";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { isOurPage, type OurPages } from "@/lib/known-content/ours";
 import { pageHeadingPhrases, pagePathWords } from "@/lib/locale/language";
+import { escapeRegExp } from "@/lib/regexp";
 import { declaredType, phoneOf, type BookKind, type MainSite, type MainSiteAction, type MainSiteLink } from "./main-site-row";
 import { httpUrl, profilesOn } from "./profiles";
 import { SITE_PROFILE } from "@/lib/config/constants";
 import { identityOf } from "@/lib/business/identity";
+import { hostOf } from "@/lib/host";
 
 export type { MainSite, MainSiteLink } from "./main-site-row";
 
@@ -48,8 +50,6 @@ interface PageLinks {
   unfollowed?: readonly string[];
   about?: { text: string; profiles: readonly string[] };
 }
-
-const hostKey = (host: string): string => host.trim().toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
 
 /** The document's own `<link rel="canonical">`, absolute, or `null`. */
 function canonicalOf(html: string, url: string): string | null {
@@ -135,14 +135,6 @@ function profilesOf(html: string, home: string, node: Record<string, unknown> | 
   return profilesOn(html, home, declared.filter((value): value is string => typeof value === "string"));
 }
 
-function hostOfKey(key: string): string | null {
-  try {
-    return hostKey(new URL(key).hostname);
-  } catch {
-    return null;
-  }
-}
-
 /** Whether the main site's own pages link `host`: followed where any of
  *  their anchors to it is, not followed where every one asks not to be. */
 export function linkOf(pages: readonly PageLinks[], ours: OurPages, host: string): MainSiteLink {
@@ -151,18 +143,12 @@ export function linkOf(pages: readonly PageLinks[], ours: OurPages, host: string
     if (isOurPage(ours, page.url)) continue;
     const unfollowed = new Set(page.unfollowed ?? []);
     for (const key of page.links) {
-      if (hostOfKey(key) !== host) continue;
+      if (hostOf(key) !== host) continue;
       if (!unfollowed.has(key)) return "linked";
       linked = true;
     }
   }
   return linked ? "not_followed" : "not_linked";
-}
-
-/** Each host not linked keeps when a reading first found it so, which the weekly mail names it once by. */
-export function keepSince(read: MainSite, before: MainSite | null, at: Date): MainSite {
-  const was = new Map((before?.links ?? []).map((link) => [link.host, link.since]));
-  return { ...read, links: read.links.map((link) => (link.state === "linked" ? link : { ...link, since: was.get(link.host) ?? at.toISOString() })) };
 }
 
 /** Each kind's words, matched as a whole address segment or as whole words
@@ -185,7 +171,7 @@ const ACTION_WORDS: readonly { kind: MainSiteAction["kind"]; paths: ReadonlySet<
   kind: rule.kind,
   paths: new Set(pagePathWords(rule.kind, rule.paths)),
   phrases: pageHeadingPhrases(rule.kind, rule.phrases).map(
-    (phrase) => new RegExp(`(?<![\\p{L}\\p{N}])${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu")
+    (phrase) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(phrase)}(?![\\p{L}\\p{N}])`, "iu")
   ),
 }));
 

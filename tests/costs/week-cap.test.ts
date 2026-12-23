@@ -6,7 +6,6 @@ import { DEFAULT_LOCALE } from "@/lib/locale/locales";
 import type { Profile } from "@/lib/market/questions/profile-types";
 
 const WEEK = "33333333-3333-4333-8333-333333333333";
-const RERUN = "55555555-5555-4555-8555-555555555555";
 const rows = new Map<string, { cost_cents: number; tier: string }>();
 const calls = { vendor: [] as string[], rows: [] as Record<string, unknown>[], model: 0, claims: [] as string[] };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -44,12 +43,11 @@ beforeEach(() => {
 });
 
 describe("a site's week spends from one sum", () => {
-  it("the pass and its top-up share the week's sum and stop short of the steps after them, which still buy; a re-run's row reads its own", async () => {
+  it("the pass and its top-up share the week's sum and stop short of the steps after them, which still buy", async () => {
     const { withStoredPassSpend } = await import("@/lib/scan/ceilings");
     const { TIER_PARAMETERS } = await import("@/lib/scan/pass/tier");
     const passLine = CAPS.WEEK_C - WEEK_AFTER_C;
     rows.set(WEEK, { cost_cents: passLine - 3, tier: "weekly" });
-    rows.set(RERUN, { cost_cents: 0, tier: "weekly" });
     await withCostContext({ scanId: WEEK, cap: "WEEK", policyVersion: 1, rollUp: "add" }, async (pass) => {
       expect((await topUpSpend(WEEK, 1)(buy)).seeds).toEqual(["plumber"]);
       expect(pass.spentCents()).toBeCloseTo(passLine - 1.2, 6);
@@ -65,7 +63,6 @@ describe("a site's week spends from one sum", () => {
       c.recordFetch({ source: "llm.topic-title", cacheKey: "titles", freshnessDays: 0, costCents: 3, run: async () => ({}) })
     );
     expect(titles).not.toEqual({ skipped: "cap" });
-    expect((await topUpSpend(RERUN, 1)(buy)).seeds).toEqual(["plumber"]);
   });
 
   it("the Monday commit's research is refused once the week is spent and asks the vendor nothing, so its row stays queued", async () => {

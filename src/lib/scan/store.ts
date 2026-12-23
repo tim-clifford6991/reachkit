@@ -3,7 +3,9 @@
 // deriving only `complete` and `version`, and reads no clock: the report's one date is the caller's `verdict.measuredAt`.
 // `storeCurrentReport` writes the row and flips the pointer in one transaction (`store_current_report`), since the partial unique index forces
 // two statements that cannot be two PostgREST round trips. A `failed` pass never sets `is_current` nor clears the previous one.
-import { dbAdmin } from "@/lib/db";
+// Every change to `scans.status` or `scans.report` on a standing row is written here: `setScanStatus`, `writeReport`, and the two
+// functions that move both in one transaction (`store_current_report`, `rescore_scan`).
+import { dbAdmin, type Database } from "@/lib/db";
 import type { CoherenceVerdict } from "@/lib/market/coherence/check";
 import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { MarketSet } from "@/lib/market/questions/market-set";
@@ -19,8 +21,10 @@ import type { SiteIssuesSection } from "@/lib/site-issues/types";
 import type { RankedRow, SerpResult } from "@/lib/vendors/dataforseo/types";
 import type { CanonicalDomain } from "./domain";
 import type { AI_READER_AGENTS } from "@/lib/config/constants";
+import { checked, type MinimalClient } from "./fetch-facts";
 import { REPORT_VERSION } from "./report";
 import { invalidateReport } from "./report-cache";
+import type { ScanWrite } from "./rescore-port";
 import { shownScore } from "./shown-score";
 import type {
   AiAnswersSection,
@@ -112,6 +116,48 @@ export function assembleReport(s: ReportSections): StoredReport {
 }
 
 export type ScanStatus = "done" | "degraded" | "failed";
+type RowStatus = "running" | ScanStatus;
+type ScanUpdate = Database["public"]["Tables"]["scans"]["Update"];
+
+/** Moves one row to `to` only while it stands at `from`, with the columns that change beside it, and answers whether it moved:
+ *  a writer that comes late finds the row already ended and changes nothing. */
+export async function setScanStatus(
+  scanId: string,
+  from: RowStatus | readonly RowStatus[],
+  to: RowStatus,
+  beside: { created_at?: string; finished_at?: string; stopped_reason?: StoppedReason } = {}
+): Promise<boolean> {
+  const row = dbAdmin().from("scans").update({ status: to, ...beside }).eq("id", scanId);
+  const { data, error } = await (typeof from === "string" ? row.eq("status", from) : row.in("status", from)).select("id");
+  if (error) throw new Error(`setScanStatus: could not move ${scanId} to ${to}: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
+/** Rewrites one stored report, only while the row holds the re-score this copy was read from; `false` where a re-score landed since. */
+export async function writeReport(scanId: string, report: Record<string, unknown>): Promise<boolean> {
+  const row = dbAdmin().from("scans").update({ report: report as ScanUpdate["report"] }).eq("id", scanId);
+  const read = report.rescoredAt;
+  const { data, error } = await (typeof read === "string" ? row.eq("report->>rescoredAt", read) : row.is("report->>rescoredAt", null)).select("id");
+  if (error) throw new Error(`writeReport: could not rewrite ${scanId}: ${error.message}`);
+  return (data ?? []).length > 0;
+}
+
+/** The re-score's write, through the run's own client: `false` where the report changed after it was read. */
+export async function writeRescored(client: MinimalClient, w: ScanWrite): Promise<boolean> {
+  const ok = checked(
+    await client.rpc<boolean>("rescore_scan", {
+      p_id: w.id,
+      p_md5: w.md5,
+      p_changes: w.changes.map((c) => ({ path: c.path.map(String), value: c.value })),
+      p_score: w.score,
+      p_status: w.status,
+      p_drivers: w.drivers,
+      p_at: w.at,
+      p_by: w.by,
+    })
+  );
+  return ok === true;
+}
 
 /** Total over `stoppedReason` × `degraded`, with no arm that swallows a
  *  fourth case: a failure is `failed` whatever else was true; a pass that

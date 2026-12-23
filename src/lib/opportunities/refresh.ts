@@ -1,11 +1,11 @@
-// SPEC §7 *A live page changes three ways only*: ReachKit's own live pages, and the one refresh planned of them. A page
+// SPEC §7 *A live page changes four ways only*: ReachKit's own live pages, and the one refresh planned of them. A page
 // is ReachKit's own where a publication's row planned a new page; its refresh is a `refresh_page` at the same address
 // for the same search, carrying that row's volume, band, fit and acceptance test. Causes:
 //   link    a newer live page is near and not linked: the one or two nearest older pages add one sentence linking it;
 //   edited  the customer saved changed words for it (`generate/edit-live.ts`).
 // §6's floor (`pastRefreshFloor`) stands for a link. A page the customer holds (`held`) is theirs: no row is written for
 // it (`unheld`). Nothing is bought and no model is asked; the partial unique index keeps one open or queued refresh a page.
-import { CROSS_LINKS, EFFORT_BY_TYPE } from "@/lib/config/constants";
+import { CROSS_LINKS } from "@/lib/config/constants";
 import { linkWords, sameWord } from "@/lib/generate/links/text";
 import { addressKey, holdsOf, type Hold } from "@/lib/publish/take-down/standing";
 import { measured } from "@/lib/measure/measured";
@@ -13,7 +13,9 @@ import { googleRead, readingOf, type PageReading } from "@/lib/measure/page-read
 import type { Candidate } from "./derive/candidate";
 import { pastRefreshFloor } from "./derive/known";
 import { persist } from "./derive/persist";
-import { COLUMNS, opportunityStore, readOpportunity, untyped, type OpportunityRow } from "./store";
+import { untyped } from "./client";
+import { COLUMNS, readOpportunity, type OpportunityRow } from "./row";
+import { opportunityStore } from "./store";
 import { FAMILY_OF, isOwnRefresh, isRetarget, type Evidence, type Opportunity, type RefreshCause } from "./types";
 export { addressKey };
 
@@ -113,7 +115,6 @@ export function refreshOfPage(
     fitBand: row.fitBand,
     businessFit: row.businessFit ?? null,
     source: row.source ?? null,
-    effort: EFFORT_BY_TYPE.refresh_page,
   };
 }
 
@@ -133,28 +134,37 @@ interface PublicationRow {
   } | null;
 }
 
+/** PostgREST answers at most this many rows a request, and drops the rest without an error. */
+const PAGE = 1000;
+
 /** The site's live pages that ReachKit wrote, each at its current version. */
 export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
-  const live = await untyped()
-    .from<PublicationRow>("publications")
-    .select(`live_url, published_at, destination, search_reading, drafts(title, body_md, meta, transitions, opportunities(${COLUMNS}))`)
-    .eq("site_id", siteId)
-    .not("published_at", "is", null)
-    .not("live_url", "is", null)
-    .is("unpublished_at", null)
-    .order("published_at", { ascending: true });
-  if (live.error) throw new Error(`refresh: reading publications for ${siteId}: ${live.error.message}`);
+  const live: PublicationRow[] = [];
+  for (let from = 0, more = true; more; from += PAGE) {
+    const { data, error } = await untyped()
+      .from<PublicationRow>("publications")
+      .select(`live_url, published_at, destination, search_reading, drafts(title, body_md, meta, transitions, opportunities(${COLUMNS}))`)
+      .eq("site_id", siteId)
+      .not("published_at", "is", null)
+      .not("live_url", "is", null)
+      .is("unpublished_at", null)
+      .order("published_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(`refresh: reading publications for ${siteId}: ${error.message}`);
+    live.push(...(data ?? []));
+    more = data?.length === PAGE;
+  }
 
-  // The address each page answers at now (SPEC §7, 2026-09-18).
-  const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  const [now, holdAt] = await Promise.all([storedAddressesNow(siteId), holdsOf(siteId)]);
+  const holdAt = await holdsOf(siteId);
   const pages = new Map<string, OwnLivePage>();
   const ours = new Set<string>();
-  for (const publication of live.data ?? []) {
+  // Oldest first, so an address ends on its newest version.
+  for (const publication of live.reverse()) {
     const opportunity = publication.drafts?.opportunities ?? null;
     if (publication.live_url === null || publication.published_at === null || opportunity === null) continue;
     if (typeof opportunity.family !== "string" || typeof opportunity.id !== "string") continue;
-    const url = now(publication.live_url);
+    const url = publication.live_url;
     // A retarget of one of ours moved it to an address of its own: the page there is still ours.
     if (opportunity.family === "write" || opportunity.family === "earn" || isRetarget(readOpportunity(opportunity))) ours.add(url);
     // A fix of a page's metadata is not a version of its content.

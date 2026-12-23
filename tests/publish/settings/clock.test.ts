@@ -10,7 +10,7 @@ import { nextPublishTimeAtOrAfter } from "@/lib/publish/settings/clock";
 import type { PublishingSettings } from "@/lib/publish/settings/settings";
 
 function at(zone: string | null, publishTime = "09:00"): PublishingSettings {
-  return { mode: "autopilot", vetoHours: 24, publishTime, timezone: zone };
+  return { vetoHours: 24, publishTime, timezone: zone };
 }
 
 /** The wall clock in a zone, as the customer would read it. */

@@ -24,7 +24,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "../../../src/lib/db/topics";
+import { topicOf } from "../../db/topics";
 import {
   psql,
   psqlRows,
@@ -177,11 +177,6 @@ describe("REQ-010 c8 — the retry window is measured from a stored fact", () =>
   it("the first attempt's time and the attempt count are columns, not an in-memory counter", () => {
     expect(columnOf("leads", "first_page_first_attempt_at")).toEqual(["timestamp with time zone", "YES", ""]);
     expect(columnOf("leads", "first_page_attempts")).toEqual(["integer", "NO", "0"]);
-  });
-
-  it("the written page is stored against the lead, so a retry re-sends it and never re-writes it", () => {
-    expect(columnOf("leads", "first_page_title")).toEqual(["text", "YES", ""]);
-    expect(columnOf("leads", "first_page_markdown")).toEqual(["text", "YES", ""]);
   });
 });
 

@@ -4,23 +4,24 @@
 // REQ-079 criterion 6, in the order its clauses fall due, each step a
 // precondition of the next:
 //
-//  1. the take-down loop runs — "pages are taken down at their destinations
+//  1. the subscription ends **at once**, "with no further charge and no
+//     remaining paid access", through the billing module's own seam; first,
+//     so no failure leaves pages down while billing continues;
+//  2. the take-down loop runs — "pages are taken down at their destinations
 //     as criterion 4 describes";
-//  2. the subscription ends **at once**, "with no further charge and no
-//     remaining paid access", through the billing module's own seam;
 //  3. the tombstone and the promised purge date are stamped together
 //     (ADR-051: two columns, and no `DELETE` of any kind);
 //  4. every session is ended, so "a sign-in request at that address finds no
 //     account";
 //  5. the name and address go on the churn list, which the purge never reads;
-//  6. one Goodbye `account` mail goes to the address being deleted, carrying
-//     whatever of either kind is left behind.
+//  6. one Goodbye `account` mail goes to the address being deleted, naming
+//     any page still live.
 //
 // **A step that fails stops the ones after it.** A tombstone stamped after a
 // take-down that never ran would leave the customer's pages live at their
 // own destinations with no ReachKit surface left to say so.
 //
-// **There is no second switch for hosted serving.** `hostedServingState`
+// **There is no second switch for hosted serving.** `servingStateOf`
 // reads the tombstone directly and answers `account_deleted` from the moment
 // it is stamped, which outranks the retention window and means that window
 // never begins — so neither hosting notice is ever due for this site.
@@ -30,24 +31,21 @@
 // hidden, and `dbAdmin()` is the one client that still reaches them
 // (ADR-051 point 3).
 import { ERASURE_DAYS } from "@/lib/config/constants";
-import { sendEmail } from "@/lib/mail/send";
 import { formatMailDate } from "@/lib/mail/blocks/format";
-import { buildGoodbye } from "@/lib/mail/templates/account";
+import { oweMail } from "@/lib/mail/unsent";
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { endSubscriptionNow } from "../billing";
-import { leftInWordPress, type LeftInWordPress } from "./left-in-wordpress";
+import { sendGoodbye } from "./goodbye";
 import { lifecycleStore } from "./store";
 import { unpublishEverything, type UnpublishAllResult } from "./unpublish-all";
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export interface DeleteAccountResult {
   readonly signedOut: true;
   readonly subscriptionEndedAt: Date;
   readonly stillLive: UnpublishAllResult["stillLive"];
-  readonly leftInWordPress: LeftInWordPress;
   readonly purgeDueAt: Date;
-  /** Whether the Goodbye went; `false`, with the reason logged by the mail seam, where it could not. */
+  /** Whether the Goodbye went now; where it could not, its reason is stored and the maintenance tick tries again. */
   readonly mailSent: boolean;
 }
 
@@ -70,25 +68,16 @@ export async function deleteAccount(a: {
   const account = await store.account(userId);
   if (!account.ok || account.account === null) return { ok: false, reason: "store" };
 
-  // 1 — the take-down, before anything about the account changes.
-  const takenDown = await unpublishEverything({ siteId: a.siteId, userId, now });
-  if (!takenDown.ok) return { ok: false, reason: "unpublish" };
-
-  const destinations = await store.destinations(a.siteId);
-  const wordpressId =
-    (destinations.ok ? destinations.destinations : []).find((row) => row.kind === "wordpress")?.id ??
-    null;
-  const wordpress = await leftInWordPress({
-    outcomes: takenDown.result.outcomes,
-    destinationId: wordpressId,
-  });
-
-  // 2 — the subscription, at once. `hasActiveAccess` is false from here.
+  // 1 — the subscription, at once. `hasActiveAccess` is false from here, and a retry finds it already ended.
   const ended = await endSubscriptionNow(userId, now);
   if (!ended.ok) return { ok: false, reason: "subscription" };
 
+  // 2 — the take-down.
+  const takenDown = await unpublishEverything({ siteId: a.siteId, userId, now });
+  if (!takenDown.ok) return { ok: false, reason: "unpublish" };
+
   // 3 — the tombstone and the promised date, stored rather than computed.
-  const purgeDueAt = new Date(now.getTime() + ERASURE_DAYS * MS_PER_DAY);
+  const purgeDueAt = new Date(now.getTime() + ERASURE_DAYS * DAY_MS);
   const stamped = await store.stampTombstone(userId, { deletedAt: now, purgeDueAt });
   if (!stamped.ok) return { ok: false, reason: "store" };
   // Every cached address on the site answers 410 from the next request.
@@ -106,23 +95,14 @@ export async function deleteAccount(a: {
   });
   if (!kept.ok) console.error(JSON.stringify({ event: "churned_contact_unwritten", userId }));
 
-  // 6 — one Goodbye, always; the user id as the event makes a retried deletion's second send a no-op.
+  // 6 — one Goodbye, always.
   const stillLive = takenDown.result.stillLive;
-  const stillLiveCount = stillLive.reduce((sum, row) => sum + row.liveUrls.length, 0);
-  const mail = buildGoodbye({
-    ...(stillLive.length === 0 ? {} : { stillLive: stillLiveCount }),
-    leftInWordPress: wordpress,
-    erasedBy: formatMailDate(purgeDueAt, read.site.timezone ?? null),
-  });
-  const sent = await sendEmail({
-    kind: "account",
-    to: account.account.email,
-    subject: mail.subject,
-    blocks: mail.blocks,
-    userId,
-    event: `goodbye/${userId}`,
-  });
-  const mailSent = sent.sent;
+  const facts = {
+    stillLive: stillLive.reduce((sum, row) => sum + row.liveUrls.length, 0),
+    erasedBy: formatMailDate(purgeDueAt, read.site.timezone),
+  };
+  const unsent = await sendGoodbye(userId, facts);
+  if (unsent !== null) await oweMail({ mail: "goodbye", id: userId, facts }, unsent, a.siteId);
 
   return {
     ok: true,
@@ -130,9 +110,8 @@ export async function deleteAccount(a: {
       signedOut: true,
       subscriptionEndedAt: ended.endedAt,
       stillLive,
-      leftInWordPress: wordpress,
       purgeDueAt,
-      mailSent,
+      mailSent: unsent === null,
     },
   };
 }

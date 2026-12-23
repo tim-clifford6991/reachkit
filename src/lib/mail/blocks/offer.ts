@@ -1,12 +1,10 @@
-// BUILD §12 — the offer's lines at a moment, written once so the price block, the band and their text twins state the same figures.
+// BUILD §12 — the offer's lines at a moment, written once so the price block and its text twin state the same figures.
 // Every figure is `launch.ts`'s and every sentence a `keys/offer.ts` key; no markup here.
-import { launchState, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
-import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { launchState, offerSlots, priceAt } from "@/lib/account/offer/launch";
+import { copy } from "@/lib/presentation/copy";
 
 /** Stands in the standard price's slot so the struck figure can be cut out of its own sentence; a private-use character no copy holds. */
 const STRUCK = "";
-
-const BAND_NAME = { launch: "offer.band.launch" } as const satisfies Record<string, CopyKey>;
 
 /** The price block's lines in reading order; the standard price, tag and lock line are `null` once no sale is open. */
 export interface PriceLines {
@@ -30,12 +28,4 @@ export function priceLinesOf(at: Date): PriceLines {
     tag: copy("offer.price.off.said", { percentOff: slots.percentOff }),
     lock: copy("offer.locked.never", { endsOn: slots.endsOn }),
   };
-}
-
-/** The open sale's eyebrow and launch name, or `null` once no sale is open; the sale's short name would say the name twice. */
-export function bandLinesOf(at: Date): { readonly eyebrow: string; readonly launch: string } | null {
-  if (launchState(at).arm === "after") return null;
-  const { phase } = phaseAt(at);
-  if (phase === "standing") return null;
-  return { eyebrow: copy("mail.band.eyebrow"), launch: copy(BAND_NAME[phase], { places: offerSlots(at).places, avatar: "" }) };
 }

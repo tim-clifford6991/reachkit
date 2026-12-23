@@ -11,12 +11,12 @@
 // something on it to go stale.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setBillingStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
-const { billingSummary, planOf, setBillingStore } = await import("@/lib/account/billing");
+const { billingSummary, planOf } = await import("@/lib/account/billing");
 const { PRICE_COPY_KEYS } = await import("@/lib/account/checkout/copy-keys");
-const { setStripe } = await import("@/lib/account/stripe/client");
 const { COPY } = await import("@/lib/presentation/copy");
 const { memoryBillingStore, newMemoryBilling, account } = await import("./memory-store");
 const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../stripe-double");

@@ -21,7 +21,7 @@ import { measured, unmeasured } from "@/lib/measure/measured";
 import { queryKey } from "@/lib/opportunities/cluster";
 import { freshRead, type KindOfBusiness, type TopTenRead } from "@/lib/opportunities/derive/top-ten-kind";
 import { eligible, shapedEvidence } from "@/lib/opportunities/readiness";
-import { readOpportunity, type OpportunityRow } from "@/lib/opportunities/store";
+import { readOpportunity, type OpportunityRow } from "@/lib/opportunities/row";
 import { FAMILY_OF, type OpportunityType } from "@/lib/opportunities/types";
 import { demandBand } from "@/lib/opportunities/winnability/band";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
@@ -171,7 +171,6 @@ export function rowOf(domain: string, topic: StoredTopic, n: number): Opportunit
     acceptance: { form: "top20", query: topic.query },
     fit_band: topic.volume === null ? "winnable" : demandBand({ volume: topic.volume, proven: { volume: 0, count: 0 } }),
     business_fit: topic.fit,
-    effort: 0.5,
     status: topic.status,
     cluster_key: null,
     absorbed_queries: [],

@@ -62,14 +62,14 @@ export function Callout(p: { n: number; fine?: boolean }): React.JSX.Element {
   );
 }
 
-/** How the page reads in a Google result: its name, its place, its title and text. */
+/** How the page reads in a Google result: its name, its place, its title and text. The checked page's words, never ReachKit's. */
 export function GoogleResult(p: { tags: PageTags; numbered?: boolean }): React.JSX.Element {
   const t = p.tags;
   const u = new URL(t.url);
   const name = t.share["og:site_name"] || u.hostname;
   const crumbs = [u.hostname, ...u.pathname.split("/").filter((s) => s !== "")].join(" › ");
   return (
-    <div className="rounded-box bg-base-100 border-base-300 flex min-w-0 flex-col gap-1 border p-3">
+    <div className="rounded-box bg-base-100 border-base-300 flex min-w-0 flex-col gap-1 border p-3" data-example>
       <span className="flex min-w-0 items-center gap-2">
         <span className="avatar avatar-placeholder" aria-hidden>
           <div className="bg-base-300 size-6 rounded-full text-xs">{name.charAt(0).toUpperCase()}</div>

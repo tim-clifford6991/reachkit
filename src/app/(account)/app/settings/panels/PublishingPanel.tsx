@@ -10,8 +10,7 @@ import { fill } from "@/lib/presentation/copy/fill";
 import { VETO } from "@/lib/config/constants";
 import { vetoHoursFromDays } from "@/lib/publish/settings/veto";
 import { CheckConnection } from "../../../_destination/CheckConnection";
-import { CnameRecord } from "../../../_destination/CnameRecord";
-import { ConnectDestination, type CredentialAction } from "./ConnectDestination";
+import { CnameRecord, SendSteps } from "../../../_destination/CnameRecord";
 import { SettingLine } from "./SettingRow";
 import { useSetting } from "./useSetting";
 import { useWritable } from "../../_shell/writable";
@@ -20,7 +19,7 @@ import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
 import { savePublishTimeAction, saveTimeZoneAction, saveVetoHoursAction, setPublishingAction } from "../panel-actions";
 import { OFF, ON, PUBLISHING_ENABLED_FIELD, PUBLISH_TIME_FIELD, TIME_ZONE_FIELD, VETO_HOURS_FIELD } from "../panel-state";
 import { formatVetoWindow, vetoIsWholeDays, vetoWindowDays, zoneLabel } from "../format";
-import type { DestinationAction, DestinationHealth, DestinationKind, SettingsDestination, SettingsModel } from "../model";
+import type { DestinationHealth, SettingsDestination, SettingsModel } from "../model";
 import { NO_NEXT_PAGE, type NextPage } from "../next-page";
 import { Linked } from "../Linked";
 import { CALENDAR_HREF } from "../../_overview/week";
@@ -34,20 +33,11 @@ export function vetoWindowLabel(hours: number, w: VetoWords): string {
   return fill(w[days === 1 ? "settings.publishing.veto.one-day" : "settings.publishing.veto.days"], { days: String(days) });
 }
 
-const KIND_COPY_KEY = {
-  hosted: "settings.destination.hosted",
-  wordpress: "settings.destination.wordpress",
-} as const satisfies Record<DestinationKind, keyof PublishingWords>;
-
 const HEALTH_BADGE: Record<DestinationHealth, string> = {
   ok: "badge badge-success badge-soft badge-sm",
   expired: "badge badge-warning badge-soft badge-sm",
   error: "badge badge-error badge-soft badge-sm",
 };
-
-function needsCredential(action: DestinationAction): action is CredentialAction {
-  return action === "connect" || action === "reconnect" || action === "reconnect_other_account";
-}
 
 /** Every hour of the day, and the stored time where it is not on the hour. */
 function publishTimes(current: string): readonly string[] {
@@ -103,20 +93,22 @@ function WindowStepper(p: { hours: number; words: PublishingWords }): React.JSX.
   );
 }
 
-/** Where pages go live: the address and its word, and a dialog holding the record or the WordPress form. */
+/** Where pages go live: the address and its word, and a dialog holding the record. */
 function Where(p: { destination: SettingsDestination; words: PublishingWords }): React.JSX.Element {
   const d = p.destination;
   const w = p.words;
   const label = w["settings.publishing.destinations"];
   const live = d.hostnameState === "live";
+  // Once live and broken now is neither "Live" nor "Waiting": its health and its one sentence say it.
+  const broken = live && d.health !== "ok";
   return (
     <SettingLine
       label={label}
-      value={d.hostname === null ? { kind: "text", text: w[KIND_COPY_KEY[d.kind]], full: w[KIND_COPY_KEY[d.kind]] } : { kind: "address", text: d.hostname }}
+      value={d.hostname === null ? { kind: "text", text: w["settings.destination.hosted"], full: w["settings.destination.hosted"] } : { kind: "address", text: d.hostname }}
       testId={`destination-${d.id}`}
       action={
         <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-          {d.kind !== "hosted" ? null : (
+          {broken ? null : (
             <span className={live ? "badge badge-success badge-soft badge-sm" : "badge badge-warning badge-soft badge-sm"}>
               {live ? <Check size={14} strokeWidth={1.75} aria-hidden /> : null}
               {w[live ? "settings.destination.hostname.live" : "settings.destination.hostname.waiting"]}
@@ -124,11 +116,11 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
           )}
           {d.health === "ok" ? null : <span className={HEALTH_BADGE[d.health]}>{w[d.copy.state]}</span>}
           <EditDialog label={label} lead={w["settings.publishing.where.same"]} testId="setting-destinations" words={w}>
-            {d.copy.line === null ? null : <p className={NOTE}>{w[d.copy.line]}</p>}
-            {needsCredential(d.action) ? <ConnectDestination action={d.action} words={w} /> : null}
+            {d.copy.line === null ? null : <p className={NOTE}>{fill(w[d.copy.line], { host: d.hostname ?? "" })}</p>}
             {d.dns === null ? null : (
               <>
-                <CnameRecord record={d.dns} {...(live ? { state: "live" as const } : {})} words={w} />
+                <CnameRecord record={d.dns} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />
+                {live && !broken ? null : <SendSteps host={d.dns.name} words={w} />}
                 {/* The destination names its own host: nothing is sent. */}
                 <CheckConnection draft={null} pressClass={CHECK_PRESS} words={w} />
               </>
@@ -209,7 +201,7 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; w
             </Moment>
             <Moment icon={<Clock4 {...icon} />} title={fill(w["settings.publishing.flow.window"], { window: stop })}>
               <span className="text-base-content/70 wrap-anywhere">
-                <Linked sentence={w["settings.publishing.flow.window.note"]} word={w["shell.nav.plan"]} href={CALENDAR_HREF} />
+                <Linked sentence={w["settings.publishing.flow.window.note"]} word={w["shell.nav.week"]} href={CALENDAR_HREF} />
               </span>
             </Moment>
             <Moment icon={<Globe {...icon} />} title={w["settings.publishing.flow.live"]} last>

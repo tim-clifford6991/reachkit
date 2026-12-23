@@ -37,7 +37,7 @@ R4) fresh R4 "after R3's ACCEPTED, the stub answers Ready"; accepted R4; echo Re
   for _ in $(seq 1 25); do [ -e "$S/deploy-prod.inflight" ] || break; sleep 0.2; done; sleep 0.5; show
   expect "in-flight mark after Ready" "$([ -e "$S/deploy-prod.inflight" ] && echo present || echo gone)" gone
   expect "Ready line" "$(n "production dpl_dryhand Ready; inngest sync 200" prod-redeploy.log)" 1
-  expect "inngest PUT" "$(n '^inngest PUT')" 1 ;;
+  expect "inngest PUT" "$(n '^inngest PUT')" 1; expect "re-score asked at H" "$(n "^rescore $H")" 1 ;;
 *) echo "unknown case $k"; bad=1 ;;
 esac; done
 exit $bad

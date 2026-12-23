@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
 import { fakeDb } from "../../scan/run/harness";
+import { setAccountStore, setLeadStore, setOfferStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
@@ -23,15 +24,11 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 const ownerCodes = () => db.queries.filter((q) => q.table === "ops_events" && q.verb === "insert").flatMap((q) => [q.values].flat()).filter((row) => row?.read === "second-purchase").map((row) => row?.code);
 
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
-const { registerSignInLinkIssuer } = await import("@/lib/account/provisioning/sign-in-link");
-const { setStripe } = await import("@/lib/account/stripe/client");
-const { setAccountStore } = await import("@/lib/account/store");
-const { setLeadStore } = await import("@/lib/mail/leads/store");
+const { issuingLinks, resetLinks } = await import("../identity/issuing");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { memoryStore, newMemoryState } = await import("../../mail/leads/memory-store");
 const { newStripeDouble, stripeDouble } = await import("../stripe-double");
-const { setOfferStore } = await import("@/lib/account/offer/places");
-type OfferStore = import("@/lib/account/offer/places").OfferStore;
+type OfferStore = import("@/lib/account/offer/store").OfferStore;
 
 let accounts = newMemoryAccounts();
 let vendor = newStripeDouble();
@@ -68,14 +65,11 @@ beforeEach(() => {
   vendor.sessions.set("cs_two", session("cs_two"));
   setStripe(stripeDouble(vendor));
 
-  registerSignInLinkIssuer(async () => {
-    links += 1;
-    return { issued: true, url: "https://reachkit.example/signin?t=tok", expiresAt: new Date() };
-  });
+  issuingLinks((email) => accounts.users.find((u) => u.email === email)?.id ?? null, () => (links += 1));
 });
 
 afterEach(() => {
-  registerSignInLinkIssuer(null);
+  resetLinks();
   setLeadStore(null);
 });
 
@@ -108,6 +102,15 @@ describe("replay — the same session delivered twice", () => {
     expect(second.userId).toBe(first.userId);
     expect(second.siteId).toBe(first.siteId);
   });
+
+  it("a failed site insert asks for redelivery, which writes it on the report's domain; a racing delivery's site is not retried", async () => {
+    const store = memoryAccountStore(accounts);
+    setAccountStore({ ...store, insertSite: async () => ({ ok: false }) });
+    const first = await provisionFromPayment("cs_one");
+    setAccountStore({ ...store, insertSite: async (a) => (await store.insertSite(a), { ok: false, conflict: true }) });
+    const second = await provisionFromPayment("cs_one");
+    expect({ first: [first.siteId, first.retry], second: [second.siteId, second.retry], sites: accounts.sites }).toEqual({ first: [null, true], second: [accounts.sites[0]?.id, false], sites: [{ id: expect.any(String), user_id: first.userId, domain: "acme.example", provisioned_from_scan_id: "scan-done" }] });
+  });
 });
 
 describe("second purchase — a different session from an address that already has an account", () => {
@@ -125,6 +128,14 @@ describe("second purchase — a different session from an address that already h
     await provisionFromPayment("cs_one");
     for (const [id, subscription] of [["cs_two", { id: "sub_cs_two", status: "canceled" }], ["cs_three", null]] as const) vendor.sessions.set(id, session(id, { subscription }));
     expect({ retry: [(await provisionFromPayment("cs_two")).retry, (await provisionFromPayment("cs_three")).retry], cancelled: vendor.cancelled, owner: ownerCodes() }).toEqual({ retry: [false, false], cancelled: [], owner: ["cancelled cus_cs_two", "no subscription cus_cs_three"] });
+  });
+
+  it("a test-mode payment at a live account's address cancels, mails and writes nothing", async () => {
+    vendor.sessions.set("cs_live_1", session("cs_live_1", { livemode: true }));
+    await provisionFromPayment("cs_live_1");
+    const before = structuredClone({ users: accounts.users, mails: sendCalls, links });
+    expect(await provisionFromPayment("cs_two")).toMatchObject({ created: false, refused: "test_mode", retry: false });
+    expect({ users: accounts.users, mails: sendCalls, links, cancelled: vendor.cancelled }).toEqual({ ...before, cancelled: [] });
   });
 
   it("leaves exactly one account and one site", async () => {

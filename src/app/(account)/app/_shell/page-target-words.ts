@@ -10,13 +10,9 @@
 // are already named there, and a second spelling of "Google AI Overview"
 // would be the second place the product speaks (ADR-001).
 import type { CopyKey } from "@/lib/presentation/copy";
-import type { AnswerEngine, EngineStanding } from "@/lib/opportunities/types";
+import type { EngineStanding } from "@/lib/opportunities/types";
 
-export const ENGINE_LABEL = Object.freeze({
-  ai_overview: "ai-answers.engine.ai-overview",
-  ai_mode: "ai-answers.engine.ai-mode",
-  chatgpt: "ai-answers.engine.chatgpt",
-} as const satisfies Record<AnswerEngine, CopyKey>);
+export { ENGINE_LABEL } from "@/lib/presentation/engine-label";
 
 /** The five standings. `unmeasured` is the report's own "not measured" —
  *  an engine nobody asked is a fact about the measurement, never a miss. */

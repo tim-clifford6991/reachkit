@@ -14,9 +14,8 @@
 // not the previous week's, the interval that change spans". `spansWeeks`
 // is that number, 1 in the ordinary case.
 import type { Measured } from "@/lib/measure/measured";
+import { WEEK_MS } from "@/lib/scan/weekly/week";
 import type { Movement, WeekStart } from "./types";
-
-const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 
 function startOfWeek(week: WeekStart): number {
   const at = Date.parse(`${week}T00:00:00Z`);
@@ -33,7 +32,7 @@ function startOfWeek(week: WeekStart): number {
  * an interval that must still read as one week.
  */
 export function weeksBetween(previous: WeekStart, current: WeekStart): number {
-  return Math.round((startOfWeek(current) - startOfWeek(previous)) / MS_PER_WEEK);
+  return Math.round((startOfWeek(current) - startOfWeek(previous)) / WEEK_MS);
 }
 
 /**

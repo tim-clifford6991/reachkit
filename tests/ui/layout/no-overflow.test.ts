@@ -28,7 +28,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Page } from "playwright";
-import { BAND_MIN } from "@/ui/layout/bands";
+import { BAND_MIN } from "./bands";
 import {
   checkContainment,
   checkNoClippingOrTruncation,
@@ -69,7 +69,7 @@ const SWEPT_THEMES = PR_SWEEP ? "one theme per width (pull request)" : `${NO_OVE
 const APP_ROOT = path.resolve(__dirname, "../../../src/app");
 
 const routes = noOverflowRoutes(APP_ROOT, {
-  reserved: getAccountCookie(),
+  account: getAccountCookie(),
   setup: getSetupAccountCookie(),
 });
 

@@ -2,18 +2,15 @@
 // and the one account of a week every surface reads.
 export type { DueSite } from "./due";
 export { dueSites } from "./due";
-export type { WeeklyClaim, WeeklyOutcome, WeeklyPass, WeeklyRefusal } from "./run";
-export { claimWeekly, finishWeekly, measureWeekly, refreshWeeklyKnowledge, runWeekly } from "./run";
+export type { WeeklyOutcome } from "./run";
+export { claimWeekly, finishWeekly, measureWeekly, refreshWeeklyKnowledge } from "./run";
 export { watchedSteps } from "./dead-attempts";
-export type { UnmeasuredPart, WeekAccount } from "./account";
-export { accountForWeek, nextDueOn, unmeasuredPartsOf } from "./account";
-export type { WeekMovement } from "./movement";
-export { previousWeekStart, weekMovement } from "./movement";
-export type { LocalClock, SiteZone } from "./week";
-export { isWeeklyDue, localClock, nextDueAfter, weekKey, weekStartFor } from "./week";
+export type { UnmeasuredPart } from "./account";
+export { accountForWeek, nextDueOn } from "./account";
+export { previousWeekStart, windowWeeks } from "./movement";
+export { weekKey, weekStartFor } from "./week";
 // The shell's "Week n" counts through `weeksAlreadyStamped`, so "a week was measured" has one meaning and one spelling (`weekKey`).
 export { weeksAlreadyStamped } from "./store";
 // Overview's series is a window of weeks: `readWeekScans` reads the trailing window in one round trip.
-export type { WeekScan, WeekReport, WindowScan } from "./store";
-export { readWeekScan, readWeekScans } from "./store";
-export { readPromptWindow } from "./prompts";
+export type { WeekReport } from "./store";
+export { readWeekScans } from "./store";

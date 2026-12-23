@@ -3,11 +3,10 @@
 // No path falls back to the server's zone: no zone throws (REQ-073 c1), since the wrong zone is the wrong day.
 import { TZDate, tzOffset } from "@date-fns/tz";
 import { format } from "date-fns";
-import { inZone } from "@/lib/scan/weekly/week";
+import { DAY_MS, inZone, siteZone } from "@/lib/scan/weekly/week";
 import type { PublishingSettings } from "./settings";
 
 const MS_PER_MINUTE = 60_000;
-const MS_PER_DAY = 86_400_000;
 /** Local days the search may walk; a publish time occurs on every local day, so three is ample. */
 const MAX_DAYS_FORWARD = 3;
 /** How far either side of a spring-forward gap the search reaches; no IANA gap exceeds a couple of hours. */
@@ -36,7 +35,7 @@ function instantOfWallTime(zone: string, day: TZDate, hh: number, mm: number): D
  *  - Autumn back: a time that occurs twice resolves to the first.
  *  Throws on an unresolvable zone; there is no server-zone fallback. */
 export function nextPublishTimeAtOrAfter(instant: Date, s: PublishingSettings): Date {
-  const zone = s.timezone ?? "UTC";
+  const zone = siteZone(s.timezone);
   if (!resolvable(zone)) {
     throw new Error("nextPublishTimeAtOrAfter: the site's time zone is not resolvable.");
   }
@@ -49,7 +48,7 @@ export function nextPublishTimeAtOrAfter(instant: Date, s: PublishingSettings): 
   }
 
   for (let dayOffset = 0; dayOffset <= MAX_DAYS_FORWARD; dayOffset++) {
-    const candidate = instantOfWallTime(zone, inZone(instant.getTime() + dayOffset * MS_PER_DAY, zone), hh, mm);
+    const candidate = instantOfWallTime(zone, inZone(instant.getTime() + dayOffset * DAY_MS, zone), hh, mm);
     if (candidate.getTime() >= instant.getTime()) return candidate;
   }
 
@@ -62,15 +61,15 @@ export function nextPublishTimeAtOrAfter(instant: Date, s: PublishingSettings): 
 /** The site-local date of the first publish time at or after `instant`. Asked with a window's end, it is the only date
  *  the row, calendar and mail may name, and the draft tick and `enterReview` both ask here. */
 export function publishDateAtOrAfter(instant: Date, s: PublishingSettings): string {
-  return format(inZone(nextPublishTimeAtOrAfter(instant, s), s.timezone ?? "UTC"), "yyyy-MM-dd");
+  return format(inZone(nextPublishTimeAtOrAfter(instant, s), siteZone(s.timezone)), "yyyy-MM-dd");
 }
 
 /** The site-local date `instant` falls on. */
-export const localDateOf = (instant: Date, s: PublishingSettings): string => format(inZone(instant.getTime(), s.timezone ?? "UTC"), "yyyy-MM-dd");
+export const localDateOf = (instant: Date, s: PublishingSettings): string => format(inZone(instant.getTime(), siteZone(s.timezone)), "yyyy-MM-dd");
 
 /** The publish time of one site-local date, passed or ahead. */
 export function publishTimeOn(date: string, s: PublishingSettings): Date {
-  let at = nextPublishTimeAtOrAfter(new Date(Date.parse(`${date}T00:00:00.000Z`) - MS_PER_DAY), s);
+  let at = nextPublishTimeAtOrAfter(new Date(Date.parse(`${date}T00:00:00.000Z`) - DAY_MS), s);
   while (publishDateAtOrAfter(at, s) < date) at = nextPublishTimeAtOrAfter(new Date(at.getTime() + MS_PER_MINUTE), s);
   return at;
 }

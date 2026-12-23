@@ -31,7 +31,6 @@ vi.hoisted(() => {
     DATAFORSEO_LOGIN: "dfs-login-fixture-do-not-leak",
     DATAFORSEO_PASSWORD: "dfs-password-fixture-do-not-leak",
     ANTHROPIC_API_KEY: "sk-ant-fixture",
-    NANO_API_KEY: "nano-fixture",
     IP_HASH_SALT: "salt-fixture-salt-fixture-salt-fixture",
     KILL_SWITCH: "false",
     OWNER_EMAILS: "owner@example.com",
@@ -51,7 +50,7 @@ import {
   ASYNC_AIO_SURCHARGE_MULTIPLIER,
   BATTERY,
   CAPS,
-  FREE_PASS_INFERENCE_CALLS,
+  INFERENCE_DEFAULT_ATTEMPTS,
   INFERENCE_MAX_OUTPUT_TOKENS,
   INFERENCE_PRICE_BOOK,
   OWN_DOCUMENT_MAX_BYTES,
@@ -61,7 +60,8 @@ import {
 import type { CostContext } from "@/lib/costs";
 import type { FetchOutcome } from "@/lib/egress/types";
 import { deriveProfile, PROFILE_FIELDS, PROFILE_TASK } from "@/lib/market/questions/profile";
-import { measureDomain, parseOnPage, visibleText, type MeasurePorts } from "@/lib/measure";
+import { measureDomain, type MeasurePorts } from "@/lib/measure";
+import { parseOnPage, visibleText } from "@/lib/measure/parse";
 import { measured } from "@/lib/measure/measured";
 import type { RankedResult } from "@/lib/vendors/dataforseo/types";
 
@@ -70,10 +70,10 @@ const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
 
 // ── The seam's own reservation rule, read from its source ────────────────
 //
-// `llm()` reserves `MAX_ATTEMPTS` × (estimated input + the site's output
-// pin), the input estimated at one token per `CHARS_PER_TOKEN` characters
-// of the serialised prompt. Neither figure is exported; both are read out
-// of `src/lib/llm/index.ts` so this sum moves when the seam does.
+// `llm()` reserves `INFERENCE_DEFAULT_ATTEMPTS` × (estimated input + the
+// site's output pin), the input estimated at one token per
+// `CHARS_PER_TOKEN` characters of the serialised prompt, read out of
+// `src/lib/llm/index.ts` so this sum moves when the seam does.
 const LLM_SOURCE = read("src/lib/llm/index.ts");
 
 function sourceNumber(re: RegExp, what: string): number {
@@ -82,7 +82,6 @@ function sourceNumber(re: RegExp, what: string): number {
   return Number(match[1]);
 }
 
-const MAX_ATTEMPTS = sourceNumber(/^const MAX_ATTEMPTS = (\d+);$/m, "`const MAX_ATTEMPTS = <n>;`");
 const CHARS_PER_TOKEN = sourceNumber(/Math\.ceil\(text\.length \/ (\d+)\)/, "`Math.ceil(text.length / <n>)`");
 
 type Price = { readonly inCentsPerM: number; readonly outCentsPerM: number };
@@ -91,14 +90,14 @@ type Price = { readonly inCentsPerM: number; readonly outCentsPerM: number };
  *  against — `llm()`'s own arithmetic, recomputed here rather than
  *  imported. */
 function reservationCents(price: Price, inputChars: number, outputTokens: number): number {
-  const tokensIn = Math.max(1, Math.ceil(inputChars / CHARS_PER_TOKEN)) * MAX_ATTEMPTS;
-  const tokensOut = outputTokens * MAX_ATTEMPTS;
+  const tokensIn = Math.max(1, Math.ceil(inputChars / CHARS_PER_TOKEN)) * INFERENCE_DEFAULT_ATTEMPTS;
+  const tokensOut = outputTokens * INFERENCE_DEFAULT_ATTEMPTS;
   return (tokensIn / 1_000_000) * price.inCentsPerM + (tokensOut / 1_000_000) * price.outCentsPerM;
 }
 
 /** The tier a call site declares, read from its source. */
 function tierOf(rel: string): keyof typeof INFERENCE_PRICE_BOOK {
-  const match = /tier:\s*"(nano|haiku)"/.exec(read(rel));
+  const match = /tier:\s*"(haiku)"/.exec(read(rel));
   if (match === null) throw new Error(`${rel} declares no tier`);
   return match[1] as keyof typeof INFERENCE_PRICE_BOOK;
 }
@@ -151,15 +150,11 @@ describe("the free pass's worst case, from the pins, is at most CAPS.FREE_C (iss
   // Two, not three: the site profile's own `site-profile` call is a paid
   // call (issue #577). SPEC.md §12 ruling 8 puts the profile in the free
   // scan and the crawl is there, but the model half of it would be a third
-  // nano call and `tests/llm/budget.test.ts` holds the free pass to
+  // Haiku call and `INFERENCE_TIMEOUT_MS` holds the free pass to
   // leaving half its invocation to everything that is not inference — so
   // the voice, the products and the claims derive on the first paid pass
   // and refresh weekly. Nothing this sum prices runs on the free path
   // without being counted here.
-  it("the free pass makes the two inference calls this sum prices, and no third", () => {
-    expect(FREE_PASS_INFERENCE_CALLS).toBe(2);
-  });
-
   it("at the tier each call site declares, every reservation added up is at most CAPS.FREE_C", () => {
     const lines = freePassWorstCase({
       profile: INFERENCE_PRICE_BOOK[tierOf(PROFILE_SITE)],
@@ -168,7 +163,7 @@ describe("the free pass's worst case, from the pins, is at most CAPS.FREE_C (iss
     expect(sum(lines)).toBeLessThanOrEqual(CAPS.FREE_C);
   });
 
-  it("and at Haiku's row — the model both tiers call (#517) — it is still at most CAPS.FREE_C", () => {
+  it("and at Haiku's row — the model both calls use — it is still at most CAPS.FREE_C", () => {
     const haiku = INFERENCE_PRICE_BOOK.haiku;
     const lines = freePassWorstCase({ profile: haiku, phrasing: haiku });
     expect(sum(lines)).toBeLessThanOrEqual(CAPS.FREE_C);

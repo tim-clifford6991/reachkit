@@ -16,7 +16,7 @@ type PublishedTelling = import("../../../src/lib/publish/verify/telling").Publis
 /** The kind's preview arm and its line. Nurture waits on the selling-copy review, and ops reaches only the owner. */
 const PREHEADER: Readonly<Record<MailKind, CopyKey | null>> = {
   "magic-link": "mail.magicLink.preheader",
-  report: "mail.report.preheader",
+  report: "mail.report.preheader.page",
   "first-page": "mail.firstPage.preheader.counted",
   "first-page-unavailable": "mail.firstPageUnavailable.preheader",
   nurture: "mail.nurture.preheader.1",
@@ -26,7 +26,6 @@ const PREHEADER: Readonly<Record<MailKind, CopyKey | null>> = {
   "setup-reminder": "mail.setupReminder.preheader",
   account: "mail.account.chase.preheader",
   ops: null,
-  "payment-failed": "mail.paymentFailed.preheader",
   cancellation: "mail.cancellation.preheader",
   "win-back": "mail.winback.preheader",
   "web-person": "mail.webPerson.preheader",
@@ -53,7 +52,7 @@ describe("each kind renders its own preheader", () => {
         expect(mail.html).not.toContain(HIDDEN);
         return;
       }
-      const line = COPY[key].replace("{pagesRead}", "23"); // the preview page's stored count
+      const line = COPY[key].replace("{pagesRead}", "23").replace("{top10}", "0").replace("{searches}", "12"); // the previews' stored counts
       expect(mail.preheader).toBe(line);
       expect(unescape(mail.html)).toContain(`${HIDDEN}>${line}`);
       // The inbox shows the preheader before anything in the card, so it comes before the brand head.
@@ -77,16 +76,14 @@ describe("every arm of a kind names its preheader", () => {
     expect(
       [
         account.buildChaseWithLink({ href: "https://x/signin" }),
-        account.buildChaseWithoutLink(),
         account.buildSecondPurchase(),
         account.buildAddressMoved(),
         account.buildHostingEnd({ occasion: "access_ended", stopsOn: "2026-10-31", daysLeft: 30 }),
         account.buildHostingEnd({ occasion: "seven_days", stopsOn: "2026-10-31", daysLeft: 7 }),
-        account.buildDestinationBroken({ held: 2, href: "https://x/app", at }),
-        account.buildAccountDeleted({ stillLive: 1, leftInWordPress: {} }),
+        account.buildDestinationBroken({ held: 2, href: "https://x/app", at, host: "blog.example.com" }),
+        account.buildGoodbye({ stillLive: 1, erasedBy: "2026-11-30" }),
       ].map((mail) => mail.preheader ?? null)
     ).toEqual([
-      "mail.account.chase.preheader",
       "mail.account.chase.preheader",
       "mail.account.second_purchase.preheader",
       "mail.account.address_moved.preheader",

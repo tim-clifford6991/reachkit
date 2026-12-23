@@ -25,16 +25,6 @@ export interface Invocation {
   readonly step?: string;
 }
 
-/** The exact field set. A line is built from this and nothing else. */
-export const LINE_FIELDS = Object.freeze([
-  "event",
-  "jobId",
-  "subjectId",
-  "outcome",
-  "durationMs",
-  "step",
-] as const);
-
 export function lineFor(invocation: Invocation): Record<string, unknown> {
   const line: Record<string, unknown> = {
     event: "job",

@@ -19,7 +19,7 @@
 // Pure: it takes the two readings and returns the third. No database, no
 // clock, no vendor — which is what lets the whole of #926's behaviour be
 // asserted without a substrate.
-import type { InventoryRow, SiteProfile } from "../types";
+import type { SiteProfile } from "../types";
 import { purposeCounts } from "../types";
 import {
   BUSINESS_LISTS,
@@ -318,7 +318,3 @@ export function seenNow(a: {
     BUSINESS_LISTS.map((list) => [list, derivedList(list, a.profile, a.market)] as const)
   ) as Record<BusinessList, string[]>;
 }
-
-/** Re-exported so a caller that needs the inventory shape does not reach
- *  past this module for it. */
-export type { InventoryRow };

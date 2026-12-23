@@ -20,25 +20,9 @@
 // finished setup — and it belongs at `/setup`, which is where
 // `src/middleware.ts`'s setup gate already sends it. Answering `/signin`
 // for that would sign a paying customer out of their own account.
-//
-// **The reserved fixture account is decided here and nowhere else.**
-// DECISIONS 2026-09-06: "`*.example.com` fixtures answer only for reserved
-// names." `example.com` is IANA-reserved and can never be a customer's
-// domain, so "the fixture answers only for the reserved account" is a fact
-// about the name rather than a flag somebody has to remember to unset. Each
-// surface asks `isReservedFixtureAccount()` and branches once; no surface
-// re-derives the rule.
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { after } from "next/server";
-import { FIXTURE_DOMAIN, FIXTURE_SHELL_FACTS } from "../_shell/fixture";
 import { inDemo } from "./demo";
-
-/** The reserved fixture account's domain. Imported from the shell's own
- *  fixture so that the name has one spelling in the product; this module
- *  is the only production-path reader of it, and it reads the *name*, never
- *  the facts hung on it. */
-export const RESERVED_FIXTURE_DOMAIN = FIXTURE_DOMAIN;
 
 /** Everything a `/app` surface may know about who is asking. Five members
  *  and no sixth: there is nowhere on this shape for a credential, an email
@@ -52,7 +36,6 @@ export interface AppAccount {
   /** REQ-073 c1's stated zone, or `null` where the customer has not stated
    *  one. Nullable by design — no read path falls back to the server's. */
   timeZone: string | null;
-  mode: "autopilot";
 }
 
 /** Why a surface has no account to draw. Two members, because the two are
@@ -68,12 +51,9 @@ export type AppAccountResult =
  *  a Server Function that changes something. */
 export type SessionCheck = "page" | "write";
 
-/** The seam. Answers who is asking, from Supabase's session and one site
- *  read. Replaceable in tests through `setAppAccountReader`, which is the
- *  only door: no surface reads the cookie itself. */
-export type AppAccountReader = (check: SessionCheck) => Promise<AppAccountResult>;
-
-const fromSession: AppAccountReader = async (check) => {
+/** Answers who is asking, from Supabase's session and one site read. No
+ *  surface reads the cookie itself. */
+async function fromSession(check: SessionCheck): Promise<AppAccountResult> {
   // Imported at the call and not at the top. `currentSession` reaches
   // `@/lib/db` through the identity store, which parses every environment
   // binding the moment it is evaluated — a static import here would put a
@@ -93,27 +73,6 @@ const fromSession: AppAccountReader = async (check) => {
     return { ok: false, because: "no_site" };
   }
 
-  // SPEC §8 (#569): an /app visit ends an idle spell, as a sign-in does.
-  // At most one write an hour, written after the response so the screen
-  // never waits on it; `after` itself throws outside a request.
-  const userId = session.userId;
-  const seenAt = new Date();
-  const unrecorded = (error: unknown): void => {
-    console.warn(JSON.stringify({ event: "retention_seen_unrecorded", detail: String(error) }));
-  };
-  try {
-    after(async () => {
-      try {
-        const { recordAccountSeen } = await import("./store");
-        await recordAccountSeen(userId, seenAt);
-      } catch (error) {
-        unrecorded(error);
-      }
-    });
-  } catch (error) {
-    unrecorded(error);
-  }
-
   return {
     ok: true,
     account: {
@@ -122,36 +81,20 @@ const fromSession: AppAccountReader = async (check) => {
       domain: row.domain,
       createdAt: new Date(row.created_at),
       timeZone: row.timezone,
-      // Autopilot only: a stored `copilot` is read as autopilot (issue 1337).
-      mode: "autopilot",
     },
   };
-};
+}
 
 /** The nil UUID: no `users` row holds it, so every email, billing,
  *  notification and owner read keyed on the demo's user finds nothing. */
 const DEMO_USER_ID = "00000000-0000-0000-0000-000000000000";
 
-const FIXTURE_DEMO: AppAccount = Object.freeze({
-  userId: DEMO_USER_ID,
-  siteId: DEMO_USER_ID,
-  domain: RESERVED_FIXTURE_DOMAIN,
-  createdAt: FIXTURE_SHELL_FACTS.firstDueOn,
-  timeZone: FIXTURE_SHELL_FACTS.timeZone,
-  mode: "autopilot",
-});
-
-/** ReachKit's own account, read-only: the `DEMO_DOMAIN` site, else the
- *  reserved fixture. No session, no visit stamp. */
+/** ReachKit's own account, read-only: the `DEMO_DOMAIN` site. No session, no visit stamp.
+ *  Without that site it throws: an error page is never cached, and a drawn one would be invented. */
 export async function demoAccount(): Promise<AppAccountResult> {
-  // Read raw first so an unbound build never parses every binding (see `fromSession`).
-  if (process.env.DEMO_DOMAIN === undefined) return { ok: true, account: FIXTURE_DEMO };
   const [{ env }, { demoSite }] = await Promise.all([import("@/lib/config/env"), import("./store")]);
   const row = env.DEMO_DOMAIN === undefined ? null : await demoSite(env.DEMO_DOMAIN);
-  if (row === null) {
-    console.warn(JSON.stringify({ event: "demo_site_unread", domain: env.DEMO_DOMAIN }));
-    return { ok: true, account: FIXTURE_DEMO };
-  }
+  if (row === null) throw new Error(`the live demo has no site to draw: DEMO_DOMAIN is ${env.DEMO_DOMAIN ?? "unset"}`);
   return {
     ok: true,
     account: {
@@ -160,32 +103,22 @@ export async function demoAccount(): Promise<AppAccountResult> {
       domain: row.domain,
       createdAt: new Date(row.created_at),
       timeZone: row.timezone,
-      mode: "autopilot",
     },
   };
 }
 
 export { enterDemo, inDemo } from "./demo";
 
-let reader: AppAccountReader = fromSession;
-
-/** The one door in, for suites. `null` restores the real reader, which is
- *  what stops a suite that registered an account from leaking one into the
- *  next. */
-export function setAppAccountReader(next: AppAccountReader | null): void {
-  reader = next ?? fromSession;
-}
-
 /** Who is asking, or why not. Request-cached, so every surface on one
  *  render resolves the same account without asking twice. */
 export const appAccount = cache(async function appAccount(): Promise<AppAccountResult> {
-  return inDemo() ? demoAccount() : reader("page");
+  return inDemo() ? demoAccount() : fromSession("page");
 });
 
 /** Who is asking a Server Function that writes, with Supabase checking the
  *  user afresh. Never cached: the write is the request's one ask. */
 export async function appAccountForWrite(): Promise<AppAccountResult> {
-  return reader("write");
+  return fromSession("write");
 }
 
 /**
@@ -205,49 +138,34 @@ export async function requireAppAccount(check: SessionCheck = "page"): Promise<A
 }
 
 /**
- * The account, with a stated time zone.
+ * The account, with its site's zone.
  *
- * REQ-073 c1 forbids a zone the customer never stated, and no read path
- * falls back to the server's — so a screen that draws dates asks for this
- * and a site with no zone is sent away rather than drawn in one nobody
- * chose. Every date the shell, the calendar and Overview state is
- * site-local, so all three ask this one.
- *
- * Where it is sent is `redirectForMissingZone`'s, below.
+ * REQ-073 c1 forbids drawing a date in the server's zone, so every date the
+ * shell, the calendar and Overview state is site-local and all three ask
+ * this one. A site still without a zone gets SPEC §7's fallback here.
  */
 export async function requireSetUpAccount(check: SessionCheck = "page"): Promise<AppAccount & { timeZone: string }> {
   const account = await requireAppAccount(check);
-  if (account.timeZone === null) return redirectForMissingZone();
-  return { ...account, timeZone: account.timeZone };
+  return { ...account, timeZone: await storedZoneOf(account) };
 }
 
 /**
- * Leaves a screen that cannot be drawn without a zone (#753).
+ * The site's zone, storing the country's (else UTC) while none is stored.
  *
- * This used to be `redirect("/setup")`, and a founder who had finished
- * setup was sent straight back to `/app` from there — forever. The
- * destination is now `zoneRedirectFor`'s, the one policy beside the setup
- * gate's own, so the two cannot disagree: `/setup` only while setup is
- * unfinished, and otherwise `/setup/zone`, which explains and waits for the
- * browser to report its zone.
- *
- * The setup state is imported at the call for the reason `fromSession`
- * defers its imports: it reaches `@/lib/db`.
+ * Only once setup is finished: a layout and its page render in parallel, and
+ * a fallback stored before setup's submit would refuse the browser's zone
+ * there. Unreadable progress stores it too, since a redirect could loop.
+ * The imports are deferred for `fromSession`'s reason: they reach the database.
  */
-export async function redirectForMissingZone(): Promise<never> {
-  const [{ readSetupGateState }, { zoneRedirectFor }] = await Promise.all([
+export async function storedZoneOf(account: AppAccount): Promise<string> {
+  if (account.timeZone !== null) return account.timeZone;
+  const [{ readSetupGateState }, { adoptBrowserTimezone }] = await Promise.all([
     import("../../setup/gate-state"),
-    import("../../setup/gate"),
+    import("@/lib/publish/settings"),
   ]);
-  redirect(zoneRedirectFor(await readSetupGateState()));
-}
-
-/** Whether this account is the reserved fixture account — the one account
- *  whose surfaces are drawn from `fixture.ts`. A customer can never hold
- *  this name (IANA-reserved), so no real site can reach a fixture through
- *  it. */
-export function isReservedFixtureAccount(account: AppAccount): boolean {
-  return account.domain === RESERVED_FIXTURE_DOMAIN;
+  const setup = await readSetupGateState();
+  if (setup !== null && !setup.complete) redirect("/setup");
+  return (await adoptBrowserTimezone(account.siteId, null)).zone;
 }
 
 /** The live demo's account: no `users` row holds its user, so nothing keyed on it may be read. */

@@ -6,18 +6,16 @@
 // The runs are sent for `sitesForDailyTick`'s sites, so a stopped or lapsed site is never checked.
 // The day's record and the reads that find owed days throw, so the job retries them; an alert still never throws.
 import { AUTOPILOT_STALL } from "@/lib/config/constants";
-import { localDay } from "@/lib/scan/weekly/week";
+import { addDays, DAY_MS, localDay } from "@/lib/scan/weekly/week";
 import { nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "../settings/clock";
 import { publishDb } from "../db";
+import { destinationWaitingToConnect } from "../destinations";
 import type { DailySite } from "./sites";
 
 const MS_PER_HOUR = 3_600_000;
 
 /** How a due hour ended for one site. */
 export type DayOutcome = "drafted" | "no_page" | "failed";
-
-/** The reason a day whose waiting page a newer standard set aside is kept under, with that standard's fingerprint. */
-const STANDARD_REWRITE = "standard_changed";
 
 /** A day held until the customer's address is connected: not a fault, so no missing-draft mail. */
 const WAITING_FOR_ADDRESS = "waiting_for_address";
@@ -52,10 +50,10 @@ function pageReason(page: DayPage): string {
   return typeof reason === "string" ? `state:${page.state}:${reason}` : `state:${page.state}`;
 }
 
-export interface DraftDayStore {
+interface DraftDayStore {
   record(a: { siteId: string; publishDate: string; outcome: DayOutcome; reason: string | null; at: Date }): Promise<void>;
   /** The drafts dated `publishDate`. */
-  statesOn(siteId: string, publishDate: string): Promise<readonly DayPage[]>;
+  statesOn(siteId: string, publishDate: string): Promise<readonly (DayPage & { readonly id: string })[]>;
   /** Whether a draft dated `publishDate` or later is going out or out. */
   goingOutFrom(siteId: string, publishDate: string): Promise<boolean>;
   /** Whether the site holds a draft dated before `publishDate`. */
@@ -81,18 +79,11 @@ export interface DraftDayStore {
   untoldBetween(from: string, to: string): Promise<readonly (DraftDay & { reason: string })[]>;
   /** Every draft dated `from`…`to`. */
   pagesBetween(from: string, to: string): Promise<readonly (DraftDay & DayPage)[]>;
-  /** Whether the destination is not connected yet (hosted: Overview's connect state; WordPress: no credential). */
-  waitingForAddress?(siteId: string): Promise<boolean>;
   /** Of these sites, those whose setup completed at or after `since`; absent, none. */
   setUpSince?(siteIds: readonly string[], since: Date): Promise<readonly string[]>;
 }
 
 let store: DraftDayStore | null = null;
-
-/** The swap door. `null` restores the database store. */
-export function setDraftDayStore(next: DraftDayStore | null): void {
-  store = next;
-}
 
 function draftDays(): DraftDayStore {
   store ??= databaseDraftDayStore();
@@ -104,7 +95,7 @@ function warn(outcome: string): void {
 }
 
 function settingsOf(site: DailySite) {
-  return { mode: "autopilot" as const, vetoHours: site.vetoHours, publishTime: site.publishTime, timezone: site.timeZone };
+  return { vetoHours: site.vetoHours, publishTime: site.publishTime, timezone: site.timeZone };
 }
 
 /** Keeps how one site's due hour ended. Throws when the write fails. */
@@ -129,7 +120,7 @@ export async function reopenDraftDay(siteId: string, publishDate: string): Promi
 export async function startDay(siteId: string, publishDate: string): Promise<string | null> {
   try {
     const store = draftDays();
-    const held = (await store.waitingForAddress?.(siteId)) === true && (await store.draftedBefore(siteId, publishDate));
+    const held = (await destinationWaitingToConnect(siteId)) && (await store.draftedBefore(siteId, publishDate));
     if (held) return WAITING_FOR_ADDRESS;
   } catch {
     warn("hold-read-failed");
@@ -156,8 +147,8 @@ export async function startedBetween(siteId: string, from: string, to: string): 
 
 /** The owed days no due hour recorded (a missed tick, or a run killed first) or one left with research still queued;
  *  a first day was not owed. And, `again`, a day the generator left with no page, a harm stop's too, before a newer
- *  commit (a weekly pass's or a re-plan's that changed the week), decided once more against that week, or whose waiting page a newer
- *  standard set aside, under that standard's own key, or else re-sent once under `retry`. Throws when unreadable. */
+ *  commit (a weekly pass's or a re-plan's that changed the week), decided once more against that week, or else
+ *  re-sent once under `retry`. Throws when unreadable. */
 export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(days: readonly T[]): Promise<readonly (T & { again?: true; rewrite?: string; pending?: true })[]> {
   if (days.length === 0) return [];
   const store = draftDays();
@@ -167,8 +158,6 @@ export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(
     const kept = decided.get(`${day.siteId}/${day.publishDate}`);
     if (kept === undefined) {
       if (await store.draftedBefore(day.siteId, day.publishDate)) missed.push(day);
-    } else if (kept.ended?.startsWith(`no_page:${STANDARD_REWRITE}:`) === true) {
-      missed.push({ ...day, again: true, rewrite: kept.ended.slice("no_page:".length) });
     } else if (kept.ended?.startsWith("no_page:generate:research_pending") === true) {
       // Research still on the queue measured nothing, so the open day is asked again and the next ask reads it at 0¢.
       missed.push({ ...day, pending: true });
@@ -187,7 +176,7 @@ export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(
 export async function firstDays<T extends DraftDay>(days: readonly T[], now: Date): Promise<readonly T[]> {
   if (days.length === 0) return [];
   const store = draftDays();
-  const recent = new Set((await store.setUpSince?.(days.map((day) => day.siteId), new Date(now.getTime() - 7 * MS_PER_DAY))) ?? []);
+  const recent = new Set((await store.setUpSince?.(days.map((day) => day.siteId), new Date(now.getTime() - 7 * DAY_MS))) ?? []);
   const fresh = days.filter((day) => recent.has(day.siteId));
   const owed = await Promise.all(fresh.map(async (day) => !(await store.draftedBefore(day.siteId, "9999-12-31"))));
   return fresh.filter((_, index) => owed[index]);
@@ -195,8 +184,6 @@ export async function firstDays<T extends DraftDay>(days: readonly T[], now: Dat
 
 /** The states of a date's page that is going out or out. */
 const GOING_OUT: ReadonlySet<string> = new Set(["in_review", "approved", "publishing", "published"]);
-
-const MS_PER_DAY = 86_400_000;
 
 /** The site-local date of the latest publish time at or before the hour `hour` starts: one already passed when the run
  *  reads it, so a page owed then has had its publish time. */
@@ -209,15 +196,26 @@ export function lastPublishDate(hour: Date, site: DailySite): string {
   return publishDateAtOrAfter(at, settingsOf(site));
 }
 
+/** The guard holding an approved page at publish, or `null`. An unreadable hold is none: the date's one mail is already claimed. */
+async function heldBy(page: DayPage & { readonly id: string }): Promise<string | null> {
+  if (page.state !== "approved") return null;
+  const { latestOpsEventCode } = await import("@/lib/ops/events");
+  const guard = await latestOpsEventCode("publish_held", page.id).catch(() => null);
+  return guard === "released" ? null : guard;
+}
+
 /** The date's reason, once the date is claimed as a publish time passed with a page owed and none accounted for. A day
- *  recorded as drafted is told by where its page stopped. */
+ *  recorded as drafted is told by the guard holding its page, else by where the page stopped. */
 async function claimedMiss(days: DraftDayStore, siteId: string, date: string, at: Date): Promise<string | null> {
   const pages = await days.statesOn(siteId, date);
   if (pages.some(accounts) || !(await days.draftedBefore(siteId, date))) return null;
   const reason = await days.reasonOn(siteId, date);
   if (reason === `no_page:${WAITING_FOR_ADDRESS}` || !(await days.claimMissingAlert(siteId, date, at))) return null;
   const page = pages[0];
-  if (page !== undefined && (reason === null || reason.startsWith("drafted"))) return pageReason(page);
+  if (page !== undefined && (reason === null || reason.startsWith("drafted"))) {
+    const guard = await heldBy(page);
+    return guard === null ? pageReason(page) : `held:${guard}`;
+  }
   return reason ?? "not-recorded";
 }
 
@@ -227,7 +225,7 @@ async function claimedStall(days: DraftDayStore, site: DailySite, date: string, 
   const last = (await days.lastDeliveredAt?.(site.siteId)) ?? null;
   if (last === null || days.claimStallAlert === undefined) return null;
   const lastDelivered = localDay(last, site.timeZone);
-  const since = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${lastDelivered}T00:00:00Z`)) / MS_PER_DAY);
+  const since = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${lastDelivered}T00:00:00Z`)) / DAY_MS);
   if (since < AUTOPILOT_STALL.cadenceDays * AUTOPILOT_STALL.stallFactor) return null;
   return (await days.claimStallAlert(site.siteId, lastDelivered, at)) ? { lastDelivered, days: since } : null;
 }
@@ -276,7 +274,7 @@ function databaseDraftDayStore(): DraftDayStore {
       if (error !== null) throw new Error(error.message);
     },
     async statesOn(siteId, publishDate) {
-      const { data, error } = await publishDb().from<{ state: string; transitions: unknown }>("drafts").select("state, transitions").eq("site_id", siteId).eq("scheduled_for", publishDate);
+      const { data, error } = await publishDb().from<{ id: string; state: string; transitions: unknown }>("drafts").select("id, state, transitions").eq("site_id", siteId).eq("scheduled_for", publishDate);
       if (error !== null) throw new Error(error.message);
       return data ?? [];
     },
@@ -325,7 +323,7 @@ function databaseDraftDayStore(): DraftDayStore {
         .from<{ id: string }>("drafts")
         .select("id")
         .eq("site_id", siteId)
-        .lte("scheduled_for", dayBefore(publishDate))
+        .lte("scheduled_for", addDays(publishDate, -1))
         .limit(1);
       if (error !== null) throw new Error(error.message);
       return (data ?? []).length > 0;
@@ -379,32 +377,17 @@ function databaseDraftDayStore(): DraftDayStore {
       if (error !== null) throw new Error(error.message);
       const week = data?.[0]?.week_start;
       // The week's plan is committed minutes after its scan closes; the commit step's own record is the time it was.
-      const commit = week === undefined ? null : await publishDb().from<{ at: string }>("ops_events").select("at").eq("kind", "week_research").eq("site_id", siteId).eq("code", week).order("at", { ascending: false }).limit(1);
+      const { opsEvents } = await import("@/lib/ops/events");
+      const [commit] = week === undefined ? [] : await opsEvents("week_research", { siteId, code: week }, { newest: true, limit: 1 });
       // A re-plan that changed the week commits it again; its claim reads the date it planned from, else `unchanged`, `held`, `empty` or `no-week`.
-      const replan = await publishDb().from<{ at: string }>("ops_events").select("at").eq("kind", "week_replanned").eq("site_id", siteId)
-        .not("read", "in", '("unchanged","held","empty","no-week")').order("at", { ascending: false }).limit(1);
-      const failed = commit?.error ?? replan.error;
-      if (failed != null) throw new Error(failed.message);
-      const times = [commit?.data?.[0]?.at, replan.data?.[0]?.at].filter((at) => at !== undefined);
+      const replan = (await opsEvents("week_replanned", { siteId }, { newest: true })).find((row) => !["unchanged", "held", "empty", "no-week"].includes(row.read));
+      const times = [commit?.at, replan?.at].filter((at) => at !== undefined);
       return times.length === 0 ? null : times.reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b));
     },
     async domainOf(siteId) {
       const { data, error } = await publishDb().from<{ domain: string }>("sites").select("domain").eq("id", siteId).limit(1);
       if (error !== null) throw new Error(error.message);
       return data?.[0]?.domain ?? null;
-    },
-    async waitingForAddress(siteId) {
-      const { data, error } = await publishDb()
-        .from<{ kind: string; health_reason: string | null; hostname: string | null; hostname_state: string | null }>("destinations")
-        .select("kind, health_reason, hostname, hostname_state")
-        .eq("site_id", siteId)
-        .is("deleted_at", null)
-        .limit(1);
-      if (error !== null) throw new Error(error.message);
-      const row = data?.[0];
-      if (row === undefined) return false;
-      if (row.kind === "hosted") return row.hostname !== null && row.hostname_state !== "live";
-      return row.health_reason === "never_connected";
     },
     async lastDeliveredAt(siteId) {
       const { data, error } = await publishDb()
@@ -440,10 +423,4 @@ async function claimOnce(siteId: string, publishDate: string, column: "started_a
     .select("site_id");
   if (error !== null) throw new Error(error.message);
   return (data ?? []).length === 1;
-}
-
-function dayBefore(date: string): string {
-  const at = new Date(`${date}T00:00:00Z`);
-  at.setUTCDate(at.getUTCDate() - 1);
-  return at.toISOString().slice(0, 10);
 }

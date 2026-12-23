@@ -17,9 +17,9 @@ All nine are on `main`. The gate to selling is the sell milestone #3313 (owner, 
 | 2 | Free scan for any URL | A real, permanent findability report without an account |
 | 3 | Payment + magic-link auth | Pays the day's price (€49 to 31 Dec 2026, then €79) with no account first, then signs in from the mailed link |
 | 4 | Protected dashboard | One signed-in place showing the market, the rivals and the week |
-| 5 | Onboarding | Confirms rivals and category and connects where pages publish: a hosted subdomain |
+| 5 | Onboarding | Sees the rivals and market ReachKit identified, and connects where pages publish: a hosted subdomain |
 | 6 | Weekly deep scan and targeting | Every Monday the market is re-measured and the next pages are picked |
-| 7 | Content calendar, daily actions | A new page each day, linked to their own pages and earlier ones |
+| 7 | Content calendar, daily actions | New pages each week, linked to their own pages and earlier ones |
 | 8 | Email | Onboarding, free-scan nurture, weekly digest, retention / win-back |
 | 9 | Technical site issues | Told what is broken on their own site and what to do about it |
 

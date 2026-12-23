@@ -1,7 +1,6 @@
 // BUILD §4.6, §7 — the calendar's facts, read from the opportunity engine.
 //
-// The other half of `provider.ts`: what `readMonth` assembles from when the
-// site is a real one rather than the reserved fixture account. Everything
+// The other half of `provider.ts`: what `readMonth` assembles from. Everything
 // here is a projection of rows §7 already wrote — this file measures
 // nothing, buys nothing, and **creates nothing**. "Supply is the cap: never
 // invent an opportunity to fill a day; the calendar is never padded"
@@ -60,7 +59,8 @@ import {
 import { readStop } from "../_shell/stop";
 import { plannedByDay } from "@/lib/opportunities/days";
 import { plannedStopPath } from "@/lib/opportunities/stop";
-import { opportunityStore, readOpportunity } from "@/lib/opportunities/store";
+import { readOpportunity } from "@/lib/opportunities/row";
+import { opportunityStore } from "@/lib/opportunities/store";
 import { readPublishingFacts, type ScheduledPage } from "./drafts-read";
 import { publishDb } from "@/lib/publish/db";
 import { urlKey } from "@/lib/generate/links/select";
@@ -227,7 +227,6 @@ function pageOn(a: {
     title: written?.text ?? pageTitle(search, a.language),
     ...(written === null ? {} : { titleLabel: written.label }),
     state: a.page.state,
-    enteredReview: a.page.enteredReview,
     scheduledFor: a.page.scheduledFor as DayKey,
     why: whyOf(a.choice, at),
     measuredAt: at,
@@ -273,10 +272,6 @@ function plannedOn(day: DayKey, row: Opportunity, language: Language, now: Date)
     title: pageTitle(search, language),
     ...(proposed === null ? {} : { proposed: { title: proposed.text, label: generatedLabel({ pageTitle: search, written: false }).label } }),
     state: "planned",
-    // A planned page has no draft at all yet, so it has certainly never
-    // been in review (#143). Honest rather than defaulted: every §9 field
-    // on this shape is its own empty for the same reason.
-    enteredReview: false,
     scheduledFor: day,
     why: whyOf(choice, at),
     measuredAt: at,
@@ -427,7 +422,7 @@ const siteFacts = cache((siteId: string) =>
 );
 
 /** Supply depth for the supply statement, read once per request: it ranks every open row, so the week does not ask. */
-export const siteDepth = cache((siteId: string) => supplyDepth(siteId, inDemo() ? false : undefined));
+export const siteDepth = cache((siteId: string) => supplyDepth(siteId, !inDemo()));
 
 /**
  * Everything the calendar reads, for one real site and one month.
@@ -574,6 +569,7 @@ export async function readCalendarFacts(a: {
     stoppedDays: [],
     // §9's, read (#175).
     heldDays: publishing.heldDays,
+    ...(publishing.endings === undefined ? {} : { endings: publishing.endings }),
     // §9's, read (issue 880): what the site publishes to and whether it
     // works, which decides the control a page waiting on it earns.
     destination: publishing.destination,

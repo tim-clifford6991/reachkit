@@ -9,17 +9,21 @@
 // test is whether the boundary lets a body through, not what happens after.
 // Asserted by spy and not by absence of error, deliberately — a handler
 // that ran and failed quietly looks identical to one that never ran.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { setAccountStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
-const { handleStripeWebhook, registerProvisionHandler, registerSubscriptionHandler } = await import(
-  "@/lib/account/provisioning/webhook"
-);
+let spied = true;
+vi.mock(import("@/lib/account/provisioning/provision"), async (original) => {
+  const real = await original();
+  return { ...real, provisionFromPayment: async (id) => (spied ? (provisioned.push(id), { userId: null, siteId: null, created: false }) : real.provisionFromPayment(id)) };
+});
+vi.mock(import("@/lib/account/billing"), async (original) => ({ ...(await original()), onSubscriptionEvent: async (event) => (subscriptions.push(event), { applied: false }) as never }));
+
+const { handleStripeWebhook } = await import("@/lib/account/provisioning/webhook");
 const { STRIPE_EVENTS } = await import("@/lib/account/provisioning/events");
-const { setStripe } = await import("@/lib/account/stripe/client");
-const { setAccountStore } = await import("@/lib/account/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");
 const { newStripeDouble, stripeDouble, stripeErrors } = await import("../stripe-double");
 
@@ -45,13 +49,7 @@ beforeEach(() => {
   setStripe(stripeDouble(vendor));
   provisioned = [];
   subscriptions = [];
-  registerProvisionHandler(async (sessionId) => void provisioned.push(sessionId));
-  registerSubscriptionHandler(async (event) => void subscriptions.push(event));
-});
-
-afterEach(() => {
-  registerProvisionHandler(null);
-  registerSubscriptionHandler(null);
+  spied = true;
 });
 
 describe('REQ-024 c2 — a body that does not verify creates nothing and calls nothing', () => {
@@ -142,7 +140,7 @@ describe("STRIPE_EVENTS is the closed list", () => {
   });
 
   it("a payment Stripe cannot read for now fails the delivery, so Stripe delivers it again", async () => {
-    registerProvisionHandler(null);
+    spied = false;
     vendor.sessionRetrieveError = stripeErrors.connection();
     await expect(handleStripeWebhook(body(COMPLETED), "t_good")).rejects.toThrow();
     expect(accounts.users).toEqual([]);

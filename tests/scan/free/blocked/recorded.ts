@@ -128,7 +128,9 @@ function post(url: string, headers: readonly string[], body: unknown): unknown {
 /** A Labs answer: the file's, or bought once while recording. */
 export function labsAnswer(recording: Recording, url: string, task: Record<string, unknown>): unknown {
   const key = vendorKey(url, task);
-  const held = recording.vendor.find((entry) => entry.key === key);
+  // A replay takes the same seed's answer bought under narrower filters, since recording it again is a paid call.
+  const asked = (entry: string): string => entry.split(" #")[0]!;
+  const held = recording.vendor.find((entry) => entry.key === key) ?? (RECORDING ? undefined : recording.vendor.find((entry) => asked(entry.key) === asked(key)));
   if (held !== undefined) return held.response;
   if (!RECORDING) throw new Error(`recorded.ts: ${recording.domain}.json holds no answer for "${key}".`);
   const keys = keysOf();
@@ -142,8 +144,8 @@ export function labsAnswer(recording: Recording, url: string, task: Record<strin
   return response;
 }
 
-/** $ per million tokens of the nano tier's model, for the spend log only. */
-const NANO_USD_PER_MTOK = { in: 1, out: 5 };
+/** $ per million tokens of the haiku tier's model, for the spend log only. */
+const HAIKU_USD_PER_MTOK = { in: 1, out: 5 };
 
 /** A model answer: the file's, or asked once while recording. */
 /** A recording made before issue 1454 asked the profile call without its
@@ -191,7 +193,7 @@ export function modelAnswer(recording: Recording, request: { messages: { content
   appendSpend({
     script: "record-blocked-site",
     source: "llm",
-    cents: (response.usage.input_tokens * NANO_USD_PER_MTOK.in + response.usage.output_tokens * NANO_USD_PER_MTOK.out) / 10_000,
+    cents: (response.usage.input_tokens * HAIKU_USD_PER_MTOK.in + response.usage.output_tokens * HAIKU_USD_PER_MTOK.out) / 10_000,
   });
   return response;
 }

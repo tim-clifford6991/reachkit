@@ -4,17 +4,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { offline } from "../../../src/lib/egress/offline";
 import { KEPT_CONTENT_PAGES, KEPT_NO_OVERVIEW_TEXT, KEPT_TOWN_BOUGHT, rehomeSite } from "../../../src/lib/scan/rescore";
-import {
-  livePagesAt,
-  measuredOf,
-  rescoreRow,
-  rescoreStored,
-  type RescoreStore,
-  type StoredProfileName,
-  type StoredRead,
-  type StoredScanRow,
-  type StoredSiteRow,
-} from "../../../src/lib/scan/rescore-run";
+import { livePagesAt, measuredOf } from "../../../src/lib/scan/own-reads";
+import { rescoreRow } from "../../../src/lib/scan/rescore-row";
+import { rescoreStored } from "../../../src/lib/scan/rescore-run";
+import type { RescoreStore, StoredProfileName, StoredScanRow, StoredSiteRow } from "../../../src/lib/scan/rescore-port";
+import type { StoredRead } from "../../../src/lib/scan/home-reads";
 import type { RivalConclusion } from "../../../src/lib/market/infer/types";
 import { apply, dry, fixture, md5, ownOf, read, readOf, storeOf, type FixtureScan } from "./rescore-store";
 
@@ -42,6 +36,14 @@ describe("gusto.com's scan of 8 October (issue 1418): measured off Cloudflare's 
     const again = await rescoreStored(db.store, apply);
     expect(again).toMatchObject({ scansRead: 1, scansChanged: 0, scansWritten: 0 });
     expect(db.written).toHaveLength(1);
+  });
+
+  it("a report of an older version whose reading stands is written at this build's, once", async () => {
+    const db = storeOf([fixture("gusto.com")]);
+    await rescoreStored(db.store, apply);
+    Object.assign(db.rows.get(fixture("gusto.com").id)!.report as object, { version: 14 });
+    expect(await rescoreStored(db.store, apply)).toMatchObject({ scansChanged: 0, scansWritten: 1, stale: [], held: null });
+    expect(await rescoreStored(db.store, apply)).toMatchObject({ scansWritten: 0 });
   });
 
   it("a scan written after it was read is left alone and counted", async () => {

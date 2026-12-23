@@ -1,20 +1,21 @@
 // BUILD §12, §11 — the occasion of the Monday digest, once per `(site_id, week_start)`, stamped as `scans.digest_sent_at` on the week's row.
-// Stamped only where the seam accepted the mail. A measured week is never offered again, so a refusal the customer did not choose is told to the owner.
-// An unmeasured week still sends, saying so, with the next due date (SPEC §8). No row means no key, so nothing is sent, nor for `not_owed`
-// (access ended). A partial week names the sections it missed (REQ-064 c4).
+// Claimed directly before the send and given back on a refusal, which `./owed` stores and offers again. Only a measured week is mailed;
+// a partial one names the sections it missed (REQ-064 c4).
 // Composed from stored figures, never re-measured, so the mail reports the week it announces.
 import { dbAdmin } from "@/lib/db";
 import { env } from "@/lib/config/env";
 import type { Example } from "@/lib/fact-changes/stop";
+import { accessCause } from "@/lib/account/billing";
 import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { unmeasured, measured, type Measured } from "@/lib/measure/measured";
+import { measured, type Measured } from "@/lib/measure/measured";
 import { readPublishedPages } from "@/lib/measure/published-store";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { readStoredLocale } from "@/lib/locale/site";
+import { questionsAsked } from "@/lib/market/prompts/rate";
 import { resultsOf, type TilePass } from "@/lib/measure/results";
 import { readTileRows } from "@/lib/measure/results-store";
-import { committedWeek, opportunityById } from "@/lib/opportunities";
+import { committedWeek, opportunityById, weekSupply } from "@/lib/opportunities";
 import { placedByDay, plannedByDay, serviceWeek } from "@/lib/opportunities/days";
 import { plannedStopPath } from "@/lib/opportunities/stop";
 import { whyOf } from "@/lib/opportunities/why";
@@ -26,16 +27,15 @@ import { heldPages, isPublishingOn } from "@/lib/publish/switch";
 import { pauseTokenFor } from "@/lib/publish/switch/pause-link";
 import { readPublishingSettings } from "@/lib/publish/settings/settings";
 import { accountForWeek, weekStartFor, type UnmeasuredPart } from "@/lib/scan/weekly";
-import { localDay } from "@/lib/scan/weekly/week";
+import { addDays, DAY_MS, localDay, mailedInWeek } from "@/lib/scan/weekly/week";
 import { formatMailClock, formatMailDayMonth } from "../blocks/format";
 import { unsubscribeTokenFor } from "../notifications/unsubscribe";
 import type { MeasurementState } from "../shell/compose";
-import { tellOwner } from "../ops/incident";
+import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import {
   buildWeekly,
   nameOf,
-  type WeeklyBlogLink,
   type WeeklyCalendar,
   type WeeklyDid,
   type WeeklyDidPage,
@@ -50,7 +50,7 @@ export type WeeklyDigestOutcome =
   | { sent: true; id: string }
   | {
       sent: false;
-      reason: "already-sent" | "not-measured" | "no-account" | "not-composable" | "mail";
+      reason: "already-sent" | "not-measured" | "no-account" | "access-ended" | "switched-off" | "not-composable" | "mail-failed";
     };
 
 /** The six parts a partial week can miss, by product name; a `Record`, so each needs a name the customer can identify (REQ-064 c4). */
@@ -88,34 +88,40 @@ function untyped(): MinimalClient {
 
 interface WeekRow {
   id: string;
+  status: string;
   digest_sent_at: string | null;
 }
 
-/** Sends one site's digest for one week, from the weekly tick after the measurement, never inside it. */
+/** Sends one site's digest for the week `scanId` measured, once. */
 export async function sendWeeklyDigest(a: {
   siteId: string;
+  scanId: string;
   weekStart: string;
+  /** The site's own, which decides whether a stamp is this week's. */
+  zone: string;
   now?: Date;
 }): Promise<WeeklyDigestOutcome> {
   const now = a.now ?? new Date();
 
-  // The week's row and its stamp, read first so a re-run reaches neither the digest nor the seam.
+  // The week's row and its stamp, read first so a repeat reaches neither the digest nor the seam.
   const week = await readWeekRow(a);
-  if (week === null) return { sent: false, reason: "not-measured" };
-  if (week.digest_sent_at !== null) return { sent: false, reason: "already-sent" };
+  if (week === null || (week.status !== "done" && week.status !== "degraded")) return { sent: false, reason: "not-measured" };
+  if (mailedInWeek(week.digest_sent_at, a)) return { sent: false, reason: "already-sent" };
 
-  // Access has ended: no week is owed and none is announced.
   const account = await accountForWeek({ siteId: a.siteId, weekStart: a.weekStart, now });
-  if (account.kind === "not_owed") return { sent: false, reason: "not-measured" };
+  if (account.kind === "not_owed" || account.kind === "not_measured") return { sent: false, reason: "not-measured" };
 
   const recipient = await readRecipient(a.siteId);
   if (recipient === null) return { sent: false, reason: "no-account" };
+  const access = await accessCause(a.siteId);
+  // Thrown, so the job's step retries it: an unread account is no reason to store.
+  if (access === "unreadable") throw new Error(`sendWeeklyDigest(${a.siteId}): could not read the site's access`);
+  if (access !== "active") return { sent: false, reason: "access-ended" };
 
-  const connect = await addressToConnect(a.siteId, recipient);
+  const connect = await addressToConnect(a.siteId);
   const needsYou = await oneNeedsYou(a.siteId, now);
-  const blogLink = await blogLinkToName(a.siteId, recipient.domain);
   const settings = await readPublishingSettings(a.siteId).catch(() => null);
-  const zone = settings?.timezone ?? "UTC";
+  const { zone } = a;
   // `created_at` is not null in the schema; a row read without one counts this as its first week.
   const since = recipient.createdAt === null ? a.weekStart : localDay(recipient.createdAt, zone);
   const greeting = { name: recipient.name, week: serviceWeek(since, a.weekStart), business: recipient.domain };
@@ -127,95 +133,66 @@ export async function sendWeeklyDigest(a: {
           time: formatMailClock(settings.publishTime),
           planHref: appHref("/app/calendar"),
         };
-  const head = { greeting, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }), ...(blogLink === undefined ? {} : { blogLink }) };
-  const { mail, measurement } =
-    account.kind === "not_measured"
-      ? // No numbers: the whole-mail line already says the week was not measured; a changed fact is still told.
-        { mail: buildWeekly({ ...head, ...(await unmeasuredFacts(a.siteId, week.id, now)), unmeasured: true, next: unmeasured("undeterminable", now) }), measurement: { state: "none", nextDueOn: account.nextDueOn } as const }
-      : {
-          mail: buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, zone, now })) }),
-          measurement: measurementStateOf(account),
-        };
+  const head = { greeting, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
+  const mail = buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, zone, now })) });
 
   // The footer's ways out: pause every page, the mail settings, and this mail's unsubscribe, which an inbox can press too.
   const unsubscribe = encodeURIComponent(unsubscribeTokenFor({ userId: recipient.userId, kind: "weekly" }));
-  const result = await sendEmail({
+  // The clock itself, since `now` is when the tick began and readers take the stamp as the send.
+  const at = new Date().toISOString();
+  const result = await sendOnce({
     kind: "weekly",
-    to: recipient.email,
-    event: `${a.siteId}/${a.weekStart}`,
-    userId: recipient.userId,
-    subject: mail.subject,
-    ...(mail.subjectVars === undefined ? {} : { subjectVars: mail.subjectVars }),
-    preheader: mail.preheader,
-    blocks: mail.blocks,
-    reason: mail.reason,
-    measurement,
-    footerLinks: [
-      { label: "mail.weekly.footer.pause", href: appHref(`/pause/${encodeURIComponent(pauseTokenFor(a.siteId))}`) },
-      { label: "mail.weekly.footer.settings", href: appHref("/app/settings/pages#mail") },
-    ],
-    optOut: { href: appHref(`/unsubscribe/${unsubscribe}`), oneClickHref: appHref(`/api/unsubscribe/${unsubscribe}`), mechanism: "unsubscribe" },
+    subjectId: week.id,
+    claim: async () => (await moveStamp(week.id, week.digest_sent_at, at)) > 0,
+    release: async () => void (await moveStamp(week.id, at, week.digest_sent_at)),
+    send: () => sendEmail({
+      kind: "weekly",
+      to: recipient.email,
+      event: `${a.siteId}/${a.weekStart}`,
+      userId: recipient.userId,
+      subject: mail.subject,
+      ...(mail.subjectVars === undefined ? {} : { subjectVars: mail.subjectVars }),
+      preheader: mail.preheader,
+      blocks: mail.blocks,
+      reason: mail.reason,
+      measurement: measurementStateOf(account),
+      footerLinks: [
+        { label: "mail.weekly.footer.pause", href: appHref(`/pause/${encodeURIComponent(pauseTokenFor(a.siteId))}`) },
+        { label: "mail.weekly.footer.settings", href: appHref("/app/settings/pages#mail") },
+      ],
+      optOut: { href: appHref(`/unsubscribe/${unsubscribe}`), oneClickHref: appHref(`/api/unsubscribe/${unsubscribe}`), mechanism: "unsubscribe" },
+    }),
   });
 
-  if (!result.sent) {
-    // The week is not offered again, so a lost mail is told; the customer's own switch or suppression is not a loss.
-    if (result.reason !== "preference-off" && result.reason !== "suppressed") await tellOwner("mail-unsent", [`weekly:${result.reason} ${recipient.domain}`]);
-    return { sent: false, reason: result.reason === "not-composable" ? "not-composable" : "mail" };
-  }
-
-  await stampSent(week.id, now);
-  return { sent: true, id: result.id };
+  if (result.sent) return { sent: true, id: result.id };
+  if (result.reason === "taken") return { sent: false, reason: "already-sent" };
+  if (result.reason === "preference-off") return { sent: false, reason: "switched-off" };
+  return { sent: false, reason: result.reason === "not-composable" ? "not-composable" : "mail-failed" };
 }
 
-type Connect = { host: string; href: string; text?: CopyKey };
+type Connect = { host: string; href: string; text?: CopyKey; action?: CopyKey };
 
 function appHref(path: string): string {
   return new URL(path, env.NEXT_PUBLIC_APP_URL).toString();
 }
 
-/** The date `days` after `day`, both `YYYY-MM-DD`. */
-function plusDays(day: string, days: number): string {
-  return new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
 /** Monday to Sunday of the week that starts on `weekStart`. */
 function weekDates(weekStart: string): string[] {
-  return Array.from({ length: 7 }, (_, i) => plusDays(weekStart, i));
+  return Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 }
 
-const CONNECT_WORDPRESS = "mail.weekly.connect.wordpress" satisfies CopyKey;
+const BROKEN_LINE = "publish.destination.line.broken" satisfies CopyKey;
+const BROKEN_ACTION = "mail.account.destinationBroken.action" satisfies CopyKey;
 
-/** The address waiting to be connected, with the step that connects it; `undefined` once live, with none, on a failed
- *  read, or with no address to name. */
-async function addressToConnect(siteId: string, recipient: { userId: string; email: string; domain: string }): Promise<Connect | undefined> {
+/** The address waiting to be connected, with the step that connects it, or a live one visitors cannot open, with the
+ *  breakage's one sentence; `undefined` once working, with none, on a failed read, or with no address to name. */
+async function addressToConnect(siteId: string): Promise<Connect | undefined> {
   try {
     const { hostedHostFor } = await import("@/lib/publish/destinations/hosted/hostname");
     const host = await hostedHostFor(siteId);
-    if (host !== null) {
-      if (host.state === "live" || host.hostname === "") return undefined;
-      return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString() };
-    }
-    const { destinationWaitingOnWordPress } = await import("@/lib/publish/destinations");
-    if (recipient.domain === "" || !(await destinationWaitingOnWordPress(siteId))) return undefined;
-    // Signed so the press lands on Settings › Pages; with no link issued the notice still goes, unsigned.
-    const { signInLinkTo } = await import("@/lib/account/identity/wire");
-    const signed = await signInLinkTo({ userId: recipient.userId, to: recipient.email, landsOn: PAGES_LANDING_PATH }).catch(() => null);
-    return { host: recipient.domain, href: signed ?? appHref(PAGES_LANDING_PATH), text: CONNECT_WORDPRESS };
-  } catch {
-    return undefined;
-  }
-}
-
-/** The hosted blog the main site does not link, named in the first mail sent after a reading found it and never again:
- *  a digest already sent since then has named it. A failed read names nothing. */
-async function blogLinkToName(siteId: string, domain: string): Promise<WeeklyBlogLink | undefined> {
-  try {
-    const { BLOG_LINK, readBlogLink } = await import("@/lib/site-profile/blog-link");
-    const blog = await readBlogLink({ siteId, domain });
-    if (blog?.since == null) return undefined;
-    const { data, error } = await untyped().from<{ id: string }>("scans").select("id").eq("site_id", siteId).gte("digest_sent_at", blog.since.toISOString()).limit(1);
-    if (error !== null || data === null || data.length > 0) return undefined;
-    return { host: blog.host, href: appHref(`/app/issues?fix=${BLOG_LINK}`), at: blog.since };
+    if (host === null || (host.state === "live" && host.ok) || host.hostname === "") return undefined;
+    if (host.state === "live") return { host: host.hostname, href: appHref(PAGES_LANDING_PATH), text: BROKEN_LINE, action: BROKEN_ACTION };
+    return { host: host.hostname, href: new URL("/setup/connect", env.NEXT_PUBLIC_APP_URL).toString() };
   } catch {
     return undefined;
   }
@@ -229,7 +206,7 @@ async function measuredWeek(a: {
   scanId: string;
   zone: string;
   now: Date;
-}): Promise<{ did: WeeklyDid; results?: WeeklyResults; next: Measured<readonly WeeklyNext[]> }> {
+}): Promise<{ did: WeeklyDid; results?: WeeklyResults; next: Measured<readonly WeeklyNext[]>; supply?: Awaited<ReturnType<typeof weekSupply>> }> {
   const { siteId, weekStart, zone, now } = a;
   // Overview's own reads over the same rows, read at the send; a failed read draws no results, never zeros.
   const week = weekStartFor({ at: now, zone });
@@ -240,7 +217,7 @@ async function measuredWeek(a: {
     setAsideLastWeek(siteId, weekStart).catch(() => undefined),
     marketChangesSince(siteId, weekStart),
     theWeek(siteId, weekStart, now),
-    firstsIn({ siteId, from: plusDays(weekStart, -7), to: weekStart }).catch(() => null),
+    firstsIn({ siteId, from: addDays(weekStart, -7), to: weekStart }).catch(() => null),
     factsOf(siteId, a.scanId).catch((): WeeklyFact[] => []),
     rivalOf(siteId, a.scanId),
   ]);
@@ -256,12 +233,15 @@ async function measuredWeek(a: {
     ...rival,
   };
   const firstDay = next.kind === "unmeasured" ? undefined : next.value[0]?.day;
-  if (rows === null || published === null) return { did, next };
-  // Visits as the tile reads them: no hosted page is WordPress, and an unread hosted read is its unread line, never 0.
-  const firstLive = published.length === 0 ? null : new Date(Math.min(...published.map((page) => page.publishedAt.getTime())));
-  const visits = rows.hosted ? await readVisits({ siteId, now, firstLive }).catch(() => null) : "wordpress";
-  const results = resultsOf({ published: { pages: published, now }, passes: rows.passes, rows: rows.pages, visits, gsc: rows.gsc, week, domain: a.domain, coming: 0, goLive: firstDay !== undefined });
-  if (results === null) return { did, next };
+  // Only an empty week reads its supply, by the same read This week's supply line makes; unread, it states no line.
+  const empty = next.kind === "measured" && next.value.length === 0;
+  const supply = empty ? await weekSupply(siteId).catch(() => null) : undefined;
+  if (empty && (supply == null || supply.kind === "arrival_shortfall")) console.warn(JSON.stringify({ event: "weekly_empty_week_unexplained", siteId, supply: supply?.kind ?? null }));
+  if (rows === null || published === null) return { did, next, supply };
+  // Visits as the tile reads them: an unread read is its unread line, never 0.
+  const visits = await readVisits({ siteId, now }).catch(() => null);
+  const results = resultsOf({ published: { pages: published, now }, passes: rows.passes, rows: rows.pages, visits, gsc: rows.gsc, week, domain: a.domain });
+  if (results === null) return { did, next, supply };
   // Told once: readings are written by the weekly pass, so the site's first page-1 date falls inside this week's pass only once.
   const reached = published.flatMap((page) => (page.reading?.reached.firstPage === undefined ? [] : [Date.parse(page.reading.reached.firstPage)]));
   const first = reached.length === 0 ? null : Math.min(...reached);
@@ -272,16 +252,16 @@ async function measuredWeek(a: {
   return {
     did,
     next,
-    results: { tiles: results.model.tiles, at: now, due: plusDays(weekStart, 7), goLive: firstDay ?? null, zone, firstPage, firstVisit: firsts?.visit === true, firstClick },
+    supply,
+    results: { tiles: results.model.tiles, at: now, due: addDays(weekStart, 7), goLive: firstDay ?? null, firstPage, firstVisit: firsts?.visit === true, firstClick },
   };
 }
 
 /** This week's pass: the Google searches it read and the AI questions it asked; `null` with no questions stored. */
 function askedOf(pass: TilePass): { searches: number; questions: number } | null {
-  const asked = pass.prompts?.asked;
-  if (!Array.isArray(asked)) return null;
-  const questions = pass.report.questions;
-  return { searches: questions.kind === "unmeasured" ? 0 : questions.value.length, questions: asked.length };
+  const asked = questionsAsked({ prompts: pass.prompts ?? null, pageQuestions: pass.report.pageQuestions });
+  const searches = pass.report.questions;
+  return asked === null ? null : { searches: searches.kind === "unmeasured" ? 0 : searches.value.length, questions: asked };
 }
 
 /** The pages that went live in the site-local week before `weekStart` and are still up, newest last, each by its search. */
@@ -293,12 +273,12 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
     unpublished_at: string | null;
     drafts: { title: string | null; meta: unknown; sites?: { language: string | null } | null; opportunities: { target_query: string | null; family: string | null } | null } | null;
   };
-  const lastWeek = plusDays(weekStart, -7);
+  const lastWeek = addDays(weekStart, -7);
   const { data, error } = await untyped()
     .from<Row>("publications")
     .select("live_url, destination, published_at, unpublished_at, drafts(title, meta, sites(language), opportunities(target_query, family))")
     .eq("site_id", siteId)
-    .gte("published_at", `${plusDays(lastWeek, -1)}T00:00:00Z`);
+    .gte("published_at", `${addDays(lastWeek, -1)}T00:00:00Z`);
   if (error !== null) return [];
   return (data ?? [])
     // A fact's change was told the Monday it was found, so it is no page of last week's.
@@ -322,12 +302,6 @@ async function rivalOf(siteId: string, scanId: string): Promise<Pick<WeeklyDid, 
   const { clip, rivalNotice } = await import("@/lib/fact-changes/stop"), told = await rivalNotice(siteId, scanId);
   const example = told?.changed.find((page) => page.before !== "");
   return told === null ? {} : { rival: { n: told.n, ...(example === undefined ? {} : { example: exampleVars(example, clip) }) } };
-}
-
-/** An unmeasured week's one part of what we did: this pass's changed facts, which are counts of our own pages, not readings. */
-async function unmeasuredFacts(siteId: string, scanId: string, now: Date): Promise<{ did?: WeeklyDid }> {
-  const [facts, rival] = await Promise.all([factsOf(siteId, scanId).catch((): WeeklyFact[] => []), rivalOf(siteId, scanId)]);
-  return facts.length === 0 && rival.rival === undefined ? {} : { did: { at: now, pages: [], facts, ...rival } };
 }
 
 /** This week's changed facts, each at its first go-live in the site's own day and clock. Fails soft: no line, not no mail. */
@@ -359,10 +333,10 @@ async function setAsideLastWeek(siteId: string, weekStart: string): Promise<Week
   if (error !== null) return undefined;
   const n = (data ?? []).filter((row) => {
     const at = Date.parse(String((Array.isArray(row.transitions) ? (row.transitions as { at?: unknown }[]) : []).at(-1)?.at));
-    return setAsideOf({ state: "skipped", transitions: row.transitions }) && at >= to - 7 * 86_400_000 && at < to;
+    return setAsideOf({ state: "skipped", transitions: row.transitions }) && at >= to - 7 * DAY_MS && at < to;
   }).length;
   if (n === 0) return undefined;
-  return { n, arm: await filledBy(siteId, weekDates(new Date(to - 7 * 86_400_000).toISOString().slice(0, 10))) };
+  return { n, arm: await filledBy(siteId, weekDates(addDays(weekStart, -7))) };
 }
 
 /** No set-aside page is paired with the date it gave up, so the claim is the week's: replaced only where new pages filled every day. */
@@ -439,12 +413,11 @@ function measurementStateOf(account: {
   };
 }
 
-async function readWeekRow(a: { siteId: string; weekStart: string }): Promise<WeekRow | null> {
+async function readWeekRow(a: { siteId: string; scanId: string; weekStart: string }): Promise<WeekRow | null> {
   const { data, error } = await untyped()
     .from<WeekRow>("scans")
-    .select("id, digest_sent_at")
-    .eq("site_id", a.siteId)
-    .eq("tier", "weekly")
+    .select("id, status, digest_sent_at")
+    .eq("id", a.scanId)
     .eq("week_start", a.weekStart)
     .limit(1);
   if (error !== null) {
@@ -483,15 +456,12 @@ async function readRecipient(
   };
 }
 
-/** The stamp, written after the seam accepted the mail and never before. */
-async function stampSent(scanId: string, at: Date): Promise<void> {
-  const { error } = await untyped()
-    .from<WeekRow>("scans")
-    .update({ digest_sent_at: at.toISOString() })
-    .eq("id", scanId);
-  if (error !== null) {
-    throw new Error(`sendWeeklyDigest: could not stamp the digest as sent: ${error.message}`);
-  }
+/** Sets the week's digest stamp to `to` while it holds `from`; how many rows changed. */
+async function moveStamp(scanId: string, from: string | null, to: string | null): Promise<number> {
+  const query = untyped().from<WeekRow>("scans").update({ digest_sent_at: to }).eq("id", scanId);
+  const { data, error } = await (from === null ? query.is("digest_sent_at", null) : query.eq("digest_sent_at", from)).select("id");
+  if (error !== null) throw new Error(`sendWeeklyDigest: the digest stamp: ${error.message}`);
+  return (data ?? []).length;
 }
 
 /** SPEC §8's one needs-you item: one `needs_attention` page whose cause is critical (owner O7), since listing all would be a

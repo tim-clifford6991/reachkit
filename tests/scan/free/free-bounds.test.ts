@@ -6,7 +6,7 @@
 // `admission-claim.test.ts` holds the claim and its race. This file is the
 // two ways a script could still walk past all of them.
 //
-//  - **one network's day.** `checkHourly` bounds a network's *hour* — five
+//  - **one network's day.** the hourly bound holds a network's *hour* — five
 //    scans — and nothing bounded its day, so a script that waits ran 5 an
 //    hour for 24 hours: 120 scans, 1440¢ at `CAPS.FREE_C`, more than half
 //    the whole free path's worst case, from one address.
@@ -31,11 +31,14 @@ import type { SpendAlert } from "@/lib/costs/daily";
 type Row = Record<string, unknown>;
 
 const { rows } = vi.hoisted(() => ({ rows: [] as Row[] }));
+/** `rate_limits`, as `take_rate_limits` keeps it. */
+const counts: { scope: string; key: string; window_start: string; hits: number }[] = [];
+let limiterDown = false;
 
 vi.mock("@/lib/db", () => ({ dbAdmin: () => client }));
 
 const { admitFreeScan, claimFreeScanSlot, networkKeyOf } = await import("@/lib/scan/admission");
-const { registerSpendAlertSink } = await import("@/lib/costs/daily");
+const { registerSpendAlertSink } = await import("@/lib/costs/sinks");
 
 // ── The row store, as a PostgREST-shaped builder ────────────────────────
 
@@ -43,6 +46,33 @@ let nextId = 0;
 /** While set, each read waits here until the test answers it, so reads can land in any order. */
 let held: (() => void)[] | null = null;
 let reads = 0;
+
+function countsBuilder() {
+  const within: [string, readonly string[]][] = [];
+  const self = {
+    select: () => self,
+    in: (column: string, values: readonly string[]) => (within.push([column, values]), self),
+    gte: (_: string, since: string) => ({
+      then(resolve: (value: unknown) => unknown) {
+        const data = counts.filter((c) => c.window_start >= since && within.every(([column, values]) => values.includes(String(c[column as "scope"]))));
+        const answer = () => Promise.resolve(limiterDown ? { data: null, error: { message: "down" } } : { data, error: null }).then(resolve);
+        const queue = held;
+        return queue ? new Promise((r) => queue.push(() => r(answer()))) : answer();
+      },
+    }),
+  };
+  return self;
+}
+
+function take(a: { p_scopes: string[]; p_keys: string[]; p_window_s: number[]; p_max: number[] }): boolean {
+  return a.p_scopes.map((scope, i) => {
+    const windowMs = a.p_window_s[i]! * 1000;
+    const window_start = new Date(Math.floor(Date.now() / windowMs) * windowMs).toISOString();
+    let row = counts.find((c) => c.scope === scope && c.key === a.p_keys[i] && c.window_start === window_start);
+    if (!row) counts.push((row = { scope, key: a.p_keys[i]!, window_start, hits: 0 }));
+    return ++row.hits <= a.p_max[i]!;
+  }).every(Boolean);
+}
 
 function builder(table: string) {
   const eq: [string, unknown][] = [];
@@ -96,11 +126,11 @@ function builder(table: string) {
 }
 
 const client = {
-  from: (table: string) => (reads++, builder(table)),
+  from: (table: string) => (reads++, table === "rate_limits" ? countsBuilder() : builder(table)),
   // The day's product-wide ledger (`fetches_spend_since`): nothing spent,
   // so the `daily` step's first question never refuses and what refuses
   // below can only be the bound under test.
-  rpc: async () => (reads++, { data: 0, error: null }),
+  rpc: async (fn: string, args: Parameters<typeof take>[0]) => (reads++, { data: fn === "take_rate_limits" ? take(args) : 0, error: null }),
 } as unknown as ReturnType<typeof import("@/lib/db").dbAdmin>;
 
 const START = new Date("2026-09-18T00:00:00.000Z");
@@ -124,6 +154,8 @@ const NETWORK_B = networkKeyOf(new Headers({ "x-forwarded-for": "198.51.100.7" }
 
 beforeEach(() => {
   rows.length = 0;
+  counts.length = 0;
+  limiterDown = false;
   nextId = 0;
   registerSpendAlertSink(null);
   vi.useFakeTimers();
@@ -160,8 +192,8 @@ describe("one network's day (issue 885)", () => {
     expect(refused.claimed).toBe(false);
     if (refused.claimed) throw new Error("unreachable");
     expect(refused.refusal).toMatchObject({ refuse: "network_daily" });
-    // It promises a wait, and the wait is real: the oldest counted row ages
-    // out of the window whatever anyone does.
+    // It promises a wait, and the wait is real: the day's window ends
+    // whatever anyone does.
     if (!("retryAfterSeconds" in refused.refusal)) throw new Error("unreachable");
     expect(refused.refusal.retryAfterSeconds).toBeGreaterThan(0);
   });
@@ -187,9 +219,7 @@ describe("one network's day (issue 885)", () => {
       },
     ]);
 
-    // Still inside the window the twenty were counted over — a rolling 24
-    // hours, so the wait the refusal promises is the oldest row ageing out
-    // of it and not a stroke of midnight.
+    // Still inside the day the twenty were counted in.
     for (let i = 0; i < 3; i++) {
       vi.setSystemTime(new Date(START.getTime() + (FREE_BOUNDS.scansPerIpPerDay * 65 + i) * MINUTE_MS));
       expect((await claim(`refused-${i}.example.com`, NETWORK_A)).claimed).toBe(false);
@@ -199,10 +229,16 @@ describe("one network's day (issue 885)", () => {
 
   it("a check does not consume an allowance: asking is not claiming", async () => {
     await fillTheDay();
-    const before = rows.length;
+    const before = JSON.stringify([rows, counts]);
     await admitFreeScan({ domain: "one-more.example.com" as CanonicalDomain, network: NETWORK_A });
     await admitFreeScan({ domain: "one-more.example.com" as CanonicalDomain, network: NETWORK_A });
-    expect(rows.length).toBe(before);
+    expect(JSON.stringify([rows, counts])).toBe(before);
+  });
+
+  it("a limiter that cannot be read refuses the scan and writes no row", async () => {
+    limiterDown = true;
+    expect(await claim("site.example.com", NETWORK_A)).toEqual({ claimed: false, refusal: { refuse: "unreadable" } });
+    expect(rows).toEqual([]);
   });
 });
 
@@ -210,15 +246,16 @@ describe("the admission order", () => {
   it("where two steps refuse at once, the earlier one in the order wins, whichever read lands first", async () => {
     const at = START.toISOString();
     for (let i = 0; i < FREE_BOUNDS.scansPerIpPerHour; i++) {
-      rows.push({ id: `held-${i}`, domain: "held.example.com", tier: "free", network_hash: NETWORK_A, created_at: at, status: i === 0 ? "running" : "done" });
+      await claim(`filled-${i}.example.com`, NETWORK_A);
     }
+    rows.push({ id: "held", domain: "held.example.com", tier: "free", network_hash: NETWORK_A, created_at: at, status: "running" });
     held = [];
     const asked = admitFreeScan({ domain: "next.example.com" as CanonicalDomain, network: NETWORK_A });
     for (let i = 0; i < 20; i++) await Promise.resolve();
     const queue = held;
     held = null;
     // Every bound's read is out before any is answered; the last asked is answered first.
-    expect(queue).toHaveLength(7);
+    expect(queue).toHaveLength(4);
     for (const answer of queue.reverse()) answer();
     expect(await asked).toMatchObject({ refuse: "in_flight", sameDomain: false });
   });

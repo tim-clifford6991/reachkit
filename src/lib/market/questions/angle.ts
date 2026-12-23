@@ -6,6 +6,7 @@ import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { contentTokens } from "@/lib/market/questions/select";
 import { ownCasings, pageTitle } from "@/lib/presentation/page-title";
+import { escapeRegExp } from "@/lib/regexp";
 
 export const ANGLE_PATTERNS = ["P1", "P2", "P3", "P4", "P5"] as const;
 export type AnglePattern = (typeof ANGLE_PATTERNS)[number];
@@ -13,7 +14,7 @@ export type AnglePattern = (typeof ANGLE_PATTERNS)[number];
 /** How an angle is asked, word for word, by the fit call and by the commit's title call. */
 export const ANGLE_ASK = {
   pages: "two different pages that would answer it for this buyer, each in one `pattern`: P1 a problem and how this business's method fixes it; P2 the question answered from the business's own facts; P3 a comparison where the business is a real option; P4 how to do the job with a new thing the search or `ranks` names; P5 the search for a place or segment the business serves. `fact` is the `i` of the `product.knowledge` passage the page is written from: it supports the page, and the title need not repeat its words.",
-  title: "Each angle's `title` is a grammatical headline a person would say aloud, at most 65 characters, in Title Case. Keep each name's own casing (AI, ChatGPT, SEO) even where the search is lowercase. A question search keeps its question word for word and then answers it (\"What Is a Heat Pump? …\", \"Can a Landlord Raise Rent Mid-Lease? …\"); any other leads with the search's main noun phrase, reordered or inflected as a headline needs, keeps the thing it asks for (strategies, a cost, a calculator, tools, alternatives), and states the reader's outcome, what they can do or decide, never a feature of this business, and one none of `ranks`, the titles that rank for the search now, already promises. `promise` says that outcome in at most eight words. One example per pattern, in other markets: P1 \"Losing Calls After Hours? How to Answer Every Lead\"; P2 \"What a Boiler Service Costs and What It Should Include\"; P3 \"Best Payroll Software for Small Teams: How to Choose\"; P4 \"How to Get Your Business Recommended by {a new thing the sources name}\"; P5 \"Emergency Plumber in Leeds: What to Expect Before They Arrive\". No hype word, never a year, no \"Why … Matters\", no word said twice, no clause about this business joined on after a dash. A title names a product, model, version, number, price or date only when it is written in the search, `product.knowledge` or `ranks`. A bare search with a number or a price appended is not an angle, and a price leads only a pricing or comparison search. A comparison title never says what a named competitor does, lacks or who uses it; it names the decision the page helps the reader make.",
+  title: (language: Language): string => `Each angle's \`title\` is a grammatical headline a person would say aloud, at most 65 characters, in ${languagePack(language).title.casing}. Keep each name's own casing (AI, ChatGPT, SEO) even where the search is lowercase. A question search keeps its question word for word and then answers it ("What Is a Heat Pump? …", "Can a Landlord Raise Rent Mid-Lease? …"); any other leads with the search's main noun phrase, reordered or inflected as a headline needs, keeps the thing it asks for (strategies, a cost, a calculator, tools, alternatives), and states the reader's outcome, what they can do or decide, never a feature of this business, and one none of \`ranks\`, the titles that rank for the search now, already promises. \`promise\` says that outcome in at most eight words. One example per pattern, in other markets: P1 "Losing Calls After Hours? How to Answer Every Lead"; P2 "What a Boiler Service Costs and What It Should Include"; P3 "Best Payroll Software for Small Teams: How to Choose"; P4 "How to Get Your Business Recommended by {a new thing the sources name}"; P5 "Emergency Plumber in Leeds: What to Expect Before They Arrive". No hype word, never a year, no "Why … Matters", no word said twice, no clause about this business joined on after a dash. A title names a product, model, version, number, price or date only when it is written in the search, \`product.knowledge\` or \`ranks\`. A bare search with a number or a price appended is not an angle, and a price leads only a pricing or comparison search. A comparison title never says what a named competitor does, lacks or who uses it; it names the decision the page helps the reader make.`,
 } as const;
 
 /** What the model proposes: a pattern, a title, what the reader gets, and the knowledge passage it joins the search to. */
@@ -157,8 +158,6 @@ export function pickAngle(proposed: readonly ProposedAngle[], a: AngleContext): 
   return { pattern: best.pattern, title: casedTitle(best.title, a, proposed.map((angle) => angle.promise)), promise: best.promise, fact: best.fact, gap: best.gap, faults: best.faults };
 }
 
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /** The angle `pickAngle` keeps once each title's small faults are repaired: a hype phrase the searcher did not use is
  *  dropped, and an abbreviation of the search's own words ("AEO") is written out as the search writes them. */
 export function repairedAngle(proposed: readonly ProposedAngle[], a: AngleContext): ReturnType<typeof pickAngle> {
@@ -174,7 +173,7 @@ export function repairedAngle(proposed: readonly ProposedAngle[], a: AngleContex
   };
   const repair = (title: string): string =>
     hype
-      .reduce((text, phrase) => text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped(phrase)}(?![\\p{L}\\p{N}])\\s*`, "giu"), ""), title)
+      .reduce((text, phrase) => text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(phrase)}(?![\\p{L}\\p{N}])\\s*`, "giu"), ""), title)
       .replace(/\p{L}+/gu, spelled)
       .replace(/\s{2,}/g, " ")
       .trim();

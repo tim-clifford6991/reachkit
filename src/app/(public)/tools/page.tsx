@@ -55,7 +55,7 @@ function OnPageExample(): React.JSX.Element {
             {checks.length}
           </span>
         </span>
-        <strong>{copy("tools.fine.of", { fine, total: checks.length })}</strong>
+        <strong data-example>{copy("tools.fine.of", { fine, total: checks.length })}</strong>
       </span>
       <span className="divide-base-300 flex min-w-0 flex-col divide-y">
         {checks.slice(0, SHOWN).map((c) => (
@@ -78,7 +78,7 @@ function ScanExample(): React.JSX.Element {
         className="radial-progress text-warning after:hidden [--size:2.5rem] [--thickness:5px]"
         style={{ "--value": score } as React.CSSProperties}
       />
-      <strong>{copy("how.start.score", { score, max: 100 })}</strong>
+      <strong data-example>{copy("how.start.score", { score, max: 100 })}</strong>
       <span className="badge badge-soft badge-warning">{copy(`band.score.${bandOf(score)}` as CopyKey)}</span>
     </div>
   );

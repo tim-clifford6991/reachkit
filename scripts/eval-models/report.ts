@@ -1,5 +1,6 @@
 // Spent, left and calls by model, read from the ledger alone: the daily comment on the evaluation issue.
 import config from "./models.json";
+import { dollars } from "../lib/money.mjs";
 import { readRows, spentCents } from "./ledger";
 
 export function report(file: string): string {
@@ -16,12 +17,11 @@ export function report(file: string): string {
     if (row.kind === "refused") model.refused += 1;
     byModel.set(row.model, model);
   }
-  const cents = (n: number) => `${(n / 100).toFixed(2)}`;
   return [
-    `Spent $${cents(spent)} of $${cents(config.capCents)}; left $${cents(config.capCents - spent)}. Ledger: ${file}`,
+    `Spent ${dollars(spent)} of ${dollars(config.capCents)}; left ${dollars(config.capCents - spent)}. Ledger: ${file}`,
     "",
     "| Model | Calls | Spent | Failed | Refused |",
     "|---|---|---|---|---|",
-    ...[...byModel].map(([model, m]) => `| ${model} | ${m.calls} | $${cents(m.cents)} | ${m.failed} | ${m.refused} |`),
+    ...[...byModel].map(([model, m]) => `| ${model} | ${m.calls} | ${dollars(m.cents)} | ${m.failed} | ${m.refused} |`),
   ].join("\n");
 }

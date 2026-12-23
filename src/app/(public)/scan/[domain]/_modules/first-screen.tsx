@@ -7,13 +7,12 @@ import { copy } from "@/lib/presentation/copy";
 import { shownReading } from "@/lib/scan/shown-score";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { FreePageSection, StoredReport } from "@/lib/scan/report";
-import type { CorrectionOffer } from "@/lib/market/coherence/offer";
 import { BAND_TONE } from "@/ui/bands";
 import { SiteMark } from "@/ui/SiteMark";
 import { CategoryCorrection } from "../_address/correction";
 import { dash, Num } from "../_address/measured";
 import { RescanControl } from "../_address/rescan";
-import type { AddressControl, WrittenPage } from "../_address/state";
+import type { AddressControl, ShownCorrection, WrittenPage } from "../_address/state";
 import { correctionWords, rescanWords } from "../_address/words";
 import { BADGE_TONE, ScoreStrip } from "../_address/verdict";
 import type { MissingPage } from "../_problems/model";
@@ -25,7 +24,7 @@ import { PriceCard, Work } from "./pricing";
 type Offer = { refused?: React.ComponentProps<typeof PriceCard>["refused"]; taken?: number | null };
 
 /** The mark, the domain, where Google was searched (the title's line carries the date), the one correction, an old report's Scan Again and the score chip. */
-function HeaderRow(p: { report: StoredReport; measurement: string | null; correction: CorrectionOffer; hasLogo: boolean; rescan: React.ReactNode; unread: boolean }): React.JSX.Element {
+function HeaderRow(p: { report: StoredReport; measurement: string | null; correction: ShownCorrection; correctionSaid: boolean; hasLogo: boolean; rescan: React.ReactNode; unread: boolean }): React.JSX.Element {
   const shown = shownReading({ verdict: p.report.verdict }, p.report.verdict.measuredAt);
   return (
     <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -34,7 +33,8 @@ function HeaderRow(p: { report: StoredReport; measurement: string | null; correc
         <Num clamp={p.report.domain}>{p.report.domain}</Num>
       </span>
       {p.measurement === null ? null : <span className="text-base-content/70 text-sm">{p.measurement}</span>}
-      <CategoryCorrection domain={p.report.domain} offer={p.correction} words={correctionWords(p.unread)} />
+      {/* A new report resets the control, so a rerun it followed does not outlive its answer. */}
+      <CategoryCorrection key={p.report.scanId} domain={p.report.domain} offer={p.correction} state={p.report.correctionState} said={p.correctionSaid} words={correctionWords(p.unread)} />
       {p.rescan}
       {shown.kind === "unmeasured" ? null : (
         <span className={`badge badge-soft ms-auto font-semibold ${BADGE_TONE[BAND_TONE[shown.value.band]]}`}>
@@ -63,7 +63,7 @@ function Title(p: { report: StoredReport; shown: Pick<StoredReport, "aiAnswers" 
 }
 
 /** Nothing about the market was read: three dashes that say so, then the button where a scan is offered, else the date one opens. */
-function NothingMeasured(p: { domain: CanonicalDomain; control: AddressControl; opensOn: string }): React.JSX.Element {
+function NothingMeasured(p: { domain: CanonicalDomain; control: AddressControl; opensOn: string | null }): React.JSX.Element {
   const labels = [copy("report.unread.ai"), copy("report.unread.google"), copy("report.unread.rivals")];
   return (
     <section aria-labelledby="unread-h" className="col-span-full flex max-w-xl flex-col gap-4" data-testid="report-unread">
@@ -90,7 +90,7 @@ function NothingMeasured(p: { domain: CanonicalDomain; control: AddressControl; 
           <RescanControl domain={p.domain} label={copy("report.unread.scan")} incomplete={p.control.because === "incomplete"} variant="solid" testId="report-unread-scan" words={rescanWords()} />
           <p className="text-base-content/70 text-sm">{copy("report.unread.after")}</p>
         </>
-      ) : (
+      ) : p.opensOn === null ? null : (
         <p className="text-base-content/70 text-sm">{copy("report.unread.after.closed", { date: p.opensOn })}</p>
       )}
     </section>
@@ -108,7 +108,9 @@ export function FirstScreen(p: {
   shown: Pick<StoredReport, "aiAnswers" | "presence">;
   date: string;
   measurement: string | null;
-  correction: CorrectionOffer;
+  correction: ShownCorrection;
+  /** The notice above the first screen says a correction failed. */
+  correctionSaid: boolean;
   hasLogo: boolean;
   rescored?: { on: string; before: number };
   missing: readonly MissingPage[] | null;
@@ -116,8 +118,8 @@ export function FirstScreen(p: {
   written?: WrittenPage;
   cutOff: boolean;
   control: AddressControl;
-  /** The date this report's next free scan opens, drawn where none is offered. */
-  opensOn: string;
+  /** The date this report's next free scan opens, drawn where none is offered; `null` where none ever opens. */
+  opensOn: string | null;
   startAction: () => Promise<void>;
   offer?: Offer;
   /** An old report's quiet Scan Again, drawn in the header row. */
@@ -129,7 +131,7 @@ export function FirstScreen(p: {
   const unread = nothingMeasured(p.shown, p.missing);
   return (
     <>
-      <HeaderRow report={report} measurement={p.measurement} correction={p.correction} hasLogo={p.hasLogo} rescan={p.rescan} unread={unread} />
+      <HeaderRow report={report} measurement={p.measurement} correction={p.correction} correctionSaid={p.correctionSaid} hasLogo={p.hasLogo} rescan={p.rescan} unread={unread} />
       {unread ? (
         <>
           <NothingMeasured domain={report.domain} control={p.control} opensOn={p.opensOn} />
@@ -160,7 +162,7 @@ export function FirstScreen(p: {
             <div className="min-w-0 md:[grid-area:tiles]">
               <Work className="xl:grid-cols-4" />
             </div>
-            <div id="start" className="min-w-0 scroll-mt-20 md:[grid-area:price]">
+            <div id="start" className="min-w-0 md:[grid-area:price]">
               <PriceCard startAction={p.startAction} refused={p.offer?.refused} taken={p.offer?.taken} />
             </div>
           </div>

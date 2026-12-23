@@ -3,7 +3,8 @@
 // and phone prefix; anything else falls back to the nearest supported
 // country in English, and a `.com` that says nothing stays US English.
 import { describe, expect, it } from "vitest";
-import { readLocale, readLocaleSignals, resolveLocale, localeOf, SUPPORTED_LOCALES } from "@/lib/locale";
+import { readLocale, resolveLocale, localeOf, SUPPORTED_LOCALES } from "@/lib/locale";
+import { readLocaleSignals } from "@/lib/locale/read";
 
 const page = (a: { lang?: string; body: string; head?: string }): string =>
   `<!doctype html><html${a.lang === undefined ? "" : ` lang="${a.lang}"`}><head><title>t</title>${a.head ?? ""}</head><body>${a.body}</body></html>`;

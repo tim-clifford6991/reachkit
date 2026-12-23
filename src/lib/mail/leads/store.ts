@@ -41,9 +41,7 @@ export interface LeadRow {
   readonly first_page_first_attempt_at: string | null;
   readonly first_page_attempts: number;
   readonly first_page_failure: string | null;
-  readonly first_page_title: string | null;
-  readonly first_page_markdown: string | null;
-  /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`. */
+  /** Each deadline mail sent to this lead, with when: `{ open: "<iso>" }`; each touch skipped unsent, as `skip2`; and each checkout mail, as `checkout<opened ms>`. */
   readonly deadline_mails: Readonly<Record<string, string>>;
 }
 
@@ -65,8 +63,6 @@ export interface LeadPatch {
   readonly first_page_first_attempt_at?: string | null;
   readonly first_page_attempts?: number;
   readonly first_page_failure?: string | null;
-  readonly first_page_title?: string | null;
-  readonly first_page_markdown?: string | null;
   readonly deadline_mails?: Readonly<Record<string, string>>;
 }
 
@@ -95,7 +91,16 @@ export interface LeadStore {
     states: readonly FirstPageState[]
   ): Promise<{ ok: true; leads: readonly LeadRow[] } | { ok: false }>;
 
+  /** The leads captured on any of these scans' reports, whatever their sequence. */
+  leadsOfScans(scanIds: readonly string[]): Promise<{ ok: true; leads: readonly LeadRow[] } | { ok: false }>;
+
   leadsForAddress(email: string): Promise<{ ok: true; leads: readonly LeadRow[] } | { ok: false }>;
+
+  /** Marks `mail` on the lead at `at` where it is unmarked; a conditional update, so two runs cannot both take it. */
+  claimDeadlineMail(lead: Pick<LeadRow, "id" | "deadline_mails">, mail: string, at: string): Promise<{ ok: true; claimed: boolean } | { ok: false }>;
+
+  /** Puts the lead's marks back while `mail` still holds this run's `at`. */
+  releaseDeadlineMail(lead: Pick<LeadRow, "id" | "deadline_mails">, mail: string, at: string): Promise<{ ok: boolean }>;
 
   /** Every lead whose report finished, and the domains of test sites, which get no deadline mail. */
   deadlineAudience(): Promise<{ ok: true; leads: readonly DeadlineLead[]; testDomains: readonly string[] } | { ok: false }>;
@@ -173,12 +178,22 @@ export async function siteBoughtFrom(scanId: string): Promise<string | null> {
 const LEAD_COLUMNS =
   "id, scan_id, email, domain, converted_at, sequence_state, sequence_started_at, " +
   "next_touch_at, touch_count, dropped_at, page_delivered_at, first_page_state, " +
-  "first_page_first_attempt_at, first_page_attempts, first_page_failure, " +
-  "first_page_title, first_page_markdown, deadline_mails";
+  "first_page_first_attempt_at, first_page_attempts, first_page_failure, deadline_mails";
 
 /** A report exists to buy from (`src/lib/account/checkout/origin.ts`). */
 const FINISHED_SCANS = ["done", "degraded"] as const;
-const AUDIENCE_PAGE = 1000;
+const PAGE_ROWS = 1000;
+
+/** PostgREST answers at most 1,000 rows a request, so a read pages, in id order, until a short page; `null` where one failed. */
+async function everyPage<T>(page: (from: number, to: number) => PromiseLike<QueryResult<T>>): Promise<T[] | null> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_ROWS) {
+    const { data, error } = await page(from, from + PAGE_ROWS - 1);
+    if (error) return null;
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < PAGE_ROWS) return rows;
+  }
+}
 
 /** Postgres' unique-violation class: criterion 13's index, reported as an outcome, not a failure. */
 const UNIQUE_VIOLATION = "23505";
@@ -239,24 +254,39 @@ export function supabaseLeadStore(): LeadStore {
       return { ok: false, conflict: error.code === UNIQUE_VIOLATION };
     },
 
+    async claimDeadlineMail(lead, mail, at) {
+      const { data, error } = await untyped()
+        .from<{ id: string }>("leads")
+        .update({ deadline_mails: { ...lead.deadline_mails, [mail]: at } })
+        .eq("id", lead.id)
+        .is(`deadline_mails->>${mail}`, null)
+        .select("id");
+      return error ? { ok: false } : { ok: true, claimed: (data?.length ?? 0) > 0 };
+    },
+
+    async releaseDeadlineMail(lead, mail, at) {
+      const { error } = await untyped().from<LeadRow>("leads").update({ deadline_mails: lead.deadline_mails }).eq("id", lead.id).eq(`deadline_mails->>${mail}`, at);
+      return { ok: !error };
+    },
+
     async leadsInSequenceState(states) {
       const named = states.filter((state): state is SequenceState => state !== null);
       const wantsNull = states.some((state) => state === null);
-      const query = untyped().from<LeadRow>("leads").select(LEAD_COLUMNS);
-      const { data, error } = await (wantsNull && named.length === 0
-        ? query.is("sequence_state", null)
-        : query.in("sequence_state", named));
-      if (error) return { ok: false };
-      return { ok: true, leads: data ?? [] };
+      const leads = await everyPage((from, to) => {
+        const query = untyped().from<LeadRow>("leads").select(LEAD_COLUMNS);
+        return (wantsNull && named.length === 0 ? query.is("sequence_state", null) : query.in("sequence_state", named)).order("id", { ascending: true }).range(from, to);
+      });
+      return leads === null ? { ok: false } : { ok: true, leads };
     },
 
     async leadsInFirstPageState(states) {
-      const { data, error } = await untyped()
-        .from<LeadRow>("leads")
-        .select(LEAD_COLUMNS)
-        .in("first_page_state", states);
-      if (error) return { ok: false };
-      return { ok: true, leads: data ?? [] };
+      const leads = await everyPage((from, to) => untyped().from<LeadRow>("leads").select(LEAD_COLUMNS).in("first_page_state", states).order("id", { ascending: true }).range(from, to));
+      return leads === null ? { ok: false } : { ok: true, leads };
+    },
+
+    async leadsOfScans(scanIds) {
+      const { data, error } = await untyped().from<LeadRow>("leads").select(LEAD_COLUMNS).in("scan_id", scanIds);
+      return error ? { ok: false } : { ok: true, leads: data ?? [] };
     },
 
     async leadsForAddress(email) {
@@ -270,19 +300,15 @@ export function supabaseLeadStore(): LeadStore {
 
     async deadlineAudience() {
       // Narrow on purpose: no page body, and the scan's status and age through its foreign key, never its report.
-      const rows: (Omit<DeadlineLead, "scanned_at"> & { scans: { created_at: string } })[] = [];
-      // PostgREST answers at most 1,000 rows a request, so the read pages until a short page.
-      for (let from = 0; ; from += AUDIENCE_PAGE) {
-        const page = await untyped()
-          .from<(typeof rows)[number]>("leads")
+      const rows = await everyPage((from, to) =>
+        untyped()
+          .from<Omit<DeadlineLead, "scanned_at"> & { scans: { created_at: string } }>("leads")
           .select("id, email, domain, converted_at, sequence_state, sequence_started_at, touch_count, deadline_mails, scans!inner(created_at)")
           .in("scans.status", FINISHED_SCANS)
           .order("id", { ascending: true })
-          .range(from, from + AUDIENCE_PAGE - 1);
-        if (page.error) return { ok: false };
-        rows.push(...(page.data ?? []));
-        if ((page.data ?? []).length < AUDIENCE_PAGE) break;
-      }
+          .range(from, to)
+      );
+      if (rows === null) return { ok: false };
       const sites = await untyped().from<{ domain: string }>("sites").select("domain").eq("is_test", true);
       if (sites.error) return { ok: false };
       return {
@@ -388,9 +414,4 @@ let store: LeadStore | null = null;
 export function leadStore(): LeadStore {
   if (store === null) store = supabaseLeadStore();
   return store;
-}
-
-/** Swaps the store. The suites' one door in; `null` restores the real one. */
-export function setLeadStore(next: LeadStore | null): void {
-  store = next;
 }

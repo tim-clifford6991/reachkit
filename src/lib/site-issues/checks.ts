@@ -15,7 +15,6 @@ import type { RobotsPolicy } from "@/lib/egress/types";
 import { identityOf, type Identity } from "@/lib/business/identity";
 import type { PageIssueFacts } from "./facts";
 import {
-  DOER_OF,
   SITE_CHECKS,
   type CouldNotRun,
   type IssueSeverity,
@@ -103,7 +102,7 @@ function perPage(
       : over > 0 && count / over >= SITE_ISSUES.CRITICAL_PAGE_SHARE
         ? "critical"
         : "worth_fixing";
-  return { check, ran: true, count, over, unit, severity, doer: DOER_OF[check], pages, ...(parts ? { parts } : {}) };
+  return { check, ran: true, count, over, unit, severity, pages, ...(parts ? { parts } : {}) };
 }
 
 function siteWide(
@@ -120,7 +119,6 @@ function siteWide(
     over,
     unit,
     severity: count === 0 ? "nothing_to_fix" : "critical",
-    doer: DOER_OF[check],
     pages,
   };
 }
@@ -177,7 +175,6 @@ function aiReaders(robots: Measured<RobotsPolicy>, blocked: Blocked, pages: read
     over: AI_READER_AGENTS.length + pages.length,
     unit: "ai_readers",
     severity,
-    doer: DOER_OF.ai_readers_blocked,
     pages: unquotable,
   };
 }

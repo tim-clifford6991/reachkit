@@ -4,48 +4,30 @@
 // The threshold is the platform's ceiling (`TIMING.platformCeilingS`) plus `TIMING.sweepMarginS`, never the design ceiling: a pass at the design
 // ceiling is storing its partial report, not stuck. `finishScanLeftRunning` writes only a row still `running`, so a racing store wins either way;
 // the sweep's ending is `failed / failed` (a crash), the request budget's `failed / time_ceiling` (our own limit, no cool-down).
-// Free rows only: paid passes run on the jobs queue, hold no network's slot, and are not this module's to guess about.
+// A weekly row is swept too, past `TIMING.weeklyPassEndsWithinS` from its claim or retake: a pass killed after its retries leaves it `running`,
+// and as `failed` its week is due again or told as not measured. Other paid rows run on the jobs queue and are not this module's to guess about.
 import { FREE_BOUNDS, TIMING } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
-
-// ── Cast escape hatch ─────────────────────────────────────────────────────
-// `scans.stopped_reason` and `scans.finished_at` are absent from the generated `Database` type; nothing else here bypasses it.
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  update(values: Record<string, unknown>): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  lt(column: string, value: string): MinimalQueryBuilder<T>;
-  order(column: string, opts: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(n: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-function untyped(client: ReturnType<typeof dbAdmin>): MinimalClient {
-  return client as unknown as MinimalClient;
-}
+import type { CanonicalDomain } from "./domain";
+import { setScanStatus } from "./store";
 
 /** How long a free row can stay `running` before the sweep calls it a ghost. Exported as the honest upper bound on how long a network is held,
  *  which the in-flight refusal's wait reads rather than restating. */
 export const RUNNING_ROW_BOUND_S = TIMING.platformCeilingS + TIMING.sweepMarginS;
 
-/** Every free scan still `running` longer than its invocation can exist (see above), oldest first so the longest-refused visitor is unblocked first.
- *  Bounded by `FREE_BOUNDS.scansPerDay`, the most rows one day could leave, so no tick walks an unbounded table. */
+/** Every free scan still `running` longer than its invocation can exist (see above), oldest first so the longest-refused visitor is unblocked first,
+ *  then every weekly one past its pass's bound. Each bounded by `FREE_BOUNDS.scansPerDay`, so no tick walks an unbounded table; the next takes the rest. */
 export async function scansLeftRunning(now: Date): Promise<readonly string[]> {
-  const staleAfterMs = RUNNING_ROW_BOUND_S * 1000;
-  const before = new Date(now.getTime() - staleAfterMs).toISOString();
-  const { data, error } = await untyped(dbAdmin())
-    .from<{ id: string }>("scans")
+  const [free, weekly] = await Promise.all([leftRunning("free", RUNNING_ROW_BOUND_S, now), leftRunning("weekly", TIMING.weeklyPassEndsWithinS, now)]);
+  return [...free, ...weekly];
+}
+
+async function leftRunning(tier: "free" | "weekly", boundS: number, now: Date): Promise<readonly string[]> {
+  const before = new Date(now.getTime() - boundS * 1000).toISOString();
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("id")
-    .eq("tier", "free")
+    .eq("tier", tier)
     .eq("status", "running")
     .lt("created_at", before)
     .order("created_at", { ascending: true })
@@ -54,24 +36,27 @@ export async function scansLeftRunning(now: Date): Promise<readonly string[]> {
   return (data ?? []).map((row) => row.id);
 }
 
+/** The running free scan of `domain`, whoever started it; `null` where none runs. */
+export async function runningFreeScanOf(domain: CanonicalDomain): Promise<{ id: string; created_at: string } | null> {
+  const { data, error } = await dbAdmin()
+    .from("scans")
+    .select("id, created_at")
+    .eq("domain", domain)
+    .eq("tier", "free")
+    .eq("status", "running")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  return data?.[0] ?? null;
+}
+
 /** Finishes one such row as `failed` (no report exists) with a `finished_at`; `reason` is `time_ceiling` only for the request's own budget cut-off,
- *  which the cool-down does not count. `eq("status", "running")` keeps it safe against a pass finishing underneath. The spend stays ledgered in `fetches`. */
+ *  which the cool-down does not count. The `running` guard keeps it safe against a pass finishing underneath. The spend stays ledgered in `fetches`. */
 export async function finishScanLeftRunning(
   scanId: string,
   reason: "failed" | "time_ceiling" = "failed"
 ): Promise<{ finished: boolean }> {
-  const { data, error } = await untyped(dbAdmin())
-    .from<{ id: string }>("scans")
-    .update({
-      status: "failed",
-      stopped_reason: reason,
-      finished_at: new Date().toISOString(),
-    })
-    .eq("id", scanId)
-    .eq("status", "running")
-    .select("id");
-  if (error) throw new Error(`finishScanLeftRunning: could not finish ${scanId}: ${error.message}`);
-  const finished = (data ?? []).length > 0;
+  const finished = await setScanStatus(scanId, "running", "failed", { stopped_reason: reason, finished_at: new Date().toISOString() });
   console.log(JSON.stringify({ event: "scan_left_running_finished", scanId, finished }));
   return { finished };
 }

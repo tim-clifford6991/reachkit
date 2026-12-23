@@ -11,16 +11,8 @@
 // loss). The substrate #164 put in the repository is what closes it: the
 // same `scripts/db-substrate/up.sh` the `db` vitest project runs against.
 //
-// **The account is `RESERVED_ACCOUNT`, and that is the point.** It is the
-// same account the presentation sweeps sign in as (`tests/app/accounts.ts`),
-// so the two sweeps measure one door rather than two. Every `/app` surface
-// asks `isReservedFixtureAccount()` and draws its fixture for it, which is
-// what makes the sweep *deterministic*: the screens are the real
-// components in their real layout, filled with the densest content each
-// can hold, and no provider makes a live read on the render path. A
-// non-reserved account would put five widths × four screens behind every
-// provider's database read, and a read that hangs is indistinguishable
-// from a broken screen (the reason `gate-state.ts` bounds its own).
+// **The account is `LIVE_ACCOUNT`**: every `/app` surface draws from rows, so
+// this file gives it drafts in every state, measured weeks, visits and fixes.
 //
 // **The session is Supabase Auth's shape, served by a stub** (#468). The
 // built app asks Supabase who a request belongs to (`getUser()`), and the
@@ -43,7 +35,7 @@
 // run on the same box, each with an id of its own (#1013).
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { LIVE_ACCOUNT, RESERVED_ACCOUNT, WEEK_ZERO_ACCOUNT } from "../../app/accounts";
+import { LIVE_ACCOUNT, WEEK_ZERO_ACCOUNT } from "../../app/accounts";
 import { AT, PROFILE, SELECTED, VERDICT, fullSections } from "../../scan/report/fixtures";
 import { marketSetOf } from "@/lib/market/questions/market-set";
 import type { PromptAnswer, PromptsSection } from "../../../src/lib/scan/report";
@@ -65,6 +57,8 @@ import {
   acceptanceFor,
   ACCESS_ENDS_ON,
   LIVE_DRAFTS,
+  LIVE_PUBLISHED,
+  liveSiteIssues,
   LONG_READ_AS, ownPagesInsert,
   PUBLISHER_PAGE,
   scheduledFor,
@@ -87,7 +81,7 @@ const MIGRATIONS_DIR = path.join(ROOT, "supabase/migrations");
  * answered them is never asked again". `setupRedirectFor` sends `/setup` to
  * `/app` for them, and `waiting/release.ts` releases them off
  * `/setup/waiting` the moment `TIMING.deepReleaseMin` has passed since the
- * stamp — so a picture taken as the reserved account would be a picture of
+ * stamp — so a picture taken as the sweep's account would be a picture of
  * `/app` under a setup name, and a picture of the waiting screen would stop
  * being one ten minutes into any run slow enough to reach it late.
  *
@@ -107,7 +101,6 @@ export const SETUP_ACCOUNT: AppAccount = Object.freeze({
   domain: "newco.test",
   createdAt: new Date("2026-09-05T06:00:00.000Z"),
   timeZone: "America/New_York",
-  mode: "autopilot",
 });
 
 /**
@@ -135,7 +128,6 @@ export const PUBLISHER_ACCOUNT: AppAccount = Object.freeze({
   // A stated zone (REQ-073 c1), and the one the byline's date is written
   // in: `2026-09-04T09:00:00Z` is 4 Sep here, which is the day S19 draws.
   timeZone: "America/New_York",
-  mode: "autopilot",
 });
 
 /** A local business whose hosted address still waits for its DNS record,
@@ -146,7 +138,6 @@ export const UNCONNECTED_ACCOUNT: AppAccount = Object.freeze({
   domain: "harborplumbing.test",
   createdAt: new Date("2026-08-31T06:00:00.000Z"),
   timeZone: "America/Chicago",
-  mode: "autopilot",
 });
 
 /** The unconnected account's hosted address. */
@@ -192,32 +183,20 @@ const SETUP_REPORT_SCORE = 44;
 
 /** Each account's own address, never mailed: the session is minted onto the stub (`seededSessionCookie`). */
 const EMAIL_OF: Readonly<Record<string, string>> = {
-  [RESERVED_ACCOUNT.userId]: "layout-sweep@example.com",
-  [LIVE_ACCOUNT.userId]: "layout-sweep-live@example.com",
+  [LIVE_ACCOUNT.userId]: "layout-sweep@example.com", // an owner in CI, so the owner's own screens are measured
   [SETUP_ACCOUNT.userId]: "layout-sweep-setup@example.com",
   [WEEK_ZERO_ACCOUNT.userId]: "layout-sweep-week0@example.com",
   [PUBLISHER_ACCOUNT.userId]: "layout-sweep-publisher@example.com",
   [UNCONNECTED_ACCOUNT.userId]: "layout-sweep-unconnected@example.com",
-  "00000000-0000-0000-0000-0000000000a7": "layout-sweep-wordpress@example.com", // seed-wordpress.ts
   "00000000-0000-0000-0000-0000000000a8": "layout-sweep-thin-market@example.com", // seed-thin-market.ts
   "00000000-0000-0000-0000-0000000000aa": "layout-sweep-unpaid@example.com", // seed-unpaid.ts
 };
-
-const SEEDED_EMAIL = EMAIL_OF[RESERVED_ACCOUNT.userId] as string;
-
-/** The draft row the seeded site owns. The sweep's `[draftId]` fixture is
- *  **not** this id and must not become it: `readDraft` answers the reserved
- *  account from `FIXTURE_DRAFTS`, whose `in_review` draft is the densest
- *  arm that address can render (`routes.ts` says why). This row exists so
- *  the seeded site is a whole site — an account with a scan, an
- *  opportunity and a page — rather than a shell with a session on it. */
-const SEEDED_DRAFT_ID = "00000000-0000-0000-0000-0000000000d1";
 
 /**
  * The publishing settings the live account has actually chosen (#228).
  *
  * Every one of these is a column `readSettings` used to spread off
- * `FIXTURE_SETTINGS_FACTS` for any account at all: until #228 the settings
+ * a fixture for any account at all: until #228 the settings
  * screen stated the fixture's mode, veto window, publish time, voice and
  * do-not-claim list to a real customer. They are stated here so the live
  * pass renders **chosen** values rather than the columns' own defaults —
@@ -226,13 +205,12 @@ const SEEDED_DRAFT_ID = "00000000-0000-0000-0000-0000000000d1";
  *
  * A window that is not 24 hours (autopilot is the only mode, issue 1337), so
  * the pair sentence the screen writes (`explainPair`) is a different one
- * from the reserved pass's and both arms get measured.
+ * from the default's.
  */
 /** One site's §4.7 publishing row, as these seeds write it. Named rather
  *  than `typeof LIVE_PUBLISHING`: the two accounts differ in mode, and a
  *  type taken off one literal makes the other's mode a compile error. */
 interface PublishingRow {
-  mode: string;
   vetoHours: number;
   publishTime: string;
   enabled: boolean;
@@ -248,7 +226,6 @@ interface PublishingRow {
  *  picture for this one. Everything else is shared: the two accounts differ
  *  in what has been measured, not in how they are set up. */
 export const WEEK_ZERO_PUBLISHING = Object.freeze({
-  mode: "autopilot",
   vetoHours: 24,
   publishTime: "07:00",
   enabled: true,
@@ -264,7 +241,6 @@ export const WEEK_ZERO_PUBLISHING = Object.freeze({
  *  and `doNotClaim` are this customer's own, not the live account's, so no
  *  reader can mistake the two sites for one. */
 const PUBLISHER_PUBLISHING = Object.freeze({
-  mode: "autopilot",
   vetoHours: 24,
   publishTime: "07:00",
   enabled: true,
@@ -275,7 +251,6 @@ const PUBLISHER_PUBLISHING = Object.freeze({
 });
 
 const LIVE_PUBLISHING = Object.freeze({
-  mode: "autopilot",
   vetoHours: 36,
   publishTime: "07:30",
   enabled: true,
@@ -421,33 +396,20 @@ function reloadPostgrestSchemaCache(): void {
 }
 
 /**
- * One account, exactly as §4.3 requires the sweep's account to be: a site
- * with a **stated** zone (REQ-073 c1 forbids one the customer never chose),
- * setup completed so the gate lets every `/app` address through, and access
- * that has not ended so `hasActiveAccess()` is true.
- *
- * Ids are `RESERVED_ACCOUNT`'s own, so the row the session names and the
- * account the presentation sweeps render as are the same account.
- */
-export function seedAccount(): void {
-  seedSite(RESERVED_ACCOUNT, { drafts: [{ id: SEEDED_DRAFT_ID, state: "in_review", title: "Best onboarding tools" }] });
-}
-
-/**
- * The second account, and the one the live branch is measured as (#206).
- *
- * `LIVE_ACCOUNT`'s domain is one no fixture answers for, so every `/app` provider takes its database read rather
- * than its fixture — which is the whole point: until now no provider's live read was ever rendered under a browser
- * at any width. It gets drafts in three states, a publication, a destination and two pages of its own (the facts
- * read) so each of those reads returns rows rather than an empty arm.
+ * The account the sweep signs in as (#206), and the live demo's site. It gets
+ * drafts in three states, a publication, a destination and pages of its own
+ * (the facts read), so each read returns rows rather than an empty arm.
  */
 export function seedLiveAccount(): void {
   seedSite(LIVE_ACCOUNT, {
     drafts: LIVE_DRAFTS,
     publish: true,
+    published: LIVE_PUBLISHED,
     rivals: LIVE_RIVALS,
     publishing: LIVE_PUBLISHING,
   });
+  // Its week opens on Monday, not on the day the row was inserted.
+  sql(`update sites set created_at = '${LIVE_ACCOUNT.createdAt.toISOString()}' where id = '${LIVE_ACCOUNT.siteId}';`);
   seedMeasuredWeeks(LIVE_ACCOUNT);
   seedGoogleVisits(LIVE_ACCOUNT.siteId, [2, 4, 9]);
   sql(ownPagesInsert(rows(`select id from scans where site_id = '${LIVE_ACCOUNT.siteId}' order by created_at desc limit 1;`)[0]!, LIVE_ACCOUNT.domain));
@@ -539,8 +501,7 @@ export function seedWeekZeroAccount(): void {
  * The customer whose page the hosted edge serves (issue #418).
  *
  * **What was broken.** `/hosted-page/{slug}` resolves its customer from the
- * `Host` header, and the sweep sent `content.example.com` — the reserved
- * account's domain, a site that has published nothing. The route did the
+ * `Host` header, and the sweep sent `content.example.com`, a host that has published nothing. The route did the
  * right thing and answered 404, so every capture of S19 was the not-found
  * screen and the CI render composed the approved hosted page beside an
  * empty white frame (#416's run). This seeds the page that host was
@@ -572,8 +533,6 @@ export function seedHostedPublisher(): void {
     published: { slug: PUBLISHER_PAGE.slug, at: PUBLISHER_PAGE.publishedAt },
     publishing: PUBLISHER_PUBLISHING,
   });
-  // The edge serves a host only by the one stored on the destination row.
-  sql(`update destinations set hostname = '${DEFAULT_HOSTED_LABEL}.${PUBLISHER_ACCOUNT.domain}', hostname_state = 'live' where site_id = '${PUBLISHER_ACCOUNT.siteId}';`);
 
   // The business as its blog draws it (issue 1140): a name, a kept logo and
   // the boards' one line, so the header, the about card and the index are measured with
@@ -614,8 +573,8 @@ export function seedHostedPublisher(): void {
         `'{"description":"What a people team checks before the first day, and who owns each step of it afterwards."}'::jsonb) returning id;`
     );
     sql(
-      `insert into publications (draft_id, site_id, destination, mode, live_url, published_at, delivery_state) values ` +
-        `('${draftId}', '${PUBLISHER_ACCOUNT.siteId}', 'hosted', 'autopilot', ` +
+      `insert into publications (draft_id, site_id, destination, live_url, published_at, delivery_state) values ` +
+        `('${draftId}', '${PUBLISHER_ACCOUNT.siteId}', 'hosted', ` +
         `'https://content.${PUBLISHER_ACCOUNT.domain}/more-${index}', '2026-08-2${index}T09:00:00.000Z', 'delivered');`
     );
   });
@@ -641,8 +600,8 @@ export function seedHostedPublisher(): void {
       `'${PUBLISHER_OFFERING.bodyMd.replaceAll("'", "''")}', 'Dana Ruiz · Head of onboarding', '${meta}'::jsonb) returning id;`
   );
   sql(
-    `insert into publications (draft_id, site_id, destination, mode, live_url, published_at, delivery_state) values ` +
-      `('${draftId}', '${PUBLISHER_ACCOUNT.siteId}', 'hosted', 'autopilot', ` +
+    `insert into publications (draft_id, site_id, destination, live_url, published_at, delivery_state) values ` +
+      `('${draftId}', '${PUBLISHER_ACCOUNT.siteId}', 'hosted', ` +
       `'https://content.${PUBLISHER_ACCOUNT.domain}/${PUBLISHER_OFFERING.slug}', '2026-08-19T09:00:00.000Z', 'delivered');`
   );
   // Every page's search is the business's own offering, so each draws the
@@ -812,13 +771,13 @@ export function seedLongReadAs(): void {
 
 /**
  * The ledger the owner's cost page reads (issue 1478): a week of the
- * reserved account's own calls, a free scan's, and what the vendors billed,
+ * sweep account's own calls, a free scan's, and what the vendors billed,
  * so `/app/costs` is measured with every table holding rows — including a
- * box line for a domain longer than a phone is wide, and a week holding a day
- * over the cap and a day past the warning, so every badge the board draws is drawn.
+ * week holding a day over the cap and a day past the warning, so every badge
+ * the board draws is drawn.
  */
 export function seedLedger(): void {
-  const [ownScan] = rows(`select id from scans where site_id = '${RESERVED_ACCOUNT.siteId}' order by created_at limit 1;`);
+  const [ownScan] = rows(`select id from scans where site_id = '${LIVE_ACCOUNT.siteId}' order by created_at limit 1;`);
   const [freeScan] = rows(`select id from scans where tier = 'free' order by created_at limit 1;`);
   const at = sweepNow().getTime();
   // US cents for the day's draft: 280 is past €2 and 190 past €1.50 at any rate near today's.
@@ -846,7 +805,6 @@ export function seedLedger(): void {
   sql(
     `insert into vendor_days (vendor, day, kind, domain, billed_cents, currency, estimated_cents, source) values ` +
       `('dataforseo', '${yesterday}', 'usage', '', 21.4, 'usd', null, 'balance'), ` +
-      `('dataforseo', '${yesterday}', 'box', 'a-very-long-subdomain-for-the-sweep.example-business-name.co.uk', 3.1, 'usd', 3.4, 'spend_log'), ` +
       `('stripe', '2026-08-01', 'fixed', '', 99, 'eur', null, 'stripe_fees'), ` +
       `('vercel', '2026-08-01', 'fixed', '', null, 'usd', null, 'not_reported');`
   );
@@ -997,6 +955,7 @@ function seedMeasuredWeeks(account: AppAccount): void {
       // measures the mention-rate tile and the AI answers tab's prompt
       // cards rather than the arm they replace.
       prompts: seededPrompts(domain, index),
+      siteIssues: liveSiteIssues(domain),
     });
     // `scans.score` is not decoration here: `scans_verdict_score_consistency`
     // makes the column and the blob's own `scoreAndBand` agree, so a row
@@ -1047,8 +1006,7 @@ function seededPrompts(domain: string, week: number): PromptsSection {
  * One account with a whole site under it: a measured scan, an opportunity
  * off it, and the drafts the caller asked for. `publishing` states §9's and
  * §4.7's own settings where the caller has them; without it the columns'
- * defaults stand, which is what the reserved account wants (its screen is
- * drawn from its fixture and never reads them).
+ * defaults stand.
  *
  * §4.3's requirements are the same for both accounts — a **stated** zone
  * (REQ-073 c1 forbids one the customer never chose), setup completed so
@@ -1058,9 +1016,6 @@ function seededPrompts(domain: string, week: number): PromptsSection {
 export function seedSite(
   account: AppAccount,
   opts: {
-    /** `scheduledIn` is optional: the reserved account's single draft sits
-     *  on no date (its screens are drawn from fixtures), and the live
-     *  account's three carry one so the calendar has pages to draw. */
     drafts: readonly {
       id: string;
       state: string;
@@ -1106,7 +1061,7 @@ export function seedSite(
   const chosen = opts.publishing;
   if (chosen !== undefined) {
     sql(
-      `update sites set mode = '${chosen.mode}', veto_hours = ${chosen.vetoHours}, ` +
+      `update sites set veto_hours = ${chosen.vetoHours}, ` +
         `publish_time = '${chosen.publishTime}', publishing_enabled = ${chosen.enabled}, ` +
         `voice_text = '${chosen.voiceText.replaceAll("'", "''")}', ` +
         `do_not_claim = '${JSON.stringify(chosen.doNotClaim).replaceAll("'", "''")}'::jsonb, ` +
@@ -1173,10 +1128,10 @@ export function seedSite(
 
   // The destination §4.7's card draws, and the publication the overview
   // counts as live. Both are reads that answered nothing before #206 — and
-  // since #228 the settings card draws this row for every account but the
-  // reserved one, so a live pass without it would measure an empty arm.
+  // the settings card draws this row, so a pass without it would measure an
+  // empty arm.
   sql(
-    `insert into destinations (site_id, kind, config, health) values ('${siteId}', 'hosted', null, 'ok');`
+    `insert into destinations (site_id, kind, health, hostname, hostname_state) values ('${siteId}', 'hosted', 'ok', '${DEFAULT_HOSTED_LABEL}.${domain}', 'live');`
   );
   const published = opts.drafts.find((draft) => draft.state === "published");
   if (published !== undefined) {
@@ -1184,8 +1139,8 @@ export function seedSite(
     const at = opts.published === undefined ? "now()" : `'${opts.published.at}'`;
     // Delivered by ReachKit, as every hosted page is, so its record offers the address.
     sql(
-      `insert into publications (draft_id, site_id, destination, mode, live_url, published_at, delivery_state, made_live_by_us) values ` +
-        `('${published.id}', '${siteId}', 'hosted', 'autopilot', 'https://content.${domain}/${address}', ${at}, 'delivered', true);`
+      `insert into publications (draft_id, site_id, destination, live_url, published_at, delivery_state) values ` +
+        `('${published.id}', '${siteId}', 'hosted', 'https://content.${domain}/${address}', ${at}, 'delivered');`
     );
   }
 }
@@ -1215,11 +1170,8 @@ function rows(statement: string): string[] {
  * (#468). The `users` row it names is the one `seedSite` wrote, so
  * `currentSession()` resolves it exactly as it would a real sign-in.
  */
-export function seededSessionCookie(stub: AuthStub, account: AppAccount = RESERVED_ACCOUNT): string {
-  return stub.sessionCookieFor({
-    userId: account.userId,
-    email: EMAIL_OF[account.userId] ?? SEEDED_EMAIL,
-  });
+export function seededSessionCookie(stub: AuthStub, account: AppAccount): string {
+  return stub.sessionCookieFor({ userId: account.userId, email: EMAIL_OF[account.userId]! });
 }
 
 export {
@@ -1227,8 +1179,5 @@ export {
   LIVE_DRAFTS,
   LIVE_PUBLISHING,
   PUBLISHER_PAGE,
-  RESERVED_ACCOUNT,
-  SEEDED_DRAFT_ID,
-  SEEDED_EMAIL,
   WEEK_ZERO_ACCOUNT,
 };

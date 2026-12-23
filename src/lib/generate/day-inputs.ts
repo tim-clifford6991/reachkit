@@ -1,4 +1,6 @@
 // SPEC §7 *Every day has a new page* — what a day's write reads once for the day, before any topic's pack is built.
+import { undatedPrice } from "@/lib/fact-changes/match";
+import { endingPrices } from "@/lib/fact-changes/store";
 import { siteLocale } from "@/lib/locale/site";
 import { sitePagesFor, type Opportunity } from "@/lib/opportunities";
 import type { StoredReport } from "@/lib/scan/report";
@@ -11,7 +13,11 @@ import { confirmedForWriting } from "./voice/confirmed";
 import { siteWritingMarket } from "./voice/market";
 import { generateStore, type SiteFacts } from "./store";
 
-export type DayInputs = Awaited<ReturnType<typeof dayInputs>>;
+/** `value` without each listed text, or item by its text, that `lasts` refuses. */
+function lastingOnly<T>(value: T, lasts: (text: string) => boolean): T {
+  if (Array.isArray(value)) return value.filter((item) => lasts(typeof item === "string" ? item : String((item as { text?: unknown } | null)?.text ?? ""))).map((item) => lastingOnly(item, lasts)) as T;
+  return typeof value === "object" && value !== null ? (Object.fromEntries(Object.entries(value).map(([key, held]) => [key, lastingOnly(held, lasts)])) as T) : value;
+}
 
 export async function dayInputs(a: { siteId: string; site: SiteFacts; report: StoredReport; opportunity: Opportunity }) {
   const store = generateStore();
@@ -19,16 +25,20 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
 
   const ruleInputs = siteRulesOf(site, report, await newSite(a.siteId, new Date()));
   // The confirmed business profile, the customer's corrections over the crawl, as both screens read it, once for the day.
-  const confirmed = await confirmedForWriting({ siteId: a.siteId, domain: site.domain });
+  const said = await confirmedForWriting({ siteId: a.siteId, domain: site.domain, market: site.market?.current ?? null });
   // D66: the page is researched and written in the site's own country and language.
   const locale = await siteLocale(a.siteId);
+  // A price that ends this week is given to no new page: it would be wrong within days.
+  const ending = await endingPrices(a.siteId, new Date());
+  const lasting = (text: string) => !ending.some((change) => undatedPrice(text, change, locale.language));
+  const confirmed = { ...said, profile: lastingOnly(said.profile, lasting) };
   // Issue 1390: the voice the customer fixed in Settings, where they did.
   const writingVoice = await store.writingVoice(a.siteId);
 
   // SPEC §7 (2026-10-04, issue 1248): the page is written for the site's
   // market in force (`sites.market`, D28) — the report's category is the one
   // that pass was bought under, and stands in only where no market is stored.
-  const writingFor = siteWritingMarket(site, report, confirmed.buyers);
+  const writingFor = siteWritingMarket(site, report, confirmed);
   const category = writingFor.category;
 
   // SPEC §7 (2026-09-12): the site's own pages from the profile's inventory,
@@ -61,7 +71,7 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   const facts = allowedFacts(
     await readAllFacts({ siteId: a.siteId, target: targetSearches(opportunity)[0] }),
     confirmed.factsOff
-  );
+  ).filter((sourced) => lasting(sourced.fact.passage));
   // What no page may repeat whole (issue 1249): the site's demo phrases —
   // the ones kept with its knowledge base ride in `factsOff`.
   const demoPhrases = [

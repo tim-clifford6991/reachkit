@@ -3,12 +3,13 @@
 // tiles, the ladder, the verdict and the Monday mail alike.
 //
 // The place is decided once, here, from stored rows: the page's own Google
-// result (the twelve's SERP or its page question's), then the keyword
-// database's own ranked rows, then Search Console. Every reader asks this
+// result (the twelve's SERP or its page question's), then Search Console,
+// then the keyword database's own ranked rows. Every reader asks this
 // file, so a page at #7 on its own result is on the first page everywhere.
 //
 // Pure. Nothing is bought, and a field nothing measured is `null`, never 0.
-import { VENDOR } from "@/lib/config/constants";
+import { EARNING, FIRST_PAGE_PLACES, TRACKED_DEPTH, VARIANTS_MAX, VENDOR } from "@/lib/config/constants";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { googleStateOf, onGoogleSince } from "./ladder";
 import { measured, measuredZero, unmeasured, type Measured } from "./measured";
 
@@ -32,10 +33,17 @@ export interface SearchRows {
   readonly complete: boolean;
 }
 
-/** An answer cell as the reading reads it: the page addresses it linked. */
+/** Why a page question's Google result was not bought: Search Console already places the page. */
+export const CONSOLE_READ = "search_console";
+
+/** An answer cell as the reading reads it: whether it named the site, and the page addresses it linked. */
 interface LinkCell {
   kind: string;
+  namesCustomer?: boolean;
+  named?: true;
   ownUrls?: readonly string[];
+  citedDomains?: readonly string[];
+  because?: string;
 }
 
 /** The parts of a stored report a page's place is read from. Structural, so
@@ -48,21 +56,15 @@ export interface PlaceReport {
   pageQuestions: {
     rows: readonly {
       publicationId: string;
-      question: { search: string };
+      question: { search: string; wording?: { text: string } };
       cell: LinkCell;
-      engines: readonly { engine: string; cell: LinkCell }[];
+      engines: readonly { engine: string; cell: LinkCell; rivals?: readonly string[] }[];
       organic?: readonly PlacedUrl[] | null;
       depth?: number;
     }[];
   } | null;
   verdict: { measuredAt: Date };
 }
-
-/** The deepest place the verdict counts and the first-page line. */
-export const TRACKED_DEPTH = 20;
-export const FIRST_PAGE_PLACES = 10;
-/** The searches a page earns on that its stored reading keeps, the impressions over the window a new section on one needs, and the places a live page is shown at that join a search to it. */
-export const EARNING = Object.freeze({ kept: 20, offered: { max: 30, impressions: 5 } } as const);
 
 /** One page's address as two readings of it compare: tracking parameters,
  *  the fragment, the scheme, `www.` and a trailing slash dropped, lower-cased. */
@@ -92,7 +94,8 @@ function withoutTracking(url: string): string {
   }
 }
 
-function normalised(query: string): string {
+/** One spelling of a search: case and spacing aside. */
+export function normalised(query: string): string {
   return query.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
@@ -103,9 +106,9 @@ function rankedRowsFor(report: PlaceReport, query: string): PlacedUrl[] {
     .map((row) => ({ url: row.url, position: row.position }));
 }
 
-/** Whether the ranked rows are every search the site ranks for. */
-function rankedComplete(report: PlaceReport): boolean {
-  return report.ownRanked.kind !== "unmeasured" && report.ownRanked.value <= (report.ownRankedRows ?? []).length;
+/** Whether the ranked rows are every search the site ranks for. A stored `zero` is a site the database does not hold. */
+export function rankedComplete(report: Pick<PlaceReport, "ownRanked" | "ownRankedRows">): boolean {
+  return report.ownRanked.kind === "measured" && report.ownRanked.value <= (report.ownRankedRows ?? []).length;
 }
 
 /**
@@ -139,6 +142,8 @@ export function searchRowsFor(report: PlaceReport, query: string, opts: { tracke
   const key = normalised(query);
   let serp: readonly PlacedUrl[] | null = null;
   let deep = false;
+  // A result Search Console stood in for never says the page is not there.
+  const byConsole = (report.pageQuestions?.rows ?? []).some((row) => row.cell.because === CONSOLE_READ && normalised(row.question.search) === key);
   for (const row of report.pageQuestions?.rows ?? []) {
     if (serp !== null || row.organic == null || normalised(row.question.search) !== key) continue;
     serp = row.organic;
@@ -149,7 +154,7 @@ export function searchRowsFor(report: PlaceReport, query: string, opts: { tracke
     if (serp === null) return unmeasured<SearchRows>(report.ownRanked.reason, at);
     return measured<SearchRows>({ serp, ranked: [], complete: deep }, at);
   }
-  return measured<SearchRows>({ serp, ranked: rankedRowsFor(report, query), complete: deep || (opts.tracked && rankedComplete(report)) }, at);
+  return measured<SearchRows>({ serp, ranked: rankedRowsFor(report, query), complete: deep || (opts.tracked && !byConsole && rankedComplete(report)) }, at);
 }
 
 /** The page's best row on its own result, with the title Google showed there, else in the ranked rows. */
@@ -192,6 +197,17 @@ export interface Place {
   query: string;
   /** The title Google showed for the page there; absent where the row kept none. */
   shownAs?: string;
+}
+
+/** Another search the page was seen on. */
+interface Variant {
+  query: string;
+  place: number;
+  source?: "serp" | "labs";
+  /** Its place there on the reading before, from the same source; absent where the two do not compare. */
+  prev?: number;
+  /** Weekly readings in a row at this place. */
+  weeks?: number;
 }
 
 /** The date each step was first reached; a step not yet reached is absent. */
@@ -240,6 +256,8 @@ export interface EngineReading extends Stated {
   /** The best place over the window on the page's own search only. */
   bestPlace: number | null;
   bestQuery: string | null;
+  /** Google showed the page for its own search in the last `SEARCH_SHOWN_LATELY_D` dates; absent where it did not, or was not asked. */
+  shownLately?: true;
   /** Its searches over the window, most impressions first, at most `EARNING.kept`; absent on a reading stored before. */
   queries?: { query: string; impressions: number; clicks: number; position: number }[];
   /** Set where URL Inspection was not read; the figures still stand. */
@@ -260,13 +278,19 @@ export function googleRead(google: GoogleReading | null | undefined): EngineRead
   return google == null || !("impressions" in google) ? null : google;
 }
 
+/** The reading's place where it is Search Console's and Google showed the page for its search lately; a 28-day place alone is not this week's. */
+export function consolePlace(reading: Pick<PageReading, "place" | "google"> | null | undefined): Place | null {
+  return reading?.place?.source === "gsc" && googleRead(reading.google)?.shownLately === true ? reading.place : null;
+}
+
 /** A page's Google reading from its Search Analytics totals (page only), its rows by query and its URL Inspection. */
 export function engineReadingOf(
   totals: readonly { page: string; date?: string; impressions: number; clicks: number }[],
   rows: readonly { page: string; query: string; impressions: number; clicks: number; position: number }[],
   url: string,
   search: string | null,
-  inspected: Inspection | null
+  inspected: Inspection | null,
+  lately: readonly { page: string; query: string; impressions: number }[] = []
 ): EngineReading {
   const own = rows.filter((row) => addressOf(row.page) === addressOf(url));
   const total = totals.filter((row) => addressOf(row.page) === addressOf(url));
@@ -280,6 +304,7 @@ export function engineReadingOf(
     clicks: total.reduce((sum, row) => sum + row.clicks, 0),
     bestPlace: top === null ? null : Math.round(top.position * 10) / 10,
     bestQuery: top?.query ?? null,
+    ...(lately.some((row) => row.impressions > 0 && normalised(row.query) === key && addressOf(row.page) === addressOf(url)) ? { shownLately: true as const } : {}),
     queries: [...own].sort((x, y) => y.impressions - x.impressions).slice(0, EARNING.kept).map(({ query, impressions, clicks, position }) => ({ query, impressions, clicks, position })),
     days: Object.fromEntries(total.filter((row) => row.date !== undefined && row.date !== "").map((row) => [row.date, row.impressions])),
     ...(inspected === null ? { unread: "inspect_unread" as const } : statedOf({ ...inspected })),
@@ -302,10 +327,10 @@ export interface PageReading {
   /** The answer engines whose answer to the page's own question linked it;
    *  `null` where that question was not asked. */
   linkedBy: string[] | null;
-  /** AI fetches over the reads kept (28 days); `null` off a hosted page. */
+  /** AI fetches to answer someone over the reads kept (28 days); `null` off a hosted page. */
   aiReads: number | null;
   /** Other searches the page was seen on, best first. */
-  variants: { query: string; place: number }[];
+  variants: Variant[];
   reached: Reached;
   google: GoogleReading | null;
   /** Weekly readings in a row whose coverage line kept the page out of the index; absent is none. */
@@ -316,7 +341,6 @@ export interface PageReading {
 
 const REACHED_KEYS = ["found", "showing", "onGoogle", "firstPage", "readByAi", "linkedByAi", "aiVisit"] as const;
 const PLACE_SOURCES: readonly PlaceSource[] = ["serp", "labs", "gsc"];
-export const VARIANTS_MAX = 3;
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const isText = (value: unknown): value is string => typeof value === "string";
@@ -338,6 +362,7 @@ function engineOf(value: unknown): GoogleReading | null {
     clicks: isNumber(e.clicks) ? e.clicks : 0,
     bestPlace: isNumber(e.bestPlace) ? e.bestPlace : null,
     bestQuery: isText(e.bestQuery) ? e.bestQuery : null,
+    ...(e.shownLately === true ? { shownLately: true as const } : {}),
     ...(Array.isArray(e.queries) ? { queries: e.queries.filter((q) => isText(q?.query) && isNumber(q.impressions) && isNumber(q.clicks) && isNumber(q.position)) } : {}),
     ...statedOf({ ...e }),
   };
@@ -370,7 +395,7 @@ export function readingOf(value: unknown): PageReading | null {
     aiReads: isNumber(r.aiReads) ? r.aiReads : null,
     variants: Array.isArray(r.variants)
       ? r.variants
-          .filter((v): v is { query: string; place: number } => isText((v as { query?: unknown })?.query) && isNumber((v as { place?: unknown })?.place))
+          .filter((v): v is Variant => isText((v as { query?: unknown })?.query) && isNumber((v as { place?: unknown })?.place))
           .slice(0, VARIANTS_MAX)
       : [],
     reached,
@@ -381,41 +406,51 @@ export function readingOf(value: unknown): PageReading | null {
 }
 
 /** The answer engines whose answer to the page's own question linked its
- *  address; `null` where the report asked no question for the page. */
+ *  address; `null` where no engine was read for the page's question. */
 export function linkedByIn(report: Pick<PlaceReport, "pageQuestions"> | null, publicationId: string, liveUrl: string): string[] | null {
   const rows = (report?.pageQuestions?.rows ?? []).filter((row) => row.publicationId === publicationId);
-  if (rows.length === 0) return null;
   const page = addressOf(liveUrl);
+  let read = false;
   const engines = new Set<string>();
   for (const row of rows) {
     const cells = row.engines.length === 0 ? [{ engine: "ai_overview", cell: row.cell }] : row.engines;
     for (const { engine, cell } of cells) {
+      if (cell.kind !== "unmeasured") read = true;
       const urls = cell.kind === "answered" ? (cell.ownUrls ?? []) : [];
       if (urls.some((url) => addressOf(url) === page)) engines.add(engine);
     }
   }
-  return [...engines];
+  return read ? [...engines] : null;
 }
 
 /** The other searches the page holds a row on, best place first. */
-function variantsIn(report: PlaceReport, search: string | null, addresses: readonly string[]): { query: string; place: number }[] {
+function variantsIn(report: PlaceReport, search: string | null, addresses: readonly string[]): Variant[] {
   const own = new Set(addresses.map(addressOf));
   const skip = search === null ? null : normalised(search);
-  const best = new Map<string, { query: string; place: number }>();
-  const add = (query: string, url: string, place: number): void => {
+  const best = new Map<string, Variant>();
+  const add = (query: string, url: string, place: number, source: "serp" | "labs"): void => {
     const key = normalised(query);
     if (key === skip || !own.has(addressOf(url))) return;
     const held = best.get(key);
-    if (held === undefined || place < held.place) best.set(key, { query, place });
+    if (held === undefined || place < held.place) best.set(key, { query, place, source });
   };
   const questions = report.questions.kind === "unmeasured" ? [] : report.questions.value;
   questions.forEach((question, i) => {
     const serp = report.serps[i];
-    if (serp?.kind !== "unmeasured") for (const row of serp?.value.organic ?? []) add(question.search.keyword, row.url, row.position);
+    if (serp?.kind !== "unmeasured") for (const row of serp?.value.organic ?? []) add(question.search.keyword, row.url, row.position, "serp");
   });
-  for (const row of report.pageQuestions?.rows ?? []) for (const hit of row.organic ?? []) add(row.question.search, hit.url, hit.position);
-  for (const row of report.ownRankedRows ?? []) add(row.keyword, row.url, row.position);
+  for (const row of report.pageQuestions?.rows ?? []) for (const hit of row.organic ?? []) add(row.question.search, hit.url, hit.position, "serp");
+  for (const row of report.ownRankedRows ?? []) add(row.keyword, row.url, row.position, "labs");
   return [...best.values()].sort((a, b) => a.place - b.place || a.query.localeCompare(b.query)).slice(0, VARIANTS_MAX);
+}
+
+/** A search's place beside the one the reading before held for that same search. */
+function comparedWith(before: PageReading | null, now: Variant, sameWeek: boolean): Variant {
+  const was = before?.variants.find((v) => normalised(v.query) === normalised(now.query));
+  // A search missing from the reading before may not have been read, so it is never called new.
+  if (was === undefined || was.source !== now.source) return now;
+  const prev = sameWeek ? was.prev : was.place;
+  return { ...now, ...(prev === undefined ? {} : { prev }), weeks: prev === now.place ? (was.weeks ?? 1) + (sameWeek ? 0 : 1) : 1 };
 }
 
 /** What the weekly pass knows of one page beside the stored report. */
@@ -426,13 +461,13 @@ export interface PageFacts {
   search: string | null;
   /** A verified Googlebot hit counted on it now. */
   crawled: boolean;
-  /** AI fetches and AI visits over the reads kept; `null` off a hosted page. */
+  /** AI fetches to answer someone, and AI visits, over the reads kept; `null` off a hosted page. */
   aiReads: number | null;
   aiVisits: number | null;
   google: GoogleReading | null;
 }
 
-const WEEK_MS = 6 * 86_400_000;
+const SAME_WEEK_MS = 6 * DAY_MS;
 
 /**
  * This week's reading of one page, carried forward from the one before it:
@@ -450,18 +485,18 @@ export function assembleReading(a: { before: PageReading | null; report: PlaceRe
     if (own !== null) place = { value: own.value, source: own.source, query: page.search, ...(own.shownAs === undefined ? {} : { shownAs: own.shownAs }) };
   }
   const google = googleRead(page.google);
-  // Search Console's place counts only on the page's own search.
-  if (place === null && google?.bestPlace != null && page.search !== null) {
+  // Search Console's place counts only on the page's own search, and before the keyword database's estimate.
+  if (place?.source !== "serp" && google?.bestPlace != null && page.search !== null) {
     place = { value: Math.round(google.bestPlace), source: "gsc", query: page.search };
   }
 
   // A second read in the same week keeps the week before as `prev`; a place is never differenced across two sources.
-  const sameWeek = before !== null && a.now.getTime() - Date.parse(before.at) < WEEK_MS;
+  const sameWeek = before !== null && a.now.getTime() - Date.parse(before.at) < SAME_WEEK_MS;
   const sameSource = place !== null && before?.place?.source === place.source;
   const prev = !sameSource ? null : sameWeek ? before!.prev : before!.place!.value;
   const best = place !== null && (before?.best == null || place.value < before.best.place) ? { place: place.value, at: nowIso } : (before?.best ?? null);
   const linkedBy = report === null ? null : linkedByIn(report, page.id, page.liveUrl);
-  const variants = report === null ? [] : variantsIn(report, page.search, [page.liveUrl]);
+  const variants = report === null ? [] : variantsIn(report, page.search, [page.liveUrl]).map((v) => comparedWith(before, v, sameWeek));
   const googlebot = before?.googlebot === true || page.crawled;
   // A week with no coverage line read keeps the count: not measured is not a reset.
   const out = keptOut(page.google);

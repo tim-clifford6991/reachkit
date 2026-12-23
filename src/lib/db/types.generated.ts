@@ -210,8 +210,6 @@ export type Database = {
       }
       drafts: {
         Row: {
-          approved_at: string | null
-          approved_by: Json | null
           attribution: string | null
           body_md: string | null
           carried_cents: number
@@ -223,7 +221,6 @@ export type Database = {
           hard_rules_passed: boolean
           id: string
           meta: Json | null
-          opened_at: string | null
           opportunity_id: string
           publishable_since: string | null
           rule_failures: Json | null
@@ -234,14 +231,11 @@ export type Database = {
           told: Json | null
           transitions: NonNullable<Json>
           veto_deadline: string | null
-          veto_reminded_at: string | null
           veto_token_expires_at: string | null
           veto_token_hash: string | null
           veto_token_used_at: string | null
         }
         Insert: {
-          approved_at?: string | null
-          approved_by?: Json | null
           attribution?: string | null
           body_md?: string | null
           carried_cents?: number
@@ -253,7 +247,6 @@ export type Database = {
           hard_rules_passed?: boolean
           id?: string
           meta?: Json | null
-          opened_at?: string | null
           opportunity_id: string
           publishable_since?: string | null
           rule_failures?: Json | null
@@ -264,14 +257,11 @@ export type Database = {
           told?: Json | null
           transitions?: NonNullable<Json>
           veto_deadline?: string | null
-          veto_reminded_at?: string | null
           veto_token_expires_at?: string | null
           veto_token_hash?: string | null
           veto_token_used_at?: string | null
         }
         Update: {
-          approved_at?: string | null
-          approved_by?: Json | null
           attribution?: string | null
           body_md?: string | null
           carried_cents?: number
@@ -283,7 +273,6 @@ export type Database = {
           hard_rules_passed?: boolean
           id?: string
           meta?: Json | null
-          opened_at?: string | null
           opportunity_id?: string
           publishable_since?: string | null
           rule_failures?: Json | null
@@ -294,7 +283,6 @@ export type Database = {
           told?: Json | null
           transitions?: NonNullable<Json>
           veto_deadline?: string | null
-          veto_reminded_at?: string | null
           veto_token_expires_at?: string | null
           veto_token_hash?: string | null
           veto_token_used_at?: string | null
@@ -689,15 +677,12 @@ export type Database = {
           converted_at: string | null
           deadline_mails: NonNullable<Json>
           domain: string
-          draft_sent_at: string | null
           dropped_at: string | null
           email: string
           first_page_attempts: number
           first_page_failure: string | null
           first_page_first_attempt_at: string | null
-          first_page_markdown: string | null
           first_page_state: string
-          first_page_title: string | null
           id: string
           next_touch_at: string | null
           page_delivered_at: string | null
@@ -711,15 +696,12 @@ export type Database = {
           converted_at?: string | null
           deadline_mails?: NonNullable<Json>
           domain: string
-          draft_sent_at?: string | null
           dropped_at?: string | null
           email: string
           first_page_attempts?: number
           first_page_failure?: string | null
           first_page_first_attempt_at?: string | null
-          first_page_markdown?: string | null
           first_page_state?: string
-          first_page_title?: string | null
           id?: string
           next_touch_at?: string | null
           page_delivered_at?: string | null
@@ -733,15 +715,12 @@ export type Database = {
           converted_at?: string | null
           deadline_mails?: NonNullable<Json>
           domain?: string
-          draft_sent_at?: string | null
           dropped_at?: string | null
           email?: string
           first_page_attempts?: number
           first_page_failure?: string | null
           first_page_first_attempt_at?: string | null
-          first_page_markdown?: string | null
           first_page_state?: string
-          first_page_title?: string | null
           id?: string
           next_touch_at?: string | null
           page_delivered_at?: string | null
@@ -756,111 +735,6 @@ export type Database = {
             columns: ["scan_id"]
             isOneToOne: false
             referencedRelation: "scans"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      llm_mention_reads: {
-        Row: {
-          cost_cents: number
-          read_at: string
-          rows_stored: number
-          scan_id: string | null
-          site_id: string
-          status: string
-          total_count: number | null
-          week_start: string
-        }
-        Insert: {
-          cost_cents?: number
-          read_at?: string
-          rows_stored?: number
-          scan_id?: string | null
-          site_id: string
-          status: string
-          total_count?: number | null
-          week_start: string
-        }
-        Update: {
-          cost_cents?: number
-          read_at?: string
-          rows_stored?: number
-          scan_id?: string | null
-          site_id?: string
-          status?: string
-          total_count?: number | null
-          week_start?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "llm_mention_reads_scan_id_fkey"
-            columns: ["scan_id"]
-            isOneToOne: false
-            referencedRelation: "scans"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "llm_mention_reads_site_id_fkey"
-            columns: ["site_id"]
-            isOneToOne: false
-            referencedRelation: "sites"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      llm_mentions: {
-        Row: {
-          ai_search_volume: number | null
-          cited_url: string | null
-          engine: string | null
-          first_seen_at: string | null
-          id: number
-          last_seen_at: string | null
-          model: string | null
-          monthly_searches: number | null
-          question: string
-          site_id: string
-          week_start: string
-        }
-        Insert: {
-          ai_search_volume?: number | null
-          cited_url?: string | null
-          engine?: string | null
-          first_seen_at?: string | null
-          id?: never
-          last_seen_at?: string | null
-          model?: string | null
-          monthly_searches?: number | null
-          question: string
-          site_id: string
-          week_start: string
-        }
-        Update: {
-          ai_search_volume?: number | null
-          cited_url?: string | null
-          engine?: string | null
-          first_seen_at?: string | null
-          id?: never
-          last_seen_at?: string | null
-          model?: string | null
-          monthly_searches?: number | null
-          question?: string
-          site_id?: string
-          week_start?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "llm_mentions_read_fk"
-            columns: ["site_id", "week_start"]
-            isOneToOne: false
-            referencedRelation: "llm_mention_reads"
-            referencedColumns: ["site_id", "week_start"]
-          },
-          {
-            foreignKeyName: "llm_mentions_site_id_fkey"
-            columns: ["site_id"]
-            isOneToOne: false
-            referencedRelation: "sites"
             referencedColumns: ["id"]
           },
         ]
@@ -903,21 +777,18 @@ export type Database = {
       }
       offer_spots: {
         Row: {
-          freed_at: string | null
           place: number
           subscription_id: string
           taken_at: string
           user_id: string
         }
         Insert: {
-          freed_at?: string | null
           place: number
           subscription_id: string
           taken_at?: string
           user_id: string
         }
         Update: {
-          freed_at?: string | null
           place?: number
           subscription_id?: string
           taken_at?: string
@@ -1220,12 +1091,10 @@ export type Database = {
           delivery_state: string
           destination: string
           draft_id: string
-          failure_reason: string | null
           id: string
           live_url: string | null
           made_live_by_us: boolean
           merged_into: string | null
-          mode: string
           published_at: string | null
           remote_id: string | null
           search_reading: Json | null
@@ -1244,12 +1113,10 @@ export type Database = {
           delivery_state?: string
           destination: string
           draft_id: string
-          failure_reason?: string | null
           id?: string
           live_url?: string | null
           made_live_by_us?: boolean
           merged_into?: string | null
-          mode: string
           published_at?: string | null
           remote_id?: string | null
           search_reading?: Json | null
@@ -1268,12 +1135,10 @@ export type Database = {
           delivery_state?: string
           destination?: string
           draft_id?: string
-          failure_reason?: string | null
           id?: string
           live_url?: string | null
           made_live_by_us?: boolean
           merged_into?: string | null
-          mode?: string
           published_at?: string | null
           remote_id?: string | null
           search_reading?: Json | null
@@ -1708,7 +1573,6 @@ export type Database = {
           is_test: boolean
           language: string | null
           market: Json | null
-          mode: string
           provisioned_from_scan_id: string | null
           publish_time: string
           publishing_changed_at: string | null
@@ -1745,7 +1609,6 @@ export type Database = {
           is_test?: boolean
           language?: string | null
           market?: Json | null
-          mode?: string
           provisioned_from_scan_id?: string | null
           publish_time?: string
           publishing_changed_at?: string | null
@@ -1782,7 +1645,6 @@ export type Database = {
           is_test?: boolean
           language?: string | null
           market?: Json | null
-          mode?: string
           provisioned_from_scan_id?: string | null
           publish_time?: string
           publishing_changed_at?: string | null
@@ -1823,7 +1685,6 @@ export type Database = {
       }
       users: {
         Row: {
-          billing_country: string | null
           cancellation_mailed_at: string | null
           cancelled_at: string | null
           checkout_session_id: string | null
@@ -1832,13 +1693,11 @@ export type Database = {
           email: string
           first_signed_in_at: string | null
           id: string
-          inactivity_nudged_at: string | null
           last_seen_at: string | null
           last_subscription_event_id: string | null
           name: string | null
           notify: NonNullable<Json>
           paid_through: string
-          payment_failed_mailed_at: string | null
           pending_email: string | null
           pending_email_sent_at: string | null
           pending_email_token_hash: string | null
@@ -1847,11 +1706,9 @@ export type Database = {
           sign_in_chased_at: string | null
           stripe_customer_id: string | null
           stripe_subscription_id: string | null
-          vat_number: string | null
           winback_sent_at: string | null
         }
         Insert: {
-          billing_country?: string | null
           cancellation_mailed_at?: string | null
           cancelled_at?: string | null
           checkout_session_id?: string | null
@@ -1860,13 +1717,11 @@ export type Database = {
           email: string
           first_signed_in_at?: string | null
           id?: string
-          inactivity_nudged_at?: string | null
           last_seen_at?: string | null
           last_subscription_event_id?: string | null
           name?: string | null
           notify?: NonNullable<Json>
           paid_through?: string
-          payment_failed_mailed_at?: string | null
           pending_email?: string | null
           pending_email_sent_at?: string | null
           pending_email_token_hash?: string | null
@@ -1875,11 +1730,9 @@ export type Database = {
           sign_in_chased_at?: string | null
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
-          vat_number?: string | null
           winback_sent_at?: string | null
         }
         Update: {
-          billing_country?: string | null
           cancellation_mailed_at?: string | null
           cancelled_at?: string | null
           checkout_session_id?: string | null
@@ -1888,13 +1741,11 @@ export type Database = {
           email?: string
           first_signed_in_at?: string | null
           id?: string
-          inactivity_nudged_at?: string | null
           last_seen_at?: string | null
           last_subscription_event_id?: string | null
           name?: string | null
           notify?: NonNullable<Json>
           paid_through?: string
-          payment_failed_mailed_at?: string | null
           pending_email?: string | null
           pending_email_sent_at?: string | null
           pending_email_token_hash?: string | null
@@ -1903,7 +1754,6 @@ export type Database = {
           sign_in_chased_at?: string | null
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
-          vat_number?: string | null
           winback_sent_at?: string | null
         }
         Relationships: []
@@ -1992,12 +1842,7 @@ export type Database = {
         Returns: undefined
       }
       apply_setup_choice: {
-        Args: {
-          p_hostname?: string
-          p_kind: string
-          p_mode: string
-          p_site_id: string
-        }
+        Args: { p_hostname?: string; p_kind: string; p_site_id: string }
         Returns: string
       }
       box_trigger_claim: {
@@ -2063,6 +1908,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      publish_delivered: {
+        Args: { p_id: string; p_replaced: string[]; p_row: Json }
+        Returns: undefined
       }
       publish_transition: {
         Args: {
@@ -2130,7 +1979,6 @@ export type Database = {
       save_publishing_settings: {
         Args: {
           p_drafts: Json
-          p_mode: string
           p_publish_time: string
           p_site_id: string
           p_timezone: string

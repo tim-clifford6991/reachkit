@@ -53,7 +53,6 @@ export const LAWS_COPY = Object.freeze({
   "stopped.work.needs-nothing": "Nothing is needed from you. We start again on our own.",
   "stopped.work.resumes-on": "We expect to start again on {date}.",
   "stopped.work.no-time-promised": "We can’t say yet when we’ll resume.",
-  "stopped.work.partial-pass": "This page was written from a check that didn’t finish.",
   "next-publish.stopped": "We stopped our own work, so no page is scheduled.",
   "next-publish.scheduled": "Next page goes live {at}",
   // The hosted address is not connected yet, so no page can go live (the
@@ -89,12 +88,8 @@ export const LAWS_COPY = Object.freeze({
   // uppercase is the role's, not the string's.
   "shell.workspace": "Workspace",
   "shell.nav.overview": "Overview",
-  // SPEC §4 (2026-09-20, #908): "Menu: **Overview · Plan · Settings**" —
-  // *Plan* is the calendar's on-screen name, so the destination keeps its
-  // address and loses its old word. The key was `shell.nav.calendar`; a
-  // renamed key rather than a re-worded one, so nothing can go on speaking
-  // "Calendar" from a name that no longer means it.
-  "shell.nav.plan": "This Week",
+  // The page's one name to a customer; its route stays `/app/calendar`.
+  "shell.nav.week": "This Week",
   "shell.nav.settings": "Settings",
   /** SPEC §4 (2026-09-20, #908) — the side panel that "collapses to an icon
    *  rail", and below the large breakpoint is a drawer. The checkbox that

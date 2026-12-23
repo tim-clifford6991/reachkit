@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "@/lib/db/topics";
+import { topicOf } from "../../db/topics";
 import {
   psql,
   psqlRows,
@@ -135,10 +135,8 @@ describe("the migrations carry their own sub-tokens", () => {
   });
 });
 
-describe("the approval, the telling and the token are columns on `drafts`", () => {
+describe("the telling and the token are columns on `drafts`", () => {
   it.each([
-    ["approved_at", "timestamp with time zone"],
-    ["approved_by", "jsonb"],
     ["told", "jsonb"],
     ["veto_token_hash", "text"],
     ["veto_token_expires_at", "timestamp with time zone"],

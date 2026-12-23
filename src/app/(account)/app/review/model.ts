@@ -4,23 +4,7 @@ import { WEEK_PLAN } from "@/lib/config/constants";
 import type { LinkMap } from "@/lib/known-content/link-map";
 import type { CommittedRow, ReviewWeek } from "@/lib/opportunities/review/week";
 import type { Label } from "@/lib/opportunities/verdicts/types";
-
-const DAY_MS = 86_400_000;
-
-export type MarkValue = "ok" | "flag";
-/** What a press answered: `null` before any press. */
-export type MarkResult = "saved" | "failed" | null;
-
-export interface Mark {
-  mark: MarkValue;
-  note: string | null;
-  at: string;
-}
-
-/** The marks of one week, keyed `site:opportunity`. */
-export type Marks = ReadonlyMap<string, Mark>;
-
-export const markKey = (siteId: string, opportunityId: string): string => `${siteId}:${opportunityId}`;
+import { addDays } from "@/lib/scan/weekly/week";
 
 export interface LivePage {
   id: string;
@@ -56,7 +40,6 @@ export interface Review {
   /** `YYYY-MM-DD`, the Monday the week starts; the window is `[week, week + 7 days)`. */
   week: string;
   sites: ReviewSite[];
-  marks: Marks;
   figures: {
     sites: number;
     /** Dated pages of the sites whose week is committed, out of `of`: a week's days for each of them, and a first
@@ -69,12 +52,8 @@ export interface Review {
     flips: number;
     /** Whether any site has a verdict for this week yet. */
     measured: boolean;
-    flags: number;
   };
-  flagged: { site: ReviewSite; row: CommittedRow; mark: Mark }[];
 }
-
-const dayAfter = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00.000Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
 /** Pages whose verdict this week differs from their latest verdict before it. */
 function flipsOf(rows: SiteRead["verdicts"], week: string): number {
@@ -86,9 +65,9 @@ function flipsOf(rows: SiteRead["verdicts"], week: string): number {
   return rows.filter((row) => row.week_start === week && before.has(row.publication_id) && before.get(row.publication_id)!.verdict !== row.verdict).length;
 }
 
-export function reviewModel(week: string, read: readonly SiteRead[], marks: Marks): Review {
-  // Dated events (stops, flips, marks) are counted in the header's week; a site's pages, in its own committed week.
-  const from = Date.parse(`${week}T00:00:00.000Z`), to = Date.parse(`${dayAfter(week, 7)}T00:00:00.000Z`);
+export function reviewModel(week: string, read: readonly SiteRead[]): Review {
+  // Dated events (stops, flips) are counted in the header's week; a site's pages, in its own committed week.
+  const from = Date.parse(`${week}T00:00:00.000Z`), to = Date.parse(`${addDays(week, 7)}T00:00:00.000Z`);
   const sites = read.map((site): ReviewSite => {
     const current = site.weeklyCommit !== null && site.siteWeek !== null && site.weeklyCommit >= site.siteWeek;
     const first = site.weeklyCommit === null && site.week.committed.some((row) => row.day !== null);
@@ -96,17 +75,10 @@ export function reviewModel(week: string, read: readonly SiteRead[], marks: Mark
     return { ...site, current, first, committed, dated: committed.filter((row) => row.day !== null).length };
   });
   const counted = sites.filter((site) => site.current);
-  const flagged = sites.flatMap((site) =>
-    site.committed.flatMap((row) => {
-      const mark = marks.get(markKey(site.id, row.id));
-      return mark?.mark === "flag" ? [{ site, row, mark }] : [];
-    })
-  );
   const sum = (of: (site: ReviewSite) => number) => sites.reduce((total, site) => total + of(site), 0);
   return {
     week,
     sites,
-    marks,
     figures: {
       sites: sites.length,
       committed: sum((site) => site.dated),
@@ -115,8 +87,6 @@ export function reviewModel(week: string, read: readonly SiteRead[], marks: Mark
       stopped: sum((site) => site.stops.filter((at) => Date.parse(at) >= from && Date.parse(at) < to).length),
       flips: sum((site) => flipsOf(site.verdicts, week)),
       measured: sites.some((site) => site.verdicts.some((row) => row.week_start === week)),
-      flags: flagged.length,
     },
-    flagged,
   };
 }

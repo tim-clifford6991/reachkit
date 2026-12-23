@@ -9,7 +9,7 @@ import { token } from "../shell/tokens";
 import { formatStat } from "./format";
 import { isMeasuredEmpty, omittedIndexes } from "./omit";
 import { BOX_RADIUS, Bars, Eyebrow, FULL, GAP, Mono, PRESENTATION, RIGHT, SMALL_SIZE, Tiles } from "./figures";
-import { Founder, MailClock, OfferBand, PageFrame, Pill, PriceBlock, SolidButton, safeHref } from "./parts";
+import { Founder, PageFrame, Pill, PriceBlock, SolidButton, safeHref } from "./parts";
 import { factRowsOf, rowsOf, statRowsOf, type RenderedRow, type StatRowText } from "./rows";
 import type { MailBlock } from "./types";
 
@@ -379,7 +379,7 @@ function arm(block: MailBlock): ReactNode {
     case "list": {
       const label = block.label === undefined ? null : copy(block.label);
       return isMeasuredEmpty(block) ? (
-        <RuledRows label={label} rows={[]} emptyLine={copy(block.emptyLine)} />
+        <RuledRows label={label} rows={[]} emptyLine={copy(block.emptyLine, block.emptyVars)} />
       ) : (
         <RuledRows label={label} rows={rowsOf(block)} emptyLine={null} />
       );
@@ -422,13 +422,10 @@ function arm(block: MailBlock): ReactNode {
           badge={block.badge === undefined ? null : copy(block.badge)}
           lang={block.lang ?? null}
           title={block.pageHref === undefined ? null : { text: block.pageTitle, href: safeHref(block.pageHref) }}
-          notes={(block.notes ?? []).map((note) => ({ heading: note.heading, lines: note.lines.map((line) => copy(line.text, line.vars)) }))}
         />
       );
     case "pill":
       return <Pill>{copy(block.text, block.vars)}</Pill>;
-    case "offerBand":
-      return <OfferBand at={block.at} />;
     case "founder": {
       const name = block.name ?? null;
       return (
@@ -438,8 +435,6 @@ function arm(block: MailBlock): ReactNode {
         />
       );
     }
-    case "clock":
-      return <MailClock line={copy("offer.banner.timer", block.vars)} src={block.src} alt={copy("mail.clock.alt", block.vars)} />;
     case "priceBlock":
       return <PriceBlock at={block.at} label={copy(block.action.label, block.action.labelVars)} href={safeHref(block.action.href)} />;
   }

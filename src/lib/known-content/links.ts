@@ -2,11 +2,11 @@
 // helps the reader", and "the existing page is linked from related pages".
 //
 // Which of the pages the site already has a new page may link to. Pure, and
-// three conditions, each of which is a way a link can be wrong rather than a
+// four conditions, each of which is a way a link can be wrong rather than a
 // preference:
 //
-//   **Live.** A draft of ours in review and a WordPress post still unset are
-//   topics the site holds and are not addresses: linking to one is a link to
+//   **Live.** A draft of ours in review is a topic the site holds and is
+//   not an address: linking to one is a link to
 //   nothing. `live` and an address, both.
 //
 //   **On this site.** Every candidate's host must be the customer's own
@@ -18,12 +18,16 @@
 //   **Not itself.** A page does not link to itself, so an Improve target's
 //   own address is dropped.
 //
+//   **Not a legal page.** A privacy notice answers no reader's question. Our
+//   own pages are never one, whatever their subject.
+//
 // Ranked by how much the candidate's words share with the page being
 // written, then newest first — a link earns its place by being about
 // something near, and between two equally near pages the newer one is the
 // better read.
 import { KNOWN_CONTENT } from "@/lib/config/constants";
 import { onSite, urlKey } from "@/lib/generate/links/select";
+import { derivePurpose } from "@/lib/site-profile/purpose";
 import { topicSimilarity } from "./similarity";
 import type { KnownPage } from "./types";
 
@@ -50,6 +54,7 @@ export interface LinkQuery {
 function vetted(page: KnownPage, q: LinkQuery, self: string | null): page is KnownPage & { url: string } {
   if (!page.live || page.url === null || page.title.trim() === "") return false;
   if (!onSite(page.url, q.domain)) return false;
+  if (page.source === "site" && derivePurpose({ url: page.url, title: page.title, h1: "" }) === "legal") return false;
   const key = urlKey(page.url);
   return key !== null && key !== self;
 }

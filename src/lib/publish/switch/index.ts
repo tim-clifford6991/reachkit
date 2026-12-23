@@ -2,7 +2,7 @@
 // switch is read inside the claim, just before the write, never cached.
 // A held page is the absence of an edge, not an eleventh state: no `held` column, no transition, never skipped or
 // brought to rest as needing the customer.
-// A ReachKit stop (REQ-092 c5) is a second reason, not a second mechanism: `reachKitStopped()` feeds the
+// A ReachKit stop (REQ-092 c5) is a second reason, not a second mechanism: the kill switch feeds the
 // `reachkit_not_stopped` guard, and the held set and resume order are blind to which reason holds a page.
 import { publishDb } from "../db";
 import type { Actor, State } from "../types";
@@ -23,14 +23,6 @@ export async function isPublishingOn(siteId: string): Promise<boolean> {
     .single();
   if (error !== null || data === null) return false;
   return data.publishing_enabled === true;
-}
-
-/** Has ReachKit stopped publishing (REQ-092 c1)? Only the halt stops an attempt: §11's kill switch binds
- *  "scan+generate+publish", while the spend ceiling refuses paid vendor calls only (§6.5), and delivery buys none.
- *  A dynamic import, read per call: `env` throws at load on a missing binding, and every machine suite imports this leaf. */
-export async function reachKitStopped(): Promise<boolean> {
-  const { env } = await import("@/lib/config/env");
-  return env.KILL_SWITCH;
 }
 
 /** Records the switch and returns when; every attempt reads the column, so no page moves. §9's promise is stated

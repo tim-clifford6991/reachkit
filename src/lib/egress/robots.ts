@@ -34,6 +34,7 @@
 // can decide any other path by the same rule, and each group's
 // `Crawl-delay` is kept for the site-profile crawl to pace itself by.
 import { AI_READER_AGENTS, AI_TRAINING_CRAWLERS } from "@/lib/config/constants";
+import { escapeRegExp } from "@/lib/regexp";
 import { memoiseRobots } from "./robots-memo";
 import { safeFetch } from "./safe-fetch";
 import type { RobotsPolicy, RobotsRule } from "./types";
@@ -62,7 +63,7 @@ function patternMatches(pattern: string, path: string): boolean {
   const body = anchored ? pattern.slice(0, -1) : pattern;
   const source = body
     .split("*")
-    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .map(escapeRegExp)
     .join(".*");
   return new RegExp(`^${source}${anchored ? "$" : ""}`).test(path);
 }

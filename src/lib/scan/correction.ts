@@ -1,11 +1,13 @@
 // The stored side of the market correction (BUILD §6.7): the current report's facts and the one conditional write of its `correction_state`. The decision itself is the market module's.
 // `scans.correction_state` and `scans.is_current` are missing from the generated `Database` type, so both queries go through `untyped`.
-// The removal list is asked of `admission.ts`, its one reader.
+// The removal list is asked of `removal.ts`, its one reader.
 // The re-measurement registers itself through `registerCorrectionRunner`; while none is registered a correction is refused before it runs, so no state is stranded.
 import { dbAdmin } from "@/lib/db";
-import type { CorrectionState } from "@/lib/market/coherence/state";
+import { FREE_BOUNDS } from "@/lib/config/constants";
+import { nextCorrectionState, type CorrectionState } from "@/lib/market/coherence/state";
 import type { ReportFacts } from "@/lib/market/coherence/offer";
-import { isDomainRemoved } from "./admission";
+import { runningFreeScanOf } from "./stuck";
+import { isDomainRemoved, siteHolds } from "./removal";
 import type { CanonicalDomain } from "./domain";
 import { invalidateReport } from "./report-cache";
 
@@ -51,6 +53,7 @@ interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
   select(columns: string): MinimalQueryBuilder<T>;
   update(values: Record<string, unknown>): MinimalQueryBuilder<T>;
   eq(column: string, value: string): MinimalQueryBuilder<T>;
+  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
   is(column: string, value: boolean): MinimalQueryBuilder<T>;
   limit(n: number): MinimalQueryBuilder<T>;
 }
@@ -101,22 +104,14 @@ function categoryIn(report: unknown): string | null {
   return typeof category === "string" && category.length > 0 ? category : null;
 }
 
-/** An unanswerable read is not evidence of a removal; this only keeps an offer off a removed report, so it fails open. */
-async function removedOrUnanswerable(domain: CanonicalDomain): Promise<boolean> {
-  try {
-    return await isDomainRemoved(domain);
-  } catch {
-    return false;
-  }
-}
-
 /**
  * The facts the correction offer is decided from, for the domain's one
  * current report. `null` where that domain has no current report at all —
  * there is nothing to correct, and no report is invented to carry an
- * offer.
+ * offer — or where a site holds the domain, whose market is changed in Settings.
  */
 export async function readCorrectionFacts(domain: CanonicalDomain): Promise<ReportFacts | null> {
+  if (await siteHolds(domain)) return null;
   const { data, error } = await untyped(dbAdmin())
     .from<CurrentScanRow>("scans")
     .select("id, created_at, correction_state, report")
@@ -133,7 +128,8 @@ export async function readCorrectionFacts(domain: CanonicalDomain): Promise<Repo
     measuredAt: new Date(row.created_at),
     category: categoryIn(row.report),
     correctionState: asCorrectionState(row.correction_state),
-    domainRemoved: await removedOrUnanswerable(domain),
+    // An unreadable takedown list refuses, as admission does: failing open would re-measure a removed report.
+    domainRemoved: await isDomainRemoved(domain).catch(() => true),
   };
 }
 
@@ -161,4 +157,31 @@ export async function advanceCorrectionState(a: {
   const won = data?.length === 1 ? data[0] : undefined;
   if (won !== undefined) invalidateReport(won.domain);
   return won !== undefined;
+}
+
+/** The current reports whose correction still reads as running. */
+export async function correctionsLeftRunning(): Promise<readonly string[]> {
+  const { data, error } = await untyped(dbAdmin())
+    .from<{ id: string }>("scans")
+    .select("id")
+    .is("is_current", true)
+    .in("correction_state", ["running", "running_retry"] satisfies CorrectionState[])
+    .limit(FREE_BOUNDS.scansPerDay);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => row.id);
+}
+
+/** Ends a correction whose rerun is over without a report, so its one retry is offered; one whose rerun still runs is left alone. */
+export async function freeCorrectionLeftRunning(scanId: string): Promise<void> {
+  const { data, error } = await untyped(dbAdmin())
+    .from<{ domain: CanonicalDomain; correction_state: string }>("scans")
+    .select("domain, correction_state")
+    .eq("id", scanId)
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const row = data?.[0];
+  if (row === undefined || (await runningFreeScanOf(row.domain)) !== null) return;
+  const from = asCorrectionState(row.correction_state);
+  const ended = nextCorrectionState({ current: from, event: "produced_no_report" });
+  if ("next" in ended && ended.next !== from) await advanceCorrectionState({ scanId, from, to: ended.next });
 }

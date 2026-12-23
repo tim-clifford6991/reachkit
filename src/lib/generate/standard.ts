@@ -6,6 +6,7 @@
 // Before a pack exists, the weekly commit holds a row's cached reads to its type's pass marks (`READ_MARKS`).
 // Its page half reads the battery's failures on a written body. Each part is met, short or pending; a part that was
 // not measured is pending, never short. A short part is a warning: recorded and logged, never a stop or a fix call.
+import { ASKED_DEMAND_RESULTS, VENDOR_PAGE_TOP } from "@/lib/config/constants";
 import { contentTypeOf, SHAPED, type WrittenType } from "@/lib/opportunities/content-type";
 import { offeringTopTen, type TopTenRow } from "@/lib/opportunities/derive/top-ten-kind";
 import type { Opportunity } from "@/lib/opportunities/types";
@@ -24,13 +25,10 @@ export type Part = "sections" | "sources" | "words" | "figures" | "title" | "lin
 /** `have: null` is not measured, and its state is `pending`. */
 export interface PartMark { part: Part; have: number | null; need: number; state: "met" | "short" | "pending" }
 /** `unchecked`: a type with no pass marks, whose cached research is never read as met. */
-export interface Standard { parts: PartMark[]; met: boolean; pending: boolean; stops: Part[]; unchecked?: true }
+export interface Standard { parts: PartMark[]; met: boolean; pending: boolean; unchecked?: true }
 
 /** The deployed standard's fingerprint (`RK_STANDARD`), or `null` where the build carried none. */
 export const deployedStandard = (): string | null => process.env.RK_STANDARD || null;
-
-/** The parts a page short of the standard is short in. */
-const STOPPING: ReadonlySet<Part> = new Set<Part>(["sections", "sources", "words"]);
 
 /** The part each pack need sources: the page's sections, its outside sources, or its facts and figures. */
 const NEED_PART: Readonly<Record<PackNeed, Part>> = {
@@ -76,10 +74,8 @@ const READ_MARKS: Partial<Record<WrittenType, { R?: number; F?: number; Q?: numb
   documentation: { facts: factsNeed("documentation") },
   offering: { facts: factsNeed("offering") },
 };
-/** The results a buyer's asking shows as, where no volume is measured: one "People also ask", or this many results. */
-const DEMAND_RESULTS = 3;
-/** Whether a read shows buyers ask its search: one "People also ask", or `DEMAND_RESULTS` results. */
-export const showsDemand = (r: { asked?: number; R: number | null }): boolean => (r.asked ?? 0) > 0 || (r.R ?? 0) >= DEMAND_RESULTS;
+/** Whether a read shows buyers ask its search: one "People also ask", or `ASKED_DEMAND_RESULTS` results. */
+export const showsDemand = (r: { asked?: number; R: number | null }): boolean => (r.asked ?? 0) > 0 || (r.R ?? 0) >= ASKED_DEMAND_RESULTS;
 
 /** What the page half reads: the battery's failures on a written body, beside what it was written to. */
 interface PageHalf { failed: readonly RuleFailure[]; markdown: string; sections: number; basis: Pick<BatteryBasis, "pack" | "template" | "length" | "citesMin">; /** Writer's notes the repair dropped: a style warning. */ notes?: number }
@@ -111,7 +107,7 @@ export function meetsStandard(a: ResearchHalf | PageHalf | ReadHalf): Standard {
     });
     if (a.words != null) parts.push(mark("words", a.words.have, a.words.need, a.words.short));
   }
-  return { parts, met: !unchecked && parts.every((part) => part.state === "met"), pending: parts.some((part) => part.state === "pending"), stops: parts.filter((part) => part.state === "short" && STOPPING.has(part.part)).map((part) => part.part), ...(unchecked ? { unchecked } : {}) };
+  return { parts, met: !unchecked && parts.every((part) => part.state === "met"), pending: parts.some((part) => part.state === "pending"), ...(unchecked ? { unchecked } : {}) };
 }
 
 /** A row's cached research against its type's pass marks, its words the room its questions leave for the type's floor;
@@ -141,8 +137,6 @@ export const mustShowDemand = (o: Pick<Opportunity, "volume">, type: WrittenType
 
 /** The owner's ladder for a page's type, top down (owner, 2026-11-17). */
 const LADDER: readonly WrittenType[] = ["listicle", "how_to", "qa", "documentation"];
-/** The first organic results read for vendors' own pages: at least half of them make a results page a vendor one. */
-const VENDOR_TOP = 5;
 
 /** The type a row's research fills, 0¢ and with no model: its shape's own, an offering where its own results page asks
  *  for one, else the first type down the ladder its research fills. A vendor results page is never a Q&A or a how-to.
@@ -151,15 +145,15 @@ export function typeTheResearchFills(o: Pick<Opportunity, "type" | "targetQuery"
   const top = read?.top ?? [];
   const start = ownTypeOf(o, read);
   if (read === null || start === null || READ_MARKS[start] === undefined) return start;
-  const vendors = top.slice(0, VENDOR_TOP).filter((row) => pageClass(row) === "provider").length;
-  const vendor = vendors > 0 && vendors * 2 >= Math.min(VENDOR_TOP, top.length);
+  const vendors = top.slice(0, VENDOR_PAGE_TOP).filter((row) => pageClass(row) === "provider").length;
+  const vendor = vendors > 0 && vendors * 2 >= Math.min(VENDOR_PAGE_TOP, top.length);
   const at = LADDER.indexOf(start);
   const rungs = (at < 0 ? [start, "documentation" as const] : LADDER.slice(at)).filter((type) => !(vendor && (type === "qa" || type === "how_to")));
   return rungs.find((type) => meetsStandard({ type, read, demand: mustShowDemand(o, type) }).met) ?? rungs[0]!;
 }
 
 /** A query's own type: its shape's, or an offering where its own results page asks for one; `null` for a live page's row, which is never written again. */
-export const ownTypeOf = (o: Pick<Opportunity, "type" | "targetQuery" | "evidence">, read: ResearchRead | null): WrittenType | null => {
+export const ownTypeOf = (o: Pick<Opportunity, "type" | "targetQuery" | "evidence">, read: Pick<ResearchRead, "top"> | null): WrittenType | null => {
   const type = SHAPED.has(o.type) && offeringTopTen({ rows: read?.top ?? [] }, null, o.targetQuery ?? "") ? "offering" : contentTypeOf(o);
   return type !== "update" ? type : null;
 };

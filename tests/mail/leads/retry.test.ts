@@ -7,6 +7,7 @@ import {
 } from "../../../src/lib/config/constants";
 import { blankLead, memoryStore, newMemoryState, type MemoryState } from "./memory-store";
 import { sendCalls, sendMock, sendOutcome } from "./send-mock";
+import { setDraftWriter, setLeadStore, setOfferReader } from "../../stores";
 
 applyEnvFixture();
 
@@ -15,10 +16,6 @@ vi.mock("@/lib/mail/send", () => sendMock());
 const { deliverFirstPage, dueFirstPageDeliveries, nextAttemptAt } = await import(
   "../../../src/lib/mail/leads/giveaway"
 );
-const { registerDraftWriter, registerOfferReader } = await import(
-  "../../../src/lib/mail/leads/ports"
-);
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 
 let state: MemoryState;
 let draftCalls: number;
@@ -52,7 +49,7 @@ beforeEach(() => {
   sendCalls.length = 0;
   sendOutcome.next = { sent: true, id: "vendor-1" };
   draftCalls = 0;
-  registerOfferReader(async () => ({
+  setOfferReader(async () => ({
     read: true,
     page: {
       title: "How Acme compares to Rival",
@@ -63,7 +60,7 @@ beforeEach(() => {
       format: "comparison_page",
     },
   }));
-  registerDraftWriter(async () => {
+  setDraftWriter(async () => {
     draftCalls += 1;
     return { written: true, title: "The page", markdown: "# The page\n" };
   });
@@ -71,8 +68,8 @@ beforeEach(() => {
 
 afterEach(() => {
   setLeadStore(null);
-  registerOfferReader(null);
-  registerDraftWriter(null);
+  setOfferReader(null);
+  setDraftWriter(null);
 });
 
 describe('REQ-010 c8 — "what is retried is whichever of the two things they are owed exists"', () => {
@@ -91,7 +88,7 @@ describe('REQ-010 c8 — "what is retried is whichever of the two things they ar
   });
 
   it("an unwritten page retries the unavailable notice instead", async () => {
-    registerDraftWriter(async () => ({ written: false, refused: false }));
+    setDraftWriter(async () => ({ written: false, refused: false }));
     state.leads = [pendingLead()];
     sendOutcome.next = RETRIABLE;
 
@@ -146,8 +143,6 @@ describe('REQ-010 c8 — "Delivery to that address is retried for 24 hours from 
     state.leads = [
       pendingLead({
         first_page_state: "written",
-        first_page_title: "The page",
-        first_page_markdown: "# The page\n",
         first_page_first_attempt_at: START.toISOString(),
         first_page_attempts: 6,
         first_page_failure: "delivery-failed",
@@ -226,7 +221,7 @@ describe("the rests-on row, discharged: a permanent rejection ends the window ea
   });
 
   it("a permanent rejection of the notice abandons it too — the same rule for both things owed", async () => {
-    registerDraftWriter(async () => ({ written: false, refused: true }));
+    setDraftWriter(async () => ({ written: false, refused: true }));
     state.leads = [pendingLead()];
     sendOutcome.next = PERMANENT;
 

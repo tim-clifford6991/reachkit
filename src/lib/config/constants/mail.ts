@@ -1,6 +1,8 @@
 // src/lib/config/constants/mail.ts — the mail sequences and when they are sent. Imports nothing.
 
 export const NURTURE_H = Object.freeze([24, 72, 168] as const);
+/** An unpaid checkout is answered on the first hourly tick this long after it was opened. */
+export const CHECKOUT_MAIL_AFTER_H = 1 as const;
 
 // The weekly clock
 export const WEEK_START = "monday" as const;                 // not a tunable, pinned so it is stated once
@@ -11,8 +13,6 @@ export const SETUP_REMINDER_OFFSETS_H = Object.freeze([24, 72, 168] as const);
 // SPEC §8 Retention: win-back once at +30 d after access ends.
 export const RETENTION_MAIL = Object.freeze({
   winbackAfterAccessDays: 30,
-  /** How stale a stored "last seen" may be before an /app visit rewrites it. */
-  seenRefreshMinutes: 60,
 } as const);
 export const NURTURE_MAX_TOUCHES = 3 as const;
 /** The opening-day deadline mail is never sent from this instant, however late its first run. */
@@ -31,3 +31,15 @@ export const FIRST_PAGE_CLAIM_STALE_MINUTES = 30 as const;
  *  answer-first opening and the two blocks that say whether the page keeps
  *  its promise. */
 export const MAIL_PAGE_LINES = 3 as const;
+
+/** How long a failing mail is tried from its first try before it stops and the owner is told, so two days without mail lose nothing. */
+export const MAIL_TRY_DAYS = 3 as const;
+
+/** A failing mail's tries on every tick before it is tried once an hour: an hour of quarter-hour ticks. */
+export const MAIL_EAGER_TRIES = 4 as const;
+
+/** The digest's hour: the owner reads one mail a day, after the night's work. */
+export const DIGEST_HOUR_UTC = 7;
+
+/** The weekly mail's "can take months" line stops here: after two months it reads as a reason to leave, not a promise. */
+export const MAIL_PACE_WEEKS = 8;

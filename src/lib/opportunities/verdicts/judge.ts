@@ -21,11 +21,10 @@
 // lift condition for them.
 //
 // **It fetches nothing.** No page's address is visited here, this week or
-// any week (REQ-063's non-goal). `page_not_found` is read from what the
-// one check at 24 hours recorded and is derived nowhere; a
-// `could_not_confirm` is not retried, not folded into a failed
-// `reachable`, and not routed to `not_judgeable` — it leaves the page
-// fully judged with a note beside its verdict (ADR-085).
+// any week (REQ-063's non-goal). `page_not_found` is read from the
+// recorded check and is derived nowhere; a `could_not_confirm` is not
+// folded into a failed `reachable` and not routed to `not_judgeable` — it
+// leaves the page fully judged with a note beside its verdict (ADR-085).
 //
 // **Why this does not call `accountForWeek`.** #41's account
 // (`src/lib/scan/weekly/account.ts`) states a week's status in the terms a
@@ -44,7 +43,7 @@
 // point 3).
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import { intentFor, type IntentPrompt, type PageIntent } from "../intent";
-import { addressOf, placeOf } from "@/lib/measure/page-reading";
+import { addressOf, placeOf, consolePlace } from "@/lib/measure/page-reading";
 import { evaluateAcceptance } from "./evaluate";
 import { weekMeasurementsFrom } from "./measurements";
 import { movementFor } from "./movement";
@@ -274,7 +273,7 @@ function judgeOne(a: {
       : fix?.decided === false || reading === null
         ? null
         : verdict(reading, a.measurements.measuredAt);
-  const place = measurementOf(page, a.measurements);
+  const place = consolePlaceOf(page, a.measurements) ?? measurementOf(page, a.measurements);
   // A page this week cannot label, or would call not moving on a place it did
   // not read, writes no row, so a miss is never permanent (ADR-071 point 2).
   if (label === null || (label === "not_moving" && place?.kind === "unmeasured")) return { standing: NOT_MEASURED, row: null };
@@ -341,6 +340,15 @@ function measurementOf(page: PublishedPage, week: WeekMeasurements): Measured<nu
   return reading === undefined ? null : placeOf(reading, addressesOf(page));
 }
 
+/** This week's place where no Google result was bought and the page's reading took Search Console's, so the row records the place its label was read from. */
+function consolePlaceOf(page: PublishedPage, week: WeekMeasurements): Measured<number> | null {
+  const place = consolePlace(page.reading);
+  if (page.acceptance.form !== "top20" || place === null || place.query !== page.acceptance.query) return null;
+  const read = week.positions.get(place.query);
+  if (read !== undefined && read.kind !== "unmeasured" && read.value.serp !== null) return null;
+  return measured(place.value, week.measuredAt);
+}
+
 /** The search a page is placed on: its `top20` test's, or the target a
  *  `named_on` page's opportunity recorded. */
 function searchOf(page: PublishedPage): string | null {
@@ -366,7 +374,7 @@ function previousPlace(
   if (previous === null) return null;
   const then = earlier.get(previous.week);
   const place = then === undefined || then === null ? null : measurementOf(page, then);
-  return place === null ? previous : { week: previous.week, value: place };
+  return place === null || place.kind === "unmeasured" ? previous : { week: previous.week, value: place };
 }
 
 /** The most recent recorded measurement for this page — the figure the

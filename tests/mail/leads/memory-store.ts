@@ -12,6 +12,7 @@
 // `{ ok: false, conflict: true }` — and `migration.test.ts` asserts the
 // real index's predicate against the migration on disk, so the mirror and
 // the schema cannot drift apart unnoticed.
+import { FIXTURE_REPORT } from "../../../src/app/(public)/scan/[domain]/_fixture/states";
 import type {
   FirstPageState,
   LeadPatch,
@@ -56,6 +57,14 @@ export function newMemoryState(): MemoryState {
   };
 }
 
+/** A store whose one scan gives all three notes a fact. */
+export function notedState(): MemoryState {
+  const state = newMemoryState();
+  state.reports.set("scan-1", JSON.parse(JSON.stringify(FIXTURE_REPORT)));
+  state.firstPages.set("scan-1", { state: "written", title: "A page", markdown: "# A page" });
+  return state;
+}
+
 export function blankLead(
   a: Partial<LeadRow> & { id: string; email: string; domain: string }
 ): LeadRow {
@@ -72,8 +81,6 @@ export function blankLead(
     first_page_first_attempt_at: null,
     first_page_attempts: 0,
     first_page_failure: null,
-    first_page_title: null,
-    first_page_markdown: null,
     deadline_mails: {},
     ...a,
   };
@@ -124,6 +131,18 @@ export function memoryStore(state: MemoryState): LeadStore {
       return { ok: true };
     },
 
+    async claimDeadlineMail(lead, mail, at) {
+      const row = find(lead.id);
+      if (row === undefined || row.deadline_mails[mail] !== undefined) return { ok: true, claimed: false };
+      state.leads = state.leads.map((each) => (each.id === lead.id ? { ...each, deadline_mails: { ...lead.deadline_mails, [mail]: at } } : each));
+      return { ok: true, claimed: true };
+    },
+
+    async releaseDeadlineMail(lead, mail, at) {
+      state.leads = state.leads.map((each) => (each.id === lead.id && each.deadline_mails[mail] === at ? { ...each, deadline_mails: lead.deadline_mails } : each));
+      return { ok: true };
+    },
+
     async leadsInSequenceState(states: readonly (SequenceState | null)[]) {
       if (state.failLeadRead) return { ok: false };
       return { ok: true, leads: state.leads.filter((lead) => states.includes(lead.sequence_state)) };
@@ -135,6 +154,10 @@ export function memoryStore(state: MemoryState): LeadStore {
         ok: true,
         leads: state.leads.filter((lead) => states.includes(lead.first_page_state)),
       };
+    },
+
+    async leadsOfScans(scanIds) {
+      return { ok: true, leads: state.leads.filter((lead) => scanIds.includes(lead.scan_id)) };
     },
 
     async leadsForAddress(email) {

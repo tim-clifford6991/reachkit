@@ -1,20 +1,18 @@
-// scripts/pass/weekly.ts — a stored weekly pass's derivation run again (SPEC §7 *Pages left*): the top-up, what it
-// bought from the week's `CAPS.WEEK_C`, and the rows the fit call wrote. `run.ts` loads the snapshot and hands over here.
+// scripts/pass/weekly.ts — what follows a stored weekly report, run again through production's own `finishWeekly`: the
+// topics and their top-up, the rivals' monthly re-check where due, and the health checks. `run.ts` loads the snapshot and hands over here.
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { CAPS, PLAN_DEPTH, TOPIC_FIT } from "@/lib/config/constants";
-import { withCostContext } from "@/lib/costs";
-import { deriveForPass } from "@/lib/opportunities";
-import { topUpSpend } from "@/lib/market/questions/top-up-buy";
-import { FREE_SCAN_POLICY_VERSION } from "@/lib/scan/ceilings";
-import type { StoredReport } from "@/lib/scan/report";
+import { HEALTH_CHECKS, parseHealth } from "@/lib/scan/health";
+import type { ScanStatus } from "@/lib/scan/store";
+import { finishWeekly } from "@/lib/scan/weekly";
+import { cents } from "../lib/money.mjs";
 import { psql } from "../local-run.mjs";
 import { appendSpend } from "../spend-log.mjs";
 
 type Bought = { source: string; cost_cents: number | string; billed_cents?: number | string | null; activity?: string; id?: string };
 type Topic = { target_query: string; volume: number | null; business_fit: number | null; ready: boolean | null; unready_reason: string | null; fit_fact: unknown; status: string; family: string };
 
-const cents = (n: number): string => `${n.toFixed(2)}¢`;
 const writable = `o.status = 'open' and o.family in ('write', 'earn') and (o.business_fit is null or o.business_fit >= ${TOPIC_FIT.gate}) and not (o.ready = false and o.unready_reason in ('resting', 'out_of_reach'))`;
 
 export async function replayWeekly(a: {
@@ -23,7 +21,9 @@ export async function replayWeekly(a: {
   site: string;
   siteId: string;
   scanId: string;
-  report: StoredReport;
+  weekStart: string;
+  zone: string;
+  status: ScanStatus;
   loadedAt: string;
   boughtFile: string;
   kept: readonly object[];
@@ -31,8 +31,12 @@ export async function replayWeekly(a: {
 }): Promise<number> {
   const count = (): number => Number(psql(`select count(*) from public.opportunities o where o.site_id = '${a.siteId}' and ${writable};`).trim());
   const before = count();
-  // The weekly room the derivation had, without the stored pass's own spend before it.
-  await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: FREE_SCAN_POLICY_VERSION }, (cost) => deriveForPass(cost, { tier: "weekly", siteId: a.siteId, report: a.report, hasActiveAccess: true, topUp: topUpSpend(a.scanId, FREE_SCAN_POLICY_VERSION) }));
+  const checkedAt = (): string => psql(`select coalesce(market->>'rivalsCheckedAt', 'never') from public.sites where id = '${a.siteId}';`).trim();
+  const checkedBefore = checkedAt();
+  // `retaken`, so a week whose market went unanswered is derived as stored and never released.
+  await finishWeekly({ siteId: a.siteId, domain: a.site, zone: a.zone, now: new Date() }, { scanId: a.scanId, weekStart: a.weekStart, zone: a.zone, retaken: true }, { status: a.status });
+  const checkedAfter = checkedAt();
+  const health = parseHealth(JSON.parse(psql(`select coalesce(health, 'null'::jsonb) from public.scans where id = '${a.scanId}';`).trim() || "null"));
 
   const supply = JSON.parse(psql(`select read from public.ops_events where kind = 'supply_pass' and code = '${a.scanId}' order by id desc limit 1;`).trim() || "{}") as { have?: number; topUp?: { fired: boolean; have: number; sources: Record<string, { offered: number; added: number }>; rejected: Record<string, number>; bought?: { seeds: string[]; cents: number; degraded?: string } } | null };
   const topUp = supply.topUp ?? null;
@@ -48,6 +52,9 @@ export async function replayWeekly(a: {
     a.say(`  rejected: ${Object.entries(topUp.rejected).filter(([, n]) => n > 0).map(([why, n]) => `${why} ${n}`).join(", ") || "none"}`);
     if (topUp.bought !== undefined) a.say(`  bought: seeds ${topUp.bought.seeds.join(", ") || "none"}; ${cents(topUp.bought.cents)} of ${cents(CAPS.WEEK_C)}${topUp.bought.degraded === undefined ? "" : `; degraded ${topUp.bought.degraded}`}`);
   }
+  a.say(`\nRivals: ${checkedAfter === checkedBefore ? `no re-check concluded, last checked ${checkedBefore}` : `re-checked ${checkedAfter}, before that ${checkedBefore}`}`);
+  a.say("\nHealth");
+  for (const check of health?.checks ?? []) a.say(`  ${check.pass ? "pass" : "FAIL"}  ${check.check} — ${check.detail}`);
   a.say("\nNew rows");
   for (const row of topics) a.say(`  ${row.target_query} — ${row.volume ?? "no volume"}/mo, fit ${row.business_fit ?? "unjudged"}, ${row.ready === false ? `held ${row.unready_reason}` : "ready"}; fitFact ${JSON.stringify(row.fit_fact ?? null)}`);
   a.say("\nLedger");
@@ -58,6 +65,7 @@ export async function replayWeekly(a: {
     [topUp === null || topUp.fired === topUp.have < PLAN_DEPTH, "the top-up fires only under PLAN_DEPTH"],
     [topUpCents === 0 || topUp?.fired === true, "the top-up spends only on a short week"],
     [after >= 7 || topUp?.fired === true, `at least 7 writable, or the top-up tried: ${after}`],
+    [health?.checks.length === HEALTH_CHECKS.length, `the pass recorded its health: ${health?.checks.length ?? 0} of ${HEALTH_CHECKS.length} checks`],
   ];
   a.say("\nAcceptance");
   for (const [ok, line] of checks) a.say(`  ${ok ? "✓" : "✗"} ${line}`);

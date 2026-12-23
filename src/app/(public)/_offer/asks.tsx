@@ -6,6 +6,7 @@ import { Check, ShieldCheck } from "lucide-react";
 import { offerSlots } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { FLOAT } from "@/ui/lift";
 import { HOW_FACTS } from "../_how/facts";
 import { FieldCta } from "../_landing/FieldCta";
 import { ScanForm } from "../_landing/ScanForm";
@@ -20,7 +21,9 @@ const OFFER_HREF = "/pricing#offer";
 const EYEBROW = "text-primary grow-0 text-sm font-semibold tracking-wide uppercase";
 const SMALL = "text-base-content/70 text-sm";
 /** The solid edge of the block that holds the price. */
-const PRICED = "card border-primary bg-base-100 border-2";
+const PRICED = `card bg-base-100 ring-primary ring-2 ${FLOAT}`;
+/** The quiet way beside a big Start; it wraps, because its label is wider than a phone. */
+export const BESIDE_START = "btn btn-lg btn-ghost h-auto min-h-12 max-w-full py-2 whitespace-normal";
 const UNKNOWN = "?";
 
 const BANDS = [
@@ -32,10 +35,10 @@ const BANDS = [
 
 type Offer = { offer?: string };
 
-/** Start, with the day's price; `data-ask` hides the offer bar while it is on screen. */
+/** Start, with the day's price, large unless `className` sizes it; `data-ask` hides the offer bar while it is on screen. */
 export function Start(p: Offer & { className?: string }): React.JSX.Element {
   return (
-    <Link href={p.offer ?? OFFER_HREF} prefetch={false} data-ask className={`btn btn-lg ${p.className ?? "btn-primary"}`}>
+    <Link href={p.offer ?? OFFER_HREF} prefetch={false} data-ask className={`btn ${p.className ?? "btn-lg btn-primary"}`}>
       {phased((arm) => copy("offer.start.priced", slotsOf(arm)))}
     </Link>
   );
@@ -74,7 +77,7 @@ function Ticks(p: { lines: readonly string[] }): React.JSX.Element {
 /** Both ways in, side by side: the free scan, and Start. */
 export function TwoDoors(p: Offer & { domain?: string }): React.JSX.Element {
   return (
-    <section id={START_ID} className="flex min-w-0 scroll-mt-20 flex-col gap-6">
+    <section id={START_ID} className="flex min-w-0 flex-col gap-6">
       <h2 className={`text-center ${SECTION_HEADING}`}>{copy("ask.doors.heading")}</h2>
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="card card-border bg-base-100 min-w-0">
@@ -91,7 +94,7 @@ export function TwoDoors(p: Offer & { domain?: string }): React.JSX.Element {
             <h3 className="text-2xl font-bold">{copy("ask.doors.start.title")}</h3>
             {phased((arm) => (arm.ends === null ? <PlainPrice s={slotsOf(arm)} /> : <SalePrice s={slotsOf(arm)} />))}
             <Ticks lines={[copy("ask.doors.start.pages", { weekPages: HOW_FACTS.weekPages }), copy("offer.week"), copy("landing.plan.terms")]} />
-            <Start offer={p.offer} className="btn-primary btn-block" />
+            <Start offer={p.offer} className="btn-lg btn-primary btn-block" />
             <Guarantee />
           </div>
         </div>
@@ -113,8 +116,9 @@ const BAND = {
 const BAND_SCAN = "btn btn-lg border-white/40 bg-transparent text-white focus-visible:outline-white!";
 
 /** Full width and loud, with a heading that answers the section above; its scan goes to the page's own field.
- *  `small` is for a page with no field: its scan goes to the landing's. */
-export function PurpleBand(p: Offer & { variant: keyof typeof BAND; small?: true }): React.JSX.Element {
+ *  `small` is for a page with no field: its scan goes to the landing's. `otherField` is the second section of a page
+ *  that draws its field once per width. */
+export function PurpleBand(p: Offer & { variant: keyof typeof BAND; small?: true; otherField?: string }): React.JSX.Element {
   const [heading, line] = BAND[p.variant];
   return (
     <section className="card bg-(--brand) text-white">
@@ -123,13 +127,13 @@ export function PurpleBand(p: Offer & { variant: keyof typeof BAND; small?: true
         <h2 className={`text-white! ${SECTION_HEADING}`}>{copy(heading)}</h2>
         <p className="text-lg">{copy(line, { weekPages: HOW_FACTS.weekPages })}</p>
         <div className="flex flex-wrap items-center justify-center gap-3">
-          <Start offer={p.offer} className="border-0 bg-white text-(--brand) focus-visible:outline-white!" />
+          <Start offer={p.offer} className="btn-lg border-0 bg-white text-(--brand) focus-visible:outline-white!" />
           {p.small ? (
             <Link href={`/#${FIELD_SECTION_ID}`} className={BAND_SCAN}>
               {copy("landing.submit.label")}
             </Link>
           ) : (
-            <FieldCta section={START_ID} label={copy("landing.submit.label")} className={BAND_SCAN} />
+            <FieldCta section={START_ID} other={p.otherField} label={copy("landing.submit.label")} className={BAND_SCAN} />
           )}
         </div>
         <ShortGuarantee />
@@ -176,15 +180,15 @@ export function OfferStrip(p: Offer): React.JSX.Element {
  *  Two Doors gives this its own `id`, so `#start` names one field. */
 export function ScoreTeaser(p: Offer & { id?: string }): React.JSX.Element {
   return (
-    <section id={p.id ?? START_ID} className="card bg-base-200 scroll-mt-20">
-      <div className="card-body grid grid-cols-1 items-center gap-8 lg:grid-cols-2">
+    <section id={p.id ?? START_ID} className="card bg-base-200">
+      <div className="card-body grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:p-10">
         <div className="flex min-w-0 flex-col items-start gap-3">
           <span aria-hidden data-score className="radial-progress text-primary text-4xl font-bold after:hidden" style={{ "--value": 100, "--size": "6rem", "--thickness": "8px" } as React.CSSProperties}>
             {UNKNOWN}
           </span>
           <p className={EYEBROW}>{copy("landing.glance.free")}</p>
           <h2 className={SECTION_HEADING}>{copy("ask.score.heading")}</h2>
-          <p className="text-lg">{copy("ask.score.line")}</p>
+          <p className="text-base-content/70 text-xl">{copy("ask.score.line")}</p>
           <ul className="flex flex-wrap gap-2">
             {BANDS.map(([band, tone]) => (
               <li key={band} className={`badge badge-soft badge-lg font-semibold ${tone}`}>
@@ -211,17 +215,21 @@ export function GuaranteeCard(p: Offer & { scanFirst?: string }): React.JSX.Elem
   const s = offerSlots(now());
   return (
     <section className="card card-border bg-base-100">
-      <div className="card-body items-center gap-4 text-center">
-        <ShieldCheck size={40} strokeWidth={1.75} aria-hidden className="text-success" />
+      <div className="card-body items-center gap-4 text-center lg:p-10">
+        <span className="bg-success/10 text-success grid size-14 place-items-center rounded-full">
+          <ShieldCheck size={28} strokeWidth={1.75} aria-hidden />
+        </span>
         <p className={EYEBROW}>{copy("offer.guarantee.title", s)}</p>
         <h2 className={SECTION_HEADING}>{copy("ask.guarantee.heading")}</h2>
-        <p className="text-lg">{copy("offer.guarantee.how")}</p>
-        <Start offer={p.offer} />
-        {p.scanFirst === undefined ? null : (
-          <Link href={p.scanFirst} className="link link-primary inline-flex min-h-6 items-center text-sm">
-            {copy("pricing.scan.first")}
-          </Link>
-        )}
+        <p className="text-base-content/70 max-w-2xl text-xl">{copy("offer.guarantee.how")}</p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Start offer={p.offer} />
+          {p.scanFirst === undefined ? null : (
+            <Link href={p.scanFirst} className={BESIDE_START}>
+              {copy("pricing.scan.first")}
+            </Link>
+          )}
+        </div>
         <p className={SMALL}>{copy("pricing.plan.cancel")}</p>
       </div>
     </section>

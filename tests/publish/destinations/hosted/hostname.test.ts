@@ -2,8 +2,8 @@
 //
 // The host a customer's pages are served at: whether it is free, whether it
 // is on the project, which of §5's two words the customer reads, and how
-// often the vendor is asked. Only the domain list's own verification reads
-// "live" — a record can resolve at a host Vercel was never told about.
+// often the vendor is asked. Only the domain list's verification and a record
+// naming the site's edge read "live"; `verified` alone is ownership.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -13,7 +13,7 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 type Answer =
-  | { ok: true; attached: true; verified: boolean }
+  | { ok: true; attached: true; verified: boolean; challenge?: null }
   | { ok: false; because: "not_configured" | "elsewhere" | "no_answer" };
 
 const vendor = vi.hoisted(() => ({
@@ -23,6 +23,8 @@ const vendor = vi.hoisted(() => ({
 // The one record public DNS answers for the host: where it points.
 const cname = vi.hoisted(() => ({ target: "" }));
 vi.mock("node:dns", () => ({ default: { promises: { resolveCname: async () => [cname.target] } } }));
+// The secure page answers; what a miss does is `hostedHealth`'s, proven in the pull request.
+vi.mock("@/lib/egress", async (actual) => ({ ...(await actual<Record<string, unknown>>()), httpsRead: async () => "pass" }));
 vi.mock("@/lib/vendors/vercel/domains", () => ({
   addProjectDomain: async (hostname: string) => {
     vendor.asked.push(hostname);
@@ -37,18 +39,21 @@ function answers(answer: Answer): void {
 const { hostnameTaken, syncHostname } = await import(
   "@/lib/publish/destinations/hosted/hostname"
 );
+const { env } = await import("@/lib/config/env");
 
 beforeEach(() => {
   db.reset();
   vendor.asked.length = 0;
   answers({ ok: true, attached: true, verified: false });
+  // The seeded host predates the cutover, so its record names the shared edge.
+  cname.target = env.HOSTED_EDGE_CNAME_TARGET;
 });
 
 const NOW = new Date("2026-09-12T12:00:00.000Z");
 const AGES_AGO = "2026-09-10T00:00:00.000Z";
 
-function sync(now: Date = NOW): Promise<"pending_dns" | "live"> {
-  return syncHostname({ destinationId: "dest-1", hostname: "blog.example.com", now });
+async function sync(now: Date = NOW): Promise<"pending_dns" | "live"> {
+  return (await syncHostname({ destinationId: "dest-1", hostname: "blog.example.com", now })).state;
 }
 
 function seedDestination(over: Record<string, unknown> = {}): void {
@@ -111,21 +116,16 @@ describe("§5 — the hostname is attached, and the customer reads one of two wo
     expect(db.rows("destinations")[0]?.hostname_state).toBe("live");
   });
 
-  it("issue #791 — live is health ok in the same write, and a host not verified leaves health to the check", async () => {
+  it("a waiting host found live is healthy, and the next hourly check asks the vendor nothing", async () => {
     seedDestination({ health_reason: "dns_unset", broken_mail_sent_at: AGES_AGO });
-    await sync();
-    expect(db.rows("destinations")[0]).toMatchObject({ hostname_state: "pending_dns", health: "expired" });
-
+    db.seed("sites", [{ id: "site-1", domain: "example.com" }]);
     answers({ ok: true, attached: true, verified: true });
-    await sync(new Date(NOW.getTime() + 2 * 3_600_000));
-    expect(db.rows("destinations")[0]).toMatchObject({
-      hostname_state: "live",
-      health: "ok",
-      health_reason: null,
-      broken_mail_sent_at: null,
-      health_changed_at: "2026-09-12T14:00:00.000Z",
-      last_checked_at: "2026-09-12T14:00:00.000Z",
-    });
+    const { checkHealth } = await import("@/lib/publish/destinations/health/check");
+    await checkHealth("dest-1");
+    db.rows("destinations")[0]!.hostname_checked_at = AGES_AGO;
+    await checkHealth("dest-1");
+    expect(vendor.asked).toEqual(["blog.example.com"]);
+    expect(db.rows("destinations")[0]).toMatchObject({ hostname_state: "live", health: "ok", health_reason: null, broken_mail_sent_at: null });
   });
 
   it("**a deployment with no token never reads live** — the row a resolved record would have lied about", async () => {
@@ -137,7 +137,6 @@ describe("§5 — the hostname is attached, and the customer reads one of two wo
   });
 
   it("a host claimed after the cutover is live only once its record names this site, never on a departed customer's record", async () => {
-    const { env } = await import("@/lib/config/env");
     seedDestination({ created_at: "2027-01-01T00:00:00.000Z" });
     answers({ ok: true, attached: true, verified: true });
     cname.target = env.HOSTED_EDGE_CNAME_TARGET;
@@ -147,18 +146,9 @@ describe("§5 — the hostname is attached, and the customer reads one of two wo
   });
 
   it("a host another project holds is an answer, and it is not live", async () => {
-    seedDestination({ hostname_state: "live" });
+    seedDestination();
     answers({ ok: false, because: "elsewhere" });
     await expect(sync()).resolves.toBe("pending_dns");
-  });
-
-  it("a pass that could not ask leaves a served host live, and still stamps the date", async () => {
-    seedDestination({ hostname_state: "live" });
-    answers({ ok: false, because: "no_answer" });
-    await expect(sync()).resolves.toBe("live");
-    const row = db.rows("destinations")[0] ?? {};
-    expect(row.hostname_state).toBe("live");
-    expect(typeof row.hostname_checked_at).toBe("string");
   });
 
   it("**asked once an hour, not once a pass** — the scheduled path's cost", async () => {

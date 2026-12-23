@@ -7,6 +7,7 @@ import { SCORE_ESTIMATE } from "@/lib/config/constants";
 import { namesOrLinks } from "@/lib/measure/drivers";
 import { renderQuestion } from "@/lib/presentation/generated";
 import { writePageDate } from "@/lib/publish/render/byline";
+import { escapeRegExp } from "@/lib/regexp";
 import type { AiAnswersSection, AnswerCell, StoredQuestion, StoredReport } from "@/lib/scan/report";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { RetryPart } from "@/lib/scan/retry";
@@ -33,13 +34,13 @@ function formatReusedOn(iso: string): string {
   const at = new Date(iso);
   return Number.isNaN(at.getTime())
     ? iso
-    : writePageDate(at, null);
+    : writePageDate(at, "UTC");
 }
 
 /** The quote inside its quotation marks, the names its answer set in bold drawn bold. */
 function Quoted(p: { sentence: string; text: string; bold: readonly string[] }): React.JSX.Element {
   const [open = "", close = ""] = p.sentence.split(SLOT);
-  const names = p.bold.length === 0 ? null : new RegExp(`(${p.bold.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`);
+  const names = p.bold.length === 0 ? null : new RegExp(`(${p.bold.map(escapeRegExp).join("|")})`);
   const parts = names === null ? [p.text] : p.text.split(names);
   return (
     <>

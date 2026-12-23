@@ -4,6 +4,7 @@ import { AI_BLOG_ENGINES, WEEK_PLAN } from "@/lib/config/constants";
 import type { MarketWeek } from "@/lib/mail/templates/ops/incident";
 import { googleRead, readingOf } from "@/lib/measure/page-reading";
 import { publishDb } from "@/lib/publish/db";
+import { addDays } from "./week";
 
 export type VisitsWeek = NonNullable<MarketWeek["visits"]>;
 
@@ -48,7 +49,7 @@ export async function readVisitsWeek(from: string): Promise<VisitsWeek | null> {
   const hosted = rowsOf(await db.from<{ site_id: string }>("destinations").select("site_id").eq("kind", "hosted").is("deleted_at", null).in("site_id", paying), "the hosted sites");
   const ids = [...new Set(hosted.map((row) => row.site_id))];
   if (ids.length === 0) return null;
-  const to = new Date(Date.parse(`${from}T00:00:00Z`) + (WEEK_PLAN.days - 1) * 86_400_000).toISOString().slice(0, 10);
+  const to = addDays(from, WEEK_PLAN.days - 1);
   const [sites, reads, pages] = await Promise.all([
     db.from<{ id: string; domain: string }>("sites").select("id, domain").in("id", ids),
     db.from<{ site_id: string; engine: string; kind: string; hits: number }>("publication_reads").select("site_id, engine, kind, hits").in("site_id", ids).gte("day", from).lte("day", to),

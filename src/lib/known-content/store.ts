@@ -6,7 +6,7 @@
 //
 //   `writeKnownSource`  replaces one source's rows for one site, whole. A
 //                       refresh is the same fact re-read, not a second fact:
-//                       a post deleted on the customer's blog must leave the
+//                       a page deleted on the customer's site must leave the
 //                       index, so the rows the refresh did not see go.
 //   `readKnownContent`  the site's whole index, for the readers that do no
 //                       matching — the link candidates and the count.
@@ -90,7 +90,7 @@ function pageOf(row: KnownRow): KnownPage | null {
 }
 
 function isSource(value: string): value is KnownSource {
-  return value === "reachkit" || value === "wordpress" || value === "site";
+  return value === "reachkit" || value === "site";
 }
 
 function rowOf(siteId: string, page: KnownPage, seenAt: string): Record<string, unknown> {
@@ -117,8 +117,8 @@ function rowOf(siteId: string, page: KnownPage, seenAt: string): Record<string, 
  * covered". A removal that fails leaves extra rows until the next refresh,
  * never too few.
  *
- * One source at a time, so a WordPress read that fails leaves our own pages
- * and the crawl's exactly as they were.
+ * One source at a time, so a read that fails leaves the other's rows
+ * exactly as they were.
  */
 export async function writeKnownSource(a: {
   siteId: string;
@@ -149,8 +149,7 @@ export async function writeKnownSource(a: {
 }
 
 /** The site's whole index, newest first. Bounded by what the refresh writes
- *  (`KNOWN_CONTENT.WORDPRESS_POSTS_MAX` + `INVENTORY_MAX` + the site's own
- *  pages), so there is no page here to page through. */
+ *  (`KNOWN_CONTENT.INVENTORY_MAX` + the site's own pages), so there is no page here to page through. */
 export async function readKnownContent(siteId: string): Promise<KnownPage[]> {
   const { data, error } = await untyped()
     .from<KnownRow>("known_content")
@@ -158,29 +157,7 @@ export async function readKnownContent(siteId: string): Promise<KnownPage[]> {
     .eq("site_id", siteId)
     .order("published_at", { ascending: false, nullsFirst: false });
   if (error) throw new Error(`known content: reading ${siteId}: ${error.message}`);
-  return atCurrentHost(siteId, (data ?? []).map(pageOf).filter((page): page is KnownPage => page !== null));
-}
-
-/**
- * Our own pages, at the address they answer at now (SPEC §7, 2026-09-18;
- * issue 1182).
- *
- * This table is a copy, written when the site was last re-read, and a
- * hosted page follows its site's host: a host that moves after the copy was
- * written leaves the row naming the old one until the next refresh. A new
- * page links to these addresses and a refresh is derived against them, so
- * they are read through the current host. The customer's own pages and a
- * WordPress post are theirs and are handed back as stored.
- */
-async function atCurrentHost(siteId: string, pages: KnownPage[]): Promise<KnownPage[]> {
-  if (!pages.some((page) => page.source === "reachkit" && page.url !== null)) return pages;
-  const { storedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  const now = await storedAddressesNow(siteId);
-  return pages.map((page) => {
-    if (page.source !== "reachkit" || page.url === null) return page;
-    const url = now(page.url);
-    return url === page.url ? page : { ...page, url, ref: page.ref === page.url ? url : page.ref };
-  });
+  return (data ?? []).map(pageOf).filter((page): page is KnownPage => page !== null);
 }
 
 /**
@@ -199,7 +176,7 @@ export async function nearKnownContent(a: { siteId: string; query: string }): Pr
     p_limit: KNOWN_CONTENT.NEAR_ROWS,
   });
   if (error) throw new Error(`known content: matching ${a.siteId}: ${error.message}`);
-  return atCurrentHost(a.siteId, (data ?? []).map(pageOf).filter((page): page is KnownPage => page !== null));
+  return (data ?? []).map(pageOf).filter((page): page is KnownPage => page !== null);
 }
 
 // ── Our own pages, as the index holds them ──────────────────────────────
@@ -219,7 +196,6 @@ const WAITING_STATES = ["generating", "in_review", "approved", "failed", "needs_
 
 interface PublicationRow {
   live_url: string | null;
-  destination: string | null;
   published_at: string | null;
   drafts: { title: string | null } | { title: string | null }[] | null;
 }
@@ -248,7 +224,7 @@ export async function readOurPages(siteId: string): Promise<KnownPage[]> {
   const client = untyped();
   const live = await client
     .from<PublicationRow>("publications")
-    .select("live_url, destination, published_at, drafts(title)")
+    .select("live_url, published_at, drafts(title)")
     .eq("site_id", siteId)
     .not("published_at", "is", null)
     .not("live_url", "is", null)
@@ -263,18 +239,11 @@ export async function readOurPages(siteId: string): Promise<KnownPage[]> {
     .in("state", [...WAITING_STATES]);
   if (waiting.error) throw new Error(`known content: reading drafts for ${siteId}: ${waiting.error.message}`);
 
-  // SPEC §7 (2026-09-18): a hosted page is at its site's host now. A new
-  // page links to this address and a refresh is derived against it, so the
-  // one stored on the day it was published would send both to a host that
-  // may no longer serve it (issue 1182).
-  const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  const addressNow = await hostedAddressesNow(siteId);
-
   const pages: KnownPage[] = [];
   for (const row of live.data ?? []) {
     const title = titleOf(row.drafts);
     if (row.live_url === null || title === "") continue;
-    const url = addressNow({ destination: row.destination, liveUrl: row.live_url });
+    const url = row.live_url;
     pages.push({
       source: "reachkit",
       ref: url,
@@ -315,11 +284,10 @@ export async function readOurLiveBodies(
   const live = await untyped()
     .from<{
       live_url: string | null;
-      destination: string | null;
       published_at: string | null;
       drafts: { title: string | null; body_md: string | null } | { title: string | null; body_md: string | null }[] | null;
     }>("publications")
-    .select("live_url, destination, published_at, drafts(title, body_md)")
+    .select("live_url, published_at, drafts(title, body_md)")
     .eq("site_id", siteId)
     .not("published_at", "is", null)
     .not("live_url", "is", null)
@@ -327,13 +295,11 @@ export async function readOurLiveBodies(
     .order("published_at", { ascending: false });
   if (live.error) throw new Error(`known content: reading live pages for ${siteId}: ${live.error.message}`);
 
-  const { hostedAddressesNow } = await import("@/lib/publish/destinations/hosted/store");
-  const addressNow = await hostedAddressesNow(siteId);
   const pages = new Map<string, { url: string; title: string; markdown: string; publishedAt: Date }>();
   for (const row of live.data ?? []) {
     const draft = Array.isArray(row.drafts) ? row.drafts[0] : row.drafts;
     if (row.live_url === null || row.published_at === null || draft === null || draft === undefined) continue;
-    const url = addressNow({ destination: row.destination, liveUrl: row.live_url });
+    const url = row.live_url;
     const page = { url, title: (draft.title ?? "").trim(), markdown: draft.body_md ?? "", publishedAt: new Date(row.published_at) };
     if (!pages.has(url)) pages.set(url, page);
   }

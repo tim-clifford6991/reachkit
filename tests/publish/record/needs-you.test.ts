@@ -4,16 +4,15 @@
 //
 // The mutation these rows kill is the one the owner walked into on
 // 2026-09-18: answering "why does this page need me?" from the page's
-// *stage*. Every page in `needs_attention` was told to reconnect
-// WordPress — including one the §8 hard rules stopped, on a site with no
-// WordPress anywhere. So the discriminating rows here are the two that
+// *stage*. Every page in `needs_attention` was told to
+// reconnect, including one the §8 hard rules stopped. So the discriminating rows here are the two that
 // read the same stage and have opposite answers.
 import { describe, expect, it } from "vitest";
 import {
   critical,
   needsYouCauseOf,
   needsYouOf,
-  restedReasonOf,
+  stopReasonOf,
   waitsOnDestination,
 } from "@/lib/publish/record/needs-you";
 import type { transition } from "@/lib/publish/machine";
@@ -28,7 +27,7 @@ function move(from: string, to: string, reason?: string): Record<string, unknown
 describe("the reason is the page's last move into needs_attention", () => {
   it("reads it off the transitions, newest first", () => {
     expect(
-      restedReasonOf([
+      stopReasonOf([
         move("generating", "needs_attention", "rules:brand_gap"),
         move("needs_attention", "generating"),
         move("generating", "needs_attention", "step_failed:answerability"),
@@ -37,10 +36,10 @@ describe("the reason is the page's last move into needs_attention", () => {
   });
 
   it("a page that never rested has no reason, and a malformed column is not a throw", () => {
-    expect(restedReasonOf([move("generating", "in_review")])).toBeNull();
-    expect(restedReasonOf(null)).toBeNull();
-    expect(restedReasonOf("not a list")).toBeNull();
-    expect(restedReasonOf([null, 7, { to: "needs_attention" }])).toBeNull();
+    expect(stopReasonOf([move("generating", "in_review")])).toBeNull();
+    expect(stopReasonOf(null)).toBeNull();
+    expect(stopReasonOf("not a list")).toBeNull();
+    expect(stopReasonOf([null, 7, { to: "needs_attention" }])).toBeNull();
   });
 });
 
@@ -135,12 +134,6 @@ describe("one sentence per cause, and every one of them written", () => {
 
   it("the delivery sentence does not blame the writing", () => {
     expect(COPY[NEEDS_YOU_COPY.destination]).not.toMatch(/rules/i);
-  });
-
-  it("no cause sentence names a vendor — the destination is named where it is settled", () => {
-    for (const key of Object.values(NEEDS_YOU_COPY)) {
-      expect(COPY[key], key).not.toMatch(/WordPress/i);
-    }
   });
 });
 

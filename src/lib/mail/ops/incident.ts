@@ -1,7 +1,9 @@
 // The owner's operations mail: no error-tracking vendor, so this seam tells `OWNER_EMAILS`. Only a page that failed to publish,
 // a payment or sign-in path that is down, and a refused spend are sent at once; every other occasion is an `ops_events` row that
 // one daily digest lists. Nothing here throws: a report about a failure must not become a second one. Every arm ends in one log line.
+import { DIGEST_HOUR_UTC } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
+import { opsEvents, writeOpsEvents } from "@/lib/ops/events";
 import { sendEmail } from "../send";
 import { buildIncidentAlert, buildOwnerDigest, type DigestLine, type MarketWeek, type OpsAlertMail, type OpsIncident } from "../templates/ops";
 
@@ -81,8 +83,6 @@ export async function mailOwners(mail: OpsAlertMail, event: string, logOutcome: 
 }
 
 const DIGEST = "owner-digest";
-/** One row per digest sent; its `read` is the last digest row it listed. */
-const DIGESTED = "owner-digest-sent";
 const today = () => new Date().toISOString().slice(0, 10);
 
 type DigestRow = { readonly read: string; readonly code: string };
@@ -102,14 +102,11 @@ function linesOf(rows: readonly DigestRow[]): DigestLine[] {
 /** Stores an occasion for the next digest, one row per short code. Where no row can be written, those lines go now as a digest
  *  of their own, so nothing is dropped. True when stored or accepted. */
 export async function tellOwner(occasion: string, codes: readonly string[], period = today()): Promise<boolean> {
-  const rows = (codes.length > 0 ? codes : ["-"]).map((code) => ({ kind: DIGEST, read: occasion, code: code.slice(0, 40) }));
+  const rows = (codes.length > 0 ? codes : ["-"]).map((code) => ({ read: occasion, code: code.slice(0, 40) }));
   try {
-    const { dbAdmin } = await import("@/lib/db");
-    const { error } = await dbAdmin().from("ops_events").insert(rows);
-    if (error === null) {
-      log(occasion, "stored");
-      return true;
-    }
+    await writeOpsEvents(DIGEST, rows);
+    log(occasion, "stored");
+    return true;
   } catch {
     // Told at once below.
   }
@@ -128,17 +125,18 @@ const ROUTE: Route = {
   "dead-lettered": job,
   "boot-refused": buildIncidentAlert,
   "sign-in-unsent": buildIncidentAlert,
+  "payment-unprovisioned": buildIncidentAlert,
   "no-draft-at-publish": buildIncidentAlert,
   "autopilot-stalled": buildIncidentAlert,
   "market-too-small": (i) => [i.tier],
-  "job-stale": (i) => i.jobId.startsWith("publish/") || i.jobId === "account/maintenance" ? buildIncidentAlert(i) : [i.jobId],
-  "draft-stopped-twice": (i) => [i.domain],
+  "job-stale": (i) => i.jobId.startsWith("publish/") || i.jobId.startsWith("account/") ? buildIncidentAlert(i) : [i.jobId],
   "replan-committed": (i) => i.sites.map((site) => site.domain),
   "serp-unreadable": (i) => [i.cause],
   "vendor-low": (i) => [`$${(i.balanceCents / 100).toFixed(2)}${i.daysLeft === null ? "" : `, ${Math.floor(i.daysLeft)} days`}`],
   "mail-stopped": (i) => i.domains.map((domain) => `${domain} ${i.cause}`),
+  "mail-unsent": (i) => [`${i.draftId.slice(0, 8)} ${i.reason}`],
   "step-retried": (i) => [`${i.step} attempt ${i.attempt} ${i.cents}¢`],
-  "weekly-failed": (i) => [`${i.weekStart} ${i.reason} → ${i.retake}`],
+  "weekly-failed": (i) => [`${i.weekStart} ${i.reason} → next pass`],
   hot: (i) => [i.because === null ? `${i.stories ?? "?"} stories, ${i.events} events, ${i.offered.length} offered: ${i.offered.join("; ")}` : `none, because ${i.because}`],
 };
 
@@ -150,8 +148,6 @@ export async function reportIncident(incident: OpsIncident, period?: string): Pr
   return mailOwners(mail, `${period ?? today()}/${JSON.stringify(incident)}`, (outcome) => log(incident.occasion, outcome));
 }
 
-/** The digest's hour: the owner reads one mail a day, after the night's work. */
-export const DIGEST_HOUR_UTC = 7;
 /** One page of rows per digest: a larger backlog is the next day's. */
 const ROWS_PER_DIGEST = 500;
 
@@ -170,26 +166,19 @@ export async function sendOwnerDigest(day: string, now: Date, weekSection: () =>
   if (!(await claimOwnerMail(key, now))) return true;
   let accepted = false;
   try {
-    const { dbAdmin } = await import("@/lib/db");
-    const events = () => dbAdmin().from("ops_events");
-    const last = await events().select("read").eq("kind", DIGESTED).order("id", { ascending: false }).limit(1);
-    if (last.error !== null) throw new Error(`owner digest: ${last.error.message}`);
-    const stored = await events().select("id, read, code").eq("kind", DIGEST).gt("id", Number(last.data[0]?.read ?? 0)).order("id").limit(ROWS_PER_DIGEST);
-    if (stored.error !== null) throw new Error(`owner digest: ${stored.error.message}`);
+    const [last] = await opsEvents("owner-digest-sent", {}, { newest: true, limit: 1 });
+    const stored = await opsEvents(DIGEST, { afterId: Number(last?.read ?? 0) }, { limit: ROWS_PER_DIGEST });
     const section = await weekSection();
     // A day with nothing to say sends nothing; the week's read rows are still settled.
-    if (stored.data.length === 0 && (section === null || section.week === null)) {
+    if (stored.length === 0 && (section === null || section.week === null)) {
       accepted = true;
       await section?.settle();
       return true;
     }
-    accepted = await mailOwners(buildOwnerDigest(linesOf(stored.data), section?.week ?? null), `digest/${day}`, (outcome) => log(DIGEST, outcome));
+    accepted = await mailOwners(buildOwnerDigest(linesOf(stored), section?.week ?? null), `digest/${day}`, (outcome) => log(DIGEST, outcome));
     if (!accepted) return false;
-    const through = stored.data.at(-1)?.id;
-    if (through !== undefined) {
-      const { error } = await events().insert({ kind: DIGESTED, read: String(through), code: day });
-      if (error !== null) throw new Error(`owner digest: ${error.message}`);
-    }
+    const through = stored.at(-1)?.id;
+    if (through !== undefined) await writeOpsEvents("owner-digest-sent", { read: String(through), code: day });
     await section?.settle();
     return true;
   } finally {

@@ -8,7 +8,7 @@
 // `BUILD.md` §11's table names six jobs. `account/maintenance` is the
 // seventh: the clock-triggered obligations no read path can serve (a
 // payment awaiting sign-in, a payment with no account, a hosting-end
-// notice, a hosting stop, an account due for purge) have no other trigger,
+// notice, an account due for purge) have no other trigger,
 // and each is owned by the module that holds its rule — this tick only
 // hands the subject back.
 //
@@ -20,7 +20,7 @@
 // the kill switch, which a job that publishes may not be.
 //
 // `scan/rescore` is the ninth (issue 1433): the re-score of every stored
-// scan runs where the data is, asked for with a `rescore_runs` row.
+// scan runs where the data is, on the event the deployer sends.
 //
 // `scan/finish-reads` is the tenth (issue 1440): a free pass that stored a
 // report with searches it chose and did not read sends it, and it reads
@@ -36,45 +36,25 @@
 export type JobId =
   | "draft/generate" // hourly tick, due a veto window before the site's own publish time
   | "publish/execute" // sent on approval and on window open, delivered at the page's due moment
-  | "publish/verify" // +24h after a publish
-  | "publish/retry" // hourly tick; the retries and the veto windows whose moment has come round
+  | "publish/retry" // hourly tick; the retries, the veto windows and the live checks whose moment has come round
   | "weekly/refresh" // hourly tick, due per site-local Monday (ADR-060)
   | "lead/nurture" // hourly tick; the free first page, then each nurture mail when it is due
-  | "account/maintenance" // every MAINTENANCE_TICK_MINUTES; five due-work queries
-  | "scan/rescore" // every 15 minutes; answers a re-score the master session asked for (issue 1433)
+  | "account/maintenance" // every MAINTENANCE_TICK_MINUTES; the obligations due at any minute
+  | "account/daily" // once a UTC day; the obligations due once a day
+  | "scan/rescore" // sent once a production deploy is live, or by hand; scores stored scans again
   | "scan/finish-reads" // sent by a free pass that left searches unread (issue 1440)
   | "lead/first-page"; // sent by a captured lead
-
-/** The same ids as a value, so the registry's closure is assertable. The
- *  `satisfies` pins it to the union: a member missing here or an id not in
- *  the union is a type error, not a test failure discovered later. */
-export const JOB_IDS = Object.freeze([
-  "draft/generate",
-  "publish/execute",
-  "publish/verify",
-  "publish/retry",
-  "weekly/refresh",
-  "lead/nurture",
-  "account/maintenance",
-  "scan/rescore",
-  "scan/finish-reads",
-  "lead/first-page",
-] as const) satisfies readonly JobId[];
 
 /** The event names the product sends. One per event-triggered job; the
  *  clock-triggered jobs have none. */
 export type JobEvent = Extract<
   JobId,
-  "publish/execute" | "publish/verify" | "lead/nurture" | "scan/finish-reads" | "lead/first-page"
+  "publish/execute" | "lead/nurture" | "scan/rescore" | "scan/finish-reads" | "lead/first-page"
 >;
 
-/** A trigger, stated without the platform's vocabulary.
- *
- *  `afterHours` on an event trigger is the delay between the event and the
- *  run — `publish/verify`'s "+24h". The platform's own sleep implements
- *  it in `client.ts`; no job body sleeps. */
+/** A trigger, stated without the platform's vocabulary. */
 export type JobTrigger =
-  | { readonly kind: "event"; readonly event: JobEvent; readonly afterHours?: number }
+  | { readonly kind: "event"; readonly event: JobEvent }
   | { readonly kind: "cron"; readonly cron: string };
 
 /** The subject a run is about — a scan, a site, a draft, a lead. `null`
@@ -113,6 +93,8 @@ export interface JobInput {
    *  has answered. Absent where the caller has no platform — a test, a
    *  direct call — and the piece then runs inline. */
   readonly step?: StepRunner;
+  /** Holds the run until a moment, at no cost while it waits. Absent where the caller has no platform: nothing waits. */
+  readonly waitUntil?: (name: string, at: Date) => Promise<void>;
   /** Queues one run per subject (`JobDefinition.perSubject`), each keyed so
    *  a second send of the same key starts nothing. Absent where the caller
    *  has no platform, and the subjects then run inline. */
@@ -148,9 +130,13 @@ export interface JobThrottle {
  *  invocations and handed back on the next. */
 export type StepRunner = <T>(name: string, body: () => Promise<T>) => Promise<T>;
 
+/** What one hand-off reports back. `degraded` names the step that ran out of budget, so a job can mark its
+ *  subject degraded rather than throw (§6.5 — the spend ceiling outranks the verdict). */
+export type EngineResult = { readonly done: true; readonly instead?: string } | { readonly degraded: string };
+
 /** A job definition: a trigger, an idempotency key and one call into the
- *  engine. It holds no engine logic — `run` reads its subject out of
- *  `input`, calls `@/jobs/engine`, and maps the result to an `Outcome`. */
+ *  module that owns the rule. `run` reads its subject out of `input`, makes
+ *  that call, and maps the result to an `Outcome`. */
 export interface JobDefinition {
   readonly id: JobId;
   readonly trigger: JobTrigger;

@@ -2,10 +2,8 @@
 // three forms.
 import "../env";
 import { describe, expect, it } from "vitest";
-import { EFFORT_BY_TYPE } from "../../../src/lib/config/constants";
 import { measured } from "../../../src/lib/measure/measured";
 import {
-  BARRIERS,
   FAMILY_OF,
   OPPORTUNITY_TYPES,
   type Acceptance,
@@ -64,15 +62,6 @@ describe('§7\'s table plus SPEC §0\'s Earn — "Types, closed enum"', () => {
   });
 });
 
-describe("every scored type has an effort weight, and the Fix family has none", () => {
-  it("EFFORT_BY_TYPE covers every type outside the Fix family", () => {
-    const withEffort = new Set(Object.keys(EFFORT_BY_TYPE));
-    for (const type of OPPORTUNITY_TYPES) {
-      expect(withEffort.has(type)).toBe(FAMILY_OF[type] !== "fix");
-    }
-  });
-});
-
 describe("§7: the acceptance test is one of three forms", () => {
   it('"top 20 for Q" / "named on question P" / "gate passes"', () => {
     const forms: Acceptance[] = [
@@ -124,14 +113,7 @@ describe("§7: evidence is one shape per family", () => {
     expect(evidence.contact).toBeUndefined();
   });
 
-  it("the five barriers are closed and the Fix arm names one of them", () => {
-    expect(BARRIERS).toEqual([
-      "robots_disallow",
-      "noindex",
-      "login_wall",
-      "js_only",
-      "blocked_ai_agent",
-    ]);
+  it("the Fix arm names one of the five barriers", () => {
     // @ts-expect-error — a sixth barrier is a change to what the product
     // measures, not a string a caller may pass.
     const sixth: Evidence = { family: "fix", barrier: "captcha", foundOnUrl: "https://x/" };

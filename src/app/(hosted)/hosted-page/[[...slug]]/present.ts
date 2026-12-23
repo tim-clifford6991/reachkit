@@ -3,9 +3,7 @@
 // Named once here so the index and a page cannot write a date two ways.
 
 /**
- * The one date format, which is the published page's own
- * and are shared with the line a WordPress post carries (SPEC §7,
- * 2026-09-29, issue 1137): `src/lib/publish/render/byline.ts`. Named here so
+ * The one date format (`src/lib/publish/render/byline.ts`). Named here so
  * the index and a page cannot write a date two ways.
  */
 export { writePageDate as writeDate } from "@/lib/publish/render/byline";

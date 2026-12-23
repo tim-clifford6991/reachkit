@@ -205,7 +205,6 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.refused.unreachable": "We can’t reach that website, so it wasn’t saved. Check the spelling.",
   // D66 after setup (issue 1692). Drafted (#759).
   "settings.locale.note": "Changing it starts a new check. Older results stay, with their dates.",
-  "settings.locale.unchanged": "That’s your current country and language, so nothing changed.",
   "settings.locale.refused": "We don’t cover that country in that language, so it wasn’t saved.",
 
   // ── Competitors ────────────────────────────────────────────────────────
@@ -235,8 +234,8 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.competitors.you": "You",
   // Issue 858: a far larger competitor stays named apart from the comparison.
   "settings.competitors.full": "You can follow up to {max} competitors. Remove one to add another.",
-  "settings.competitors.row": "On Google’s first page {google} · In AI answers {ai}",
-  "settings.competitors.you.line": "You, for comparison: on Google’s first page {google} · in AI answers {ai}",
+  "settings.competitors.row": "On Google’s first page {google} · In AI answers to your market’s questions {ai}",
+  "settings.competitors.you.line": "You, for comparison: on Google’s first page {google} · AI answers to your market’s questions {ai}",
   "settings.competitors.leaders": "For now we don’t compare you with {names}. They’re far larger.",
   "settings.competitors.none-yet": "No competitors yet. Comparison begins when you add one.",
   // `addRival`'s own five refusals, one sentence each (issue #231). The
@@ -288,12 +287,6 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.publishing.flow.window.note": "From the mail or This Week",
   "settings.publishing.flow.live": "Goes live",
   "settings.publishing.where.same": "Your website stays as it is.",
-  "settings.publishing.reconnect": "Reconnect WordPress",
-  // Issue #240 — the control on a destination that has never held a
-  // credential. **Its own key, not `reconnect` reused**: a founder who
-  // chose WordPress at setup has a destination row and has never connected
-  // it, and "Reconnect" tells them they did something they did not.
-  "settings.publishing.connect": "Connect WordPress",
   // 2026-09-06, issue #46 (REQ-073 c2). One written line per selected pair,
   // stating what that pair does to a draft the customer never acts on.
   // Three keys, one per pair, and a fourth pair is a type error. The
@@ -302,49 +295,12 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.publishing.pair.autopilotZero": "With no time to stop, a page goes live at your next publish time.",
 
 
-  // The two destination kinds and the three health states. §10's
-  // `destinations` row prints `kind(hosted/wordpress)` and
-  // `health(ok/expired/error)`; §9 prints the two kinds as customer-facing
-  // names ("Hosted CMS", "WordPress"). Health is a state, never an error
-  // (ADR-086), so all three read as states here and none as a failure.
+  // Three health states; health is a state, never an error (ADR-086), so
+  // none reads as a failure.
   "settings.destination.hosted": "Hosted",
-  "settings.destination.wordpress": "WordPress",
-
-  // ── Issue #240: the credential form, and the whole of what it says.
-  //
-  // A refused credential reads the state's own line on the redrawn card;
-  // the form's one line of its own is the https refusal, before any check.
-  "settings.destination.site-url": "Site URL",
-  "settings.destination.https-only": "The site URL must start with https://, so your password stays private. If your site has no https:// address, ask your web host to add one.",
-  // The WordPress user the application password was issued to (ruling,
-  // 2026-09-07). A WordPress application password authenticates as
-  // `username:app-password` — it is scoped to the account that created it —
-  // so without this field the REST index cannot be read and every real site
-  // would refuse. The mockup's "two fields and no third" is amended by that
-  // ruling: three, and no fourth.
-  "settings.destination.username": "Username",
-  // The word "application" is the point of this label: a WordPress
-  // application password is not the account password, and the label is
-  // where that distinction is made to a customer.
-  "settings.destination.app-password": "Application password",
-  "settings.destination.app-password.help": "Made in WordPress under Users → Profile → Application Passwords. It isn’t your login password, and you can revoke it there at any time.",
-  "settings.destination.submit": "Connect",
   "settings.destination.health.ok": "ok",
   "settings.destination.health.expired": "expired",
   "settings.destination.health.error": "error",
-
-  // The other two actions a destination can offer, beside `Reconnect`
-  // above. §4.7 names only Reconnect, so both are the owner's words.
-  //
-  // `reconnect-other-account` is a **control of its own** and not
-  // `Reconnect` relabelled (ADR-086 decision 2): where the stored
-  // credential is valid and simply cannot publish, re-entering it is the
-  // one action guaranteed to change nothing, and the remedy is an account
-  // that has the capability. `DestinationAction` makes that a union
-  // member, so a screen that offered ordinary Reconnect there fails to
-  // typecheck rather than failing a copy review — this key is the label
-  // for the control that member selects.
-  "settings.publishing.reconnect-other-account": "Connect a Different Account",
 
   // ── The customer's own subdomain (SPEC §5, ruling of 2026-09-12) ───────
   //
@@ -369,7 +325,6 @@ export const SETTINGS_COPY = Object.freeze({
   // may. Drafted and shipped under the owner ruling of 2026-09-16 (#759).
   "settings.destination.check.button": "Check Connection Now",
   "settings.destination.check.live": "Connected. Your pages will publish to this address.",
-  "settings.destination.check.pending-dns": "Not connected yet. New settings can take a few hours, and we check every hour.",
   "settings.destination.check.could-not-ask": "We couldn’t check just now. Try again in a moment.",
   // A deployment with no verification bound: pressing again changes nothing,
   // so this line never says to try again, and it is ReachKit's to fix, not
@@ -382,10 +337,14 @@ export const SETTINGS_COPY = Object.freeze({
   // The press's first step (issue 856): what public DNS says about the
   // record, before any vendor is asked. `{target}` is where the record
   // points instead — a host name, or an address where a proxy answers.
-  "settings.destination.check.dns.points-here": "Record found, pointing at the right place.",
+  "settings.destination.check.dns.points-here": "Setting found, pointing to the right place.",
+  "settings.destination.check.dns.proxied": "Cloudflare’s proxy hides your setting from us. Set Proxy status to DNS only, the grey cloud.",
   "settings.destination.check.dns.points-elsewhere": "Your setting points to {target}. Change it to the value shown above.",
-  "settings.destination.check.dns.not-yet": "No setting found yet. It can take a few hours.",
+  "settings.destination.check.dns.not-yet": "No setting found yet.",
   "settings.destination.check.dns.unknown": "We couldn’t look up your setting just now. Try again in a minute.",
+  "settings.destination.check.refused.challenge": "Your setting is right. Add this second record too; it proves the address is yours.",
+  "settings.destination.check.refused.in-use": "Another site already uses {host}, so we can’t connect it. Write to {support} and we’ll help.",
+  "settings.destination.check.wait": "Once it’s saved, you’re done. We check for it every hour.",
   /** `seconds` is how long until the press may ask again, as a whole
    *  number, counting down on screen. The registry does not pluralise, so
    *  the number stands after a colon (issue 840). */
@@ -491,11 +450,7 @@ export const SETTINGS_COPY = Object.freeze({
   // Identity returns the *key* for each answer (`beginEmailChange`'s
   // `lineKey`, `accountCard`'s `noteKeys`) and speaks no sentence.
   //
-  // The first is REQ-077 criterion 1's second note line — "one saying
-  // invoices and receipts go to the address held in the billing portal and
-  // are changed there (REQ-076 criterion 2), not here". It is a note, not a
-  // control: this screen offers no way to change an invoice address and
-  // this key is the line that says where one is.
+  // The first says invoices follow the account's one address.
   //
   // The next three are the three answers `beginEmailChange` can give. Three
   // lines, not one with a variable: "that address already belongs to an
@@ -503,7 +458,8 @@ export const SETTINGS_COPY = Object.freeze({
   // start the change just now" are three different facts about what
   // happened, and a customer who is told the second when the third is true
   // will retype an address that was never the problem.
-  "settings.account.invoices-elsewhere": "Invoices and receipts go to the address in your billing portal, and change there, not here.",
+  "settings.account.invoices-elsewhere": "Invoices and receipts will go to the new address too.",
+  "settings.account.email-sent": "We sent a link to your new address. Open it to finish the change.",
   "settings.account.email-in-use": "That address already belongs to a ReachKit account.",
   "settings.account.email-invalid": "That isn’t an address we can send to.",
   "settings.account.email-change-unavailable": "That didn’t work, so nothing changed. Try again in a minute.",

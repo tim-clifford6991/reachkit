@@ -12,6 +12,7 @@
 // tens; asked second, against the market it has just concluded, it judges
 // each domain by the job it does. Only what survives `concludeRivals()` is
 // a rival.
+import { BATTERY } from "@/lib/config/constants";
 import type { Locale, Place } from "@/lib/locale/locales";
 import { z } from "zod";
 import type { CostContext } from "@/lib/costs";
@@ -25,7 +26,7 @@ import { BUSINESS_KINDS, BUSINESS_KIND_NAMES, type BusinessKind } from "@/lib/ma
 import { nameNeedsQualifier } from "./demand";
 import { boundEvidence, evidenceDomains, type MarketEvidence } from "./evidence";
 import { rivalHome } from "./rival-home";
-import { RIVALS_MAX, type MarketConclusion, type RivalBasis, type RivalConclusion } from "./types";
+import type { MarketConclusion, RivalBasis, RivalConclusion } from "./types";
 
 function bounded(min: number, max: number) {
   return z.preprocess(
@@ -149,7 +150,7 @@ export const RIVALS_FIELDS = Object.freeze({
 export function concludeRivals(
   answer: RivalsAnswer,
   evidence: MarketEvidence,
-  max: number = RIVALS_MAX,
+  max: number = BATTERY.COMPETITORS_MAX,
   /** The one place the business serves (D67). A national chain is its
    *  rival only where this place's own results show it, and its brand is
    *  read as buyers there search it: with the place. */
@@ -280,7 +281,7 @@ export async function inferRivals(
   c: CostContext,
   e: MarketEvidence,
   market: Omit<MarketConclusion, "rivals">,
-  max: number = RIVALS_MAX,
+  max: number = BATTERY.COMPETITORS_MAX,
   locale?: Locale
 ): Promise<Measured<RivalConclusion[]>> {
   const evidence = boundEvidence(e);
@@ -303,16 +304,4 @@ export async function inferRivals(
   });
   if (answer.kind === "unmeasured") return unmeasured(answer.reason, answer.at, answer.because);
   return measured(concludeRivals(answer.value, evidence, max, place), answer.at);
-}
-
-/** Both calls in turn — the market at the `haiku` tier, its rivals at
- *  `sonnet` (D56) — under the caller's cap — what
- *  setup and the offline proof ask for. Rivals that did not come back
- *  leave the market standing with none, which a caller reads as "keep the
- *  rivals you have". */
-export async function inferMarket(c: CostContext, e: MarketEvidence, locale?: Locale): Promise<Measured<MarketConclusion>> {
-  const market = await inferMarketFields(c, e, locale);
-  if (market.kind === "unmeasured") return unmeasured(market.reason, market.at, market.because);
-  const rivals = await inferRivals(c, e, market.value, RIVALS_MAX, locale);
-  return measured({ ...market.value, rivals: rivals.kind === "unmeasured" ? [] : rivals.value }, market.at);
 }

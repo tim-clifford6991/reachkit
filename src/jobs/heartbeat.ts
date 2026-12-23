@@ -31,9 +31,10 @@ export interface JobRunRow {
   /** As the store returned it — handed back unchanged to `claimAlert`. */
   readonly lastRunAt: string;
   readonly staleAlertedAt: string | null;
+  readonly lastOutcome: string;
 }
 
-export interface HeartbeatStore {
+interface HeartbeatStore {
   record(jobId: JobId, outcome: LoggedOutcome, at: Date): Promise<void>;
   readAll(): Promise<readonly JobRunRow[]>;
   /** Marks the job told about, only if this silence has not been told
@@ -64,8 +65,7 @@ export interface StaleJob {
  * How often a cron expression fires, in minutes — for the shapes the
  * registry uses: `*\/N * * * *`, an evenly spaced `M,M,… * * * *`,
  * `M * * * *`, `M H * * *`, `M H * * D`.
- * `null` for anything else; `tests/jobs/heartbeat.test.ts` asserts every
- * registered cron resolves, so a new shape cannot go unwatched quietly.
+ * `null` for anything else, and `scheduleOf` leaves that job unjudged.
  */
 export function cronIntervalMinutes(cron: string): number | null {
   const fields = cron.trim().split(/\s+/);
@@ -139,7 +139,10 @@ export function staleJobs(
 export type JobsHealth =
   | { readonly ok: true }
   | { readonly ok: false; readonly stale: readonly string[] }
-  | { readonly ok: false; readonly reason: "no-runs" | "read-failed" };
+  | { readonly ok: false; readonly reason: "no-runs" | "read-failed" | "daily-failed" };
+
+/** It sends the owner's digest, so its own failure has no other way out. */
+const DIGEST_JOB: JobId = "account/daily";
 
 /** What the outside monitor reads: the one check that still sees every job
  *  stopping, because it runs on a request rather than on a job. Reads only;
@@ -147,30 +150,22 @@ export type JobsHealth =
 export async function jobsHealth(schedule: readonly ScheduledJob[], now: Date): Promise<JobsHealth> {
   let rows: readonly JobRunRow[];
   try {
-    rows = await (installed?.store ?? databaseHeartbeatStore()).readAll();
+    rows = await databaseHeartbeatStore().readAll();
   } catch {
     return { ok: false, reason: "read-failed" };
   }
   if (!schedule.some(({ jobId }) => rows.some((row) => row.jobId === jobId))) return { ok: false, reason: "no-runs" };
   const overdue = overdueJobs(schedule, rows, now);
-  return overdue.length === 0 ? { ok: true } : { ok: false, stale: overdue.map(({ row }) => row.jobId) };
+  if (overdue.length > 0) return { ok: false, stale: overdue.map(({ row }) => row.jobId) };
+  const digestFailed = rows.some((row) => row.jobId === DIGEST_JOB && row.lastOutcome === "failed");
+  return digestFailed ? { ok: false, reason: "daily-failed" } : { ok: true };
 }
 
 let installed: { store: HeartbeatStore; schedule: readonly ScheduledJob[] } | null = null;
 
-/** The swap door. `null` uninstalls: nothing is recorded and nothing asked. */
-export function setHeartbeatStore(store: HeartbeatStore | null, definitions: readonly JobDefinition[] = []): void {
-  installed = store === null ? null : { store, schedule: scheduleOf(definitions) };
-}
-
-export function heartbeatInstalled(): boolean {
-  return installed !== null;
-}
-
-/** Called by `serve()` with the registry it mounts. Keeps a store a test
- *  stood in; installs the database one otherwise. */
+/** Called by `serve()` with the registry it mounts. */
 export function installHeartbeat(definitions: readonly JobDefinition[]): void {
-  setHeartbeatStore(installed?.store ?? databaseHeartbeatStore(), definitions);
+  installed = { store: databaseHeartbeatStore(), schedule: scheduleOf(definitions) };
 }
 
 function warn(event: string, outcome: string): void {
@@ -249,6 +244,7 @@ interface Row {
   job_id: string;
   last_run_at: string;
   stale_alerted_at: string | null;
+  last_outcome: string;
 }
 
 /** `job_runs` through `dbAdmin()`, imported at the call: a static import
@@ -274,12 +270,13 @@ function databaseHeartbeatStore(): HeartbeatStore {
       if (error !== null) throw new Error(error.message);
     },
     async readAll() {
-      const { data, error } = await (await readClient()).from<Row>("job_runs").select("job_id, last_run_at, stale_alerted_at");
+      const { data, error } = await (await readClient()).from<Row>("job_runs").select("job_id, last_run_at, stale_alerted_at, last_outcome");
       if (error !== null) throw new Error(error.message);
       return (data ?? []).map((row) => ({
         jobId: row.job_id,
         lastRunAt: row.last_run_at,
         staleAlertedAt: row.stale_alerted_at,
+        lastOutcome: row.last_outcome,
       }));
     },
     async claimAlert(row, at) {

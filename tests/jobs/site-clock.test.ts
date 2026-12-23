@@ -8,8 +8,9 @@
 // `tests/scan/weekly/week.test.ts`.
 import { describe, expect, it } from "vitest";
 import "../generate/env";
-import { DRAFT_TICK_CRON } from "@/jobs/draft-generate";
-import { isDraftDue, localClock, nextPublishDate, tickHour, type DraftClock } from "@/jobs/site-clock";
+import { CRONS } from "@/jobs/schedule";
+import { isDraftDue, nextPublishDate, tickHour, type DraftClock } from "@/jobs/site-clock";
+import { localClock } from "@/lib/scan/weekly/week";
 import { becomesPublishable } from "@/lib/publish/publishable/predicate";
 import type { DraftView } from "@/lib/publish/types";
 
@@ -32,12 +33,10 @@ function untouched(opened: Date, site: DraftClock): DraftView {
     siteId: "s1",
     state: "in_review",
     vetoDeadline: new Date(opened.getTime() + site.vetoHours * MS_PER_HOUR),
-    approvedAt: null,
-    approvedBy: null,
     hasUnsavedEdit: false,
     claimRecheckOutstanding: false,
     told: null,
-    governing: { mode: "autopilot", vetoHours: site.vetoHours, publishTime: site.publishTime, timezone: site.timeZone },
+    governing: { vetoHours: site.vetoHours, publishTime: site.publishTime, timezone: site.timeZone },
   } as DraftView;
 }
 
@@ -97,7 +96,7 @@ describe("issue 1337 — a page nobody touches publishes on the date it was writ
 
 describe("the tick's minute decides no draft", () => {
   // The tick fires at its cron minute, 40 seconds late; on the hour is where it fired before.
-  const minute = Number(DRAFT_TICK_CRON.trim().split(/\s+/)[0]);
+  const minute = Number(CRONS["draft/generate"].trim().split(/\s+/)[0]);
   const late = (minute * 60 + 40) * 1000;
   /** Each due tick's hour, the date it writes for and the end of the window it opens. */
   const decisions = (offset: number, site: DraftClock): string[] =>

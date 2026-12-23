@@ -19,10 +19,8 @@
 // next tick while its window is still open, under the same key. A site in
 // its first week with no dated page yet is sent its first page on the next tick.
 //
-// It is also where the customer's Regenerate is carried out (#788): the
-// restart only moves the page back into `generating`, and every tick —
-// not only a site's due hour — writes one restarted page a site again. A
-// row a run saved and then stopped on is written again the same way, once.
+// Every tick also ends, at 0¢, a row no run will finish: a write that was
+// cut off, whose day is then offered again. No page is ever written twice.
 //
 // **What makes a second delivery of one tick harmless** (issue 886). The
 // key: a second delivery of one is refused by the per-site run's
@@ -36,31 +34,24 @@
 //     keeps the second delivery free. Two deliveries running *together*
 //     both pass it, and `drafts_one_per_site_per_date` is what decides
 //     them: one row is written, the loser answers `already_drafted` too.
-//   * **The restarted pages.** `restartedDrafts()` returns rows whose last
-//     recorded move is the customer's restart, and `regenerateRestarted()`
-//     rewrites the row it was given — it writes no row of its own, and it
-//     refuses a row that has left `generating`, which the first run's own
-//     ending moves it out of. So a redelivery rewrites nothing, and two
-//     deliveries running together rewrite one row rather than writing two.
+//   * **The stopped pages.** `stopPage()` ends only a row still short of
+//     review, so a redelivery finds it ended and moves nothing.
 import {
   activeSites,
   alertSiteDay,
   generateDraft,
   noticeBrokenDestination,
   recordDraftDay,
-  regenerateDraft,
-  restartedDrafts,
+  leftPages,
   missedDays,
   schedulePublish,
+  stopLeftPage,
 } from "@/jobs/engine";
 import { JOB_SUBJECT_CONCURRENCY, LLM_RUN_THROTTLE } from "@/lib/config/constants";
 import { fanOut, sendSubjects, settle } from "./fan-out";
 import { isDraftDue, nextPublishDate, openDraftDays, tickHour } from "./site-clock";
+import { CRONS } from "./schedule";
 import type { JobDefinition, JobInput, Outcome } from "./types";
-
-/** Hourly at :03, off the minute the other hourly jobs read in; due-ness is
- *  per site, decided from the tick's hour, so the minute changes no draft. */
-export const DRAFT_TICK_CRON = "3 * * * *";
 
 type Site = Awaited<ReturnType<typeof activeSites>>["sites"][number];
 
@@ -118,7 +109,7 @@ async function draftSite(input: JobInput): Promise<Outcome> {
     // generation that falls over must not also cost the customer the only
     // telling they get that their pages are going nowhere.
     await step("notice", () => noticeBrokenDestination({ siteId, now: input.now }));
-    // Before the write, so the day's own row is still open and a title planned by older rules is asked again.
+    // Before the write, so the day's own row is still open and a page not yet asked for a title this pass is asked.
     await step("titles", async () => (await import("@/lib/scan/weekly/titles")).titleWeek(siteId));
     // Every delivery of a date, a rewrite's too, spends what is left of the date's one cap, counted from its due hour.
     const result = await generateDraft({ siteId, publishDate, now: hour, clock: input.now, ...(input.step === undefined ? {} : { step: input.step }) });
@@ -144,25 +135,15 @@ async function draftSite(input: JobInput): Promise<Outcome> {
 
 export const draftGenerate: JobDefinition = {
   id: "draft/generate",
-  trigger: { kind: "cron", cron: DRAFT_TICK_CRON },
+  trigger: { kind: "cron", cron: CRONS["draft/generate"] },
   idempotencyKey: [],
   perSubject: draftSite,
   concurrency: [{ key: "siteId", shared: true, limit: 1 }, { limit: JOB_SUBJECT_CONCURRENCY }],
   throttle: LLM_RUN_THROTTLE,
   async run(input): Promise<Outcome> {
     const selection = await activeSites();
-    // A tick that could not decide who is paying prepares no page and says
-    // so (#201). It is not a skip: a quiet hour and an unanswerable one
-    // must not look alike in the run record, because one of them needs an
-    // operator. Nothing is moved and the next tick asks again.
-    if (selection.held !== null) {
-      return { outcome: "degraded", subjectId: null, step: `held:${selection.held}` };
-    }
-
-    const restarted = await restartedDrafts(selection.sites.map((site) => site.siteId), input.now);
-    const regenerated = await fanOut(restarted, (draft) =>
-      regenerateDraft({ siteId: draft.siteId, draftId: draft.draftId, now: input.now })
-    );
+    const left = await leftPages(selection.sites.map((site) => site.siteId), input.now);
+    const stopped = await fanOut(left, (page) => stopLeftPage(page, input.now));
 
     // The window a due page opens is counted from the tick's own hour, so
     // it ends at or before the publish time however late the tick arrived.
@@ -183,12 +164,12 @@ export const draftGenerate: JobDefinition = {
     const unreadable = missed === null || first === null;
     const due = [...dueNow, ...(missed ?? []), ...(first ?? [])];
     // A quiet hour and one that could not read its days must not look alike in the run record.
-    if (due.length === 0 && restarted.length === 0) {
+    if (due.length === 0 && left.length === 0) {
       return unreadable ? { outcome: "degraded", subjectId: null, step: "days-unreadable" } : { outcome: "skipped", subjectId: null, reason: "not-due" };
     }
 
     const sent = due.length === 0 ? [] : await sendSubjects(input, due.map((day) => dayEvent(day.site, day, hour)), draftSite);
-    const settled = settle([...regenerated, ...sent], null);
+    const settled = settle([...stopped, ...sent], null);
     return unreadable && settled.outcome === "ran" ? { outcome: "degraded", subjectId: null, step: "days-unreadable" } : settled;
   },
 };
@@ -198,9 +179,9 @@ export const draftGenerate: JobDefinition = {
  *  sent nothing here; the tick sends its first page once it is selected. */
 export async function sendFirstDraft(a: { siteId: string; now?: Date }): Promise<void> {
   const selection = await activeSites();
-  const site = selection.held === null ? selection.sites.find((row) => row.siteId === a.siteId) : undefined;
+  const site = selection.sites.find((row) => row.siteId === a.siteId);
   if (site === undefined) {
-    console.log(JSON.stringify({ event: "first_draft_not_selected", siteId: a.siteId, reason: selection.held ?? "not-selected" }));
+    console.log(JSON.stringify({ event: "first_draft_not_selected", siteId: a.siteId, reason: "not-selected" }));
     return;
   }
   const now = a.now ?? new Date();

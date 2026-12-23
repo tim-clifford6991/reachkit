@@ -7,7 +7,6 @@
 | unsafe_markup | passed | — |
 | traceable_numerals | passed | — |
 | first_block_answers | passed | — |
-| no_placeholder_cell | passed | — |
 | plain_prose | warns {"faults":[{"tell":"repeated_phrase","count":6,"found":["mehl wasser und salz"]}]} | — |
 | standalone_lead | passed | — |
 

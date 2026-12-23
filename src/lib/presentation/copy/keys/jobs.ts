@@ -41,7 +41,7 @@ export const JOBS_COPY = Object.freeze({
   "job.competitors.2": "We name up to {rivals} real competitors, each with its reason.",
   "job.competitors.3": "Know better? Change the list any time.",
   "job.competitors.more.1": "You never have to confirm the list.",
-  "job.competitors.more.2": "We look again every Monday.",
+  "job.competitors.more.2": "We update the list every month.",
 
   "job.searches.tab": "Searches",
   "job.searches.link": "See How We Pick",
@@ -83,7 +83,7 @@ export const JOBS_COPY = Object.freeze({
   "job.true.3": "A page that fails on facts, honesty or spam never goes live.",
   "job.true.more.1": "Each page draws on up to {siteFacts} facts about your business.",
   "job.true.more.2": "It can add up to {marketFacts} facts from public sources.",
-  "job.true.more.3": "Up to {checks} checks run before a page goes live.",
+  "job.true.more.3": "Every page is checked before it goes live.",
   "job.true.more.4": "Add words to your Never say list, and no new page uses them.",
 
   "job.live.tab": "Your Say",

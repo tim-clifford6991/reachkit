@@ -20,7 +20,6 @@
 // internal cause: `WorkStop` has no field one could travel in (see
 // `stop.ts`).
 import { copy, type CopyKey } from "../copy/index.ts";
-import type { Cause } from "../place/index.ts";
 import type { WorkStop } from "./stop.ts";
 
 /** REQ-092 c1, c2, c4 and c8. The one statement that ReachKit did not do
@@ -94,33 +93,4 @@ export function nextPublishStatement(a: {
   const { tag, ...vars } = a.otherwise;
   const key: CopyKey = OTHERWISE_KEY[tag];
   return { line: copy(key, vars), key };
-}
-
-/** REQ-092 c1 and c6, as the single account a date carries. Returns the
- *  `Cause` the place module's `account()` arbitrates — never a line placed
- *  directly on a screen, so a stopped day cannot end up with two accounts.
- *
- *  `instructionOutstanding` is the third parameter BP-054's declared
- *  signature does not carry and ADR-011 point 4 makes load-bearing: the
- *  stop outranks the customer's outstanding instruction *and carries it*,
- *  inside `needs`. A stop arbitrated over an outstanding instruction while
- *  `needs.kind === 'nothing'` would drop that instruction, so it throws —
- *  an assertion, not a silent merge, because a silent merge is how the
- *  instruction disappears. The message names neither the instruction's text
- *  nor any internal cause. */
-export function dayAccount(
-  stop: WorkStop,
-  pageProduced: boolean,
-  instructionOutstanding: boolean
-): (Cause & { tag: "reachkit-stopped" }) | { tag: "reachkit-stopped"; line: string; partialPass: true } {
-  if (instructionOutstanding && stop.needs.kind === "nothing") {
-    throw new Error(
-      "dayAccount(): a stop arbitrated over an outstanding customer instruction must carry it " +
-        "in its own needs arm (ADR-011 point 4); this stop needs nothing, so the instruction would be lost."
-    );
-  }
-  if (pageProduced && stop.partial) {
-    return { tag: "reachkit-stopped", line: copy("stopped.work.partial-pass"), partialPass: true };
-  }
-  return { tag: "reachkit-stopped", line: copy("stopped.work.line") };
 }

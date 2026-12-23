@@ -1,4 +1,4 @@
-// SPEC §7 *A live page changes three ways only*: an update planned or written under an earlier rule never reaches its
+// SPEC §7 *A live page changes four ways only*: an update planned or written under an earlier rule never reaches its
 // live page. Each tick ends its open row and its draft; a second run finds nothing left to end. 0¢.
 import { publishDb } from "@/lib/publish/db";
 import { transition } from "@/lib/publish/machine";

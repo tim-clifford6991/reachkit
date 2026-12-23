@@ -19,7 +19,8 @@ applyEnvFixture();
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-import { DEFAULT_GUARD_DEPS, transition, type GuardDeps } from "@/lib/publish/machine";
+import { transition, type GuardDeps } from "@/lib/publish/machine";
+import { DEFAULT_GUARD_DEPS } from "@/lib/publish/machine/guards";
 import { PUBLISHABLE_RULE, publishableAndDue } from "@/lib/publish/publishable/rule";
 import type { Actor, DraftView, GoverningPair } from "@/lib/publish/types";
 
@@ -29,7 +30,7 @@ const DEADLINE = new Date(ENTERED.getTime() + 24 * HOUR);
 const SYSTEM: Actor = { kind: "system", job: "publish/execute" };
 
 function pair(over: Partial<GoverningPair> = {}): GoverningPair {
-  return { mode: "autopilot", vetoHours: 24, publishTime: "09:00", timezone: "UTC", ...over };
+  return { vetoHours: 24, publishTime: "09:00", timezone: "UTC", ...over };
 }
 
 function view(over: Partial<DraftView> = {}): DraftView {
@@ -38,8 +39,6 @@ function view(over: Partial<DraftView> = {}): DraftView {
     siteId: "s1",
     state: "in_review",
     vetoDeadline: DEADLINE,
-    approvedAt: null,
-    approvedBy: null,
     hasUnsavedEdit: false,
     claimRecheckOutstanding: false,
     told: null,
@@ -87,7 +86,6 @@ describe("the seam is filled — the machine's default deps carry this rule", ()
 
   it("with the real rule wired, `approved → publishing` is taken for a page whose mail never went out", async () => {
     seedDraft("approved", {
-      approved_at: "2026-09-01T09:00:00.000Z",
       told: null,
       publishing_enabled: true,
     });
@@ -100,7 +98,6 @@ describe("the seam is filled — the machine's default deps carry this rule", ()
 
   it("and taken once the customer has been told on the pair in force", async () => {
     seedDraft("approved", {
-      approved_at: "2026-09-01T09:00:00.000Z",
       told: { pair: pair(), kind: "interval", publishesAt: null, sentAt: "x" },
     });
     const result = await transition("d1", "publishing", SYSTEM, {
@@ -112,7 +109,6 @@ describe("the seam is filled — the machine's default deps carry this rule", ()
 
   it("a page whose site has no stated zone is taken, its day counted in UTC", async () => {
     seedDraft("approved", {
-      approved_at: "2026-09-01T09:00:00.000Z",
       told: { pair: pair({ timezone: null }), kind: "interval", publishesAt: null, sentAt: "x" },
       timezone: null,
     });
@@ -131,7 +127,6 @@ function seedDraft(state: string, over: Row = {}): void {
   db.seed("sites", [
     {
       id: "s1",
-      mode: "autopilot",
       veto_hours: 24,
       publish_time: "09:00:00",
       timezone,
@@ -146,8 +141,6 @@ function seedDraft(state: string, over: Row = {}): void {
       site_id: "s1",
       state,
       veto_deadline: DEADLINE.toISOString(),
-      approved_at: null,
-      approved_by: null,
       told: null,
       transitions: [],
       hard_rules_passed: true,

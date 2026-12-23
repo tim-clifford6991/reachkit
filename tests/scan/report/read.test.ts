@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 
 describe("the read", () => {
-  it("is one indexed read of the domain's current row, and asks for the blob alone", async () => {
+  it("is one indexed read of the domain's current row, and asks for the blob and the correction's state", async () => {
     answer = { data: [{ report: asStoredJson() }], error: null };
     await readCurrentReport("example.com");
     // The ledger read beside it is issue 1383's (`challenged.test.ts`).
@@ -73,7 +73,7 @@ describe("the read", () => {
     expect(scans).toHaveLength(1);
     const [read] = scans;
     expect(read?.table).toBe("scans");
-    expect(read?.columns).toBe("report");
+    expect(read?.columns).toBe("report, correction_state");
     expect(read?.filters).toEqual([
       ["domain", "example.com"],
       ["is_current", true],

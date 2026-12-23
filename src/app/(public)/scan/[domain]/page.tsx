@@ -118,7 +118,7 @@ async function resolve(rawSegment: string): Promise<AddressState> {
   if (fixture !== null) return fixture;
   const [state] = await Promise.all([resolveAddress({ rawSegment }), taggedForReport(parsed.domain)]);
   // A read that failed throws, so the CDN keeps its last good copy instead of storing the failure.
-  if (state.kind === "refused") throw new Error(`report ${parsed.domain}: the store could not be read`);
+  if (state.kind === "refused" && state.refusal.reason === "unavailable") throw new Error(`report ${parsed.domain}: the store could not be read`);
   return state;
 }
 

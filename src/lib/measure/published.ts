@@ -3,8 +3,8 @@
 //
 // The pages published and still standing, newest first; how many went live
 // in the last `CONTENT_RECENT_WEEKS` weeks; and the newest. One selector:
-// Overview's Content tile and Plan's *Published* list both read
-// `contentOf`, so the tile's numbers are the list's rows.
+// Overview's Content tile, Plan's *Published* list and Settings' page count
+// all read `contentOf`, so the tile's numbers are the list's rows.
 //
 // Issue 1553: each page also carries how far it has got toward being found
 // (`@/lib/measure/ladder`), and the tile counts the pages at each
@@ -13,7 +13,8 @@
 // **This file is pure.** Reading the pages is `published-store.ts`'s.
 import { CONTENT_RECENT_WEEKS } from "@/lib/config/constants";
 import { ladderTotals, type Ladder, type LadderTotals } from "@/lib/measure/ladder";
-import type { PageReading } from "@/lib/measure/page-reading";
+import { addressOf, type PageReading } from "@/lib/measure/page-reading";
+import { WEEK_MS } from "@/lib/scan/weekly/week";
 
 export interface PublishedPage {
   id: string;
@@ -30,7 +31,6 @@ export interface PublishedPage {
   ladder?: Ladder;
   /** The stored weekly reading, read with the ladder; `null` for a page never read. */
   reading?: PageReading | null;
-  wordpress?: boolean;
 }
 
 /** A publication standing at `at`: published by then, not taken down by then. The live list and Pages Live's earlier weeks both count with it. */
@@ -38,6 +38,9 @@ export function standingAt(p: { publishedAt: Date | string; unpublishedAt: Date 
   const t = at.getTime();
   return new Date(p.publishedAt).getTime() <= t && (p.unpublishedAt === null || new Date(p.unpublishedAt).getTime() > t);
 }
+
+/** What a page is counted by: its address, or its own id where the publish recorded none; an address's versions are one page. */
+export const countedBy = (p: { id: string; url: string | null }): string => (p.url === null ? p.id : addressOf(p.url));
 
 /** The name a page is listed by: its stored title, else its address; "" is a page no list can name. */
 export const listedName = (title: string | null | undefined, url: string | null): string => title?.trim() || url || "";
@@ -51,7 +54,7 @@ export interface PublishedRead {
 }
 
 export interface ContentModel {
-  /** Every page published and not taken down, newest first. */
+  /** Every page published and not taken down, one per address, newest first. */
   pages: readonly PublishedPage[];
   /** Those published in the last `CONTENT_RECENT_WEEKS` weeks. */
   recent: readonly PublishedPage[];
@@ -60,12 +63,13 @@ export interface ContentModel {
   found: LadderTotals | null;
 }
 
-const MS_PER_WEEK = 7 * 86_400_000;
-
 export function contentOf(read: PublishedRead): ContentModel | null {
   if (read.pages === null) return null;
-  const pages = [...read.pages].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime() || a.id.localeCompare(b.id));
-  const since = read.now.getTime() - CONTENT_RECENT_WEEKS * MS_PER_WEEK;
+  const newest = [...read.pages].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime() || a.id.localeCompare(b.id));
+  // A metadata fix, or a replacement whose read failed, can leave a second live row at an address: the newest is the page.
+  const seen = new Set<string>();
+  const pages = newest.filter((page) => !seen.has(countedBy(page)) && seen.add(countedBy(page)));
+  const since = read.now.getTime() - CONTENT_RECENT_WEEKS * WEEK_MS;
   const ladders = pages.flatMap((page) => (page.ladder === undefined ? [] : [page.ladder]));
   return {
     pages,

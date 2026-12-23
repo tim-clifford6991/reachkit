@@ -1,7 +1,10 @@
 // BUILD §8 hard rule 6: no rival metric invented, and every rival claim links, in the same sentence, a page one of
 // the page's facts was read from. A sentence, not a paragraph, so one sourced figure never covers its neighbours.
+import { hostOf } from "@/lib/host";
+import { escapeRegExp } from "@/lib/regexp";
 import type { MarketFactRead } from "./brief";
 import { urlKey } from "../links/select";
+import { PRICE_RE } from "../price";
 import { figuresOf } from "./figures";
 import { linksOf, renderOf, sentencesOf, sourceBlocksOf, splitSentences } from "./text";
 import type { RuleFailure } from "./types";
@@ -97,14 +100,12 @@ export function namedRivals(domains: readonly string[], market: unknown): NamedR
   return [...out.values()];
 }
 
-const escapedRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /** The words a rival is named by: its domain, its registrable label and its
  *  stored name, each as a whole word. */
 function rivalTokens(rival: NamedRival): RegExp[] {
   const label = rival.domain.split(".")[0] ?? "";
   return [rival.domain, ...(label.length > 2 ? [label] : []), ...(rival.name === null ? [] : [rival.name])].map(
-    (token) => new RegExp(`(?<![\\p{L}\\p{N}])${escapedRe(token)}(?![\\p{L}\\p{N}])`, "iu")
+    (token) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(token)}(?![\\p{L}\\p{N}])`, "iu")
   );
 }
 
@@ -113,15 +114,13 @@ export function rivalsNamedIn(text: string, rivals: readonly NamedRival[]): Name
   return rivals.filter((rival) => rivalTokens(rival).some((token) => token.test(text)));
 }
 
-const hostOf = (url: string): string | null => (URL.canParse(url) ? new URL(url).hostname.toLowerCase().replace(/^www\./, "") : null);
 /** An untracked host's name: its registrable label as a capitalised word, so "blog.hubspot.com" is "HubSpot", never "blog". */
 const labelOf = (host: string): string => host.split(".").at(/^(?:co|com|org|net|ac|gov)\.[a-z]{2}$/.test(host.split(".").slice(-2).join(".")) ? -3 : -2) ?? host;
-const hostToken = (host: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${[...labelOf(host)].map((char, at) => (/[a-z]/.test(char) ? (at === 0 ? char.toUpperCase() : `[${char}${char.toUpperCase()}]`) : escapedRe(char))).join("")}(?![\\p{L}\\p{N}-])`, "u");
-const sameHost = (url: string, domain: string): boolean => hostOf(url) === domain || hostOf(url)?.endsWith(`.${domain}`) === true;
+const hostToken = (host: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${[...labelOf(host)].map((char, at) => (/[a-z]/.test(char) ? (at === 0 ? char.toUpperCase() : `[${char}${char.toUpperCase()}]`) : escapeRegExp(char))).join("")}(?![\\p{L}\\p{N}-])`, "u");
+const sameHost = (url: string, domain: string): boolean => hostOf(url) === domain || hostOf(url).endsWith(`.${domain}`);
 
 /** A rival's price list, by its address. */
 const PRICE_LIST_RE = /\/(?:pricing|prices?|plans?)(?![a-z])[^/]*\/?$/i;
-const PRICED_RE = /[$€£¥]\s?\d|\d\s?(?:usd|eur|gbp|[$€£¥])/i;
 /** A pricing line that says the price is agreed, not published: how the
  *  whole product is priced, not one plan (D56). */
 const CUSTOM_RE = /\b(?:custom|tailored|bespoke|on request|quote|contact (?:us|sales)|talk to (?:us|sales))\b/i;
@@ -139,8 +138,8 @@ export function planToName(claim: MarketFactRead): string | null | false {
   if (typeof claim.plan === "string") return claim.plan;
   if (claim.plan === null) return null;
   const fromPriceList = claim.kind === "rival_pricing" || PRICE_LIST_RE.test(claim.url);
-  if (!fromPriceList || (CUSTOM_RE.test(claim.passage) && !PRICED_RE.test(claim.passage))) return null;
-  return PRICED_RE.test(claim.passage) && NAMED_PRICE_RE.test(claim.passage) ? null : false;
+  if (!fromPriceList || (CUSTOM_RE.test(claim.passage) && !PRICE_RE.test(claim.passage))) return null;
+  return PRICE_RE.test(claim.passage) && NAMED_PRICE_RE.test(claim.passage) ? null : false;
 }
 
 /** Whether a sentence states this claim: its words stand in it. */
@@ -204,7 +203,7 @@ export const statedPrices = (domain: string, facts: readonly Pick<MarketFactRead
  *  prices it (tracked, or a source's host another source names) at no amount its own pages in the pack state (`own_page`, with those products). */
 export function misplacedClaims(markdown: string, rivals: readonly NamedRival[], facts: readonly MarketFactRead[]): Map<string, { fault: "product" | "own_page"; owners: NamedRival[] }> {
   const out = new Map<string, { fault: "product" | "own_page"; owners: NamedRival[] }>();
-  const read = [...new Set(facts.flatMap((fact) => hostOf(fact.url) ?? []))].filter((domain) => !rivals.some((rival) => sameHost(`https://${domain}`, rival.domain)));
+  const read = [...new Set(facts.flatMap((fact) => hostOf(fact.url) || []))].filter((domain) => !rivals.some((rival) => sameHost(`https://${domain}`, rival.domain)));
   const untracked = new Map<NamedRival, RegExp>(read.map((domain) => [{ domain, name: null }, hostToken(domain)]));
   const namedIn = (text: string, list: readonly NamedRival[], lead = false) => list.filter((rival) => (untracked.has(rival) ? [untracked.get(rival)!] : rivalTokens(rival)).some((token) => (lead ? token.exec(text)?.index === 0 : token.test(text))));
   const products = [...rivals, ...[...untracked.keys()].filter((host) => facts.some((fact) => !sameHost(fact.url, host.domain) && namedIn(fact.passage, [host]).length > 0))];

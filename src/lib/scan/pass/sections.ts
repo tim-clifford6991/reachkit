@@ -20,6 +20,7 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/locale/locales";
 import type { PlaceFrom } from "@/lib/locale/place";
 import type { DomainMeasurement } from "@/lib/measure";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
+import type { SerpDepth } from "@/lib/vendors/dataforseo/transport";
 import type { CacheScope, RankedRow, SerpResult } from "@/lib/vendors/dataforseo/types";
 import type { StageOutcome } from "../budgets";
 import type { Bounds } from "../ceilings";
@@ -28,8 +29,9 @@ import type { RetryPart } from "../retry";
 import type { ThinFootprint } from "../search-footprint";
 import type { PageQuestionsSection, RetiredPageQuestion, AiAnswersSection, MarketPromptAnswer, PromptsSection, StoredReport, Tier } from "../report";
 import { blockedAgentsOf, categoryOf } from "../sections";
+import { proofOf, type Proof } from "@/lib/opportunities/winnability/bars";
 import type { CrawlReading } from "@/lib/site-issues/checks";
-import type { CrawledPage } from "@/lib/site-profile/crawl";
+import type { CrawledPage } from "@/lib/site-profile/crawl-page";
 import type { StageSummary, StageName } from "../stages";
 import type { TierParameters } from "./tier";
 
@@ -47,16 +49,14 @@ export interface Sections {
   placeFrom: PlaceFrom | null;
   marketRows: Measured<readonly SuggestionRow[]>;
   selected: SelectedSearch[];
-  /** The searches after the twelve by the same selection score, which the AI panel is drawn from beside them. */
-  runnersUp: string[];
   questions: Measured<Question[]>;
   serps: Measured<SerpResult>[];
   /** §6.2's battery, one entry per question in question order, parallel to `serps`. It reaches the blob only as the AI-answers card's engine columns:
    *  the engines' prose has no member to travel in. */
   battery: BatteryAnswers[];
   /** The page questions, beside the twelve and never inside them: a page question in `serps` or `battery` would move a published score by being asked.
-   *  Three parallel arrays, in the order asked. */
-  pageAsked: PageQuestionCandidate[];
+   *  Three parallel arrays, in the order asked. `depth` is fixed when asked, since a late read is collected by it. */
+  pageAsked: (PageQuestionCandidate & { depth: SerpDepth })[];
   pageSerps: Measured<SerpResult>[];
   pageBattery: BatteryAnswers[];
   /** The pages whose question ran out of weeks this pass. */
@@ -74,6 +74,8 @@ export interface Sections {
   rivalSizes: Measured<RivalSize[]>;
   /** The rows sizing read, by rival; the thin-market pool selects over them. `null` until attempted, which also stops a second sizing. */
   rivalRows: Map<string, readonly RankedRow[]> | null;
+  /** What the site has proven before this pass bought its market; it stands for the own size where the database holds none. */
+  proven: Proof;
   sources: readonly string[];
   aiAnswers: AiAnswersSection | null;
   presence: PresenceCard | null;
@@ -144,7 +146,6 @@ export function freshSections(at: Date): Sections {
     placeFrom: null,
     marketRows: unmeasured("not_attempted", at),
     selected: [],
-    runnersUp: [],
     sealed: false,
     questions: unmeasured("not_attempted", at),
     serps: [],
@@ -159,6 +160,7 @@ export function freshSections(at: Date): Sections {
     rivals: unmeasured("not_attempted", at),
     rivalSizes: unmeasured("not_attempted", at),
     rivalRows: null,
+    proven: proofOf(null),
     sources: [],
     aiAnswers: null,
     presence: null,
@@ -253,8 +255,6 @@ export interface StageArgs {
   category?: string;
   /** `RunScanArgs.locale`. Stages read `localeOfPass`, never this. */
   locale?: Locale;
-  /** `RunScanArgs.concludesMarket`. */
-  concludesMarket?: boolean;
   /** `RunScanArgs.asksTrackedPrompts`. */
   asksTrackedPrompts?: boolean;
   /** `RunScanArgs.measuredSince`, as days before the pass started: the oldest stored read this pass may be served. */
@@ -273,20 +273,14 @@ export function localeOfPass(a: Pick<StageArgs, "sections" | "locale">): Locale 
  *  It never widens anything; every cap is still read and spend ledgered through the wrapped context. A cache hit costs no purse. */
 export function withPurse(cost: CostContext, cents: number): CostContext {
   const spentAtEntry = cost.spentCents();
+  const capHit = (): boolean => cost.capHit() || cost.spentCents() - spentAtEntry >= cents;
   return {
     cap: cost.cap,
-    recordFetch: (call) => cost.recordFetch(call),
-    capHit: () => cost.capHit() || cost.spentCents() - spentAtEntry >= cents,
+    recordFetch: (call) => cost.recordFetch({ mayBuy: () => !capHit(), ...call }),
+    capHit,
     spentCents: () => cost.spentCents(),
     degraded: () => cost.degraded(),
   };
-}
-
-/** The customer's own count as a number for the banding. `unmeasured` is
- *  the cold-start 0 — the honest reading and the conservative one: at 0
- *  the winnability bars are 500 and 100, the tightest they go. */
-export function ownRankedValue(ownRanked: Measured<number>): number {
-  return ownRanked.kind === "unmeasured" ? 0 : ownRanked.value;
 }
 
 /** SPEC §6 thin markets: the ranked rows this pass already bought. */

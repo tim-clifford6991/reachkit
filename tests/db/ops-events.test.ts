@@ -4,10 +4,14 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { SETTINGS_READS_SQL } from "../../scripts/daily-check/settings-reads.mjs";
 import { applyEnvFixture } from "../mail/env-fixture";
 import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "./substrate";
+
+// Local, not `../stores`: that file would pull every store it mocks into the database job's reach.
+let auth: Partial<import("@/lib/account/identity/auth").IdentityAuth> = {};
+vi.mock(import("@/lib/account/identity/auth"), async (original) => ({ ...(await original()), identityAuth: () => auth as import("@/lib/account/identity/auth").IdentityAuth }));
 
 const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
 const APPLIED = readdirSync(MIGRATIONS).filter((file) => file.endsWith(".sql")).sort();
@@ -76,10 +80,12 @@ describe("ops_events — the daily check's count of failed Settings reads", () =
       for (const privilege of ["select", "insert", "update", "delete"]) {
         expect(value(`select has_table_privilege('${role}', 'ops_events', '${privilege}');`)).toBe("f");
       }
+      expect(value(`select has_any_column_privilege('${role}', 'ops_events', 'update');`)).toBe("f");
     }
+    for (const column of ["read", "at"]) expect(value(`select has_column_privilege('service_role', 'ops_events', '${column}', 'update');`)).toBe("t");
   });
 
-  it("a claim holds once per site and key, whatever date it is read for, through the service client", async () => {
+  it("a claim holds once per site and key, whatever date it is read for and however two runs race, through the service client", async () => {
     const [site, other] = [psqlRows("select gen_random_uuid();")[0]![0]!, psqlRows("select gen_random_uuid();")[0]![0]!];
     const claim = (siteId: string, key: string, read: string) => events.claimOpsEvent("week_recommitted", siteId, key, read);
     expect(await claim(site, "2026-11-02", "2026-11-09")).toBe(true);
@@ -89,6 +95,10 @@ describe("ops_events — the daily check's count of failed Settings reads", () =
     await events.releaseOpsEvent("week_recommitted", site, "2026-11-09");
     expect(await claim(site, "2026-11-09", "2026-11-10")).toBe(true);
     expect(value(`select count(*) from ops_events where kind = 'week_recommitted' and site_id = '${site}';`)).toBe("2");
+    const raced = psqlRows("select gen_random_uuid();")[0]![0]!, rows = () => value(`select count(*) from ops_events where site_id = '${raced}';`);
+    expect([(await Promise.all([claim(raced, "k", "a"), claim(raced, "k", "b")])).filter(Boolean).length, rows()]).toEqual([1, "1"]);
+    await events.replaceOpsEvent("week_recommitted", raced, "k", "new");
+    expect([rows(), value(`select read from ops_events where site_id = '${raced}';`)]).toEqual(["1", "new"]);
   });
 });
 
@@ -100,7 +110,7 @@ describe("the box trigger: its own secret, the owner's daily caps, one send per 
 
   it("an unset or a wrong secret answers 401, claims nothing and sends nothing", async () => {
     run(`insert into users (email, plan_status) values ('owner@example.com', 'active'), ('customer@example.com', 'active');
-      insert into sites (id, user_id, domain, timezone, is_test) select '${SITE}', id, '${DOMAIN}', 'UTC', true from users where email = 'owner@example.com';
+      insert into sites (id, user_id, domain, timezone, is_test) select '${SITE}', id, '${DOMAIN}', 'UTC', false from users where email = 'owner@example.com';
       insert into sites (user_id, domain, timezone) select id, 'customer.example.com', 'UTC' from users where email = 'customer@example.com';`);
     expect((await call({ kind: "test" }, undefined)).status).toBe(401);
     expect((await call({ kind: "test" }, "s", "Bearer t")).status).toBe(401);
@@ -108,21 +118,16 @@ describe("the box trigger: its own secret, the owner's daily caps, one send per 
   });
 
   it("a domain that is not a test site answers 409, claims nothing and sends nothing", async () => {
-    for (const domain of ["customer.example.com", "unknown.example.com"]) expect(await call({ kind: "rerun", domain }, "s")).toMatchObject({ status: 409, body: { error: "not_a_test_site" } });
+    for (const domain of ["customer.example.com", "unknown.example.com"]) expect(await call({ kind: "test", domain }, "s")).toMatchObject({ status: 409, body: { error: "not_a_test_site" } });
     expect([claims(), sent.length]).toEqual(["0", 0]);
   });
 
-  it("with one re-run claimed, two concurrent calls send one more and the next answers 429", async () => {
-    const first = await call({ kind: "rerun" }, "s");
-    const pair = await Promise.all([call({ kind: "rerun" }, "s"), call({ kind: "rerun" }, "s")]);
-    expect([first.status, pair.filter((answer) => answer.status === 202).length, sent.length, new Set(sent).size]).toEqual([202, 1, 2, 2]);
-    expect(await call({ kind: "rerun" }, "s")).toMatchObject({ status: 429, body: { kind: "rerun", count: 2, cap: 2 } });
-    expect(sent).toHaveLength(2);
-  });
-
-  it("the ninth test write answers 429; a repeat of a held claim is refused, so its key is sent once", async () => {
-    for (let i = 0; i < 8; i++) expect((await call({ kind: "test", date: "2026-11-12" }, "s")).status).toBe(202);
-    expect(await call({ kind: "test", date: "2026-11-12" }, "s")).toMatchObject({ status: 429, body: { kind: "test", count: 8, cap: 8 } });
+  it("with seven test writes claimed, two concurrent calls send one more and the ninth answers 429; a repeat of a held claim is refused, so its key is sent once", async () => {
+    const write = () => call({ kind: "test", date: "2026-11-12" }, "s");
+    for (let i = 0; i < 7; i++) expect((await write()).status).toBe(202);
+    const pair = await Promise.all([write(), write()]);
+    expect([pair.filter((answer) => answer.status === 202).length, sent.length, new Set(sent).size]).toEqual([1, 8, 8]);
+    expect(await write()).toMatchObject({ status: 429, body: { kind: "test", count: 8, cap: 8 } });
     expect(value(`set role service_role; select box_trigger_claim('${SITE}', 'test:2026-11-12:1', '{}', '2026-11-11T12:00:00Z', 8);`)).toBe("held");
     expect(sent.filter((key) => key === `draft:${SITE}:2026-11-12:test:1`)).toHaveLength(1);
   });
@@ -131,7 +136,7 @@ describe("the box trigger: its own secret, the owner's daily caps, one send per 
 describe("the box trigger adds a test site", () => {
   it("refuses a customer's domain with nothing written; two concurrent calls leave one account, one site and one send", async () => {
     const sent: string[] = [], USER = "00000000-0000-4000-8000-0000000000c1";
-    (await import("@/lib/account/identity/auth")).setIdentityAuth({ ensureUser: async () => ({ ok: true, userId: USER }) } as unknown as import("@/lib/account/identity/auth").IdentityAuth);
+    auth = { ensureUser: async () => ({ ok: true, userId: USER }) };
     const call = (domain: string) => trigger.boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "site", domain, country: "GB", zone: "Europe/London" }), now: new Date("2026-11-10T12:00:00Z"), send: async (_job, out) => void sent.push(...out.map((e) => e.key)) });
     expect(await call("customer.example.com")).toMatchObject({ status: 409, body: { error: "not_a_test_site" } });
     expect([value(`select count(*) from users where id = '${USER}';`), sent.length]).toEqual(["0", 0]);
@@ -141,7 +146,7 @@ describe("the box trigger adds a test site", () => {
 
   it("forgets a test site through the purge, and refuses the owner's site and a customer's with nothing deleted; the account holds no other site", async () => {
     const gone: string[] = [], USER = "00000000-0000-4000-8000-0000000000c1", rows = () => [Number(value("select count(*) from users;")), Number(value("select count(*) from sites;"))];
-    (await import("@/lib/account/identity/auth")).setIdentityAuth({ deleteUser: async (id: string) => (gone.push(id), { ok: true }) } as unknown as import("@/lib/account/identity/auth").IdentityAuth);
+    auth = { deleteUser: async (id: string) => (gone.push(id), { ok: true }) };
     const forget = (domain: string) => trigger.boxTrigger({ authorization: "Bearer s", secret: "s", read: async () => JSON.stringify({ kind: "forget", domain }), now: new Date("2026-11-10T12:00:00Z"), send: async () => {} });
     // One site an account (`sites_one_per_user`), so the purge reaches no site but the test site checked.
     expect(() => run(`insert into sites (user_id, domain) values ('${USER}', 'held.example.com');`)).toThrow(/sites_one_per_user/);
@@ -155,7 +160,7 @@ describe("the box trigger adds a test site", () => {
 
 describe("the test sites' shared day", () => {
   it("a test write starts only while its whole budget fits the shared 1,000¢ and leaves the product's day a page; one started at the product's last allowed moment still leaves the morning page DRAFT_C", async () => {
-    const [{ CAPS }, { dayRefused, RUN_MAX_C }, { writeTestDraft }, daily] = await Promise.all([import("@/lib/config/constants"), import("@/lib/scan/weekly/rerun"), import("@/lib/generate/test-draft"), import("@/lib/costs/daily")]);
+    const [{ CAPS, RUN_MAX_C }, { dayRefused }, { writeTestDraft }, daily] = await Promise.all([import("@/lib/config/constants"), import("@/lib/ops/test-site"), import("@/lib/generate/test-draft"), import("@/lib/costs/daily")]);
     const [two, third, now] = ["00000000-0000-4000-8000-0000000000b2", "00000000-0000-4000-8000-0000000000b3", new Date()];
     const spend = (site: string, cents: number) => run(`with s as (insert into scans (site_id, domain, tier, status) values ('${site}', 'x.example.com', 'weekly', 'done') returning id)
       insert into fetches (scan_id, source, cache_key, policy_version, cost_cents, reserved_cents, payload) select id, 'vendor', 'k', 1, ${cents}, ${cents}, '{}'::jsonb from s;`);
@@ -182,11 +187,12 @@ describe("the test sites' shared day", () => {
 
 // The production build of the live demo failed here: ReachKit's own site under the demo's nil user.
 it("the live demo's settings make no read keyed on its user, so neither notify nor card is unread and the month is counted", async () => {
-  const [seam, settings, { readsLanded }] = await Promise.all([import("@/app/(account)/app/_session/account"), import("@/app/(account)/app/settings/provider"), import("@/app/(account)/app/settings/model")]);
+  const [settings, { readsLanded }] = await Promise.all([import("@/app/(account)/app/settings/provider"), import("@/app/(account)/app/settings/model")]);
   const site = "00000000-0000-4000-8000-0000000000d1";
   run(`with u as (insert into users (email, plan_status) values ('demo-owner@example.org', 'active') returning id) insert into sites (id, user_id, domain, timezone) select '${site}', id, 'bakery.example.org', 'UTC' from u;`);
-  seam.setAppAccountReader(async () => ({ ok: true, account: { userId: "00000000-0000-0000-0000-000000000000", siteId: site, domain: "bakery.example.org", createdAt: new Date(), timeZone: "UTC", mode: "autopilot" } }));
+  const nil = "00000000-0000-0000-0000-000000000000";
+  vi.doMock("@/lib/account/identity/session", async (original) => ({ ...(await original<typeof import("@/lib/account/identity/session")>()), pageAccount: async () => ({ userId: nil, site: { id: site, user_id: nil, domain: "bakery.example.org", created_at: new Date().toISOString(), timezone: "UTC", setup_completed_at: null } }) }));
   expect(readsLanded(await settings.readSettings(), "notify", "card").notifications.filter((row) => row.kind === "draft-ready" && row.on)).toEqual([]);
   expect((await settings.readMonthGot()).got).not.toBeNull();
-  seam.setAppAccountReader(null);
+  vi.doUnmock("@/lib/account/identity/session");
 });

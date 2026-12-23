@@ -12,7 +12,9 @@
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { RIVAL_DEMAND } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { comparisonName } from "@/lib/market/questions/well-formed";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { BrandDemand, MarketConclusion, RivalConclusion } from "./types";
 
 const key = (text: string): string => text.toLowerCase().replace(/\s+/g, " ").trim();
@@ -31,7 +33,7 @@ export function direct(rival: Pick<RivalConclusion, "closeness">): boolean {
 
 /** A domain's first label, lower-cased. */
 function labelOf(domain: string): string {
-  return key(domain.replace(/^www\./, "").split(".")[0] ?? "");
+  return key(hostOf(domain).split(".")[0] ?? "");
 }
 
 /**
@@ -61,7 +63,7 @@ export function brandKeywords(rival: Pick<RivalConclusion, "name" | "searchNames
 /** The keywords the business's own brand is read under: its domain's label
  *  and its site name where that is a short name. Its volume is the larger. */
 export function ownKeywords(a: { domain: string; siteName: string | null }): string[] {
-  const label = key(a.domain.replace(/^www\./, "").split(".")[0] ?? "");
+  const label = key(hostOf(a.domain).split(".")[0] ?? "");
   const name = key(a.siteName ?? "");
   const out = [label, name.split(" ").length <= 3 ? name : ""].filter((k) => k.length >= 3);
   return [...new Set(out)];
@@ -71,7 +73,7 @@ export function ownKeywords(a: { domain: string; siteName: string | null }): str
 function stale(demand: BrandDemand | undefined, at: Date): boolean {
   if (demand === undefined) return true;
   const read = Date.parse(demand.at);
-  return Number.isNaN(read) || at.getTime() - read >= RIVAL_DEMAND.REFRESH_DAYS * 86_400_000;
+  return Number.isNaN(read) || at.getTime() - read >= RIVAL_DEMAND.REFRESH_DAYS * DAY_MS;
 }
 
 /** The keywords a pass still has to buy: every one where the stored read

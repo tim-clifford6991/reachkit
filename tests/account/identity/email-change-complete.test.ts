@@ -21,6 +21,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../send-mock";
+import { setIdentityAuth, setIdentityStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
@@ -30,8 +31,7 @@ const { beginEmailChange, cancelEmailChange } = await import(
   "../../../src/lib/account/identity/email-change"
 );
 const { issueLink, redeemLink } = await import("../../../src/lib/account/identity/links");
-const { setIdentityStore } = await import("../../../src/lib/account/identity/store");
-const { setIdentityAuth } = await import("../../../src/lib/account/identity/auth");
+const { newStripeDouble, stripeDouble } = await import("../stripe-double");
 const { EMAIL_CHANGE_TTL_H } = await import("../../../src/lib/config/constants");
 const { addAccount, memoryIdentityStore, newMemoryIdentity } = await import("./memory-store");
 const {
@@ -49,12 +49,15 @@ const LATER = new Date("2026-09-06T13:00:00.000Z");
 let state = newMemoryIdentity();
 let auth = newFakeAuth();
 let jar = new Map<string, string>();
+let vendor = newStripeDouble();
 
 beforeEach(() => {
   state = newMemoryIdentity();
   auth = newFakeAuth();
   auth.now = () => NOW;
   jar = new Map();
+  vendor = newStripeDouble();
+  setStripe(stripeDouble(vendor));
   setIdentityStore(memoryIdentityStore(state));
   setIdentityAuth(fakeIdentityAuth(auth));
   sendCalls.length = 0;
@@ -75,7 +78,7 @@ function changeLink(): { tokenHash: string; type: "email_change" } {
 }
 
 async function pendingChange(): Promise<{ userId: string; link: { tokenHash: string; type: "email_change" } }> {
-  const user = addAccount(state, { email: "old@example.com" });
+  const user = addAccount(state, { email: "old@example.com", stripe_customer_id: "cus_1" });
   addAuthUser(auth, { id: user.id, email: user.email });
   await beginEmailChange(user.id, "new@example.com", NOW);
   const link = changeLink();
@@ -88,7 +91,7 @@ async function redeem(link: { tokenHash: string; type: "email_change" }, at = LA
 }
 
 describe('REQ-077 c3 — "only the new address can sign in"', () => {
-  it("redemption moves users.email onto the new address, mirroring Supabase", async () => {
+  it("redemption moves users.email onto the new address, mirroring Supabase, and Stripe follows once", async () => {
     const { userId, link } = await pendingChange();
     const redeemed = await redeem(link);
 
@@ -98,6 +101,7 @@ describe('REQ-077 c3 — "only the new address can sign in"', () => {
     expect(redeemed.userId).toBe(userId);
     expect(state.users[0]?.email).toBe("new@example.com");
     expect(auth.users[0]?.email).toBe("new@example.com");
+    expect(vendor.customerUpdates).toEqual([["cus_1", { email: "new@example.com" }]]);
   });
 
   it("the old address is gone from the account — it cannot sign in, because it is nobody's", async () => {

@@ -15,20 +15,20 @@ import { literalClaimMatch } from "../claims/literal";
 import { widenNumberLinks } from "../links/text";
 import { pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
 import { ownMeasurementIn } from "../rules/figures";
-import { PAGE_BLOCKS } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { answerBoxOf, renumberSteps } from "../rules/blocks";
 import { brandTokens, namesBrand } from "../rules/brand";
 import { checkUnsourcedTestimonial } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
 import { checkRivalSource, factPageKeys, unsourcedRivalFigure } from "../rules/rivals";
-import { blocksOf, hasLink, linksOf, renderOf, sentencesOf, sourceBlocksOf, splitSentences } from "../rules/text";
+import { blocksOf, hasLink, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
 import { leaningSections } from "../rules/standalone";
 import type { Language } from "@/lib/locale/locales";
 import type { HardRule, RuleFailure } from "../rules/types";
 import { languagePack } from "@/lib/locale/language";
 import { GENERIC_TOKENS } from "@/lib/market/questions/select";
+import { escapeRegExp } from "@/lib/regexp";
 import { topicWords } from "../rules/gaps";
-import { urlKey } from "../links/select";
 import type { Template } from "../templates";
 import type { ContextPack } from "./pack";
 import { isSentence, linkedPassage } from "./compose";
@@ -106,12 +106,11 @@ const NOTE_SENTENCES_MAX = 5;
 
 const collapse = (text: string): string => text.replace(/\s+/g, " ").trim();
 const wordsOf = (markdownFragment: string): string => collapse(renderOf(markdownFragment));
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** The numeral standing alone — not the "12" inside "120" or "1.25", and
  *  not the "2" glued into "B2B" (issue 1507). */
 function numeralRe(raw: string): RegExp {
-  return new RegExp(`(?<![\\p{L}\\d.,])${escaped(raw)}(?![\\p{L}\\d])`, "u");
+  return new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(raw)}(?![\\p{L}\\d])`, "u");
 }
 
 interface Edit { from: number; to: number; text: string }
@@ -159,7 +158,7 @@ function sourceOf(raw: string, words: string, sources: RepairInputs["sources"]):
   // A price in its currency is specific alone: "€29 a month" is what "Lite €29 /month" states.
   for (const each of [needle, /^[$€£]/.test(raw) ? raw : null]) {
     // On number boundaries, so "4 of" is never read off "14 of".
-    const states = each === null ? null : new RegExp(`(?<![\\p{L}\\d.,])${escaped(each.toLowerCase())}(?![\\p{L}\\d])`, "u");
+    const states = each === null ? null : new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(each.toLowerCase())}(?![\\p{L}\\d])`, "u");
     const url = states === null ? undefined : sources.find((source) => states.test(collapse(source.text).toLowerCase()))?.url;
     if (url !== undefined) return url;
   }
@@ -199,10 +198,9 @@ function repairRivalFigures(markdown: string, inputs: RepairInputs): string {
     const figure = unsourcedRivalFigure({ text, hasLink: hasLink(piece), links: linksOf(piece) }, rivals, pages);
     if (figure === null) return piece;
     const named = rivals.map((rival) => rival.trim().toLowerCase().split(/[.\s]/)[0] ?? "").filter((label) => label.length > 2 && text.toLowerCase().includes(label));
-    const host = (url: string) => (/^[a-z]+:\/\/(?:www\.)?([^/]+)/i.exec(url)?.[1] ?? "").toLowerCase();
-    const own = (url: string) => named.some((label) => host(url).includes(label));
-    const d = inputs.domain?.toLowerCase().replace(/^www\./, "");
-    const theirs = inputs.sources.filter((source) => d === undefined || (host(source.url) !== d && !host(source.url).endsWith(`.${d}`)));
+    const own = (url: string) => named.some((label) => hostOf(url).includes(label));
+    const d = inputs.domain === undefined ? undefined : hostOf(inputs.domain);
+    const theirs = inputs.sources.filter((source) => d === undefined || (hostOf(source.url) !== d && !hostOf(source.url).endsWith(`.${d}`)));
     const url = sourceOf(figure, text, theirs.sort((a, b) => Number(own(b.url)) - Number(own(a.url))));
     return url === null ? piece : piece.replace(numeralRe(figure), `[${figure}](${url})`);
   });
@@ -222,13 +220,8 @@ export function repairable(failed: readonly RuleFailure[]): HardRule[] {
   return MECHANICAL_RULES.filter((rule) => rules.has(rule));
 }
 
-/** The page with each named rule repaired in code. Returns the input
- *  unchanged where no repair applied; the caller re-runs the battery. */
-export function repairMechanical(markdown: string, rules: readonly HardRule[], inputs: RepairInputs): string {
-  return repairRecorded(markdown, rules, inputs).markdown;
-}
-
-/** `repairMechanical`, with the sentences each rule's repair dropped where it records them. */
+/** The page with each named rule repaired in code, with the sentences each repair dropped where it records them. Returns the
+ *  input unchanged where no repair applied; the caller re-runs the battery. */
 export function repairRecorded(markdown: string, rules: readonly HardRule[], inputs: RepairInputs): { markdown: string; dropped: Partial<Record<HardRule, string[]>> } {
   const dropped: Partial<Record<HardRule, string[]>> = {};
   const language = inputs.prose?.language, leaned = (text: string) => (language === undefined ? [] : leaningSections(text, language));
@@ -252,7 +245,7 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
       if (claimed.dropped.length > 0) dropped.do_not_claim = claimed.dropped;
     }
     // A section left opening on a sentence that leans on one the repair dropped is a new fault: its drops are not made, its links are.
-    // A rival's price its own page refuses outranks it: the leaning opener goes too, and the section opens on its next sentence.
+    // A rival's figure with no source outranks it: the leaning opener goes too, and the section opens on its next sentence.
     const leaning = out === prior ? [] : leaned(out).filter((heading) => !leaned(prior).includes(heading));
     let opens = false;
     if (leaning.length > 0) out = rule !== "rival_claim" ? linked : mapSentences(out, (piece, heading) => (heading ? ((opens = leaning.some((h) => h.endsWith(wordsOf(piece)))), piece) : opens ? ((opens = false), null) : piece), language);
@@ -338,7 +331,7 @@ export function withoutBusiness(markdown: string, site: SiteNames): { markdown: 
   return { markdown: prose.markdown, dropped: [...rows.dropped, ...prose.dropped] };
 }
 
-function sentencesFor(markdown: string, failure: RuleFailure, brief: BriefRuleInputs): string[] {
+function sentencesFor(markdown: string, failure: RuleFailure, brief: BriefRuleInputs, title: string, faq: PageWords["faq"]): string[] {
   const sentences = sentencesOf(markdown);
   switch (failure.rule) {
     // The rule is its own oracle: the quoted blocks it still fails when handed each alone are the ones that broke it.
@@ -348,9 +341,10 @@ function sentencesFor(markdown: string, failure: RuleFailure, brief: BriefRuleIn
       return blocksOf(markdown).filter((_, index) => checkUnsourcedTestimonial({ markdown: raw[index]!.raw, ...quotable }) !== null).map((block) => block.text);
     }
     case "traceable_numerals": {
-      const traceable = pageTraceableNumerals(markdown, brief);
+      const read = pageText({ title, description: "", markdown, faq });
+      const traceable = pageTraceableNumerals(read, brief);
       const withheld = withheldMeasurements(brief);
-      return sourceBlocksOf(markdown)
+      return sourceBlocksOf(read)
         .flatMap((block) => splitSentences(block.raw))
         .filter((piece) => untraceable(piece, traceable).length > 0 || ownMeasurementIn(wordsOf(piece), withheld) !== null)
         .map(wordsOf);
@@ -360,8 +354,6 @@ function sentencesFor(markdown: string, failure: RuleFailure, brief: BriefRuleIn
       const figure = failure.detail !== undefined && "figure" in failure.detail ? failure.detail.figure : null;
       return said !== undefined ? [said] : figure === null ? [] : sentences.filter((s) => !s.hasLink && numeralRe(figure).test(s.text)).map((s) => s.text);
     }
-    case "no_placeholder_cell":
-      return failure.detail !== undefined && "cell" in failure.detail ? [failure.detail.cell] : [];
     // By the headings they name; the pipeline and the fix brief say what each asks.
     case "distinct_headings":
     case "standalone_lead":
@@ -394,14 +386,14 @@ export function fixNotes(
   markdown: string,
   failed: readonly RuleFailure[],
   brief: BriefRuleInputs,
+  title = "",
+  faq: PageWords["faq"] = []
 ): FixNote[] {
   return failed.map((failure) => ({
     rule: failure.rule,
-    sentences: [...new Set(sentencesFor(markdown, failure, brief))].slice(0, NOTE_SENTENCES_MAX),
+    sentences: [...new Set(sentencesFor(markdown, failure, brief, title, faq))].slice(0, NOTE_SENTENCES_MAX),
   }));
 }
-
-const wordCount = (text: string): number => (text.match(/\S+/g) ?? []).length;
 
 /** A fact off a page comparing a product the page does not name: `/compare/semrush` on a page about Analyze AI. */
 export function offPage(pack: Pick<ContextPack, "target" | "products">, url: string): boolean {
@@ -410,44 +402,22 @@ export function offPage(pack: Pick<ContextPack, "target" | "products">, url: str
 }
 
 /** The pack's own facts on the page's subject, in its order: each shares a content word with the target or the market,
- *  and none is `offPage`. Only these are pasted into the short answer, or ground the page ahead of its fit fact. */
+ *  and none is `offPage`. Only these ground the page ahead of its fit fact. */
 export function onTopicFacts(pack: ContextPack): ContextPack["facts"] {
   const job = (pack.business.market as { job?: unknown } | null)?.job;
   const words = [...topicWords([pack.target.question, ...pack.target.searches, pack.business.category, typeof job === "string" ? job : ""].join(" "))].filter((word) => !GENERIC_TOKENS.has(word));
   return pack.facts.filter((fact) => !offPage(pack, fact.url) && words.some((word) => topicWords(fact.passage).has(word)));
 }
 
-/** The short answer with a linked business passage after the writer's leading sentences that leave room for it: the fit
- *  fact where it has a page and `withFit`, else the first of the pack's own that fits. Unchanged where it links one already or none fits. */
-function answerWithFact(answer: string, pack: ContextPack, withFit: boolean): string {
-  const fit = pack.fitFact?.url == null ? [] : [{ passage: pack.fitFact.passage, url: pack.fitFact.url }];
-  const linked = withFit ? [...fit, ...onTopicFacts(pack)] : onTopicFacts(pack).filter((fact) => fact.passage !== pack.fitFact?.passage);
-  const own = new Set([...fit, ...linked].flatMap((fact) => urlKey(fact.url) ?? []));
-  if (linksOf(answer).some((url) => own.has(urlKey(url) ?? ""))) return answer;
-  const sentences = splitSentences(answer.trim());
-  const { min, max } = PAGE_BLOCKS.answerWords;
-  const boxes = linked.filter((fact) => isSentence(fact.passage)).map((fact) => linkedPassage(fact.passage, fact.url)).flatMap((fact) => {
-    let kept = 0;
-    while (kept < sentences.length && wordCount([...sentences.slice(0, kept + 1), fact].join(" ")) <= max) kept++;
-    return kept === 0 ? [] : [[...sentences.slice(0, kept), fact].join(" ")];
-  });
-  // A box within its words is preferred, the fit fact first.
-  return boxes.find((box) => wordCount(box) >= min) ?? boxes[0] ?? answer;
-}
-
-/** Owner P2b and P3 (2026-11-16): a page whose row names its fit fact states a business passage, word for word and
- *  linked, in its short answer, and the fit fact in its business section, never twice. Code adds what the writer left
- *  out and writes no other word but the section's heading. A founder's fact has no page to link, and a passage that is no sentence is never pasted: either section is left to the writer. */
+/** A page whose row names its fit fact states it once, word for word and linked, in its business section: code adds the
+ *  section where the writer left it out. A founder's fact has no page to link, and a passage that is no sentence is never pasted. */
 export function withFitFact(parts: PageParts, a: { pack: ContextPack; template: Pick<Template, "sections">; businessName: string | null }): PageParts {
   const fit = a.pack.fitFact;
   if (fit === undefined) return parts;
   const asked = a.template.sections.some((slot) => slot.key === "business");
   const written = parts.sections.some((section) => section.key === "business" && section.body.trim() !== "");
-  // The pitch is said once: where the business section states the fit fact, the box takes another of the pack's.
-  const inSection = fit.url !== null && asked && (written || a.businessName !== null);
-  const answer = answerWithFact(parts.answer, a.pack, !inSection && a.pack.type !== "listicle");
-  if (!inSection || written || fit.url === null || a.businessName === null || !isSentence(fit.passage)) return { ...parts, answer };
+  if (!asked || written || fit.url === null || a.businessName === null || !isSentence(fit.passage)) return parts;
   const heading = languagePack(a.pack.locale?.language ?? "en").businessHeading(a.businessName);
   const sections = [...parts.sections.filter((section) => section.key !== "business"), { key: "business", heading, body: `> ${linkedPassage(fit.passage, fit.url)}` }];
-  return { ...parts, answer, sections };
+  return { ...parts, sections };
 }

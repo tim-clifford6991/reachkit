@@ -7,31 +7,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, type NextResponse } from "next/server";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock, sendOutcome } from "../../account/send-mock";
+import { setAccountStore, setIdentityAuth, setIdentityStore, setLeadStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
 
 const { GET } = await import("../../../src/app/(public)/auth/checkout/route");
-const { setIdentityStore } = await import("../../../src/lib/account/identity/store");
-const { setIdentityAuth } = await import("../../../src/lib/account/identity/auth");
 const { addAccount, memoryIdentityStore, newMemoryIdentity } = await import(
   "../../account/identity/memory-store"
 );
 const { FAKE_AUTH_COOKIE, addAuthUser, fakeIdentityAuth, newFakeAuth } = await import(
   "../../account/identity/fake-auth"
 );
-const { setAccountStore } = await import("../../../src/lib/account/store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../../account/memory-store");
 const { provisionFromPayment } = await import("../../../src/lib/account/provisioning/provision");
-const { setStripe } = await import("../../../src/lib/account/stripe/client");
 const { newStripeDouble, stripeDouble, stripeErrors } = await import("../../account/stripe-double");
-const { setLeadStore } = await import("../../../src/lib/mail/leads/store");
 const { memoryStore, newMemoryState } = await import("../../mail/leads/memory-store");
-const { registerSignInLinkIssuer } = await import("../../../src/lib/account/provisioning/sign-in-link");
-const { wireSignInLinkIssuer, unwireSignInLinkIssuer } = await import(
-  "../../../src/lib/account/identity/wire"
-);
 
 const ORIGIN = "https://reachkit.example";
 const EMAIL = "founder@acme.example";
@@ -71,14 +63,11 @@ beforeEach(() => {
   setStripe(stripeDouble(vendor));
   sendCalls.length = 0;
   sendOutcome.next = { sent: true, id: "vendor-1" };
-  wireSignInLinkIssuer();
   addAccount(identity, { id: "user-1", email: EMAIL });
   addAuthUser(auth, { id: "user-1", email: EMAIL });
 });
 
 afterEach(() => {
-  registerSignInLinkIssuer(null);
-  unwireSignInLinkIssuer();
   setLeadStore(null);
 });
 

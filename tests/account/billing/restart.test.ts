@@ -5,16 +5,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock } from "../send-mock";
+import { setAccountStore, setBillingStore, setOfferStore, setStripe } from "../../stores";
 
 applyEnvFixture();
 vi.mock("@/lib/mail/send", () => sendMock());
 vi.mock("@/lib/db", async () => { const db = (await import("../../scan/run/harness")).fakeDb(); return { dbAdmin: () => db.client, db: () => db.client }; });
 
-const { applyPaidRestart, onRefundOrDispute, onSubscriptionEvent, setBillingStore, startAgain } = await import("@/lib/account/billing");
+const { applyPaidRestart, onRefundOrDispute, onSubscriptionEvent, startAgain } = await import("@/lib/account/billing");
 const { provisionFromPayment } = await import("@/lib/account/provisioning/provision");
-const { setStripe } = await import("@/lib/account/stripe/client");
-const { setAccountStore } = await import("@/lib/account/store");
-const { setOfferStore } = await import("@/lib/account/offer/places");
 const { env } = await import("@/lib/config/env");
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser, storedSite } = await import("./memory-store");
 const { memoryAccountStore, newMemoryAccounts } = await import("../memory-store");

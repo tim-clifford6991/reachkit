@@ -1,14 +1,14 @@
 // SPEC §6 *One URL per question*: two searches are one topic where they share a mechanical word key (`clusterKey`),
 // their stored top tens share `SAME_TOPIC_SHARED_ADDRESSES` addresses, or the pass's one same-question judgement
 // pairs them. Pure: both are handed in, and nothing is bought or asked here.
-import { KNOWN_CONTENT, SAME_TOPIC_SHARED_ADDRESSES, TOPIC_FIT } from "@/lib/config/constants";
+import { EARNING, KNOWN_CONTENT, SAME_TOPIC_SHARED_ADDRESSES, TOPIC_FIT } from "@/lib/config/constants";
 import { closestKnown, sameAlternatives } from "@/lib/known-content/match";
 import type { KnownPage } from "@/lib/known-content/types";
 import { PRICE_WORDS, SHAPES } from "@/lib/locale/language";
 import { marketTokens, type MarketWords } from "@/lib/market/infer/terms";
 import { contentTokens, GENERIC_TOKENS, ownBrandTokens, stemKey } from "@/lib/market/questions/select";
 import { googleWrapper, registrableDomain, resolvedOf } from "@/lib/market/rivals/domains";
-import { canonicalUrl, EARNING, googleRead, readingOf } from "@/lib/measure/page-reading";
+import { canonicalUrl, googleRead, readingOf } from "@/lib/measure/page-reading";
 import type { StoredReport } from "@/lib/scan/report";
 import type { Candidate } from "./derive/candidate";
 import type { OwnLivePage } from "./refresh";
@@ -82,6 +82,14 @@ export function oneQuestion(a: JoinOf): (x: TopicOf, y: TopicOf) => boolean {
   const keys = new Map<TopicOf, string | null>();
   const keyOf = (o: TopicOf) => keys.get(o) ?? keys.set(o, a.market === null ? null : clusterKey(o.targetQuery, [...a.brandTokens, ...rivals], a.market)).get(o)!;
   return (x, y) => sameTopic(x, y, a.topTens, a.shown) || (keyOf(x) !== null && keyOf(x) === keyOf(y));
+}
+
+/** B1's join between two searches as typed: a stored row's own search and those it absorbed are one question already. */
+export function sameSearch(a: JoinOf, rows: readonly Pick<Opportunity, "targetQuery" | "absorbedQueries">[]): (x: string, y: string) => boolean {
+  const joined = oneQuestion(a), held = rows.map((row) => [row.targetQuery ?? [], row.absorbedQueries].flat().map(queryKey));
+  const topics = new Map<string, TopicOf>();
+  const topicOf = (search: string, key = queryKey(search)) => topics.get(key) ?? topics.set(key, { targetQuery: search, clusterKey: null, absorbedQueries: held.filter((each) => each.includes(key)).flat() }).get(key)!;
+  return (x, y) => joined(topicOf(x), topicOf(y));
 }
 
 /** What planning's tests read of a live page; a body left out reads no answer-box question. */

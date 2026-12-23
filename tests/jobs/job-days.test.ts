@@ -1,11 +1,12 @@
 // Every invocation of a served job is counted into `job_days` once, and a failing store changes no answer. The real
-// client's functions are delivered as the platform does (SDK dev mode for the signature); the store is a double.
+// client's functions are delivered as the platform does (SDK dev mode for the signature); `job_days_add` is a double.
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubEnv } from "./env-fixture";
 import { fakeDb } from "../publish/harness";
 import type { JobDefinition } from "@/jobs/types";
-import type { JobDayAdd } from "@/jobs/job-days";
+
+type JobDayAdd = { jobId: string; day: string; siteId: string | null; cpuMs: number; wallMs: number };
 
 const db = fakeDb();
 const SITE = "3f2b6c1e-8a4d-4e7b-9c1a-2d5e6f7a8b9c";
@@ -24,13 +25,15 @@ const definition = {
   },
 } as JobDefinition;
 
-async function served(store: (add: JobDayAdd) => Promise<void>) {
+async function served(store: (add: JobDayAdd) => Promise<void>, job: JobDefinition = definition) {
   stubEnv(false);
   vi.stubEnv("INNGEST_DEV", "1");
-  vi.doMock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
+  const job_days_add = async (p: Record<string, unknown>) =>
+    store({ jobId: p.p_job_id, day: p.p_day, siteId: p.p_site_id, cpuMs: p.p_cpu_ms, wallMs: p.p_wall_ms } as JobDayAdd).then(() => ({ error: null }));
+  const client = { ...(db.client as object), rpc: (_: string, args: Record<string, unknown>) => ({ abortSignal: () => job_days_add(args) }) };
+  vi.doMock("@/lib/db", () => ({ dbAdmin: () => client, db: () => client }));
   const { serveJobs } = await import("@/jobs/client");
-  (await import("@/jobs/job-days")).setJobDaysStore(store);
-  return serveJobs([definition]);
+  return serveJobs([job]);
 }
 
 /** Delivers a run until it finishes, handing back each step's answer as the platform does; every answer kept. */
@@ -50,7 +53,7 @@ async function run(handler: Awaited<ReturnType<typeof served>>, fnSlug: string, 
     // The SDK stamps each step with when it ran, which no two runs share.
     answers.push({ status: response.status, body: body.replace(/"timing":\{[^}]*\}/g, "") });
     if (response.status !== 206) break;
-    for (const op of JSON.parse(body) as { id: string; data?: unknown }[]) steps[op.id] = { type: "data", data: op.data ?? null };
+    for (const op of JSON.parse(body) as { id: string; op: string; data?: unknown }[]) if (op.op !== "StepError") steps[op.id] = { type: "data", data: op.data ?? null };
   }
   await new Promise((resolve) => setTimeout(resolve, 0)); // the writes started after each answer settle
   return answers;
@@ -101,4 +104,32 @@ describe("job_days — every invocation counted once, under its job, day and sit
     expect(failures).toHaveLength(4);
     expect(failures[0]).toMatchObject({ event: "job_days", outcome: "record-failed" });
   });
+});
+
+it("an obligation that throws is retried alone: the one before it is not asked again, and the one behind it still runs", async () => {
+  const handler = await served(async () => {}, {
+    id: "account/daily",
+    trigger: { kind: "cron", cron: "10 0 * * *" },
+    idempotencyKey: [],
+    run: async (input) => (await import("@/jobs/account-maintenance")).runObligations(obligations, input),
+  });
+  const asked: string[] = [];
+  const obligation = (name: string, failures = 0) => ({
+    name,
+    due: async () => [name],
+    handOff: async () => {
+      asked.push(name);
+      if (asked.filter((a) => a === name).length <= failures) throw new Error("down");
+      return { done: true as const };
+    },
+  });
+  const obligations = [obligation("first"), obligation("second", 1), obligation("third")];
+
+  const answers = await run(handler, "account-daily", TICK);
+
+  expect(asked).toEqual(["first", "second", "second", "third"]);
+  expect(answers.at(-1)).toMatchObject({ status: 200, body: expect.stringContaining('"outcome":"ran"') });
+  const { boundsOf } = await import("@/jobs/client");
+  const { jobs } = await import("@/jobs");
+  for (const job of jobs.filter((j) => j.id.startsWith("account/"))) expect(boundsOf(job)).toEqual({ concurrency: { limit: 1 } });
 });

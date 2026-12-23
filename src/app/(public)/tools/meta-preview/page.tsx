@@ -6,12 +6,13 @@ import type React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { CircleCheck, Image as ImageIcon, Search, Share2, TriangleAlert } from "lucide-react";
+import { RESULT_DESCRIPTION_MAX, RESULT_TITLE_MAX } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { staticMetadata } from "../../_seo/metadata";
 import { BAND, BODY, CARD, checkedDomain, LibraryPage, Compare, Trail } from "../../_library/parts";
 import { OfferStrip, PurpleBand, TwoDoors } from "../../_offer/asks";
-import { DESCRIPTION_MAX, PREVIEW_TAGS, tagName, tagValue, tagWords, TITLE_MAX } from "../_check/checks";
+import { PREVIEW_TAGS, tagName, tagValue, tagWords } from "../_check/checks";
 import { EXAMPLE_META } from "../_check/example";
 import { Callout, GoogleResult, pagePlace, ResultHead, RESULT_ID, Status } from "../_check/parts";
 import { readPage, type PageTags } from "../_check/read";
@@ -62,7 +63,7 @@ function Note(p: { n: number; label: string; line: string; fine: boolean }): Rea
     <li className="list-row min-w-0 items-start">
       <Callout n={p.n} />
       <span className="min-w-0 text-sm break-words">
-        <strong>{p.label}</strong> {p.line}
+        <strong>{p.label}</strong> <span data-example>{p.line}</span>
       </span>
       <Status fine={p.fine} />
     </li>
@@ -77,14 +78,14 @@ function Preview(p: { tags: PageTags }): React.JSX.Element {
   const image = shareImage(t);
   const tags = PREVIEW_TAGS.map((tag) => ({ tag, value: tagValue(t, tag), ...tagWords(tag) }));
   const missing = tags.filter((row) => row.value === "");
-  const titleLength = length(t.title, TITLE_MAX);
-  const textLength = length(t.description, DESCRIPTION_MAX);
+  const titleLength = length(t.title, RESULT_TITLE_MAX);
+  const textLength = length(t.description, RESULT_DESCRIPTION_MAX);
   return (
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-4 ${BAND}`} data-testid="meta-preview-result">
       <ResultHead heading={copy("tools.preview.of", { page: pagePlace(t.url) })} place={pagePlace(t.url)} />
 
       <div className={CARD} data-testid="meta-preview-score">
-        <div className={`${BODY} sm:flex-row sm:items-center`}>
+        <div className={`${BODY} sm:flex-row sm:items-center`} data-example>
           <span className="flex items-baseline gap-1">
             <strong className="text-3xl">{tags.length - missing.length}</strong>
             <span className={SMALL}>{copy("tools.preview.fine", { total: tags.length })}</span>
@@ -134,7 +135,7 @@ function Preview(p: { tags: PageTags }): React.JSX.Element {
             {copy("tools.preview.share")}
           </h3>
           <div className="grid min-w-0 gap-3 md:grid-cols-2">
-            <div className="border-base-300 flex min-w-0 flex-col overflow-hidden rounded-box border">
+            <div className="border-base-300 flex min-w-0 flex-col overflow-hidden rounded-box border" data-example>
               {image === null ? (
                 <div className="bg-base-200 text-base-content/70 flex aspect-[1.91/1] items-center justify-center gap-2 text-sm">
                   <Callout n={3} />
@@ -175,7 +176,7 @@ function Preview(p: { tags: PageTags }): React.JSX.Element {
             {tags.map((row) => (
               <li key={row.tag} className="border-base-300 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 border-b py-3 last:border-b-0">
                 <span className="font-mono text-sm break-words">{tagName(row.tag)}</span>
-                <span className="col-span-2 text-sm wrap-anywhere">{row.value === "" ? copy("tools.preview.missing") : row.value}</span>
+                <span className="col-span-2 text-sm wrap-anywhere" data-example>{row.value === "" ? copy("tools.preview.missing") : row.value}</span>
                 <span className={`col-span-2 ${SMALL}`}>{row.what}</span>
                 <span className="col-start-2 row-start-1">
                   <Status fine={row.value !== ""} />

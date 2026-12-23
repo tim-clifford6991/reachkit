@@ -148,7 +148,7 @@ describe("BUILD §10's nine-row table — the baseline creates eight, and `fetch
       "unpublished_at",
     ],
     destinations: ["id", "site_id", "kind", "config", "health", "created_at"],
-    leads: ["id", "scan_id", "email", "consented_at", "converted_at", "draft_sent_at"],
+    leads: ["id", "scan_id", "email", "consented_at", "converted_at"],
   };
 
   it.each(EIGHT_TABLES)("%s carries every key column BUILD §10 lists", (table) => {

@@ -31,7 +31,7 @@ export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.about);
 const CARD = "card bg-base-100 shadow-(--shadow-card) min-w-0";
 const ROW_CARD = `${CARD} flex-row items-start gap-3 p-5`;
 const BODY = "card-body gap-3";
-const SECTION = "border-t border-base-300 py-16 lg:py-24 scroll-mt-16";
+const SECTION = "border-t border-base-300 py-16 lg:py-24";
 const WHITE = `${SECTION} bg-base-100`;
 const INNER = "rise mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-10 px-4";
 const EYEBROW = "text-primary text-xs font-semibold tracking-wide uppercase";
@@ -48,7 +48,7 @@ const REPORT_TEST_ID = "about-report";
 const SCORE_ID = "score";
 const FOUNDER_PHOTO = "/brand/Tim_ProfilePic.jpg";
 
-/** The board's specimen, a fictional invoicing app's buyer; every domain is reserved. */
+/** The board's specimen, a fictional invoicing app's buyer; every domain is reserved. Drawn under `data-example`, so no reader takes it for a fact about ReachKit. */
 const SPECIMEN = {
   search: "invoicing app for freelancers",
   results: [
@@ -161,9 +161,9 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
                   <p className="font-semibold">{copy("about.before.line")}</p>
                   <p className="rounded-box bg-base-200 flex items-center gap-2 px-3 py-2 text-sm">
                     <Search {...ICON} />
-                    {SPECIMEN.search}
+                    <span data-example>{SPECIMEN.search}</span>
                   </p>
-                  <ol className="flex flex-col gap-3" aria-hidden>
+                  <ol className="flex flex-col gap-3" aria-hidden data-example>
                     {SPECIMEN.results.map((r) => (
                       <li key={r.site} className="flex min-w-0 items-start gap-2">
                         <SiteMark domain={r.site} hasLogo={false} size={32} />
@@ -183,13 +183,13 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
                 <div className={BODY}>
                   <p className={EYEBROW}>{copy("about.now.label")}</p>
                   <p className="font-semibold">{copy("about.now.line")}</p>
-                  <p className="rounded-box bg-base-200 self-end px-3 py-2 text-sm">{SPECIMEN.question}</p>
+                  <p className="rounded-box bg-base-200 self-end px-3 py-2 text-sm" data-example>{SPECIMEN.question}</p>
                   <div className="rounded-box border-base-300 flex flex-col gap-1 border p-3">
                     <span className={`${SMALL} flex items-center gap-1`}>
                       <Sparkles {...ICON} />
                       {copy("how.rivals.answer")}
                     </span>
-                    <span className="text-sm">
+                    <span className="text-sm" data-example>
                       <Answer />
                     </span>
                   </div>

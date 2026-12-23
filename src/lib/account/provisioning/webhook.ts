@@ -31,33 +31,6 @@ export type WebhookResult =
   | { handled: true; event: string; route: StripeEventRoute }
   | { handled: false; reason: "signature" };
 
-/** What the `subscription` route calls. The rule is
- *  `src/lib/account/billing/events.ts`'s (issue #34), reached through the
- *  same lazy default the provisioning route uses below — so a subscription
- *  event is handled without this module holding a load-time edge into
- *  billing, which holds one back into this file. */
-export type SubscriptionHandler = (event: Stripe.Event) => Promise<unknown>;
-
-let subscriptionHandler: SubscriptionHandler | null = null;
-
-/** Swaps the subscription call. The suites' one door in; `null` restores
- *  `onSubscriptionEvent`. */
-export function registerSubscriptionHandler(handler: SubscriptionHandler | null): void {
-  subscriptionHandler = handler;
-}
-
-/** What the `provision` route calls, behind a narrow function type so this
- *  file holds no provisioning logic and the two can be tested apart. */
-export type ProvisionHandler = (sessionId: string) => Promise<{ readonly retry?: boolean } | void>;
-
-let provisionHandler: ProvisionHandler | null = null;
-
-/** Swaps the provisioning call. The suites' one door in; `null` restores
- *  `provisionFromPayment`. */
-export function registerProvisionHandler(handler: ProvisionHandler | null): void {
-  provisionHandler = handler;
-}
-
 function log(fields: { outcome: string; type: string | null }): void {
   // No raw body, no signature header, no secret, no session URL, no
   // address. The event type and the outcome, which is what a person
@@ -89,13 +62,14 @@ export async function handleStripeWebhook(
 
   if (route === "provision") {
     const session = event.data.object as Stripe.Checkout.Session;
-    const handler = provisionHandler ?? (await defaultProvisionHandler());
+    // Imported lazily, so this module and `provision.ts` form no load-time cycle through the store.
+    const { provisionFromPayment } = await import("./provision");
     // A non-2xx is what makes Stripe deliver again, which finishes the payment.
     // The event's own time is when the buyer paid, however late it is delivered.
-    if ((await handler(session.id))?.retry === true) redeliver("provision");
+    if ((await provisionFromPayment(session.id))?.retry === true) redeliver("provision");
   } else if (route === "subscription") {
-    const handler = subscriptionHandler ?? (await defaultSubscriptionHandler());
-    await handler(event);
+    const { onSubscriptionEvent } = await import("../billing");
+    await onSubscriptionEvent(event);
   } else if (route === "end") {
     const { onRefundOrDispute } = await import("../billing");
     await onRefundOrDispute(event);
@@ -103,19 +77,4 @@ export async function handleStripeWebhook(
 
   log({ outcome: route, type: event.type });
   return { handled: true, event: event.type, route };
-}
-
-/** `provisionFromPayment`, imported lazily so this module and
- *  `provision.ts` do not form a load-time cycle through the store. */
-async function defaultProvisionHandler(): Promise<ProvisionHandler> {
-  const { provisionFromPayment } = await import("./provision");
-  return (sessionId) => provisionFromPayment(sessionId);
-}
-
-/** `onSubscriptionEvent`, imported lazily for the same reason: billing's
- *  event handler imports `registerSubscriptionHandler` from this file, and
- *  a static import back would be a load-time cycle. */
-async function defaultSubscriptionHandler(): Promise<SubscriptionHandler> {
-  const { onSubscriptionEvent } = await import("../billing");
-  return (event) => onSubscriptionEvent(event);
 }

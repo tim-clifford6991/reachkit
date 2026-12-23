@@ -1,23 +1,24 @@
 // SPEC §5 (2026-09-20) — Overview while the customer's address waits for its
 // DNS record, as board OverviewDNS draws it: the head, the one setting in
-// three steps with its values and the check, other ways to connect, and the
-// first page waiting to go live. No line names a go-live time (Q11).
+// three steps with its values and the check, help with the step, and the
+// first page waiting to go live. No line names a go-live time (Q11). A host
+// live once and now broken draws the same card under the one broken sentence,
+// without the first-time steps.
 import type React from "react";
 import Link from "next/link";
 import { Check, ChevronDown } from "lucide-react";
-import { WORDPRESS_CONNECT } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
-import { CopyValue } from "../../_destination/CnameRecord";
+import { lineFor } from "@/lib/publish/destinations/view";
+import { DAY_MS } from "@/lib/scan/weekly/week";
+import { CnameRecord, CopyValue, SendSteps } from "../../_destination/CnameRecord";
 import { copyValueWords } from "../../_destination/words";
 import { dayKeyOf } from "../calendar/dates";
-import { SETTINGS_TAB_HREF } from "../settings/tabs";
 import { CheckNow } from "./CheckNow";
 import { checkWords } from "./words";
 import type { AddressWaiting } from "./model";
 import type { WaitingPage } from "./waiting";
 
-const DAY_MS = 86_400_000;
 const QUIET = "text-sm text-base-content/70";
 /** A step's number tile; the last step's is the success check. */
 const MARKER = "grid size-7 shrink-0 place-items-center rounded-field text-sm font-extrabold tabular-nums";
@@ -50,6 +51,14 @@ function Step(p: { marker: React.ReactNode; tone: string; title: string; line: s
   );
 }
 
+/** What the last check stored, said until a press answers: the line Settings says for it, or the one wait line where no
+ *  setting was seen; `null` once broken, as the head says it. */
+function standingLine({ broken, reason }: AddressWaiting): string | null {
+  if (broken) return null;
+  const held = reason === "destination_rejected" || reason === "dns_elsewhere" || reason === "unreachable";
+  return copy(held ? lineFor("pending_dns", reason) : "settings.destination.check.wait");
+}
+
 export function ConnectAddress(p: {
   connect: AddressWaiting;
   /** The first page, in review, or `null` before it is written. */
@@ -60,7 +69,13 @@ export function ConnectAddress(p: {
   const { record } = p.connect;
   const dot = p.connect.hostname.indexOf(".");
   const domain = p.connect.hostname.slice(dot + 1);
-  const day = connectDay(p.connect.since, p.today, p.timeZone);
+  const { broken } = p.connect;
+  const words = checkWords();
+  const day = broken ? null : connectDay(p.connect.since, p.today, p.timeZone);
+  const head = broken ? "overview.connect.head.broken" : p.page === null ? "overview.connect.head" : "overview.connect.head.ready";
+  const lead = broken
+    ? copy("publish.destination.line.broken", { host: p.connect.hostname })
+    : copy(p.page === null ? "overview.connect.lead" : "overview.connect.lead.ready");
   const fields = [
     { label: copy("setup.destination.guide.field.type"), value: record.type, name: copy("overview.connect.copy.type"), testId: "dns-type" },
     { label: copy("setup.destination.guide.field.name"), value: nameInZone(record.name, domain), name: copy("overview.connect.copy.name"), testId: "dns-name" },
@@ -74,9 +89,9 @@ export function ConnectAddress(p: {
         <p className="eyebrow" data-testid="overview-day">
           {day === null ? copy("overview.connect.eyebrow.plain") : copy("overview.connect.day", { n: String(day) })}
         </p>
-        <h1 className="min-w-0">{copy(p.page === null ? "overview.connect.head" : "overview.connect.head.ready")}</h1>
+        <h1 className="min-w-0">{copy(head)}</h1>
         <p className="min-w-0 text-base-content/70" data-testid="overview-head-note">
-          {copy(p.page === null ? "overview.connect.lead" : "overview.connect.lead.ready")}
+          {lead}
         </p>
       </header>
 
@@ -84,10 +99,10 @@ export function ConnectAddress(p: {
         <div className="card-body min-w-0 gap-4 bg-warning/8 p-4 sm:p-6">
           <div className="flex min-w-0 flex-col gap-1">
             <p className="text-xs font-bold tracking-[0.1em] text-warning uppercase">{copy("overview.connect.eyebrow")}</p>
-            <h2 className="text-xl font-bold tracking-tight">{copy("overview.connect.title")}</h2>
+            <h2 className="text-xl font-bold tracking-tight">{copy(broken ? "overview.connect.title.broken" : "overview.connect.title")}</h2>
           </div>
 
-          <ol className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-2.5" data-testid="connect-steps">
+          {broken ? null : <ol className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-2.5" data-testid="connect-steps">
             <Step marker={1} tone="bg-primary text-primary-content" title={copy("overview.connect.step.open")} line={copy("overview.connect.step.open.line", { domain })} />
             <Step marker={2} tone="bg-primary text-primary-content" title={copy("overview.connect.step.paste")} line={null} />
             <Step
@@ -96,7 +111,7 @@ export function ConnectAddress(p: {
               title={copy("overview.connect.step.rest")}
               line={copy("overview.connect.step.rest.line", { host: p.connect.hostname })}
             />
-          </ol>
+          </ol>}
 
           <dl
             className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-box border border-base-300 bg-base-100 p-3 text-sm"
@@ -116,7 +131,7 @@ export function ConnectAddress(p: {
             ))}
           </dl>
 
-          <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} timeZone={p.timeZone} words={checkWords()} />
+          <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} standing={standingLine(p.connect)} timeZone={p.timeZone} words={words} />
 
           <details className="collapse group min-w-0 rounded-none" data-testid="connect-other">
             <summary className="collapse-title link link-primary link-hover inline-flex min-h-11 items-center gap-2 p-0 text-sm font-semibold no-underline">
@@ -124,27 +139,23 @@ export function ConnectAddress(p: {
               {copy("overview.connect.other")}
             </summary>
             <div className={`collapse-content flex flex-col gap-2 px-0 ${QUIET}`}>
-              {WORDPRESS_CONNECT ? (
-                <p>
-                  <span className="me-1">{copy("overview.connect.wordpress")}</span>
-                  <Link className="link link-primary" href={SETTINGS_TAB_HREF.pages}>
-                    {copy("overview.connect.wordpress.link")}
-                  </Link>
-                </p>
-              ) : null}
+              <h3 className="font-semibold text-base-content">{copy("setup.connect.steps.guide")}</h3>
+              <CnameRecord record={record} {...(broken ? { state: null } : {})} words={words} />
               <p>{copy("overview.connect.later")}</p>
             </div>
           </details>
+
+          <SendSteps host={record.name} words={words} />
         </div>
       </section>
 
-      <ConnectWaiting page={p.page} />
+      <ConnectWaiting page={p.page} broken={broken} />
     </>
   );
 }
 
-/** The first page waiting to go live, and the line saying progress comes once one is; every connect arm ends with these. */
-export function ConnectWaiting(p: { page: WaitingPage | null }): React.JSX.Element {
+/** The first page waiting to go live, and the line saying progress comes once one is, which a site once live is past. */
+function ConnectWaiting(p: { page: WaitingPage | null; broken?: boolean }): React.JSX.Element {
   return (
     <>
       {p.page === null ? null : (
@@ -177,9 +188,9 @@ export function ConnectWaiting(p: { page: WaitingPage | null }): React.JSX.Eleme
         </section>
       )}
 
-      <p className={QUIET} data-testid="overview-progress-later">
+      {p.broken === true ? null : <p className={QUIET} data-testid="overview-progress-later">
         {copy("overview.connect.progress")}
-      </p>
+      </p>}
     </>
   );
 }

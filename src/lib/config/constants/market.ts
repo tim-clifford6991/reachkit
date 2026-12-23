@@ -62,12 +62,12 @@ export const RIVAL_DEMAND = Object.freeze({ MIN_VOLUME: 100, REFRESH_DAYS: 30, P
 export const RIVAL_PRESENCE = Object.freeze({ FIRST_PAGE_PLACES: 2, HOLDERS: 3 } as const);
 
 /**
- * SPEC §6 (owner ruling 73, 2026-11-22) — the AI panel, which is the weekly AI measure: `PANEL` items, each asked of each engine `RUNS`
- * times in one weekly pass, 48 asks at the measured 0.12¢ each, 5.76¢ a set. At most `ROTATION_SHARE` of the set is replaced in any
+ * SPEC §6 — the search half of the tracked questions (`TRACKED_QUESTIONS_MAX`): at most `PANEL` distinct searches, each asked of each engine `RUNS`
+ * times in one weekly pass, at most 24 asks at the measured 0.12¢ each, 2.88¢. At most `ROTATION_SHARE` of them is replaced in any
  * `ROTATION_WEEKS`.
  */
 export const TRACKED_PROMPTS = Object.freeze({
-  PANEL: 24,
+  PANEL: 12,
   ENGINES: 2,
   RUNS: 1,
   ROTATION_SHARE: 0.2,
@@ -103,17 +103,23 @@ export const PAGE_QUESTION_RETIRE_WEEKS = 8 as const;         // SPEC §6
 
 /**
  * How a page question's Google result is read (SPEC §6). A page is due on its
- * first Monday and in its `DUE_WEEKS`; its result is read `DEPTH_MAX` deep
- * until it is first seen, then `DEPTH_PAST` places past where it was last
- * seen, never under `DEPTH_MIN`. `CLIMBING` is the band of places a slot is
- * given to after the due pages.
+ * first Monday and in its `DUE_WEEKS`; until it is first seen its result is
+ * read `DEPTH_MAX` deep in its `DEEP_WEEKS` and `DEPTH_MIN` deep in any other,
+ * then `DEPTH_PAST` places past where it was last seen, never under
+ * `DEPTH_MIN`. `CLIMBING` is the band of places a slot is
+ * given to ahead of the other due pages, once the new pages have theirs.
+ * `CONSOLE_MAX_AGE_D` is how old a page's stored
+ * Search Console place may be to stand in for its paid read: the last weekly
+ * reading, and a day for a pass that starts later in its day than the last.
  */
 export const PAGE_QUESTION_READ = Object.freeze({
   DUE_WEEKS: Object.freeze([0, 2, 4, 8] as const),
+  DEEP_WEEKS: Object.freeze([0, 4] as const),
   DEPTH_MAX: 100,
   DEPTH_MIN: 20,
   DEPTH_PAST: 10,
   CLIMBING: Object.freeze({ from: 11, to: 30 }),
+  CONSOLE_MAX_AGE_D: 8,
 } as const);
 
 
@@ -185,8 +191,8 @@ export const TYPING_RESERVE_C = 8;
 /** SPEC §6 (D64; a drafted default the owner may correct): how many of a
  *  site's rivals one weekly pass sizes again. A sizing is kept 30 days, and a
  *  site's five rivals are usually first sized on one day, so they fall due
- *  together: 12¢ in one week, which with the rest of a weekly pass is over
- *  `CAPS.WEEK_C`. One a week keeps every weekly pass under its cap; the
+ *  together: 12¢ in one week, most of the room `CAPS.WEEK_C` leaves above an
+ *  ordinary week. One a week keeps that room for the later steps; the
  *  others keep the size they had, dated, until their week. A deep pass and a
  *  re-measure size every rival that is due. */
 export const WEEKLY_RIVAL_RESIZES = 1 as const;
@@ -217,3 +223,53 @@ export const RIVAL_SCORE = Object.freeze({                    // BUILD §6.1 · 
  *  same number and bounds a different thing — how many rivals a customer may
  *  track. */
 export const ABSENT_FROM_MAX = 5 as const;
+
+/** How many rivals the market conclusion's second call is asked for: more than the five kept,
+ *  so a standing rival concluded again further down still counts as seen
+ *  (`settleRivals`). */
+export const RIVAL_CANDIDATES = 10;
+
+/** The fewest searches that make a competitor one buyers are sent to: one linked on a single search is not. */
+export const HOLDER_MIN_SEARCHES = 2;
+
+/** A competitor's place on a search counts down to here; the site's absence is read against the same. */
+export const RANKED_PLACE_MAX = 20;
+
+/** How much of each kind of evidence one market prompt carries. */
+export const EVIDENCE_BOUNDS = Object.freeze({
+  pages: 12,
+  pageChars: 900,
+  allPageChars: 7000,
+  answers: 24,
+  domainsPerAnswer: 10,
+  excerptChars: 600,
+  ownSearches: 25,
+  topTens: 25,
+  listItems: 8,
+  itemChars: 160,
+});
+
+/** How many searches one judgement reads: the twelve and their runners-up. */
+export const JUDGED_SEARCHES_MAX = 24;
+
+/** How much more of its own name the site must carry for a new market to be
+ *  "clearly better on evidence" and replace the standing one at once. */
+export const MARKET_CLEARLY_BETTER = 0.5;
+
+/** How many judgements a market keeps: the newest. */
+export const SEARCH_JUDGEMENTS_KEPT = 200;
+
+/** Suggestion seeds the top-up may buy in one week; a seed the vendor cache holds is read at 0¢ and not counted. */
+export const TOPUP_SEEDS = 3;
+
+/** The leading country must be named by at least this many times the rows
+ *  of the next, as `languageOfText` asks of a language. */
+export const LISTING_LEAD = 3;
+/** And by at least this many rows: one snippet is no listing. */
+export const LISTING_MIN_ROWS = 3;
+
+/** The fewest common words a text must show before its language is decided. */
+export const LANGUAGE_WORDS_TO_DECIDE = 12;
+
+/** How far back a scan's stored page-question answers are read for the rivals they name. */
+export const PAGE_RIVALS_WINDOW_D = 28;

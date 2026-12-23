@@ -16,6 +16,7 @@ import { buildFirstPageUnavailable } from "../templates/first-page-unavailable";
 import { hoursAfter, minutesAfter } from "./clock";
 import { readFirstPageOffer, type FirstPageOffer } from "./offer";
 import { writeDraft } from "./ports";
+import { noteFacts } from "./report";
 import { scheduleSequence } from "./sequence";
 import { leadStore, type LeadRow } from "./store";
 
@@ -64,7 +65,7 @@ export function nextAttemptAt(lead: LeadRow): Date | null {
 /** Every lead owed one of the two things and ready for its next attempt. */
 export async function dueFirstPageDeliveries(now: Date): Promise<readonly string[]> {
   const read = await leadStore().leadsInFirstPageState(["pending", "written"]);
-  if (!read.ok) return [];
+  if (!read.ok) throw new Error("leads unreadable: first pages");
   return read.leads
     .filter((lead) => {
       const due = nextAttemptAt(lead);
@@ -115,8 +116,8 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
   }
   const offer = offerRead.offer;
 
-  let title = lead.first_page_title;
-  let markdown = lead.first_page_markdown;
+  let title: string | null = null;
+  let markdown: string | null = null;
   let section = offer.section ?? null;
 
   if (lead.first_page_state === "pending") {
@@ -129,12 +130,16 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
     title = page.title;
     markdown = page.markdown;
     section = page.section ?? section;
-    await store.patchLead(lead.id, {
-      first_page_state: "written",
-      first_page_title: title,
-      first_page_markdown: markdown,
-    });
+    await store.patchLead(lead.id, { first_page_state: "written" });
     log({ leadId: lead.id, outcome: page.wrote ? "written" : "reused", attempts });
+  } else {
+    // A written lead re-sends the scan's stored page; an unreadable store is retried, never told as a failed write.
+    const stored = await store.scanFirstPage(lead.scan_id);
+    if (!stored.ok) {
+      log({ leadId: lead.id, outcome: "deferred", cause: "stored-page-unreadable", attempts });
+      return { delivered: "none", cause: "delivery-failed" };
+    }
+    if (stored.page?.state === "written") ({ title, markdown } = stored.page);
   }
 
   if (title === null || markdown === null) {
@@ -251,6 +256,7 @@ async function sendNotice(
     email: lead.email,
     domain: lead.domain,
     causeLine: FIRST_PAGE_UNAVAILABLE_COPY[cause],
+    missing: (await noteFacts(lead)).missing,
     at: now,
   });
   const result = await sendEmail({
@@ -258,6 +264,7 @@ async function sendNotice(
     to: lead.email,
     event: lead.id,
     subject: mail.subject,
+    subjectVars: mail.subjectVars,
     preheader: mail.preheader,
     blocks: mail.blocks,
     optOut: mail.optOut,

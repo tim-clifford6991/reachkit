@@ -29,7 +29,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fixNotes } from "@/lib/generate/pipeline/repair";
 import { runDeterministicRules } from "@/lib/generate/rules";
-import { renderOf, sourceBlocksOf } from "@/lib/generate/rules/text";
+import { sourceBlocksOf } from "@/lib/generate/rules/text";
 import { HARD_RULES, type HardRule, type ModelRule } from "@/lib/generate/rules/types";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import type { OpportunityType } from "@/lib/opportunities/types";
@@ -95,8 +95,7 @@ interface Baseline {
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const STORED_DIR = path.join(HERE, "stored-drafts");
 
-/** The ten kept pages of #1153, with the search each was written for
- *  (`scripts/eval-content/ab-reachkit/blind/key.md`). */
+/** The ten kept pages of #1153, with the search each was written for. */
 const EVALUATION_PAGES: { file: string; query: string; type: OpportunityType }[] = [
   { file: "A1.md", query: "best ai seo software", type: "listed_page" },
   { file: "A2.md", query: "best seo software review", type: "listed_page" },
@@ -173,7 +172,8 @@ function firesOn(
   const outcome = runDeterministicRules({
     markdown: page.markdown,
     title: page.title,
-    rendered: renderOf(page.markdown),
+    description: "",
+    faq: [],
     pageType: pageTypeOf({ type: page.type, targetQuery: page.queries[0] ?? null }),
     site: {
       businessName: brandOf(a.report),
@@ -220,7 +220,8 @@ function ownPageFires(domain: string): { blocks: number; fires: Record<string, n
       const outcome = runDeterministicRules({
         markdown: block,
         title: "",
-        rendered: block,
+        description: "",
+        faq: [],
         pageType: null,
         site: { businessName: brandOf(report), domain, doNotClaim: [], rivals },
         grounded: { url: page.url, readAt: new Date(page.readAt), passage: block },

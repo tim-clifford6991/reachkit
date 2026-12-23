@@ -229,3 +229,33 @@
 :root {
   --offer-bar-h: calc(6rem + env(safe-area-inset-bottom));
 }
+
+/* The public pages' sticky block, the offer banner over the navbar: one height that the banner is drawn at and that
+ * every anchor jump and sticky part clears. The banner says which form it draws; a paid first page draws none. */
+html:has([data-public-shell]) {
+  --banner-h: 0rem;
+  --head-top: 0rem;
+  --head-h: calc(var(--banner-h) + var(--head-top) + 4rem + 1px);
+  --head-clear: calc(var(--head-h) + 1rem);
+  scroll-padding-top: var(--head-clear);
+}
+html:has([data-banner="standing"]) {
+  --banner-h: 2.75rem;
+}
+html:has([data-banner="sale"]) {
+  --banner-h: 3.5rem;
+}
+@media (width >= 64rem) {
+  html:has([data-banner="sale"]) {
+    --banner-h: 4.75rem;
+  }
+}
+html:has([data-paid]) {
+  --banner-h: 0rem;
+}
+/* A phone on its side: the banner scrolls away and the navbar alone stays. */
+@media (height < 30rem) {
+  html:has([data-public-shell]) {
+    --head-top: calc(-1 * var(--banner-h));
+  }
+}

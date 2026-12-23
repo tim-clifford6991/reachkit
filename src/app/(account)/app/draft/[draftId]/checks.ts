@@ -35,7 +35,6 @@ export const CHECKS = Object.freeze({
   traceable_numerals: { key: "draft.checks.rule.traceable-numerals" },
   rival_claim: { key: "draft.checks.rule.rival-claim" },
   cites_market: { key: "draft.checks.rule.cites-market" },
-  no_placeholder_cell: { key: "draft.checks.rule.no-placeholder-cell" },
   do_not_claim: { key: "draft.checks.rule.do-not-claim" },
   fit_claim: { key: "draft.checks.rule.fit-claim" },
   unsafe_markup: { key: "draft.checks.rule.unsafe-markup" },

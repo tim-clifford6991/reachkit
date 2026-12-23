@@ -5,7 +5,9 @@
 import type { Language } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import { namesSite, says } from "@/lib/measure/drivers";
+import { daysIn } from "@/lib/generate/pipeline/dated";
 import { renderOf, sentencesOf, splitSentences } from "@/lib/generate/rules/text";
+import { addDays } from "@/lib/scan/weekly/week";
 import { fold, squash, type FactChange } from "./detect";
 
 /** A live version's words, each place a figure may stand. */
@@ -49,6 +51,15 @@ export function namesOld(text: string, change: FactChange): boolean {
   return change.old.some((old) => splitSentences(squash(old)).some((part) => !fold(change.now).includes(fold(part)) && says(plain, part)));
 }
 
+/** Whether a text gives a price that is ending, or the one after it, and not the day it ends with its year: true only until that day, or only after it. */
+export function undatedPrice(text: string, change: FactChange, language: Language, only: "old" | "either" = "either"): boolean {
+  const until = change.until;
+  if (until === undefined || daysIn(text).some((day) => day === until || day === addDays(until, 1))) return false;
+  const values = (words: string) => figuresIn(words, language, true).filter((figure) => figure.kind === change.kind && figure.key === change.unit).flatMap((figure) => figure.values);
+  const ending = only === "old" ? change.old : [...change.old, ...values(change.now)];
+  return values(text).some((value) => ending.includes(value));
+}
+
 /** How one place stating `change`'s old figure or item is corrected, or `null` where it is not a mention. */
 export function mentionIn(text: string, place: Place, change: FactChange, whose: Whose, language: Language): Mention | null {
   if (change.kind === "offering") {
@@ -57,11 +68,24 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
     return { place, text, set: change.key, fix: whole ? { swap: squash(change.now) } : "call" };
   }
   const mine = (figure: { kind: string; key: string }) => figure.kind === change.kind && figure.key === change.unit;
+  // A price about to end is never swapped, since both hold in turn; a place giving the next one from another day is wrong too.
+  if (change.until !== undefined) {
+    const misdated = daysIn(text).some((day) => day > change.readAt.slice(0, 10));
+    return undatedPrice(text, change, language, misdated ? "either" : "old") && !rivalOnly(text, whose) ? { place, text, set: change.key, fix: "call" } : null;
+  }
   const stated = figuresIn(text, language, true).filter(mine);
   if (!stated.some((figure) => figure.values.some((value) => change.old.includes(value)))) return null;
   const fresh = figuresIn(change.now, language).filter(mine);
   const own = new Set(stated.flatMap((figure) => figure.values));
-  if (fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;
+  // A moved deadline: only a place stating the old bound (that day, or the day either side of it) is rewritten, never swapped.
+  const ended = daysIn(change.was).filter((day) => !daysIn(change.now).includes(day));
+  if (ended.length > 0 && change.old.every((value) => fresh.some((figure) => figure.values.includes(value)))) {
+    const near = ended.flatMap((day) => [-1, 0, 1].map((step) => addDays(day, step)));
+    return daysIn(text).some((day) => near.includes(day)) && !rivalOnly(text, whose) ? { place, text, set: change.key, fix: "call" } : null;
+  }
+  // A place that told of the change before it came still gives the old price beside a day now past.
+  const told = daysIn(text).some((day) => day < change.readAt.slice(0, 10));
+  if (!told && fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;
   if (rivalOnly(text, whose)) return null;
   // It computes or compares with the figure where it names a rival, gives a share, or states another price, or another
   // count of the same thing.

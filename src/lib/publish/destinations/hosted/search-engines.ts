@@ -10,21 +10,20 @@
 //      query over `SEARCH_READING_WINDOW_D`; a property younger than `PROPERTY_NEW_D` gets URL Inspection only.
 //   4. A hosted page Google has still not crawled `UNCRAWLED_AFTER_D` days after going live is announced again, once.
 //   5. One `search_reading` per live page, assembled by
-//      `@/lib/measure/page-reading` from the newest stored report, the
+//      `@/lib/measure/page-reading` from this week's stored report, the
 //      reads counted on the page, and Google's reading; each closed week not yet on file goes to `publication_weeks`.
 //
 // Without credentials steps 1 and 5 still run, so the ladder shows what ReachKit can prove. 0¢: every call is free.
 // It never throws: a refusal or failed read stores its reason on each hosted page, logs it once per host, and the verdicts and mail still run.
-import { AI_BLOG_ENGINES, SEARCH_READING_WINDOW_D, GSC_PROPERTIES_PER_ACCOUNT, PROPERTY_NEW_D, UNCRAWLED_AFTER_D } from "@/lib/config/constants";
+import { AI_BLOG_ENGINES, SEARCH_READING_WINDOW_D, SEARCH_SHOWN_LATELY_D, GSC_PROPERTIES_PER_ACCOUNT, PROPERTY_NEW_D, UNCRAWLED_AFTER_D } from "@/lib/config/constants";
 import { gscClient, gscPool, type GscAccount, type GscRefusal, type GscSend } from "@/lib/vendors/gsc";
 import { knownPlaces } from "@/lib/measure/known-places";
 import { assembleReading, engineReadingOf, pageSearchOf, readingOf, statedOf, uncrawled, type GoogleReading, type GoogleUnread } from "@/lib/measure/page-reading";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { publishDb } from "../../db";
 import { keepWeeks, pageWeeks, type WeekRow } from "../../reads/weeks";
 import { announceHosted, announceUnannounced, type AnnounceSend } from "./announce";
-
-const DAY_MS = 86_400_000;
 
 /** `destinations.search_verification`. */
 export interface SearchVerification {
@@ -123,12 +122,14 @@ async function readGoogle(a: {
   const totals = await client.performance(a.siteUrl, start, day(a.now), false);
   const rows = totals === null ? null : await client.performance(a.siteUrl, start, day(a.now));
   if (totals === null || rows === null) return "performance_unread";
-  for (const page of a.pages) readings.set(page.url, engineReadingOf(totals, rows, page.url, page.search, await client.inspect(a.siteUrl, page.url)));
+  // Unread, no page is known to be shown lately, and each keeps its paid read.
+  const lately = (await client.performance(a.siteUrl, day(new Date(a.now.getTime() - (SEARCH_SHOWN_LATELY_D - 1) * DAY_MS)), day(a.now))) ?? [];
+  for (const page of a.pages) readings.set(page.url, engineReadingOf(totals, rows, page.url, page.search, await client.inspect(a.siteUrl, page.url), lately));
   return readings;
 }
 
 /** The weekly step for one site. Never throws. */
-export async function readSearchEngines(a: { siteId: string; now: Date; deps?: SearchEngineDeps; again?: boolean }): Promise<void> {
+export async function readSearchEngines(a: { siteId: string; scanId?: string; now: Date; deps?: SearchEngineDeps }): Promise<void> {
   const deps = a.deps ?? {};
   try {
     await announceUnannounced({ siteId: a.siteId, at: a.now, ...(deps.announce === undefined ? {} : { send: deps.announce }) });
@@ -137,8 +138,6 @@ export async function readSearchEngines(a: { siteId: string; now: Date; deps?: S
     const { data: pageRows, error } = await db.from<PageRow>("publications").select("id, live_url, destination, published_at, acceptance, search_reading, drafts(opportunities(acceptance, target_query))").eq("site_id", a.siteId).not("published_at", "is", null).is("unpublished_at", null).order("published_at", { ascending: false });
     if (error !== null) return;
     const pages = (pageRows ?? []).filter((row): row is PageRow & { live_url: string } => typeof row.live_url === "string");
-    // A refresh leaves older versions live at one address; only the newest, which the edge serves, keeps weeks.
-    const newestAt = new Map(pages.slice().reverse().map((page) => [page.live_url, page.id]));
     // A site with no live page still has its old weeks trimmed.
     if (pages.length === 0) return await keepWeeks({ siteId: a.siteId, rows: [], now: a.now });
 
@@ -179,13 +178,8 @@ export async function readSearchEngines(a: { siteId: string; now: Date; deps?: S
     for (const [reason, count] of unread) log("search_engine_unread", { reason, host, siteId: a.siteId, pages: count, ...refusal });
     if (typeof google !== "string") log("search_engine_read", { host, siteId: a.siteId, pages: google.size, ...refusal });
 
-    const { data: scans } = await db
-      .from<{ report: unknown }>("scans")
-      .select("report")
-      .eq("site_id", a.siteId)
-      .not("report", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(1);
+    // This week's own report only, since the reading is dated today; with none, Search Console alone.
+    const { data: scans } = a.scanId === undefined ? { data: null } : await db.from<{ report: unknown }>("scans").select("report").eq("id", a.scanId).eq("site_id", a.siteId).limit(1);
     let report: StoredReport | null = null;
     try {
       report = scans?.[0]?.report == null ? null : knownPlaces(readStoredReport(scans[0].report));
@@ -221,7 +215,7 @@ export async function readSearchEngines(a: { siteId: string; now: Date; deps?: S
           liveUrl: page.live_url,
           search: searchOf(page),
           crawled: hitsOf(page.id, ["crawl"]) > 0,
-          aiReads: counted ? hitsOf(page.id, ["answer_fetch", "index_fetch"]) : null,
+          aiReads: counted ? hitsOf(page.id, ["answer_fetch"]) : null,
           // A Google search visit is a referral too, never one from AI.
           aiVisits: counted ? hitsOf(page.id, ["referral"], AI_BLOG_ENGINES) : null,
           google: googleOf(page),
@@ -230,14 +224,9 @@ export async function readSearchEngines(a: { siteId: string; now: Date; deps?: S
       });
       const stamped = reannounced && due.includes(page.live_url) ? { ...reading, reannounced: a.now.toISOString() } : reading;
       await db.from("publications").update({ search_reading: stamped }).eq("id", page.id);
-      if (counted && newestAt.get(page.live_url) === page.id) weeks.push(...pageWeeks({ siteId: a.siteId, page, reads: reads ?? [], reading, now: a.now }));
+      if (counted) weeks.push(...pageWeeks({ siteId: a.siteId, page, reads: reads ?? [], reading, now: a.now }));
     }
-    // So one address counts once, an older live version gives up the weeks its address's newest, counted version holds.
-    const superseded = pages.flatMap((page) => {
-      const top = pages.find((other) => other.id === newestAt.get(page.live_url));
-      return top === undefined || top === page || top.destination !== "hosted" || readsError !== null || top.published_at === null ? [] : [{ id: page.id, until: top.published_at }];
-    });
-    await keepWeeks({ siteId: a.siteId, rows: weeks, now: a.now, again: a.again === true, superseded });
+    await keepWeeks({ siteId: a.siteId, rows: weeks, now: a.now });
   } catch (error) {
     log("search_engines_failed", { siteId: a.siteId, message: String(error) });
   }

@@ -17,8 +17,8 @@
 import "../env";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "../../../src/lib/db/topics";
-import { NOT_JUDGEABLE_CAUSES } from "../../../src/lib/opportunities/verdicts/types";
+import { topicOf } from "../../db/topics";
+import type { NotJudgeableCause } from "../../../src/lib/opportunities/verdicts/types";
 import {
   psql,
   psqlRows,
@@ -136,7 +136,7 @@ describe("REQ-063 c6: the cause is written exactly when the verdict is not_judge
 
   it("all five causes are closed in the schema, and no sixth is admitted", () => {
     let week = 10;
-    for (const cause of NOT_JUDGEABLE_CAUSES) {
+    for (const cause of ["search_untracked", "unpublished", "page_not_found", "question_left_set", "domain_changed"] satisfies NotJudgeableCause[]) {
       week += 1;
       expect(refuses({ weekStart: `2026-11-${week}`, verdict: "not_judgeable", cause }), cause).toBe(false);
     }

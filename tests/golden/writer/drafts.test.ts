@@ -9,10 +9,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { ContentType } from "@/lib/opportunities/content-type";
 import { packStatements, type ContextPack } from "@/lib/generate/pipeline/pack";
-import { fixNotes, repairable, repairMechanical } from "@/lib/generate/pipeline/repair";
+import { fixNotes, repairRecorded, repairable } from "@/lib/generate/pipeline/repair";
 import { stops } from "@/lib/generate/record";
 import { runHardRules, type BatteryOutcome } from "@/lib/generate/rules";
-import { renderOf } from "@/lib/generate/rules/text";
 import { sourcesNeed } from "@/lib/generate/templates";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import type { OpportunityType } from "@/lib/opportunities/types";
@@ -62,7 +61,7 @@ async function stage4(domain: string): Promise<string> {
       fit: { state: "passed" },
       markdown: text,
       title,
-      rendered: renderOf(text),
+      description: "", faq: [],
       pageType: pageTypeOf({ type: ROW_TYPE[pack.type] ?? "keyword_page", targetQuery: pack.target.question }),
       site,
       grounded: { url: grounded.url, readAt: new Date(grounded.readAt), passage: grounded.passage },
@@ -77,7 +76,7 @@ async function stage4(domain: string): Promise<string> {
 
   const written = await battery(markdown);
   const tried = repairable(written.failed);
-  const repaired = tried.length === 0 ? markdown : repairMechanical(markdown, tried, { brief, sources: pack.facts.map((fact) => ({ url: fact.url, text: fact.passage })), rivals: site.rivals, prose, doNotClaim: site.doNotClaim, ...(written.fit.state === "failed" ? { fit: written.fit.sentences } : {}) });
+  const repaired = tried.length === 0 ? markdown : repairRecorded(markdown, tried, { brief, sources: pack.facts.map((fact) => ({ url: fact.url, text: fact.passage })), rivals: site.rivals, prose, doNotClaim: site.doNotClaim, ...(written.fit.state === "failed" ? { fit: written.fit.sentences } : {}) }).markdown;
   const after = repaired === markdown ? null : await battery(repaired);
   const last = after ?? written;
   const notes = last.passed ? [] : fixNotes(repaired, last.failed, brief);

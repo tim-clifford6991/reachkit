@@ -13,9 +13,10 @@ vi.mock("@/lib/db", () => ({
   db: () => db.client,
 }));
 
-const { RELEASE_REASONS, deadlineFrom, isReleased, releaseToApp } = await import(
+const { deadlineFrom, isReleased, releaseToApp } = await import(
   "../../../src/lib/scan/deep/release"
 );
+const RELEASE_REASONS = ["completed", "degraded", "failed", "deadline"] as const satisfies readonly import("../../../src/lib/scan/deep/release").ReleaseReason[];
 const { TIMING } = await import("../../../src/lib/config/constants");
 
 const SITE = "site-1";
@@ -153,6 +154,5 @@ describe("edges", () => {
       "utf8"
     );
     for (const reason of RELEASE_REASONS) expect(migration).toContain(`'${reason}'`);
-    expect(RELEASE_REASONS).toHaveLength(4);
   });
 });

@@ -18,32 +18,34 @@ const ANSWERS = {
 };
 const JOB = "Understand where AI and search send buyers, then write pages to rank in those results";
 
-function seed(a: { job: string | null; reworded: string | null }): void {
+function seed(a: { job: string | null; reworded: string | null; claims?: string[]; removed?: string[] }): void {
   db.seed("site_profiles", [
-    { domain: SITE.domain, site_name: "ReachKit", logo_type: null, claims: ["A free scan shows where buyers go."] },
+    { domain: SITE.domain, site_name: "ReachKit", logo_type: null, claims: a.claims ?? ["A free scan shows where buyers go."] },
   ]);
   db.seed("sites", [{ id: SITE.siteId, market: a.job === null ? null : { current: { category: "AI SEO", job: a.job } } }]);
   db.seed("site_profile_edits", [
-    { site_id: SITE.siteId, removed: {}, added: {}, job: a.reworded, seen: {}, facts_off: [], answers: ANSWERS },
+    { site_id: SITE.siteId, removed: { claims: a.removed ?? [] }, added: {}, job: a.reworded, seen: {}, facts_off: [], answers: ANSWERS },
   ]);
 }
 
 beforeEach(() => db.reset());
 
 describe("D53 — the hosted blog's line is written from the business", () => {
-  it("is the job the market was concluded with, not the founder's setup answer", async () => {
+  it("is what the market says it sells, never the job, which speaks of the buyer, nor a setup answer", async () => {
     seed({ job: JOB, reworded: null });
-    expect(await hostedIdentity(SITE)).toEqual({ name: "ReachKit", logoType: null, line: JOB, offer: { category: "AI SEO", place: null, region: null } });
+    expect(await hostedIdentity(SITE)).toEqual({ name: "ReachKit", logoType: null, line: "AI SEO", offer: { category: "AI SEO", place: null, region: null } });
   });
 
-  it("is the founder's own wording of what the business does where they reworded it", async () => {
-    seed({ job: JOB, reworded: "We get small businesses recommended by AI search." });
-    expect((await hostedIdentity(SITE)).line).toBe("We get small businesses recommended by AI search.");
-  });
-
-  it("falls back to the site's own first claim, and still never to a setup answer", async () => {
-    seed({ job: null, reworded: null });
-    expect((await hostedIdentity(SITE)).line).toBe("A free scan shows where buyers go.");
+  it("is the site's first claim where it speaks as the business, never the job, a slogan or a claim the customer removed", async () => {
+    const line = async (claims: string[], removed: string[] = []) => {
+      db.reset();
+      seed({ job: JOB, reworded: "get their business found by having pages written", claims, removed });
+      return (await hostedIdentity(SITE)).line;
+    };
+    expect(await line(["Wir backen jeden Tag frisches Bio-Brot."])).toBe("Wir backen jeden Tag frisches Bio-Brot.");
+    expect(await line(["ReachKit writes pages for small businesses."])).toBe("ReachKit writes pages for small businesses.");
+    expect(await line(["Clarity, finally."])).toBe("AI SEO");
+    expect(await line(["We are the cheapest."], ["We are the cheapest."])).toBe("AI SEO");
   });
 });
 

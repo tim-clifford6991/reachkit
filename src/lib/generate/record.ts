@@ -13,9 +13,7 @@
 // `drafts.rule_failures` (the battery's failure list), and no code in
 // `src/` has ever written either `meta` key. So on every generated draft
 // the S16 claim badge said `outstanding` whatever the check had found, and
-// the Checks list was empty whatever the battery had passed — while the
-// reserved fixture account's draft, whose states are typed in by hand,
-// showed both.
+// the Checks list was empty whatever the battery had passed.
 //
 // **A pass is read out of the failure list, never deduced from the state.**
 // `runHardRules` decides every rule but `do_not_claim` on every run and
@@ -144,6 +142,8 @@ export function readRecordedRules(payload: unknown): RuleFailure[] | null {
     // A stored invented-people, test, case-study or rank pattern is now the fit check's to judge, and is not read back.
     if (RETIRED.has(name) || (name === "nothing_invented" && (blob.detail as { kind?: unknown } | undefined)?.kind !== "testimonial")) continue;
     const old = RENAMED[name];
+    // A deleted warning: a name `WARNING_RULES` no longer holds would read as a stop.
+    if (name === "no_placeholder_cell") continue;
     out.push((old === undefined ? blob : { ...blob, rule: old[0], detail: { ...(blob.detail as object | undefined), rule: old[0], ...old[1] } }) as unknown as RuleFailure);
   }
   return out;

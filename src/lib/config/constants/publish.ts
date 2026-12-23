@@ -27,12 +27,9 @@ export const VETO = Object.freeze({
  *  agent string also says.
  *
  *  Each token maps to the engine a customer knows it by; the engine names
- *  are internal handles, and every word drawn on the card is a registry key. */
-export const AI_BLOG_ENGINES = Object.freeze([               // SPEC §6 (d)
-  "chatgpt", "perplexity", "claude", "gemini", "copilot",
-] as const);
-
-/** The user-triggered fetchers: an engine fetching the page because a
+ *  are internal handles, and every word drawn on the card is a registry key.
+ *
+ *  The user-triggered fetchers: an engine fetching the page because a
  *  person asked it a question. */
 export const AI_ANSWER_FETCHERS = Object.freeze({
   "ChatGPT-User": "chatgpt",
@@ -113,8 +110,7 @@ export const SEARCH_CRAWLERS = Object.freeze({
 /** The search hosts a hosted page's visitor counts as coming from, matched
  *  exactly on the `Referer` host — no suffix or substring, so
  *  `google.evil.example` and `mail.google.com` are not search. Google's own
- *  list of its search domains (https://www.google.com/supported_domains),
- *  each bare and with `www.`. */
+ *  list of its search domains (https://www.google.com/supported_domains). */
 const GOOGLE_SEARCH_TLDS = `
   com ad ae com.af com.ag al am co.ao com.ar as at com.au az ba com.bd be bf bg com.bh bi
   bj com.bn com.bo com.br bs bt co.bw by com.bz ca cd cf cg ch ci co.ck cl cm cn com.co
@@ -127,7 +123,7 @@ const GOOGLE_SEARCH_TLDS = `
   sr st com.sv td tg co.th com.tj tl tm tn to com.tr tt com.tw co.tz com.ua co.ug co.uk
   com.uy co.uz com.vc co.ve co.vi com.vn vu ws rs co.za co.zm co.zw cat`.trim().split(/\s+/);
 export const SEARCH_REFERRER_HOSTS: Readonly<Record<string, (typeof SEARCH_CRAWLERS)[keyof typeof SEARCH_CRAWLERS]>> = Object.freeze(
-  Object.fromEntries(GOOGLE_SEARCH_TLDS.flatMap((tld) => ["google." + tld, "www.google." + tld]).map((host): [string, "google"] => [host, "google"]))
+  Object.fromEntries(GOOGLE_SEARCH_TLDS.map((tld): [string, "google"] => ["google." + tld, "google"]))
 );
 
 /** Where each engine publishes its crawler's addresses, as JSON
@@ -139,12 +135,12 @@ export const SEARCH_CRAWLER_RANGES = Object.freeze({
 } as const);
 export const SEARCH_CRAWLER_RANGES_TTL_H = 24 as const;
 
-/** Where OpenAI and Perplexity publish each fetcher's addresses, in the same `prefixes` shape, by kind and engine
- *  (OpenAI "Overview of OpenAI crawlers", Perplexity "Perplexity Crawlers"). A claimed fetcher is counted only from one;
- *  an engine missing here publishes no list and is counted on its agent string. */
+/** Where each fetcher's vendor publishes its addresses, in the same `prefixes` shape, by kind and engine (OpenAI "Overview
+ *  of OpenAI crawlers", Perplexity "Perplexity Crawlers", Anthropic "Does Anthropic crawl data from the web", one list for
+ *  all its crawlers). A claimed fetcher is counted only from one, so an engine without a list here does not compile. */
 export const AI_FETCHER_RANGES = Object.freeze({
-  answer_fetch: { chatgpt: "https://openai.com/chatgpt-user.json", perplexity: "https://www.perplexity.ai/perplexity-user.json" },
-  index_fetch: { chatgpt: "https://openai.com/searchbot.json", perplexity: "https://www.perplexity.ai/perplexitybot.json" },
+  answer_fetch: { chatgpt: "https://openai.com/chatgpt-user.json", perplexity: "https://www.perplexity.ai/perplexity-user.json", claude: "https://claude.com/crawling/bots.json" },
+  index_fetch: { chatgpt: "https://openai.com/searchbot.json", perplexity: "https://www.perplexity.ai/perplexitybot.json", claude: "https://claude.com/crawling/bots.json" },
 } as const);
 
 /** Search Console's limit of properties per account (Google, "Usage
@@ -157,6 +153,10 @@ export const GSC_PROPERTIES_PER_ACCOUNT = 1000 as const;
  *  which a sum over four weeks absorbs. */
 export const SEARCH_READING_WINDOW_D = 28 as const;
 
+/** The dates up to and including the reading's own in which Search Console must have shown a page for its own search before its
+ *  place stands in for a paid read. Google's newest 2–3 are still filling, so a page shown only on those is read and paid for. */
+export const SEARCH_SHOWN_LATELY_D = 7 as const;
+
 /** Days after going live a hosted page Google has still not crawled is announced again, once, and listed in the owner digest. */
 export const UNCRAWLED_AFTER_D = 7 as const;
 
@@ -165,14 +165,16 @@ export const PROPERTY_NEW_D = 4 as const;
 
 /** SPEC §7: how long a cached hosted article may take to its first byte,
  *  read by `scripts/smoke.sh` from where it runs. A text page's largest paint
- *  is mostly this and its fonts. */
+ *  is mostly this and its fonts.
+ *  @public */
 export const HOSTED_TTFB_BUDGET_MS = 1000 as const;
-/** And how many fonts a hosted page may preload (the same rule). */
+/** And how many fonts a hosted page may preload (the same rule). @public */
 export const HOSTED_FONT_PRELOADS = 2 as const;
 /** How long each route may take to its first byte, read by `scripts/smoke.sh`
  *  from where it runs: the run's first request (cold, right after a deploy)
  *  and the fastest of three after it (warm). Red on production, a warning
- *  elsewhere; lowered only once a cut is measured in production. */
+ *  elsewhere; lowered only once a cut is measured in production.
+ *  @public */
 export const FIRST_BYTE_BUDGET_MS = Object.freeze({
   coldLandingMs: 2200,
   coldPricingMs: 2200,
@@ -187,19 +189,14 @@ export const FIRST_BYTE_BUDGET_MS = Object.freeze({
 export const PUBLISH_RETRY_BACKOFF_MIN = Object.freeze([5, 30, 180] as const);
 /** Owner O7: a publish tried to exhaustion is re-attempted once a day for this long, then it is critical. */
 export const DELIVERY_REATTEMPT_DAYS = 7 as const;
-export const DESTINATION_HEALTH_MAX_AGE_H = 24 as const;
 /** How long a destination must have needed reconnecting before the one
- *  breakage mail is due (§9: "has needed reconnecting for 24 hours").
- *  Deliberately not `DESTINATION_HEALTH_MAX_AGE_H`, which also holds 24 and
- *  bounds the age of the date the customer reads: one is how stale a check
- *  may be, the other is how long a breakage stands before the customer is
- *  written to, and they move independently. */
+ *  breakage mail is due (§9: "has needed reconnecting for 24 hours"). */
 export const DESTINATION_BREAKAGE_MAIL_DELAY_H = 24 as const;
 /** How long the project's domain list stands before one hostname is asked
  *  about again (SPEC §5: the hostname is added "on save … and the certificate
  *  is automatic once the CNAME resolves"). The health pass reaches every
- *  hosted destination, so without a window each pass is one vendor call per
- *  destination. An hour is the coarsest window that still heals a save made
+ *  waiting host, so without a window each pass is one vendor call per
+ *  host. An hour is the coarsest window that still heals a save made
  *  while the vendor was unreachable on the same day the founder made it. */
 export const DESTINATION_HOSTNAME_RECHECK_H = 1 as const;     // SPEC §5
 /** The shortest gap between two vendor calls a founder's own "check
@@ -227,9 +224,8 @@ export const VERIFY = Object.freeze({
    *  needs more is reported as unread for that one page. */
   sitemapMaxDocuments: 5,
 } as const);
-/** BUILD §11: `publish/verify` runs "+24h" after a publish. Distinct from
- *  `DAILY_WINDOW_H`, the free-scan rate-limit window, which shares the
- *  number; the two move independently. */
+/** A published page's live check falls due this long after the publish. Its own number:
+ *  no other 24-hour window moves with it. */
 export const PUBLISH_VERIFY_DELAY_H = 24 as const;            // BUILD §11
 
 // ── Setup's destination card — BUILD §4.3 (§9's hosted CMS)
@@ -244,15 +240,11 @@ export const HOSTED_SUBDOMAIN_LABEL = "content" as const;     // BUILD §4.3
  *  DNS; one connected from it on names its own site's edge. Set at or after the deploy that ships it. */
 export const HOSTED_SITE_EDGE_FROM = "2026-11-24T00:00:00.000Z" as const;
 
-/** Whether a site without a WordPress destination is offered one. Off at launch: DNS is the only connect path until
- *  WordPress is proven on a real site (owner, 2026-11-06). A site that already has one keeps it either way. */
-export const WORDPRESS_CONNECT: boolean = false;
-
 // ── Publishing, the veto leaf — BUILD §9
 /** The whole of one delivery attempt, bounded. Distinct from the egress
  *  seam's per-request bound (BUILD §6.4: 8 s default, 15 s hard maximum),
- *  which bounds one byte-stream toward one customer URL: an adapter makes
- *  several requests — create, set meta, read back the address — and this is
+ *  which bounds one byte-stream toward one customer URL: an adapter may
+ *  make several requests, and this is
  *  the bound on all of them together, so a destination that answers every
  *  request slowly cannot hold a publish attempt open indefinitely. 20 s is
  *  above the per-request hard maximum, so a single slow request still fails
@@ -260,49 +252,14 @@ export const WORDPRESS_CONNECT: boolean = false;
  *  attempt is retried within the first backoff step
  *  (`PUBLISH_RETRY_BACKOFF_MIN[0]`, 5 minutes). */
 export const PUBLISH_DELIVER_TIMEOUT_MS = 20_000 as const;   // BUILD §9
+/** A page still `publishing` this long after its claim has no attempt left alive: every attempt runs inside the jobs
+ *  route's 300 s `maxDuration`, so 15 minutes never takes over a slow one. */
+export const PUBLISH_CLAIM_STALE_MIN = 15 as const;          // BUILD §9
 
 /** The veto token's entropy, in bytes from a CSPRNG: the single action that
  *  stops a draft. 32 bytes is the width every other single-use secret in the
  *  product is minted at; only its SHA-256 hash is stored. */
 export const VETO_TOKEN_BYTES = 32 as const;
-
-// ── The WordPress destination — BUILD §9
-/**
- * The pins the WordPress adapter runs on. One group, because every member
- * is a fact about the same destination and a reader chasing one wants the
- * others in front of them.
- *
- * `stampSlug` and `stampName` are the findability stamp, and their values are
- * the owner's: the term is visible on the customer's own public site from the
- * moment a page is delivered, and a customer-visible string is owner-owed.
- * They are pinned here so that the reversal is one line and no second
- * spelling of the term can exist.
- *
- * `markerPrefix` is ADR-080's idempotency marker, and it is not a tuning knob:
- * it is the only at-most-once mechanism available at a destination whose
- * database we cannot index. Changing it is a migration of somebody else's
- * site and requires a fallback that finds the old shape first.
- *
- * `markerSearchLimit` bounds the candidate page the marker search reads back
- * before confirming each candidate exactly. The search is by a token that
- * appears in no human-written post, so a correct site returns at most one
- * row; 20 is small enough that a site answering with a page of unrelated
- * posts costs one bounded read, and large enough that a site whose search
- * ranks loosely still carries our post in the first page.
- */
-export const WORDPRESS = Object.freeze({
-  /** The REST root, appended to the customer's site root. Derived from
-   *  `baseUrl` at every call and stored nowhere a second time. */
-  restBase: "/wp-json",
-  /** The idempotency marker's token. `{prefix}:{draftId}` is what the
-   *  search looks for and what a candidate is confirmed against. */
-  markerPrefix: "reachkit-draft",
-  /** How many candidates the marker search reads back before confirming. */
-  markerSearchLimit: 20,
-  /** The findability stamp, as a `post_tag` term. Owner-owed values. */
-  stampSlug: "reachkit",
-  stampName: "ReachKit",
-} as const);
 
 // ── The hosted edge — BUILD §9
 /** ReachKit's own domain, the one place the spelling lives. No customer
@@ -321,9 +278,7 @@ export const PREVIEW_HOST_SUFFIX = "reachkit.app" as const;   // BUILD §9
  *
  *  Deliberately **not** `REPORT_REMOVED_STATUS`, which holds the same number
  *  and bounds a different thing: that one is the report address's answer
- *  after a written removal request, and the two move independently — the
- *  same reason `PUBLISH_VERIFY_DELAY_H` is its own constant beside
- *  `DAILY_WINDOW_H`. */
+ *  after a written removal request, and the two move independently. */
 export const HOSTED_GONE_STATUS = 410 as const;               // BUILD §9
 /** A hosted host whose rows could not be read: nothing served, and crawlers retry a 503 where they drop a 4xx. */
 export const HOSTED_UNAVAILABLE_INIT = { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "120" } };
@@ -355,3 +310,19 @@ export const MARKDOWN_LINK_SCHEMES = Object.freeze([
   "mailto:",
   "/",
 ] as const);
+
+/** How far a chain of moved pages is followed: at one retarget per §6's 30 days, a longer chain of moves is years old. */
+export const MOVES_FOLLOWED = 8;
+
+/** The days a page's read counts are kept, and so the most a page's visits line can claim. */
+export const READS_KEPT_D = BLOG_READS_RETENTION_W * 7;
+
+/** The window a page's visits are read over: its own constant, never the retention's, which also sets three other windows. */
+export const VISITS_WINDOW_D = 28;
+
+/** How long a hosted page's meta description is (SPEC §7, D51 and D53): a search result shows
+ *  about this much, and a shorter one is replaced by a snippet. */
+export const META_DESCRIPTION = Object.freeze({ min: 120, max: 155 } as const);
+/** Past these, Google commonly cuts a title or a description in a result. */
+export const RESULT_TITLE_MAX = 60;
+export const RESULT_DESCRIPTION_MAX = 160;

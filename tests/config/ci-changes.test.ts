@@ -26,7 +26,6 @@ describe("what a pull request changed", () => {
     ["a content-only diff", ["src/lib/generate/brief.ts", "tests/generate/brief.test.ts"]],
     ["a job", ["src/jobs/engine.ts", "tests/jobs/engine.test.ts"]],
     ["a script", ["scripts/costs.mjs"]],
-    ["the WordPress destination", ["src/lib/publish/destinations/wordpress/adapter.ts"]],
   ])("%s runs the code gates and skips the sweep", (_, files) => {
     expect(changes(...files)).toMatchObject({ status: 0, code: "true", ui: "false" });
   });
@@ -88,7 +87,7 @@ describe("what a pull request changed", () => {
 
   it.each([
     ["a migration", "supabase/migrations/20261019000000_x.sql"],
-    ["the db client", "src/lib/db/topics.ts"],
+    ["the db client", "src/lib/db/index.ts"],
     ["a db suite helper", "tests/db/substrate.ts"],
     ["a live-schema suite outside tests/db", "tests/costs/attribution-schema.test.ts"],
     ["the substrate", "scripts/db-substrate/up.sh"],
