@@ -130,12 +130,13 @@ interface MinimalClient {
   rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ error: { message: string } | null }>;
 }
 
-/** Exactly the columns `progress()` reads: the recorded log, and the two
- *  the row states its own end in. */
+/** Exactly the columns `progress()` reads: the recorded log, the two the row states its own end in, and the
+ *  report's `version`, which every stored report carries, in place of the whole blob on every poll. */
 interface ScanProgressRow {
   stage_events: unknown;
   status: string | null;
   stopped_reason: string | null;
+  reportVersion: number | null;
 }
 
 function client(): MinimalClient {
@@ -220,12 +221,11 @@ function asStageEvent(value: unknown): StageEvent | null {
   return null;
 }
 
-/** The `Ending` a row states about itself, for a log that carries none: a pass frozen before recording it (since swept by `stuck.ts`),
- *  one older than the log, or §6.4's free re-scan that ran no stage. The visitor is still owed the report replacing the progress view.
- *  Only a present non-`running` `status` is an ending; a `failed` row, or one with no `stopped_reason`, ended without a report. */
+/** The `Ending` a row states about itself, for a log that carries none: a pass frozen before recording it (since swept by `stuck.ts`)
+ *  or one older than the log. Only a present non-`running` `status` is an ending; a `failed` row, or one holding no report, ended without one. */
 function endingOf(row: ScanProgressRow): Ending | null {
   if (typeof row.status !== "string" || row.status === "running") return null;
-  if (row.status === "failed") return { kind: "no_report", stoppedReason: "failed" };
+  if (row.status === "failed" || (row.reportVersion ?? null) === null) return { kind: "no_report", stoppedReason: "failed" };
   switch (row.stopped_reason) {
     case "complete":
       return { kind: "report", complete: true, stoppedReason: "complete" };
@@ -244,7 +244,7 @@ function endingOf(row: ScanProgressRow): Ending | null {
 async function readLog(scanId: string): Promise<{ events: StageEvent[]; ending: Ending | null } | null> {
   const { data, error } = await client()
     .from("scans")
-    .select("stage_events, status, stopped_reason")
+    .select("stage_events, status, stopped_reason, reportVersion:report->version")
     .eq("id", scanId)
     .limit(1);
   if (error !== null) return null;

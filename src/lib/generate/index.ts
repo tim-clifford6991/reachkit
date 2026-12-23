@@ -48,7 +48,6 @@ import { generateDraft, type GenerateOutcome } from "./pipeline";
 import { buildPack, readPack, type ContextPack, type PackMeasurements } from "./pipeline/pack";
 import { meetsStandard, researchedAs } from "./standard";
 import { generatePageFix } from "./pipeline/page-fix";
-import type { FixNote } from "./pipeline/repair";
 import type { MarketResearch } from "./pipeline/research";
 import { localDay, siteZone } from "@/lib/scan/weekly/week";
 import { DraftDateTaken, PageStopped, generateStore, type LeftPage, type SiteFacts } from "./store";
@@ -91,10 +90,6 @@ export type DayPageOutcome =
       ok: false;
       because: "rules";
       draftId: string | null;
-      attempts: number;
-      /** The rules that stopped the last attempt and the sentences that broke
-       *  them, where the run that stopped it held them (issue 1187). */
-      stopped?: readonly FixNote[];
       /** Why it had no fix call, where the budget or the clock is why. */
       stop?: Extract<GenerateOutcome, { reason: "rules" }>["stop"];
     }
@@ -179,7 +174,7 @@ export async function generateDayPage(a: {
       if (!outcome.ok && (outcome.because === "customer_stop" || (outcome.because === "step_failed" && outcome.draftId === null))) outcome = { ...outcome, cents: own.spentCents() };
       // A test draft is one page that moves no topic: its row is ended by `writeTestDraft`.
       if (inTest()) return outcome;
-      await settle(outcome, opportunity.id, site);
+      await settle(outcome, opportunity.id);
       // A topic its pack cannot fill rests as a stopped one does.
       if (!outcome.ok && outcome.because === "step_failed" && outcome.draftId === null && outcome.step.startsWith("pack")) await restTopic(opportunity.id, now, { zone: site.timeZone });
       return outcome;
@@ -216,7 +211,7 @@ export async function stopLeftPage(page: LeftPage, now: Date): Promise<void> {
 /** A row's owed fix, written in the date's one cost context. Its one fix call is the pipeline's own. `now` is the run's due hour. */
 export async function writeFallback(page: PageInput, now: Date, further?: number): Promise<DayPageOutcome> {
   const outcome = await openDayCost({ scanId: page.report.scanId, siteId: page.siteId, publishDate: page.publishDate, further }, (cost) => writePage({ ...page, attempts: 1 }, cost));
-  await settle(outcome, page.opportunity.id, page.site);
+  await settle(outcome, page.opportunity.id);
   return outcome;
 }
 
@@ -231,55 +226,9 @@ interface PageInput {
   fixStep?: "owe" | "owed"; // `GenerateInputs.fixStep`
 }
 
-/** What a run's outcome does outside its row: a written draft queues its opportunity (SPEC §7, issue 712), and one the
- *  rules stopped twice is mailed to the owner. The row itself is ended by `stopPage`, in the caller's own step. */
-async function settle(outcome: DayPageOutcome, opportunityId: string, { domain }: SiteFacts): Promise<void> {
-  // A test draft moves no topic and mails no one: `writeTestDraft` ends its row.
-  if (inTest()) return;
-  if (outcome.ok) {
-    await queueForDraft(opportunityId);
-  } else if (outcome.because === "rules" && outcome.draftId !== null && outcome.attempts >= 2) {
-    await alertStoppedTwice({ domain, draftId: outcome.draftId, attempts: outcome.attempts, failed: await recordedRules(outcome.draftId), stopped: outcome.stopped });
-  }
-}
-
-/** The rules on the row: what stopped its last attempt. */
-async function recordedRules(draftId: string): Promise<string[]> {
-  const row = await generateStore().draftById(draftId);
-  return (readRecordedRules(row?.rule_failures) ?? []).map((failure) => failure.rule);
-}
-
-/**
- * SPEC §7 (owner, D27, 2026-10-02): "A draft that fails twice is an alert to
- * investigate, never a normal outcome." The owner is mailed the site, the
- * rules and the sentences that broke them — what is needed to tell a bad
- * page from a bad rule. The customer is told by the draft itself (#880).
- *
- * Never a throw: the page is stopped and rested either way, and a report
- * that fails must not fail the run it reports on.
- */
-async function alertStoppedTwice(a: {
-  domain: string;
-  draftId: string;
-  attempts: number;
-  failed: readonly string[];
-  stopped: readonly FixNote[] | undefined;
-}): Promise<void> {
-  try {
-    const { reportIncident } = await import("@/lib/mail/ops");
-    await reportIncident({
-      occasion: "draft-stopped-twice",
-      domain: a.domain,
-      draftId: a.draftId,
-      attempts: a.attempts,
-      failed: a.failed.map((rule) => ({
-        rule,
-        sentences: a.stopped?.find((note) => note.rule === rule)?.sentences ?? [],
-      })),
-    });
-  } catch (error) {
-    console.warn(JSON.stringify({ event: "draft_stopped_twice_alert", outcome: "threw", error: error instanceof Error ? error.name : "unknown" }));
-  }
+/** A written draft queues its opportunity (SPEC §7); a test draft moves no topic. The row itself is ended by `stopPage`, in the caller's own step. */
+async function settle(outcome: DayPageOutcome, opportunityId: string): Promise<void> {
+  if (outcome.ok && !inTest()) await queueForDraft(opportunityId);
 }
 
 /**
@@ -326,7 +275,7 @@ async function fixPage(a: PageInput, cost: CostContext): Promise<DayPageOutcome>
   if (fixed.reason === "step_failed") {
     return { ok: false, because: "step_failed", draftId: fixed.draftId, step: fixed.step };
   }
-  return { ok: false, because: "rules", draftId: fixed.draftId, attempts: fixed.attempt };
+  return { ok: false, because: "rules", draftId: fixed.draftId };
 }
 
 async function writePage(a: PageInput & { attempts: number; startedAt?: number }, cost: CostContext): Promise<DayPageOutcome> {
@@ -413,7 +362,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
     if (cost.fundsRefused?.() === true) return { ok: false, because: "vendor_funds" };
     if ("owed" in last && last.draftId !== null) return { ok: false, because: "fix_owed", draftId: last.draftId };
     if (last.reason === "rules") {
-      return { ok: false, because: "rules", draftId: draftId ?? null, attempts: last.attempt, ...(last.fix === undefined ? {} : { stopped: last.fix }), ...(last.stop === undefined ? {} : { stop: last.stop }) };
+      return { ok: false, because: "rules", draftId: draftId ?? null, ...(last.stop === undefined ? {} : { stop: last.stop }) };
     }
     // A write call that did not answer is tried once more, its one flag asking a page cut off at its cap for a shorter one,
     // never the same input again; a refused answer is not. The ceiling and the job's clock would stop it too.

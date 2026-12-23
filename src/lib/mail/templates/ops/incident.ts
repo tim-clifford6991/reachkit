@@ -26,14 +26,6 @@ export type OpsIncident =
   | { occasion: "no-draft-at-publish"; domain: string; date: string; reason: string; attempts?: readonly DayAttempt[]; stalled?: { lastDelivered: string; days: number } }
   // No error: an autopilot site has gone twice its cadence with no page. Owner-only, so the site is named.
   | { occasion: "autopilot-stalled"; domain: string; lastDelivered: string; days: number }
-  // No error: the writing rules stopped one draft twice. Each rule of the last attempt, with its breaking sentences where it points at them.
-  | {
-      occasion: "draft-stopped-twice";
-      domain: string;
-      draftId: string;
-      attempts: number;
-      failed: readonly { rule: string; sentences: readonly string[] }[];
-    }
   // No error: a planner deploy re-committed each site's week. Owner-only, so each site is named with its old and new week.
   | {
       occasion: "replan-committed";

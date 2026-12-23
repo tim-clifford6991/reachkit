@@ -17,11 +17,10 @@ export const readTiles = cache(async function readTiles(): Promise<(TilesView & 
     const [published, answers] = await Promise.all([readPublished(), readAnswers().catch(spare(null))]);
     if (published.pages === null) return null;
     const week = weekStartFor({ at: published.now, zone: account.timeZone });
-    const firstLive = published.pages.reduce<Date | null>((first, page) => (first === null || page.publishedAt < first ? page.publishedAt : first), null);
     // Imported at the call: the stores resolve `@/lib/db`.
     const [stored, visits] = await Promise.all([
       import("@/lib/measure/results-store").then((m) => m.readTileRows({ siteId: account.siteId, domain: account.domain, week })),
-      import("@/lib/publish/reads/visits").then((m) => m.readVisits({ siteId: account.siteId, now: published.now, firstLive })),
+      import("@/lib/publish/reads/visits").then((m) => m.readVisits({ siteId: account.siteId, now: published.now })),
     ]);
     // The AI tile's read line stands on these rows: unreadable is the error screen, never no line or 0.
     if (visits === null) return null;

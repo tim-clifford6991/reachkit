@@ -67,12 +67,12 @@ describe("`rollUp: \"add\"` — a context that adds to a row already carrying sp
 });
 
 describe("`priorCents` — a pass that adopts a row setup already spent against", () => {
-  it("is part of the pass's spend, and the close writes the status and no `cost_cents`", async () => {
+  it("is part of the pass's spend, and the close writes nothing to the row", async () => {
     await withCostContext({ scanId: "scan-1", cap: "DEEP", policyVersion: 1, priorCents: 1.5 }, async (cost) => {
       await cost.recordFetch(call(0.2));
       expect(cost.spentCents()).toBeCloseTo(1.7, 6);
     });
-    expect(updates).toEqual([{ values: { status: "done" }, id: "scan-1" }]);
+    expect(updates).toEqual([]);
   });
 });
 

@@ -21,7 +21,7 @@ const PAGE = "https://content.example.com/onboarding-checklist";
  *  question asked and its Google result bought: `organic` is that result. */
 function weekWithPageSerp(organic: { position: number; url: string }[], over: Partial<StoredReport> = {}): StoredReport {
   const pageQuestions = pageQuestionsSectionOf({
-    asked: [{ publicationId: "pub-1", liveUrl: PAGE, question: "What goes in an onboarding checklist?", search: TARGET, position: null, publishedAt: null, linked: false }],
+    asked: [{ publicationId: "pub-1", liveUrl: PAGE, question: "What goes in an onboarding checklist?", search: TARGET, position: null, publishedAt: null, linked: false, depth: 100 }],
     serps: [measured(serp({ organic: organic.map((row) => ({ ...row, domain: new URL(row.url).hostname, title: "A page" })) }), AT)],
     battery: [],
     retired: [],

@@ -28,6 +28,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: vi.fn() }));
 
 import { dbAdmin } from "@/lib/db";
 import { FREE_BOUNDS, TIMING } from "@/lib/config/constants";
+import { progress } from "@/lib/scan/stages";
 import { finishScanLeftRunning, scansLeftRunning } from "@/lib/scan/stuck";
 
 /** One recorded call: the table, the verb, every filter in the order the
@@ -186,6 +187,12 @@ describe("finishScanLeftRunning — the row stops blocking the next visitor", ()
     answer = { data: null, error: { message: "the database is unreachable" } };
     await expect(finishScanLeftRunning(GHOST)).rejects.toThrow(/unreachable/);
   });
+});
+
+it.each([[null, "no_report"], [1, "report"]])("a `done` row whose report version is %s ends its stream as %s", async (reportVersion, kind) => {
+  answer = { data: [{ stage_events: [], status: "done", stopped_reason: "complete", reportVersion }], error: null };
+  for await (const event of progress(GHOST)) expect(event).toMatchObject({ ending: { kind } });
+  expect.assertions(1);
 });
 
 describe("the engine seam holds no rule of its own", () => {
