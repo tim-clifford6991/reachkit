@@ -153,7 +153,7 @@ export function typeTheResearchFills(o: Pick<Opportunity, "type" | "targetQuery"
 }
 
 /** A query's own type: its shape's, or an offering where its own results page asks for one; `null` for a live page's row, which is never written again. */
-export const ownTypeOf = (o: Pick<Opportunity, "type" | "targetQuery" | "evidence">, read: ResearchRead | null): WrittenType | null => {
+export const ownTypeOf = (o: Pick<Opportunity, "type" | "targetQuery" | "evidence">, read: Pick<ResearchRead, "top"> | null): WrittenType | null => {
   const type = SHAPED.has(o.type) && offeringTopTen({ rows: read?.top ?? [] }, null, o.targetQuery ?? "") ? "offering" : contentTypeOf(o);
   return type !== "update" ? type : null;
 };

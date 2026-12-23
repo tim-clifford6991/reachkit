@@ -16,11 +16,12 @@ import { stemKey } from "@/lib/market/questions/select";
 import { opportunityById } from "@/lib/opportunities";
 import type { OpportunityRow } from "@/lib/opportunities/row";
 import { contentTypeOf, type WrittenType } from "@/lib/opportunities/content-type";
-import { ASSET_KIND_OF, type Opportunity, type PlanWriteAs } from "@/lib/opportunities/types";
+import { ASSET_KIND_OF, type Opportunity } from "@/lib/opportunities/types";
 import type { Locale } from "@/lib/locale/locales";
 import type { StoredReport } from "@/lib/scan/report";
 import { serpNews } from "@/lib/vendors/dataforseo";
 import { cachedSerp, serpOrganic } from "@/lib/vendors/dataforseo/serp";
+import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { DRAFT_POLICY_VERSION, openDayCost } from "./cost";
 import { competitorOf, targetSearches } from "./pipeline";
 import { fellTo, ownTypeOf, researchedAs, typeTheResearchFills, type ResearchRead } from "./standard";
@@ -36,9 +37,9 @@ import { siteWritingMarket, type WritingMarket } from "./voice/market";
 
 /** Asks for the day's research reads inside the day's draft cap, each waiting `waitMs`. Returns how many are still on
  *  the queue; a type that reads no research has none. */
-export async function askDayResearch(a: { siteId: string; opportunityId: string; writeAs?: PlanWriteAs; publishDate: string | null; now: Date; further?: number | undefined; waitMs: number }): Promise<number> {
+export async function askDayResearch(a: { siteId: string; opportunityId: string; publishDate: string | null; now: Date; further?: number | undefined; waitMs: number }): Promise<number> {
   const [o, report, site] = await Promise.all([opportunityById(a.opportunityId), generateStore().latestReport(a.siteId), generateStore().siteFacts(a.siteId)]);
-  const { type, own } = o === null ? { type: null } : await dayTypes(a.siteId, { ...o, writeAs: a.writeAs ?? o.writeAs }, a.now);
+  const { type, own } = o === null ? { type: null } : await dayTypes(a.siteId, o, a.now);
   const target = o === null ? undefined : targetSearches(o)[0];
   if (report === null) return 0;
   const locale = await siteLocale(a.siteId);
@@ -65,11 +66,12 @@ export const lookOf = (o: Pick<Opportunity, "evidence">): readonly string[] | un
 const recentTerms = (o: Opportunity, writingFor: Pick<WritingMarket, "category" | "synonyms">): string[] => [writingFor.category === "" ? (targetSearches(o)[0] ?? "") : writingFor.category, ...writingFor.synonyms];
 
 /** A day's page type, its stored one else the one its cached research fills, and its query's own type where the ladder
- *  fell from it, read at 0¢; a stored type that is its shape's own reads nothing, and nothing cached keeps the shape's.
+ *  fell from it. A stored type reads no research: at most its cached results page, for that own type, and none where it is its shape's own.
  *  A live page's row has none: it is never written again. An offering is never fallen to, so one whose cached results page is not held keeps no other type's needs. */
 export async function dayTypes(siteId: string, o: Opportunity, now: Date, cost?: CostContext): Promise<{ type: WrittenType | null; own?: WrittenType }> {
-  const read = o.writeAs !== undefined && o.writeAs === contentTypeOf(o) ? null : ((await researchHeld(siteId, [{ id: o.id, target_query: o.targetQuery }], now, o.writeAs === undefined ? cost : undefined)).get(o.id) ?? null);
-  const own = ASSET_KIND_OF[o.type] === "update" ? null : ownTypeOf(o, read), type = own === null ? null : (o.writeAs ?? typeTheResearchFills(o, read));
+  const read = o.writeAs === undefined ? ((await researchHeld(siteId, [{ id: o.id, target_query: o.targetQuery }], now, cost)).get(o.id) ?? null) : null;
+  const serp = o.writeAs === undefined || o.writeAs === contentTypeOf(o) || o.targetQuery === null ? null : await cachedSerp(researchSerps({ siteId, locale: await siteLocale(siteId), target: o.targetQuery }, 0)[0]!, DRAFT_POLICY_VERSION);
+  const own = ASSET_KIND_OF[o.type] === "update" ? null : ownTypeOf(o, serp === null ? read : { top: topOf(serp) }), type = own === null ? null : (o.writeAs ?? typeTheResearchFills(o, read));
   return { type, ...(type !== null && fellTo(type, own) ? { own } : {}) };
 }
 
@@ -123,6 +125,8 @@ export async function researchFor(
         }));
 }
 
+/** A results page's first organic results. */
+const topOf = (serp: SerpResult) => serp.organic.slice(0, 10).map(({ domain, url, title }) => ({ domain, url, title }));
 const YEAR_RE = /\b(?:19|20)\d{2}\b/g;
 const STEP_RE = /^(?:\p{L}+\s+)?\d{1,2}\s*[.):\-–]\s*\S/u;
 /** A page as research's ledger row stores it. */
@@ -184,7 +188,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
       asked: serp.peopleAlsoAsk?.length ?? 0,
       urls: [...pages, ...firstHand.flat()].map((page) => page.url),
       ...(rivals.length === 0 ? {} : { rivals: { need: rivals.length, have: firstHand.filter((read) => read.length > 0).length } }),
-      top: serp.organic.slice(0, 10).map(({ domain, url, title }) => ({ domain, url, title })),
+      top: topOf(serp),
       ...(facts === null ? {} : { facts: facts.some((text) => shares(topicWords(target), text)) ? facts.length : 0 }),
     };
   };
