@@ -202,7 +202,7 @@ it("a purchase stamps its own report's leads and its payer's, and no `_` or `%` 
   const [{ supabaseAccountStore }, { supabaseIdentityStore }] = await Promise.all([import("@/lib/account/store"), import("@/lib/account/identity/store")]);
   const scan = (n: number) => `00000000-0000-4000-8000-0000000000c${n}`;
   run(`insert into scans (id, domain, tier, status) select ('00000000-0000-4000-8000-0000000000c' || n)::uuid, 'x.example', 'free', 'done' from generate_series(1, 5) n;
-    insert into leads (scan_id, email) values ('${scan(1)}', 'Same@cafe.example'), ('${scan(2)}', 'scanner@plumber.example'), ('${scan(3)}', 'SCANNER@plumber.example'), ('${scan(4)}', 'a_b@bakery.example'), ('${scan(5)}', 'axb@bakery.example');
+    insert into leads (scan_id, email, domain) values ('${scan(1)}', 'Same@cafe.example', 'x.example'), ('${scan(2)}', 'scanner@plumber.example', 'x.example'), ('${scan(3)}', 'SCANNER@plumber.example', 'x.example'), ('${scan(4)}', 'a_b@bakery.example', 'x.example'), ('${scan(5)}', 'axb@bakery.example', 'x.example');
     insert into users (email, plan_status) values ('axb@bakery.example', 'active');`);
   const store = supabaseAccountStore();
   const at = new Date();
