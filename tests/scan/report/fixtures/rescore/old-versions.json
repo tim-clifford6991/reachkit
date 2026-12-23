@@ -1432,7 +1432,6 @@
                   "over": 4,
                   "unit": "ai_readers",
                   "severity": "nothing_to_fix",
-                  "doer": "free_fix",
                   "pages": []
                 }
               ]

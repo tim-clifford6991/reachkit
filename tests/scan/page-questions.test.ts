@@ -49,7 +49,7 @@ const db = {
 
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-const { pageQuestionCandidates, pageQuestionMisses } = await import("../../src/lib/scan/page-questions");
+const { pageQuestionCandidates, pageQuestionHistory } = await import("../../src/lib/scan/page-questions");
 
 const SITE_ID = "55555555-5555-4555-8555-555555555555";
 const DOMAIN = "example.com";
@@ -236,7 +236,7 @@ describe("the misses — the run of weeks that asked and heard nothing", () => {
       ],
       error: null,
     });
-    const misses = await pageQuestionMisses(SITE_ID);
+    const { misses } = await pageQuestionHistory(SITE_ID);
     expect(misses.get("pub-1")).toBe(2);
     expect(misses.get("pub-2")).toBe(4);
   });
@@ -246,14 +246,14 @@ describe("the misses — the run of weeks that asked and heard nothing", () => {
       data: [week({ asked: ["pub-1"], named: [], unread: ["pub-2"] }), week({ asked: ["pub-1"], named: [], unread: ["pub-2"] })],
       error: null,
     });
-    const misses = await pageQuestionMisses(SITE_ID);
+    const { misses } = await pageQuestionHistory(SITE_ID);
     expect(misses.get("pub-1")).toBe(2);
     expect(misses.get("pub-2")).toBeUndefined();
   });
 
   it("reads the window the rule is stated over — this site's weekly reports", async () => {
     db.answer = () => ({ data: [], error: null });
-    await pageQuestionMisses(SITE_ID);
+    await pageQuestionHistory(SITE_ID);
     const query = db.queries.at(-1);
     expect(query?.table).toBe("scans");
     expect(query?.filters).toContainEqual(["site_id", SITE_ID]);
@@ -271,12 +271,12 @@ describe("the misses — the run of weeks that asked and heard nothing", () => {
       ],
       error: null,
     });
-    const misses = await pageQuestionMisses(SITE_ID);
+    const { misses } = await pageQuestionHistory(SITE_ID);
     expect(misses.get("pub-1")).toBe(1);
   });
 
   it("counts nothing where the read failed — a lost slot is permanent, a kept one costs 0.24¢", async () => {
     db.answer = () => ({ data: null, error: { message: "connection refused" } });
-    expect((await pageQuestionMisses(SITE_ID)).size).toBe(0);
+    expect((await pageQuestionHistory(SITE_ID)).misses.size).toBe(0);
   });
 });

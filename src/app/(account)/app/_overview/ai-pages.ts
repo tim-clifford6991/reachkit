@@ -8,7 +8,7 @@ import type { AnswerEngine } from "@/lib/opportunities/types";
 import type { GeneratedText } from "@/lib/presentation/generated";
 import type { AnswerQuestion } from "./answers-model";
 import { bestMark, enginesAsked, MARK_RANK, type AiMark } from "./ai-mark";
-import { inAiWindow, namesSite, readRowsOf, type AiWindow, type TilePass } from "@/lib/measure/results";
+import { inAiWindow, liveAt, namesSite, readRowsOf, type AiWindow, type TilePage, type TilePass } from "@/lib/measure/results";
 
 export interface AiPageRow {
   id: string;
@@ -55,7 +55,6 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
       mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : answered.has(address) ? "none" : asked.has(address) ? "no_answer" : "unchecked",
     };
   });
-  rows.sort((a, b) => MARK_RANK[a.mark] - MARK_RANK[b.mark] || a.title.localeCompare(b.title));
   return { rows, weeks: window.weeks };
 }
 
@@ -95,8 +94,9 @@ function markOf(cell: Cell, address: string): AiMark {
   return namesSite(cell) ? "mentions" : "none";
 }
 
-/** The AI tile's detail: one row per page the tile counts, with each engine's best mark over the window's passes that read a page question. */
-export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]): AiQuestions | null {
+/** The AI tile's detail: one row per page the tile counts, with each engine's best mark over the window's passes that read a page question.
+ *  A pass's answers are read under the version live at the address then, as `aiWindowOf` reads them, so an updated page keeps its earlier ones. */
+export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[], versions: readonly TilePage[]): AiQuestions | null {
   const sorted = [...passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart));
   const week = sorted.at(-1)?.weekStart;
   if (pages === null) return null;
@@ -104,11 +104,13 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
   const asked = inWindow.flatMap((pass) => readRowsOf(pass).map((row) => ({ engines: cellsOf(row) })));
   const measured = enginesAsked(asked);
   const engines = ENGINE_ORDER.filter((engine) => measured.includes(engine));
+  const live = new Map(inWindow.map((pass) => [pass, liveAt(versions, Date.parse(pass.at))]));
   const rows = pages.rows.flatMap((page): AiQuestionRow[] => {
     const weeks = new Map<string, AiMark[]>();
     let latest: { at: Date; row: Row } | null = null;
     for (const pass of inWindow) {
-      for (const row of readRowsOf(pass).filter((r) => r.publicationId === page.id)) {
+      const version = live.get(pass)?.get(page.address)?.id;
+      for (const row of readRowsOf(pass).filter((r) => r.publicationId === version)) {
         latest = { at: new Date(pass.at), row };
         for (const { engine, cell } of cellsOf(row)) weeks.set(engine, [...(weeks.get(engine) ?? []), markOf(cell, page.address)]);
       }
@@ -129,6 +131,7 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
       },
     ];
   });
-  rows.sort((a, b) => MARK_RANK[a.best] - MARK_RANK[b.best] || (b.lastAsked?.getTime() ?? 0) - (a.lastAsked?.getTime() ?? 0));
+  // Stable: pages with the same mark keep the tiles' order.
+  rows.sort((a, b) => MARK_RANK[a.best] - MARK_RANK[b.best]);
   return { engines, rows, weeks: pages.weeks, checkedAt: inWindow.length === 0 ? null : new Date(inWindow.at(-1)!.at) };
 }

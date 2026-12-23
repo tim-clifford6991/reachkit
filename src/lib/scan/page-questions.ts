@@ -1,7 +1,7 @@
-// The two reads behind the page questions: a published page's own question may join the tracked set (at most 24 in all, those nearest the first page),
+// The two reads behind the page questions: a published page's own question may join the tracked set (at most 24 in all),
 // and leaves after `PAGE_QUESTION_RETIRE_WEEKS` without a mention. The arithmetic is `src/lib/market/questions/tracked.ts`, pure; this file answers it:
 // the candidates   live publications joined through the draft to their opportunity, carrying its question, its search and the page's stored reading;
-// the misses       the site's last `PAGE_QUESTION_RETIRE_WEEKS` weekly reports' `pageQuestions` sections.
+// the history      the site's last `PAGE_QUESTION_RETIRE_WEEKS` weekly reports' `pageQuestions` sections.
 // No new table: both facts are already stored, and a copy could fall behind them.
 // Every read degrades to nothing: an unreadable list is no page questions this week, never an invented row or a throw out of a paid pass.
 import { dbAdmin } from "@/lib/db";
@@ -9,8 +9,8 @@ import { PAGE_QUESTION_RETIRE_WEEKS } from "@/lib/config/constants";
 import { classifyReferences } from "@/lib/measure/drivers";
 import { readingOf } from "@/lib/measure/page-reading";
 import { templateQuestion } from "@/lib/market/questions/template";
-import type { MissesByPage, PageQuestionCandidate } from "@/lib/market/questions/tracked";
-import { missesByPage } from "@/lib/market/questions/tracked";
+import type { LastAskedByPage, MissesByPage, PageQuestionCandidate } from "@/lib/market/questions/tracked";
+import { lastAskedByPage, missesByPage } from "@/lib/market/questions/tracked";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import { readStoredReport, type PageQuestionsSection, type StoredReport } from "./report";
 
@@ -121,10 +121,10 @@ interface WeekReportRow {
   report: unknown;
 }
 
-/** How many weekly passes running asked each page's question and heard nothing, over the last `PAGE_QUESTION_RETIRE_WEEKS` weekly reports.
+/** How many weekly passes running asked each page's question and heard nothing, and how long ago each was last answered, over the last `PAGE_QUESTION_RETIRE_WEEKS` weekly reports.
  *  A week counts only where it answered: an all-`unmeasured` row is the pass's failure, not a miss.
- *  An empty map on any failure retires nothing: a question kept a week longer costs 0.3¢, a wrongly retired one loses its slot for good. */
-export async function pageQuestionMisses(siteId: string): Promise<MissesByPage> {
+ *  Empty maps on any failure retire nothing: a question kept a week longer costs 0.3¢, a wrongly retired one loses its slot for good. */
+export async function pageQuestionHistory(siteId: string): Promise<{ misses: MissesByPage; lastAsked: LastAskedByPage }> {
   const { data, error } = await untyped()
     .from<WeekReportRow>("scans")
     .select("week_start, report")
@@ -134,7 +134,7 @@ export async function pageQuestionMisses(siteId: string): Promise<MissesByPage> 
     .not("report", "is", null)
     .order("week_start", { ascending: false })
     .limit(PAGE_QUESTION_RETIRE_WEEKS);
-  if (error !== null || data === null) return new Map();
+  if (error !== null || data === null) return { misses: new Map(), lastAsked: new Map() };
 
   const weeks: { asked: string[]; mentioned: string[] }[] = [];
   for (const row of data) {
@@ -142,7 +142,7 @@ export async function pageQuestionMisses(siteId: string): Promise<MissesByPage> 
     if (section === null) continue;
     weeks.push(weekOf(section));
   }
-  return missesByPage(weeks);
+  return { misses: missesByPage(weeks), lastAsked: lastAskedByPage(weeks) };
 }
 
 /** One stored week's page-questions section, or `null` where that week
