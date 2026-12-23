@@ -7,7 +7,8 @@ import { llm } from "@/lib/llm";
 import type { Locale } from "@/lib/locale/locales";
 import { recordOpsEvent } from "@/lib/ops/events";
 import { admittedClaims } from "./claims";
-import type { MarketFact, ReadPage, Wanted } from "./research";
+import type { ReadPage } from "./read-page";
+import type { MarketFact, Wanted } from "./research";
 
 export const CLAIMS_SCHEMA = z.strictObject({
   claims: z.array(

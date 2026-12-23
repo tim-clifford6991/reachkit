@@ -227,15 +227,16 @@ export interface KnowledgeRead {
 
 /**
  * The site's pages, read into the stored shape. Never throws: a call that
- * did not come back leaves that page out, and an unchanged page keeps the
- * reading it had.
+ * did not come back, or was never made, leaves that page the reading it had,
+ * less any number it no longer shows; an unchanged page keeps its reading.
+ * A page not in `pages` is gone.
  */
 export async function readKnowledge(
   c: CostContext,
   a: { domain: string; pages: readonly KnowledgePage[]; previous: StoredKnowledge; now?: Date; locale?: Locale }
 ): Promise<KnowledgeRead> {
   const deadline = Date.now() + KNOWLEDGE_BASE.STEP_MS;
-  const before = new Map(a.previous.pages.map((page) => [`${page.url}\n${page.hash}`, page]));
+  const before = new Map(a.previous.pages.map((page) => [page.url, page]));
   const demoPhrases = demoPhrasesOf(a.pages, a.previous.demoPhrases);
   const pages = readablePages(a.pages, demoPhrases);
 
@@ -243,8 +244,8 @@ export async function readKnowledge(
   const queue: number[] = [];
   let reused = 0;
   pages.forEach((page, i) => {
-    const stored = before.get(`${page.url}\n${hashOf(page.text)}`);
-    if (stored === undefined) queue.push(i);
+    const stored = before.get(page.url);
+    if (stored?.hash !== hashOf(page.text)) queue.push(i);
     else {
       // A page read before issue 1314 gains its own questions without a call.
       read[i] = { ...stored, reading: withPageQuestions(stored.reading, page, demoPhrases) };
@@ -299,12 +300,22 @@ export async function readKnowledge(
   };
   await Promise.all(Array.from({ length: KNOWLEDGE_BASE.CONCURRENCY }, worker));
 
+  let kept = 0;
+  pages.forEach((page, i) => {
+    const stored = before.get(page.url);
+    if (read[i] !== null || stored === undefined) return;
+    // No hash: what is left was not read off any one text, so the next pass asks again even if the old text returns.
+    read[i] = { url: page.url, hash: "", reading: withPageQuestions(checkedReading(stored.reading, page.text), page, demoPhrases) };
+    kept++;
+  });
+
   console.log(
     JSON.stringify({
       event: "site_knowledge_read",
       pages: pages.length,
       asked,
       reused,
+      kept,
       stoppedBy,
       demoPhrases: demoPhrases.length,
     })

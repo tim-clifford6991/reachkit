@@ -241,6 +241,12 @@ export async function runDueChecks(now: Date): Promise<readonly FanOutResult<Eng
   return fanOut(await dueNow(now), (publicationId) => verifyLive({ publicationId }));
 }
 
+/** Settles the pages a dead attempt left in `publishing`, before the retries are read so a failed one is due this tick. */
+export async function settleStaleClaims(now: Date): Promise<number> {
+  const { settleStaleClaims: settle } = await import("@/lib/publish/attempt/stale");
+  return settle(now);
+}
+
 export async function duePublishRetries(now: Date): Promise<readonly { readonly draftId: string; readonly destinationId: string }[]> {
   const { dueRetries } = await import("@/lib/publish/attempt/due");
   return dueRetries(now);

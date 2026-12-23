@@ -10,7 +10,7 @@ import { isOwnDomain, registrableDomain, resolvedHost, resolvedRows } from "@/li
 import { measured } from "@/lib/measure/measured";
 import type { StoredReport } from "@/lib/scan/report";
 import type { InventoryRow } from "@/lib/site-profile/types";
-import { rightSizedBand } from "../winnability/band";
+import { rightSizedBand, smallestCount } from "../winnability/band";
 import { difficultyFootprint, proofOf } from "../winnability/bars";
 import { rankedCountsFor, type RankedCounts } from "../winnability/counts";
 import { FAMILY_OF, noRejections, type Evidence, type Shortfall } from "../types";
@@ -135,8 +135,9 @@ export function improveCandidates(a: ImproveInput): DerivationResult {
     const { row, type, shortfall } = chosen;
 
     // A page Google shows at 4–20 has proven the search; below that it is sized like a Write for it.
-    const band = row.position <= CLOSE_PAGE_POSITION_BAND.max ? "winnable" : rightSizedBand({
-      top10RankedCounts: rankedCountsFor((resolvedRows(serp.organic) ?? []).map((organic) => registrableDomain(organic.domain) ?? organic.domain), a.rankedCounts, at),
+    const topTen = row.position <= CLOSE_PAGE_POSITION_BAND.max ? undefined : smallestCount(rankedCountsFor((resolvedRows(serp.organic) ?? []).map((organic) => registrableDomain(organic.domain) ?? organic.domain), a.rankedCounts, at), at);
+    const band = topTen === undefined ? "winnable" : rightSizedBand({
+      topTen,
       ownRanked: a.ownRanked,
       proven: proofOf(report),
       volume: question.search.volume,
@@ -156,6 +157,8 @@ export function improveCandidates(a: ImproveInput): DerivationResult {
         footprint: difficultyFootprint(a.ownRanked, proofOf(report)),
         answerRow: answerRows[index],
         at,
+        topTen,
+        band,
       }),
     };
     result.candidates.push({

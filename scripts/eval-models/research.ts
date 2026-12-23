@@ -5,7 +5,8 @@ import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync } from "
 import path from "node:path";
 import { admittedClaims, squash } from "@/lib/generate/pipeline/claims";
 import { readClaims } from "@/lib/generate/pipeline/claims-read";
-import { fetchPage, type MarketPageKind, type ReadPage, type Wanted } from "@/lib/generate/pipeline/research";
+import { fetchPage, type ReadPage } from "@/lib/generate/pipeline/read-page";
+import type { MarketPageKind, Wanted } from "@/lib/generate/pipeline/research";
 import { DEFAULT_LOCALE } from "@/lib/locale/locales";
 import { passThrough } from "./context";
 import { EVAL_DIR } from "./paths.mjs";
@@ -34,7 +35,7 @@ export async function fetchSet(): Promise<number> {
   const urls = readFileSync(path.join(SET, "urls-2026-11-22.txt"), "utf8").split("\n").map((l) => l.trim()).filter((l) => /^https?:\/\//.test(l));
   for (const url of urls.filter((u) => !cached.has(u))) {
     const read = await fetchPage(url);
-    const row: Cached = read === null ? { url, title: "", text: "", readAt: new Date().toISOString(), publishedAt: null, unread: "refused, failed or under the word floor" } : { ...read.page, sourced: undefined, publishedAt: read.page.publishedAt ?? null };
+    const row: Cached = read === null ? { url, title: "", text: "", readAt: new Date().toISOString(), publishedAt: null, unread: "refused, failed or under the word floor" } : { ...read, rest: undefined, sourced: undefined, links: undefined, publishedAt: read.publishedAt ?? null };
     appendFileSync(CACHE, `${JSON.stringify(row)}\n`, { mode: 0o600 });
     console.log(JSON.stringify({ url, read: row.unread === undefined, words: row.text.split(/\s+/).length, publishedAt: row.publishedAt }));
     await new Promise((resolve) => setTimeout(resolve, 1000));

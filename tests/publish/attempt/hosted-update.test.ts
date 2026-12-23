@@ -129,3 +129,19 @@ describe("a hosted site cannot update a page outside ReachKit", () => {
     });
   }
 });
+
+describe("the blog's list read", () => {
+  beforeEach(() => seed(OWN_PAGE));
+
+  it("throws on a failed read, never an empty blog", async () => {
+    db.unreadable.add("publications");
+    await expect(livePagesForSite("s1", "blog.example.com")).rejects.toThrow();
+  });
+
+  it("keeps the oldest live page past 1,000 rows, and dates it by when it first went live", async () => {
+    db.rows("drafts")[0]!.meta = { datedAs: "2026-12-18T10:00:00.000Z" };
+    db.seed("publications", [...db.rows("publications"), ...Array.from({ length: 1000 }, (_, n) => ({ ...db.rows("publications")[0], id: `p${n}`, live_url: `${OWN_PAGE}-${n}`, published_at: "2026-12-01T00:00:00.000Z" }))]);
+    const oldest = (await livePagesForSite("s1", "blog.example.com")).find((page) => page.slug === "onboarding-checklist");
+    expect([oldest?.firstPublishedAt, oldest?.publishedAt]).toEqual([new Date("2026-09-12T09:00:00.000Z"), new Date("2026-12-18T10:00:00.000Z")]);
+  });
+});

@@ -77,7 +77,9 @@ export async function GET(request: Request): Promise<Response> {
   if (disposition.kind !== "site") return new Response(null, { status: 404 });
 
   // Addressed on the Host that resolved: the same string its canonical link declares.
-  const pages = await livePagesForSite(disposition.siteId, disposition.host);
+  const pages = await livePagesForSite(disposition.siteId, disposition.host).catch(() => null);
+  // An empty sitemap would tell a crawler the pages are gone; a 503 asks it to come back.
+  if (pages === null) return unavailableResponse();
   const [newest] = pages;
   // The index first (SPEC §7, 2026-09-29, issue 1141), dated by the newest
   // page on it — and only for a site that has one: an index that says
@@ -90,7 +92,7 @@ export async function GET(request: Request): Promise<Response> {
     .map(
       (page) =>
         `  <url><loc>${xmlEscape(page.liveUrl)}</loc>` +
-        `<lastmod>${page.publishedAt.toISOString().slice(0, 10)}</lastmod></url>`
+        `<lastmod>${page.publishedAt.toISOString()}</lastmod></url>`
     )
     .join("\n");
 

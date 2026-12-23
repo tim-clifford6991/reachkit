@@ -7,13 +7,14 @@
 // rather than against a stored column, because there is no stored column
 // and that is the design.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeDb, type Row } from "../harness";
+import { fakeDb, installTransitionRpc, type Row } from "../harness";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 import { dueRetries, retryDueAt } from "@/lib/publish/attempt/due";
 import { MAX_RETRIES } from "@/lib/publish/attempt/retry";
+import { settleStaleClaims } from "@/lib/publish/attempt/stale";
 import { PUBLISH_RETRY_BACKOFF_MIN } from "@/lib/config/constants";
 
 const CLAIMED = new Date(Date.UTC(2026, 8, 15, 12, 0, 0));
@@ -201,5 +202,15 @@ describe("a page resting on its exhausted retries", () => {
   it("a refused page is never offered", async () => {
     seed({ draft: exhausted("reason_needs_customer"), publication: { attempt_no: 1 } });
     expect(await dueRetries(after(2 * DAY))).toEqual([]);
+  });
+});
+
+describe("a page a dead attempt left in publishing", () => {
+  it("is failed into the retry once, and a second tick settles nothing", async () => {
+    seed({ publication: { delivery_state: "claimed" }, draft: { state: "publishing", hard_rules_passed: true, transitions: [{ from: "approved", to: "publishing", at: CLAIMED.toISOString() }] } });
+    installTransitionRpc(db);
+    expect(await settleStaleClaims(after(16))).toBe(1);
+    expect(await settleStaleClaims(after(17))).toBe(0);
+    expect(await dueRetries(after(17))).toEqual([{ draftId: "d1", destinationId: "dest-1" }]);
   });
 });

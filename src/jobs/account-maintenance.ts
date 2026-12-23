@@ -56,6 +56,16 @@ async function backstopProvision(paymentId: string): Promise<EngineResult> {
   return outcome.provisioned ? { done: true } : { degraded: `backstop:${outcome.because}` };
 }
 
+async function renewalsAwaited(): Promise<readonly string[]> {
+  const { renewalsAwaited: due } = await import("@/lib/account/billing");
+  return due(new Date());
+}
+
+async function renewFromStripe(userId: string): Promise<EngineResult> {
+  await (await import("@/lib/account/billing")).renewFromStripe(userId);
+  return { done: true };
+}
+
 async function sitesDueHostingEndNotice(): Promise<readonly string[]> {
   const { sitesDueHostingEndNotice: due } = await import("@/lib/account/billing");
   return due(new Date());
@@ -141,6 +151,8 @@ async function refreshDestinationHealth(destinationId: string): Promise<EngineRe
 const OBLIGATIONS: readonly Obligation[] = Object.freeze([
   { name: "sign-in-chase", due: paymentsAwaitingSignIn, handOff: chaseSignIn },
   { name: "provision", due: paymentsWithoutAccounts, handOff: backstopProvision },
+  // Before the hosting notice, so a charged renewal whose event was lost is applied before access is judged ended.
+  { name: "renewal", due: renewalsAwaited, handOff: renewFromStripe },
   { name: "hosting-end", due: sitesDueHostingEndNotice, handOff: noticeHostingEnd },
   { name: "purge", due: accountsDueForPurge, handOff: purgeAccount },
   // §4.3's setup reminders (REQ-025 c6). The tick asks who is due *now*

@@ -10,14 +10,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { sendCalls, sendMock } from "../send-mock";
 import { setBillingStore, setOfferStore } from "../../stores";
+import { fakeDb } from "../../publish/harness";
 
 applyEnvFixture();
 
 vi.mock("@/lib/mail/send", () => sendMock());
+const db = fakeDb();
+vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client }));
 
-const { hostingEndNoticesDue, onSubscriptionEvent, openSubscription, hasActiveAccess } = await import(
-  "@/lib/account/billing"
-);
+const { hostingEndNoticesDue, onSubscriptionEvent, openSubscription, hasActiveAccess, renewalsAwaited, renewFromStripe, sendHostingEndNotice } =
+  await import("@/lib/account/billing");
 const { STRIPE_EVENTS } = await import("@/lib/account/provisioning/events");
 const { POST } = await import("@/app/api/stripe/webhook/route");
 const { registerSubscriptionHandler } = await import("@/lib/account/provisioning/webhook");
@@ -32,6 +34,7 @@ const NOW = new Date("2026-09-06T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
 
 beforeEach(() => {
+  db.reset();
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   state = newMemoryBilling();
@@ -181,6 +184,48 @@ describe("SPEC §3 — only a paid invoice moves paid_through", () => {
     expect(await onSubscriptionEvent(subscriptionEvent({ type: "customer.subscription.created", periodEnd: nextEnd }))).toEqual({ applied: false, because: "no_account" });
     expect(await onSubscriptionEvent(invoiceEvent({ type: "invoice.paid", paidTo: nextEnd }))).toEqual({ applied: true });
     expect(storedUser(state)).toMatchObject({ stripe_subscription_id: "sub_1", paid_through: nextEnd.toISOString() });
+  });
+});
+
+describe("a renewal Stripe charged keeps access when its invoice.paid is lost", () => {
+  const paidTo = new Date(NOW.getTime() - 2 * DAY);
+  const nextEnd = new Date(NOW.getTime() + 29 * DAY);
+  const invoiceTo = (end: Date) => ({ id: `in_${end.getTime()}`, lines: { data: [{ period: { end: end.getTime() / 1000 } }] } });
+  const lapse = () => vi.setSystemTime(new Date(paidTo.getTime() + 8 * DAY));
+
+  it("the tick applies the paid invoice, and the notice reads Stripe before it tells anyone", async () => {
+    paying({ paidThrough: paidTo });
+    vendorHolds(nextEnd);
+    vendor.paidInvoices.set("sub_1", [invoiceTo(nextEnd)]);
+    expect(await renewalsAwaited(NOW)).toEqual(["u1"]);
+    lapse();
+    expect([await sendHostingEndNotice("s1"), sendCalls.length]).toEqual([{ sent: false, because: "not_due" }, 0]);
+    expect([storedUser(state).paid_through, await hasActiveAccess("s1")]).toEqual([nextEnd.toISOString(), true]);
+  });
+
+  it("a renewal truly unpaid still ends, and is told", async () => {
+    paying({ paidThrough: paidTo });
+    vendorHolds(nextEnd);
+    vendor.paidInvoices.set("sub_1", [invoiceTo(paidTo)]);
+    expect(await renewFromStripe("u1")).toBe(false);
+    lapse();
+    expect((await sendHostingEndNotice("s1")).sent).toBe(true);
+    expect(storedUser(state).paid_through).toBe(paidTo.toISOString());
+  });
+
+  it("a cancelled plan is not asked of Stripe and keeps only what it paid for", async () => {
+    paying({ paidThrough: paidTo });
+    state.users[0] = { ...storedUser(state), cancelled_at: paidTo.toISOString() };
+    vendor.subscriptionRetrieveError = stripeErrors.unavailable();
+    expect([await renewalsAwaited(NOW), await renewFromStripe("u1"), await hasActiveAccess("s1")]).toEqual([[], false, false]);
+  });
+
+  it("a Stripe it cannot read ends nothing on that tick", async () => {
+    paying({ paidThrough: paidTo });
+    vendor.subscriptionRetrieveError = stripeErrors.unavailable();
+    lapse();
+    await expect(sendHostingEndNotice("s1")).rejects.toThrow();
+    expect([sendCalls.length, state.sites[0]?.hosted_serving_ends_at]).toEqual([0, null]);
   });
 });
 

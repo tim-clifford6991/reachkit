@@ -62,9 +62,13 @@ export function accessEndedAt(account: AccessAccount, at: Date): Date | null {
   if (account.deleted_at === null && isOwnerEmail(account.email)) return null;
   const paidThrough = new Date(account.paid_through);
   if (account.plan_status === "past_due") return paidThrough < at ? paidThrough : at;
-  const collecting = account.plan_status === "active" && account.cancelled_at === null && account.stripe_subscription_id !== null;
-  const ends = collecting ? addDays(paidThrough, RENEWAL_COLLECT_DAYS) : paidThrough;
+  const ends = renews(account) ? addDays(paidThrough, RENEWAL_COLLECT_DAYS) : paidThrough;
   return ends > at ? null : ends;
+}
+
+/** A running plan Stripe renews on its own: active, uncancelled and subscribed. */
+export function renews(account: AccessAccount): boolean {
+  return account.plan_status === "active" && account.cancelled_at === null && account.stripe_subscription_id !== null;
 }
 
 /** Test mode writes to the same database, and only the id of the checkout session that opened an account says which mode that was. */
