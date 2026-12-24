@@ -19,6 +19,8 @@
 // reports which of the shell's keys are owed today, so filling one is a
 // visible change and forgetting one is not silence.
 import { COPY, copy, type CopyKey } from "@/lib/presentation/copy";
+import type { RemeasureStart } from "@/lib/scan/deep/remeasure";
+import { formatDateTime } from "./format";
 
 export function isUnwritten(key: CopyKey): boolean {
   return COPY[key] === "";
@@ -32,4 +34,17 @@ export function writtenLine(
 ): string | null {
   if (isUnwritten(key)) return null;
   return copy(key, vars);
+}
+
+const NO_ACCESS_KEY = {
+  past_due: "next-publish.unpaid",
+  ended: "next-publish.ended",
+  unreadable: "settings.billing.unreachable",
+} as const satisfies Record<Extract<RemeasureStart, { because: "no_access" }>["cause"], CopyKey>;
+
+/** What a refused measurement says, on every screen that starts one; the daily bound names its time in the site's own zone. */
+export function remeasureRefusal(refused: Exclude<RemeasureStart, { started: true }>, timeZone: string | null): string {
+  if (refused.because === "no_access") return writtenLine(NO_ACCESS_KEY[refused.cause]) ?? "";
+  if (refused.because === "running") return writtenLine("setup.remeasure.refused.running") ?? "";
+  return writtenLine("setup.remeasure.refused.daily-limit", { time: timeZone === null ? "" : formatDateTime(refused.nextAt, timeZone) }) ?? "";
 }

@@ -11,19 +11,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { CopyKey } from "@/lib/presentation/copy";
-import { formatDateTime } from "./format";
-import { writtenLine } from "./written";
+import { remeasureRefusal, writtenLine } from "./written";
 import { REMEASURE_CATEGORY_FIELD, type RemeasureState } from "./remeasure-shared";
-
-function refused(key: CopyKey, vars?: Record<string, string>): RemeasureState {
-  return { answer: "refused", line: writtenLine(key, vars) ?? "" };
-}
 
 export async function remeasureAction(_previous: RemeasureState, form: FormData): Promise<RemeasureState> {
   const raw = form.get(REMEASURE_CATEGORY_FIELD);
   const category = typeof raw === "string" ? raw.trim() : "";
-  if (category === "") return refused("setup.remeasure.refused.empty");
+  if (category === "") return { answer: "refused", line: writtenLine("setup.remeasure.refused.empty") ?? "" };
 
   // A missing session goes to sign-in and a missing zone to its own screen,
   // as every account screen is sent (`requireSetUpAccount`).
@@ -37,8 +31,5 @@ export async function remeasureAction(_previous: RemeasureState, form: FormData)
     revalidatePath("/app", "layout");
     return { answer: "started" };
   }
-  if (started.because === "running") return refused("setup.remeasure.refused.running");
-  return refused("setup.remeasure.refused.daily-limit", {
-    time: formatDateTime(started.nextAt, account.timeZone),
-  });
+  return { answer: "refused", line: remeasureRefusal(started, account.timeZone) };
 }

@@ -53,10 +53,7 @@ import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import type { RivalSet } from "@/lib/market/setup/rivals";
 import { DESTINATION_HREF } from "../_shell/destinations";
 import { VOICE_FIELD, WRITING_VOICE_FIELD } from "./voice-state";
-import type { CopyKey } from "@/lib/presentation/copy";
-import type { RemeasureStart } from "@/lib/scan/deep/remeasure";
-import { formatDateTime } from "../_shell/format";
-import { writtenLine } from "../_shell/written";
+import { remeasureRefusal } from "../_shell/written";
 import {
   DOMAIN_REFUSAL_KEY,
   MARKET_CATEGORY_FIELD,
@@ -82,26 +79,6 @@ async function site(): Promise<{ siteId: string; domain: string; timeZone: strin
   if (!account.ok) redirect(SIGNIN_PATH);
   const { siteId: id, domain, timeZone } = account.account;
   return { siteId: id, domain, timeZone };
-}
-
-/**
- * What a refused start says (issue 866).
- *
- * The same two sentences the thin-market choice is refused with
- * (`_shell/remeasure-actions.ts`): the bound is one bound and the remedy is
- * the same, so a second pair of sentences here would be the same refusal
- * worded twice. The daily one names when the founder may ask again, written
- * in the site's own zone — never the server's, and never a raw instant.
- */
-function refusalLine(refused: Exclude<RemeasureStart, { started: true }>, timeZone: string | null): string {
-  if (refused.because === "running") {
-    return writtenLine("setup.remeasure.refused.running" satisfies CopyKey) ?? "";
-  }
-  return (
-    writtenLine("setup.remeasure.refused.daily-limit" satisfies CopyKey, {
-      time: timeZone === null ? "" : formatDateTime(refused.nextAt, timeZone),
-    }) ?? ""
-  );
 }
 
 /** The one field each form carries, as a string. A missing or file-valued
@@ -161,7 +138,7 @@ export async function saveCategoryAction(form: FormData): Promise<MarketChangeSt
   const started = await startRemeasure({ siteId: account.siteId, domain: before.domain });
   const remeasure: RemeasureAnswer = started.started
     ? { started: true }
-    : { started: false, line: refusalLine(started, account.timeZone) };
+    : { started: false, line: remeasureRefusal(started, account.timeZone) };
   // The whole app re-reads on a start: the shell's panel now names the
   // pass's step, which is the founder's loader.
   if (started.started) revalidatePath("/app", "layout");
@@ -194,7 +171,7 @@ export async function saveLocaleAction(form: FormData): Promise<LocaleChangeStat
   revalidatePath(DESTINATION_HREF.settings);
   const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
   const started = await startRemeasure({ siteId: account.siteId, domain: account.domain });
-  if (!started.started) return { answer: "saved", remeasure: { started: false, line: refusalLine(started, account.timeZone) } };
+  if (!started.started) return { answer: "saved", remeasure: { started: false, line: remeasureRefusal(started, account.timeZone) } };
   revalidatePath("/app", "layout");
   return { answer: "saved", remeasure: { started: true } };
 }
@@ -212,7 +189,7 @@ export async function remeasureNowAction(): Promise<MarketRemeasureState> {
   const account = await site();
   const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
   const started = await startRemeasure({ siteId: account.siteId, domain: account.domain });
-  if (!started.started) return { answer: "refused", line: refusalLine(started, account.timeZone) };
+  if (!started.started) return { answer: "refused", line: remeasureRefusal(started, account.timeZone) };
   revalidatePath("/app", "layout");
   revalidatePath(DESTINATION_HREF.settings);
   return { answer: "started" };

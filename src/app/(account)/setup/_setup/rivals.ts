@@ -77,8 +77,9 @@ export async function seekRivals(a: {
     const { setupStore } = await import("./provider");
     const progress = await setupStore().readProgress(a.userId);
     // Setup is where the deep pass is claimed, and a finished setup's pass
-    // has already run: nothing is claimed or spent for it.
-    if (progress.complete) return unsought([]);
+    // has already run: nothing is claimed or spent for it, nor for an account without access.
+    const { hasActiveAccess } = await import("@/lib/account/billing");
+    if (progress.complete || !(await hasActiveAccess(progress.siteId))) return unsought([]);
 
     const { registrableDomain } = await import("@/lib/market/rivals/domains");
     const domain = registrableDomain(a.domain);
