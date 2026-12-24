@@ -205,7 +205,7 @@ function ownSentence(piece: string, page: string, brief: BriefRuleInputs, langua
   const cited = new Set(linksOf(piece).map(urlKey));
   const said = new Set(figuresOf(wordsOf(piece), language).flatMap((figure) => figure.values));
   const claims = (brief.marketFacts ?? []).filter((fact) => cited.has(urlKey(fact.url)) && !page.includes(fact.passage) && figuresOf(fact.passage, language).some((figure) => figure.values.some((value) => said.has(value))));
-  return sourceSentence(claims, page, language);
+  return sourceSentence(claims, page);
 }
 
 function repairNumerals(markdown: string, inputs: RepairInputs): string {
