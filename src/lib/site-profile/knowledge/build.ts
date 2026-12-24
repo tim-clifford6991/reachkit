@@ -79,7 +79,8 @@ export async function buildKnowledge(
     );
     return { knowledge: NO_KNOWLEDGE, asked: 0, reused: 0, stoppedBy: "complete" };
   }
-  let pages: readonly KnowledgePage[] = listedPages(held, profile.inventory);
+  const marked = new Map(profile.inventory.map((row) => [row.url.replace(/\/+$/, ""), row.hours]));
+  let pages: readonly KnowledgePage[] = listedPages(held, profile.inventory).map((page) => ({ ...page, hours: marked.get(page.url.replace(/\/+$/, "")) ?? [] }));
   const shell = isEmptyShell(pages);
   if (shell) {
     const rendered = await readRenderedPages(c, { domain: a.domain, pages });

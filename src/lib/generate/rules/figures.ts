@@ -85,7 +85,32 @@ export function isStatedFigure(text: string, figure: { raw: string; at: number; 
   const date = dateRe(language);
   if (/^\d{1,2}$/.test(figure.raw) && (date.after.test(after) || date.before.test(before))) return false;
   if (figure.values.some((value) => Number(value) >= REGISTER_FLOOR)) return true;
-  return /[$€£¥]\s*$/u.test(before) || /^\s*(?:[%€$£¥]|(?:usd|eur|euros?|gbp)(?![\p{L}]))/iu.test(after);
+  return isPriceOrShare(before, after);
+}
+
+const isPriceOrShare = (before: string, after: string): boolean =>
+  /[$€£¥]\s*$/u.test(before) || /^\s*(?:[%€$£¥]|(?:usd|eur|euros?|gbp)(?![\p{L}]))/iu.test(after);
+
+/** What `acceptedValues` marks a clock's number with. */
+const CLOCK = "clock ";
+
+/** The values a source's figures give a page. A clock's number is marked, so "09:00–17:00" never backs "$17"; an
+ *  afternoon hour is also read on a twelve-hour clock. */
+export function acceptedValues(text: string, language: string = "en"): string[] {
+  return figuresOf(text, language).flatMap(({ raw, at, values }) => {
+    const hour = /^\d{1,2}$/.test(raw) && /^:\d\d(?!\d)/.test(text.slice(at + raw.length));
+    if (!hour && !(/^\d\d$/.test(raw) && /(?<!\d)\d{1,2}:$/.test(text.slice(0, at)))) return values;
+    return [...values, ...(hour ? [String(Number(raw) % 12 || 12)] : [])].map((value) => `${CLOCK}${value}`);
+  });
+}
+
+/** What backs a figure a text states, as values to accept in turn; none where nothing does. A clock's number backs any
+ *  figure but a price or a share, and stays marked. */
+export function backedBy(text: string, figure: { raw: string; at: number; values: readonly string[] }, accepted: ReadonlySet<string>): string[] {
+  if (figure.values.some((value) => accepted.has(value))) return [...figure.values];
+  if (isPriceOrShare(text.slice(0, figure.at), text.slice(figure.at + figure.raw.length))) return [];
+  const clock = figure.values.map((value) => `${CLOCK}${value}`);
+  return clock.some((value) => accepted.has(value)) ? clock : [];
 }
 
 /** Every value a text states: its figures, and its numbers written as

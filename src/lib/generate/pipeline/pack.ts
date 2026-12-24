@@ -224,7 +224,7 @@ export function knowledgeTexts(knowledge: PromptKnowledge | undefined): string[]
     ...knowledge.problems.map((item) => item.text),
     ...knowledge.proof.map((item) => item.text),
     ...knowledge.questions.map((item) => item.text),
-    ...knowledge.integrations.map((item) => item.text),
+    ...[...knowledge.integrations, ...(knowledge.hours ?? [])].map((item) => item.text),
   ];
 }
 

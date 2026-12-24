@@ -89,7 +89,7 @@ export function batteryBasis(a: {
   const length = short ? { ...(roomless ? fitted : held), floor: 0, target: Math.round(fitted.target * scale), each: Math.round((fitted.each ?? 0) * scale) } : held;
   const searches = pack.target.searches;
   const names = [site.businessName ?? "", site.domain.split(".")[0] ?? "", ...site.rivals];
-  const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
+  const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.profile?.knowledge?.hours ?? []).map((item) => item.text), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
   const cited = pack.claims.map((claim) => ({ ...claim, readAt: new Date(claim.readAt) }));
   const listAs = { language: pack.locale?.language ?? "en", tag: pack.locale === undefined ? PAGE_LOCALE : localeTag(pack.locale), timeZone: siteZone(site.timeZone) };
   const withList = (markdown: string): string => withSources(markdown, cited, listAs);

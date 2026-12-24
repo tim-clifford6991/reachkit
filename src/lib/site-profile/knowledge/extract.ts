@@ -80,6 +80,8 @@ export interface KnowledgePage {
   /** The questions the page's own markup asks: its FAQ schema, its FAQ
    *  section and its headings phrased as questions (`@/lib/measure/questions`). */
   readonly questions?: readonly string[];
+  /** The opening hours the page's structured data gives (`./hours.ts`). */
+  readonly hours?: readonly string[];
 }
 
 function hashOf(text: string): string {
@@ -306,6 +308,10 @@ export async function readKnowledge(
     kept++;
   });
 
+  // Off the first page that gives any, with no call: a later page's could contradict them.
+  const open = a.pages.find((page) => (page.hours ?? []).length > 0);
+  const hours = (open?.hours ?? []).map((text) => ({ text, url: open!.url }));
+
   console.log(
     JSON.stringify({
       event: "site_knowledge_read",
@@ -315,6 +321,7 @@ export async function readKnowledge(
       kept,
       stoppedBy,
       demoPhrases: demoPhrases.length,
+      hours: hours.length,
     })
   );
   return {
@@ -322,6 +329,7 @@ export async function readKnowledge(
       pages: read.filter((page): page is StoredPage => page !== null),
       readAt: (a.now ?? new Date()).toISOString(),
       demoPhrases,
+      hours,
     },
     asked,
     reused,

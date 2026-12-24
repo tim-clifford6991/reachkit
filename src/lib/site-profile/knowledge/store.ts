@@ -14,6 +14,7 @@ const STORED_SCHEMA = z.object({
   readAt: z.string().nullable(),
   // Absent on a reading stored before issue 1249.
   demoPhrases: z.array(z.string()).default([]),
+  hours: z.array(z.object({ text: z.string(), url: z.string() })).default([]),
 });
 
 /** The column as a reading, or nothing where it holds another shape. */

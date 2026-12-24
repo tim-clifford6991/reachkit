@@ -15,7 +15,7 @@
 import { ANSWER_FIRST_BLOCK_CHARS, PAGE_BLOCKS } from "@/lib/config/constants";
 import { urlKey } from "../links/select";
 import { answerBoxOf } from "./blocks";
-import { figuresOf, isStatedFigure, measurementsIn, ownMeasurementIn } from "./figures";
+import { acceptedValues, backedBy, figuresOf, isStatedFigure, measurementsIn, ownMeasurementIn } from "./figures";
 import { blocksOf, sentencesOf } from "./text";
 import type { RuleFailure } from "./types";
 
@@ -75,7 +75,7 @@ function isYear(raw: string): boolean {
 function valuesIn(texts: readonly string[], language: string): Set<string> {
   // A page's markup can split a price into spans, read back as "$ 117 . 33".
   const whole = texts.map((text) => text.replace(/(\d) ([.,]) (?=\d)/g, "$1$2"));
-  return new Set(whole.flatMap((text) => [...new Set([language, "en"])].flatMap((each) => figuresOf(text, each).flatMap((figure) => figure.values))));
+  return new Set(whole.flatMap((text) => [...new Set([language, "en"])].flatMap((each) => acceptedValues(text, each))));
 }
 
 /** Every value a fact of either pool or a target search states. */
@@ -100,9 +100,8 @@ export function pageTraceableNumerals(markdown: string, brief: BriefRuleInputs):
     if (!sentence.hasLink) continue;
     const cited = new Set((sentence.links ?? []).map(urlKey));
     const linked = brief.sources === undefined ? null : valuesIn(brief.sources.filter((source) => cited.has(urlKey(source.url))).map((source) => source.text), language);
-    for (const figure of figuresOf(sentence.text, language)) {
-      if (linked === null || figure.values.some((value) => linked.has(value))) for (const value of figure.values) out.add(value);
-    }
+    const stated = linked === null ? acceptedValues(sentence.text, language) : figuresOf(sentence.text, language).flatMap((figure) => backedBy(sentence.text, figure, linked));
+    for (const value of stated) out.add(value);
   }
   return out;
 }
@@ -115,7 +114,7 @@ export function untraceableIn(
   language: string = "en"
 ): { raw: string; values: string[] }[] {
   return figuresOf(words, language).filter(
-    (figure) => isStatedFigure(words, figure, language) && !isYear(figure.raw) && !figure.values.some((value) => traceable.has(value))
+    (figure) => isStatedFigure(words, figure, language) && !isYear(figure.raw) && backedBy(words, figure, traceable).length === 0
   );
 }
 

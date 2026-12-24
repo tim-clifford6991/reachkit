@@ -133,6 +133,7 @@ export async function buildSiteProfileWithCrawl(
     title: page.title,
     h1: page.h1,
     purpose: derivePurpose({ url: page.url, title: page.title, h1: page.h1 }),
+    ...(page.hours === undefined ? {} : { hours: [...page.hours] }),
   }));
 
   // The name, read rather than asked for, so a free pass stores one too:
