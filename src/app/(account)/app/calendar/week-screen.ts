@@ -18,7 +18,6 @@ import { writtenLine } from "../_shell/written";
 import { ENGINE_LABEL, ENGINE_STANDING } from "../_shell/page-target-words";
 import { briefOf, type Brief, type ReasonRow } from "./brief";
 import { cardLabel, cardLineFor, chipOf, LED_TO, stateLineOf, typeOf } from "./card-lines";
-import { CHANGE_COPY_KEY } from "./change-line";
 import { addDays, cardDate, dayNumber, fullDate, weekdayShort, type DayKey } from "./dates";
 import { EMPTY_ACCOUNT_COPY_KEY, HELD_BY_SETTING_COPY_KEY, isLawCause, isSupplyCause, stopForEmptyDay, type OneLineCause } from "./empty";
 import { dayStateOf, pagesThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
@@ -259,11 +258,7 @@ function emptyAccount(cell: DayCell, week: WeekModel): string[] {
   const line =
     empty.cause === "customer_change_holds_pages"
       ? writtenLine(HELD_BY_SETTING_COPY_KEY[empty.setting])
-      : empty.cause === "change_holds_generation"
-        ? empty.because === "category"
-          ? writtenLine("calendar.empty.change-holds-pages.category")
-          : writtenLine(EMPTY_ACCOUNT_COPY_KEY.change_holds_generation, { change: copy(CHANGE_COPY_KEY[empty.because]), date: formatDate(empty.resumesOn, week.timeZone) })
-        : writtenLine(EMPTY_ACCOUNT_COPY_KEY[empty.cause as OneLineCause]);
+      : writtenLine(EMPTY_ACCOUNT_COPY_KEY[empty.cause as OneLineCause]);
   return line === null ? [] : [line];
 }
 

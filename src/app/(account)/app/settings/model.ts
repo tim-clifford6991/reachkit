@@ -22,20 +22,11 @@
 // stored", so this module validates nothing and the screen renders what is
 // there.
 import type { WritingVoice } from "@/lib/generate/voice/register";
-import type { CopyKey } from "@/lib/presentation/copy";
-// Imported by file and not through `@/lib/market/changes`'s barrel: the
-// barrel re-exports `declared.ts`, which reaches `@/lib/db` and parses
-// every deployment binding the moment it is evaluated. This module is pure
-// — "keeping the assembly pure is what lets every criterion be decided by a
-// test with no database at all" — and `pending.ts` imports only the week
-// clock. ADR-092's idiom, applied to keep a leaf a leaf.
-import { effectiveOn } from "@/lib/market/changes/pending";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, localeKey, localeOf, type Locale } from "@/lib/locale/locales";
-import { CHANGE_COPY_KEY } from "../calendar/change-line";
 import type { DestinationView } from "@/lib/publish/types";
 import { recordForHost, type DnsRecord } from "@/lib/publish/setup/cards";
 import type { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
-import { formatDate, formatDateTime, formatDayDate } from "../_shell/format";
+import { formatDateTime, formatDayDate } from "../_shell/format";
 import type { BillingSummary, PlanState } from "./billing";
 import { OFFER_CHECKIN_DAYS } from "@/lib/config/constants";
 import type { PlanPrice } from "@/lib/account/billing";
@@ -113,20 +104,6 @@ export type BillingFacts =
     }
   | { readable: false; surfaceHref: string };
 
-/** REQ-071 c1/c6's one statement: the date, the answer being replaced, and
- *  which of the two criteria this is. A name of its own because the panel
- *  chooses one too — see `marketChange` below. */
-export interface MarketChange {
-  on: string;
-  changeKey: CopyKey;
-  saved: boolean;
-  /** Which answer is changing (issue 866). The card states a different line
-   *  for a category, which is measured again at once, than for a domain,
-   *  which lands at the weekly pass — so the kind is carried rather than
-   *  recovered from the key. */
-  kind: "domain" | "category";
-}
-
 /** D28 (#1185): ReachKit's conclusion, as Settings' *Market and rivals*
  *  states it — one line of reason for the category and for each rival. */
 export interface MarketConcluded {
@@ -140,33 +117,8 @@ export interface MarketConcluded {
 export interface SettingsModel {
   market: {
     category: string;
-    /**
-     * REQ-071 c1 and c6, as one statement (issue #204).
-     *
-     * `on` is the written date — an instant on the facts and a written
-     * moment here, the one-place-only rule `billing.paidThrough` already
-     * follows. `changeKey` is the registry key for the answer being
-     * replaced, never the engine's own `ChangeKind` handle: `{change}` is
-     * a fragment the owner writes and "domain" is an internal name.
-     *
-     * `saved` is which of the two criteria this is: `false` while the
-     * customer is still typing (c1 — the consequence read before the
-     * button), `true` once it is saved and standing until the pass adopts
-     * it (c6). `null` where neither is true, and the card then states its
-     * standing effect line instead.
-     */
-    change: MarketChange | null;
-    /**
-     * The date a change saved right now would take effect —
-     * `effectiveOn()`'s own answer, written once, in the customer's zone.
-     *
-     * On the model rather than computed where it is needed because c1's
-     * line is stated *before* a save, and by then the fact deciding
-     * whether to state it (which field the customer opened) is the
-     * browser's. One date, written on the server, and no arithmetic on
-     * the screen (issue #231).
-     */
-    wouldTakeEffectOn: string;
+    /** A changed website or market the current scan has not measured. */
+    unmeasured: boolean;
   };
   competitors: readonly string[];
   /** The rivals the current scan measured against; `null` before any scan. */
@@ -237,13 +189,8 @@ export interface SettingsFacts {
   now: Date;
   /** `sites` (§10). */
   domain: string;
-  /** REQ-071's pending market change, or `null`. `pendingChanges()`'s own
-   *  first entry — the engine has already decided what differs and when it
-   *  takes effect, and this screen reads both (issue #204). `editing` is
-   *  the kind the customer is part-way through changing, which is c1's
-   *  before-the-save state and is the screen's own fact, not a row. */
-  pendingChange: { kind: "domain" | "category"; effectiveOn: Date } | null;
-  editing: "domain" | "category" | null;
+  /** `pendingChanges()` names the website or the market. */
+  pendingChange: boolean;
   category: string;
   competitors: readonly string[];
   /** `pendingChanges()`'s measured side: who the current scan compared. */
@@ -295,52 +242,6 @@ export function readsLanded(settings: SettingsModel, ...reads: readonly Settings
   const failed = reads.filter((read) => settings.unread.includes(read));
   if (failed.length > 0) throw new Error(`settings reads failed: ${failed.join(",")}`);
   return settings;
-}
-
-/**
- * REQ-071 c1/c6's one statement, chosen here.
- *
- * The unsaved change outranks the saved one: a customer who is typing is
- * being told what the button they are about to press will do, and the
- * older saved change is a fact they have already been given. Only one line
- * either way — §4.7 gives this card one written line, and two dated
- * sentences on it would be the same fact pretending to be two.
- *
- * **Exported, and called twice with the same rule** (issue #231). Which
- * answer the customer is part-way through changing is a fact the browser
- * settles, after the server has rendered the card: `MarketPanel` opens a
- * field and asks this function again with the field it opened. The
- * precedence is stated once, here, rather than a second time on the
- * screen — the card model chooses the line, and the panel renders it.
- */
-export function marketChange(
-  market: SettingsModel["market"],
-  editing: "domain" | "category" | null
-): MarketChange | null {
-  if (editing === null) return market.change;
-  return {
-    // Before the save there is no stored difference to read, so the date is
-    // the one a change saved now would take — written on the model, above,
-    // and read here (issue #204, #231).
-    on: market.wouldTakeEffectOn,
-    changeKey: CHANGE_COPY_KEY[editing],
-    saved: false,
-    kind: editing,
-  };
-}
-
-/** The saved half: REQ-071 c6's standing change, read as the difference
- *  between the declared and measured answers (`pendingChanges()`), or
- *  `null` where there is none and the card states its standing effect
- *  line instead. */
-function savedChange(facts: SettingsFacts): MarketChange | null {
-  if (facts.pendingChange === null) return null;
-  return {
-    on: formatDate(facts.pendingChange.effectiveOn, facts.timeZone),
-    changeKey: CHANGE_COPY_KEY[facts.pendingChange.kind],
-    saved: true,
-    kind: facts.pendingChange.kind,
-  };
 }
 
 /** The one CNAME a hosted address is reached by, live or still waiting: `recordForHost`'s, never composed twice. */
@@ -404,18 +305,8 @@ export function accountCardOf(facts: AccountFacts, timeZone: string): AccountCar
 }
 
 export function assembleSettings(facts: SettingsFacts): SettingsModel {
-  const market = {
-    category: facts.category,
-    change: savedChange(facts),
-    wouldTakeEffectOn: formatDate(
-      effectiveOn({ savedAt: facts.now, timezone: facts.timeZone }),
-      facts.timeZone
-    ),
-  };
   return {
-    // The same chooser the panel calls, with the same fact, so REQ-071's
-    // precedence is decided in one place whichever side settled it.
-    market: { ...market, change: marketChange(market, facts.editing) },
+    market: { category: facts.category, unmeasured: facts.pendingChange },
     competitors: facts.competitors,
     measuredRivals: facts.measuredRivals,
     concluded: facts.concluded,

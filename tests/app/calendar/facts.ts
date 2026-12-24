@@ -51,7 +51,6 @@ export const FIXTURE_CALENDAR_FACTS: CalendarFacts = Object.freeze({
   heldDays: [],
   destination: { kind: "hosted" as const, healthy: true },
   customerChangeHoldsPages: null,
-  changeHoldsGeneration: null,
   unusedSupply: 2,
   supplyMeasured: true,
 });

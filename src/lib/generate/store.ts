@@ -243,7 +243,7 @@ export function supabaseGenerateStore(): GenerateStore {
         voiceText: row.voice_text,
         doNotClaim: stringsOf(row.do_not_claim),
         rivals: stringsOf(row.competitors),
-        market: parseStoredMarket(row.market),
+        market: parseStoredMarket(row.market, row.category),
         prompts: parsePromptSet(row.tracked_prompts ?? null).prompts,
         timeZone: siteZone(row.timezone),
       };

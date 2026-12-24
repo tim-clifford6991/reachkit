@@ -8,6 +8,7 @@
 // seeded on in, a short list out. Nothing is bought to make a suggestion —
 // every word here is one the pass already read.
 import { REMEASURE } from "@/lib/config/constants";
+import { languagePack } from "@/lib/locale/language";
 import type { Profile } from "./profile";
 import { ownBrandTokens } from "./select";
 import { headTermOf } from "./widen";
@@ -32,8 +33,8 @@ function headTails(category: string): string[] {
  * measured, in the order they are offered: the head term of that category
  * and its shorter tails, the profile's own category where it differs, the
  * profile's multi-word vocabulary, and the offering type where it names more
- * than one word. Each has at least two words — a single word is not a market
- * anybody searches — and none is the measured category again or names the
+ * than one word. Each has at least two words, as a single word is not a market
+ * anybody searches, except in a language that joins its nouns — and none is the measured category again or names the
  * site's own brand. Empty where the profile names nothing usable; the
  * founder's own words are still asked for.
  */
@@ -43,19 +44,21 @@ export function broaderCategories(a: { category: string | null; profile: Profile
   const held = new Set([words(measured).join(" ")]);
   const out: string[] = [];
 
-  const offer = (candidate: string): void => {
+  const oneWord = languagePack(a.profile?.language ?? "en").joinsWords === true ? 1 : 2;
+
+  const offer = (candidate: string, atLeast = 2): void => {
     const tokens = words(candidate);
     const key = tokens.join(" ");
-    if (tokens.length < 2 || held.has(key) || tokens.some((token) => brand.has(token))) return;
+    if (tokens.length < atLeast || held.has(key) || tokens.some((token) => brand.has(token))) return;
     held.add(key);
     out.push(key);
   };
 
-  if (measured !== "") headTails(measured).forEach(offer);
+  if (measured !== "") headTails(measured).forEach((tail) => offer(tail));
   if (a.profile !== null) {
-    offer(a.profile.category);
-    headTails(a.profile.category).forEach(offer);
-    a.profile.vocabulary.forEach(offer);
+    offer(a.profile.category, oneWord);
+    headTails(a.profile.category).forEach((tail) => offer(tail));
+    a.profile.vocabulary.forEach((term) => offer(term, oneWord));
     offer(a.profile.offeringType);
   }
   return out.slice(0, REMEASURE.suggestions);

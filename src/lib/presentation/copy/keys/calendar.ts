@@ -187,16 +187,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.empty.supply-unmeasured": "We haven’t found enough searches for your market yet. Name a broader one in Settings and we’ll check again.",
   // S15's `empty` arm leads with a chip carrying this word, so a date with
   // no page is named rather than left as a bare numeral. Approved (11a).
-  // REQ-071 c11 (issue #204). A market change holds generation until the
-  // pass that adopts it, so the day names which change is holding pages and
-  // the date they resume — both read from `generationHold()`, which has
-  // already chosen one reason where two answers changed.
-  "calendar.empty.change-holds-pages": "No new page until the change to {change} takes effect. Pages resume on {date}.",
-  // Issue 866: a category being replaced is measured again at once, so the
-  // held day names the measurement it waits on rather than a Monday. A
-  // domain change keeps the dated line above — that one does land at the
-  // weekly pass. Drafted under issue 759's ruling.
-  "calendar.empty.change-holds-pages.category": "No new page until we’ve checked your new market. Pages resume right after.",
   // REQ-043 c10's one line. Every one of S15's five arms ends on the same
   // measured tail — "measured Mon 8 Sep" — so that half is approved copy
   // and is filled here (11a). The per-arm prefixes the set draws beside it
@@ -263,7 +253,6 @@ export const CALENDAR_COPY = Object.freeze({
   // in half. Drafted under issue 759's ruling; the owner corrects them.
   "calendar.empty.short.instruction": "Your fix",
   "calendar.empty.short.page-cannot-go-live": "Stopped",
-  "calendar.empty.short.change-holds-pages": "On hold",
   "calendar.empty.short.customer-change-holds-pages": "Held back",
   "calendar.empty.short.page-held": "Held back",
   // The two supply causes never reach a card — §7 (issue 857) states supply
