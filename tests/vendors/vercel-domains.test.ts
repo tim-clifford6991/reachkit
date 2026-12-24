@@ -99,6 +99,11 @@ describe("§5 — the hostname is added to the project's domain list", () => {
     });
   });
 
+  it.each([401, 429, 500])("a %i on the read behind a conflict is `no_answer`: it does not say who holds the hostname", async (status) => {
+    answers.push({ status: 409, body: {} }, { status, body: {} });
+    await expect(addProjectDomain("blog.example.com")).resolves.toEqual({ ok: false, because: "no_answer" });
+  });
+
   it("a vendor that did not answer is `no_answer`, never a throw", async () => {
     // No answer queued: the seam returns its transport failure.
     await expect(addProjectDomain("blog.example.com")).resolves.toEqual({

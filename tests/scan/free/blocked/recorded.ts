@@ -18,6 +18,7 @@
 // read from the env file and never put into the product's own bindings. A
 // run without `RK_RECORD` reaches no vendor: a request no file holds fails
 // the test.
+import { askedOf } from "../../../llm/fixtures";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -178,12 +179,13 @@ function beforeIssue1480(input: string): string {
   }
 }
 
-export function modelAnswer(recording: Recording, request: { messages: { content: string }[] }): ModelEntry["response"] {
-  const key = modelKey(request.messages[0]?.content ?? "");
+export function modelAnswer(recording: Recording, request: { system?: string; messages: { content: string }[] }): ModelEntry["response"] {
+  const input = askedOf(request);
+  const key = modelKey(input);
   const held =
     recording.model.find((entry) => entry.key === key) ??
-    recording.model.find((entry) => entry.key === modelKey(beforeIssue1454(beforeIssue1480(request.messages[0]?.content ?? "")))) ??
-    recording.model.find((entry) => entry.key === modelKey(beforeIssue1480(request.messages[0]?.content ?? "")));
+    recording.model.find((entry) => entry.key === modelKey(beforeIssue1454(beforeIssue1480(input)))) ??
+    recording.model.find((entry) => entry.key === modelKey(beforeIssue1480(input)));
   if (held !== undefined) return held.response;
   if (!RECORDING) throw new Error(`recorded.ts: ${recording.domain}.json holds no model answer for input ${key}.`);
   const message = post("https://api.anthropic.com/v1/messages", [`x-api-key: ${keysOf().anthropic}`, "anthropic-version: 2023-06-01"], request) as ModelEntry["response"];
