@@ -57,7 +57,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
     (a.pack.type === "listicle" ? " It answers for the whole field: name the real options and how they differ." : "") +
     (a.pack.type === "offering" ? "" : " It is for the reader: unless the target names this business, it never names it, speaks as it, states its price or quotes `pack.fitFact`."),
   required_blocks: () =>
-    `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each. \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it.`,
+    `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each. \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it and offering only what \`pack\` says is there: one plan is never "plans" to compare.`,
   distinct_headings: () =>
     `No two section headings ask the same thing: none shares ${Math.round(DISTINCT_HEADINGS.overlap * 100)}% of another's words or opens with the same ${DISTINCT_HEADINGS.opening} words.`,
   // Moved from the title brief (issue 2374), word for word.

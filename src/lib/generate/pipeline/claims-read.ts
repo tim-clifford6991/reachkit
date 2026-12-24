@@ -60,7 +60,7 @@ export async function readClaims(
       input: {
         task:
           "Copy out the claims a writer answering `search` could cite from these pages: prices and what " +
-          "each plan includes, features, limits, statistics, dates, named findings, definitions. At most " +
+          "each plan includes, features, limits, statistics, dates, named findings, definitions, what a guide rules out or warns against. At most " +
           `${RESEARCH.claimsPerPage} a page, each one or two sentences copied exactly, character for ` +
           "character — never paraphrase, never join text from two places. On a pricing page copy each " +
           "plan's name with its price. Copy a list's items, never only the line that introduces them. Skip menus, cookie notices, author biographies and calls to action. " +

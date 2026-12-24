@@ -20,6 +20,7 @@ import { renumberSteps } from "../rules/blocks";
 import { namesBrand } from "../rules/brand";
 import { checkUnsourcedTestimonial } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
+import { leansBack } from "../rules/standalone";
 import { checkRivalSource, factPageKeys, unsourcedRivalFigure } from "../rules/rivals";
 import { blocksOf, hasLink, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
@@ -128,15 +129,17 @@ function applyEdits(markdown: string, edits: readonly Edit[]): string {
  *  any language: a block that loses any sentence but its last goes whole, and a section that loses its first paragraph
  *  goes with its heading. Kept: the short answer up to its first lost sentence, and where that is its first the answer as
  *  it stands, for the check to stop, or without it (`unchecked`: no check reads the page for that sentence again);
- *  a section whose table answers its heading, `tabled` naming the one code lays later; and the page's closing line. */
-function mapSentences(markdown: string, fn: (piece: string, heading: boolean) => string | null, tabled?: string, unchecked = false): string {
+ *  a section whose table answers its heading, `tabled` naming the one code lays later; and the page's closing line.
+ *  With `leans` a lost sentence takes only the ones after it that lean on it, and its section stands on what is left. */
+function mapSentences(markdown: string, fn: (piece: string, heading: boolean) => string | null, tabled?: string, unchecked = false, leans?: (piece: string) => boolean): string {
   const blocks = sourceBlocksOf(markdown).map((block) => {
     const marker = MARKER_RE.exec(block.raw)?.[0] ?? "", level = marker.trim().startsWith("#") ? marker.trim().length : 0;
     const table = TABLE_ROW_RE.test(block.raw.split("\n")[0]!);
     const pieces = table ? [] : splitSentences(block.raw.slice(marker.length));
     const mapped = pieces.map((piece) => fn(piece, level > 0) ?? (level > 0 ? piece : null));
+    if (leans !== undefined) for (let n = 1; n < mapped.length; n++) if (mapped[n - 1] === null && leans(pieces[n]!)) mapped[n] = null;
     const lost = mapped.indexOf(null), answer = markdown.slice(0, block.from).trim() === ":::answer";
-    const kept = lost === -1 ? mapped : answer && lost === 0 ? (unchecked ? mapped.filter((piece) => piece !== null) : pieces) : answer || lost === pieces.length - 1 ? mapped.slice(0, lost) : [];
+    const kept = lost === -1 ? mapped : answer && lost === 0 ? (unchecked ? mapped.filter((piece) => piece !== null) : pieces) : answer || lost === pieces.length - 1 ? mapped.slice(0, lost) : leans !== undefined ? mapped.filter((piece) => piece !== null) : [];
     const text = kept.length === 0 ? "" : marker + kept.join(" ");
     return { ...block, level, table, paragraph: marker === "" && !table, text: kept.every((piece, n) => piece === pieces[n]) && kept.length === pieces.length ? block.raw : text };
   });
@@ -148,7 +151,8 @@ function mapSentences(markdown: string, fn: (piece: string, heading: boolean) =>
     const next = blocks.findIndex((each, n) => n > at && each.level > 0 && each.level <= (heading?.level ?? 0));
     const end = next === -1 ? blocks.length : next;
     const opens = block.text === "" && block.paragraph && heading !== undefined && heading.level > 0;
-    if (opens && wordsOf(heading.raw) !== tabled && !blocks.slice(at, end).some((each) => each.table)) {
+    const stands = leans !== undefined && at + 1 < end && !leans(blocks[at + 1]!.raw);
+    if (opens && !stands && wordsOf(heading.raw) !== tabled && !blocks.slice(at, end).some((each) => each.table)) {
       const last = closing > at && closing < end ? closing : end;
       edits.push({ from: heading.from, to: blocks[last - 1]!.to, text: "" });
       at = last - 1;
@@ -210,7 +214,8 @@ function repairNumerals(markdown: string, inputs: RepairInputs): string {
     // Issue 1391: a link's text is never a bare figure — it takes in the
     // words the figure counts.
     return widenNumberLinks(out);
-  }, inputs.tabled);
+    // A figure with no source goes with its sentence, never with the point it stood in.
+  }, inputs.tabled, false, (piece) => leansBack("", wordsOf(piece), inputs.prose?.language ?? "en"));
 }
 
 /** A rival's figure with no fact's page beside it, linked to the page among the facts' that states it as the sentence
