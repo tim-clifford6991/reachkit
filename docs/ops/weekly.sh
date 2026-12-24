@@ -108,9 +108,9 @@ for n in 1 2 3; do
       printf '## Overlaps\n\nnone: no open pull request held these files when this was opened.\n'
     } >"$out/body.md"
     git -C "$tree" commit -qm "$title"
-    git -C "$tree" push -q origin "HEAD:refs/heads/$branch"
-    result=$(gh pr create --draft --base main --head "$branch" --title "$title" --body-file "$out/body.md") ||
-      result="$branch is pushed, but its pull request did not open"
+    { git -C "$tree" push -q origin "HEAD:refs/heads/$branch" &&
+      result=$(gh pr create --draft --base main --head "$branch" --title "$title" --body-file "$out/body.md"); } ||
+      result="not opened, GitHub refused the branch $branch or its pull request"
   fi
   printf -- '- %s: %s. Files: %s\n' "${title:-unknown kind}" "$result" "${files[*]:-none}" | tee -a "$out/$day.md"
 done
