@@ -197,19 +197,14 @@ async function readDocument(
     return { url, facts: unmeasured("undeterminable", at), html: null, at, refusal, protection: null, error: null };
   }
   const at = new Date(stored.readAt);
-  // A bot-protection page is not the site's (issue 1379): nothing on it is
-  // a fact of the site, so it is read as a page that could not be read.
-  const protection = challengeOf(stored);
-  if (protection !== null) {
-    return { url, facts: unmeasured("undeterminable", at, BOT_PROTECTION), html: null, at, refusal: null, protection, error: null };
-  }
-  return { url, facts: factsOf(stored, at), html: stored.html, at, refusal: null, protection: null, error: errorOf(stored, result.fresh) };
-}
-
-/** The error answer `notTheSiteOf` reads in a document's place, if any. */
-function errorOf(stored: StoredDocument, fresh: boolean): DocumentRead["error"] {
+  // A bot-protection page or an error answer is not the site's: nothing on
+  // it is a fact of the site, so it is read as a page that could not be read.
   const not = notTheSiteOf(stored);
-  return not === null || not.kind !== "error" ? null : { status: not.status, retryAfterMs: not.retryAfterMs, fresh };
+  if (not === null) return { url, facts: factsOf(stored, at), html: stored.html, at, refusal: null, protection: null, error: null };
+  const unread = { url, html: null, at, refusal: null };
+  return not.kind === "protection"
+    ? { ...unread, facts: unmeasured("undeterminable", at, BOT_PROTECTION), protection: not.vendor, error: null }
+    : { ...unread, facts: unmeasured("undeterminable", at), protection: null, error: { status: not.status, retryAfterMs: not.retryAfterMs, fresh: result.fresh } };
 }
 
 /**
@@ -236,7 +231,7 @@ async function readHomeAgain(c: CostContext, ports: MeasurePorts, first: Documen
   }
   const last = again?.error ?? error;
   logDriver("home_not_a_document", { status: last.status, retried: again !== null });
-  return { ...first, facts: unmeasured("undeterminable", first.at), html: null, refusal: "status", error: last };
+  return { ...first, refusal: "status", error: last };
 }
 
 /** The home page as the vendor's browser draws it, asked once where the
