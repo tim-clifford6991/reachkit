@@ -49,7 +49,7 @@ export const JOBS_COPY = Object.freeze({
   "job.searches.title": "We Track the Searches That Count",
   "job.searches.1": "Up to {searches} buyer searches, checked on Google every week.",
   "job.searches.2": "We also read up to {shownSearches} searches your site already shows up for.",
-  "job.searches.3": "A search that has nothing to do with your business is dropped, however big it is.",
+  "job.searches.3": "A search unrelated to your business is dropped, however big it is.",
   "job.searches.more.1": "Fit to your business comes first. Size comes second.",
   "job.searches.more.2": "We never need your Google login.",
 

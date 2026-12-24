@@ -102,10 +102,10 @@ export const MAIL_COPY = Object.freeze({
   // What `POST /api/lead` answers with. The adapter maps each arm of
   // `captureLead()` to one of these keys and never to a sentence of its
   // own or a vendor payload (REQ-003 c10, REQ-010 c1).
-  "lead.accepted": "Check your inbox: your report comes first, then your page. Nothing there? Look in spam. Start now and we put it live.",
+  "lead.accepted": "Check your inbox or spam: your report comes first, then your page. Start now and we put it live.",
   "lead.invalid_address": "That isn’t an email address. Try one like you@example.com.",
   // Past a limit nothing is stored or sent, so the line promises nothing.
-  "lead.limited": "Too many requests today, so we sent nothing. Your report is still here. Try again tomorrow.",
+  "lead.limited": "Too many requests today, so we sent nothing. Your report stays here; try again tomorrow.",
   "lead.unavailable": "We couldn’t save your email. Try again in a few minutes.",
 
   // The third arm of the opt-out page: the link is good and our store is
