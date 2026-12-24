@@ -84,19 +84,18 @@ const isUrl = (text: string): boolean => /^https?:\/\//.test(text);
 /** A price a page says is gone is not one the product charges. */
 const RETIRED_RE = /\b(?:retired|discontinued|no longer|sunset|withdrawn|eingestellt|nicht mehr)\b/i;
 const AMOUNT_RE = /[$€£¥]\s?\d[\d,.]*\d|[$€£¥]\s?\d|\d[\d,.]*\s?(?:[$€£¥]|(?:usd|euros?|eur|gbp)(?![\p{L}]))/giu;
-/** An amount joined to another number is one end of a range, and no single price. */
-const RANGE_AFTER_RE = /^\s*(?:[-–]|to|bis|and|und)\s*[$€£¥]?\s*\d/iu;
+/** An amount after another number and a joining word is the far end of a range, and no single price. */
 const RANGE_BEFORE_RE = /\d\s*[$€£¥]?\s*(?:[-–]|to|bis|and|und)\s*$/iu;
-/** Words that mark an amount as not what is paid now: a former price, a saving, or a limit. */
-const NOT_NOW_BEFORE_RE = /(?<![\p{L}])(?:(?:was|were|previously|originally|normally|save|saving|statt|vorher|früher|ursprünglich|spare|sparen)(?:\s+(?:up to|bis zu))?|up to|bis zu|at most|höchstens|max(?:imum|imal)?)\s*$/iu;
+/** Words that mark an amount as not what is paid now: a former price, a saving, or a limit or an estimate. */
+const NOT_NOW_BEFORE_RE = /(?<![\p{L}])(?:(?:was|were|previously|originally|normally|save|saving|statt|vorher|früher|ursprünglich|spare|sparen)(?:\s+(?:up to|bis zu))?|up to|bis zu|at most|höchstens|max(?:imum|imal)?|under|unter|less than|weniger als|over|über|more than|mehr als|around|about|approx(?:imately)?|ca\.?|circa|etwa|rund)\s*$/iu;
 const NOT_NOW_AFTER_RE = /^\s*(?:off|discount|less|rabatt|günstiger|weniger)(?![\p{L}])/iu;
 const FROM_BEFORE_RE = /(?<![\p{L}])(?:(?:starts?|starting)\s+(?:at|from)|from|ab)(?:\s+(?:just|only|as little as|nur|schon))?\s*$/iu;
-// A price is printed only as far as it is understood: its units are named ones, and nothing after them qualifies it
-// further — another unit word, a slash or a number. Anything else leaves the cell empty, never a shortened price.
-const UNIT = "hour|hr|day|night|week|month|mon|mo|year|yr|user|seat|person|visit|site|page|bag|item|stunde|std|tag|nacht|woche|monat|jahr|nutzer|platz|besuch|seite|stück";
+// A price is printed only where what follows it is understood in full: named units, then the end of the text or of
+// a clause, or a word that starts a new statement. Anything else leaves the cell empty, never a shortened price.
+const UNIT = "hour|hr|day|night|week|month|mon|mo|year|yr|user|seat|person|visit|site|page|bag|item|lesson|call-?out|kg|loaf|stunde|std|tag|nacht|woche|monat|jahr|nutzer|platz|besuch|seite|stück|behandlung";
 const BY = "per|pro|je|im|an?|und", EVERY = "monthly|yearly|annually|monatlich|jährlich";
 const PER_RE = new RegExp(String.raw`^(?:(?:\s*\/\s*|\s*,?\s+(?:${BY})\s+)(?:${UNIT})(?![\p{L}])|\s+(?:${EVERY})(?![\p{L}]))*`, "iu");
-const MORE_RE = new RegExp(String.raw`^\s*,?\s*(?:(?:\p{L}+\s+)?(?:(?:${BY}|and|or|oder)\s|\/|(?:${EVERY})(?![\p{L}]))|\d)`, "iu");
+const END_RE = /^\s*(?:$|[.;:!?)]|[,–—]?\s*(?:but|aber|while|während|whereas)\s)/iu;
 const MONTH_RE = /^(?:mo|mon|month|monthly|monat|monatlich)$/i, YEAR_RE = /^(?:yr|year|yearly|annually|jahr|jährlich)$/i;
 /** The capitalised word a price follows, the plan's name unless it is a word for prices or the product's own name. */
 const PLAN_BEFORE_RE = /(?<![\p{L}])(\p{Lu}[\p{L}+]*)\s*[:–-]?\s*$/u;
@@ -110,9 +109,9 @@ function priceOf(pack: TablePack, passage: string, product: string, plan?: strin
   if (now.length !== 1) return undefined;
   const at = now[0]!;
   const head = passage.slice(0, at.index), rest = passage.slice(at.index + at[0].length);
-  if (RANGE_BEFORE_RE.test(head) || RANGE_AFTER_RE.test(rest)) return undefined;
+  if (RANGE_BEFORE_RE.test(head)) return undefined;
   const per = PER_RE.exec(rest)?.[0] ?? "";
-  if (MORE_RE.test(rest.slice(per.length))) return undefined;
+  if (!END_RE.test(rest.slice(per.length))) return undefined;
   // A period alone is said in the table's own words.
   const said = (per.match(/\p{L}+/gu) ?? []).filter((word) => !new RegExp(`^(?:${BY})$`, "iu").test(word));
   const period = said.length === 0 ? undefined : said.every((word) => MONTH_RE.test(word)) ? "body.table.monthly" : said.every((word) => YEAR_RE.test(word)) ? "body.table.yearly" : undefined;
