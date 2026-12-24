@@ -49,7 +49,7 @@ export type JobId =
  *  clock-triggered jobs have none. */
 export type JobEvent = Extract<
   JobId,
-  "publish/execute" | "lead/nurture" | "scan/rescore" | "scan/finish-reads" | "lead/first-page"
+  "publish/execute" | "scan/rescore" | "scan/finish-reads" | "lead/first-page"
 >;
 
 /** A trigger, stated without the platform's vocabulary. */

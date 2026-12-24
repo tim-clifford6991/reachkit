@@ -29,13 +29,12 @@ const ALL_STATES: readonly CorrectionState[] = [
 
 const ALL_EVENTS: readonly CorrectionEvent[] = [
   "submitted",
-  "refused_before_run",
   "produced_report",
   "produced_no_report",
 ];
 
 /**
- * The 24-row table transcribed from BP-028's `## Public interface` comment
+ * The 18-row table transcribed from BP-028's `## Public interface` comment
  * block, verbatim. `state/matches-the-declared-table` asserts every row of
  * it; nothing here is re-derived.
  */
@@ -45,44 +44,38 @@ const TABLE: Record<
 > = {
   none: {
     submitted: { next: "running" },
-    refused_before_run: { next: "none" },
     produced_report: { next: "none" },
     produced_no_report: { next: "none" },
   },
   running: {
     submitted: { refused: "already_running" },
-    refused_before_run: { next: "running" },
     produced_report: { next: "used" },
     produced_no_report: { next: "failed_once" },
   },
   failed_once: {
     submitted: { next: "running_retry" },
-    refused_before_run: { next: "failed_once" },
     produced_report: { next: "failed_once" },
     produced_no_report: { next: "failed_once" },
   },
   running_retry: {
     submitted: { refused: "already_running" },
-    refused_before_run: { next: "running_retry" },
     produced_report: { next: "used" },
     produced_no_report: { next: "exhausted" },
   },
   used: {
     submitted: { refused: "already_used" },
-    refused_before_run: { next: "used" },
     produced_report: { next: "used" },
     produced_no_report: { next: "used" },
   },
   exhausted: {
     submitted: { refused: "already_used" },
-    refused_before_run: { next: "exhausted" },
     produced_report: { next: "exhausted" },
     produced_no_report: { next: "exhausted" },
   },
 };
 
 describe("state/matches-the-declared-table", () => {
-  it("all 24 pairs match BP-028's transcribed table row for row", () => {
+  it("all 18 pairs match BP-028's transcribed table row for row", () => {
     for (const current of ALL_STATES) {
       for (const event of ALL_EVENTS) {
         expect(nextCorrectionState({ current, event })).toEqual(TABLE[current][event]);

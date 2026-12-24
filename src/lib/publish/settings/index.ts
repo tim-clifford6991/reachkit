@@ -1,8 +1,6 @@
 // BUILD §9 · §4.7 — the publishing settings leaf's public face. A barrel only: siblings import each other by file (ADR-092).
 export {
-  SETTINGS_FIELDS,
   adoptBrowserTimezone,
-  explainPair,
   invalidFields,
   isResolvableZone,
   readPublishingSettings,
@@ -10,7 +8,6 @@ export {
   vetoDaysFromHours,
   vetoHoursFromDays,
   type AdoptResult,
-  type PairCopyKey,
   type PublishingSettings,
   type SettingsField,
 } from "./settings";

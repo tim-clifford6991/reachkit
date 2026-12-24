@@ -14,11 +14,6 @@ export const TOGGLABLE_KINDS: readonly NotifyKind[] = Object.freeze(
 
 export type NotifyPrefs = Readonly<Record<NotifyKind, boolean>>;
 
-/** Every switch on: a customer who never opened Settings, never an unreadable store. */
-export function allOn(): NotifyPrefs {
-  return prefsFrom({}, TOGGLABLE_KINDS);
-}
-
 /** An absent key reads as on (`draft-ready`: until the first Monday mail). A failed read throws rather than show a setting never chosen;
  *  `stoppedByPreference()` asks the store directly, since it must not throw. */
 export async function readNotifyPrefs(userId: string): Promise<NotifyPrefs> {

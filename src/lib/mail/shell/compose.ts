@@ -1,6 +1,6 @@
 // BUILD §12 — composeMail(): one block list, two bodies, one omission decision, so a template can neither author nor drop the text body.
 // Pure: no I/O, clock or model. It is async only because React Email's `render()` is (see `shell/render.ts`); `composeMailParts()` stays synchronous.
-// The whole-mail line is chosen after every block renders: a week not measured says when the next is due, a partial week names the sections
+// The whole-mail line is chosen after every block renders: a partial week names the sections
 // it could not measure, and otherwise a mail whose conditional sections all went says there was nothing to report.
 // `measurement` is required for `'weekly'` and rejected for every other kind, by type.
 import { createElement, type ReactNode } from "react";
@@ -14,11 +14,10 @@ import { MailDocument } from "./document";
 import { renderMailHtml } from "./render";
 import { frameText } from "./text-frame";
 
-/** Measured; measured in part, with what is missing; or not measured, with when the next is due. */
+/** Measured; or measured in part, with what is missing. */
 export type MeasurementState =
   | { state: "complete" }
-  | { state: "partial"; unmeasured: readonly CopyKey[] }
-  | { state: "none"; nextDueOn: Date };
+  | { state: "partial"; unmeasured: readonly CopyKey[] };
 
 /** The stop control. `mechanism` picks the label from ADR-042's closed pair, so a template never authors one.
  *  `oneClickHref` is the RFC 8058 address the inbox POSTs to; it is required because a stop the inbox cannot see is the defect,
@@ -60,7 +59,6 @@ export interface ComposedMail {
 }
 
 const NOTHING_TO_REPORT = "mail.nothing_to_report" satisfies CopyKey;
-const WEEK_UNMEASURED = "mail.week_unmeasured" satisfies CopyKey;
 const WEEK_PARTLY_MEASURED = "mail.week_partly_measured" satisfies CopyKey;
 const WORDMARK = "mail.shell.wordmark" satisfies CopyKey;
 const IMPRINT = "mail.shell.imprint" satisfies CopyKey;
@@ -71,11 +69,6 @@ const OPT_OUT_LABELS: Readonly<Record<OptOutControl["mechanism"], CopyKey>> = Ob
   unsubscribe: "mail.unsubscribe.label",
 });
 
-/** ISO calendar date: unambiguous and independent of the runtime's locale. */
-function writeDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 /** Between the names of a partial week's unmeasured sections. */
 const SECTION_SEPARATOR = ", ";
 
@@ -84,7 +77,6 @@ export function chooseWholeMailLine(a: {
   blocks: readonly MailBlock[];
   measurement?: MeasurementState;
 }): CopyKey | null {
-  if (a.measurement?.state === "none") return WEEK_UNMEASURED;
   if (a.measurement?.state === "partial") return WEEK_PARTLY_MEASURED;
 
   const conditional = a.blocks.filter(isConditional);
@@ -99,9 +91,6 @@ export function chooseWholeMailLine(a: {
 
 function renderWholeMailLine(key: CopyKey | null, measurement?: MeasurementState): string | null {
   if (key === null) return null;
-  if (key === WEEK_UNMEASURED && measurement?.state === "none") {
-    return copy(key, { nextDue: writeDate(measurement.nextDueOn) });
-  }
   if (key === WEEK_PARTLY_MEASURED && measurement?.state === "partial") {
     return copy(key, {
       sections: measurement.unmeasured.map((section) => copy(section)).join(SECTION_SEPARATOR),

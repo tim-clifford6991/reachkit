@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `npm run mail:samples` — every mail kind, every state in `emails/variants/` and the parts preview, written as the HTML and the
+// `npm run mail:samples` — every mail kind and every state in `emails/variants/`, written as the HTML and the
 // plain-text twin a send carries, for the render check (docs/DESIGN.md *The render check*).
 //
 // Both bodies and the subject come from `composeAnyKind` and each variant's own `compose`, the composer a send uses: never
@@ -38,7 +38,7 @@ async function main() {
 
   const rows = [];
   for (const kind of Object.keys(MAIL_KINDS).sort()) rows.push(write(kind, OUT_DIR, await composeAnyKind(kind)));
-  // A state of a kind above, or the parts preview: each file says how it composes, so no second list of them is kept here.
+  // A state of a kind above: each file says how it composes, so no second list of them is kept here.
   for (const file of readdirSync(VARIANTS).filter((f) => f.endsWith(".tsx")).sort()) {
     const { compose } = await jiti.import(path.join(VARIANTS, file));
     if (typeof compose !== "function") throw new Error(`mail:samples — emails/variants/${file} exports no compose().`);

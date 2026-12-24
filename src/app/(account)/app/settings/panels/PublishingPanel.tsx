@@ -122,7 +122,7 @@ function Where(p: { destination: SettingsDestination; words: PublishingWords }):
                 <CnameRecord record={d.dns} {...(live ? { state: broken ? null : ("live" as const) } : {})} words={w} />
                 {live && !broken ? null : <SendSteps host={d.dns.name} words={w} />}
                 {/* The destination names its own host: nothing is sent. */}
-                <CheckConnection draft={null} pressClass={CHECK_PRESS} words={w} />
+                <CheckConnection pressClass={CHECK_PRESS} words={w} />
               </>
             )}
           </EditDialog>

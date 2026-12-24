@@ -27,22 +27,11 @@ interface KnownRow {
   ref: string;
   url: string | null;
   title: string;
-  /** One heading per line — the column's own shape (its migration says
-   *  why). Split on the way out, joined on the way in, in this file alone. */
-  headings: string | null;
-  excerpt: string | null;
   live: boolean;
   published_at: string | null;
 }
 
-function headingsOf(value: string | null): string[] {
-  return (value ?? "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-}
-
-const COLUMNS = "source, ref, url, title, headings, excerpt, live, published_at";
+const COLUMNS = "source, ref, url, title, live, published_at";
 
 /** A row as the rest of the product reads it. A source the enum does not
  *  name is dropped rather than carried: the column has a check constraint,
@@ -55,7 +44,7 @@ function pageOf(row: KnownRow): KnownPage | null {
     ref: row.ref,
     url: row.url,
     title: row.title,
-    headings: headingsOf(row.headings),
+    headings: [],
     live: row.live,
     publishedAt: row.published_at === null ? null : new Date(row.published_at),
   };
@@ -73,7 +62,6 @@ function rowOf(siteId: string, page: KnownPage, seenAt: string): TablesInsert<"k
     ref: page.ref,
     url: page.url,
     title: page.title,
-    headings: page.headings.join("\n"),
     live: page.live,
     published_at: page.publishedAt === null ? null : page.publishedAt.toISOString(),
   };

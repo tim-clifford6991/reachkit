@@ -13,7 +13,7 @@
 // any week (REQ-063's non-goal). `page_not_found` is read from the
 // recorded check and is derived nowhere; a `could_not_confirm` is not
 // folded into a failed `reachable` and not routed to `not_judgeable` — it
-// leaves the page fully judged with a note beside its verdict (ADR-085).
+// leaves the page fully judged (ADR-085).
 //
 // **Why this does not call `accountForWeek`.** #41's account
 // (`src/lib/scan/weekly/account.ts`) states a week's status in the terms a
@@ -37,7 +37,6 @@ import { evaluateAcceptance } from "./evaluate";
 import { weekMeasurementsFrom } from "./measurements";
 import { movementFor } from "./movement";
 import {
-  noteFor,
   verdictStore,
   type PublishedPage,
   type VerdictInsert,
@@ -270,10 +269,6 @@ function judgeOne(a: {
       verdict: judged,
       measuredAt,
       movement,
-      // c1: shown beside the verdict and never in place of one. It is
-      // composed after the verdict, from the stored record, and is never
-      // consulted while composing it.
-      verifyNote: noteFor(page.verification),
     },
     row: {
       publicationId: page.publicationId,
@@ -297,8 +292,7 @@ function notJudgeable(cause: NotJudgeableCause, lastJudgedWeek: WeekStart | null
  * `unpublished` first: a page the customer took down is not a page whose
  * domain we argue about. `page_not_found` is the record of the one check
  * at 24 hours, read and never re-taken; `could_not_confirm` is deliberately
- * **not** here — it is a `VerifyNote`, it leaves the page fully judged, and
- * adding it beside `page_not_found` is the tidy-up ADR-085 exists to stop.
+ * **not** here — it leaves the page fully judged, and adding it beside `page_not_found` is the tidy-up ADR-085 exists to stop.
  */
 function heldCause(page: PublishedPage, week: WeekMeasurements): NotJudgeableCause | null {
   if (page.unpublishedAt !== null) return "unpublished";
@@ -384,7 +378,7 @@ function lastVerdictWeek(priorRows: readonly VerdictRecord[]): WeekStart | null 
 
 /** Newest week first inside each page, which is the order every reader
  *  above walks. */
-export function groupByPage(
+function groupByPage(
   rows: readonly VerdictRecord[]
 ): ReadonlyMap<string, readonly VerdictRecord[]> {
   const byPage = new Map<string, VerdictRecord[]>();

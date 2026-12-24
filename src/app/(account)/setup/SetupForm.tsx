@@ -504,7 +504,6 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
           <ConnectBar back={backButton} live={connection === "live"} onLater={() => startSaving(finishAndLeave)} busy={saving} words={w}>
             <CheckConnection
               key={label} // An answer about another name is no answer about this one.
-              draft={null}
               keys={CHECK_KEYS}
               words={w}
               pressClass={connection === "live" ? "hidden" : PRIMARY}

@@ -13,7 +13,6 @@ import type { CardModel } from "./week-screen";
 import type { CalendarWords } from "./words";
 
 /** This Week draws every stage. */
-const ALL = "all" as const;
 
 function DayRow(p: { card: CardModel; selected: boolean; onSelect: (day: DayKey) => void; words: CalendarWords }): React.JSX.Element {
   const { card } = p;
@@ -40,7 +39,7 @@ function DayRow(p: { card: CardModel; selected: boolean; onSelect: (day: DayKey)
           </span>
           {card.chip === null ? null : <KindChip update={card.kind === "update"} label={card.chip} />}
           <span className="ms-auto">
-            <DayStateBadge cell={card.cell} filter={ALL} words={p.words} />
+            <DayStateBadge cell={card.cell} words={p.words} />
           </span>
         </span>
         {card.title === null ? null : (

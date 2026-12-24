@@ -30,7 +30,6 @@ export interface ExportPageRow {
   readonly title: string;
   readonly body_md: string | null;
   readonly state: string;
-  readonly meta: Record<string, unknown> | null;
   readonly created_at: string;
 }
 
@@ -57,7 +56,7 @@ export interface ExportStore {
   ): Promise<{ ok: true; publications: readonly ExportPublicationRow[] } | { ok: false }>;
 }
 
-const PAGE_COLUMNS = "id, title, body_md, state, meta, created_at";
+const PAGE_COLUMNS = "id, title, body_md, state, created_at";
 const PUBLICATION_COLUMNS = "draft_id, live_url, published_at, unpublished_at";
 
 export function supabaseExportStore(): ExportStore {

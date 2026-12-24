@@ -15,19 +15,12 @@
 // four with an exhaustiveness fixture that fails to compile if one is
 // dropped.
 //
-// **`could_not_confirm` is a `VerifyNote` and never a `NotJudgeableCause`**
-// (ADR-085 decision 4, ADR-072 decision 5b). It and `page_not_found` come
-// from the same check, render as the same grey line, and go opposite ways:
-// one leaves the page fully judged with a note beside its verdict, the
-// other keeps it from being judged at all. Adding
-// `could_not_confirm` to the cause union "beside `page_not_found`" is the
-// tidy-up those two decisions exist to stop — it passes every runtime test
-// that exists, and its effect is a live page left unjudged on the
-// strength of ReachKit's own 502. `landmine.test.ts` is the assertion that
-// goes red the day it is proposed.
+// **`could_not_confirm` is never a `NotJudgeableCause`** (ADR-085 decision
+// 4): it leaves the page fully judged, where `page_not_found`, from the
+// same check, keeps it from being judged at all. `landmine.test.ts` holds
+// the two apart.
 import type { Measured } from "@/lib/measure/measured";
 import type { SearchRows } from "@/lib/measure/page-reading";
-import type { VerifyChecks } from "@/lib/publish/types";
 import type { SiteIssuesSection } from "@/lib/site-issues/types";
 import type { Barrier } from "../types";
 
@@ -68,32 +61,6 @@ export type NotJudgeableCause =
   | "domain_changed";
 
 /**
- * The four checks the one look at 24 hours makes.
- *
- * **Derived, not re-declared**: it is the key set of `VerifyChecks`, which
- * issue #45's `src/lib/publish/types.ts` owns. A fifth check added there
- * appears here on the next build; a hand-written union of four strings
- * would not, and a note naming a check nobody runs is exactly the kind of
- * quiet drift a second copy produces.
- */
-export type CheckId = keyof VerifyChecks;
-
-/**
- * REQ-063 c1's two verification outcomes that sit **beside** a verdict
- * without qualifying it: a check the page failed (REQ-062 c3) and a check
- * that could not be confirmed (REQ-062 c4's third outcome, which asserts
- * nothing). Composed by destructuring what the 24-hour check recorded —
- * never by testing a boolean or a date, and never re-fetched or retried.
- *
- * A `Date` in its place — the `verifyFailedAt` an earlier cut of this file
- * carried — cannot say *which* checks failed, and cannot tell "the page
- * failed a check" from "the check did not settle at all".
- */
-export type VerifyNote =
-  | { readonly note: "checks_failed"; readonly failed: readonly CheckId[]; readonly checkedAt: Date }
-  | { readonly note: "could_not_confirm"; readonly checkedAt: Date };
-
-/**
  * REQ-063 c3's decline, carried rather than smoothed: both raw values,
  * the interval the change spans, and the fact that it went backwards.
  *
@@ -131,8 +98,6 @@ export type WeekStanding =
       readonly verdict: Verdict;
       readonly measuredAt: Date;
       readonly movement: Movement | null;
-      /** c1: shown beside the verdict, never in place of one. */
-      readonly verifyNote: VerifyNote | null;
     }
   | {
       readonly kind: "not_judgeable";

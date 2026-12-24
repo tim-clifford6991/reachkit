@@ -32,7 +32,7 @@ export const deployedStandard = (): string | null => process.env.RK_STANDARD || 
 /** The part each pack need sources: the page's sections, its outside sources, or its facts and figures. */
 const NEED_PART: Readonly<Record<PackNeed, Part>> = {
   options: "sections", measured_questions: "sections", buyer_questions: "sections", outside_sources: "sources", recent_results: "sources", rival_evidence: "sources",
-  own_price: "figures", difference: "figures", facts_on_topic: "figures", facts_few: "figures", product_page: "figures", changed_figures: "figures",
+  own_price: "figures", difference: "figures", facts_on_topic: "figures", facts_few: "figures", changed_figures: "figures",
 };
 
 const SECTION_BLOCKS: ReadonlySet<string> = new Set(["sections", "steps", "table"]);
@@ -52,7 +52,7 @@ export function partsOf(failure: RuleFailure): Part[] {
 const mark = (part: Part, have: number, need: number, short: boolean, pending = false): PartMark => ({ part, have: short && pending ? null : have, need, state: !short ? "met" : pending ? "pending" : "short" });
 
 /** What the research half reads: the pack, whether its research is still queued, and the room for the type's floor. */
-interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own" | "ideas">; pending?: boolean; words?: { have: number; need: number; short: boolean } | null }
+interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own" | "ideas">; pending?: boolean; words?: { have: number; need: number } | null }
 /** What a row's cached research holds: on-topic readable results (`R`) and their addresses, the buyer questions they
  *  answer (`Q`), the results stating a recent figure (`F`), the results laid out in three or more steps, its
  *  "People also ask", its first organic results (`top`), the site's own facts on its topic (`facts`), and on a rival-only
@@ -104,7 +104,7 @@ export function meetsStandard(a: ResearchHalf | PageHalf | ReadHalf): Standard {
       const lacking = missing.filter((each) => NEED_PART[each] === part).length;
       return need === 0 ? [] : [mark(part, need - lacking, need, lacking > 0, a.pending === true)];
     });
-    if (a.words != null) parts.push(mark("words", a.words.have, a.words.need, a.words.short));
+    if (a.words != null) parts.push(mark("words", a.words.have, a.words.need, false));
   }
   return { parts, met: !unchecked && parts.every((part) => part.state === "met"), pending: parts.some((part) => part.state === "pending"), ...(unchecked ? { unchecked } : {}) };
 }
@@ -211,8 +211,6 @@ function holds(requirement: PackRequirement, pack: Omit<ContextPack, "missing">,
     case "outside_sources":
       // Claims off one page more than the body must cite, each read off the target's own research, never a rival's own page.
       return sourcingUrls(pack.claims.filter((claim) => claim.product === undefined)).length > sourcesNeed(pack.type, pack.own);
-    case "product_page":
-      return pack.links.some((link) => link.purpose === "product" || link.purpose === "features" || link.purpose === "pricing");
     case "measured_questions":
       return (pack.measurements?.questions.length ?? 0) >= requirement.min;
     case "changed_figures": {

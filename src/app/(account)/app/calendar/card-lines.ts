@@ -19,7 +19,6 @@ import { writtenLine } from "../_shell/written";
 import { dayNumber, weekdayShort, type DayKey } from "./dates";
 import type { EmptyCause } from "./empty";
 import type { DayCell, PageOnDay } from "./month";
-import type { StageFilter } from "./stages";
 
 /**
  * The ≤2-word form of every cause, total over the union.
@@ -47,12 +46,10 @@ export const EMPTY_SHORT_COPY_KEY: Readonly<Record<EmptyCause, CopyKey>> = Objec
  * The two words a card states for a date with no page, or `null` where it
  * states none.
  *
- * It states none in three cases, and each is a rule from somewhere else:
+ * It states none in two cases, and each is a rule from somewhere else:
  * the cell was not given the line at all (`statesLine`, issue 857 — supply
  * is stated once at the top of the screen and a law cause on the first
- * empty date in the plan only); a stage filter is on, so "no page of this
- * stage here" is not "nothing was worth publishing here" (REQ-043 c3); or
- * the date is past the plan horizon and carries the quiet marker instead.
+ * empty date in the plan only); or the date is past the plan horizon and carries the quiet marker instead.
  */
 export function shortCauseFor(cell: DayCell): string | null {
   if (cell.page !== null || cell.empty === null || !cell.statesLine) return null;
@@ -82,8 +79,8 @@ export function whySentenceOf(reason: PlanReason | null | undefined): string | n
 /** The two words a card draws under the filter that is on, or `null`. Both
  *  are withheld while a stage narrows the grid, for `pageShownBy`'s
  *  reason. */
-export function cardLineFor(cell: DayCell, filter: StageFilter): string | null {
-  if (filter !== "all" || cell.page !== null) return null;
+export function cardLineFor(cell: DayCell): string | null {
+  if (cell.page !== null) return null;
   const short = shortCauseFor(cell);
   // A day waiting on the customer's own fix names that fix, in place of its two words.
   if (short !== null && cell.empty?.cause === "instruction") return copy("calendar.day.held-for-fix", { fix: copy(SITE_CHECK_TITLE[cell.empty.check]) });

@@ -33,7 +33,6 @@ function untouched(opened: Date, site: DraftClock): DraftView {
     siteId: "s1",
     state: "in_review",
     vetoDeadline: new Date(opened.getTime() + site.vetoHours * MS_PER_HOUR),
-    hasUnsavedEdit: false,
     claimRecheckOutstanding: false,
     told: null,
     governing: { vetoHours: site.vetoHours, publishTime: site.publishTime, timezone: site.timeZone },

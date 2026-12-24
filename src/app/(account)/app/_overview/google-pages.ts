@@ -9,7 +9,7 @@ import type { PublishedPage } from "@/lib/measure/published";
 import { dayNumber, weekdayShort } from "../calendar/dates";
 import type { WeekModel } from "../calendar/month";
 import { searchKey, type Planned } from "./search-model";
-import { googleCountsOf, type GoogleConsole, type GoogleCounts } from "@/lib/measure/results";
+import type { GoogleConsole } from "@/lib/measure/results";
 import { WEEK_MS } from "@/lib/scan/weekly/week";
 import { spare } from "../_session/demo";
 
@@ -24,11 +24,6 @@ export type PlaceLine =
 
 export interface GooglePageRow {
   id: string;
-  title: string;
-  titleLabel?: string;
-  href: string | null;
-  /** The search its place is read on; `null` where no place was read. */
-  search: string | null;
   line: PlaceLine;
   label: Label | null;
   place: number | null;
@@ -41,7 +36,7 @@ export interface GooglePageRow {
   takesTurns: boolean;
 }
 
-export interface GooglePages extends GoogleCounts {
+export interface GooglePages {
   rows: readonly GooglePageRow[];
 }
 
@@ -57,16 +52,12 @@ function lineOf(page: PublishedPage, now: Date): PlaceLine {
   return weeks >= 2 ? { kind: "flat", place: place.value, search: place.query, weeks } : { kind: "now", place: place.value, search: place.query };
 }
 
-export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead: ReadonlySet<string>, gsc: GoogleConsole | null, start: string | null, isNew: (publishedAt: Date) => boolean): GooglePages {
+export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead: ReadonlySet<string>, gsc: GoogleConsole | null, isNew: (publishedAt: Date) => boolean): GooglePages {
   const pages = all.filter((page) => page.publishedAt <= now);
   const rows = pages.map((page): GooglePageRow => {
     const reading = page.reading ?? null;
     return {
       id: page.id,
-      title: page.title,
-      ...(page.titleLabel === undefined ? {} : { titleLabel: page.titleLabel }),
-      href: page.draftId === undefined ? null : `/app/draft/${page.draftId}`,
-      search: reading?.place?.query ?? null,
       line: lineOf(page, now),
       label: reading === null ? null : verdict(reading, now),
       place: reading?.place?.value ?? null,
@@ -76,7 +67,7 @@ export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead
       takesTurns: gsc?.sitemapAt == null && !isNew(page.publishedAt),
     };
   });
-  return { rows, ...googleCountsOf(pages, serpRead, gsc, start) };
+  return { rows };
 }
 
 /** Plan's pages still to go live this week, by the search each targets. */

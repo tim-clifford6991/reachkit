@@ -124,7 +124,7 @@ describe("a hosted site cannot update a page outside ReachKit", () => {
 
       const result = await publishUpdate();
 
-      expect(result).toMatchObject({ ok: false, reason: "destination_rejected", retryable: false });
+      expect(result).toMatchObject({ ok: false, reason: "destination_rejected" });
       expect((await livePagesForSite("s1", "blog.example.com")).map((page) => page.title)).toEqual(["The Checklist"]);
     });
   }

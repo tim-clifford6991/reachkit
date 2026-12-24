@@ -1,7 +1,6 @@
 // SPEC §4 *Overview's four tiles* — the one function behind each tile and its detail. It returns the
 // tiles with the list models their details render, so a tile, its detail's card and its list are
 // counted once, from the same rows. Pure: stored reads in, the whole model out.
-import { ANSWER_RATE_WEEKS } from "@/lib/config/constants";
 import type { ContentModel, PublishedRead } from "@/lib/measure/published";
 import type { AnswerQuestion } from "./answers-model";
 import { aiPagesFor, type AiPages } from "./ai-pages";
@@ -23,9 +22,6 @@ export interface TilesView extends TilesModel {
   firstLive: Date | null;
   /** Each live page's figures and their totals (`resultsOf`). */
   results: { rows: readonly PageResult[]; totals: PageTotals };
-  /** The site's visits, which Pages Live's source strip reads. */
-  visits: Visits | null;
-  now: Date;
 }
 
 export function buildTiles(a: {
@@ -43,15 +39,15 @@ export function buildTiles(a: {
 }): TilesView | null {
   const results = resultsOf(a);
   if (results === null) return null;
-  const { model, pages, visits, start, firstLive } = results;
+  const { model, pages, visits, firstLive } = results;
   const now = a.published.now;
   const latest = [...a.passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
   const window = latest === undefined ? null : aiWindowOf(a.passes, a.rows, latest.weekStart);
   const read = visits === null ? [] : visits.aiRead;
-  const aiPages = aiPagesFor(pages.pages, a.pageQuestions, now, { weeks: ANSWER_RATE_WEEKS, asked: [...(window?.asked ?? [])], answered: [...(window?.answered ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
+  const aiPages = aiPagesFor(pages.pages, a.pageQuestions, now, { asked: [...(window?.asked ?? [])], answered: [...(window?.answered ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
   const order = new Map(results.rows.map((row, i) => [row.id, i]));
   const listed = [...pages.pages].sort((x, y) => (order.get(x.id) ?? order.size) - (order.get(y.id) ?? order.size));
-  const google = googlePagesOf(listed, now, serpReadOf(a.passes, a.rows), a.gsc, start, newSince(a.passes));
+  const google = googlePagesOf(listed, now, serpReadOf(a.passes, a.rows), a.gsc, newSince(a.passes));
   const ai = aiPages === null ? null : { ...aiPages, rows: listed.flatMap((page) => aiPages.rows.filter((row) => row.id === page.id)) };
-  return { ...model, pages: { ...pages, pages: listed }, google, ai, answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), asked: latest === undefined ? null : questionsAsked({ prompts: latest.prompts ?? null, pageQuestions: latest.report.pageQuestions }), results: { rows: results.rows, totals: results.totals }, firstLive, visits, now };
+  return { ...model, pages: { ...pages, pages: listed }, google, ai, answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), asked: latest === undefined ? null : questionsAsked({ prompts: latest.prompts ?? null, pageQuestions: latest.report.pageQuestions }), results: { rows: results.rows, totals: results.totals }, firstLive };
 }

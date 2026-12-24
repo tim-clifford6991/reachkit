@@ -203,9 +203,8 @@ const EMAIL_OF: Readonly<Record<string, string>> = {
  * settings a customer never chose are what this seed exists to stop being
  * indistinguishable from settings they did.
  *
- * A window that is not 24 hours (autopilot is the only mode, issue 1337), so
- * the pair sentence the screen writes (`explainPair`) is a different one
- * from the default's.
+ * A window that is not 24 hours (autopilot is the only mode), so the
+ * screen draws a chosen value and not the default's.
  */
 /** One site's §4.7 publishing row, as these seeds write it. Named rather
  *  than `typeof LIVE_PUBLISHING`: the two accounts differ in mode, and a

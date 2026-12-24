@@ -44,7 +44,7 @@ const PANEL_NOTICES: readonly CopyKey[] = Object.freeze([
 
 export function onboardingPanel(a: {
   progress: DeepPassProgress;
-  /** `releaseNotice()`'s answer. Only its key is read; the type is not
+  /** `releaseNotice()`'s answer. Its type is not
    *  imported, so this screen's module graph stays off the report reader. */
   notice: { readonly key: CopyKey } | null;
   /** Before the first weekly pass. Once a week is counted the onboarding

@@ -32,7 +32,7 @@ export function CheckNow(p: {
   async function press(): Promise<void> {
     let answer = NO_ANSWER;
     try {
-      answer = await checkConnection({ draft: null });
+      answer = await checkConnection({});
     } catch {
       // Told as "could not ask" below.
     }

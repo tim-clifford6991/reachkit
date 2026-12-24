@@ -1,7 +1,6 @@
 // SPEC §4 (plate O3) — each live page an AI app read in 28 days (the tile's figure) or whose own question was asked: the
 // question, what the answers did with it over the window, and one mark per engine. Pure; the mentions beneath the tile
 // are `aiAnswersOf` over the site's tracked questions, one that names the site left out.
-import { pageLadderOf } from "@/lib/measure/page-ladder";
 import { addressOf, type PlaceReport } from "@/lib/measure/page-reading";
 import type { PublishedPage } from "@/lib/measure/published";
 import type { GeneratedText } from "@/lib/presentation/generated";
@@ -12,21 +11,15 @@ import { inAiWindow, liveAt, namesSite, readRowsOf, type AiWindow, type TilePage
 export interface AiPageRow {
   id: string;
   title: string;
-  titleLabel?: string;
-  href: string | null;
   address: string;
   /** The page's own question as the pass asked it; `null` where the pass kept none for its address. */
   question: AnswerQuestion | null;
   /** What the answers did with it over the window; "unchecked" where an AI app read it but its question was not asked. */
   mark: AiMark;
-  /** An AI app read it in 28 days, whatever the answers did with it. */
-  read: boolean;
 }
 
 export interface AiPages {
   rows: readonly AiPageRow[];
-  /** The weeks every count here and on the tile is read over. */
-  weeks: number;
 }
 
 /** The window's pages and those an AI app read (`read`, publication ids), one row per address; `null` where there are none. */
@@ -42,22 +35,15 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
   const answered = new Set(window.answered);
   const linked = new Set(window.linked);
   const mentioned = new Set(window.mentioned);
-  const ladder = pageLadderOf([...one.values()], now);
   const byAddress = new Map(pageQuestions.flatMap((q) => (q.page === null ? [] : [[addressOf(q.page.url), q] as const])));
-  const rows = [...one].map(([address, page]): AiPageRow => {
-    const row = ladder?.rows.find((r) => r.id === page.id);
-    return {
-      id: page.id,
-      title: page.title,
-      ...(page.titleLabel === undefined ? {} : { titleLabel: page.titleLabel }),
-      href: row?.href ?? null,
-      address,
-      question: byAddress.get(address) ?? null,
-      mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : answered.has(address) ? "none" : asked.has(address) ? "no_answer" : "unchecked",
-      read: opened.has(page.id),
-    };
-  });
-  return { rows, weeks: window.weeks };
+  const rows = [...one].map(([address, page]): AiPageRow => ({
+    id: page.id,
+    title: page.title,
+    address,
+    question: byAddress.get(address) ?? null,
+    mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : answered.has(address) ? "none" : asked.has(address) ? "no_answer" : "unchecked",
+  }));
+  return { rows };
 }
 
 /** One page's question and the best any engine's answer did with it over the window. */
@@ -76,10 +62,9 @@ export interface AiQuestions {
 
 type Row = NonNullable<PlaceReport["pageQuestions"]>["rows"][number];
 type Cell = Row["cell"];
-type Asked = { engine: string; cell: Cell };
 
 // A row stored before per-engine cells carries the AI Overview's cell alone.
-const cellsOf = (row: Row): readonly Asked[] => (row.engines.length === 0 ? [{ engine: "ai_overview", cell: row.cell }] : (row.engines as readonly Asked[]));
+const cellsOf = (row: Row): readonly Cell[] => (row.engines.length === 0 ? [row.cell] : row.engines.map(({ cell }) => cell as Cell));
 
 function markOf(cell: Cell, address: string): AiMark {
   if (cell.kind !== "answered") return cell.kind === "no_answer" ? "no_answer" : "unchecked";
@@ -102,7 +87,7 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
       const version = live.get(pass)?.get(page.address)?.id;
       for (const row of readRowsOf(pass).filter((r) => r.publicationId === version)) {
         latest = { at: new Date(pass.at), row };
-        marks.push(...cellsOf(row).map(({ cell }) => markOf(cell, page.address)));
+        marks.push(...cellsOf(row).map((cell) => markOf(cell, page.address)));
       }
     }
     if (latest === null) return page.mark === "unchecked" ? [{ page, wording: null, search: page.question?.search ?? page.title, lastAsked: null, best: "unchecked" }] : [];

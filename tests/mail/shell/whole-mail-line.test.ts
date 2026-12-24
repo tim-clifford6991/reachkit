@@ -1,11 +1,11 @@
 // BUILD §12 — the one line a mail carries when its sections said nothing.
 //
-// Three lines, chosen after every block has rendered, and never two at
-// once: the week was not measured at all; the week was only partly
+// Two lines, chosen after every block has rendered, and never both at
+// once: the week was only partly
 // measured, and here is what is missing; or every conditional section was
 // omitted or came out empty, so there was nothing to report.
 //
-// All three sentences are the owner's. They were owner-owed (empty, and
+// Both sentences are the owner's. They were owner-owed (empty, and
 // `copy()` threw on them at compose time) until issue #458 filled them on
 // the owner's 2026-09-10 approval. Each case below now asserts the line is
 // written and renders into both bodies with its slot filled — the rendered
@@ -18,7 +18,6 @@ import { measured, measuredZero } from "../../../src/lib/measure/measured";
 import * as f from "../fixtures";
 
 const NOTHING = "mail.nothing_to_report" satisfies CopyKey;
-const UNMEASURED_WEEK = "mail.week_unmeasured" satisfies CopyKey;
 const PARTIAL_WEEK = "mail.week_partly_measured" satisfies CopyKey;
 
 const SILENT_BLOCKS = [
@@ -68,21 +67,6 @@ describe("BUILD §12 — the whole-mail line is chosen once, after the blocks", 
   it("a mail with no conditional section at all carries no line — it never had one to lose", () => {
     expect(chooseWholeMailLine({ blocks: [f.HEADING, f.ACTION] })).toBeNull();
     expect(chooseWholeMailLine({ blocks: [] })).toBeNull();
-  });
-
-  it("an unmeasured week states so, with the next due date, and never the nothing-to-report line", async () => {
-    const measurement = { state: "none", nextDueOn: new Date("2026-09-14T06:00:00.000Z") } as const;
-    expect(chooseWholeMailLine({ blocks: SILENT_BLOCKS, measurement })).toBe(UNMEASURED_WEEK);
-    // The due date reaches the slot as the mail's ISO calendar date.
-    await expectLine(
-      composeSilentWeekly(measurement),
-      UNMEASURED_WEEK,
-      copy(UNMEASURED_WEEK, { nextDue: "2026-09-14" })
-    );
-    const mail = await composeSilentWeekly(measurement)();
-    expect(mail.text).toContain("2026-09-14");
-    expect(mail.text).not.toContain(COPY[NOTHING]);
-    expect(mail.html).not.toContain(COPY[NOTHING]);
   });
 
   it("a partly measured week names its unmeasured sections, and never the nothing-to-report line", async () => {

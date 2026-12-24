@@ -6,8 +6,8 @@ import { hostedFontFaces } from "../font/faces";
 
 export const dynamic = "force-static";
 
-/** The five sheets `(hosted)/document.tsx` imports, in its order. */
-const SHEETS: readonly string[] = ["theme.css", "tailwind.css", "type.css", "layout/layout.css", "layout/surface.css"];
+/** The four sheets `(hosted)/document.tsx` imports, in its order. */
+const SHEETS: readonly string[] = ["theme.css", "tailwind.css", "type.css", "layout/surface.css"];
 
 /** The hosted graph's class strings only: an excluded folder is never walked, so the hosted group stays in by
  *  excluding its siblings, and the shared files it renders are named one by one. */

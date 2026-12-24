@@ -51,7 +51,6 @@ const CURRENT_HEADINGS = [
 ];
 const CITED = [
   "scripts/smoke.sh",
-  "scripts/land.sh",
   "scripts/db-substrate/up.sh",
   "scripts/drift-audit.mjs",
   "scripts/box.mjs",

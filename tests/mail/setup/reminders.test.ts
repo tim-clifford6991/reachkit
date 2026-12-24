@@ -30,8 +30,8 @@ vi.mock(import("../../../src/lib/account/identity/links"), async (original) => {
   return { ...real, signInLinkTo: (a) => (issue.now ?? real.signInLinkTo)(a) };
 });
 
+const { SETUP_REMINDER_OFFSETS_H } = await import("../../../src/lib/config/constants");
 const {
-  REMINDER_OFFSETS_H,
   dueReminderIndex,
   sendSetupReminder,
   sitesDueSetupReminder,
@@ -154,7 +154,7 @@ describe("issue 797 — the identity module issues the reminder's link", () => {
 describe("R15 — a stamped setup is reminded until the first page is live", () => {
   it("stamped but not live is due at 24/72/168h, three at most", async () => {
     stampedNotLive();
-    for (const [index, hours] of [...REMINDER_OFFSETS_H].entries()) {
+    for (const [index, hours] of [...SETUP_REMINDER_OFFSETS_H].entries()) {
       expect(await sitesDueSetupReminder(at(hours - 0.1))).toEqual([]);
       expect(await sitesDueSetupReminder(at(hours + 0.1))).toEqual([SITE]);
       expect(await sendSetupReminder(SITE, at(hours + 0.1))).toEqual({ sent: true, index });
@@ -174,7 +174,7 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
   ])("live before 24h → none: %s", async (_name, goLive) => {
     stampedNotLive();
     goLive();
-    for (const hours of REMINDER_OFFSETS_H) {
+    for (const hours of SETUP_REMINDER_OFFSETS_H) {
       expect(await sitesDueSetupReminder(at(hours))).toEqual([]);
       expect(await sendSetupReminder(SITE, at(hours))).toEqual({ sent: false, reason: "live" });
     }
@@ -184,7 +184,7 @@ describe("R15 — a stamped setup is reminded until the first page is live", () 
   it.each([["cancelled_at"], ["deleted_at"]])("stamped then %s set → none", async (column) => {
     stampedNotLive();
     db.tables.users![0]![column] = at(2).toISOString();
-    for (const hours of REMINDER_OFFSETS_H) {
+    for (const hours of SETUP_REMINDER_OFFSETS_H) {
       expect(await sendSetupReminder(SITE, at(hours + 0.1))).toEqual({ sent: false, reason: "cancelled" });
     }
     expect(sent).not.toHaveBeenCalled();

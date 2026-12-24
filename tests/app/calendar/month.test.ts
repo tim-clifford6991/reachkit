@@ -39,14 +39,10 @@ function draft(day: string, state: DraftOnDay["state"]): DraftOnDay {
       ceiling: 36,
       engines: [],
     },
-    measuredAt: AT,
     liveUrl: state === "published" ? "https://content.example.com/p" : null,
     vetoDeadline: null,
     publishAt: null,
-    verification: { kind: "never", because: "no_live_address" } as const,
-    unpublishOutcome: null,
     needsYou: null,
-    standing: null,
     update: false,
     whyLine: null,
   };
@@ -191,25 +187,6 @@ describe("REQ-092 c5 — a date whose page was held carries its own account", ()
       "2026-09"
     );
     expect(cellFor(model, "2026-09-08")?.empty).toEqual({ cause: "reachkit_stopped" });
-  });
-});
-
-describe("REQ-043 c6 — the counts come from the same result as the grid", () => {
-  it("All is the number of pages drawn, and each stage's count is its own", () => {
-    const model = assembleMonth(FIXTURE_CALENDAR_FACTS, FIXTURE_MONTH);
-    const drawn = model.cells.filter((c) => c.page !== null);
-    expect(model.counts.all).toBe(drawn.length);
-    for (const stage of ["live", "your_review", "scheduled", "planned", "needs_you"] as const) {
-      expect(model.counts[stage], stage).toBe(drawn.filter((c) => c.page?.stage === stage).length);
-    }
-    // And they add up: no page is counted twice and none is missed.
-    const sum =
-      model.counts.live +
-      model.counts.your_review +
-      model.counts.scheduled +
-      model.counts.planned +
-      model.counts.needs_you;
-    expect(sum).toBe(model.counts.all);
   });
 });
 

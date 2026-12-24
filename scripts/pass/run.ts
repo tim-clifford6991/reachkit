@@ -78,7 +78,6 @@ import type { ScanStatus } from "@/lib/scan/store";
 import { cents } from "../lib/money.mjs";
 import { insertRows, psql, rebuild, waitForSchema } from "../local-run.mjs";
 import { appendSpend } from "../spend-log.mjs";
-import { evalMiss } from "../eval-models/pass-site";
 import { replayWeekly } from "./weekly";
 
 export interface Options {
@@ -130,7 +129,7 @@ const short = (id: string): string => id.slice(0, 8);
 
 // ── The snapshot, and the state the pass started from ──────────────────────
 function readSnapshot(o: Options): { snapshot: Snapshot; bought: FetchRow[]; boughtFile: string } {
-  const dir = process.env.RK_PASS_SNAPSHOTS ?? path.join(o.root, "scripts/pass/snapshot");
+  const dir = path.join(o.root, "scripts/pass/snapshot");
   const file = path.join(dir, `${short(o.scan)}.json`);
   if (!existsSync(file)) {
     throw new Error(`No snapshot at ${file}. Export the pass first: scripts/pass/export.sql, then scripts/pass/assemble.mjs.`);
@@ -296,9 +295,6 @@ function watchNetwork(a: { o: Options; snapshot: Snapshot; bought: readonly Fetc
     }
     const [source, key] = ["source", "cache_key"].map((name) => url.searchParams.get(name)?.replace(/^eq\./, ""));
     if (method !== "GET" || !url.pathname.endsWith("/fetches") || source === undefined || key === undefined) return real(input, init);
-    // A call site under model evaluation always misses, so it goes to the candidate model.
-    if (evalMiss(source, key, a.snapshot.fetches)) return answer([]);
-
     const response = await real(input, init);
     const rows = (await response.clone().json().catch(() => null)) as { payload: unknown }[] | null;
     if (rows !== null && rows.length > 0) {

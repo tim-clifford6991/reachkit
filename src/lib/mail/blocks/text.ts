@@ -77,27 +77,14 @@ export function renderBlocksText(blocks: readonly MailBlock[]): {
         parts.push(factRowsOf(block).map((item) => `${item.label}: ${item.value}`).join("\n"));
         break;
       case "hero":
-        // The headline number and, where measured, its change.
-        parts.push(
-          statLines(
-            copy(block.label),
-            block.change === undefined || block.change.kind === "unmeasured"
-              ? formatStat(block.value, block.format)
-              : `${formatStat(block.value, block.format)} (${formatStat(block.change, "delta")})`,
-            block.note === undefined ? null : copy(block.note)
-          )
-        );
+        parts.push(statLines(copy(block.label), formatStat(block.value, block.format), null));
         break;
       case "stats":
         // One number per line, from the builder the HTML grid reads.
         parts.push(
           statRowsOf(block)
-            .map((item) => {
-              const value = item.before === null ? item.value : `${item.before} ${item.value}`;
-              const figure = item.value === null ? null : item.change === null ? value : `${value} (${item.change})`;
-              // An unmeasured number is its written line, where its figure would stand.
-              return `${item.label}: ${[figure, item.line, ...item.detail].filter((part) => part !== null).join(" · ")}`;
-            })
+            // An unmeasured number is its written line, where its figure would stand.
+            .map((item) => `${item.label}: ${[item.value, item.line, ...item.detail].filter((part) => part !== null).join(" · ")}`)
             .join("\n")
         );
         break;

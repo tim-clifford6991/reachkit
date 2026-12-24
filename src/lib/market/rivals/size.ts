@@ -27,10 +27,10 @@
 // **`rankedCount` is the vendor's own total, not the rows bought** (#117).
 // The call still buys `PRICE_BOOK.RANKED_RIVAL_ROWS` rows and costs what
 // it always did; `total_count` rides back beside them. That is what makes
-// the `far` band — a rival above `max(500, 5×C)` — reachable at all, and
-// with it `swapOffer`. Where the vendor reports no total the count falls
+// the `far` band — a rival above `max(500, 5×C)` — reachable at all.
+// Where the vendor reports no total the count falls
 // back to the rows, which understates a large rival and therefore bands it
-// nearer: fewer `far` rivals, fewer swap offers, never more. The error
+// nearer: fewer `far` rivals, never more. The error
 // direction is the one §7 asks for.
 //
 // No sentence is written here. `RivalSize`'s arms are states; the words

@@ -25,7 +25,6 @@ export const MAIL_COPY = Object.freeze({
   // The shell's keys: the product's own name, transcribed, and the whole-mail lines.
   "mail.shell.wordmark": "ReachKit",
   "mail.nothing_to_report": "Nothing new to report this week.",
-  "mail.week_unmeasured": "We couldn't check this week. The next check is on {nextDue}.",
   "mail.week_partly_measured": "We couldn't check {sections} this week. We left them out rather than show a zero.",
 
   // The six parts a partly measured week names (REQ-064 c4): six measurements, so six keys, shared with §4.5's

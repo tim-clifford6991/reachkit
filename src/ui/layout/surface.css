@@ -10,7 +10,7 @@
  * checks 1-4 fails on a page with zero padding, which is how it reached
  * dev. Check 5 (`tests/ui/layout/checks.ts`) is the half that was missing.
  *
- * This is the layout module's own sheet, beside `layout.css`, and it is
+ * This is the layout module's own sheet, and it is
  * not one of `BUILD.md` §2.2's five custom-CSS surfaces: it styles no
  * component and draws no chrome. It places the screen root, which is the
  * one element §2.2's set does not cover and no daisyUI class names.
@@ -183,8 +183,7 @@
  * `var()`. The literal inside an `@media` prelude is therefore the one raw
  * value the stylesheet still admits, and it must equal a token named
  * above." Both are pinned against `BAND_MIN` by
- * `tests/ui/layout-tokens.test.ts` — the shape `layout.css` and
- * `shell.css` already use. */
+ * `tests/ui/layout-tokens.test.ts`. */
 @media (min-width: 1024px) {
   [data-surface] {
     --rk-gutter: var(--s-5);

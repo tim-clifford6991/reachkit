@@ -323,7 +323,7 @@ function cardOf(
   const dayLabel = cell.today ? copy("calendar.card.day.today", { day: goesOn }) : goesOn;
   const stateLine = stateLineOf(cell);
   // A stopped or skipped day's own sentence says it; its two words would repeat the badge.
-  const emptyLine = stateLine !== null && (state === "stopped" || state === "skipped") ? null : cardLineFor(cell, "all");
+  const emptyLine = stateLine !== null && (state === "stopped" || state === "skipped") ? null : cardLineFor(cell);
   const chip = page === null ? null : chipOf(page);
   const checkDay = named(a.check);
   const base = {

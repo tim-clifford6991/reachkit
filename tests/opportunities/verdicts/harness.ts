@@ -143,7 +143,6 @@ export function fakeStore(a: {
   report?: StoredReport | null;
   scanId?: string;
   history?: readonly VerdictRecord[];
-  thisWeek?: readonly VerdictRecord[];
   /** Another week's stored report, by week (issue 1518: a movement reads
    *  the previous week's place from its own report). A week not named
    *  here reads `report`. */
@@ -165,22 +164,6 @@ export function fakeStore(a: {
       const report = named !== undefined ? named : a.report === undefined ? reportWithOwnPlace(3) : a.report;
       if (report === null) return null;
       return { scanId, report };
-    },
-    async verdictsForWeek(q) {
-      const written = rows
-        .filter((row) => row.week === q.week)
-        .map(
-          (row): VerdictRecord => ({
-            publicationId: row.publicationId,
-            week: row.week,
-            verdict: row.verdict,
-            cause: row.cause,
-            measuredAt: row.measuredAt,
-            measured: row.measured,
-            movement: row.movement,
-          })
-        );
-      return [...(a.thisWeek ?? []).filter((row) => row.week === q.week), ...written];
     },
     async historyBefore(q) {
       return (a.history ?? []).filter((row) => row.week < q.week);

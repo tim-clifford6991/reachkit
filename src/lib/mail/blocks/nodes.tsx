@@ -10,12 +10,11 @@ import { formatStat } from "./format";
 import { isMeasuredEmpty, omittedIndexes } from "./omit";
 import { BOX_RADIUS, Bars, Eyebrow, FULL, GAP, Mono, PRESENTATION, RIGHT, SMALL_SIZE, Tiles } from "./figures";
 import { Founder, PageFrame, Pill, PriceBlock, SolidButton, safeHref } from "./parts";
-import { factRowsOf, rowsOf, statRowsOf, type RenderedRow, type StatRowText } from "./rows";
+import { factRowsOf, rowsOf, statRowsOf, type RenderedRow } from "./rows";
 import type { MailBlock } from "./types";
 
 /** The gap between two link buttons, in px; the cell holds `GAP` so it does not collapse. */
 const GAP_PX = 8;
-const HALF = "50%" as const;
 /** `h3` by default, because the card's head carries the wordmark (S20); a mail that names its title takes `h1` and `h2`. */
 const HEADING_TAG = { 1: "h1", 2: "h2", default: "h3" } as const;
 
@@ -44,9 +43,8 @@ function Block({ children, marker }: { children: ReactNode; marker: string }): R
   );
 }
 
-/** Each tint's fill and line: `ok` good news, `quiet` a line to keep in mind, `accent` a notice. */
+/** Each tint's fill and line: `quiet` a line to keep in mind, `accent` a notice. */
 const TINTS = {
-  ok: ["--ok-bg", "--ok-line"],
   quiet: ["--color-base-200", "--color-base-300"],
   accent: ["--accent-bg", "--accent-line"],
 } as const;
@@ -208,13 +206,8 @@ function Facts({ rows, body }: { rows: readonly { label: string; value: string }
   );
 }
 
-/** SPEC §8's headline number; its change is a second cell on the row, since an inbox that drops a float still lays out a table row. */
-function Hero(a: {
-  label: string;
-  value: string;
-  change: string | null;
-  note: string | null;
-}): ReactNode {
+/** SPEC §8's headline number. */
+function Hero(a: { label: string; value: string }): ReactNode {
   return (
     <>
       <Eyebrow>{a.label}</Eyebrow>
@@ -224,91 +217,9 @@ function Hero(a: {
         >
           <Mono>{a.value}</Mono>
         </Column>
-        {a.change === null ? null : (
-          <Column
-            align={RIGHT}
-            style={{
-              verticalAlign: "bottom",
-              fontSize: token("--t-body"),
-              fontWeight: 700,
-              color: token("--ink-2"),
-            }}
-          >
-            <Mono>{a.change}</Mono>
-          </Column>
-        )}
       </Row>
-      {a.note === null ? null : <Note>{a.note}</Note>}
     </>
   );
-}
-
-/** SPEC §8's numbers, two `Column`s to a `Row`: table cells are all an inbox lays out reliably. */
-function Stats({
-  items,
-}: {
-  items: readonly StatRowText[];
-}): ReactNode {
-  // What the figure is read against, or the unmeasured line in its place.
-  const line = (text: string): ReactNode => (
-    <div style={{ fontSize: token("--t-sm"), color: token("--ink-2"), paddingTop: "2px" }}>{text}</div>
-  );
-  const cell = (item: StatRowText, key: number): ReactNode => (
-    // A gutter on the cell, so a long left label does not run into the right one on a phone.
-    <Column
-      key={key}
-      width={HALF}
-      style={{ width: HALF, verticalAlign: "top", padding: "0 12px 12px 0" }}
-    >
-      <div
-        style={{
-          fontSize: token("--t-eyebrow"),
-          textTransform: "uppercase",
-          letterSpacing: "0.04em",
-          color: token("--ink-3"),
-          paddingBottom: "2px",
-        }}
-      >
-        {item.label}
-      </div>
-      {item.value === null ? null : (
-        <div style={{ fontSize: token("--h3"), fontWeight: 700, color: token("--color-base-content") }}>
-          {item.before === null ? null : (
-            <span style={{ fontSize: token("--t-sm"), fontWeight: 400, color: token("--ink-2"), paddingRight: "6px" }}>
-              {item.before}
-            </span>
-          )}
-          <Mono>{item.value}</Mono>
-          {item.change === null ? null : (
-            <span
-              style={{
-                fontSize: token("--t-sm"),
-                fontWeight: 700,
-                color: token("--ink-2"),
-                paddingLeft: "6px",
-              }}
-            >
-              <Mono>{item.change}</Mono>
-            </span>
-          )}
-        </div>
-      )}
-      {item.line === null ? null : line(item.line)}
-    </Column>
-  );
-
-  const pairs: ReactNode[] = [];
-  for (let index = 0; index < items.length; index += 2) {
-    const left = items[index];
-    const right = items[index + 1];
-    pairs.push(
-      <Row key={index}>
-        {left === undefined ? null : cell(left, index)}
-        {right === undefined ? <Column width={HALF} style={{ width: HALF }} /> : cell(right, index + 1)}
-      </Row>
-    );
-  }
-  return <>{pairs}</>;
 }
 
 /** The one solid button, or a bordered text link for a second action, so no mail carries two fills. */
@@ -387,26 +298,9 @@ function arm(block: MailBlock): ReactNode {
     case "facts":
       return <Facts rows={factRowsOf(block)} body={block.face === "body"} />;
     case "hero":
-      return (
-        <Hero
-          label={copy(block.label)}
-          value={formatStat(block.value, block.format)}
-          change={
-            block.change === undefined || block.change.kind === "unmeasured"
-              ? null
-              : formatStat(block.change, "delta")
-          }
-          note={block.note === undefined ? null : copy(block.note)}
-        />
-      );
+      return <Hero label={copy(block.label)} value={formatStat(block.value, block.format)} />;
     case "stats":
-      return block.shape === "tiles" ? (
-        <Tiles items={statRowsOf(block)} />
-      ) : block.shape === "bars" ? (
-        <Bars items={statRowsOf(block)} />
-      ) : (
-        <Stats items={statRowsOf(block)} />
-      );
+      return block.shape === "tiles" ? <Tiles items={statRowsOf(block)} /> : <Bars items={statRowsOf(block)} />;
     case "action":
       return (
         <Action label={copy(block.label, block.labelVars)} href={block.href} variant={block.variant ?? "primary"} />

@@ -121,19 +121,6 @@ describe("the archive is byte-stable and its names are safe", () => {
     expect((await buildManifest("site-1")).pages[0]?.path).toBe("pages/page.md");
   });
 
-  it("assets are listed as assets/<page-slug>/<file>", async () => {
-    state.pages.push(page({ id: "a", title: "With art", meta: { assets: ["one.png", "two.png"] } }));
-    expect((await buildManifest("site-1")).pages[0]?.assets).toEqual([
-      "assets/with-art/one.png",
-      "assets/with-art/two.png",
-    ]);
-  });
-
-  it("a page declaring no assets carries an empty list, which is every page in this build", async () => {
-    state.pages.push(page({ id: "a", title: "Plain" }));
-    expect((await buildManifest("site-1")).pages[0]?.assets).toEqual([]);
-  });
-
   it("an unreadable store is refused rather than answered with an empty manifest", async () => {
     state.unreadable = true;
     await expect(buildManifest("site-1")).rejects.toBeInstanceOf(ManifestUnreadable);

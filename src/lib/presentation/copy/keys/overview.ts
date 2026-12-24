@@ -79,7 +79,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.supply.measuring": "We’re still checking your market, so no pages are planned yet. Nothing is needed from you.",
   "overview.supply.short": "Less than a week of pages is left. Monday’s check looks for more.",
   // Issue 1559: the depth is a week and its spares, not a month. Drafted.
-  "overview.supply.first-arrival": "Your first check found less than a week of pages. We look for more every Monday.",
 
   // The detail screens' names.
   "overview.tab.rivals": "Competitors",

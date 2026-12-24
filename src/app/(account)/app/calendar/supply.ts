@@ -1,7 +1,7 @@
 // BUILD §4.6, §7 — the calendar's one statement of supply.
 //
 // `supplyNotice` returns at most one notice and its precedence is total
-// (`exhausted` > `short` > `arrival_shortfall`) — "the customer reads one
+// (`exhausted` > `short`) — "the customer reads one
 // statement of supply, not two". This file is the other half of that
 // promise on the screen's side: one notice in, one line out, and no arm
 // that renders two.
@@ -44,10 +44,7 @@ export function supplyLine(notice: CalendarSupplyNotice | null, timeZone: string
       since: formatDate(notice.since, timeZone),
     });
   }
-  if (notice.kind === "short") {
-    return writtenLine("calendar.supply.short", { days: String(notice.days) });
-  }
-  return writtenLine("calendar.supply.first-arrival", { days: String(notice.days) });
+  return writtenLine("calendar.supply.short", { days: String(notice.days) });
 }
 
 /** Why pages stall, as one line — the last seven days' pages and how many

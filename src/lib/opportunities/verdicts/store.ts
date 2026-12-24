@@ -23,6 +23,7 @@
 import { MOVES_FOLLOWED } from "@/lib/config/constants";
 import { dbAdmin, type Json } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
+import { reviveDates } from "../row";
 // The shapes the one check at 24 hours records, declared by the publishing
 // module that owns them (#45's `src/lib/publish/types.ts`) and read here,
 // never re-declared: `page_not_found` and `could_not_confirm` carry
@@ -37,7 +38,7 @@ import type { Acceptance } from "../types";
 import { addressOf } from "@/lib/measure/page-reading";
 import { readingOf, type PageReading } from "@/lib/measure/page-reading";
 import { readIntent, type IntentPrompt, type PageIntent } from "../intent";
-import type { CheckId, Movement, NotJudgeableCause, PageMeasured, Verdict, VerifyNote, WeekStart } from "./types";
+import type { Movement, NotJudgeableCause, PageMeasured, Verdict, WeekStart } from "./types";
 
 /**
  * One published page, as the judgement needs it.
@@ -117,10 +118,6 @@ export interface VerdictStore {
   /** The weekly scan stamped with this week, and no other week's. `null`
    *  where the week carries no measurement at all, which is `no_week`. */
   weekReport(a: { siteId: string; week: WeekStart }): Promise<{ scanId: string; report: StoredReport } | null>;
-  /** Every verdict row already written for one site's week. One indexed
-   *  read; the digest and the surfaces read through it and recompute
-   *  nothing. */
-  verdictsForWeek(a: { siteId: string; week: WeekStart }): Promise<readonly VerdictRecord[]>;
   /** The history behind the terminality short-circuit, `lastJudgedWeek`
    *  and the previous recorded measurement: every row for these pages
    *  written strictly before `week`, newest first. One read for the whole
@@ -140,57 +137,6 @@ export interface VerdictStore {
 }
 
 // ── Reading the two stored blobs ────────────────────────────────────────
-
-const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
-
-function reviveDates(value: unknown): unknown {
-  if (typeof value === "string") return ISO_INSTANT.test(value) ? new Date(value) : value;
-  if (Array.isArray(value)) return value.map(reviveDates);
-  if (typeof value === "object" && value !== null) {
-    const out: Record<string, unknown> = {};
-    for (const [key, member] of Object.entries(value as Record<string, unknown>)) {
-      out[key] = reviveDates(member);
-    }
-    return out;
-  }
-  return value;
-}
-
-const CHECK_IDS: readonly CheckId[] = Object.freeze(["reachable", "indexable", "sitemap", "aiReadable"]);
-
-/**
- * REQ-063 c1's note, composed by **destructuring the stored outcome** —
- * never by testing a boolean or a date, which could not tell "the page
- * failed a check" from "the check did not settle at all".
- *
- * `page_not_found` gives no note at all: it is a `NotJudgeableCause`, and
- * the page carries `not_judgeable` instead. `could_not_confirm` gives a
- * note and leaves the page **fully judged** — the two arms come from the
- * same fetch, render as the same grey line, and go opposite ways (ADR-085
- * decision 4). One home for the composition, so the judge and the digest
- * cannot come to differ about it.
- *
- * A check whose flag is `unmeasured` has not failed: it said nothing, and
- * naming it would state a failure that was never recorded.
- */
-export function noteFor(verification: VerifyOutcome | null): VerifyNote | null {
-  if (verification === null) return null;
-  switch (verification.outcome) {
-    case "found": {
-      const failed = CHECK_IDS.filter((id) => {
-        const flag = verification.checks[id];
-        return flag.kind !== "unmeasured" && flag.value === false;
-      });
-      return failed.length === 0
-        ? null
-        : { note: "checks_failed", failed, checkedAt: verification.checkedAt };
-    }
-    case "could_not_confirm":
-      return { note: "could_not_confirm", checkedAt: verification.checkedAt };
-    case "page_not_found":
-      return null;
-  }
-}
 
 /**
  * `publications.verify`, read as the three outcomes REQ-062 records.
@@ -371,16 +317,6 @@ export function supabaseVerdictStore(): VerdictStore {
       const row = data?.[0];
       if (row === undefined || row.report === null || row.report === undefined) return null;
       return { scanId: row.id, report: readStoredReport(row.report) };
-    },
-
-    async verdictsForWeek(a) {
-      const { data, error } = await dbAdmin()
-        .from("page_verdicts")
-        .select(VERDICT_COLUMNS)
-        .eq("site_id", a.siteId)
-        .eq("week_start", a.week);
-      if (error) throw new Error(`page_verdicts.verdictsForWeek: ${error.message}`);
-      return (data ?? []).map(readRecord);
     },
 
     async historyBefore(a) {

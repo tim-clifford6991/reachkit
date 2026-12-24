@@ -1,6 +1,5 @@
 // src/lib/scan/pass/market.ts — reading the market: the profile, the searches and the twelve chosen.
 import { BATTERY, PRICE_BOOK, PROFILE_HEDGE_MS, SELECTION, STAGE_BUDGETS } from "@/lib/config/constants";
-import { dbAdmin } from "@/lib/db";
 import { deriveMarketSet, joinMarketSets, type SuggestionRow } from "@/lib/market/questions/market-set";
 import { phraseQuestions, templateQuestions } from "@/lib/market/questions/phrase";
 import { deriveProfile, type Profile } from "@/lib/market/questions/profile";
@@ -21,7 +20,6 @@ import { holdsTown, inPlace, outOfPlace, townFromPage } from "./place";
 import { sizeTrackedRivals } from "./rivals";
 import { provenBeforeBuying } from "@/lib/market/footprint";
 import { ownSizeOf } from "@/lib/opportunities/winnability/bars";
-import { DAY_MS } from "../weekly/week";
 
 /** What the profile call reads (§6.7 step 1): the site's own home and pricing text, or `null` where there is none.
  *  A site bot protection kept the reader off, whose home page did not answer in time or says nothing of what it sells has no text of its own;
@@ -223,11 +221,8 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
 
   // The market's other names are its words too, so a search in them is on-market; the market in force says which searches are measured and which never are.
   let measuredMarket = measuredMarketOf(sections.market, place);
-  // What this site's passes measured in the last weeks, so the week's twelve read something new. A correction re-reads its own week.
-  const recent = a.siteId === undefined || a.tier !== "weekly" || a.correction ? [] : await recentSearches(a.siteId, a.startedAt);
-  const category = (): Pick<Parameters<typeof selectTwelve>[0], "category" | "synonyms" | "measured" | "place" | "recent"> => ({
+  const category = (): Pick<Parameters<typeof selectTwelve>[0], "category" | "synonyms" | "measured" | "place"> => ({
     ...(measuredUnder === undefined ? {} : { category: measuredUnder }),
-    ...(recent.length === 0 ? {} : { recent }),
     synonyms: [...synonyms, ...searched],
     ...(measuredMarket === undefined ? {} : { measured: measuredMarket }),
     // A free pass with a town has no market to say where it measures; the town is no part of what the business sells.
@@ -326,28 +321,6 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   // Nobody read this market: that is unread, never a market with no searches in it.
   if (sections.marketRows.kind === "unmeasured" && sections.selected.length === 0) return;
   return judgeThenPhrase();
-}
-
-/** The searches this site's passes measured in the `SELECTION.freshWeeks` weeks before `at`, from stored reports; none where unreadable. */
-async function recentSearches(siteId: string, at: Date): Promise<string[]> {
-  try {
-    const since = new Date(at.getTime() - SELECTION.freshWeeks * 7 * DAY_MS).toISOString();
-    const { data, error } = await dbAdmin()
-      .from("scans")
-      .select("questions:report->questions")
-      .eq("site_id", siteId)
-      .gte("created_at", since);
-    if (error !== null) return [];
-    return (data ?? []).flatMap((row) => {
-      const questions = row.questions as { kind?: unknown; value?: unknown } | null;
-      if (questions?.kind !== "measured" || !Array.isArray(questions.value)) return [];
-      return questions.value.flatMap((question: { search?: { keyword?: unknown } }) =>
-        typeof question?.search?.keyword === "string" ? [question.search.keyword] : []
-      );
-    });
-  } catch {
-    return [];
-  }
 }
 
 /** The profile with the customer's own corrections applied; the profile as read where their edits cannot be read. */

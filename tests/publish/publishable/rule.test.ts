@@ -39,7 +39,6 @@ function view(over: Partial<DraftView> = {}): DraftView {
     siteId: "s1",
     state: "in_review",
     vetoDeadline: DEADLINE,
-    hasUnsavedEdit: false,
     claimRecheckOutstanding: false,
     told: null,
     governing: pair(),

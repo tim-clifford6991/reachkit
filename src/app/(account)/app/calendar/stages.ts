@@ -1,7 +1,7 @@
 // BUILD §4.6 — "Stage = chip color", and REQ-043 criterion 2's five stages.
 //
 // The ten publish states BUILD.md §9 draws as one state machine, mapped
-// onto the five stages §4.6's filter cards name, by one total table. The
+// onto the five stages §4.6 names, by one total table. The
 // mapping is REQ-043's own non-goal handed here ("which publish state is
 // shown as which of criterion 2's stages — the exhaustive mapping is the
 // blueprint's"), and WO-164 is where it was worked out.
@@ -23,12 +23,6 @@ import type { Tone } from "@/ui/types";
  *  change, not a new member. */
 export const STAGES = ["live", "your_review", "scheduled", "planned", "needs_you"] as const;
 export type Stage = (typeof STAGES)[number];
-
-/** The filter cards BUILD §4.6 names: "All/Live/Your review/Scheduled/
- *  Planned/Needs you". `all` is a filter and never a stage, which is why it
- *  is a separate tuple rather than a sixth `Stage`. */
-export const STAGE_FILTERS = ["all", ...STAGES] as const;
-export type StageFilter = (typeof STAGE_FILTERS)[number];
 
 /**
  * The exhaustive map from the ten states. Total over the union by
@@ -68,16 +62,15 @@ export function stageOf(page: { state: State; needsYou: NeedsYouCause | null }, 
   return stage === "needs_you" && page.needsYou !== null && !critical(page.needsYou, now) ? "planned" : stage;
 }
 
-/** The word each filter is spoken from. Every one is a transcription of a
+/** The word each stage is spoken from. Every one is a transcription of a
  *  word BUILD.md §4.6 itself prints — no renderer writes a stage's name. */
-export const STAGE_FILTER_COPY_KEY = {
-  all: "calendar.stage.all",
+export const STAGE_COPY_KEY = {
   live: "calendar.stage.live",
   your_review: "calendar.stage.your-review",
   scheduled: "calendar.stage.scheduled",
   planned: "calendar.stage.planned",
   needs_you: "calendar.stage.needs-you",
-} as const satisfies Record<StageFilter, CopyKey>;
+} as const satisfies Record<Stage, CopyKey>;
 
 /** §4.6: "Stage = chip colour." Five stages, five distinct `Tone`s, so the
  *  chip is never colour-alone-ambiguous between two stages — and every chip

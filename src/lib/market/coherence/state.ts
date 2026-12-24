@@ -32,7 +32,6 @@ export type CorrectionState =
 
 export type CorrectionEvent =
   | "submitted"
-  | "refused_before_run"
   | "produced_report"
   | "produced_no_report";
 
@@ -46,7 +45,7 @@ function assertNever(x: never): never {
 }
 
 /**
- * Total over the product of six states and four events — twenty-four
+ * Total over the product of six states and three events — eighteen
  * pairs, transcribed from BP-028's `## Public interface` table. An
  * unhandled pair is a compile error (`assertNever`), never a
  * fall-through.
@@ -64,12 +63,6 @@ export function nextCorrectionState(a: {
   const { current, event } = a;
 
   switch (event) {
-    case "refused_before_run":
-      // A refusal before the correction ran consumes neither attempt:
-      // nothing was measured and nothing was spent. Every state maps to
-      // itself, unchanged (BP-028 `## Error & edge behavior`).
-      return { next: current };
-
     case "submitted":
       switch (current) {
         case "none":

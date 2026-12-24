@@ -68,7 +68,7 @@ export function competitorWins(a: {
   own: readonly string[];
   rivals: readonly string[];
   max: number;
-}): { gaps: ProposedTopic[]; unworded: number } {
+}): ProposedTopic[] {
   const competitors = new Set(a.competitors.flatMap((domain) => registrableDomain(domain) ?? []));
   const seen = new Set(a.taken.map(queryKey));
   const gaps: ProposedTopic[] = [];
@@ -120,5 +120,5 @@ export function competitorWins(a: {
     add(row.keyword, { volume: row.searchVolume, difficulty: row.difficulty, rival: domain, win: { signal: "ranked", competitor: domain, absent: `${domain} ranks ${row.position}; ${absent}` } });
   }
   // Every prompt is proposed, worded or not; the count stays for the ledger's shape.
-  return { gaps, unworded: 0 };
+  return gaps;
 }

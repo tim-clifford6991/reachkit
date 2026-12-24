@@ -26,7 +26,6 @@ function view(over: Partial<DraftView> = {}): DraftView {
     siteId: "s1",
     state: "in_review",
     vetoDeadline: DEADLINE,
-    hasUnsavedEdit: false,
     claimRecheckOutstanding: false,
     told: null,
     governing: pair(),
@@ -35,25 +34,20 @@ function view(over: Partial<DraftView> = {}): DraftView {
 }
 
 describe('REQ-057 c2 — "it publishes under this rule and no other"', () => {
-  it("each of the three conjuncts falsified alone returns its own reason", () => {
+  it("each of the two conjuncts falsified alone returns its own reason", () => {
     // 1. the window has not started (autopilot, no deadline)
     expect(becomesPublishable(view({ vetoDeadline: null }))).toEqual({
       publishable: false,
       because: "window",
     });
-    // 3. an unsaved edit
-    expect(becomesPublishable(view({ hasUnsavedEdit: true }))).toEqual({
-      publishable: false,
-      because: "unsaved_edit",
-    });
-    // 4. an outstanding claim re-check
+    // 2. an outstanding claim re-check
     expect(becomesPublishable(view({ claimRecheckOutstanding: true }))).toEqual({
       publishable: false,
       because: "claim_recheck",
     });
   });
 
-  it("with all four satisfied it is publishable", () => {
+  it("with both satisfied it is publishable", () => {
     expect(becomesPublishable(view()).publishable).toBe(true);
   });
 
@@ -77,16 +71,6 @@ describe('REQ-057 c2 — "it publishes under this rule and no other"', () => {
     expect(first).toEqual(second);
   });
 
-  it("the unsaved_edit arm is present and returns its own reason — the arm is a guard, not a behaviour", () => {
-    // No current caller can reach it: the draft view is loaded after the
-    // editor has saved. This test is the only thing that fails when the
-    // conjunct is deleted, which is exactly why it is here.
-    expect(becomesPublishable(view({ hasUnsavedEdit: true })).publishable).toBe(false);
-    expect(becomesPublishable(view({ hasUnsavedEdit: true }))).toHaveProperty(
-      "because",
-      "unsaved_edit"
-    );
-  });
 });
 
 describe('REQ-057 c4 — "expiry without a veto makes it publishable; a veto means it never publishes"', () => {

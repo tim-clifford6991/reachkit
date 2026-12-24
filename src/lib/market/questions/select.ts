@@ -399,8 +399,6 @@ export function selectTwelve(a: {
   /** How many to return; the twelve unless a caller wants the runners-up
    *  too, to have them judged with the twelve. */
   limit?: number;
-  /** Ignored: the same market selects the same twelve, whatever was measured before. */
-  recent?: readonly string[];
 }): SelectedSearch[] {
   const { profile } = a;
   const limit = a.limit ?? BATTERY.QUESTIONS;

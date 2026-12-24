@@ -22,13 +22,13 @@ export interface PublicationRow {
     scheduled_for?: string | null;
     transitions?: unknown;
     correction?: unknown;
-    opportunities?: { acceptance: unknown; target_query: string | null; volume: number | null } | null;
+    opportunities?: { acceptance: unknown; target_query: string | null } | null;
   } | null;
   sites?: { language: string | null } | null;
 }
 
 const COLUMNS =
-  "id, draft_id, live_url, destination, published_at, unpublished_at, search_reading, acceptance, drafts(title, first_edited_at:meta->first_edited_at, scheduled_for, transitions, correction:meta->correction, opportunities(acceptance, target_query, volume)), sites(language)";
+  "id, draft_id, live_url, destination, published_at, unpublished_at, search_reading, acceptance, drafts(title, first_edited_at:meta->first_edited_at, scheduled_for, transitions, correction:meta->correction, opportunities(acceptance, target_query)), sites(language)";
 
 interface Read {
   data: PublicationRow[] | null;

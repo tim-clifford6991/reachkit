@@ -26,9 +26,6 @@ export const PRICE_BOOK = Object.freeze({
   /** One page as a browser draws it (SPEC §6): On-Page instant pages with
    *  JavaScript on, 0.15 cents a page; the read of the HTML it kept is free. */
   RENDERED_PAGE_C: 0.15,
-  /** The account's balance, `GET /v3/appendix/user_data`: "Your account will
-   *  not be charged for using this API" (https://docs.dataforseo.com/v3/appendix/user_data/). */
-  USER_DATA_C: 0,
 } as const);
 
 /** The per-scan, per-week and per-draft ceilings BUILD §6.1 pins, and the per-site daily

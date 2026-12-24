@@ -10,13 +10,8 @@ function plain(value: number, format: StatFormat): string {
   switch (format) {
     case "integer":
       return String(value);
-    case "delta":
-      // A measured zero delta is a result; only a direction gets a sign.
-      return value > 0 ? `+${value}` : String(value);
     case "perMonth":
       return `${value.toLocaleString(MAIL_LOCALE)}${PER_MONTH_SUFFIX}`;
-    case "percent":
-      return `${value}%`;
   }
 }
 

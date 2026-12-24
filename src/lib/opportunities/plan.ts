@@ -1,7 +1,7 @@
 // SPEC §7 *The week is committed on Monday*: the week a pass commits from stored rows, and the page a date's run writes.
 import { gunzipSync, gzipSync } from "node:zlib";
 import { unstable_cache } from "next/cache";
-import { PLAN_DEPTH, SUPPLY_SHORT_BELOW, WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
+import { SUPPLY_SHORT_BELOW, WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import { stoppedOnCeiling } from "@/lib/scan/market-floor";
 import { choose, liveTwinsOf } from "./choose";
 import { firstOpenDay, loadRanking, topTensFor, writableDays } from "./rank/open";
@@ -185,26 +185,20 @@ export async function supplyState(siteId: string): Promise<SupplyState> {
   return (await supplyMeasured(siteId)) ? "measured" : "unmeasured";
 }
 
-/** At most one statement of supply: `exhausted` > `short` > `arrival_shortfall` (ADR-061); the lines are the copy registry's. */
+/** At most one statement of supply: `exhausted` > `short` (ADR-061); the lines are the copy registry's. */
 export type SupplyNotice =
   | { kind: "exhausted"; days: 0; since: Date | null }
   /** 1..SUPPLY_SHORT_BELOW-1 */
-  | { kind: "short"; days: number }
-  /** The customer's first arrival after a pass that fell short. */
-  | { kind: "arrival_shortfall"; days: number };
+  | { kind: "short"; days: number };
 
 export async function supplyNotice(a: {
   siteId: string;
-  /** The scan the customer is arriving after, where this read is that first arrival. */
-  firstArrivalAfter?: string;
   /** The depth the caller already read, which is not read again. */
   depth?: Depth;
 }): Promise<SupplyNotice | null> {
   const { unused, exhaustedSince } = a.depth ?? (await supplyDepth(a.siteId));
   if (unused === 0) return { kind: "exhausted", days: 0, since: exhaustedSince };
   if (unused < SUPPLY_SHORT_BELOW) return { kind: "short", days: unused };
-  // Said once, on arrival after a pass that did not reach a week and its spares.
-  if (a.firstArrivalAfter !== undefined && unused < PLAN_DEPTH) return { kind: "arrival_shortfall", days: unused };
   return null;
 }
 

@@ -77,9 +77,7 @@ function dnsLine(dns: PublicDns, w: DestinationWords): PressLine {
  *  what is on screen: an unasked press keeps it, and with none says only what DNS did, never that all is done. */
 export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: Key, shown: readonly PressLine[]): readonly PressLine[] {
   if (answer.outcome === "too_soon" && shown.length > 0) return shown;
-  if (answer.outcome === "refused") {
-    return answer.because === "no_host" ? [] : [{ text: w[REFUSAL_COPY_KEY[answer.because]], tone: NOT_ASKED, id: "refused" }];
-  }
+  if (answer.outcome === "refused") return [];
   if (answer.outcome !== "could_not_ask" && answer.state === "live") return [{ text: w[live], tone: GOOD, id: "live" }];
   const hold = answer.outcome === "asked" ? answer.hold : undefined;
   if (hold?.why === "in_use") {
@@ -137,21 +135,7 @@ export function PressAnswer(p: { lines: readonly PressLine[]; words: Destination
   );
 }
 
-/** A press refused before the vendor was asked. §5's two label refusals are
- *  the field's own lines; the address one is this press's. */
-const REFUSAL_COPY_KEY = {
-  not_a_label: "setup.destination.label.refused.invalid",
-  taken: "setup.destination.label.refused.taken",
-  address_unsaved: "setup.destination.check.address-unsaved",
-} as const satisfies Record<string, Key>;
-
 export function CheckConnection(p: {
-  /** A host named before any destination row holds it — a label and the
-   *  address it sits under. `null` is the case both shipped screens are in
-   *  since #924: the row names the host, and the press asks about that.
-   *  The Server Function still answers a draft, and refuses one that is not
-   *  this founder's own address. */
-  draft: { label: string; domain: string | null } | null;
   /** Told of each answer, so `/setup/connect` can draw the record's own
    *  word from it. Settings passes none: its card is redrawn from the row. */
   onAnswer?: (answer: ConnectionCheck) => void;
@@ -195,7 +179,7 @@ export function CheckConnection(p: {
     setRunning(true);
     try {
       if (p.prepare !== undefined && !(await p.prepare())) return;
-      const next = await checkConnection({ draft: p.draft, redraw: p.onAnswer === undefined });
+      const next = await checkConnection({ redraw: p.onAnswer === undefined });
       if (next.outcome === "too_soon") {
         const at = Date.now();
         setNow(at);

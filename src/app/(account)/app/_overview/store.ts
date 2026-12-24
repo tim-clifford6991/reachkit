@@ -144,8 +144,6 @@ export async function readOverviewFacts(site: OverviewSite, review: ShellWaiting
       unmeasured: depth.unused === 0 && state === "unmeasured",
       measuring: depth.unused === 0 && state === "measuring",
       short: depth.unused > 0 && depth.unused < SUPPLY_SHORT_BELOW,
-      // Only the arrival itself knows the pass it came after fell short; an ordinary read is not that arrival.
-      firstArrivalShortfall: false,
     },
     connect,
     waiting: [...waiting, ...issuesWaiting(report)],

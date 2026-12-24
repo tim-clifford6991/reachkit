@@ -16,20 +16,6 @@
 import type { CopyPartition } from "../registry.ts";
 
 export const PUBLISH_COPY = Object.freeze({
-  // 2026-09-06, issue #46 (BUILD §9, REQ-045 c4). The two things the three
-  // draft actions can answer when the state machine refuses.
-  //
-  // They are two keys and not one because the two refusals are two
-  // different facts about the customer's page: the action is not one the
-  // page can take from where it is (`not_a_transition` — someone else
-  // already moved it, or the control was stale), or it is and something
-  // named is holding it (`guard`). Collapsing them would tell a customer
-  // whose page had already published that "something is holding it".
-  //
-  // The `{state}` slot is the state the page still holds — the refusal
-  // never leaves it somewhere else.
-  "publish.action.refused.notATransition": "Nothing changed. That can’t be done while the page is {state}.",
-  "publish.action.refused.guard": "Nothing changed. The reason is shown on this page.",
 
   // 2026-09-06, issue #50 (REQ-062 / REQ-056 c6). The page record's
   // address labels. Three keys, all three sentences the owner's.
@@ -95,18 +81,6 @@ export const PUBLISH_COPY = Object.freeze({
   // or credential fragment can reach one: the view these hang off carries
   // only a state, a reason token, a count and these keys.
   // What a short pack lacked, one phrase per handle; the draft's pack card lists them.
-  "publish.needs-you.pack.need.options": "three options to compare, each competitor with a fact from its own pricing or feature page",
-  "publish.needs-you.pack.need.own_price": "your own price, from your business profile or a page of your site",
-  "publish.needs-you.pack.need.difference": "one thing that sets you apart, from your business profile or your answers",
-  "publish.needs-you.pack.need.facts_on_topic": "enough facts about your business that speak to this page’s question",
-  "publish.needs-you.pack.need.facts_few": "more facts about what you sell and who you serve",
-  "publish.needs-you.pack.need.outside_sources": "public pages, such as the official guidance on this task, with facts to cite",
-  "publish.needs-you.pack.need.product_page": "a product, features or pricing page on your site to link to",
-  "publish.needs-you.pack.need.measured_questions": "a finished scan of your site with enough searches measured",
-  "publish.needs-you.pack.need.changed_figures": "a figure that has changed since your last research page",
-  "publish.needs-you.pack.need.buyer_questions": "enough questions that buyers were measured or recorded asking",
-  "publish.needs-you.pack.need.recent_results": "enough recent web results, each with its date and something it says",
-  "publish.needs-you.pack.need.rival_evidence": "a fact about each competitor from its own site or a study",
   // Why a page needs the customer, one sentence per cause that can be critical (owner O7), from the page's own record
   // (`src/lib/publish/record/needs-you.ts`). Drafted under issue 759's ruling; the owner corrects the wording.
   "publish.needs-you.destination": "This page is written but couldn’t reach your site. It goes live once your site connects again.",

@@ -27,7 +27,7 @@ function facts(): DraftFacts {
       address: { offered: false, because: "never_made_live", copy: "record.address.neverMadeLive" }, verification: { kind: "never", because: "no_live_address" },
     },
     recordedChecks: NO_CHECKS, rulesFailed: false, passed: true, target: { kind: "unknown" }, timeZone: "America/New_York",
-    writtenFrom: { profileItems: [], facts: [] }, ruleFacts: NO_RULE_FACTS, domain: "example.com",
+    writtenFrom: { facts: [] }, ruleFacts: NO_RULE_FACTS, domain: "example.com",
   };
 }
 

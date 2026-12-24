@@ -51,10 +51,7 @@ function isNotifyKind(kind: MailKind): kind is NotifyKind {
  * The switches the Mail board draws, the Monday mail first; page 1's
  * published mail is told once and has no switch (D3). Each carries the customer's
  * stored preference. A kind absent from `prefs` reads as on — the state a
- * customer who has never opened Settings is in
- * (`src/lib/mail/notifications`'s `allOn()`), restated here as a default
- * argument value rather than by reaching into that module, which reads the
- * database.
+ * customer who has never opened Settings is in.
  */
 export function notificationRows(prefs: Partial<Record<NotifyKind, boolean>>): readonly NotificationRow[] {
   return Object.freeze(

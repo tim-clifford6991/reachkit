@@ -25,13 +25,11 @@ export interface PageVisits {
 }
 
 export interface Visits {
-  /** Google, AI apps and other sites over the window. */
+  /** Google, AI apps and other sites over the window; a page opened directly is not counted. */
   n: number;
   bySource: { google: number; ai: number; other: number };
   /** Each page's visits, by address (`countedBy`), which `resultsOf` turns into the listed page's id; a page with none is absent. */
   pages: Readonly<Record<string, PageVisits>>;
-  /** Opened directly: never in `n`. */
-  direct: number;
   /** Clicks through to the business, each page capped at its own views, direct included; `null` while clicks are off. */
   clicks: number | null;
   /** The pages an AI app fetched to answer someone in the window, keyed as `pages` is. */
@@ -61,7 +59,6 @@ const isVisit = (engine: string): boolean => engine === "google" || engine === "
 export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredWeek[]; addresses: ReadonlyMap<string, string>; now: Date; start: string }): Visits {
   const pageOf = (row: { publication_id: string }): string => a.addresses.get(row.publication_id) ?? row.publication_id;
   const bySource = { google: 0, ai: 0, other: 0 };
-  let direct = 0;
   const pages: Record<string, PageVisits> = {};
   const views = new Map<string, number>();
   const clicks = new Map<string, number>();
@@ -72,7 +69,6 @@ export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredW
     if (row.kind === "outbound") clicks.set(page, (clicks.get(page) ?? 0) + row.hits);
     if (row.kind !== "referral") continue;
     views.set(page, (views.get(page) ?? 0) + row.hits);
-    if (row.engine === "none") direct += row.hits;
     if (!isVisit(row.engine)) continue;
     const source = row.engine === "google" || row.engine === "other" ? row.engine : "ai";
     const own = (pages[page] ??= { n: 0, google: 0, ai: 0, other: 0 });
@@ -97,7 +93,6 @@ export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredW
     n: bySource.google + bySource.ai + bySource.other,
     bySource,
     pages,
-    direct,
     clicks: ONWARD_CLICKS_COUNTED ? capped : null,
     aiRead: [...aiRead],
     since: a.start > windowStartDay(a.now, VISITS_WINDOW_D) ? a.start : null,

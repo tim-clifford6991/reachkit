@@ -1,7 +1,7 @@
 // tests/account/export/archive.test.ts — REQ-078 c3, c5
 //
 // c3: "it contains every page ReachKit wrote for them — published, in
-// review, vetoed and failed alike — as Markdown files with their assets,
+// review, vetoed and failed alike — as Markdown files,
 // readable without ReachKit."
 // c5: "they are told so in one written line and are not given a partial
 // archive presented as complete."
@@ -10,9 +10,6 @@ import { applyEnvFixture } from "../../mail/env-fixture";
 import { setExportStore } from "../../stores";
 
 applyEnvFixture();
-
-const assets: { read: () => Promise<Uint8Array | null> } = { read: async () => null };
-vi.mock(import("@/lib/account/export/assets"), async (original) => ({ ...(await original()), assetSource: () => ({ read: () => assets.read() }) }));
 
 const { exportEverything } = await import("@/lib/account/export");
 const { memoryExportStore, newMemoryExport, page, publication } = await import("./memory-store");
@@ -27,7 +24,6 @@ beforeEach(() => {
 
 afterEach(() => {
   setExportStore(null);
-  assets.read = async () => null;
   vi.useRealTimers();
 });
 
@@ -84,17 +80,6 @@ describe("REQ-078 c3 — every page, in every state, as Markdown", () => {
     expect(JSON.parse(files.get("manifest.json") ?? "")).toEqual({ pages: [] });
   });
 
-  it("a page's assets are carried at assets/<page-slug>/<file>", async () => {
-    state.pages.push(page({ id: "a", title: "With art", meta: { assets: ["one.png"] } }));
-    assets.read = async () => new Uint8Array([1, 2, 3]);
-    const result = await exportEverything("site-1");
-    if (!result.ok) throw new Error("expected an archive");
-    const entry = unzip(await drain(result.archive)).find(
-      (row) => row.path === "assets/with-art/one.png"
-    );
-    expect([...(entry?.bytes ?? [])]).toEqual([1, 2, 3]);
-  });
-
   it("the archive is byte-stable: two runs of the same content produce the same bytes", async () => {
     state.pages.push(page({ id: "a", title: "Stable" }));
     const first = await exportEverything("site-1");
@@ -114,22 +99,6 @@ describe("REQ-078 c3 — every page, in every state, as Markdown", () => {
 });
 
 describe("REQ-078 c5 — complete or nothing", () => {
-  it("an unreadable asset fails the whole export with export.failed, and the retry fails again", async () => {
-    state.pages.push(
-      page({ id: "a", title: "Fine" }),
-      page({ id: "b", title: "With art", meta: { assets: ["missing.png"] } })
-    );
-    // Twice: a failure is not a state the second request recovers from.
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const result = await exportEverything("site-1");
-      expect(result).toEqual({
-        ok: false,
-        reason: "asset_unreadable",
-        lineKey: "export.failed",
-      });
-    }
-  });
-
   it("an unreadable record fails the export rather than shipping the pages it could read", async () => {
     state.unreadable = true;
     const result = await exportEverything("site-1");

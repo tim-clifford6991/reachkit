@@ -12,13 +12,6 @@
 // count, zero included, and why the customer's own zero is not a special
 // case anywhere below.
 //
-// **Handles here; words in `BAND_LABELS`** (ADR-001). Nothing in this file
-// maps a handle to a word — no string, no label, no `band.rivalSize.*`
-// key, and nothing imported from the copy layer. The three rendered words
-// exist in the registry already, and their existing is not permission to
-// inline a second copy of them here: the registry is the one place they
-// can be moved from.
-//
 // **The band is derived, never stored as an independent column.** Moving a
 // boundary re-renders every measurement already stored, with no migration
 // and no re-measurement, because `RivalSize` stores the two counts beside
@@ -26,9 +19,7 @@
 import { RIVAL_SIZE_BANDS } from "@/lib/config/constants";
 
 /** The three internal handles, ordered near → far by measured size. Never
- *  rendered: the rendered terms are `BAND_LABELS.rivalSize`'s, and no term
- *  rendered for a rival's size is a term rendered for a target's
- *  winnability (REQ-096 c9). */
+ *  rendered. */
 export type RivalSizeBand = "near" | "middle" | "far";
 
 /**

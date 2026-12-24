@@ -134,5 +134,5 @@ async function destinationClause(siteId: string): Promise<DestinationClause | nu
 /** The draft as the telling reads it: when does it go out. An unsaved edit or claim re-check holds it at the guard but
  *  does not change its date, so they are cleared here. */
 function withoutHolds(d: DraftView): DraftView {
-  return { ...d, hasUnsavedEdit: false, claimRecheckOutstanding: false };
+  return { ...d, claimRecheckOutstanding: false };
 }

@@ -1,22 +1,18 @@
-// The launch's three deadline mails, sent as `nurture` notes: each names the absolute end.
+// The launch's two deadline mails, sent as `nurture` notes: each names the absolute end.
 import { NURTURE_MAX_TOUCHES, WEEK_PLAN } from "@/lib/config/constants";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { CopyVars, MailBlock } from "../../blocks/types";
 import type { OptOutControl } from "../../shell/compose";
 import { optOutControlFor } from "../first-page";
-import { noteVars, pageFrame, sellingBlocks, type NotePage } from "./selling";
+import { noteVars, sellingBlocks } from "./selling";
 
-/** Opening day, 72 hours left, last day. */
-export type DeadlineMail = "open" | "three" | "last";
+/** 72 hours left, last day. */
+export type DeadlineMail = "three" | "last";
 
-// The opening day's preheader is the offer card's own lock line.
-const OPEN_PREHEADER = "offer.locked.ends" satisfies CopyKey;
 const PREHEADER = "mail.deadline.preheader" satisfies CopyKey;
-const OPEN_BODY = "mail.deadline.open.body.1" satisfies CopyKey;
 const THREE_BODY = "mail.deadline.three.body.2" satisfies CopyKey;
 const LAST_BODY = "mail.deadline.last.body.1" satisfies CopyKey;
 const LAST_AFTER = "mail.deadline.last.body.2" satisfies CopyKey;
-const FOUNDER = "mail.founder.deadline.open" satisfies CopyKey;
 
 export interface DeadlineLetter {
   subject: CopyKey;
@@ -29,11 +25,9 @@ export interface DeadlineLetter {
   optOut: OptOutControl;
 }
 
-/** Each mail's lines between its headline and the price; only the opening day's draws the page, where one was written. */
-function bodyOf(mail: DeadlineMail, vars: CopyVars, page: NotePage | null): MailBlock[] {
+/** Each mail's lines between its headline and the price. */
+function bodyOf(mail: DeadlineMail, vars: CopyVars): MailBlock[] {
   switch (mail) {
-    case "open":
-      return [{ block: "paragraph", text: OPEN_BODY, vars }, ...(page === null ? [] : [pageFrame(page)])];
     case "three":
       return [{ block: "paragraph", text: THREE_BODY, vars }];
     case "last":
@@ -44,19 +38,17 @@ function bodyOf(mail: DeadlineMail, vars: CopyVars, page: NotePage | null): Mail
   }
 }
 
-/** `page` is the lead's free page for the opening day, `null` where none. */
-export function buildDeadline(a: { email: string; domain: string; mail: DeadlineMail; at: Date; page: NotePage | null }): DeadlineLetter {
+export function buildDeadline(a: { email: string; domain: string; mail: DeadlineMail; at: Date }): DeadlineLetter {
   const vars = noteVars(a.domain, a.at, WEEK_PLAN.days);
   return {
     subject: `mail.deadline.${a.mail}.subject`,
     subjectVars: vars,
-    preheader: a.mail === "open" ? OPEN_PREHEADER : PREHEADER,
+    preheader: PREHEADER,
     preheaderVars: vars,
     blocks: [
       { block: "heading", level: 1, text: `mail.deadline.${a.mail}.heading`, vars },
-      ...bodyOf(a.mail, vars, a.page),
+      ...bodyOf(a.mail, vars),
       ...sellingBlocks(a.domain, a.at),
-      ...(a.mail === "open" ? [{ block: "founder", text: FOUNDER } as const] : []),
     ],
     reason: "mail.reason.deadline",
     reasonVars: { domain: a.domain, touches: NURTURE_MAX_TOUCHES },

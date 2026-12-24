@@ -2,7 +2,7 @@
 // a page exactly as This week does (owner O7).
 import { needsYouOf } from "@/lib/publish/record/needs-you";
 import type { Tone } from "@/ui/types";
-import { STAGE_BEACON, STAGE_FILTER_COPY_KEY, STAGE_TONE, stageOf, type Stage, type State } from "../../calendar/stages";
+import { STAGE_BEACON, STAGE_COPY_KEY, STAGE_TONE, stageOf, type Stage, type State } from "../../calendar/stages";
 
 /** A page's stage; `null` draws no chip. */
 export type DraftStage = Stage | null;
@@ -23,9 +23,9 @@ export function standingAtRead(row: { state: State; transitions: unknown; meta: 
 }
 
 /** Every word a chip can say, so the screen's server parent reads exactly these. */
-export const STAGE_WORD_KEYS = Object.values(STAGE_FILTER_COPY_KEY);
+export const STAGE_WORD_KEYS = Object.values(STAGE_COPY_KEY);
 
 /** The chip's word, tone and dot for a stage, in This week's words. */
 export function stageChipOf(stage: Exclude<DraftStage, null>): { word: (typeof STAGE_WORD_KEYS)[number]; tone: Tone; beacon: string } {
-  return { word: STAGE_FILTER_COPY_KEY[stage], tone: STAGE_TONE[stage], beacon: STAGE_BEACON[stage] };
+  return { word: STAGE_COPY_KEY[stage], tone: STAGE_TONE[stage], beacon: STAGE_BEACON[stage] };
 }
