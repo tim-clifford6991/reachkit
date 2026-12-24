@@ -6,7 +6,7 @@ The coordinator installs it on the box. The run is `SKILL.md`; this page is only
 
 The box runs an exact copy of `docs/ops/weekly.sh`. To install a change, copy it to `/root/ops/reachkit/bin/weekly.sh` with mode 755.
 
-The review never pushes or opens a pull request. For each plan it leaves, the script starts a second run in `.wt/weekly` with file tools only: no shell, no network. The script then checks the paths, the files open pull requests hold and the week's count, and itself pushes the branch and opens the draft. `--restricted` keeps every settings file and project skill out of both runs, so the tools the script names are all they have.
+The review has no tool that writes to GitHub. The script republishes the page and, from 4 January 2027, opens the drafts. A plan is a kind from a fixed list and the paths to change. For each plan the script starts a second run in `.wt/weekly` with file tools only, then stages those paths alone, checks them, writes the title and body from a fixed text, pushes the branch and opens the draft. `--restricted` keeps every settings file and project skill out of both runs, so the tools the script names are all they have.
 
 Every allowed command is read-only and written exactly as `SKILL.md` runs it. A prefix (`:*`) stays only where no option of that command writes a file or runs another program: `gh issue list`, `gh issue view`, `gh pr list` and `gh run list` only read, the runs call takes its date after `--jq` and that path has no write method, and `scripts/outcomes.mjs` refuses anything but two dates. A command the skill does not run is not on the list.
 

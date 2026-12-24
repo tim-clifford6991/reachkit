@@ -19,7 +19,8 @@ One run a week. It measures, it reads, it classifies, it reports to the owner, i
 
 - `dry-run` (the argument): do every read, write the report and the page to `.review/weekly/`, and run no `gh issue edit` command. The wrapper gives a dry run no tool that writes to GitHub.
 - live (the timer): as above, then republish.
-- `drafts` (a second word in either mode): section 5 too. Without it, skip section 5.
+- `read-only` (added by the wrapper): skip section 3; the wrapper republishes. The rest is the mode it is given with, live when none is.
+- `drafts` (added by the wrapper): section 5 too. Without it, skip section 5.
 
 Read `date -u +%F` (DAY) and `date -u -d '7 days ago' +%F` (SINCE) once and write both as literal dates in every later command: the wrapper allows each command only exactly as this page writes it, with no other option, shell expansion or redirection. Write files with the Write tool. Work from `/root/projects/reachkit` after `git fetch -q origin`; read `origin/main`, never change the checkout.
 
@@ -67,10 +68,10 @@ Write `.review/weekly/DAY.md`: the mode, the six outcomes and the deletion candi
 
 Only for a finding that is dead code, a flaky test, a slow check, bundle size or an outdated doc, that this run confirmed against `origin/main`, and that no open issue or pull request covers. Every other finding stays in the report. At most three, one cause each, the most useful first; none is a normal week.
 
-Never plan one that changes a customer-facing word, a price, a migration, a paid path, a security setting, a rule in `docs/SPEC.md` or `docs/PROCESS.md`, the agent files, or a file listed in `.review/weekly/held-files.txt`. The `never` line of `docs/ops/weekly.sh` lists the paths the wrapper refuses. A security finding gets no draft and is told only in the report: the repository is public.
+Never plan one that changes a customer-facing word, a price, a migration, a paid path, a security setting, a rule or the agent files, or that would point at a security finding: the repository is public. The wrapper refuses any file its `allowed` line (`docs/ops/weekly.sh`) does not match, any file not on `main`, and any file in `.review/weekly/held-files.txt`.
 
-Write each to `.review/weekly/draft-1.md`, `draft-2.md`, `draft-3.md`: the first line is a conventional-commit title with no `#`, then a blank line, then the pull request body with `## Root cause`, `## Change` (the exact files and edits), `## Deletes`, `## Conditions` (each with its proof) and `## Overlaps`, none empty.
+Write each to `.review/weekly/draft-1.txt`, `draft-2.txt`, `draft-3.txt`. The first line is the kind: `dead-code`, `flaky-test`, `slow-check`, `bundle-size` or `outdated-doc`. Each further line is one path to change, 1 to 20 of them, with nothing else on the line. The reason and evidence go in the report, never in the plan: the wrapper writes the public text itself.
 
 ## Build one draft
 
-For the second run the wrapper starts, in a fresh worktree of `origin/main`, with file tools only. `.review/draft.md` is the plan. Check its cause in the code first; if it is wrong, change nothing and stop. Make that one change and no other, within the limits of section 5, and touch no file in `.review/held-files.txt`. To delete a file, write it empty. Never skip, loosen or delete a test to make it pass. Nothing has been run, so claim no run: the four gates prove it. Then edit `.review/draft.md` to say what was changed, and stop.
+For the second run the wrapper starts, in a fresh worktree of `origin/main`, with file tools only. `.review/draft.txt` names a kind of upkeep and the files to change. Find one clear case of that kind in those files, confirm it in the code that uses them, and make that one change. If there is none, change nothing. Change only those files; the wrapper refuses the build otherwise. Behaviour, customer-facing words, prices, paid calls and rules stay as they are. To delete a file, write it empty. Never skip, loosen or delete a test to make it pass. Then stop.
