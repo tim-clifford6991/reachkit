@@ -15,7 +15,7 @@ import { SUPPLY_SHORT_BELOW } from "@/lib/config/constants";
 import { now as clock } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
 import { standingReport } from "@/lib/scan/deep/report";
-import { readPublications } from "@/lib/measure/publications";
+import { lastPageLive, readPublications } from "@/lib/measure/publications";
 import type { WeekReport } from "@/lib/scan/weekly";
 import type { AddressWaiting, LastLive, OverviewFacts } from "./model";
 import { needsYouOf } from "@/lib/publish/record/needs-you";
@@ -33,15 +33,13 @@ export interface OverviewSite {
 }
 
 /**
- * The page that went live last, and when (issue 1362) — the newest
- * publication still standing, and its draft's own title. `null` where nothing
+ * The page that went live last and still stands, and when, and its draft's
+ * own title; a version that corrects, links or edits a live page is none. `null` where nothing
  * has gone live or the read could not answer.
  */
 async function lastLiveOf(siteId: string): Promise<LastLive | null> {
   const { data } = await readPublications(siteId);
-  const newest = (data ?? [])
-    .filter((row) => row.unpublished_at === null)
-    .sort((x, y) => y.published_at.localeCompare(x.published_at))[0];
+  const newest = lastPageLive(data ?? []);
   if (newest === undefined) return null;
   const at = new Date(newest.published_at);
   if (Number.isNaN(at.getTime())) return null;
