@@ -60,7 +60,7 @@ it("the writer, research and fit check calls send what they read as quoted mater
 
 it("the profile, voice, knowledge, market, rival and source-pick calls send what they read as quoted material", async () => {
   createMock.mockResolvedValue(toolUseMessage({}));
-  const text = prose(HTML).text;
+  const text = prose(HTML)!.text;
   const page = { url: PAGE, title: "Acme pricing", h1: "Acme", text };
   const evidence = { domain: "acme.example", siteName: "Acme", headline: null, pages: [page], measuredUnder: null, products: [], claims: [], answers: [{ question: "best plans", excerpt: text, citedDomains: [], namesSite: false }], ownSearches: [], topTens: [] } as never;
   await deriveProfile(cost, { home: text });
