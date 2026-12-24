@@ -42,7 +42,7 @@ export const setupWords = () =>
     "setup.connect.lead", "setup.continue", "setup.destination.label.label", "setup.locale.label", "setup.locale.note",
     "setup.locale.option", "setup.market.change", "setup.market.concluded", "setup.market.label", "setup.market.missing",
     "setup.market.placeholder", "setup.market.state-it", "setup.place.label", "setup.place.note", "setup.profile.voice.label",
-    "setup.profile.voice.later", "setup.profile.voice.unread", "setup.refused.could-not-ask", "setup.refused.no-access", "setup.step.check.line",
+    "setup.profile.voice.later", "setup.profile.voice.unread", "setup.refused.could-not-ask", "setup.refused.no-access", "setup.refused.signed-out", "chrome.nav.signin", "setup.step.check.line",
     "setup.step.check.question", "setup.step.publishing.question", "setup.step.site.line", "setup.step.site.question", "setup.step.time",
     "setup.voice.never",
   ]);
