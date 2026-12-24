@@ -17,6 +17,9 @@ export interface StripeDoubleState {
   /** The Price behind the fixture's `STRIPE_LIST_PRICE_ID`; it matches its spec unless a case breaks it. */
   listPrice: Record<string, unknown> | null;
   priceError: Error | null;
+  /** `null` is a coupon Stripe says does not exist. */
+  coupon: Record<string, unknown> | null;
+  couponError: Error | null;
   sessions: Map<string, Record<string, unknown>>;
   sessionCreateError: Error | null;
   sessionRetrieveError: Error | null;
@@ -58,6 +61,8 @@ export function newStripeDouble(): StripeDoubleState {
     price: null,
     listPrice: { unit_amount: 7900, currency: "eur", recurring: { interval: "month" }, tax_behavior: "inclusive" },
     priceError: null,
+    coupon: { amount_off: 3000, currency: "eur", duration: "forever", valid: true },
+    couponError: null,
     sessions: new Map(),
     sessionCreateError: null,
     sessionRetrieveError: null,
@@ -183,6 +188,13 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
       create: async (params: Record<string, unknown>) => {
         state.pricesCreated.push(params);
         return { id: `price_created_${state.pricesCreated.length}` };
+      },
+    },
+    coupons: {
+      retrieve: async () => {
+        raise(state.couponError);
+        if (state.coupon === null) throw resourceMissing("coupon");
+        return state.coupon;
       },
     },
     charges: {

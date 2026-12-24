@@ -9,15 +9,18 @@ export type PriceCheck =
   | { readonly outcome: "unchecked"; readonly reason: string }
   | { readonly outcome: "refused"; readonly reason: string; readonly message: string };
 
-/** Refused on a price the spec does not describe or the vendor says does not exist; a vendor that could not be read,
+/** Refused on a price, or in the launch a coupon, the spec does not describe or the vendor says does not exist; a vendor that could not be read,
  *  or bindings that do not parse, establish nothing and are `unchecked`. */
-export async function checkPriceForBuild(): Promise<PriceCheck> {
+export async function checkPriceForBuild(at?: Date): Promise<PriceCheck> {
   let spec: typeof import("./price-object") | undefined;
   try {
     spec = await import("./price-object");
-    await spec.assertLivePriceMatchesSpec();
+    await spec.assertLivePriceMatchesSpec(at);
   } catch (error) {
-    if (spec !== undefined && (error instanceof spec.PriceObjectMismatch || error instanceof spec.PriceObjectUnknown)) {
+    if (
+      spec !== undefined &&
+      (error instanceof spec.PriceObjectMismatch || error instanceof spec.PriceObjectUnknown || error instanceof spec.LaunchCouponWrong)
+    ) {
       return { outcome: "refused", reason: error.name, message: error.message };
     }
     return { outcome: "unchecked", reason: error instanceof Error ? error.name : "unknown" };

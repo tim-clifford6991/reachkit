@@ -43,8 +43,8 @@ afterEach(() => {
 });
 
 /** What the build is told and whether it goes on: the exit code and every line it printed. */
-async function build(): Promise<{ code: number; lines: string[] }> {
-  const code = report(await checkPriceForBuild());
+async function build(at?: Date): Promise<{ code: number; lines: string[] }> {
+  const code = report(await checkPriceForBuild(at));
   return { code, lines: out };
 }
 
@@ -86,6 +86,40 @@ describe("the production build refuses a crossed price", () => {
   it("never prints the price id", async () => {
     vendor.price = { ...matching, currency: "usd" };
     expect((await build()).lines.join("\n")).not.toContain("price_fixture");
+  });
+});
+
+describe("in the launch the production build refuses a wrong coupon", () => {
+  const LAUNCH = new Date("2026-12-31T23:59:59Z");
+  const STANDING = new Date("2027-01-01T00:00:00Z");
+  const right = { amount_off: 3000, currency: "eur", duration: "forever", valid: true };
+
+  beforeEach(() => void (vendor.price = { ...matching }));
+
+  it("a right coupon lets the build go on", async () => {
+    vendor.coupon = right;
+    expect(await build(LAUNCH)).toEqual({ code: 0, lines: ['{"event":"price_check","outcome":"checked"}'] });
+  });
+
+  it.each([
+    ["does not exist", null],
+    ["valid", { ...right, valid: false }],
+    ["amount_off", { ...right, amount_off: 2000 }],
+    ["currency", { ...right, currency: "usd" }],
+    ["duration", { ...right, duration: "once" }],
+  ])("a coupon wrong at %s fails the build in the launch and not after it", async (fault, coupon) => {
+    vendor.coupon = coupon;
+    expect((await build(STANDING)).code).toBe(0);
+    out = [];
+    const { code, lines } = await build(LAUNCH);
+    expect(code).toBe(1);
+    expect(JSON.parse(lines[0] ?? "")).toMatchObject({ outcome: "refused", reason: "LaunchCouponWrong" });
+    expect(lines[1]).toContain(fault);
+  });
+
+  it("a coupon that could not be read is unchecked, and the build goes on", async () => {
+    vendor.couponError = new Error("socket hang up");
+    expect(await build(LAUNCH)).toEqual({ code: 0, lines: ['{"event":"price_check","outcome":"unchecked","reason":"Error"}'] });
   });
 });
 

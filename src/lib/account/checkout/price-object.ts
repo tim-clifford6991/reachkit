@@ -15,13 +15,16 @@
 // the day registration is set up, the bill stays where it was and the tax
 // comes out of it. That is not a preference; it is the difference between a
 // silent price rise and none.
+import { phaseAt } from "@/lib/account/offer/launch";
 import {
+  LAUNCH_COUPON_ID,
   LIST_PRICE_EUR_CENTS,
   PRICE_CURRENCY,
   PRICE_EUR_CENTS,
   PRICE_INTERVAL,
 } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
+import { now } from "@/lib/config/now";
 import { stripe } from "../stripe/client";
 
 /** What the Price object behind `STRIPE_PRICE_ID` must be. Frozen, and
@@ -160,8 +163,43 @@ export function assertPriceMatchesSpec(price: LivePrice, binding: PriceBinding =
   }
 }
 
-/** Reads the Price behind each binding and compares it against its spec. The one function that reaches the vendor here. */
-export async function assertLivePriceMatchesSpec(): Promise<void> {
+/** What the launch coupon must be: it brings the list Price to the launch price, for as long as the customer stays. */
+const LAUNCH_COUPON_SPEC = Object.freeze({
+  amount_off: LIST_PRICE_EUR_CENTS - PRICE_EUR_CENTS,
+  currency: PRICE_CURRENCY,
+  duration: "forever",
+  valid: true,
+} as const);
+
+/** Thrown when Stripe answered and the launch coupon is missing or is not its spec. */
+export class LaunchCouponWrong extends Error {
+  constructor(fault: string) {
+    super(
+      `src/lib/account/checkout/price-object.ts: the Stripe coupon ${LAUNCH_COUPON_ID}, which every launch checkout carries, ${fault}. ` +
+        "Put it right in the mode of the configured STRIPE_SECRET_KEY."
+    );
+    this.name = "LaunchCouponWrong";
+  }
+}
+
+async function assertLaunchCouponMatchesSpec(): Promise<void> {
+  let coupon: Record<keyof typeof LAUNCH_COUPON_SPEC, unknown>;
+  try {
+    coupon = await stripe().coupons.retrieve(LAUNCH_COUPON_ID);
+  } catch (error) {
+    if (isResourceMissing(error)) throw new LaunchCouponWrong("does not exist");
+    throw error;
+  }
+  for (const field of Object.keys(LAUNCH_COUPON_SPEC) as (keyof typeof LAUNCH_COUPON_SPEC)[]) {
+    const expected = LAUNCH_COUPON_SPEC[field];
+    if (coupon[field] !== expected) {
+      throw new LaunchCouponWrong(`differs at ${field}: expected ${JSON.stringify(expected)}, found ${JSON.stringify(coupon[field])}`);
+    }
+  }
+}
+
+/** Reads the Price behind each binding, and in the launch the coupon checkout adds, and compares each against its spec. */
+export async function assertLivePriceMatchesSpec(at: Date = now()): Promise<void> {
   for (const binding of Object.keys(PRICE_BINDINGS) as PriceBinding[]) {
     let price: unknown;
     try {
@@ -174,4 +212,5 @@ export async function assertLivePriceMatchesSpec(): Promise<void> {
     }
     assertPriceMatchesSpec(price as unknown as LivePrice, binding);
   }
+  if (phaseAt(at).phase === "launch") await assertLaunchCouponMatchesSpec();
 }
