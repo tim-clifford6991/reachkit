@@ -24,7 +24,7 @@ const DIALOG = [
 export const dialogWords = () => wordsOf(DIALOG);
 export type DialogWords = ReturnType<typeof dialogWords>;
 
-const ACTION = ["export.failed", "settings.answer.could-not-ask", "settings.billing.resumed", ...UNREACHABLE_BILLING_KEYS] as const;
+const ACTION = ["export.saved", "export.failed", "settings.answer.could-not-ask", "settings.billing.resumed", ...UNREACHABLE_BILLING_KEYS] as const;
 export type ActionWords = Words<(typeof ACTION)[number]>;
 
 export const accountWords = () =>
@@ -54,7 +54,7 @@ export const dangerWords = () =>
   wordsOf([
     ...ACTION, ...Object.values(CONFIRM_WORD_KEY), "danger.delete-account.consequence.no-site",
     "danger.delete-account.sure.hosted", "danger.delete-account.sure.plan", "danger.delete-account.sure.closed",
-    "danger.delete-account.sure.kept", "danger.delete-account.sure.erased", "danger.delete-account.sure.download", "danger.unpublish-all", "danger.unpublish-all.consequence",
+    "danger.delete-account.sure.kept", "danger.delete-account.sure.free-report", "danger.delete-account.sure.erased", "danger.delete-account.sure.download", "danger.unpublish-all", "danger.unpublish-all.consequence",
     "danger.delete-account", "danger.delete-account.consequence", "danger.not-finished", "danger.some-still-live",
     "danger.all-taken-down", "danger.delete-account.keep", "danger.delete-account.sure.title", "danger.export-take",
     "danger.pause.line", "danger.pause.link", "danger.taken-down-count", "danger.type-to-confirm", "danger.zone.lead",

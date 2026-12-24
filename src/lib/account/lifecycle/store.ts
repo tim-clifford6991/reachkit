@@ -23,6 +23,7 @@
 import { dbAdmin, type Database, type TablesUpdate } from "@/lib/db";
 import { OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import type { SearchVerification } from "@/lib/publish/destinations/hosted/search-engines";
+import { hasPublicReport } from "@/lib/scan/removal";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { gscClient, gscPool } from "@/lib/vendors/gsc";
 import { isOwnHost } from "@/lib/publish/destinations/hosted/label";
@@ -96,6 +97,9 @@ export interface LifecycleStore {
   destinations(
     siteId: string
   ): Promise<{ ok: true; destinations: readonly DestinationIdRow[] } | { ok: false }>;
+
+  /** Whether the website's free report stays public once the account is gone. A read that fails answers yes, so it is said and not hidden. */
+  freeReportStays(siteId: string): Promise<boolean>;
 
   /** The tombstone and the promised date, written together. ADR-051: this
    *  writes two columns and issues no `DELETE` of any kind. `stamped` is
@@ -173,6 +177,13 @@ export function supabaseLifecycleStore(): LifecycleStore {
         .eq("site_id", siteId);
       if (error !== null || data === null) return { ok: false };
       return { ok: true, destinations: data };
+    },
+
+    async freeReportStays(siteId) {
+      const { data, error } = await dbAdmin().from("sites").select("domain").eq("id", siteId).limit(1);
+      if (error !== null || data === null) return true;
+      const domain = data[0]?.domain ?? null;
+      return domain !== null && (await hasPublicReport(domain).catch(() => true));
     },
 
     async stampTombstone(userId, a) {

@@ -265,12 +265,14 @@ describe("settings → cancel → export → erasure, and the pages stop being s
 
   it("a sign-out that fails after the account is gone still finishes the deletion, and a second confirmation sends nothing more", async () => {
     lifecycleState.failEndSessions = true;
+    lifecycleState.freeReport = true;
     lifecycleState.destinations = [{ id: "dest-1", kind: "hosted", hostname: `content.${DOMAIN}` }];
     let sent = "";
     __setVendorTransportForTesting(async (payload) => ((mails += 1), (sent = payload), { status: 200, headers: {}, body: JSON.stringify({ id: "bye" }) }));
     expect(await deleteAccount({ siteId: SITE_ID, now: new Date() })).toMatchObject({ ok: true, result: { mailSent: true } });
     expect(lifecycleState.churned.map((row) => row.email)).toEqual([EMAIL]);
     expect(sent).toContain(copy("mail.account.deleted.dns_record", { host: `content.${DOMAIN}` }));
+    expect(sent).toContain(copy("mail.account.deleted.free_report"));
     expect(await deleteAccount({ siteId: SITE_ID, now: new Date() })).toEqual({ ok: false, reason: "already_deleted" });
     expect(mails).toBe(1);
   });

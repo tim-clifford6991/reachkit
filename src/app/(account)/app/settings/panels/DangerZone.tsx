@@ -10,7 +10,7 @@ import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE, DIALOG_BOX, TARGET } from "../f
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ERASURE_DAYS, GUARANTEE_DAYS } from "@/lib/config/constants";
 import { fill } from "@/lib/presentation/copy/fill";
-import { useAction } from "./useAction";
+import { useAction, useDownloading } from "./useAction";
 import { useWritable } from "../../_shell/writable";
 import { SETTINGS_TAB_HREF } from "../tabs";
 import { runDangerAction } from "../danger-actions";
@@ -30,6 +30,7 @@ const SURE_LINES = [
   "danger.delete-account.sure.plan",
   "danger.delete-account.sure.closed",
   "danger.delete-account.sure.kept",
+  "danger.delete-account.sure.free-report",
   "danger.delete-account.sure.erased",
   "danger.delete-account.sure.download",
 ] as const satisfies readonly (keyof DangerWords)[];
@@ -48,8 +49,9 @@ const DANGER: readonly { action: DangerActionKey; label: keyof DangerWords; cons
   },
 ];
 
-/** `site` is false before setup is finished: nothing can be paused or taken down yet, so only deleting is offered. */
-export function DangerZone(p: { words: DangerWords; site: boolean }): React.JSX.Element | null {
+/** `site` is false before setup is finished: nothing can be paused or taken down yet, so only deleting is offered.
+ *  `freeReport` is whether the website has a free report, which stays public. */
+export function DangerZone(p: { words: DangerWords; site: boolean; freeReport: boolean }): React.JSX.Element | null {
   const w = p.words;
   const action = useAction(w);
   if (!useWritable()) return null;
@@ -69,7 +71,7 @@ export function DangerZone(p: { words: DangerWords; site: boolean }): React.JSX.
         ) : null}
         <div className="flex min-w-0 flex-wrap gap-2 pt-1">
           {rows.map((row) => (
-            <DangerStep key={row.action} row={row} action={action} words={w} site={p.site} />
+            <DangerStep key={row.action} row={row} action={action} words={w} site={p.site} freeReport={p.freeReport} />
           ))}
         </div>
         {action.line === null ? null : <p className={CARD_LEAD}>{action.line}</p>}
@@ -86,9 +88,11 @@ function DangerStep(p: {
   action: ReturnType<typeof useAction>;
   words: DangerWords;
   site: boolean;
+  freeReport: boolean;
 }): React.JSX.Element {
   const w = p.words;
   const [running, startRunning] = useTransition();
+  const downloading = useDownloading();
   const [typed, setTyped] = useState("");
   const [sure, setSure] = useState(false);
   // Never the signed-out arm: that one navigates.
@@ -142,7 +146,7 @@ function DangerStep(p: {
           <div className={DIALOG_BOX} data-testid="danger-sure">
             <h3 id={`${id}-title`} className="font-semibold">{w["danger.delete-account.sure.title"]}</h3>
             <ul id={`${id}-sure`} className="flex list-disc flex-col gap-1 ps-5 text-sm wrap-anywhere">
-              {SURE_LINES.filter((key) => p.site || !PAGE_LINES.includes(key)).map((key) => <li key={key}>{fill(w[key], DAYS)}</li>)}
+              {SURE_LINES.filter((key) => (p.site || !PAGE_LINES.includes(key)) && (p.freeReport || key !== "danger.delete-account.sure.free-report")).map((key) => <li key={key}>{fill(w[key], DAYS)}</li>)}
             </ul>
             <div className="modal-action mt-0 flex-wrap">
               <button ref={keep} type="button" className="btn btn-soft min-h-11" disabled={running} onClick={() => dialog.current?.close()}>
@@ -168,9 +172,11 @@ function DangerStep(p: {
             {p.site ? (
               <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid={`export-${p.row.action}`}>
                 <span className={CARD_LEAD}>{w["danger.export-take"]}</span>
-                <button type="button" className="btn btn-soft btn-primary min-h-11" onClick={() => p.action.run("export")}>
+                <button type="button" className="btn btn-soft btn-primary min-h-11" disabled={downloading} onClick={() => p.action.run("export")}>
+                  {downloading ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
                   {w["settings.content.export"]}
                 </button>
+                <p role="status" className="basis-full text-sm wrap-anywhere empty:hidden">{p.action.line}</p>
               </div>
             ) : null}
 
@@ -190,7 +196,7 @@ function DangerStep(p: {
               <button
                 type="button"
                 className="btn btn-error min-h-11"
-                disabled={!armed || running}
+                disabled={!armed || running || downloading}
                 onClick={() => (p.row.action === "delete_account" ? setSure(true) : run())}
               >
                 {running ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}

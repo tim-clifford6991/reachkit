@@ -5,7 +5,7 @@ import type React from "react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { copy } from "@/lib/presentation/copy";
-import { readAccountCard, readBillingSummary, readMonthGot } from "../provider";
+import { readAccountCard, readBillingSummary, readFreeReport, readMonthGot } from "../provider";
 import { ANCHORED, SETTINGS_ANCHOR } from "../tabs";
 import { CARD_COLUMN, CARD_GRID } from "../frame";
 import { recorded } from "@/lib/ops/events";
@@ -67,7 +67,11 @@ export default async function SettingsAccountTab(p: { searchParams: Query }): Pr
             <Account site={site} />
           </Suspense>
         </Part>
-        <DangerZone words={dangerWords()} site={site} />
+        <Part testId="settings-danger-failed" words={partWords()}>
+          <Suspense fallback={<CardSkeleton testId="settings-danger-skeleton" />}>
+            <Danger site={site} />
+          </Suspense>
+        </Part>
       </div>
     </div>
   );
@@ -92,6 +96,10 @@ async function Month(): Promise<React.JSX.Element> {
       }}
     />
   );
+}
+
+async function Danger(p: { site: boolean }): Promise<React.JSX.Element> {
+  return <DangerZone words={dangerWords()} site={p.site} freeReport={await readFreeReport()} />;
 }
 
 async function Account(p: { site: boolean }): Promise<React.JSX.Element> {

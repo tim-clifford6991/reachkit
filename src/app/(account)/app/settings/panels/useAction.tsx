@@ -19,7 +19,7 @@
 // or their session is touched.
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
+import { useCallback, useState, useSyncExternalStore, useTransition } from "react";
 import { say } from "@/app/_toast/say";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import { SETTINGS_ACTIONS, type ActionOutcome } from "../actions";
@@ -38,21 +38,35 @@ export interface ActionRunner {
   line: string | null;
 }
 
-type Outcome = ActionOutcome | "failed" | "not-sent";
+type Outcome = ActionOutcome | "failed" | "not-sent" | "saved";
+
+// Shared by every control on the screen: leaving the page ends a download, whichever button began it.
+let downloads = 0;
+const watchers = new Set<() => void>();
+function count(by: 1 | -1): void {
+  downloads += by;
+  for (const changed of watchers) changed();
+}
+function watch(changed: () => void): () => void {
+  watchers.add(changed);
+  return () => watchers.delete(changed);
+}
+/** Whether a download is still running. */
+export const useDownloading = (): boolean => useSyncExternalStore(watch, () => downloads > 0, () => false);
 
 /** Saves a file without leaving the screen, so a failure is a line beside its button and not a page of its own. */
-async function download(href: string): Promise<boolean> {
+async function download(href: string): Promise<Outcome | null> {
   const response = await fetch(href);
   if (response.status === 401 || response.redirected) {
     window.location.assign(SIGNIN_PATH);
-    return true;
+    return null;
   }
-  if (!response.ok) return false;
+  if (!response.ok) return "not-sent";
   const file = document.createElement("a");
   file.href = URL.createObjectURL(await response.blob());
   file.download = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "";
   file.click();
-  return true;
+  return "saved";
 }
 
 /** REQ-097 c6's three statements, as one line, with the owner-owed ones
@@ -61,6 +75,7 @@ async function download(href: string): Promise<boolean> {
 function lineFor(outcome: Outcome | null, words: ActionWords): string | null {
   if (outcome === null) return null;
   if (outcome === "failed") return words["settings.answer.could-not-ask"];
+  if (outcome === "saved") return words["export.saved"];
   if (outcome === "not-sent") return words["export.failed"];
   if (outcome.done === "unreachable") return UNREACHABLE_BILLING_KEYS.map((key) => words[key]).join(" ");
   return null;
@@ -77,7 +92,8 @@ export function useAction(words: ActionWords): ActionRunner {
       setOutcome(null);
       const result = await SETTINGS_ACTIONS[key]().catch((): "failed" => "failed");
       if (result !== "failed" && result.done === "elsewhere" && result.href.startsWith("/api/")) {
-        if (!(await download(result.href).catch(() => false))) setOutcome("not-sent");
+        count(1);
+        setOutcome(await download(result.href).catch(() => "not-sent" as const).finally(() => count(-1)));
         return;
       }
       if (result !== "failed" && result.done === "elsewhere") {

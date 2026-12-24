@@ -104,6 +104,7 @@ export async function deleteAccount(a: {
   const host = destinations.ok ? destinations.destinations.find((row) => row.kind === "hosted" && row.hostname !== null)?.hostname : null;
   const facts = {
     ...(host == null ? {} : { host }),
+    ...((await store.freeReportStays(a.siteId)) ? { freeReport: true } : {}),
     stillLive: stillLive.reduce((sum, row) => sum + row.liveUrls.length, 0),
     erasedBy: formatMailDate(purgeDueAt, read.site.timezone),
   };

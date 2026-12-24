@@ -29,6 +29,7 @@ export interface MemoryLifecycle {
   unreadable: boolean;
   refuseDelete: string | null;
   hostedHosts: string[];
+  freeReport: boolean;
 }
 
 export function newMemoryLifecycle(): MemoryLifecycle {
@@ -45,6 +46,7 @@ export function newMemoryLifecycle(): MemoryLifecycle {
     unreadable: false,
     refuseDelete: null,
     hostedHosts: [],
+    freeReport: false,
   };
 }
 
@@ -66,6 +68,9 @@ export function memoryLifecycleStore(state: MemoryLifecycle): LifecycleStore {
     },
     async destinations() {
       return refuse({ ok: true as const, destinations: [...state.destinations] });
+    },
+    async freeReportStays() {
+      return state.freeReport;
     },
     async stampTombstone(userId, a) {
       state.writes.push("stampTombstone");

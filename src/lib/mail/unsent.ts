@@ -50,6 +50,8 @@ export interface GoodbyeFacts {
   readonly erasedBy: string;
   /** The hosted address whose DNS record the customer can now delete; absent where there was none. */
   readonly host?: string;
+  /** The website's free report stays public; absent where there is none. */
+  readonly freeReport?: true;
 }
 
 /** A mail whose own moment has passed, which the maintenance tick sends again. */
