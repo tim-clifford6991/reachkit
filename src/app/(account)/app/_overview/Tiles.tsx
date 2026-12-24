@@ -1,23 +1,24 @@
 // SPEC §4 *Overview's four tiles* — the row of four that heads Overview's
-// results and its four details: full on `/app`, compact (and a strip on a
-// phone) above a detail. Each tile is one link to the rows it counts.
+// results: full on `/app`, compact (and a strip on a phone) above
+// Competitors. Each tile is one link to the rows it counts.
 import type React from "react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
-import { GrowthLine, type GrowthWeek } from "@/ui/charts/GrowthLine";
-import { formatCount, formatShortDay } from "../_shell/format";
+import { GrowthLine } from "@/ui/charts/GrowthLine";
+import { formatCount } from "../_shell/format";
 import { IntentLink, PressedWait } from "../_shell/IntentLink";
 import { CARD_LIFT } from "@/ui/lift";
 import { Box, Waiting } from "../_shell/skeletons";
 import { REGION } from "./frame";
-import { weeksBefore, type Tile, type TileKey, type TilesModel } from "@/lib/measure/results";
+import type { Tile, TileKey, TilesModel } from "@/lib/measure/results";
 import { TILE_NAME } from "@/lib/measure/results-words";
 import { Figure, ICON, INK, ofLine, TileBody, type TileDates } from "./TileBody";
+import { trendWeeks } from "./trend";
 
 export const TILE_HREF: Readonly<Record<TileKey, string>> = {
   pages: "/app/pages",
-  google: "/app/search",
-  ai: "/app/ai-answers",
-  visits: "/app/pages?from=visits",
+  google: "/app/pages?rank=impressions",
+  ai: "/app/pages?rank=read-by-ai",
+  visits: "/app/pages?rank=visits",
 };
 
 const SHORT: Readonly<Record<TileKey, CopyKey>> = {
@@ -33,13 +34,12 @@ const TREND = "h-24";
 /** The tile's weeks, its first and last named beneath. */
 function Trend(p: { tile: Tile; week: string }): React.JSX.Element {
   const { series, shown, key } = p.tile;
-  // The weeks are days, not instants: noon UTC names the same day in every zone.
-  const weeks = series.map(({ value, read }, i): GrowthWeek => ({ name: formatShortDay(new Date(`${weeksBefore(p.week, series.length - 1 - i)}T12:00:00Z`), "UTC"), value, ...(read ? {} : { unread: copy("overview.tile.trend.gap") }) }));
+  const weeks = trendWeeks(series, p.week);
   const name = copy(shown !== undefined && shown.kind !== "no-console" ? "overview.tile.trend.shown" : TILE_NAME[key]);
   return (
     <div className={`${TREND} flex min-w-0 flex-col`}>
       <div className="min-h-0 flex-1">
-        <GrowthLine weeks={weeks as [GrowthWeek, ...GrowthWeek[]]} label={copy("overview.tile.trend.label", { name, weeks: formatCount(series.length) })} />
+        <GrowthLine weeks={weeks} label={copy("overview.tile.trend.label", { name, weeks: formatCount(series.length) })} />
       </div>
       <div className="flex justify-between gap-2 text-xs text-base-content/70" aria-hidden>
         <span>{weeks[0]?.name}</span>
@@ -74,7 +74,7 @@ export function Tiles(p: { model: TilesModel; dates: TileDates }): React.JSX.Ele
   );
 }
 
-/** Above a detail: *Back to Overview*, then the compact row at `lg` and a strip below it. */
+/** Above Competitors: *Back to Overview*, then the compact row at `lg` and a strip below it. */
 export function DetailTiles(p: { model: TilesModel | null; tab: TileKey }): React.JSX.Element {
 
   return (
@@ -121,7 +121,7 @@ export function DetailTiles(p: { model: TilesModel | null; tab: TileKey }): Reac
   );
 }
 
-function BackToOverview(): React.JSX.Element {
+export function BackToOverview(): React.JSX.Element {
   return (
     <IntentLink className="link link-hover inline-flex min-h-11 w-fit items-center text-sm" href="/app">
       {copy("chrome.back-to-overview")}

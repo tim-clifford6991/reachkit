@@ -1,16 +1,15 @@
-// SPEC §4 (plate O4) — each live page in Google: its own search, where it sits this
-// week, how it got there, its label and the best competitor there, read from stored rows.
+// SPEC §4 — each live page in Google: its own search, where it sits this
+// week, how it got there and its label, read from stored rows.
 // Pure. A page no reading reached is not measured, never a place of 0.
-import { registrableDomain, isOwnDomain } from "@/lib/market/rivals/domains";
 import { googleStateOf, type GoogleState } from "@/lib/measure/ladder";
-import { addressOf, searchRowsFor, type PageReading, type PlaceReport } from "@/lib/measure/page-reading";
+import type { PageReading } from "@/lib/measure/page-reading";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
 import type { Label } from "@/lib/opportunities/verdicts/types";
 import type { PublishedPage } from "@/lib/measure/published";
 import { dayNumber, weekdayShort } from "../calendar/dates";
 import type { WeekModel } from "../calendar/month";
 import { searchKey, type Planned } from "./search-model";
-import { googleCountsOf, type GoogleConsole, type GoogleCounts, type TilePage, type TilePass } from "@/lib/measure/results";
+import { googleCountsOf, type GoogleConsole, type GoogleCounts } from "@/lib/measure/results";
 import { WEEK_MS } from "@/lib/scan/weekly/week";
 import { spare } from "../_session/demo";
 
@@ -78,60 +77,6 @@ export function googlePagesOf(all: readonly PublishedPage[], now: Date, serpRead
     };
   });
   return { rows, ...googleCountsOf(pages, serpRead, gsc, start) };
-}
-
-/** One row of On Google's detail: the page, its own search, that search's demand and who leads it. */
-export interface GoogleSearchRow {
-  page: GooglePageRow;
-  search: string | null;
-  /** `null` where never measured, which is not 0. */
-  volume: number | null;
-  /** The best other site on that search where the week read it; `null` where it read none. */
-  rival: { name: string; place: number } | null;
-}
-
-export interface GoogleSearch {
-  /** The pages the tile counts, top place first, then the tiles' order. */
-  on: readonly GoogleSearchRow[];
-  /** The rest of the tile's live pages, in the same order. */
-  notYet: readonly GoogleSearchRow[];
-  /** The latest pass that read Google, which the competitors were read on. */
-  readAt: string | null;
-}
-
-/** The best result on `search` that is neither this site nor this page. */
-function rivalOn(report: PlaceReport, search: string, domain: string, own: string | null): GoogleSearchRow["rival"] {
-  const rows = searchRowsFor(report, search, { tracked: false });
-  if (rows.kind === "unmeasured" || rows.value.serp === null) return null;
-  for (const hit of [...rows.value.serp].sort((a, b) => a.position - b.position)) {
-    const name = registrableDomain(hit.url);
-    if (name !== null && !isOwnDomain(name, domain) && addressOf(hit.url) !== own) return { name, place: hit.position };
-  }
-  return null;
-}
-
-/** On Google's detail rows: the tile's own pages, split as the tile counts them, so the pills and the tile state one number. */
-export function googleSearchOf(google: GooglePages, pages: readonly TilePage[], passes: readonly TilePass[], domain: string): GoogleSearch {
-  const byId = new Map(pages.map((page) => [page.id, page]));
-  const last = [...passes].filter((pass) => pass.googleRead).sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1);
-  const rows = google.rows.map((page): GoogleSearchRow => {
-    const stored = byId.get(page.id);
-    const search = stored?.search ?? page.search;
-    const own = stored?.liveUrl == null ? null : addressOf(stored.liveUrl);
-    return {
-      page,
-      search,
-      volume: stored?.volume ?? null,
-      rival: search === null || last === undefined ? null : rivalOn(last.report, search, domain, own),
-    };
-  });
-  // Stable: pages with the same place, or none, keep the tiles' order.
-  rows.sort((a, b) => (a.page.place ?? Number.MAX_VALUE) - (b.page.place ?? Number.MAX_VALUE));
-  return {
-    on: rows.filter((row) => row.page.state.on),
-    notYet: rows.filter((row) => !row.page.state.on),
-    readAt: last?.at ?? null,
-  };
 }
 
 /** Plan's pages still to go live this week, by the search each targets. */

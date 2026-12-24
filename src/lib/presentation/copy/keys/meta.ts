@@ -135,8 +135,7 @@ export const META_COPY = Object.freeze({
      twenty tabs can tell which screen they are on.
 
      Each word is the one the product already says on the screen itself —
-     `shell.nav.overview`, `overview.google.title`,
-     `overview.tile.ai-answers.label`, `overview.tab.rivals`,
+     `shell.nav.overview`, `overview.tile.short.pages`, `overview.tab.rivals`,
      `shell.nav.week`, `shell.nav.settings`. They
      are spelled out rather than composed from those keys because a `<title>`
      is a sentence in its own right and this partition's whole point is that
@@ -147,8 +146,6 @@ export const META_COPY = Object.freeze({
      Drafted under the owner's 2026-09-16 ruling (#759) and named in the
      PR body so the owner can correct any of them. */
   "meta.app.overview.title": "Overview · ReachKit",
-  "meta.app.search.title": "Google · ReachKit",
-  "meta.app.ai-answers.title": "AI · ReachKit",
   "meta.app.pages.title": "Pages · ReachKit",
   "meta.app.rivals.title": "Competitors · ReachKit",
   "meta.app.plan.title": "This week · ReachKit",

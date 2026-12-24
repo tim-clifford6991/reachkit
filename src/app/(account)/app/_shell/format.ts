@@ -43,6 +43,9 @@ export function formatShortDay(at: Date, timeZone: string): string {
   return `${part("weekday")} ${part("day")} ${part("month")}`;
 }
 
+/** A day in a column that names the date alone: "12 Nov". */
+export const formatDayMonth = (at: Date, timeZone: string): string => formatShortDay(at, timeZone).split(" ").slice(1).join(" ");
+
 /** The site-local calendar date of an instant, `YYYY-MM-DD`. */
 export { localDay as localDate } from "@/lib/scan/weekly/week";
 

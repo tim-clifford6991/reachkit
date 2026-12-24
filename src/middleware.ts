@@ -341,10 +341,9 @@ const DEMO_COOKIE = "rk_demo";
 const DEMO_PREFIX = "/demo";
 const DEMO_COPY = `${DEMO_PREFIX}/live`; // one hidden segment, so the build renders no demo page
 
-/** The demo's static copy of an `/app` address, which drops the query, so the Visits drill-down has an address of its own. */
-function demoTwin(pathname: string, search: URLSearchParams): string | null {
+/** The demo's static copy of an `/app` address; the copy drops the query, which the browser reads. */
+function demoTwin(pathname: string): string | null {
   if (pathname !== "/app" && !pathname.startsWith("/app/")) return null;
-  if (pathname === "/app/pages" && search.get("from") === "visits") return `${DEMO_COPY}/pages/visits`;
   return `${DEMO_COPY}${pathname.slice("/app".length)}`;
 }
 
@@ -446,7 +445,7 @@ export async function middleware(
 
   // Only the cookie's presence: an expired session still goes to sign-in rather than to the demo.
   const signedOut = !req.cookies.getAll().some((c) => isAuthCookieName(c.name));
-  const demo = signedOut && req.cookies.has(DEMO_COOKIE) ? demoTwin(pathname, req.nextUrl.searchParams) : null;
+  const demo = signedOut && req.cookies.has(DEMO_COOKIE) ? demoTwin(pathname) : null;
   // The demo is a cached copy, so its HTML carries no nonce to match.
   const script: ScriptRule = demo === null && nonceRoute(pathname) ? { nonce: mintNonce() } : "fixed";
   const policy = contentSecurityPolicy(script, process.env.NODE_ENV === "development", SITE_ICON_PATHS.includes(pathname), toolbar);

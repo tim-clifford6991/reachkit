@@ -1,17 +1,25 @@
-// SPEC §4 *Pages Live detail* — the wait: the same link, strip and head, then the card's box.
+// DESIGN *Pages* — the wait: the same head, the cards' boxes, then the table's.
 import type React from "react";
 import { copy } from "@/lib/presentation/copy";
-import { CardSkeleton } from "../../_shell/skeletons";
-import { MeasuredSkeleton } from "../../_overview/skeletons";
-import { OVERVIEW } from "../../_overview/frame";
-import { TabHead } from "../../_overview/TabHead";
-import { DetailTilesSkeleton } from "../../_overview/Tiles";
+import { Box, CardSkeleton, Waiting } from "../../_shell/skeletons";
+import { OVERVIEW, PAGES_CARDS, PAGES_HEAD } from "../../_overview/frame";
+import { BackToOverview } from "../../_overview/Tiles";
 
-export default function PagesLiveLoading(): React.JSX.Element {
+export default function PagesLoading(): React.JSX.Element {
   return (
     <div className={OVERVIEW} data-testid="pages-waiting">
-      <DetailTilesSkeleton />
-      <TabHead title={copy("overview.tile.short.pages")} testId="pages" lead={copy("overview.pages.lead")} measured={<MeasuredSkeleton />} />
+      <header className={PAGES_HEAD}>
+        <div className="min-w-0">
+          <BackToOverview />
+          <h1>{copy("overview.tile.short.pages")}</h1>
+        </div>
+        <Box className="h-5 w-56 max-w-full" />
+      </header>
+      <Waiting testId="pages-cards-skeleton" className={PAGES_CARDS}>
+        {[0, 1, 2, 3].map((i) => (
+          <Box key={i} className="h-20 w-full lg:h-28" />
+        ))}
+      </Waiting>
       <CardSkeleton testId="live-pages-skeleton" rows={8} />
     </div>
   );

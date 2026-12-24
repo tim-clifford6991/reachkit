@@ -5,7 +5,6 @@ import { Fragment, Suspense } from "react";
 import { FIRST_PAGE_PLACES } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { rowClass } from "./frame";
-import { Dash } from "./GoogleTab";
 import { formatCount } from "./present";
 import type { PresenceRow, RivalSearchRow, RivalsModel } from "./rivals-model";
 import { RIVAL_STATUS_COPY_KEY } from "./rivals-words";
@@ -13,6 +12,15 @@ import { searchKey, type Planned } from "./search-model";
 import { ShowAll } from "./ShowAll";
 
 const INK = "text-base-content/70";
+
+function Dash(p: { sr: string }): React.JSX.Element {
+  return (
+    <span>
+      <span aria-hidden>{copy("unmeasured.dash")}</span>
+      <span className="sr-only">{p.sr}</span>
+    </span>
+  );
+}
 
 /** Bold is Google's first page: a weight, never a colour. */
 function You(p: { place: number | "map" | null }): React.JSX.Element {

@@ -2,9 +2,6 @@
 import type { CopyPartition } from "../registry.ts";
 
 export const OVERVIEW_COPY = Object.freeze({
-  // ── The tiles.
-  "overview.tile.ai-answers.label": "AI",
-
   // ── The competitors.
   // §6.6's own "render the rivals' absolute numbers with `you: 0`" — the
   // word that names whose number the cold-start arm shows beside the rivals'.
@@ -101,59 +98,17 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.search.status.live": "Page is live",
   "overview.search.doing.today": "Goes live today",
   "overview.search.doing.page": "Page {day}",
-  "overview.search.doing.climbing": "Climbing, so we wait",
 
-  // ── On Google's detail (plates O4, O8): each live page on its own search, its place and who leads it.
-  "overview.google.title": "Google",
-  "overview.google.lead": "A page counts once Google has added it or shown it in a search. Most new pages take weeks.",
-  "overview.google.filter.label": "Show pages",
-  "overview.google.filter.all": "All {n}",
-  "overview.google.filter.on": "On Google {k}",
-  "overview.google.filter.not-yet": "Not yet {m}",
-  "overview.google.col.search": "Your Page’s Search",
-  "overview.google.col.volume": "Searches a Month",
-  "overview.google.col.place": "Place",
-  "overview.google.col.rival": "Best Competitor",
-  "overview.google.rival": "{name}, place {n}",
-  // A dash alone reads as "none"; these say why the cell is empty.
-  "overview.google.unread.sr": "Not read this week",
+  // ── A live page's state on Google. A dash alone reads as "none"; the first says why the cell is empty.
   "overview.google.unmeasured.sr": "Not measured",
-  "overview.google.caption": "Place 1 is the top result, not counting maps.",
-  "overview.google.none": "No page is live yet, so Google has nothing of yours to show.",
-  "overview.google.none.next": "Your first goes live {day} at {time}.",
-  "overview.google.empty.showing": "No page is on Google yet. Most new pages take a few weeks.",
-  "overview.google.empty.due": "Google is first checked {date}. Until then, All shows your live pages.",
-  "overview.google.empty.not-yet": "Every live page is on Google.",
   "overview.google.line.added": "Added by Google. Not shown in a search yet.",
   "overview.google.line.visited": "Visited by Google {date}. Not in results yet.",
   "overview.google.line.unvisited": "Not visited by Google yet.",
   "overview.google.line.unchecked": "Not checked yet. Next check {date}.",
   "overview.google.line.turns": "Not checked this week. New pages go first.",
-  "overview.google.first": "{n} on the first page for their own search.",
-  "overview.google.unchecked": "{u} not checked yet.",
   "overview.google.blog-link": "We found no link Google can follow from your website to {host}. Copy one in Site Fixes.",
   "overview.google.unread": "We couldn’t check Google this week. These are the places from {date}.",
 
-  // ── Linked by AI's detail (plate O3): each page's question, one mark per engine asked, and who else the answer named.
-  "overview.ai.lead.read": "AI apps read {r} of your {m} live pages in the last 28 days.",
-  "overview.ai.lead.mentioned": "{k} of {n} AI answers mentioned or linked you in the last {weeks} weeks. This counts your market’s and your pages’ questions, except any with your business name.",
-  "overview.ai.caption": "Your pages’ questions in AI answers",
-  "overview.ai.col.question": "Question",
-  "overview.ai.col.page": "Your Page",
-  "overview.ai.col.also": "Also Mentioned",
-  // The wording never appears without the search it was phrased from.
-  // A phone's engine line: "ChatGPT:" before its mark.
-  "overview.ai.engine": "{engine}:",
-  "overview.ai.from": "from {search} · last asked {date}",
-  "overview.ai.asked": "last asked {date}",
-  "overview.ai.unasked": "AI answers not checked in the last {weeks} weeks",
-  "overview.ai.unasked.new": "Next AI answer check {date}",
-  "overview.ai.unasked.sr": "Not checked",
-  "overview.ai.also.none": "no one else",
-  // A report from before rivals were kept: not recorded is not "no one".
-  "overview.ai.also.unrecorded.sr": "Not recorded that week",
-  "overview.ai.none": "We ask about each page’s question on the Monday after it goes live. First check {date}.",
-  "overview.detail.show-all.questions": "Show All {n} Questions",
   "overview.detail.show-all.searches": "Show All {n} Searches",
   // Against Competitors' detail (plate O5): competitors are read on Google's first page, the site to place 100.
   "overview.rivals.lead": "Your {m} main searches on Google, you beside each competitor. Bold is Google’s first page.",
@@ -390,10 +345,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.tile.visits.clicks.none": "No clicks through to you yet",
   "overview.tile.unread.visits": "visits",
   "overview.rivals.start": "Starting point, scan {date}",
-  "google.rivals.title": "Against Competitors",
-  "google.rivals.line": "First page on {k} of {m} · {competitor} {n}",
-  "google.rivals.line.alone": "First page on {k} of {m}",
-  "google.rivals.all": "See All {m} Against Competitors",
   "overview.tile.trend.label": "{name}, last {weeks} weeks",
   "overview.tile.trend.shown": "Times shown on Google",
   "overview.tile.trend.gap": "no data",
@@ -415,11 +366,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.facts.refused": "That didn’t work, so this change is still planned. Press Stop This Change again.",
   "overview.facts.row.was": "Page said before",
 
-  // ── The AI mark and the place words every Overview detail states.
-  "overview.mark.links": "Links to you",
-  "overview.mark.mentions": "Mentions you",
-  "overview.mark.none": "Doesn’t mention you",
-  "overview.mark.unchecked": "Not checked",
+  // ── The place words the Pages screen and a page's own state.
   "overview.place.up": "Place {n}, up {k}",
   "overview.place.down": "Place {n}, down {k}",
   "overview.place.new": "Place {n}, new this week",

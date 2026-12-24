@@ -71,15 +71,13 @@ function under(pathname: string, prefix: string): boolean {
  * Which destination an app pathname is on, or `undefined`.
  *
  * **Overview is the whole of `/app` that nothing else claims** (SPEC §4,
- * 2026-09-20, #908 / #915): its four tabs — Overview, Search, AI answers,
- * Rivals — are four addresses, `/app`, `/app/search`, `/app/ai-answers`
- * and `/app/rivals`, and all four are the Overview destination. Matching
- * `/app` exactly left three of the four lighting no menu item at all.
+ * 2026-09-20, #908 / #915): `/app`, `/app/pages` and `/app/rivals` are all
+ * the Overview destination.
  *
  * So the two specific destinations are matched first, by their own
  * prefixes; `OFF_MENU_PREFIXES` then takes the routes that are on no
- * destination by design; and what is left under `/app` is Overview. A tab
- * added beside Search needs no entry here, which is the point — the old
+ * destination by design; and what is left under `/app` is Overview. A screen
+ * added beside Pages needs no entry here, which is the point — the old
  * rule made a new sibling silently unreachable by navigation, and this one
  * makes it Overview until somebody says otherwise.
  */

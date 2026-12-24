@@ -6,12 +6,11 @@ import type { ContentModel, PublishedRead } from "@/lib/measure/published";
 import type { AnswerQuestion } from "./answers-model";
 import { aiPagesFor, type AiPages } from "./ai-pages";
 import { googlePagesOf, type GooglePages } from "./google-pages";
-import { byImpact } from "./impact";
 import { questionsAsked } from "@/lib/market/prompts/rate";
 import type { Visits } from "@/lib/publish/reads/visits";
 import { aiAnswersOf, aiWindowOf, newSince, resultsOf, serpReadOf, type AiAnswers, type GoogleConsole, type PageResult, type PageTotals, type TilePage, type TilePass, type TilesModel } from "@/lib/measure/results";
 
-/** The tiles, and the models of the lists they open: Pages Live's, On Google's and the AI tile's, each in `byImpact`'s order. */
+/** The tiles, and the models of the lists they open: Pages Live's, On Google's and the AI tile's, each in the one order `resultsOf` ranks by. */
 export interface TilesView extends TilesModel {
   pages: ContentModel;
   google: GooglePages;
@@ -50,7 +49,8 @@ export function buildTiles(a: {
   const window = latest === undefined ? null : aiWindowOf(a.passes, a.rows, latest.weekStart);
   const read = visits === null ? [] : visits.aiRead;
   const aiPages = aiPagesFor(pages.pages, a.pageQuestions, now, { weeks: ANSWER_RATE_WEEKS, asked: [...(window?.asked ?? [])], answered: [...(window?.answered ?? [])], linked: [...(window?.linked ?? [])], mentioned: [...(window?.mentioned ?? [])] }, read);
-  const listed = [...pages.pages].sort(byImpact(visits?.pages ?? {}, new Map(aiPages?.rows.map((row) => [row.id, row.mark]))));
+  const order = new Map(results.rows.map((row, i) => [row.id, i]));
+  const listed = [...pages.pages].sort((x, y) => (order.get(x.id) ?? order.size) - (order.get(y.id) ?? order.size));
   const google = googlePagesOf(listed, now, serpReadOf(a.passes, a.rows), a.gsc, start, newSince(a.passes));
   const ai = aiPages === null ? null : { ...aiPages, rows: listed.flatMap((page) => aiPages.rows.filter((row) => row.id === page.id)) };
   return { ...model, pages: { ...pages, pages: listed }, google, ai, answers: latest === undefined ? null : aiAnswersOf(a.passes, latest.weekStart, a.domain), asked: latest === undefined ? null : questionsAsked({ prompts: latest.prompts ?? null, pageQuestions: latest.report.pageQuestions }), results: { rows: results.rows, totals: results.totals }, firstLive, visits, now };

@@ -130,6 +130,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/setup/waiting", destination: "/app", permanent: false },
+      // The Google and AI details are the Pages screen, ranked by what each counted; the demo host answers the same.
+      { source: "/app/search", destination: "/app/pages?rank=impressions", permanent: true },
+      { source: "/app/ai-answers", destination: "/app/pages?rank=read-by-ai", permanent: true },
       { source: "/app/settings/market", destination: "/app/settings#market", permanent: true },
       { source: "/app/settings/voice", destination: "/app/settings#voice", permanent: true },
       { source: "/app/settings/publishing", destination: "/app/settings/pages#publishing", permanent: true },
@@ -144,13 +147,7 @@ const nextConfig: NextConfig = {
     return {
       beforeFiles: [
         ...domains.map((d) => ({ source: `/scan/${d}`, destination: `/api/report/${d}/removed` })),
-        // The demo's static copy of an `/app` address drops the query, so the Visits drill-down has an address of its own.
-        ...(DEMO === null
-          ? []
-          : [
-              { source: "/app/pages", has: [...ON_DEMO, { type: "query" as const, key: "from", value: "visits" }], destination: "/demo/live/pages/visits" },
-              { source: "/app/:path*", has: ON_DEMO, destination: "/demo/live/:path*" },
-            ]),
+        ...(DEMO === null ? [] : [{ source: "/app/:path*", has: ON_DEMO, destination: "/demo/live/:path*" }]),
       ],
       afterFiles: [],
       fallback: [],

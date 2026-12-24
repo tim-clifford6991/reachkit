@@ -33,6 +33,8 @@ export function GrowthLine(
   p: {
     label: string;
     weeks: readonly [GrowthWeek, ...GrowthWeek[]];
+    /** Beside the figure it draws: the end dot carries no value of its own. */
+    bare?: boolean;
   }
 ): React.JSX.Element {
   const rows = p.weeks.map((week): Row => ({ ...week, tip: `${week.name} · ${week.unread ?? COUNT.format(week.value)}` }));
@@ -48,7 +50,7 @@ export function GrowthLine(
         // The chart sits inside a link, which may hold no tab stop of its own; the list below is what a reader gets.
         accessibilityLayer={false}
         data={rows}
-        margin={{ top: 20, right: 24, bottom: 4, left: 4 }}
+        margin={p.bare ? { top: 6, right: 6, bottom: 6, left: 6 } : { top: 20, right: 24, bottom: 4, left: 4 }}
         style={{ width: "100%", height: "100%" }}
       >
         <XAxis dataKey={KEY.name} hide />
@@ -81,7 +83,7 @@ export function GrowthLine(
             fill={PAINT.you}
             stroke={PAINT.surface}
             strokeWidth={2}
-            label={{ value: COUNT.format(last.value), position: KEY.top, fill: PAINT.you, className: "num", fontSize: 12 }}
+            label={p.bare ? undefined : { value: COUNT.format(last.value), position: KEY.top, fill: PAINT.you, className: "num", fontSize: 12 }}
           />
         ) : null}
       </AreaChart>
