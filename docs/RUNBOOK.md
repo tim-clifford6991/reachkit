@@ -394,8 +394,8 @@ from job_runs order by last_run_at;
 **The owner's operations mail.** `OWNER_EMAILS` gets one digest a day, sent by `account/daily`
 at 07:10 UTC (`job_error_mails` key `owner-digest`/`daily`/day): one line per occasion stored as an
 `ops_events` row of kind `owner-digest` since the last digest (`owner-digest-sent` holds the last row
-it listed), with its count and short codes, and the week's section once that Monday has ended
-everywhere. A day with nothing stored sends nothing. Only these come at once: a page that failed to
+it listed, and when it was sent), with its count and short codes, each founder place whose report video or day-14 or day-30 check-in came due since then, and the week's section once that Monday has ended
+everywhere. A day with nothing stored and nothing due sends nothing. Only these come at once: a page that failed to
 publish (`no-draft-at-publish`, `autopilot-stalled`, a `publish/*` job failing or stale, a stale
 `account/*` job, whose mails would never go), a payment or
 sign-in path that is down (`boot-refused`, a job whose claim found the database down, a sign-in link

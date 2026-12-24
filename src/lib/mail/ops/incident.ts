@@ -3,7 +3,9 @@
 // one daily digest lists. Nothing here throws: a report about a failure must not become a second one. Every arm ends in one log line.
 import { DIGEST_HOUR_UTC } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
+import type { FounderDue } from "@/lib/account/offer/due";
 import { opsEvents, writeOpsEvents } from "@/lib/ops/events";
+import { DAY_MS } from "@/lib/scan/weekly/week";
 import { sendEmail } from "../send";
 import { buildIncidentAlert, buildOwnerDigest, type DigestLine, type MarketWeek, type OpsAlertMail, type OpsIncident } from "../templates/ops";
 
@@ -103,7 +105,7 @@ export async function tellOwner(occasion: string, codes: readonly string[], peri
   } catch {
     // Told at once below.
   }
-  return mailOwners(buildOwnerDigest(linesOf(rows), null), `${period}/${occasion}/${rows.map((row) => row.code).join(",")}`, (outcome) => log(occasion, outcome));
+  return mailOwners(buildOwnerDigest(linesOf(rows), [], null), `${period}/${occasion}/${rows.map((row) => row.code).join(",")}`, (outcome) => log(occasion, outcome));
 }
 
 /** Where each incident goes: a mail told at once, or the digest rows' short codes. A new occasion without a route fails typecheck. */
@@ -152,7 +154,7 @@ export function ownerDigestDue(now: Date): readonly string[] {
 /** The week's section where one is due, and the stamp that settles it once the digest is accepted. */
 export type WeekSection = { readonly week: MarketWeek | null; settle(): Promise<void> } | null;
 
-/** Sends the day's one digest: every stored row since the last digest, oldest first, and the week's section where one is due.
+/** Sends the day's one digest: each founder's extra due, every stored row since the last digest, oldest first, and the week's section where one is due.
  *  The day's `job_error_mails` claim makes a second tick send nothing; a digest not accepted releases it. False when not accepted. */
 export async function sendOwnerDigest(day: string, now: Date, weekSection: () => Promise<WeekSection>): Promise<boolean> {
   const key = { jobId: DIGEST, errorName: "daily", day };
@@ -161,17 +163,18 @@ export async function sendOwnerDigest(day: string, now: Date, weekSection: () =>
   try {
     const [last] = await opsEvents("owner-digest-sent", {}, { newest: true, limit: 1 });
     const stored = await opsEvents(DIGEST, { afterId: Number(last?.read ?? 0) }, { limit: ROWS_PER_DIGEST });
+    const { founderDues } = await import("@/lib/account/offer/due");
+    const due: readonly FounderDue[] = await founderDues(last === undefined ? new Date(now.getTime() - DAY_MS) : new Date(last.code), now);
     const section = await weekSection();
     // A day with nothing to say sends nothing; the week's read rows are still settled.
-    if (stored.length === 0 && (section === null || section.week === null)) {
+    if (stored.length === 0 && due.length === 0 && (section === null || section.week === null)) {
       accepted = true;
       await section?.settle();
       return true;
     }
-    accepted = await mailOwners(buildOwnerDigest(linesOf(stored), section?.week ?? null), `digest/${day}`, (outcome) => log(DIGEST, outcome));
+    accepted = await mailOwners(buildOwnerDigest(linesOf(stored), due, section?.week ?? null), `digest/${day}`, (outcome) => log(DIGEST, outcome));
     if (!accepted) return false;
-    const through = stored.at(-1)?.id;
-    if (through !== undefined) await writeOpsEvents("owner-digest-sent", { read: String(through), code: day });
+    await writeOpsEvents("owner-digest-sent", { read: String(stored.at(-1)?.id ?? last?.read ?? 0), code: now.toISOString() });
     await section?.settle();
     return true;
   } finally {
