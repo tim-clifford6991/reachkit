@@ -24,7 +24,7 @@ export function parseMarkup(html: string, options: Partial<Options> = {}): HTMLE
   const known = verdicts.get(html);
   const remembered = known?.get(key);
   if (remembered !== undefined) return remembered ? parse(html, options) : parse("", options);
-  const weighing = { ...options, parseNoneClosedTags: true };
+  const weighing: Partial<Options> = { ...options, parseNoneClosedTags: true };
   const { root, open, depth, nodes } = weighed(html, weighing);
   const verdict = open * nodes <= OPEN_BUDGET && depth * nodes <= DEPTH_BUDGET && nodes <= NODE_BUDGET;
   if (known === undefined) {
