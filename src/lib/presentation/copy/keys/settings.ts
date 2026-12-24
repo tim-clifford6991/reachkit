@@ -136,6 +136,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.pages.one": "1 page",
   "settings.pages.count": "{count} pages",
   "settings.line.empty": "Nothing read yet",
+  "settings.line.empty.added": "Nothing added yet",
   "settings.line.more": "+{n}",
   "settings.dialog.add.placeholder": "Add one",
   "settings.business.asks.value": "{n} questions",

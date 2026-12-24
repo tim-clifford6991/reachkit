@@ -1,8 +1,7 @@
 // tests/app/draft/checks.test.ts — SPEC §7 (2026-10-10, issue 1394)
 //
 // The draft screen's Checks list states outcomes. A row is a pass only
-// where a recorded run asked the rule and it held, and the headline's total
-// is the rule list's own length.
+// where a recorded run asked the rule and it held.
 import { describe, expect, it } from "vitest";
 import { recordedChecks } from "@/lib/generate/record";
 import { HARD_RULES, NO_CHECKS, SWITCHED_RULES, type HardRule } from "@/lib/generate/rules/types";
@@ -26,17 +25,11 @@ describe("every hard rule has a sentence", () => {
   });
 });
 
-describe("the headline counts what the run recorded", () => {
-  it("the total is the rule list's length, and a rule the run was not asked is not a pass", () => {
+describe("the list says what the run recorded", () => {
+  it("every rule has a row, and a rule the run was not asked is not a pass", () => {
     const list = checkList(PAGE);
     expect(list.rows.map((row) => row.rule)).toEqual([...HARD_RULES]);
-    expect(list.counts).toEqual({
-      passed: HARD_RULES.length - 2,
-      total: HARD_RULES.length,
-      skipped: 2,
-      failed: 0,
-      fixed: 1,
-    });
+    expect(list.fixed).toBe(1);
     expect(statusOf(list, "distinct_headings")).toBe("skipped");
   });
 
@@ -44,12 +37,12 @@ describe("the headline counts what the run recorded", () => {
     const recorded = recordedChecks([{ rule: "traceable_numerals" }], { asked: ASKED, fixed: ["traceable_numerals"] });
     const list = checkList({ ...PAGE, recorded });
     expect(statusOf(list, "traceable_numerals")).toBe("failed");
-    expect(list.counts).toMatchObject({ passed: HARD_RULES.length - 3, failed: 1, fixed: 0 });
+    expect(list.fixed).toBe(0);
   });
 
-  it("a row written before the run was recorded states no count and says nothing of a switched rule", () => {
+  it("a row written before the run was recorded states no fixes and says nothing of a switched rule", () => {
     const list = checkList({ ...PAGE, recorded: recordedChecks([], null) });
-    expect(list.counts).toBeNull();
+    expect(list.fixed).toBeNull();
     for (const rule of SWITCHED_RULES.filter((switched) => switched !== "do_not_claim")) {
       expect(statusOf(list, rule), rule).toBeUndefined();
     }

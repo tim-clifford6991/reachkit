@@ -300,14 +300,13 @@ export const MAIL_COPY = Object.freeze({
   // `generated.page.written` is the sentence that names it, and it is
   // already minted. A `mail.draftReady.title` key would be that same title
   // with ADR-012's label stripped off.
-  "mail.draftReady.why.volume": "asked",
+  "mail.draftReady.why.volume": "searched",
 
   // ── SPEC §8 (2026-09-20, #933): the page-ready mail as the approved
   // board draws it — the fact rows beside the number, the two buttons and
   // the note under the second one.
   //
-  // The stop note is the owner's own drafted sentence, used as it was
-  // written. The line above the title names the page as the next one of the
+  // The stop note says what pressing Stop does. The line above the title names the page as the next one of the
   // daily autopilot (owner 2026-10-09, issue 1362); it was "Your page is
   // ready to read", which framed it as waiting on the customer. The four row labels and
   // the three answered-by values are drafted in the registry's voice under
@@ -318,7 +317,7 @@ export const MAIL_COPY = Object.freeze({
   // caller that read the stored evidence (`blocks/types.ts` says why the
   // value is the one field that is not a key).
   "mail.draftReady.readAction": "Read the Full Page",
-  "mail.draftReady.stopNote": "Stop This Page works without signing in, until the page goes live.",
+  "mail.draftReady.stopNote": "Stop This Page works without signing in. The page won’t go live, and we won’t write this topic again.",
   // The board already names two of the rows — `mail.draftReady.fact.search`
   // ("search") and `.fact.answeredBy` ("buyers find instead"), with
   // `.fact.you` for the value — and those are used as they stand. These two
@@ -326,7 +325,8 @@ export const MAIL_COPY = Object.freeze({
   //
   // "Nobody" is a measured result and not an absence: every engine answered
   // the search and named no one. A row nothing measured is not here at all.
-  "mail.draftReady.fact.chances": "chance to show",
+  // The band holds the search against the site's own size; it is no forecast of a place, so the label promises none.
+  "mail.draftReady.fact.chances": "fit for your site’s size",
   "mail.draftReady.fact.writtenFrom": "based on",
   "mail.draftReady.fact.others": "other sites",
   "mail.draftReady.fact.nobody": "nobody",

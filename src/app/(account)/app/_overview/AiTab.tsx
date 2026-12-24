@@ -41,16 +41,21 @@ export function Mark(p: { mark: AiMark }): React.JSX.Element {
   );
 }
 
+/** That an AI app read the page: what the tile above counts. */
+function ReadByAi(): React.JSX.Element {
+  return (
+    <span className="inline-flex items-center gap-1" data-testid="ai-read">
+      <Sparkles className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+      {copy("overview.tile.ai.name")}
+    </span>
+  );
+}
+
 /** A page with no AI answer read in the window: that an AI app read it, where one did, and the day of its next check, where the next pass asks its question. */
 export function Unasked(p: { read: boolean; isNew: boolean; due: string }): React.JSX.Element {
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
-      {p.read ? (
-        <span className="inline-flex items-center gap-1">
-          <Sparkles className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-          {copy("overview.tile.ai.name")}
-        </span>
-      ) : null}
+      {p.read ? <ReadByAi /> : null}
       <span className={`text-xs ${INK}`}>{p.isNew ? copy("overview.ai.unasked.new", { date: p.due }) : copy("overview.ai.unasked", { weeks: formatCount(ANSWER_RATE_WEEKS) })}</span>
     </span>
   );
@@ -116,7 +121,7 @@ export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; due: Date
               <tr key={row.page.id} className={rowClass(i, all, true)} data-testid="ai-question">
                 <td>
                   <Question row={row} timeZone={timeZone} />
-                  {row.lastAsked === null ? <Unasked read isNew={p.fresh.has(row.page.id)} due={due} /> : null}
+                  {row.lastAsked === null ? <Unasked read={row.page.read} isNew={p.fresh.has(row.page.id)} due={due} /> : row.page.read ? <ReadByAi /> : null}
                 </td>
                 {model.engines.map((engine) => (
                   <td key={engine}>
@@ -139,7 +144,7 @@ export function AiQuestionsCard(p: { model: AiQuestions; all: boolean; due: Date
           <li key={row.page.id} className={`list-row min-w-0 ${rowClass(i, all)}`} data-testid="ai-question-card">
             <div className="flex min-w-0 flex-col gap-2">
               <Question row={row} timeZone={timeZone} />
-              {row.lastAsked === null ? <Unasked read isNew={p.fresh.has(row.page.id)} due={due} /> : null}
+              {row.lastAsked === null ? <Unasked read={row.page.read} isNew={p.fresh.has(row.page.id)} due={due} /> : row.page.read ? <ReadByAi /> : null}
               <ul className="flex min-w-0 flex-col gap-1 text-sm empty:hidden">
                 {(row.lastAsked === null ? [] : model.engines).map((engine) => (
                   <li key={engine} className="flex min-w-0 flex-wrap items-center gap-x-1">

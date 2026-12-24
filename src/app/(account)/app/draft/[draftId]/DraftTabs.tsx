@@ -2,7 +2,6 @@
 "use client";
 
 import type React from "react";
-import { fill } from "@/lib/presentation/copy/fill";
 import { PageSources } from "../../calendar/PageSources";
 import type { SourcesModel } from "../../calendar/week-screen";
 import { checkList } from "./checks";
@@ -44,16 +43,8 @@ export function DraftTabs(p: {
     ...(checks.rows.length === 0
       ? []
       : [
-          // A re-check still running says so, rather than a count that is about to change.
-          claim.state === "outstanding"
-            ? { id: "checks", label: p.words["draft.claim.outstanding"], panel: <ChecksCard list={checks} words={p.words} /> }
-            : checks.counts === null
-            ? { id: "checks", label: p.words["draft.checks.title"], panel: <ChecksCard list={checks} words={p.words} /> }
-            : {
-                id: "checks",
-                label: fill(p.words["draft.tab.checks"], { passed: checks.counts.passed, asked: checks.counts.total }),
-                panel: <ChecksCard list={checks} words={p.words} />,
-              },
+          // No count: a total that includes checks a page did not need reads as a fault.
+          { id: "checks", label: p.words[claim.state === "outstanding" ? "draft.claim.outstanding" : "draft.checks.title"], panel: <ChecksCard list={checks} words={p.words} /> },
         ]),
     {
       id: "search",

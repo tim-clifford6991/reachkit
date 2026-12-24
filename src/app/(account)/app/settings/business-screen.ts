@@ -82,7 +82,7 @@ export interface BusinessScreenInput {
 }
 
 /** Longest a line's words run before they end on "…"; the whole text stays on the value's `title`. */
-const LINE_CHARS = 28;
+const LINE_CHARS = 60;
 const SEP = " · ";
 
 function clipped(text: string): string {
@@ -93,14 +93,16 @@ function clipped(text: string): string {
 }
 
 const EMPTY: LineValue = { kind: "empty", text: copy("settings.line.empty") };
+/** For a list the customer types: nothing was ever going to be read. */
+const NONE_ADDED: LineValue = { kind: "empty", text: copy("settings.line.empty.added") };
 
 function textValue(text: string | null | undefined): LineValue {
   return text == null || text.trim() === "" ? EMPTY : { kind: "text", text: clipped(text), full: text };
 }
 
-function listValue(items: readonly { text: string }[] | readonly string[]): LineValue {
+function listValue(items: readonly { text: string }[] | readonly string[], empty = EMPTY): LineValue {
   const texts = items.map((item) => (typeof item === "string" ? item : item.text));
-  if (texts.length === 0) return EMPTY;
+  if (texts.length === 0) return empty;
   const first = texts.slice(0, 2).join(SEP);
   return {
     kind: "list",
@@ -157,7 +159,7 @@ function voiceCard(input: BusinessScreenInput): BusinessScreen["voice"] {
       },
       // Words you use is a business list; where that read failed the line says nothing was read rather than "none".
       { id: "vocabulary", label: copy("settings.business.vocabulary"), value: listValue(words), change: input.business !== null },
-      { id: "never", label: copy("settings.voice.never-claim"), value: listValue(settings.doNotClaim), change: true },
+      { id: "never", label: copy("settings.voice.never-claim"), value: listValue(settings.doNotClaim, NONE_ADDED), change: true },
     ],
   };
 }

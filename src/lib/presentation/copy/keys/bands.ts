@@ -2,16 +2,14 @@
 // src/lib/presentation/copy/keys/bands.ts — BP-020 decision 5, WO-041
 //
 // The band and severity words. The one partition seeded with real strings
-// (WO-041 step 5): every value below is a transcription of an approved
-// artifact, never a choice (constitution rule 1.2 — copying a recorded
-// owner ruling is not inventing one). None of the thirteen is owner-owed:
-// they have values, so copy() returns them.
+// (WO-041 step 5). None of the thirteen is owner-owed: they have values,
+// so copy() returns them.
 import type { CopyPartition } from "../registry.ts";
 
 export const BANDS_COPY = Object.freeze({
-  // BP-019 decision 6 (owner ruling, 2026-08-31): winnability band words.
-  "band.winnability.winnable": "Winnable",
-  "band.winnability.reach": "Reach",
+  // How well a search fits the site's own size, as the page-ready mail says it.
+  "band.winnability.winnable": "Good",
+  "band.winnability.reach": "A stretch",
   // Unhyphenated: "Not yet" is the rendered term; the hyphenated
   // 'not-yet' is the internal handle and never renders.
   "band.winnability.notYet": "Not yet",
