@@ -6,10 +6,11 @@
 // there does not compile here until it has a sentence, and the
 // headline's total is `HARD_RULES.length`.
 //
-// **A row states an outcome, and four exist.** `passed`: the run asked the
+// **A row states an outcome, and five exist.** `passed`: the run asked the
 // rule of this page and it held. `skipped`: the run did not ask it — a rule
 // about comparisons on a page that is not one — and that is never drawn or
-// counted as a pass. `failed`: the run recorded it broken. `pending`: the
+// counted as a pass. `failed`: the run recorded it broken. `not_run`: the
+// page was owed it and it never answered. `pending`: the
 // never-claim check after an edit, still running. A rule with no recorded
 // outcome draws no row: a draft in review must have passed the battery, but
 // "it must have passed" is a deduction about a run this screen never saw.
@@ -62,7 +63,7 @@ export const CHECK_KEYS = [
   ...Object.values(CHECKS).map((check) => check.key), ...Object.values(KIND_KEYS),
 ] as const;
 
-export type CheckStatus = "passed" | "skipped" | "failed" | "pending";
+export type CheckStatus = "passed" | "skipped" | "failed" | "not_run" | "pending";
 
 /** A row the list draws. */
 export interface CheckRow {
@@ -131,5 +132,6 @@ function statusOf(
   }
   if (a.recorded.passed.includes(rule)) return "passed";
   if (a.recorded.failed.includes(rule)) return "failed";
+  if (a.recorded.notRun?.includes(rule) === true) return "not_run";
   return a.recorded.skipped?.includes(rule) === true ? "skipped" : null;
 }

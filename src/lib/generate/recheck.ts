@@ -160,12 +160,14 @@ export async function versionAt0(live: DraftRow, before: string, body: string, w
   return { checked, added: stops.filter((rule) => was?.kind !== "checked" || !stoppedBy(was).includes(rule)) };
 }
 
-/** The fit check's stored verdict, kept only for the sentences today's reading still asks about. `undefined` where no
- *  fit check was recorded, which a refused call then leaves unrun. */
+/** The fit check's stored verdict, a check that never ran included, kept only for the sentences today's reading still
+ *  asks about. `undefined` where no fit check was recorded, which a refused call then leaves unrun. */
 function storedFit(row: DraftRow, stopped: readonly RuleFailure[], page: { title: string; markdown: string; site: SiteRuleInputs; titleOwed: boolean }): FitVerdict | undefined {
   const failure = stopped.find((each) => each.rule === "fit_claim");
-  if (failure?.detail?.rule !== "fit_claim") return readRecordedRun(row.meta)?.asked.includes("fit_claim") === true ? { state: "passed" } : undefined;
-  return stillAsked({ state: "failed", sentences: failure.detail.sentences }, { title: page.title, markdown: page.markdown, businessName: page.site.businessName, domain: page.site.domain, titleOwed: page.titleOwed });
+  const run = readRecordedRun(row.meta);
+  const notRun = run?.notRun?.includes("fit_claim") === true ? { notRun: true as const } : {};
+  if (failure?.detail?.rule !== "fit_claim") return notRun.notRun === true || run?.asked.includes("fit_claim") === true ? { state: "passed", ...notRun } : undefined;
+  return stillAsked({ state: "failed", sentences: failure.detail.sentences, ...notRun }, { title: page.title, markdown: page.markdown, businessName: page.site.businessName, domain: page.site.domain, titleOwed: page.titleOwed });
 }
 
 /** The site's own sets as the battery reads them: its rules, the facts it allows, and the demo text it must not repeat. */
