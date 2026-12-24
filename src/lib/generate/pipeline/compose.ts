@@ -516,7 +516,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
     faq:
       template.blocks.faq === null
         ? sections
-            .filter((section) => section.key === "question")
+            .filter((section) => section.key === "question" || section.key === "asked")
             .map((section) => ({ question: section.heading, answer: openingOf(section.body) }))
             .filter((entry) => entry.answer !== "")
         : faqOf(parts.faq).slice(0, template.blocks.faq.max),

@@ -27,7 +27,7 @@ import { misstatedFacts, siteFactsOf } from "@/lib/market/prompts/misstated";
 import { GENERIC_TOKENS, brandOf } from "@/lib/market/questions/select";
 import { templateQuestion } from "@/lib/market/questions/template";
 import { hotFacts } from "@/lib/hot/facts";
-import type { WrittenType } from "@/lib/opportunities/content-type";
+import { comparesIdeas, type WrittenType } from "@/lib/opportunities/content-type";
 import type { SitePage } from "@/lib/opportunities/site-pages";
 import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import type { StoredReport } from "@/lib/scan/report";
@@ -37,7 +37,7 @@ import { COVERING, headingGaps, topicWords } from "../rules/gaps";
 import { alikeHeadings } from "../rules/headings";
 import { statedPrices } from "../rules/rivals";
 import { renderOf } from "../rules/text";
-import { TEMPLATES, type PackNeed } from "../templates";
+import { templateOf, TEMPLATES, type PackNeed } from "../templates";
 import type { WritingMarket } from "../voice/market";
 import type { PromptKnowledge, PromptProfile } from "../voice/profile-block";
 import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/register";
@@ -108,7 +108,7 @@ export interface ContextPack {
    *  searches are in it. Absent on a pack built before D66 and on every US
    *  English one, which is what every pack was. */
   locale?: Locale;
-  target: { question: string; searches: string[]; promise?: string };
+  target: { question: string; searches: string[]; promise?: string }; /** Its search sets two ideas against each other. */ ideas?: true;
   business: {
     name: string | null;
     domain: string;
@@ -612,13 +612,13 @@ export function buildPack(a: PackInputs): ContextPack {
   const widget = (passage: string): boolean => passage.split(/\s+/).filter((token) => !/\p{L}/u.test(token)).length * 2 > passage.split(/\s+/).length;
   const facts = packFacts(allowed.filter(({ fact, report }) => report === true || fact.passage === fit?.text || (!widget(fact.passage) && (businessPage(fact.url) || shares(topic, fact.passage)))));
   // A new page's planned sections are what it covers already; the business's own section is no subtopic.
-  const planned = TEMPLATES[a.type].sections.filter((slot) => slot.repeat === undefined && slot.key !== "business").map((slot) => slot.key.replace(/_/g, " "));
+  const ideas = a.type === "qa" && comparesIdeas({ targetQuery: searches[0] ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {}, planned = templateOf({ type: a.type, ...ideas }).sections.filter((slot) => slot.repeat === undefined && slot.key !== "business").map((slot) => slot.key.replace(/_/g, " "));
   const covered =
     COVERING.has(a.type) && a.pageType !== "product" ? [...planned, ...questions] : null;
   const gaps = covered === null ? [] : headingGaps({ topResults: a.research.topResults ?? [], covered, target: question, claims });
   const pack: Omit<ContextPack, "missing"> = {
     version: 1,
-    type: a.type, ...(a.own === undefined ? {} : { own: a.own }),
+    type: a.type, ...ideas, ...(a.own === undefined ? {} : { own: a.own }),
     builtAt: a.now.toISOString(),
     ...(a.locale === undefined || modelInstruction({ country: a.locale.country, language: a.locale.language }) === null ? {} : { locale: { country: a.locale.country, language: a.locale.language } }),
     target: { question, searches, ...(angle == null ? {} : { promise: angle.promise }) },

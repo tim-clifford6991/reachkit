@@ -104,7 +104,7 @@ function isUpdate(choice: Choice): boolean {
 
 /** The type a page is written as: the week's stored one, else its row's own. */
 function typeOf(choice: Choice, writeAs: PlanWriteAs | undefined): ContentType | null {
-  return writeAs ?? contentTypeOf({ type: choice.type, targetQuery: choice.evidence.family === "fix" ? null : choice.evidence.query, evidence: choice.evidence });
+  return writeAs ?? contentTypeOf({ type: choice.type, targetQuery: choice.evidence.family === "fix" ? null : choice.evidence.query, evidence: choice.evidence, pageType: choice.pageType });
 }
 
 /** The live page an update rewrites, by the address its row stored — never by title. */
