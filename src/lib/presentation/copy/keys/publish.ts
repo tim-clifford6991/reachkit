@@ -175,6 +175,9 @@ export const PUBLISH_COPY = Object.freeze({
   // The heads of the arms where nothing was stopped; the line under each says why.
   "publish.veto.closed.head": "This Link Has Closed",
   "publish.veto.unknown.head": "We Can’t Use This Link",
+  // The read failed, so nothing is known about the link or the page.
+  "publish.veto.unread.head": "We Couldn’t Open This Link",
+  "publish.veto.unread": "Something went wrong on our side. Try again in a moment, or sign in to stop it.",
   "publish.veto.used.head": "Already Stopped",
   // The stop that did not go through: never says Stopped.
   "publish.veto.failed.head": "Not Stopped Yet",

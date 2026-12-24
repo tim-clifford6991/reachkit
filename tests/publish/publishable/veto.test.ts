@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { applyEnvFixture } from "../../mail/env-fixture";
-import { fakeDb, installTransitionRpc, type FakeDb, type Row } from "../harness";
+import { fakeDb, installTransitionRpc, type Row } from "../harness";
 
 // The stop page's read asks `reachKitStopped`, which parses `env` at import.
 applyEnvFixture();
@@ -22,7 +22,6 @@ import {
   previewVetoLink,
   redeemVeto,
   redeemVetoLink,
-  sameHash,
   vetoLinkPath,
 } from "@/lib/publish/publishable/veto";
 import type { Actor } from "@/lib/publish/types";
@@ -31,30 +30,9 @@ const BY: Actor = { kind: "customer", userId: "u1" };
 const AT = new Date("2026-09-02T08:00:00Z");
 const DEADLINE = new Date("2026-09-02T10:00:00Z");
 
-/** `redeem_veto_token`, as the migration writes it: read, expiry check and
- *  use-marking in one statement, so a double click races on the row. */
-function installRedeemRpc(target: FakeDb): void {
-  target.rpcs.set("redeem_veto_token", (args: Row) => {
-    const now = String(args.p_now);
-    const row = target
-      .rows("drafts")
-      .find(
-        (draft) =>
-          draft.veto_token_hash === args.p_token_hash &&
-          (draft.veto_token_used_at ?? null) === null &&
-          (draft.veto_token_expires_at === null ||
-            String(draft.veto_token_expires_at) > now)
-      );
-    if (row === undefined) return [];
-    row.veto_token_used_at = now;
-    return [{ draft_id: row.id, state: row.state }];
-  });
-}
-
 function seed(over: Row = {}): void {
   db.reset();
   installTransitionRpc(db);
-  installRedeemRpc(db);
   db.rpcs.set("fetches_spend_since", () => 0);
   // `user_id` is here for #144: a link redeemed with no session takes its
   // actor from the draft's site's owner, so the seed has to have one.
@@ -69,7 +47,6 @@ function seed(over: Row = {}): void {
       veto_deadline: DEADLINE.toISOString(),
       veto_token_hash: null,
       veto_token_expires_at: null,
-      veto_token_used_at: null,
       transitions: [],
       ...over,
     },
@@ -144,6 +121,27 @@ describe("the redemption takes exactly one transition, through the machine", () 
     await redeemVeto(link.token, BY, AT);
     const tables = new Set(db.queries.map((q) => q.table));
     expect([...tables]).toEqual(["drafts"]);
+  });
+});
+
+describe("a failure spends nothing", () => {
+  it("a stop that fails once works on the second press", async () => {
+    seed({ title: null, body_md: null, told: null });
+    const link = await issueVetoLink("d1", AT);
+    db.rpcs.delete("publish_transition");
+    expect(await redeemVetoLink(link.token, AT)).toEqual({ ok: false, reason: "failed" });
+    expect((await previewVetoLink(link.token, AT)).ok).toBe(true);
+    installTransitionRpc(db);
+    expect(await redeemVetoLink(link.token, AT)).toEqual({ ok: true, draftId: "d1" });
+  });
+
+  it("a read that fails says so and leaves the link usable", async () => {
+    const link = await issueVetoLink("d1", AT);
+    db.unreadable.add("drafts");
+    expect(await previewVetoLink(link.token, AT)).toEqual({ ok: false, reason: "failed" });
+    expect(await redeemVetoLink(link.token, AT)).toEqual({ ok: false, reason: "failed" });
+    db.unreadable.delete("drafts");
+    expect(await redeemVetoLink(link.token, AT)).toEqual({ ok: true, draftId: "d1" });
   });
 });
 
@@ -242,7 +240,6 @@ describe("the link a mail carries redeems with no session, against the page's ow
     db.rows("sites").length = 0;
     expect(await redeemVetoLink(link.token, AT)).toEqual({ ok: false, reason: "unknown" });
     expect(draftRow().state).toBe("in_review");
-    expect(draftRow().veto_token_used_at).toBeNull();
   });
 });
 
@@ -394,10 +391,7 @@ describe("the stop page's read: why it was chosen, when the mail left, and the w
 });
 
 describe("hashing", () => {
-  it("the hash is deterministic and the comparison is length-safe", () => {
+  it("the hash is deterministic", () => {
     expect(hashToken("abc")).toBe(hashToken("abc"));
-    expect(sameHash(hashToken("abc"), hashToken("abc"))).toBe(true);
-    expect(sameHash(hashToken("abc"), hashToken("abd"))).toBe(false);
-    expect(sameHash("short", hashToken("abc"))).toBe(false);
   });
 });

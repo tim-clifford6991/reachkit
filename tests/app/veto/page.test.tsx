@@ -270,11 +270,11 @@ describe("a stop the store did not make is never told as one", () => {
 });
 
 describe("the done arm, and the refusals that wear its shape", () => {
-  it("a read that fails outright is the unknown-link line, never an error screen", async () => {
+  it("a read that fails outright says to try again, never that the link is bad", async () => {
     previewAnswer = async () => {
       throw new Error("the database is down");
     };
-    expect(toldLine(await ask())).toBe(COPY["publish.veto.unknown"]);
+    expect(toldLine(await ask())).toBe(COPY["publish.veto.unread"]);
   });
 
   it("a read that never comes back is bounded, and answers the same way", async () => {
@@ -287,7 +287,7 @@ describe("the done arm, and the refusals that wear its shape", () => {
         setTimeout(() => resolve(LIVE), 3_000);
       });
     const started = Date.now();
-    expect(toldLine(await ask())).toBe(COPY["publish.veto.unknown"]);
+    expect(toldLine(await ask())).toBe(COPY["publish.veto.unread"]);
     expect(Date.now() - started).toBeLessThan(4_000);
   });
 });

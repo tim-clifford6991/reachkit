@@ -269,23 +269,6 @@ interface SentMail {
 }
 const inbox: SentMail[] = [];
 
-/** `redeem_veto_token`, as the migration writes it: read, expiry check and
- *  use-marking in one statement. */
-function installRedeemRpc(target: FakeDb): void {
-  target.rpcs.set("redeem_veto_token", (args: Row) => {
-    const now = String(args.p_now);
-    const row = target.rows("drafts").find(
-      (draft) =>
-        draft.veto_token_hash === args.p_token_hash &&
-        (draft.veto_token_used_at ?? null) === null &&
-        (draft.veto_token_expires_at === null || String(draft.veto_token_expires_at) > now)
-    );
-    if (row === undefined) return [];
-    row.veto_token_used_at = now;
-    return [{ draft_id: row.id, state: row.state }];
-  });
-}
-
 /** §8's store and §9's are two views of one `drafts` table. Here they are
  *  two doubles, so the generation store is wrapped and its writes are
  *  mirrored into the row the machine, the claim and the veto all read.
@@ -300,7 +283,7 @@ function joinedGenerateStore(): ReturnType<typeof generateFixtures.memoryStore> 
 
   inner.insertDraft = async (row) => {
     const id = await insertDraft(row);
-    const machine = { publishable_since: null, veto_deadline: null, told: null, veto_token_hash: null, veto_token_expires_at: null, veto_token_used_at: null };
+    const machine = { publishable_since: null, veto_deadline: null, told: null, veto_token_hash: null, veto_token_expires_at: null };
     db.seed("drafts", [...db.rows("drafts"), { id, site_id: SITE_ID, opportunity_id: row.opportunity_id, state: row.state, title: row.title, body_md: row.body_md, meta: row.meta ?? {}, transitions: [], hard_rules_passed: false, ...machine, scheduled_for: row.scheduled_for }]);
     return id;
   };
@@ -352,7 +335,6 @@ beforeEach(async () => {
   // Both day ledgers hold nothing yet; an unreadable one would refuse every paid call.
   db.rpcs.set("fetches_spend_since", () => 0);
   installSiteSpendRpc(db);
-  installRedeemRpc(db);
   modelCalls.length = 0;
   inbox.length = 0;
   outage.on = false;
