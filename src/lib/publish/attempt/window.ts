@@ -12,7 +12,7 @@ import { outsideOf } from "../ceilings";
 import { dbAdmin } from "@/lib/db";
 import { keepsDate, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
 import { settingsOf } from "../settings/pair";
-import { machineDraftFor, transition } from "../machine";
+import { failedGuard, machineDraftFor, transition } from "../machine";
 import { becomesPublishable } from "../publishable/predicate";
 import { publishableAndDue } from "../publishable/rule";
 import type { Actor, DestinationKind } from "../types";
@@ -22,7 +22,7 @@ import { heldWord, type HeldBy } from "./claim";
 export interface DueApproval {
   readonly draftId: string;
   readonly destinationId: string;
-  /** Why it cannot publish now: the page stayed in review and no attempt is made. */
+  /** Why it cannot publish now: the page keeps its state and no attempt is made. */
   readonly held?: HeldBy;
 }
 
@@ -153,9 +153,10 @@ export async function dueApprovals(now: Date): Promise<readonly DueApproval[]> {
 
   const due: DueApproval[] = [];
   const rows = waiting.data ?? [];
+  // A page approved earlier and still able to go out is the day's; one that cannot never blocks the pages behind it.
   const approvedToday = new Set<string>();
   for (const row of rows as WaitingRow[]) {
-    const daysPage = row.state === "in_review" && outsideOf(row) === undefined;
+    const daysPage = outsideOf(row) === undefined;
     const page = await approveIfDue(row, now, daysPage && approvedToday.has(row.site_id));
     if (page === null) continue;
     due.push(page);
@@ -200,6 +201,9 @@ async function approveIfDue(row: WaitingRow, now: Date, dayTaken = false): Promi
       await keepUnsent(row.id, reason, now);
       await (await import("@/lib/mail/ops/incident")).reportIncident({ occasion: "mail-unsent", draftId: row.id, reason });
     }
+  } else {
+    const guard = await failedGuard(draft, "publishing", CLOSED_BY, now);
+    if (guard !== undefined) return { draftId: row.id, destinationId: destination.id, held: await heldWord(guard, row.site_id, now) };
   }
   return { draftId: row.id, destinationId: destination.id };
 }

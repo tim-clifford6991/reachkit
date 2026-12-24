@@ -47,6 +47,19 @@ export interface TransitionOptions<To extends State = State> {
   at?: Date;
 }
 
+/** The first of the edge's guards that refuses the move now, or `undefined`; a read, so nothing moves. */
+export async function failedGuard(draft: MachineDraft, to: State, by: Actor, at: Date, deps: GuardDeps = DEFAULT_GUARD_DEPS): Promise<GuardId | undefined> {
+  // The claim re-check and the customer's hold are each read once, so every guard and the publishable rule see one value.
+  const guards = guardsOf(draft.state, to, by);
+  const gated: MachineDraft = {
+    ...draft,
+    ...(guards.includes("no_outstanding_claim_recheck") ? { claimRecheckOutstanding: await deps.claimRecheckOutstanding(draft.id) } : {}),
+    ...(guards.includes("page_not_customers") ? { hold: (await deps.customersHold?.(draft.id)) ?? null } : {}),
+  };
+  for (const guard of guards) if (!(await GUARD_FNS[guard]({ draft: gated, by, at, deps }))) return guard;
+  return undefined;
+}
+
 export async function transition<To extends State>(
   draftId: string,
   to: To,
@@ -69,37 +82,27 @@ export async function transition<To extends State>(
 
   const deps = options.deps ?? DEFAULT_GUARD_DEPS;
 
-  // The claim re-check and the customer's hold are each read once, so every guard and the publishable rule see one value.
-  const guards = guardsOf(from, to, by);
-  const gated: MachineDraft = {
-    ...draft,
-    ...(guards.includes("no_outstanding_claim_recheck") ? { claimRecheckOutstanding: await deps.claimRecheckOutstanding(draftId) } : {}),
-    ...(guards.includes("page_not_customers") ? { hold: (await deps.customersHold?.(draftId)) ?? null } : {}),
-  };
-
-  for (const guard of guards) {
-    const passed = await GUARD_FNS[guard]({ draft: gated, by, at, deps });
-    if (!passed) {
-      // The customer's own words travel in the refusal, never into the log line.
-      const held =
-        guard === "no_outstanding_claim_recheck" ? await deps.outstandingMatch(draftId) : null;
-      log({
-        draftId,
-        from,
-        to,
-        actor: by.kind,
-        outcome: "refused",
-        refused: "guard",
-        failedGuard: guard,
-      });
-      return {
-        ok: false,
-        refused: "guard",
-        failedGuard: guard,
-        state: from,
-        ...(held === null ? {} : { matchedEntry: held.matchedEntry }),
-      };
-    }
+  const guard = await failedGuard(draft, to, by, at, deps);
+  if (guard !== undefined) {
+    // The customer's own words travel in the refusal, never into the log line.
+    const held =
+      guard === "no_outstanding_claim_recheck" ? await deps.outstandingMatch(draftId) : null;
+    log({
+      draftId,
+      from,
+      to,
+      actor: by.kind,
+      outcome: "refused",
+      refused: "guard",
+      failedGuard: guard,
+    });
+    return {
+      ok: false,
+      refused: "guard",
+      failedGuard: guard,
+      state: from,
+      ...(held === null ? {} : { matchedEntry: held.matchedEntry }),
+    };
   }
 
   const record: TransitionRecord = {
