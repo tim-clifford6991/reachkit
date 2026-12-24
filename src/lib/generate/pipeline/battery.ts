@@ -147,6 +147,10 @@ export function blockInputs(b: BatteryBasis, page: CheckedPage) {
   };
 }
 
+/** The heading of the section whose table code lays out, where the page has one. */
+export const tabledHeading = (template: Pick<Template, "sections">, sections: readonly LaidSection[]): string | undefined =>
+  sections.find((section) => template.sections.find((slot) => slot.key === section.key)?.block === "table")?.heading;
+
 /** Everything `runHardRules` is handed for one text of the page: the writer's words, and `laid`, the page code lays
  *  out of them. `settled` is the page after its fix call, whose title no longer stops it for want of a specific. */
 export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: string, settled = false, fit?: FitVerdict, laid?: string) {
@@ -225,6 +229,7 @@ export async function checkPage(
         domain: b.site.domain,
         prose: inputs.prose,
         doNotClaim: b.site.doNotClaim,
+        tabled: tabledHeading(b.template, page.sections),
         // Issue 2375: the sentences the fit check named.
         ...(named.state === "failed" ? { fit: named.sentences } : {}),
       });

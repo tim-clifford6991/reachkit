@@ -3,7 +3,7 @@
 // Two things, both read off the battery's own failures:
 //
 //   1. **A repair in code** for the rules whose breach is mechanical. Nothing here writes a word: a repair drops a
-//      sentence (and what refers back to it) or a heading, or links a figure to the page that states it. The battery
+//      sentence (and the paragraph or section it leaves broken), or links a figure to the page that states it. The battery
 //      then reads the repaired text again, so a repair is never trusted.
 //
 //   2. **What the next attempt is told** (`fixNotes`): each rule the page broke and the sentences that broke it, so a
@@ -16,14 +16,12 @@ import { widenNumberLinks } from "../links/text";
 import { pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
 import { ownMeasurementIn } from "../rules/figures";
 import { hostOf } from "@/lib/host";
-import { answerBoxOf, renumberSteps } from "../rules/blocks";
+import { renumberSteps } from "../rules/blocks";
 import { brandTokens, namesBrand } from "../rules/brand";
 import { checkUnsourcedTestimonial } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
 import { checkRivalSource, factPageKeys, unsourcedRivalFigure } from "../rules/rivals";
 import { blocksOf, hasLink, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
-import { leaningSections } from "../rules/standalone";
-import type { Language } from "@/lib/locale/locales";
 import type { HardRule, RuleFailure } from "../rules/types";
 import { languagePack } from "@/lib/locale/language";
 import { GENERIC_TOKENS } from "@/lib/market/questions/select";
@@ -95,6 +93,8 @@ export interface RepairInputs {
   fit?: readonly string[];
   /** The customer's do-not-claim list. */
   doNotClaim?: readonly string[];
+  /** The heading code lays the page's table under, once the words are settled. */
+  tabled?: string;
 }
 
 /** A table's row, and the rule under its header. */
@@ -123,20 +123,45 @@ function applyEdits(markdown: string, edits: readonly Edit[]): string {
   return out.replace(/\n{3,}/g, "\n\n").replace(/^\n+/, "");
 }
 
-/** Each sentence of each block outside a table through `fn`: a string replaces it, `null` drops it, and a block left
- *  with no sentence is dropped whole, as is one where a kept sentence after a dropped one refers back to it. A table's
- *  rows are never sentences, and a heading is never dropped: a section without its heading reads as its neighbour's. */
-function mapSentences(markdown: string, fn: (piece: string, heading: boolean) => string | null, language: Language = "en"): string {
-  const edits: Edit[] = [], refers = languagePack(language).refersBack;
-  for (const block of sourceBlocksOf(markdown)) {
-    if (TABLE_ROW_RE.test(block.raw.split("\n")[0]!)) continue;
-    const marker = MARKER_RE.exec(block.raw)?.[0] ?? "";
-    const pieces = splitSentences(block.raw.slice(marker.length)), heading = marker.includes("#");
-    const mapped = pieces.map((piece) => fn(piece, heading) ?? (heading ? piece : null));
-    if (mapped.every((piece, index) => piece === pieces[index])) continue;
-    const kept = mapped.filter((piece): piece is string => piece !== null && piece.trim() !== "");
-    const orphaned = mapped.some((piece, n) => piece !== null && mapped.slice(0, n).includes(null) && refers.test(wordsOf(piece)));
-    edits.push({ from: block.from, to: block.to, text: kept.length === 0 || orphaned ? "" : marker + kept.join(" ") });
+/** Each sentence of each block outside a table through `fn`: a string replaces it, `null` drops it. A table's rows are
+ *  never sentences, and a heading's own words are never dropped. What a drop leaves is judged by position, so it holds in
+ *  any language: a block that loses any sentence but its last goes whole, and a section that loses its first paragraph
+ *  goes with its heading. Kept: the short answer up to its first lost sentence, and where that is its first the answer as
+ *  it stands, for the check to stop, or without it (`unchecked`: no check reads the page for that sentence again);
+ *  a section whose table answers its heading, `tabled` naming the one code lays later; and the page's closing line. */
+function mapSentences(markdown: string, fn: (piece: string, heading: boolean) => string | null, tabled?: string, unchecked = false): string {
+  const blocks = sourceBlocksOf(markdown).map((block) => {
+    const marker = MARKER_RE.exec(block.raw)?.[0] ?? "", level = marker.trim().startsWith("#") ? marker.trim().length : 0;
+    const table = TABLE_ROW_RE.test(block.raw.split("\n")[0]!);
+    const pieces = table ? [] : splitSentences(block.raw.slice(marker.length));
+    const mapped = pieces.map((piece) => fn(piece, level > 0) ?? (level > 0 ? piece : null));
+    const lost = mapped.indexOf(null), answer = markdown.slice(0, block.from).trim() === ":::answer";
+    const kept = lost === -1 ? mapped : answer && lost === 0 ? (unchecked ? mapped.filter((piece) => piece !== null) : pieces) : answer || lost === pieces.length - 1 ? mapped.slice(0, lost) : [];
+    const text = kept.length === 0 ? "" : marker + kept.join(" ");
+    return { ...block, level, table, paragraph: marker === "" && !table, text: kept.every((piece, n) => piece === pieces[n]) && kept.length === pieces.length ? block.raw : text };
+  });
+  const closing = blocks.findLastIndex((block) => block.paragraph);
+  const edits: Edit[] = [];
+  for (let at = 0; at < blocks.length; at++) {
+    const block = blocks[at]!, heading = blocks[at - 1];
+    if (block.text === block.raw) continue;
+    const next = blocks.findIndex((each, n) => n > at && each.level > 0 && each.level <= (heading?.level ?? 0));
+    const end = next === -1 ? blocks.length : next;
+    const opens = block.text === "" && block.paragraph && heading !== undefined && heading.level > 0;
+    if (opens && wordsOf(heading.raw) !== tabled && !blocks.slice(at, end).some((each) => each.table)) {
+      const last = closing > at && closing < end ? closing : end;
+      edits.push({ from: heading.from, to: blocks[last - 1]!.to, text: "" });
+      at = last - 1;
+      continue;
+    }
+    // A list item goes with its line break, so its list stays one list.
+    edits.push({ from: block.from, to: block.text === "" && !block.paragraph && markdown[block.to] === "\n" ? block.to + 1 : block.to, text: block.text });
+    // The list or quote a lost line led into goes with it.
+    if (!block.paragraph || !block.raw.endsWith(":") || block.text.endsWith(":")) continue;
+    for (let led = blocks[at + 1]; led !== undefined && !led.paragraph && !led.table && led.level === 0; led = blocks[at + 1]) {
+      edits.push({ from: led.from, to: led.to, text: "" });
+      at++;
+    }
   }
   return applyEdits(markdown, edits);
 }
@@ -185,7 +210,7 @@ function repairNumerals(markdown: string, inputs: RepairInputs): string {
     // Issue 1391: a link's text is never a bare figure — it takes in the
     // words the figure counts.
     return widenNumberLinks(out);
-  }, inputs.prose?.language);
+  }, inputs.tabled);
 }
 
 /** A rival's figure with no fact's page beside it, linked to the page among the facts' that states it as the sentence
@@ -211,7 +236,7 @@ function repairRivalFigures(markdown: string, inputs: RepairInputs): string {
 function withoutUnsourcedRivals(markdown: string, inputs: RepairInputs): string {
   const factPages = [...inputs.sources.map((source) => source.url), ...(inputs.brief.marketFacts ?? []).map((fact) => fact.url)];
   const fails = (piece: string): boolean => checkRivalSource({ markdown: piece, rivals: [...(inputs.rivals ?? [])], factPages }) !== null;
-  return mapSentences(withoutRows(markdown, (_, raw) => fails(raw)).markdown, (piece) => (fails(piece) ? null : piece), inputs.prose?.language);
+  return mapSentences(withoutRows(markdown, (_, raw) => fails(raw)).markdown, (piece) => (fails(piece) ? null : piece), inputs.tabled);
 }
 
 /** The repairable rules among a battery's failures, in repair order. */
@@ -224,59 +249,40 @@ export function repairable(failed: readonly RuleFailure[]): HardRule[] {
  *  input unchanged where no repair applied; the caller re-runs the battery. */
 export function repairRecorded(markdown: string, rules: readonly HardRule[], inputs: RepairInputs): { markdown: string; dropped: Partial<Record<HardRule, string[]>> } {
   const dropped: Partial<Record<HardRule, string[]>> = {};
-  const language = inputs.prose?.language, leaned = (text: string) => (language === undefined ? [] : leaningSections(text, language));
   let out = markdown;
   for (const rule of MECHANICAL_RULES) {
     if (!rules.includes(rule)) continue;
-    let linked = out;
-    const prior = out;
     if (rule === "traceable_numerals") {
       out = repairNumerals(out, inputs);
     } else if (rule === "rival_claim") {
-      linked = repairRivalFigures(out, inputs);
-      out = withoutUnsourcedRivals(linked, inputs);
+      out = withoutUnsourcedRivals(repairRivalFigures(out, inputs), inputs);
     } else if (rule === "fit_claim") {
-      const unfit = withoutUnfit(out, inputs.fit ?? [], language);
+      const unfit = withoutUnfit(out, inputs.fit ?? [], inputs.tabled);
       out = unfit.markdown;
       if (unfit.dropped.length > 0) dropped.fit_claim = unfit.dropped;
     } else {
-      const claimed = withoutClaimed(out, inputs.doNotClaim ?? []);
+      const claimed = withoutClaimed(out, inputs.doNotClaim ?? [], inputs.tabled);
       out = claimed.markdown;
       if (claimed.dropped.length > 0) dropped.do_not_claim = claimed.dropped;
     }
-    // A section left opening on a sentence that leans on one the repair dropped is a new fault: its drops are not made, its links are.
-    // A rival's figure with no source outranks it: the leaning opener goes too, and the section opens on its next sentence.
-    const leaning = out === prior ? [] : leaned(out).filter((heading) => !leaned(prior).includes(heading));
-    let opens = false;
-    if (leaning.length > 0) out = rule !== "rival_claim" ? linked : mapSentences(out, (piece, heading) => (heading ? ((opens = leaning.some((h) => h.endsWith(wordsOf(piece)))), piece) : opens ? ((opens = false), null) : piece), language);
-    if (out === prior) delete dropped[rule];
   }
   // Issue 1507: a step dropped with its sentence leaves no gap in the count.
   return { markdown: out === markdown ? out : renumberSteps(out), dropped };
 }
 
 /** The page without each sentence that states a do-not-claim entry word for word, and the sentences dropped. */
-export function withoutClaimed(markdown: string, list: readonly string[]): { markdown: string; dropped: string[] } {
-  return withoutSentences(markdown, (words) => list.length > 0 && literalClaimMatch(words, list) !== null);
+export function withoutClaimed(markdown: string, list: readonly string[], tabled?: string): { markdown: string; dropped: string[] } {
+  return withoutSentences(markdown, (words) => list.length > 0 && literalClaimMatch(words, list) !== null, tabled);
 }
 
-/** The page and its FAQ without each sentence the writer wrote about its own inputs (`writerNotes`): a list item that
- *  holds one goes whole with its line break, and a FAQ answer left empty goes with its question. Only the count is logged. */
-export function withoutWriterNotes<Q extends { answer: string }>(markdown: string, faq: readonly Q[], notes: RegExp | undefined): { markdown: string; faq: Q[]; dropped: number } {
+/** The page and its FAQ without each sentence the writer wrote about its own inputs (`writerNotes`); a FAQ answer left
+ *  empty goes with its question. Only the count is logged. */
+export function withoutWriterNotes<Q extends { answer: string }>(markdown: string, faq: readonly Q[], notes: RegExp | undefined, tabled?: string): { markdown: string; faq: Q[]; dropped: number } {
   if (notes === undefined) return { markdown, faq: [...faq], dropped: 0 };
   let dropped = 0;
   const drop = (text: string): string => {
-    const edits: Edit[] = [];
-    for (const block of sourceBlocksOf(text)) {
-      const marker = MARKER_RE.exec(block.raw)?.[0] ?? "";
-      const pieces = splitSentences(block.raw.slice(marker.length));
-      const kept = pieces.filter((piece) => !notes.test(wordsOf(piece)));
-      if (kept.length === pieces.length || marker.includes("#")) continue;
-      dropped += pieces.length - kept.length;
-      const gone = /[-*+\d]/.test(marker) || kept.length === 0;
-      edits.push({ from: block.from, to: gone && text[block.to] === "\n" ? block.to + 1 : block.to, text: gone ? "" : marker + kept.join(" ") });
-    }
-    return edits.length === 0 ? text : renumberSteps(applyEdits(text, edits));
+    const out = mapSentences(text, (piece, heading) => (heading || !notes.test(wordsOf(piece)) ? piece : (dropped++, null)), tabled, true);
+    return out === text ? text : renumberSteps(out);
   };
   const out = { markdown: drop(markdown), faq: faq.map((entry) => ({ ...entry, answer: drop(entry.answer) })).filter((entry) => entry.answer.trim() !== ""), dropped };
   if (dropped > 0) console.log(JSON.stringify({ event: "writer_note_dropped", count: dropped }));
@@ -284,31 +290,26 @@ export function withoutWriterNotes<Q extends { answer: string }>(markdown: strin
 }
 
 /** The page without each sentence `drops` takes, by the reader's words, and the sentences dropped. */
-function withoutSentences(markdown: string, drops: (words: string) => boolean, language?: Language): { markdown: string; dropped: string[] } {
-  const dropped: string[] = [];
+function withoutSentences(markdown: string, drops: (words: string) => boolean, tabled?: string, unchecked = false): { markdown: string; dropped: string[] } {
+  const named: string[] = [];
   const out = mapSentences(markdown, (piece, heading) => {
     if (!drops(wordsOf(piece))) return piece;
     if (heading) return (console.log(JSON.stringify({ event: "repair_heading_kept", heading: wordsOf(piece) })), piece);
-    dropped.push(wordsOf(piece));
+    named.push(wordsOf(piece));
     return null;
-  }, language);
-  return { markdown: dropped.length === 0 ? markdown : renumberSteps(out), dropped };
+  }, tabled, unchecked);
+  // The short answer keeps a first sentence that is named, so it is not recorded as dropped.
+  const left = new Set(sentencesOf(out).map((sentence) => sentence.text));
+  return { markdown: out === markdown ? markdown : renumberSteps(out), dropped: named.filter((words) => !left.has(words)) };
 }
 
-/** Issue 2375: the page without each sentence or table row the fit check named, and what was dropped. A sentence
- *  that is the whole short answer (`:::answer`) stays, and `fit_claim` with it; a block left short is a warning. */
-export function withoutUnfit(markdown: string, sentences: readonly string[], language?: Language): { markdown: string; dropped: string[] } {
+/** Issue 2375: the page without each sentence or table row the fit check named, and what was dropped. Where the short
+ *  answer opens on one it stays, and `fit_claim` with it; a block left short is a warning. */
+export function withoutUnfit(markdown: string, sentences: readonly string[], tabled?: string): { markdown: string; dropped: string[] } {
   const named = new Set(sentences);
   const rows = withoutRows(markdown, (row) => named.has(row));
-  let out = rows.markdown;
-  const dropped = [...rows.dropped];
-  for (const sentence of named) {
-    const next = withoutSentences(out, (words) => words === sentence, language);
-    if (next.dropped.length === 0 || answerBoxOf(next.markdown) === "") continue;
-    out = next.markdown;
-    dropped.push(...next.dropped);
-  }
-  return { markdown: out, dropped };
+  const prose = withoutSentences(rows.markdown, (words) => named.has(words), tabled);
+  return { markdown: prose.markdown, dropped: [...rows.dropped, ...prose.dropped] };
 }
 
 /** The page without each table row, never its header, whose rendered words `drops` takes, and those rows. */
@@ -324,10 +325,10 @@ function withoutRows(markdown: string, drops: (row: string, raw: string) => bool
 }
 
 /** The page with nothing said of the business: each table row and each sentence outside a table that names it. */
-export function withoutBusiness(markdown: string, site: SiteNames): { markdown: string; dropped: string[] } {
+export function withoutBusiness(markdown: string, site: SiteNames, tabled?: string): { markdown: string; dropped: string[] } {
   const tokens = brandTokens(site);
   const rows = withoutRows(markdown, (row) => namesBrand(row, tokens));
-  const prose = withoutSentences(rows.markdown, (words) => namesBrand(words, tokens));
+  const prose = withoutSentences(rows.markdown, (words) => namesBrand(words, tokens), tabled, true);
   return { markdown: prose.markdown, dropped: [...rows.dropped, ...prose.dropped] };
 }
 
