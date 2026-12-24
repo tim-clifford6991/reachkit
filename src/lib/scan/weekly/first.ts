@@ -8,7 +8,7 @@ import { dbAdmin } from "@/lib/db";
 import { sendOnboardingMails } from "@/lib/mail/onboarding";
 import { cachedRivalRows, deriveForPass, planFirstWeek } from "@/lib/opportunities";
 import { claimOnboardingPass, reportSupplyFailed, runScan, spendOnStoredReport } from "../run";
-import { passRow } from "../pass/row";
+import { passRunning } from "../pass/row";
 import type { ScanStatus } from "../store";
 import { readSiteCategory } from "../site-category";
 import { releaseToApp, type ReleaseReason } from "../deep/release";
@@ -229,11 +229,13 @@ async function measure(a: {
   if (a.remeasure !== true) {
     // The row setup claimed, or claimed now at the address setup committed; the pass adopts it and inserts no second. A throw is the job's to retry.
     // A second send after the pass ended finds its own row ended, whatever re-measure runs beside it: it resets no stage and buys nothing.
-    const row = await passRow(await claimOnboardingPass({ siteId: a.siteId, domain: a.domain }));
-    if (row?.running !== true) {
-      // That pass measured an address since corrected, so this one is measured again now, on a fresh row, inside the day's caps.
-      if (row !== null && row.domain !== a.domain) {
-        const { startRemeasure } = await import("../deep/remeasure");
+    if (!(await passRunning(await claimOnboardingPass({ siteId: a.siteId, domain: a.domain })))) {
+      // The site's newest pass was for another address, so this one is measured again now, on a fresh row, inside the day's caps.
+      const { latestPass, startRemeasure } = await import("../deep/remeasure");
+      const last = await latestPass(a.siteId);
+      if (last?.domain !== a.domain) {
+        // A pass still claimed for the address left has not begun measuring and stops at its own check; its row would hold this one.
+        if (last?.status === "running") await (await import("../stuck")).finishScanLeftRunning(last.id);
         console.log(JSON.stringify({ event: "first_pass_address_corrected", siteId: a.siteId, start: await startRemeasure({ siteId: a.siteId, domain: a.domain }) }));
       }
       return { scanId: "", status: "failed" };

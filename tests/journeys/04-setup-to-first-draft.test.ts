@@ -311,7 +311,8 @@ function answerScans(query: DbQuery): unknown[] {
     for (const row of matches) Object.assign(row, query.values);
     return matches;
   }
-  return matches;
+  // Rows are pushed as claimed, so newest first is the order the pass's reads ask for.
+  return matches.reverse();
 }
 
 /** The `sites` table, as PostgREST would answer for it. Everything else on
@@ -630,7 +631,7 @@ describe("three decisions → deep pass → the first page already on the calend
 
     // The pass is queued as the site's first weekly pass, keyed on the site.
     expect(jobEvents).toEqual([
-      { name: "weekly/refresh/subject", payload: { siteId: SITE_ID, domain: DOMAIN, first: true, key: `first:${SITE_ID}:${DOMAIN}` } },
+      { name: "weekly/refresh/subject", payload: { siteId: SITE_ID, domain: DOMAIN, first: true, key: expect.stringMatching(`^first:${SITE_ID}:${DOMAIN}:`) } },
     ]);
 
     // A second submit starts no second pass (REQ-025 c4).
@@ -823,6 +824,15 @@ describe("three decisions → deep pass → the first page already on the calend
     await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId: SITE_ID, domain: site.domain });
     await runTheQueuedPass();
     expect(jobEvents.filter((e) => e.payload.again === true).map((e) => e.payload.domain)).toEqual(["acme-corrected.com"]);
+    // Sent again after the queue's window, the corrected address starts nothing; the first address, given back, is measured once more.
+    const again: unknown[] = [];
+    for (const domain of ["acme-corrected.com", DOMAIN]) {
+      [site.domain, jobEvents.length] = [domain, 0];
+      await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId: SITE_ID, domain });
+      await runTheQueuedPass();
+      again.push(...jobEvents.filter((e) => e.payload.again === true).map((e) => e.payload.domain));
+    }
+    expect(again).toEqual([DOMAIN]);
   }, JOURNEY_TIMEOUT_MS);
 
   it("steps 4–9 — a first pass that ends failed queues exactly one re-measure, and a second delivery queues none", async () => {
@@ -896,10 +906,7 @@ describe("three decisions → deep pass → the first page already on the calend
       const { month, facts, model } = await readTheCalendar(new Date(`${firstDate}T16:00:00.000Z`));
       expect(facts.drafts.length).toBeGreaterThan(0);
 
-      // The head of §7's one ranked list is the page on the first fillable
-      // date — one list, one order, no second ranking. It is planned and
-      // not yet written: §8 turns it into a draft on the morning it is
-      // due, so a planned date carries a page and no draft id.
+      // The head of §7's one ranked list is the page on the first fillable date, planned and not yet written (§8 drafts it that morning).
       const first = facts.drafts[0];
       expect(first?.state).toBe("planned");
       expect(first?.draftId).toBeNull();
@@ -915,12 +922,7 @@ describe("three decisions → deep pass → the first page already on the calend
       // Never padded: no more dates are accounted for than there is supply.
       expect(facts.drafts.length).toBeLessThanOrEqual(depth.unused);
 
-      // And the screen renders that date, accounted for.
-      // The screen holds the open day in the address (`nuqs`, issue 930),
-      // and in the product the adapter is in the root layout. A journey
-      // renders the view on its own, so it brings the same testing adapter
-      // the calendar suites use — the adapter is stood in, never the
-      // screen.
+      // And the screen renders that date; the view brings the calendar suites' `nuqs` testing adapter, never a stood-in screen.
       const [{ shown, withNuqs }, { calendarWords }] = await Promise.all([import("../app/calendar/nuqs-adapter"), import("@/app/(account)/app/calendar/words")]);
       const html = renderToStaticMarkup(withNuqs(createElement(CalendarView, { ...shown(model), words: calendarWords() })));
       expect(html).toContain(first?.scheduledFor.slice(-2));

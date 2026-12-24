@@ -136,7 +136,7 @@ export function RivalsCard(p: {
 
   // Leaving the step adds a rival typed and not yet added.
   useSettle(async () => {
-    if (draft.trim() === "") return (now) => now;
+    if (draft.trim() === "" || full) return (now) => now;
     const set = await addTyped();
     return set === null ? null : (now) => ({ ...now, state: { ...now.state, rivals: set } });
   });

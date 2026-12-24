@@ -1,5 +1,6 @@
 // A field still being typed when its step is left is settled by that press, as its own button would, so what is saved is what is on screen.
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { SetupState } from "@/lib/market/setup/state";
 import type { BusinessDraft } from "./business";
 
@@ -31,13 +32,45 @@ export function useSettle(settle: Settle): void {
   }, [settlers]);
 }
 
-/** Every field's settle in turn; `null` once one is refused. */
-export async function settleAll(settlers: ReadonlySet<Settle>, from: Answers): Promise<Answers | null> {
-  let now = from;
+/** Every field's settle in turn, each one's change kept whichever others are refused, so no typed text is lost. */
+export async function settleAll(settlers: ReadonlySet<Settle>, from: Answers): Promise<{ now: Answers; refused: boolean }> {
+  let now = from, refused = false;
   for (const settle of [...settlers]) {
     const change = await settle();
-    if (change === null) return null;
-    now = change(now);
+    if (change === null) refused = true;
+    else now = change(now);
   }
-  return now;
+  return { now, refused };
+}
+
+/** A refused field may sit in a closed section or off screen: once its refusal is drawn it is opened, brought into view and focused. */
+export function useShowRefused(): () => void {
+  const [refused, setRefused] = useState(0);
+  useEffect(() => {
+    if (refused === 0) return;
+    const field = document.querySelector<HTMLElement>('[data-testid="setup-form"] [aria-invalid="true"]');
+    const section = field?.closest("details");
+    if (section) section.open = true;
+    field?.scrollIntoView({ block: "center" });
+    field?.focus();
+  }, [refused]);
+  return () => setRefused((n) => n + 1);
+}
+
+/** How long the server's reading of a changed address is awaited before the page is loaded afresh on the same step. */
+const RELOAD_AFTER_MS = 6000;
+
+/** After a changed address is saved, the server's reading of it is awaited: `waiting` until the page's address moves, in whatever form,
+ *  and a refresh that never lands reloads the page, so no customer is held at a disabled step. */
+export function useFreshReading(modelDomain: string | null): { waiting: boolean; awaitReading: () => void } {
+  const router = useRouter();
+  const [left, setLeft] = useState<{ domain: string | null } | null>(null);
+  const waiting = left !== null && left.domain === modelDomain;
+  useEffect(() => {
+    if (!waiting) return;
+    router.refresh();
+    const timer = setTimeout(() => window.location.reload(), RELOAD_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, router]);
+  return { waiting, awaitReading: () => setLeft({ domain: modelDomain }) };
 }

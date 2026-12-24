@@ -38,6 +38,7 @@ interface MinimalQuery<T> extends PromiseLike<QueryResult<T>> {
   insert(values: Record<string, unknown>): MinimalQuery<T>;
   eq(column: string, value: string): MinimalQuery<T>;
   gt(column: string, value: string): MinimalQuery<T>;
+  order(column: string, options: { ascending: boolean }): MinimalQuery<T>;
   limit(n: number): MinimalQuery<T>;
 }
 
@@ -61,6 +62,19 @@ async function passesSince(siteId: string, since: Date): Promise<PassRow[]> {
     .limit(REMEASURE.perDay * 4);
   if (error) throw new Error(`remeasure: could not read the site's passes: ${error.message}`);
   return data ?? [];
+}
+
+/** The site's newest deep pass, the address it was for and its status; `null` where it has had none. */
+export async function latestPass(siteId: string): Promise<{ id: string; domain: string; status: string } | null> {
+  const { data, error } = await untyped()
+    .from<{ id: string; domain: string; status: string }>("scans")
+    .select("id, domain, status")
+    .eq("site_id", siteId)
+    .eq("tier", "deep")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(`remeasure: could not read the site's newest pass: ${error.message}`);
+  return data?.[0] ?? null;
 }
 
 /** A pass claimed inside the hold that has not ended. */
