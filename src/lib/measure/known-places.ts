@@ -5,7 +5,7 @@ import { googleWrapper, hidesOwnPage } from "@/lib/market/rivals/domains";
 import { unmeasured } from "./measured";
 import type { PlaceReport } from "./page-reading";
 
-export function knownPlaces<R extends PlaceReport & { domain: string; answersAt?: string }>(report: R): R {
+export function knownPlaces<R extends PlaceReport & { domain: string; answersAt?: string | null }>(report: R): R {
   const known = <T extends { url: string }>(rows: readonly T[]): T[] | null =>
     hidesOwnPage(rows, ownOf(report)) ? null : rows.filter((row) => googleWrapper(row.url) === null);
   return {

@@ -9,7 +9,7 @@ import type { AnswerCell, StoredReport } from "./report";
 
 /** What evidence reads of a report: the stored report, or the slice of it the re-score exports. */
 export interface EvidenceReport {
-  answersAt?: string;
+  answersAt?: string | null;
   marketPrompts?: StoredReport["marketPrompts"];
   aiAnswers: {
     rows: readonly { question: { search: string }; cell: AnswerCell; engines: readonly { cell: AnswerCell }[] }[];
@@ -83,7 +83,7 @@ export function marketEvidence(a: {
   /** What the home page's structured data states of its address. */
   stated?: PlaceSignals;
 }): MarketEvidence {
-  const site = { domain: hostOf(a.domain), ...(a.report?.answersAt === undefined ? {} : { answersAt: a.report.answersAt }) };
+  const site = { domain: hostOf(a.domain), ...(a.report?.answersAt == null ? {} : { answersAt: a.report.answersAt }) };
   const own = ownOf(site);
   return {
     ...(a.stated === undefined ? {} : { stated: a.stated }),

@@ -17,7 +17,7 @@ export function hostOf(urlOrHost: string): string {
 export type Own = string | readonly [string, ...string[]];
 
 /** The addresses of a report's site: the one list every reading of own or other goes by. */
-export const ownOf = (site: { domain: string; answersAt?: string }): Own => (site.answersAt === undefined ? site.domain : [site.domain, site.answersAt]);
+export const ownOf = (site: { domain: string; answersAt?: string | null }): Own => (site.answersAt == null ? site.domain : [site.domain, site.answersAt]);
 
 export const addressesOf = (own: Own): readonly string[] => (typeof own === "string" ? [own] : own);
 export const domainOf = (own: Own): string => addressesOf(own)[0]!;

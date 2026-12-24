@@ -179,8 +179,8 @@ export interface StoredReport {
   scanId: string;
   /** The one canonical domain key. */
   domain: CanonicalDomain;
-  /** The other domain its home page answers at, which is the site too (`ownOf`). Absent where none. */
-  answersAt?: string;
+  /** The other domain its home page answers at, which is the site too (`ownOf`). Absent where none, `null` where a re-score withdrew it. */
+  answersAt?: string | null;
   tier: Tier;
   /** False where `stoppedReason` is a ceiling or a failure. */
   complete: boolean;

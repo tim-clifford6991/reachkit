@@ -470,11 +470,12 @@ export function isOwnDomain(host: string, ownDomain: Own): boolean {
 }
 
 /** The other domain a site's home page answers at (`finalUrl`, the read's address after its redirects): the site itself. `undefined` where it is the
- *  same one, or a page on somebody else's site: a listing, a booking page, a parked domain's sale page. */
+ *  same one or somebody else's: a listing, a page inside a site, a shop or sign-in under a shared host, a parking page told which domain sent it. */
 export function answersAt(domain: string, finalUrl: string | null | undefined): string | undefined {
   if (finalUrl == null || !isHomeUrl(finalUrl) || isListingAddress(finalUrl) || isMarketplaceHost(finalUrl)) return undefined;
   const at = registrableDomain(finalUrl);
-  return at === null || at === registrableDomain(domain) ? undefined : at;
+  const { searchParams } = new URL(finalUrl);
+  return at === null || at !== hostOf(finalUrl) || at === registrableDomain(domain) || searchParams.toString().toLowerCase().includes(hostOf(domain)) ? undefined : at;
 }
 
 /** Words that join the parts of a name and are written either way: "A & B",

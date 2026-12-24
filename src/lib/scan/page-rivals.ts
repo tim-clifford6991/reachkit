@@ -17,10 +17,11 @@ type PageReport = Pick<StoredReport, "locale" | "domain" | "answersAt"> & { page
 export const anothers = (hosts: readonly string[], ownDomain: Own, siteName: string | null, town: string | undefined): boolean =>
   (town ?? "").trim() === "" && possiblyAnother({ hosts, ownDomain, siteName });
 
-/** The report with the other domain its stored home read answered at, a bot-protection or error page's aside; where that read is gone, as stored. */
+/** The report with the other domain its stored home read answered at, or none; as stored where that read is gone or was a bot-protection or error page. */
 export function withOwnAddress(scan: Pick<RescoreScan, "report" | "home">): RescoreReport {
-  const at = scan.home?.facts.page === true ? answersAt(scan.report.domain, scan.home.facts.url) : undefined;
-  return at === undefined ? scan.report : { ...scan.report, answersAt: at };
+  if (scan.home?.facts.page !== true) return scan.report;
+  const at = answersAt(scan.report.domain, scan.home.facts.url) ?? null;
+  return at === (scan.report.answersAt ?? null) ? scan.report : { ...scan.report, answersAt: at };
 }
 
 /** A stored cell that cites one of the site's own addresses links to it, whatever was known of them when it was stored. */

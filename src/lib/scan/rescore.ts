@@ -433,7 +433,7 @@ function promptChanges(r: RescoreReport, scan: Pick<RescoreScan, "siteName" | "a
               each.key.startsWith(`${askedWords(asked, answer.engine)}|`) && each.key.includes("|asof:") &&
               Number(/\|run:(\d+)$/.exec(each.key)?.[1] ?? 1) === answer.run
           );
-    const also = (stored?.citedUrls ?? answer.cited ?? []).filter((url) => r.answersAt !== undefined && withinSite(url, r.answersAt));
+    const also = (stored?.citedUrls ?? answer.cited ?? []).filter((url) => r.answersAt != null && withinSite(url, r.answersAt));
     const next: PromptAnswer = also.length === 0 ? { ...answer } : { ...answer, linked: true, ownUrls: [...new Set([...answer.ownUrls, ...also.flatMap((url) => pageOf(url) ?? [])])] };
     if (stored?.citedUrls != null) next.cited = citedPagesOf(stored.citedUrls, ownOf(r));
     const text = stored?.whole ?? stored?.text ?? null;
