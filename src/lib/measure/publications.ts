@@ -36,7 +36,7 @@ interface Read {
 }
 
 export const readPublications = cache(async (siteId: string): Promise<Read> =>
-  everyRow(() => dbAdmin().from("publications").select(COLUMNS).eq("site_id", siteId).not("published_at", "is", null).order("published_at").order("id"))
+  everyRow<PublicationRow, { message: string }>(() => dbAdmin().from("publications").select(COLUMNS).eq("site_id", siteId).not("published_at", "is", null).order("published_at").order("id"))
 );
 
 type Version = Pick<PublicationRow, "id" | "live_url" | "published_at">;
