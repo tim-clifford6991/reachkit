@@ -293,7 +293,7 @@ const FIRST: Readonly<Record<CheckStatus, number>> = { failed: 0, not_run: 1, pe
 export const CHECKS_SHOWN = 5;
 
 /**
- * The checks (SPEC §7; board `AppDraft`): the first rows, the rest one level further down, and how the battery decides.
+ * The checks (SPEC §7): the first rows, the rest one level further down, and how the battery decides.
  */
 export function ChecksCard(p: { list: CheckList; words: DraftWords }): React.JSX.Element | null {
   const { rows, fixed } = p.list;

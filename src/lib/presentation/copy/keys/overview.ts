@@ -288,14 +288,14 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.costs.vendor.jobs": "Job platform",
   "overview.costs.vendor.resend": "Resend",
   "overview.costs.vendor.stripe": "Stripe fees",
-  // ── Today's page and the ladder (owner E4, 2026-10-19; board Main): each step is the stored reading's own, drafted.
+  // ── Today's page and the ladder (owner E4, 2026-10-19): each step is the stored reading's own, drafted.
   "overview.today.eyebrow": "Goes live today at {time}",
   "overview.today.eyebrow.tomorrow": "Goes live tomorrow at {time}",
   "overview.today.eyebrow.on": "Goes live {day} at {time}",
   "overview.today.stop-note": "Stop: it won’t go live, and we won’t write this topic again. Your other pages are not affected.",
   "overview.today.stop-note.update": "Stop: your live page stays as it is, and we won’t write this topic again. Your other pages are not affected.",
   // ── The head, this week's pages, the site-fix line and the states without
-  // a today card (board Main). Drafted (#759), the owner corrects them.
+  // a today card. Drafted (#759), the owner corrects them.
   "overview.head.eyebrow": "Week {n} · {day}",
   "overview.head.title": "Nothing Needs You This Week",
   "overview.head.lead.chosen": "This week’s {n} were picked this morning.",

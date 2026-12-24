@@ -1,4 +1,4 @@
-// SPEC §4 (board Main) — this week's pages: from `lg` a seven-column grid of the
+// SPEC §4 — this week's pages: from `lg` a seven-column grid of the
 // days that exist, below `lg` one line-card to Plan. The cells are Plan's week
 // (`this-week.ts`) and its badge (`DayCard`), so the two screens say the same word.
 import type React from "react";

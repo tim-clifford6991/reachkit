@@ -17,7 +17,7 @@
 // The panel holds, in order: the brand with the collapse button, the domain
 // block, the menu (Overview · Plan · Settings, the waiting count on
 // Overview), the *Waiting for you* card, the onboarding line while a pass
-// runs, the theme control and the autopilot card (board Main).
+// runs, the theme control and the autopilot card.
 //
 // **It renders once.** Until this issue the shell drew the same parts twice
 // — a header below `lg` and a sidebar above it, one hidden per breakpoint —

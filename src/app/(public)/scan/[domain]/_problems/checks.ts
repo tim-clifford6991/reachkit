@@ -88,7 +88,7 @@ function fixFor(check: TechnicalCheck, reading: CheckReading | null): CheckFix {
   return lines.length === 0 ? { kind: "doer_only" } : { kind: "paste", lines };
 }
 
-/** The report's plain names where its board differs from the account's view (board AppIssues keeps "Broken internal links"). */
+/** The report's plain names where it differs from the account's view (Site Fixes keeps "Broken internal links"). */
 const REPORT_TITLE: Partial<Readonly<Record<TechnicalCheck, CopyKey>>> = Object.freeze({
   broken_links: "check.broken-links.plain",
   structured_data: "check.structured-data.plain",

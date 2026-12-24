@@ -229,8 +229,8 @@ export interface DraftView extends Required<Standing> {
    * draft — a shape, not a placeholder, and the block is simply absent.
    */
   record: PageRecord | null;
-  /** The page's own publication, for a page that went live (board
-   *  `PageDetail`); `null` for one that never did. */
+  /** The page's own publication, for a page that went live;
+   *  `null` for one that never did. */
   live: LiveFacts | null;
   /** *Stop this page* on a live page, the stopped state after (R9). */
   takeDown: TakeDownStanding;

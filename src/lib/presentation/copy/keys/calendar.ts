@@ -273,7 +273,7 @@ export const CALENDAR_COPY = Object.freeze({
 
   // The panel's two section heads, and the one control that closes it.
 
-  // Board Plan: the head, the four numbers, the week card, how the week was
+  // This Week: the head, the four numbers, the week card, how the week was
   // chosen, the day states and the live pages. Drafted (#759).
   "calendar.eyebrow": "Week {n}",
   "calendar.title": "This Week’s {n} Pages",
