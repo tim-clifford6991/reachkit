@@ -1,6 +1,5 @@
 // What the layout gate reports of one screen, for every suite that sweeps one: the layout checks and axe.
 import type { Page } from "playwright";
-import { expect } from "vitest";
 import { BAND_MIN } from "./bands";
 import {
   checkContainment,
@@ -81,20 +80,41 @@ function checkOneRootNoBrokenHref(): Offender[] {
   ];
 }
 
-/** Keeps the measured screen as a picture to read, on phone and desktop; a picture that fails is a log line, never an offender. */
-async function photograph(page: Page, theme: "light" | "dark"): Promise<void> {
-  const width = page.viewportSize()?.width;
-  if (width !== NO_OVERFLOW_WIDTHS[0] && width !== NO_OVERFLOW_WIDTHS[2]) return;
-  const test = expect.getState().currentTestName?.split(" > ").at(-1) ?? "screen";
-  const name = test.replace(/, (light|dark)( and dark)?$/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
-  // A pull request measures one theme per width, and a reader needs both.
-  for (const shown of PR_SWEEP ? NO_OVERFLOW_THEMES : [theme]) {
-    try {
+/** The tallest one picture is, so that text in it is still legible when the picture is read whole. */
+const PICTURE_MAX_PX = 2000;
+
+/** How tall the window must be to show the whole screen: the document, and what its scrolling panes still hide. Closure-free for `page.evaluate`. */
+function wholeScreenHeight(): number {
+  const hidden = [...document.querySelectorAll("*")]
+    .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY))
+    .map((el) => el.scrollHeight - el.clientHeight);
+  return document.documentElement.scrollHeight + Math.max(0, ...hidden);
+}
+
+/** Keeps the measured screen as pictures to read, on phone and desktop; a picture that fails is a log line, never an offender. */
+async function photograph(page: Page, screen: string, theme: "light" | "dark"): Promise<void> {
+  const window = page.viewportSize();
+  if (!window || (window.width !== NO_OVERFLOW_WIDTHS[0] && window.width !== NO_OVERFLOW_WIDTHS[2])) return;
+  const { width } = window;
+  const name = `${screen === "/" ? "landing" : screen} ${width}px`.replace(/[^a-z0-9]+/gi, "-").replace(/^-/, "");
+  try {
+    // An `/app` pane scrolls inside itself, so a full-page picture would stop at the window's edge.
+    await page.setViewportSize({ width, height: await page.evaluate(wholeScreenHeight) });
+    await settleForMeasurement(page);
+    const height = await page.evaluate(wholeScreenHeight);
+    await page.setViewportSize({ width, height });
+    // A pull request measures one theme per width, and a reader needs both.
+    for (const shown of PR_SWEEP ? NO_OVERFLOW_THEMES : [theme]) {
       await page.emulateMedia({ colorScheme: shown });
-      await page.screenshot({ path: `zz-shots/${name}-${shown}.jpg`, type: "jpeg", quality: 70, fullPage: true, timeout: 10_000 });
-    } catch (err) {
-      console.warn(`no picture of ${name}, ${shown}: ${String(err)}`);
+      for (let y = 0, part = 1; y < height; y += PICTURE_MAX_PX, part += 1) {
+        const clip = { x: 0, y, width, height: Math.min(PICTURE_MAX_PX, height - y) };
+        await page.screenshot({ path: `zz-shots/${name}-${shown}-${part}.jpg`, type: "jpeg", quality: 70, clip, timeout: 10_000 });
+      }
     }
+  } catch (err) {
+    console.warn(`no picture of ${name}: ${String(err)}`);
+  } finally {
+    await page.setViewportSize(window).catch(() => undefined);
   }
 }
 
@@ -104,12 +124,13 @@ async function photograph(page: Page, theme: "light" | "dark"): Promise<void> {
  * **The colour scheme is emulated before the navigation, never after.** A
  * theme switched on a loaded page repaints through the token transitions and
  * whatever is read then is whichever frame it landed on. `open` puts the
- * page in the state to measure, once it has settled.
+ * page in the state to measure, once it has settled. `screen` names its pictures.
  */
 export async function reportOn(
   page: Page,
   url: string,
   theme: "light" | "dark",
+  screen: string,
   open?: (page: Page) => Promise<void>,
 ): Promise<string[]> {
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
@@ -118,6 +139,6 @@ export async function reportOn(
   await settleForMeasurement(page);
   await open?.(page);
   const offenders = [...(await layoutOffenders(page)), ...(await axeOffenders(page))];
-  await photograph(page, theme);
+  await photograph(page, screen, theme);
   return offenders.map((offender) => `${theme}: ${offender.check} — ${offender.element}`);
 }

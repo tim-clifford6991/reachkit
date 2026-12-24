@@ -9,14 +9,15 @@ Look at the thing itself, not only its code. The rules are in `docs/PROCESS.md` 
 
 ## A screen
 
-The `no overflow · axe` job keeps full-page pictures of every screen it sweeps, with seeded data, at 390 and 1280, light and dark. They are kept 7 days and are there even when the sweep is red.
+The `no overflow · axe` job keeps pictures of every screen it sweeps, top to bottom, with seeded data, at 390 and 1280, light and dark. They are kept 7 days and are there even when the sweep is red.
 
 1. Find the run: `gh pr checks <n>`; its id is the number after `/runs/` in that job's link.
-2. `gh run download <run id> -n screens -D <scratch dir>`
-3. Files are `<route>-<width>px-<theme>.jpg`: `app-rivals-390px-dark.jpg`; the landing is `390px-light.jpg`. A seeded state or launch-offer arm is in the name. Read all four of each screen the change touches.
+2. `gh run download <run id> -p 'screens-*' -D <scratch dir>`
+3. Files are `<route>-<width>px-<theme>-<part>.jpg`: `app-rivals-390px-dark-1.jpg`; the landing is `landing-390px-light-1.jpg`, and a long screen goes on in `-2`, `-3`. A seeded state or launch-offer arm is in the name. Read both widths and both themes of each screen the change touches.
+   The window is drawn as tall as the screen, so a picture does not show where a real phone or laptop cuts it, or what a fixed bar covers while scrolling.
 4. Read the screen's board next to them: the table in `docs/DESIGN.md` › Boards names it, and its drawing is `docs/design/boards/canvas/renders/<board>.jpg`. Where the row names a newer plate or ruling, that wins. Compare what the screen holds, never pixels.
 
-For the screen before the change, download `screens` from the last `Nightly` run on `main` (`gh run list --workflow layout-nightly.yml`).
+For the screen before the change, download the same from the last `Nightly` run on `main` (`gh run list --workflow layout-nightly.yml`).
 
 No artifact means the job found no path that can change a screen. A state the seed does not draw has no picture: say so, do not pass it from the code.
 

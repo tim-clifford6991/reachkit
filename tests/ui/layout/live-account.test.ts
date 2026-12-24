@@ -234,7 +234,7 @@ describe("a customer's first week, and a market too small", () => {
               width,
               async (page) => {
                 const offenders: string[] = [];
-                for (const theme of themes) offenders.push(...(await reportOn(page, urlFor(route), theme, state.open)));
+                for (const theme of themes) offenders.push(...(await reportOn(page, urlFor(route), theme, `/app, ${state.name}`, state.open)));
                 const drawn: Record<string, number> = {};
                 for (const selector of Object.keys(state.draws)) drawn[selector] = await page.locator(selector).count();
                 return { drawn, offenders };

@@ -112,7 +112,7 @@ describe(`no overflow, no clipping, axe clean — ${routes.length} route(s) × $
             async (page) => {
               const lines: string[] = [];
               for (const theme of themes) {
-                lines.push(...(await reportOn(page, urlFor(route), theme)));
+                lines.push(...(await reportOn(page, urlFor(route), theme, route.path)));
               }
               return lines;
             },
@@ -133,7 +133,7 @@ describe(`no overflow, no clipping, axe clean — ${routes.length} route(s) × $
         it(
           `${route.path} @ ${width}px, the launch offer ${arm}`,
           async () => {
-            const found = await withPage(width, async (page) => (await page.clock.setFixedTime(new Date(at)), reportOn(page, urlFor(route), "light")), headersFor(route));
+            const found = await withPage(width, async (page) => (await page.clock.setFixedTime(new Date(at)), reportOn(page, urlFor(route), "light", `${route.path === "/" ? "landing" : route.path}, offer ${arm}`)), headersFor(route));
             expect(found, `${route.path} at ${width}px, ${arm}:\n${found.join("\n")}`).toEqual([]);
           },
           PER_ROUTE_BROWSER_MS,
