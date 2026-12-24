@@ -62,7 +62,7 @@ export const CHROME_COPY = Object.freeze({
 
   /* ── The pricing page (board Pricing) ─────────────────────────────── */
   "pricing.title": "One Plan. Everything Included",
-  "pricing.subline": "Up to {weekPages} new pages a week, on your own web address. Cancel any time.",
+  "pricing.subline": "Up to {weekPages} new pages a week, on your own web address.",
   "pricing.compare.title": "{price} Against the Other Ways",
   "pricing.faq.title": "Questions Before You Pay",
   /* ── The two pages every route falls back to (UI-SPEC S8) ────────────
@@ -239,9 +239,9 @@ export const CHROME_COPY = Object.freeze({
   "how.when.found.at": "Days to weeks",
   "how.when.found.what": "Google finds your pages.",
   "how.when.showing.at": "Weeks",
-  "how.when.showing.what": "Pages start showing when people search.",
+  "how.when.showing.what": "Pages can start showing when people search.",
   "how.when.top.at": "Months",
-  "how.when.top.what": "You see where each page sits on Google.",
+  "how.when.top.what": "You can tell which pages work and which don’t.",
 
   // you do
   "how.part.title": "Your Part",

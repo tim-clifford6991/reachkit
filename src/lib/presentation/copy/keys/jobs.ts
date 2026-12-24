@@ -54,8 +54,8 @@ export const JOBS_COPY = Object.freeze({
   "job.live.q": "“Do I lose control of my site?”",
   "job.live.1": "Stop a live page whenever you want.",
   "job.live.2": "Pages carry your name, not ours.",
-  "job.live.3": "Pages usually wait {hours} hours. You can set {minDays} to {maxDays} days.",
-  "job.live.4": "You choose the time pages go live.",
+  "job.live.3": "Pages usually wait {hours} hours before going live, so you can edit or stop them.",
+  "job.live.4": "Set the wait from {minDays} to {maxDays} days, and the time pages go live.",
   "job.live.foot": "We tell Google about each page.",
 
   "job.current.link": "See How Pages Stay Current",

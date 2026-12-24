@@ -433,7 +433,7 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.approve.q": "Do I have to approve each page?",
   "landing.faq.approve.a": "No, every page goes live by itself. You can edit or stop it first.",
   "landing.faq.results.q": "How long until I see results?",
-  "landing.faq.results.a": "First pages go live in week 1, once your site is connected.\nGoogle finds them in days to weeks. Showing up in searches takes weeks.",
+  "landing.faq.results.a": "First pages go live in week 1, once your site is connected.\nGoogle can take days to weeks to find them, and weeks more to show them.",
   "landing.faq.stop.q": "What if I want to stop?",
   "landing.faq.stop.a": "Cancel any time in Settings, and you’re not charged again. You keep a download of every page.",
   "landing.faq.any.q": "Will it work for my business?",
