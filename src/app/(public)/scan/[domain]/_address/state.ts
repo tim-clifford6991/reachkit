@@ -13,6 +13,7 @@
 import type { DomainProblem, CanonicalDomain } from "@/lib/scan/domain";
 import type { StoredReport } from "@/lib/scan/report";
 import type { ScoreFactorName } from "@/lib/measure/score";
+import type { RetryPart } from "@/lib/scan/retry";
 import type { CorrectionOffer } from "@/lib/market/coherence/offer";
 
 /** The scan's stored free page, as the writer settled it: model text. */
@@ -29,6 +30,8 @@ export interface WrittenPage {
  *  different screen. */
 export type AddressRefusal =
   | { reason: "network-limit"; retryAfterSeconds: number }
+  /** ReachKit's own day of free scans is used, whoever asked. */
+  | { reason: "day-limit"; retryAfterSeconds: number }
   /** Issue 885 — the same network, a day rather than an hour. Its own
    *  reason and not `network-limit`'s: that sentence names the hour and
    *  the five, and a sentence that names the wrong window is the one part
@@ -47,8 +50,8 @@ export type AddressRefusal =
   | { reason: "stopped" }
   /** The report or admission could not be read: no removal, no pause, and no wait anyone can name. */
   | { reason: "unavailable" }
-  /** A site holds the domain and its first paid scan is not stored yet: no free scan starts, and the report opens once it is. */
-  | { reason: "first-scan" };
+  /** A site holds the domain and no free scan of it was made: none starts, and its customer's scans are not shown. */
+  | { reason: "no-public-report" };
 
 /** At most one line ever renders (REQ-001 c14/c16, REQ-003 c12). `null`
  *  is an arm of the switch, not a missing value. */
@@ -135,6 +138,8 @@ export type AddressState =
       writtenPage?: WrittenPage;
       /** Whether the scan kept the site's logo; absent draws the letter tile. */
       hasLogo?: boolean;
+      /** The absent parts a retry can still measure (`retryOffer`). Absent is none. */
+      retryParts?: readonly RetryPart[];
       /** A customer's site holds the domain: no free scan, part retry or correction is offered. Absent is false. */
       site?: boolean;
     };

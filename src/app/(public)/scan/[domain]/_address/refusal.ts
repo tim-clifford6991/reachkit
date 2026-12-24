@@ -17,12 +17,13 @@ export type PressRefusal = AddressRefusal | { reason: "cooldown"; retryAfterSeco
  *  `AddressRefusal` fails this file's build until it has a word. */
 export const REFUSAL_KEY = {
   "network-limit": "notice.refused.network-limit",
+  "day-limit": "notice.refused.day-limit",
   "network-day-limit": "notice.refused.network-day-limit",
   "domain-day-limit": "notice.refused.domain-day-limit",
   "scan-running": "notice.refused.scan-running",
   stopped: "notice.refused.stopped",
   unavailable: "notice.refused.unavailable",
-  "first-scan": "notice.refused.first-scan",
+  "no-public-report": "notice.refused.no-public-report",
 } as const satisfies Record<AddressRefusal["reason"], CopyKey>;
 
 /** One heading per reason, the same shape and the same totality guarantee
@@ -30,12 +31,13 @@ export const REFUSAL_KEY = {
  *  file's build until it has a heading as well as a line. */
 const REFUSAL_HEAD = {
   "network-limit": "quiet.refused.head.network-limit",
+  "day-limit": "quiet.refused.head.network-day-limit",
   "network-day-limit": "quiet.refused.head.network-day-limit",
   "domain-day-limit": "quiet.refused.head.domain-day-limit",
   "scan-running": "quiet.refused.head.scan-running",
   stopped: "quiet.refused.head.stopped",
   unavailable: "quiet.refused.head.unavailable",
-  "first-scan": "quiet.refused.head.first-scan",
+  "no-public-report": "quiet.refused.head.no-public-report",
 } as const satisfies Record<AddressRefusal["reason"], CopyKey>;
 
 /** Every line a refused landing press draws under its button, with `{wait}` left for the browser; server-only. */

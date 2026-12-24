@@ -9,7 +9,7 @@
 import type React from "react";
 import { Suspense } from "react";
 import { CircleCheck, Gift, ShieldCheck } from "lucide-react";
-import { FOUNDING_ENDS_AT, OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS, PRICE_BOOK } from "@/lib/config/constants";
+import { FOUNDING_ENDS_AT, OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS } from "@/lib/config/constants";
 import { LEFT_SLOT, SALES, offerSlots, type Phase } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -59,7 +59,7 @@ const BONUSES = ["offer.bonus.call", "offer.bonus.video", "offer.bonus.checkins"
 const workSlots = () => ({
   weekPages: HOW_FACTS.weekPages,
   answers: HOW_FACTS.answers,
-  searches: PRICE_BOOK.RANKED_PAID_ROWS,
+  searches: HOW_FACTS.searches,
   competitors: HOW_FACTS.rivals,
 });
 

@@ -55,7 +55,7 @@ export interface StoryOutcome {
   /** What the judge held it names; null where it named none or did not judge it. */
   names: string | null;
   weak?: Weak;
-  outcome: "change" | "one_source" | "unjudged" | "cap" | "not_our_market";
+  outcome: "change" | "one_source" | "unjudged" | "cap" | "not_our_market" | "sensitive";
 }
 
 type Report = ReadPage & { publisher: string; source: string; publishedAt: string };
@@ -142,7 +142,7 @@ export async function buyMarketChanges(
     batch.forEach(({ held, fate }, n) => {
       const verdict = about?.get(n);
       if (verdict === undefined) fate.outcome = about === null ? "unjudged" : "not_our_market";
-      else if ("not" in verdict) fate.outcome = "not_our_market";
+      else if ("not" in verdict) fate.outcome = verdict.not === "sensitive" ? "sensitive" : "not_our_market";
       else kept.push({ story: held, ...verdict, fate: Object.assign(fate, verdict) });
     });
   }

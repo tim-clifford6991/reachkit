@@ -15,12 +15,14 @@
 // answers `null` for an address the product has not measured. Nothing here
 // claims a report was found.
 import { adapter } from "../../_adapter";
+import { currentSession } from "@/lib/account/identity";
 import { resolvesInDns } from "@/lib/egress";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { readLocaleFor, readPlaceFor, readReportFor } from "@/app/(account)/setup/_setup/provider";
 import type { ReportFacts } from "@/lib/market/setup/state";
 
 const BAD_REQUEST = 400;
+const UNAUTHENTICATED = 401;
 
 export interface ResolveDomainResponse {
   /** The canonical form of what was asked about, or `null` when the value
@@ -41,6 +43,7 @@ export interface ResolveDomainResponse {
 export const POST = adapter(
   "POST /api/setup/domain",
   async (request: Request): Promise<Response> => {
+    if ((await currentSession()) === null) return Response.json({ error: "unauthenticated" }, { status: UNAUTHENTICATED });
     let body: unknown;
     try {
       body = await request.json();

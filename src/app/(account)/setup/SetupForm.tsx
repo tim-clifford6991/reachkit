@@ -53,6 +53,7 @@ import {
   REGION,
   SETUP_ARMS,
 } from "./frame";
+import { Refused, signedOut } from "./Refused";
 import { SetupHeader } from "./SetupHeader";
 import {
   nextStep,
@@ -81,8 +82,9 @@ const REFUSAL_COPY = {
   invalid_label: "setup.destination.label.refused.invalid",
   label_taken: "setup.destination.label.refused.taken",
   could_not_ask: "setup.refused.could-not-ask",
+  signed_out: "setup.refused.signed-out",
 } as const satisfies Record<
-  Exclude<SetupRefusal, "already_complete"> | "address_missing" | "market_missing" | "could_not_ask",
+  Exclude<SetupRefusal, "already_complete"> | "address_missing" | "market_missing" | "could_not_ask" | "signed_out",
   keyof SetupWords
 >;
 
@@ -105,12 +107,13 @@ const APP_PATH = "/app";
 
 const ICON = { strokeWidth: 1.75, "aria-hidden": true } as const;
 
-async function resolveDomain(host: string): Promise<ResolveDomainResponse> {
+async function resolveDomain(host: string): Promise<ResolveDomainResponse | "signed_out"> {
   const response = await fetch("/api/setup/domain", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ host }),
   });
+  if (signedOut(response)) return "signed_out";
   // A server that could not answer is not an address that does not resolve.
   if (!response.ok) throw new Error(`POST /api/setup/domain: ${response.status}`);
   return (await response.json()) as ResolveDomainResponse;
@@ -273,12 +276,15 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     }
   }
 
-  async function post<T>(body: unknown): Promise<T> {
+  /** An ended session is an answer, so the form stays and says it; any other failure throws. */
+  async function post<T>(body: unknown): Promise<T | { ok: false; refused: "signed_out" }> {
     const response = await fetch("/api/setup", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
+    if (signedOut(response)) return { ok: false, refused: "signed_out" };
+    if (!response.ok && response.status !== 422) throw new Error(`POST /api/setup: ${response.status}`);
     return (await response.json()) as T;
   }
 
@@ -307,6 +313,9 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     }
     return false;
   }
+
+  /** The finish as the check and the mail run it: busy, so nothing is edited while it saves. */
+  const prepare = (): Promise<boolean> => new Promise((settle) => startSaving(async () => settle(await finish())));
 
   /** Saving the last step and going into the app: *Do this later*. */
   async function finishAndLeave(): Promise<void> {
@@ -365,12 +374,9 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   const pagesRead = p.model.profile?.pagesRead ?? 0;
   // The pass's start, on the reader's clock: written only once the browser runs.
   const inBrowser = useSyncExternalStore(subscribeNever, () => true, () => false);
-  const started =
-    inBrowser && p.model.passStartedAt !== null
-      ? new Intl.DateTimeFormat(TIME_LOCALE, { hour: "numeric", minute: "2-digit" }).format(
-          Date.parse(p.model.passStartedAt),
-        )
-      : null;
+  const clock = (at: string | null): string | null =>
+    inBrowser && at !== null ? new Intl.DateTimeFormat(TIME_LOCALE, { hour: "numeric", minute: "2-digit" }).format(Date.parse(at)) : null;
+  const started = clock(p.model.passStartedAt);
   // The site's own mark stands beside its domain only while the domain is the one the profile was read for.
   const profile = p.model.profile;
   const hasLogo = profile?.hasLogo === true && profile.domain === state.siteDomain;
@@ -391,8 +397,9 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       </p>
     </div>
   );
+  // Once the last step is saved nothing earlier can be, so there is no way back to edit it.
   const backButton =
-    at === 0 ? undefined : (
+    at === 0 || finished ? undefined : (
       <button type="button" className="btn btn-ghost h-11 text-(length:--t-body) text-primary" disabled={saving || waiting} onClick={back}>
         {w["setup.back"]}
       </button>
@@ -413,7 +420,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
           </p>
         ) : null}
         {step === "publishing" ? (
-          <PassStatusLine stage={p.model.passStage} started={started} words={w} />
+          <PassStatusLine stage={p.model.passStage} startedAt={p.model.passStartedAt} clock={clock} words={w} />
         ) : null}
       </SetupHeader>
 
@@ -467,7 +474,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
                 label={label}
                 onLabel={setLabel}
                 saved={finished}
-                prepare={finish}
+                prepare={prepare}
                 head={head} words={w}
                 publishTime={p.model.publishTime ?? null}
                 {...(connection === undefined ? {} : { connection })}
@@ -482,7 +489,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
               className="alert alert-error alert-soft text-sm"
               data-testid="setup-submit-refusal"
             >
-              {w[REFUSAL_COPY[refusal]]}
+              <Refused line={REFUSAL_COPY[refusal]} words={w} />
             </div>
           )}
         </main>
@@ -501,7 +508,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
               keys={CHECK_KEYS}
               words={w}
               pressClass={connection === "live" ? "hidden" : PRIMARY}
-              prepare={finish}
+              prepare={prepare}
               pressTestId={ONWARDS_TEST_ID}
               onAnswer={(answer) => {
                 if (answer.outcome === "asked") setConnection(answer.state);

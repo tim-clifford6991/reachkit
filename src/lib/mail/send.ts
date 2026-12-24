@@ -51,10 +51,10 @@ export type SendResult =
         | "suppression-unreadable"
         | "preference-off"
         | "preference-unreadable"
-        | "not-composable"
-        | "vendor";
-      retryUntil?: Date;
-    };
+        | "not-composable";
+    }
+  /** `retriable` is false only where the vendor refused the mail for good. */
+  | { sent: false; reason: "vendor"; retriable: boolean };
 
 function log(a: {
   kind: MailKind;
@@ -155,11 +155,8 @@ export async function sendEmail(input: SendInput): Promise<SendResult> {
     return { sent: true, id: result.id };
   }
 
-  // A permanent rejection is `reason: 'vendor'` with no `retryUntil`, so a caller's retry window ends early.
   log({ kind: m.kind, recipient, outcome: "vendor", omitted, vendorId: null });
-  return result.retryUntil === undefined
-    ? { sent: false, reason: "vendor" }
-    : { sent: false, reason: "vendor", retryUntil: result.retryUntil };
+  return { sent: false, reason: "vendor", retriable: result.retriable };
 }
 
 /** The compose call, so `sendEmail` reads as one path. `measurement` is required for `'weekly'` only, so the arms are written out.

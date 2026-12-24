@@ -21,6 +21,7 @@ const RECORD_NAME = "mail.draftReady.record.name" satisfies CopyKey;
 const RECORD_VALUE = "mail.draftReady.record.value" satisfies CopyKey;
 const HEADING = "mail.draftReady.heading" satisfies CopyKey;
 const WAITING_HEADING = "mail.draftReady.waiting.heading" satisfies CopyKey;
+const PAUSED = "calendar.head.paused" satisfies CopyKey;
 const NEEDS_YOU = "calendar.stage.needs-you" satisfies CopyKey;
 const SCHEDULED = "calendar.stage.scheduled" satisfies CopyKey;
 const NOT_LIVE = "first-page.not-live" satisfies CopyKey;
@@ -75,6 +76,8 @@ export type TellableTelling = Exclude<Telling, { kind: "not_yet_tellable" }>;
 export function buildDraftReady(a: {
   telling: TellableTelling;
   publishesAt?: string;
+  /** The customer's publishing switch is off, so no moment is named. */
+  paused?: boolean;
   stopHref?: string;
   /** Absent only without a title, which a page in review always has. */
   page?: DraftReadyPage;
@@ -94,7 +97,8 @@ export function buildDraftReady(a: {
   blocks.push({ block: "heading", text: waitsForAddress ? WAITING_HEADING : HEADING });
 
   // §12's "publishes tomorrow 09:00 unless you say no", either form; no arm asks for an approval. The moment is said here once.
-  if (!waitsForAddress) {
+  if (a.paused === true) blocks.push({ block: "notice", text: PAUSED });
+  else if (!waitsForAddress) {
     blocks.push({ block: "paragraph", text: a.telling.copy, vars: { publishesAt: a.publishesAt ?? "" } });
   }
 
@@ -105,7 +109,7 @@ export function buildDraftReady(a: {
       pageTitle: a.page.title,
       written: true,
       markdown: a.page.markdown,
-      badge: waitsForAddress ? NOT_LIVE : SCHEDULED,
+      badge: waitsForAddress || a.paused === true ? NOT_LIVE : SCHEDULED,
       ...(a.readHref === undefined ? {} : { pageHref: a.readHref }),
     });
   }
@@ -163,7 +167,7 @@ export function buildDraftReady(a: {
 
   return {
     subject: waitsForAddress ? WAITING_SUBJECT : SUBJECT,
-    preheader: waitsForAddress ? WAITING_PREHEADER : PREHEADER,
+    preheader: a.paused === true ? PAUSED : waitsForAddress ? WAITING_PREHEADER : PREHEADER,
     reason: REASON,
     blocks,
   };

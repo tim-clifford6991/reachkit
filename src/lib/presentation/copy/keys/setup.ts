@@ -42,6 +42,7 @@ export const SETUP_COPY = Object.freeze({
   /** Issue 1196: a step whose request never came back. Drafted; the owner
    *  may correct it. */
   "setup.refused.could-not-ask": "This step wasn’t saved. Check your connection and press again.",
+  "setup.refused.signed-out": "You’ve been signed out, but your answers are still here. Sign in from a new tab, then press again.",
   "setup.refused.no-access": "We found no subscription on this account, so setup can’t start. You can still cancel or export in Settings.",
   // ── The two arms' own lines (UI-SPEC S10, issue #356) ───────────────
   "setup.address.assurance": "We check this site and put your pages live on it.",
@@ -278,6 +279,9 @@ export const SETUP_COPY = Object.freeze({
   "setup.remeasure.refused.empty": "Type a market, or pick one of the suggestions.",
   "setup.remeasure.refused.running": "We’re already checking your market. Your pages follow when it’s done.",
   "setup.remeasure.refused.daily-limit": "You can check again after {time}.",
+  "setup.remeasure.refused.ended": "Your access has ended, so we can’t check your market. Press Start Again in Settings › Account.",
+  /** A refusal after a stored change: `{line}` is the refusal's own sentence. */
+  "setup.remeasure.saved": "Saved. {line}",
 
   // ── The five steps (SPEC §5, 2026-09-20, #908) ──────────────────────
   //

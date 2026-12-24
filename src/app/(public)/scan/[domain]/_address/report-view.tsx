@@ -40,7 +40,8 @@ import { BOT_PROTECTION, HOME_TIMEOUT } from "@/lib/measure/challenge";
 // #103: the category has one home — the market the profile inferred.
 // `categoryOf` is the one derivation of it, and the screen reads it here
 // rather than from a second member the blob used to carry.
-import { categoryOf, cutByCeiling, marketStands, trainingOptOutOf } from "@/lib/scan/sections";
+import { categoryOf, marketStands, trainingOptOutOf } from "@/lib/scan/sections";
+import type { RetryPart } from "@/lib/scan/retry";
 import { nextFreeScanAt } from "@/lib/scan/free-scan-offer";
 
 /** The report is read in English, whatever it was measured in (SPEC §6,
@@ -391,6 +392,7 @@ export function ReportView(p: {
     writtenPage?: WrittenPage;
     hasLogo?: boolean;
     site?: boolean;
+    retryParts?: readonly RetryPart[];
   };
   offer?: Pick<NonNullable<Parameters<typeof PricingCard>[0]>, "refused" | "taken">;
 }): React.JSX.Element {
@@ -399,7 +401,7 @@ export function ReportView(p: {
   const stands = marketStands(report);
   const rescored = rescoredOf(report);
   const cards = cardsOf(report, unblockLines(report.blockedAgents));
-  const cutOff = cutByCeiling(report) && p.state.site !== true;
+  const retry = (part: RetryPart): CanonicalDomain | undefined => (p.state.retryParts?.includes(part) === true ? report.domain : undefined);
   const aiAnswers = stands ? report.aiAnswers : null;
   const presence = stands ? report.presence : null;
   const missingPages = missingPagesOf(report);
@@ -426,13 +428,16 @@ export function ReportView(p: {
       }}
     >
       {/* `<main>` spans the arm's tracks and its rows sit on them by `grid-cols-subgrid`; `contents` would leave no border box for the
-          overflow check. `group/report` lets the phone's jump row leave once an address is sent. */}
-      <main className="group/report col-span-full grid grid-cols-subgrid gap-y-5">
+          overflow check. `group/report` lets the phone's jump row leave once an address is sent. A new report resets every control, so
+          a rerun one of them followed does not outlive its answer. */}
+      <main key={report.scanId} className="group/report col-span-full grid grid-cols-subgrid gap-y-5">
         {/* REQ-001 c14: the notice and the one control that answers it sit together, drawn only when there is one, so an empty row costs
-            the fold nothing. A report that measured nothing says so in its title, so it has no row here. */}
-        {unread || (notice === null && (control.kind === "none" || control.kind === "correction_retry" || ageInHeader)) ? null : (
+            the fold nothing. A report that measured nothing has its control under its title, so its row is the cause alone. */}
+        {notice === null && (unread || control.kind === "none" || control.kind === "correction_retry" || ageInHeader) ? null : (
         <div className="col-span-full flex flex-col gap-3">
-          {notice !== null && notice.kind === "incomplete" && control.kind === "rescan" ? (
+          {unread ? (
+            <NoticeLine notice={notice} />
+          ) : notice !== null && notice.kind === "incomplete" && control.kind === "rescan" ? (
             <IncompleteNotice domain={report.domain} unmeasured={notice.unmeasured} control={control} />
           ) : (
             <>
@@ -452,13 +457,13 @@ export function ReportView(p: {
           date={measuredOn}
           measurement={stands ? (measurementLine(report) ?? copy("report.measurement")) : null}
           correction={correction}
-          correctionSaid={!unread && notice?.kind === "correction_failed"}
+          correctionSaid={notice?.kind === "correction_failed"}
           hasLogo={p.state.hasLogo === true}
           {...(rescored === null ? {} : { rescored: { on: writePageDate(rescored.at, "UTC"), before: rescored.before } })}
           missing={missingPages}
           freePage={report.freePage === null ? null : { ...report.freePage, beats: beatsOf(report) }}
           written={p.state.writtenPage}
-          cutOff={cutOff}
+          retryFreePage={retry("free_page")}
           control={control}
           opensOn={opensOn}
           startAction={start}
@@ -485,16 +490,16 @@ export function ReportView(p: {
           }
         />
 
-        {/* Issue 715: an absent part carries the address its retry posts to; the route asks `retryOffer` again from the row's own facts. */}
+        {/* An absent part carries the address its retry posts to, only where `retryOffer` stands; the route asks it again. */}
         {unread ? null : (
           <BuyersSection>
             <BuyersTable ai={aiAnswers} presence={presence} />
             {aiAnswers === null ? (
-              <AiAnswersAbsent cutOff={cutOff} domain={report.domain} />
+              <AiAnswersAbsent retry={retry("ai_answers")} />
             ) : (
               <AiAnswersDetail section={aiAnswers} serps={report.serps} language={localeOfReport(report).language} />
             )}
-            {presence === null ? <GooglePresenceAbsent cutOff={cutOff} domain={report.domain} /> : <GooglePresenceDetail section={presence} />}
+            {presence === null ? <GooglePresenceAbsent retry={retry("presence")} /> : <GooglePresenceDetail section={presence} />}
           </BuyersSection>
         )}
 

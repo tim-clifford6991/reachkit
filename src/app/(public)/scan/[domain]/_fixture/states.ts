@@ -527,6 +527,7 @@ const FIXTURE_ARMS: Readonly<Record<string, (domain: CanonicalDomain) => Address
     "cut-off.example.com": () => ({
       kind: "report",
       report: FIXTURE_CUT_OFF_REPORT,
+      retryParts: ["ai_answers", "presence", "free_page"],
       notice: { kind: "incomplete", unmeasured: ["foundations", "presence"] },
       control: { kind: "rescan", because: "incomplete" },
       correction: { offered: true, as: "first" },

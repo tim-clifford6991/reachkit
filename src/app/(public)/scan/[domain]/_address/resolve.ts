@@ -34,6 +34,7 @@ import { leadStore } from "@/lib/mail/leads/store";
 import { parseDomain, type CanonicalDomain } from "@/lib/scan/domain";
 import { readCurrentReport, type StoredReport } from "@/lib/scan/report";
 import { hasSiteLogo } from "@/lib/site-profile/store";
+import { retryPartsOf } from "@/lib/scan/retry";
 import { readsDifferently } from "@/lib/scan/derivation";
 import { correctionOffer, type CorrectionOffer } from "@/lib/market/coherence/offer";
 import type { AddressControl, AddressNotice, AddressState, WrittenPage } from "./state";
@@ -145,13 +146,14 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
   if (report !== null) {
     const correction = correctionStateOf(report);
     // A logo read that fails draws the letter tile, never an error; a site read that fails offers nothing that would measure.
-    const [differently, hasLogo, written, site] = await Promise.all([
+    const [differently, hasLogo, written, site, retryParts] = await Promise.all([
       readsDifferently(report.scanId),
       hasSiteLogo(domain).catch(() => false),
       writtenPageOf(report),
       siteHolds(domain).catch(() => true),
+      retryPartsOf(report).catch(() => []),
     ]);
-    // A site's market is changed in Settings, and its report is the paid pass's, so nothing here measures it again.
+    // A site's market is changed in Settings and measured by its own passes, so nothing here measures it again.
     const offer: CorrectionOffer = site ? { offered: false, because: "used" } : correctionOfferOn(report, now);
     // The same for every visitor, so the cached page may hold it; an unread or finished rerun draws no line.
     const rerun = !offer.offered && offer.because === "in_progress" ? await runningFreeScanOf(domain).catch(() => null) : null;
@@ -163,14 +165,15 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
       control: site ? { kind: "none" } : controlFor({ report, correctionRetryOffered, now }),
       correction: rerun === null ? offer : { ...offer, scanId: rerun.id },
       site,
+      retryParts: site ? [] : retryParts,
       readsDifferently: differently,
       hasLogo,
       ...written,
     };
   }
 
-  // A site's first paid scan is not stored yet: the claim would refuse, so nothing posts. A failed read falls to the press, which fails closed.
-  if (await siteHolds(domain).catch(() => false)) return { kind: "refused", domain, refusal: { reason: "first-scan" } };
+  // A site's own scans are its customer's to read, and the claim would refuse, so nothing posts. A failed read falls to the press, which fails closed.
+  if (await siteHolds(domain).catch(() => false)) return { kind: "refused", domain, refusal: { reason: "no-public-report" } };
 
   // 4. No report: the frame posts, and the press joins a running scan, refuses in writing or claims (REQ-001 c9).
   return { kind: "starting", domain };

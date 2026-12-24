@@ -39,8 +39,9 @@ let spentCents = 0;
 
 vi.mock("@/lib/db", () => ({ dbAdmin: () => client }));
 
-const { admitFreeScan, claimFreeScanSlot, networkKeyOf } = await import("@/lib/scan/admission");
+const { admitFreeScan, claimFreeScanSlot, networkAdmits, networkKeyOf } = await import("@/lib/scan/admission");
 const { refusalOf } = await import("@/app/(public)/scan/refused/no-report");
+const { secondsUntilDayRollsOver } = await import("@/lib/costs/daily");
 const { registerSpendAlertSink } = await import("@/lib/costs/sinks");
 
 // ── The row store, as a PostgREST-shaped builder ────────────────────────
@@ -171,11 +172,13 @@ afterEach(() => {
   registerSpendAlertSink(null);
 });
 
-it("free work at its share of the day is refused at the door as our own pause, not the visitor's network", async () => {
+it("free work at its share of the day is refused at the door, a re-run's too, as our own day, not the visitor's network", async () => {
   spentCents = FREE_DAY_C;
   const refused = await claim("one.example.com", NETWORK_A);
-  expect(refused).toEqual({ claimed: false, refusal: { refuse: "spent" } });
-  expect(refusalOf({ refuse: "spent" }, START)).toEqual({ reason: "stopped" });
+  const day = { refuse: "daily" as const, retryAfterSeconds: secondsUntilDayRollsOver(START) };
+  expect(refused).toEqual({ claimed: false, refusal: day });
+  expect(await networkAdmits(NETWORK_A)).toEqual(day);
+  expect(refusalOf(day, START)).toEqual({ reason: "day-limit", retryAfterSeconds: day.retryAfterSeconds });
 });
 
 describe("one network's day (issue 885)", () => {

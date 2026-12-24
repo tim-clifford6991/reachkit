@@ -170,7 +170,7 @@ export function FreePageJump(p: { search: string }): React.JSX.Element {
 
 /** REQ-004 c10/c11: a scan that found no opportunity says so in one
  *  written line rather than showing an empty card. */
-export function FreePageAbsent(p: { cutOff?: boolean; domain?: CanonicalDomain } = {}): React.JSX.Element {
+export function FreePageAbsent(p: { retry?: CanonicalDomain }): React.JSX.Element {
   return (
     <section id="first-page" className="card bg-base-100 h-full shadow-(--shadow-card)">
       <div className="card-body gap-3">
@@ -180,9 +180,9 @@ export function FreePageAbsent(p: { cutOff?: boolean; domain?: CanonicalDomain }
             part buys nothing — the proposal is derived from measurements
             already paid for — so it is offered whatever the 12¢ still holds
             (issue 715). */}
-        {p.cutOff === true && p.domain !== undefined ? (
-          <RetryPartControl domain={p.domain} part={FREE_PAGE_PART} words={retryPartWords()} />
-        ) : p.cutOff === true ? null : (
+        {p.retry !== undefined ? (
+          <RetryPartControl domain={p.retry} part={FREE_PAGE_PART} words={retryPartWords()} />
+        ) : (
           // Nothing to retry: the way on is the offer at the report's close.
           <a href="#start" className="link link-primary inline-flex min-h-6 items-center self-start text-sm">
             {copy("offer.banner.see")}

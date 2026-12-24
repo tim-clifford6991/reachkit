@@ -139,7 +139,6 @@ export const writeLeadPage: DraftWriter = async (a) => {
       const laid = layoutPage(written.value, template, {
         facts: passages,
         promises: [],
-        queries: targetSearches(opportunity),
         language: pack.locale?.language ?? "en",
         names: [site.businessName ?? "", report.domain.split(".")[0] ?? "", ...site.rivals],
         pickTitle: (proposed, on) => pickTitle(proposed.map((title) => pageTitle(title, pack.locale?.language)), titleRuleFor(pack, on)).chosen,

@@ -28,7 +28,7 @@ import { hostOf } from "@/lib/host";
 import { bodyWords, type LengthRange } from "../length";
 import type { Template } from "../templates";
 import { alikeHeadings } from "./headings";
-import { hasLink, headingKey, sourceBlocksOf, type SourceBlock } from "./text";
+import { hasLink, headingKey, sourceBlocksOf, splitSentences, type SourceBlock } from "./text";
 import type { RuleFailure } from "./types";
 
 /** The blocks a page can be stopped for, in the order they are checked. */
@@ -164,7 +164,7 @@ export function bodyH1s(markdown: string): string[] {
  *  repeat. */
 export function repeatedHeadings(markdown: string, title: string): string[] {
   const box = answerBoxOf(markdown);
-  const said = [title, ...(box === null ? [] : [box.split(/(?<=[.!?])\s+/)[0] ?? ""])].filter((text) => text.trim() !== "");
+  const said = [title, ...(box === null ? [] : [splitSentences(box)[0] ?? ""])].filter((text) => text.trim() !== "");
   return proseLines(markdown).flatMap(({ line, code }) => {
     const heading = code ? null : HEADING_RE.exec(line)?.[2]?.trim();
     if (heading === undefined || heading === null || heading === "") return [];

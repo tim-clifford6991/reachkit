@@ -16,7 +16,7 @@ import { closingWithoutNote, type PageParts } from "../../../src/lib/generate/pi
 import { languagePack } from "../../../src/lib/locale/language";
 import { CLEAN_MARKDOWN, GROUNDED, pageParts, prose } from "../fixtures";
 
-const TIDY = { facts: [GROUNDED.passage], promises: [], queries: ["which plan fits a small team"], names: ["Acme"] };
+const TIDY = { facts: [GROUNDED.passage], promises: [], names: ["Acme"] };
 
 function page(parts: PageParts = pageParts(), template: Template = TEMPLATES.qa, business: { domain?: string; businessName?: string } = {}) {
   const laid = layoutPage(parts, template, TIDY);
@@ -91,13 +91,14 @@ describe("what a page never says is cut in code (round-1 review, 2026-10-02)", (
     );
   });
 
-  it("cuts 'actually', a filler pull-quote, legal and refund text, a demo caption and a byline line", () => {
+  it("cuts 'actually', a filler pull-quote, a demo caption and a byline line", () => {
     const body = [
       "Actually, the plan is flat. It is actually simple.",
       "> Seats are the thing to watch.",
       `> ${GROUNDED.passage}`,
-      "Refunds are issued within 14 days under our terms of service. Count the seats.",
+      "By German law, ask for a refund and a sample report.",
       "Example dashboard.",
+      "Written by Jordan Lee",
       "By Jordan Lee",
     ].join("\n\n");
     // The handed passage stands as a quotation, with the page it was read from.
@@ -105,7 +106,7 @@ describe("what a page never says is cut in code (round-1 review, 2026-10-02)", (
       [
         "The plan is flat. It is simple.",
         `> ${GROUNDED.passage} ([example.com](${GROUNDED.url}))`,
-        "Count the seats.",
+        "By German law, ask for a refund and a sample report.",
       ].join("\n\n")
     );
   });

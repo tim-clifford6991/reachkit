@@ -766,7 +766,7 @@ export function seedLongReadAs(): void {
   const report = assembleReport({ ...fullSections({ market }), domain, tier: "free", verdict: { ...VERDICT, domain } });
   const { scoreAndBand } = report.verdict;
   const score = scoreAndBand.kind === "measured" ? scoreAndBand.value.score : null;
-  sql(`insert into scans (domain, tier, status, score, is_current, report) values ('${domain}', 'deep', 'done', ${score}, true, '${quote(JSON.stringify(report))}'::jsonb);`);
+  sql(`insert into scans (domain, tier, status, score, is_current, report) values ('${domain}', 'free', 'done', ${score}, true, '${quote(JSON.stringify(report))}'::jsonb);`);
 }
 
 /**
@@ -855,7 +855,7 @@ export function seedSetupAccount(): void {
   const report = assembleReport({
     ...base,
     domain: domain as CanonicalDomain,
-    tier: "deep",
+    tier: "free",
     verdict: {
       ...VERDICT,
       domain: domain as CanonicalDomain,
@@ -866,8 +866,8 @@ export function seedSetupAccount(): void {
   // `is_current` is what `readCurrentReport` selects on — a stored report
   // no row flags as current is a report the setup screen cannot see.
   sql(
-    `insert into scans (site_id, domain, tier, status, score, is_current, created_at, report) values ` +
-      `('${siteId}', '${domain}', 'deep', 'done', ${SETUP_REPORT_SCORE}, true, ` +
+    `insert into scans (domain, tier, status, score, is_current, created_at, report) values ` +
+      `('${domain}', 'free', 'done', ${SETUP_REPORT_SCORE}, true, ` +
       `'${measuredAt.toISOString()}', '${JSON.stringify(report).replaceAll("'", "''")}'::jsonb);`
   );
 }

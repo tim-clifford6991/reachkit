@@ -1,5 +1,5 @@
 // SPEC §7 *A page for what is new in the market*: the one judgement of an event, then the existing topic-fit judgement of
-// its angles. Fit and whether the event changes a buyer's decision rank its page; fit 0 and a sensitive event stop it.
+// its angles. Fit and whether the event changes a buyer's decision rank its page; fit 0 stops it.
 import { z } from "zod";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
@@ -14,14 +14,12 @@ import type { HotEvent } from "./detect";
 
 const ANGLE_SCHEMA = z.strictObject({
   changes: z.boolean(),
-  sensitive: z.boolean(),
   angles: z.array(z.string()).max(3),
 });
 
 const TASK = [
   "`event` is something new in this business's market, as the publishers in `event.reports` reported it.",
   "`changes`: does it change what a buyer of `business.category` decides or does? True only where a buyer would now act differently.",
-  "`sensitive`: is it about a disaster, a death, a crime, an election, a political event or a tragedy?",
   "`angles`: two or three searches a buyer of this business would now type because of it, each joining the event to what this business sells and does: the question the buyer now asks, never the event's headline or a summary of the news.",
   "For a tax adviser and a new filing rule, one is 'what the filing deadline change means for small business tax returns'.",
   "Write names exactly as `event.name` and the reports write them, and name no product, model, version, figure or date they do not.",
@@ -54,11 +52,11 @@ export interface HotAngle {
 
 /** Why an event gave no topic. */
 export interface HotMiss {
-  miss: "no_market" | "unmeasured" | "sensitive" | "no_angles" | "fair" | "cap" | "fit";
+  miss: "no_market" | "unmeasured" | "no_angles" | "fair" | "cap" | "fit";
   angles: AngleRead[];
 }
 
-/** The event's best-fitting angle for this business; any angle not judged 0 is a topic, ranked by its fit, and only harm, a
+/** The event's best-fitting angle for this business; any angle not judged 0 is a topic, ranked by its fit, and only a
  *  fit of 0 or a name its sources lack stops it. A miss says why there is none. */
 export async function angleFor(
   c: CostContext,
@@ -82,7 +80,7 @@ export async function angleFor(
       },
     },
   });
-  if (answer.kind === "unmeasured" || answer.value.sensitive) return { miss: answer.kind === "unmeasured" ? "unmeasured" : "sensitive", angles: [] };
+  if (answer.kind === "unmeasured") return { miss: "unmeasured", angles: [] };
   const sources = [a.event.event, a.event.title, ...a.event.claims.map((claim) => claim.quote)];
   // News words are not a stop: the title rule repairs them in the page's own title.
   const fair = (text: string): boolean => text.trim() !== "" && namesAreReal(text, { search: "", sources, ranks: [] });
