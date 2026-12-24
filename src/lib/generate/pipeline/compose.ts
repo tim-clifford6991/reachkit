@@ -432,6 +432,13 @@ export function linkedPassage(passage: string, url: string): string {
   return `[${ends ? text.slice(0, -1) : text}](${url})${ends ? text.slice(-1) : "."}`;
 }
 
+/** The first of a source's sentences the page can carry word for word, linked: one it does not carry yet, and none that
+ *  speaks as "we", which there would be the customer. */
+export function sourceSentence(claims: readonly { passage: string; url: string }[], page: string, language: Language): string | null {
+  const own = languagePack(language).ownVoice;
+  return claims.filter((claim) => own?.test(claim.passage) !== true).map((claim) => linkedPassage(claim.passage, claim.url)).find((line) => !page.includes(line)) ?? null;
+}
+
 /** The title's figure, its count aside, stands with its claim linked in the short answer, the takeaways or the first
  *  section: where the writer left it out, the claim is the last takeaway, word for word and linked, at 0¢. */
 function withTitleFigure(takeaways: string[], title: string, near: string, sources: readonly { passage: string; url: string }[], language: Language): string[] {
@@ -440,7 +447,8 @@ function withTitleFigure(takeaways: string[], title: string, near: string, sourc
   for (const figure of values(title)) {
     const holders = sources.filter((source) => values(source.passage).has(figure));
     if (figure === String(countedIn(title)) || holders.length === 0 || (stated.has(figure) && holders.some((each) => near.includes(`](${each.url})`)))) continue;
-    return [...takeaways.slice(0, PAGE_BLOCKS.takeaways.max - 1), linkedPassage(holders[0]!.passage, holders[0]!.url)];
+    const line = sourceSentence(holders, near, language);
+    if (line !== null) return [...takeaways.slice(0, PAGE_BLOCKS.takeaways.max - 1), line];
   }
   return takeaways;
 }

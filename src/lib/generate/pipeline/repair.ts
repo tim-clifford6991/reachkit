@@ -26,12 +26,13 @@ import { checkRivalSource, factPageKeys, unsourcedRivalFigure } from "../rules/r
 import { blocksOf, hasLink, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
 import { languagePack } from "@/lib/locale/language";
+import type { Language } from "@/lib/locale/locales";
 import { GENERIC_TOKENS } from "@/lib/market/questions/select";
 import { escapeRegExp } from "@/lib/regexp";
 import { topicWords } from "../rules/gaps";
 import type { Template } from "../templates";
 import type { ContextPack } from "./pack";
-import { isSentence, linkedPassage } from "./compose";
+import { isSentence, linkedPassage, sourceSentence } from "./compose";
 import type { PageParts } from "./write";
 
 /** The rules a repair in code is tried for, in the order it is applied. */
@@ -200,16 +201,17 @@ function sourceOf(raw: string, words: string, sources: RepairInputs["sources"]):
 
 /** The cited claim in its source's own sentence, for one the writer gave a figure its source does not state: it shares
  *  another figure with it, and the page does not carry it yet. `null` where none does. */
-function ownSentence(piece: string, markdown: string, brief: BriefRuleInputs): string | null {
-  const language = brief.language ?? "en", cited = new Set(linksOf(piece).map(urlKey));
+function ownSentence(piece: string, page: string, brief: BriefRuleInputs, language: Language): string | null {
+  const cited = new Set(linksOf(piece).map(urlKey));
   const said = new Set(figuresOf(wordsOf(piece), language).flatMap((figure) => figure.values));
-  const claim = brief.marketFacts?.find((fact) => cited.has(urlKey(fact.url)) && !markdown.includes(fact.passage) && figuresOf(fact.passage, language).some((figure) => figure.values.some((value) => said.has(value))));
-  return claim === undefined ? null : linkedPassage(claim.passage, claim.url);
+  const claims = (brief.marketFacts ?? []).filter((fact) => cited.has(urlKey(fact.url)) && !page.includes(fact.passage) && figuresOf(fact.passage, language).some((figure) => figure.values.some((value) => said.has(value))));
+  return sourceSentence(claims, page, language);
 }
 
 function repairNumerals(markdown: string, inputs: RepairInputs): string {
   const traceable = pageTraceableNumerals(markdown, inputs.brief);
-  const withheld = withheldMeasurements(inputs.brief);
+  const withheld = withheldMeasurements(inputs.brief), language = inputs.prose?.language ?? "en";
+  let page = markdown;
   return mapSentences(markdown, (piece) => {
     // Issue 1490: the site's own measurement on a page that is not research
     // goes with its sentence; linking it to the report would still state it.
@@ -221,14 +223,18 @@ function repairNumerals(markdown: string, inputs: RepairInputs): string {
     for (const figure of figures) {
       const url = sourceOf(figure.raw, words, inputs.sources);
       // A figure no page of theirs states is dropped with its sentence, as is one beside a link that does not state it.
-      if (url === null || hasLink(piece)) return ownSentence(piece, markdown, inputs.brief);
+      if (url === null || hasLink(piece)) {
+        const own = ownSentence(piece, page, inputs.brief, language);
+        page += `\n${own ?? ""}`;
+        return own;
+      }
       out = out.replace(numeralRe(figure.raw), `[${figure.raw}](${url})`);
     }
     // Issue 1391: a link's text is never a bare figure — it takes in the
     // words the figure counts.
     return widenNumberLinks(out);
     // A figure with no source goes with its sentence, never with the point it stood in.
-  }, inputs.tabled, false, (piece) => leansBack("", wordsOf(piece), inputs.prose?.language ?? "en"));
+  }, inputs.tabled, false, (piece) => leansBack("", wordsOf(piece), language));
 }
 
 /** A rival's figure with no fact's page beside it, linked to the page among the facts' that states it as the sentence
