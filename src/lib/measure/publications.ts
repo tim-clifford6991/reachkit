@@ -2,6 +2,7 @@
 // over these rows, so one screen never holds two answers about one page. A job reads afresh each time.
 import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { countedBy } from "@/lib/measure/published";
 import { outsideOf } from "@/lib/publish/ceilings";
 
@@ -35,7 +36,7 @@ interface Read {
 }
 
 export const readPublications = cache(async (siteId: string): Promise<Read> =>
-  dbAdmin().from("publications").select(COLUMNS).eq("site_id", siteId).not("published_at", "is", null)
+  everyRow(() => dbAdmin().from("publications").select(COLUMNS).eq("site_id", siteId).not("published_at", "is", null).order("published_at").order("id"))
 );
 
 type Version = Pick<PublicationRow, "id" | "live_url" | "published_at">;
