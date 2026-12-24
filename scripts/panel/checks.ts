@@ -12,7 +12,7 @@
 // fixtures.
 import { KNOWLEDGE_BASE } from "@/lib/config/constants";
 import type { MarketConclusion } from "@/lib/market/infer/types";
-import { isListingHost } from "@/lib/market/rivals/domains";
+import { isPlatformDomain } from "@/lib/market/rivals/domains";
 import { malformedSearch, type Malformed } from "@/lib/market/questions/well-formed";
 import { prose } from "@/lib/measure/prose";
 import { isReadForFacts } from "@/lib/site-profile/knowledge/priority";
@@ -275,7 +275,7 @@ export function checkRivals(r: SiteResult): CheckResult {
     if (bare(rival.domain) === bare(r.site.domain)) items.push(`${rival.domain} is the site itself`);
     // The product's own list of listings (issue 1417); one not on it is
     // read by a person, as every rival is.
-    else if (r.site.listsOthers !== true && isListingHost(rival.domain)) items.push(`${rival.domain} lists or writes about businesses; it is not one`);
+    else if (r.site.listsOthers !== true && isPlatformDomain(rival.domain)) items.push(`${rival.domain} lists or writes about businesses; it is not one`);
     if (r.deadRivals.includes(rival.domain)) items.push(`${rival.domain} does not resolve: no such site`);
     if (r.wrongRivals?.includes(rival.domain) === true) items.push(`${rival.domain} is not ${rival.name}'s site: its home page never names it`);
     // A rival the pass's own top tens hold is one whatever its brand's

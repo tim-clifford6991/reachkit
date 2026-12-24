@@ -77,7 +77,7 @@ describe('BUILD §6.6 — "score = top10Appearances + 2 × aiCitations (cited-by
   });
 });
 
-describe('BUILD §6.6 — "strip the customer\'s own domain … partition against PLATFORM_DOMAINS"', () => {
+describe('BUILD §6.6 — "strip the customer\'s own domain … partition against the sources"', () => {
   it("deriveRivals/own-domain-never-a-rival — www. and the content. publishing subdomain are the customer, not a rival", () => {
     const { rivals, sources } = deriveRivals({
       serps: [serp({ organic: ["www.customer.com", "content.customer.com"], cited: ["customer.com"] })],
