@@ -5,6 +5,7 @@ import { readStoredReport, REPORT_VERSION, siteScan, type StoredReport } from "@
 import { linkBackOf, type Evidence, type Opportunity, type OpportunityType, type PlanReason } from "./types";
 import { DAY_MS, siteZone } from "@/lib/scan/weekly/week";
 import { dbAdmin, type Json, type TablesInsert, type TablesUpdate } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { moveRow, supplyChanged, updateRow } from "./client";
 import { topTenRowsOf, topTensOf } from "./cluster";
 import type { OpportunityStore } from "./port";
@@ -162,10 +163,9 @@ export function supabaseOpportunityStore(): OpportunityStore {
     },
 
     async dismissedSearches(siteId) {
-      const { data, error } = await dbAdmin()
-        .from("opportunities")
-        .select("target_query, volume, stopped, absorbed_queries")
-        .eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix");
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("opportunities").select("id, target_query, volume, stopped, absorbed_queries").eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix").order("id")
+      );
       if (error) throw new Error(`opportunities.dismissedSearches: ${error.message}`);
       return (data ?? []).flatMap(dismissedSearchesOf);
     },
@@ -278,8 +278,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
         dbAdmin().from("publications")
           .select("id, live_url, drafts(opportunities(type, target_query, evidence))")
           .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
-        dbAdmin().from("page_verdicts")
-          .select("publication_id, week_start, verdict").eq("site_id", siteId).order("week_start", { ascending: false }),
+        everyRow(() => dbAdmin().from("page_verdicts").select("id, publication_id, week_start, verdict").eq("site_id", siteId).order("week_start", { ascending: false }).order("id")),
       ]);
       const error = live.error ?? judged.error;
       if (error) throw new Error(`opportunities.judgedVersions: ${error.message}`);

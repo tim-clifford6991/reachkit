@@ -479,9 +479,9 @@ export const localImportRules = {
     "one-check-per-reason": oneCheckPerReason,
     // (a) BP-002: outside src/lib/db only its public entries are reached.
     "no-db-internal-import": importFenceRule(
-      // `@/lib/db/rest` is the admin client's read half, an entry of its own so a cold read skips supabase-js.
-      (spec) => spec.startsWith("@/lib/db/") && spec !== "@/lib/db/rest",
-      "BP-002: only src/lib/db's own public entries ('@/lib/db', '@/lib/db/rest') may be imported outside src/lib/db — this imports an internal module."
+      // `@/lib/db/rows` reads a listing whole; `@/lib/db/rest` is the admin client's read half, an entry of its own so a cold read skips supabase-js.
+      (spec) => spec.startsWith("@/lib/db/") && spec !== "@/lib/db/rest" && spec !== "@/lib/db/rows",
+      "BP-002: only src/lib/db's own public entries ('@/lib/db', '@/lib/db/rest', '@/lib/db/rows') may be imported outside src/lib/db — this imports an internal module."
     ),
 
     // (b) structure.md rule 6: "No `src/lib/` module imports from

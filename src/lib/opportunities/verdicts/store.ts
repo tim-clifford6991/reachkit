@@ -22,6 +22,7 @@
 // re-taken. `no-look.test.ts` asserts it at source level.
 import { MOVES_FOLLOWED } from "@/lib/config/constants";
 import { dbAdmin, type Json } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 // The shapes the one check at 24 hours records, declared by the publishing
 // module that owns them (#45's `src/lib/publish/types.ts`) and read here,
 // never re-declared: `page_not_found` and `could_not_confirm` carry
@@ -383,12 +384,9 @@ export function supabaseVerdictStore(): VerdictStore {
     },
 
     async historyBefore(a) {
-      const { data, error } = await dbAdmin()
-        .from("page_verdicts")
-        .select(VERDICT_COLUMNS)
-        .eq("site_id", a.siteId)
-        .lt("week_start", a.week)
-        .order("week_start", { ascending: false });
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("page_verdicts").select(VERDICT_COLUMNS).eq("site_id", a.siteId).lt("week_start", a.week).order("week_start", { ascending: false }).order("id")
+      );
       if (error) throw new Error(`page_verdicts.historyBefore: ${error.message}`);
       return (data ?? []).map(readRecord);
     },

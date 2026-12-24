@@ -12,6 +12,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DRAFT_RUN_FLOOR_MS } from "@/lib/config/constants";
 import { dbAdmin, type TablesInsert, type TablesUpdate } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import type { KnownPage } from "@/lib/known-content/types";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
@@ -379,16 +380,15 @@ export function supabaseGenerateStore(): GenerateStore {
 
     async leftPages(siteIds, now) {
       if (siteIds.length === 0) return [];
-      const result = await dbAdmin()
-        .from("drafts")
-        .select("id, site_id, state, scheduled_for, transitions, created_at, meta")
-        .in("site_id", siteIds)
-        .in("state", ["generating", "needs_attention"]);
+      const result = await everyRow(() =>
+        dbAdmin().from("drafts").select("id, site_id, state, scheduled_for, transitions, created_at, correction:meta->correction, first_edited_at:meta->first_edited_at").in("state", ["generating", "needs_attention"]).order("id")
+      );
       if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return (result.data ?? []).flatMap((row) => {
+      const asked = new Set(siteIds);
+      return result.data.filter((row) => asked.has(row.site_id)).flatMap((row) => {
         const interrupted = row.state === "generating";
-        // A stopped version of a live page is its correction's to try again, and an edited page is the customer's.
-        const left = interrupted ? now.getTime() - Date.parse(row.created_at) > DRAFT_RUN_FLOOR_MS : (row.meta as { correction?: unknown } | null)?.correction == null && stoppedByWriting({ ...row, state: row.state as State });
+        // A stopped version of a live page is its correction's to try again, and an edited page is the customer's: the row carries that mark of `meta`.
+        const left = interrupted ? now.getTime() - Date.parse(row.created_at) > DRAFT_RUN_FLOOR_MS : row.correction == null && stoppedByWriting({ state: row.state as State, transitions: row.transitions, meta: row });
         return left ? [{ draftId: row.id, siteId: row.site_id, scheduledFor: row.scheduled_for, interrupted, why: interrupted ? "step_failed:interrupted" : stopReasonOf(row.transitions)! }] : [];
       });
     },

@@ -25,6 +25,7 @@ import { siteZone } from "@/lib/scan/weekly/week";
 import { isOwnHost } from "@/lib/publish/destinations/hosted/label";
 import { removeProjectDomain } from "@/lib/vendors/vercel/domains";
 import { identityAuth } from "../identity/auth";
+import { everyRow } from "@/lib/db/rows";
 
 /** The purge's last step: the account's Supabase Auth user (#468). Named
  *  as a table so `PURGE_ORDER` stays one list a reader can check. */
@@ -208,12 +209,9 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async livePublications(siteId) {
-      const { data, error } = await dbAdmin()
-        .from("publications")
-        .select("draft_id, destination, live_url, published_at, unpublished_at")
-        .eq("site_id", siteId)
-        .not("published_at", "is", null)
-        .is("unpublished_at", null);
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("publications").select("draft_id, destination, live_url, published_at, unpublished_at").eq("site_id", siteId).not("published_at", "is", null).is("unpublished_at", null).order("id")
+      );
       if (error !== null || data === null) return { ok: false };
       return { ok: true, publications: data };
     },
@@ -265,12 +263,9 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async accountsDueForPurge(now) {
-      const { data, error } = await dbAdmin()
-        .from("users")
-        .select("id, deleted_at, purge_due_at")
-        .not("deleted_at", "is", null)
-        .not("purge_due_at", "is", null)
-        .lte("purge_due_at", now.toISOString());
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("users").select("id, deleted_at, purge_due_at").not("deleted_at", "is", null).not("purge_due_at", "is", null).lte("purge_due_at", now.toISOString()).order("id")
+      );
       if (error !== null || data === null) return { ok: false };
       return { ok: true, userIds: data.map((row) => row.id) };
     },

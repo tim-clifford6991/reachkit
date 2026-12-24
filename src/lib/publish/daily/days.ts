@@ -9,6 +9,7 @@ import { AUTOPILOT_STALL } from "@/lib/config/constants";
 import { addDays, DAY_MS, localDay } from "@/lib/scan/weekly/week";
 import { nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "../settings/clock";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { destinationWaitingToConnect } from "../destinations";
 import type { DailySite } from "./sites";
 
@@ -281,9 +282,9 @@ function databaseDraftDayStore(): DraftDayStore {
       return data ?? [];
     },
     async setUpSince(siteIds, since) {
-      const { data, error } = await dbAdmin().from("sites").select("id").in("id", [...siteIds]).gte("setup_completed_at", since.toISOString());
+      const { data, error } = await everyRow(() => dbAdmin().from("sites").select("id").gte("setup_completed_at", since.toISOString()).order("id"));
       if (error !== null) throw new Error(error.message);
-      return (data ?? []).map((row) => row.id);
+      return data.map((row) => row.id).filter((id) => siteIds.includes(id));
     },
     async goingOutFrom(siteId, publishDate) {
       const { data, error } = await dbAdmin()
@@ -297,26 +298,20 @@ function databaseDraftDayStore(): DraftDayStore {
       return (data ?? []).length > 0;
     },
     async untoldBetween(from, to) {
-      const { data, error } = await dbAdmin()
-        .from("draft_days")
-        .select("site_id, publish_date, outcome, reason")
-        .gte("publish_date", from)
-        .lte("publish_date", to)
-        .not("outcome", "is", null)
-        .is("missing_alerted_at", null);
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("draft_days").select("site_id, publish_date, outcome, reason").gte("publish_date", from).lte("publish_date", to).not("outcome", "is", null).is("missing_alerted_at", null).order("site_id").order("publish_date")
+      );
       if (error !== null) throw new Error(error.message);
       return (data ?? []).map((row) => ({
         siteId: row.site_id,
         publishDate: row.publish_date,
-        reason: row.reason === null ? row.outcome : `${row.outcome}:${row.reason}`,
+        reason: row.reason === null ? row.outcome! : `${row.outcome}:${row.reason}`,
       }));
     },
     async pagesBetween(from, to) {
-      const { data, error } = await dbAdmin()
-        .from("drafts")
-        .select("site_id, scheduled_for, state, transitions")
-        .gte("scheduled_for", from)
-        .lte("scheduled_for", to);
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("drafts").select("id, site_id, scheduled_for, state, transitions").gte("scheduled_for", from).lte("scheduled_for", to).order("id")
+      );
       if (error !== null) throw new Error(error.message);
       return (data ?? []).map((row) => ({ siteId: row.site_id, publishDate: row.scheduled_for!, state: row.state, transitions: row.transitions }));
     },
@@ -353,17 +348,15 @@ function databaseDraftDayStore(): DraftDayStore {
       return row.reason === null ? row.outcome : `${row.outcome}:${row.reason}`;
     },
     async decidedOn(days) {
-      const { data, error } = await dbAdmin()
-        .from("draft_days")
-        .select("site_id, publish_date, outcome, reason, decided_at")
-        .in("site_id", [...new Set(days.map((day) => day.siteId))])
-        .in("publish_date", [...new Set(days.map((day) => day.publishDate))])
-        .not("outcome", "is", null);
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("draft_days").select("site_id, publish_date, outcome, reason, decided_at").in("publish_date", [...new Set(days.map((day) => day.publishDate))]).not("outcome", "is", null).order("site_id").order("publish_date")
+      );
       if (error !== null) throw new Error(error.message);
-      return (data ?? []).map((row) => ({
+      const asked = new Set(days.map((day) => day.siteId));
+      return data.filter((row) => asked.has(row.site_id)).map((row) => ({
         siteId: row.site_id,
         publishDate: row.publish_date,
-        ended: row.reason === null ? row.outcome : `${row.outcome}:${row.reason}`,
+        ended: row.reason === null ? row.outcome! : `${row.outcome}:${row.reason}`,
         ...(row.decided_at === null ? {} : { decidedAt: row.decided_at }),
       }));
     },

@@ -2,6 +2,7 @@
 // after its rivals are re-checked and topics derived, so the market read is the one it leaves in force. The checks are `./health.ts`'s.
 // It never throws and never changes the pass: unrecorded health stays null, which no reader calls unhealthy.
 import { dbAdmin, type Json } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { checkHealth, failingChecks, parseHealth, type ScanHealth, type SerpReads } from "./health";
 import type { PromptsSection, StoredReport } from "./report";
 
@@ -9,7 +10,7 @@ import type { PromptsSection, StoredReport } from "./report";
 export const SERP_SOURCES = ["serp/google/organic", "serp/google/ai_mode"] as const;
 
 /** A failed call's kind, read out of the row's stored failure. */
-export const FAILURE_KIND = "payload->>vendorFailure";
+const FAILURE_KIND = "payload->>vendorFailure";
 
 /** The SERP reads one pass's ledger rows hold; a row is a call that reached the vendor, so a search asked twice is two reads. `null` where unreadable: the check then fails nothing. */
 export async function serpReadsOf(scanId: string): Promise<SerpReads | null> {
@@ -118,11 +119,9 @@ export interface UnhealthyPass {
 
 /** Every pass created in `[from, to)` that a check failed on, oldest first. */
 export async function unhealthyPassesBetween(a: { from: string; to: string }): Promise<UnhealthyPass[]> {
-  const { data, error } = await dbAdmin().from("scans")
-    .select("id, domain, created_at, health")
-    .gte("created_at", a.from)
-    .lt("created_at", a.to)
-    .not("health", "is", null);
+  const { data, error } = await everyRow(() =>
+    dbAdmin().from("scans").select("id, domain, created_at, health").gte("created_at", a.from).lt("created_at", a.to).not("health", "is", null).order("id")
+  );
   if (error !== null) throw new Error(`unhealthyPassesBetween: ${error.message}`);
   return [...(data ?? [])]
     .sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)))

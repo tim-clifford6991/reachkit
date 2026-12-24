@@ -86,6 +86,8 @@ export function fakeDb(): FakeDb {
       limit() {
         return self;
       },
+      order: () => self,
+      range: () => self,
       then(resolve: (value: { data: unknown[] | null; error: unknown }) => unknown) {
         const planted = db.errors.get(table);
         if (planted !== undefined) {

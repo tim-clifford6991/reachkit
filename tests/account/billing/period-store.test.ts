@@ -90,3 +90,24 @@ it("Billing counts a weekly pass as its stored report counts it", async () => {
     setBillingStore(null);
   }
 });
+
+it("counts every paying site past the 1,000 rows one request answers, since the count sets the day's spend limit", async () => {
+  db.seed("sites", Array.from({ length: 1001 }, (_, i) => ({ id: `site-${i}`, user_id: "u1" })));
+
+  expect(await supabaseBillingStore().payingSiteCount(FROM)).toEqual({ ok: true, count: 1001 });
+});
+
+it("skips no paying site when another leaves the list between two pages", async () => {
+  db.seed("sites", Array.from({ length: 1500 }, (_, i) => ({ id: `site-${String(i).padStart(4, "0")}`, user_id: "u1" })));
+  const client = db.client as { from(table: string): unknown };
+  const from = client.from.bind(client);
+  let reads = 0;
+  const spy = vi.spyOn(client, "from").mockImplementation((table: string) => {
+    if (++reads === 2) db.rows("sites").shift();
+    return from(table);
+  });
+
+  expect(await supabaseBillingStore().payingSiteCount(FROM)).toEqual({ ok: true, count: 1499 });
+  expect(reads).toBe(4);
+  spy.mockRestore();
+});

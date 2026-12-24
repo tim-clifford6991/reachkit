@@ -108,6 +108,7 @@ export function fakeDb(tables: Record<string, Row[]> = {}): FakeDb {
           limit() {
             return self;
           },
+          range: () => self,
           // PostgREST's `.single()`: exactly one matched row, or an error.
           single() {
             const hit = matched();
