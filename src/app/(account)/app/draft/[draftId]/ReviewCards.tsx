@@ -293,12 +293,10 @@ const FIRST: Readonly<Record<CheckStatus, number>> = { failed: 0, not_run: 1, pe
 export const CHECKS_SHOWN = 5;
 
 /**
- * The checks (SPEC §7; board `AppDraft`): the count in the card's one closed
- * line, then the first rows and the rest one level further down, and how the
- * battery decides. The count is the battery's own (E10).
+ * The checks (SPEC §7; board `AppDraft`): the first rows, the rest one level further down, and how the battery decides.
  */
 export function ChecksCard(p: { list: CheckList; words: DraftWords }): React.JSX.Element | null {
-  const { rows, counts } = p.list;
+  const { rows, fixed } = p.list;
   if (rows.length === 0) return null;
   const ordered = [...rows].sort((a, b) => FIRST[a.status] - FIRST[b.status]);
   const shown = ordered.slice(0, CHECKS_SHOWN);
@@ -323,9 +321,9 @@ export function ChecksCard(p: { list: CheckList; words: DraftWords }): React.JSX
             </ul>
           </details>
         )}
-        {counts === null || counts.fixed === 0 ? null : (
+        {fixed === null || fixed === 0 ? null : (
           <p className="text-xs text-base-content/70" data-testid="draft-checks-fixed">
-            {fill(p.words["draft.checks.count.fixed"], { n: counts.fixed })}
+            {fill(p.words["draft.checks.count.fixed"], { n: fixed })}
           </p>
         )}
         <p className="text-base-content/70">{p.words["draft.checks.decided"]}</p>

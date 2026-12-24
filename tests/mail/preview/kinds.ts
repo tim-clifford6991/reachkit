@@ -81,7 +81,7 @@ const PREVIEW_WHY = {
   query: "onboarding software for small teams",
   volume: { kind: "measured" as const, value: 1900, at: AT },
   answeredBy: "other sites",
-  chances: "Winnable",
+  chances: "Good",
   writtenFrom: "https://example.com/pricing",
 };
 

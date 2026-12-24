@@ -421,8 +421,8 @@ export const REPORT_COPY = Object.freeze({
   // cards with three Step cards, and the eyebrows with 01 · 02 · 03. Issue
   // #347 is the landing's copy pass and owns that reconciliation.
 
-  /** The field's placeholder. Approved (11a) — the set writes it. */
-  "landing.field.placeholder": "yourdomain.com",
+  /** Short enough to show whole in a phone's field. */
+  "landing.field.placeholder": "yoursite.com",
   /** The line under the field. Approved (11a). */
   "landing.hero.assurance": "free · no account · under a minute",
 

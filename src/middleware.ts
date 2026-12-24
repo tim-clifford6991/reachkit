@@ -495,7 +495,9 @@ export async function middleware(
 
   // The demo keeps the visitor at `/app` addresses, so the frame's own links work unchanged.
   if (pathname === DEMO_PREFIX || pathname.startsWith(`${DEMO_PREFIX}/`)) {
-    const res = NextResponse.redirect(new URL(`/app${pathname.slice(DEMO_PREFIX.length)}`, req.url));
+    // A copied `/demo/live` address opens the demo too, never "page not found".
+    const copied = pathname === DEMO_COPY || pathname.startsWith(`${DEMO_COPY}/`);
+    const res = NextResponse.redirect(new URL(`/app${pathname.slice((copied ? DEMO_COPY : DEMO_PREFIX).length)}`, req.url));
     res.cookies.set(DEMO_COOKIE, "1", { httpOnly: true, sameSite: "lax", path: "/" });
     return sealed(res);
   }

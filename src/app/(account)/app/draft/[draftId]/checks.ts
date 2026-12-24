@@ -3,8 +3,7 @@
 //
 // `HardRule` (`src/lib/generate/rules/types.ts`) is the closed list the
 // battery runs. `CHECKS` below is a total record over it, so a rule added
-// there does not compile here until it has a sentence, and the
-// headline's total is `HARD_RULES.length`.
+// there does not compile here until it has a sentence.
 //
 // **A row states an outcome, and five exist.** `passed`: the run asked the
 // rule of this page and it held. `skipped`: the run did not ask it — a rule
@@ -72,12 +71,10 @@ export interface CheckRow {
   key: (typeof CHECK_KEYS)[number];
 }
 
-/** The list, and the counts its headline states. `total` and `passed` are
- *  `null` where the run did not record which rules it asked: a count would
- *  then leave rules unaccounted for. */
+/** The list, and how many slips the run fixed: `null` where it did not record which rules it asked. */
 export interface CheckList {
   rows: readonly CheckRow[];
-  counts: { passed: number; total: number; skipped: number; failed: number; fixed: number } | null;
+  fixed: number | null;
 }
 
 /**
@@ -100,20 +97,7 @@ export function checkList(a: {
     if (status === null) continue;
     rows.push({ rule, status, key: (status === "failed" ? KIND_KEY[a.recorded.kinds?.[rule] ?? ""] : undefined) ?? CHECKS[rule].key });
   }
-  const count = (status: CheckStatus): number => rows.filter((row) => row.status === status).length;
-  return {
-    rows,
-    counts:
-      a.recorded.skipped === null
-        ? null
-        : {
-            passed: count("passed"),
-            total: HARD_RULES.length - (a.recorded.hidden?.length ?? 0),
-            skipped: count("skipped"),
-            failed: count("failed"),
-            fixed: a.recorded.fixed,
-          },
-  };
+  return { rows, fixed: a.recorded.skipped === null ? null : a.recorded.fixed };
 }
 
 function statusOf(

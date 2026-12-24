@@ -192,8 +192,8 @@ export function DecidePanel(p: {
             <p id={STOP_NOTE_ID} className="text-xs text-base-content/70 max-md:order-first" data-testid="draft-stop-note">
               {p.words[
                 view.target.kind === "fix" || (view.target.kind !== "unknown" && view.target.update === true)
-                  ? "draft.decide.stop-note.update"
-                  : "draft.decide.stop-note"
+                  ? "overview.today.stop-note.update"
+                  : "overview.today.stop-note"
               ]}
             </p>
           ) : null}

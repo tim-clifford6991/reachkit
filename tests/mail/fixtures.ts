@@ -13,13 +13,13 @@ import type { MailBlock } from "../../src/lib/mail/blocks/types";
 export const AT = new Date("2026-09-05T00:00:00.000Z");
 
 export const HEADING_KEY = "band.score.dominant" satisfies CopyKey; // "Dominant"
-export const LABEL_KEY = "band.winnability.winnable" satisfies CopyKey; // "Winnable"
+export const LABEL_KEY = "band.winnability.winnable" satisfies CopyKey;
 export const EMPTY_KEY = "control.retry" satisfies CopyKey; // "Try again"
 export const NOTE_KEY = "copy-link.label" satisfies CopyKey; // "Copy link"
 export const ACTION_KEY = "severity.low" satisfies CopyKey; // "Minor"
 
 export const HEADING_TEXT = "Dominant";
-export const LABEL_TEXT = "Winnable";
+export const LABEL_TEXT = "Good";
 export const EMPTY_TEXT = "Try again";
 export const NOTE_TEXT = "Copy link";
 export const ACTION_TEXT = "Minor";

@@ -20,6 +20,8 @@ export interface AiPageRow {
   question: AnswerQuestion | null;
   /** What the answers did with it over the window; "unchecked" where an AI app read it but its question was not asked. */
   mark: AiMark;
+  /** An AI app read it in 28 days, whatever the answers did with it. */
+  read: boolean;
 }
 
 export interface AiPages {
@@ -53,6 +55,7 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
       address,
       question: byAddress.get(address) ?? null,
       mark: linked.has(address) ? "links" : mentioned.has(address) ? "mentions" : answered.has(address) ? "none" : asked.has(address) ? "no_answer" : "unchecked",
+      read: opened.has(page.id),
     };
   });
   return { rows, weeks: window.weeks };
