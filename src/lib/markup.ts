@@ -38,12 +38,7 @@ export function parseMarkup(html: string, options: Partial<Options> = {}): HTMLE
   return root;
 }
 
-/** Elements left open at the end, depth and nodes of the tree `options` build from `html`. */
-export function markupWeight(html: string, options: Partial<Options> = {}): { open: number; depth: number; nodes: number } {
-  const { open, depth, nodes } = weighed(html, { ...options, parseNoneClosedTags: true });
-  return { open, depth, nodes };
-}
-
+/** The tree `weighing` builds from `html`, with its elements left open at the end, its depth and its nodes. */
 function weighed(html: string, weighing: Partial<Options>): { root: HTMLElement; open: number; depth: number; nodes: number } {
   const root = parse(html, weighing);
   let open = 0;
