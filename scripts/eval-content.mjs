@@ -10,23 +10,19 @@
 //                                                 # stores a domain's snapshot from a
 //                                                 # connector export (snapshot.ts says how);
 //                                                 # --as <name> stores a frozen copy
-//   npm run eval:content -- --rules [--baseline]  # issue 1187: each hard rule's false
-//                                                 # positives on stored text; no model, 0¢
 //   npm run eval:content -- --prose [--cached]    # issue 1390: the prose check's counts on
 //                                                 # stored pages and on pages people wrote;
 //                                                 # --cached reads no page again. 0¢
 //   npm run eval:content -- --prose --write [--sites a,b] [--cap-cents 75]
 //                                                 # one page a proof site through the write
 //                                                 # call, the prose check and its fix call
-//   npm run eval:content -- --prose --judge       # reachkit.app's stored pages against
-//                                                 # pages written now from the same packs
 //
 // # The credential
 //
 // `src/lib/config/env.ts` parses the whole binding list the moment product
 // code is imported, so the bindings are read from the environment or from
 // `--env-file` (`.env.local` by default, gitignored). `--prose --write`
-// and `--judge` need `ANTHROPIC_API_KEY` to be a real one. Nothing here logs a value.
+// needs `ANTHROPIC_API_KEY` to be a real one. Nothing here logs a value.
 //
 // # Why a loader
 //
@@ -98,7 +94,7 @@ async function main() {
       console.log(`${snapshotOf}: scan ${taken.scan.id}, ${taken.pages.length} pages stored.`);
       return 0;
     }
-    if (argv.includes("--prose") && (argv.includes("--write") || argv.includes("--judge"))) {
+    if (argv.includes("--prose") && argv.includes("--write")) {
       if (!loadEnvFile(envFile)) throw new Error(`No env file at ${envFile}. Pass --env-file <path to a .env.local that carries the model key>.`);
       assertCredential();
       const write = await server.ssrLoadModule("/scripts/eval-content/prose-write.ts");
@@ -106,22 +102,13 @@ async function main() {
         root: ROOT,
         sites: (flag("--sites", "") ?? "").split(",").filter(Boolean),
         capCents: Number(flag("--cap-cents", "75")),
-        judge: argv.includes("--judge"),
       });
     }
     if (argv.includes("--prose")) {
       const prose = await server.ssrLoadModule("/scripts/eval-content/prose.ts");
       return await prose.main({ root: ROOT, tablePath: path.resolve(ROOT, "docs/walk/prose-gate.md"), fetch: !argv.includes("--cached") });
     }
-    if (argv.includes("--rules")) {
-      const rules = await server.ssrLoadModule("/scripts/eval-content/rules.ts");
-      return await rules.main({
-        root: ROOT,
-        tablePath: path.resolve(ROOT, "docs/walk/rule-review.md"),
-        baseline: argv.includes("--baseline"),
-      });
-    }
-    throw new Error("Pass --rules, --prose, or --snapshot <domain> --from <export.json>. A page is tested with `npm run page`.");
+    throw new Error("Pass --prose or --snapshot <domain> --from <export.json>. A page is tested with `npm run page`.");
   } finally {
     await server.close();
   }

@@ -27,12 +27,10 @@
 // # What it spends
 //
 // One write call a site and at most one fix call, on the writer tier, up to
-// `--cap-cents` for the run (default 60). Each call is written to the box's
-// spend log (D57). `--judge` then reads reachkit.app's stored pages against
-// pages written from the same stored packs, blind, in pairs (`./judge.ts`).
+// `--cap-cents` for the run (default 75). Each call is written to the box's
+// spend log (D57).
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { CAPS } from "@/lib/config/constants";
 import { bodyWords, lengthRangeFor } from "@/lib/generate/length";
 import { layoutPage, withClosing } from "@/lib/generate/pipeline/compose";
 import type { ContextPack } from "@/lib/generate/pipeline/pack";
@@ -47,15 +45,12 @@ import { templateQuestion } from "@/lib/market/questions/template";
 import type { WrittenType } from "@/lib/opportunities/content-type";
 import { proofLedger } from "../page/ledger";
 import { cents } from "../lib/money.mjs";
-import { appendSpend } from "../spend-log.mjs";
-import { judgePair, type JudgeSpend, type PairVerdict } from "./judge";
 import { htmlToMarkdown } from "./prose";
 
 export interface WriteOptions {
   root: string;
   sites: readonly string[];
   capCents: number;
-  judge: boolean;
 }
 
 interface ProofSite {
@@ -83,12 +78,14 @@ interface PanelSite {
 
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 const FACTS_MAX = 30;
+/** What a write and its fix can reserve (`CAPS.DRAFT_C`'s note). */
+const PAGE_ROOM_C = 65;
 
 /** The site's latest stored panel run, or `null` where no run holds it. */
 function panelRun(root: string, domain: string): PanelSite | null {
   const dir = path.join(root, "scripts/panel/runs");
-  for (const file of readdirSync(dir).filter((name) => /^\d{4}-\d{2}-\d{2}.*\.json$/.test(name)).sort().reverse()) {
-    const run = JSON.parse(readFileSync(path.join(dir, file), "utf8")) as { sites?: PanelSite[] };
+  for (const file of readdirSync(dir).filter((name) => /^\d{4}-\d{2}-\d{2}.*\.json$/.test(name)).map((name) => name.slice(0, -5)).sort().reverse()) {
+    const run = JSON.parse(readFileSync(path.join(dir, `${file}.json`), "utf8")) as { sites?: PanelSite[] };
     const held = run.sites?.find((site) => site.site.domain === domain && site.market?.category !== undefined);
     if (held !== undefined) return held;
   }
@@ -201,9 +198,9 @@ export async function main(options: WriteOptions): Promise<number> {
   const runs: Record<string, unknown>[] = existsSync(runFile) ? (JSON.parse(readFileSync(runFile, "utf8")) as Record<string, unknown>[]) : [];
 
   let at = 0;
-  for (const site of options.judge ? [] : sites) {
+  for (const site of sites) {
     at++;
-    if (ledger.headroomCents() < CAPS.DRAFT_C / 3) {
+    if (ledger.headroomCents() < PAGE_ROOM_C) {
       console.log(`${site.domain}: not started, the run's cap is near (${cents(ledger.spentCents())} of ${options.capCents}¢).`);
       continue;
     }
@@ -249,66 +246,6 @@ export async function main(options: WriteOptions): Promise<number> {
     console.log(JSON.stringify(row));
   }
 
-  if (options.judge) await judgeStored(options, ledger, outDir);
   console.log(`\nspent ${cents(ledger.spentCents())} of ${options.capCents}¢ → ${path.relative(options.root, outDir)}`);
   return 0;
-}
-
-/** reachkit.app's stored pages against pages written now from the same
- *  stored packs (`tests/fixtures/walk/pipeline-v2/`), read blind, in pairs. */
-async function judgeStored(options: WriteOptions, ledger: ReturnType<typeof proofLedger>, outDir: string): Promise<void> {
-  const from = path.join(options.root, "tests/fixtures/walk/pipeline-v2");
-  const verdicts: Record<string, unknown>[] = [];
-  let judged = 0;
-  const spend: JudgeSpend = {
-    guard(reserveCents) {
-      if (ledger.spentCents() + judged + reserveCents > options.capCents) throw new Error("the run's cap is met");
-    },
-    record(call) {
-      judged += call.cents;
-      appendSpend({ script: "prose-proof", source: "llm", cents: call.cents });
-    },
-  };
-  let draft = 100;
-  for (const type of ["how_to", "qa", "documentation"] as const) {
-    const cost = ledger.contextFor(draft++);
-    const stored = JSON.parse(readFileSync(path.join(from, `${type}.pack.json`), "utf8")) as ContextPack;
-    const pack: ContextPack = {
-      ...stored,
-      voice: chooseVoice({ setting: null, voiceText: stored.business.voice, category: stored.business.category, question: stored.target.question, type: stored.type, language: "en" }),
-    };
-    const template = TEMPLATES[pack.type];
-    const writing = { template, pack, pageType: null, length: lengthRangeFor(template, { questions: pack.questions.length, voice: voiceLength(pack.voice) }) ?? { floor: 600, ceiling: 1500 } };
-    const written = await writePage(cost, writing);
-    if (written.kind === "unmeasured") continue;
-    let page = await checked(written.value, pack);
-    const asWritten = page.faults.map((fault) => `${fault.tell} ${fault.count}`);
-    if (page.faults.length > 0) {
-      const again = await fixPage(cost, { ...writing, parts: written.value, fix: [{ rule: "plain_prose", sentences: proseNotes(page.faults) }] });
-      if (again.kind !== "unmeasured") page = await checked(again.value, pack);
-    }
-    writeFileSync(path.join(outDir, `reachkit.app-${type}.md`), `# ${page.title}\n\n${page.markdown}\n`);
-    // The stored file prints the page's buyer questions under a rule; the
-    // page is what stands above it, as the new one is.
-    const old = readFileSync(path.join(from, `${type}.md`), "utf8").split(/\n---\n/)[0]!;
-    const judgedPage = (id: string, title: string, body: string) => ({ id, search: pack.target.searches[0] ?? pack.target.question, title, body, resultClaims: pack.claims.map((claim) => claim.passage).slice(0, 12) });
-    let verdict: PairVerdict | null = null;
-    try {
-      verdict = await judgePair(spend, {
-        today: new Date().toISOString().slice(0, 10),
-        business: pack.business.name ?? pack.business.domain,
-        domain: pack.business.domain,
-        businessFacts: pack.facts.map((fact) => fact.passage),
-        first: judgedPage("stored", /^# (.*)$/m.exec(old)?.[1] ?? "", old.replace(/^# .*$/m, "")),
-        second: judgedPage("new", page.title, page.markdown),
-        held: [],
-      });
-    } catch (error) {
-      console.log(`${type}: not judged (${String(error).slice(0, 80)})`);
-    }
-    const row = { type, voice: pack.voice, asWritten, afterFix: page.faults.map((fault) => `${fault.tell} ${fault.count}`), pick: verdict?.pick ?? null, winRate: verdict?.winRate ?? null, why: verdict?.readings.map((reading) => reading.why) ?? [] };
-    verdicts.push(row);
-    console.log(JSON.stringify(row));
-  }
-  writeFileSync(path.join(outDir, "judge.json"), `${JSON.stringify({ at: new Date().toISOString(), judgeCents: Math.round(judged * 100) / 100, verdicts }, null, 2)}\n`);
 }

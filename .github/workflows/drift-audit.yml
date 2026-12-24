@@ -1,4 +1,4 @@
-# Deterministic spec ↔ code ↔ tests audit, plus scripts/hygiene.mjs.
+# The documents' routes, journeys and checks exist, plus scripts/hygiene.mjs.
 # On a pull request, drift-audit.mjs runs --strict and any hygiene finding
 # fails the audit check. Nightly, drift-audit.mjs reports without --strict.
 # Hygiene opens or comments on one [hygiene] issue when it is red.
@@ -6,6 +6,8 @@ name: Drift audit
 
 on:
   pull_request:
+    # `edited`, so a corrected body is read again.
+    types: [opened, synchronize, reopened, edited]
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:
@@ -50,9 +52,7 @@ jobs:
         run: |
           set +e
           extra=""
-          if [ "${{ github.event_name }}" != "pull_request" ] && [ -f /root/ops/reachkit/bin/resource-guard.sh ]; then
-            extra="--box --file-issue"
-          elif [ "${{ github.event_name }}" != "pull_request" ]; then
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
             extra="--file-issue"
           fi
           node scripts/hygiene.mjs --strict $extra > hygiene.md
