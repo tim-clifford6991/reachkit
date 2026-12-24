@@ -166,11 +166,6 @@ body {
   --border-hair: 1px;
 }
 
-/* A ground that stays white in the dark theme: `error` keeps its light value there. */
-[data-on-white] {
-  --color-error: #b84029;
-}
-
 /* An inactive tab, readable (owner ruling 2026-09-22, #946).
  *
  * daisyUI draws a tab that is not the current one as `color-mix(in oklab,

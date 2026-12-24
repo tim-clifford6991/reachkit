@@ -1,7 +1,6 @@
 // SPEC §1 and DESIGN *One offer component*: the offer banner above the header on every public page, in every phase.
 import type React from "react";
-import { LIST_PRICE_EUR_CENTS, OFFER_PLACES } from "@/lib/config/constants";
-import { euros, LEFT_SLOT, offerSlots, priceAt, SALES } from "@/lib/account/offer/launch";
+import { LEFT_SLOT, offerSlots, SALES } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { copy } from "@/lib/presentation/copy";
 import { OfferBannerLeaf, type BannerWords } from "./OfferBannerLeaf";
@@ -9,31 +8,18 @@ import { OfferBannerLeaf, type BannerWords } from "./OfferBannerLeaf";
 /** Every phase's words, written here so the leaf can turn at a boundary without a request or a copy key. */
 function bannerWords(): BannerWords {
   const sales = SALES.map((sale) => {
-    // The price a checkout started in the sale's last moment is sold, so the banner never says another.
-    const price = priceAt(new Date(sale.ends - 1));
-    return {
-      phase: sale.phase,
-      ends: sale.ends,
-      name: copy("offer.banner.name", { name: copy(sale.name, offerSlots(new Date(sale.ends - 1))) }),
-      price,
-      timer: copy("offer.banner.timer", { endsOn: offerSlots(new Date(sale.ends - 1)).endsOn }),
-    };
+    // The sale's last moment, so the banner never says another sale's price or date.
+    const s = offerSlots(new Date(sale.ends - 1));
+    return { phase: sale.phase, ends: sale.ends, endsOn: copy("offer.banner.ends-on", s), price: copy("offer.banner.line", s) };
   });
   return {
     label: copy("offer.banner.label"),
     sales,
-    struck: euros(LIST_PRICE_EUR_CENTS),
-    standard: copy("offer.banner.standard", { standardPrice: euros(LIST_PRICE_EUR_CENTS) }),
-    interval: copy("price.interval"),
-    last: copy("offer.banner.last"),
-    never: copy("offer.banner.never"),
-    endsIn: copy("offer.banner.ends"),
-    see: copy("offer.banner.see"),
-    seeShort: copy("offer.banner.see.short"),
+    left: copy("offer.banner.left", { left: LEFT_SLOT }),
+    lead: copy("offer.banner.lead"),
+    claim: copy("offer.banner.claim"),
     standing: copy("offer.banner.standing"),
     scan: copy("landing.submit.label"),
-    places: { left: copy("offer.banner.places", { left: LEFT_SLOT, places: String(OFFER_PLACES) }), all: copy("offer.places.all", { places: String(OFFER_PLACES) }) },
-    units: [copy("offer.clock.days"), copy("offer.clock.hours"), copy("offer.clock.minutes"), copy("offer.clock.seconds")],
   };
 }
 

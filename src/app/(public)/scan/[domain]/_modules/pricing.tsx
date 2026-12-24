@@ -179,9 +179,9 @@ export function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Elem
   );
 }
 
-/** A sale's clock under its line; the last hours say so. */
+/** A sale's clock under its line. */
 export function SaleClock(p: { ends: number; s: ReturnType<typeof slotsOf>; line: string; timer?: string; chip?: string }): React.JSX.Element {
-  return <Deadline builtAt={now().getTime()} ends={p.ends} chip={p.chip} words={{ ends: p.line, last: copy("offer.ends.last"), timer: p.timer ?? copy("offer.banner.timer", p.s), units: units() }} />;
+  return <Deadline builtAt={now().getTime()} ends={p.ends} chip={p.chip} words={{ ends: p.line, timer: p.timer ?? copy("offer.banner.timer", p.s), units: units() }} />;
 }
 
 /** The launch places left; its height, two lines on a phone, is held from first paint, so what follows never moves when the count arrives. */
@@ -311,7 +311,7 @@ export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refus
               ) : (
                 <>
                   <SalePrice s={s} />
-                  <SaleClock ends={arm.ends} s={s} line={`${copy("offer.locked")} ${copy("offer.ends", s)}`} chip={DARK_CHIP} />
+                  <SaleClock ends={arm.ends} s={s} line={copy("offer.locked.ends", s)} chip={DARK_CHIP} />
                   {arm.phase === "launch" ? <Places s={s} taken={p.taken} badge={DARK_PLACES} /> : null}
                 </>
               )}

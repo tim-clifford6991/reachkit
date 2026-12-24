@@ -21,15 +21,15 @@ export function StartButton(p: { label: string; className: string; submit: boole
   );
 }
 
-/** The card's deadline line and its clock; the last hours say so. Dashes until mounted, the end date without script. */
-export function Deadline(p: { builtAt: number; ends: number; words: { ends: string; last: string; timer: string; units: ClockUnits }; chip?: string }): React.JSX.Element {
+/** The card's deadline line and its clock; the last hours colour its icon. Dashes until mounted, the end date without script. */
+export function Deadline(p: { builtAt: number; ends: number; words: { ends: string; timer: string; units: ClockUnits }; chip?: string }): React.JSX.Element {
   const second = useSecond();
   const last = p.ends - (second === null ? p.builtAt : second * 1000) <= LAST_HOURS_MS;
   return (
     <div className="flex flex-col gap-2">
       <p className="flex items-center gap-2 font-semibold">
         <Clock4 size={16} strokeWidth={1.75} aria-hidden className={last ? "text-warning" : undefined} />
-        {last ? p.words.last : p.words.ends}
+        {p.words.ends}
       </p>
       <span role="timer" className="sr-only noscript:not-sr-only">
         {p.words.timer}
