@@ -61,7 +61,8 @@ export async function buildKnowledge(
   // every pass, never of an earlier pass's rendered reads.
   const served = (await readMeasuredText({ siteId: a.siteId, customerOnly: true })).filter((page) => page.rendered !== true);
   const held = ownPages(served, a.domain);
-  const profile = await readSiteProfile(a.domain).catch(() => undefined);
+  // A failed read stops here: without the crawl's list, a page the site took down would supply facts again.
+  const profile = await readSiteProfile(a.domain);
   // The base is kept in the profile's row (issue 1414). Where the pass
   // stored no profile there is nowhere to keep it: on wesbos.com the read
   // was bought, written to no row, and nothing said so. It is said, and
@@ -78,7 +79,7 @@ export async function buildKnowledge(
     );
     return { knowledge: NO_KNOWLEDGE, asked: 0, reused: 0, stoppedBy: "complete" };
   }
-  let pages: readonly KnowledgePage[] = listedPages(held, profile?.inventory ?? []);
+  let pages: readonly KnowledgePage[] = listedPages(held, profile.inventory);
   const shell = isEmptyShell(pages);
   if (shell) {
     const rendered = await readRenderedPages(c, { domain: a.domain, pages });
@@ -98,7 +99,7 @@ export async function buildKnowledge(
         domain: a.domain,
         because: "no page of the site was read into the knowledge base",
         held: held.length,
-        listed: profile?.inventory.length ?? 0,
+        listed: profile.inventory.length,
         shell,
         asked: read.asked,
         stoppedBy: read.stoppedBy,

@@ -33,7 +33,7 @@ export async function recordSettingsChanges(siteId: string, before: BusinessEdit
     const scan = data?.[0]?.id;
     if (scan === undefined) return false;
     const readAt = new Date().toISOString();
-    await claimSets(siteId, scan, changed.map(({ unit, old, now }) => ({ key: hash([siteId, SOURCE, unit, old]), kind: "offering", unit, old: [old], was: old, now, url: SOURCE, readAt })));
+    await claimSets(siteId, scan, changed.map(({ unit, old, now }) => ({ key: hash([siteId, SOURCE, unit, old, readAt]), kind: "offering", unit, old: [old], was: old, now, url: SOURCE, readAt })));
     return true;
   } catch (error) {
     console.warn(JSON.stringify({ event: "fact_settings_unrecorded", siteId, error: error instanceof Error ? error.message : String(error) }));
@@ -43,7 +43,7 @@ export async function recordSettingsChanges(siteId: string, before: BusinessEdit
 
 /** The stored Settings sets that still hold, each with the words Settings gives now. */
 export async function standingSettings(siteId: string, domain: string): Promise<FactChange[]> {
-  const { data, error } = await dbAdmin().from("fact_changes").select("set_key, unit, old, was, source_url, read_at").eq("site_id", siteId).eq("source_url", SOURCE);
+  const { data, error } = await dbAdmin().from("fact_changes").select("set_key, unit, old, was, source_url, read_at").eq("site_id", siteId).eq("source_url", SOURCE).order("read_at", { ascending: false });
   if (error) throw new Error(`fact-changes: could not read the Settings sets: ${error.message}`);
   if ((data ?? []).length === 0) return [];
   const [{ readConfirmedBusiness }, { confirmedProfile }] = await Promise.all([import("@/lib/site-profile/business/confirmed"), import("@/lib/site-profile/business/confirm")]);
@@ -51,7 +51,12 @@ export async function standingSettings(siteId: string, domain: string): Promise<
   // Edits that could not be read are not "nothing removed": the sets wait for the next Monday.
   if (!read.editsRead) return [];
   const offered = confirmedProfile(read).lists.products.map((item) => item.text);
+  // An answer changed back and away again is stored twice: the newest is the one a page may still state.
+  const seen = new Set<string>();
   return (data ?? []).flatMap((row): FactChange[] => {
+    const words = `${row.unit}|${fold(row.was)}`;
+    if (seen.has(words)) return [];
+    seen.add(words);
     const now = read.edits.answers[row.unit as FounderQuestion] ?? "";
     const stands = row.unit === "product" ? holds(read.edits.removed.products, row.was) : row.unit === "fact" ? holds(read.edits.factsOff, row.was) : now !== row.was;
     if (!stands) return [];

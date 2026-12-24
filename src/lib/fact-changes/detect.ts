@@ -83,19 +83,21 @@ export function changedPages(reads: readonly { before: PageRead; after: PageRead
  *  offering's old item is worded by a lost sentence and nowhere in the newer read; its `now` may be empty. */
 export function factChanges(siteId: string, pages: readonly ChangedPage[], answers: readonly Answer[], language: Language): FactChange[] {
   const sets = new Map<string, FactChange>();
+  // The answer's sentences need not be neighbours on the page.
+  const states = (page: string, now: string) => sentences(now, language).every((sentence) => fold(page).includes(fold(sentence.text)));
   for (const answer of answers) {
     const page = pages[answer.page];
     if (page !== undefined && answer.until) {
       const { url, text, at } = page.after, { until } = answer, now = squash(answer.now);
       const prices = (words: string) => figuresIn(words, language).filter((figure) => figure.kind === "price" && figure.key === answer.unit);
       const old = [...new Set(prices(text).filter((figure) => answer.old.some((value) => figure.values.includes(value) || figure.raw.replace(/[^\d.,]/g, "") === value.replace(/[^\d.,]/g, ""))).flatMap((figure) => figure.values))].sort();
-      const stated = sentences(now, language).every((sentence) => fold(squash(text)).includes(fold(sentence.text))) && daysNear(now, at).some((day) => day === until || day === addDays(until, 1));
+      const stated = states(text, now) && daysNear(now, at).some((day) => day === until || day === addDays(until, 1));
       if (answer.kind !== "price" || old.length === 0 || !before(until, at) || !stated || !prices(now).some((figure) => !figure.values.some((value) => old.includes(value)))) continue;
       const key = hash([siteId, url, "price", answer.unit, old.join("/"), until]);
       sets.set(key, { key, kind: "price", unit: answer.unit, old, was: prices(text).find((figure) => old.includes(figure.values[0]!))!.raw, now, url, readAt: at.toISOString(), until });
       continue;
     }
-    if (page === undefined || !squash(page.after.text).includes(squash(answer.now))) continue;
+    if (page === undefined || !states(page.after.text, answer.now)) continue;
     if (answer.kind === "offering") {
       const old = [...new Set(answer.old.map(squash))].filter((item) => !fold(page.after.text).includes(fold(item)) && page.gone.some((sentence) => says(sentence.text, item))).sort();
       const key = hash([siteId, page.after.url, "offering", "", old.join("/"), hash([page.after.text])]);
