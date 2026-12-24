@@ -49,7 +49,6 @@ import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import type { RivalSet } from "@/lib/market/setup/rivals";
 import { DESTINATION_HREF } from "../_shell/destinations";
 import { VOICE_FIELD, WRITING_VOICE_FIELD } from "./voice-state";
-import type { CopyKey } from "@/lib/presentation/copy";
 import type { RemeasureStart } from "@/lib/scan/deep/remeasure";
 import { formatDateTime } from "../_shell/format";
 import { writtenLine } from "../_shell/written";
@@ -86,13 +85,15 @@ async function site(): Promise<{ siteId: string; domain: string; timeZone: strin
  * the same, so a second pair of sentences here would be the same refusal
  * worded twice. The daily one names when the founder may ask again, written
  * in the site's own zone — never the server's, and never a raw instant.
+ * After a save it says so first: the change is stored, and a running check may have begun without it.
  */
-function refusalLine(refused: Exclude<RemeasureStart, { started: true }>, timeZone: string | null): string {
+function refusalLine(refused: Exclude<RemeasureStart, { started: true }>, timeZone: string | null, after: "press" | "save"): string {
+  const saved = after === "save";
   if (refused.because === "running") {
-    return writtenLine("setup.remeasure.refused.running" satisfies CopyKey) ?? "";
+    return writtenLine(saved ? "settings.market.saved.running" : "setup.remeasure.refused.running") ?? "";
   }
   return (
-    writtenLine("setup.remeasure.refused.daily-limit" satisfies CopyKey, {
+    writtenLine(saved ? "settings.market.saved.daily-limit" : "setup.remeasure.refused.daily-limit", {
       time: timeZone === null ? "" : formatDateTime(refused.nextAt, timeZone),
     }) ?? ""
   );
@@ -106,14 +107,14 @@ function typed(form: FormData, field: string): string {
   return typeof raw === "string" ? raw : "";
 }
 
-/** A changed answer is measured at once, under the daily bound; a refused start says why. The screen re-reads the stored answers either way. */
+/** A changed answer is measured at once, under the daily bound; a refused start says the change is saved and what to do next. The screen re-reads the stored answers either way. */
 async function measureNow(account: { siteId: string; domain: string; timeZone: string | null }): Promise<MarketChangeState> {
   revalidatePath(DESTINATION_HREF.settings);
   const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
   const started = await startRemeasure({ siteId: account.siteId, domain: account.domain });
   // The whole app re-reads on a start: the shell's panel names the pass's step.
   if (started.started) revalidatePath("/app", "layout");
-  return { answer: "saved", remeasure: started.started ? { started: true } : { started: false, line: refusalLine(started, account.timeZone) } };
+  return { answer: "saved", remeasure: started.started ? { started: true } : { started: false, line: refusalLine(started, account.timeZone, "save") } };
 }
 
 /** The website the site is measured and published under. Refused where the product cannot reach it, and then nothing is written. */
@@ -155,7 +156,7 @@ export async function remeasureNowAction(): Promise<MarketRemeasureState> {
   const account = await site();
   const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
   const started = await startRemeasure({ siteId: account.siteId, domain: account.domain });
-  if (!started.started) return { answer: "refused", line: refusalLine(started, account.timeZone) };
+  if (!started.started) return { answer: "refused", line: refusalLine(started, account.timeZone, "press") };
   revalidatePath("/app", "layout");
   revalidatePath(DESTINATION_HREF.settings);
   return { answer: "started" };
