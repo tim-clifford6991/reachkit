@@ -2,13 +2,15 @@
 
 The coordinator installs it on the box. The run is `SKILL.md`; this page is only how it is started. `docs/RUNBOOK.md` names it in one line beside `rk-hygiene.timer`:
 
-> **The weekly review runs on Mondays** (owner, C7). `rk-weekly.timer` at 07:00 UTC, after the weekly pass, runs `/root/ops/reachkit/bin/weekly.sh`, which starts `claude -p "/weekly-review"` on the box's Claude subscription with read-only tools. Its report is `.review/weekly/<date>.md` in the main checkout; the log is `/root/ops/reachkit/log/weekly.log`.
+> **The weekly review runs on Mondays** (owner, C7). `rk-weekly.timer` at 07:00 UTC, after the weekly pass, runs `/root/ops/reachkit/bin/weekly.sh`, which starts `claude -p "/weekly-review"` on the box's Claude subscription with read-only tools, then opens at most three upkeep drafts. Its report is `.review/weekly/<date>.md` in the main checkout; the log is `/root/ops/reachkit/log/weekly.log`.
 
 The box runs an exact copy of `docs/ops/weekly.sh`. To install a change, copy it to `/root/ops/reachkit/bin/weekly.sh` with mode 755.
 
+The review never pushes or opens a pull request. For each plan it leaves, the script starts a second run in `.wt/weekly` with file tools only: no shell, no network. The script then checks the paths, the files open pull requests hold and the week's count, and itself pushes the branch and opens the draft. `--restricted` keeps every settings file out of both runs, so the tools the script names are all they have.
+
 Every allowed command is read-only and written exactly as `SKILL.md` runs it. A prefix (`:*`) stays only where no option of that command writes a file or runs another program: `gh issue list`, `gh issue view`, `gh pr list` and `gh run list` only read, the runs call takes its date after `--jq` and that path has no write method, and `scripts/outcomes.mjs` refuses anything but two dates. A command the skill does not run is not on the list.
 
-A dry run by hand: `bash /root/ops/reachkit/bin/weekly.sh dry-run`. It writes the report and the page and edits nothing on GitHub.
+A dry run by hand: `bash /root/ops/reachkit/bin/weekly.sh dry-run`. It writes the report and the page, builds the drafts in the worktree, names them in the report, and changes nothing on GitHub.
 
 `/etc/systemd/system/rk-weekly.service`:
 
