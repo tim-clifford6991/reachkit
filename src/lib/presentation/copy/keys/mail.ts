@@ -317,7 +317,7 @@ export const MAIL_COPY = Object.freeze({
   // caller that read the stored evidence (`blocks/types.ts` says why the
   // value is the one field that is not a key).
   "mail.draftReady.readAction": "Read the Full Page",
-  "mail.draftReady.stopNote": "Stop This Page works without signing in. The page won’t go live, and we won’t write this topic again.",
+  "mail.draftReady.stopNote": "Stop This Page works without signing in. It won’t go live, and we won’t write this topic again.",
   // The board already names two of the rows — `mail.draftReady.fact.search`
   // ("search") and `.fact.answeredBy` ("buyers find instead"), with
   // `.fact.you` for the value — and those are used as they stand. These two
