@@ -28,19 +28,27 @@ export async function ceilingRoom(siteId: string, at: Date): Promise<CeilingRoom
   const timeZone = await siteTimeZone(siteId);
   if (timeZone === UNREADABLE) return unreadable(siteId, "sites");
 
+  // The page on its way out is read first: one that lands in between is then in the count.
+  const going = await dayPageGoingOut(siteId);
+  if (going === UNREADABLE) return unreadable(siteId, "drafts");
   // A page counts even if later unpublished: the day it went out is used. A fact's correction is no day's page.
   const published = await publishedSince(siteId, startOfLocalDay(at, timeZone));
   if (published === UNREADABLE) return unreadable(siteId, "publications");
 
-  if (published.length >= RATE_LIMITS.publishesPerDay) {
+  if (going || published.length >= RATE_LIMITS.publishesPerDay) {
     return { room: false, blockedBy: "day", nextFreeAt: startOfNextLocalDay(at, timeZone) };
   }
   return { room: true };
 }
 
-/** A version that is no day's page (SPEC §7): undated, and correcting a changed fact or adding a link to a newer page. */
-export const outsideOf = (row: { scheduled_for?: string | null; correction?: unknown }): "correction" | "link" | undefined =>
-  row.scheduled_for != null || row.correction == null ? undefined : (row.correction as { link?: unknown }).link === undefined ? "correction" : "link";
+/** A version that is no day's page (SPEC §7): undated, and the customer's edit of a live page, a changed fact's
+ *  correction or a link to a newer page. */
+export function outsideOf(row: { scheduled_for?: string | null; correction?: unknown; transitions?: unknown }): "correction" | "link" | "edit" | undefined {
+  if (row.scheduled_for != null) return undefined;
+  if (row.correction != null) return (row.correction as { link?: unknown }).link === undefined ? "correction" : "link";
+  const moves = Array.isArray(row.transitions) ? (row.transitions as { reason?: unknown }[]) : [];
+  return moves.some((move) => move?.reason === "live_edit") ? "edit" : undefined;
+}
 
 const UNREADABLE = Symbol("unreadable");
 
@@ -61,10 +69,21 @@ async function siteTimeZone(siteId: string): Promise<string | typeof UNREADABLE>
   return siteZone(data[0]?.timezone);
 }
 
+/** Whether a day's page of the site is being delivered now, which no count of published pages shows yet. */
+async function dayPageGoingOut(siteId: string): Promise<boolean | typeof UNREADABLE> {
+  const { data, error } = await dbAdmin()
+    .from("drafts")
+    .select("scheduled_for, transitions, correction:meta->correction")
+    .eq("site_id", siteId)
+    .eq("state", "publishing");
+  if (error !== null || data === null) return UNREADABLE;
+  return data.some((row) => outsideOf(row) === undefined);
+}
+
 async function publishedSince(siteId: string, from: Date): Promise<Date[] | typeof UNREADABLE> {
   const { data, error } = await dbAdmin()
     .from("publications")
-    .select("published_at, drafts(scheduled_for, correction:meta->correction)")
+    .select("published_at, drafts(scheduled_for, transitions, correction:meta->correction)")
     .eq("site_id", siteId)
     .gte("published_at", from.toISOString());
   if (error !== null || data === null) return UNREADABLE;

@@ -12,8 +12,8 @@ export interface ConversionOutcome {
   readonly stamped: number;
 }
 
-export async function convertLead(email: string, at: Date): Promise<ConversionOutcome> {
-  const stampedRead = await accountStore().stampLeadConverted(email, at);
+export async function convertLead(buyer: { email: string; scanId: string | null }, at: Date): Promise<ConversionOutcome> {
+  const stampedRead = await accountStore().stampLeadConverted(buyer, at);
   const outcome: ConversionOutcome = { stamped: stampedRead.ok ? stampedRead.stamped : 0 };
   console.log(JSON.stringify({ event: "lead_converted", ...outcome }));
   return outcome;

@@ -252,6 +252,12 @@ export async function duePublishRetries(now: Date): Promise<readonly { readonly 
   return dueRetries(now);
 }
 
+/** The due pages as one list a site, oldest date first. */
+export async function duePagesBySite<T extends { readonly draftId: string }>(pages: readonly T[]): Promise<readonly (readonly T[])[]> {
+  const { inDateOrder } = await import("@/lib/publish/attempt/due");
+  return inDateOrder(pages);
+}
+
 // ── The windows that have run out — SPEC §7, issue 709. Built.
 //
 // One call into `src/lib/publish/attempt/window.ts`, which owns the rule:

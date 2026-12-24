@@ -4,10 +4,9 @@
 // longer served. An unpublish that did not complete leaves the page live, so
 // it goes into `stillLive` and never vanishes from both counters.
 //
-// **The switch goes off after the loop, never before.** A failure mid-loop
-// then leaves the switch untouched and the retry converges; unpublishing is
-// idempotent per publication (§9), so a second run takes nothing down
-// twice. And this module contains no write of `true` to
+// **The switch goes off before the live pages are read**, so no page due
+// during the loop goes live behind it. Unpublishing is idempotent per
+// publication (§9), so a retry after a failure part-way converges. And this module contains no write of `true` to
 // `publishing_enabled` — only the customer's own Settings toggle turns
 // publishing back on (REQ-079 c5), and
 // `tests/account/lifecycle/publishing-stays-off.test.ts` is what holds that
@@ -60,6 +59,9 @@ export async function unpublishEverything(a: {
   now?: Date;
 }): Promise<UnpublishAll> {
   const store = lifecycleStore();
+  const by = { kind: "customer", userId: a.userId } as const;
+  await setPublishing(a.siteId, false, by);
+
   const live = await store.livePublications(a.siteId);
   if (!live.ok) return { ok: false, reason: "store" };
 
@@ -68,7 +70,6 @@ export async function unpublishEverything(a: {
     (destinations.ok ? destinations.destinations : []).map((row) => [row.kind, row.id])
   );
 
-  const by = { kind: "customer", userId: a.userId } as const;
   let takenDown = 0;
   const stillLiveRows: LivePublicationRow[] = [];
 
@@ -81,10 +82,6 @@ export async function unpublishEverything(a: {
     if (result.ok) takenDown += 1;
     else stillLiveRows.push(row);
   }
-
-  // After the loop, so a failure part-way leaves the switch where it was and
-  // the retry converges.
-  await setPublishing(a.siteId, false, by);
 
   const stillLive = groupStillLive(stillLiveRows, destinationIds);
   return {

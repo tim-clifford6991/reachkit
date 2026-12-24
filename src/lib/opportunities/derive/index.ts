@@ -16,7 +16,6 @@ import type { RankedCounts } from "../winnability/counts";
 import { pageTypeOf } from "../page-type";
 import { addRejections, isRetarget, noRejections, type Evidence, type Opportunity, type RejectionCount } from "../types";
 import type { Candidate } from "./candidate";
-import { earnCandidates } from "./earn";
 import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
 import { brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
@@ -83,7 +82,7 @@ export interface DeriveOutcome {
 /** Why a row a page of the site covers has no fit: none was bought. */
 const COVERED = "covered";
 
-/** One page per search: handed candidates in precedence (Improve, Earn, Write), keeps the first for each search. Pure. */
+/** One page per search: handed candidates in precedence (Improve, Write), keeps the first for each search. Pure. */
 export function onePerSearch(ordered: readonly Candidate[]): Candidate[] {
   const seen = new Set<string>();
   return ordered.filter((candidate) => {
@@ -104,25 +103,25 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const brands = [...named.own, ...named.rivals];
   const write = writeCandidates({ ...base, ownRanked, rankedCounts: a.rankedCounts, marketRivals: business, brands });
   const improve = improveCandidates({ ...base, ownRanked, rankedCounts: a.rankedCounts, inventory: a.inventory ?? [] });
-  const earn = earnCandidates({ ...base, ownRanked, rankedCounts: a.rankedCounts });
   const fix = fixCandidates({ ...base, hostedHost: a.hostedHost ?? null });
 
-  const rejected = [write, improve, earn, fix].map((result) => result.rejected).reduce(addRejections, noRejections());
-  const assessed = write.assessed + improve.assessed + earn.assessed + fix.assessed;
+  const rejected = [write, improve, fix].map((result) => result.rejected).reduce(addRejections, noRejections());
+  const assessed = write.assessed + improve.assessed + fix.assessed;
 
   // Before labelling, so the type is judged on the row that will be written: one page per search, then net-new.
-  const planned = onePerSearch([...improve.candidates, ...earn.candidates, ...write.candidates]);
+  const planned = onePerSearch([...improve.candidates, ...write.candidates]);
   const store = opportunityStore();
   const heldRows = await store.clusterable(a.siteId);
   const held = heldRows.map(readOpportunity);
   // A row the committed week dated keeps its day: no re-check this pass empties it (ruling 97).
   const dated = new Set(heldRows.filter((row) => row.planned_for != null).map((row) => row.id));
 
+  const isNewPage = (row: { family: Opportunity["family"] }) => row.family === "write" || row.family === "earn";
   // A rival's own price is never a page about the rival alone; it gives way to the product against that rival.
   const rivalNames = rivalNamesOf({ report: a.report, market });
   const comparisons: { query: string; rival: string }[] = [];
   const aRivalsPrice = (row: { family: Candidate["family"]; targetQuery: string | null }): boolean => {
-    if (row.family !== "write" || row.targetQuery === null) return false;
+    if (!isNewPage(row) || row.targetQuery === null) return false;
     const priced = rivalPriceOf(row.targetQuery, { own: named.own, ownSearched: ownSearched(market), rivals: rivalNames, language: locale.language });
     if (priced === null) return false;
     if (priced.comparison !== null) comparisons.push({ query: priced.comparison, rival: priced.rival });
@@ -142,7 +141,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   for (const row of held) {
     if (row.status !== "open") continue;
     const neverDrafted = drafted !== null && !drafted.has(row.id) && !isRetarget(row);
-    const by = aRivalsPrice(row) ? "rival_price" : (irrelevant(row) ?? (!neverDrafted ? null : aRivalsBrand(row) ? "rival_brand" : notASearch(row) ? "not_a_search" : null));
+    const by = !dated.has(row.id) && aRivalsPrice(row) ? "rival_price" : (irrelevant(row) ?? (!neverDrafted ? null : aRivalsBrand(row) ? "rival_brand" : notASearch(row) ? "not_a_search" : null));
     if (by !== null) gone.set(row.id, by);
   }
   // A dismissed topic returns only on a higher measured volume, and a stopped one never.
@@ -153,7 +152,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     stillDismissed += 1;
     return false;
   };
-  const ownNewPage = (candidate: Candidate): boolean => candidate.family === "write" && namesOwnOnly(candidate.targetQuery ?? "", named);
+  const ownNewPage = (candidate: Candidate): boolean => isNewPage(candidate) && namesOwnOnly(candidate.targetQuery ?? "", named);
   const mine = planned.filter((candidate) => !aRivalsPrice(candidate) && !aRivalsBrand(candidate) && !notASearch(candidate) && !ownNewPage(candidate) && notDismissed(candidate));
   const covered = a.known === undefined ? mine : applyKnownContent(mine, a.known);
   // A search a page of the site already answers is taken, and no update of that page is planned (SPEC §7).
@@ -239,7 +238,6 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     existing.push({ ...row, volume, evidence });
   }
 
-  const isNewPage = (row: { family: Opportunity["family"] }) => row.family === "write" || row.family === "earn";
   const open = existing.filter((row) => row.status === "open" && row.family !== "fix" && row.targetQuery !== null && row.unreadyReason !== "destination_cannot_address");
   // Every unscored row is judged, as it is held until it is; a new page judged without a passage is judged again, up to the cap.
   // One readiness holds as covered is judged only once it no longer is.

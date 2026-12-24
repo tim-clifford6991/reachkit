@@ -40,13 +40,13 @@ export interface StoredDocument {
   /** ISO-8601, the `readAt` of the outcome this was projected from. */
   readAt: string;
   /** The response headers the challenge detector reads (`./challenge`,
-   *  issue 1379). Absent on a row stored before it and on a rendered read. */
+   *  issue 1379), and `x-robots-tag`. Absent on a row stored before it and on a rendered read. */
   headers?: Readonly<Record<string, string>>;
 }
 
 export function toStoredDocument(outcome: Extract<FetchOutcome, { ok: true }>): StoredDocument {
   const headers: Record<string, string> = {};
-  for (const name of CHALLENGE_HEADERS) {
+  for (const name of [...CHALLENGE_HEADERS, "x-robots-tag"]) {
     const value = outcome.headers[name];
     if (value !== undefined) headers[name] = value;
   }

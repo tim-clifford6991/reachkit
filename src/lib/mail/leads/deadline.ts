@@ -15,7 +15,7 @@ import { notePageOf } from "./report";
 import { leadStore, type DeadlineLead, type LeadRow } from "./store";
 
 const HOUR_MS = 3_600_000;
-/** A mail that names the time left is sent at most an hour late, or never. */
+/** A mail that names the time left is first tried in its first hour; a failed try gets one more later that day. */
 const DATED_LATE_MS = HOUR_MS;
 
 function log(a: Record<string, unknown>): void {
@@ -31,10 +31,25 @@ function datedMails(): readonly { mail: DeadlineMail; at: number }[] {
   ];
 }
 
+/** The dated mail whose day `at` falls in, if any. */
+function datedToday(at: number): { mail: DeadlineMail; at: number } | undefined {
+  return datedMails().find(({ at: start }) => at >= start && at < start + DAY_MS);
+}
+
 /** When the opening-day mail first went, which starts its 24 hours; `null` before the first send. */
 function openedAt(leads: readonly DeadlineLead[]): number | null {
   const sent = leads.map((lead) => lead.deadline_mails.open).filter((at): at is string => at !== undefined).map(Date.parse);
   return sent.length === 0 ? null : Math.min(...sent);
+}
+
+/** The mark of a dated mail whose first try failed: the day's one more try is owed, and it is no selling mail. */
+const missedMark = (mail: DeadlineMail): string => `missed-${mail}`;
+const isMissedMark = (mail: string): boolean => mail.startsWith("missed-");
+
+/** Whether an address still owes today's one more try of a dated mail: until it goes, no note takes the day's one selling mail. */
+export function owesRetry(leads: readonly Pick<LeadRow, "deadline_mails">[], now: Date): boolean {
+  const today = datedToday(now.getTime());
+  return today !== undefined && leads.some((lead) => lead.deadline_mails[missedMark(today.mail)] !== undefined) && leads.every((lead) => lead.deadline_mails[today.mail] === undefined);
 }
 
 /** The mark of a touch counted as done with no mail sent, so it is never read as a selling mail. */
@@ -46,7 +61,7 @@ const skipsOf = (lead: Pick<LeadRow, "deadline_mails">): string[] => NURTURE_H.m
 /** The newest selling mail this lead was sent, nurture or deadline, read from its stored clock. */
 export function lastSellingAt(lead: Pick<LeadRow, "deadline_mails" | "touch_count" | "sequence_started_at">): number {
   // The checkout mail is no note: it is not in `touch_count` and holds no note back.
-  const notes = Object.entries(lead.deadline_mails).filter(([mail]) => !isCheckoutMark(mail));
+  const notes = Object.entries(lead.deadline_mails).filter(([mail]) => !isCheckoutMark(mail) && !isMissedMark(mail));
   const skips = skipsOf(lead);
   const marks = notes.flatMap(([mail, at]) => (skips.includes(mail) ? [] : [Date.parse(at)]));
   const sentAt = NURTURE_H.filter((_, at) => !skips.includes(skipMark(at + 1)));
@@ -80,7 +95,10 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
 
   const dated = datedMails();
   const openUntil = Date.parse(OPENING_MAIL_UNTIL);
-  const due = dated.find(({ at: start }) => at >= start && at < start + DATED_LATE_MS)?.mail ?? (at < openUntil ? "open" : null);
+  const today = datedToday(at);
+  // Past its first hour, a dated mail is only the one more try owed to an address whose first try failed.
+  const retry = today !== undefined && at >= today.at + DATED_LATE_MS;
+  const due = today?.mail ?? (at < openUntil ? "open" : null);
   // The hour after a window closes: a mail no lead carries was dropped, said once.
   const closed = [...dated.map(({ mail, at: start }) => ({ mail, end: start + DATED_LATE_MS })), { mail: "open" as const, end: openUntil }]
     .find(({ end }) => at >= end && at < end + HOUR_MS)?.mail ?? null;
@@ -105,7 +123,10 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
   let sent = 0;
   for (const [address, leads] of byAddress) {
     if (isOwnerEmail(address) || leads.some((lead) => lead.converted_at !== null || lead.deadline_mails[due] !== undefined)) continue;
-    const lead = target(leads, testDomains, due);
+    const missed = today === undefined ? undefined : leads.find((lead) => lead.deadline_mails[missedMark(due)] !== undefined);
+    if (retry !== (missed !== undefined)) continue;
+    // The retry keeps the first try's limits: a lead past its notes is sent nothing.
+    const lead = target(missed === undefined ? leads : [missed], testDomains, due);
     if (lead === null) continue;
     // One selling mail a day: a lead mailed in the last 24 hours waits, inside the window, or misses this one.
     if (Math.max(...leads.map(lastSellingAt)) > at - DAY_MS) continue;
@@ -127,8 +148,11 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
       },
       // The event names the address and the mail, so the vendor's key turns a second run's send into the same mail.
       send: () => sendEmail({ kind: "nurture", to: lead.email, event: `deadline/${due}`, ...letter }),
+      // A dated mail's failed first try owes one more today; a failed retry owes none.
       release: async () => {
-        if (!(await store.releaseDeadlineMail(lead, due, mark)).ok) throw new Error("the lead store refused the release");
+        const rest = Object.fromEntries(Object.entries(lead.deadline_mails).filter(([mail]) => mail !== missedMark(due)));
+        const after = retry || today === undefined ? rest : { ...rest, [missedMark(due)]: mark };
+        if (!(await store.releaseDeadlineMail({ ...lead, deadline_mails: after }, due, mark)).ok) throw new Error("the lead store refused the release");
       },
     });
     if (!result.sent) {

@@ -187,6 +187,12 @@ export async function ledger(
   }
 }
 
+/** The page is not there. A 401, 403, 429 or 5xx refuses this reader or fails today, and says nothing of the page.
+ *  `safeFetch` answers every status as a read, so the status alone is asked. */
+export function isGone(outcome: FetchOutcome): boolean {
+  return outcome.status === 404 || outcome.status === 410;
+}
+
 function notStored(url: string, error: unknown): void {
   console.log(
     JSON.stringify({ event: "site_page_not_stored", url, because: error instanceof Error ? error.message : String(error) })
@@ -204,7 +210,7 @@ export async function readHome(
   c: CostContext,
   homeUrl: string,
   reader: BoundedReader
-): Promise<{ url: string; html: string; fetchMs: number | null } | null> {
+): Promise<{ url: string; html: string; fetchMs: number | null; headers: StoredDocument["headers"] | undefined } | null> {
   let fetchMs: number | null = null;
   let read: StoredDocument | FetchRefusal | null = null;
   let payload: StoredDocument | FetchRefusal | null;
@@ -238,5 +244,5 @@ export async function readHome(
     payload = read;
   }
   const document = siteDocumentOf(payload);
-  return document === null ? null : { url: document.url, html: document.html, fetchMs };
+  return document === null ? null : { url: document.url, html: document.html, fetchMs, headers: document.headers };
 }

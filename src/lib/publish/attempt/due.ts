@@ -94,6 +94,21 @@ export async function dueRetries(now: Date): Promise<readonly DueRetry[]> {
   return retries;
 }
 
+/** The due pages as one list a site, oldest date first and undated last, so a site's pages are attempted in turn. */
+export async function inDateOrder<T extends { readonly draftId: string }>(pages: readonly T[]): Promise<readonly (readonly T[])[]> {
+  if (pages.length === 0) return [];
+  const byId = new Map(pages.map((page) => [page.draftId, page]));
+  const { data, error } = await dbAdmin()
+    .from("drafts")
+    .select("id, site_id")
+    .in("id", [...byId.keys()])
+    .order("scheduled_for", { ascending: true });
+  if (error !== null) throw new Error(`publish/due: could not order the due pages: ${error.message}`);
+  const sites = new Map<string, T[]>();
+  for (const row of data ?? []) sites.set(row.site_id, [...(sites.get(row.site_id) ?? []), byId.get(row.id)!]);
+  return [...sites.values()];
+}
+
 /** One line per tick, carrying the counts and nothing about a customer. */
 function logSweep(fields: { failed: number; due: number }): void {
   console.log(JSON.stringify({ event: "publish_retry_sweep", ...fields }));
