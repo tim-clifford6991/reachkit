@@ -23,7 +23,8 @@ import { sendOnboardingMails } from "@/lib/mail/onboarding";
 import { resolvesInDns } from "@/lib/egress/dns";
 import { applySetupChoice } from "@/lib/publish/setup/apply";
 import { hostFor } from "@/lib/publish/destinations/hosted/label";
-import { writePlace } from "@/lib/market/infer/stored";
+import { writePlace, writeSiteMarket } from "@/lib/market/infer/stored";
+import { EMPTY_STORED_MARKET } from "@/lib/market/infer/types";
 import type { SetupProgressState, SetupStepSave, SetupStore, SetupSubmission } from "../submit";
 import type { SetupStepId } from "../steps";
 import type { BusinessList } from "@/lib/site-profile/business/types";
@@ -305,8 +306,11 @@ export function liveSetupStore(): SetupStore {
     }): Promise<void> {
       if (a.save.step === "site") {
         const was = (await siteById(a.siteId)).domain;
-        await updateSite(a.siteId, { domain: a.save.domain });
-        if (was !== a.save.domain) await forgetDescription(a.siteId);
+        if (was !== a.save.domain) {
+          // The write Settings makes for a new address: what was read off the old one goes with it, and here the market and competitors shown for it too.
+          await writeSiteMarket(a.siteId, { stored: { ...EMPTY_STORED_MARKET, lastChange: null }, domain: a.save.domain, category: null, competitors: [] });
+          await forgetDescription(a.siteId);
+        }
         if (a.save.category !== undefined) await writeMarket(a.siteId, { category: a.save.category });
         await writeLocale(a.siteId, a.save.locale);
         await writePlace(a.siteId, a.save.place);
@@ -350,7 +354,7 @@ export function liveSetupStore(): SetupStore {
  * theirs. The answer and its mark are one write, so neither is stored alone.
  */
 async function writeMarket(siteId: string, answer: { category: string; competitors?: readonly string[] }): Promise<void> {
-  const { readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
+  const { readSiteMarket } = await import("@/lib/market/infer/stored");
   const before = await readSiteMarket(siteId);
   if (before === null) throw new Error(`setup store: no site ${siteId}`);
   const { current, accepted } = before.stored;

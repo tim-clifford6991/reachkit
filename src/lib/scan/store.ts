@@ -22,7 +22,8 @@ import type { RankedRow, SerpResult } from "@/lib/vendors/dataforseo/types";
 import type { CanonicalDomain } from "./domain";
 import type { AI_READER_AGENTS } from "@/lib/config/constants";
 import { checked } from "./fetch-facts";
-import { REPORT_VERSION } from "./report";
+import { challengedHomesOrThrow, unreadByProtection } from "./challenged";
+import { oneScan, readStoredReport, REPORT_VERSION } from "./report";
 import { invalidateReport } from "./report-cache";
 import type { ScanWrite } from "./rescore-port";
 import { shownScore } from "./shown-score";
@@ -140,6 +141,29 @@ export async function writeReport(scanId: string, report: Record<string, unknown
   const { data, error } = await (typeof read === "string" ? row.eq("report->>rescoredAt", read) : row.is("report->>rescoredAt", null)).select("id");
   if (error) throw new Error(`writeReport: could not rewrite ${scanId}: ${error.message}`);
   return (data ?? []).length > 0;
+}
+
+/** Stores the domain's public report as it reads now, before the page reads that could change it are erased. The score and the drivers
+ *  a re-score starts from move with it. Throws where the reads or the row cannot be reached. */
+export async function storePublicReportAsRead(domain: string): Promise<void> {
+  const row = await oneScan<{ id: string; report: unknown; drivers: Json }>("id, report, drivers", "domain", domain);
+  if (row === undefined) return;
+  let report: StoredReport;
+  try {
+    report = readStoredReport(row.report);
+  } catch {
+    // A report this build cannot read is shown to nobody.
+    return;
+  }
+  if (report.onPage.kind === "unmeasured" || !(await challengedHomesOrThrow([{ domain, at: report.onPage.at }])).has(domain)) return;
+  const unread = unreadByProtection(report);
+  const { foundations, answerability } = unread.verdict.factors;
+  const drivers = row.drivers === null ? null : { ...(row.drivers as object), foundations, answerability };
+  const { error } = await dbAdmin()
+    .from("scans")
+    .update({ report: unread as unknown as Json, score: shownScore(unread), drivers: drivers as unknown as Json })
+    .eq("id", row.id);
+  if (error) throw new Error(`storePublicReportAsRead: could not write ${row.id}: ${error.message}`);
 }
 
 /** The re-score's write, through the run's own client: `false` where the report changed after it was read. */

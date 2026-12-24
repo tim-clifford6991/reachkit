@@ -230,7 +230,7 @@ async function runSite(o: Options, site: PanelSite, watch: Watch, quiet: (lines:
   const loadedRows = existsSync(evidenceFile(o.root, site.domain)) ? (JSON.parse(readFileSync(evidenceFile(o.root, site.domain), "utf8")) as Row[]) : [];
   const evidenceLoaded = loadEvidence(o.root, site.domain);
   psql(
-    `insert into public.users (id, email, plan_status) values ('${ownerIdOf(site.domain)}', 'panel+${siteId}@example.com', 'active');
+    `insert into public.users (id, email, plan_status, paid_through) values ('${ownerIdOf(site.domain)}', 'panel+${siteId}@example.com', 'active', now() + interval '1 day');
      insert into public.sites (id, user_id, domain) values ('${siteId}', '${ownerIdOf(site.domain)}', '${site.domain}');`
   );
 

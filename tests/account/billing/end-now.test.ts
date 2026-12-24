@@ -17,7 +17,7 @@ const { endSubscriptionNow, hasActiveAccess } = await import(
 const { memoryBillingStore, newMemoryBilling, account, site, storedUser } = await import(
   "./memory-store"
 );
-const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../stripe-double");
+const { newStripeDouble, stripeDouble, stripeErrors, subscriptionDouble } = await import("../stripe-double");
 
 let state = newMemoryBilling();
 let vendor = newStripeDouble();
@@ -106,6 +106,27 @@ describe("REQ-079 c6 — the vendor first, so no customer is left paying with no
     vendor.cancelError = Object.assign(new Error("No such subscription"), { code: "resource_missing", statusCode: 404 });
     expect(await endSubscriptionNow("u-1", NOW)).toEqual({ ok: true, endedAt: NOW });
     expect(await hasActiveAccess("site-1")).toBe(false);
+  });
+
+  it("a deletion ends every live subscription on the customer, also where the held one is already cancelled", async () => {
+    given();
+    storedUser(state).stripe_customer_id = "cus_1";
+    for (const [id, status] of [["sub_2", "past_due"], ["sub_3", "canceled"], ["sub_4", "incomplete_expired"]] as const)
+      vendor.subscriptions.set(id, subscriptionDouble({ id, customer: "cus_1", periodEnd: PAID_THROUGH, status }));
+    vendor.subscriptions.set("sub_5", subscriptionDouble({ id: "sub_5", customer: "cus_other", periodEnd: PAID_THROUGH }));
+    expect(await endSubscriptionNow("u-1", NOW, "every")).toEqual({ ok: true, endedAt: NOW });
+    expect(vendor.cancelled).toEqual(["sub_2", "sub_1"]);
+    vendor.subscriptions.delete("sub_1");
+    expect(await endSubscriptionNow("u-1", NOW, "every")).toEqual({ ok: true, endedAt: NOW });
+    expect(vendor.cancelled).toEqual(["sub_2", "sub_1", "sub_2"]);
+  });
+
+  it("a Stripe that cannot list them ends nothing and changes nothing", async () => {
+    given();
+    storedUser(state).stripe_customer_id = "cus_1";
+    vendor.subscriptionListError = stripeErrors.unavailable();
+    expect(await endSubscriptionNow("u-1", NOW, "every")).toEqual({ ok: false, reason: "vendor", transient: true });
+    expect([vendor.cancelled, storedUser(state).plan_status, await hasActiveAccess("site-1")]).toEqual([[], "active", true]);
   });
 
   it("an account that cannot be read is refused rather than half-ended", async () => {

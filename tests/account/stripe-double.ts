@@ -35,6 +35,7 @@ export interface StripeDoubleState {
   // ── Subscriptions and the billing portal (issue #34)
   subscriptions: Map<string, Record<string, unknown>>;
   subscriptionRetrieveError: Error | null;
+  subscriptionListError: Error | null;
   subscriptionUpdateError: Error | null;
   /** Every `subscriptions.update` this double saw, in order. The
    *  `cancel_at_period_end` assertions read it. */
@@ -72,6 +73,7 @@ export function newStripeDouble(): StripeDoubleState {
     nextSessionId: 1,
     subscriptions: new Map(),
     subscriptionRetrieveError: null,
+    subscriptionListError: null,
     subscriptionUpdateError: null,
     subscriptionUpdates: [],
     portalConfigurations: [],
@@ -236,9 +238,11 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
         state.subscriptions.set(id, updated);
         return updated;
       },
-      list: async (params: { customer: string; status: string }) => ({
-        data: [...state.subscriptions.values()].filter((s) => s.customer === params.customer && s.status === params.status),
-      }),
+      // With no status asked, Stripe answers every one that is not cancelled.
+      list: async (params: { customer: string; status?: string }) => {
+        raise(state.subscriptionListError);
+        return { data: [...state.subscriptions.values()].filter((s) => s.customer === params.customer && (params.status === undefined ? s.status !== "canceled" : s.status === params.status)) };
+      },
     },
     invoices: {
       list: async (params: { subscription: string; limit: number }) => ({ data: (state.paidInvoices.get(params.subscription) ?? []).slice(0, params.limit) }),

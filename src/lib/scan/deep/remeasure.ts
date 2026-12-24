@@ -4,6 +4,7 @@
 import type { AccessCause } from "@/lib/account/billing";
 import { REMEASURE, TIMING } from "@/lib/config/constants";
 import { dbAdmin, type Database } from "@/lib/db";
+import { DEFAULT_LOCALE } from "@/lib/locale/locales";
 import type { SiteMarket } from "@/lib/market/infer/stored";
 import { parseDomain } from "../domain";
 import { STAGES } from "../stages";
@@ -238,11 +239,12 @@ export async function remeasureChanged(a: { siteId: string; scanId: string; befo
   const { measuredAlike, readSiteMarket } = await import("@/lib/market/infer/stored");
   const now = await readSiteMarket(a.siteId);
   if (a.before === null || now === null || now.stored.current !== null) return null;
-  // A pass stores the country it read for a site that had none; that is no change of the customer's.
-  const before = a.before.country === null ? { ...a.before, country: now.country, language: now.language } : a.before;
-  if (measuredAlike(now, before)) return null;
-  const pass = await dbAdmin().from("scans").select("stopped_reason").eq("id", a.scanId).limit(1);
-  if (pass.error) throw new Error(`remeasure: could not read ${a.scanId}: ${pass.error.message}`);
-  if (pass.data?.[0]?.stopped_reason === "spend_ceiling") return null;
+  const { oneScan } = await import("../report");
+  const pass = await oneScan<{ stopped_reason: string | null; country: string | null; listing: string | null }>(
+    "stopped_reason, country:report->locale->>country, listing:report->locale->>listingReads", "id", a.scanId);
+  // A pass stores the country it read for a site that had none; that is no change of the customer's. A report naming none was measured in the default.
+  const own = a.before.country === null && [pass?.country ?? DEFAULT_LOCALE.country, pass?.listing, null].includes(now.country);
+  const before = own ? { ...a.before, country: now.country, language: now.language } : a.before;
+  if (measuredAlike(now, before) || pass?.stopped_reason === "spend_ceiling") return null;
   return startRemeasure({ siteId: a.siteId, domain: now.domain, remeasureOf: a.scanId });
 }

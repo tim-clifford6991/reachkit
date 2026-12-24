@@ -54,9 +54,10 @@ export async function siteLocale(siteId: string): Promise<Locale> {
   }
 }
 
-export async function writeSiteLocale(siteId: string, locale: Locale): Promise<void> {
+/** `readOf` is given by a pass, whose reading never replaces a country saved meanwhile. */
+export async function writeSiteLocale(siteId: string, locale: Locale, readOf?: string): Promise<void> {
   try {
-    await siteLocaleStore().write(siteId, locale);
+    await siteLocaleStore().write(siteId, locale, readOf);
   } catch (error) {
     throw new Error(`writeSiteLocale: ${error instanceof Error ? error.message : String(error)}`);
   }

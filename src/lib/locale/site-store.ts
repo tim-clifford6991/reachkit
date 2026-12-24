@@ -6,7 +6,8 @@ export interface SiteLocaleStore {
   /** `market` is the site's stored market, which holds where it serves
    *  (`sites.market.area`, D67); a store that holds none leaves it out. */
   read(siteId: string): Promise<{ country: unknown; language: unknown; market?: unknown } | null>;
-  write(siteId: string, locale: Locale): Promise<void>;
+  /** `readOf` is the address a pass read the pair off: it is written only while the site stands there with no country stored. */
+  write(siteId: string, locale: Locale, readOf?: string): Promise<void>;
 }
 
 export interface Row {
@@ -26,8 +27,9 @@ const sitesRow: SiteLocaleStore = {
     if (error !== null) throw new Error(error.message);
     return data?.[0] ?? null;
   },
-  async write(siteId, locale) {
-    const { error } = await (await client()).from("sites").update({ country: locale.country, language: locale.language }).eq("id", siteId);
+  async write(siteId, locale, readOf) {
+    const update = (await client()).from("sites").update({ country: locale.country, language: locale.language }).eq("id", siteId);
+    const { error } = await (readOf === undefined ? update : update.eq("domain", readOf).is("country", null));
     if (error !== null) throw new Error(error.message);
   },
 };
