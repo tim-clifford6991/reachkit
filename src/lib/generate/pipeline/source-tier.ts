@@ -79,26 +79,27 @@ const LABELED: Record<SourceLabel, SourceTier> = { official: "primary", publicat
 
 /** Each claim with its tier, `capped` where its site already fills the week and `offSubject` where the call judged its page off the
  *  page's subject; a rival's own page is neither. A claim with no label keeps the tier it was stored with. */
-export function tiered(facts: readonly MarketFact[], a: { rivals: readonly string[]; products: readonly string[]; language: Language; pages: readonly { url: string; text: string }[]; capped: ReadonlySet<string> }): MarketFact[] {
+export function tiered(facts: readonly MarketFact[], a: { rivals: readonly string[]; products: readonly string[]; pages: readonly { url: string; text: string }[]; capped: ReadonlySet<string> }): MarketFact[] {
   const wire = new Set(a.pages.filter((page) => pressWire(page.url, page.text)).map((page) => page.url));
   const tierOf = (fact: MarketFact): SourceTier => {
     const host = hostOf(fact.url), judged = fact.judged;
     if (fact.product !== undefined || [...a.rivals, ...a.products].some((each) => sameSite(host, each))) return "vendor";
     if (wire.has(fact.url) || pressWire(fact.url)) return "wire";
     if (fact.kind === "primary") return "primary";
-    if (fact.via !== undefined && fact.secondHand !== true) return "original";
+    if (fact.via !== undefined) return "original";
     if (judged?.source === undefined) return fact.tier ?? "other";
-    return judged.source === "study" && judged.ownFinding === true && fact.secondHand !== true ? "original" : LABELED[judged.source];
+    return judged.source === "study" && judged.ownFinding === true ? "original" : LABELED[judged.source];
   };
   const own = (fact: MarketFact): boolean => fact.product === undefined;
-  return facts.map((read) => secondHanded(read, languagePack(a.language).reported)).map((fact) => ({ ...fact, tier: tierOf(fact), ...(own(fact) && a.capped.has(siteOf(fact.url)) ? { capped: true as const } : {}), ...(own(fact) && fact.judged?.onSubject === false ? { offSubject: true as const } : {}) }));
+  return facts.map(secondHanded).map((fact) => ({ ...fact, tier: tierOf(fact), ...(own(fact) && a.capped.has(siteOf(fact.url)) ? { capped: true as const } : {}), ...(own(fact) && fact.judged?.onSubject === false ? { offSubject: true as const } : {}) }));
 }
 
-/** A claim the call judged another party's finding, or a followed original's sentence that attributes its figure (no call reads
- *  it), is second-hand, and undated: its page's date is not the finding's. A news story's attribution is its own reporting. */
-function secondHanded(fact: MarketFact, reported: RegExp): MarketFact {
-  const reports = fact.via === undefined ? fact.judged?.ownFinding === false : reported.test(fact.passage);
-  if (fact.product !== undefined || fact.kind === "recent" || (fact.secondHand !== true && !reports)) return fact;
+/** Whether the call judged a claim another party's finding. A news story's attribution is its own reporting. */
+export const repeats = (fact: MarketFact): boolean => fact.product === undefined && fact.kind !== "recent" && fact.judged?.ownFinding === false;
+
+/** A claim its page repeats is second-hand, and undated: its page's date is not the finding's. */
+function secondHanded(fact: MarketFact): MarketFact {
+  if (!repeats(fact)) return fact;
   return Object.fromEntries(Object.entries({ ...fact, secondHand: true }).filter(([key]) => !["publishedAt", "modifiedAt", "datedBy", "ageAt"].includes(key))) as unknown as MarketFact;
 }
 
