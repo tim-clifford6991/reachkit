@@ -11,6 +11,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { SiteHold } from "@/lib/presentation/stopped";
 import { measured, type Measured } from "@/lib/measure/measured";
 import { pagesLive } from "@/lib/measure/publications";
+import { GAVE_UP } from "@/lib/generate/cost";
 import { readPublishedPages } from "@/lib/measure/published-store";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { readStoredLocale } from "@/lib/locale/site";
@@ -302,25 +303,26 @@ async function factsOf(siteId: string, scanId: string, held: SiteHold | null): P
 }
 
 /** Pages our checks set aside in the seven days before `weekStart`, so each is told on exactly one Monday, and
- *  what filled those days by their stored rows: a day without a page, or rows unread, claims no replacement. */
+ *  whether each got a new page on the date it gave up. */
 async function setAsideLastWeek(siteId: string, weekStart: string): Promise<WeeklyDid["setAside"]> {
   const to = Date.parse(`${weekStart}T00:00:00Z`);
-  const { data, error } = await dbAdmin().from("drafts").select("transitions").eq("site_id", siteId).eq("state", "skipped");
+  const { data, error } = await dbAdmin().from("drafts").select(`transitions, gave_up:meta->>${GAVE_UP}` as const).eq("site_id", siteId).eq("state", "skipped");
   if (error !== null) return undefined;
-  const n = (data ?? []).filter((row) => {
+  const aside = (data ?? []).filter((row) => {
     const at = Date.parse(String((Array.isArray(row.transitions) ? (row.transitions as { at?: unknown }[]) : []).at(-1)?.at));
     return setAsideOf({ state: "skipped", transitions: row.transitions }) && at >= to - 7 * DAY_MS && at < to;
-  }).length;
-  if (n === 0) return undefined;
-  return { n, arm: await filledBy(siteId, weekDates(addDays(weekStart, -7))) };
+  });
+  if (aside.length === 0) return undefined;
+  return { n: aside.length, arm: await filledBy(siteId, aside.flatMap((row) => row.gave_up ?? []), aside.length) };
 }
 
-/** No set-aside page is paired with the date it gave up, so the claim is the week's: replaced only where new pages filled every day. */
-async function filledBy(siteId: string, days: readonly string[]): Promise<NonNullable<WeeklyDid["setAside"]>["arm"]> {
-  const [first, last] = [days[0]!, days.at(-1)!];
+/** Replaced only where each of the `n` pages gave up its own date and a new page was written for it; rows unread claim none. */
+async function filledBy(siteId: string, gaveUp: readonly string[], n: number): Promise<NonNullable<WeeklyDid["setAside"]>["arm"]> {
+  const days = [...new Set(gaveUp)];
+  if (days.length < n) return "unreplaced";
   const [outcomes, drafts] = await Promise.all([
-    dbAdmin().from("draft_days").select("publish_date, outcome").eq("site_id", siteId).gte("publish_date", first).lte("publish_date", last),
-    dbAdmin().from("drafts").select("meta").eq("site_id", siteId).gte("scheduled_for", first).lte("scheduled_for", last),
+    dbAdmin().from("draft_days").select("publish_date, outcome").eq("site_id", siteId).in("publish_date", days),
+    dbAdmin().from("drafts").select("meta").eq("site_id", siteId).in("scheduled_for", days),
   ]);
   if (outcomes.error !== null || drafts.error !== null) return "unreplaced";
   const drafted = new Set((outcomes.data ?? []).filter((day) => day.outcome === "drafted").map((day) => day.publish_date));
