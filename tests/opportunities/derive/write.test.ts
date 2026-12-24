@@ -315,14 +315,14 @@ describe("the holder is the first row in Google's order that is a business, a ri
     expect(holdersOf(plumber)).toEqual(["austinwaterworksplumbing.com"]);
   });
 
-  it("a search only sources hold proposes no keyword page", () => {
+  it("a search only sources hold names no holder", () => {
     const sources = [
       ["en.wikipedia.org", "/wiki/Bread", "Bread - Wikipedia"],
       ["www.health.gov.au", "/topics/food/bread", "Bread and cereals"],
       ["www.yourcareer.gov.au", "/occupations/351111/baker", "Baker | Your Career"],
       ["www.instagram.com", "/bakerbleu/", "Baker Bleu (@bakerbleu) • Instagram"],
     ] as const;
-    expect(holdersOf(sources)).toEqual([]);
+    expect(holdersOf(sources)).toEqual([null]);
   });
 });
 

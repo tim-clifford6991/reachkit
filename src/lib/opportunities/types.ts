@@ -52,7 +52,7 @@ export const OPPORTUNITY_TYPES: readonly OpportunityType[] = Object.freeze(
  *  `FAMILY_OF` because it is the same sort of fact — a closed vocabulary the database mirrors and never owns. */
 export type AssetKind = "post" | "page" | "update";
 
-/** The citable asset an Earn row asks for, chosen from its query's shape (`derive/earn.ts`, issue 478). */
+/** The citable asset a stored Earn row asks for; no pass derives an Earn row any more. */
 export type EarnAsset = "comparison_table" | "integration_page" | "original_data_page";
 
 /** Which kind of asset a day publishes for each opportunity type.

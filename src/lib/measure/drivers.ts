@@ -305,7 +305,7 @@ function wordsOf(phrase: string): string[] {
 /** How ordinary a name is: `common` where a word of it is one of the
  *  commonest words or a calendar name, `less` where every word is at least a
  *  common one, `null` for a name that is no ordinary word ("Tattly"). */
-function ordinaryOf(name: string): "common" | "less" | null {
+export function ordinaryOf(name: string): "common" | "less" | null {
   const words = wordsOf(name);
   if (words.length === 0 || !words.every((word) => COMMON.has(word) || LESS_COMMON.has(word) || CALENDAR.has(word))) return null;
   return words.some((word) => COMMON.has(word) || CALENDAR.has(word)) ? "common" : "less";

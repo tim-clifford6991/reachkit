@@ -25,7 +25,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 - **Business fit.** 0–3, how far the offering answers a search: 3 it is the answer, or a buying decision in its category; 2 it plainly helps; 1 a mention; 0 no relation. (owner, 2026-12-21)
 - **Knowledge base.** What the business sells and how, who it serves, how it differs, its proof and its buyers' questions. (SPEC, 2026-09-29)
 - **Footprint.** The biggest search the site has proven: the most-searched unbranded, on-market search where a page of the site shows at place 20 or better, read at 0¢ from stored results pages and the vendor's rows, and from Search Console where connected; it never falls. Where a search's difficulty is measured, difficulty alone decides whether it is too big, against a ceiling that grows with the vendor's count of the site's searches or the number of searches it has proven, whichever is larger; where not, a search over 4 times the footprint (at least 300 a month) is too big. Each pass decides it again for every held topic, both ways. A search or top ten nobody could size carries no penalty. Internal, never shown as a score. (owner D22, D24, 2026-12-12; 2026-12-23)
-- **Opportunity.** Write (missing page) · Improve (owned URL) · Fix (technical) · Earn (first-party citable asset on their domain, never outreach). (SPEC)
+- **Opportunity.** Write (missing page) · Improve (owned URL) · Fix (technical). (SPEC, 2026-12-23)
 - **Asset.** What one day publishes: a new post or a new page. (SPEC)
 
 | name | block/warn | outcome protected | ruling |
