@@ -61,7 +61,7 @@ async function readPasses(siteId: string, week: string, since: string): Promise<
 }
 
 /** Each main search a pass asked: whether it put `domain` on the first page, `null` where its top ten was not read; `null` where it read none. */
-export function firstPageOf(questions: PassRow["questions"], serps: PassRow["serps"], domain: string): Map<string, boolean | null> | null {
+export function firstPageOf(questions: PassRow["questions"], serps: Readonly<PassRow["serps"]>, domain: string): Map<string, boolean | null> | null {
   const out = new Map<string, boolean | null>();
   (questions == null || questions.kind === "unmeasured" ? [] : questions.value).forEach((question, i) => {
     const serp = serps?.[i];
