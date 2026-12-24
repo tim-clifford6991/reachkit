@@ -24,7 +24,10 @@ const DRAFT_C = CAPS.DRAFT_C;
 const SCHEMA = z.object({ page: z.string() });
 /** A fix call's input the size of 11-04's, about 12,000 tokens. */
 const INPUT = { page: "x".repeat(48_000) };
-const INPUT_TOKENS = Math.ceil(JSON.stringify(INPUT).length / 4);
+createMock.mockResolvedValueOnce(toolUseMessage({ page: "" }));
+await llm({ cap: "DRAFT", recordFetch: async (call: { run: () => Promise<unknown> }) => ({ payload: await call.run(), costCents: 0 }) } as never, { site: "generate.fix", tier: "writer", input: INPUT, schema: SCHEMA });
+const SENT = createMock.mock.calls[0]![0] as { system: string; messages: { content: string }[] };
+const INPUT_TOKENS = Math.ceil(`${SENT.system}\n${SENT.messages[0]!.content}`.length / 4);
 const FIX_OUT = INFERENCE_MAX_OUTPUT_TOKENS["generate.fix"];
 /** One attempt at the writer's list price, Opus 5.5's 400¢ in and 2000¢ out per million, recomputed here. */
 const ONE_ATTEMPT = (INPUT_TOKENS / 1e6) * 400 + (FIX_OUT / 1e6) * 2000;
@@ -127,6 +130,17 @@ describe("a model call reserves one attempt at a time", () => {
     expect(rows()[0]?.costCents).toBeCloseTo(ONE_ATTEMPT, 6);
     const logged = vi.mocked(console.log).mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>);
     expect(logged).toContainEqual(expect.objectContaining({ site: "generate.fix", failure: "parse", retryExhausted: "cap" }));
+  });
+
+  it("an attempt that times out, drops or is given up is ledgered at its reservation, after the answer already paid for; a failed request is 0¢", async () => {
+    const timedOut = new Error("Request timed out.");
+    createMock.mockRejectedValueOnce(timedOut).mockRejectedValueOnce(new Error("Connection error.")).mockRejectedValueOnce(Object.assign(new Error("Overloaded"), { status: 529 }));
+    createMock.mockResolvedValueOnce(toolUseMessage({}, INPUT_TOKENS, 100, "generate_fix")).mockRejectedValueOnce(timedOut);
+    await draftDay(0, async (cost) => { for (let call = 0; call < 4; call++) await fix(cost); });
+    const reserved = rows()[0]!.reservedCents;
+    expect(reserved).toBeGreaterThanOrEqual(ONE_ATTEMPT);
+    const answered = (INPUT_TOKENS / 1e6) * 400 + (100 / 1e6) * 2000;
+    [reserved, reserved, 0, answered + reserved].forEach((cents, at) => expect(rows()[at]?.costCents).toBeCloseTo(cents, 6));
   });
 
   it("a call refused for lack of credit is ledgered at 0¢ and marks the day refused for funds", async () => {

@@ -76,6 +76,17 @@ describe("issue 1408 — the row keeps what the vendor billed beside what we est
     expect(row!.billed_cents).toBeCloseTo(0.12);
   });
 
+  it("a charge above the price book is what the row and the cap's spent figure hold, and it is logged", async () => {
+    stubVendorFetch(() => withCost(0.05));
+    const spent = await withCostContext({ scanId: "scan-4706", cap: "DEEP", policyVersion: 1, rollUp: "none" }, async (c) => {
+      await serpOrganic(c, { query: "bakery near me", mode: "live", loadAsyncAiOverview: false, locale: { country: "US", language: "en" }, scope: { domain: "reachkit.app" }, freshnessDays: 1 });
+      return c.spentCents();
+    });
+    const row = db.queries.find((q) => q.table === "fetches" && q.verb === "insert")?.values;
+    expect([spent, row?.cost_cents, row?.billed_cents, row?.reserved_cents]).toEqual([5, 5, 5, PRICE_BOOK.SERP_LIVE_C]);
+    expect(vi.mocked(console.warn).mock.calls.map(([line]) => String(line))).toContainEqual(expect.stringContaining("vendor_cost_mismatch"));
+  });
+
   it("books ten queued searches that timed out unanswered at their posted charge, and the cap's spent figure falls to it", async () => {
     stubVendorFetch((request) => ({ tasks: [request.method === "POST" ? { id: "t", status_code: 20100, cost: 0.00045 } : { id: "t", status_code: 40602 }] }));
     const ask = (c: Parameters<typeof serpOrganic>[0], n: number) => serpOrganic(c, { query: `search ${n}`, mode: "std", loadAsyncAiOverview: false, locale: { country: "US", language: "en" }, scope: { domain: "reachkit.app" }, freshnessDays: 1, untilMs: Date.now() + 20, pollMs: 1 });

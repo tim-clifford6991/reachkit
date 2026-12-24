@@ -183,7 +183,7 @@ const CENTS_PER_USD = 100;
 
 /**
  * The task's own `cost` in cents, from the response the vendor charged on (`task_post` on the queue; `task_get` says 0).
- * `ledgered` checks the price book against it, and the row stores it as `billed_cents` to hold against the balance.
+ * The cost context settles the call at it, and the row stores it as `billed_cents` to hold against the balance.
  */
 function chargedCents(payload: unknown): number | undefined {
   const usd = asNumber(firstTask(payload)?.cost);
@@ -442,7 +442,6 @@ export async function ledgered<T>(
     ...(failed ? { failure: failed.vendorFailure, billed: failed.billed } : {}),
     ...(reason ? { reason } : {}),
   });
-  if (result.fresh) logCostMismatch(call.source, result.costCents, vendorCents);
 
   if (failed) {
     call.onFailure?.(failed);
@@ -494,6 +493,7 @@ export async function ledgeredWithTotal<T>(
         reason = out.reason;
         return failureRow(call.source, out);
       }
+      if (out.noResults === true) return [];
       const parsed = call.parse(out.result);
       if (parsed === undefined) {
         reason = "dataforseo: unparseable result";
@@ -521,7 +521,6 @@ export async function ledgeredWithTotal<T>(
     ...(failed ? { failure: failed.vendorFailure, billed: failed.billed } : {}),
     ...(reason ? { reason } : {}),
   });
-  if (result.fresh) logCostMismatch(call.source, result.costCents, vendorCents);
 
   if (failed) {
     call.onFailure?.(failed);
@@ -545,17 +544,6 @@ function logVendorCall(record: {
   reason?: string;
 }): void {
   console.log(JSON.stringify({ event: "vendor_call", ...record }));
-}
-
-/** A hundred-thousandth of a cent: under any price the vendor lists, over
- *  what multiplying its dollars by a hundred leaves behind. */
-const COST_TOLERANCE_C = 1e-5;
-
-/** Warns when the ledgered price and the vendor's charge differ: the answer is good, but caps and spend mails read the
- *  wrong number. Silent without a figure; never asked about a cache hit. */
-function logCostMismatch(source: string, ledgeredCents: number, vendorCents: number | undefined): void {
-  if (vendorCents === undefined || Math.abs(vendorCents - ledgeredCents) <= COST_TOLERANCE_C) return;
-  console.warn(JSON.stringify({ event: "vendor_cost_mismatch", source, ledgeredCents, vendorCents }));
 }
 
 /** A vendor reference's domain: the documented `domain` field, else the
