@@ -1,9 +1,8 @@
 # ReachKit
 
 For a founder who owns a small company website and knows nothing about SEO. They give us one domain;
-the product says the rest in its own approved words: "See what AI tells buyers about your market —
-and write your way in." and "A free scan shows where AI answers and Google search send buyers to
-your rivals instead of you. Then ReachKit writes one page a day to change that." One plan, kept while it runs: €49 a month started by 31 Dec 2026, then €79.
+a free scan shows where AI answers and Google search send buyers to their rivals. ReachKit then
+writes up to 7 new pages a week to change that and puts them live. One plan, kept while it runs: €49 a month started by 31 Dec 2026, then €79.
 
 Production <https://reachkit.app> · dev <https://dev.reachkit.app> · repo `tim-clifford6991/reachkit`.
 
@@ -42,18 +41,18 @@ weekly scan → calendar → email → technical issues — but all nine are MVP
 |---|---|---|
 | 1 | `README.md` | This page: what ReachKit is, the nine features, what delivered means. |
 | 2 | `docs/SPEC.md` | One section per feature: what the user gets, rules, done-when. No pixels. |
-| 3 | `docs/DESIGN.md` | daisyUI + Recharts + lucide. No artboards. |
+| 3 | `docs/DESIGN.md` | daisyUI + Recharts + lucide, and the board each screen was drawn on. |
 | 4 | `docs/PROCESS.md` | How work moves: rulings, the queue, the space, the gates, spend, tests, Coherence. |
 | 5 | `docs/RUNBOOK.md` | How the box and the vendors are operated: what the code cannot show. |
 | 6 | `CLAUDE.md` | What an agent reads first. It points at the pages above and does not restate a different rule. |
 
-A difference between the code and `SPEC.md` is a defect in the code — CI's `audit` check blocks the PR. A difference between these pages is fixed in the same change.
+A difference between the code and `SPEC.md` is a defect in the code. CI's `audit` checks that the routes and tests these pages name exist; it compares no number or setting. A difference between these pages is fixed in the same change.
 
 ## Where work is tracked
 
 | Where | What it carries |
 |---|---|
-| [The Project board](https://github.com/users/tim-clifford6991/projects/1) | Status (Ready is next) and Feature (F1–F9). P0 = the paying path. |
+| #2513 | The queue: what is next (`docs/PROCESS.md` rule 2). P0 = the paying path. |
 | Issues | What the user can do afterwards. A SPEC link when behaviour is new. |
 | Pull requests | What changed, the conditions, the overlaps, the surfaces, how it was proved, `Closes #n` when it closes an issue. |
 

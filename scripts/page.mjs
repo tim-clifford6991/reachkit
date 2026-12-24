@@ -10,7 +10,7 @@
 //   npm run page -- --site reachkit.app --type qa --fresh           # rebuild the pack
 //   npm run page -- --site reachkit.app --type qa --pack-only       # stage 2 only, no write call
 //   npm run page -- --site reachkit.app --type qa --out .review/page
-//   npm run page -- --site reachkit.app --type qa --cap-cents 25 --env-file ../../.env.local
+//   npm run page -- --site reachkit.app --type qa --cap-cents 80 --env-file ../../.env.local
 //
 // `--type` is one of listicle, how_to, documentation, research, qa, insights
 // (also spelled current-insights), update. It builds the context pack from the site's production data, caches
@@ -24,8 +24,8 @@
 // read from its committed export, `scripts/page/snapshot/<domain>.json`
 // (`scripts/page/run.ts` says what it holds and how it is taken through the
 // Supabase connector). The research step's reads, its searches and the
-// model calls are live, inside `--cap-cents` (default 25, D43's per-page
-// ceiling) and `CAPS.DRAFT_C`. Nothing is published or written to a database.
+// model calls are live. A call that could pass `--cap-cents` (default 120,
+// what one page with its retry and fix can reserve) or `CAPS.DRAFT_C` is refused. Nothing is published or written to a database.
 //
 // # Why a loader
 //
@@ -61,6 +61,8 @@ async function main() {
   if (site === null || type === null) {
     throw new Error('Usage: npm run page -- --site <domain> --type <type> [--topic "<q>"] [--fresh] [--out <dir>] [--cap-cents <n>]');
   }
+  const capCents = Number(flag("--cap-cents", "120"));
+  if (!(capCents > 0)) throw new Error("--cap-cents takes a number of cents above 0.");
   const envFile = path.resolve(ROOT, flag("--env-file", ".env.local"));
   if (!loadEnvFile(envFile) && process.env.ANTHROPIC_API_KEY === undefined) {
     throw new Error(`No env file at ${envFile} and no bindings in this shell. Pass --env-file <path>, or export them.`);
@@ -93,7 +95,7 @@ async function main() {
       fresh: argv.includes("--fresh"),
       packOnly: argv.includes("--pack-only"),
       outDir: path.resolve(ROOT, flag("--out", ".review/page")),
-      capCents: Number(flag("--cap-cents", "25")),
+      capCents,
     });
   } finally {
     await server.close();

@@ -39,6 +39,7 @@
 // Plain JavaScript: the timer runs it on the box's Node, which has no type
 // stripping.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -432,6 +433,8 @@ export function readSnapshots(file = snapshotPath()) {
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const at = process.argv.indexOf("--env-file");
+  // Refreshes the CLI's token, which answers 403 once it is stale.
+  spawnSync("vercel", ["whoami"], { stdio: "ignore", timeout: REQUEST_MS });
   const keys = { ...readKeys(at === -1 || at + 1 >= process.argv.length ? DEFAULT_ENV_FILE : process.argv[at + 1]), VERCEL_TOKEN: vercelToken() };
   const { row, problems } = await takeSnapshot(keys);
   for (const problem of problems) console.error(`vendor-snapshot: ${problem}`);

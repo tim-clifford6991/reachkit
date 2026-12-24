@@ -9,7 +9,7 @@
 //      only the counts are committed.
 //   2. **Stored pages** — what the product wrote before the check: the live
 //      pages of reachkit.app as they stood on 2026-10-10 (`prose/live/`), the
-//      seven pages of `tests/fixtures/walk/pipeline-v2/` and the twelve stored drafts.
+//      six pages of `tests/fixtures/walk/pipeline-v2/` and the twelve stored drafts.
 //   3. **Pages written since** — `tests/fixtures/walk/prose-gate/`, the kept
 //      pages of earlier `--prose --write` runs (see `./prose-write.ts`).
 //

@@ -5,9 +5,8 @@
 //   node scripts/this-week.mjs --until 2026-10-20 --days 7
 //   node scripts/this-week.mjs --github <file.json> --spend-log <file> --ref main --root <dir>
 //
-// Shipped is read from git (squash-merge subjects on --ref), Decided from
-// the dated History lines of PROCESS and RUNBOOK,
-// Found / Next / Health from GitHub, and Spend from the box's spend log.
+// Shipped is read from git (squash-merge subjects on --ref), Next and Health
+// from GitHub, and Spend from the box's spend log.
 // `--github` takes the GitHub answers from a file instead of `gh`. It reads
 // only; it never writes to GitHub and never makes a paid call. A source that
 // cannot be read is printed as not read, never as nothing.
@@ -40,23 +39,8 @@ export function shipped(root, ref, since, until) {
     });
 }
 
-/** Dated History lines in PROCESS and RUNBOOK, inside the window. */
-export function decided(root, since, until) {
-  const inWindow = (day) => day >= since && day <= until;
-  const rows = [];
-  for (const [doc, where] of [["docs/PROCESS.md", "PROCESS"], ["docs/RUNBOOK.md", "RUNBOOK"]]) {
-    const file = path.join(root, doc);
-    if (!existsSync(file)) continue;
-    for (const line of readFileSync(file, "utf8").split("\n")) {
-      const m = /^(\d{4}-\d{2}-\d{2})\s{2}\*\*(.+?)\*\*(?:\s*\(([^)]*)\))?/.exec(line);
-      if (m && inWindow(m[1])) rows.push({ day: m[1], where, what: m[2], issue: Number(/#(\d+)/.exec(m[3] ?? "")?.[1]) || null });
-    }
-  }
-  return rows.sort((a, b) => a.day.localeCompare(b.day));
-}
-
 /** The GitHub answers the page needs. Each is a list, or null when `gh` failed. */
-export function readGithub(since) {
+export function readGithub() {
   const list = (args) => {
     const out = run("gh", ["issue", "list", ...args, "--limit", "500"]);
     try {
@@ -66,7 +50,6 @@ export function readGithub(since) {
     }
   };
   return {
-    found: list(["--label", "from-weekly", "--state", "all", "--search", `created:>=${since}`, "--json", "number,title,state"]),
     launch: list(["--milestone", "Launch", "--state", "open", "--json", "number,title,labels"]),
     blocked: list(["--label", "blocked-on-owner", "--state", "open", "--json", "number,title"]),
     open: list(["--state", "open", "--json", "number,title"]),
@@ -89,7 +72,7 @@ export function spend(file, since, until) {
 const notRead = (what) => `- Not read: ${what}.`;
 const issue = (i) => `${i.title} (#${i.number})`;
 
-export function render({ since, until, shipped, decided, github, spend, spendFile }) {
+export function render({ since, until, shipped, github, spend, spendFile }) {
   const lines = [`# ReachKit this week`, ``, `${since} to ${until} (UTC)`, ``, `## Shipped`, ``];
   if (shipped === null) lines.push(notRead("git log failed"));
   else if (shipped.length === 0) lines.push("- No pull request merged.");
@@ -100,15 +83,6 @@ export function render({ since, until, shipped, decided, github, spend, spendFil
       for (const s of rows) lines.push(`  - ${s.what}${s.pr ? ` (#${s.pr})` : ""}`);
     }
   }
-
-  lines.push(``, `## Decided`, ``);
-  if (decided.length === 0) lines.push("- No dated ruling.");
-  else for (const d of decided) lines.push(`- ${d.day} ${d.where}: ${d.what}${d.issue ? ` (#${d.issue})` : ""}`);
-
-  lines.push(``, `## Found`, ``);
-  if (github.found == null) lines.push(notRead("GitHub issues labelled from-weekly"));
-  else if (github.found.length === 0) lines.push("- The weekly review filed no issue.");
-  else for (const i of github.found) lines.push(`- ${issue(i)}${i.state === "CLOSED" ? ", closed" : ""}`);
 
   lines.push(``, `## Next`, ``);
   const blockedNumbers = new Set((github.blocked ?? []).map((i) => i.number));
@@ -158,8 +132,7 @@ function main(argv) {
       since,
       until,
       shipped: shipped(root, flag("--ref", "origin/main"), since, until),
-      decided: decided(root, since, until),
-      github: githubFile ? JSON.parse(readFileSync(githubFile, "utf8")) : readGithub(since),
+      github: githubFile ? JSON.parse(readFileSync(githubFile, "utf8")) : readGithub(),
       spend: spend(spendFile, since, until),
       spendFile,
     })

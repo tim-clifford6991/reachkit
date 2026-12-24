@@ -343,7 +343,8 @@ export async function main(o: Options): Promise<number> {
   rebuild(o.root);
   psql(`insert into public.users (id, email, plan_status) values ('${OWNER}', 'replay@example.com', 'active');`);
   const loadedAt = new Date().toISOString();
-  insertRows("sites", [start.site]);
+  // The snapshots carry a column the schema has since dropped.
+  insertRows("sites", [without(start.site, "mode")]);
   if (snapshot.siteProfile !== null) {
     // The export leaves the logo's image out, so its other two parts go too.
     insertRows("site_profiles", [without(snapshot.siteProfile, "logo_type", "logo_source")]);
