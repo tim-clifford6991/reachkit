@@ -140,7 +140,7 @@ function mapSentences(markdown: string, fn: (piece: string, heading: boolean) =>
     const text = kept.length === 0 ? "" : marker + kept.join(" ");
     return { ...block, level, table, paragraph: marker === "" && !table, text: kept.every((piece, n) => piece === pieces[n]) && kept.length === pieces.length ? block.raw : text };
   });
-  const closing = blocks.findLastIndex((block) => block.paragraph);
+  const closing = blocks.map((block) => block.paragraph).lastIndexOf(true);
   const edits: Edit[] = [];
   for (let at = 0; at < blocks.length; at++) {
     const block = blocks[at]!, heading = blocks[at - 1];

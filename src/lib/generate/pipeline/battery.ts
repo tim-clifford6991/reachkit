@@ -148,7 +148,7 @@ export function blockInputs(b: BatteryBasis, page: CheckedPage) {
 }
 
 /** The heading of the section whose table code lays out, where the page has one. */
-export const tabledHeading = (template: Pick<Template, "sections">, sections: readonly LaidSection[]): string | undefined =>
+export const tabledHeading = (template: BatteryBasis["template"], sections: readonly LaidSection[]): string | undefined =>
   sections.find((section) => template.sections.find((slot) => slot.key === section.key)?.block === "table")?.heading;
 
 /** Everything `runHardRules` is handed for one text of the page: the writer's words, and `laid`, the page code lays
