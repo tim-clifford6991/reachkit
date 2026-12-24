@@ -263,8 +263,7 @@ function schemaNames(node: unknown, found: string[]): void {
  *  brand. Mentions for `brandName`, never names. */
 export function imageAlts(html: string): string[] {
   if (html.trim() === "") return [];
-  return parseMarkup(html, { comment: false })
-    .querySelectorAll("img[alt]")
+  return (parseMarkup(html, { comment: false })?.querySelectorAll("img[alt]") ?? [])
     .map((image) => image.getAttribute("alt") ?? "")
     .filter((alt) => alt.trim() !== "");
 }
@@ -273,6 +272,7 @@ export function imageAlts(html: string): string[] {
 export function publishedNames(html: string): string[] {
   if (html.trim() === "") return [];
   const root = parseMarkup(html, { comment: false });
+  if (root === null) return [];
   const meta = (selector: string) => root.querySelectorAll(selector).map((element) => element.getAttribute("content") ?? "");
   const schema: string[] = [];
   for (const script of root.querySelectorAll('script[type="application/ld+json"]')) {

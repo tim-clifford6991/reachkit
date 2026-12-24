@@ -37,7 +37,7 @@ export function hasLink(markdownFragment: string): boolean {
   return (
     MD_LINK_RE.test(markdownFragment) ||
     BARE_URL_RE.test(markdownFragment) ||
-    (markdownFragment.includes("<") && parseMarkup(markdownFragment).querySelector("a[href]") !== null)
+    (markdownFragment.includes("<") && (parseMarkup(markdownFragment)?.querySelector("a[href]") ?? null) !== null)
   );
 }
 

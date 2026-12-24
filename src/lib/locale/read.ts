@@ -221,6 +221,7 @@ export function readLocaleSignals(a: { domain: string; html: string | null }): L
   if (a.html === null) return { country: fromDomain, language: null };
 
   const root = parseMarkup(a.html, { blockTextElements: { script: false, style: false, noscript: false } });
+  if (root === null) return { country: fromDomain, language: null };
   const lang = ofLangTag(root.querySelector("html")?.getAttribute("lang"));
   const telephones = root.querySelectorAll('a[href^="tel:"]').map((link) => link.getAttribute("href") ?? "").join(" ");
   const text = root.querySelector("body")?.structuredText ?? root.structuredText;
@@ -325,6 +326,7 @@ export interface ServedSignals {
 export function servedSignalsOf(a: { domain: string; html: string }): ServedSignals {
   const base = `https://${a.domain}/`;
   const root = parseMarkup(a.html, { blockTextElements: { script: false, style: false, noscript: false } });
+  if (root === null) return { alternates: [], paths: [], countries: [] };
   const alternates = [...new Set(alternatesOf(root, base).map((each) => each.tag))];
   if (alternates.length > 0) return { alternates, paths: [], countries: [] };
 
@@ -366,6 +368,7 @@ export function outsideMarket(a: { domain: string; html: string; measured: Local
   const base = `https://${a.domain}/`;
   const host = hostOf(a.domain);
   const root = parseMarkup(a.html, { blockTextElements: { script: false, style: false, noscript: false } });
+  if (root === null) return () => false;
   const measured = measuredBy(a.measured);
   const alternates = alternatesOf(root, base).filter((each) => each.tag !== "x-default");
   const ours = new Set(alternates.filter((each) => measured(each.tag)).map((each) => hostOf(each.url.hostname)));

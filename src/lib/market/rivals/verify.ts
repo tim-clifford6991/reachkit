@@ -45,8 +45,9 @@ function labelsOf(domain: string): readonly string[] {
 
 /** What a home page says of whose it is: its title, the site name its head
  *  declares, and its body's text — as letters, in each spelling. */
-function pageLetters(html: string): readonly string[] {
+function pageLetters(html: string): readonly string[] | null {
   const root = parseMarkup(html, { comment: false });
+  if (root === null) return null;
   const declared = root
     .querySelectorAll('meta[property="og:site_name"], meta[property="og:title"], meta[name="application-name"]')
     .map((meta) => meta.getAttribute("content") ?? "");
@@ -60,6 +61,7 @@ function pageLetters(html: string): readonly string[] {
  *  page says too little to judge. */
 export function pageNames(html: string, rival: Pick<RivalConclusion, "name" | "domain" | "searchNames">): boolean | null {
   const page = pageLetters(html);
+  if (page === null) return null;
   const says = (name: string): boolean => page.some((spelling) => spelling.includes(name));
   if ([rival.name, ...(rival.searchNames ?? [])].flatMap(nameSpellings).some((name) => name.length >= 3 && says(name))) return true;
   const words = rival.name.trim().split(/\s+/);

@@ -143,7 +143,7 @@ export function challengeOf(a: ChallengeInput): ProtectionVendor | null {
   const stated = fromHeaders(headers);
   if (stated !== null) return stated;
 
-  const title = (parseMarkup(a.html, MARKUP_OPTIONS).querySelector("title")?.text ?? "").replace(/\s+/g, " ").trim();
+  const title = (parseMarkup(a.html, MARKUP_OPTIONS)?.querySelector("title")?.text ?? "").replace(/\s+/g, " ").trim();
   for (const [re, vendor] of TITLES) if (re.test(title)) return vendor;
 
   if (refuses(a.status)) {

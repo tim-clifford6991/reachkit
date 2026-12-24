@@ -23,6 +23,7 @@ export const EXTRA_PAGES_BY_TIER: Readonly<Record<Tier, number>> = Object.freeze
  *  headings, no visible text — REQ-004 c7's "read it; it contained none"). */
 export function factsOf(document: StoredDocument, at: Date): Measured<OnPageFacts> {
   const facts = parseOnPage({ url: document.url, html: document.html });
+  if (facts === null) return unmeasured("undeterminable", at);
   const isEmpty = facts.headings === 0 && facts.visibleChars === 0;
   return isEmpty ? measuredZero(facts, at) : measured(facts, at);
 }
@@ -50,7 +51,7 @@ export function detectPricingUrl(html: string, homeUrl: string): string | null {
   } catch {
     return null;
   }
-  for (const anchor of parseMarkup(html, MARKUP_OPTIONS).querySelectorAll("a[href]")) {
+  for (const anchor of parseMarkup(html, MARKUP_OPTIONS)?.querySelectorAll("a[href]") ?? []) {
     const href = anchor.getAttribute("href") ?? "";
     if (!href) continue;
     try {

@@ -375,7 +375,7 @@ function outboundCitationCount(html: string, pageUrl: string): number {
     baseHost = "";
   }
   let count = 0;
-  for (const anchor of parseMarkup(html, MARKUP_OPTIONS).querySelectorAll("a[href]")) {
+  for (const anchor of parseMarkup(html, MARKUP_OPTIONS)?.querySelectorAll("a[href]") ?? []) {
     const href = anchor.getAttribute("href") ?? "";
     if (!href) continue;
     try {
@@ -446,12 +446,14 @@ interface MetaGates {
   noindexAppliesToEveryReader: boolean;
 }
 
-function scanMetaTags(withoutComments: string): MetaGates {
+function scanMetaTags(withoutComments: string): MetaGates | null {
   const openGraphProperties: string[] = [];
   let sawAnyNoindex = false;
   let sawGenericNoindex = false;
+  const head = parseMarkup(withoutComments, MARKUP_OPTIONS);
+  if (head === null) return null;
 
-  for (const tag of parseMarkup(withoutComments, MARKUP_OPTIONS).querySelectorAll("meta")) {
+  for (const tag of head.querySelectorAll("meta")) {
     const property = tag.getAttribute("property");
     if (property && asciiLowerCase(property).startsWith("og:")) {
       openGraphProperties.push(asciiLowerCase(property));
@@ -487,7 +489,8 @@ export function visibleText(html: string): string {
 
 /** Deterministic and total: any string parses, including an empty one,
  *  which yields every count at 0. Never throws. */
-export function parseOnPage(a: { url: string; html: string }): OnPageFacts {
+/** `null` where the page was not read, so neither its noindex nor its counts are stated. */
+export function parseOnPage(a: { url: string; html: string }): OnPageFacts | null {
   try {
     const html = a.html;
     const uncommented = withoutComments(html);
@@ -525,7 +528,9 @@ export function parseOnPage(a: { url: string; html: string }): OnPageFacts {
     const visibleChars = wholeVisibleText.length;
 
     const schemaTypes = schemaTypesOf(uncommented);
-    const { openGraphProperties, noindex, noindexAppliesToEveryReader } = scanMetaTags(uncommented);
+    const gates = scanMetaTags(uncommented);
+    if (gates === null) return null;
+    const { openGraphProperties, noindex, noindexAppliesToEveryReader } = gates;
 
     return {
       url: a.url,

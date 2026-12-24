@@ -1,6 +1,7 @@
 // SPEC §7 *Two pools of facts*: every outside page read is dated from its own markup, a visible line, its address or
 // the SERP that found it, at 0¢. A date is read, never guessed: a future date, and a modified date before the published
 // one or on the read day (a site-wide stamp), are dropped, and the HTTP `Last-Modified` header is never read, because a CDN stamps it at render time.
+import type { HTMLElement } from "node-html-parser";
 import { parseMarkup } from "@/lib/markup";
 import { LANGUAGE_PACKS } from "@/lib/locale/language";
 import { LANGUAGES } from "@/lib/locale/locales";
@@ -42,7 +43,7 @@ function iso(year: number, month: number, date: number): string | undefined {
 }
 
 /** The JSON-LD nodes of a page, `@graph` and arrays opened. */
-function ldNodes(root: ReturnType<typeof parseMarkup>): Record<string, unknown>[] {
+function ldNodes(root: HTMLElement): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
   const walk = (node: unknown): void => {
     if (Array.isArray(node)) node.forEach(walk);
@@ -115,6 +116,7 @@ function visibleDates(html: string): PageDates {
  */
 export function datedOf(html: string, a: { url: string; readAt: Date; serp?: string }): PageDates {
   const root = parseMarkup(html);
+  if (root === null) return {};
   const nodes = ldNodes(root).filter(typed);
   const named = (names: ReadonlySet<string>) =>
     root.querySelectorAll("meta[content]").find((meta) => names.has((meta.getAttribute("property") ?? meta.getAttribute("name") ?? meta.getAttribute("itemprop") ?? "").toLowerCase()))?.getAttribute("content");

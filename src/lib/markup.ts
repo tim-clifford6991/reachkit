@@ -10,28 +10,29 @@ import { HTMLElement, parse, type Node, type Options } from "node-html-parser";
 // Each fifty to a hundred times the sloppiest ordinary page measured.
 const OPEN_BUDGET = 5_000_000;
 const DEPTH_BUDGET = 100_000_000;
-// Twelve times the densest ordinary page measured.
 const NODE_BUDGET = 150_000;
+// The parser walks a tree by recursion, so a tree far deeper than any ordinary page is not read.
+const MOST_DEPTH = 1_000;
 
 // The last few verdicts, since readers parse one page many times with the same options.
 const verdicts = new Map<string, Map<string, boolean>>();
 const REMEMBERED = 8;
 
-/** `html` parsed with `options`, or, where it is past the budget, an empty document: what a reader reads of a page
- *  with nothing in it. */
-export function parseMarkup(html: string, options: Partial<Options> = {}): HTMLElement {
+/** `html` parsed with `options`; `null` where it is past the budget and was not read, so a caller gives its own
+ *  could-not-read answer and never reads it as a page with nothing in it. */
+export function parseMarkup(html: string, options: Partial<Options> = {}): HTMLElement | null {
   const key = JSON.stringify(options);
   const known = verdicts.get(html);
   const remembered = known?.get(key);
-  if (remembered !== undefined) return remembered ? parse(html, options) : parse("", options);
+  if (remembered !== undefined) return remembered ? parse(html, options) : null;
   const weighing: Partial<Options> = { ...options, parseNoneClosedTags: true };
   const { root, open, depth, nodes } = weighed(html, weighing);
-  const verdict = open * nodes <= OPEN_BUDGET && depth * nodes <= DEPTH_BUDGET && nodes <= NODE_BUDGET;
+  const verdict = open * nodes <= OPEN_BUDGET && depth * nodes <= DEPTH_BUDGET && nodes <= NODE_BUDGET && depth <= MOST_DEPTH;
   if (known === undefined) {
     if (verdicts.size >= REMEMBERED) verdicts.delete(verdicts.keys().next().value ?? "");
     verdicts.set(html, new Map([[key, verdict]]));
   } else known.set(key, verdict);
-  if (!verdict) return parse("", options);
+  if (!verdict) return null;
   if (open > 0) return parse(html, options);
   // Nothing left open, so the parser has nothing to repair: this is its tree, once every node's shared options are its own.
   delete weighing.parseNoneClosedTags;

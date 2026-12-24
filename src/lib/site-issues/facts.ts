@@ -80,6 +80,7 @@ function markedAbove(element: HTMLElement): boolean {
 function mainContentHidden(html: string): boolean {
   if (!/data-nosnippet/i.test(html)) return false;
   const root = parseMarkup(html);
+  if (root === null) return false;
   const main = root.querySelector("main") ?? root.querySelector('[role="main"]') ?? root.querySelector("body") ?? root;
   if (main.closest(NOSNIPPET_SELECTOR) !== null) return true;
   const total = main.textContent.replace(/\s+/g, "").length;
@@ -105,15 +106,18 @@ function decode(value: string): string {
     .trim();
 }
 
-export function readPageFacts(url: string, html: string, robotsHeader = ""): PageIssueFacts {
+/** `null` where the page was not read, so no fact about it is stated. */
+export function readPageFacts(url: string, html: string, robotsHeader = ""): PageIssueFacts | null {
   const onPage = parseOnPage({ url, html });
   const withoutComments = uncommented(html);
+  const head = parseMarkup(withoutComments, MARKUP_OPTIONS);
+  if (onPage === null || head === null) return null;
 
   let metaDescription = "";
   let phoneViewport = false;
   let snippetBlocked = false;
   let noindex = headerForbidsIndex(robotsHeader);
-  for (const tag of parseMarkup(withoutComments, MARKUP_OPTIONS).querySelectorAll("meta")) {
+  for (const tag of head.querySelectorAll("meta")) {
     const name = asciiLowerCase(tag.getAttribute("name") ?? "");
     // As written, so a stored page reads the facts it read before the parser (issue 2293).
     const value = Object.entries(tag.rawAttributes).find(([key]) => asciiLowerCase(key) === "content")?.[1] ?? "";

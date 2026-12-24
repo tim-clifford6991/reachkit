@@ -57,8 +57,7 @@ export function profileUrl(raw: string, base: string): string | null {
 
 /** The profile pages a document's anchors link to, once each, in order. */
 export function profilesOn(html: string, base: string, also: readonly string[] = []): string[] {
-  const anchors = parseMarkup(html, { comment: false })
-    .querySelectorAll("a[href]")
+  const anchors = (parseMarkup(html, { comment: false })?.querySelectorAll("a[href]") ?? [])
     .map((anchor) => anchor.getAttribute("href") ?? "");
   const out: string[] = [];
   for (const raw of [...anchors, ...also]) {

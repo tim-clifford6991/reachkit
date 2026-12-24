@@ -53,7 +53,7 @@ interface PageLinks {
 
 /** The document's own `<link rel="canonical">`, absolute, or `null`. */
 function canonicalOf(html: string, url: string): string | null {
-  for (const link of parseMarkup(html, { comment: false }).querySelectorAll("link[rel][href]")) {
+  for (const link of parseMarkup(html, { comment: false })?.querySelectorAll("link[rel][href]") ?? []) {
     if (!(link.getAttribute("rel") ?? "").toLowerCase().split(/\s+/).includes("canonical")) continue;
     return httpUrl(link.getAttribute("href"), url);
   }
@@ -93,7 +93,7 @@ function schemaNodes(html: string): Record<string, unknown>[] {
     out.push(record);
     if (record["@graph"] !== undefined) walk(record["@graph"]);
   };
-  for (const script of parseMarkup(html, { comment: false }).querySelectorAll('script[type="application/ld+json"]')) {
+  for (const script of parseMarkup(html, { comment: false })?.querySelectorAll('script[type="application/ld+json"]') ?? []) {
     try {
       walk(JSON.parse(script.rawText));
     } catch {
@@ -193,7 +193,7 @@ function bookKindOf(words: string): BookKind {
 function actionsOf(html: string, home: string, domain: string): MainSite["actions"] {
   const site = registrableDomain(domain);
   const out: MainSiteAction[] = [];
-  for (const anchor of parseMarkup(html, { comment: false }).querySelectorAll("header a[href], nav a[href]")) {
+  for (const anchor of parseMarkup(html, { comment: false })?.querySelectorAll("header a[href], nav a[href]") ?? []) {
     const address = httpUrl(anchor.getAttribute("href"), home);
     if (address === null) continue;
     const url = new URL(address);
@@ -246,6 +246,7 @@ function phoneOn(html: string, organization: Record<string, unknown> | null, hom
     if (phone !== null) return phone;
   }
   const doc = parseMarkup(html, { comment: false });
+  if (doc === null) return null;
   const link =
     doc.querySelector('header a[href^="tel:"], footer a[href^="tel:"]') ??
     (doc.querySelector("main") ?? doc.querySelector("body") ?? doc).querySelector('a[href^="tel:"]');

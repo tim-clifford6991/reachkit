@@ -10,7 +10,7 @@
 // removed, one line per block, so a heading or a menu item never runs on
 // into the sentence after it. The repetition half of the rule needs every
 // page at once and lives with the passages (`generate/pipeline/grounding.ts`).
-import { HTMLElement, type Node } from "node-html-parser";
+import { HTMLElement, TextNode, type Node } from "node-html-parser";
 import { parseMarkup, removeAll } from "@/lib/markup";
 import { pageQuestions } from "./questions";
 import { visibleText } from "./parse";
@@ -33,6 +33,7 @@ const EXAMPLE_TOKEN_RE = /(?:^|[\s_-])(?:example|demo|specimen|mock|mockup|place
 const EXAMPLE_NOTICE_RE =
   /^(?:this is )?(?:an? )?(?:example|demo|sample|illustrative)\b|\b(?:example|demo|sample|illustrative) (?:business|company|data|dashboard|account|report|site|store|video|figures|numbers|widget|chart|preview)\b|\bfor illustration\b/i;
 const EXAMPLE_NOTICE_MAX_CHARS = 120;
+const EXAMPLES_READ = 10;
 
 /** A name under a domain reserved for examples (RFC 2606):
  *  `harbourbikes.example`, `rival-one.example.net`. No business is at one,
@@ -66,7 +67,72 @@ function markedAsExample(element: HTMLElement): boolean {
 
 const tagOf = (element: HTMLElement): string => element.rawTagName?.toLowerCase() ?? "html";
 
-const lettersIn = (element: HTMLElement): number => element.text.replace(/\s+/g, "").length;
+/** What a reader asks of an element's `text`: its letters (characters other than whitespace), the text with its
+ *  whitespace collapsed while it is short enough to be a notice, and whether its trimmed text holds a space. */
+interface TextSummary {
+  letters: number;
+  short: string | null;
+  inner: boolean;
+  lead: boolean;
+  trail: boolean;
+}
+
+const summaryOf = (text: string): TextSummary => {
+  const letters = text.replace(/\s+/g, "").length;
+  const spaces = /\s/.test(text);
+  return {
+    letters,
+    short: letters <= EXAMPLE_NOTICE_MAX_CHARS ? text.replace(/\s+/g, " ") : null,
+    inner: /\S\s+\S/.test(text),
+    lead: letters === 0 ? spaces : /^\s/.test(text),
+    trail: letters === 0 ? spaces : /\s$/.test(text),
+  };
+};
+
+const joined = (a: TextSummary, b: TextSummary): TextSummary => {
+  const letters = a.letters + b.letters;
+  return {
+    letters,
+    short: letters <= EXAMPLE_NOTICE_MAX_CHARS && a.short !== null && b.short !== null ? (a.short + b.short).replace(/\s+/g, " ") : null,
+    inner: a.inner || b.inner || (a.letters > 0 && b.letters > 0 && (a.trail || b.lead)),
+    lead: a.letters > 0 ? a.lead : a.lead || b.lead,
+    trail: b.letters > 0 ? b.trail : b.trail || a.trail,
+  };
+};
+
+/** Each element's `TextSummary`, built from its children up as the parser builds `text`, so no text is read twice. */
+function textSummaries(root: HTMLElement): Map<HTMLElement, TextSummary> {
+  const order: HTMLElement[] = [];
+  const pending = [root];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    order.push(next);
+    for (const child of next.childNodes) if (child instanceof HTMLElement) pending.push(child);
+  }
+  const summaries = new Map<HTMLElement, TextSummary>();
+  for (const element of order.reverse()) {
+    const tag = element.rawTagName ?? "";
+    if (/^(script|style)$/i.test(tag)) summaries.set(element, summaryOf(element.rawText));
+    else if (/^br$/i.test(tag)) summaries.set(element, summaryOf("\n"));
+    else {
+      let summary = summaryOf("");
+      let raw = "";
+      const run = (): void => {
+        if (raw !== "") summary = joined(summary, summaryOf(new TextNode(raw).text));
+        raw = "";
+      };
+      for (const child of element.childNodes) {
+        if (child instanceof HTMLElement) {
+          run();
+          summary = joined(summary, summaries.get(child) ?? summaryOf(child.text));
+        } else if (child.nodeType === 8) run();
+        else raw += child.rawText;
+      }
+      run();
+      summaries.set(element, summary);
+    }
+  }
+  return summaries;
+}
 
 /** The element a notice captions: its parent, unless that is the page. */
 function captioned(notice: HTMLElement): HTMLElement {
@@ -98,6 +164,8 @@ export interface Prose {
  *  domain is read only outside the chrome, where a "Demo" button is not one. */
 function examplesIn(root: HTMLElement): Set<HTMLElement> {
   const examples = new Set<HTMLElement>();
+  const summaries = textSummaries(root);
+  const lettersIn = (element: HTMLElement): number => summaries.get(element)?.letters ?? element.text.replace(/\s+/g, "").length;
   const wholePage = lettersIn(root.querySelector("body") ?? root) * WHOLE_PAGE_SHARE;
   // A mark on the page itself, or on the wrapper that holds all of it, is a
   // theme's setting and marks no example.
@@ -122,7 +190,9 @@ function examplesIn(root: HTMLElement): Set<HTMLElement> {
   for (const element of root.querySelectorAll("*")) {
     if (markedAsExample(element) && !isThePage(element)) examples.add(element);
     if (holdsBlock.has(element) || inChrome.has(element)) continue;
-    const text = element.text.replace(/\s+/g, " ").trim();
+    // Past the most a notice holds in letters alone, its text is longer still and is never read.
+    const text = summaries.get(element)?.short?.trim();
+    if (text === undefined) continue;
     // A notice marked as an example itself still captions what it sits
     // beside (issue 1163): the sign-in panel's caption carries the mark,
     // and the figures it captions are its siblings.
@@ -161,35 +231,43 @@ function laterRemoval(): { mark: (element: HTMLElement) => void; flush: (top: HT
   };
 }
 
-/** Total: any string parses, and one that is not HTML yields its text. */
-export function prose(html: string): Prose {
+/** Total: any string parses, and one that is not HTML yields its text; `null` where it was not read. */
+export function prose(html: string): Prose | null {
   const root = parseMarkup(html, { comment: false });
+  if (root === null) return null;
   // Read before the chrome goes: an FAQ's questions are often buttons, and
   // its schema is a script.
   const questions = pageQuestions(root);
   removeAll(root.querySelectorAll(CHROME).filter((element) => element.getAttribute("aria-hidden") !== "false"));
   // Two elements of several words each with nothing between are laid out apart ("Day 2" over "Your first page…").
+  const summaries = textSummaries(root);
+  const spaced = (node: Node | undefined): boolean => node instanceof HTMLElement && (summaries.get(node)?.inner ?? false);
   for (const parent of [root, ...root.querySelectorAll("*")]) {
     const children = parent.childNodes;
-    const spaced: Node[] = [];
+    const kept: Node[] = [];
     children.forEach((child, i) => {
-      spaced.push(child);
-      const next = children[i + 1];
-      if (child.nodeType === 1 && next?.nodeType === 1 && /\s/.test(child.text.trim()) && /\s/.test(next.text.trim())) {
-        const gap = parseMarkup("<div></div>", { comment: false }).childNodes[0];
+      kept.push(child);
+      if (spaced(child) && spaced(children[i + 1])) {
+        const gap = parseMarkup("<div></div>", { comment: false })?.childNodes[0];
         if (gap !== undefined) {
           gap.parentNode = parent;
-          spaced.push(gap);
+          kept.push(gap);
         }
       }
     });
-    if (spaced.length !== children.length) parent.childNodes = spaced;
+    if (kept.length !== children.length) parent.childNodes = kept;
   }
   const said: string[] = [];
   const removal = laterRemoval();
+  // An example inside another is read again with it, so what is read of them stops at a multiple of the page.
+  let read = 0;
   for (const element of examplesIn(root)) {
     removal.flush(element);
-    said.push(...blockLines(element.structuredText));
+    if (read <= EXAMPLES_READ * html.length) {
+      const structured = element.structuredText;
+      read += structured.length;
+      said.push(...blockLines(structured));
+    }
     removal.mark(element);
   }
   removal.flush(root);
@@ -199,13 +277,9 @@ export function prose(html: string): Prose {
 
 /** The whole rendered page with its examples gone, chrome kept: what the
  *  profile reads, so a demo's businesses are never taken for the site's rivals. */
-export function pageTextWithoutExamples(html: string): string {
+export function pageTextWithoutExamples(html: string): string | null {
   const root = parseMarkup(html, { comment: false });
+  if (root === null) return null;
   removeAll([...examplesIn(root)]);
   return visibleText(root.toString());
-}
-
-/** The document's prose alone. */
-export function proseText(html: string): string {
-  return prose(html).text;
 }

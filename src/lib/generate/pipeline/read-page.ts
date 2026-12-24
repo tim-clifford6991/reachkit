@@ -75,7 +75,7 @@ function headingsOf(html: string): string[] {
 
 /** Every `<a href>` of a page and the words it carries; an empty or in-page `#…` address goes nowhere. */
 export function anchorsOf(html: string): { href: string; label: string }[] {
-  const anchors = parseMarkup(html).querySelectorAll("a[href]").map((a) => ({ href: a.getAttribute("href")?.trim() ?? "", label: visibleText(a.innerHTML).trim() }));
+  const anchors = (parseMarkup(html)?.querySelectorAll("a[href]") ?? []).map((a) => ({ href: a.getAttribute("href")?.trim() ?? "", label: visibleText(a.innerHTML).trim() }));
   return anchors.filter((anchor) => anchor.href !== "" && !anchor.href.startsWith("#"));
 }
 
@@ -116,7 +116,9 @@ export async function fetchPage(url: string): Promise<ReadPage | null> {
   if (body === null || !isHtml(body)) return null;
   const words = visibleText(body.html).split(/\s+/).filter(Boolean);
   if (words.length < RESEARCH.minWords) return null;
-  const title = visibleText(parseMarkup(body.html).querySelector("title")?.innerHTML ?? "").trim();
+  const root = parseMarkup(body.html);
+  if (root === null) return null;
+  const title = visibleText(root.querySelector("title")?.innerHTML ?? "").trim();
   return {
     url: body.url,
     title: title.length === 0 ? hostOf(body.url) : title,

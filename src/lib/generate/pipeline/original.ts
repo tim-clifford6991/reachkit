@@ -30,13 +30,19 @@ export type ReadOriginal = (url: string) => Promise<ReadPage | null>;
 
 const BLOCKS = "p, li, blockquote, td, figcaption";
 const MOST_BLOCKS = 60;
+const MOST_READ = 5;
 
 /** The passages of a page that state a figure and link another site, each with those links in order. */
 export function sourcedBlocks(html: string, pageUrl: string): SourcedBlock[] {
   const own = registrableDomain(pageUrl);
   const out: SourcedBlock[] = [];
-  for (const block of parseMarkup(html).querySelectorAll(BLOCKS)) {
-    const text = squash(visibleText(block.innerHTML));
+  let read = 0;
+  for (const block of parseMarkup(html)?.querySelectorAll(BLOCKS) ?? []) {
+    const inner = block.innerHTML;
+    // Nested blocks are read again inside each other; an ordinary page reads under its own length in all.
+    read += inner.length;
+    if (read > MOST_READ * html.length) break;
+    const text = squash(visibleText(inner));
     if (!/\d/.test(text)) continue;
     const hrefs = block.querySelectorAll("a[href]").flatMap((a) => {
       try {

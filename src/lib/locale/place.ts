@@ -202,7 +202,7 @@ export function readPlaceSignals(html: string | null): PlaceSignals {
   const telephone = field(html, "telephone") || text(/href="tel:([^"]{6,24})"/i.exec(html)?.[1] ?? "", 24);
   const types = [...html.matchAll(/"@type"\s*:\s*(?:"([A-Za-z]{3,40})"|\[\s*"([A-Za-z]{3,40})")/g)].map((m) => m[1] ?? m[2] ?? "");
   const type = types.find((each) => !NOT_A_BUSINESS_TYPE.test(each));
-  const description = text(parseMarkup(html).querySelector('meta[name="description" i]')?.getAttribute("content"), 240);
+  const description = text(parseMarkup(html)?.querySelector('meta[name="description" i]')?.getAttribute("content"), 240);
   const locality = field(html, "addressLocality");
   const region = field(html, "addressRegion");
   const address = text(/"address"\s*:\s*"((?:[^"\\]|\\.){4,200})"/i.exec(html)?.[1]?.replace(/\\n/g, ", ") ?? "", 200);

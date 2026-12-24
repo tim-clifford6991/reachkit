@@ -59,11 +59,12 @@ function attr(node: HTMLElement | null, name: string): string {
   return (node?.getAttribute(name) ?? "").replace(/\s+/g, " ").trim();
 }
 
-/** Every tag the two tools report on, read off the document as served. */
-export function pageTags(url: string, html: string, headers: Readonly<Record<string, string>> = {}): PageTags {
+/** Every tag the two tools report on, read off the document as served; `null` where it was not read. */
+export function pageTags(url: string, html: string, headers: Readonly<Record<string, string>> = {}): PageTags | null {
   const root = parseMarkup(html);
   const onPage = parseOnPage({ url, html });
   const facts = readPageFacts(url, html, headers["x-robots-tag"]);
+  if (root === null || onPage === null || facts === null) return null;
 
   const share: Record<string, string> = {};
   for (const meta of root.querySelectorAll("meta")) {
@@ -103,5 +104,6 @@ export async function readPage(raw: string, requestHeaders: Pick<Headers, "get">
     return { ok: false, problem: outcome.reason === "robots_disallowed" ? "robots" : "read", url };
   }
   if (outcome.html.trim() === "") return { ok: false, problem: "read", url };
-  return { ok: true, tags: pageTags(outcome.url, outcome.html, outcome.headers) };
+  const tags = pageTags(outcome.url, outcome.html, outcome.headers);
+  return tags === null ? { ok: false, problem: "read", url } : { ok: true, tags };
 }
