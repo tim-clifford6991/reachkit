@@ -88,6 +88,19 @@ describe("the read", () => {
     expect(read.map((report) => report?.scanId ?? null)).toEqual([visitor, a, b]);
   });
 
+  it.each([
+    ["its domain's free scan", [free, paidA], "free"],
+    ["no report where none is free", [paidA], undefined],
+  ])("a lead captured on a paid scan is answered with %s", async (_name, rows, scanId) => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    table.seed("scans", rows.map((row) => ({ domain: "example.com", status: "done", ...row, report: asStoredJson() })));
+    table.seed("leads", [{ id, scan_id: "a", domain: "example.com", first_page_state: "notice_sent", first_page_failure: null }]);
+    const { resolveFirstPage } = await import("../../../src/app/(public)/first-page/[leadId]/state");
+    seeded = true;
+    const state = await resolveFirstPage(id).finally(() => (seeded = false));
+    expect(state && "scanId" in state ? state.scanId : undefined).toBe(scanId);
+  });
+
   it("returns null for a domain with no current row, and for a row whose blob is null", async () => {
     expect(await readCurrentReport("example.com")).toBeNull();
     answer = { data: [{ report: null }], error: null };

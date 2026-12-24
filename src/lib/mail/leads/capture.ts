@@ -36,25 +36,29 @@ export async function captureLead(a: {
   // The domain is written onto the lead and read-only after: the sequence's natural key is `(lower(email), domain)`,
   // and a unique index cannot reach through `scan_id` to `scans.domain`.
   const scan = await store.scanDomain(a.scanId);
-  if (!scan.ok || scan.domain === null) {
+  // The lead is captured on the domain's public report, whichever of its scans the request named.
+  const free = scan.ok && scan.domain !== null ? await store.publicScan(scan.domain) : null;
+  if (!scan.ok || scan.domain === null || !free?.ok || free.scanId === null) {
     // Unreadable and missing scans are both `unavailable` to the visitor; the logged cause keeps them apart for us.
     console.warn(
       JSON.stringify({
         event: "lead_capture_refused",
-        cause: scan.ok ? "scan-absent" : "scan-unreadable",
+        cause: scan.ok && free?.ok !== false ? "scan-absent" : "scan-unreadable",
         scanId: a.scanId,
       })
     );
     return { captured: false, reason: "unavailable" };
   }
 
+  const scanId = free.scanId;
+
   // Read before this lead's row exists: an address asking again on one scan keeps its one lead, page and mail.
   const earlier = await store.leadsForAddress(email);
-  const same = earlier.ok ? earlier.leads.find((lead) => lead.scan_id.toLowerCase() === a.scanId.toLowerCase()) : undefined;
+  const same = earlier.ok ? earlier.leads.find((lead) => lead.scan_id === scanId) : undefined;
   if (same !== undefined) return { captured: true, leadId: same.id, fresh: false };
 
   const inserted = await store.insertLead({
-    scanId: a.scanId,
+    scanId,
     email,
     domain: scan.domain.toLowerCase(),
   });
@@ -64,7 +68,7 @@ export async function captureLead(a: {
   }
 
   // A report mail that does not go is stored for the maintenance tick and never refuses the lead.
-  const unsent = earlier.ok ? await mailReport({ scanId: a.scanId, email }) : "store";
+  const unsent = earlier.ok ? await mailReport({ scanId, email }) : "store";
   if (unsent !== null) await oweMail({ mail: "report", id: inserted.id }, unsent);
 
   // Last statement in the function, and after the write: the row exists.
