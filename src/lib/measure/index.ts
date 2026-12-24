@@ -55,7 +55,7 @@ import { OWN_FETCH_OPTS, OWN_FETCH_SOURCE, isStoredDocument, toStoredDocument, t
 import type { OnPageFacts } from "./parse";
 import { outcomeOf } from "./partition";
 import { pageTextWithoutExamples } from "./prose";
-import { contentOf, detectPricingUrl, factsOf, homeUrlOf, measuredPagesOf, stampedAt, type Tier } from "./pages";
+import { contentOf, detectPricingUrl, homeUrlOf, measuredPagesOf, readOf, stampedAt, type Tier } from "./pages";
 import type { Drivers } from "./score";
 
 export type { Drivers } from "./score";
@@ -205,12 +205,6 @@ async function readDocument(
   return not.kind === "protection"
     ? { ...unread, facts: unmeasured("undeterminable", at, BOT_PROTECTION), protection: not.vendor, error: null }
     : { ...unread, facts: unmeasured("undeterminable", at), protection: null, error: { status: not.status, retryAfterMs: not.retryAfterMs, fresh: result.fresh } };
-}
-
-/** A document's facts and its markup; a document too large to read is read as one that could not be read. */
-function readOf(document: StoredDocument, at: Date): { facts: Measured<OnPageFacts>; html: string | null } {
-  const facts = factsOf(document, at);
-  return { facts, html: facts.kind === "unmeasured" ? null : document.html };
 }
 
 /**

@@ -30,6 +30,12 @@ export function factsOf(document: StoredDocument, at: Date): Measured<OnPageFact
   return isEmpty ? measuredZero(facts, at) : measured(facts, at);
 }
 
+/** A document's facts and its markup; a document too large to read is read as one that could not be read. */
+export function readOf(document: StoredDocument, at: Date): { facts: Measured<OnPageFacts>; html: string | null } {
+  const facts = factsOf(document, at);
+  return { facts, html: facts.kind === "unmeasured" ? null : document.html };
+}
+
 /** Re-stamps a read's `at` to the pass's one date. The document's own
  *  `readAt` survives in the `fetches` row; the verdict carries one date. */
 export function stampedAt<T>(m: Measured<T>, at: Date): Measured<T> {
