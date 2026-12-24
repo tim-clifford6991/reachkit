@@ -92,3 +92,9 @@ it("Billing counts the newest weekly pass as its stored report counts it, not a 
     setBillingStore(null);
   }
 });
+
+it("counts every paying site past the 1,000 rows one request answers, since the count sets the day's spend limit", async () => {
+  db.seed("sites", Array.from({ length: 1001 }, (_, i) => ({ id: `site-${i}`, user_id: "u1" })));
+
+  expect(await supabaseBillingStore().payingSiteCount(FROM)).toEqual({ ok: true, count: 1001 });
+});

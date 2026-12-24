@@ -142,6 +142,7 @@ export function fakeDb(): FakeDb {
       order() {
         return self;
       },
+      range: () => self,
       limit() {
         return self;
       },

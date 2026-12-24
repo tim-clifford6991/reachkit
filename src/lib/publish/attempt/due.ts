@@ -8,6 +8,7 @@
 // One statement for the failed rows and one for their destinations, never one per page.
 import { PUBLISH_RETRY_BACKOFF_MIN } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import type { Actor } from "../types";
 import { MAX_RETRIES, REATTEMPT_BY, reattemptDue } from "./retry";
 
@@ -39,10 +40,9 @@ export function retryDueAt(claimedAt: Date, attemptNo: number): Date | null {
 }
 
 export async function dueRetries(now: Date): Promise<readonly DueRetry[]> {
-  const failed = await dbAdmin()
-    .from("publications")
-    .select("id, draft_id, destination, attempt_no, claimed_at, drafts(state, site_id, transitions)")
-    .eq("delivery_state", "failed");
+  const failed = await everyRow(() =>
+    dbAdmin().from("publications").select("id, draft_id, destination, attempt_no, claimed_at, drafts(state, site_id, transitions)").eq("delivery_state", "failed").order("id")
+  );
   if (failed.error !== null) {
     throw new Error(`publish/due: could not read the failed publications: ${failed.error.message}`);
   }

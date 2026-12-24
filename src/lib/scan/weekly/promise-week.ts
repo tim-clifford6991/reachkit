@@ -4,6 +4,7 @@ import { WEEK_PLAN } from "@/lib/config/constants";
 import type { MarketWeek } from "@/lib/mail/templates/ops/incident";
 import { opsEvents, type WeekResearch } from "@/lib/ops/events";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { becameUpdate } from "@/lib/publish/record/needs-you";
 import { addDays } from "./week";
 
@@ -93,8 +94,8 @@ export async function readPromiseWeek(from: string, weekStart: string): Promise<
   const db = dbAdmin();
   const [sites, drafts, days, research] = await Promise.all([
     db.from("sites").select("id, domain").in("id", ids),
-    db.from("drafts").select(DRAFT_COLUMNS).in("site_id", ids).gte("scheduled_for", dates[0]!).lte("scheduled_for", dates.at(-1)!),
-    db.from("draft_days").select("site_id, publish_date, outcome, reason").in("site_id", ids).gte("publish_date", dates[0]!).lte("publish_date", dates.at(-1)!).not("outcome", "is", null),
+    everyRow(() => db.from("drafts").select(DRAFT_COLUMNS).in("site_id", ids).gte("scheduled_for", dates[0]!).lte("scheduled_for", dates.at(-1)!).order("id")),
+    everyRow(() => db.from("draft_days").select("site_id, publish_date, outcome, reason").in("site_id", ids).gte("publish_date", dates[0]!).lte("publish_date", dates.at(-1)!).not("outcome", "is", null).order("site_id").order("publish_date")),
     opsEvents("week_research", { code: weekStart, siteId: ids }),
   ]);
   const [draftRows, dayRows] = [rowsOf(drafts, "the week's pages"), rowsOf(days, "the week's days")];

@@ -5,6 +5,7 @@
 // round trip. `record_publication_read` increments and trims in one statement.
 import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { BLOG_READS_RETENTION_W } from "@/lib/config/constants";
 import type { BlogEngine, BlogRead, BlogReadKind } from "./classify";
 import { ladderOf, type Ladder } from "@/lib/measure/ladder";
@@ -68,21 +69,10 @@ interface ReadRow {
   hits: number;
 }
 
-/** PostgREST answers at most this many rows a request, and a site's pages, days and engines can hold more. */
-const PAGE = 1000;
-
 /** Every cell a site holds, once per request: its visits, its pages' ladders and its AI reads are all counted from these. */
-export const readCells = cache(async (siteId: string): Promise<QueryResult<ReadRow>> => {
-  const rows: ReadRow[] = [];
-  for (let from = 0; ; from += PAGE) {
-    let query = dbAdmin().from("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", siteId);
-    for (const key of ["publication_id", "day", "engine", "kind"]) query = query.order(key, { ascending: true });
-    const { data, error } = await query.range(from, from + PAGE - 1);
-    if (error !== null) return { data: null, error };
-    rows.push(...(data ?? []));
-    if ((data ?? []).length < PAGE) return { data: rows, error: null };
-  }
-});
+export const readCells = cache((siteId: string): Promise<QueryResult<ReadRow>> =>
+  everyRow(() => dbAdmin().from("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", siteId).order("publication_id").order("day").order("engine").order("kind"))
+);
 
 /** Every cell since `sinceDay` (inclusive), or `null` where unreadable, never an empty window. An `engine` or `kind` this
  *  build does not know is a newer deployment's, dropped rather than drawn without a heading. */

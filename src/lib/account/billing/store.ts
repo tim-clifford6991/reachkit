@@ -17,6 +17,7 @@
 // serving its pages — a question a policy that hid the row would answer
 // wrong by hiding it.
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { accessEndedAt, type AccessAccount } from "./status";
@@ -198,9 +199,6 @@ const NOTICE_COLUMN = {
   seven_days: "hosting_end_reminder_at",
 } as const satisfies Record<HostingNotice, string>;
 
-/** PostgREST answers at most this many rows, so the day's count is read page by page. */
-const PAGE = 1000;
-
 export function supabaseBillingStore(): BillingStore {
   async function oneAccount(
     column: string,
@@ -218,18 +216,12 @@ export function supabaseBillingStore(): BillingStore {
   return {
     async payingSiteCount(at, siteId) {
       // A site with no account is excluded by the inner join, so the gate fails closed.
-      let count = 0;
-      for (let from = 0; ; from += PAGE) {
-        const sites = dbAdmin()
-          .from("sites")
-          .select("id, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
-        const { data, error } = await (siteId === undefined ? sites : sites.eq("id", siteId))
-          .order("id", { ascending: true })
-          .range(from, from + PAGE - 1);
-        if (error || data === null) return { ok: false };
-        count += data.filter((site) => accessEndedAt(site.users, at) === null).length;
-        if (data.length < PAGE) return { ok: true, count };
-      }
+      const { data, error } = await everyRow(() => {
+        const sites = dbAdmin().from("sites").select("id, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
+        return (siteId === undefined ? sites : sites.eq("id", siteId)).order("id");
+      });
+      if (error) return { ok: false };
+      return { ok: true, count: data.filter((site) => accessEndedAt(site.users, at) === null).length };
     },
 
     account: (userId) => oneAccount("id", userId),
@@ -278,21 +270,23 @@ export function supabaseBillingStore(): BillingStore {
     },
 
     async sitesPastPaidThrough(now) {
-      const { data, error } = await dbAdmin()
+      const { data, error } = await everyRow(() => dbAdmin()
         .from("sites")
         .select(HOSTING_COLUMNS)
         .is("hosting_end_notice_at", null)
-        .lte("users.paid_through", now.toISOString());
+        .lte("users.paid_through", now.toISOString())
+        .order("id"));
       if (error) return { ok: false };
       return { ok: true, sites: (data ?? []).map(toHostingRow) };
     },
 
     async sitesServingEndingBy(before) {
-      const { data, error } = await dbAdmin()
+      const { data, error } = await everyRow(() => dbAdmin()
         .from("sites")
         .select(HOSTING_COLUMNS)
         .not("hosted_serving_ends_at", "is", null)
-        .lte("hosted_serving_ends_at", before.toISOString());
+        .lte("hosted_serving_ends_at", before.toISOString())
+        .order("id"));
       if (error) return { ok: false };
       return { ok: true, sites: (data ?? []).map(toHostingRow) };
     },

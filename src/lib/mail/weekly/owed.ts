@@ -3,6 +3,7 @@
 // `owed` once its pass has ended, then the reason it was not sent.
 import { TIMING } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { opsEventRead, opsEvents, replaceOpsEvent } from "@/lib/ops/events";
 import { sitesWithAZone } from "@/lib/scan/weekly/store";
 import { mailedInWeek, weekHasBegun, weekStartFor } from "@/lib/scan/weekly/week";
@@ -32,8 +33,10 @@ async function standings(scanIds: readonly string[]): Promise<ReadonlyMap<string
 export async function owedMails(now: Date): Promise<OwedMail[]> {
   const sites = new Map((await sitesWithAZone()).filter(({ zone }) => weekHasBegun({ at: now, zone })).map(({ siteId, zone }) => [siteId, { zone, weekStart: weekStartFor({ at: now, zone }) }]));
   if (sites.size === 0) return [];
-  const { data, error } = await dbAdmin().from("scans").select("id, site_id, week_start, status, digest_sent_at, finished_at")
-    .eq("tier", "weekly").in("week_start", [...new Set([...sites.values()].map((site) => site.weekStart))]).in("status", ["done", "degraded", "failed"]);
+  const { data, error } = await everyRow(() =>
+    dbAdmin().from("scans").select("id, site_id, week_start, status, digest_sent_at, finished_at")
+      .eq("tier", "weekly").in("week_start", [...new Set([...sites.values()].map((site) => site.weekStart))]).in("status", ["done", "degraded", "failed"]).order("id")
+  );
   if (error !== null) throw new Error(`monday mail: could not read the week's passes: ${error.message}`);
   const unmailed = data.flatMap((row) => {
     const site = sites.get(row.site_id ?? "");

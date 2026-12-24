@@ -5,6 +5,7 @@ import { AI_BLOG_ENGINES, ONWARD_CLICKS_COUNTED, VISITS_WINDOW_D } from "@/lib/c
 import { readPublications } from "@/lib/measure/publications";
 import { countedBy } from "@/lib/measure/published";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { windowStartDay } from "./model";
 import { readCells } from "./store";
 
@@ -105,13 +106,13 @@ export async function readVisits(a: { siteId: string; now: Date; publicationId?:
   const window = windowStartDay(a.now, VISITS_WINDOW_D);
   // Rows before the counting start were stored under older rules, so the window never reaches past it.
   const from = start > window ? start : window;
-  const stored = db.from("publication_weeks").select("publication_id, week_start, counts, impressions:reading->impressions").eq("site_id", a.siteId).gte("week_start", windowStartDay(a.now, WEEKS_READ_D));
+  const stored = () => db.from("publication_weeks").select("publication_id, week_start, counts, impressions:reading->impressions").eq("site_id", a.siteId).gte("week_start", windowStartDay(a.now, WEEKS_READ_D)).order("publication_id").order("week_start");
   const [reads, weeks] = await Promise.all([
     // The site's cells are the screen's one read of them; one page's visits read that page's alone.
     a.publicationId === undefined
       ? readCells(a.siteId)
-      : db.from("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", a.siteId).in("publication_id", ids),
-    a.publicationId === undefined ? stored : stored.in("publication_id", ids),
+      : everyRow(() => db.from("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", a.siteId).in("publication_id", ids).order("publication_id").order("day").order("engine").order("kind")),
+    everyRow(() => (a.publicationId === undefined ? stored() : stored().in("publication_id", ids))),
   ]);
   if (reads.error !== null || weeks.error !== null) return null;
   return visitsOf({ reads: (reads.data ?? []).filter((row) => row.day >= from), weeks: (weeks.data ?? []) as StoredWeek[], addresses, now: a.now, start });
@@ -122,8 +123,8 @@ export async function readVisits(a: { siteId: string; now: Date; publicationId?:
 export async function firstsIn(a: { siteId: string; from: string; to: string }): Promise<{ visit: boolean; click: boolean } | null> {
   const db = dbAdmin();
   const [reads, weeks] = await Promise.all([
-    db.from("publication_reads").select("day, engine, kind, hits").eq("site_id", a.siteId).gte("day", VISITS_COUNTED_FROM).lt("day", a.to),
-    db.from("publication_weeks").select("week_start, counts").eq("site_id", a.siteId).gte("week_start", VISITS_COUNTED_FROM).lt("week_start", a.to),
+    everyRow(() => db.from("publication_reads").select("day, engine, kind, hits").eq("site_id", a.siteId).gte("day", VISITS_COUNTED_FROM).lt("day", a.to).order("publication_id").order("day").order("engine").order("kind")),
+    everyRow(() => db.from("publication_weeks").select("week_start, counts").eq("site_id", a.siteId).gte("week_start", VISITS_COUNTED_FROM).lt("week_start", a.to).order("publication_id").order("week_start")),
   ]);
   if (reads.error !== null || weeks.error !== null) return null;
   const counts = (kind: string, engine: string): boolean => (kind === "referral" ? isVisit(engine) : kind === "outbound");

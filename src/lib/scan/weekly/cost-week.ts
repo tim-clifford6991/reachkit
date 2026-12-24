@@ -6,6 +6,7 @@
 // No cost figure is ever rendered to a customer: this is for the owner's mail only.
 import { BILLED_DRIFT } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { FAILURE_KIND, SERP_SOURCES } from "../health-record";
 import { addDays, DAY_MS } from "./week";
 
@@ -179,14 +180,14 @@ async function serpWeek(start: string, end: string): Promise<SerpWeek | null> {
   try {
     const [all, timedOut] = await Promise.all([
       dbAdmin().from("fetches").select("id", { count: "exact", head: true }).in("source", SERP_SOURCES).gte("created_at", start).lt("created_at", end),
-      dbAdmin().from("fetches").select("cost_cents", { count: "exact", head: false }).in("source", SERP_SOURCES).gte("created_at", start).lt("created_at", end).eq(FAILURE_KIND, "timeout"),
+      everyRow(() => dbAdmin().from("fetches").select("cost_cents").in("source", SERP_SOURCES).gte("created_at", start).lt("created_at", end).eq(FAILURE_KIND, "timeout").order("id")),
     ]);
-    if (all.error || timedOut.error || timedOut.data === null) return null;
+    if (all.error || timedOut.error) return null;
     const reads = all.count ?? all.data?.length;
     if (reads === undefined) return null;
     return {
       reads,
-      timeouts: timedOut.count ?? timedOut.data.length,
+      timeouts: timedOut.data.length,
       wastedCents: timedOut.data.reduce((total, row) => total + centsOf(row.cost_cents), 0),
     };
   } catch {
@@ -228,8 +229,8 @@ export async function readCostWeek(from: string): Promise<CostWeek | null> {
   const lastDate = addDays(from, 6);
 
   const [scans, drafts, sinceStart, sinceEnd, serp, billed] = await Promise.all([
-    dbAdmin().from("scans").select("domain, tier, smoke, cost_cents").gte("created_at", start).lt("created_at", end),
-    dbAdmin().from("drafts").select("site_id, cost_cents").gte("scheduled_for", from).lte("scheduled_for", lastDate),
+    everyRow(() => dbAdmin().from("scans").select("domain, tier, smoke, cost_cents").gte("created_at", start).lt("created_at", end).order("id")),
+    everyRow(() => dbAdmin().from("drafts").select("site_id, cost_cents").gte("scheduled_for", from).lte("scheduled_for", lastDate).order("id")),
     spentSince(start),
     spentSince(end),
     serpWeek(start, end),

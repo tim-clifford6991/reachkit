@@ -6,6 +6,7 @@ import nlp from "compromise";
 import { kindOfProfile } from "@/lib/business/retrofit";
 import { CACHE_CEILING_S, PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import type { BusinessKind } from "@/lib/market/kinds";
 import { HOME_WORDLESS } from "@/lib/measure/blank-page";
 import { BOT_PROTECTION, isProtectionName } from "@/lib/measure/challenge";
@@ -130,11 +131,7 @@ function toEntry(row: Row, homeTitle?: string): GalleryEntry {
  * market it was given until a pass measures one.
  */
 async function withdrawnMarkets(): Promise<readonly string[]> {
-  const { data, error } = await dbAdmin()
-    .from("scans")
-    .select("domain")
-    .eq("is_current", true)
-    .in("market_because", [BOT_PROTECTION, HOME_WORDLESS]);
+  const { data, error } = await everyRow(() => dbAdmin().from("scans").select("domain").eq("is_current", true).in("market_because", [BOT_PROTECTION, HOME_WORDLESS]).order("id"));
   if (error) throw new Error(`gallery: could not read the withdrawn markets: ${error.message}`);
   return [...new Set((data ?? []).map((row) => row.domain))];
 }
@@ -220,15 +217,7 @@ async function readListing(a: GalleryView): Promise<GalleryPage> {
 /** The stored categories, among the scans the search matches, that name
  *  this kind: the view stores a category, never a kind. */
 async function categoriesOf(kind: BusinessKind, search: string, withdrawn: readonly string[]): Promise<string[]> {
-  const { data, error } = await listed(
-    searched(
-      dbAdmin()
-        .from("free_scan_listing")
-        .select("category"),
-      search,
-    ),
-    withdrawn,
-  );
+  const { data, error } = await everyRow(() => listed(searched(dbAdmin().from("free_scan_listing").select("category"), search), withdrawn).order("domain"));
   if (error) throw new Error(`gallery: could not read the categories: ${error.message}`);
   const stored = new Set((data ?? []).flatMap((row) => (row.category === null ? [] : [row.category])));
   return [...stored].filter((category) => kindOfCategory(listedCategory(category)) === kind);

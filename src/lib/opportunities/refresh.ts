@@ -14,6 +14,7 @@ import type { Candidate } from "./derive/candidate";
 import { pastRefreshFloor } from "./derive/known";
 import { persist } from "./derive/persist";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { COLUMNS, readOpportunity, type OpportunityRow } from "./row";
 import { opportunityStore } from "./store";
 import { FAMILY_OF, isOwnRefresh, isRetarget, type Evidence, type Opportunity, type RefreshCause } from "./types";
@@ -134,14 +135,10 @@ interface PublicationRow {
   } | null;
 }
 
-/** PostgREST answers at most this many rows a request, and drops the rest without an error. */
-const PAGE = 1000;
-
 /** The site's live pages that ReachKit wrote, each at its current version. */
 export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
-  const live: PublicationRow[] = [];
-  for (let from = 0, more = true; more; from += PAGE) {
-    const { data, error } = await dbAdmin()
+  const { data, error } = await everyRow(() =>
+    dbAdmin()
       .from("publications")
       .select(`live_url, published_at, destination, search_reading, drafts(title, body_md, meta, transitions, opportunities(${COLUMNS}))`)
       .eq("site_id", siteId)
@@ -150,11 +147,9 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
       .is("unpublished_at", null)
       .order("published_at", { ascending: false })
       .order("id", { ascending: false })
-      .range(from, from + PAGE - 1);
-    if (error) throw new Error(`refresh: reading publications for ${siteId}: ${error.message}`);
-    live.push(...((data ?? []) as PublicationRow[]));
-    more = data?.length === PAGE;
-  }
+  );
+  if (error) throw new Error(`refresh: reading publications for ${siteId}: ${error.message}`);
+  const live = data as PublicationRow[];
 
   const holdAt = await holdsOf(siteId);
   const pages = new Map<string, OwnLivePage>();

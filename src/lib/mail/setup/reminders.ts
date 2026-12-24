@@ -6,6 +6,7 @@
 import { CONNECT_LANDING_PATH, SETUP_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { MAILED_LINK_REUSE_MIN, SETUP_REMINDER_OFFSETS_H } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { sendEmail } from "../send";
 import { buildSetupReminder } from "../templates/setup-reminder";
 import { mailWaits, noteUnsent } from "../unsent";
@@ -51,14 +52,15 @@ const ROW_COLUMNS = "id, domain, created_at, setup_completed_at, setup_reminders
 export async function sitesDueSetupReminder(now: Date = new Date()): Promise<readonly string[]> {
   const hoursAgo = (h: number) => new Date(now.getTime() - h * MS_PER_HOUR).toISOString();
   const [unstamped, stamped] = await Promise.all([
-    dbAdmin().from("sites").select(ROW_COLUMNS).is("setup_completed_at", null).lt("created_at", hoursAgo(REMINDER_OFFSETS_H[0]!)),
-    dbAdmin()
+    everyRow(() => dbAdmin().from("sites").select(ROW_COLUMNS).is("setup_completed_at", null).lt("created_at", hoursAgo(REMINDER_OFFSETS_H[0]!)).order("id")),
+    everyRow(() => dbAdmin()
       .from("sites")
       .select(ROW_COLUMNS)
       .not("setup_completed_at", "is", null)
       .lt("setup_reminders_sent", REMINDER_OFFSETS_H.length)
       .lt("created_at", hoursAgo(REMINDER_OFFSETS_H[0]!))
-      .gt("created_at", hoursAgo(STAMPED_WINDOW_H)),
+      .gt("created_at", hoursAgo(STAMPED_WINDOW_H))
+      .order("id")),
   ]);
   const error = unstamped.error ?? stamped.error;
   if (error) throw new Error(`sitesDueSetupReminder: ${error.message}`);

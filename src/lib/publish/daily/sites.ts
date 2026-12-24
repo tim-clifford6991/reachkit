@@ -7,6 +7,7 @@
 // Two statements per tick whatever the number of sites, and the gate asked once, for the survivors.
 // The gate fails closed: a site whose access cannot be read is not selected, and the next tick asks again.
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { toPublishingSettings } from "../settings/settings";
 
 /** One candidate, with the zone, publish time and veto window its due hour is decided from. */
@@ -24,11 +25,7 @@ export interface DailySelection {
 }
 
 export async function sitesForDailyTick(): Promise<DailySelection> {
-  const allSites = await dbAdmin()
-    .from("sites")
-    .select("id, timezone, veto_hours, publish_time")
-    .eq("publishing_enabled", true)
-    .not("timezone", "is", null);
+  const allSites = await everyRow(() => dbAdmin().from("sites").select("id, timezone, veto_hours, publish_time").eq("publishing_enabled", true).not("timezone", "is", null).order("id"));
   if (allSites.error !== null) {
     throw new Error(`publish/daily: could not read the sites: ${allSites.error.message}`);
   }
@@ -39,14 +36,9 @@ export async function sitesForDailyTick(): Promise<DailySelection> {
     return { sites: [] };
   }
 
-  const destinations = await dbAdmin()
-    .from("destinations")
-    .select("site_id")
-    .in(
-      "site_id",
-      withAZone.map((row) => row.id)
-    )
-    .is("deleted_at", null);
+  const destinations = await everyRow(() =>
+    dbAdmin().from("destinations").select("site_id").in("site_id", withAZone.map((row) => row.id)).is("deleted_at", null).order("id")
+  );
   if (destinations.error !== null) {
     throw new Error(`publish/daily: could not read the destinations: ${destinations.error.message}`);
   }

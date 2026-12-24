@@ -4,6 +4,7 @@ import { AI_BLOG_ENGINES, WEEK_PLAN } from "@/lib/config/constants";
 import type { MarketWeek } from "@/lib/mail/templates/ops/incident";
 import { googleRead, readingOf } from "@/lib/measure/page-reading";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { addDays } from "./week";
 
 export type VisitsWeek = NonNullable<MarketWeek["visits"]>;
@@ -46,14 +47,14 @@ export async function readVisitsWeek(from: string): Promise<VisitsWeek | null> {
   const paying = (await sitesForDailyTick()).sites.map((site) => site.siteId);
   if (paying.length === 0) return null;
   const db = dbAdmin();
-  const hosted = rowsOf(await db.from("destinations").select("site_id").eq("kind", "hosted").is("deleted_at", null).in("site_id", paying), "the hosted sites");
+  const hosted = rowsOf(await everyRow(() => db.from("destinations").select("site_id").eq("kind", "hosted").is("deleted_at", null).in("site_id", paying).order("id")), "the hosted sites");
   const ids = [...new Set(hosted.map((row) => row.site_id))];
   if (ids.length === 0) return null;
   const to = addDays(from, WEEK_PLAN.days - 1);
   const [sites, reads, pages] = await Promise.all([
-    db.from("sites").select("id, domain").in("id", ids),
-    db.from("publication_reads").select("site_id, engine, kind, hits").in("site_id", ids).gte("day", from).lte("day", to),
-    db.from("publications").select("site_id, search_reading").eq("destination", "hosted").in("site_id", ids).not("published_at", "is", null).is("unpublished_at", null),
+    everyRow(() => db.from("sites").select("id, domain").in("id", ids).order("id")),
+    everyRow(() => db.from("publication_reads").select("site_id, engine, kind, hits").in("site_id", ids).gte("day", from).lte("day", to).order("publication_id").order("day").order("engine").order("kind")),
+    everyRow(() => db.from("publications").select("site_id, search_reading").eq("destination", "hosted").in("site_id", ids).not("published_at", "is", null).is("unpublished_at", null).order("id")),
   ]);
   const [readRows, pageRows] = [rowsOf(reads, "the week's visits"), rowsOf(pages, "the live pages")];
   const lines = rowsOf(sites, "the sites").map((site) =>

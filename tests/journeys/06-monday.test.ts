@@ -75,6 +75,7 @@ function ownBuilder(table: string) {
     lte: () => self,
     order: () => self,
     limit: () => self,
+    range: () => self,
     single() {
       const answered = answerQuery(query);
       if (answered === UNIQUE_VIOLATION) return Promise.resolve(VIOLATION_RESULT);
