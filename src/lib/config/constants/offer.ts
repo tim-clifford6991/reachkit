@@ -19,5 +19,5 @@ export const OFFER_CHECKIN_DAYS = [14, 30] as const;
 /** The founder sends the report video within a day (`marketing/first-customers/walkthrough-video.md`). */
 export const OFFER_VIDEO_DAYS = 1 as const;
 
-/** A sale's last hours: its clock's chips turn white and its line says so. */
+/** A sale's last hours: its clock's chips turn white and the banner names its end date. */
 export const LAST_HOURS_MS = 72 * 3_600_000;

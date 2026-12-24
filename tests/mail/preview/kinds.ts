@@ -383,7 +383,6 @@ export async function composeRetentionPreview(
         return (await import("../../../src/lib/mail/templates/cancellation")).buildCancellation({
           accessEndsOn: "Oct 8, 2026",
           launchPrice: "€49",
-          at: new Date(),
         });
       case "win-back":
         return (await import("../../../src/lib/mail/templates/win-back")).buildWinback({ email, at: new Date("2027-02-01T09:00:00Z"), page: { draftId: "preview", ...PREVIEW_PAGE, liveUrl: PUBLISHED_TELLING.liveUrl, offline: true } });

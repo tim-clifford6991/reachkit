@@ -91,7 +91,6 @@ export async function sendCancellation(userId: string, now: Date = new Date()): 
     accessEndsOn: accessEndedAt(account.access, now) === null ? formatMailDate(account.paidThrough, zone) : null,
     pagesOfflineOn: offline === null ? null : formatMailDate(offline, zone),
     launchPrice: plan?.launch ? euros(plan.cents) : null,
-    at: now,
   });
   return sendTouch({ kind, userId, column: "cancellation_mailed_at", now, before: at }, { kind, to: account.email, event, ...mail });
 }

@@ -44,7 +44,7 @@ export interface CheckoutParams {
 function submitMessage(at: Date, restart: boolean): string {
   const s = offerSlots(at);
   const close = restart ? copy("offer.restart.note") : `**${copy("offer.guarantee.title", s)}.** ${copy("offer.guarantee.how")}`;
-  return phaseAt(at).phase === "launch" ? `**${copy("offer.banner.price", s)}** ${copy("offer.locked.never", s)} ${close}` : close;
+  return phaseAt(at).phase === "launch" ? `**${copy("offer.banner.price", s)}** ${copy("offer.locked.ends", s)} ${close}` : close;
 }
 
 /** Built once per call rather than at module load: the Price binding is read

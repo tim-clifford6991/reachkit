@@ -26,6 +26,6 @@ export function priceLinesOf(at: Date): PriceLines {
     standard: { before, figure: slots.standardPrice, after },
     price: copy("offer.banner.price", { price: slots.price }),
     tag: copy("offer.price.off.said", { percentOff: slots.percentOff }),
-    lock: copy("offer.locked.never", { endsOn: slots.endsOn }),
+    lock: copy("offer.locked.ends", { endsOn: slots.endsOn }),
   };
 }

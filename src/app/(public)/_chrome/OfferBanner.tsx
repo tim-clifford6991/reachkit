@@ -11,12 +11,14 @@ function bannerWords(): BannerWords {
   const sales = SALES.map((sale) => {
     // The price a checkout started in the sale's last moment is sold, so the banner never says another.
     const price = priceAt(new Date(sale.ends - 1));
+    const { endsOn } = offerSlots(new Date(sale.ends - 1));
     return {
       phase: sale.phase,
       ends: sale.ends,
       name: copy("offer.banner.name", { name: copy(sale.name, offerSlots(new Date(sale.ends - 1))) }),
       price,
-      timer: copy("offer.banner.timer", { endsOn: offerSlots(new Date(sale.ends - 1)).endsOn }),
+      last: copy("offer.ends", { endsOn }),
+      timer: copy("offer.banner.timer", { endsOn }),
     };
   });
   return {
@@ -25,8 +27,6 @@ function bannerWords(): BannerWords {
     struck: euros(LIST_PRICE_EUR_CENTS),
     standard: copy("offer.banner.standard", { standardPrice: euros(LIST_PRICE_EUR_CENTS) }),
     interval: copy("price.interval"),
-    last: copy("offer.banner.last"),
-    never: copy("offer.banner.never"),
     endsIn: copy("offer.banner.ends"),
     see: copy("offer.banner.see"),
     seeShort: copy("offer.banner.see.short"),
