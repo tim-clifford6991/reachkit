@@ -3,7 +3,7 @@
 // **What is asked, and of what.** The page's sentences — its title (unless the title rule makes it name the business),
 // body, short answer, table rows and FAQ answers, never the code-built Sources list — are sent, numbered, beside the
 // knowledge base, the pack's own passages and its market claims. The small tier answers with the indexes of those that
-// claim of the business, a rival, a test, a person or a rank what none of them supports: the sentences named back are
+// claim of the business, a rival, a test, a person, a rank or safety what none of them supports: the sentences named back are
 // the page's own, and no word the model wrote is kept.
 //
 // **A check that cannot decide does not fail a page.** No knowledge base, or no sentence, passes at no cost. A model
@@ -39,13 +39,15 @@ export const UNSUPPORTED_CLAIM =
   "sells or costs, on what terms, for which use, audience or market, or a step, a timeline or a result it promises, " +
   "where what is known about it does not say so — for example, calling it the best software of a category what is " +
   "known about it never places it in, or naming a product, a price or a date it never states. Of a competing product: " +
-  "what it has, lacks, covers or costs, where no claim read about it says so. A test, a trial or a case study the page " +
+  "what it has, lacks, covers or costs, where no claim read about it says so. Of safety or health, whatever the " +
+  "subject: that a thing, a place or an act is or stays safe, carries no risk, or is good or bad for health, where " +
+  "nothing known says so — for example, that a heater is safe to leave on overnight. A test, a trial or a case study the page " +
   "says happened; a person quoted or named; a rank the page gives itself, such as \"#1\" or the best of a category. A " +
-  "sentence that explains the topic in general, of no business or named product, and names no person, test or rank, " +
-  "makes no such claim.";
+  "sentence that explains the topic in general, of no business or named product, and names no person, test, rank or " +
+  "safety, makes no such claim.";
 
 /** What a suspected claim is of. `other` is where the model puts a sentence that is none of the judgement's business. */
-const CLAIM_OF = ["business", "competitor", "test", "person", "rank", "other"] as const;
+const CLAIM_OF = ["business", "competitor", "test", "person", "rank", "safety", "other"] as const;
 
 /** Asked in this order because a model that must first copy the nearest thing known stops naming what a source states;
  *  only `index`, `of` and `supported` are read. */
@@ -136,9 +138,10 @@ export async function fitCheck(
         UNSUPPORTED_CLAIM +
         " A sentence in the first person speaks as `business`. What it makes, an example of its goods and how it works " +
         "inside are claims of it. Answer only with the JSON object {suspected}: the " +
-        "sentences, at most 15, that may make an unsupported claim, an empty list where there is none. For each, in " +
+        "sentences, at most 15, that may make an unsupported claim, each one with a clause saying something is or stays " +
+        "safe, harmless or healthy among them, an empty list where there is none. For each, in " +
         "this order: its 0-based `index`; `claims`, what it states, in a few words; `of`, what the claim is of: " +
-        "`business`, a `competitor` of it, a `test` said to have happened, a `person`, a `rank`, or `other` for " +
+        "`business`, a `competitor` of it, a `test` said to have happened, a `person`, a `rank`, the `safety` or health effect of something, or `other` for " +
         "anything else, such as an opinion or a recommendation, whatever its reason, advice to the reader, how the " +
         "page chose what it lists, the topic, a place, a tradition or another company; `nearest`, the first ten words of " +
         "the passage of `knowledge`, `facts`, `sources` or `market` closest to it, searched for in all four, or an " +

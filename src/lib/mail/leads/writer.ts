@@ -23,7 +23,7 @@ import { contentTypeOf, explainsTopic, type WrittenType } from "@/lib/opportunit
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { readDomainText, type MeasuredText } from "@/lib/measure/text";
 import { freePageOf, freePageOpportunity, freePagePicks } from "@/lib/opportunities/free-page";
-import { readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { localeOfReport, readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { readSiteProfile } from "@/lib/site-profile/store";
 import type { DraftWriter } from "./ports";
 import { leadStore } from "./store";
@@ -84,7 +84,7 @@ export async function offeredPage(report: StoredReport) {
     const decided = explainsTopic(opportunity) ? "documentation" : (contentTypeOf(opportunity) as WrittenType | null);
     for (const type of decided === null ? [] : new Set([decided, "offering", "documentation"] as const)) {
       // No confirmed profile: a lead has nobody who could confirm, and the crawl's reading would put words in their mouth.
-      const pack = buildPack({ type, opportunity, site, category: profile.category, byline: site.businessName, voice: null, profile: null, facts, research: storedAsk(report, targetSearches(opportunity)), report, sitePages: [], links: [], now: new Date() });
+      const pack = buildPack({ type, opportunity, site, category: profile.category, byline: site.businessName, voice: null, profile: null, facts, research: storedAsk(report, targetSearches(opportunity)), report, sitePages: [], links: [], now: new Date(), locale: localeOfReport(report) });
       if (pack.missing.length === 0) return { card: freePageOf(report, pick), opportunity, pack, pages, grounding: facts[0]!, site };
     }
   }

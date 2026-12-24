@@ -97,13 +97,16 @@ export function modelInstruction(locale: Locale): string | null {
       ? null
       : `This business serves ${locale.place.name}${listedRegion(locale.place) === undefined ? "" : `, ${listedRegion(locale.place)}`} and nowhere else: its buyers, its searches and its competitors are the ones in ${locale.place.name}.`;
   if (usual) return local;
+  return local === null ? countryInstruction(locale) : `${countryInstruction(locale)} ${local}`;
+}
+
+/** The country and language a page is written for, said for every country: a page's writer is told it in the United States too. */
+export function countryInstruction(locale: Locale): string {
   const country = COUNTRIES[locale.country].location;
   const language = LANGUAGES[locale.language].name;
-  const national =
-    locale.language === "en"
-      ? `This business's buyers are in ${country}. Write in English as it is written there, and name searches, prices and places as buyers there do.`
-      : `This business's buyers are in ${country} and search in ${language}. Write every search, term, question, name of a market and sentence you return in ${language}, as buyers there write it; never in English, and never as a translation of an English phrase. Keep brand names, addresses, ids and any value you are told to choose from exactly as given.`;
-  return local === null ? national : `${national} ${local}`;
+  return locale.language === "en"
+    ? `This business's buyers are in ${country}. Write in English as it is written there, and name searches, prices and places as buyers there do.`
+    : `This business's buyers are in ${country} and search in ${language}. Write every search, term, question, name of a market and sentence you return in ${language}, as buyers there write it; never in English, and never as a translation of an English phrase. Keep brand names, addresses, ids and any value you are told to choose from exactly as given.`;
 }
 
 /** Every language's own path words for a kind of page, beside `english`:

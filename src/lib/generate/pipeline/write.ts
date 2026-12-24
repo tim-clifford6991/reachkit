@@ -20,8 +20,8 @@ import { RESEARCH, TITLE, VOICE, WRITE_AIM_MAX_WORDS, WRITE_AIM_SHARE } from "@/
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import type { Tier } from "@/lib/llm/tiers";
-import { languagePack } from "@/lib/locale/language";
-import type { Language } from "@/lib/locale/locales";
+import { countryInstruction, languagePack } from "@/lib/locale/language";
+import { DEFAULT_LOCALE, type Language } from "@/lib/locale/locales";
 import { unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import { briefLines } from "../rules/brief-lines";
@@ -353,6 +353,8 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
   const unpriced = unpricedProducts(a.pack);
   return {
     task: taskFor(a),
+    // A pack that names no country is the United States'.
+    locale: countryInstruction(a.pack.locale ?? DEFAULT_LOCALE),
     template: templateFor(a),
     honesty: a.pageType === null ? null : HONESTY_INSTRUCTION[a.pageType],
     // SPEC §8 hard rule 7: the voice is the customer's own text, verbatim.
@@ -402,7 +404,6 @@ export async function writePage(c: CostContext, a: WriteInputs): Promise<Measure
       tier: a.tier ?? "writer",
       schema: a.free === true ? FREE_SCHEMA : ANSWER_SCHEMA,
       input: inputFor(a),
-      ...(a.pack.locale === undefined ? {} : { locale: a.pack.locale }),
     }),
     a.free
   ));
@@ -418,7 +419,6 @@ export async function fixPage(
     site: "generate.fix",
     tier: a.tier ?? "writer",
     schema: ANSWER_SCHEMA,
-    ...(a.pack.locale === undefined ? {} : { locale: a.pack.locale }),
     input: inputFor(a, {
       task:
         `${taskFor(a)} \`page\` is the page as it was written, and it was stopped: \`fix\` names each check it ` +
