@@ -85,14 +85,14 @@ const isUrl = (text: string): boolean => /^https?:\/\//.test(text);
 const RETIRED_RE = /\b(?:retired|discontinued|no longer|sunset|withdrawn|eingestellt|nicht mehr)\b/i;
 const AMOUNT_RE = /[$€£¥]\s?\d[\d,.]*\d|[$€£¥]\s?\d|\d[\d,.]*\s?(?:[$€£¥]|(?:usd|euros?|eur|gbp)(?![\p{L}]))/giu;
 /** An amount joined to another number is one end of a range, and no single price. */
-const RANGE_AFTER_RE = /^\s*(?:[-–]|to|bis)\s*[$€£¥]?\s*\d/iu;
-const RANGE_BEFORE_RE = /\d\s*[$€£¥]?\s*(?:[-–]|to|bis)\s*$/iu;
+const RANGE_AFTER_RE = /^\s*(?:[-–]|to|bis|and|und)\s*[$€£¥]?\s*\d/iu;
+const RANGE_BEFORE_RE = /\d\s*[$€£¥]?\s*(?:[-–]|to|bis|and|und)\s*$/iu;
 /** Words that mark an amount as not what is paid now: a former price, or a saving. */
 const NOT_NOW_BEFORE_RE = /(?<![\p{L}])(?:was|were|previously|originally|normally|save|saving|statt|vorher|früher|ursprünglich|spare|sparen)(?:\s+(?:up to|bis zu))?\s*$/iu;
 const NOT_NOW_AFTER_RE = /^\s*(?:off|discount|less|rabatt|günstiger|weniger)(?![\p{L}])/iu;
 const FROM_BEFORE_RE = /(?<![\p{L}])(?:(?:starts?|starting)\s+(?:at|from)|from|ab)(?:\s+(?:just|only|as little as|nur|schon))?\s*$/iu;
 /** Every unit a price is paid per, in the passage's own words: "/user/month", "per month per user", "pro Nutzer und Monat". */
-const PER = String.raw`\s*(?:\/\s*|(?:per|pro|je|im|an?)\s+)\p{L}+`;
+const PER = String.raw`\s*(?:(?:\/\s*|(?:per|pro|je)\s+(?!nach(?![\p{L}])))\p{L}+|an?\s+(?:hour|day|night|week|visit|person|user|seat|month|year)(?![\p{L}])|im\s+(?:Monat|Jahr)(?![\p{L}]))`;
 const PER_RE = new RegExp(String.raw`^(?:\s+(?:monthly|yearly|annually|monatlich|jährlich)(?![\p{L}])|${PER}(?:${PER}|\s+und\s+\p{L}+)*)`, "iu");
 /** A unit that is only how often a price is paid, which the table says in its own words. */
 const PERIOD_RE = /^\s*(?:\/\s*|per\s+|an?\s+|pro\s+|im\s+)?(mo|mon|month|monthly|monat|monatlich|yr|year|yearly|annually|jahr|jährlich)$/iu;
@@ -112,7 +112,8 @@ function priceOf(pack: TablePack, passage: string, product: string, plan?: strin
   const per = PER_RE.exec(rest)?.[0] ?? "";
   const period = PERIOD_RE.exec(per)?.[1];
   const amount = at[0].replace(/\s+/g, " ").replace(/[.,]$/, "");
-  const units = per.trim().startsWith("/") ? per.trim().replace(/\s+/g, "") : per.replace(/\s+/g, " ");
+  const unit = per.trim().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
+  const units = unit === "" || unit.startsWith("/") ? unit : ` ${unit}`;
   const paid = period !== undefined ? say(pack, /^mo/i.test(period) ? "body.table.monthly" : "body.table.yearly", { price: amount }) : `${amount}${units}`;
   const value = FROM_BEFORE_RE.test(head) ? say(pack, "body.table.from", { price: paid }) : paid;
   const before = PLAN_BEFORE_RE.exec(head)?.[1];
