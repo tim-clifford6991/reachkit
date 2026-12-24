@@ -20,21 +20,18 @@ export type Database = {
         Row: {
           churned_at: string
           email: string
-          invited_at: string | null
           name: string | null
           reason: string
         }
         Insert: {
           churned_at?: string
           email: string
-          invited_at?: string | null
           name?: string | null
           reason: string
         }
         Update: {
           churned_at?: string
           email?: string
-          invited_at?: string | null
           name?: string | null
           reason?: string
         }
@@ -93,10 +90,8 @@ export type Database = {
           id: string
           kind: string
           last_checked_at: string
-          publish_capable: boolean | null
           search_verification: Json | null
           site_id: string
-          stamp_capable: boolean | null
         }
         Insert: {
           broken_mail_sent_at?: string | null
@@ -112,10 +107,8 @@ export type Database = {
           id?: string
           kind: string
           last_checked_at?: string
-          publish_capable?: boolean | null
           search_verification?: Json | null
           site_id: string
-          stamp_capable?: boolean | null
         }
         Update: {
           broken_mail_sent_at?: string | null
@@ -131,10 +124,8 @@ export type Database = {
           id?: string
           kind?: string
           last_checked_at?: string
-          publish_capable?: boolean | null
           search_verification?: Json | null
           site_id?: string
-          stamp_capable?: boolean | null
         }
         Relationships: [
           {
@@ -148,19 +139,16 @@ export type Database = {
       }
       domain_blocks: {
         Row: {
-          blocked_at: string
           domain: string
           id: string
           note: string
         }
         Insert: {
-          blocked_at?: string
           domain: string
           id?: string
           note: string
         }
         Update: {
-          blocked_at?: string
           domain?: string
           id?: string
           note?: string
@@ -1096,9 +1084,7 @@ export type Database = {
           made_live_by_us: boolean
           merged_into: string | null
           published_at: string | null
-          remote_id: string | null
           search_reading: Json | null
-          seo_written: string[] | null
           site_id: string
           unpublish_outcome: string | null
           unpublished_at: string | null
@@ -1118,9 +1104,7 @@ export type Database = {
           made_live_by_us?: boolean
           merged_into?: string | null
           published_at?: string | null
-          remote_id?: string | null
           search_reading?: Json | null
-          seo_written?: string[] | null
           site_id: string
           unpublish_outcome?: string | null
           unpublished_at?: string | null
@@ -1140,9 +1124,7 @@ export type Database = {
           made_live_by_us?: boolean
           merged_into?: string | null
           published_at?: string | null
-          remote_id?: string | null
           search_reading?: Json | null
-          seo_written?: string[] | null
           site_id?: string
           unpublish_outcome?: string | null
           unpublished_at?: string | null
@@ -1693,7 +1675,6 @@ export type Database = {
           email: string
           first_signed_in_at: string | null
           id: string
-          last_seen_at: string | null
           last_subscription_event_id: string | null
           name: string | null
           notify: NonNullable<Json>
@@ -1717,7 +1698,6 @@ export type Database = {
           email: string
           first_signed_in_at?: string | null
           id?: string
-          last_seen_at?: string | null
           last_subscription_event_id?: string | null
           name?: string | null
           notify?: NonNullable<Json>
@@ -1741,7 +1721,6 @@ export type Database = {
           email?: string
           first_signed_in_at?: string | null
           id?: string
-          last_seen_at?: string | null
           last_subscription_event_id?: string | null
           name?: string | null
           notify?: NonNullable<Json>
