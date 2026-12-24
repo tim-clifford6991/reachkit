@@ -1206,6 +1206,8 @@ database. PITR is a paid add-on and the owner's: it needs at least the Small com
 it is not covered by the Spend Cap. A PITR restore is in place; a restore into a fresh project is
 **Duplicate Project**.
 
+**After restoring a backup older than the last re-score**, first run `select count(*) from scans where jsonb_typeof(report) <> 'null' and (report->>'version')::int is distinct from <REPORT_VERSION>;`: older reports then read as no report and no build can lift them, so above 0 the way back is to revert the commit that deleted the upgrade chain.
+
 **Taking a dump** (`DATABASE_URL` from the owner's shell):
 
 ```sh
