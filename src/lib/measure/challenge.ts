@@ -18,7 +18,7 @@
 // Under-report, never over-report: a real page read as a challenge would
 // leave a customer's site unmeasured, so every rule needs the protection's
 // own words or headers, and a status alone decides nothing.
-import { parse } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { hostOf } from "@/lib/host";
 import { MARKUP_OPTIONS, visibleText } from "./parse";
 
@@ -143,7 +143,7 @@ export function challengeOf(a: ChallengeInput): ProtectionVendor | null {
   const stated = fromHeaders(headers);
   if (stated !== null) return stated;
 
-  const title = (parse(a.html, MARKUP_OPTIONS).querySelector("title")?.text ?? "").replace(/\s+/g, " ").trim();
+  const title = (parseMarkup(a.html, MARKUP_OPTIONS)?.querySelector("title")?.text ?? "").replace(/\s+/g, " ").trim();
   for (const [re, vendor] of TITLES) if (re.test(title)) return vendor;
 
   if (refuses(a.status)) {

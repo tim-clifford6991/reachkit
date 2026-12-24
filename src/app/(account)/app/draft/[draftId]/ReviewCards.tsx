@@ -249,13 +249,14 @@ export function LinksCard(p: { links: PageLinks; words: DraftWords }): React.JSX
 }
 
 /** A row's mark: a ring and a glyph. Green for a pass; the quiet ink for a
- *  rule the page was not asked, one it failed and the one still running. */
+ *  rule the page was not asked, one it failed, one that never ran and the one still running. */
 const RING = "grid size-5 shrink-0 place-items-center rounded-full";
 const QUIET = `${RING} bg-base-200 text-base-content/70`;
 const MARK: Readonly<Record<CheckStatus, { ring: string; Icon: typeof Check }>> = {
   passed: { ring: `${RING} bg-success/15 text-success`, Icon: Check },
   skipped: { ring: QUIET, Icon: Minus },
   failed: { ring: QUIET, Icon: X },
+  not_run: { ring: QUIET, Icon: Minus },
   pending: { ring: QUIET, Icon: LoaderCircle },
 };
 
@@ -263,6 +264,7 @@ const MARK: Readonly<Record<CheckStatus, { ring: string; Icon: typeof Check }>> 
 function statusLine(status: CheckStatus, w: DraftWords): string | null {
   if (status === "skipped") return w["draft.checks.status.skipped"];
   if (status === "failed") return w["draft.checks.status.failed"];
+  if (status === "not_run") return w["check.status.not-run"];
   return status === "pending" ? w["draft.claim.outstanding"] : null;
 }
 
@@ -285,7 +287,7 @@ function CheckItem(p: { row: CheckRow; words: DraftWords }): React.JSX.Element {
 }
 
 /** What the reader is owed first: a rule that did not pass, then the passes. */
-const FIRST: Readonly<Record<CheckStatus, number>> = { failed: 0, pending: 1, passed: 2, skipped: 3 };
+const FIRST: Readonly<Record<CheckStatus, number>> = { failed: 0, not_run: 1, pending: 2, passed: 3, skipped: 4 };
 
 /** How many rows the closed card names before "and {n} more". */
 export const CHECKS_SHOWN = 5;

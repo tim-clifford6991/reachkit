@@ -12,26 +12,27 @@ import { copy } from "@/lib/presentation/copy";
 import { nextPublishStatement, type NextPublish } from "@/lib/presentation/stopped";
 import { formatDateTime, formatShortDay } from "./format";
 import { writtenLine } from "./written";
-import type { PublishingState, ShellModel } from "./model";
+import type { ShellModel, Upcoming } from "./model";
 
 /** The card's one statement, which the phone's top bar states too (SPEC §4,
  *  2026-10-08, issue 1339): one sentence, resolved in one place, and the next page's title where one is coming. */
 export function publishingStatement(shell: ShellModel): { line: string; title: string | null } {
   const { publishing, timeZone } = shell;
-  // A held state carries no upcoming event, so it names no page.
-  const upcoming = "upcoming" in publishing ? publishing.upcoming : null;
+  // A hold is stated alone, never beside an event.
+  if (publishing.next === null && publishing.because !== null) return { line: nextPublishStatement({ tag: "held", by: publishing.because }), title: null };
+  const { upcoming } = publishing;
+  // Pages nobody could read are said to be unread, never "the Monday check is next".
+  if (upcoming === null) return { line: copy("chrome.error.part.line"), title: null };
   return {
-    line: nextPublishStatement(statementOf(publishing, timeZone)),
-    title: upcoming === null || upcoming.kind === "monday-check" ? null : upcoming.kind === "topic" ? upcoming.topic : upcoming.title,
+    line: nextPublishStatement(statementOf(upcoming, timeZone)),
+    title: upcoming.kind === "monday-check" ? null : upcoming.kind === "topic" ? upcoming.topic : upcoming.title,
   };
 }
 
 /** With nothing holding it back, publishing is on even while no page is scheduled yet. */
 export const publishingOn = ({ publishing }: Pick<ShellModel, "publishing">): boolean => publishing.next !== null || publishing.because === null;
 
-function statementOf(publishing: PublishingState, timeZone: string): NextPublish {
-  if ("because" in publishing && publishing.because !== null) return { tag: "held", by: publishing.because };
-  const { upcoming } = publishing;
+function statementOf(upcoming: Upcoming, timeZone: string): NextPublish {
   // A planned date is a site-local calendar day, so it is drawn at noon UTC in UTC and no zone can move it a day.
   const day = (on: string): string => formatShortDay(new Date(`${on}T12:00:00Z`), "UTC");
   if (upcoming.kind === "monday-check") return { tag: "monday-check", on: formatShortDay(upcoming.on, timeZone) };

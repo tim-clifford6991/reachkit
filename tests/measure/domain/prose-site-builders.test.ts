@@ -19,20 +19,20 @@ describe("a site builder's theme class on the page is not an example", () => {
     ["Squarespace", SQUARESPACE],
     ["Jimdo", JIMDO],
   ])("%s: the page's own words are read", (_builder, bodyClass) => {
-    const read = prose(page(bodyClass, "<main><h1>Plumbing repair in Austin</h1><p>We repair water heaters, drains and leaking pipes for homes and businesses.</p></main>"));
+    const read = prose(page(bodyClass, "<main><h1>Plumbing repair in Austin</h1><p>We repair water heaters, drains and leaking pipes for homes and businesses.</p></main>"))!;
     expect(read.text).toContain("We repair water heaters, drains and leaking pipes");
     expect(read.examples).toEqual([]);
   });
 
   it("the one wrapper that holds the whole page is the page too", () => {
-    const read = prose(page("", `<div id="siteWrapper" class="theme-placeholder-on"><p>Fresh bread baked every morning in our own bakehouse.</p><p>Open from six.</p></div>`));
+    const read = prose(page("", `<div id="siteWrapper" class="theme-placeholder-on"><p>Fresh bread baked every morning in our own bakehouse.</p><p>Open from six.</p></div>`))!;
     expect(read.text).toContain("Fresh bread baked every morning");
   });
 
   it("an example widget on such a page is still dropped, and still named as one", () => {
     const read = prose(
       page(SQUARESPACE, `<p>We repair water heaters, drains and leaking pipes for homes and businesses across the city.</p><div class="demo-card"><p>Harbour Bikes ranks third.</p></div>`)
-    );
+    )!;
     expect(read.text).not.toContain("Harbour Bikes");
     expect(read.examples).toContain("Harbour Bikes ranks third.");
   });
@@ -60,7 +60,7 @@ describe("the questions a page itself asks are read from its markup", () => {
         <div class="faq-list"><p>4. Does it cost to get a diagnosis?</p><p>No, a diagnosis is free.</p></div>
         <button aria-expanded="false">Do you work on weekends?</button>`
       )
-    );
+    )!;
     expect(read.questions).toEqual([
       "Is your team licensed and insured?",
       "Do you work on weekends?",
@@ -77,16 +77,16 @@ describe("the questions a page itself asks are read from its markup", () => {
          <h2>Ready to get started today?</h2><h2>Need a plumber right now?</h2><h3>Buyouts explained: is one right for you?</h3>
          <p>Is this a question in running prose?</p>`
       )
-    );
+    )!;
     expect(read.questions).toEqual([]);
   });
 
   it("reads a question in the site's own language", () => {
-    const read = prose(page(JIMDO, `<h2>Kann ich Brot für morgen vorbestellen?</h2><h2>Lust auf frisches Brot heute?</h2>`));
+    const read = prose(page(JIMDO, `<h2>Kann ich Brot für morgen vorbestellen?</h2><h2>Lust auf frisches Brot heute?</h2>`))!;
     expect(read.questions).toEqual(["Kann ich Brot für morgen vorbestellen?"]);
   });
 });
 
 it("keeps two elements of several words apart where nothing separates them", () => {
-  expect(prose(page("", '<div><span>Day 2</span><span>Your first page goes live.</span></div>')).text).toBe("Day 2\nYour first page goes live.");
+  expect(prose(page("", '<div><span>Day 2</span><span>Your first page goes live.</span></div>'))!.text).toBe("Day 2\nYour first page goes live.");
 });

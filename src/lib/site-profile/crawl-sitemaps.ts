@@ -1,5 +1,6 @@
 // The addresses a site's own sitemaps list.
 import type { CostContext } from "@/lib/costs";
+import { elementsOf } from "@/lib/measure/parse";
 import { absoluteUrl } from "./crawl-address";
 import { isGone, ledger, type BoundedReader } from "./crawl-reader";
 
@@ -17,7 +18,6 @@ export type SitemapState = "found" | "absent" | "unreadable";
  *  and the frontier is full long before the tenth child is read. */
 const MAX_SITEMAP_DOCUMENTS = 8;
 
-const LOC_RE = /<loc>\s*([\s\S]*?)\s*<\/loc>/gi;
 const SITEMAP_INDEX_RE = /<sitemapindex\b/i;
 
 /** The site's own sitemaps: what `robots.txt` declared, plus the
@@ -85,10 +85,9 @@ export async function sitemapUrls(
 /** `<loc>` values, in document order. */
 function locElements(xml: string): readonly string[] {
   const out: string[] = [];
-  LOC_RE.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = LOC_RE.exec(xml)) !== null) {
-    const value = decodeEntities((match[1] ?? "").trim());
+  for (const loc of elementsOf(xml, ["loc"])) {
+    if (loc.attrs !== "") continue; // a sitemap's `<loc>` carries none
+    const value = decodeEntities(loc.inner.trim());
     if (value.length > 0) out.push(value);
   }
   return out;

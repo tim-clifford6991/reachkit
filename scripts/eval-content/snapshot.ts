@@ -115,7 +115,7 @@ export function takeSnapshot(domain: string, from: string, as: string = domain):
       title: firstInner(row.html, "title"),
       h1: firstInner(row.html, "h1"),
       text: visibleText(row.html),
-      examples: prose(row.html).examples,
+      examples: prose(row.html)!.examples,
     }));
   const snapshot: Snapshot = { domain, ...exported, pages };
   writeFileSync(snapshotPath(as), `${JSON.stringify(snapshot, null, 2)}\n`);

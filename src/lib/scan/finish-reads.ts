@@ -99,13 +99,16 @@ export interface FinishVendor {
 }
 
 export type FinishResult =
-  | { finished: true; asked: number; read: number; written: boolean }
+  | { finished: true; asked: number; read: number; /** False where no read has settled yet. */ written: boolean }
   | { finished: false; because: "no_report" | "nothing_to_finish" | "unreadable" };
 
 /** A value as `jsonb` holds it: dates as ISO strings. */
 function stored<T>(value: T): unknown {
   return JSON.parse(JSON.stringify(value)) as unknown;
 }
+
+/** Reads and writes of a report before a round gives up: a re-score writes each scan once a run, so a second is rare. */
+export const WRITE_ATTEMPTS = 3;
 
 /** The members the rewrite may move, compared with the stored report. */
 const MEMBERS = ["serps", "verdict", "complete", "onPage", "siteIssues", "rivals", "sources", "presence", "coherence", "aiAnswers"] as const;
@@ -116,27 +119,17 @@ const MEMBERS = ["serps", "verdict", "complete", "onPage", "siteIssues", "rivals
  * Idempotent: the marker is the request, and the write that answers it sets
  * the marker to `null` under the checksum read here. A second delivery finds
  * no marker and does nothing; a retried step is served what the first bought
- * from the cache at 0¢.
+ * from the cache at 0¢. A report that changed under the write is read again and
+ * the same reads merged onto it, so nothing paid for is lost or asked twice.
  */
 export async function finishReads(
   a: { scanId: string; now: Date; version: string; untilMs?: number },
   store: FinishStore = databaseFinish(),
   vendor: FinishVendor = vendorFinish()
 ): Promise<FinishResult> {
-  const row = await store.row(a.scanId);
-  if (row === null || row.report === null || typeof row.report !== "object") return { finished: false, because: "no_report" };
-  const blob = row.report as Record<string, unknown>;
-  const marked = blob.finishingReads !== undefined && blob.finishingReads !== null;
-  if (!marked && blob.tier === "free") return { finished: false, because: "nothing_to_finish" };
-
-  let report: StoredReport;
-  try {
-    const bare = { ...blob };
-    for (const key of ["previous", "previousColumns", "rescoredAt", "rescoredBy"]) delete bare[key];
-    report = readStoredReport(bare);
-  } catch {
-    return { finished: false, because: "unreadable" };
-  }
+  const opened = await openReport(a.scanId, store);
+  if ("because" in opened) return { finished: false, because: opened.because };
+  const { report, row } = opened;
 
   // 1. The unread searches, read once, with what the cap still holds.
   const unread = unreadSearches(report);
@@ -155,7 +148,8 @@ export async function finishReads(
           const search = unread[next];
           next += 1;
           if (search === undefined) return;
-          if (cost.capHit()) continue;
+          // Only a free report's reads buy; a paid one's collect what its posts already paid for.
+          if (report.tier === "free" && cost.capHit()) continue;
           const heard: { failure: VendorFailure | null } = { failure: null };
           let cell: Measured<SerpResult>;
           try {
@@ -187,9 +181,58 @@ export async function finishReads(
   // A paid report none of whose tasks has settled is left as it was.
   const pending = (cell: Measured<SerpResult>) => cell.kind === "unmeasured" && cell.because === "deadline";
   const all = [...cells.values(), ...pageCells.values()];
-  if (!marked && all.every(pending)) return { finished: true, asked: all.length, read: 0, written: false };
+  if (!opened.marked && all.every(pending)) return { finished: true, asked: all.length, read: 0, written: false };
 
-  // 2. The report with the new cells in place of the unread ones.
+  // 2. Merged onto the report as it stands, read again where it changed under the write.
+  let held: OpenedReport = opened;
+  for (let attempt = 1; ; attempt += 1) {
+    const written = await mergeReads(a, held, { cells, pageCells }, store);
+    if (written === null) return { finished: false, because: "unreadable" };
+    if (written.done) {
+      invalidateReport(report.domain);
+      const read = all.filter((cell) => cell.kind !== "unmeasured").length;
+      console.log(JSON.stringify({ event: "finish_reads", scanId: row.id, tier: report.tier, asked: all.length, read, left: all.filter(pending).length, written: true, measured: written.measured, of: written.of }));
+      return { finished: true, asked: all.length, read, written: true };
+    }
+    if (attempt === WRITE_ATTEMPTS) throw new Error("the report kept changing under the write");
+    const again = await openReport(a.scanId, store);
+    if ("because" in again) return { finished: false, because: again.because };
+    held = again;
+  }
+}
+
+interface OpenedReport {
+  row: FinishRow;
+  blob: Record<string, unknown>;
+  report: StoredReport;
+  /** A free pass's request to finish it. */
+  marked: boolean;
+}
+
+/** The report as stored now, or why there is nothing to finish on it. */
+async function openReport(scanId: string, store: FinishStore): Promise<OpenedReport | Extract<FinishResult, { finished: false }>> {
+  const row = await store.row(scanId);
+  if (row === null || row.report === null || typeof row.report !== "object") return { finished: false, because: "no_report" };
+  const blob = row.report as Record<string, unknown>;
+  const marked = blob.finishingReads !== undefined && blob.finishingReads !== null;
+  if (!marked && blob.tier === "free") return { finished: false, because: "nothing_to_finish" };
+  try {
+    const bare = { ...blob };
+    for (const key of ["previous", "previousColumns", "rescoredAt", "rescoredBy"]) delete bare[key];
+    return { row, blob, report: readStoredReport(bare), marked };
+  } catch {
+    return { finished: false, because: "unreadable" };
+  }
+}
+
+/** The report with the new cells in place of the unread ones, scored again and written under its checksum: `done` is false where it changed since it was read, `null` where it cannot be scored. */
+async function mergeReads(
+  a: { now: Date; version: string },
+  { row, blob, report, marked }: OpenedReport,
+  { cells, pageCells }: Record<"cells" | "pageCells", ReadonlyMap<number, Measured<SerpResult>>>,
+  store: FinishStore
+): Promise<{ done: boolean; measured: number; of: number } | null> {
+  const at = report.questions.at;
   const merged: Record<string, unknown> = marked ? { ...blob, finishingReads: null } : { ...blob };
   const twelve = report.questions.kind === "unmeasured" ? [] : report.questions.value;
   const serps = twelve.map((_, i) => cells.get(i) ?? report.serps[i] ?? unmeasured<SerpResult>("not_attempted", at));
@@ -229,13 +272,13 @@ export async function finishReads(
     );
   }
 
-  // 3. Scored again through the re-score's path, over the merged report.
+  // Scored again through the re-score's path, over the merged report.
   const scored = rescoreRow(
     { ...row, report: merged },
     await store.homeReads(report.domain),
     { siteName, answers: [] }
   );
-  if (!("result" in scored)) return { finished: false, because: "unreadable" };
+  if (!("result" in scored)) return null;
   const after = scored.result.after;
   // Decided again as `statusOf` decides a pass: reads that were only still out no longer degrade it; a cap's refusal, or one not kept, still does.
   const done = scored.result.status === "degraded" && blob.capRefused === false && report.stoppedReason === "complete" && !sectionMissingOf({ ...report, ...after, serps });
@@ -256,12 +299,7 @@ export async function finishReads(
     at: a.now.toISOString(),
     by: `finish-reads@${a.version}`,
   });
-  if (written) invalidateReport(report.domain);
-  const read = all.filter((cell) => cell.kind !== "unmeasured").length;
-  const left = all.filter(pending).length;
-  const measuredOf = serps.filter((serp) => serp.kind !== "unmeasured").length;
-  console.log(JSON.stringify({ event: "finish_reads", scanId: row.id, tier: report.tier, asked: all.length, read, left, written, measured: measuredOf, of: serps.length }));
-  return { finished: true, asked: all.length, read, written };
+  return { done: written, measured: serps.filter((serp) => serp.kind !== "unmeasured").length, of: serps.length };
 }
 
 // ── The database and the vendor ─────────────────────────────────────────
@@ -416,7 +454,7 @@ export function lateVendor(scanId: string): FinishVendor {
   };
 }
 
-/** A weekly pass's searches whose task outlived its ceiling, read and scored into its report: how many it did not read. Never throws. */
+/** A weekly pass's searches whose task outlived its ceiling, read and scored into its report: how many it did not read, one or more where it failed, so another round reads them. Never throws. */
 export async function finishLateSerps(a: { scanId: string; now: Date; untilMs: number }): Promise<{ left: number }> {
   try {
     const version = (process.env.VERCEL_GIT_COMMIT_SHA ?? "unknown").slice(0, 7);
@@ -424,6 +462,6 @@ export async function finishLateSerps(a: { scanId: string; now: Date; untilMs: n
     return { left: read.finished ? read.asked - read.read : 0 };
   } catch (error) {
     console.log(JSON.stringify({ event: "finish_reads_failed", scanId: a.scanId, because: error instanceof Error ? error.message : String(error) }));
-    return { left: 0 };
+    return { left: 1 };
   }
 }

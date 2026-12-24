@@ -90,6 +90,7 @@ export async function readRenderedPages(
     const document = read.kind === "measured" ? read.value[0] : undefined;
     if (document === undefined) continue;
     const said = prose(document.html);
+    if (said === null) continue;
     out.push({ url, text: said.text, examples: said.examples, questions: said.questions });
     for (const link of ownLinks(url, document.html, a.domain)) enqueue(link);
   }

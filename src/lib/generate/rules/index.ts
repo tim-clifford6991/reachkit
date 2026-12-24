@@ -45,7 +45,7 @@ import type { GroundedFact, HardRule, ModelRule, RuleFailure, SiteRuleInputs } f
 import type { PageType } from "@/lib/opportunities/types";
 
 /** `fit` is the fit verdict the page is held to, carried beside the claim
- *  check's: an unrun check is read as failed on every business sentence.
+ *  check's: an unrun check is read as failed on every business sentence, and keeps `notRun`.
  *  `failed` holds the warnings too; `passed` reads only the failures that
  *  stop the page. */
 export interface BatteryOutcome {
@@ -63,11 +63,11 @@ export interface BatteryOutcome {
  * draft screen draws a pass only for a rule named here. Each condition is
  * the input its own check asks nothing without.
  */
-export function rulesAsked(a: RuleSwitches, verdicts: { fit: FitVerdict; fitAsked: boolean }): HardRule[] {
+export function rulesAsked(a: RuleSwitches, fitAsked: boolean): HardRule[] {
   const on: Record<string, boolean> = {
     required_blocks: a.blocks != null,
     distinct_headings: a.distinctHeadings === true,
-    fit_claim: verdicts.fitAsked && verdicts.fit.state !== "unrun",
+    fit_claim: fitAsked,
     do_not_claim: a.site.doNotClaim.length > 0 || (a.demoPhrases ?? []).length > 0,
     title: a.titleRule != null,
     plain_prose: a.prose != null,
@@ -267,7 +267,7 @@ export async function runHardRules(
   const verdict = given.fit ?? await fitCheck(c, { ...asking, facts: a.brief.facts, knowledge: a.knowledge, market: given.market });
   // A business sentence the check could not read is never kept as if it had passed.
   const unread = verdict.state === "unrun" ? brandSentences(asking) : [];
-  const fit: FitVerdict = verdict.state !== "unrun" ? verdict : unread.length === 0 ? { state: "passed" } : { state: "failed", sentences: unread };
+  const fit: FitVerdict = verdict.state !== "unrun" ? verdict : unread.length === 0 ? { state: "passed", notRun: true } : { state: "failed", sentences: unread, notRun: true };
   const drawn = drawnText(a);
   // D45: a literal match of the list's own words, anywhere on the page.
   const claim = claimCheck({ text: drawn, list: a.site.doNotClaim });
@@ -291,7 +291,8 @@ export async function runHardRules(
     if (failure != null) failed.push(failure);
   }
 
-  logBattery({ failed, claimState: claim.state, fitState: verdict.state });
-  const asked = rulesAsked(a, { fit, fitAsked: a.knowledge !== undefined });
+  const notRun = fit.notRun === true;
+  logBattery({ failed, claimState: claim.state, fitState: notRun ? "unrun" : fit.state });
+  const asked = rulesAsked(a, a.knowledge !== undefined && !notRun);
   return { passed: !failed.some((failure) => stops(failure)), asked, failed, claim, fit };
 }

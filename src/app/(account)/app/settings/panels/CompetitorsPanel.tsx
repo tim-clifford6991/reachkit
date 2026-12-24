@@ -15,7 +15,7 @@ import type { CompetitorsWords } from "../words";
 
 type Competitors = NonNullable<BusinessScreen["competitors"]>;
 
-/** Removals first, so a full set makes room; the first refused addition stops the save and says why. */
+/** Removals first, so a full set makes room; the first refused addition stops the save and says why, and what was stored before it. */
 async function saveRivals(form: FormData, stored: readonly string[], w: CompetitorsWords): Promise<DialogAnswer> {
   const { added, removed } = listChange(form, RIVAL_FIELD, stored);
   const one = (domain: string): FormData => {
@@ -23,14 +23,20 @@ async function saveRivals(form: FormData, stored: readonly string[], w: Competit
     out.set(RIVAL_FIELD, domain);
     return out;
   };
+  let done = 0;
   try {
-    for (const domain of removed) await removeRivalAction(one(domain));
+    for (const domain of removed) {
+      await removeRivalAction(one(domain));
+      done += 1;
+    }
     for (const domain of added) {
       const answer = await addRivalAction(one(domain));
-      if (answer.answer === "refused") return { ok: false, line: w[answer.lineKey] };
+      // Already on the list is what a second Save finds where the first one stored it.
+      if (answer.answer === "refused" && answer.lineKey !== "settings.competitors.refused.already-present") return { ok: false, line: done === 0 ? w[answer.lineKey] : `${w[answer.lineKey]} ${w["settings.competitors.part-saved"]}` };
+      done += 1;
     }
   } catch {
-    return { ok: false, line: w["settings.answer.refused"] };
+    return { ok: false, line: w[done === 0 ? "settings.answer.refused" : "settings.competitors.part-saved"] };
   }
   return { ok: true };
 }

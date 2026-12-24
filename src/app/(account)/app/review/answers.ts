@@ -2,6 +2,7 @@
 // the owner opens read again from its `fetches` row, found by the key the pass bought it under. Reads only, 0¢.
 import { classifyReferences, namesOrLinks } from "@/lib/measure/drivers";
 import { dbAdmin } from "@/lib/db";
+import { askedWords } from "@/lib/market/prompts/answer";
 import type { PromptAnswer, PromptEngine, PromptsSection } from "@/lib/scan/report";
 import { AI_ANSWER_SOURCES, type AiAnswer } from "@/lib/vendors/dataforseo/types";
 
@@ -58,12 +59,13 @@ export async function readSiteAnswers(siteId: string): Promise<SiteAnswers | nul
   const asked = new Map(section.asked.map((prompt) => [prompt.id, prompt]));
   // The AI tile leaves out branded and unknown questions, so the list does too.
   const answers = section.answers.filter((answer) => { const kind = asked.get(answer.promptId)?.kind; return kind !== undefined && kind !== "branded"; });
+  const wordsOf = (answer: StoredAnswer): string => { const prompt = asked.get(answer.promptId); return prompt === undefined ? "" : askedWords(prompt, answer.engine); };
   return {
     scanId: row.id,
     day: row.created_at.slice(0, 10),
     siteName: section.siteName,
     answers,
-    items: answers.map((answer) => ({ question: asked.get(answer.promptId)?.text ?? "", engine: answer.engine, run: answer.run, counted: counts(answer) })),
+    items: answers.map((answer) => ({ question: wordsOf(answer), engine: answer.engine, run: answer.run, counted: counts(answer) })),
   };
 }
 
@@ -90,7 +92,7 @@ export function excerptOf(text: string, names: readonly string[]): OpenedAnswer[
 const likeEscaped = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
 const runOf = (key: string) => Number(/\|run:(\d+)$/.exec(key)?.[1] ?? 1);
 
-/** The `n`th answer of `read`, its pass's ledger row found by prompt text, engine, site, pass day and run. */
+/** The `n`th answer of `read`, its pass's ledger row found by the words asked, engine, site, pass day and run. */
 export async function openAnswer(read: SiteAnswers, n: number, site: { id: string; domain: string }): Promise<OpenedAnswer | null> {
   const answer = read.answers[n], item = read.items[n];
   if (answer === undefined || item === undefined) return null;

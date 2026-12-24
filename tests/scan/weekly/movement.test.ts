@@ -6,7 +6,7 @@ const db = fakeDb();
 db.uniqueIndexes.push({ table: "market_changes", columns: ["site_id", "week_start"] });
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-const { previousWeekStart } = await import("@/lib/scan/weekly");
+const { previousWeekStart } = await import("@/lib/scan/weekly/movement");
 
 beforeEach(() => {
   db.reset();

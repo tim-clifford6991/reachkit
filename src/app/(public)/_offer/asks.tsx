@@ -93,7 +93,7 @@ export function TwoDoors(p: Offer & { domain?: string }): React.JSX.Element {
             <p className={EYEBROW}>{phased((arm) => copy(arm.ends === null ? "ask.doors.start.eyebrow.standing" : "ask.doors.start.eyebrow", slotsOf(arm)))}</p>
             <h3 className="text-2xl font-bold">{copy("ask.doors.start.title")}</h3>
             {phased((arm) => (arm.ends === null ? <PlainPrice s={slotsOf(arm)} /> : <SalePrice s={slotsOf(arm)} />))}
-            <Ticks lines={[copy("ask.doors.start.pages", { weekPages: HOW_FACTS.weekPages }), copy("offer.week"), copy("landing.plan.terms")]} />
+            <Ticks lines={[copy("ask.doors.start.pages", { weekPages: HOW_FACTS.weekPages }), copy("offer.address"), copy("offer.week"), copy("landing.plan.terms")]} />
             <Start offer={p.offer} className="btn-lg btn-primary btn-block" />
             <Guarantee />
           </div>

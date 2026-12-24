@@ -164,6 +164,8 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.first": "First page on",
   "overview.rivals.first.you": "{n} of {m}",
   "overview.rivals.started": "You started at {k}",
+  "overview.rivals.moved": "{n} searches changed",
+  "overview.rivals.moved.one": "1 search changed",
   "overview.rivals.col.search": "Search",
   "overview.rivals.col.volume": "Searches a Month",
   "overview.rivals.col.you": "You",
@@ -171,7 +173,8 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.off-page.sr": "Not on page 1",
   "overview.rivals.map": "Map",
   "overview.rivals.caption.map": "Map means Google’s map listings at the top of the page.",
-  "overview.rivals.caption": "A dash means not on page 1. Where we have your place further down, we show it.",
+  "overview.rivals.caption.volume": "A dash under Searches a Month means not measured.",
+  "overview.rivals.caption": "A dash for a place means not on page 1. Where we have your place further down, we show it.",
   // Questions with the business's own name are answered about it, so they are not counted.
   "overview.rivals.ai": "AI answers to your market’s questions that mentioned each, last {w} weeks: {list}, of {m}. Questions with your business name are left out.",
   // The hosted pages' readers, on a live page's screen.
@@ -201,7 +204,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.status.in-review": "Page scheduled",
   "overview.rivals.status.up-next": "Up next",
   "overview.rivals.status.needs-page": "Needs a page on your main site",
-  "overview.rivals.status.too-big": "Later, after easier wins",
+  "overview.rivals.status.none": "No page scheduled",
 
   // SPEC §5 (2026-09-20): Overview while the address waits for its DNS
   // record, as board OverviewDNS draws it. No line names a go-live time:

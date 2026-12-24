@@ -33,7 +33,7 @@ export const draftWords = () =>
     "calendar.card.new-page", "calendar.card.update", "calendar.live.showing",
     "draft.adds.business", "draft.adds.lead", "draft.adds.none", "draft.answer.refused", "draft.answer.veto",
     "draft.authorship.edited", "draft.back", "draft.checks.count.fixed", "draft.checks.decided", "draft.checks.more",
-    "draft.checks.status.failed", "draft.checks.status.skipped", "draft.checks.status.warned", "draft.checks.title", "draft.claim.matched",
+    "check.status.not-run", "draft.checks.status.failed", "draft.checks.status.skipped", "draft.checks.status.warned", "draft.checks.title", "draft.claim.matched",
     "draft.copy.done", "draft.copy.failed", "draft.copy.html", "draft.copy.markdown", "draft.copy.title", "draft.day.title", "draft.decide.goes-live", "draft.decide.stop-note",
     "draft.decide.stop-note.update", "draft.decide.title", "draft.edit.back", "draft.edit.description-label",
     "draft.edit.discard", "draft.edit.done", "draft.edit.entered-review", "draft.edit.footnote", "draft.edit.rules-held", "draft.edit.saved",

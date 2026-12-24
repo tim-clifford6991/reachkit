@@ -128,6 +128,6 @@ export function readingShell(): Promise<ShellModel> {
   return readShell();
 }
 
-export function waitingCount(shell: Promise<ShellModel>): Promise<number> {
+export function waitingCount(shell: Promise<ShellModel>): Promise<number | null> {
   return shell.then((model) => model.waiting);
 }

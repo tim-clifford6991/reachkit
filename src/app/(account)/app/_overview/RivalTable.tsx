@@ -71,6 +71,8 @@ export function RivalTable(p: {
   all: boolean;
   /** "You started at {k}", where an earlier week was read. */
   started: string | null;
+  /** The competitors added since the last check, and when they are first checked. */
+  pending: string | null;
   /** The sentence under the table: who holds those first pages where no competitor does. */
   holders: string | null;
   /** The AI answers line, where the window held answers. */
@@ -121,7 +123,7 @@ export function RivalTable(p: {
                     {row.search}
                   </span>
                 </td>
-                <td className="whitespace-nowrap">{formatCount(row.volume)}</td>
+                <td className="whitespace-nowrap">{row.volume === null ? <Dash sr={copy("overview.google.unmeasured.sr")} /> : formatCount(row.volume)}</td>
                 <td>
                   <You place={row.you} />
                 </td>
@@ -166,9 +168,12 @@ export function RivalTable(p: {
       </ul>
       <div className="flex min-w-0 flex-col gap-2 p-3">
         <p className={`text-xs ${INK}`}>{copy("overview.rivals.caption")}</p>
+        {/* A phone draws no volumes. */}
+        {rows.some((row) => row.volume === null) ? <p className={`hidden text-xs md:block ${INK}`}>{copy("overview.rivals.caption.volume")}</p> : null}
         {rows.some((row) => row.you === "map" || Object.values(row.places).includes("map")) ? (
           <p className={`text-xs ${INK}`}>{copy("overview.rivals.caption.map")}</p>
         ) : null}
+        {p.pending === null ? null : <p className={`text-sm wrap-anywhere ${INK}`} data-testid="rivals-pending">{p.pending}</p>}
         {p.holders === null ? null : <p className={`text-sm ${INK}`} data-testid="rivals-holders">{p.holders}</p>}
         <div className="flex min-w-0 flex-col items-center gap-2 sm:flex-row sm:justify-between">
           {p.ai === null ? null : (

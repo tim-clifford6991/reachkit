@@ -27,7 +27,7 @@ describe("the address a visitor types", () => {
 });
 
 describe("what the on-page check finds on a page", () => {
-  const checks = onPageChecks(pageTags("https://shop.example.com/service", PAGE));
+  const checks = onPageChecks(pageTags("https://shop.example.com/service", PAGE)!);
   const of = (name: string) => checks.find((c) => c.name === name)!;
 
   it("says each tag that is there is fine, with what it found", () => {
@@ -47,7 +47,7 @@ describe("what the on-page check finds on a page", () => {
   });
 
   it("a page kept out of search by its header is not indexable", () => {
-    const tags = pageTags("https://shop.example.com/", PAGE, { "x-robots-tag": "noindex" });
+    const tags = pageTags("https://shop.example.com/", PAGE, { "x-robots-tag": "noindex" })!;
     expect(onPageChecks(tags).find((c) => c.name === "tools.check.index")?.fine).toBe(false);
   });
 });
@@ -58,7 +58,7 @@ describe("business details for Google: only a label that says who runs the site"
       pageTags(
         "https://example.com/",
         `<html><head>${types.map((t) => `<script type="application/ld+json">{"@type":"${t}"}</script>`).join("")}</head></html>`
-      )
+      )!
     ).find((c) => c.name === "tools.check.schema")!;
 
   it("a local plumber says it is a plumber", () => {

@@ -21,6 +21,7 @@
 
 import { useCallback, useState, useTransition } from "react";
 import { say } from "@/app/_toast/say";
+import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import { SETTINGS_ACTIONS, type ActionOutcome } from "../actions";
 import { UNREACHABLE_BILLING_KEYS } from "../billing";
 import type { ActionKey } from "../settable";
@@ -37,18 +38,36 @@ export interface ActionRunner {
   line: string | null;
 }
 
+type Outcome = ActionOutcome | "failed" | "not-sent";
+
+/** Saves a file without leaving the screen, so a failure is a line beside its button and not a page of its own. */
+async function download(href: string): Promise<boolean> {
+  const response = await fetch(href);
+  if (response.status === 401 || response.redirected) {
+    window.location.assign(SIGNIN_PATH);
+    return true;
+  }
+  if (!response.ok) return false;
+  const file = document.createElement("a");
+  file.href = URL.createObjectURL(await response.blob());
+  file.download = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "";
+  file.click();
+  return true;
+}
+
 /** REQ-097 c6's three statements, as one line, with the owner-owed ones
  *  dropped rather than rendered as a gap — the same shape the Billing
  *  card's price row uses. */
-function lineFor(outcome: ActionOutcome | "failed" | null, words: ActionWords): string | null {
+function lineFor(outcome: Outcome | null, words: ActionWords): string | null {
   if (outcome === null) return null;
   if (outcome === "failed") return words["settings.answer.could-not-ask"];
+  if (outcome === "not-sent") return words["export.failed"];
   if (outcome.done === "unreachable") return UNREACHABLE_BILLING_KEYS.map((key) => words[key]).join(" ");
   return null;
 }
 
 export function useAction(words: ActionWords): ActionRunner {
-  const [outcome, setOutcome] = useState<ActionOutcome | "failed" | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, startRunning] = useTransition();
   const [pressed, setPressed] = useState<ActionKey | null>(null);
 
@@ -57,10 +76,14 @@ export function useAction(words: ActionWords): ActionRunner {
     startRunning(async () => {
       setOutcome(null);
       const result = await SETTINGS_ACTIONS[key]().catch((): "failed" => "failed");
+      if (result !== "failed" && result.done === "elsewhere" && result.href.startsWith("/api/")) {
+        if (!(await download(result.href).catch(() => false))) setOutcome("not-sent");
+        return;
+      }
       if (result !== "failed" && result.done === "elsewhere") {
         window.location.assign(result.href);
         // Leaving for Stripe: the press stays pending until the page unloads, so a second press opens no spare session.
-        // A download stays on the page, and a page restored from the back cache is live again.
+        // A page restored from the back cache is live again.
         if (new URL(result.href, window.location.href).origin !== window.location.origin) await new Promise<void>((resolve) => window.addEventListener("pageshow", () => resolve(), { once: true }));
         return;
       }

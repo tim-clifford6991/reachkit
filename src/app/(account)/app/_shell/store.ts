@@ -101,7 +101,8 @@ async function waiting(siteId: string, when: When): Promise<{ count: number; rev
     .select("id, state, scheduled_for, title, veto_deadline, hard_rules_passed, claim_check, transitions, meta, sites(language)")
     .eq("site_id", siteId)
     .in("state", WAITING_STATES);
-  if (error !== null || data === null) return { count: 0, review: null };
+  // Unread throws: an empty answer would say nothing needs the customer. The frame alone reads on without it.
+  if (error !== null) throw new Error(`shell: waiting pages — ${error.message}`);
 
   // The count is the pages that wait on the customer (SPEC §4 2026-10-17, #1477); the card is the page in review,
   // never a stuck page or one version of a fact or link change, which has its own notice.
@@ -143,14 +144,15 @@ async function blogAddress(siteId: string): Promise<string | null> {
   return row === undefined || row.hostname === null ? null : `https://${row.hostname}`;
 }
 
-/** The pages on their way, or `null` where the read fails. */
-async function pagesOnTheirWay(siteId: string): Promise<ScheduledDraftRow[] | null> {
+/** The pages on their way. */
+async function pagesOnTheirWay(siteId: string): Promise<ScheduledDraftRow[]> {
   const { data, error } = await dbAdmin()
     .from("drafts")
     .select("id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check, title, sites(language)")
     .eq("site_id", siteId)
     .in("state", COMING_STATES);
-  return error === null ? (data as ScheduledDraftRow[]) : null;
+  if (error !== null) throw new Error(`shell: pages on their way — ${error.message}`);
+  return data as ScheduledDraftRow[];
 }
 
 /** The soonest page that goes live on its own, or `null`: a held page is no next publish. */
@@ -227,20 +229,23 @@ export const readPass = cache((site: ShellSite) => lastPass(site.siteId));
 
 export const readBlog = cache((site: ShellSite) => blogAddress(site.siteId));
 
-const readWaiting = cache(async (site: ShellSite) => waiting(site.siteId, (await readPublish(site)).when));
-
-/** Whether a page goes live on its own next, when each page does, and what holds them. */
-export const readPublish = cache(async function readPublish(site: ShellSite) {
-  const [stopped, hold, settings, pages] = await Promise.all([
-    readStop(),
-    readHold(site.siteId),
-    readPublishingSettings(site.siteId),
-    pagesOnTheirWay(site.siteId),
-  ]);
+/** What holds the site's pages, and when each one goes live. */
+const readSite = cache(async function readSite(site: ShellSite) {
+  const [stopped, hold, settings] = await Promise.all([readStop(), readHold(site.siteId), readPublishingSettings(site.siteId)]);
   const now = clock();
   const when: When = (row) =>
     goesLive({ state: row.state, vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline), scheduledFor: row.scheduled_for, passed: checksPassed(row) }, settings, hold, now);
-  return { when, pages: pages ?? [], next: nextScheduled(pages ?? [], when), stopped, hold };
+  return { when, stopped, hold };
+});
+
+const readWaiting = cache(async (site: ShellSite) => waiting(site.siteId, (await readSite(site)).when));
+
+const readComing = cache((site: ShellSite) => pagesOnTheirWay(site.siteId));
+
+/** Whether a page goes live on its own next, and what holds them. */
+export const readPublish = cache(async function readPublish(site: ShellSite) {
+  const [{ when, stopped, hold }, pages] = await Promise.all([readSite(site), readComing(site)]);
+  return { stopped, hold, next: nextScheduled(pages, when) };
 });
 
 /** The page the *Waiting for you* card names. */
@@ -251,20 +256,22 @@ export const readReview = cache(async (site: ShellSite): Promise<WaitingPage | n
  *
  * Every read runs together: nothing here depends on anything else here, and
  * a page that draws one fact calls that fact's reader, which this shares.
+ *
+ * The frame stands above every screen's error boundary, so an unread page list is `null` here and never a throw.
  */
 export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
   // The frame's one clock read, through the seam (issue #305). The shell
   // draws on every `/app` screen, so a wall clock here would move every
   // signed-in baseline whatever the screen under it did.
   const today = localDate(clock(), site.timeZone);
-  const [weeks, firstDueOn, pass, waits, review, blog, publish, topics, hasLogo] = await Promise.all([
+  const [weeks, firstDueOn, pass, waits, blog, { when, stopped, hold }, pages, topics, hasLogo] = await Promise.all([
     readMeasuredWeeks(site),
     readDueOn(site),
     readPass(site),
-    readWaiting(site),
-    readReview(site),
+    readWaiting(site).catch(spare(null)),
     readBlog(site),
-    readPublish(site),
+    readSite(site),
+    readComing(site).catch(spare(null)),
     plannedTopics(site.siteId, today),
     logoStored(site.domain),
   ]);
@@ -276,12 +283,12 @@ export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
     weeks,
     firstDueOn,
     pass,
-    waiting: waits.count,
-    review,
+    waiting: waits?.count ?? null,
+    review: waits?.review ?? null,
     blog,
-    next: publish.next,
-    coming: [...publish.pages.flatMap((row) => comingPage(row, today, site.timeZone, publish.when)), ...topics],
-    stopped: publish.stopped,
-    hold: publish.hold,
+    next: pages === null ? null : nextScheduled(pages, when),
+    coming: pages === null ? null : [...pages.flatMap((row) => comingPage(row, today, site.timeZone, when)), ...topics],
+    stopped,
+    hold,
   };
 }

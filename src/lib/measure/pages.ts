@@ -2,7 +2,7 @@
 // src/lib/measure/pages.ts — the pages Content reads and how a stored read
 // of one is read (issue 1551), apart from `index.ts` so the re-score, which
 // reaches no network and loads no vendor, reads them as a pass does.
-import { parse } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { BATTERY } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import { pagePathAlternation } from "@/lib/locale/language";
@@ -25,8 +25,15 @@ export const EXTRA_PAGES_BY_TIER: Readonly<Record<Tier, number>> = Object.freeze
  *  headings, no visible text — REQ-004 c7's "read it; it contained none"). */
 export function factsOf(document: StoredDocument, at: Date): Measured<OnPageFacts> {
   const facts = parseOnPage({ url: document.url, html: document.html });
+  if (facts === null) return unmeasured("undeterminable", at);
   const isEmpty = facts.headings === 0 && facts.visibleChars === 0;
   return isEmpty ? measuredZero(facts, at) : measured(facts, at);
+}
+
+/** A document's facts and its markup; a document too large to read is read as one that could not be read. */
+export function readOf(document: StoredDocument, at: Date): { facts: Measured<OnPageFacts>; html: string | null } {
+  const facts = factsOf(document, at);
+  return { facts, html: facts.kind === "unmeasured" ? null : document.html };
 }
 
 /** Re-stamps a read's `at` to the pass's one date. The document's own
@@ -52,7 +59,7 @@ export function detectPricingUrl(html: string, homeUrl: string): string | null {
   } catch {
     return null;
   }
-  for (const anchor of parse(html, MARKUP_OPTIONS).querySelectorAll("a[href]")) {
+  for (const anchor of parseMarkup(html, MARKUP_OPTIONS)?.querySelectorAll("a[href]") ?? []) {
     const href = anchor.getAttribute("href") ?? "";
     if (!href) continue;
     try {

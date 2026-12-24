@@ -67,12 +67,12 @@ async function currentUserId(): Promise<string | null> {
  *  acting for an account nobody could name. */
 const SIGNED_OUT: ActionOutcome = { done: "elsewhere", href: SIGNIN_PATH };
 
-/** REQ-097 c1's `return_url`: the screen the customer pressed the control
- *  on. Absolute, because `portalLink` parses it and compares origins rather
- *  than matching a prefix — a relative path is not a URL and is refused. */
-async function returnToSettings(): Promise<string> {
+/** The Billing card, where every one of these controls is pressed. Absolute,
+ *  because `portalLink` parses it and compares origins rather than matching
+ *  a prefix — a relative path is not a URL and is refused. */
+async function returnToBilling(): Promise<string> {
   const { env } = await import("@/lib/config/env");
-  return new URL("/app/settings", env.NEXT_PUBLIC_APP_URL).toString();
+  return new URL("/app/settings/account#billing", env.NEXT_PUBLIC_APP_URL).toString();
 }
 
 /**
@@ -90,7 +90,7 @@ async function openPortal(): Promise<ActionOutcome> {
     const userId = await currentUserId();
     if (userId === null) return SIGNED_OUT;
     const { portalLink } = await import("@/lib/account/billing");
-    const link = await portalLink(userId, await returnToSettings());
+    const link = await portalLink(userId, await returnToBilling());
     return link.ok ? { done: "elsewhere", href: link.url } : { done: "unreachable" };
   } catch {
     // No environment, or a module that could not be constructed at all.
@@ -116,8 +116,7 @@ export async function resumePlan(): Promise<ActionOutcome> {
     const userId = await currentUserId();
     if (userId === null) return SIGNED_OUT;
     const { startAgain } = await import("@/lib/account/billing");
-    const { env } = await import("@/lib/config/env");
-    const started = await startAgain(userId, new URL("/app/settings/account#billing", env.NEXT_PUBLIC_APP_URL).toString());
+    const started = await startAgain(userId, await returnToBilling());
     if (started.kind === "not_ended") return openPortal();
     if (started.kind === "checkout") return { done: "elsewhere", href: started.url };
     if (started.kind === "failed") return { done: "unreachable" };

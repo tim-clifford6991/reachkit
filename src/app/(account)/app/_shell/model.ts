@@ -35,12 +35,12 @@ export function nextEvent(coming: readonly ComingDay[], check: { on: Date; day: 
 }
 
 /** REQ-040 c3 and c4 as one closed union: the next page, or the reason there
- *  is none, or what happens next. No `next?: Date` — an optional field
+ *  is none, or what happens next (`null` where the pages on their way could not be read). No `next?: Date` — an optional field
  *  would let a renderer read "no time" as "not loaded yet". */
 export type PublishingState =
   | { next: Date; upcoming: Upcoming }
   | { next: null; because: SiteHold }
-  | { next: null; because: null; upcoming: Upcoming };
+  | { next: null; because: null; upcoming: Upcoming | null };
 
 /** SPEC §4 (2026-09-20, #908) — the *Waiting for you* card's whole subject:
  *  the page sitting in the customer's review, what it is called, and when it
@@ -75,8 +75,8 @@ export interface ShellModel {
   /** The pages that need the customer, beside Overview's menu item (SPEC §4,
    *  2026-10-17, #1477): a page in review is on its way and is not one. `0`
    *  renders no count at all — the renderer's rule, but the number is stated
-   *  here rather than being an absent field. */
-  waiting: number;
+   *  here rather than being an absent field. `null` is unread, never `0`. */
+  waiting: number | null;
   /** SPEC §4 (2026-09-20) — the one page the *Waiting for you* card is
    *  about, or `null`: the page in review, or one that needs the customer. */
   review: WaitingPage | null;
@@ -104,8 +104,8 @@ export interface ShellFacts {
   /** The newest deep pass (the onboarding pass, or one measured again now), or `null`. */
   pass: LastPass | null;
   /** The `needs_attention` drafts whose cause is critical for the customer
-   *  (SPEC §4 2026-10-17, #1477; owner O7). A page in review is not counted. */
-  waiting: number;
+   *  (SPEC §4 2026-10-17, #1477; owner O7). A page in review is not counted. `null` where unread. */
+  waiting: number | null;
   /** The soonest page in review or needing the customer, for the side
    *  panel's card (SPEC §4, 2026-09-20). Read, never counted from. */
   review: WaitingPage | null;
@@ -115,8 +115,8 @@ export interface ShellFacts {
   /** The next page to go live on its own — a page in review at the time its
    *  customer was told, or one already past its window — or `null`. */
   next: NextPage | null;
-  /** The pages on their way and the planned topics no page or decided day accounts for, from today on. */
-  coming: readonly ComingDay[];
+  /** The pages on their way and the planned topics no page or decided day accounts for, from today on; `null` where unread. */
+  coming: readonly ComingDay[] | null;
   /** What holds every page of the site, or `null`. */
   hold: SiteHold | null;
   /** BUILD §6.5 / §11's stop, read per account and per day by BP-001's
@@ -162,9 +162,9 @@ export function publishNextOf(facts: Pick<ShellFacts, "stopped" | "next" | "hold
 
 /** With no cause, the card names the next event, so it always says what happens next. */
 function publishingOf(facts: ShellFacts): PublishingState {
-  const upcoming = nextEvent(facts.coming, { on: facts.firstDueOn, day: localDate(facts.firstDueOn, facts.timeZone) });
+  const upcoming = facts.coming === null ? null : nextEvent(facts.coming, { on: facts.firstDueOn, day: localDate(facts.firstDueOn, facts.timeZone) });
   const { next, because } = publishNextOf(facts);
-  if (next !== null) return { next, upcoming };
+  if (next !== null && upcoming !== null) return { next, upcoming };
   if (because !== null) return { next: null, because };
   return { next: null, because: null, upcoming };
 }

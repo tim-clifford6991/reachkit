@@ -552,6 +552,7 @@ export async function readCalendarFacts(a: {
     // A month whose §9 facts are unreadable states no supply either: the
     // exhausted arm is a proven claim (ADR-061 point 1) and a depth read
     // beside pages nobody could see is not one.
+    unread: !publishing.readable,
     unusedSupply: publishing.readable ? depth : null,
     supplyMeasured: publishing.readable ? measured : null,
   };
