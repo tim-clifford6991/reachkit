@@ -101,7 +101,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.band.standing": "{avatar}Get Found Autopilot",
   "offer.week": "First Pages in Week 1, Once Your Site Is Connected.",
   /** Under Start: what follows payment, true with a scan behind it or none. */
-  "offer.next": "After you pay: confirm your website and what we found, then paste one line into your domain settings. Your pages then go live at their own address on your website. Cancel any time.",
+  "offer.next": "After you pay, confirm your website and paste one line into your domain settings. Your pages then go live at their own address on your website.",
   "offer.address": "Your pages go live at their own address, like blog.yourdomain.com.",
   "offer.work": "We Do the Work. Every Week.",
   "offer.tile.eyebrow": "With ReachKit",
