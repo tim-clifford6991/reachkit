@@ -7,6 +7,7 @@
 // in `ops_events`; the tick runs one at a time. Before its dry run, a site's stored fit facts its pages do not say are set to none.
 import { isProduction } from "@/lib/config/now";
 import { unmeasuredPartsOf } from "@/lib/scan/weekly/account";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { reportIncident } from "@/lib/mail/ops/incident";
 import { claimOpsEvent, opsEvents, writeOpsEvents } from "@/lib/ops/events";
 import { publishDateAtOrAfter } from "@/lib/publish/settings/clock";
@@ -146,7 +147,7 @@ async function eventsAt(fingerprint: string, day: string): Promise<{ kind: typeo
 
 /** The first date no draft holds and whose daily run has not started: its due hour is after this one. */
 export async function firstUnwritten(siteId: string, now: Date, clock: SiteClock | null): Promise<string> {
-  const open = firstOpenDay(await opportunityStore().draftedPages(siteId, 1), now);
+  const open = firstOpenDay(await opportunityStore().draftedPages(siteId, 1), now, siteZone(clock?.timeZone));
   if (clock === null) return open;
   const nextHour = Math.floor(now.getTime() / HOUR_MS) * HOUR_MS + HOUR_MS;
   const settings = { vetoHours: clock.vetoHours, publishTime: clock.publishTime, timezone: clock.timeZone };
@@ -221,7 +222,7 @@ const READS = new Set<keyof OpportunityStore>([
   "topTenRows", "askedBeside", "dismissedSearches", "plannedRows", "weeklyCommit", "currentReport",
   "lastStatusChangeAt", "latestCompletedScanAt", "byId", "byIds", "marketFor", "judgedVersions", "hostedHostFor",
   "hostedOwnPages", "inventoryFor", "profileForSite", "knownContentNear", "refreshPages", "footprintOpened",
-  "draftsOnTopics", "researchHeld",
+  "draftsOnTopics", "researchHeld", "siteZone",
 ]);
 
 /** The real store's reads with the readiness check's writes held in memory over them, and the commit dropped. */
