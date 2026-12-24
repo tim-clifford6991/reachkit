@@ -8,7 +8,7 @@ import { contentOf, countedBy, standingAt, type ContentModel, type PublishedPage
 import { classifyReferences, namesOrLinks, namesSite as textNamesSite } from "@/lib/measure/drivers";
 import { newestSet } from "@/lib/market/prompts/rate";
 import type { PromptsSection } from "@/lib/scan/report";
-import type { PageVisits, Visits } from "@/lib/publish/reads/visits";
+import type { Visits } from "@/lib/publish/reads/visits";
 import { addDays, localDay, mondayOf, WEEK_MS } from "@/lib/scan/weekly/week";
 
 export const TILE_KEYS = ["pages", "google", "ai", "visits"] as const;
@@ -71,19 +71,19 @@ export interface GoogleFigures {
   clicks: number | null;
   /** Impressions against the Monday check before; `null` where either was not read. */
   change: TileChange | null;
-  /** `seriesOf`: each point is the 28 days to its Monday's check, never that week's own. */
-  lines: { impressions: readonly TileWeek[]; clicks: readonly TileWeek[] };
+  /** Impressions by `seriesOf`: each point is the 28 days to its Monday's check, never that week's own. */
+  line: readonly TileWeek[];
 }
 
 /** One live page's figures, by address, so its versions are one page. */
 export interface PageResult extends GoogleFigures {
   id: string;
-  /** The place for its own search the live list holds; `null` where none was read. */
-  place: number | null;
+  /** The searches Google showed it for, most shown first; empty where none was read. */
+  searches: readonly { query: string; impressions: number; position: number }[];
   /** Google, AI apps and other sites; `null` where none is counted and no full UTC day has been, or visits were not read. */
   visits: number | null;
-  /** Every count behind it, direct opens and clicks to the business with it; `null` where visits were not read. */
-  counts: PageVisits | null;
+  /** Those visits by source; `null` where `visits` is. */
+  bySource: Visits["bySource"] | null;
   readByAi: boolean | null;
   /** First live at its address, and when the version there now replaced the last; `null` where none was replaced. */
   published: Date;
@@ -92,6 +92,7 @@ export interface PageResult extends GoogleFigures {
 
 /** The rows' totals; `gone` is the visits to pages no longer live, which `visits` holds and no row does. */
 export interface PageTotals extends GoogleFigures {
+  clicksLine: readonly TileWeek[];
   visits: number | null;
   gone: number;
   readByAi: number | null;
@@ -193,24 +194,29 @@ const checkAt = (passes: readonly TilePass[], week: string): number => Date.pars
 // A pass stores its reading on the UTC week closed before it ran, which east of UTC is a week earlier than its own Monday's.
 const closedBefore = (at: number): string => addDays(mondayOf(localDay(at, "UTC")), -7);
 
-/** Google's figures over `pages`, or over one of them, with the weeks and the change behind them. */
-function googleFiguresOf(a: { pages: readonly PublishedPage[]; only?: PublishedPage; passes: readonly TilePass[]; visits: Visits | null; week: string }): GoogleFigures {
-  const read = (a.only === undefined ? a.pages : [a.only]).flatMap((page) => googleRead(page.reading?.google) ?? []);
+type GoogleRows = { passes: readonly TilePass[]; visits: Visits | null; week: string };
+
+/** A figure of Google's stored at a Monday's check, over every page or the one at `address`; `null` where that check stored none. */
+const googleAt = (a: GoogleRows, figure: "shown" | "clicks", address?: string) => (week: string): number | null => {
+  const stored = closedBefore(checkAt(a.passes, week));
+  const rows = (a.visits?.googleByWeek ?? []).filter((row) => row.week === stored && (address === undefined || row.page === address));
+  return rows.length === 0 ? null : rows.reduce((sum, row) => sum + row[figure], 0);
+};
+
+/** Google's figures over `pages`, against the weeks stored for every page or for the one at `address`. */
+function googleFiguresOf(a: GoogleRows & { pages: readonly PublishedPage[]; address?: string }): GoogleFigures {
+  const read = a.pages.flatMap((page) => googleRead(page.reading?.google) ?? []);
   const total = (figure: "impressions" | "clicks"): number | null => (read.length === 0 ? null : read.reduce((sum, google) => sum + google[figure], 0));
-  const [impressions, clicks] = [total("impressions"), total("clicks")];
-  const at = (figure: "shown" | "clicks") => (week: string): number | null => {
-    const stored = closedBefore(checkAt(a.passes, week));
-    const rows = (a.visits?.googleByWeek ?? []).filter((row) => row.week === stored && (a.only === undefined || row.page === countedBy(a.only)));
-    return rows.length === 0 ? null : rows.reduce((sum, row) => sum + row[figure], 0);
-  };
+  const impressions = total("impressions");
+  const at = googleAt(a, "shown", a.address);
   const unread = [...a.passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart)).at(-1)?.googleRead === false;
   // The stored week, never the drawn one: a week drawn at 0 for want of a reading is no fall or rise.
-  const before = at("shown")(weeksBefore(a.week, 1));
+  const before = at(weeksBefore(a.week, 1));
   return {
     impressions,
-    clicks,
+    clicks: total("clicks"),
     change: unread ? { kind: "unread" } : impressions !== null && before !== null ? diff(impressions, before) : null,
-    lines: { impressions: seriesOf(a.week, unread ? null : impressions, at("shown")), clicks: seriesOf(a.week, unread ? null : clicks, at("clicks")) },
+    line: seriesOf(a.week, unread ? null : impressions, at),
   };
 }
 
@@ -384,7 +390,7 @@ export function tilesOf(a: {
             shown: g.shown,
             change: a.lists.figures.change,
           };
-  const google = noConsole ? drawn(googleTile, onGoogleAt, !unread && g.unchecked < g.live ? g.on : null) : { ...googleTile, series: a.lists.figures.lines.impressions };
+  const google = noConsole ? drawn(googleTile, onGoogleAt, !unread && g.unchecked < g.live ? g.on : null) : { ...googleTile, series: a.lists.figures.line };
 
   // Visits and AI: a Monday's point is read from the weekly rows of the 28 days before it; four weeks with no row are no reading.
   const rowsBefore = (week: string) => (v == null ? [] : v.byWeek.filter((row) => row.week >= weeksBefore(week, 4) && row.week < week));
@@ -489,7 +495,7 @@ export function googleCountsOf(pages: readonly PublishedPage[], serpRead: Readon
 function visitsByListed(v: Visits, listed: readonly PublishedPage[]): Visits {
   const ids = new Map(listed.map((page) => [countedBy(page), page.id]));
   const idOf = (address: string): string => ids.get(address) ?? address;
-  return { ...v, pages: Object.fromEntries(Object.entries(v.pages).map(([address, counts]) => [idOf(address), counts])), aiRead: v.aiRead.map(idOf) };
+  return { ...v, pages: Object.fromEntries(Object.entries(v.pages).map(([address, own]) => [idOf(address), own])), aiRead: v.aiRead.map(idOf) };
 }
 
 /** After a pass that could not read Google, each page keeps the place the last pass that did read, and its change on the one before. */
@@ -514,34 +520,41 @@ function withHeldPlaces(published: PublishedRead, passes: readonly TilePass[], r
   return { ...published, pages };
 }
 
-/** Each live page's figures, in the live list's order, and their totals. */
-function pageResultsOf(a: { live: readonly PublishedPage[]; rows: readonly TilePage[]; visits: Visits | null; now: Date; google: (page: PublishedPage) => GoogleFigures; total: GoogleFigures }): { rows: PageResult[]; totals: PageTotals } {
+/** The searches an opened page lists. */
+const SEARCHES_SHOWN = 5;
+
+/** Each live page's figures, best first (clicks, impressions, visits, newest; a figure not read sorts as none), and their totals. */
+function pageResultsOf(a: GoogleRows & { live: readonly PublishedPage[]; rows: readonly TilePage[]; now: Date; total: GoogleFigures }): { rows: PageResult[]; totals: PageTotals } {
   const { visits: v, now } = a;
   const born = bornOf(a.rows);
   const newest = new Map<string, number>();
   for (const page of standing(a.rows, now.getTime())) newest.set(keyOf(page), Math.max(newest.get(keyOf(page)) ?? 0, Date.parse(page.publishedAt)));
-  const none: PageVisits = { n: 0, google: 0, ai: 0, other: 0, direct: 0, clicks: v?.clicks == null ? null : 0 };
   const rows = a.live.map((page): PageResult => {
-    const counts = v === null ? null : (v.pages[page.id] ?? none);
+    const address = countedBy(page);
     // Visits are counted by UTC day, so the first full one is the day after it went live.
     const counted = addDays(localDay(page.publishedAt, "UTC"), 2) <= localDay(now, "UTC");
-    const published = born.get(countedBy(page)) ?? page.publishedAt.getTime();
-    const updated = newest.get(countedBy(page)) ?? published;
+    const { n, ...bySource } = v?.pages[page.id] ?? { n: 0, google: 0, ai: 0, other: 0 };
+    const known = v !== null && (n > 0 || counted);
+    const published = born.get(address) ?? page.publishedAt.getTime();
+    const updated = newest.get(address) ?? published;
     return {
-      ...a.google(page),
+      ...googleFiguresOf({ ...a, pages: [page], address }),
       id: page.id,
-      place: page.reading?.place?.value ?? null,
-      visits: counts === null || (counts.n === 0 && !counted) ? null : counts.n,
-      counts,
+      searches: (googleRead(page.reading?.google)?.queries ?? []).slice(0, SEARCHES_SHOWN).map(({ query, impressions, position }) => ({ query, impressions, position })),
+      visits: known ? n : null,
+      bySource: known ? bySource : null,
       readByAi: v === null ? null : v.aiRead.includes(page.id),
       published: new Date(published),
       updated: updated > published ? new Date(updated) : null,
     };
   });
+  const rank = (row: PageResult): readonly number[] => [row.clicks ?? 0, row.impressions ?? 0, row.visits ?? 0, row.published.getTime()];
+  rows.sort((x, y) => rank(x).reduce((sum, n, i) => sum || rank(y)[i]! - n, 0) || x.id.localeCompare(y.id));
   return {
     rows,
     totals: {
       ...a.total,
+      clicksLine: seriesOf(a.week, a.total.change?.kind === "unread" ? null : a.total.clicks, googleAt(a, "clicks")),
       visits: v?.n ?? null,
       gone: (v?.n ?? 0) - rows.reduce((sum, row) => sum + (row.visits ?? 0), 0),
       readByAi: v === null ? null : rows.filter((row) => row.readByAi).length,
@@ -570,8 +583,8 @@ export function resultsOf(a: {
   const google = googleCountsOf(live, serpReadOf(a.passes, a.rows), a.gsc, start);
   const all = a.published.pages ?? [];
   const visits = a.visits == null ? null : visitsByListed(a.visits, pages.pages);
-  const figuresOf = (only?: PublishedPage): GoogleFigures => googleFiguresOf({ pages: live, ...(only === undefined ? {} : { only }), passes: a.passes, visits, week: a.week });
-  const figures = figuresOf();
+  const stored = { passes: a.passes, visits, week: a.week };
+  const figures = googleFiguresOf({ ...stored, pages: live });
   const model = tilesOf({ ...a, visits, pages: a.rows, lists: { live: pages.pages.length, google, figures }, now });
-  return { model, pages, ...pageResultsOf({ live, rows: a.rows, visits, now, google: figuresOf, total: figures }), visits, start, firstLive: all.length === 0 ? null : new Date(Math.min(...all.map((page) => page.publishedAt.getTime()))) };
+  return { model, pages, ...pageResultsOf({ ...stored, live, rows: a.rows, now, total: figures }), visits, start, firstLive: all.length === 0 ? null : new Date(Math.min(...all.map((page) => page.publishedAt.getTime()))) };
 }

@@ -16,22 +16,19 @@ const WEEKS_READ_D = 71;
 
 const AI = new Set<string>(AI_BLOG_ENGINES);
 
-/** One address's counts over the window: its visits `n` and their sources, and apart from them its direct opens and its
- *  clicks through, capped at its own views; `null` while clicks are off. */
+/** One address's visits over the window, by source. */
 export interface PageVisits {
   n: number;
   google: number;
   ai: number;
   other: number;
-  direct: number;
-  clicks: number | null;
 }
 
 export interface Visits {
   /** Google, AI apps and other sites over the window. */
   n: number;
   bySource: { google: number; ai: number; other: number };
-  /** Each page's counts, by address (`countedBy`), which `resultsOf` turns into the listed page's id; a page with no row is absent. */
+  /** Each page's visits, by address (`countedBy`), which `resultsOf` turns into the listed page's id; a page with none is absent. */
   pages: Readonly<Record<string, PageVisits>>;
   /** Opened directly: never in `n`. */
   direct: number;
@@ -63,6 +60,8 @@ const isVisit = (engine: string): boolean => engine === "google" || engine === "
  *  `addresses` what each publication is counted by, so a page and its older versions are one. */
 export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredWeek[]; addresses: ReadonlyMap<string, string>; now: Date; start: string }): Visits {
   const pageOf = (row: { publication_id: string }): string => a.addresses.get(row.publication_id) ?? row.publication_id;
+  const bySource = { google: 0, ai: 0, other: 0 };
+  let direct = 0;
   const pages: Record<string, PageVisits> = {};
   const views = new Map<string, number>();
   const clicks = new Map<string, number>();
@@ -73,15 +72,15 @@ export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredW
     if (row.kind === "outbound") clicks.set(page, (clicks.get(page) ?? 0) + row.hits);
     if (row.kind !== "referral") continue;
     views.set(page, (views.get(page) ?? 0) + row.hits);
-    const own = (pages[page] ??= { n: 0, google: 0, ai: 0, other: 0, direct: 0, clicks: ONWARD_CLICKS_COUNTED ? 0 : null });
-    if (isVisit(row.engine)) own.n += row.hits;
-    if (row.engine === "none") own.direct += row.hits;
-    else if (row.engine === "google" || row.engine === "other") own[row.engine] += row.hits;
-    else if (AI.has(row.engine)) own.ai += row.hits;
+    if (row.engine === "none") direct += row.hits;
+    if (!isVisit(row.engine)) continue;
+    const source = row.engine === "google" || row.engine === "other" ? row.engine : "ai";
+    const own = (pages[page] ??= { n: 0, google: 0, ai: 0, other: 0 });
+    own.n += row.hits;
+    own[source] += row.hits;
+    bySource[source] += row.hits;
   }
-  // A page no view was counted on has no row, and its cap is 0.
-  if (ONWARD_CLICKS_COUNTED) for (const [page, own] of Object.entries(pages)) own.clicks = Math.min(clicks.get(page) ?? 0, views.get(page) ?? 0);
-  const sum = (figure: keyof PageVisits): number => Object.values(pages).reduce((total, own) => total + (own[figure] ?? 0), 0);
+  const capped = [...clicks].reduce((sum, [page, n]) => sum + Math.min(n, views.get(page) ?? 0), 0);
   const byWeek = new Map<string, { week: string; visits: number; aiRead: Set<string> }>();
   // A week counted before every source was is a different measure: a gap, as a week no pass saw is.
   for (const row of [...a.weeks].filter((w) => w.week_start >= VISITS_COUNTED_FROM).sort((x, y) => x.week_start.localeCompare(y.week_start))) {
@@ -95,11 +94,11 @@ export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredW
   // Two rows standing at one address in a week hold Google's one reading of it, so it is counted once.
   const google = new Map(a.weeks.flatMap((row) => (row.impressions === null ? [] : [[`${row.week_start} ${pageOf(row)}`, { week: row.week_start, page: pageOf(row), shown: row.impressions, clicks: row.clicks ?? 0 }] as const])));
   return {
-    n: sum("n"),
-    bySource: { google: sum("google"), ai: sum("ai"), other: sum("other") },
+    n: bySource.google + bySource.ai + bySource.other,
+    bySource,
     pages,
-    direct: sum("direct"),
-    clicks: ONWARD_CLICKS_COUNTED ? sum("clicks") : null,
+    direct,
+    clicks: ONWARD_CLICKS_COUNTED ? capped : null,
     aiRead: [...aiRead],
     since: a.start > windowStartDay(a.now, VISITS_WINDOW_D) ? a.start : null,
     byWeek: [...byWeek.values()].map((week) => ({ ...week, aiRead: [...week.aiRead] })),
