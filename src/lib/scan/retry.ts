@@ -96,6 +96,13 @@ export function retryOffer(a: {
   return { offered: true };
 }
 
+/** The parts of a shown report a retry can still measure, so the screen draws no control the route would refuse. */
+export async function retryPartsOf(report: StoredReport): Promise<readonly RetryPart[]> {
+  if (!cutByCeiling(report)) return [];
+  const facts: RetryFacts = { scanId: report.scanId, report, spentCents: await readSpentCents(report.scanId), domainRemoved: false };
+  return RETRY_PARTS.filter((part) => retryOffer({ facts, part }).offered);
+}
+
 // ── The seam over the pipeline ──────────────────────────────────────────
 
 /** `runScan` as this seam calls it: told which report to start from and which part it buys. No ceiling override or deadline. `null` where a running row already holds the domain or the network. */

@@ -240,7 +240,8 @@ export const REPORT_COPY = Object.freeze({
   // anywhere else on the questions module", the owner removed it on
   // 2026-09-03, and `StoredQuestion` has no member to render it from. The
   // scaffolding either side of it is the set's, as written.
-  "ai-answers.question.provenance": "from: {search} · mentioned: {brands}",
+  "ai-answers.question.provenance": "from: {search} · linked: {sites}",
+  "ai-answers.question.provenance.unlinked": "from: {search}",
   // §6.2's three answer columns (issue #128). The data is measured and
   // stored; the *visual* — three columns on an approved card — is the
   // design gate #128 names and lands in its follow-up, so these four are
@@ -458,7 +459,7 @@ export const REPORT_COPY = Object.freeze({
   "quiet.cooldown.head": "We Couldn’t Finish Scanning This Site",
   "quiet.removed.head": "This Report Was Removed",
   "control.scan-another": "Scan a Different Site",
-  "control.example-report": "Read an Example Report",
+  "control.real-reports": "Read Real Reports",
   "control.back-to-start": "Back to the Start",
 
   /* ── The free-scans gallery, `/scans`, and the landing's strip (#1069) ── */
@@ -562,7 +563,7 @@ export const REPORT_COPY = Object.freeze({
   "report.buyers.title": "Who Gets Your Buyers",
   "report.you": "You",
   // The competitor table's AI column head; the free scan asks only Google's AI, so it names no other engine.
-  "report.table.ai": "Mentioned in Google AI answers",
+  "report.table.ai": "Linked in Google AI answers",
   "report.ai.quote": "One answer, for {search}",
   "report.ai.quote.said": "“{quote}”",
   "report.ai.asked": "The {total} Searches We Asked",

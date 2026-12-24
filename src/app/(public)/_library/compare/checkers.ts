@@ -164,7 +164,7 @@ export const CHECKERS: readonly Comparison[] = [
     rows: [
       { label: "Runs in the browser, nothing to install", reachkit: true, them: false },
       { label: "Free with no sign up or email", reachkit: true, them: true },
-      { label: "Pages crawled", reachkit: "Up to 100", them: "500 free, no limit when paid" },
+      { label: "Pages crawled", reachkit: `${P.freePages} free, ${P.pages} when paid`, them: "500 free, no limit when paid" },
       { label: "Broken links and redirects", reachkit: "Partly: broken links", them: true },
       { label: "hreflang and duplicate pages", reachkit: false, them: true },
       { label: "Checks the searches buyers make", reachkit: true, them: false },
@@ -250,7 +250,7 @@ export const CHECKERS: readonly Comparison[] = [
     does: ["choose", "write", "results"],
     rows: [
       { label: "Free audit from a URL", reachkit: true, them: true },
-      { label: "Pages scanned", reachkit: `Up to ${P.pages}`, them: "Every page, with the crawler" },
+      { label: "Pages scanned", reachkit: `${P.freePages} free, ${P.pages} when paid`, them: "Every page, with the crawler" },
       { label: "Shows how you appear in AI search", reachkit: true, them: true },
       { label: "White-label PDF reports", reachkit: false, them: true },
       { label: "Embeddable lead-gen audit widget", reachkit: false, them: true },
@@ -340,7 +340,7 @@ export const CHECKERS: readonly Comparison[] = [
     does: ["results"],
     rows: [
       { label: "Free check with no sign up", reachkit: true, them: true },
-      { label: "Pages in the free check", reachkit: "Up to 100", them: "Your home page" },
+      { label: "Pages in the free check", reachkit: `Up to ${P.freePages}`, them: "Your home page" },
       { label: "Page speed", reachkit: "Partly: flags slow pages", them: true },
       { label: "Many sites and white label", reachkit: false, them: true },
       { label: "Rank tracking", reachkit: "Partly: your market's searches, every Monday", them: true },

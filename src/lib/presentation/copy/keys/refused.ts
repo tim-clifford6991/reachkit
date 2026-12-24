@@ -4,6 +4,7 @@ import type { CopyPartition } from "../registry.ts";
 export const REFUSED_COPY = Object.freeze({
   // The line carries the wait; the heading says what happened, never when (owner, 2026-09-21).
   "notice.refused.network-limit": "Your network has used this hour’s free scans. Scan again in {wait}.",
+  "notice.refused.day-limit": "Today’s free scans are all used. Scan again in {wait}.",
   // The domain bound is not about the visitor’s network, so it never borrows a "your network" sentence.
   "notice.refused.network-day-limit": "Your network has used today’s free scans. Scan again in {wait}.",
   "notice.refused.domain-day-limit": "This site has had today’s free scans. Scan again in {wait}.",

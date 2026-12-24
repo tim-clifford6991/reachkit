@@ -13,7 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { Surface } from "@/ui/layout";
 import { fill } from "@/lib/presentation/copy/fill";
 import { CHECKOUT_MARKER, DEAD_LINK_MARKER, FROM_QUERY_KEY, LINK_OPEN_MARKER, LINK_QUERY_KEY, PAID_MARKER, type SignInArrival } from "@/lib/account/identity/addresses";
-import { SIGNIN_LINK_TTL_H } from "@/lib/config/constants";
+import { SIGNIN_LINK_REUSE_MIN, SIGNIN_LINK_TTL_H } from "@/lib/config/constants";
 import { FIELD_SECTION_ID } from "../_landing/sections";
 import { sendLink } from "./actions";
 import { EMAIL_FIELD, SIGN_IN_INITIAL, type SignInState } from "./state";
@@ -39,11 +39,11 @@ const MS_PER_HOUR = 3_600_000;
 const clock = (at: number): string => new Intl.DateTimeFormat(TIME_LOCALE, { hour: "numeric", minute: "2-digit" }).format(at);
 const subscribeNever = () => () => {};
 
-/** When the link stops, written only once the browser runs: a server render cannot know the reader's zone. */
+/** When the link surely still works, as a link asked for again may be the last one; written only once the browser runs: a server render cannot know the reader's zone. */
 function useLinkEnd(sentAt: number | undefined): string | undefined {
   const inBrowser = useSyncExternalStore(subscribeNever, () => true, () => false);
   if (!inBrowser || sentAt === undefined) return undefined;
-  return clock(sentAt + SIGNIN_LINK_TTL_H * MS_PER_HOUR);
+  return clock(sentAt + (SIGNIN_LINK_TTL_H - SIGNIN_LINK_REUSE_MIN / 60) * MS_PER_HOUR);
 }
 
 /** A link here with no query clears the dead-link marker; `src/middleware.ts` redirects to the same path. */

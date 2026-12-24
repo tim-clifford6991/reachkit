@@ -19,11 +19,12 @@
 // pages are asked in the crawl's read order, the home page's links first,
 // so what is left out is what the site put furthest from its home page.
 // A page whose text has not changed keeps its stored reading and costs nothing.
-import type { Locale } from "@/lib/locale/locales";
+import type { Language, Locale } from "@/lib/locale/locales";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { INFERENCE_MAX_OUTPUT_TOKENS, KNOWLEDGE_BASE, REPEATED_ON_PAGES, REPEATED_ON_SHARE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
+import { figuresOf } from "@/lib/generate/rules/figures";
 import { llm } from "@/lib/llm";
 import { isBuyerQuestion, isSpecificAudience } from "./clean";
 import { isReadForFacts } from "./priority";
@@ -129,12 +130,9 @@ export function readablePages(
   return out.slice(0, KNOWLEDGE_BASE.MAX_PAGES);
 }
 
-const NUMBER_RE = /\d+(?:[.,]\d+)*/g;
-
-/** Whether every number `text` carries is on the page. */
-function numbersOnPage(text: string, page: string): boolean {
-  return (text.match(NUMBER_RE) ?? []).every((number) => page.includes(number));
-}
+/** Every number a text carries, each with the values it may be read as. One written against a letter ("CHF49") is read too. */
+const numbersIn = (text: string, language: Language): string[][] =>
+  figuresOf(text.replace(/\s+/g, " ").replace(/(?<=\p{L})(?=\d)/gu, " "), language).map((figure) => [figure.raw, ...figure.values]);
 
 function tidy(value: string): string {
   return value.replace(/\s+/g, " ").trim().slice(0, KNOWLEDGE_BASE.ITEM_CHARS);
@@ -142,45 +140,44 @@ function tidy(value: string): string {
 
 /** Entries with blanks, repeats and any whose numbers the page does not
  *  carry taken out. */
-function kept<T>(values: readonly T[], textOf: (value: T) => string, page: string): T[] {
+function kept<T>(values: readonly T[], textOf: (value: T) => string, page: ReadonlySet<string>, language: Language): T[] {
   const seen = new Set<string>();
   return values.filter((value) => {
     const text = textOf(value);
     const key = text.toLocaleLowerCase();
-    if (text === "" || seen.has(key) || !numbersOnPage(text, page)) return false;
+    if (text === "" || seen.has(key) || !numbersIn(text, language).every((number) => number.some((value) => page.has(value)))) return false;
     seen.add(key);
     return true;
   });
 }
 
-function keptStrings(values: readonly string[], page: string): string[] {
-  return kept(values.map(tidy), (value) => value, page);
-}
-
 /** The answer as it is stored: tidied, and without anything the page does
  *  not bear out. */
-export function checkedReading(answer: PageReading, pageText: string): PageReading {
+export function checkedReading(answer: PageReading, pageText: string, language: Language = "en"): PageReading {
+  const page = new Set(numbersIn(pageText, language).flat());
+  const keptStrings = (values: readonly string[]): string[] => kept(values.map(tidy), (value) => value, page, language);
   return {
     offerings: answer.offerings
       .map((offering) => ({
         name: tidy(offering.name),
-        features: keptStrings(offering.features, pageText),
-        prices: keptStrings(offering.prices, pageText),
-        uses: keptStrings(offering.uses, pageText),
+        features: keptStrings(offering.features),
+        prices: keptStrings(offering.prices),
+        uses: keptStrings(offering.uses),
       }))
       .filter((offering) => offering.name !== ""),
     // D65: an audience names a kind of customer, and a question is one.
-    audience: keptStrings(answer.audience, pageText).filter(isSpecificAudience),
-    problems: keptStrings(answer.problems, pageText),
+    audience: keptStrings(answer.audience).filter(isSpecificAudience),
+    problems: keptStrings(answer.problems),
     differentiators: kept(
       answer.differentiators.map((entry) => ({ text: tidy(entry.text), rival: tidy(entry.rival ?? "") || null })),
       (entry) => entry.text,
-      pageText
+      page,
+      language
     ),
-    proof: keptStrings(answer.proof, pageText),
-    questions: keptStrings(answer.questions, pageText).filter((question) => isBuyerQuestion(question, pageText)),
-    integrations: keptStrings(answer.integrations, pageText),
-    places: keptStrings(answer.places, pageText),
+    proof: keptStrings(answer.proof),
+    questions: keptStrings(answer.questions).filter((question) => isBuyerQuestion(question, pageText)),
+    integrations: keptStrings(answer.integrations),
+    places: keptStrings(answer.places),
   };
 }
 
@@ -294,7 +291,7 @@ export async function readKnowledge(
       read[i] = {
         url: page.url,
         hash: hashOf(page.text),
-        reading: withPageQuestions(checkedReading(answer.value, page.text), page, demoPhrases),
+        reading: withPageQuestions(checkedReading(answer.value, page.text, a.locale?.language), page, demoPhrases),
       };
     }
   };
@@ -305,7 +302,7 @@ export async function readKnowledge(
     const stored = before.get(page.url);
     if (read[i] !== null || stored === undefined) return;
     // No hash: what is left was not read off any one text, so the next pass asks again even if the old text returns.
-    read[i] = { url: page.url, hash: "", reading: withPageQuestions(checkedReading(stored.reading, page.text), page, demoPhrases) };
+    read[i] = { url: page.url, hash: "", reading: withPageQuestions(checkedReading(stored.reading, page.text, a.locale?.language), page, demoPhrases) };
     kept++;
   });
 

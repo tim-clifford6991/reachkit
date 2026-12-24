@@ -23,21 +23,23 @@
 
 import { useState, type FormEvent } from "react";
 import { CircleAlert } from "lucide-react";
+import { PressRefused } from "@/app/(public)/_landing/ScanForm";
 import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { CorrectReportResponse, CorrectionRefusal } from "@/app/api/report/[domain]/correct/route";
 import { ScanProgress } from "./progress";
+import type { PressRefusal } from "./refusal";
 import type { ShownCorrection } from "./state";
 import type { CorrectionWords } from "./words";
 
 type Step =
   | { kind: "closed" }
-  | { kind: "open"; sending: boolean; refused: CorrectionRefusal | null }
+  | { kind: "open"; sending: boolean; refused: CorrectionRefusal | PressRefusal | null }
   /** `from` is the report's state when the rerun began: a retry starts on a report that already reads as failed. */
   | { kind: "running"; scanId: string; from: CorrectionState };
 
 /** What a submission came back with: the rerun's id, or the line to show. */
-async function submit(domain: CanonicalDomain, category: string): Promise<{ scanId: string } | { refused: CorrectionRefusal }> {
+async function submit(domain: CanonicalDomain, category: string): Promise<{ scanId: string } | { refused: CorrectionRefusal | PressRefusal }> {
   try {
     const response = await fetch(`/api/report/${domain}/correct`, {
       method: "POST",
@@ -46,6 +48,7 @@ async function submit(domain: CanonicalDomain, category: string): Promise<{ scan
     });
     const body = (await response.json()) as CorrectReportResponse;
     if (body.ok) return { scanId: body.scanId };
+    if ("limit" in body) return { refused: body.limit };
     if ("refused" in body) return { refused: body.refused };
   } catch {
     // A network failure, or a body that is not the route's own shape.
@@ -131,7 +134,9 @@ export function CategoryCorrection(p: {
           </button>
         </div>
       </fieldset>
-      {step.refused === null ? null : (
+      {step.refused === null ? null : typeof step.refused === "object" ? (
+        <PressRefused words={w.press} refused={step.refused} testId="correction-refused" />
+      ) : (
         <div role="alert" className="alert alert-warning text-sm">
           <CircleAlert size={20} strokeWidth={1.75} aria-hidden />
           <span>{w.refused[step.refused]}</span>

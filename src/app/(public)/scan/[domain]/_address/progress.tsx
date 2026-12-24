@@ -242,6 +242,7 @@ export function useScanStages(p: {
           settling.current = setTimeout(() => {
             if (i === SETTLE_MS.length - 1) {
               if (pressed) window.location.reload();
+              else setStalled(true);
               return;
             }
             router.refresh();

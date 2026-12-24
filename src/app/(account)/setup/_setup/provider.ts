@@ -25,7 +25,6 @@ import { liveSetupStore, savedSetupFor, siteAddressFor } from "./store";
 import type { PassProgress } from "./progress";
 import type { SetupStore } from "../submit";
 import type { ReportFacts } from "@/lib/market/setup/state";
-import type { ConfirmedReadings } from "@/lib/site-profile/business/confirmed";
 import type { OnboardingStage } from "@/lib/scan/deep/progress";
 
 /** The signed-in founder, or §4.3's refusal. `src/middleware.ts` has
@@ -88,8 +87,10 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
   // through. What the scan read is keyed by the domain — the free scan that
   // built it had no account behind it — and the customer's own decisions
   // are keyed by the site, which is what keeps one account's corrections
-  // out of a stranger's report. Each part fails soft on its own.
-  const business = await readConfirmedBusiness(founder);
+  // out of a stranger's report. A read that fails throws: a screen drawn
+  // without one would save its blanks as the customer's answers.
+  const { readConfirmedBusiness, strict } = await import("@/lib/site-profile/business/confirmed");
+  const business = await readConfirmedBusiness(founder, strict);
 
   const model = assembleSetup({
     measured,
@@ -149,38 +150,6 @@ async function passFor(
     // ISO instants sort as text, so the first is when the pass began.
     passStartedAt: progress.running ? (Object.values(progress.enteredAt ?? {}).sort()[0] ?? null) : null,
   };
-}
-
-/**
- * The confirmed business profile's three readings, for this founder (#970).
- *
- * **Imported at the call**, like every other read this file makes: the
- * reader reaches `@/lib/db`, which parses every environment binding the
- * moment it is evaluated, and merely rendering `/setup` must not need a
- * database to be reachable.
- *
- * A read that fails is `null` inside it — the step then shows what the
- * other readings carry — never a screen the founder cannot get past. The
- * profile is a thing the product read *about* them; nothing they must
- * answer.
- */
-async function readConfirmedBusiness(founder: {
-  siteId: string;
-  domain: string;
-}): Promise<ConfirmedReadings> {
-  try {
-    const { readConfirmedBusiness: read } = await import(
-      "@/lib/site-profile/business/confirmed"
-    );
-    return await read(founder);
-  } catch {
-    const { NO_EDITS } = await import("@/lib/site-profile/business/types");
-    // `editsRead: false` — nothing was read at all (#927). This screen draws
-    // the crawl's reading either way; the flag exists for the writer, which
-    // must not write from an uncorrected profile.
-    const { NO_KNOWLEDGE } = await import("@/lib/site-profile/knowledge/types");
-    return { profile: null, market: null, edits: NO_EDITS, knowledge: NO_KNOWLEDGE, editsRead: false };
-  }
 }
 
 /**
@@ -288,7 +257,7 @@ async function localeFor(founder: { siteId: string; domain: string }): Promise<s
   const { localeKey } = await import("@/lib/locale/locales");
   if (founder.siteId !== "") {
     const { readStoredLocale } = await import("@/lib/locale/site");
-    const stored = await readStoredLocale(founder.siteId).catch(() => null);
+    const stored = await readStoredLocale(founder.siteId);
     if (stored !== null) return localeKey(stored);
   }
   return readLocaleFor(founder.domain);
@@ -312,7 +281,7 @@ export async function readPlaceFor(domain: string): Promise<string> {
 async function placeFor(founder: { siteId: string; domain: string }): Promise<string> {
   if (founder.siteId !== "") {
     const { readSiteMarket } = await import("@/lib/market/infer/stored");
-    const area = (await readSiteMarket(founder.siteId).catch(() => null))?.stored.area;
+    const area = (await readSiteMarket(founder.siteId))?.stored.area;
     if (area !== undefined) return area.place === null ? "" : area.place.region === undefined ? area.place.name : `${area.place.name}, ${area.place.region}`;
   }
   return readPlaceFor(founder.domain);

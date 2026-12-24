@@ -5,8 +5,8 @@
 import type React from "react";
 import { copy } from "@/lib/presentation/copy";
 import { dash, Num, SLOT } from "../_address/measured";
-import { linkedMost } from "@/lib/scan/buyers";
-import type { AiAnswersSection, AnswerCell, PresenceSection } from "@/lib/scan/report";
+import { linked, linkedMost, ownLinks } from "@/lib/scan/buyers";
+import type { AiAnswersSection, PresenceSection } from "@/lib/scan/report";
 
 /** One count: the figure, "of" its searches, and what it counts. A long domain wraps inside its tile (DESIGN), so the three keep one row. */
 function Count(p: { n: number; of: number; label: string; domain?: string }): React.JSX.Element {
@@ -63,12 +63,8 @@ function Share(p: { n: number | null; of: number }): React.JSX.Element {
   );
 }
 
-function citedIn(cells: readonly AnswerCell[]): number {
-  return cells.filter((cell) => cell.kind === "answered" && cell.citedDomains.length > 0).length;
-}
-
-/** A row per competitor and the site's own last, tinted: Google's first page and the AI answers that mention each, over the same
- *  searches as the strip's counts. A column is drawn only where its part counted over more than 0 searches. */
+/** A row per competitor and the site's own last, tinted: Google's first page and the AI answers that link each, over the same
+ *  searches as the strip's counts; an answer that only names one is not a link. A column is drawn only where its part counted over more than 0 searches. */
 export function BuyersTable(p: { ai: AiAnswersSection | null; presence: PresenceSection | null }): React.JSX.Element | null {
   const google = p.presence !== null && p.presence.measuredSearches > 0 ? p.presence : null;
   const ai = p.ai !== null && p.ai.answeredSearches > 0 ? p.ai : null;
@@ -77,9 +73,9 @@ export function BuyersTable(p: { ai: AiAnswersSection | null; presence: Presence
   const rows = [
     ...rivals.map((domain) => {
       const answers = ai?.rivals.find((rival) => rival.domain === domain);
-      return { domain, you: false, google: google?.rivals.find((rival) => rival.domain === domain)?.top10Count ?? null, ai: answers === undefined ? null : citedIn(answers.cells) };
+      return { domain, you: false, google: google?.rivals.find((rival) => rival.domain === domain)?.top10Count ?? null, ai: answers === undefined ? null : linked(answers.cells) };
     }),
-    { domain: google?.you.domain ?? ai?.ownDomain ?? "", you: true, google: google?.you.top10Count ?? null, ai: ai?.customerCitations ?? null },
+    { domain: google?.you.domain ?? ai?.ownDomain ?? "", you: true, google: google?.you.top10Count ?? null, ai: ai === null ? null : ownLinks(ai) },
   ];
   return (
     <div className="card card-border bg-base-100 col-span-full min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-labelledby="buyers-h" data-testid="report-buyers-table">

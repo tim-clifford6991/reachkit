@@ -513,9 +513,7 @@ const JOURNEY_TIMEOUT_MS = 60_000;
 describe("three decisions → deep pass → the first page already on the calendar (JN-002 steps 3–9)", () => {
   it("step 3 — the three steps (docs/SPEC.md §5 Three saved steps) each ask their own, and the finish carries those and nothing else", async () => {
     const model = assembleSetup({ ...FIXTURE_SETUP_FACTS, cnameTarget: "content.example.com" });
-    // SPEC §5 (2026-09-20): which step is on screen is the URL's, so each
-    // render names the step it is asking about, through `nuqs`'s own
-    // testing adapter.
+    // The step on screen is the URL's, so each render names it.
     const onStep = (step: string): string =>
       renderToStaticMarkup(
         createElement(
@@ -531,8 +529,7 @@ describe("three decisions → deep pass → the first page already on the calend
     expect(onStep("check")).toContain("setup.competitors.title");
     const publishing = onStep("publishing");
     expect(publishing).toContain("setup.connect.check");
-    // Nothing that tunes the engine is on any of them: no cadence, no cap,
-    // no question count, no model choice (REQ-025 c1).
+    // Nothing that tunes the engine is on any of them (REQ-025 c1).
     for (const step of ["site", "check", "publishing"]) {
       const html = onStep(step).toLowerCase();
       for (const forbidden of ["cadence", "cap", "model", "questions per"]) {
@@ -540,8 +537,7 @@ describe("three decisions → deep pass → the first page already on the calend
       }
     }
 
-    // And a field absent from `SetupSubmission` cannot be sent: the
-    // adapter parses to the closed shape and drops what is not in it.
+    // A field absent from `SetupSubmission` is dropped.
     const withExtra = await submitTheThree({ veto_hours: 0 } as Record<string, unknown>);
     expect(withExtra.status).toBe(200);
     expect(jobEvents.filter((e) => e.name === "weekly/refresh/subject")).toHaveLength(1);
@@ -612,15 +608,12 @@ describe("three decisions → deep pass → the first page already on the calend
     expect(submitted).toEqual({ status: 200, body: { ok: true, siteId: SITE_ID } });
     expect(site.domain).toBe(DOMAIN);
 
-    // `applySetupChoice`: one transaction, both writes or neither.
     const applied = db.rpcCalls.filter((call) => call.fn === "apply_setup_choice");
     expect(applied).toHaveLength(1);
     expect(applied[0]?.args).toEqual({
       p_site_id: SITE_ID,
       p_kind: "hosted",
-      // SPEC §5 (2026-09-12): the host the founder chose commits in the
-      // same transaction as the destination — `content` is
-      // the default label they were shown, over the domain they gave.
+      // `content` is the default label they were shown, over the domain they gave.
       p_hostname: `content.${DOMAIN}`,
     });
 
@@ -639,12 +632,19 @@ describe("three decisions → deep pass → the first page already on the calend
     expect(jobEvents.filter((event) => event.name === "weekly/refresh/subject")).toHaveLength(1);
   });
 
-  // ── Issue #783: the zone rides the submit ───────────────────────────
-  //
-  // `kickOffFirstDraft` selects the site through the evening tick's own
-  // list, which skips a site with no zone. The fallback is only stored once
-  // an account screen renders, so a founder who submitted before it
-  // answered got no first page. The submit carries the browser's zone now.
+  it("step 3 — a read that fails while Details is saved stores nothing over the corrections, and the next press saves it all", async () => {
+    const press = () => setupRoute(new Request("https://app.example.com/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "check", category: THE_THREE_DECISIONS.category, competitors: [...RIVALS], lists: { products: ["retainer billing"] }, voiceText: "", timezone: null }) }), undefined);
+    const written = () => db.queries.filter((q) => q.table === "site_profile_edits" && q.verb === "upsert").map((q) => q.values?.facts_off);
+    const row = { site_id: SITE_ID, removed: {}, added: {}, job: null, seen: {}, facts_off: ["an old price"], answers: {} };
+    for (const unread of ["site_profile_edits", "site_profiles"]) {
+      db.answer = (query) => { if (query.table === unread && query.verb === "select") throw new Error("read failed"); return query.table === "site_profile_edits" ? [row] : answerQuery(query); };
+      expect([(await press()).status, written(), jobEvents]).toEqual([500, [], []]);
+    }
+    db.answer = (query) => (query.table === "site_profile_edits" ? [row] : answerQuery(query));
+    expect([(await press()).status, written(), jobEvents.length]).toEqual([200, [["an old price"]], 1]);
+  });
+
+  // `kickOffFirstDraft` skips a site with no zone, so the submit carries the browser's.
   it("step 3 — a site with no zone takes the browser's when Check is left, before the pass is queued, and the first-draft selection picks it", async () => {
     site.timezone = null;
     db.rows.set("destinations", [{ site_id: SITE_ID }]);

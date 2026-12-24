@@ -9,7 +9,7 @@
 // daisyUI in the route: `input`, `btn` (soft: the price card's Start is the first screen's solid one), `alert`.
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { CircleAlert, CircleCheck, Mail } from "lucide-react";
 import type { LeadResponse } from "@/app/api/lead/route";
 import type { LeadWords } from "../_address/words";
@@ -30,10 +30,14 @@ async function post(scanId: string, email: string): Promise<{ ok: boolean; messa
   }
 }
 
+const subscribeNever = () => () => {};
+
 export function LeadCapture(p: { scanId: string; heading: string; consent: string; words: LeadWords }): React.JSX.Element {
   const w = p.words;
   const said = (message: Message): string => w.answer[message] ?? w.unavailable;
   const [email, setEmail] = useState("");
+  // A form sent before its handler runs would put the address in the page's own URL.
+  const ready = useSyncExternalStore(subscribeNever, () => true, () => false);
   const [step, setStep] = useState<Step>({ kind: "idle" });
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -68,7 +72,7 @@ export function LeadCapture(p: { scanId: string; heading: string; consent: strin
           placeholder={w.placeholder}
         />
       </label>
-      <button type="submit" className="btn btn-soft btn-primary" disabled={step.kind === "sending"}>
+      <button type="submit" className="btn btn-soft btn-primary" disabled={!ready || step.kind === "sending"}>
         <Mail size={16} strokeWidth={1.75} aria-hidden />
         {w.submit}
       </button>
