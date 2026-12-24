@@ -7,7 +7,7 @@ unset ANTHROPIC_API_KEY
 day=$(date -u +%F)
 out=.review/weekly
 tree=.wt/weekly
-# --restricted reads no settings file, so the tools named here are all a run has.
+# --restricted reads no settings file or project skill, so the tools named here are all a run has.
 run=(/root/.local/bin/claude -p --restricted --strict-mcp-config --model opus --permission-mode dontAsk)
 # Never in a draft: root files, rules, agents, CI, scripts, migrations, customer words, prices, paid calls, security.
 never='^[^/]+$|^(\.[^/]+|scripts|supabase|emails|marketing|public|docs/ops|docs/walk)/|^docs/(SPEC|PROCESS)\.md$|^src/(jobs|app/api|lib/(account|config|costs|crypto|db|egress|limits|llm|mail|presentation|vendors))/|^src/middleware\.ts$'
@@ -23,12 +23,12 @@ git fetch -q origin
 rm -f "$out"/draft-[123].md
 held >"$out/held-files.txt"
 
-read_tools="Read Grep Glob Skill WebFetch Edit(./.review/weekly/**) Bash(git fetch -q origin) Bash(git ls-files src) Bash(xargs wc -l) Bash(sort -n) Bash(tail -21) Bash(mkdir -p .review/weekly) Bash(date -u +%F) Bash(date -u -d '7 days ago' +%F) Bash(curl -fsS https://reachkit.app/api/health) Bash(curl -fsSi https://reachkit.app/) Bash(curl -fsS https://reachkit.app/robots.txt) Bash(curl -fsS https://reachkit.app/sitemap.xml) Bash(curl -fsSi https://content.reachkit.app/) Bash(curl -fsS https://content.reachkit.app/robots.txt) Bash(curl -fsS https://content.reachkit.app/sitemap.xml) Bash(curl -fsS https://content.reachkit.app/rss.xml) Bash(npm run unused) Bash(npm run costs -- --stored) Bash(npm outdated --json) Bash(npm audit --omit=dev --json) Bash(node scripts/hygiene.mjs) Bash(node scripts/outcomes.mjs --since:*) Bash(node scripts/this-week.mjs) Bash(gh issue list:*) Bash(gh issue view:*) Bash(gh pr list:*) Bash(gh run list:*) Bash(gh api 'repos/tim-clifford6991/reachkit/actions/runs?per_page=100' --jq:*)"
+read_tools="Read Grep Glob WebFetch Edit(./.review/weekly/**) Bash(git fetch -q origin) Bash(git ls-files src) Bash(xargs wc -l) Bash(sort -n) Bash(tail -21) Bash(mkdir -p .review/weekly) Bash(date -u +%F) Bash(date -u -d '7 days ago' +%F) Bash(curl -fsS https://reachkit.app/api/health) Bash(curl -fsSi https://reachkit.app/) Bash(curl -fsS https://reachkit.app/robots.txt) Bash(curl -fsS https://reachkit.app/sitemap.xml) Bash(curl -fsSi https://content.reachkit.app/) Bash(curl -fsS https://content.reachkit.app/robots.txt) Bash(curl -fsS https://content.reachkit.app/sitemap.xml) Bash(curl -fsS https://content.reachkit.app/rss.xml) Bash(npm run unused) Bash(npm run costs -- --stored) Bash(npm outdated --json) Bash(npm audit --omit=dev --json) Bash(node scripts/hygiene.mjs) Bash(node scripts/outcomes.mjs --since:*) Bash(node scripts/this-week.mjs) Bash(gh issue list:*) Bash(gh issue view:*) Bash(gh pr list:*) Bash(gh run list:*) Bash(gh api 'repos/tim-clifford6991/reachkit/actions/runs?per_page=100' --jq:*)"
 # The only files it may write are under .review/weekly/; a dry run is given no tool that writes to GitHub.
 write_tools="Bash(gh issue edit:*)"
 [[ "${1:-}" == "dry-run" ]] && write_tools=""
-"${run[@]}" "/weekly-review ${1:-} drafts" \
-  --tools "Read,Grep,Glob,Skill,WebFetch,Edit,Write,Bash" \
+"${run[@]}" "Follow .claude/skills/weekly-review/SKILL.md. Arguments: ${1:-} drafts" \
+  --tools "Read,Grep,Glob,WebFetch,Edit,Write,Bash" \
   --allowedTools "$read_tools $write_tools"
 
 trap 'git worktree remove --force "$tree" 2>/dev/null || true' EXIT
