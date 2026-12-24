@@ -37,7 +37,7 @@ export const ideas: Template = {
     { key: "what_to_ignore", task: "Say what the reader can ignore: a difference the sources show is small or in name only." },
     { key: "which_first", task: "Say which of the two the reader needs first and why, then who should start with the other." },
     {
-      key: "question",
+      key: "asked",
       task: "One question from `questions` that no section above answers, as its heading, answered from a fact in the pack, linking a claim's `url` where a claim answers it. Leave this section out where none is left.",
       repeat: { min: 0, max: 3 },
     },
