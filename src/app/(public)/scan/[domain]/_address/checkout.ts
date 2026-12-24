@@ -10,5 +10,6 @@ export async function startReportCheckout(domain: string, scanId: string): Promi
   const parsed = parseDomain(domain);
   // The domain is hashed inside the capture; nothing identifying leaves.
   captureAfterResponse("start_pressed", { subject: parsed.ok ? parsed.domain : scanId, surface: "report" });
-  await startCheckoutFrom({ kind: "report", scanId }, parsed.ok ? `/scan/${parsed.domain}` : "/pricing");
+  const [path, card] = parsed.ok ? [`/scan/${parsed.domain}`, "start"] : ["/pricing", "offer"];
+  await startCheckoutFrom({ kind: "report", scanId }, path, card);
 }

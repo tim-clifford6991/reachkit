@@ -19,7 +19,7 @@ import { AGENCY_BENCHMARK } from "@/app/(public)/_how/specimen";
 import { ByPhase, ByPlaces, PlacesText, type ClockUnits } from "../../../_chrome/launch-leaf";
 import { WhenRefused } from "../../../pricing/refused";
 import type { CheckoutRefusal } from "../../../pricing/state";
-import { Deadline, OfferBar, StartButton, type BarArm } from "./offer-bar";
+import { Deadline, StartButton } from "./offer-bar";
 
 /** The static pricing page's `refused`: the marker is read in the browser. */
 export const REFUSED_IN_QUERY = "query" as const;
@@ -280,31 +280,6 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
   );
 }
 
-/** The offer bar's words and Starts, by phase; `pinned` is the report's and first page's own phone bar. */
-export function StartBar(p: { startAction: () => Promise<void>; refused?: Refused; pinned?: boolean }): React.JSX.Element {
-  const arms = Object.fromEntries(
-    ARMS.map((arm): [Phase, BarArm] => {
-      const s = slotsOf(arm);
-      const start = (
-        <form action={p.startAction} className="shrink-0">
-          <StartButton label={copy("offer.start.priced", s)} className="min-h-11" submit />
-        </form>
-      );
-      const said = `${copy("offer.banner.standard", s)} ${s.price}`;
-      return [arm.phase, { start, price: s.price, sale: arm.ends === null ? undefined : { ends: arm.ends, said, struck: s.standardPrice } }];
-    })
-  ) as Record<Phase, BarArm>;
-  return (
-    <OfferBar
-      builtAt={now().getTime()}
-      arms={arms}
-      words={{ scan: copy("landing.submit.label"), interval: copy("price.interval"), endsIn: copy("offer.banner.ends"), units: units(), refused: { refused: copy(REFUSAL_LINE.refused), limited: copy(REFUSAL_LINE.limited) } }}
-      refused={p.refused}
-      pinned={p.pinned}
-    />
-  );
-}
-
 /** The dark card's clock chips and places line take the text's own colour, so they hold in both themes. */
 const DARK_CHIP = "bg-current/15 rounded-box py-2 text-center text-xl font-bold";
 const DARK_PLACES = "w-full text-center font-bold";
@@ -316,7 +291,7 @@ const darkRefused = (refusal: CheckoutRefusal): React.JSX.Element => (
 );
 
 /** The report's dark price card (board OfferReport): the sale's name, the price, the clock and the places, Start and the guarantee; the
- *  tiles beside it say what we do; on a phone the pinned dark bar keeps Start in reach. The surface is the page's ink, so it stays dark-on-light in both themes. */
+ *  tiles beside it say what we do. The surface is the page's ink, so it stays dark-on-light in both themes. */
 export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refused; taken?: number | null }): React.JSX.Element {
   return (
     <section aria-labelledby="price-card" className="card bg-base-content text-base-100 h-full">
@@ -358,7 +333,6 @@ export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refus
           );
         })}
       </div>
-      <StartBar startAction={p.startAction} refused={p.refused} pinned />
     </section>
   );
 }

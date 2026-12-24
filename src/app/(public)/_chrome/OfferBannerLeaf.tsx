@@ -21,7 +21,7 @@ export type BannerWords = {
 };
 
 /** Pages a person opens to stop something carry no ask. */
-export const QUIET = ["/opt-out/", "/unsubscribe/", "/veto/", "/pause/"];
+const QUIET = ["/opt-out/", "/unsubscribe/", "/veto/", "/pause/"];
 /** The whole bar is the link. The brand purple in both themes; `bg-primary` turns light blue in dark. */
 const BAR =
   "group flex min-h-(--banner-h) w-full cursor-pointer items-center justify-center gap-2.5 bg-(--brand) px-4 py-1.5 text-base leading-snug text-white md:max-lg:text-[0.9375rem] focus-visible:-outline-offset-4 focus-visible:outline-white! lg:text-lg";

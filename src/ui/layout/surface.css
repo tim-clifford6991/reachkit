@@ -225,11 +225,6 @@
   }
 }
 
-/* The offer bar's height until the bar measures itself; a page that carries the bar reserves it at its foot. */
-:root {
-  --offer-bar-h: calc(6rem + env(safe-area-inset-bottom));
-}
-
 /* The public pages' sticky block, the offer banner over the navbar: one height that the banner is drawn at and that
  * every anchor jump and sticky part clears. A paid first page draws none. */
 html:has([data-public-shell]) {

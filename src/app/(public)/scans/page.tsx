@@ -41,6 +41,7 @@ import {
   type GalleryEntry,
   type GallerySort,
 } from "@/lib/scan/gallery";
+import { SCAN_LOOK } from "../_landing/sections";
 import { Head } from "../_library/head";
 import { Compare } from "../_library/parts";
 import { OfferStrip, PurpleBand, ScoreTeaser } from "../_offer/asks";
@@ -348,7 +349,7 @@ export default async function ScansPage(props: {
                   <p className="text-base-content/70">
                     {copy("gallery.empty.body")}
                   </p>
-                  <Link href="/" className="btn btn-soft btn-primary mt-2">
+                  <Link href="/" className={`${SCAN_LOOK} mt-2`}>
                     {copy("gallery.empty.cta")}
                   </Link>
                 </div>
