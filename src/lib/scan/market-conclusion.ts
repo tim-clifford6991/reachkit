@@ -2,6 +2,7 @@
 // 1. The market, before anything is bought for it: the freshly crawled pages, the last report as a check, and the stability rule.
 // 2. The rivals, once this pass's answers are in: who the AI answers name and who holds the top tens of the market just measured.
 // A founder's override stands. Every failure leaves what is stored alone: a pass never loses its market because a model call did not come back.
+import { ownOf, type Own } from "@/lib/host";
 import { RIVAL_CANDIDATES } from "@/lib/config/constants";
 import { localeOf, type Locale, type Place } from "@/lib/locale/locales";
 import type { PlaceSignals, ServingArea, ServingEvidence } from "@/lib/locale/place";
@@ -399,7 +400,7 @@ export async function recheckRivals(a: {
     return none;
   }
   // A candidate is a rival only at a domain that is its own.
-  const checked = await withCheckedDomains({ siteId: a.siteId, domain: a.domain, rivals: fresh.value, seen: evidenceDomains(evidence) });
+  const checked = await withCheckedDomains({ siteId: a.siteId, own: ownOf(a.report), rivals: fresh.value, seen: evidenceDomains(evidence) });
   // A candidate whose name is the category's own words is called by its domain, so no step below reads the category as its brand.
   const candidates = withoutCategoryNames(checked, market, locale.language);
   // The candidates weighed by how often buyers search their brand.
@@ -450,13 +451,13 @@ function sameDomains(a: readonly string[], b: readonly string[]): boolean {
  *  else the rival is dropped. Costs nothing, never throws; changes are logged. */
 async function withCheckedDomains(a: {
   siteId: string;
-  domain: string;
+  own: Own;
   rivals: readonly RivalConclusion[];
   seen: Iterable<string>;
 }): Promise<readonly RivalConclusion[]> {
   try {
     const { verifyRivalDomains } = await import("@/lib/market/rivals/verify");
-    const checked = await verifyRivalDomains({ rivals: a.rivals, own: a.domain, seen: a.seen });
+    const checked = await verifyRivalDomains({ rivals: a.rivals, own: a.own, seen: a.seen });
     if (checked.fixed.length > 0 || checked.dropped.length > 0) {
       log("rival_domains_checked", { siteId: a.siteId, fixed: checked.fixed, dropped: checked.dropped });
     }

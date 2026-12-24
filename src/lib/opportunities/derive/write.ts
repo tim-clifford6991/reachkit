@@ -1,6 +1,7 @@
 // BUILD §7, the Write family, from measured evidence only: at most one candidate per search, answer_page before
 // comparison_page before keyword_page (strongest evidence first). format_page is never derived: no measurement states a page type.
 import { WRITE_VOLUME_FLOOR_PER_MONTH } from "@/lib/config/constants";
+import { ownOf, type Own } from "@/lib/host";
 import { firstBusinessRow, isJobSearch, isOwnDomain, ownPlaceIn, registrableDomain, resolvedOf, type SourceReading } from "@/lib/market/rivals/domains";
 import { measured } from "@/lib/measure/measured";
 import { measuredLocale } from "@/lib/locale/locales";
@@ -37,7 +38,7 @@ export function sourceReadingOf(report: Omit<StoredReport, "freePage">, rivals: 
 }
 
 /** Who holds a search (`firstBusinessRow`); `null` where only the customer and sources hold it. */
-export function holderOf(serp: SerpResult, ownDomain: string, reading: SourceReading, at: Date): WriteRival | null {
+export function holderOf(serp: SerpResult, ownDomain: Own, reading: SourceReading, at: Date): WriteRival | null {
   const row = firstBusinessRow(serp.organic, ownDomain, reading);
   return row === undefined ? null : { domain: registrableDomain(row.domain) ?? row.domain, url: measured(row.url, at), position: measured(row.position, at) };
 }
@@ -70,7 +71,7 @@ export function writeCandidates(a: WriteInput): DerivationResult {
   if (report.questions.kind === "unmeasured") return emptyDerivation();
 
   const at = report.verdict.measuredAt;
-  const ownDomain = registrableDomain(report.domain) ?? report.domain;
+  const ownDomain = ownOf(report);
   const rivalDomains =
     report.rivals.kind === "unmeasured" ? [] : report.rivals.value.map((rival) => rival.domain);
   const answerRows = report.aiAnswers?.rows ?? [];

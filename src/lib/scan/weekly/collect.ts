@@ -1,6 +1,7 @@
 // The AI answers a weekly pass paid for and stopped waiting for (`TIMING.paidPassAskReserveS` before its ceiling), read after it: the tracked prompts' and the page questions'.
 // The vendor still finishes those billed tasks and reading one is free, so the ledger row keeps the task id and a job step of its own reads them
 // before the week's topics are derived. It buys nothing. A question's SERP that was not ready is read the same way by `finishLateSerps`, which re-scores.
+import { ownOf } from "@/lib/host";
 import { PROMPT_ENGINES } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { askedIn } from "@/lib/locale/place";
@@ -138,7 +139,7 @@ export async function collectLateAnswers(a: {
     const first = await readRawReport(a.scanId);
     if (first === null) return NOTHING;
     const section = isSection(first.prompts) ? first.prompts : undefined;
-    const { locale } = first as Partial<StoredReport>;
+    const { locale, answersAt } = first as Partial<StoredReport>;
     const place = locale?.place;
     const asks = lateAsksOf({ prompts: section, pageQuestions: pageSectionOf(first), locale }, data, AI_ANSWER_SOURCES);
     if (asks.length === 0) return NOTHING;
@@ -182,7 +183,7 @@ export async function collectLateAnswers(a: {
           text: answer.text,
           citedDomains: answer.citedDomains,
           citedUrls: answer.citedUrls ?? [],
-          ownDomain: a.domain,
+          ownDomain: ownOf({ domain: a.domain, answersAt }),
           siteName: section.siteName,
           rivals: market?.rivals ?? [],
           language,
@@ -215,7 +216,7 @@ export async function collectLateAnswers(a: {
         const merged = {
           ...raw,
           ...(isSection(raw.prompts) ? { prompts: withLateAnswers(raw.prompts, late) } : {}),
-          ...(held === null ? {} : { pageQuestions: withLatePageAnswers(held, latePages, place, { ownDomain: held.ownDomain, siteName, town: place?.name, rivals: market?.rivals ?? null }) }),
+          ...(held === null ? {} : { pageQuestions: withLatePageAnswers(held, latePages, place, { ownDomain: ownOf({ domain: held.ownDomain, answersAt }), siteName, town: place?.name, rivals: market?.rivals ?? null }) }),
         };
         if (await writeReport(a.scanId, merged)) report = merged;
         else if (attempt === WRITE_ATTEMPTS) throw new Error("the report kept changing under the write");

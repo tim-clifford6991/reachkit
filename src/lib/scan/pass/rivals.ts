@@ -1,4 +1,5 @@
 // src/lib/scan/pass/rivals.ts — sizing the tracked rivals and the ones Google shows.
+import { ownOf } from "@/lib/host";
 import { PRICE_BOOK, SERP_RIVAL_SIZING } from "@/lib/config/constants";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { serpDomainsToSize } from "@/lib/market/rivals/candidates";
@@ -87,7 +88,7 @@ export async function sizeSerpRivals(a: StageArgs): Promise<void> {
   if (bounds.abandoned()) return;
   const { inTopTens, domains: candidates } = serpDomainsToSize({
     serps,
-    ownDomain: a.domain,
+    ownDomain: ownOf({ domain: a.domain, answersAt: sections.measurement?.answersAt }),
     market,
     answers: sections.marketPrompts,
     alreadySized: current,

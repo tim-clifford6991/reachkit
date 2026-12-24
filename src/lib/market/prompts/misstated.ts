@@ -24,6 +24,7 @@
 // is not.
 //
 // Pure: no I/O, no clock, no model call.
+import type { Own } from "@/lib/host";
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { namesSite, says } from "@/lib/measure/drivers";
@@ -197,7 +198,7 @@ function excerpt(segment: string, at: number): string {
 export function statementsOf(a: {
   text: string;
   siteName: string | null;
-  ownDomain: string;
+  ownDomain: Own;
   rivals: readonly { name: string; domain: string }[];
   language: Language;
 }): AnswerStatement[] {

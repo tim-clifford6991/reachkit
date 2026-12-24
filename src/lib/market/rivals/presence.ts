@@ -23,6 +23,7 @@
 import { ABSENT_FROM_MAX } from "@/lib/config/constants";
 import type { Measured } from "@/lib/measure/measured";
 import type { MarketSerp, SelectedSearchView } from "../views";
+import { domainOf, type Own } from "@/lib/host";
 import { isOwnDomain, isSourceRow, ownPlaceIn, registrableDomain, resolvedHost, resolvedRows } from "./domains";
 import type { RivalCandidate } from "./derive";
 
@@ -71,7 +72,7 @@ interface MeasuredPair {
 function measuredPairs(
   serps: readonly Measured<MarketSerp>[],
   selected: readonly SelectedSearchView[],
-  ownDomain: string
+  ownDomain: Own
 ): MeasuredPair[] {
   const pairs: MeasuredPair[] = [];
   for (let i = 0; i < serps.length; i += 1) {
@@ -102,7 +103,7 @@ function topTenDomains(serp: MarketSerp): Set<string> {
   return domains;
 }
 
-function ownPresenceOf(topTens: readonly { pair: MeasuredPair; domains: Set<string> }[], ownDomain: string) {
+function ownPresenceOf(topTens: readonly { pair: MeasuredPair; domains: Set<string> }[], ownDomain: Own) {
   return topTens.map(({ pair, domains }) => ({ pair, present: [...domains].some((domain) => isOwnDomain(domain, ownDomain)) }));
 }
 
@@ -111,7 +112,7 @@ function ownPresenceOf(topTens: readonly { pair: MeasuredPair; domains: Set<stri
 export function ownPresenceBySearch(a: {
   serps: readonly Measured<MarketSerp>[];
   selected: readonly SelectedSearchView[];
-  ownDomain: string;
+  ownDomain: Own;
 }): { keyword: string; present: boolean }[] {
   const topTens = measuredPairs(a.serps, a.selected, a.ownDomain).map((pair) => ({ pair, domains: topTenDomains(pair.serp) }));
   return ownPresenceOf(topTens, a.ownDomain).map(({ pair, present }) => ({ keyword: pair.search.keyword, present }));
@@ -133,7 +134,7 @@ export function ownPresenceBySearch(a: {
 export function buildPresenceCard(a: {
   serps: readonly Measured<MarketSerp>[];
   selected: readonly SelectedSearchView[];
-  ownDomain: string;
+  ownDomain: Own;
   rivals: readonly RivalCandidate[];
   /** Where the market is local and what it set aside as sources, as the
    *  rivals were derived. Absent: national, and no stored sources. */
@@ -145,7 +146,7 @@ export function buildPresenceCard(a: {
   const ownPresence = ownPresenceOf(topTens, a.ownDomain);
   const reading = { local: a.local === true, sources: a.sources ?? [], rivals: a.rivals.map((rival) => rival.domain) };
   // "First on Google" stays true where the customer leads the most-searched search, so only that sentence keeps its row.
-  const topHolderOf = (serp: MarketSerp, ownDomain: string | null): Pick<Holder, "topHolder" | "topHolderSource"> => {
+  const topHolderOf = (serp: MarketSerp, ownDomain: Own | null): Pick<Holder, "topHolder" | "topHolderSource"> => {
     const row = resolvedRows(serp.organic)?.find((r) => ownDomain === null || !isOwnDomain(r.domain, ownDomain));
     if (row === undefined) return { topHolder: null };
     const topHolder = registrableDomain(row.domain) ?? row.domain;
@@ -177,7 +178,7 @@ export function buildPresenceCard(a: {
   const card: PresenceCard = {
     measuredSearches: pairs.length,
     you: {
-      domain: registrableDomain(a.ownDomain) ?? a.ownDomain,
+      domain: registrableDomain(domainOf(a.ownDomain)) ?? domainOf(a.ownDomain),
       top10Count: ownPresence.filter(({ present }) => present).length,
     },
     rivals: a.rivals.map((rival) => ({ domain: rival.domain, top10Count: countFor(rival.domain) })),

@@ -74,7 +74,7 @@ export function markOf(cell: AnswerCell, ownDomain: string): AnswerMark {
   if (cell.kind === "unmeasured") return "not_measured";
   if (cell.kind === "no_answer") return "no_answer";
   const { cited, mentioned } = classifyReferences(cell.citedDomains, ownDomain);
-  if (cited) return "links_to_you";
+  if (cited || cell.namesCustomer) return "links_to_you";
   if (mentioned || cell.named === true) return "names_you";
   // An answer that cites no address and does not name the site names nobody; "someone else" would be false.
   return cell.citedDomains.length === 0 ? "names_no_one" : "names_others";

@@ -1,8 +1,8 @@
 // A stored scan scored again by the current code from what was stored, at no new DataForSEO cost: the report's SERPs, AI Overview references,
 // ranked rows, on-page facts and access rules, the home read in `fetches` and the stored rival sets go through the same pure functions a new pass runs
 // (`verdictOf`, the drivers, `cardsOf`, `unreadByProtection`, `rivalHome`). It buys nothing, asks no model and reaches no network.
-// What a pass never kept stands as stored and the scan says so (`kept`). Content is read from the stored reads of the home, pricing and measured pages
-// where stored. Tracked-prompt answers' statements are re-read from their stored text (`statementsOf`). `rescore-run.ts` reads and writes in production.
+// What a pass never kept stands as stored and the scan says so (`kept`). Content is read from the stored reads of the home, pricing and measured pages.
+import { ownOf, withinSite, type Own } from "@/lib/host";
 import { retrofitReading, type Retrofit } from "@/lib/business/retrofit";
 import { aiPresenceOf, aiPresenceRangeOf, aiSampleOf, classifyReferences, foundationsOf, searchPresenceOf, searchPresenceRangeOf } from "@/lib/measure/drivers";
 import { contentOf, measuredPagesOf } from "@/lib/measure/pages";
@@ -19,7 +19,7 @@ import type { RivalSizeBand } from "@/lib/market/rivals/band";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import { brandOf } from "@/lib/market/questions/select";
-import { askedWords, citedPagesOf, countedFor } from "@/lib/market/prompts/answer";
+import { askedWords, citedPagesOf, countedFor, pageOf } from "@/lib/market/prompts/answer";
 import { freePageChanges } from "@/lib/opportunities/free-page";
 import { statementsOf } from "@/lib/market/prompts/misstated";
 import type { PresenceCard } from "@/lib/market/rivals/presence";
@@ -30,7 +30,7 @@ import { readAsProtection, unreadByProtection } from "./challenged";
 import { clearedProfileOf, withdrawnMarketOf, withdrawnPresenceOf } from "./rescore-blank";
 import { marketEvidence, type EvidenceReport } from "./market-evidence";
 import { onPageOf, type PageFacts } from "./page-facts";
-import { anothers, cellGuarded, pageCellChanges, pageRivalChanges } from "./page-rivals";
+import { anothers, cellGuarded, cellLinked, pageCellChanges, pageRivalChanges, withOwnAddress } from "./page-rivals";
 import { localeOfReport, type AnswerCell, type EngineCell, type PromptAnswer, type StoredReport } from "./report";
 import { rivalCellsOf } from "./sections";
 import { shownScore } from "./shown-score";
@@ -55,6 +55,7 @@ export interface RescoreReport extends Pick<
   StoredReport,
   | "version"
   | "domain"
+  | "answersAt"
   | "tier"
   | "complete"
   | "stoppedReason"
@@ -195,7 +196,7 @@ function cardsAfter(
     serps: r.serps,
     questions: r.questions.value,
     rivalSizes: r.rivalSizes,
-    ownDomain: r.domain,
+    ownDomain: ownOf(r),
     reach: reachOfReport(r),
     siteName: scan.siteName, town: r.locale?.place?.name,
     coverage: r.aiAnswers?.coverage ?? "async_included",
@@ -218,7 +219,7 @@ function cardsAfter(
               ...row,
               cell,
               engines: row.engines.map((engine) =>
-                engine.engine === "ai_overview" ? { ...engine, cell } : { ...engine, cell: engineCellAfter(engine, row.question.search, r.domain, scan, kept, r.locale?.place?.name) }
+                engine.engine === "ai_overview" ? { ...engine, cell } : { ...engine, cell: engineCellAfter(engine, row.question.search, ownOf(r), scan, kept, r.locale?.place?.name) }
               ),
             };
           }),
@@ -275,12 +276,12 @@ export const KEPT_TOWN_BOUGHT = "town: its searches were bought in a town its pr
 function engineCellAfter(
   engine: EngineCell,
   search: string,
-  ownDomain: string,
+  ownDomain: Own,
   scan: Pick<RescoreScan, "siteName" | "answers">,
   kept: string[],
   town?: string
 ): AnswerCell {
-  const cell = engine.cell;
+  const cell = cellLinked(engine.cell, ownDomain);
   if (cell.kind !== "answered" || engine.engine === "ai_overview") return cell;
   const source = AI_ANSWER_SOURCES[engine.engine];
   const stored = scan.answers.find((answer) => answer.source === source && answer.text !== null && answer.key.split("|")[0] === search);
@@ -300,7 +301,7 @@ function engineCellAfter(
 
 /** A stored scan scored again by the current code, from what it stored. */
 export function rescoreScan(scan: RescoreScan): Rescored {
-  const r = scan.report;
+  const r = withOwnAddress(scan);
   const at = scanDate(r.verdict.measuredAt, scan.startedAt);
   const kept: string[] = [];
   const stored = scan.drivers;
@@ -332,9 +333,9 @@ export function rescoreScan(scan: RescoreScan): Rescored {
   const searchPresence = cards.presence === null || cards.presence.measuredSearches === 0 ? null : searchPresenceOf({ card: cards.presence, serps: r.serps, at });
   if (searchPresence === null && none === undefined) kept.push("search presence: the report kept no measured search, so its stored value stands");
   // The page questions' stored AI-Overview cells count beside the twelve's; older reports have none.
-  const guarded = (cell: AnswerCell): AnswerCell => cellGuarded(cell, r.domain, scan.siteName, r.locale?.place?.name);
+  const guarded = (cell: AnswerCell): AnswerCell => cellGuarded(cell, ownOf(r), scan.siteName, r.locale?.place?.name);
   const pageCells = r.pageQuestions?.rows.map((row) => guarded(row.cell)) ?? [];
-  const aiPresence = aiPresenceOf({ serps: r.serps, pageCells, ownDomain: r.domain, siteName: scan.siteName, town: r.locale?.place?.name, at });
+  const aiPresence = aiPresenceOf({ serps: r.serps, pageCells, ownDomain: ownOf(r), siteName: scan.siteName, town: r.locale?.place?.name, at });
   const textless = r.serps.some(
     (serp) => serp.kind !== "unmeasured" && serp.value.aiOverview.present && serp.value.aiOverview.unread !== true && serp.value.aiOverview.text === undefined
   );
@@ -365,7 +366,7 @@ export function rescoreScan(scan: RescoreScan): Rescored {
     own_ranked_rows: outcomeOf(r.ownRanked),
     question_serps: outcomeOf(none ?? foldSerps(r.serps, at)),
   };
-  const aiSample = aiSampleOf({ serps: r.serps, pageCells, ownDomain: r.domain, siteName: scan.siteName, town: r.locale?.place?.name });
+  const aiSample = aiSampleOf({ serps: r.serps, pageCells, ownDomain: ownOf(r), siteName: scan.siteName, town: r.locale?.place?.name });
   const verdict = verdictOf({
     domain: r.verdict.domain,
     measuredAt: at,
@@ -388,9 +389,8 @@ export function rescoreScan(scan: RescoreScan): Rescored {
   }
 
   const before = membersOf(r);
-  // The run hands over the whole stored report; its type names only what a score reads.
   const freePage = withdrawn ?? (scan.freePageState === "written" ? [] : freePageChanges({ ...read, ...after, scanId: scan.id } as unknown as StoredReport));
-  const changes = [...changesOf(before, after), ...(withdrawn === null ? profileChanges(r, profile, reading) : []), ...promptChanges(r, scan), ...pageCellChanges(r, guarded), ...pageRivalChanges(r, scan), ...servedChanges(r, scan), ...freePage];
+  const changes = [...(r.answersAt === scan.report.answersAt ? [] : [{ path: ["answersAt"], value: r.answersAt }]), ...changesOf(before, after), ...(withdrawn === null ? profileChanges(r, profile, reading) : []), ...promptChanges(r, scan), ...pageCellChanges(r, guarded), ...pageRivalChanges(r, scan), ...servedChanges(r, scan), ...freePage];
   // A new date is a change though `same` reads past dates: the whole
   // verdict is written again, every member of it carrying that date.
   if (at.getTime() !== new Date(r.verdict.measuredAt).getTime() && !changes.some((c) => c.path.length === 1 && c.path[0] === "verdict")) {
@@ -433,16 +433,16 @@ function promptChanges(r: RescoreReport, scan: Pick<RescoreScan, "siteName" | "a
               each.key.startsWith(`${askedWords(asked, answer.engine)}|`) && each.key.includes("|asof:") &&
               Number(/\|run:(\d+)$/.exec(each.key)?.[1] ?? 1) === answer.run
           );
-    const next: PromptAnswer = { ...answer };
-    // The pages it cited are read again wherever they were stored.
-    if (stored?.citedUrls != null) next.cited = citedPagesOf(stored.citedUrls, r.domain);
+    const also = (stored?.citedUrls ?? answer.cited ?? []).filter((url) => r.answersAt !== undefined && withinSite(url, r.answersAt));
+    const next: PromptAnswer = also.length === 0 ? { ...answer } : { ...answer, linked: true, ownUrls: [...new Set([...answer.ownUrls, ...also.flatMap((url) => pageOf(url) ?? [])])] };
+    if (stored?.citedUrls != null) next.cited = citedPagesOf(stored.citedUrls, ownOf(r));
     const text = stored?.whole ?? stored?.text ?? null;
     if (text !== null) {
-      const { possiblyOther, ...counted } = countedFor({ ...answer, named: answer.named || answer.possiblyOther === true, text, hosts: stored?.citedUrls ?? [], ownDomain: r.domain, siteName: section.siteName, town: r.locale?.place?.name, pages: scan.measured?.pages });
+      const { possiblyOther, ...counted } = countedFor({ ...next, named: answer.named || answer.possiblyOther === true, text, hosts: stored?.citedUrls ?? [], ownDomain: ownOf(r), siteName: section.siteName, town: r.locale?.place?.name, pages: scan.measured?.pages });
       Object.assign(next, counted, possiblyOther ? { possiblyOther: true } : { possiblyOther: undefined });
       const rivals = scan.market?.rivals ?? answer.rivals.map((domain) => ({ name: brandOf(domain), domain }));
-      next.states = next.named ? statementsOf({ text, siteName: section.siteName, ownDomain: r.domain, rivals, language }) : [];
-    } else if (next.named && !next.linked && anothers(next.cited ?? [], r.domain, section.siteName, r.locale?.place?.name)) Object.assign(next, { named: false, possiblyOther: true, states: [] });
+      next.states = next.named ? statementsOf({ text, siteName: section.siteName, ownDomain: ownOf(r), rivals, language }) : [];
+    } else if (next.named && !next.linked && anothers(next.cited ?? [], ownOf(r), section.siteName, r.locale?.place?.name)) Object.assign(next, { named: false, possiblyOther: true, states: [] });
     const fill = (x: PromptAnswer): Record<string, unknown> => ({ ...x, cited: x.cited ?? [], states: x.states ?? [], possiblyOther: x.possiblyOther ?? false }), was = fill(answer), now = fill(next);
     const moved = Object.keys(now).filter((key) => !same(was[key], now[key]));
     // A mark that no longer holds cannot be written at its own path, so the whole answer is.
@@ -583,7 +583,7 @@ export function rehomeSite(site: RescoreSite): RehomedSite | null {
   const taken = new Set<string>();
   for (const rival of site.rivals) {
     const home = rivalHome(rival, evidence);
-    const to = home === null || taken.has(home) || isOwnDomain(home, site.domain) ? null : home;
+    const to = home === null || taken.has(home) || isOwnDomain(home, ownOf({ domain: site.domain, answersAt: site.report?.answersAt })) ? null : home;
     if (to !== rival.domain) moved.push({ name: rival.name, from: rival.domain, to });
     if (to === null) continue;
     taken.add(to);

@@ -22,7 +22,7 @@
 // `domain.ts` does not expose.
 import { parse as pslParse } from "psl";
 import { parseDomain } from "@/lib/scan/domain";
-import { hostOf } from "@/lib/host";
+import { addressesOf, hostOf, type Own } from "@/lib/host";
 import { SHAPES } from "@/lib/locale/language";
 import { letters, spellings } from "@/lib/spelling";
 
@@ -456,7 +456,7 @@ export function isMarketplaceHost(hostOrUrl: string): boolean {
   return parsed.ok && under(parsed.domain, MARKETPLACE_HOSTS) !== null;
 }
 
-/** True when `host` and `ownDomain` reduce to the same eTLD+1. That single
+/** True when `host` and one of the site's addresses reduce to the same eTLD+1. That single
  *  rule already covers a `www.` prefix and the `content.` publishing
  *  subdomain — both reduce to the same registrable domain — so neither is
  *  special-cased here (BP-026 `## Error & edge behavior`: "matching on
@@ -464,10 +464,17 @@ export function isMarketplaceHost(hostOrUrl: string): boolean {
  *  hosted page never becomes their own rival"). A malformed `host` or
  *  `ownDomain` reduces to `null`, and `null === null` would be a false
  *  match, so both sides are required to parse. */
-export function isOwnDomain(host: string, ownDomain: string): boolean {
+export function isOwnDomain(host: string, ownDomain: Own): boolean {
   const a = registrableDomain(host);
-  const b = registrableDomain(ownDomain);
-  return a !== null && b !== null && a === b;
+  return a !== null && addressesOf(ownDomain).some((address) => registrableDomain(address) === a);
+}
+
+/** The other domain a site's home page answers at (`finalUrl`, the read's address after its redirects): the site itself. `undefined` where it is the
+ *  same one, or a page on somebody else's site: a listing, a booking page, a parked domain's sale page. */
+export function answersAt(domain: string, finalUrl: string | null | undefined): string | undefined {
+  if (finalUrl == null || !isHomeUrl(finalUrl) || isListingAddress(finalUrl) || isMarketplaceHost(finalUrl)) return undefined;
+  const at = registrableDomain(finalUrl);
+  return at === null || at === registrableDomain(domain) ? undefined : at;
 }
 
 /** Words that join the parts of a name and are written either way: "A & B",
@@ -544,13 +551,13 @@ export function resolvedRows<T extends { domain: string; url?: string }>(rows: r
 }
 
 /** Who leads a search: the first resolved row, in Google's order, that is no source and, given `ownDomain`, not the customer's own. */
-export function firstBusinessRow<T extends { domain: string; url?: string; title?: string }>(rows: readonly T[], ownDomain: string | null, reading: SourceReading): T | undefined {
+export function firstBusinessRow<T extends { domain: string; url?: string; title?: string }>(rows: readonly T[], ownDomain: Own | null, reading: SourceReading): T | undefined {
   return resolvedRows(rows)?.find((row) => !(ownDomain !== null && isOwnDomain(row.domain, ownDomain)) && !isSourceRow(row, reading));
 }
 
 /** Whether the customer holds a place in a top ten; `null` where it holds no
  *  resolved row and a row did not resolve, since that row may be its own. */
-export function ownPlaceIn(rows: readonly { domain: string; url?: string }[], ownDomain: string): boolean | null {
+export function ownPlaceIn(rows: readonly { domain: string; url?: string }[], ownDomain: Own): boolean | null {
   const hosts = rows.map(resolvedHost);
   if (hosts.some((host) => host !== null && isOwnDomain(host, ownDomain))) return true;
   return hosts.includes(null) ? null : false;
@@ -558,7 +565,7 @@ export function ownPlaceIn(rows: readonly { domain: string; url?: string }[], ow
 
 /** Whether a result holds a row behind a Google redirect that may be the customer's own page: its site is theirs, or
  *  not known. Read off stored JSON as it is. */
-export function hidesOwnPage(rows: readonly { url?: unknown; domain?: unknown }[], ownDomain: string): boolean {
+export function hidesOwnPage(rows: readonly { url?: unknown; domain?: unknown }[], ownDomain: Own): boolean {
   return rows.some((row) => {
     if (typeof row.url !== "string" || googleWrapper(row.url) === null) return false;
     const host = resolvedHost({ domain: typeof row.domain === "string" ? row.domain : "", url: row.url });

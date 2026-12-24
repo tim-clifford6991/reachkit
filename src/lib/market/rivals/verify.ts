@@ -29,6 +29,7 @@ import { parseMarkup, removeAll } from "@/lib/markup";
 import type { FetchOutcome } from "@/lib/egress/types";
 import { hostOf } from "@/lib/host";
 import type { RivalConclusion } from "@/lib/market/infer/types";
+import type { Own } from "@/lib/host";
 import { isOwnDomain, isPlatformDomain, nameSpellings, registrableDomain } from "./domains";
 
 /** How long one home page may take, and the whole check. A pass's rival
@@ -122,7 +123,7 @@ type Reader = (url: string, opts: { userAgent: "reachkit-measure"; timeoutMs: nu
 export async function verifyRivalDomains(a: {
   rivals: readonly RivalConclusion[];
   /** The business's own domain: never a rival's. */
-  own: string;
+  own: Own;
   /** Domains this pass's top tens and AI answers hold. */
   seen?: Iterable<string>;
   read?: Reader;

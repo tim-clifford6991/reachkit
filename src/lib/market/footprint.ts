@@ -8,6 +8,7 @@ import { withoutPlace } from "@/lib/locale/place";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { measuredMarketOf, neverMeasured, searchKey } from "@/lib/market/questions/measured";
 import { classifyIntent, passesRelevanceGuard } from "@/lib/market/questions/select";
+import { ownOf } from "@/lib/host";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import { googleRead, type PageReading } from "@/lib/measure/page-reading";
 import { measured as measuredAs, unmeasured } from "@/lib/measure/measured";
@@ -38,7 +39,7 @@ export const opensGate = (row: FootprintRow): boolean => row.place <= TRACKED_DE
  *  on its own search, and its Search Console searches, where they hold the site. No report, or no profile on it, reads nothing
  *  as on its market. */
 export function footprintRows(a: {
-  report: Pick<StoredReport, "domain" | "market" | "questions" | "serps" | "ownRankedRows" | "pageQuestions"> | null;
+  report: Pick<StoredReport, "domain" | "answersAt" | "market" | "questions" | "serps" | "ownRankedRows" | "pageQuestions"> | null;
   market: MarketConclusion | null;
   readings: readonly Reading[];
 }): FootprintRow[] {
@@ -63,7 +64,7 @@ export function footprintRows(a: {
         terms.has(searchKey(search)) ||
         ((measured === undefined || neverMeasured(search, measured) === null) && passesRelevanceGuard(place === undefined ? search : withoutPlace(search, place), profile, marketWords))),
   });
-  const own = (domain: string) => domain !== "" && isOwnDomain(domain, report.domain);
+  const own = (domain: string) => domain !== "" && isOwnDomain(domain, ownOf(report));
   const questions = report.questions.kind === "measured" ? report.questions.value : [];
   const rows = questions.flatMap((question, n) => {
     const serp = report.serps[n];

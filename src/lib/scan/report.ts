@@ -179,6 +179,8 @@ export interface StoredReport {
   scanId: string;
   /** The one canonical domain key. */
   domain: CanonicalDomain;
+  /** The other domain its home page answers at, which is the site too (`ownOf`). Absent where none. */
+  answersAt?: string;
   tier: Tier;
   /** False where `stoppedReason` is a ceiling or a failure. */
   complete: boolean;
@@ -368,7 +370,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The versions this build's upgrade chain can lift. */
 const MIGRATABLE_VERSIONS: readonly number[] = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 
 /** The two battery columns of a report written before anything bought them: `not_attempted`, not `no_answer`, since nobody asked.
@@ -523,7 +524,6 @@ function upgradeFromVersion12(blob: Record<string, unknown>): Record<string, unk
   };
 }
 
-/** Every upgrade, oldest first, each lifting one version; chained so an old report is lifted step by step. */
 const UPGRADES: readonly ((blob: Record<string, unknown>) => Record<string, unknown>)[] = [
   upgradeFromVersion3,
   upgradeFromVersion4,

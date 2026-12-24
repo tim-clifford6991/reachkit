@@ -14,6 +14,7 @@
 //
 // **One candidate per search, and the count is of those.** "Page 1 of N" is
 // N searches with a page worth writing, never N rows for the same search.
+import { ownOf } from "@/lib/host";
 import { localTo } from "@/lib/market/questions/measured";
 import { brandOf } from "@/lib/market/questions/select";
 import { isSourceRow } from "@/lib/market/rivals/domains";
@@ -129,7 +130,7 @@ export function beatsOf(report: StoredReport): string | null {
   const serp = report.serps[report.questions.value.findIndex((question) => question.search.keyword === page.target.keyword)];
   const reading = sourceReadingOf(report, report.rivals.kind === "unmeasured" ? [] : report.rivals.value.map((rival) => rival.domain));
   if (serp === undefined || serp.kind === "unmeasured") return isSourceRow({ domain: page.beats }, reading) ? null : page.beats;
-  return holderOf(serp.value, report.domain, reading, report.verdict.measuredAt)?.domain ?? null;
+  return holderOf(serp.value, ownOf(report), reading, report.verdict.measuredAt)?.domain ?? null;
 }
 
 export function freePageId(scanId: string, slug: string): string {
