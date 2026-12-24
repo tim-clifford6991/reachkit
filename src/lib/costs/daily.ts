@@ -243,6 +243,22 @@ export async function openDayLedger(now: Date): Promise<DayLedger> {
   };
 }
 
+/** What free work (calls on a scan with no site) has spent since midnight UTC, in cents; `null` where unreadable. */
+export async function readFreeDaySpendCents(now: Date): Promise<number | null> {
+  try {
+    const { data, error } = await dbAdmin().rpc("fetches_free_spend_since", { p_since: dayStartedAt(now).toISOString() });
+    if (error) {
+      logUnreadable(error.message, "read-failed", now);
+      return null;
+    }
+    const spent = Number(data);
+    return Number.isFinite(spent) ? spent : null;
+  } catch (error) {
+    logUnreadable(String(error), "threw", now);
+    return null;
+  }
+}
+
 // ── The per-site ceiling ───────────────────────────────────────────────
 
 /** Whether a site's day, standing at `spentCents`, has reached its own

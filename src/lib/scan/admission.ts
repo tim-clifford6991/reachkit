@@ -7,6 +7,7 @@ import { rootMac } from "@/lib/crypto/keys";
 import {
   FAILURE_COOLDOWN_H,
   FREE_BOUNDS,
+  FREE_DAY_C,
 } from "@/lib/config/constants";
 import { now } from "@/lib/config/now";
 // By file, not through `@/lib/costs`: the barrel is the spending seam and
@@ -17,7 +18,7 @@ import {
   publishFreeScanBoundReached,
   readDayCeilingCents,
   readDaySpendCents,
-  secondsUntilDayRollsOver,
+  readFreeDaySpendCents,
   type FreeScanBound,
 } from "@/lib/costs/daily";
 import { dbAdmin } from "@/lib/db";
@@ -109,6 +110,8 @@ export type Admission =
   | { refuse: "in_flight"; sameDomain: boolean; runningScanId?: string; runningSince?: Date }
   | { refuse: "daily"; retryAfterSeconds: number }
   | { refuse: "switched_off" }
+  /** The product's day, or free work's share of it, is spent: our own stop, so it names no network and no wait. */
+  | { refuse: "spent" }
   | { refuse: "cooldown"; retryAfterSeconds: number }
   | { refuse: "removed" }
   /** The domain's current report earns no new free scan (`offersFreeScan`), or a site holds the domain: the press opens that report. */
@@ -164,14 +167,18 @@ async function checkCooldown(client: Client, domain: CanonicalDomain): Promise<A
   return { refuse: "cooldown", retryAfterSeconds: Math.ceil((windowMs - elapsedMs) / 1000) };
 }
 
-/** The day's spend ceiling (BUILD §6.5) as a refusal under the existing `daily` arm: free scans refuse first, paid passes hold (they degrade, having been paid for).
+/** The day's spend ceiling (BUILD §6.5), or free work's share of it, as `spent`: free scans refuse first, paid passes hold (they degrade, having been paid for).
  *  An unreadable ledger refuses, since nothing is spent on a figure nobody has. */
 async function checkDailySpend(): Promise<Admission | null> {
   const at = now();
   const [spentCents, ceilingCents] = await Promise.all([readDaySpendCents(at), readDayCeilingCents(at)]);
   if (spentCents === null) throw new Error("daily spend unreadable");
-  if (!ceilingReached(spentCents, ceilingCents)) return null;
-  return { refuse: "daily", retryAfterSeconds: secondsUntilDayRollsOver(at) };
+  if (ceilingReached(spentCents, ceilingCents)) return { refuse: "spent" };
+  // Free work is part of the day, so its own share is read only once the day has reached it, as `reserve()` does.
+  if (spentCents < FREE_DAY_C) return null;
+  const freeCents = await readFreeDaySpendCents(at);
+  if (freeCents === null) throw new Error("free spend unreadable");
+  return freeCents >= FREE_DAY_C ? { refuse: "spent" } : null;
 }
 
 /** Each rate bound's scope in `src/lib/limits`, by the refusal it answers with. */

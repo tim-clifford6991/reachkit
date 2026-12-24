@@ -60,10 +60,11 @@ const CTX = { scanId: "scan-1", policyVersion: 1 };
  *  the read fail. */
 function ledgerHolds(cents: number | null): void {
   rpcMock.mockReset();
-  rpcMock.mockResolvedValue(
-    cents === null
-      ? { data: null, error: { message: "stubbed read failure" } }
-      : { data: cents, error: null }
+  // Free work's own share is `site-cap.test.ts`'s; here it has spent nothing.
+  rpcMock.mockImplementation(async (fn: string) =>
+    fn === "fetches_free_spend_since" ? { data: 0, error: null }
+    : cents === null ? { data: null, error: { message: "stubbed read failure" } }
+    : { data: cents, error: null }
   );
 }
 

@@ -76,6 +76,10 @@ export const WEEK_AFTER_C = 7;
  *  never unlimited. */
 export const DAILY_PRODUCT_CEILING = Object.freeze({ baseC: 1000, perPayingSiteC: 100 } as const);
 
+/** What free work (calls on a scan with no site) may spend in one UTC day: half the fixed day, so paying customers
+ *  always keep the rest. The highest whole day the ledger holds is 87¢. */
+export const FREE_DAY_C = DAILY_PRODUCT_CEILING.baseC / 2;
+
 /** The two crossings of the day's product ceiling the owner is told about, as
  *  fractions of it: four fifths, and the ceiling itself. Fractions rather
  *  than cent figures, so the warning cannot drift away from the ceiling it
