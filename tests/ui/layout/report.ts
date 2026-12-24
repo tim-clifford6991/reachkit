@@ -1,5 +1,6 @@
 // What the layout gate reports of one screen, for every suite that sweeps one: the layout checks and axe.
 import type { Page } from "playwright";
+import { expect } from "vitest";
 import { BAND_MIN } from "./bands";
 import {
   checkContainment,
@@ -16,9 +17,12 @@ import {
   checkChartsResponsive,
   checkFixedBoxesFitViewport,
   EDGE_EPSILON_PX,
+  NO_OVERFLOW_THEMES,
   NO_OVERFLOW_CLAMPED_TEXT,
   NO_OVERFLOW_SCROLL_CONTAINERS,
   NO_OVERFLOW_TEXT_SCROLLERS,
+  NO_OVERFLOW_WIDTHS,
+  PR_SWEEP,
   RECHARTS_CLASS,
   settleForMeasurement,
   STILL,
@@ -77,6 +81,23 @@ function checkOneRootNoBrokenHref(): Offender[] {
   ];
 }
 
+/** Keeps the measured screen as a picture to read, on phone and desktop; a picture that fails is a log line, never an offender. */
+async function photograph(page: Page, theme: "light" | "dark"): Promise<void> {
+  const width = page.viewportSize()?.width;
+  if (width !== NO_OVERFLOW_WIDTHS[0] && width !== NO_OVERFLOW_WIDTHS[2]) return;
+  const test = expect.getState().currentTestName?.split(" > ").at(-1) ?? "screen";
+  const name = test.replace(/, (light|dark)( and dark)?$/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
+  // A pull request measures one theme per width, and a reader needs both.
+  for (const shown of PR_SWEEP ? NO_OVERFLOW_THEMES : [theme]) {
+    try {
+      await page.emulateMedia({ colorScheme: shown });
+      await page.screenshot({ path: `zz-shots/${name}-${shown}.jpg`, type: "jpeg", quality: 70, fullPage: true, timeout: 10_000 });
+    } catch (err) {
+      console.warn(`no picture of ${name}, ${shown}: ${String(err)}`);
+    }
+  }
+}
+
 /**
  * One screen, at one width, in one theme, measured and audited.
  *
@@ -97,5 +118,6 @@ export async function reportOn(
   await settleForMeasurement(page);
   await open?.(page);
   const offenders = [...(await layoutOffenders(page)), ...(await axeOffenders(page))];
+  await photograph(page, theme);
   return offenders.map((offender) => `${theme}: ${offender.check} — ${offender.element}`);
 }

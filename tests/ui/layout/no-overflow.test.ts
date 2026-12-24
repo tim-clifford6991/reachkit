@@ -13,9 +13,9 @@
 // It blocks merge and measures a hydrated page: every navigation in this
 // project waits for the client runtime, the webfont and the charts.
 //
-// **No screenshot, no baseline, no PNG.** `docs/DESIGN.md` forbids a pixel
-// baseline as a merge gate and this does not add one. Every failure here is
-// a sentence naming an element.
+// **No pixel baseline.** `docs/DESIGN.md` forbids one as a merge gate. The
+// pictures `report.ts` keeps are for reading and compared with nothing; every
+// failure here is a sentence naming an element.
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { getAccountCookie, getBaseURL, getSetupAccountCookie, withPage } from "./browser";

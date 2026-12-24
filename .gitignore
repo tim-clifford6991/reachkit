@@ -12,7 +12,7 @@ next-env.d.ts
 .env*
 !.env.example
 
-# Screen captures taken by hand. Evidence for a pull request, never a commit.
+# Screen captures, by hand or by the layout sweep. Evidence for a pull request, never a commit.
 zz-shots/
 
 # Exported passes: a site's own production rows, never a commit.
