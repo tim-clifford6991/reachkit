@@ -66,7 +66,7 @@ function Line(p: { lead?: string; says: string; act: string }): React.JSX.Elemen
       <b>
         {p.lead === undefined ? null : <span className="max-md:hidden">{p.lead} </span>}
         {p.says}
-      </b> <span className="whitespace-nowrap max-sm:block">
+      </b> <span className="inline-block whitespace-nowrap max-sm:block">
         {p.act}
         <ArrowRight aria-hidden size={18} strokeWidth={1.75} className="ms-1 inline transition-transform duration-200 motion-safe:group-hover:translate-x-[3px]" />
       </span>
