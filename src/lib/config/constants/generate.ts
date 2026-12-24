@@ -302,6 +302,9 @@ export const RESEARCH = Object.freeze({
   /** A market comparison stands on at least this many cited market facts. */
   comparisonMinFacts: 3,
   readTimeoutMs: 10_000,
+  /** Repeated figures are followed to their originals this many claims at once, for this long in all. */
+  followAtOnce: 8,
+  followMs: 20_000,
   /** A public page read today is not read again inside this window. */
   freshnessDays: 7,
 } as const);
