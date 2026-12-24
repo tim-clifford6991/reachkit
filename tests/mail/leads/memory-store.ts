@@ -190,6 +190,11 @@ export function memoryStore(state: MemoryState): LeadStore {
       return { ok: true, domain: state.scans.get(scanId) ?? null };
     },
 
+    async publicScan(domain) {
+      if (state.failScanRead) return { ok: false };
+      return { ok: true, scanId: [...state.scans].find(([, held]) => held === domain)?.[0] ?? null };
+    },
+
     async scanReport(scanId) {
       if (state.failReportRead) return { ok: false };
       return { ok: true, report: state.reports.get(scanId) ?? null };

@@ -15,12 +15,12 @@ export const REFUSED_COPY = Object.freeze({
   // A failed scan of this site holds the next one for a while; the line says so with the real wait, so a press never reads as failing itself.
   "notice.refused.cooldown": "The last scan of this site didn’t finish. Scan again in {wait}.",
   "notice.refused.unavailable": "We can’t show this report right now, on our side. Try again a little later.",
-  "notice.refused.first-scan": "It opens here once this site’s first scan is done.",
+  "notice.refused.no-public-report": "There’s no free report for this site. See what one looks like instead.",
   "quiet.refused.head.network-limit": "Too Many Scans From Your Network",
   "quiet.refused.head.network-day-limit": "No Free Scans Left Today",
   "quiet.refused.head.domain-day-limit": "No More Scans of This Site Today",
   "quiet.refused.head.scan-running": "A Scan Is Already Running",
   "quiet.refused.head.stopped": "Free Scanning Is Paused",
   "quiet.refused.head.unavailable": "This Report Is Unavailable Right Now",
-  "quiet.refused.head.first-scan": "This Report Isn’t Ready Yet",
+  "quiet.refused.head.no-public-report": "No Public Report Here",
 }) satisfies CopyPartition;

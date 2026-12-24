@@ -8,7 +8,7 @@ import { carriedRow } from "@/lib/opportunities/choose";
 import { beatsOf } from "@/lib/opportunities/free-page";
 import { readOpportunity } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
-import { readScanReport, type FreePageSection, type StoredReport } from "@/lib/scan/report";
+import { readStoredReport, type FreePageSection, type StoredReport } from "@/lib/scan/report";
 import { isDomainRemoved } from "@/lib/scan/removal";
 import { FIXTURE_REPORT } from "../../scan/[domain]/_fixture/states";
 import { missingPagesOf, type MissingPage } from "../../scan/[domain]/_problems/model";
@@ -127,9 +127,13 @@ export async function resolveFirstPage(leadId: string): Promise<FirstPageState |
   const lead = read.lead;
   if (lead === null) return null;
   if (await removed(lead.domain)) return { kind: "removed", domain: lead.domain };
+  // Only a free scan answers here; a lead with none is a report that is not there.
+  const held = await leadStore().scanReport(lead.scan_id);
+  if (!held.ok) throw new Error("first page: report read failed");
+  if (held.report === null) return null;
   const site = await siteBoughtBy(lead);
   if (site !== null) return paid(site, lead.domain);
-  const report = lead.first_page_state === "pending" ? null : await readScanReport(lead.scan_id);
+  const report = lead.first_page_state === "pending" ? null : readStoredReport(held.report);
   // The page is the scan's, shown only to a lead whose own state reached it.
   const given = lead.first_page_state === "written" || lead.first_page_state === "sent";
   const stored = given ? await leadStore().scanFirstPage(lead.scan_id) : null;

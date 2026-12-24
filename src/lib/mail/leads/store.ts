@@ -1,6 +1,7 @@
 // BUILD §4.2 — the one place this feature reaches Postgres. Suites drive `tests/mail/leads/memory-store.ts`, which mirrors the partial
 // unique index on `(lower(email), domain)`, criterion 13's whole enforcement (ADR-041); `patchLead` reports it as `conflict: true`.
 import { dbAdmin, type Json } from "@/lib/db";
+import { oneScan } from "@/lib/scan/report";
 import { invalidateReport } from "@/lib/scan/report-cache";
 
 /** Criterion 12's four lifetimes plus a stop. Set when a sequence is created; every later value is terminal. */
@@ -73,6 +74,7 @@ export interface LeadStore {
     domain: string;
   }): Promise<{ ok: true; id: string } | { ok: false }>;
 
+  /** A lead whose own scan is not a free one is answered on its domain's public scan, where it has one. */
   readLead(id: string): Promise<{ ok: true; lead: LeadRow | null } | { ok: false }>;
 
   /** `conflict` is criterion 13's index refusing a second sequence: a legal outcome, never retried. */
@@ -112,10 +114,13 @@ export interface LeadStore {
   /** Written onto the lead at capture, since a unique index cannot reach through `scan_id` to `scans.domain`. */
   scanDomain(scanId: string): Promise<{ ok: true; domain: string | null } | { ok: false }>;
 
-  /** The scan's report blob, untyped; `ports.ts` reads it. `null` with no report yet. */
+  /** The id of the domain's public report: the scan a lead is captured on. */
+  publicScan(domain: string): Promise<{ ok: true; scanId: string | null } | { ok: false }>;
+
+  /** A free scan's report blob, untyped; `ports.ts` reads it. `null` with no report, or on a paid scan. */
   scanReport(scanId: string): Promise<{ ok: true; report: unknown } | { ok: false }>;
 
-  /** The report's stored free page, or `null` where no writer holds it. */
+  /** A free scan's stored free page, or `null` where no writer holds it. */
   scanFirstPage(scanId: string): Promise<{ ok: true; page: ScanFirstPage | null } | { ok: false }>;
 
   /** Claims the scan for one write when unheld or held since before `staleBefore`; a conditional update, so two ticks cannot both win. */
@@ -195,6 +200,9 @@ function firstPageOf(row: ScanFirstPageRow): ScanFirstPage | null {
   }
 }
 
+const publicScan: LeadStore["publicScan"] = (domain) =>
+  oneScan<{ id: string }>("id", "domain", domain).then((scan) => ({ ok: true, scanId: scan?.id ?? null }), () => ({ ok: false }));
+
 export function supabaseLeadStore(): LeadStore {
   return {
     async insertLead(a) {
@@ -215,11 +223,14 @@ export function supabaseLeadStore(): LeadStore {
     async readLead(id) {
       const { data, error } = await dbAdmin()
         .from("leads")
-        .select(LEAD_COLUMNS)
+        .select(`${LEAD_COLUMNS}, scans(tier)`)
         .eq("id", id)
         .limit(1);
       if (error) return { ok: false };
-      return { ok: true, lead: (data?.[0] ?? null) as LeadRow | null };
+      if (data[0] === undefined) return { ok: true, lead: null };
+      const { scans, ...lead } = data[0];
+      const free = scans.tier === "free" ? { ok: true as const, scanId: null } : await publicScan(lead.domain);
+      return free.ok ? { ok: true, lead: { ...lead, scan_id: free.scanId ?? lead.scan_id } as LeadRow } : { ok: false };
     },
 
     async patchLead(id, patch) {
@@ -321,11 +332,14 @@ export function supabaseLeadStore(): LeadStore {
       return { ok: true, domain: data?.[0]?.domain ?? null };
     },
 
+    publicScan,
+
     async scanReport(scanId) {
       const { data, error } = await dbAdmin()
         .from("scans")
         .select("report")
         .eq("id", scanId)
+        .eq("tier", "free")
         .limit(1);
       if (error) return { ok: false };
       return { ok: true, report: data?.[0]?.report ?? null };
@@ -336,6 +350,7 @@ export function supabaseLeadStore(): LeadStore {
         .from("scans")
         .select("free_page_state, free_page_claimed_at, free_page_title, free_page_markdown")
         .eq("id", scanId)
+        .eq("tier", "free")
         .limit(1);
       if (error) return { ok: false };
       const row = data?.[0];
