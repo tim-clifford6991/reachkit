@@ -101,9 +101,10 @@ it("counts every paying site past the 1,000 rows one request answers, since the 
 
 it("skips no paying site when another leaves the list between two pages", async () => {
   db.seed("sites", Array.from({ length: 1500 }, (_, i) => ({ id: `site-${String(i).padStart(4, "0")}`, user_id: "u1" })));
-  const from = db.client.from.bind(db.client);
+  const client = db.client as { from(table: string): unknown };
+  const from = client.from.bind(client);
   let reads = 0;
-  const spy = vi.spyOn(db.client, "from").mockImplementation((table) => {
+  const spy = vi.spyOn(client, "from").mockImplementation((table: string) => {
     if (++reads === 2) db.rows("sites").shift();
     return from(table);
   });
