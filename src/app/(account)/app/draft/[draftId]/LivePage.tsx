@@ -129,14 +129,14 @@ function Ladder(p: { title: (typeof LADDER)[keyof typeof LADDER]["title"]; steps
 }
 
 /** The page's 28-day visits by source, and its clicks through while the switch is on and it has visits; never a 0 for unread. */
-function visitsRows(live: LiveFacts, timeZone: string, w: DraftWords): string[] {
+function visitsRows(live: LiveFacts, w: DraftWords): string[] {
   const { visits } = live;
   if (visits === null) return [w["draft.live.visits.unread"]];
   const counts = { n: formatCount(visits.n), a: formatCount(visits.bySource.google), b: formatCount(visits.bySource.ai), c: formatCount(visits.bySource.other) };
   const record =
     visits.since === null
       ? fill(w["draft.live.visits.record"], counts)
-      : fill(w["draft.live.visits.record.since"], { ...counts, date: formatDate(new Date(`${visits.since}T12:00:00Z`), timeZone) });
+      : fill(w["draft.live.visits.record.since"], { ...counts, date: formatDate(new Date(`${visits.since}T12:00:00Z`), "UTC") });
   return visits.clicks === null || visits.n === 0 ? [record] : [record, fill(w["draft.live.clicks"], { c: formatCount(visits.clicks) })];
 }
 
@@ -185,7 +185,7 @@ function ThisWeek(p: { live: LiveFacts; google: React.ReactNode; stopped: boolea
         {/* A stopped page is off the site, and its Stopped line already says so. */}
         {p.stopped
           ? null
-          : visitsRows(live, timeZone, p.words).map((row) => (
+          : visitsRows(live, p.words).map((row) => (
               <p key={row} className="text-sm text-base-content/70" data-testid="live-visits">
                 {row}
               </p>

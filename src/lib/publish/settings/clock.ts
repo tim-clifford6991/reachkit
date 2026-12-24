@@ -12,8 +12,8 @@ const MAX_DAYS_FORWARD = 3;
 /** How far either side of a spring-forward gap the search reaches; no IANA gap exceeds a couple of hours. */
 const GAP_SEARCH_MS = 6 * 60 * MS_PER_MINUTE;
 
-/** The instant the publish time occurs on the local calendar date `date`, `YYYY-MM-DD`. A time that occurs twice is the
- *  first; one a spring-forward skips is the first instant the clock has passed it, found by halving since the wall clock
+/** The instant the publish time occurs on the local calendar date `date`, `YYYY-MM-DD`. A time that occurs twice is
+ *  whichever the zone library resolves (in Berlin the second); one a spring-forward skips is the first instant the clock has passed it, found by halving since the wall clock
  *  only moves forward near a gap. Throws on an unresolvable zone; there is no server-zone fallback. */
 export function publishTimeOn(date: string, s: PublishingSettings): Date {
   const zone = siteZone(s.timezone);

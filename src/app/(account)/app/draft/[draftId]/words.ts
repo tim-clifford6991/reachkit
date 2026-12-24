@@ -1,6 +1,8 @@
 // The page screen's client components get their sentences from here, on the server: a client module that reads the
 // registry ships all of it. Each list below is typed against what its component reads, so a missing key fails the build.
 import { wordsOf } from "@/lib/presentation/copy";
+import { HELD_COPY_KEY } from "@/lib/presentation/stopped";
+import { NEEDS_YOU_COPY } from "@/lib/publish/record/lines";
 import { BODY_LABEL_KEYS } from "@/lib/publish/render/markdown";
 import { SETTING_KEYS } from "../../settings/panel-state";
 import { LABEL_KEYS } from "../../_shell/verdict";
@@ -10,7 +12,7 @@ import { PUT_BACK_KEYS, STOP_KEYS } from "../../calendar/take-down-words";
 import { DRAFT_ACTION_KEYS } from "./actions";
 import { CHECK_KEYS } from "./checks";
 import { CLAIM_COPY_KEY } from "./claim";
-import { HELD_KEY } from "./model";
+import { REFUSED_COPY_KEY } from "./save";
 import { STAGE_WORD_KEYS } from "./stage";
 
 export const factsWords = () =>
@@ -24,15 +26,15 @@ export type FactsWords = ReturnType<typeof factsWords>;
 export const draftWords = () =>
   wordsOf([
     ...BODY_LABEL_KEYS, ...LABEL_KEYS, ...Object.values(ENGINE_LABEL), ...SOURCES_KEYS, ...STOP_KEYS, ...PUT_BACK_KEYS, ...DRAFT_ACTION_KEYS,
-    ...CHECK_KEYS, ...Object.values(CLAIM_COPY_KEY), ...Object.values(HELD_KEY).filter((key) => key !== undefined), ...STAGE_WORD_KEYS,
+    ...CHECK_KEYS, ...Object.values(CLAIM_COPY_KEY), ...Object.values(HELD_COPY_KEY), ...Object.values(NEEDS_YOU_COPY), ...Object.values(REFUSED_COPY_KEY), ...STAGE_WORD_KEYS,
     "draft.day.written", "draft.day.emailed", "draft.day.live", "draft.day.reading",
     "draft.links.why.buy", "draft.links.why.main", "draft.links.why.cluster", "draft.links.why.known", "draft.links.why.newer",
     "draft.links.why.fact", "draft.links.why.source", "draft.links.why.written",
-    "calendar.answer.skip", "calendar.card.new-page", "calendar.card.update", "calendar.live.showing",
-    "draft.adds.business", "draft.adds.lead", "draft.adds.none", "draft.answer.refused", "draft.answer.veto",
+    "calendar.card.new-page", "calendar.card.update", "calendar.live.showing",
+    "publish.veto.ask.do-nothing", "draft.adds.business", "draft.adds.lead", "draft.adds.none", "draft.answer.refused", "draft.answer.veto",
     "draft.authorship.edited", "draft.back", "draft.checks.count.fixed", "draft.checks.decided", "draft.checks.more",
     "check.status.not-run", "draft.checks.status.failed", "draft.checks.status.skipped", "draft.checks.status.warned", "draft.checks.title", "draft.claim.matched",
-    "draft.copy.html", "draft.copy.markdown", "draft.copy.title", "draft.day.title", "draft.decide.goes-live", "draft.decide.stop-note",
+    "draft.copy.done", "draft.copy.failed", "draft.copy.html", "draft.copy.markdown", "draft.copy.title", "draft.day.title", "draft.decide.goes-live", "draft.decide.stop-note",
     "draft.decide.stop-note.update", "draft.decide.title", "draft.edit.back", "draft.edit.description-label",
     "draft.edit.discard", "draft.edit.done", "draft.edit.entered-review", "draft.edit.footnote", "draft.edit.rules-held", "draft.edit.saved",
     "draft.edit.saving", "draft.edit.state.edited", "draft.edit.state.unsaved", "draft.edit.title-label",
@@ -55,6 +57,6 @@ export const draftWords = () =>
     "draft.rail.day", "draft.rail.today", "draft.search-result.caption", "draft.search.query", "draft.search.rival",
     "draft.search.volume", "draft.stopped.badge", "draft.stopped.line", "draft.tab.adds",
     "draft.tab.checks", "draft.tab.doing", "draft.tab.links", "draft.tab.page", "draft.tab.search", "draft.tab.sources",
-    "draft.tabs.label", "draft.target.fix", "draft.unsaved", "draft.why.fit.answer", "draft.why.fit.helps", "draft.why.title", "draft.words",
+    "draft.tabs.label", "draft.target.fix", "draft.why.fit.answer", "draft.why.fit.helps", "draft.why.title", "draft.words",
   ]);
 export type DraftWords = ReturnType<typeof draftWords>;

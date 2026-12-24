@@ -58,7 +58,12 @@ import {
 import { claimNow } from "@/lib/generate/claims/outstanding";
 import { SHORT_OF_HAND_OFF } from "@/lib/generate/store";
 import type { State } from "../../calendar/stages";
+import { checksPassed, goesLive } from "@/lib/publish/publishable/goes-live";
 import { pageRecordFor } from "@/lib/publish/record";
+import { needsYouLine } from "@/lib/publish/record/lines";
+import { needsYouOf } from "@/lib/publish/record/needs-you";
+import { readPublishingSettings } from "@/lib/publish/settings";
+import { readHold, readOverdue, readSiteFacts } from "../../_shell/stop";
 import { standingAtRead } from "./stage";
 import { readingOf } from "@/lib/measure/page-reading";
 import { readVisits } from "@/lib/publish/reads/visits";
@@ -70,7 +75,6 @@ import type { Opportunity } from "@/lib/opportunities/types";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { pageTargetOf } from "../../_shell/page-target";
 import {
-  HELD_KEY,
   NO_RULE_FACTS,
   PACK_PAGES_SHOWN,
   knownNeeds,
@@ -98,6 +102,8 @@ interface DraftRow {
   claim_check: unknown;
   rule_failures: unknown;
   veto_deadline: string | null;
+  scheduled_for: string | null;
+  hard_rules_passed: boolean;
   created_at: string;
   transitions: unknown;
   told?: { sentAt?: unknown; mailed?: unknown } | null;
@@ -105,7 +111,7 @@ interface DraftRow {
 
 /** The one select list. `drafts` carries no credential and this names no column of another account's. */
 const DRAFT_COLUMNS =
-  "id, site_id, opportunity_id, state, title, body_md, meta, grounded_fact, claim_check, rule_failures, veto_deadline, created_at, transitions, told, sites(language)";
+  "id, site_id, opportunity_id, state, title, body_md, meta, grounded_fact, claim_check, rule_failures, veto_deadline, scheduled_for, hard_rules_passed, created_at, transitions, told, sites(language)";
 
 /** §9's ten states, as this screen reads them. A row carrying anything else
  *  is a row this screen cannot draw, and it takes the `null` arm rather
@@ -372,8 +378,7 @@ function targetOf(choice: Choice | null): DraftTarget {
 async function ruleFactsOf(siteId: string, read: Promise<{ opportunity: Opportunity } | null>): Promise<RuleFacts> {
   try {
     // Lazily, like `readOpportunity` above and for the same reason.
-    const { generateStore } = await import("@/lib/generate/store");
-    const [site, opportunity] = await Promise.all([generateStore().siteFacts(siteId), read]);
+    const [site, opportunity] = await Promise.all([readSiteFacts(siteId), read]);
     if (site === null) return NO_RULE_FACTS;
 
     if (opportunity === null) {
@@ -438,22 +443,25 @@ export async function readDraftRow(a: {
   // Only after the row above proves ownership (asking first would answer about a page the caller may not see), all at once.
   const opportunity = readOpportunity(row.opportunity_id);
   const choice = opportunity.then((read) => read?.choice ?? null);
-  const [[record, live], cause, target, ruleFacts] = await Promise.all([
+  const [[record, live], hold, overdue, settings, target, ruleFacts] = await Promise.all([
     // What became of this page (#217): `pageRecordFor` is the one read behind every surface that states a page's
     // standing; nothing here re-derives liveness from a column.
     pageRecordFor(a.draftId).then(
       async (record) => [record, record?.address.offered === true ? await liveOfDraft(a.site.siteId, a.draftId, record.address.url, at) : null] as const,
     ),
-    // Only a page still on its way can be held by the paid check.
-    ["in_review", "approved", "publishing", "failed"].includes(row.state)
-      ? import("@/lib/account/billing").then(({ accessCause }) => accessCause(a.site.siteId))
-      : undefined,
+    readHold(a.site.siteId),
+    readOverdue(a.site.siteId),
+    readPublishingSettings(a.site.siteId),
     choice.then(targetOf),
     ruleFactsOf(a.site.siteId, opportunity),
   ]);
   const { pack } = packAt(row.meta, at);
+  const neverClaim = ruleFacts === NO_RULE_FACTS ? null : ruleFacts.doNotClaim;
+  const passed = checksPassed(row, neverClaim);
+  const vetoDeadline = row.veto_deadline === null ? null : new Date(row.veto_deadline);
+  const goes = goesLive({ state: row.state, vetoDeadline, scheduledFor: row.scheduled_for, passed }, settings, hold, at, overdue);
   // A page still to go out answers against the list as it stands, as publishing will; with the list unread, the check on record.
-  const claimed = ruleFacts === NO_RULE_FACTS || !(SHORT_OF_HAND_OFF as readonly string[]).includes(row.state) ? null : claimNow(row, ruleFacts.doNotClaim);
+  const claimed = neverClaim === null || !(SHORT_OF_HAND_OFF as readonly string[]).includes(row.state) ? null : claimNow(row, neverClaim);
 
   return {
     draftId: row.id,
@@ -493,10 +501,7 @@ export async function readDraftRow(a: {
     // grounding, so `assembleDraft` draws no highlight and no source line rather than an empty address.
     groundedFact: readRecordedFact(row.grounded_fact),
     claim: claimStateOf(claimed === null ? row.claim_check : recordedVerdictValue(claimed)),
-    // §9's veto window, and only where one is running: a page that is not
-    // awaiting review, or is held past its time, has none at which doing nothing publishes it.
-    autoApprovesAt: row.state === "in_review" && row.veto_deadline !== null && new Date(row.veto_deadline) > at ? new Date(row.veto_deadline) : null,
-    held: cause === undefined ? undefined : HELD_KEY[cause],
+    doNothing: { publishesAt: goes.at, held: goes.held, needsYou: needsYouLine(needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta })) },
     lastSavedAt: lastSaved === null ? null : new Date(lastSaved),
     record,
     live,
@@ -509,6 +514,8 @@ export async function readDraftRow(a: {
     }),
     recordedChecks: recordedChecks(row.rule_failures, readRecordedRun(row.meta)),
     rulesFailed: rulesFailedOf(row.rule_failures),
+    // An unread list is its own hold above, never a failed check.
+    passed: passed !== false,
     target,
     timeZone: a.site.timeZone,
     ruleFacts,

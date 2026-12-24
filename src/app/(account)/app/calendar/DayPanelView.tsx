@@ -38,12 +38,6 @@ import type { CalendarWords } from "./words";
 const ALL = "all" as const;
 import type { State } from "@/lib/publish/types";
 
-/** What each write says when it lands; a refusal says the one thing every refusal has in common. */
-export const ANSWER_COPY_KEY = Object.freeze({
-  skip: "calendar.answer.skip",
-  veto: "calendar.answer.veto",
-} as const satisfies Record<DayCommand, string>);
-
 /** The writes the pane can ask for. Both are §9 edges and go to the state machine through the seam. */
 export function ask(command: DayCommand, draftId: string): ReturnType<typeof publishing.skip> {
   return publishing[command]({ draftId });
@@ -270,7 +264,7 @@ function PlannedStop(p: { cell: DayCell; words: CalendarWords }): React.JSX.Elem
     setPressed(asked);
     startTransition(async () => {
       const outcome = await ask(asked, draftId);
-      say(p.words[outcome.ok ? ANSWER_COPY_KEY[asked] : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
+      say(p.words[outcome.ok ? "draft.answer.veto" : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
     });
   }
   return <DayActions cell={p.cell} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={null} commandsOnly words={p.words} />;
@@ -298,7 +292,7 @@ function PageDayPanel(p: {
     startTransition(async () => {
       expect(COMMAND_TARGET[asked]);
       const outcome = await ask(asked, draftId);
-      say(p.words[outcome.ok ? ANSWER_COPY_KEY[asked] : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
+      say(p.words[outcome.ok ? "draft.answer.veto" : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
     });
   }
 

@@ -7,6 +7,7 @@
 // `CopyKey`s, so a title cannot reach either.
 // The why-data is §7's stored evidence, never re-measured. A `fix` page has none and is never drafted into review (§9), so none is stated.
 import type { CopyKey } from "@/lib/presentation/copy";
+import { HELD_COPY_KEY, type SiteHold } from "@/lib/presentation/stopped";
 import type { Measured } from "@/lib/measure/measured";
 import type { Telling } from "@/lib/publish/publishable";
 import type { FactRow, MailBlock } from "../../blocks/types";
@@ -21,10 +22,10 @@ const RECORD_NAME = "mail.draftReady.record.name" satisfies CopyKey;
 const RECORD_VALUE = "mail.draftReady.record.value" satisfies CopyKey;
 const HEADING = "mail.draftReady.heading" satisfies CopyKey;
 const WAITING_HEADING = "mail.draftReady.waiting.heading" satisfies CopyKey;
-const PAUSED = "calendar.head.paused" satisfies CopyKey;
 const NEEDS_YOU = "calendar.stage.needs-you" satisfies CopyKey;
 const SCHEDULED = "calendar.stage.scheduled" satisfies CopyKey;
 const NOT_LIVE = "first-page.not-live" satisfies CopyKey;
+const UNTIMED = "publish.veto.ask.do-nothing" satisfies CopyKey;
 const REASON = "mail.reason.draftReady" satisfies CopyKey;
 const STOP_ACTION = "mail.draftReady.stopAction" satisfies CopyKey;
 const READ_ACTION = "mail.draftReady.readAction" satisfies CopyKey;
@@ -76,8 +77,10 @@ export type TellableTelling = Exclude<Telling, { kind: "not_yet_tellable" }>;
 export function buildDraftReady(a: {
   telling: TellableTelling;
   publishesAt?: string;
-  /** The customer's publishing switch is off, so no moment is named. */
-  paused?: boolean;
+  /** What holds the site's pages, so no moment is named. */
+  held?: SiteHold | null;
+  /** An earlier page is overdue, so this one has no moment to name. */
+  untimed?: boolean;
   stopHref?: string;
   /** Absent only without a title, which a page in review always has. */
   page?: DraftReadyPage;
@@ -91,15 +94,18 @@ export function buildDraftReady(a: {
   const blocks: MailBlock[] = [];
   // No page goes live before the site is connected, so no moment is named.
   const waitsForAddress = a.telling.destination !== null;
+  // The destination notice below says its own hold.
+  const held = a.held == null || (waitsForAddress && a.held === "address_waiting") ? null : HELD_COPY_KEY[a.held];
 
   // A page waiting on the site is the customer's turn; otherwise the headline says the page is ready.
   if (waitsForAddress) blocks.push({ block: "pill", text: NEEDS_YOU });
   blocks.push({ block: "heading", text: waitsForAddress ? WAITING_HEADING : HEADING });
 
   // §12's "publishes tomorrow 09:00 unless you say no", either form; no arm asks for an approval. The moment is said here once.
-  if (a.paused === true) blocks.push({ block: "notice", text: PAUSED });
+  if (held !== null) blocks.push({ block: "notice", text: held });
   else if (!waitsForAddress) {
-    blocks.push({ block: "paragraph", text: a.telling.copy, vars: { publishesAt: a.publishesAt ?? "" } });
+    if (a.untimed === true) blocks.push({ block: "paragraph", text: UNTIMED });
+    else blocks.push({ block: "paragraph", text: a.telling.copy, vars: { publishesAt: a.publishesAt ?? "" } });
   }
 
   // The page in its frame, its title linked to the page in the app; no address until it has one.
@@ -109,7 +115,7 @@ export function buildDraftReady(a: {
       pageTitle: a.page.title,
       written: true,
       markdown: a.page.markdown,
-      badge: waitsForAddress || a.paused === true ? NOT_LIVE : SCHEDULED,
+      badge: waitsForAddress || held !== null ? NOT_LIVE : SCHEDULED,
       ...(a.readHref === undefined ? {} : { pageHref: a.readHref }),
     });
   }
@@ -167,7 +173,7 @@ export function buildDraftReady(a: {
 
   return {
     subject: waitsForAddress ? WAITING_SUBJECT : SUBJECT,
-    preheader: a.paused === true ? PAUSED : waitsForAddress ? WAITING_PREHEADER : PREHEADER,
+    preheader: held !== null ? held : waitsForAddress ? WAITING_PREHEADER : PREHEADER,
     reason: REASON,
     blocks,
   };
