@@ -15,7 +15,7 @@
 // price from the launch rule at build.
 import React from "react";
 import type { Metadata } from "next";
-import { Award, BadgeCheck, CircleStop, Clock4, Gift, Globe, Pen, ShieldCheck, Store, TrendingUp, Undo2, type LucideIcon } from "lucide-react";
+import { Award, BadgeCheck, CalendarClock, CircleStop, Clock4, Gift, Globe, Pen, ShieldCheck, Store, TrendingUp, type LucideIcon } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -79,7 +79,7 @@ function phased(): readonly Question[] {
   const phase = phaseAt(now()).phase;
   if (phase === "standing") return [];
   const rise: Question = { q: "pricing.faq.rise.q", a: "pricing.faq.rise.a.launch", icon: TrendingUp, vars, phased: true };
-  return [rise, { q: "pricing.faq.return.q", a: "pricing.faq.return.a", icon: Undo2, vars, phased: true }, { q: "pricing.faq.places.q", a: "pricing.faq.places.a", icon: Award, vars, phased: true }];
+  return [rise, { q: "pricing.faq.return.q", a: "pricing.faq.return.a", icon: CalendarClock, vars, phased: true }, { q: "pricing.faq.places.q", a: "pricing.faq.places.a", icon: Award, vars, phased: true }];
 }
 
 /** The questions asked before paying, in the landing's words. */

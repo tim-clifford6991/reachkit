@@ -139,13 +139,12 @@ export const OFFER_COPY = Object.freeze({
   "offer.price.off.said": "{percentOff}% off",
   "offer.locked": "Locked while you stay.",
   // The landing's price band and the scan wait's teaser (board OfferPhone); the teaser's clock is named for the offer, never the scan.
-  "offer.locked.never": "Locked while you stay. Never again after {endsOn}.",
+  "offer.locked.ends": "Ends {endsOn}. Locked while you stay.",
   "offer.teaser": "{price} a Month, Locked. Offer Ends {endsOn}",
   "offer.teaser.ends": "Up to {weekPages} New Pages a Week. Ends in:",
   "offer.teaser.timer": "Offer ends {endsOn}, 23:59 UTC",
   "offer.save": "Save {yearSaving} a Year. Every Year.",
-  "offer.ends": "Ends {endsOn}. Never again.",
-  "offer.ends.last": "Last hours. Then never again.",
+  "offer.ends": "Ends {endsOn}.",
   "offer.places.left": "Only {left} of {places} Founding Places Left",
   // While no founding place is taken yet.
   "offer.places.all": "Only {places} Founding Places. Never More.",
@@ -178,8 +177,8 @@ export const OFFER_COPY = Object.freeze({
   // Pricing's questions, drawn in the launch only.
   "pricing.faq.rise.q": "Why does the price go up?",
   "pricing.faq.rise.a.launch": "{standardPrice} is the standard price. We’re new, so early customers pay less and keep it.",
-  "pricing.faq.return.q": "Will {price} come back?",
-  "pricing.faq.return.a": "No. After {endsOn}, never again.\nStart by then and keep {price} while you stay.",
+  "pricing.faq.return.q": "When does the {price} offer end?",
+  "pricing.faq.return.a": "On {endsOn}.\nStart by then and keep {price} while you stay.",
   "pricing.faq.places.q": "What do founding places get?",
   "pricing.faq.places.a": "Four founder bonuses: a setup call, your report on video, two check-ins, his direct email.\nOnly {places}. He does each one himself.",
   // FAQ entry on Pricing: one website.
@@ -189,18 +188,18 @@ export const OFFER_COPY = Object.freeze({
   "mail.offer.plain": "{price} a month, everything included",
   // The launch's three deadline mails; `{endsAt}` is `mail.deadline.endsAt`.
   "mail.deadline.endsAt": "{endsOn}, 23:59 UTC",
+  // The inbox line of the three-days and last-day mails.
+  "mail.deadline.preheader": "Ends {endsAt}.",
   "mail.deadline.open.subject": "{price}, not {listPrice}, until {endsOn}",
   "mail.deadline.open.body.1": "We write up to {weekPages} new pages a week for {domain} and put them live.",
   "mail.deadline.three.subject": "3 days left for {price}",
-  "mail.deadline.three.preheader": "Ends {endsAt}. After that, {price} never comes back.",
   "mail.deadline.three.body.2": "After that it is {listPrice} a month. Start now and save {yearSaving} every year you stay.",
   "mail.deadline.last.subject": "Last day for {price}",
-  "mail.deadline.last.preheader": "Ends {endsAt}. Then never again.",
   "mail.deadline.last.body.1": "Today is the last day to keep {price} a month for {domain}.",
   "mail.deadline.last.body.2": "After today it is {listPrice} a month. That is {saving} more, every month you stay.",
   "mail.deadline.open.heading": "Lock In {price} a Month",
   "mail.deadline.three.heading": "{days} Days Left for {price}",
-  "mail.deadline.last.heading": "Last Chance at {price}",
+  "mail.deadline.last.heading": "{price} a Month Ends {endsOn}",
   // The follow-ups' reasons, each read from the lead's own report at send; a note with none is not sent.
   "mail.note.page.heading": "Your Page Is Written, Not Live",
   "mail.note.page.reason": "Buyers search “{search}” {volume} times a month. No page of yours answers it.",
@@ -223,10 +222,9 @@ export const OFFER_COPY = Object.freeze({
   // The nurture notes' inbox lines and the cancellation mail's loss lines, here because `mail.ts` is over its line cap.
   "mail.nurture.preheader.1": "Each answers a search your buyers make today. We write them and put them live.",
   "mail.nurture.preheader.2": "Your report for {domain} shows them. Each page we write answers a search they win.",
-  "mail.nurture.preheader.3.launch": "One line in your domain settings; we do the rest. {price} ends {endsOn}, then never again.",
+  "mail.nurture.preheader.3.launch": "One line in your domain settings; we do the rest. {price} ends {endsOn}.",
   "mail.nurture.preheader.3": "One line in your domain settings. We do the rest, every week.",
-  "mail.cancellation.launchPrice": "Your {price} launch price ends with this subscription on {accessEndsOn}. After {endsOn}, it never comes back.",
-  "mail.cancellation.launchPrice.standing": "Your {price} launch price ends with this subscription on {accessEndsOn}. It never comes back.",
+  "mail.cancellation.launchPrice": "Your {price} launch price ends with this subscription on {accessEndsOn}.",
   "mail.cancellation.resume.keep": "To keep your price, resume before {accessEndsOn}.",
   "mail.reason.deadline": "Sent because you scanned {domain}. One of up to {touches} short notes.",
   "library.checked.sites": "Checked on {date}: {sites}.",
