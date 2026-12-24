@@ -805,6 +805,17 @@ export default tseslint.config(
   { files: ["src/lib/site-profile/**/*.{ts,tsx}"], rules: { "no-restricted-syntax": ["error", ROOT_SECRET, KILL_SWITCH_READ] } },
   { files: ROOT_SECRET_READERS, rules: { "no-restricted-syntax": ["error", RAW_SITE_NAME, KILL_SWITCH_READ] } },
   {
+    // Markup is parsed only through parseMarkup, which weighs each text before the parser reads it.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/markup.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: [{ name: "node-html-parser", importNames: ["parse", "default", "valid"], message: "Parse markup with parseMarkup from @/lib/markup." }] },
+      ],
+    },
+  },
+  {
     // (i) Plan shows the week the weekly pass committed and never ranks
     // again, so a view cannot disagree with the job that writes the days.
     files: ["src/app/(account)/app/calendar/**/*.{ts,tsx}"],

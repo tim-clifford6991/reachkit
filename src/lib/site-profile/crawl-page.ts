@@ -1,10 +1,11 @@
 // What one document says once read: its text, its links, and whether it is a
 // page of its own or an alias of another address.
-import { parse, type HTMLElement } from "node-html-parser";
+import { type HTMLElement } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { SITE_PROFILE } from "@/lib/config/constants";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { unreadPageOf } from "@/lib/measure/blank-page";
-import { proseText } from "@/lib/measure/prose";
+import { prose } from "@/lib/measure/prose";
 import { readPageFacts, type PageIssueFacts } from "@/lib/site-issues/facts";
 import { absoluteUrl, dedupeKey, inScopeUrl, sameAddress, withoutQuery } from "./crawl-address";
 import { profilesOn } from "./profiles";
@@ -57,7 +58,8 @@ const UNFOLLOWED_REL_RE = /(?:^|\s)(?:nofollow|sponsored|ugc)(?:\s|$)/i;
 /** Every anchor's address, and whether its `rel` lets a search engine
  *  follow it. */
 function anchorsOf(html: string | HTMLElement): readonly { href: string; followed: boolean }[] {
-  const root = typeof html === "string" ? parse(html) : html;
+  const root = typeof html === "string" ? parseMarkup(html) : html;
+  if (root === null) return [];
   return root.querySelectorAll("a[href]").flatMap((anchor) => {
     const href = (anchor.getAttribute("href") ?? "").trim();
     return href === "" ? [] : [{ href, followed: !UNFOLLOWED_REL_RE.test(anchor.getAttribute("rel") ?? "") }];
@@ -67,8 +69,7 @@ function anchorsOf(html: string | HTMLElement): readonly { href: string; followe
 /** The document's `<link rel="canonical">`, absolute; `null` where it
  *  declares none or one that is not an address. */
 function canonicalOf(html: string, url: string): string | null {
-  const link = parse(html)
-    .querySelectorAll("link[rel]")
+  const link = (parseMarkup(html)?.querySelectorAll("link[rel]") ?? [])
     .find((tag) => /(?:^|\s)canonical(?:\s|$)/i.test(tag.getAttribute("rel") ?? ""));
   const value = (link?.getAttribute("href") ?? "").trim();
   return value === "" ? null : absoluteUrl(value, url);
@@ -90,19 +91,23 @@ export function aliasOf(url: string, html: string, site: string | null): { alias
 }
 
 /** One read page, parsed. Never throws: a document that carries no title
- *  and no `h1` yields empty strings, which is the truth about it. */
+ *  and no `h1` yields empty strings, which is the truth about it; `null`
+ *  where the document was not read. */
 export function pageOf(
   url: string,
   html: string,
   site: string | null,
   fetchMs: number | null,
   headers: Readonly<Record<string, string>> = {}
-): CrawledPage {
-  const root = parse(html);
+): CrawledPage | null {
+  const root = parseMarkup(html);
+  const facts = readPageFacts(url, html, headers["x-robots-tag"]);
+  const read = prose(html);
+  if (root === null || facts === null || read === null) return null;
   const { links, unfollowed } = linkSets(url, root, site);
   const title = firstText(root, "title");
   const h1 = firstText(root, "h1");
-  const text = proseText(html);
+  const text = read.text;
   const about = derivePurpose({ url, title, h1 }) === "about";
   const unread = unreadPageOf(html);
   return {
@@ -111,7 +116,7 @@ export function pageOf(
     h1,
     text: text.slice(0, SITE_PROFILE.PAGE_SAMPLE_CHARS),
     ...(unread === null ? {} : { unread }),
-    facts: readPageFacts(url, html, headers["x-robots-tag"]),
+    facts,
     links,
     ...(unfollowed.length === 0 ? {} : { unfollowed }),
     ...(about ? { about: { text: text.slice(0, SITE_PROFILE.ABOUT_TEXT_CHARS), profiles: profilesOn(html, url) } } : {}),

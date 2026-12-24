@@ -447,7 +447,7 @@ export function countPageQuestions(pages: readonly { url: string | null; html: s
   return new Set(
     pages
       .filter((page) => page.url === null || isReadForFacts(page.url))
-      .flatMap((page) => prose(page.html).questions.map((question) => question.toLowerCase()))
+      .flatMap((page) => prose(page.html)!.questions.map((question) => question.toLowerCase()))
   ).size;
 }
 
