@@ -1,16 +1,11 @@
 # Required on main: typecheck · lint · unit, audit, schema · RLS, and — since
 # the owner's ruling of 2026-09-21 closing #910 — no overflow · axe.
-# Every job here reports on every pull request. Since the owner's ruling of
-# 2026-10-18 (#1525) a report may be success with a reason: `no overflow ·
-# axe` runs the sweep only where a screen can change, and otherwise passes
-# with one line that says why. Nothing that can change a screen merges
-# unswept: a check whose findings arrive after the merge is a check nobody
-# can act on, which is how the two browser jobs this one absorbed came to be
-# red for days without anybody seeing it (#976). The nightly sweep of `main`
-# (`layout-nightly.yml`) is a net under the skip, not a gate. No pixel baseline blocks a merge, and none
-# is kept (docs/DESIGN.md, docs/PROCESS.md). Nor does anything run again on
-# the push to `main` a merge makes: those jobs already ran on the pull request,
-# and a result that arrives after the merge cannot stop it (2026-09-24, #1052).
+# Two of those checks gather parts that run side by side; the parts are not
+# required by name. `no overflow · axe` sweeps only where a screen can change
+# (owner, 2026-10-18), and otherwise passes with one line that says why. The
+# nightly run of `main` (`layout-nightly.yml`) is a net under the skip, not a
+# gate. No pixel baseline is kept (docs/DESIGN.md, docs/PROCESS.md), and
+# nothing runs again on the push to `main` a merge makes.
 #
 # **Where each job runs** (owner, 2026-10-22). The repository is public, so
 # every job runs on `ubuntu-latest`: a self-hosted runner would run a fork's
@@ -33,9 +28,8 @@ jobs:
   # request whose files are all under `docs/`, or are markdown (`*.md`,
   # `CLAUDE.md`) outside `src/`, `tests/`, `supabase/`, `.github/` and
   # `scripts/`, needs only `audit` (drift-audit.yml), which is the job that
-  # reads the documents. The three jobs below then report *skipped*, which
-  # the merge reads as passed, rather than running for about
-  # 25 minutes. Any other file — code, tests, migrations, workflows,
+  # reads the documents. The other jobs are then skipped, and their checks
+  # pass. Any other file — code, tests, migrations, workflows,
   # scripts, `package.json`, `package-lock.json`, config — runs all four.
   #
   # The list is of what may skip, so a file nobody thought of runs
@@ -180,20 +174,9 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
-    # **The fourth merge gate** (owner's ruling of 2026-09-21, closing #910;
-    # `docs/PROCESS.md`'s Gates table is where it is written down), and the
-    # one browser job there is. It runs the whole `layout` project: the
-    # route sweep, the eyebrow rung, the heading scale, the live and week-0
-    # accounts, Settings with a field open, the current Settings tab on
-    # screen, the security headers, the theme slots and the values, and the
-    # landing's script budget (#988). Its pictures are for reading only. The owner
-    # looks at `dev.reachkit.app` for taste, not as a second pass over this gate.
-    #
-    # Every failure it can produce is a sentence naming an element on a
-    # named screen at a named width in a named theme, which is what makes
-    # it fit to block a merge. Strategy that is not a layout measure
-    # (titles, retired names) is tests/ui/design/strategy.test.ts in the
-    # unit job, as docs/DESIGN.md states. The owner looks for taste.
+    # The whole `layout` project, and no screenshot. Every failure it can
+    # produce is a sentence naming an element on a named screen at a named
+    # width in a named theme, which is what makes it fit to block a merge.
     #
     # **Where the data comes from.**
     # `scripts/db-substrate/up.sh --run` against the `postgres:18` service,
