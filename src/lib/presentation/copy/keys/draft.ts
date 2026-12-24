@@ -409,6 +409,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.put-back.until": "You can put it back until {date}.",
   "draft.put-back.done": "It’s back on your site.",
   "draft.put-back.refused": "That didn’t work, so the page is still off your site. Try again.",
+  "draft.put-back.claimed": "This page stays off your site: “{entry}” is on your Never say list. To put it back, remove that in Settings › Your Business.",
   // The draft screen as board AppDraft draws it (canvas V22, issue 1748).
   // Drafted under issue 759's ruling; the owner corrects the wording.
   "draft.preview.caption": "Preview on your site",

@@ -14,6 +14,7 @@
 import type React from "react";
 import { useTransition } from "react";
 import { ArchiveRestore, CircleStop } from "lucide-react";
+import { fill } from "@/lib/presentation/copy/fill";
 import { say } from "../../../_toast/say";
 import { putBackDraft, takeDownDraft } from "./publishing-actions";
 import { useWritable } from "../_shell/writable";
@@ -22,6 +23,8 @@ export interface ControlWords {
   action: string;
   done: string;
   refused: string;
+  /** Put back only: refused for an entry on the never-claim list, named in `{entry}`. */
+  claimed?: string;
 }
 
 // E7's ghost in warning, with the board's light edge; full width on a phone.
@@ -42,13 +45,15 @@ export function TakeDownControl(p: {
 
   function press(): void {
     startTransition(async () => {
-      let refused: string | null;
+      let line: string | null;
       try {
-        refused = await (p.mode === "stop" ? takeDownDraft(p.draftId) : putBackDraft(p.draftId));
+        const refusal = await (p.mode === "stop" ? takeDownDraft(p.draftId) : putBackDraft(p.draftId));
+        const entry = refusal?.matchedEntry;
+        line = refusal === null ? null : entry === undefined || p.words.claimed === undefined ? p.words.refused : fill(p.words.claimed, { entry });
       } catch {
-        refused = "unreachable";
+        line = p.words.refused;
       }
-      say(refused === null ? p.words.done : p.words.refused, refused === null ? "ok" : "bad");
+      say(line ?? p.words.done, line === null ? "ok" : "bad");
     });
   }
 
