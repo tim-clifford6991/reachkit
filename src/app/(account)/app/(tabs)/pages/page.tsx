@@ -29,6 +29,9 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
   // The status line dates the places, so no newer "Checked" stands beside it.
   const checked = unread ? null : checkedOf(tiles);
   const asked = askedOf(tiles, rows.length);
+  // The tile keeps the visits to a page since taken down, which the list no longer holds.
+  const visits = tiles.visits?.n ?? 0;
+  const gone = rows.length === 0 ? 0 : visits - rows.reduce((sum, row) => sum + (row.visits ?? 0), 0);
   const next = publishing.next;
   const paused = next === null && publishing.because === "publishing_paused";
 
@@ -57,6 +60,11 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
       {asked === null ? null : (
         <p className={INK} data-testid="pages-asked">
           {copy("overview.pages.asked", { date: formatShortDay(asked.at, tz), n: formatCount(asked.n), m: formatCount(rows.length) })}
+        </p>
+      )}
+      {gone <= 0 ? null : (
+        <p className={INK} data-testid="pages-visits-gone">
+          {copy(gone === 1 ? "pages.visits.gone.one" : "pages.visits.gone", { k: formatCount(gone), n: formatCount(visits) })}
         </p>
       )}
       {rows.length > 0 ? (
