@@ -12,9 +12,11 @@ import { PageSkeleton } from "../../_shell/skeletons";
 import { TONE_BADGE } from "../../calendar/stages";
 import { CLAIM_COPY_KEY, CLAIM_TONE } from "./claim";
 import type { EditorPane, PreviewFrame } from "./Editor";
+import { WARNING_RULES } from "@/lib/generate/rules/types";
 import { HeldAlert } from "./HeldAlert";
 import { liveBreaks, type MarkInputs } from "./marks";
 import type { DraftView } from "./model";
+import { REFUSED_COPY_KEY } from "./save";
 import type { DraftBuffer } from "./useDraftText";
 import type { DraftWords } from "./words";
 // CodeMirror loads only when the edit arm opens; the read view never fetches it.
@@ -35,8 +37,7 @@ export function DraftEditor(p: {
   onPane: (pane: EditorPane) => void;
   frame: PreviewFrame;
   onFrame: (frame: PreviewFrame) => void;
-  onBack: () => void;
-  onDone: () => void;
+  onLeave: () => void;
   words: DraftWords;
 }): React.JSX.Element {
   const { view, draft } = p;
@@ -65,11 +66,11 @@ export function DraftEditor(p: {
   /** The banner's alone: whether the page publishes is the saved battery's answer. */
   const breaks = useMemo(() => liveBreaks(bodyMd, markInputs), [bodyMd, markInputs]);
 
-  /** A live break or a recorded one holds the page alike. */
+  /** A live break or a recorded one holds the page alike; a warning holds nothing, and unchecked text says neither. */
   const rulesLive =
-    breaks.length > 0 || draft.rulesFailed ? (
+    breaks.some((each) => !WARNING_RULES.has(each.rule)) || draft.rulesFailed ? (
       <HeldAlert words={p.words} />
-    ) : (
+    ) : !draft.passed ? null : (
       // Nothing broken is a zero state, so it is quiet (`docs/DESIGN.md`).
       <p
         className="rounded-box bg-base-200 flex items-start gap-2 px-4 py-3 text-sm"
@@ -113,7 +114,7 @@ export function DraftEditor(p: {
     </section>
   );
 
-  const stateBadge = refused ? (
+  const stateBadge = refused !== null ? (
     <span className="badge badge-error" data-testid="draft-edit-state-unsaved">
       {p.words["draft.edit.state.unsaved"]}
     </span>
@@ -124,8 +125,8 @@ export function DraftEditor(p: {
   ) : (
     claimBadge
   );
-  const saveLine = refused
-    ? p.words["draft.unsaved"]
+  const saveLine = refused !== null
+    ? p.words[REFUSED_COPY_KEY[refused]]
     : unsaved
       ? p.words["draft.edit.saving"]
       : savedAt === null
@@ -137,7 +138,7 @@ export function DraftEditor(p: {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" className="btn btn-sm btn-ghost" onClick={p.onBack} data-testid="draft-edit-back">
+        <button type="button" className="btn btn-sm btn-ghost" onClick={p.onLeave} data-testid="draft-edit-back">
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden />
           {p.words["draft.edit.back"]}
         </button>
@@ -210,7 +211,7 @@ export function DraftEditor(p: {
           type="button"
           className="btn btn-sm btn-primary"
           data-testid="draft-edit-done"
-          onClick={p.onDone}
+          onClick={p.onLeave}
         >
           {p.words["draft.edit.done"]}
         </button>

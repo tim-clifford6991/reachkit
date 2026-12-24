@@ -10,6 +10,7 @@
 import type React from "react";
 import { CircleCheck, CircleStop, Clock4, Pencil } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
+import { HELD_COPY_KEY } from "@/lib/presentation/stopped";
 import { formatDateTime, formatShortDay, formatTime, localDate } from "../../_shell/format";
 import { draftActionsFor, type DraftCommand } from "./actions";
 import { CopyOut } from "./CopyOut";
@@ -128,9 +129,13 @@ export function DecidePanel(p: {
       <div className="card-body min-w-0 gap-4 p-5">
         {counting && publishesAt !== null ? (
           <GoesLive at={publishesAt} timeZone={view.timeZone} words={p.words} />
-        ) : view.doNothing.held !== undefined ? (
-          <p className="text-sm text-base-content/70" data-testid="draft-unpaid">
-            {p.words[view.doNothing.held]}
+        ) : view.doNothing.held !== null && p.state === view.state ? (
+          <p className="text-sm text-base-content/70" data-testid="draft-held">
+            {p.words[HELD_COPY_KEY[view.doNothing.held]]}
+          </p>
+        ) : view.doNothing.needsYou != null && p.state === view.state ? (
+          <p className="text-sm text-base-content/70" data-testid="draft-needs-you">
+            {p.words[view.doNothing.needsYou]}
           </p>
         ) : null}
 

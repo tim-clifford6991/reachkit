@@ -43,7 +43,7 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
       {from === "visits" ? <Sources visits={tiles.visits} clicks={clicksWords(tiles.tiles.find((tile) => tile.key === "visits"), { count: formatCount })} /> : null}
       {paused ? (
         <Link className={`link w-fit ${INK}`} href="/app/settings/pages" data-testid="pages-paused">
-          {copy("overview.pages.paused")}
+          {copy("next-publish.paused")}
         </Link>
       ) : null}
       {unread && rows.length > 0 ? (

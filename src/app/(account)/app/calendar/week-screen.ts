@@ -6,20 +6,20 @@ import { WEEK_PLAN } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { writtenDay } from "@/lib/opportunities/why";
 import { needsYouLine } from "@/lib/publish/record/lines";
-import { nextPublishStatement, stoppedWorkStatement } from "@/lib/presentation/stopped";
+import { HELD_COPY_KEY, stoppedWorkStatement } from "@/lib/presentation/stopped";
 import type { PublishedPage, PublishedRead } from "@/lib/measure/published";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import type { CitationEntry, PageCitations } from "@/lib/generate/citations";
 import { whenSaid } from "@/lib/generate/rules/prose";
 import { hostOf } from "@/lib/host";
 import { mondayOf } from "@/lib/scan/weekly/week";
-import { formatCount, formatDate, formatDateTime, formatShortDay, formatTime } from "../_shell/format";
+import { formatCount, formatDate, formatShortDay, formatTime } from "../_shell/format";
 import { writtenLine } from "../_shell/written";
 import { ENGINE_LABEL, ENGINE_STANDING } from "../_shell/page-target-words";
 import { briefOf, type Brief, type ReasonRow } from "./brief";
-import { cardLabel, cardLineFor, chipOf, LED_TO, stateLineOf, typeOf } from "./card-lines";
-import { addDays, cardDate, dayNumber, fullDate, weekdayShort, type DayKey } from "./dates";
-import { EMPTY_ACCOUNT_COPY_KEY, HELD_BY_SETTING_COPY_KEY, isLawCause, isSupplyCause, stopForEmptyDay, type OneLineCause } from "./empty";
+import { cardLabel, cardLineFor, chipOf, LED_TO, named, stateLineOf, typeOf } from "./card-lines";
+import { addDays, cardDate, dayKeyOf, dayNumber, fullDate, weekdayShort, type DayKey } from "./dates";
+import { EMPTY_ACCOUNT_COPY_KEY, isLawCause, isSupplyCause, stopForEmptyDay, type OneLineCause } from "./empty";
 import { dayStateOf, pagesThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
 import type { PlanHeadFacts } from "./provider";
 import { DAY_STATE_COPY_KEY, type DayState } from "./stages";
@@ -32,8 +32,8 @@ export interface ScreenHead {
   pages: number;
   /** Chosen, go-live time and next check; `null` before anything can be dated. */
   line: string | null;
-  /** Stated in place of the go-live clause while publishing is paused. */
-  paused: string | null;
+  /** What holds the pages, stated in place of the go-live clause. */
+  held: string | null;
   /** The week's pages counted by the type each chip says; `null` with no page. */
   mix: string | null;
   /** The line names the time the week's pages go live. */
@@ -183,7 +183,7 @@ export function headOf(facts: PlanHeadFacts, week: WeekModel): ScreenHead {
         : time === null
           ? copy("calendar.head.line.held", { date: chosen, next })
           : copy("calendar.head.line", { date: chosen, time, next }),
-    paused: week.held === "publishing_off" ? copy("calendar.head.paused") : null,
+    held: week.held === null ? null : copy(HELD_COPY_KEY[week.held]),
     mix: mixOf(week),
     timed: chosen !== null && time !== null,
     foot: {
@@ -257,7 +257,7 @@ function emptyAccount(cell: DayCell, week: WeekModel): string[] {
   if (isSupplyCause(empty.cause)) return [];
   const line =
     empty.cause === "customer_change_holds_pages"
-      ? writtenLine(HELD_BY_SETTING_COPY_KEY[empty.setting])
+      ? copy(HELD_COPY_KEY[empty.setting])
       : writtenLine(EMPTY_ACCOUNT_COPY_KEY[empty.cause as OneLineCause]);
   return line === null ? [] : [line];
 }
@@ -327,14 +327,14 @@ function cardOf(
   const page = cell.page;
   const state = dayStateOf(cell);
   const date = fullDate(cell.day);
-  const goesOn = `${weekdayShort(cell.day)} ${dayNumber(cell.day)}`;
+  const goesOn = named(cell.day);
   const dayLabel = cell.today ? copy("calendar.card.day.today", { day: goesOn }) : goesOn;
   const spoken = cell.today ? dayLabel : cardDate(cell.day);
   const stateLine = stateLineOf(cell);
   // A stopped or skipped day's own sentence says it; its two words would repeat the badge.
   const emptyLine = stateLine !== null && (state === "stopped" || state === "skipped") ? null : cardLineFor(cell, "all");
   const chip = page === null ? null : chipOf(page);
-  const checkDay = `${weekdayShort(a.check)} ${dayNumber(a.check)}`;
+  const checkDay = named(a.check);
   const base = {
     cell,
     day: cell.day,
@@ -417,30 +417,24 @@ function cardOf(
     };
   }
 
-  // A page still to go out promises its day only while that day is to come; a past day never says it goes live.
-  const waiting = waitsToGoLive(cell, week.today);
-  const ready = waiting && cell.today;
+  // A page still to go out states its own moment, and what holds it where it has none.
+  const goes = goesLiveOn(page, week.timeZone);
   const needsYou = needsYouLine(page.needsYou);
   const lines =
     page.stage === "live"
       ? liveLines(page.draftId === null ? undefined : a.published.get(page.draftId), week.timeZone, a.next)
-      : waiting && time !== null
-        ? [ready ? copy("calendar.week.today", { time }) : copy("calendar.card.goes-live", { day: goesOn, time })]
+      : goes !== null
+        ? [goes.on === week.today ? copy("calendar.week.today", { time: goes.time }) : copy("calendar.card.goes-live", { day: named(goes.on), time: goes.time })]
         : cell.day < week.today && (page.stage === "your_review" || page.stage === "scheduled")
           ? [copy("calendar.day.written.past.line")]
           : [];
   if (needsYou !== null) lines.push(copy(needsYou));
+  const held = page.held == null ? null : copy(HELD_COPY_KEY[page.held]);
+  // The head says what holds the whole week; the card says only what holds this page.
+  if (page.held === "checks" && held !== null) lines.push(held);
   if (page.hotLine != null && page.stage !== "live") lines.unshift(page.hotLine);
-  // While no time can be promised, the law's own line says why the page waits.
-  const held =
-    page.publishAt === null || time !== null || cell.day < week.today
-      ? null
-      : nextPublishStatement({
-          stopped: week.stopped !== null || week.held === "billing_unreadable",
-          otherwise: week.held === "unpaid" || week.held === "ended" ? { tag: week.held } : { tag: "scheduled", at: formatDateTime(page.publishAt, week.timeZone) },
-        }).line;
   const read = page.draftId === null ? undefined : a.sources.get(page.draftId);
-  const sources = read === undefined ? null : sourcesOf(read, { live: page.stage === "live", goesLive: waiting && time !== null }, week.timeZone);
+  const sources = read === undefined ? null : sourcesOf(read, { live: page.stage === "live", goesLive: goes !== null }, week.timeZone);
   // One count of a page's sources, the toggle's and the card's: its distinct entries.
   const count = sources?.entries.length ?? 0;
   return {
@@ -461,7 +455,7 @@ function cardOf(
       why: page.whyLine,
       adds: page.draftId === null ? null : (a.adds.get(page.draftId) ?? null),
       notes: [...[movedLine(page, cell.day)].filter((line) => line !== null), ...movedOut(page), ...(needsYou === null ? [] : [copy(needsYou)]), ...(held === null ? [] : [held])],
-      next: waiting && time !== null ? copy("calendar.pane.written.next", { time, day: goesOn }) : null,
+      next: goes === null ? null : copy("calendar.pane.written.next", { time: goes.time, day: named(goes.on) }),
       unread: page.draftId !== null && a.bodies?.has(page.draftId) === true ? null : copy("calendar.pane.body.unread"),
       sources,
     },
@@ -487,9 +481,9 @@ function movedOut(page: PageOnDay): string[] {
   return (page.movedOut ?? []).map((out) => copy("calendar.pane.moved-out", { search: out.search, day: `${weekdayShort(out.day as DayKey)} ${dayNumber(out.day as DayKey)}`, date: monday(out.day) }));
 }
 
-/** A written page still to go out, whose day is to come: the one day a go-live time is promised, on This Week and Overview alike. */
-export function waitsToGoLive(cell: DayCell, today: DayKey): boolean {
-  return (cell.page?.stage === "your_review" || cell.page?.stage === "scheduled") && cell.day >= today;
+/** The day and hour a written page goes live, in the site's zone, on This Week and Overview alike; `null` where it has none. */
+export function goesLiveOn(page: PageOnDay | null, timeZone: string): { on: DayKey; time: string } | null {
+  return page === null || page.publishAt === null ? null : { on: dayKeyOf(page.publishAt, timeZone), time: formatTime(page.publishAt, timeZone) };
 }
 
 /** The drafts whose body the pane draws: a page written or live, never one still planned, being written or since replaced. */

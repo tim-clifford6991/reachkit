@@ -139,8 +139,6 @@ export const PUBLISH_COPY = Object.freeze({
   // has run out, or names no page; those are the owner's approved
   // sentences of 2026-09-10 (#459).
   "publish.veto.ask.head": "Goes Live {when}",
-  // Owner ruling Q11 (2026-10-20): no go-live time while the address is unconnected.
-  "publish.veto.ask.head.unconnected": "Goes Live Once Your Website Is Connected",
   "publish.veto.ask.row.search": "Search",
   // After the search itself, which is set in the code face as the board draws it.
   "publish.veto.ask.row.volume": "· searched about {volume} times a month",
@@ -159,7 +157,7 @@ export const PUBLISH_COPY = Object.freeze({
    *  the word and the destination cannot come apart. Drafted (#759). */
   "publish.veto.calendar": "Sign In to Open This Week",
   /** The Veto board's line: other pages are unaffected, and the topic is dropped for good. */
-  "publish.veto.stopped": "Your other pages go ahead. ReachKit won’t write this topic again.",
+  "publish.veto.stopped": "Your other pages are not affected. ReachKit won’t write this topic again.",
   /** The rest of the done arm's alert, after `publish.veto.done.head`'s
    *  "Stopped" — two keys because the board bolds the first word and reads
    *  on, and one key holding "Stopped. This page won’t go live." would

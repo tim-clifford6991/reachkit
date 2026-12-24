@@ -3,13 +3,11 @@
 import { describe, expect, it } from "vitest";
 import { FIXTURE_CALENDAR_FACTS, FIXTURE_PLAN_HEAD } from "./facts";
 import { assembleMonth, pagesThisWeek, weekOf, type CalendarFacts } from "@/app/(account)/app/calendar/month";
-import { addDays, clockTime, commitEnd, dayKeyOf, monthOf } from "@/app/(account)/app/calendar/dates";
+import { addDays, commitEnd, dayKeyOf, monthOf } from "@/app/(account)/app/calendar/dates";
 import { weekScreen } from "@/app/(account)/app/calendar/week-screen";
 import { weekListOf } from "@/app/(account)/app/_overview/this-week";
 import { weekStartFor } from "@/lib/scan/weekly/week";
 import { ALL_ARMS } from "./arms";
-
-const time = clockTime(FIXTURE_PLAN_HEAD.publishTime!);
 
 function screenOf(facts: CalendarFacts, setupDay: string | null) {
   const today = dayKeyOf(facts.now, facts.timeZone);
@@ -31,7 +29,7 @@ describe.each(["Pacific/Kiritimati", "America/Los_Angeles", "UTC"])("This Week i
         const days = screen.cards.map((card) => card.day);
         expect([days[0], days.includes(today)]).toEqual([setupDay ?? weekStart, true]);
         expect(days.at(-1)! <= addDays(weekStart, 6)).toBe(true);
-        const list = weekListOf(week, time)!;
+        const list = weekListOf(week)!;
         expect([screen.head.pages, list.pages]).toEqual([pagesThisWeek(week), pagesThisWeek(week)]);
         expect(list.coming <= list.pages).toBe(true);
         for (const card of screen.cards.filter((each) => each.day < today)) {

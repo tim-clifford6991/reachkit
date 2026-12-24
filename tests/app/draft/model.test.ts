@@ -6,7 +6,6 @@
 import { describe, expect, it } from "vitest";
 import {
   assembleDraft,
-  doNothingOf,
   NO_RULE_FACTS,
   type DraftFacts,
 } from "@/app/(account)/app/draft/[draftId]/model";
@@ -22,12 +21,12 @@ function facts(): DraftFacts {
     draftId: "d1", title: "How to choose a CRM for a small team", description: "What to weigh.", writtenAt: AT, emailedAt: AT,
     bodyMd: BODY, bodyMdGenerated: BODY, state: "in_review", enteredReview: true, firstEditedAt: null,
     groundedFact: { passage: PASSAGE, url: "https://www.hubspot.com/pricing/crm", readAt: AT },
-    claim: { state: "passed", at: AT }, autoApprovesAt: new Date("2026-09-16T14:00:00Z"), lastSavedAt: null,
+    claim: { state: "passed", at: AT }, doNothing: { publishesAt: new Date("2026-09-16T14:00:00Z"), held: null }, lastSavedAt: null,
     record: {
       draftId: "d1", state: "in_review", opportunityId: "o1", targetQuery: "best crm", measuredAt: AT, unpublishOutcome: null,
       address: { offered: false, because: "never_made_live", copy: "record.address.neverMadeLive" }, verification: { kind: "never", because: "no_live_address" },
     },
-    recordedChecks: NO_CHECKS, rulesFailed: false, target: { kind: "unknown" }, timeZone: "America/New_York",
+    recordedChecks: NO_CHECKS, rulesFailed: false, passed: true, target: { kind: "unknown" }, timeZone: "America/New_York",
     writtenFrom: { profileItems: [], facts: [] }, ruleFacts: NO_RULE_FACTS, domain: "example.com",
   };
 }
@@ -157,29 +156,5 @@ describe("REQ-045 c3, c9 and c11 — the claim outcome is carried in every case"
       claim: { state: "failed", matchedEntry: "the only tool that", at: new Date(0) },
     });
     expect(view.claim.state === "failed" ? view.claim.matchedEntry : null).toBe("the only tool that");
-  });
-});
-
-describe("REQ-045 c4 — what happens if you do nothing", () => {
-  it("autopilot names its key and the time the page goes out", () => {
-    const at = new Date(Date.UTC(2026, 8, 16, 14, 0, 0));
-    expect(doNothingOf({ ...facts(), autoApprovesAt: at })).toEqual({
-      key: "draft.do-nothing.autopilot",
-      publishesAt: at,
-    });
-  });
-
-  it("autopilot with no window left says nothing, rather than a promise with no time in it", () => {
-    // Found by #931's shot harness, and a crash rather than a cosmetic
-    // gap: `store.ts` reads a veto deadline only while a page is
-    // `in_review`, so every published page on an autopilot site arrives
-    // with `autoApprovesAt: null` — and the autopilot sentence is "It
-    // publishes at {at} unless you stop it." Naming the key with no `at`
-    // to fill made `copy()` throw and took the whole review screen with
-    // it. There is no sentence to draw, so there is no key.
-    expect(doNothingOf({ ...facts(), autoApprovesAt: null })).toEqual({
-      key: null,
-      publishesAt: null,
-    });
   });
 });

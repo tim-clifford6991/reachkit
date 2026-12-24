@@ -27,12 +27,7 @@ const BASE: ShellFacts = {
   next: { at: new Date(Date.UTC(2026, 8, 16, 13, 0, 0)), title: "How to choose a road bike" },
   coming: [],
   stopped: null,
-  noPublishCauses: {
-    reachkit_stopped: false,
-    unpaid: false, ended: false,
-    address_waiting: false,
-    publishing_paused: false,
-  },
+  hold: null,
 };
 
 const facts = (over: Partial<ShellFacts>): ShellFacts => ({ ...BASE, ...over });
@@ -77,7 +72,7 @@ describe("REQ-040 c3 — the next scheduled publish", () => {
     // The causes describe why there is *no* publish. With one, there is
     // no reason to state — the time is the answer.
     const shell = assembleShell(
-      facts({ noPublishCauses: { ...BASE.noPublishCauses, address_waiting: true } })
+      facts({ hold: "address_waiting" })
     );
     expect(shell.publishing.next).not.toBeNull();
     expect(shell.publishing).not.toHaveProperty("because");
@@ -85,21 +80,6 @@ describe("REQ-040 c3 — the next scheduled publish", () => {
 });
 
 describe("REQ-040 c4 — no publish scheduled carries exactly one resolved reason", () => {
-  it("resolves by precedence, not by which cause the caller listed first", () => {
-    const shell = assembleShell(
-      facts({
-        next: null,
-        noPublishCauses: {
-          reachkit_stopped: true,
-          unpaid: true, ended: true,
-          address_waiting: true,
-          publishing_paused: true,
-        },
-      })
-    );
-    expect(shell.publishing).toEqual({ next: null, because: "reachkit_stopped" });
-  });
-
   it("with no page and no cause, the next planned topic is what happens next — never a stop nobody stored", () => {
     const shell = assembleShell(facts({ next: null, firstDueOn: MONDAY(21), coming: [{ kind: "topic", on: "2026-09-17", topic: "bike service cost" }] }));
     expect(shell.publishing).toEqual({
@@ -151,7 +131,7 @@ describe("REQ-092 — a stop is carried, and no publish is scheduled while it st
       facts({
         next: null,
         stopped: STOP,
-        noPublishCauses: { ...BASE.noPublishCauses, publishing_paused: true },
+        hold: "publishing_paused",
       })
     );
     expect(shell.publishing).toEqual({ next: null, because: "reachkit_stopped" });

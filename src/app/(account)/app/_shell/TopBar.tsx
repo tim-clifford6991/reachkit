@@ -23,12 +23,11 @@ import { SiteMark } from "@/ui/SiteMark";
 import { ThemeToggle } from "@/app/_theme/ThemeToggle";
 import { themeNames } from "@/app/_theme/names";
 import { TOP_BAR } from "./bar";
-import { publishingStatement } from "./PublishingCard";
+import { publishingOn, publishingStatement } from "./PublishingCard";
 import type { ShellModel } from "./model";
 
 export function TopBar(p: { shell: ShellModel }): React.JSX.Element {
-  // With no cause holding it back, publishing is on even while no page is scheduled yet.
-  const on = p.shell.publishing.next !== null || p.shell.publishing.because === null;
+  const on = publishingOn(p.shell);
   const line = on ? copy("shell.publishing.state.autopilot") : publishingStatement(p.shell).line;
   return (
     <header

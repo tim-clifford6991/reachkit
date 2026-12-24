@@ -97,7 +97,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.waiting.stop": "Stop This Page",
   // Every action answers (SPEC §4, 2026-09-20): the two words the control
   // says back, on the screen, in place of silence.
-  "overview.waiting.stopped": "Stopped. We won’t write this one.",
+  "overview.waiting.stopped": "Stopped. This page won’t go live.",
   "overview.waiting.stop-refused": "Not stopped: this page may already be going live. You can still stop it in This Week.",
 
   // ── The search words Competitors and On Google share: what is done this week.
@@ -338,8 +338,8 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.today.eyebrow": "Goes live today at {time}",
   "overview.today.eyebrow.tomorrow": "Goes live tomorrow at {time}",
   "overview.today.eyebrow.on": "Goes live {day} at {time}",
-  "overview.today.stop-note": "Stop: it won’t go live, and we won’t write this topic again. Tomorrow’s page is not affected.",
-  "overview.today.stop-note.update": "Stop: your live page stays as it is, and we won’t write this topic again. Tomorrow’s page is not affected.",
+  "overview.today.stop-note": "Stop: it won’t go live, and we won’t write this topic again. Your other pages are not affected.",
+  "overview.today.stop-note.update": "Stop: your live page stays as it is, and we won’t write this topic again. Your other pages are not affected.",
   // ── The head, this week's pages, the site-fix line and the states without
   // a today card (board Main). Drafted (#759), the owner corrects them.
   "overview.head.eyebrow": "Week {n} · {day}",
@@ -356,7 +356,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.fixes.optional": "Optional.",
   "overview.fixes.see": "See the Fixes →",
   "overview.today.live": "Today’s page went live at {time}.",
-  "overview.paused.line": "Publishing is paused. Your pages are kept.",
   "overview.paused.action": "Turn Publishing On",
 
   // ── Overview's four tiles (owner, 2026-11-20, #2982). A week down is information, never an alarm.

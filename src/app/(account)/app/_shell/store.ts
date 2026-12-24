@@ -10,8 +10,8 @@
 //                        over this site's own Mondays, and `nextDueOn`
 //   pass                 the newest deep pass's `scans` row
 //   waiting              §9's `in_review` and `needs_attention` drafts
-//   next / causes        §9's scheduled publish, the site's own switch,
-//                        and the kill switch
+//   next / hold          `goesLive` and `siteHold`, the one answer every
+//                        screen and mail reads
 //   coming               §9's pages on their way and §7's committed week, less
 //                        the dates a draft or a decided day accounts for
 //   stopped              §6.5 / §11's stop, through `stopCause`
@@ -31,7 +31,9 @@ import { dbAdmin } from "@/lib/db";
 import { now as clock } from "@/lib/config/now";
 import { critical, needsYouOf } from "@/lib/publish/record/needs-you";
 import type { State } from "@/lib/publish/types";
-import { readStop } from "./stop";
+import { goesLive, checksPassed, type GoesLive } from "@/lib/publish/publishable/goes-live";
+import { readPublishingSettings } from "@/lib/publish/settings";
+import { readHold, readStop } from "./stop";
 import { nextDueOn } from "@/lib/scan/weekly";
 import { lastPass } from "@/lib/scan/deep/pass-end";
 import { measuredWeeksOf } from "./week-rows";
@@ -55,15 +57,8 @@ export interface ShellSite {
  *  needing them. A page that is merely planned waits on nobody. */
 const WAITING_STATES = ["in_review", "needs_attention"] as const;
 
-/** The states of a page that will go live on its own (owner 2026-10-09,
- *  issue 1362). `in_review` is one: no customer approves a page, and the
- *  window ending is what publishes it. A page already `published` is not
- *  next, a `skipped` one never was, and `needs_attention` goes nowhere
- *  until it is fixed. */
-const SCHEDULED_STATES: readonly string[] = ["in_review", "approved", "publishing"];
-
 /** A page on its way: planned, being written, or one that goes live on its own. */
-const COMING_STATES = ["planned", "generating", ...SCHEDULED_STATES] as const;
+const COMING_STATES = ["planned", "generating", "in_review", "approved", "publishing"] as const;
 
 interface DraftStateRow {
   id: string;
@@ -71,31 +66,24 @@ interface DraftStateRow {
   scheduled_for: string | null;
 }
 
-/** A page that will go live, with the three places its moment is stored. */
+/** A page on its way, with what `goesLive` reads of it. */
 interface ScheduledDraftRow extends DraftStateRow {
   title: string;
   /** The site's language, which its titles are cased in. */
   sites?: { language: string | null } | null;
   veto_deadline: string | null;
-  told?: { publishesAt?: string | null } | null;
+  hard_rules_passed?: boolean | null;
+  claim_check?: unknown;
 }
 
-/** The waiting rows, with the two facts the *Waiting for you* card states
- *  beside the count: what the page is called and when it goes live if the
- *  customer does nothing. `veto_deadline` is that moment where §9 set one;
- *  `scheduled_for` is the day it otherwise carries. */
-interface WaitingDraftRow extends DraftStateRow {
-  title: string;
-  /** The site's language, which its titles are cased in. */
-  sites?: { language: string | null } | null;
-  veto_deadline: string | null;
-  /** What the customer was last told (`drafts.told`): its `publishesAt` is
-   *  the moment the mail named, so the card names the same one (issue 1337). */
-  told?: { publishesAt?: string | null } | null;
+interface WaitingDraftRow extends ScheduledDraftRow {
   /** Why a resting page rests (issue 880), as Overview reads it; `meta` says whether the customer edited it. */
   transitions?: unknown;
   meta?: unknown;
 }
+
+/** When each of the site's pages goes live, or what holds it. */
+type When = (row: ScheduledDraftRow) => GoesLive;
 
 /**
  * How many pages are waiting on this customer right now, and which one the
@@ -107,10 +95,10 @@ interface WaitingDraftRow extends DraftStateRow {
  * The card takes the soonest page in review, by the time it goes live,
  * because that is the one the customer has least time to act on.
  */
-async function waiting(siteId: string): Promise<{ count: number; review: WaitingPage | null }> {
+async function waiting(siteId: string, when: When): Promise<{ count: number; review: WaitingPage | null }> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("id, state, scheduled_for, title, veto_deadline, told, transitions, meta, sites(language)")
+    .select("id, state, scheduled_for, title, veto_deadline, hard_rules_passed, claim_check, transitions, meta, sites(language)")
     .eq("site_id", siteId)
     .in("state", WAITING_STATES);
   if (error !== null || data === null) return { count: 0, review: null };
@@ -122,24 +110,16 @@ async function waiting(siteId: string): Promise<{ count: number; review: Waiting
   const inReview = (row: WaitingDraftRow): boolean =>
     row.state === "in_review" && (row.meta as { correction?: unknown } | null | undefined)?.correction == null;
   const rows = data as WaitingDraftRow[];
-  const pages = rows.filter(inReview).map(waitingPage);
+  const pages = rows.filter(inReview).map((row): WaitingPage => {
+    const { at, held } = when(row);
+    return { draftId: row.id, title: pageTitle(row.title, row.sites?.language), goesLiveAt: at, held };
+  });
   // A page with no time yet sorts last: a time the customer can act before
   // is more urgent than one nobody has set.
   const soonest = [...pages].sort(
     (a, b) => (a.goesLiveAt?.getTime() ?? Infinity) - (b.goesLiveAt?.getTime() ?? Infinity)
   )[0];
   return { count: rows.filter(needsYou).length, review: soonest ?? null };
-}
-
-function waitingPage(row: WaitingDraftRow): WaitingPage {
-  const at = row.told?.publishesAt ?? row.veto_deadline ?? row.scheduled_for;
-  const goesLiveAt = at === null ? null : new Date(at);
-  return {
-    draftId: row.id,
-    title: pageTitle(row.title, row.sites?.language),
-    // A page held past its time has none to state; an unreadable date fails the comparison too.
-    goesLiveAt: goesLiveAt !== null && goesLiveAt > clock() ? goesLiveAt : null,
-  };
 }
 
 /**
@@ -167,33 +147,17 @@ async function blogAddress(siteId: string): Promise<string | null> {
 async function pagesOnTheirWay(siteId: string): Promise<ScheduledDraftRow[] | null> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("id, state, scheduled_for, veto_deadline, told, title, sites(language)")
+    .select("id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check, title, sites(language)")
     .eq("site_id", siteId)
     .in("state", COMING_STATES);
   return error === null ? (data as ScheduledDraftRow[]) : null;
 }
 
-/**
- * When the next page goes live on its own, or `null`.
- *
- * The moment is the one the customer was told (`told.publishesAt`), else the
- * end of the page's window, else — for a page already past its window — the
- * day it is scheduled for. A page in review with no window running has no
- * moment: nothing publishes it on a clock, so it is not a scheduled publish.
- *
- * **A site whose publishing is switched off has no next publish**, and
- * that guard lives here rather than in the model. `publishingOf` gives a
- * `next` precedence over every cause except ReachKit's own stop (REQ-092
- * c7 names that one and no other), so a row still carrying a time would be
- * announced as "the next page goes live" while §9's switch holds it.
- * Answering `null` puts the shell on the `publishing_paused` cause, which
- * is the true statement.
- */
-function nextScheduled(rows: readonly ScheduledDraftRow[], publishingOn: boolean): NextPage | null {
-  if (!publishingOn) return null;
+/** The soonest page that goes live on its own, or `null`: a held page is no next publish. */
+function nextScheduled(rows: readonly ScheduledDraftRow[], when: When): NextPage | null {
   const pages = rows
     .flatMap((row) => {
-      const at = SCHEDULED_STATES.includes(row.state) ? goesLiveAtOf(row) : null;
+      const { at } = when(row);
       return at === null ? [] : [{ at, title: pageTitle(row.title, row.sites?.language) }];
     })
     .sort((a, b) => a.at.getTime() - b.at.getTime());
@@ -201,28 +165,14 @@ function nextScheduled(rows: readonly ScheduledDraftRow[], publishingOn: boolean
 }
 
 /** A page on its way as a coming day: dated from today on, or past its date but still due to go live. A planned row
- *  is its topic; nothing is written for it yet. */
-function comingPage(row: ScheduledDraftRow, today: string, timeZone: string): ComingDay[] {
-  const at = SCHEDULED_STATES.includes(row.state) ? goesLiveAtOf(row) : null;
+ *  is its topic; nothing is written for it yet. One its own text holds back is not coming. */
+function comingPage(row: ScheduledDraftRow, today: string, timeZone: string, when: When): ComingDay[] {
+  const { at, held } = when(row);
   const on = row.scheduled_for ?? (at === null ? null : localDate(at, timeZone));
-  if (on === null || (on < today && at === null)) return [];
+  if (held === "checks" || on === null || (on < today && at === null)) return [];
   return row.state === "planned"
     ? [{ kind: "topic", on, topic: pageTitle(row.title, row.sites?.language) }]
     : [{ kind: "page", on, title: pageTitle(row.title, row.sites?.language), at, writing: row.state === "generating" }];
-}
-
-function goesLiveAtOf(row: ScheduledDraftRow): Date | null {
-  const at =
-    row.told?.publishesAt ?? row.veto_deadline ?? (row.state === "in_review" ? null : row.scheduled_for);
-  if (at === null || at === undefined) return null;
-  const moment = new Date(at);
-  return Number.isNaN(moment.getTime()) ? null : moment;
-}
-
-/** Whether the site still has its address to connect. A read that fails is not waiting. */
-async function destinationWaiting(siteId: string): Promise<boolean> {
-  const { destinationWaitingToConnect } = await import("@/lib/publish/destinations");
-  return destinationWaitingToConnect(siteId).catch(spare(false));
 }
 
 /** Whether the site's own logo is stored: the one column the free scan's
@@ -277,48 +227,24 @@ export const readPass = cache((site: ShellSite) => lastPass(site.siteId));
 
 export const readBlog = cache((site: ShellSite) => blogAddress(site.siteId));
 
-const readWaiting = cache((site: ShellSite) => waiting(site.siteId));
+const readWaiting = cache(async (site: ShellSite) => waiting(site.siteId, (await readPublish(site)).when));
 
-/**
- * Whether a page goes live on its own next, and every cause that can hold it.
- *
- * Five reads at once: the switch, the destination and billing decide whether
- * the soonest page on its way is a next publish at all (see `nextScheduled`).
- */
+/** Whether a page goes live on its own next, when each page does, and what holds them. */
 export const readPublish = cache(async function readPublish(site: ShellSite) {
-  const { isPublishingOn } = await import("@/lib/publish/switch");
-  const [publishingOn, addressWaiting, access, pages, stopped] = await Promise.all([
-    isPublishingOn(site.siteId),
-    destinationWaiting(site.siteId),
-    import("@/lib/account/billing").then((billing) => billing.accessCause(site.siteId)),
-    pagesOnTheirWay(site.siteId),
+  const [stopped, hold, settings, pages] = await Promise.all([
     readStop(),
+    readHold(site.siteId),
+    readPublishingSettings(site.siteId),
+    pagesOnTheirWay(site.siteId),
   ]);
-  const held = addressWaiting || access !== "active";
-  return {
-    held,
-    pages: pages ?? [],
-    next: nextScheduled(pages ?? [], publishingOn && !held),
-    stopped,
-    // Each cause read as its own fact. `resolveNoPublish` picks between them
-    // by ADR-011's precedence — never by whichever this file tested first.
-    noPublishCauses: {
-      // A billing store that cannot be read holds pages as ReachKit's own stop: it asks the customer for nothing.
-      reachkit_stopped: stopped !== null || access === "unreadable",
-      unpaid: access === "past_due",
-      ended: access === "ended",
-      address_waiting: addressWaiting,
-      publishing_paused: !publishingOn,
-    },
-  };
+  const now = clock();
+  const when: When = (row) =>
+    goesLive({ state: row.state, vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline), scheduledFor: row.scheduled_for, passed: checksPassed(row) }, settings, hold, now);
+  return { when, pages: pages ?? [], next: nextScheduled(pages ?? [], when), stopped, hold };
 });
 
-/** The page the *Waiting for you* card names. The day's hold keeps every page back until the destination connects
- *  and the site is paid for, so no go-live time is true until then. */
-export const readReview = cache(async function readReview(site: ShellSite): Promise<WaitingPage | null> {
-  const [{ review }, { held }] = await Promise.all([readWaiting(site), readPublish(site)]);
-  return review === null || !held ? review : { ...review, goesLiveAt: null };
-});
+/** The page the *Waiting for you* card names. */
+export const readReview = cache(async (site: ShellSite): Promise<WaitingPage | null> => (await readWaiting(site)).review);
 
 /**
  * Everything §4.4's frame states about one real account.
@@ -354,8 +280,8 @@ export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
     review,
     blog,
     next: publish.next,
-    coming: [...publish.pages.flatMap((row) => comingPage(row, today, site.timeZone)), ...topics],
+    coming: [...publish.pages.flatMap((row) => comingPage(row, today, site.timeZone, publish.when)), ...topics],
     stopped: publish.stopped,
-    noPublishCauses: publish.noPublishCauses,
+    hold: publish.hold,
   };
 }

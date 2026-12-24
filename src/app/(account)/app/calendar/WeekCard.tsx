@@ -6,14 +6,9 @@ import type { ScreenFoot } from "./week-screen";
 import { clockTime } from "./dates";
 import type { WeekModel } from "./month";
 
-/** A go-live moment is promised only where the address works (Q11), publishing is not held and ReachKit has not stopped. */
-function promisesGoLive(week: Pick<WeekModel, "destination" | "held" | "stopped">): boolean {
-  return week.destination?.healthy === true && week.held === null && week.stopped === null;
-}
-
-/** Today's go-live clock time, or `null` where none is promised. */
-export function weekGoesLive(week: Pick<WeekModel, "destination" | "held" | "stopped">, publishTime: string | null): string | null {
-  return promisesGoLive(week) && publishTime !== null ? clockTime(publishTime) : null;
+/** The hour the week's planned pages go live, or `null` while anything holds the site's pages. A written page has its own moment. */
+export function weekGoesLive(week: Pick<WeekModel, "held" | "stopped">, publishTime: string | null): string | null {
+  return week.held === null && week.stopped === null && publishTime !== null ? clockTime(publishTime) : null;
 }
 
 export function WeekFoot(p: { words: ScreenFoot }): React.JSX.Element {

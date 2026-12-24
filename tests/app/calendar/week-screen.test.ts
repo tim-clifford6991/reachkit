@@ -117,7 +117,7 @@ describe.each([
   ["planned, started", { draftId: null, state: "planned", startedAt: at("2026-09-15T12:00:00Z") }],
   ["being written", { state: "generating" }],
   ["in review", { state: "in_review" }],
-  ["approved", { state: "approved", publishAt: at("2026-09-15T13:00:00Z") }],
+  ["approved", { state: "approved" }],
   ["failed for good", { state: "needs_attention", needsYou: { kind: "live_edit" } }],
   ["stopped", { state: "skipped", ended: { kind: "stopped", on: "2026-09-15" } }],
   ["live", { state: "published" }],

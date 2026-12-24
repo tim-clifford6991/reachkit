@@ -19,9 +19,11 @@
 // today" with the switch off and 4.41¢ of 5000¢ spent. That site is the
 // market-too-small state, which the calendar's supply arms and the
 // onboarding panel already state from their own reads.
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { now as clock } from "@/lib/config/now";
-import { stopCause, type WorkStop } from "@/lib/presentation/stopped";
+import { stopCause, type SiteHold, type WorkStop } from "@/lib/presentation/stopped";
+import { inDemo } from "../_session/demo";
 
 /** Whether the day's product-wide spend has reached the day's ceiling,
  *  over the same ledger the cost seam refuses calls from. A ledger that
@@ -78,3 +80,12 @@ export async function readStop(): Promise<WorkStop | null> {
     partial: false,
   };
 }
+
+/** What holds the site's pages, once per request: the shell, This Week and a page's screen all ask. */
+export const readHold = cache(async (siteId: string): Promise<SiteHold | null> => {
+  const { siteHold } = await import("@/lib/publish/publishable/goes-live");
+  const hold = await siteHold(siteId, clock(), (await readStop()) !== null);
+  // The demo's copy is cached for the day, so it never keeps a failed read.
+  if (hold === "unread" && inDemo()) throw new Error("hold: unread");
+  return hold;
+});

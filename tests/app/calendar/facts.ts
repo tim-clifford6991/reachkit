@@ -29,7 +29,7 @@ const DRAFTS = Object.entries(SCHEDULE).map(([day, state]): DraftOnDay => ({
   measuredAt: AT,
   liveUrl: state === "published" ? `https://content.example.com/${day}` : null,
   vetoDeadline: state === "in_review" ? new Date("2026-09-16T14:00:00Z") : null,
-  publishAt: state === "approved" ? new Date(`${day}T13:00:00Z`) : null,
+  publishAt: null,
   verification: { kind: "never", because: state === "unpublished" ? "taken_down_first" : "no_live_address" },
   unpublishOutcome: state === "unpublished" ? "removed" : null,
   ...(state === "unpublished" || state === "skipped" ? { ended: { kind: "stopped", on: day } } : {}),

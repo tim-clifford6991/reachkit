@@ -1,10 +1,7 @@
 // SPEC §4 and §7 — the publishing state, visible from every /app screen:
 // whether publishing is on, and what happens next.
 //
-// REQ-040 c3: the next page, in the customer's zone, with its title. REQ-040
-// c4: with none, one written line naming the cause that holds publishing back
-// — resolved by `NO_PUBLISH_PRECEDENCE`, never by this renderer — or the one
-// next event `nextEvent` picked: a page, a planned topic or the Monday check.
+// The next page, in the customer's zone, with its title; else what holds it, or the one next event `nextEvent` picked.
 //
 // A small daisyUI card. **No toggle**: SPEC §7 (2026-09-11) — "No Copilot, no
 // mode picker, on no screen and in no mail." The switch this card used to
@@ -12,8 +9,7 @@
 import type React from "react";
 import { ExternalLink } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
-import { nextPublishStatement, type NextPublishOtherwise } from "@/lib/presentation/stopped";
-import { NEXT_PUBLISH_OTHERWISE } from "./nopublish";
+import { nextPublishStatement, type NextPublish } from "@/lib/presentation/stopped";
 import { formatDateTime, formatShortDay } from "./format";
 import { writtenLine } from "./written";
 import type { PublishingState, ShellModel } from "./model";
@@ -22,22 +18,19 @@ import type { PublishingState, ShellModel } from "./model";
  *  2026-10-08, issue 1339): one sentence, resolved in one place, and the next page's title where one is coming. */
 export function publishingStatement(shell: ShellModel): { line: string; title: string | null } {
   const { publishing, timeZone } = shell;
-  const stopped = publishing.next === null && publishing.because === "reachkit_stopped";
-  // A held or stopped state carries no upcoming event, so it names no page.
+  // A held state carries no upcoming event, so it names no page.
   const upcoming = "upcoming" in publishing ? publishing.upcoming : null;
-
-  // Through `nextPublishStatement`, REQ-092 c7's one home: while ReachKit has
-  // stopped its own work, the statement names the stop and ignores `otherwise`
-  // (ADR-011 point 5).
-  const { line } = nextPublishStatement({ stopped, otherwise: otherwiseOf(publishing, timeZone) });
-  return { line, title: upcoming === null || upcoming.kind === "monday-check" ? null : upcoming.kind === "topic" ? upcoming.topic : upcoming.title };
+  return {
+    line: nextPublishStatement(statementOf(publishing, timeZone)),
+    title: upcoming === null || upcoming.kind === "monday-check" ? null : upcoming.kind === "topic" ? upcoming.topic : upcoming.title,
+  };
 }
 
-function otherwiseOf(publishing: PublishingState, timeZone: string): NextPublishOtherwise {
-  if ("because" in publishing && publishing.because !== null) {
-    // A stop's line is chosen by `stopped`, which ignores this tag.
-    return publishing.because === "reachkit_stopped" ? { tag: "paused" } : { tag: NEXT_PUBLISH_OTHERWISE[publishing.because] };
-  }
+/** With nothing holding it back, publishing is on even while no page is scheduled yet. */
+export const publishingOn = ({ publishing }: Pick<ShellModel, "publishing">): boolean => publishing.next !== null || publishing.because === null;
+
+function statementOf(publishing: PublishingState, timeZone: string): NextPublish {
+  if ("because" in publishing && publishing.because !== null) return { tag: "held", by: publishing.because };
   const { upcoming } = publishing;
   // A planned date is a site-local calendar day, so it is drawn at noon UTC in UTC and no zone can move it a day.
   const day = (on: string): string => formatShortDay(new Date(`${on}T12:00:00Z`), "UTC");
@@ -53,8 +46,9 @@ export function PublishingCard(p: { shell: ShellModel }): React.JSX.Element {
   // deep pass. The arm is the shell's own `WeekCount` — the same fact the
   // domain block reads — so the two cannot disagree. An unwritten sentence
   // renders as nothing.
-  const state =
-    p.shell.weeks.kind === "counted"
+  const state = !publishingOn(p.shell)
+    ? null
+    : p.shell.weeks.kind === "counted"
       ? writtenLine("shell.publishing.state.autopilot")
       : writtenLine("shell.publishing.state.week-zero");
 

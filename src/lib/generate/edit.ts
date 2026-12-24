@@ -76,6 +76,8 @@ export type DraftEditOutcome =
       run: RecordedRun | null;
       /** Whether the saved text may publish — every rule and the claim check passed. */
       passed: boolean;
+      /** Whether that answer differs from the one the page had before the save. */
+      moved: boolean;
       /** The page's state when the text was saved. */
       state: State;
     }
@@ -141,7 +143,7 @@ export async function saveDraftEdit(a: DraftEdit): Promise<DraftEditOutcome> {
     // Nothing to write and nothing to spend: the recorded verdict already
     // speaks for this text. A text whose last re-check could not run is
     // checked again.
-    return { ok: true, savedAt: at, state, ...recorded(row) };
+    return { ok: true, savedAt: at, state, moved: false, ...recorded(row) };
   }
 
   const nextMeta: Meta = {
@@ -179,17 +181,18 @@ export async function saveDraftEdit(a: DraftEdit): Promise<DraftEditOutcome> {
     logEdit({ siteId: a.siteId, draftId: a.draftId, recheck: "threw", detail: String(error) });
     return null;
   });
-  if (checked === null) {
-    return { ok: true, savedAt: at, state, claim: null, failed: null, run: null, passed: false };
-  }
+  const held = { ok: true, savedAt: at, state, claim: null, failed: null, run: null, passed: false, moved: row.hard_rules_passed === true } as const;
+  if (checked === null) return held;
 
   const passed = !checked.failed.some((failure) => stops(failure)) && checked.claim.state === "passed";
-  await store.patchDraft(a.draftId, {
+  // Another tab may have saved other words while this check ran, and a verdict speaks only for the text it read.
+  const landed = await store.patchDraft(a.draftId, {
     claim_check: recordedVerdictValue(checked.claim),
     rule_failures: checked.failed,
     ...(checked.run === null ? {} : { meta: { ...nextMeta, checks: checked.run } }),
     hard_rules_passed: passed,
-  });
+  }, at.toISOString());
+  if (landed === false) return held;
   logEdit({
     siteId: a.siteId,
     draftId: a.draftId,
@@ -197,7 +200,7 @@ export async function saveDraftEdit(a: DraftEdit): Promise<DraftEditOutcome> {
     failed: checked.failed.map((failure) => failure.rule).join(","),
     passed,
   });
-  return { ok: true, savedAt: at, state, claim: checked.claim, failed: checked.failed, run: checked.run, passed };
+  return { ok: true, savedAt: at, state, claim: checked.claim, failed: checked.failed, run: checked.run, passed, moved: passed !== (row.hard_rules_passed === true) };
 }
 
 /** Whether the page ever entered review — the fact §9's

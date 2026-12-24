@@ -22,9 +22,9 @@ import type { TargetFacts } from "./target";
 import type { DestinationKind, UnpublishOutcome, VerifyDisposition } from "@/lib/publish/types";
 import type { NeedsYouCause } from "@/lib/publish/record/needs-you";
 import type { DayEnding } from "@/lib/publish/daily/day-reason";
-import { accountFor, isLawCause, isSupplyCause, type EmptyAccount, type EmptyFacts, type HeldBySetting } from "./empty";
+import { accountFor, isLawCause, isSupplyCause, type EmptyAccount, type EmptyFacts } from "./empty";
 import type { PageStanding } from "./day-number";
-import type { WorkStop } from "@/lib/presentation/stopped";
+import type { PageHold, SiteHold, WorkStop } from "@/lib/presentation/stopped";
 import { stageOf, type DayState, type State, type Stage, type StageFilter } from "./stages";
 import { addDays, dayKeyOf, gridDays, monthOf, planHorizonEnd, type DayKey, type MonthKey } from "./dates";
 
@@ -69,8 +69,9 @@ export interface DraftOnDay {
   liveUrl: string | null;
   /** BUILD §9's veto window, for a page in review. */
   vetoDeadline: Date | null;
-  /** When a scheduled page goes out. */
+  /** When it goes live, or what holds it, as `goesLive` answers. */
   publishAt: Date | null;
+  held?: PageHold | null;
   /** What became of this page, as the record already decided it (issue
    *  #217). The panel states it in one line and derives nothing: the
    *  verification is `dispositionOf`'s and the outcome is the column's, both
@@ -180,8 +181,8 @@ export interface MonthModel {
   /** What the site publishes to, and whether it is working (issue 880).
    *  Carried on the model because the controls a page earns turn on it. */
   destination: { kind: DestinationKind; healthy: boolean } | null;
-  /** The customer's saved change holding every page back, or `null`: no go-live time is promised under it. */
-  held: HeldBySetting | null;
+  /** What holds every page of the site, or `null`: no go-live time is promised under it. */
+  held: SiteHold | null;
   /** The site-local today — the day the panel opens on (REQ-043 c7). */
   today: DayKey;
   /** The last date the plan reaches: the day before the next weekly pass
@@ -224,7 +225,7 @@ export interface CalendarFacts {
   heldDays: readonly DayKey[];
   /** How each date a due hour left with no page ended (SPEC §7); absent where unread, so no past day claims one. */
   endings?: ReadonlyMap<DayKey, DayEnding>;
-  customerChangeHoldsPages: HeldBySetting | null;
+  customerChangeHoldsPages: SiteHold | null;
   /** What the site publishes to, and whether it is working (issue 880). */
   destination: { kind: DestinationKind; healthy: boolean } | null;
   /** `0` where no ready row is left, **read** — else `null`, which states

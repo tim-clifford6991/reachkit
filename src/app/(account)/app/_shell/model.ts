@@ -8,9 +8,8 @@
 // `assembleShell` is pure: facts in, model out. The reading of those facts
 // is `provider.ts`'s. Keeping the assembly pure is what lets
 // every REQ-040 criterion be decided by a test with no database at all.
-import type { WorkStop } from "@/lib/presentation/stopped";
+import type { PageHold, SiteHold, WorkStop } from "@/lib/presentation/stopped";
 import type { LastPass } from "@/lib/scan/deep/pass-end";
-import { resolveNoPublish, type NoPublishCauses, type NoPublishReason } from "./nopublish";
 import { localDate } from "./format";
 import { weeksMeasured, type MeasuredWeek, type WeekCount } from "./weeks";
 
@@ -40,7 +39,7 @@ export function nextEvent(coming: readonly ComingDay[], check: { on: Date; day: 
  *  would let a renderer read "no time" as "not loaded yet". */
 export type PublishingState =
   | { next: Date; upcoming: Upcoming }
-  | { next: null; because: NoPublishReason }
+  | { next: null; because: SiteHold }
   | { next: null; because: null; upcoming: Upcoming };
 
 /** SPEC §4 (2026-09-20, #908) — the *Waiting for you* card's whole subject:
@@ -54,10 +53,11 @@ export interface WaitingPage {
   /** The page's own title. Model text, rendered as the calendar renders a
    *  day card's title, and clamped to two lines by the card. */
   title: string;
-  /** When it goes live unless the customer stops it, or `null` where no
-   *  time is set yet — then the card states the page and not a time it
-   *  would have to invent. */
+  /** When it goes live unless the customer stops it, or `null` where it is
+   *  held or no time is set yet. */
   goesLiveAt: Date | null;
+  /** What holds it, stated where its time would be. */
+  held: PageHold | null;
 }
 
 export interface ShellModel {
@@ -117,7 +117,8 @@ export interface ShellFacts {
   next: NextPage | null;
   /** The pages on their way and the planned topics no page or decided day accounts for, from today on. */
   coming: readonly ComingDay[];
-  noPublishCauses: NoPublishCauses;
+  /** What holds every page of the site, or `null`. */
+  hold: SiteHold | null;
   /** BUILD §6.5 / §11's stop, read per account and per day by BP-001's
    *  adapter (the cap-hit ledger over `fetches`, the kill switch, the last
    *  run's status) and assembled into the shape REQ-092 c2/c4/c6 fix. It
@@ -149,20 +150,14 @@ export function assembleShell(facts: ShellFacts): ShellModel {
 }
 
 /** Whether a page goes live next, or the cause that holds it: the part of the publishing state a page draws. */
-export type PublishNext = { next: Date; because: null } | { next: null; because: NoPublishReason | null };
+export type PublishNext = { next: Date; because: null } | { next: null; because: SiteHold | null };
 
-/** A scheduled page outranks every cause but the stop; with none, the causes are
- *  resolved by `NO_PUBLISH_PRECEDENCE`. */
-export function publishNextOf(facts: Pick<ShellFacts, "stopped" | "next" | "noPublishCauses">): PublishNext {
-  // REQ-092 c7 first: while ReachKit has stopped its own work, no publish
-  // is scheduled — a time carried over from before the stop would be a
-  // statement that the work is coming, which is the one thing the customer
-  // must not be told. A stop is therefore a cause whether or not the
-  // adapter also set the boolean, and it outranks a `next` that is still on
-  // the row (ADR-011).
-  const stopped = facts.stopped !== null || facts.noPublishCauses.reachkit_stopped;
-  if (!stopped && facts.next !== null) return { next: facts.next.at, because: null };
-  return { next: null, because: resolveNoPublish({ ...facts.noPublishCauses, reachkit_stopped: stopped }) ?? null };
+/** ReachKit's own stop outranks a time still on a row, which would say the work is coming (REQ-092 c7); a scheduled
+ *  page outranks every other hold. */
+export function publishNextOf(facts: Pick<ShellFacts, "stopped" | "next" | "hold">): PublishNext {
+  const hold = facts.stopped !== null ? "reachkit_stopped" : facts.hold;
+  if (hold !== "reachkit_stopped" && facts.next !== null) return { next: facts.next.at, because: null };
+  return { next: null, because: hold };
 }
 
 /** With no cause, the card names the next event, so it always says what happens next. */

@@ -127,7 +127,7 @@ export const chipOf = (page: PageOnDay): string => (typeOf(page) === "new" ? cop
 export const LED_TO = { merged: "calendar.day.merged.line", moved: "calendar.day.moved-address.line" } as const;
 
 /** "Mon 23", a day as a state line names it. */
-const named = (day: DayKey): string => `${weekdayShort(day)} ${dayNumber(day)}`;
+export const named = (day: DayKey): string => `${weekdayShort(day)} ${dayNumber(day)}`;
 
 /** A day's state line: where a page moved, merged or rolled back lives now; who took a
  *  page off its day and when; why a past day has no page. A coming day's reason is the week's supply line. */
@@ -143,5 +143,7 @@ export function stateLineOf(cell: DayCell): string | null {
   if (cause === "page_cannot_go_live" && ended !== undefined) return copy(ended.kind === "stopped" ? "calendar.day.stopped.line" : "calendar.day.withdrawn.line", { day: named(ended.on) });
   if (cell.when === "past" && cause === "page_held") return copy("calendar.day.held.line");
   if (cell.when === "past" && cell.ending !== undefined) return copy(`calendar.day.reason.${cell.ending}`);
-  return cause === "page_cannot_go_live" ? copy("calendar.empty.page-cannot-go-live") : null;
+  if (cause === "page_cannot_go_live") return copy("calendar.empty.page-cannot-go-live");
+  // A past day is never "Skipped" with nothing beside it.
+  return cause === undefined && cell.when === "past" && cell.inMonth ? copy("calendar.day.reason.unread") : null;
 }

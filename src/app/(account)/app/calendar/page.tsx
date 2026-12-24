@@ -74,7 +74,7 @@ async function Week({ week, head, published }: { week: WeekModel; head: PlanHead
     [...(read ?? [])].map(([id, row]) => {
       const blocks = demoteHeadings(labelledIn(parseMarkdown(row.bodyMd), copy));
       const cited = sources.get(id);
-      const entries = screen.cards.find((card) => card.pane.kind === "page" && card.pane.draftId === id)?.pane;
+      const entries = [...screen.cards, ...screen.nextWeek].find((card) => card.pane.kind === "page" && card.pane.draftId === id)?.pane;
       const named = entries?.kind === "page" ? (entries.sources?.entries ?? []) : [];
       // The one serialiser escapes every text node, so its HTML is safe to set as is; the numbers are the app's only.
       const html =

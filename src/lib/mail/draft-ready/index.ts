@@ -16,6 +16,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { explainChoice } from "@/lib/opportunities";
 import { machineDraftFor } from "@/lib/publish/machine";
+import { siteHold } from "@/lib/publish/publishable/goes-live";
 import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
 import { recordForHost } from "@/lib/publish/setup/cards";
 import {
@@ -109,7 +110,7 @@ export async function sendDraftReadyMail(a: {
     ...(page.why === null ? {} : { why: page.why }),
     // SPEC §8: *Read the full page* deep-links to the page's address in the app, the one the calendar opens.
     readHref: readHref(a.draftId),
-    paused: account.paused,
+    held: await siteHold(draft.siteId, at),
     publishesAt: writePublishesAt(telling.publishesAt, account.timeZone),
     ...(telling.kind === "interval" && telling.stopAction.token !== ""
       ? { stopHref: stopHref(telling.stopAction.token) }
@@ -213,14 +214,14 @@ function writtenFrom(groundedFact: unknown): string | undefined {
   return url === "" ? undefined : url;
 }
 
-/** The address to write to, whether publishing is paused, and the zone to write the moment in: the site's, else UTC. */
+/** The address to write to, and the zone to write the moment in: the site's, else UTC. */
 async function recipient(
   siteId: string,
   draftId: string
-): Promise<{ email: string; userId: string; timeZone: string; paused: boolean } | null> {
+): Promise<{ email: string; userId: string; timeZone: string} | null> {
   const { data: sites, error: siteError } = await dbAdmin()
     .from("sites")
-    .select("id, user_id, timezone, publishing_enabled")
+    .select("id, user_id, timezone")
     .eq("id", siteId)
     .limit(1);
   if (siteError !== null) {
@@ -240,7 +241,7 @@ async function recipient(
   const email = users?.[0]?.email;
   if (email === undefined) return null;
 
-  return { email, userId: site.user_id, timeZone: siteZone(site.timezone), paused: site.publishing_enabled === false };
+  return { email, userId: site.user_id, timeZone: siteZone(site.timezone) };
 }
 
 /** SPEC §8's "page's first lines": cut at a paragraph boundary within `MAIL_PAGE_LINES`, since a mid-clause cut reads as broken. */

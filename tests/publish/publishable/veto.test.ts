@@ -38,6 +38,7 @@ function seed(over: Row = {}): void {
   db.seed("sites", [
     { id: "s1", user_id: "u1", veto_hours: 24, publishing_enabled: true },
   ]);
+  db.seed("users", [{ id: "u1", plan_status: "active", paid_through: "2099-01-01T00:00:00.000Z" }]);
   db.seed("drafts", [
     {
       id: "d1",
@@ -302,7 +303,7 @@ describe("the stop page's read: why it was chosen, when the mail left, and the w
   });
 
   it("a hosted address still waiting for its record names no go-live moment; once live it names one", async () => {
-    seed({ ...PAGE, hard_rules_passed: true, publishable_since: null });
+    seed({ ...PAGE, hard_rules_passed: true, claim_check: { state: "passed", listHash: "x", at: AT.toISOString() }, publishable_since: null });
     Object.assign(db.rows("sites")[0]!, { timezone: "Europe/Berlin", publish_time: "09:00" });
     db.seed("destinations", [
       { id: "dest-1", site_id: "s1", kind: "hosted", hostname: "pages.example.com", hostname_state: "pending_dns", deleted_at: null },
@@ -310,13 +311,13 @@ describe("the stop page's read: why it was chosen, when the mail left, and the w
     const token = (await issueVetoLink("d1", AT)).token;
     const waiting = await previewVetoLink(token, AT);
     if (!waiting.ok) throw new Error(`expected an open link, got ${waiting.reason}`);
-    expect(waiting.preview.unconnected).toBe(true);
+    expect(waiting.preview.held).toBe("address_waiting");
     expect(waiting.preview.publishes).toBeNull();
 
     Object.assign(db.rows("destinations")[0]!, { hostname_state: "live", health: "ok" });
     const live = await previewVetoLink(token, AT);
     if (!live.ok) throw new Error(`expected an open link, got ${live.reason}`);
-    expect(live.preview.unconnected).toBe(false);
+    expect(live.preview.held).toBeNull();
     expect(live.preview.publishes?.timeZone).toBe("Europe/Berlin");
   });
 
@@ -330,9 +331,9 @@ describe("the stop page's read: why it was chosen, when the mail left, and the w
     ];
     try {
       for (const { name, hold } of [{ name: "none", hold: () => {} }, ...holds]) {
-        seed({ ...PAGE, hard_rules_passed: true, publishable_since: null });
+        seed({ ...PAGE, hard_rules_passed: true, claim_check: { state: "passed", listHash: "x", at: AT.toISOString() }, publishable_since: null });
         Object.assign(db.rows("sites")[0]!, { timezone: "Europe/Berlin", publish_time: "09:00" });
-        db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", hostname_state: "live", health: "ok", deleted_at: null }]);
+        db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", hostname: "pages.example.com", hostname_state: "live", health: "ok", deleted_at: null }]);
         const token = (await issueVetoLink("d1", AT)).token;
         applyEnvFixture();
         hold();

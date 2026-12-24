@@ -143,7 +143,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
       {paused ? (
         <section className="card card-border min-w-0 bg-base-100" data-testid="overview-paused">
           <div className="card-body min-w-0 gap-3 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
-            <p className="min-w-0">{copy("overview.paused.line")}</p>
+            <p className="min-w-0">{copy("next-publish.paused")}</p>
             <Link className="btn btn-soft btn-sm min-h-11 shrink-0" href={PUBLISHING_SETTINGS}>
               {copy("overview.paused.action")}
             </Link>
@@ -152,8 +152,6 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
       ) : overview.waitingPage !== null ? (
         <WaitingPageCard
           page={overview.waitingPage}
-          scheduled={publishing.next !== null}
-          unpaid={publishing.next === null && (publishing.because === "unpaid" || publishing.because === "ended") ? publishing.because : null}
           timeZone={timeZone}
           now={overview.today}
         />

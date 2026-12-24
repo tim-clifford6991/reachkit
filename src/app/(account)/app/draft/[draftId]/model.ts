@@ -16,7 +16,9 @@
 // that shortens a body, so none can be introduced by accident.
 import type { LinkRecord } from "./links-panel";
 import type { CopyKey } from "@/lib/presentation/copy";
-import type { AccessCause } from "@/lib/account/billing";
+import type { CriticalKind } from "@/lib/publish/record/needs-you";
+import type { NEEDS_YOU_COPY } from "@/lib/publish/record/lines";
+import type { PageHold } from "@/lib/presentation/stopped";
 import type { RecordedFact } from "@/lib/generate/fact";
 import type { PackNeed } from "@/lib/generate/templates/types";
 import type { PageRecord } from "@/lib/publish/record";
@@ -73,19 +75,13 @@ const NO_GROUNDING: Grounded = Object.freeze({
   present: false,
 });
 
-/** Criterion 4, "what will happen if you do nothing": the page goes live
- *  on its own when the veto window expires (autopilot only — owner
- *  2026-10-08, issue 1337). */
+/** Criterion 4, "what will happen if you do nothing": the moment the page goes live, or what holds it, as `goesLive`
+ *  answers; neither for a page not on its way. */
 export interface DoNothing {
-  /** The sentence to draw, or `null` where there is nothing to say: an
-   *  autopilot page with no veto window left (a published or vetoed one)
-   *  has no time at which doing nothing publishes it, and its key's
-   *  sentence is "It publishes at {at} unless you stop it." — a promise
-   *  with no `at` to make it with. */
-  key: CopyKey | null;
   publishesAt: Date | null;
-  /** The site is not paid for, so the page waits and this line stands where a time would. */
-  held?: HeldKey;
+  held: PageHold | null;
+  /** Why it needs the customer, where it does. */
+  needsYou?: (typeof NEEDS_YOU_COPY)[CriticalKind] | null;
 }
 
 /**
@@ -320,6 +316,8 @@ export interface DraftView extends Required<Standing> {
   /** The last battery found a rule this text breaks, so it is held from
    *  publishing until a save passes (#789). */
   rulesFailed: boolean;
+  /** Its rules and its claims both passed, so the text may publish. */
+  passed: boolean;
   /** What this page is optimising for (issue 867) — the opportunity's own
    *  stored evidence, projected once for this screen and the day panel. */
   target: DraftTarget;
@@ -414,11 +412,8 @@ export interface DraftFacts extends Standing {
    *  and a highlight can never disagree. */
   groundedFact: RecordedFact | null;
   claim: ClaimState;
-  /** §9's veto window: when this page goes out if nothing is done. `null`
-   *  for a page that is not awaiting review. */
-  autoApprovesAt: Date | null;
-  /** A page on its way whose site is not paid for: the line that names why; absent is paid. */
-  held?: HeldKey;
+  /** When this page goes live if nothing is done, or what holds it. */
+  doNothing: DoNothing;
   lastSavedAt: Date | null;
   /** The page's own record, or `null` where none could be read (#217). */
   record: PageRecord | null;
@@ -430,6 +425,8 @@ export interface DraftFacts extends Standing {
    *  for a draft it recorded nothing for. */
   recordedChecks: RecordedChecks;
   rulesFailed: boolean;
+  /** Its rules and its claims both passed, so the text may publish. */
+  passed: boolean;
   /** The opportunity this draft was written from, as this screen states it
    *  (issue 867). `unknown` where the row could not be read. */
   target: DraftTarget;
@@ -437,21 +434,6 @@ export interface DraftFacts extends Standing {
   /** What the editor's live rule pass reads (issue 932). `NO_RULE_FACTS`
    *  where nothing could be read. */
   ruleFacts: RuleFacts;
-}
-
-/** The line a page on its way states, by the paid check's cause, while it holds the page; a store that cannot say asks nothing of the customer. */
-export const HELD_KEY = { active: undefined, past_due: "next-publish.unpaid", ended: "next-publish.ended", unreadable: "next-publish.stopped" } as const satisfies Record<AccessCause, CopyKey | undefined>;
-export type HeldKey = NonNullable<(typeof HELD_KEY)[AccessCause]>;
-
-/** Criterion 4. */
-export function doNothingOf(facts: DraftFacts): DoNothing {
-  // No window left, or a site waiting on payment, names no key: the autopilot sentence needs an `{at}` (no row without a fact).
-  if (facts.held !== undefined) return { key: null, publishesAt: null, held: facts.held };
-  const publishesAt = facts.autoApprovesAt;
-  return {
-    key: publishesAt === null ? null : "draft.do-nothing.autopilot",
-    publishesAt,
-  };
 }
 
 /**
@@ -506,13 +488,14 @@ export function assembleDraft(facts: DraftFacts): DraftView {
             present: factPresentIn(facts.bodyMd, facts.groundedFact.passage),
           },
     claim: facts.claim,
-    doNothing: doNothingOf(facts),
+    doNothing: facts.doNothing,
     lastSavedAt: facts.lastSavedAt,
     record: facts.record,
     live: facts.live ?? null,
     takeDown: facts.takeDown ?? null,
     recordedChecks: facts.recordedChecks,
     rulesFailed: facts.rulesFailed,
+    passed: facts.passed,
     target: facts.target,
     timeZone: facts.timeZone,
     writtenFrom: facts.writtenFrom,

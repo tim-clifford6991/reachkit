@@ -98,10 +98,8 @@ export async function saveVetoHoursAction(form: FormData): Promise<SettingAnswer
   const { siteId, by } = await actor();
   const { savePublishingSettings } = await import("@/lib/publish/settings");
   const result = await savePublishingSettings(siteId, { vetoHours: hours }, by);
-  // A saved window re-deadlines every page not yet published, there and
-  // then (the writer's own rule) — so it takes effect straight away, and
-  // a page whose governing pair changed is told again.
-  return result.ok ? saved("now") : REFUSED;
+  // A window never moves a waiting page off its own day.
+  return result.ok ? saved("window") : REFUSED;
 }
 
 /** REQ-070 c1's publish time, `HH:mm` in the site's own zone. */

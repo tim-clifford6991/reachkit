@@ -139,9 +139,8 @@ export const DRAFT_COPY = Object.freeze({
   "draft.copy.title": "Copy it out",
   "draft.copy.markdown": "Markdown",
   "draft.copy.html": "HTML",
-
-  // §4.6's info box: the phone bar has one line, so it states the time.
-  "draft.do-nothing.autopilot": "It goes live on its own at {at}. Edit or stop it until then.",
+  "draft.copy.done": "Copied.",
+  "draft.copy.failed": "Nothing was copied. Your browser didn’t allow it, so select the text and copy it.",
 
   // §4.6's two editor panes.
   "draft.editor.tab.markdown": "Markdown",
@@ -178,6 +177,9 @@ export const DRAFT_COPY = Object.freeze({
   // one written line an unknown draft id resolves to.
   "draft.back": "Back to This Week",
   "draft.unsaved": "Not saved. Your text is kept here; check your connection, then make any change to save it.",
+  "draft.unsaved.too-long": "Not saved: this text is too long for one page. Shorten it and it saves again.",
+  "draft.unsaved.closed": "Not saved: this page can’t be edited any more. Your text is kept here, so copy it before you leave.",
+  "draft.unsaved.version": "Not saved: another version of this page is already waiting. Your text is kept here, so copy it before you leave.",
   "draft.not-found": "This page isn’t here. It may have been stopped or replaced.",
 
   // S16's provenance line, under the title: roughly how long the page is.
@@ -239,7 +241,7 @@ export const DRAFT_COPY = Object.freeze({
   // the owner corrects the wording.
   "draft.edit.title-label": "Title",
   "draft.edit.description-label": "Description in search results",
-  "draft.edit.rules-held": "This edit breaks a page rule, so the page won’t go live until it passes. Your words are saved.",
+  "draft.edit.rules-held": "This edit breaks a page rule, so the page won’t go live until it passes.",
   // #1180: a page the rules stopped, fixed by the founder, enters review
   // on a passing save. Drafted (#759); the owner corrects the wording.
   "draft.edit.entered-review": "Your edit passes every rule. This page now goes live on its own, on schedule.",
@@ -404,7 +406,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.stop.done": "Stopped. This page is off your site.",
   "draft.stop.refused": "That didn’t work, so the page is still live. Try again.",
   "draft.stopped.badge": "Stopped",
-  "draft.stopped.line": "Tomorrow’s page goes live as planned.",
+  "draft.stopped.line": "Your other pages are not affected.",
   "draft.action.put-back": "Put It Back Live",
   "draft.put-back.until": "You can put it back until {date}.",
   "draft.put-back.done": "It’s back on your site.",
