@@ -121,7 +121,7 @@ export function ScoreStrip(p: { verdict: Verdict; rescored?: { on: string; befor
   const bars = barsOf(verdict);
   return (
     <section aria-labelledby="score-h" className="card card-border bg-base-100 col-span-full" data-testid="report-score">
-      <div className="card-body grid gap-5 p-5 md:grid-cols-2 xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:items-center">
+      <div className="card-body grid gap-5 p-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-center">
         <div className="flex min-w-0 flex-wrap items-start gap-4">
           <div className="flex flex-col gap-1">
             <h2 id="score-h" className="eyebrow">

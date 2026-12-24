@@ -2,17 +2,20 @@
 //
 // Every count is over the searches it was read on and drawn only where that is above zero, so nothing measured is never a zero and there
 // is no "0 of 0". The AI counts are over the searches Google answered with AI, never over all of them.
+import { Fragment } from "react";
 import type React from "react";
 import { copy } from "@/lib/presentation/copy";
 import { dash, Num, SLOT } from "../_address/measured";
 import { linked, linkedMost, ownLinks } from "@/lib/scan/buyers";
 import type { AiAnswersSection, PresenceSection } from "@/lib/scan/report";
 
-/** One count: the figure, "of" its searches, and what it counts. A long domain wraps inside its tile (DESIGN), so the three keep one row. */
+const DOT = ".";
+
+/** One count: the figure, "of" its searches, and what it counts. A domain takes its own full row and breaks only after a dot, so it reads whole. */
 function Count(p: { n: number; of: number; label: string; domain?: string }): React.JSX.Element {
   const [before = "", after = ""] = p.label.split(SLOT);
   return (
-    <li className="rounded-box bg-base-200 flex min-w-0 flex-col gap-0.5 px-3 py-2">
+    <li className={`rounded-box bg-base-200 flex min-w-0 flex-col gap-0.5 px-3 py-2 ${p.domain === undefined ? "flex-1" : "basis-full"}`}>
       <p className="flex items-baseline gap-1.5">
         <span className="text-3xl leading-none">
           <Num figure>{p.n}</Num>
@@ -23,7 +26,14 @@ function Count(p: { n: number; of: number; label: string; domain?: string }): Re
         {p.domain === undefined ? p.label : (
           <>
             {before}
-            <span className="block font-mono break-all">{p.domain}</span>
+            <span className="block font-mono wrap-anywhere">
+              {p.domain.split(DOT).map((part, i) => (
+                <Fragment key={i}>
+                  {i === 0 ? null : <>{DOT}<wbr /></>}
+                  {part}
+                </Fragment>
+              ))}
+            </span>
             {after}
           </>
         )}
@@ -40,7 +50,7 @@ export function BuyerCounts(p: { ai: AiAnswersSection | null; presence: Presence
   const google = presence !== null && presence.measuredSearches > 0 ? presence : null;
   if (answered === null && google === null) return null;
   return (
-    <ul className="grid grid-cols-3 gap-2 md:col-span-full xl:col-span-1 xl:w-md" data-testid="report-counts">
+    <ul className="flex flex-wrap gap-2 md:col-span-full xl:col-span-1 xl:w-md" data-testid="report-counts">
       {google === null ? null : <Count n={google.you.top10Count} of={google.measuredSearches} label={copy("report.count.google")} />}
       {answered === null ? null : <Count n={answered.customerCitations} of={answered.answeredSearches} label={copy("report.count.ai")} />}
       {answered === null || rival === null ? null : (
