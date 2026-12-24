@@ -22,7 +22,7 @@
 // Deterministic, no I/O.
 import { PAGE_BLOCKS, TITLE } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
-import { languagePack } from "@/lib/locale/language";
+import { languagePack, speaksAsWe } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { FACT_LABEL_RE } from "../rules/blocks";
 import { figuresOf } from "../rules/figures";
@@ -436,10 +436,9 @@ export function linkedPassage(passage: string, url: string): string {
 export type PassageSource = { passage: string; url: string; own?: true };
 
 /** The first of a source's sentences the page can carry word for word, linked: one it does not carry yet, and no outside
- *  one that speaks as "we", which there would be the customer. */
-export function sourceSentence(claims: readonly PassageSource[], page: string, language: Language): string | null {
-  const own = languagePack(language).ownVoice;
-  return claims.filter((claim) => claim.own === true || own?.test(claim.passage) !== true).map((claim) => linkedPassage(claim.passage, claim.url)).find((line) => !page.includes(line)) ?? null;
+ *  one that speaks as "we" in any language, which there would be the customer. */
+export function sourceSentence(claims: readonly PassageSource[], page: string): string | null {
+  return claims.filter((claim) => claim.own === true || !speaksAsWe(claim.passage)).map((claim) => linkedPassage(claim.passage, claim.url)).find((line) => !page.includes(line)) ?? null;
 }
 
 /** The title's figure, its count aside, stands with its claim linked in the short answer, the takeaways or the first
@@ -450,7 +449,7 @@ function withTitleFigure(takeaways: string[], title: string, near: string, sourc
   for (const figure of values(title)) {
     const holders = sources.filter((source) => values(source.passage).has(figure));
     if (figure === String(countedIn(title)) || holders.length === 0 || (stated.has(figure) && holders.some((each) => near.includes(`](${each.url})`)))) continue;
-    const line = sourceSentence(holders, near, language);
+    const line = sourceSentence(holders, near);
     if (line !== null) return [...takeaways.slice(0, PAGE_BLOCKS.takeaways.max - 1), line];
   }
   return takeaways;

@@ -79,6 +79,12 @@ export function readsAsUnread(...texts: readonly string[]): boolean {
   return texts.some((text) => UNREAD_READING.test(text));
 }
 
+// Written-out edges: `\b` would read English "we" at the end of German "Löwe".
+const OWN_VOICE = new RegExp(LANGUAGE_PACKS.flatMap((pack) => (pack.ownVoice === undefined ? [] : [`${BEFORE}(?:${pack.ownVoice.source})${AFTER}`])).join("|"), "u");
+
+/** Whether a text speaks as "we" or "our" in any language, for a source whose language is not the page's. */
+export const speaksAsWe = (text: string): boolean => OWN_VOICE.test(text);
+
 /** Every language's price words and price filler, for the code that reads a
  *  stored search without its site. */
 export const PRICE_WORDS: ReadonlySet<string> = new Set(LANGUAGE_PACKS.flatMap((pack) => [...pack.priceWords]));
