@@ -3,7 +3,7 @@
 import type { CopyKey } from "@/lib/presentation/copy";
 import { measuredLocale, type Language } from "@/lib/locale/locales";
 import { asFailure, type FirstPageFailure } from "@/lib/mail/leads/giveaway";
-import { freePageSearch, leadStore, siteBoughtFrom, type LeadRow } from "@/lib/mail/leads/store";
+import { freePageSearch, leadStore, siteBoughtBy, type LeadRow } from "@/lib/mail/leads/store";
 import { carriedRow } from "@/lib/opportunities/choose";
 import { beatsOf } from "@/lib/opportunities/free-page";
 import { readOpportunity } from "@/lib/opportunities/row";
@@ -27,7 +27,7 @@ export type FirstPageState =
       language: Language;
     }
   | { kind: "writing"; domain: string; scanId: string }
-  // Paid: the site bought from this scan; `search` is its written free page's, `day` the date a row on it is planned for.
+  // Paid: the site this lead bought from the scan; `search` is its written free page's, `day` the date a row on it is planned for.
   | { kind: "yours"; domain: string; search: string | null; day: string | null }
   | { kind: "live"; domain: string; search: string; url: string }
   | { kind: "failed"; domain: string; scanId: string; cause: CopyKey };
@@ -131,7 +131,7 @@ export async function resolveFirstPage(leadId: string): Promise<FirstPageState |
   const held = await leadStore().scanReport(lead.scan_id);
   if (!held.ok) throw new Error("first page: report read failed");
   if (held.report === null) return null;
-  const site = await siteBoughtFrom(lead.scan_id);
+  const site = await siteBoughtBy(lead);
   if (site !== null) return paid(site, lead.domain);
   const report = lead.first_page_state === "pending" ? null : readStoredReport(held.report);
   // The page is the scan's, shown only to a lead whose own state reached it.

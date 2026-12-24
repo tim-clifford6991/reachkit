@@ -153,11 +153,11 @@ export async function freePageSearch(siteId: string): Promise<string | null> {
   return scan?.free_page_state === "written" ? ((scan.target as { keyword?: string } | null)?.keyword ?? null) : null;
 }
 
-/** The site bought from a scan's report, or `null`; a failed read throws, because it is not "not bought". */
-export async function siteBoughtFrom(scanId: string): Promise<string | null> {
-  const { data, error } = await dbAdmin().from("sites").select("id").eq("provisioned_from_scan_id", scanId).limit(1);
-  if (error) throw new Error(`leads.siteBoughtFrom: ${error.message}`);
-  return data?.[0]?.id ?? null;
+/** The site this lead bought from its scan's report, or `null`; another lead of the scan bought nothing. A failed read throws, because it is not "not bought". */
+export async function siteBoughtBy(lead: Pick<LeadRow, "scan_id" | "email">): Promise<string | null> {
+  const { data, error } = await dbAdmin().from("sites").select("id, users!sites_user_id_fkey(email)").eq("provisioned_from_scan_id", lead.scan_id);
+  if (error) throw new Error(`leads.siteBoughtBy: ${error.message}`);
+  return data?.find((site) => site.users?.email?.toLowerCase() === lead.email.toLowerCase())?.id ?? null;
 }
 
 const LEAD_COLUMNS =

@@ -99,7 +99,6 @@ const CORRECTION_REFUSAL = {
   domain_removed: "correction.refused.unavailable",
   no_current_report: "correction.refused.unavailable",
   scanning_unavailable: "correction.refused.unavailable",
-  limited: "correction.refused.unavailable",
 } as const satisfies Record<CorrectionRefusal, CopyKey>;
 
 export type CorrectionWords = ReturnType<typeof correctionWords>;
@@ -115,6 +114,7 @@ export function correctionWords(unread = false) {
     line: copy(unread ? "correction.line.unread" : "correction.line"),
     cancel: copy("correction.cancel"),
     refused: written(CORRECTION_REFUSAL),
+    press: pressRefusalWords(),
     progress: progressWords(),
   };
 }

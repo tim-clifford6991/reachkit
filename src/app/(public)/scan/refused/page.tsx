@@ -29,7 +29,7 @@ export default async function RefusedScan(p: { searchParams: Promise<Query> }): 
   // Asks admission only (it claims nothing); a domain that may scan, is scanning or has a report goes to its address.
   const arm = fixtureStateFor(parsed.domain) ?? (await noReportArm({ domain: parsed.domain, network: networkKeyOf(await headers()), now: new Date() }));
   if (arm.kind !== "refused" && arm.kind !== "cooldown") redirect(`/scan/${parsed.domain}`);
-  // A report that cannot be read is no report here: the card offers the example instead.
+  // A report that cannot be read is no report here: the card offers the library instead.
   const hasReport = fixtureStateFor(parsed.domain) === null && (await readCurrentReport(parsed.domain).catch(() => null)) !== null;
   return <AddressView state={arm} hasReport={hasReport} />;
 }

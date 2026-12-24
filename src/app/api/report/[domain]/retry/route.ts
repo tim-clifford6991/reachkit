@@ -25,9 +25,9 @@
 import { adapter } from "../../../_adapter";
 import { startPipeline } from "../../../_start-pipeline";
 import type { PressRefusal } from "@/app/(public)/scan/[domain]/_address/refusal";
-import { refusalOf } from "@/app/(public)/scan/refused/no-report";
+import { rerunRefusalOf } from "@/app/(public)/scan/refused/no-report";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
-import { networkAdmits, networkKeyOf } from "@/lib/scan/admission";
+import { networkKeyOf } from "@/lib/scan/admission";
 import { runningFreeScanOf } from "@/lib/scan/stuck";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
 import {
@@ -124,9 +124,8 @@ async function handle(
   if (killSwitchEngaged() || runner === null || facts === null) return refuse("scanning_unavailable");
 
   const network = networkKeyOf(request.headers);
-  const admission = await networkAdmits(network);
-  if ("refuse" in admission) {
-    const limit = refusalOf(admission, new Date()) ?? { reason: "unavailable" };
+  const limit = await rerunRefusalOf(network);
+  if (limit !== null) {
     log({ outcome: "refused", refused: "limited", limit: limit.reason });
     return Response.json({ ok: false, refused: "limited", limit } satisfies RetryPartResponse, { status: 429 });
   }

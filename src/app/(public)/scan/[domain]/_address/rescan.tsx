@@ -62,9 +62,8 @@ const LOOK = { soft: "btn btn-soft btn-primary btn-sm", solid: "btn btn-primary 
  *  back to. A refusal is the second of those and not an error — the route
  *  answers `{ ok: true, location }` with no scan id, and the address it
  *  names says in writing what happened. A network failure, or a body that
- *  is not the route's own shape, is the same answer with no location: go
- *  back to where we are, and let the server say. */
-type Started = { follow: string } | { refused: PressRefusal } | { reread: string | null };
+ *  is not the route's own shape, started nothing and is said as that. */
+type Started = { follow: string } | { refused: PressRefusal } | { reread: string };
 
 async function start(domain: CanonicalDomain, incomplete: boolean): Promise<Started> {
   try {
@@ -77,11 +76,11 @@ async function start(domain: CanonicalDomain, incomplete: boolean): Promise<Star
       }),
     });
     const body = (await response.json()) as StartScanResponse;
-    if (!body.ok) return { reread: null };
+    if (!body.ok) return { refused: { reason: "unavailable" } };
     if (body.refused !== undefined) return { refused: body.refused };
     return body.scanId === undefined ? { reread: body.location } : { follow: body.scanId };
   } catch {
-    return { reread: null };
+    return { refused: { reason: "unavailable" } };
   }
 }
 
@@ -128,7 +127,7 @@ export function RescanControl(p: {
     // screen on the server, and a router hook at its top would make every
     // static render of that screen require a mounted router.
     setStep({ kind: "idle" });
-    window.location.assign(started.reread ?? window.location.href);
+    window.location.assign(started.reread);
   }
 
   const refused = step.kind === "idle" ? step.refused : undefined;

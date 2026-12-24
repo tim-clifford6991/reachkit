@@ -45,7 +45,7 @@ export const SIGNIN_COPY = Object.freeze({
   "signin.sent.to": "Sent to",
   "signin.sent.subject": "Subject",
   "signin.sent.until": "Works until",
-  // `{time}` is the send time plus `SIGNIN_LINK_TTL_H`, on the reader's clock.
+  // `{time}` is the send time plus `SIGNIN_LINK_TTL_H`, less the reuse window, on the reader's clock.
   "signin.sent.until.time": "Tomorrow, {time}",
   /** Changed 2026-09-21 (#937). "Send another link" named the wrong act:
    *  the control returns to the empty field, and the reason a reader

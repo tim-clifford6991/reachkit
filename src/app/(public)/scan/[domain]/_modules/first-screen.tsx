@@ -33,8 +33,7 @@ function HeaderRow(p: { report: StoredReport; measurement: string | null; correc
         <Num clamp={p.report.domain}>{p.report.domain}</Num>
       </span>
       {p.measurement === null ? null : <span className="text-base-content/70 text-sm">{p.measurement}</span>}
-      {/* A new report resets the control, so a rerun it followed does not outlive its answer. */}
-      <CategoryCorrection key={p.report.scanId} domain={p.report.domain} offer={p.correction} state={p.report.correctionState} said={p.correctionSaid} words={correctionWords(p.unread)} />
+      <CategoryCorrection domain={p.report.domain} offer={p.correction} state={p.report.correctionState} said={p.correctionSaid} words={correctionWords(p.unread)} />
       {p.rescan}
       {shown.kind === "unmeasured" ? null : (
         <span className={`badge badge-soft ms-auto font-semibold ${BADGE_TONE[BAND_TONE[shown.value.band]]}`}>
@@ -116,7 +115,8 @@ export function FirstScreen(p: {
   missing: readonly MissingPage[] | null;
   freePage: (FreePageSection & { beats: string | null }) | null;
   written?: WrittenPage;
-  cutOff: boolean;
+  /** The domain where the absent free page can be scanned again. */
+  retryFreePage?: CanonicalDomain;
   control: AddressControl;
   /** The date this report's next free scan opens, drawn where none is offered; `null` where none ever opens. */
   opensOn: string | null;
@@ -151,7 +151,7 @@ export function FirstScreen(p: {
           <div className="col-span-full grid min-w-0 gap-5 md:grid-cols-2 md:[grid-template-areas:'page_price'_'list_list'_'tiles_tiles'] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,23rem)] xl:[grid-template-areas:'page_list_price'_'tiles_tiles_price']">
             <div className="min-w-0 md:[grid-area:page]">
               {p.freePage === null ? (
-                <FreePageAbsent cutOff={p.cutOff} domain={report.domain} />
+                <FreePageAbsent retry={p.retryFreePage} />
               ) : (
                 <FreePageCard section={p.freePage} scanId={report.scanId} domain={report.domain} written={p.written} />
               )}
