@@ -20,8 +20,6 @@
 // **No behaviour change.** Every value below is the value the nineteen
 // already computed, and every helper does what theirs did — including
 // `psql`'s optional `input`, which one of them needed and the rest omitted.
-// `tests/db/no-local-substrate.test.ts` is the sweep that keeps it one
-// home.
 //
 // Not a live-schema suite itself: this file is imported by them, runs no
 // test and touches no database at import.

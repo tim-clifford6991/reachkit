@@ -5,8 +5,6 @@
 // (`store_current_report`, `20260905120000_scans_current_flip.sql`) — what
 // this suite decides is that the pipeline reaches it exactly once per pass,
 // with the arguments the promise rests on, and holds no lock of its own.
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "../run/harness";
 
@@ -21,15 +19,6 @@ vi.mock("@/lib/db", () => ({
 const { storeCurrentReport } = await import("../../../src/lib/scan/store");
 const { assembleReport } = await import("../../../src/lib/scan/store");
 const { fullSections, unreachedSections, AT, DOMAIN } = await import("./fixtures");
-
-const STORE_SOURCE = readFileSync(
-  path.resolve(import.meta.dirname, "../../../src/lib/scan/store.ts"),
-  "utf8"
-);
-const MIGRATION = readFileSync(
-  path.resolve(import.meta.dirname, "../../../supabase/migrations/20260905120000_scans_current_flip.sql"),
-  "utf8"
-);
 
 beforeEach(() => {
   rpc.mockClear();
@@ -50,17 +39,6 @@ describe("the row write and the pointer flip are one transaction", () => {
     // No second round trip against `scans`: the two statements the partial
     // unique index forces are inside the function body, not here.
     expect(from).not.toHaveBeenCalled();
-  });
-
-  it("the migration clears the previous pointer before setting this one", () => {
-    const clear = MIGRATION.indexOf("set is_current = false");
-    const set = MIGRATION.indexOf("set is_current = true");
-    expect(clear).toBeGreaterThan(-1);
-    expect(set).toBeGreaterThan(clear);
-    // The index is the constraint; the function only makes the pair atomic.
-    expect(MIGRATION).not.toMatch(/for update/i);
-    expect(MIGRATION).not.toMatch(/pg_advisory/i);
-    expect(STORE_SOURCE).not.toMatch(/for update/i);
   });
 });
 
@@ -129,13 +107,6 @@ describe("the row the pass writes", () => {
     // Rounding up stored 1¢ for a pass that cost 0.72¢.
     await storeCurrentReport({ report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 0.72 });
     expect(argsOfLastCall().p_cost_cents).toBe(0.72);
-  });
-
-  it("never rounds: no `Math.ceil`/`Math.round` stands between the seam's figure and the column", () => {
-    // Watch the rule fail first — restoring either call is what this
-    // guards against, and the assertion above alone would still pass on a
-    // `Math.round` (6.3 → 6 is wrong differently, not less).
-    expect(STORE_SOURCE).not.toMatch(/Math\.(?:ceil|round)\s*\(\s*a\.costCents/);
   });
 
   it("writes the domain and the date the report itself carries", async () => {

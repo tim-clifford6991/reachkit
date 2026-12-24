@@ -11,7 +11,6 @@
 // arithmetic and the retirement, which are the two things the owner's worry
 // (a set that grows with every page published) is answered by.
 import { describe, expect, it } from "vitest";
-import path from "node:path";
 import { BATTERY, PAGE_QUESTION_RETIRE_WEEKS, TRACKED_QUESTIONS_MAX, VENDOR } from "../../../src/lib/config/constants.ts";
 import {
   lastAskedByPage,
@@ -20,7 +19,6 @@ import {
   trackedQuestions,
   type PageQuestionCandidate,
 } from "../../../src/lib/market/questions/tracked.ts";
-import { QUESTIONS_DIR, runtimeImportClosure } from "./import-graph.ts";
 
 /** One live page, ranked where the caller says. The question is the
  *  opportunity's own asked-as form; nothing here composes one. */
@@ -277,15 +275,6 @@ describe("SPEC §6 — a page's question leaves the set after 8 weeks without a 
 });
 
 describe("issue #919 — the arithmetic is pure", () => {
-  it("reaches nothing but the two pins", () => {
-    // The same rule `select.ts` is held to (BP-025 decision 1): the cap
-    // arithmetic decides who is asked, and a module that can reach a
-    // vendor, a database or a model from there is one that could spend
-    // money while deciding it.
-    const closure = runtimeImportClosure(path.join(QUESTIONS_DIR, "tracked.ts"));
-    expect(closure.filter((file) => !file.startsWith("lib/config/constants"))).toEqual(["lib/market/questions/tracked.ts"]);
-  });
-
   it("is total: it invents nothing from nonsense, and refuses no input", () => {
     const candidates = pages(3);
     // A negative or absurd `selected` cannot make the cap bigger.

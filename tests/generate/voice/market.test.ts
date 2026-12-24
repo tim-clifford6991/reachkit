@@ -17,7 +17,7 @@ const FROZEN = JSON.parse(
   readFileSync(path.resolve(__dirname, "../../../scripts/page/snapshot/reachkit.app.json"), "utf8")
 ) as { market: { current: object }; report: { market: { value: { profile: { category: string } } } } };
 /** The market as concluded, before its searched terms were read: its category is then the label itself. The rivals are the founder's own choice. */
-const MARKET = { ...FROZEN.market, rivalsOverridden: true, current: { ...FROZEN.market.current, termsAt: undefined } };
+const MARKET = { ...FROZEN.market, rivalsOverridden: true, current: { ...FROZEN.market.current, termsAt: undefined, rivals: [{ name: "AEO Engine", domain: "aeoengine.ai", reason: "Tracks AI citations.", basis: "ranks" }] } };
 const REPORT_CATEGORY = FROZEN.report.market.value.profile.category;
 
 function site(over: { category?: string | null; competitors?: string[]; market?: unknown } = {}) {

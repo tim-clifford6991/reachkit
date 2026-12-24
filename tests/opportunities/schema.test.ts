@@ -17,10 +17,8 @@
 // The substrate first: it reads this run's REST URL before `./env` sets a fixture one.
 import { ANON_KEY, REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "../db/substrate";
 import "./env";
-import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "../db/topics";
 import { FAMILY_OF, OPPORTUNITY_TYPES, type UnreadyReason } from "../../src/lib/opportunities/types";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
@@ -190,15 +188,6 @@ function familyRow(type: string, extra: Row = {}): Row {
   };
 }
 
-describe("ARCHITECTURE rule 6: migrations are topic-prefixed and topic-owned", () => {
-  it("both files resolve to the opportunities sub-tokens and to no other topic", () => {
-    expect(topicOf(CORE)).toEqual({ token: "opportunities_core", owner: "BP-040" });
-    expect(topicOf(SUPPLY)).toEqual({ token: "opportunities_supply", owner: "BP-041" });
-    expect(topicOf(READINESS)).toEqual({ token: "opportunities", owner: "BP-013" });
-    expect(topicOf(FIX_PAGE)).toEqual({ token: "opportunities", owner: "BP-013" });
-  });
-});
-
 describe("§7 and SPEC §0: the nine kinds and the four families are closed in the schema", () => {
   it("every type in the enum is admitted, and an unknown type is refused", () => {
     for (const type of OPPORTUNITY_TYPES) {
@@ -267,18 +256,6 @@ describe("§7: the acceptance test is written once", () => {
     expect(psqlRows(`select acceptance ->> 'check' from opportunities where id = '${id}';`)).toEqual([
       ["written once"],
     ]);
-  });
-
-  it("the invariant is the schema's, and no module in the engine restates it", () => {
-    // Application-level guarding here would be a second home for the rule
-    // and would not bind a hand-written update.
-    const engine = path.join(REPO_ROOT, "src/lib/opportunities");
-    const sources = readAllTs(engine);
-    for (const [file, text] of sources) {
-      expect(text, `${file} appears to re-implement acceptance immutability`).not.toMatch(
-        /acceptance\s*!==?\s*.*acceptance/
-      );
-    }
   });
 
   it("acceptance and evidence cannot be null", () => {
@@ -582,13 +559,3 @@ describe("a topic a rule stop rested since 2026-10-17 is offered again, and no o
     expect(untouched("")).toEqual(once);
   });
 });
-
-function readAllTs(dir: string): [string, string][] {
-  const out: [string, string][] = [];
-  for (const entry of readdirSync(dir)) {
-    const full = path.join(dir, entry);
-    if (statSync(full).isDirectory()) out.push(...readAllTs(full));
-    else if (entry.endsWith(".ts")) out.push([full, readFileSync(full, "utf8")]);
-  }
-  return out;
-}

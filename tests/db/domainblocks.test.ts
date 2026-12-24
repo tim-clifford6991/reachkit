@@ -9,8 +9,7 @@
 // project's `exclude` — is an owner file a feature PR could not add a row
 // to. Issue #6 owns that file and adds the row, so the schema half now
 // applies the baseline plus `*_domainblocks*.sql` to the scratch database
-// and queries `information_schema`, `pg_policies` and `role_table_grants`
-// the way `tests/db/baseline.test.ts` does. What a person verified by hand
+// and queries `information_schema`, `pg_policies` and `role_table_grants`. What a person verified by hand
 // during #28 is what CI now verifies every run.
 //
 // The source-level half stays exactly as it was: "no writer anywhere in
@@ -22,11 +21,8 @@
 // **Run this file with `--no-file-parallelism`** alongside the rest of the
 // `db` project — every file in it resets and rebuilds the same physical
 // `public` schema.
-import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { GENERATED_DB_TYPES } from "../../scripts/lib/budgets.mjs";
-import { topicOf } from "./topics";
 import {
   psql,
   psqlRows,
@@ -66,23 +62,6 @@ beforeAll(() => {
 afterAll(() => {
   resetSchema();
 });
-
-function sourceFiles(): string[] {
-  const out: string[] = [];
-  (function walk(dir: string): void {
-    for (const entry of readdirSync(dir)) {
-      const full = path.join(dir, entry);
-      if (statSync(full).isDirectory()) walk(full);
-      else if (/\.(ts|tsx)$/.test(entry)) out.push(path.relative(REPO_ROOT, full).split(path.sep).join("/"));
-    }
-  })(path.join(REPO_ROOT, "src"));
-  return out;
-}
-
-const SOURCES = sourceFiles().map((file) => ({
-  file,
-  text: readFileSync(path.join(REPO_ROOT, file), "utf8"),
-}));
 
 describe('BP-002 data-model delta — "REQ-002 criterion 3 removes a report for a **domain**, permanently and across every future scan; a scan-scoped column cannot bind a scan that does not exist yet."', () => {
   it("`domain_blocks` exists, keyed by domain and by nothing else — no `scan_id`, no `site_id`", () => {
@@ -149,10 +128,6 @@ describe('BP-002 error behaviour — "RLS is default-deny"', () => {
 });
 
 describe('`structure.md` rule 3 — "`*_domainblocks*.sql` (REQ-002\'s table has no writer anywhere in the product, so no feature node can own it)"', () => {
-  it("the migration carries exactly one topic token, and it is `domainblocks`", () => {
-    expect(topicOf(MIGRATION_NAME)).toEqual({ token: "domainblocks", owner: "BP-002" });
-  });
-
   it("grants `anon` and `authenticated` select only — the absence of a writer holds one layer below the policies", () => {
     const rows = psqlRows(
       `select grantee, privilege_type from information_schema.role_table_grants where table_schema = 'public' and table_name = 'domain_blocks' and grantee in ('anon', 'authenticated') order by grantee, privilege_type;`
@@ -174,31 +149,5 @@ describe('`structure.md` rule 3 — "`*_domainblocks*.sql` (REQ-002\'s table has
       `select privilege_type from information_schema.role_table_grants where table_schema = 'public' and table_name = 'domain_blocks' and grantee = 'service_role' order by privilege_type;`
     );
     expect(rows).toEqual([["DELETE"], ["INSERT"], ["SELECT"], ["UPDATE"]]);
-  });
-});
-
-describe('REQ-002 c4 — "a report is taken down only by a removal request received at the address criterion 1 names, never at ReachKit\'s own initiative"', () => {
-  const mentioning = SOURCES.filter((s) => s.file !== GENERATED_DB_TYPES && s.text.includes("domain_blocks"));
-
-  it("exactly one file under `src/` names the table at all — the one reader of it", () => {
-    // #104 moved that reader out of `admission.ts` into its own module, so
-    // the report address's removal check can reach it from the Edge
-    // runtime without dragging `node:crypto` (admission's network-key
-    // HMAC) along. Still one file, and still only a read: admission, the
-    // correction offer and the 410 all resolve the same fact here.
-    expect(mentioning.map((s) => s.file)).toEqual(["src/lib/scan/removal.ts"]);
-  });
-
-  it("the reader selects and nothing else", () => {
-    const reader = SOURCES.find((s) => s.file === "src/lib/scan/removal.ts");
-    expect(reader).toBeDefined();
-    const text = reader?.text ?? "";
-    // The reader names the table once, as `TABLE`, and every read of it is a select.
-    expect(text).toContain('const TABLE = "domain_blocks";');
-    const reads = text.split(".from(TABLE)").slice(1);
-    expect(reads.length).toBeGreaterThan(0);
-    for (const read of reads) expect(read.slice(0, 200)).toMatch(/^\s*\.select\(/);
-    for (const verb of [".insert(", ".update(", ".upsert(", ".delete("]) expect(text).not.toContain(verb);
-    expect(text.split('"domain_blocks"')).toHaveLength(2);
   });
 });

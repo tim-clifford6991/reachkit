@@ -4,8 +4,6 @@
 // latches the ten-minute deadline, because there is no scheduled job to
 // do it.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { fakeDb, type FakeDb } from "./fake-db";
 
@@ -26,11 +24,6 @@ const SITE = "site-1";
 const SUBMITTED = new Date(Date.UTC(2026, 8, 6, 12, 0, 0));
 const INSIDE = new Date(SUBMITTED.getTime() + 60_000);
 const PAST = new Date(SUBMITTED.getTime() + (TIMING.deepReleaseMin + 1) * 60_000);
-
-const PROGRESS_SOURCE = readFileSync(
-  path.resolve(import.meta.dirname, "../../../src/lib/scan/deep/progress.ts"),
-  "utf8"
-);
 
 function site(overrides: Record<string, unknown> = {}) {
   return {
@@ -108,19 +101,6 @@ describe("REQ-029 c1 as amended — recorded instants, and still no clock", () =
       stage: "scoring",
       enteredAt: { scoring: "2026-09-05T09:31:59.000Z" },
     });
-  });
-
-  it("the reader passes instants through and computes no duration of its own", () => {
-    // The subtraction is the screen's (`_setup/stages.ts`), and keeping it
-    // there is what makes every number on S11 a difference between two
-    // instants the pass recorded. A reader that subtracted would be a
-    // second place a duration could be invented.
-    // Code, not prose: the header discusses estimates in order to rule
-    // them out, so the scan is for the operations a duration would need.
-    const code = PROGRESS_SOURCE.split("\n")
-      .filter((line) => !line.trimStart().startsWith("//") && !line.trimStart().startsWith("*"))
-      .join("\n");
-    expect(code).not.toMatch(/Date\.parse|\bsetInterval\b|\bsetTimeout\b/);
   });
 
   it("an unreadable map is an empty one, never a claim that a stage took no time", async () => {

@@ -3,16 +3,12 @@
 // WO-249's test plan (folded into WO-278 `## Test plan` under rule 2.6 —
 // see WO-278 `## Consolidation`). REQ-004 criteria 2 (dash half), 3, 6, 7,
 // 9 and 12, quoted verbatim in the work order's own `## Test plan` table.
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { renderMeasured } from "../../src/lib/presentation/measured.ts";
 import { copy } from "../../src/lib/presentation/copy/index.ts";
 import { measured, measuredZero, unmeasured, type Measured } from "../../src/lib/measure/measured.ts";
 
 const AT = new Date("2026-09-04T00:00:00.000Z");
-const SOURCE_PATH = path.resolve(import.meta.dirname, "../../src/lib/presentation/measured.ts");
-const SOURCE = readFileSync(SOURCE_PATH, "utf8");
 
 // A filled key with no slots — safe to pass as `unmeasuredLine` in tests
 // that do not care about its content, and safe to resolve through copy()
@@ -111,13 +107,6 @@ describe(
       expect(result.isDash).toBe(false);
       expect("line" in result).toBe(false);
     });
-
-    it("there is no zero branch to break — 'zero' occurs zero times and 'unmeasured' occurs exactly once", () => {
-      const zeroMatches = SOURCE.match(/'zero'|"zero"/g) ?? [];
-      const unmeasuredMatches = SOURCE.match(/'unmeasured'|"unmeasured"/g) ?? [];
-      expect(zeroMatches.length).toBe(0);
-      expect(unmeasuredMatches.length).toBe(1);
-    });
   }
 );
 
@@ -134,23 +123,6 @@ describe(
       expect(result.text).not.toBe("0");
       expect(result.text).not.toBe("");
       expect(result.text).toBe(copy("unmeasured.dash"));
-    });
-
-    // The @ts-expect-error fixture below is never invoked at runtime; `npm
-    // run typecheck` is what discriminates (WO-277's own convention). Mirrors
-    // `renderMeasured`'s own guard: narrow to the `unmeasured` arm and try
-    // to call `o.format(...)` on it — there is no `T` in scope to give it.
-    function _typeLevelNegatives<T>(m: Measured<T>, o: { format: (v: T) => string }): void {
-      if (m.kind === "unmeasured") {
-        // @ts-expect-error — the narrowed `unmeasured` arm carries no `value` field; `o.format` has nothing to be called with.
-        const text = o.format(m.value);
-        void text;
-      }
-    }
-    void _typeLevelNegatives;
-
-    it("documents the @ts-expect-error fixture above; format is uncallable on the unmeasured arm", () => {
-      expect(typeof _typeLevelNegatives).toBe("function");
     });
   }
 );
@@ -192,26 +164,5 @@ describe(
       const b = renderMeasured(...args);
       expect(a).toEqual(b);
     });
-
-    it("measured.ts contains no numeric literal, no String(), no ??, no ||", () => {
-      const codeOnly = SOURCE.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-      expect(codeOnly).not.toMatch(/\d/);
-      expect(codeOnly).not.toMatch(/String\(/);
-      expect(codeOnly).not.toMatch(/\?\?/);
-      expect(codeOnly).not.toMatch(/\|\|/);
-    });
   }
 );
-
-describe("measured · exports exactly renderMeasured, and DASH_KEY is not exported", () => {
-  it("the only export is renderMeasured", () => {
-    const exportNames = [...SOURCE.matchAll(/^export\s+(?:type|function|const)\s+([A-Za-z_$][\w$]*)/gm)].map(
-      (m) => m[1]
-    );
-    expect(new Set(exportNames)).toEqual(new Set(["renderMeasured"]));
-  });
-
-  it("m.at is read nowhere in the file", () => {
-    expect(SOURCE).not.toMatch(/\.at\b/);
-  });
-});

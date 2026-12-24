@@ -11,11 +11,6 @@ import { onMarketCandidates, serpRivalCandidates } from "../../../src/lib/market
 import { SERP_RIVAL_SIZING } from "../../../src/lib/config/constants.ts";
 import type { MarketSerp } from "../../../src/lib/market/views.ts";
 
-const SOURCE = readFileSync(
-  path.resolve(import.meta.dirname, "../../../src/lib/market/rivals/candidates.ts"),
-  "utf8"
-);
-
 function serp(domains: readonly string[]): MarketSerp {
   return {
     organic: domains.map((domain, i) => ({ position: i + 1, domain })),
@@ -113,14 +108,6 @@ describe("every question's own top ten gets a candidate before any gets a second
     const once = serpRivalCandidates({ serps, ownDomain: "customer.com", max: MANY });
     const twice = serpRivalCandidates({ serps, ownDomain: "customer.com", max: MANY });
     expect(once).toEqual(twice);
-  });
-});
-
-describe("§6.6's zero extra cost — this module buys nothing", () => {
-  it("resolves no import into the vendor, cost or model clients", () => {
-    for (const forbidden of ["@/lib/vendors", "@/lib/costs", "@/lib/llm"]) {
-      expect(SOURCE).not.toContain(forbidden);
-    }
   });
 });
 

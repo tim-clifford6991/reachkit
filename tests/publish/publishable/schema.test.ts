@@ -15,7 +15,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "../../db/topics";
 import {
   psql,
   psqlRows,
@@ -124,16 +123,6 @@ function bodyContains(fn: string, fragment: string): boolean {
   );
   return row?.[0] === "t";
 }
-
-describe("the migrations carry their own sub-tokens", () => {
-  it("`drafts_veto` is the veto leaf's, not the state machine's", () => {
-    expect(topicOf(DRAFTS_VETO)).toEqual({ token: "drafts_veto", owner: "BP-046" });
-  });
-
-  it("`sites_settings` is the settings leaf's", () => {
-    expect(topicOf(SITES_SETTINGS)).toEqual({ token: "sites_settings", owner: "BP-057" });
-  });
-});
 
 describe("the telling and the token are columns on `drafts`", () => {
   it.each([

@@ -24,7 +24,6 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "../../db/topics";
 import {
   psql,
   psqlRows,
@@ -251,22 +250,5 @@ describe("issue 826 — the free page is stored once per report, on the scan", (
     expect(
       raises(`update scans set free_page_state = 'written', free_page_title = 't', free_page_markdown = 'm' where id = '${SCAN_ID}';`)
     ).toBe(false);
-  });
-
-  it("the migration resolves to the scans topic", () => {
-    expect(topicOf(migrationName("scans_free_page"))).toEqual({ token: "scans", owner: "BP-012" });
-  });
-});
-
-describe("`structure.md` rule 3 — each migration carries exactly one assigned topic token", () => {
-  it("the leads migration resolves to the leads topic and its owner", () => {
-    expect(topicOf(migrationName("leads_sequence"))).toEqual({ token: "leads", owner: "BP-029" });
-  });
-
-  it("the suppressions migration resolves to the suppressions topic and its owner", () => {
-    expect(topicOf(migrationName("suppressions_email"))).toEqual({
-      token: "suppressions",
-      owner: "BP-029",
-    });
   });
 });

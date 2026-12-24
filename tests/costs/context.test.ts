@@ -20,9 +20,8 @@
 // `tests/db/rls.test.ts` uses for `db`/`dbAdmin`.
 //
 // **Run this file with `--no-file-parallelism`** alongside `tests/db/*`,
-// `tests/account/columns.test.ts`, `tests/scan/free/schema.test.ts` and
-// `tests/costs/fetches-schema.test.ts` (see `tests/db/baseline.test.ts`'s
-// header for why) — `vitest.config.ts` is outside this work order's file
+// `tests/account/columns.test.ts` and
+// `tests/costs/fetches-schema.test.ts` — `vitest.config.ts` is outside this work order's file
 // plan, so the flag is stated here, exactly as those files' own headers
 // already do.
 import { execFileSync } from "node:child_process";

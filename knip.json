@@ -17,7 +17,6 @@
   "project": ["**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts,css}", "!tests/**"],
   "vitest": false,
   "ignoreExportsUsedInFile": true,
-  "ignore": [".claude/**"],
   "ignoreIssues": {
     "scripts/lib/plain-words.mjs": ["exports"],
     "src/lib/db/types.generated.ts": ["exports", "types"],

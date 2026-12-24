@@ -5,18 +5,17 @@
 // and cites, never inherits — BP-017 `satisfies: []`).
 //
 // **Substrate note (owner ruling, 2026-09-03; Docker unavailable on this
-// host, carried from `tests/db/baseline.test.ts`):** `supabase db reset`
+// host):** `supabase db reset`
 // cannot run. In its place this file resets and re-applies
 // `00000000000001_baseline.sql`, `00000000000003_users_notify_column.sql`
 // and `00000000000004_sites_timezone_column.sql` against native PostgreSQL
 // 18 at `127.0.0.1:5432`, database `reachkit_scratch`, via `psql` spawned
 // from `child_process` — the same mechanism, same database,
-// `tests/db/baseline.test.ts` and `tests/db/rls.test.ts` use. RLS is not
+// `tests/db/rls.test.ts` uses. RLS is not
 // under test here (BP-017's delta, not BP-002's policies), so
 // `00000000000002_rls.sql` is not applied.
 //
-// **Run this file with `--no-file-parallelism`** alongside `tests/db/*`
-// (see `tests/db/baseline.test.ts`'s header for why): all reset and
+// **Run this file with `--no-file-parallelism`** alongside `tests/db/*`: all reset and
 // rebuild the same physical `public` schema on the one scratch database.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -491,7 +490,6 @@ describe(
 );
 // ── BUILD §13, issue #34 — the subscription gate and the hosting clock
 
-// Each migration's own topic is `tests/db/migration-naming.test.ts`'s sweep.
 describe("`structure.md` rule 3a — a column added after the baseline arrives in its own migration, never in the baseline", () => {
   it("the baseline file holds none of the columns the later migrations add", () => {
     const baselineText = readFileSync(BASELINE_MIGRATION, "utf8");

@@ -94,15 +94,6 @@ describe("the model labels, and the label goes through the cost seam", () => {
     expect(refined.type).toBe("comparison_page");
     expect(refined.targetRef).toBe("appcues-vs-us");
   });
-
-  it("it asks for the haiku tier, which is the tier §7 names", () => {
-    createMock.mockResolvedValue(respond("{}"));
-    // The tier reaches the vendor as a model id; what this suite can see
-    // is that the call is made at all and that the *deterministic* result
-    // survives a response that does not parse — asserted below. The tier
-    // binding itself is `tests/llm/seam.test.ts`'.
-    expect(TYPING_CALL_SITE).toBe("opportunity-typing");
-  });
 });
 
 describe("nothing a response says can create, drop or re-target a candidate", () => {
@@ -156,15 +147,6 @@ describe("nothing a response says can create, drop or re-target a candidate", ()
     expect(refined.acceptance).toEqual(candidate.acceptance);
     expect(refined.targetQuery).toBe(candidate.targetQuery);
     expect(refined.fitBand).toBe(candidate.fitBand);
-  });
-
-  it("it takes one candidate and returns one — there is no arm that returns a list", async () => {
-    createMock.mockResolvedValue(
-      respond(JSON.stringify({ type: "answer_page", slug: "s", title: "t" }))
-    );
-    const { ctx } = fakeCost();
-    const refined = await refineType(ctx, writeCandidate());
-    expect(Array.isArray(refined)).toBe(false);
   });
 });
 

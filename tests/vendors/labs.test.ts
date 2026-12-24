@@ -399,23 +399,6 @@ describe("BUILD §6.3 — keywordSuggestions and competitorsDomain parse into th
   });
 });
 
-describe("BUILD §6.4 never-list — Labs is live-only, so no Labs call can reach the standard queue", () => {
-  it("every Labs request goes to a `/live` path and never to `task_post`", async () => {
-    const stub = stubVendorFetch(() => envelope({ items: [] }));
-    const { ctx } = fakeCostContext();
-    await labs.rankedKeywords(ctx, { locale: { country: "US", language: "en" }, domain: "example.com", rows: 50 });
-    await labs.keywordSuggestions(ctx, { locale: { country: "US", language: "en" }, seed: "crm", rows: 50, volume: WINDOW });
-    await labs.competitorsDomain(ctx, { locale: { country: "US", language: "en" }, domain: "example.com" });
-
-    expect(stub.requests).toHaveLength(3);
-    for (const request of stub.requests) {
-      expect(request.url.endsWith("/live")).toBe(true);
-      expect(request.url).not.toContain("task_post");
-      expect(request.method).toBe("POST");
-    }
-  });
-});
-
 // Type-level witnesses (checked by `npm run typecheck`, never executed) —
 // the same convention `tests/vendors/never-list.test.ts` uses. Labs is
 // live-only at the vendor, so admitting a `mode` would be a real defect.

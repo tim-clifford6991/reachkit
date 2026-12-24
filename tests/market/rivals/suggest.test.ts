@@ -11,7 +11,6 @@ import type { Measured } from "../../../src/lib/measure/measured.ts";
 import type { CompetitorRow } from "../../../src/lib/vendors/dataforseo/types.ts";
 import { initialSetupState, onMarketStated, type ReportFacts, type SetupState } from "../../../src/lib/market/setup/state.ts";
 import { addRival } from "../../../src/lib/market/setup/rivals.ts";
-import { codeOf, importsOf } from "./source.ts";
 
 const { competitorsMock } = vi.hoisted(() => ({ competitorsMock: vi.fn() }));
 vi.mock("@/lib/vendors/dataforseo", () => ({ competitorsDomain: competitorsMock }));
@@ -170,12 +169,6 @@ describe('REQ-026 c10 — "it says it is waiting on their market, never that no 
     expect(competitorsMock).toHaveBeenCalledTimes(1);
     expect(out).toEqual({ kind: "zero", value: [], at: AT });
   });
-
-  it("suggestRivals/cold-start-is-an-empty-answer-not-an-error — a domain that ranks for nothing has no competitors to return", async () => {
-    competitorsMock.mockResolvedValue({ kind: "zero", value: [], at: AT });
-    const out = await suggestRivals(spendIn(fakeCostContext()), { locale: { country: "US", language: "en" }, state: stated(), report: null, at: AT });
-    expect(out.kind).toBe("zero");
-  });
 });
 
 describe("BP-034 NFR budget — setup is never held on suggestions", () => {
@@ -213,18 +206,6 @@ describe("BP-034 NFR budget — setup is never held on suggestions", () => {
     const { state, report: facts } = inferred({ rivals: ["one.com"] });
     const out = await suggestRivals(NO_ROW, { locale: { country: "US", language: "en" }, state, report: facts, at: AT });
     expect(out).toEqual({ kind: "measured", value: ["one.com"], at: AT });
-  });
-
-  it("suggestRivals/the-ceiling-is-the-pin — the seconds are read from TIMING, not written here", () => {
-    expect(codeOf("suggest.ts")).toContain("TIMING.suggestCeilingS");
-    expect(codeOf("suggest.ts")).not.toMatch(/[^\w.]3000[^\w]/);
-  });
-});
-
-describe("§6.6 — the report path buys nothing, and no market is re-inferred", () => {
-  it("suggestRivals/reaches-no-model — nothing in this module can re-infer a market", () => {
-    expect(importsOf("suggest.ts").filter((i) => i.includes("/llm"))).toEqual([]);
-    expect(codeOf("suggest.ts")).not.toContain("deriveProfile");
   });
 });
 

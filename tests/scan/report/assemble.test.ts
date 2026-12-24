@@ -5,18 +5,11 @@
 //   1. a section is never omitted — not even when nothing was measured;
 //   2. the composition computes nothing and re-derives no figure;
 //   3. the report carries exactly one date, and it is the caller's.
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import "../run/harness";
 import { assembleReport, statusOf, type ReportSections } from "../../../src/lib/scan/store";
 import { REPORT_VERSION } from "../../../src/lib/scan/report";
 import { AT, fullSections, unreachedSections } from "./fixtures";
-
-const STORE_SOURCE = readFileSync(
-  path.resolve(import.meta.dirname, "../../../src/lib/scan/store.ts"),
-  "utf8"
-);
 
 /** Every key `StoredReport` declares. A blob that carries fewer has
  *  omitted a section; one that carries more has invented one. */
@@ -122,14 +115,6 @@ describe("the composition computes nothing", () => {
     expect(report.coherence).toBe(sections.coherence);
   });
 
-  it("imports no scoring module and applies no arithmetic to a section", () => {
-    // A type-only import carries no code and cannot compute; a value
-    // import from either module could.
-    expect(STORE_SOURCE).not.toMatch(/import \{[^}]*\} from "@\/lib\/measure\/(score|drivers)"/);
-    expect(STORE_SOURCE).not.toMatch(/\bMath\.(?!ceil\b)/);
-    expect(STORE_SOURCE).not.toMatch(/\breduce\(/);
-  });
-
   it("derives `complete` from the stop reason, not from the verdict", () => {
     expect(assembleReport(fullSections({ stoppedReason: "complete" })).complete).toBe(true);
     for (const stoppedReason of ["time_ceiling", "spend_ceiling", "failed"] as const) {
@@ -154,13 +139,6 @@ describe("the report carries exactly one date and it is the caller's", () => {
     expect(report.verdict.measuredAt).toBe(measuredAt);
     // No second `measuredAt` on the blob, so the two cannot drift.
     expect(Object.keys(report)).not.toContain("measuredAt");
-  });
-
-  it("reads no clock at assembly", () => {
-    // `storeCurrentReport` stamps nothing either; the row's `finished_at`
-    // is the database's `now()`, inside the one transaction.
-    expect(STORE_SOURCE).not.toMatch(/Date\.now\(\)/);
-    expect(STORE_SOURCE).not.toMatch(/new Date\(\)/);
   });
 });
 

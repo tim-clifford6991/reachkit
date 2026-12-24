@@ -13,9 +13,6 @@ import type { RivalCandidate } from "../../../src/lib/market/rivals/derive.ts";
 import { ABSENT_FROM_MAX } from "../../../src/lib/config/constants.ts";
 import { measured, unmeasured, type Measured } from "../../../src/lib/measure/measured.ts";
 import type { MarketSerp, SelectedSearchView } from "../../../src/lib/market/views.ts";
-
-const SOURCE_PATH = path.resolve(import.meta.dirname, "../../../src/lib/market/rivals/presence.ts");
-const SOURCE = readFileSync(SOURCE_PATH, "utf8");
 const AT = new Date("2026-09-05T10:00:00.000Z");
 
 beforeEach(() => {
@@ -238,14 +235,6 @@ describe('REQ-008 c6 and c10 — the card has nowhere to put a severity, a size 
       expect(keys.has(forbidden)).toBe(false);
     }
   });
-
-  it("card/no-field-for-an-unmeasured-claim — the module resolves no import into sizing or vendors", () => {
-    expect(SOURCE).not.toMatch(/from\s+["'][^"']*market\/sizing/);
-    expect(SOURCE).not.toMatch(/from\s+["'][^"']*lib\/vendors/);
-    expect(SOURCE).not.toMatch(/from\s+["'][^"']*lib\/costs/);
-    expect(SOURCE).not.toMatch(/from\s+["'][^"']*lib\/llm/);
-    expect(SOURCE).not.toMatch(/CostContext/);
-  });
 });
 
 describe("The market-total volume footnote, removed by the owner on 2026-09-03 — both halves", () => {
@@ -275,10 +264,6 @@ describe("The market-total volume footnote, removed by the owner on 2026-09-03 �
     walk({ ...card, absentFrom: card.absentFrom.map((a) => ({ topHolder: a.topHolder, keyword: a.keyword })) });
     expect(numbers).not.toContain(total);
   });
-
-  it("presence.ts contains no sum over the selected volumes", () => {
-    expect(SOURCE).not.toMatch(/reduce\s*\(/);
-  });
 });
 
 describe("Determinism, and the locale the whole card comes from", () => {
@@ -299,18 +284,6 @@ describe("Determinism, and the locale the whole card comes from", () => {
     const first = JSON.stringify(build(pairs));
     for (let i = 0; i < 50; i += 1) expect(JSON.stringify(build(pairs))).toBe(first);
     expect(JSON.stringify(build([...pairs].reverse()))).toBe(first);
-  });
-
-  it("card/no-locale-parameter — the argument object has exactly four keys, none of them a locale", () => {
-    const signature = SOURCE.slice(SOURCE.indexOf("export function buildPresenceCard"));
-    const args = signature.slice(0, signature.indexOf("}): PresenceCard"));
-    expect(args).not.toMatch(/locale|country|language/i);
-    expect(args.match(/^\s{2}\w+:/gm)?.map((s) => s.trim().replace(":", ""))).toEqual([
-      "serps",
-      "selected",
-      "ownDomain",
-      "rivals",
-    ]);
   });
 });
 

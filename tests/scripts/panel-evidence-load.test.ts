@@ -1,5 +1,5 @@
-// The panel's stored evidence and a pass snapshot's reads, loaded into a migrated substrate as the two runners
-// load them: triggers off, so each row takes the activity and outcome the attribution trigger would have given it.
+// The panel's stored evidence, loaded into a migrated substrate as its runner
+// loads it: triggers off, so each row takes the activity and outcome the attribution trigger would have given it.
 //
 // A `db`-project suite (`scripts/live-schema-tests.mjs`), run against `scripts/db-substrate/` in CI's `schema · RLS` gate.
 import { readFileSync } from "node:fs";

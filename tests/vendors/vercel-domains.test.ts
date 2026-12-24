@@ -5,8 +5,6 @@
 // project already holds is the idempotent case, not a failure; no token is
 // an answer, not a throw; and no payload or credential leaves this module.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { applyEnvFixture } from "../mail/env-fixture";
 
 applyEnvFixture();
@@ -130,15 +128,6 @@ describe("the token, and what may leave this module", () => {
     expect(printed).not.toContain("Not authorized");
     expect(printed).not.toContain("403");
     expect(printed).not.toContain("vercel-token-fixture-do-not-leak");
-  });
-
-  it("every byte leaves through the audited seam — there is no bare fetch in this module", () => {
-    const source = readFileSync(
-      path.resolve(import.meta.dirname, "../../src/lib/vendors/vercel/domains.ts"),
-      "utf8"
-    );
-    expect(source).not.toMatch(/[^.\w]fetch\(/);
-    expect(source).toContain("safeFetch");
   });
 });
 

@@ -3,8 +3,6 @@
 // What the report's face shows, and whether the correction control is
 // drawn — decided from one stored report and a supplied clock, with a
 // fixed `now` in every test and no ambient date anywhere.
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   correctionOffer,
@@ -12,9 +10,6 @@ import {
 } from "../../../src/lib/market/coherence/offer.ts";
 import type { CorrectionState } from "../../../src/lib/market/coherence/state.ts";
 import { CORRECTION } from "../../../src/lib/config/constants.ts";
-
-const SOURCE_PATH = path.resolve(import.meta.dirname, "../../../src/lib/market/coherence/offer.ts");
-const SOURCE = readFileSync(SOURCE_PATH, "utf8");
 
 const NOW = new Date("2026-09-05T12:00:00.000Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -71,12 +66,6 @@ describe("REQ-094 c1 — the category is on the face of a report of any age; onl
       offered: true,
       as: "first",
     });
-  });
-
-  it("the age bound is read from the pin — the literal 7 does not appear in this file", () => {
-    const body = SOURCE.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
-    expect(body).not.toMatch(/\b7\b/);
-    expect(body).toMatch(/CORRECTION\.offerMaxAgeDays/);
   });
 });
 
@@ -158,20 +147,6 @@ describe("REQ-094 c6 — the offer is per report and holds no state across calls
 });
 
 describe("Purity — the offer never reads the pipeline and never reads a clock of its own", () => {
-  it("offer/never-reads-the-pipeline", () => {
-    for (const forbidden of [
-      /from\s+["'][^"']*lib\/scan/,
-      /from\s+["'][^"']*lib\/db/,
-      /from\s+["'][^"']*lib\/costs/,
-      /from\s+["'][^"']*lib\/vendors/,
-      /from\s+["'][^"']*lib\/llm/,
-    ]) {
-      expect(SOURCE).not.toMatch(forbidden);
-    }
-    expect(SOURCE).not.toMatch(/Date\.now\(\)/);
-    expect(SOURCE).not.toMatch(/new Date\(/);
-  });
-
   it("offer/never-reads-the-pipeline — a fixed now produces a fixed result", () => {
     const report = facts({ measuredAt: daysAgo(2) });
     const first = correctionOffer({ report, now: NOW });

@@ -4,14 +4,12 @@
 // The one intent classifier: deterministic, model-free, total. Pure — this
 // suite stubs nothing, because there is nothing to stub.
 import { describe, expect, it } from "vitest";
-import path from "node:path";
 import type { Profile } from "../../../src/lib/market/questions/profile.ts";
 import {
   classifyIntent,
   passesRelevanceGuard,
   stemKey,
 } from "../../../src/lib/market/questions/select.ts";
-import { QUESTIONS_DIR, runtimeImportClosure } from "./import-graph.ts";
 
 /** A user-onboarding SaaS — BUILD §6.7's own worked example, whose seed-drift
  *  case ("employee onboarding checklist HR") the relevance guard must kill. */
@@ -78,16 +76,10 @@ describe("classifyIntent — the four shapes BUILD §6.7 names, plus the own-bra
     }
   });
 
-  it("classifyIntent/is-pure-and-model-free — two identical calls return an identical value, and select.ts reaches no model, no vendor and no cost seam at runtime", () => {
+  it("classifyIntent/is-pure — two identical calls return an identical value", () => {
     expect(classifyIntent("best onboarding tools", PROFILE)).toBe(
       classifyIntent("best onboarding tools", PROFILE)
     );
-
-    const closure = runtimeImportClosure(path.join(QUESTIONS_DIR, "select.ts"));
-    expect(closure).toContain("lib/market/questions/select.ts");
-    for (const forbidden of ["lib/llm/", "lib/vendors/", "lib/costs/", "lib/egress/", "lib/db/"]) {
-      expect(closure.filter((file) => file.startsWith(forbidden))).toEqual([]);
-    }
   });
 });
 

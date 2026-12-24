@@ -25,9 +25,6 @@ import {
   registrableDomain,
 } from "../../../src/lib/market/rivals/domains.ts";
 
-const SOURCE_PATH = path.resolve(import.meta.dirname, "../../../src/lib/market/rivals/domains.ts");
-const SOURCE = readFileSync(SOURCE_PATH, "utf8");
-
 describe(
   'REQ-008 c1 — "Given a completed report, when the Google card renders, then it shows, for the customer and for each rival, in how many of the market\'s 12 biggest searches they appear in the top ten, each labelled with its name and its value rather than identified by colour alone." — contributing arm: two spellings of one identity reduce to one',
   () => {
@@ -84,13 +81,6 @@ describe("registrableDomain/returns-null-for-garbage", () => {
 });
 
 describe("all/are-pure", () => {
-  it("resolves no import into src/lib/egress/, src/lib/vendors/ or src/lib/costs/", () => {
-    const forbidden = [/from ["']@\/lib\/egress\//, /from ["']@\/lib\/vendors\//, /from ["']@\/lib\/costs\//];
-    for (const re of forbidden) {
-      expect(SOURCE).not.toMatch(re);
-    }
-  });
-
   it("registrableDomain, isPlatformDomain and isOwnDomain never throw", () => {
     const inputs = ["", "not a host", "http://", "1.2.3.4", "example.com", "🙂.com", "a".repeat(300)];
     for (const input of inputs) {

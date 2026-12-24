@@ -46,8 +46,8 @@
 // PGRST125. A substrate fix, not a repository change; no file in this
 // work order's plan encodes it.
 //
-// **Run this file, `baseline.test.ts` and `clients.test.ts` with
-// `--no-file-parallelism`** — see `baseline.test.ts`'s header for why.
+// **Run this file and `clients.test.ts` with
+// `--no-file-parallelism`**: they reset the same one schema.
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
