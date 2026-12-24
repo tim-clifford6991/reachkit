@@ -20,26 +20,32 @@ const REMEMBERED = 8;
 /** `html` parsed with `options`, or, where it is past the budget, an empty document: what a reader reads of a page
  *  with nothing in it. */
 export function parseMarkup(html: string, options: Partial<Options> = {}): HTMLElement {
-  return readable(html, options) ? parse(html, options) : parse("", options);
-}
-
-function readable(html: string, options: Partial<Options>): boolean {
   const key = JSON.stringify(options);
   const known = verdicts.get(html);
   const remembered = known?.get(key);
-  if (remembered !== undefined) return remembered;
-  const { open, depth, nodes } = markupWeight(html, options);
+  if (remembered !== undefined) return remembered ? parse(html, options) : parse("", options);
+  const weighing = { ...options, parseNoneClosedTags: true };
+  const { root, open, depth, nodes } = weighed(html, weighing);
   const verdict = open * nodes <= OPEN_BUDGET && depth * nodes <= DEPTH_BUDGET && nodes <= NODE_BUDGET;
   if (known === undefined) {
     if (verdicts.size >= REMEMBERED) verdicts.delete(verdicts.keys().next().value ?? "");
     verdicts.set(html, new Map([[key, verdict]]));
   } else known.set(key, verdict);
-  return verdict;
+  if (!verdict) return parse("", options);
+  if (open > 0) return parse(html, options);
+  // Nothing left open, so the parser has nothing to repair: this is its tree, once every node's shared options are its own.
+  delete weighing.parseNoneClosedTags;
+  return root;
 }
 
 /** Elements left open at the end, depth and nodes of the tree `options` build from `html`. */
 export function markupWeight(html: string, options: Partial<Options> = {}): { open: number; depth: number; nodes: number } {
-  const root = parse(html, { ...options, parseNoneClosedTags: true });
+  const { open, depth, nodes } = weighed(html, { ...options, parseNoneClosedTags: true });
+  return { open, depth, nodes };
+}
+
+function weighed(html: string, weighing: Partial<Options>): { root: HTMLElement; open: number; depth: number; nodes: number } {
+  const root = parse(html, weighing);
   let open = 0;
   for (let node: HTMLElement = root; ; ) {
     const last = node.childNodes[node.childNodes.length - 1];
@@ -59,7 +65,7 @@ export function markupWeight(html: string, options: Partial<Options> = {}): { op
     if (level > depth) depth = level;
     for (const child of node.childNodes) pending.push([child, level + 1]);
   }
-  return { open, depth, nodes };
+  return { root, open, depth, nodes };
 }
 
 /** `remove()` for each of `elements`, one rebuild of each parent's children rather than one per element. */

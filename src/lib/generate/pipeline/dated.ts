@@ -42,7 +42,7 @@ function iso(year: number, month: number, date: number): string | undefined {
 }
 
 /** The JSON-LD nodes of a page, `@graph` and arrays opened. */
-function ldNodes(root: ReturnType<typeof parse>): Record<string, unknown>[] {
+function ldNodes(root: ReturnType<typeof parseMarkup>): Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
   const walk = (node: unknown): void => {
     if (Array.isArray(node)) node.forEach(walk);
