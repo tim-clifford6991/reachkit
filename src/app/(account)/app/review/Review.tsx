@@ -67,6 +67,8 @@ const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "
 const WEEK_OF = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 const dateOf = (day: string) => new Date(`${day}T00:00:00.000Z`);
 
+const nameOf = (site: ReviewSite): string => site.domain ?? copy("review.site.no-address");
+
 function cell(value: string | number | null): string {
   return value === null ? NONE : String(value);
 }
@@ -93,7 +95,7 @@ function Head(p: { cols: readonly CopyKey[] }): React.JSX.Element {
 /** A table wider or taller than its card scrolls inside its own box, reachable from a keyboard. */
 function Committed(p: { site: ReviewSite }): React.JSX.Element {
   return (
-    <div className={`min-w-0 overflow-x-auto ${BOX}`} tabIndex={0} role="region" aria-label={p.site.domain}>
+    <div className={`min-w-0 overflow-x-auto ${BOX}`} tabIndex={0} role="region" aria-label={nameOf(p.site)}>
       <table className={TABLE} data-testid="review-week">
         <Head cols={["review.col.day", "review.col.page", "review.col.search", "review.col.points", "review.col.why"]} />
         <tbody className={STACK}>
@@ -208,11 +210,11 @@ function Week(p: { site: ReviewSite }): React.JSX.Element {
 function Pages(p: { site: ReviewSite }): React.JSX.Element {
   const pages: readonly LivePage[] = p.site.pages;
   return (
-    <SiteCard domain={p.site.domain}>
+    <SiteCard domain={nameOf(p.site)}>
       {pages.length === 0 ? (
         <p className={MUTED}>{copy("review.pages.empty")}</p>
       ) : (
-        <div className={`min-w-0 ${BOX}`} tabIndex={0} role="region" aria-label={p.site.domain}>
+        <div className={`min-w-0 ${BOX}`} tabIndex={0} role="region" aria-label={nameOf(p.site)}>
         <ul className="list min-w-0" data-testid="review-pages">
           {pages.map((page) => {
             const label = page.label === null ? null : LABEL[page.label];
@@ -261,7 +263,7 @@ function markdownOf(review: ReviewData, heading: string): string {
   const cols = (["review.col.day", "review.col.page", "review.col.search", "review.col.points", "review.col.why"] as const).map((key) => copy(key));
   const lines = [`# ${heading}`];
   for (const site of review.sites) {
-    lines.push("", `## ${site.domain}`, "", `| ${cols.join(" | ")} |`, `|${cols.map(() => " --- |").join("")}`);
+    lines.push("", `## ${nameOf(site)}`, "", `| ${cols.join(" | ")} |`, `|${cols.map(() => " --- |").join("")}`);
     for (const row of site.committed) {
       const day = row.day === null ? copy("review.spare") : WEEKDAY.format(dateOf(row.day));
       lines.push(`| ${[day, `${row.title ?? NONE} (${pageWord(row)})`, row.search, row.points, whyOf(row)].map(md).join(" | ")} |`);
@@ -303,14 +305,14 @@ function SitePick(p: { sites: readonly ReviewSite[]; site: ReviewSite }): React.
   return (
     <details className="dropdown sm:dropdown-end">
       <summary className="btn btn-soft btn-sm max-w-64 font-mono" aria-label={copy("review.site")}>
-        <span className="truncate">{p.site.domain}</span>
+        <span className="truncate">{nameOf(p.site)}</span>
         <ChevronDown aria-hidden className="size-4 shrink-0" />
       </summary>
       <ul className="menu dropdown-content z-10 mt-1 w-72 rounded-box bg-base-100 p-2 shadow-sm">
         {p.sites.map((site) => (
           <li key={site.id}>
             <Link href={`?site=${site.id}`} aria-current={site.id === p.site.id ? "page" : undefined} className="font-mono break-all">
-              {site.domain}
+              {nameOf(site)}
             </Link>
           </li>
         ))}

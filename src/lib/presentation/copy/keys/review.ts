@@ -12,6 +12,7 @@ export const REVIEW_COPY = Object.freeze({
   "review.tab.week": "Week",
   "review.tab.pages": "Pages",
   "review.site": "Site",
+  "review.site.no-address": "No address yet",
   "review.export": "Export (.md)",
   "review.fig.sites": "Sites",
   "review.fig.committed": "Pages committed",

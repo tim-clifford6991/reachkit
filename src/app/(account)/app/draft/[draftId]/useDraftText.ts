@@ -27,6 +27,11 @@ function sameText(a: DraftText, b: DraftText): boolean {
   );
 }
 
+/** The words a save sends: an emptied title is the last saved one, as the store keeps it. */
+function titled(text: DraftText, saved: DraftText): DraftText {
+  return text.title.trim() === "" ? { ...text, title: saved.title } : text;
+}
+
 /** What the last check found, and the text it found it on. */
 interface Checked {
   text: DraftText;
@@ -46,6 +51,10 @@ export interface DraftBuffer {
   /** Why the last save was refused, until something is typed. */
   refused: SaveRefusal | null;
   savedAt: Date | null;
+  /** The title a save stores, which every line but the field itself shows. */
+  title: string;
+  /** The title field is empty, or went back to the last saved title. */
+  titleKept: boolean;
   claim: ClaimState;
   recordedChecks: RecordedChecks;
   /** The last checked text breaks a page rule, so the page is held until a save passes. */
@@ -96,7 +105,9 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
   /** The live edit's first save took its version into review. */
   const enteredRef = useRef(false);
 
-  const unsaved = !sameText(text, savedText);
+  const [titleKept, setTitleKept] = useState(false);
+  const kept = titled(text, savedText);
+  const unsaved = !sameText(kept, savedText);
   const settled = useDebounced(text, AUTOSAVE_DEBOUNCE_MS);
 
   /** *Done editing* was pressed with a save on its way: the save's answer answers the press. */
@@ -198,15 +209,16 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
 
   // One save per settled buffer, never one per keystroke.
   useEffect(() => {
-    if (sameText(settled, savedText)) return;
-    save(settled);
+    const next = titled(settled, savedText);
+    if (sameText(next, savedText)) return;
+    save(next);
   }, [settled, savedText, save]);
 
   // Leaving flushes the last buffer past the debounce; refs, because the cleanup must see the text as it stood then.
-  const textRef = useRef(text);
+  const textRef = useRef(kept);
   const savedRef = useRef(savedText);
   useEffect(() => {
-    textRef.current = text;
+    textRef.current = titled(text, savedText);
     savedRef.current = savedText;
   }, [text, savedText]);
   useEffect(() => {
@@ -230,17 +242,22 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
   }, [unsaved]);
 
   // A check's outcome stands only while the text is the text it ran against.
-  const current = sameText(text, checked.text);
+  const current = sameText(kept, checked.text);
 
   /** A keystroke is a new attempt, so a refusal of the previous text comes down. */
   const edit = (change: Partial<DraftText>): void => {
     setText((prev) => ({ ...prev, ...change }));
+    if (change.title !== undefined) setTitleKept(false);
     setRefused(null);
     setDone(false);
   };
   /** Reads this render's state, not the refs: a blur can follow a keystroke before the effect that updates them. */
   const flush = (): void => {
-    if (!sameText(text, savedText)) save(text);
+    if (kept !== text) {
+      setText(kept);
+      setTitleKept(true);
+    }
+    if (unsaved) save(kept);
   };
   /** A save still on its way answers when it lands; a refused one says so at once; a session with nothing saved
    *  says nothing. */
@@ -268,6 +285,8 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
     unsaved,
     refused,
     savedAt,
+    title: kept.title,
+    titleKept: titleKept || kept !== text,
     claim: current ? checked.claim : claimAfterSave(),
     recordedChecks: current ? checked.recordedChecks : NO_CHECKS,
     rulesFailed: checked.rulesFailed,
@@ -275,7 +294,10 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
     openVersion: unsaved || !done ? null : newVersion,
     edit,
     flush,
-    open: () => setOpened(savedText),
+    open: () => {
+      setOpened(savedText);
+      setTitleKept(false);
+    },
     discard: () => edit(opened),
     finish,
   };

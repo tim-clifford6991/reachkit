@@ -85,6 +85,9 @@ export type DraftEditOutcome =
 
 type Meta = Record<string, unknown>;
 
+/** The title a save stores: an emptied one keeps the stored one, so no page goes live without a title. */
+export const keptTitle = (typed: string, stored: string | null): string => (typed.trim() === "" ? (stored ?? "") : typed);
+
 function metaOf(row: DraftRow): Meta {
   return typeof row.meta === "object" && row.meta !== null ? { ...(row.meta as Meta) } : {};
 }
@@ -119,16 +122,17 @@ function logEdit(detail: Record<string, string | number | boolean | null>): void
   console.log(JSON.stringify({ event: "draft_edit_saved", ...detail }));
 }
 
-export async function saveDraftEdit(a: DraftEdit): Promise<DraftEditOutcome> {
-  const at = a.at ?? new Date();
+export async function saveDraftEdit(typed: DraftEdit): Promise<DraftEditOutcome> {
+  const at = typed.at ?? new Date();
   const store = generateStore();
-  const row = await store.draftById(a.draftId);
+  const row = await store.draftById(typed.draftId);
   // Ownership and editability together: another site's draft reads exactly
   // like one that has left review.
-  if (row === null || row.site_id !== a.siteId || !isEditableDraft(row.state as State, enteredReview(row))) {
+  if (row === null || row.site_id !== typed.siteId || !isEditableDraft(row.state as State, enteredReview(row))) {
     return { ok: false, refused: "not_editable" };
   }
   const state = row.state as State;
+  const a = { ...typed, title: keptTitle(typed.title, row.title) };
   if (a.bodyMd.length + a.title.length + a.description.length > DRAFT_EDIT_MAX_CHARS) {
     return { ok: false, refused: "too_large" };
   }

@@ -240,6 +240,7 @@ export const DRAFT_COPY = Object.freeze({
   // body, and is told when a saved edit breaks a page rule. Drafted (#759);
   // the owner corrects the wording.
   "draft.edit.title-label": "Title",
+  "draft.edit.title-kept": "A page always needs a title. Left empty, this goes back to the last one saved.",
   "draft.edit.description-label": "Description in search results",
   "draft.edit.rules-held": "This edit breaks a page rule, so the page won’t go live until it passes.",
   // #1180: a page the rules stopped, fixed by the founder, enters review
