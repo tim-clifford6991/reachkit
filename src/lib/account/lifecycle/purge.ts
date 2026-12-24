@@ -56,7 +56,7 @@ const PURGE_ORDER: readonly {
   { table: "site_profile_edits", column: "site_id", from: "siteIds" },
   // Keyed by domain and shared with its free report, so the row stays and only what a paid pass read off the pages is emptied.
   { table: "site_profiles", column: "domain", from: "ownDomains" },
-  // The page reads of the domain's free scans; the free report built from them stays until its owner asks.
+  // The page reads of the domain's free scans; the free report stays until its owner asks, with the one read it may still rest on.
   { table: "fetch_facts", column: "fetch_id", from: "freeReadIds" },
   { table: "fetch_text", column: "fetch_id", from: "freeReadIds" },
   { table: "fetches", column: "id", from: "freeReadIds" },
