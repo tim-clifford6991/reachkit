@@ -55,6 +55,8 @@ export async function scheduleSequence(a: {
   }
 
   const forDomain = read.leads.filter((lead) => lead.domain === domain);
+  // The index refuses a second row, not a reset of the one that has the sequence.
+  if (forDomain.some((lead) => lead.sequence_state !== null)) return;
   const delivered = forDomain
     .filter((lead) => lead.page_delivered_at !== null)
     .sort((left, right) => (left.page_delivered_at ?? "") < (right.page_delivered_at ?? "") ? 1 : -1);

@@ -131,8 +131,7 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     // One selling mail a day: a lead mailed in the last 24 hours waits, inside the window, or misses this one.
     if (Math.max(...leads.map(lastSellingAt)) > at - DAY_MS) continue;
     const taken = await store.isRemoved(lead.domain);
-    if (!taken.ok) throw new Error("removals unreadable: deadline");
-    if (taken.removed) continue;
+    if (!taken.ok || taken.removed) continue;
     const account = await accountStore().accountByEmail(address);
     if (!account.ok || account.account !== null) continue;
 

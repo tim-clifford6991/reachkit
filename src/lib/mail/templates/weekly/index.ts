@@ -44,7 +44,7 @@ const STANDING = "mail.weekly.standing" satisfies CopyKey;
 const NEXT = "mail.weekly.next" satisfies CopyKey;
 // An empty week says the week's supply as This week's supply line does; a supply that cannot leave a week empty says nothing.
 type WeekSupply = NonNullable<Awaited<ReturnType<typeof weekSupply>>>;
-const NEXT_EMPTY = { measuring: "mail.weekly.next.measuring", exhausted: "mail.weekly.next.exhausted", short: "mail.weekly.next.short", unmeasured: "mail.weekly.next.unmeasured" } as const satisfies Record<string, CopyKey>;
+const NEXT_EMPTY = { measuring: "mail.weekly.next.measuring", exhausted: "mail.weekly.next.exhausted", short: "mail.weekly.next.short", shortOne: "mail.weekly.next.short.one", unmeasured: "mail.weekly.next.unmeasured" } as const satisfies Record<string, CopyKey>;
 const NEXT_ITEM = "mail.weekly.next.item" satisfies CopyKey;
 const NEXT_WHY = "mail.weekly.next.why" satisfies CopyKey;
 const NEXT_STOP = "mail.weekly.next.stop" satisfies CopyKey;
@@ -327,7 +327,7 @@ function resultBlocks(r: WeeklyResults): readonly MailBlock[] {
 function weekBlocks(next: Measured<readonly WeeklyNext[]>, calendar: WeeklyCalendar | undefined, supply: WeekSupply | null | undefined, held: boolean): readonly MailBlock[] {
   if (next.kind === "unmeasured") return [];
   const n = next.value.length;
-  const empty = supply != null && supply.kind in NEXT_EMPTY ? NEXT_EMPTY[supply.kind as keyof typeof NEXT_EMPTY] : null;
+  const empty = supply?.kind === "short" && supply.days === 1 ? NEXT_EMPTY.shortOne : supply != null && supply.kind in NEXT_EMPTY ? NEXT_EMPTY[supply.kind as keyof typeof NEXT_EMPTY] : null;
   return [
     { block: "heading", level: 2, text: NEXT },
     ...(n === 0 && empty === null ? [] : [{ block: "list", items: { ...next, value: nextRows(next.value, calendar, held) }, emptyLine: empty ?? NEXT /* never drawn: the list has rows */, ...(supply?.kind === "short" ? { emptyVars: { days: String(supply.days) } } : {}) } as const]),

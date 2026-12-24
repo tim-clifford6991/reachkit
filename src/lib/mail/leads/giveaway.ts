@@ -206,8 +206,6 @@ async function reportPage(
     return { kind: "page", title: stored.page.title, markdown: stored.page.markdown, wrote: false };
   }
   if (stored.page?.state === "refused") return { kind: "unavailable", cause: "writing-refused" };
-  // Its tries are used and only the notice is still owed, so nothing is written again.
-  if (lead.first_page_failure === "writing-failed") return { kind: "unavailable", cause: "writing-failed" };
 
   const claim = await store.claimScanFirstPage(
     lead.scan_id,
@@ -215,6 +213,14 @@ async function reportPage(
     minutesAfter(now, -FIRST_PAGE_CLAIM_STALE_MINUTES)
   );
   if (!claim.ok || !claim.claimed) return { kind: "deferred", cause: "page-being-written" };
+
+  // One more try a report, whichever lead had the first: counted and stored while the claim is held, so no lead adds another.
+  const leads = await store.leadsOfScans([lead.scan_id]);
+  const causes = leads.ok ? [lead, ...leads.leads].map((each) => each.first_page_failure) : [];
+  if (!leads.ok || causes.includes("writing-failed")) {
+    await store.settleScanFirstPage(lead.scan_id, { state: "released" });
+    return leads.ok ? { kind: "unavailable", cause: "writing-failed" } : { kind: "deferred", cause: "stored-page-unreadable" };
+  }
 
   // The one place the draft port is reached, and only by the claimant.
   const written = await writeDraft({
@@ -234,14 +240,11 @@ async function reportPage(
     if (!settled.ok) log({ leadId: lead.id, outcome: "page-not-stored", scanId: lead.scan_id });
     return { kind: "page", title: written.title, markdown: written.markdown, wrote: true, section: written.card ?? null };
   }
-  // A refusal is the report's answer and is kept; a failure releases the claim for a later lead.
+  // A refusal is the report's answer and is kept; a failure releases the claim for its one more try.
+  const cause = written.refused ? "writing-refused" : causes.includes(RETRY_OWED) ? "writing-failed" : RETRY_OWED;
+  if (!written.refused) await store.patchLead(lead.id, { first_page_failure: cause });
   await store.settleScanFirstPage(lead.scan_id, { state: written.refused ? "refused" : "released" });
-  if (written.refused) return { kind: "unavailable", cause: "writing-refused" };
-  // One more try a report, whichever lead had the first; leads that cannot be read allow none.
-  const leads = await store.leadsOfScans([lead.scan_id]);
-  if (!leads.ok || leads.leads.some((each) => asFailure(each.first_page_failure) === "writing-failed")) return { kind: "unavailable", cause: "writing-failed" };
-  const owed = await store.patchLead(lead.id, { first_page_failure: RETRY_OWED });
-  return owed.ok ? { kind: "deferred", cause: RETRY_OWED } : { kind: "unavailable", cause: "writing-failed" };
+  return cause === RETRY_OWED ? { kind: "deferred", cause } : { kind: "unavailable", cause };
 }
 
 /** A refusal for good ends the window early, rather than six attempts at an address that never accepts mail. */

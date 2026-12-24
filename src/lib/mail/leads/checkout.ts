@@ -43,8 +43,7 @@ export async function sendCheckoutMails(now: Date): Promise<number> {
     // A checkout names its report and no person, so with two leads it cannot be told whose it was.
     if (opening === undefined || read.leads.some((other) => other.id !== lead.id && other.scan_id === lead.scan_id)) continue;
     const taken = await store.isRemoved(lead.domain);
-    if (!taken.ok) throw new Error("removals unreadable: checkout");
-    if (taken.removed) continue;
+    if (!taken.ok || taken.removed) continue;
     const address = await store.leadsForAddress(lead.email);
     if (!address.ok || address.leads.some((each) => each.converted_at !== null)) continue;
     // At most one of these a day per address, and a checkout opened within that day is not told later.

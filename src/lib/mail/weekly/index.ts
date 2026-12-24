@@ -134,7 +134,7 @@ export async function sendWeeklyDigest(a: {
       reason: mail.reason,
       measurement: measurementStateOf(account),
       footerLinks: [
-        { label: "mail.weekly.footer.pause", href: appHref(`/pause/${encodeURIComponent(pauseTokenFor(a.siteId))}`) },
+        ...(recipient.paused ? [] : [{ label: "mail.weekly.footer.pause" as const, href: appHref(`/pause/${encodeURIComponent(pauseTokenFor(a.siteId))}`) }]),
         { label: "mail.weekly.footer.settings", href: appHref("/app/settings/pages#mail") },
       ],
       optOut: { href: appHref(`/unsubscribe/${unsubscribe}`), oneClickHref: appHref(`/api/unsubscribe/${unsubscribe}`), mechanism: "unsubscribe" },
