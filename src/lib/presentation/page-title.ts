@@ -24,6 +24,12 @@ export function ownCasings(texts: readonly string[]): string[] {
 // The engines the product measures, as it names them: their casing outranks any a title or a source carries.
 const ENGINES = ownCasings(Object.values(ENGINE_LABEL).map((key) => copy(key)));
 
+/** `text` with each name in the casing `sources` write it in, so a search typed in lower case reads "AI" and "ChatGPT". */
+export function ownCased(text: string, sources: readonly string[]): string {
+  const named = new Map([...ownCasings(sources), ...ENGINES, "Google"].map((name) => [name.toLowerCase(), name]));
+  return text.replace(/(?<![\p{L}\p{N}.])[\p{L}\p{N}]+/gu, (word) => named.get(word.toLowerCase()) ?? word);
+}
+
 /** A title that opens as a yes-or-no question closes its first clause with the mark, which a colon after it gives way to. */
 function questionMarked(text: string, language: Language): string {
   if (text.includes("?") || !new RegExp(`^(?:${languagePack(language).title.asksYesNo})(?![\\p{L}\\p{N}])`, "iu").test(text.trim())) return text;

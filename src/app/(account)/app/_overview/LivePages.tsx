@@ -20,6 +20,7 @@ import { PhoneRow } from "./PhoneRow";
 import { ShowAll } from "./ShowAll";
 import type { TilesView } from "./tiles-build";
 import type { Label } from "@/lib/opportunities/verdicts/types";
+import { inDemo } from "../_session/demo";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
 import { addDays, localDay } from "@/lib/scan/weekly/week";
 import { LABEL_KEYS, LabelBadge } from "../_shell/verdict";
@@ -194,7 +195,7 @@ export function LivePages(p: { rows: readonly LiveRow[]; all: boolean; due: Date
         <Suspense fallback={null}>
           <ShowAll total={rows.length} label={copy("overview.detail.show-all.pages", { n: formatCount(rows.length) })} />
         </Suspense>
-        <p className={`text-sm ${INK}`}>{copy("overview.pages.foot")}</p>
+        {inDemo() ? null : <p className={`text-sm ${INK}`}>{copy("overview.pages.foot")}</p>}
       </div>
     </section>
   );

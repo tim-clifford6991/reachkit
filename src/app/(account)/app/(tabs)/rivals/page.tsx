@@ -16,6 +16,7 @@ import { formatCount } from "../../_overview/present";
 import { namedOf, type RivalsModel, type RivalsStart } from "../../_overview/rivals-model";
 import type { AiAnswers } from "@/lib/measure/results";
 import { RivalTable } from "../../_overview/RivalTable";
+import { inDemo } from "../../_session/demo";
 import { loadShowAll, OVERVIEW } from "../../_overview/frame";
 import { TabHead } from "../../_overview/TabHead";
 import { DetailTiles } from "../../_overview/Tiles";
@@ -83,7 +84,7 @@ export default async function RivalsTabPage(p: { searchParams: Promise<Record<st
           model={model}
           columns={columns}
           planned={planned}
-          all={all}
+          all={all || inDemo()}
           started={began === null ? null : startedLine(began)}
           pending={model.pending.length === 0 ? null : `${model.pending.join(", ")} · ${copy("settings.competitors.measured-from", { date: formatShortDay(nextDueOn, timeZone) })}`}
           holders={none ? (holders === "" ? copy("overview.rivals.first-page.none") : copy("overview.rivals.first-page.none.holders", { holders })) : null}

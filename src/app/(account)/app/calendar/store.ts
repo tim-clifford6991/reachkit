@@ -458,14 +458,12 @@ export async function readCalendarFacts(a: {
   now: Date;
   /** The last date the commit reaches, past the six days after today. */
   planEnd?: DayKey;
-  /** Only what decides each date's page and stage: no supply, stop or standing is read. */
-  stagesOnly?: boolean;
 }): Promise<CalendarFacts> {
   const today = dayKeyOf(a.now, a.site.timeZone);
   // §9's facts are this month's; the rest are the site's.
   const [[week, locale], [depth, stop], publishing] = await Promise.all([
     pageFacts(a.site.siteId),
-    a.stagesOnly === true ? ([null, null] as const) : siteFacts(a.site.siteId),
+    siteFacts(a.site.siteId),
     readPublishingFacts({ siteId: a.site.siteId, month: a.month, today }),
   ]);
 
@@ -476,7 +474,7 @@ export async function readCalendarFacts(a: {
       siteId: a.site.siteId,
       now: a.now,
       timeZone: a.site.timeZone,
-      publicationIds: a.stagesOnly === true ? [] : pages.flatMap((page) => (page.liveUrl === null || page.publicationId === null ? [] : [page.publicationId])),
+      publicationIds: pages.flatMap((page) => (page.liveUrl === null || page.publicationId === null ? [] : [page.publicationId])),
     }),
     pages.length === 0 ? [] : opportunityStore().byIds(pages.map((page) => page.opportunityId)),
   ]);

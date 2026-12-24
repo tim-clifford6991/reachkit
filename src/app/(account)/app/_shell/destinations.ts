@@ -58,6 +58,11 @@ export const WAITING_ON: Destination = "overview";
  *  each new route has to remember. */
 export const OFF_MENU_PREFIXES: readonly string[] = ["/app/draft"];
 
+/** The live demo's copy of an `/app` address renders under its own path, and is on the same destination. */
+export function appPath(pathname: string): string {
+  return pathname.replace(/^\/demo\/[^/]+/, "/app");
+}
+
 function under(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
@@ -78,7 +83,8 @@ function under(pathname: string, prefix: string): boolean {
  * rule made a new sibling silently unreachable by navigation, and this one
  * makes it Overview until somebody says otherwise.
  */
-export function destinationOf(pathname: string): Destination | undefined {
+export function destinationOf(path: string): Destination | undefined {
+  const pathname = appPath(path);
   for (const destination of DESTINATIONS) {
     if (destination === "overview") continue;
     if (under(pathname, DESTINATION_HREF[destination])) return destination;

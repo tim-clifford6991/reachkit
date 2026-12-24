@@ -31,6 +31,7 @@ import { dbAdmin } from "@/lib/db";
 import { now as clock } from "@/lib/config/now";
 import { critical, needsYouOf } from "@/lib/publish/record/needs-you";
 import type { State } from "@/lib/publish/types";
+import { serviceWeek } from "@/lib/opportunities/days";
 import { goesLive, waitsItsTurn, withChecks, type GoesLive } from "@/lib/publish/publishable/goes-live";
 import { readPublishingSettings } from "@/lib/publish/settings";
 import { readHold, readNeverClaim, readOverdue, readStop } from "./stop";
@@ -224,6 +225,9 @@ export const readDueOn = cache((site: ShellSite): Promise<Date> => nextDueOn({ s
 /** This site's own Mondays and which of them were measured. */
 export const readMeasuredWeeks = cache((site: ShellSite) => measuredWeeksOf({ site, now: clock() }));
 
+/** The site's week of service today, as This Week and the Monday mail count it. */
+export const weekOfService = (site: ShellSite): number => serviceWeek(localDate(site.createdAt, site.timeZone), localDate(clock(), site.timeZone));
+
 export const readPass = cache((site: ShellSite) => lastPass(site.siteId));
 
 export const readBlog = cache((site: ShellSite) => blogAddress(site.siteId));
@@ -280,6 +284,7 @@ export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
     hasLogo,
     timeZone: site.timeZone,
     weeks,
+    week: weekOfService(site),
     firstDueOn,
     pass,
     waiting: waits?.count ?? null,

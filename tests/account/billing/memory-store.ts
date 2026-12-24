@@ -22,7 +22,7 @@ type Writable<T> = { -readonly [K in keyof T]: T[K] };
 export interface MemoryBilling {
   users: BillingRow[];
   sites: HostingRow[];
-  /** Delivered publications, and scans with their Monday mail and report, as `period` filters them. */
+  /** Delivered publications, and scans with their report, as `period` filters them. */
   publications: (PeriodPageRow & {
     site_id: string;
     published_at: string;
@@ -32,7 +32,6 @@ export interface MemoryBilling {
     site_id: string;
     created_at: string;
     status: "running" | "done" | "degraded" | "failed";
-    digest_sent_at?: string | null;
     report?: unknown;
   }[];
   failAccountRead: boolean;
@@ -266,12 +265,8 @@ export function memoryBillingStore(state: MemoryBilling): BillingStore {
           (p) => p.site_id === siteId && p.unpublished_at === null && within(p.published_at)
         ),
         reports: state.scans
-          .flatMap((s) => (s.site_id === siteId && s.digest_sent_at != null && within(s.digest_sent_at) ? [s.digest_sent_at] : []))
-          .sort(),
-        newestReport:
-          state.scans
-            .filter((s) => s.site_id === siteId && (s.status === "done" || s.status === "degraded") && s.report != null && within(s.created_at))
-            .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0]?.report ?? null,
+          .filter((s) => s.site_id === siteId && (s.status === "done" || s.status === "degraded") && s.report != null && within(s.created_at))
+          .map((s) => s.report),
       };
     },
   };

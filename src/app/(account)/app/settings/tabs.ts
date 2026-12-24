@@ -3,6 +3,7 @@
 // The tuple is the set and both maps are keyed by it, so a fourth tab is a compile error here rather than a link
 // with no address or an address with no name. Your business is `/app/settings` itself, the menu's own link.
 import type { CopyKey } from "@/lib/presentation/copy";
+import { appPath } from "../_shell/destinations";
 
 export const SETTINGS_TABS = ["business", "pages", "account"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
@@ -33,5 +34,6 @@ export const ANCHORED = "flex min-w-0 scroll-mt-48 flex-col gap-6 lg:scroll-mt-1
 
 /** Which tab a pathname is on. Business is matched exactly, never by prefix: its address prefixes the others. */
 export function settingsTabOf(pathname: string): SettingsTab | undefined {
-  return SETTINGS_TABS.find((tab) => pathname === SETTINGS_TAB_HREF[tab]);
+  const path = appPath(pathname);
+  return SETTINGS_TABS.find((tab) => path === SETTINGS_TAB_HREF[tab]);
 }
