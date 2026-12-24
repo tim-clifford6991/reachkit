@@ -69,10 +69,10 @@ export const OFFER_COPY = Object.freeze({
   "offer.clock.minutes": "m",
   "offer.clock.seconds": "s",
   "offer.guarantee.title": "{guaranteeDays}-Day Worth-It Guarantee",
-  "offer.guarantee.line": "Full refund. Keep a copy of every page we wrote.",
-  "offer.guarantee.how": "Reply to any email for a full refund. Keep a copy of every page we wrote.",
+  "offer.guarantee.line": "Full refund. Keep every page we wrote.",
+  "offer.guarantee.how": "Reply to any email for a full refund. Keep every page we wrote.",
   "pricing.faq.refund.q": "Can I get my money back?",
-  "pricing.faq.refund.a": "Yes, within {guaranteeDays} days: reply to any email for a full refund. Keep a copy of every page we wrote.",
+  "pricing.faq.refund.a": "Yes, within {guaranteeDays} days: reply to any email for a full refund. Keep every page we wrote.",
   "offer.before.own": "See pages ReachKit wrote for its own site",
   // Under Start on /pricing and how-it-works: the scan field for anyone not ready to start.
   "pricing.scan.first": "Not sure yet? See your free report first.",
@@ -148,7 +148,7 @@ export const OFFER_COPY = Object.freeze({
   "offer.places.all": "Only {places} Founding Places. Never More.",
   "offer.places.gone": "Founding places: all taken. {price} still open.",
   // The asks a public page sets between its sections (`(public)/_offer/`).
-  "ask.guarantee.short": "{guaranteeDays}-day money back. Keep a copy of every page we wrote.",
+  "ask.guarantee.short": "{guaranteeDays}-day money back. Keep every page we wrote.",
   "ask.guarantee.heading": "Worth It, or Your Money Back",
   "ask.score.heading": "What’s Your Visibility Score?",
   "ask.score.line": "One number, 0 to 100, for how easy you are to find.",
