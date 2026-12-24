@@ -173,7 +173,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.domain.starts-now": "Saving a new website starts a new check right away.",
   "settings.market.domain.unchanged": "Saved. That’s your current website, so nothing changed.",
   "settings.market.not-measured-yet": "Saved. The results you see are from before this change.",
-  "settings.market.saved.running": "Saved. A check is already running and may miss this change. When it’s done, press Check My Market Now.",
+  "settings.market.saved.running": "Saved, but a check already running may miss this change. When it’s done, press Check My Market Now.",
   "settings.market.saved.daily-limit": "Saved. You can check it after {time}, or wait for the next check.",
   // The standalone control (issue 866, fault 3): the only plain way to start
   // a pass early. What it does is said before it spends; a refused press
