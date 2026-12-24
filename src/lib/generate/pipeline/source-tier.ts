@@ -59,6 +59,14 @@ export function subjectStems(text: string, language: Language): Set<string> {
   const own = new Set([...stems].filter((word) => !shared.has(word)));
   return own.size === 0 ? stems : own;
 }
+/** Whether a question belongs on a page for `target`: it holds half its subject words, all price words being one. Words
+ *  naming a service or provider in any trade and the business's own `places` may count for a question, never against it. */
+export function belongs(question: string, target: string, language: Language, places: readonly string[]): boolean {
+  const price = (text: string): string[] => (SHAPES.asksPrice.test(text) ? ["price"] : []);
+  const aside = topicStems([...languagePack(language).offering.providers, ...places].join(" "), language), subject = subjectStems(target, language);
+  const said = new Set([...topicStems(question, language), ...price(question)]), own = new Set([...subject].filter((word) => !aside.has(word)));
+  return [subject, own].some((words) => holds(words, question, language, said) || (words.size > 0 && holds(new Set([...words, ...price(target)]), question, language, said)));
+}
 export const holds = (topic: ReadonlySet<string>, text: string, language: Language, said = topicStems(text, language)): boolean => topic.size > 0 && [...topic].filter((word) => said.has(word)).length * 2 >= topic.size;
 
 /** Each site's first page before any site's second, otherwise in their order: two slots go to two sites wherever two are read. */

@@ -43,7 +43,7 @@ import type { PromptKnowledge, PromptProfile } from "../voice/profile-block";
 import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/register";
 import type { SourcedFact } from "./grounding";
 import { agesOf, newestCredible, type SourceAges } from "./claims";
-import { byTier, holds, subjectStems, type SourceMix } from "./source-tier";
+import { belongs, byTier, subjectStems, type SourceMix } from "./source-tier";
 import { neverASource, staleRivalPrice } from "./original";
 import { ownDataFact, type OwnDataFact } from "./own-data";
 import type { BuyersAsk, JudgedResult, MarketFact, MarketResearch, ResearchedProduct } from "./research";
@@ -365,6 +365,8 @@ function buyerQuestions(a: {
   asked: BuyersAsk | undefined;
   /** The page's own question and its searches: a question on none of them is another page's. */
   targets: readonly string[];
+  /** The places the business serves, which say where and never what. */
+  places: readonly string[];
   market: WritingMarket | null;
   rivals: readonly string[];
   facts: readonly PackFact[];
@@ -404,12 +406,11 @@ function buyerQuestions(a: {
   const headed = a.headed.flatMap((page) =>
     (page.headings ?? []).filter((text) => /\?\s*$/.test(text) && a.claims.some((claim) => claim.url === page.url && shares(subjectWords(text), claim.passage)))
   );
-  const topics = a.targets.map((target) => subjectStems(target, a.language));
   const questions: string[] = [];
   const elsewhere: { question: string; url: string }[] = [];
   for (const [index, text] of [...asked, ...headed].entries()) {
     if (index >= asked.length && questions.length >= 5) break;
-    if (!topics.some((topic) => holds(topic, text, a.language)) || questions.some((held) => alikeHeadings(held, text))) continue;
+    if (!a.targets.some((target) => belongs(text, target, a.language, a.places)) || questions.some((held) => alikeHeadings(held, text))) continue;
     const theirs = a.others.filter((page) => page.answers.some((answer) => sameQuestion(answer, text, a.language)));
     const live = theirs.find((page) => page.url !== null);
     if (theirs.length === 0) questions.push(text);
@@ -594,6 +595,7 @@ export function buildPack(a: PackInputs): ContextPack {
     report: a.report,
     asked: a.research.asked,
     targets: [question, ...searches],
+    places: [a.locale?.place?.name ?? "", a.locale?.place?.region ?? "", ...(a.profile?.knowledge?.places ?? []).map((place) => place.text)],
     market: a.writingFor ?? null,
     rivals: a.site.rivals,
     facts: packFacts(allowed),
