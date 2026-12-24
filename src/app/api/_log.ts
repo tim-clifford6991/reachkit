@@ -3,9 +3,8 @@
 // The one structured request log line every `src/app/api/**` route emits:
 // route id, status, duration and — where one exists — scan id. Never a
 // payload, never a request body, never a header value. The allow-list below
-// is the whole line; a field that is not one of these five cannot be added
-// without editing this file, and `tests/app/api-adapter.test.ts` fails on
-// one that is.
+// is the whole line; a field that is not one of these six cannot be added
+// without editing this file.
 //
 // `console.log` is the channel, the same one `src/lib/scan/admission.ts`
 // uses. Reversal cost if a logging seam lands: one call site.
@@ -16,6 +15,8 @@ export interface RequestLine {
   readonly durationMs: number;
   /** Present only where the route has one. */
   readonly scanId?: string;
+  /** A handle from the route's own closed set, where the status alone does not say what happened. */
+  readonly outcome?: string;
 }
 
 export function lineFor(line: RequestLine): Record<string, unknown> {
@@ -26,6 +27,7 @@ export function lineFor(line: RequestLine): Record<string, unknown> {
     durationMs: line.durationMs,
   };
   if (line.scanId !== undefined) out.scanId = line.scanId;
+  if (line.outcome !== undefined) out.outcome = line.outcome;
   return out;
 }
 
