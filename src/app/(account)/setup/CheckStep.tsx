@@ -33,7 +33,7 @@ export function CheckStep(p: {
   setState: Dispatch<SetStateAction<SetupState>>;
   questions: SetupQuestions | null;
   competitorsMax: number;
-  resolveDomain: (host: string) => Promise<ResolveDomainResponse>;
+  resolveDomain: (host: string) => Promise<ResolveDomainResponse | "signed_out">;
   pagesRead: number;
   /** Whether the profile read for this address kept the site's own logo. */
   hasLogo: boolean;

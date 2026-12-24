@@ -19,6 +19,7 @@ import {
   readDayCeilingCents,
   readDaySpendCents,
   readFreeDaySpendCents,
+  secondsUntilDayRollsOver,
   type FreeScanBound,
 } from "@/lib/costs/daily";
 import { dbAdmin } from "@/lib/db";
@@ -108,10 +109,9 @@ export type Admission =
   /** This domain has had its day's free scans (`FREE_BOUNDS.scansPerDomainPerDay`), whoever asked. */
   | { refuse: "domain_daily"; retryAfterSeconds: number }
   | { refuse: "in_flight"; sameDomain: boolean; runningScanId?: string; runningSince?: Date }
+  /** The day's free scans are used, by count or by the spend free work may reach: our own limit, never the visitor's network. */
   | { refuse: "daily"; retryAfterSeconds: number }
   | { refuse: "switched_off" }
-  /** The product's day, or free work's share of it, is spent: our own stop, so it names no network and no wait. */
-  | { refuse: "spent" }
   | { refuse: "cooldown"; retryAfterSeconds: number }
   | { refuse: "removed" }
   /** The domain's current report earns no new free scan (`offersFreeScan`), or a site holds the domain: the press opens that report. */
@@ -167,18 +167,19 @@ async function checkCooldown(client: Client, domain: CanonicalDomain): Promise<A
   return { refuse: "cooldown", retryAfterSeconds: Math.ceil((windowMs - elapsedMs) / 1000) };
 }
 
-/** The day's spend ceiling (BUILD §6.5), or free work's share of it, as `spent`: free scans refuse first, paid passes hold (they degrade, having been paid for).
+/** The day's spend ceiling (BUILD §6.5), or free work's share of it, until the UTC day turns: free scans refuse first, paid passes hold (they degrade, having been paid for).
  *  An unreadable ledger refuses, since nothing is spent on a figure nobody has. */
 async function checkDailySpend(): Promise<Admission | null> {
   const at = now();
   const [spentCents, ceilingCents] = await Promise.all([readDaySpendCents(at), readDayCeilingCents(at)]);
   if (spentCents === null) throw new Error("daily spend unreadable");
-  if (ceilingReached(spentCents, ceilingCents)) return { refuse: "spent" };
+  const used: Admission = { refuse: "daily", retryAfterSeconds: secondsUntilDayRollsOver(at) };
+  if (ceilingReached(spentCents, ceilingCents)) return used;
   // Free work is part of the day, so its own share is read only once the day has reached it, as `reserve()` does.
   if (spentCents < FREE_DAY_C) return null;
   const freeCents = await readFreeDaySpendCents(at);
   if (freeCents === null) throw new Error("free spend unreadable");
-  return freeCents >= FREE_DAY_C ? { refuse: "spent" } : null;
+  return freeCents >= FREE_DAY_C ? used : null;
 }
 
 /** Each rate bound's scope in `src/lib/limits`, by the refusal it answers with. */
@@ -333,12 +334,12 @@ export async function admitFreeScan(a: {
   return finish(result, step, a.network, a.domain);
 }
 
-/** A correction's or retry's share of the visitor's free bounds: it re-measures a stored report, so only the network's own three apply. Fails closed. */
+/** A correction's or retry's share of the visitor's free bounds: it re-measures a stored report, so the day's spend and the network's own three apply. Fails closed. */
 export async function networkAdmits(network: NetworkKey): Promise<Admission> {
   const client = dbAdmin();
   try {
-    const inFlight = await checkInFlight(client, network, null);
-    if (inFlight !== null) return inFlight;
+    const held = (await checkDailySpend()) ?? (await checkInFlight(client, network, null));
+    if (held !== null) return held;
     const allowances = await readAllowances("free_scan", { network });
     return refusalAt(allowances, "hourly") ?? refusalAt(allowances, "network_daily") ?? { admit: true };
   } catch {

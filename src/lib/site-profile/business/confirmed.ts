@@ -16,11 +16,9 @@
 // and is pure; `./edits.ts` moves the row. This file fetches the three
 // readings those two need and composes them.
 //
-// **Each read fails soft, alone** — the shape Settings' own store already
-// used: a site whose crawl has not run has no profile, one whose market has
-// never been measured has no report, and a substrate that refuses one query
-// must not blank the others. A screen states which parts have not been read
-// rather than showing an error where a fact should be.
+// **Each read fails soft, alone, for a screen**: a query that fails must not
+// blank the others, and the screen states which parts have not been read.
+// Setup and a save read strictly: what they hold replaces the stored row.
 import type { SiteProfile } from "../types";
 import type { FounderAnswers, StoredKnowledge } from "../knowledge/types";
 import type { BusinessEdits, BusinessList } from "./types";
@@ -47,16 +45,19 @@ export interface ConfirmedReadings {
   readonly editsRead: boolean;
 }
 
-/** One read, or `null` where it could not be made. "Not read yet" and
- *  "could not be read" are the same answer on purpose: both mean *we have
- *  nothing to show you here*. */
-async function soft<T>(read: () => Promise<T>): Promise<T | null> {
+type Read = <T>(read: () => Promise<T>) => Promise<T | null>;
+
+/** A screen's read: `null` where it could not be made, as where nothing was read yet. */
+const soft: Read = async (read) => {
   try {
     return await read();
   } catch {
     return null;
   }
-}
+};
+
+/** Setup's read and a save's: a failure stops both. */
+export const strict: Read = (read) => read();
 
 /** A string off the stored report blob, or `""`. Every field is read
  *  defensively: a blob written by an older pass may not carry one. */
@@ -71,26 +72,9 @@ function list(value: unknown): readonly string[] {
     : [];
 }
 
-/**
- * The market reading off a stored deep report.
- *
- * **Read off the blob rather than through the market module.** `report` is
- * stored JSON and its `market.profile` is the four fields #926 names;
- * reaching `@/lib/market/questions/profile` for its type would put the
- * language-model seam into the module graph of both screens that draw this
- * (`./confirm.ts` says why that matters).
- *
- * `market` is a `Measured<MarketSet>`, so the profile sits under `.value` —
- * and is absent on a pass that could not measure the market at all, which
- * is `null` here rather than a shape of empties.
- */
-export function marketReadingOf(report: unknown): MarketReading | null {
-  if (report === null || typeof report !== "object") return null;
-  const market = (report as { market?: unknown }).market;
-  if (market === null || typeof market !== "object") return null;
-  const value = (market as { value?: unknown }).value;
-  if (value === null || typeof value !== "object") return null;
-  const profile = (value as { profile?: unknown }).profile;
+/** The market reading off a stored report's `market.value.profile`, or `null` where the pass could not measure the market.
+ *  Read off the blob: the market module's type would put the language-model seam into both screens (`./confirm.ts`). */
+function marketReadingOf(profile: unknown): MarketReading | null {
   if (profile === null || typeof profile !== "object") return null;
   const p = profile as Record<string, unknown>;
   const reading: MarketReading = {
@@ -108,32 +92,26 @@ export function marketReadingOf(report: unknown): MarketReading | null {
   return empty ? null : reading;
 }
 
-/** The newest deep pass's stored report for this site, or `null`.
- *
- *  The same query `_overview/store.ts`'s `deepPassReading` makes, and for
- *  the same reason it makes it: a site re-measured by a second deep pass is
- *  shown the reading that stands. */
-export async function newestDeepReport(siteId: string): Promise<unknown> {
+/** The market as the site's newest pass that measured it read it, first or Monday's, or `null`. */
+async function newestMarketProfile(siteId: string): Promise<unknown> {
   const { dbAdmin } = await import("@/lib/db");
-  const client = dbAdmin();
-  const { data, error } = await client
+  const { data, error } = await dbAdmin()
     .from("scans")
-    .select("report")
+    .select("profile:report->market->value->profile")
     .eq("site_id", siteId)
-    .eq("tier", "deep")
-    .not("report", "is", null)
+    .not("report->market->value->profile", "is", null)
     .order("created_at", { ascending: false })
     .limit(1);
   if (error !== null) throw new Error(`business profile: scans read failed: ${error.message}`);
-  return data?.[0]?.report ?? null;
+  return data?.[0]?.profile ?? null;
 }
 
-/** The domain's stored scan report: before the first deep pass, the free
- *  scan the site was bought from is the market reading that stands. */
-async function currentReport(domain: string): Promise<unknown> {
+/** Before the site's first pass, the free scan it was bought from is the market reading that stands. */
+async function currentMarketProfile(domain: string): Promise<unknown> {
   if (domain === "") return null;
   const { readCurrentReport } = await import("@/lib/scan/report");
-  return readCurrentReport(domain);
+  const market = (await readCurrentReport(domain))?.market;
+  return market === undefined || market.kind === "unmeasured" ? null : market.value.profile;
 }
 
 /**
@@ -144,17 +122,14 @@ async function currentReport(domain: string): Promise<unknown> {
  * whole reason the customer's decisions are a table of their own: one
  * account's corrections can never reach a stranger's report.
  */
-export async function readConfirmedBusiness(a: {
-  siteId: string;
-  domain: string;
-}): Promise<ConfirmedReadings> {
-  const [profile, report, edits, knowledge] = await Promise.all([
-    soft(async () => {
+export async function readConfirmedBusiness(a: { siteId: string; domain: string }, read: Read = soft): Promise<ConfirmedReadings> {
+  const [profile, market, edits, knowledge] = await Promise.all([
+    read(async () => {
       const { readSiteProfile } = await import("../store");
       return a.domain === "" ? null : readSiteProfile(a.domain);
     }),
-    soft(async () => (a.siteId === "" ? null : await newestDeepReport(a.siteId)) ?? (await currentReport(a.domain))),
-    soft(async () => {
+    read(async () => (a.siteId === "" ? null : await newestMarketProfile(a.siteId)) ?? (await currentMarketProfile(a.domain))),
+    read(async () => {
       const { readBusinessEdits } = await import("./edits");
       return a.siteId === "" ? null : readBusinessEdits(a.siteId);
     }),
@@ -168,7 +143,7 @@ export async function readConfirmedBusiness(a: {
   const { NO_KNOWLEDGE } = await import("../knowledge/types");
   return {
     profile,
-    market: marketReadingOf(report),
+    market: marketReadingOf(market),
     edits: edits ?? NO_EDITS,
     knowledge: knowledge ?? NO_KNOWLEDGE,
     editsRead: edits !== null,
@@ -190,6 +165,9 @@ export async function readConfirmedBusiness(a: {
  * fields cannot silently clear the sixth. `job` is the same: absent, the
  * stored wording stands; present, it is *What you do* as the screen left
  * it (`editsForJob`).
+ *
+ * **Throws where a reading could not be read**, and writes nothing: the
+ * decisions are worked out against the readings and replace the whole row.
  */
 export async function saveChosenLists(a: {
   siteId: string;
@@ -200,7 +178,7 @@ export async function saveChosenLists(a: {
    *  stored answers stand; present, an emptied field clears its answer. */
   answers?: FounderAnswers;
 }): Promise<void> {
-  const readings = await readConfirmedBusiness({ siteId: a.siteId, domain: a.domain });
+  const readings = await readConfirmedBusiness({ siteId: a.siteId, domain: a.domain }, strict);
   const { editsForJob, editsForLists, seenNow } = await import("./confirm");
   const { writeBusinessEdits } = await import("./edits");
   const lists = editsForLists({

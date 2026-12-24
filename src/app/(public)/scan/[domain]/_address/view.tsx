@@ -30,23 +30,21 @@ import { Num } from "./measured";
    report's own sections beside the stages and declares its own band arms.
    Neither shape is wanted again — a new arm takes `QuietPage`. */
 
-/** The report a refused visitor is offered instead: the dev fixture's own
- *  address, which is the one report that exists whatever the database
- *  holds and the one the owner reviews. */
-const EXAMPLE_REPORT = "/scan/example.com";
+/** What a refused visitor is offered instead: the real reports, never the invented fixture one. */
+const REAL_REPORTS = "/scans";
 
 export function AddressView(p: {
   state: AddressState;
   /** Whether the report's checkout came back refused; read by the report's offer only. */
   offer?: React.ComponentProps<typeof ReportView>["offer"];
-  /** A refused or cooldown card for a domain with a stored report leads back to that report, never to the example. */
+  /** A refused or cooldown card for a domain with a stored report leads back to that report, never to the library. */
   hasReport?: boolean;
 }): React.JSX.Element {
   const state = p.state;
   const readInstead = (domain: string) => (
     <>
-      <Link href={p.hasReport === true ? `/scan/${domain}` : EXAMPLE_REPORT} className="btn btn-soft btn-primary btn-sm">
-        {copy(p.hasReport === true ? "first-page.report" : "control.example-report")}
+      <Link href={p.hasReport === true ? `/scan/${domain}` : REAL_REPORTS} className="btn btn-soft btn-primary btn-sm">
+        {copy(p.hasReport === true ? "first-page.report" : "control.real-reports")}
       </Link>
       <Link href="/" className="btn btn-ghost btn-sm">
         {copy("control.back-to-start")}
@@ -127,8 +125,8 @@ export function AddressView(p: {
                 <Link href={`/scan/${state.domain}`} prefetch={false} className="btn btn-soft btn-primary btn-sm">
                   {copy("chrome.error.app.retry")}
                 </Link>
-                <Link href={EXAMPLE_REPORT} className="btn btn-ghost btn-sm">
-                  {copy("control.example-report")}
+                <Link href={REAL_REPORTS} className="btn btn-ghost btn-sm">
+                  {copy("control.real-reports")}
                 </Link>
               </>
             ) : (

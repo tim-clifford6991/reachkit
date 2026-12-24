@@ -24,6 +24,7 @@ import {
 import type { SetupState } from "@/lib/market/setup/state";
 import type { ResolveDomainResponse } from "@/app/api/setup/domain/route";
 import { useSettle } from "./_setup/settle";
+import { Refused } from "./Refused";
 
 const REFUSAL_COPY = {
   not_a_domain: "setup.competitors.refused.not-a-domain",
@@ -32,7 +33,8 @@ const REFUSAL_COPY = {
   already_present: "setup.competitors.refused.already-present",
   set_full: "setup.competitors.refused.set-full",
   could_not_ask: "setup.refused.could-not-ask",
-} as const satisfies Record<RivalRefusal | "could_not_ask", keyof SetupWords>;
+  signed_out: "setup.refused.signed-out",
+} as const satisfies Record<RivalRefusal | "could_not_ask" | "signed_out", keyof SetupWords>;
 
 /** REQ-026 c10: what the card says while there is nothing to offer. */
 const SUGGESTION_STATUS = {
@@ -64,7 +66,7 @@ export function RivalsCard(p: {
   suggestions: SetupState["suggestions"];
   ownDomain: string | null;
   max: number;
-  resolveDomain: (host: string) => Promise<ResolveDomainResponse>;
+  resolveDomain: (host: string) => Promise<ResolveDomainResponse | "signed_out">;
   onRivals: (next: RivalSet) => void;
   words: SetupWords;
 }): React.JSX.Element {
@@ -114,8 +116,8 @@ export function RivalsCard(p: {
   async function addTyped(): Promise<RivalSet | null> {
     if (draft.trim() === "") return null;
     const answer = await p.resolveDomain(draft).catch(() => null);
-    if (answer === null) {
-      setRefusal("could_not_ask");
+    if (answer === null || answer === "signed_out") {
+      setRefusal(answer ?? "could_not_ask");
       return null;
     }
     const result = addRival(p.rivals, { domain: answer.domain, origin: "typed", ownDomain: p.ownDomain, resolves: answer.resolves });
@@ -261,7 +263,7 @@ export function RivalsCard(p: {
           className={`alert alert-soft text-sm ${refusal === null ? "alert-warning" : "alert-error"}`}
           data-testid="setup-competitors-refusal"
         >
-          {w[REFUSAL_COPY[shown]]}
+          <Refused line={REFUSAL_COPY[shown]} words={w} />
         </div>
       )}
     </section>
