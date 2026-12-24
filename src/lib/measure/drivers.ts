@@ -20,7 +20,7 @@
 // list is `AI_READER_AGENTS`. Nothing here is customer-visible.
 import { AI_PRESENCE_FLOOR, AI_READER_AGENTS, EVIDENCE_SATURATION_PER_1K, SCORE_ESTIMATE, SCORING, TARGETED_NOINDEX_GATE_FACTOR } from "@/lib/config/constants";
 import type { RobotsPolicy } from "@/lib/egress/types";
-import { hostOf } from "@/lib/host";
+import { addressesOf, domainOf, hostOf, withinSite, type Own } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
 import type { RankedResult, SerpAiOverview } from "@/lib/vendors/dataforseo/types";
 import { measured, measuredZero, unmeasured, worseReason, type Measured, type UnmeasuredReason } from "./measured";
@@ -270,10 +270,10 @@ export function says(text: string, phrase: string): boolean {
  *  none is known. One rule for every AI answer the product reads: an AI
  *  Overview's text and cited addresses, AI Mode's and ChatGPT's answers, and
  *  the tracked prompts. */
-export function namesSite(text: string, siteName: string | null, ownDomain: string): boolean {
-  const own = hostOf(ownDomain);
+export function namesSite(text: string, siteName: string | null, ownDomain: Own): boolean {
+  const own = hostOf(domainOf(ownDomain));
   const label = own.split(".")[0] ?? own;
-  if (says(text, own)) return true;
+  if (addressesOf(ownDomain).some((address) => says(text, hostOf(address)))) return true;
   const names = [siteName ?? label, ...(label.length >= 4 ? [label] : [])];
   return names.some((name) => {
     const ordinary = ordinaryOf(name);
@@ -402,14 +402,13 @@ export interface AnswerSaid {
 const compact = (phrase: string): string => asciiLowerCase(phrase).replace(/[^\p{L}\p{N}]+/gu, "");
 
 /** A host that is not the site's carries its name: the domain's first label, or the site's name. */
-function anotherCarries(hosts: readonly string[], ownDomain: string, siteName: string | null): boolean {
-  const own = hostOf(ownDomain);
-  const names = [own.split(".")[0] ?? "", siteName ?? ""].map(compact).filter((name) => name.length >= 4);
-  return hosts.map(hostOf).some((host) => host !== own && !host.endsWith(`.${own}`) && names.some((name) => compact(host).includes(name)));
+function anotherCarries(hosts: readonly string[], ownDomain: Own, siteName: string | null): boolean {
+  const names = [hostOf(domainOf(ownDomain)).split(".")[0] ?? "", siteName ?? ""].map(compact).filter((name) => name.length >= 4);
+  return hosts.map(hostOf).some((host) => !withinSite(host, ownDomain) && names.some((name) => compact(host).includes(name)));
 }
 
 /** The name, while another cited site carries it: possibly another business, so not counted. A local business named with its town is counted. */
-export function possiblyAnother(a: { text?: string; hosts: readonly string[]; ownDomain: string; siteName: string | null; town?: string }): boolean {
+export function possiblyAnother(a: { text?: string; hosts: readonly string[]; ownDomain: Own; siteName: string | null; town?: string }): boolean {
   // The town counts said apart from the name: "Austin Plumbery" alone does not name Austin.
   const name = a.siteName?.trim() ?? "";
   const rest = name === "" ? a.text : a.text?.replace(new RegExp(escapeRegExp(name), "giu"), " ");
@@ -426,18 +425,15 @@ export function possiblyAnother(a: { text?: string; hosts: readonly string[]; ow
  *  The AI answers tab's marks read it too. Pure, no clock. */
 export function classifyReferences(
   references: readonly string[],
-  ownDomain: string,
+  ownDomain: Own,
   said: AnswerSaid = {}
 ): { cited: boolean; mentioned: boolean; possiblyOther: boolean } {
-  const own = hostOf(ownDomain);
+  const own = hostOf(domainOf(ownDomain));
   const siteName = said.siteName ?? null;
   const urls = said.urls ?? [];
-  const ownHost = (reference: string): boolean => {
-    const host = hostOf(reference);
-    return host === own || host.endsWith(`.${own}`);
-  };
+  const ownHost = (reference: string): boolean => withinSite(reference, ownDomain);
   const cited = references.some(ownHost) || urls.some(ownHost);
-  const named = urls.some((url) => !ownHost(url) && pathNamesSite(url, siteName, own)) || (said.text !== undefined && namesSite(said.text, siteName, own));
+  const named = urls.some((url) => !ownHost(url) && pathNamesSite(url, siteName, own)) || (said.text !== undefined && namesSite(said.text, siteName, ownDomain));
   const possiblyOther = named && !cited && possiblyAnother({ ...said, hosts: [...references, ...urls], ownDomain, siteName });
   return { cited, mentioned: named && !possiblyOther, possiblyOther };
 }
@@ -477,7 +473,7 @@ export interface AiSample {
  *  count. */
 export function aiSampleOf(a: {
   serps: readonly Measured<AiOverviewRead>[];
-  ownDomain: string;
+  ownDomain: Own;
   /** The site's name, as `namesSite` reads it; `null` where none is known. */
   siteName?: string | null;
   town?: string;
@@ -536,7 +532,7 @@ function aiPresenceValue(rate: number): number {
  *  formula's floor of 1. */
 export function aiPresenceOf(a: {
   serps: readonly Measured<AiOverviewRead>[];
-  ownDomain: string;
+  ownDomain: Own;
   /** The site's name, as `namesSite` reads it; `null` where none is known. */
   siteName?: string | null;
   town?: string;

@@ -50,6 +50,8 @@ export interface MarketEvidence {
    *  pack (issue 1370): Google reads it as a business of that place. */
   ownLocalPack?: boolean;
   domain: string;
+  /** The other domain the site's home page answers at (`ownOf`). */
+  answersAt?: string;
   siteName: string | null;
   /** The home page's title and first heading — what the site leads with. */
   headline: string | null;
@@ -122,6 +124,7 @@ export function boundEvidence(e: MarketEvidence): MarketEvidence {
     ...(e.stated === undefined || Object.keys(e.stated).length === 0 ? {} : { stated: e.stated }),
     ...(e.ownLocalPack === true ? { ownLocalPack: true } : {}),
     domain: e.domain,
+    ...(e.answersAt === undefined ? {} : { answersAt: e.answersAt }),
     siteName: e.siteName,
     headline: e.headline === null ? null : clip(e.headline, EVIDENCE_BOUNDS.itemChars * 2),
     measuredUnder: e.measuredUnder,

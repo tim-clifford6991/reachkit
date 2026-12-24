@@ -1,21 +1,35 @@
 // The rivals a stored page question's answer named, read at 0¢ from the answer text `fetches` still holds under its scan, as the pass reads them,
-// and the same-name guard on a stored mention whose text is not read again.
+// the site's own addresses as its stored home read gives them, and the same-name guard on a stored mention whose text is not read again.
+import { ownOf, type Own } from "@/lib/host";
 import { PAGE_RIVALS_WINDOW_D } from "@/lib/config/constants";
 import { askedIn } from "@/lib/locale/place";
 import { rivalsNamed } from "@/lib/market/prompts/answer";
+import { answersAt, isOwnDomain } from "@/lib/market/rivals/domains";
 import { possiblyAnother } from "@/lib/measure/drivers";
 import { AI_ANSWER_SOURCES } from "@/lib/vendors/dataforseo/types";
 import { localeOfReport, type AnswerCell, type EngineCell, type StoredReport } from "./report";
-import type { ReportChange, RescoreScan } from "./rescore";
+import type { ReportChange, RescoreReport, RescoreScan } from "./rescore";
 import { DAY_MS } from "./weekly/week";
 
-type PageReport = Pick<StoredReport, "locale" | "domain"> & { pageQuestions?: StoredReport["pageQuestions"] };
+type PageReport = Pick<StoredReport, "locale" | "domain" | "answersAt"> & { pageQuestions?: StoredReport["pageQuestions"] };
 
 /** The same-name guard on a mention whose text is not at hand, from the sites it cited. With a town it was judged on that text, so it stands. */
-export const anothers = (hosts: readonly string[], ownDomain: string, siteName: string | null, town: string | undefined): boolean =>
+export const anothers = (hosts: readonly string[], ownDomain: Own, siteName: string | null, town: string | undefined): boolean =>
   (town ?? "").trim() === "" && possiblyAnother({ hosts, ownDomain, siteName });
 
-export function cellGuarded(cell: AnswerCell, ownDomain: string, siteName: string | null, town: string | undefined): AnswerCell {
+/** The report with the other domain its stored home read answered at, or none; as stored where that read is gone or was a bot-protection or error page. */
+export function withOwnAddress(scan: Pick<RescoreScan, "report" | "home">): RescoreReport {
+  if (scan.home?.facts.page !== true) return scan.report;
+  const at = answersAt(scan.report.domain, scan.home.facts.url) ?? null;
+  return at === (scan.report.answersAt ?? null) ? scan.report : { ...scan.report, answersAt: at };
+}
+
+/** A stored cell that cites one of the site's own addresses links to it, whatever was known of them when it was stored. */
+export const cellLinked = (cell: AnswerCell, own: Own): AnswerCell =>
+  cell.kind === "answered" && !cell.namesCustomer && cell.citedDomains.some((domain) => isOwnDomain(domain, own)) ? { ...cell, namesCustomer: true } : cell;
+
+export function cellGuarded(stored: AnswerCell, ownDomain: Own, siteName: string | null, town: string | undefined): AnswerCell {
+  const cell = cellLinked(stored, ownDomain);
   if (cell.kind !== "answered" || cell.named !== true || cell.namesCustomer || (cell.ownUrls?.length ?? 0) > 0 || !anothers(cell.citedDomains, ownDomain, siteName, town)) return cell;
   const rest: AnswerCell = { ...cell };
   delete rest.named;
@@ -57,7 +71,7 @@ export function pageRivalChanges(r: PageReport, scan: Pick<RescoreScan, "answers
       const stored = scan.answers.find((answer) => answer.source === source && answer.key.split("|")[0] === query);
       const text = stored?.whole ?? stored?.text ?? null;
       if (text === null) return;
-      changes.push({ path: ["pageQuestions", "rows", i, "engines", j, "rivals"], value: rivalsNamed({ text, citedDomains: engine.cell.citedDomains, ownDomain: r.domain, rivals }) });
+      changes.push({ path: ["pageQuestions", "rows", i, "engines", j, "rivals"], value: rivalsNamed({ text, citedDomains: engine.cell.citedDomains, ownDomain: ownOf(r), rivals }) });
     });
   });
   return changes;

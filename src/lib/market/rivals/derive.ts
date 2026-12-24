@@ -18,6 +18,7 @@
 //
 // Domain normalisation, the platform partition and the own-domain test are
 // all `./domains`' — one implementation in the product, not two.
+import type { Own } from "@/lib/host";
 import { BATTERY, RIVAL_SCORE } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import { spellings } from "@/lib/spelling";
@@ -145,7 +146,7 @@ function isNamesakeSearch(serp: MarketSerp, category: string | null | undefined)
  */
 export function deriveRivals(a: {
   serps: readonly MarketSerp[];
-  ownDomain: string;
+  ownDomain: Own;
   /** The market is a local business's (`readsLocal`, issue 1468): the
    *  businesses of its local pack lead, and a marketplace is a source
    *  (issue 1449). Absent is a national market. */

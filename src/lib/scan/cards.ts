@@ -1,5 +1,6 @@
 // The rivals, both cards and the coherence verdict, counted over SERPs a pass already holds. One function for a pass's last stage and the re-score of a stored report,
 // so a re-scored report says what a new pass over the same SERPs would.
+import type { Own } from "@/lib/host";
 import { checkCoherence, type CoherenceVerdict } from "@/lib/market/coherence/check";
 import { buildAiAnswersCard, type AiAnswersCard, type BatteryAnswers } from "@/lib/market/questions/matrix";
 import type { RivalSizeBand } from "@/lib/market/rivals/band";
@@ -69,7 +70,7 @@ export function cardsOf(a: {
   battery?: readonly BatteryAnswers[];
   /** `RivalSize` as far as a band goes: a stored sizing, or its slim export. */
   rivalSizes: Measured<readonly { domain: string; state: string; band?: RivalSizeBand }[]>;
-  ownDomain: string;
+  ownDomain: Own;
   /** What the site says of its reach: a local business's local pack leads its rivals. Absent is a national market. */
   reach?: Omit<Parameters<typeof readsLocal>[0], "serps">;
   /** The site's name, as `namesSite` reads it; `null` where none is known. */

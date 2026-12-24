@@ -1,6 +1,7 @@
 // src/lib/market/infer/rival-home.ts — where a rival is kept (issue 1417),
 // apart from the model calls in `./infer` so a stored rival set can be read
 // again without loading them (issue 1426).
+import { ownOf } from "@/lib/host";
 import { isListingAddress, isOwnDomain, isPlatformDomain, nameSpellings, registrableDomain } from "@/lib/market/rivals/domains";
 import { spelledAlike } from "@/lib/spelling";
 import { evidenceDomains, type MarketEvidence } from "./evidence";
@@ -42,7 +43,7 @@ export function ownSiteOf(name: string, evidence: MarketEvidence): string | null
   const tally = new Map<string, number>();
   const count = (hostOrUrl: string): void => {
     const domain = registrableDomain(hostOrUrl);
-    if (domain === null || isPlatformDomain(hostOrUrl) || isListingAddress(hostOrUrl) || isOwnDomain(domain, evidence.domain)) return;
+    if (domain === null || isPlatformDomain(hostOrUrl) || isListingAddress(hostOrUrl) || isOwnDomain(domain, ownOf(evidence))) return;
     tally.set(domain, (tally.get(domain) ?? 0) + 1);
   };
   for (const answer of evidence.answers) {

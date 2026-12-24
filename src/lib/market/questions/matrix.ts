@@ -53,6 +53,7 @@
 // than as the vendor type. Domain normalisation and the own-domain test
 // are `../rivals/domains`' — one implementation in the product, not two.
 import type { BATTERY_ENGINES } from "@/lib/config/constants";
+import type { Own } from "@/lib/host";
 import { classifyReferences, namesOrLinks } from "@/lib/measure/drivers";
 import type { Measured } from "@/lib/measure/measured";
 import { citesUnresolved, isOwnDomain, registrableDomain } from "../rivals/domains";
@@ -187,7 +188,7 @@ function unmeasuredCell(m: { reason: "undeterminable" | "not_attempted"; because
  *  a page question's column and a tracked question's column can never come
  *  to mean two different things — the same reason `engineColumns` below is
  *  exported. */
-export function overviewCellFor(measured: Measured<MarketSerp> | undefined, ownDomain: string, siteName: string | null = null, town?: string): AnswerCell {
+export function overviewCellFor(measured: Measured<MarketSerp> | undefined, ownDomain: Own, siteName: string | null = null, town?: string): AnswerCell {
   if (measured === undefined) return { kind: "unmeasured", reason: "not_attempted" };
   // Issue 869: the reason the measurement heard travels with the cell.
   if (measured.kind === "unmeasured") return unmeasuredCell(measured);
@@ -223,7 +224,7 @@ function unlessUnresolved(cell: AnswerCell & { kind: "answered"; ownUrls?: reado
 /** `named` on an answered cell: `classifyReferences`' mention, the score's. */
 function namedOf(
   references: readonly string[],
-  ownDomain: string,
+  ownDomain: Own,
   said: { urls: readonly string[] | undefined; text: string | undefined; siteName: string | null; town: string | undefined }
 ): { named?: true } {
   const { mentioned } = classifyReferences(references, ownDomain, {
@@ -236,7 +237,7 @@ function namedOf(
 }
 
 /** The cited addresses that are the site's own (issue 1147), as given. */
-function ownUrlsOf(urls: readonly string[], ownDomain: string): string[] {
+function ownUrlsOf(urls: readonly string[], ownDomain: Own): string[] {
   return urls.filter((url) => {
     try {
       const host = new URL(url).hostname;
@@ -260,7 +261,7 @@ function ownUrlsOf(urls: readonly string[], ownDomain: string): string[] {
  *  - otherwise `answered`, with the domains it cited, whether the
  *    customer is among them, and the site's own addresses it cited.
  */
-export function cellForAnswer(answer: Measured<MarketAiAnswer> | undefined, ownDomain: string, siteName: string | null, town?: string): AnswerCell {
+export function cellForAnswer(answer: Measured<MarketAiAnswer> | undefined, ownDomain: Own, siteName: string | null, town?: string): AnswerCell {
   if (answer === undefined) return { kind: "unmeasured", reason: "not_attempted" };
   if (answer.kind === "unmeasured") return unmeasuredCell(answer);
   if (!answer.value.answered) return { kind: "no_answer" };
@@ -299,7 +300,7 @@ export function cellForAnswer(answer: Measured<MarketAiAnswer> | undefined, ownD
 export function engineColumns(a: {
   overview: AnswerCell;
   battery?: BatteryAnswers;
-  ownDomain: string;
+  ownDomain: Own;
   siteName?: string | null;
   town?: string;
 }): readonly EngineCell[] {
@@ -340,7 +341,7 @@ export function buildAiAnswersCard(a: {
    *  AI Optimization calls. Absent and a short array read the same way at
    *  every index they do not cover: `not_attempted`. */
   battery?: readonly BatteryAnswers[];
-  ownDomain: string;
+  ownDomain: Own;
   /** The site's name, as `namesSite` reads it; `null` where none is known. */
   siteName?: string | null;
   /** The one place a local business serves, where it serves one (`possiblyAnother`). */

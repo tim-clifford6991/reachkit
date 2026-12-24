@@ -5,6 +5,7 @@ import {
   IMPROVE_POSITION_BAND,
   THIN_PAGE_VISIBLE_CHARS,
 } from "@/lib/config/constants";
+import { ownOf } from "@/lib/host";
 import { isOwnDomain, registrableDomain, resolvedHost, resolvedRows } from "@/lib/market/rivals/domains";
 import { measured } from "@/lib/measure/measured";
 import type { StoredReport } from "@/lib/scan/report";
@@ -61,7 +62,7 @@ export function improveCandidates(a: ImproveInput): DerivationResult {
 
   const at = report.verdict.measuredAt;
   const home = report.onPage.kind === "unmeasured" ? null : report.onPage.value;
-  const ownDomain = registrableDomain(report.domain) ?? report.domain;
+  const ownDomain = ownOf(report);
   const answerRows = report.aiAnswers?.rows ?? [];
   const brandTokens = brandTokensOf(report);
   const ranked = report.ownRankedRows;

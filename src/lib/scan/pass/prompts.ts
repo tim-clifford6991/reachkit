@@ -1,6 +1,6 @@
 // src/lib/scan/pass/prompts.ts — asking the AI engines the market's prompts, the tracked prompts and the page questions.
 import { EVIDENCE_BOUNDS, PAGE_QUESTION_RETIRE_WEEKS, PROMPT_ENGINES, TRACKED_PROMPTS } from "@/lib/config/constants";
-import { hostOf } from "@/lib/host";
+import { hostOf, ownOf } from "@/lib/host";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { spokenMarket } from "@/lib/market/infer/terms";
 import { buyerPrompts } from "@/lib/market/questions/buyer-prompts";
@@ -44,7 +44,7 @@ export async function askTheMarketPrompts(a: StageArgs): Promise<void> {
       const cited = got.value.citedDomains.map(hostOf);
       const text = got.value.text;
       // The score's own reading of linked and named.
-      const reading = classifyReferences(got.value.citedDomains, a.domain, { urls: got.value.citedUrls ?? [], text, siteName: sections.siteName, town: localeOfPass(a).place?.name });
+      const reading = classifyReferences(got.value.citedDomains, ownOf({ domain: a.domain, answersAt: sections.measurement?.answersAt }), { urls: got.value.citedUrls ?? [], text, siteName: sections.siteName, town: localeOfPass(a).place?.name });
       sections.marketPrompts.push({
         prompt,
         citedDomains: cited,
@@ -117,7 +117,7 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
         text: got.value.text,
         citedDomains: got.value.citedDomains,
         citedUrls: got.value.citedUrls ?? [],
-        ownDomain: a.domain,
+        ownDomain: ownOf({ domain: a.domain, answersAt: sections.measurement?.answersAt }),
         siteName,
         rivals: market.rivals,
         language: locale.language,

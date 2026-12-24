@@ -19,6 +19,7 @@ import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { isPlaceholder } from "@/lib/measure/placeholder";
+import { ownOf } from "@/lib/host";
 import { isListingAddress, isOwnDomain, isPlatformDomain } from "@/lib/market/rivals/domains";
 import { localSearch, placeOf } from "@/lib/locale/place";
 import { servingEvidence } from "@/lib/locale/serving";
@@ -177,7 +178,7 @@ export function concludeRivals(
     const domain = rivalHome(candidate, evidence);
     if (listed) console.log(JSON.stringify({ event: "rival_on_a_listing", name: candidate.name, listing: candidate.domain, kept: domain }));
     if (domain === null || taken.has(domain)) continue;
-    if (isOwnDomain(domain, evidence.domain)) continue;
+    if (isOwnDomain(domain, ownOf(evidence))) continue;
     const sighted = seen.has(domain) || (candidate.basis === "ai_answer" && named(candidate.name));
     const basis: RivalBasis = candidate.basis !== "same_job" && !sighted ? "same_job" : candidate.basis;
     const national = candidate.national === true;

@@ -1,4 +1,5 @@
 // src/lib/scan/pass/compose.ts — the score and the stored report, composed from the sections.
+import { ownOf } from "@/lib/host";
 import type { RobotsPolicy } from "@/lib/egress/types";
 import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { MarketSerp } from "@/lib/market/views";
@@ -29,6 +30,7 @@ export function rescore(a: StageArgs): void {
 
 export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters" | "correction">): void {
   const { domain, sections } = a;
+  const own = ownOf({ domain, answersAt: sections.measurement?.answersAt });
   const serps = sections.serps as readonly Measured<MarketSerp>[];
   const cards = cardsOf({
     serps,
@@ -36,7 +38,7 @@ export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters" | 
     selected: sections.selected,
     battery: sections.battery,
     rivalSizes: sections.rivalSizes,
-    ownDomain: domain,
+    ownDomain: own,
     reach: {
       measuredInTown: sections.measurement?.locale.place !== undefined,
       profile: sections.profile.kind === "unmeasured" ? null : sections.profile.value,
@@ -53,7 +55,7 @@ export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters" | 
     card: cards.card,
     questions: sections.questions,
     rivals: cards.rivals,
-    ownDomain: domain,
+    ownDomain: own,
     measuredAt: sections.questions.at,
   });
 
@@ -65,7 +67,7 @@ export function score(a: Pick<StageArgs, "domain" | "sections" | "parameters" | 
     retired: sections.pageRetired,
     rivals: sections.pageRivals,
     selected: sections.questions.kind === "unmeasured" ? 0 : sections.questions.value.length,
-    ownDomain: domain,
+    ownDomain: own,
     siteName: sections.siteName,
     town: sections.measurement?.locale.place?.name,
     measuredAt: sections.questions.at,
@@ -109,6 +111,7 @@ export function composeReport(a: {
 } {
   const s = a.sections;
   const m = s.measurement;
+  const ownDomain = ownOf({ domain: a.domain, answersAt: m?.answersAt });
   // What a retry carries forward, read once; `undefined` and `null` both mean nothing carried.
   const carried = a.carried ?? null;
   const carriedSiteIssues = carried === null ? null : carried.siteIssues;
@@ -133,7 +136,7 @@ export function composeReport(a: {
       : {
           ...m.drivers,
           searchPresence: searchPresenceOf({ card: searchCard, serps: s.serps, at: measuredAt }),
-          aiPresence: aiPresenceOf({ serps: s.serps, pageCells, ownDomain: a.domain, siteName: s.siteName, town: m?.locale.place?.name, at: measuredAt }),
+          aiPresence: aiPresenceOf({ serps: s.serps, pageCells, ownDomain, siteName: s.siteName, town: m?.locale.place?.name, at: measuredAt }),
         };
 
   const market = marketOf(s, measuredAt);
@@ -154,7 +157,7 @@ export function composeReport(a: {
     question_serps: outcomeOf(foldSerps(s.serps, measuredAt)),
   };
 
-  const aiSample = aiSampleOf({ serps: s.serps, pageCells, ownDomain: a.domain, siteName: s.siteName, town: m?.locale.place?.name });
+  const aiSample = aiSampleOf({ serps: s.serps, pageCells, ownDomain, siteName: s.siteName, town: m?.locale.place?.name });
   const verdict: Verdict = verdictOf({
     domain: a.domain,
     measuredAt,
@@ -217,6 +220,7 @@ export function composeReport(a: {
   const statedPlace = m?.stated === undefined ? null : statedPlaceOf(m.stated);
   const report: StoredReport = {
     ...assembled,
+    ...(m?.answersAt === undefined ? {} : { answersAt: m.answersAt }),
     // The pass works out a measured report's card from the site's text (`offeredCard`); an unmeasured one keeps the card it carries.
     freePage: carried?.freePage ?? null,
     ...(measuredIn === null ? {} : { locale: s.placeFrom === null ? measuredIn : { ...measuredIn, placeFrom: s.placeFrom } }),

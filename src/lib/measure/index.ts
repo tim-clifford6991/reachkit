@@ -42,6 +42,7 @@ import { readPlaceSignals, type PlaceSignals } from "@/lib/locale/place";
 import { CACHE_WINDOWS_D, CHALLENGE_RENDER_MS, HOME_RETRY, PRICE_BOOK, SLOW_HOME } from "@/lib/config/constants";
 import { sleep } from "@/lib/config/sleep";
 import { isFetchRefusal, refusalOf, type CostContext, type FetchRefusal, type FetchRefusalReason, type VendorFailure } from "@/lib/costs";
+import { answersAt } from "@/lib/market/rivals/domains";
 import { safeFetch, type SafeFetchOpts } from "@/lib/egress/safe-fetch";
 import { readRobots } from "@/lib/egress/robots";
 import type { FetchOutcome, RobotsPolicy } from "@/lib/egress/types";
@@ -139,6 +140,8 @@ interface DocumentRead {
   /** The HTML where the document was read; `null` otherwise. Kept only
    *  long enough to detect the pricing link. */
   html: string | null;
+  /** Where the document answered after its redirects; absent where the site's own page was not read. */
+  answeredAt?: string;
   at: Date;
   /** Why the fetcher refused the document, where it did; `null` where it
    *  was read, served from the cache, or never attempted. */
@@ -200,7 +203,7 @@ async function readDocument(
   // A bot-protection page or an error answer is not the site's: nothing on
   // it is a fact of the site, so it is read as a page that could not be read.
   const not = notTheSiteOf(stored);
-  if (not === null) return { url, ...readOf(stored, at), at, refusal: null, protection: null, error: null };
+  if (not === null) return { url, answeredAt: stored.url, ...readOf(stored, at), at, refusal: null, protection: null, error: null };
   const unread = { url, html: null, at, refusal: null };
   return not.kind === "protection"
     ? { ...unread, facts: unmeasured("undeterminable", at, BOT_PROTECTION), protection: not.vendor, error: null }
@@ -265,6 +268,8 @@ async function renderedHome(
 }
 
 export interface DomainMeasurement extends BlankHome {
+  /** The other domain the home page answered at (`answersAt`), read off the one home fetch. */
+  answersAt?: string;
   drivers: Drivers;
   /** The rendered text of the documents this call read. Handed over rather
    *  than re-fetched: BUILD §6.7 step 1 derives the business profile "from
@@ -399,6 +404,7 @@ export async function measureDomain(
     ...(drawn === null ? {} : { renderedHome: drawn.html }),
   };
   let onPage = home.facts;
+  const movedTo = answersAt(a.domain, plain.answeredAt);
   const read: ResolvedLocale =
     a.locale === undefined ? readLocale({ domain: a.domain, html: home.html }) : { locale: a.locale, fellBack: null };
 
@@ -491,23 +497,15 @@ export async function measureDomain(
   // 4–5. The reads that do not depend on each other, concurrently (issue
   //      #539).
   //
-  // Nothing below the home document depends on anything else below it: the
-  // pricing page is another document, the
-  // robots policy is a different URL at the same origin, and
-  // `ranked_keywords` is a vendor call about the domain that reads no
-  // document at all. They were awaited one after another, so a slow robots
-  // read delayed a priced call that had nothing to do with it, and
-  // `reading_your_site` spent far more of the pass's ceiling than its work
-  // needed — the serialised shape issue #539 names.
+  // Nothing below the home document depends on anything else below it, and
+  // one after another a slow robots read would delay the priced call.
   //
   // **Concurrency here buys time and never money.** `recordFetch` sums the
   // reservations of every call in flight (`src/lib/costs/index.ts`), so the
   // cap is checked against all of them together; and the only priced call
   // of the four is the ranked rows, the other three being own-document
   // reads ledgered at zero cents, which cannot move a cap whatever order
-  // they run in. That is also why `capHit()` read once at the start of the
-  // ranked task above decides exactly what it decided when this was
-  // sequential.
+  // they run in.
   //
   // The site's measured pages are read after its crawl (`withMeasuredPages`).
   const [pricingRead, robots, presence] = await Promise.all([
@@ -602,6 +600,7 @@ export async function measureDomain(
     ...(home.html === null ? {} : { alsoServes: marketsServed({ domain: a.domain, html: home.html, measured: measuredIn.locale }) }),
     stated: readPlaceSignals(home.html),
     homeRefusal: null,
+    ...(movedTo === undefined ? {} : { answersAt: movedTo }),
     ...guarded,
     ...blankHomeOf(home.html),
   };

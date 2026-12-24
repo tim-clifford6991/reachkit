@@ -3,6 +3,7 @@
 // The report is rewritten and re-scored through `rescoreRow`/`rescore_scan`, checksum-guarded, keeping the old one under `report.previous`.
 // Stored scans are never read again by this: that would be new DataForSEO spend. Only a report a pass marked is finished.
 // A weekly pass's searches, the twelve's and its page questions', whose queued task outlived its ceiling are read the same way after it, from the task its post paid for (`finishLateSerps`).
+import { ownOf } from "@/lib/host";
 import { CACHE_WINDOWS_D, CAPS, PAID_SERP_FANOUT, TIMING, VENDOR } from "@/lib/config/constants";
 import type { CostContext, VendorFailure } from "@/lib/costs";
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
@@ -241,7 +242,7 @@ async function mergeReads(
   const pageChanges: ReportChange[] = [];
   if (report.pageQuestions !== null && pageCells.size > 0) {
     const section = report.pageQuestions;
-    const read = { ownDomain: section.ownDomain, siteName, town: report.locale?.place?.name, rivals: row.siteId === null ? null : await store.rivals(row.siteId) };
+    const read = { ownDomain: ownOf({ domain: section.ownDomain, answersAt: report.answersAt }), siteName, town: report.locale?.place?.name, rivals: row.siteId === null ? null : await store.rivals(row.siteId) };
     const rows = section.rows.map((held, i) => {
       const cell = pageCells.get(i);
       return cell === undefined ? held : withLateSerp(held, cell, read);
@@ -257,7 +258,7 @@ async function mergeReads(
       serps,
       questions: twelve,
       rivalSizes: report.rivalSizes,
-      ownDomain: report.domain,
+      ownDomain: ownOf(report),
       reach: reachOfReport(report),
       siteName,
       town: report.locale?.place?.name,
@@ -268,7 +269,7 @@ async function mergeReads(
     merged.sources = stored(cards.sources);
     merged.coherence = stored(cards.coherence);
     merged.aiAnswers = stored(
-      answersSectionOf({ card: cards.card, questions: report.questions, rivals: cards.rivals, ownDomain: report.domain, measuredAt: at })
+      answersSectionOf({ card: cards.card, questions: report.questions, rivals: cards.rivals, ownDomain: ownOf(report), measuredAt: at })
     );
   }
 

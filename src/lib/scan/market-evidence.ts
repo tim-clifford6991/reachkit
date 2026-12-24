@@ -1,6 +1,6 @@
 // A stored report and the site's read pages, as the evidence a market is concluded from. On the scan side because it reads the stored report's type,
 // which `src/lib/market` never imports (see `market/setup/state.ts`).
-import { hostOf } from "@/lib/host";
+import { hostOf, ownOf, withinSite, type Own } from "@/lib/host";
 import type { EvidenceAnswer, EvidencePage, EvidenceTopTen, MarketEvidence } from "@/lib/market/infer/evidence";
 import { resolvedHost } from "@/lib/market/rivals/domains";
 import type { PlaceSignals } from "@/lib/locale/place";
@@ -9,6 +9,7 @@ import type { AnswerCell, StoredReport } from "./report";
 
 /** What evidence reads of a report: the stored report, or the slice of it the re-score exports. */
 export interface EvidenceReport {
+  answersAt?: string | null;
   marketPrompts?: StoredReport["marketPrompts"];
   aiAnswers: {
     rows: readonly { question: { search: string }; cell: AnswerCell; engines: readonly { cell: AnswerCell }[] }[];
@@ -46,7 +47,7 @@ function answersOf(report: EvidenceReport | null): EvidenceAnswer[] {
 
 /** The domains of a report's measured top tens, with how many measured searches each appears on and one title.
  *  A domain with two results for one search holds it once: the count is what rivals are chosen by and what the Rivals tab draws. */
-function topTensOf(report: EvidenceReport | null, own: string): EvidenceTopTen[] {
+function topTensOf(report: EvidenceReport | null, own: Own): EvidenceTopTen[] {
   const tally = new Map<string, EvidenceTopTen>();
   for (const serp of report?.serps ?? []) {
     if (serp.kind !== "measured") continue;
@@ -54,7 +55,7 @@ function topTensOf(report: EvidenceReport | null, own: string): EvidenceTopTen[]
     // A business in the local pack is found for this search as one in the top ten is.
     for (const row of [...serp.value.organic.map((each) => ({ ...each, domain: resolvedHost(each) ?? "" })), ...(serp.value.localPack ?? [])]) {
       const domain = hostOf(row.domain);
-      if (domain === "" || domain === own || here.has(domain)) continue;
+      if (domain === "" || withinSite(domain, own) || here.has(domain)) continue;
       here.add(domain);
       const seen = tally.get(domain);
       if (seen === undefined) tally.set(domain, { domain, appearances: 1, title: row.title ?? "" });
@@ -65,9 +66,9 @@ function topTensOf(report: EvidenceReport | null, own: string): EvidenceTopTen[]
 }
 
 /** Whether a measured search of the report showed the site in Google's local pack. */
-function inLocalPack(report: EvidenceReport | null, own: string): boolean {
+function inLocalPack(report: EvidenceReport | null, own: Own): boolean {
   return (report?.serps ?? []).some(
-    (serp) => serp.kind === "measured" && (serp.value.localPack ?? []).some((row) => hostOf(row.domain) === own)
+    (serp) => serp.kind === "measured" && (serp.value.localPack ?? []).some((row) => withinSite(row.domain, own))
   );
 }
 
@@ -82,11 +83,12 @@ export function marketEvidence(a: {
   /** What the home page's structured data states of its address. */
   stated?: PlaceSignals;
 }): MarketEvidence {
-  const own = hostOf(a.domain);
+  const site = { domain: hostOf(a.domain), ...(a.report?.answersAt == null ? {} : { answersAt: a.report.answersAt }) };
+  const own = ownOf(site);
   return {
     ...(a.stated === undefined ? {} : { stated: a.stated }),
     ...(inLocalPack(a.report, own) ? { ownLocalPack: true } : {}),
-    domain: own,
+    ...site,
     siteName: a.siteName,
     headline: a.headline,
     measuredUnder:

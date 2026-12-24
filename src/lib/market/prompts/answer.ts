@@ -13,7 +13,7 @@
 // Issue 1539: what the answer states of the business — a price, a count, a
 // country — is read here too (`./misstated.ts`), so the stored row can be
 // held against the site's own facts later without the answer's prose.
-import { hostOf } from "@/lib/host";
+import { addressesOf, domainOf, hostOf, withinSite, type Own } from "@/lib/host";
 import type { Language } from "@/lib/locale/locales";
 import { namesSite, possiblyAnother, says } from "@/lib/measure/drivers";
 import { isHomeUrl } from "@/lib/market/rivals/domains";
@@ -43,10 +43,6 @@ export function askedWords(prompt: { text: string; question?: string }, engine: 
   return engine === "chatgpt" ? (prompt.question ?? prompt.text) : prompt.text;
 }
 
-function within(host: string, domain: string): boolean {
-  return host === domain || host.endsWith(`.${domain}`);
-}
-
 /** An address without its tracking parameters and fragment, so one page
  *  cited by two engines is one page. */
 export function pageOf(url: string): string | null {
@@ -64,34 +60,32 @@ export function pageOf(url: string): string | null {
 
 /** The pages `citedUrls` holds on other sites than `ownDomain`, each once
  *  and none a site's home. */
-export function citedPagesOf(citedUrls: readonly string[], ownDomain: string): string[] {
-  const own = hostOf(ownDomain);
+export function citedPagesOf(citedUrls: readonly string[], ownDomain: Own): string[] {
   const pages = new Set<string>();
   for (const url of citedUrls) {
     const page = pageOf(url);
-    if (page !== null && !within(hostOf(page), own) && !isHomeUrl(page)) pages.add(page);
+    if (page !== null && !withinSite(page, ownDomain) && !isHomeUrl(page)) pages.add(page);
   }
   return [...pages];
 }
 
 /** The market's rivals an answer named or cited, by domain: the one reading a tracked prompt's and a page question's answers share. */
-export function rivalsNamed(a: { text: string; citedDomains: readonly string[]; ownDomain: string; rivals: readonly { name: string; domain: string }[] }): string[] {
-  const own = hostOf(a.ownDomain);
-  const cited = a.citedDomains.map(hostOf);
+export function rivalsNamed(a: { text: string; citedDomains: readonly string[]; ownDomain: Own; rivals: readonly { name: string; domain: string }[] }): string[] {
   const rivals: string[] = [];
   for (const rival of a.rivals) {
     const domain = hostOf(rival.domain);
-    if (domain === own || rivals.includes(domain)) continue;
-    if (says(a.text, rival.name) || says(a.text, domain) || cited.some((host) => within(host, domain))) rivals.push(domain);
+    if (withinSite(domain, a.ownDomain) || rivals.includes(domain)) continue;
+    if (says(a.text, rival.name) || says(a.text, domain) || a.citedDomains.some((host) => withinSite(host, domain))) rivals.push(domain);
   }
   return rivals;
 }
 
-/** The address as one page, whatever its scheme, `www.`, query or trailing slash. */
-function pathKey(url: string): string {
+/** The address as one page, whatever its scheme, `www.`, query or trailing slash, and whichever of the site's addresses it is on. */
+function pathKey(url: string, own: Own): string {
   try {
     const parsed = new URL(url);
-    return `${hostOf(parsed.hostname)}${parsed.pathname.replace(/\/+$/u, "")}`;
+    const host = addressesOf(own).slice(1).some((also) => hostOf(parsed.hostname) === hostOf(also)) ? domainOf(own) : parsed.hostname;
+    return `${hostOf(host)}${parsed.pathname.replace(/\/+$/u, "")}`;
   } catch {
     return url;
   }
@@ -105,13 +99,13 @@ export function countedFor(a: {
   ownUrls: readonly string[];
   text: string;
   hosts: readonly string[];
-  ownDomain: string;
+  ownDomain: Own;
   siteName: string | null;
   town?: string;
   pages?: readonly string[] | null;
 }): { named: boolean; linked: boolean; ownUrls: string[]; possiblyOther: boolean } {
-  const served = a.pages == null || a.pages.length === 0 ? null : new Set(a.pages.map(pathKey));
-  const ownUrls = served === null ? [...a.ownUrls] : a.ownUrls.filter((url) => served.has(pathKey(url)));
+  const served = a.pages == null || a.pages.length === 0 ? null : new Set(a.pages.map((url) => pathKey(url, a.ownDomain)));
+  const ownUrls = served === null ? [...a.ownUrls] : a.ownUrls.filter((url) => served.has(pathKey(url, a.ownDomain)));
   const linked = ownUrls.length > 0 || (a.linked && a.ownUrls.length === 0);
   const possiblyOther = a.named && !linked && possiblyAnother(a);
   return { named: a.named && !possiblyOther, linked, ownUrls, possiblyOther };
@@ -121,7 +115,7 @@ export function readPromptAnswer(a: {
   text: string;
   citedDomains: readonly string[];
   citedUrls: readonly string[];
-  ownDomain: string;
+  ownDomain: Own;
   siteName: string;
   rivals: readonly { name: string; domain: string }[];
   /** The language the answer was asked in; absent is English. */
@@ -131,17 +125,17 @@ export function readPromptAnswer(a: {
   /** The pages the site serves; `null` where none are known. */
   pages?: readonly string[] | null;
 }): PromptAnswerReading {
-  const own = hostOf(a.ownDomain);
+  const own = a.ownDomain;
   const cited = a.citedDomains.map(hostOf);
   const ownUrls = new Set<string>();
   for (const url of a.citedUrls) {
     const page = pageOf(url);
-    if (page !== null && within(hostOf(page), own)) ownUrls.add(page);
+    if (page !== null && withinSite(page, own)) ownUrls.add(page);
   }
   const counted = countedFor({
     ...a,
     named: namesSite(a.text, a.siteName, own),
-    linked: ownUrls.size > 0 || cited.some((host) => within(host, own)),
+    linked: ownUrls.size > 0 || cited.some((host) => withinSite(host, own)),
     ownUrls: [...ownUrls],
     hosts: [...cited, ...a.citedUrls],
   });

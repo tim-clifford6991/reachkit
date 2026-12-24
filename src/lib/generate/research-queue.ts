@@ -11,6 +11,7 @@ import { withCostContext, type CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
 import { languageOfText } from "@/lib/locale/read";
 import { writingLocale } from "@/lib/locale/site";
+import { ownOf } from "@/lib/host";
 import { isListingAddress, isMarketplaceHost, isOwnDomain, isPlatformDomain, googleWrapper, registrableDomain } from "@/lib/market/rivals/domains";
 import { stemKey } from "@/lib/market/questions/select";
 import { opportunityById } from "@/lib/opportunities";
@@ -140,7 +141,8 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
   const own = report === null ? null : await (await import("./voice/confirmed")).listicleHeldOf({ siteId, scanId: report.scanId }).catch(() => null);
   const facts = own === null ? null : [...own.passages, ...knowledgeTexts(own.profile?.knowledge)];
   const others = new Set((site?.rivals ?? []).flatMap((rival) => registrableDomain(rival) ?? []));
-  const foreign = (url: string) => (site === null || !isOwnDomain(url, site.domain)) && !others.has(registrableDomain(url) ?? "") && !isListingAddress(url) && !isMarketplaceHost(url) && !isPlatformDomain(url);
+  const ours = (url: string) => site !== null && isOwnDomain(url, ownOf({ domain: site.domain, answersAt: report?.answersAt }));
+  const foreign = (url: string) => !ours(url) && !others.has(registrableDomain(url) ?? "") && !isListingAddress(url) && !isMarketplaceHost(url) && !isPlatformDomain(url);
   const words = (text: string) => topicStems(text, locale.language), holds = (topic: Set<string>, text: string) => holdsIn(topic, text, locale.language);
   const cached = async (url: string) => (cost === undefined ? ((await readCache({ source: RESEARCH_READ_SOURCE, cacheKey: url, policyVersion: DRAFT_POLICY_VERSION, freshnessDays: RESEARCH.freshnessDays }))?.payload as ReadPage | undefined) : readPage(cost, url));
   // A rival's own pages that read, found as research finds it (D56): its home page's links, then its sitemap.
@@ -154,7 +156,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
     if (serp === null) return null;
     // A comparison's own products' pages are its first-hand evidence for their own offer; other rivals' stay out.
     const products = site === null || !compares({ target }) ? [] : namedRivals(site.rivals, report === null ? null : siteWritingMarket(site, report).market), compared = new Set(namedIn(target, products).flatMap((domain) => registrableDomain(domain) ?? [])),
-      ofCompared = (url: string) => compared.has(registrableDomain(url) ?? "") && (site === null || !isOwnDomain(url, site.domain));
+      ofCompared = (url: string) => compared.has(registrableDomain(url) ?? "") && !ours(url);
     const urls = serp.organic.slice(0, RESEARCH_READ.results).map((row) => row.url).filter((url) => googleWrapper(url) === null && (foreign(url) || ofCompared(url)));
     const held = await Promise.all(urls.map(cached));
     if (held.some((page) => page === undefined)) return null;

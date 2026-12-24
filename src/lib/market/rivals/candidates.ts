@@ -19,6 +19,7 @@
 // Domain normalisation, the platform partition and the own-domain test
 // are `./domains`', exactly as `derive.ts` takes them: one implementation
 // in the product, not two.
+import type { Own } from "@/lib/host";
 import { RIVAL_DEMAND } from "@/lib/config/constants";
 import type { MarketConclusion } from "../infer/types";
 import type { MarketSerp } from "../views";
@@ -59,7 +60,7 @@ interface Tally {
  */
 export function serpRivalCandidates(a: {
   serps: readonly MarketSerp[];
-  ownDomain: string;
+  ownDomain: Own;
   max: number;
 }): string[] {
   const tallies = new Map<string, Tally>();
@@ -163,7 +164,7 @@ export function onMarketCandidates(a: {
  */
 export function serpDomainsToSize(a: {
   serps: readonly MarketSerp[];
-  ownDomain: string;
+  ownDomain: Own;
   market: Pick<MarketConclusion, "rivals" | "demand"> | null;
   answers: readonly { citedDomains: readonly string[]; excerpt?: string | null }[];
   alreadySized: ReadonlySet<string>;

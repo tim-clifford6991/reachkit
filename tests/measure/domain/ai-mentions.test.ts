@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { aiPagesFor, aiQuestionsOf, type AiPages } from "../../../src/app/(account)/app/_overview/ai-pages.ts";
 import type { PublishedPage } from "../../../src/lib/measure/published.ts";
+import { ownOf, type Own } from "../../../src/lib/host.ts";
+import { answersAt } from "../../../src/lib/market/rivals/domains.ts";
 import { aiPresenceOf, classifyReferences } from "../../../src/lib/measure/drivers.ts";
 import { measured } from "../../../src/lib/measure/measured.ts";
 import { aiAnswersOf, aiWindowOf, type TilePage, type TilePass } from "../../../src/lib/measure/results.ts";
@@ -91,6 +93,14 @@ it("only an answer that left the site out reads as not mentioned; no answer show
 it("a name is another company's where the answer cites that company's domain and never the site's, town or none", () => {
   const read = (...hosts: string[]) => classifyReferences(hosts, "tattly.com", { text: "Tattly is one option." }).mentioned;
   expect([read("tattly.io"), read("tattly.io", "tattly.com"), read("g2.com")]).toEqual([false, true, true]);
+});
+
+it("the domain a site's home page redirects to is the site: an answer citing it links to it, and a page on a shared site is nobody's address", () => {
+  const read = (own: Own) => classifyReferences(["thetattly.com"], own, { text: "Tattly is one option." });
+  const own = ownOf({ domain: "tattly.com", answersAt: answersAt("tattly.com", "https://www.thetattly.com/en/") });
+  expect([read("tattly.com"), read(own)]).toEqual([{ cited: false, mentioned: false, possiblyOther: true }, { cited: true, mentioned: true, possiblyOther: false }]);
+  expect(["https://www.tattly.com/", "https://booksy.com/", "https://www.facebook.com/tattly", "https://parked.com/sale/tattly.com", "https://parked.com/?domain=tattly.com", "https://tattly.square.site/", "https://login.example.net/", null].map((url) => answersAt("tattly.com", url))).toEqual(Array(8).fill(undefined));
+  expect(answersAt("tattly.com", "https://tattly.myshopify.com/")).toBe("tattly.myshopify.com");
 });
 
 describe("issue 1420 — the AI Overview's text is kept from the SERP already bought, and AI presence reads it", () => {

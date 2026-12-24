@@ -1,4 +1,5 @@
 // src/lib/scan/pass/sections.ts — what a pass accumulates, the stage arguments, and the helpers every stage shares.
+import { ownOf } from "@/lib/host";
 import { AI_READER_AGENTS } from "@/lib/config/constants";
 import { understandBusiness } from "@/lib/business/understanding";
 import type { CostContext } from "@/lib/costs";
@@ -369,7 +370,7 @@ export function summaryAt(stage: StageName, a: Pick<StageArgs, "domain" | "secti
     }
   }
   if (stage === "asking_the_twelve") {
-    const searches = ownPresenceBySearch({ serps: s.serps as readonly Measured<MarketSerp>[], selected: s.selected, ownDomain: a.domain });
+    const searches = ownPresenceBySearch({ serps: s.serps as readonly Measured<MarketSerp>[], selected: s.selected, ownDomain: ownOf({ domain: a.domain, answersAt: s.measurement?.answersAt }) });
     summary.searches = searches.map((search) => ({ words: search.keyword, onPageOne: search.present }));
   }
   return summary;

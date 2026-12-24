@@ -1,6 +1,7 @@
 // BUILD §4.1: the screen's sections, built from the engine's own values, kept out of `store.ts` (a plain copy) and `run.ts` (an ordering of calls).
 // Nothing here measures: it re-shapes, filters and labels, and a missing input is `null` or an empty list, never a zero.
 import { AI_READER_AGENTS, AI_TRAINING_CRAWLERS, TRACKED_QUESTIONS_MAX } from "@/lib/config/constants";
+import { addressesOf, domainOf, ownOf, type Own } from "@/lib/host";
 import {
   cellForAnswer,
   engineColumns,
@@ -113,7 +114,7 @@ export function answersSectionOf(a: {
   card: AiAnswersCard;
   questions: Measured<Question[]>;
   rivals: readonly RivalCandidate[];
-  ownDomain: string;
+  ownDomain: Own;
   measuredAt: Date;
 }): AiAnswersSection | null {
   if (a.questions.kind === "unmeasured") return null;
@@ -130,7 +131,7 @@ export function answersSectionOf(a: {
     answeredSearches: a.card.answeredSearches,
     customerCitations: a.card.customerCitations,
     measuredAt: a.measuredAt,
-    ownDomain: registrableDomain(a.ownDomain) ?? a.ownDomain,
+    ownDomain: registrableDomain(domainOf(a.ownDomain)) ?? domainOf(a.ownDomain),
     rivals: a.rivals.map((rival) => ({ domain: rival.domain, cells: rivalCellsOf(cells, rival.domain) })),
     rows,
     coverage: a.card.coverage,
@@ -142,7 +143,7 @@ export function answersSectionOf(a: {
 function withRivals(
   engines: readonly EngineCell[],
   said: readonly ({ text?: string; citedDomains: readonly string[] } | undefined)[],
-  ownDomain: string,
+  ownDomain: Own,
   rivals: readonly { name: string; domain: string }[] | null
 ): EngineCell[] {
   return engines.map((engine, j) => {
@@ -169,7 +170,7 @@ function organicOf(serp: SerpRead): PageQuestionRow["organic"] {
 
 /** What a result or an answer read after the pass is read for. */
 export interface LateReading {
-  ownDomain: string;
+  ownDomain: Own;
   siteName: string | null;
   town?: string;
   rivals: readonly { name: string; domain: string }[] | null;
@@ -211,7 +212,7 @@ export function pageQuestionsSectionOf(a: {
   /** How many questions the market itself contributed this week, so
    *  `tracked` is the whole set and not this half of it. */
   selected: number;
-  ownDomain: string;
+  ownDomain: Own;
   /** The site's name, as `namesSite` reads it; `null` where none is known. */
   siteName?: string | null;
   /** The one place a local business serves, where it serves one. */
@@ -222,7 +223,8 @@ export function pageQuestionsSectionOf(a: {
 }): PageQuestionsSection | null {
   if (a.asked.length === 0 && a.retired.length === 0) return null;
 
-  const ownDomain = registrableDomain(a.ownDomain) ?? a.ownDomain;
+  const domain = registrableDomain(domainOf(a.ownDomain)) ?? domainOf(a.ownDomain);
+  const ownDomain = ownOf({ domain, answersAt: addressesOf(a.ownDomain)[1] });
   const rows = a.asked.map((candidate, index): PageQuestionRow => {
     const cell = overviewCellFor(a.serps[index], ownDomain, a.siteName ?? null, a.town);
     const serp = a.serps[index];
@@ -257,7 +259,7 @@ export function pageQuestionsSectionOf(a: {
 
   return {
     measuredAt: a.measuredAt,
-    ownDomain,
+    ownDomain: domain,
     tracked: a.selected + rows.length,
     cap: TRACKED_QUESTIONS_MAX,
     rows,

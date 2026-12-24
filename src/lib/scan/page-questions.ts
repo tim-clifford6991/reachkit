@@ -6,7 +6,7 @@
 // Every read degrades to nothing: an unreadable list is no page questions this week, never an invented row or a throw out of a paid pass.
 import { dbAdmin } from "@/lib/db";
 import { PAGE_QUESTION_RETIRE_WEEKS } from "@/lib/config/constants";
-import { classifyReferences } from "@/lib/measure/drivers";
+import { namesOrLinks } from "@/lib/measure/drivers";
 import { googleRead, readingOf } from "@/lib/measure/page-reading";
 import { templateQuestion } from "@/lib/market/questions/template";
 import type { LastAskedByPage, MissesByPage, PageQuestionCandidate } from "@/lib/market/questions/tracked";
@@ -124,7 +124,7 @@ function sectionOf(blob: unknown): PageQuestionsSection | null {
   return report.pageQuestions;
 }
 
-/** One week as the retirement rule reads it: the pages it got an answer about, and those an answer named or linked (`classifyReferences`, the score's own).
+/** One week as the retirement rule reads it: the pages it got an answer about, and those an answer named or linked, as stored (`namesOrLinks`).
  *  A mention on any of the three engines is a mention. */
 function weekOf(section: PageQuestionsSection): { asked: string[]; mentioned: string[] } {
   const asked: string[] = [];
@@ -134,12 +134,7 @@ function weekOf(section: PageQuestionsSection): { asked: string[]; mentioned: st
     const answered = cells.filter((cell) => cell.kind !== "unmeasured");
     if (answered.length === 0) continue;
     asked.push(row.publicationId);
-    const named = answered.some((cell) => {
-      if (cell.kind !== "answered") return false;
-      const { cited, mentioned: named } = classifyReferences(cell.citedDomains, section.ownDomain);
-      return cited || named || cell.named === true;
-    });
-    if (named) mentioned.push(row.publicationId);
+    if (answered.some((cell) => cell.kind === "answered" && namesOrLinks(cell))) mentioned.push(row.publicationId);
   }
   return { asked, mentioned };
 }

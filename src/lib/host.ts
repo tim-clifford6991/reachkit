@@ -12,3 +12,18 @@ export function hostOf(urlOrHost: string): string {
     return "";
   }
 }
+
+/** A site's own addresses: its domain, first, and the one its home page answers at where that is another. */
+export type Own = string | readonly [string, ...string[]];
+
+/** The addresses of a report's site: the one list every reading of own or other goes by. */
+export const ownOf = (site: { domain: string; answersAt?: string | null }): Own => (site.answersAt == null ? site.domain : [site.domain, site.answersAt]);
+
+export const addressesOf = (own: Own): readonly string[] => (typeof own === "string" ? [own] : own);
+export const domainOf = (own: Own): string => addressesOf(own)[0]!;
+
+/** Whether a URL or host is on one of the site's own addresses, or under one. */
+export function withinSite(urlOrHost: string, own: Own): boolean {
+  const host = hostOf(urlOrHost);
+  return addressesOf(own).map(hostOf).some((mine) => mine !== "" && (host === mine || host.endsWith(`.${mine}`)));
+}
