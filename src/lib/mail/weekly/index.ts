@@ -301,7 +301,7 @@ async function factsOf(siteId: string, scanId: string, held: SiteHold | null): P
   });
 }
 
-/** Pages the daily re-check set aside in the seven days before `weekStart`, so each is told on exactly one Monday, and
+/** Pages our checks set aside in the seven days before `weekStart`, so each is told on exactly one Monday, and
  *  what filled those days by their stored rows: a day without a page, or rows unread, claims no replacement. */
 async function setAsideLastWeek(siteId: string, weekStart: string): Promise<WeeklyDid["setAside"]> {
   const to = Date.parse(`${weekStart}T00:00:00Z`);

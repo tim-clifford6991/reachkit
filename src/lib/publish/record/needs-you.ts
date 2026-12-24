@@ -119,11 +119,11 @@ export function stoppedByWriting(a: Parameters<typeof needsYouOf>[0]): boolean {
   return cause !== null && WRITING_STOPS.has(cause.kind);
 }
 
-/** Whether the daily re-check set the page aside: `skipped`, its last move carrying a `retired:<cause>` reason. */
+/** Whether the page did not pass our checks and was set aside: `skipped`, its last move carrying the rules that stopped it. */
 export function setAsideOf(a: { state: State; transitions: unknown }): boolean {
   if (a.state !== "skipped" || !Array.isArray(a.transitions)) return false;
   const reason = (a.transitions as TransitionLike[]).at(-1)?.reason;
-  return typeof reason === "string" && reason.startsWith("retired:");
+  return typeof reason === "string" && reason.startsWith("rules:");
 }
 
 /** Whether a day's own page gave way to an update of a live page that kept the day: the writer's update from its research
