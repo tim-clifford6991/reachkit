@@ -113,7 +113,7 @@ async function waiting(siteId: string): Promise<{ count: number; review: Waiting
     .select("id, state, scheduled_for, title, veto_deadline, told, transitions, meta, sites(language)")
     .eq("site_id", siteId)
     .in("state", WAITING_STATES);
-  // Unread is the error screen: an empty answer would say nothing needs the customer.
+  // Unread throws: an empty answer would say nothing needs the customer. The frame alone reads on without it.
   if (error !== null) throw new Error(`shell: waiting pages — ${error.message}`);
 
   // The count is the pages that wait on the customer (SPEC §4 2026-10-17, #1477); the card is the page in review,
@@ -281,26 +281,21 @@ export const readBlog = cache((site: ShellSite) => blogAddress(site.siteId));
 
 const readWaiting = cache((site: ShellSite) => waiting(site.siteId));
 
-/**
- * Whether a page goes live on its own next, and every cause that can hold it.
- *
- * Five reads at once: the switch, the destination and billing decide whether
- * the soonest page on its way is a next publish at all (see `nextScheduled`).
- */
-export const readPublish = cache(async function readPublish(site: ShellSite) {
+const readComing = cache((site: ShellSite) => pagesOnTheirWay(site.siteId));
+
+/** Every cause that can hold a page back: the switch, the destination, billing and ReachKit's own stop. */
+const readHold = cache(async function readHold(site: ShellSite) {
   const { isPublishingOn } = await import("@/lib/publish/switch");
-  const [publishingOn, addressWaiting, access, pages, stopped] = await Promise.all([
+  const [publishingOn, addressWaiting, access, stopped] = await Promise.all([
     isPublishingOn(site.siteId),
     destinationWaiting(site.siteId),
     import("@/lib/account/billing").then((billing) => billing.accessCause(site.siteId)),
-    pagesOnTheirWay(site.siteId),
     readStop(),
   ]);
   const held = addressWaiting || access !== "active";
   return {
     held,
-    pages,
-    next: nextScheduled(pages, publishingOn && !held),
+    publishes: publishingOn && !held,
     stopped,
     // Each cause read as its own fact. `resolveNoPublish` picks between them
     // by ADR-011's precedence — never by whichever this file tested first.
@@ -315,10 +310,16 @@ export const readPublish = cache(async function readPublish(site: ShellSite) {
   };
 });
 
+/** Whether a page goes live on its own next, and every cause that can hold it. */
+export const readPublish = cache(async function readPublish(site: ShellSite) {
+  const [hold, pages] = await Promise.all([readHold(site), readComing(site)]);
+  return { ...hold, next: nextScheduled(pages, hold.publishes) };
+});
+
 /** The page the *Waiting for you* card names. The day's hold keeps every page back until the destination connects
  *  and the site is paid for, so no go-live time is true until then. */
 export const readReview = cache(async function readReview(site: ShellSite): Promise<WaitingPage | null> {
-  const [{ review }, { held }] = await Promise.all([readWaiting(site), readPublish(site)]);
+  const [{ review }, { held }] = await Promise.all([readWaiting(site), readHold(site)]);
   return review === null || !held ? review : { ...review, goesLiveAt: null };
 });
 
@@ -327,20 +328,23 @@ export const readReview = cache(async function readReview(site: ShellSite): Prom
  *
  * Every read runs together: nothing here depends on anything else here, and
  * a page that draws one fact calls that fact's reader, which this shares.
+ *
+ * The frame stands above every screen's error boundary, so an unread page list is `null` here and never a throw.
  */
 export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
   // The frame's one clock read, through the seam (issue #305). The shell
   // draws on every `/app` screen, so a wall clock here would move every
   // signed-in baseline whatever the screen under it did.
   const today = localDate(clock(), site.timeZone);
-  const [weeks, firstDueOn, pass, waits, review, blog, publish, topics, hasLogo] = await Promise.all([
+  const [weeks, firstDueOn, pass, waits, review, blog, hold, pages, topics, hasLogo] = await Promise.all([
     readMeasuredWeeks(site),
     readDueOn(site),
     readPass(site),
-    readWaiting(site),
-    readReview(site),
+    readWaiting(site).catch(spare(null)),
+    readReview(site).catch(spare(null)),
     readBlog(site),
-    readPublish(site),
+    readHold(site),
+    readComing(site).catch(spare(null)),
     plannedTopics(site.siteId, today),
     logoStored(site.domain),
   ]);
@@ -352,12 +356,12 @@ export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
     weeks,
     firstDueOn,
     pass,
-    waiting: waits.count,
+    waiting: waits?.count ?? null,
     review,
     blog,
-    next: publish.next,
-    coming: [...publish.pages.flatMap((row) => comingPage(row, today, site.timeZone)), ...topics],
-    stopped: publish.stopped,
-    noPublishCauses: publish.noPublishCauses,
+    next: pages === null ? null : nextScheduled(pages, hold.publishes),
+    coming: pages === null ? null : [...pages.flatMap((row) => comingPage(row, today, site.timeZone)), ...topics],
+    stopped: hold.stopped,
+    noPublishCauses: hold.noPublishCauses,
   };
 }

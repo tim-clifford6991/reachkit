@@ -39,9 +39,9 @@ import type { NavWords } from "./words";
 /** The count, once it is known — the dock's own copy of the panel's rule
  *  (issue 912). The three links are the phone's menu and have no read
  *  behind them; only this badge waits. */
-function DockCount(p: { waiting: Promise<number> }): React.JSX.Element | null {
+function DockCount(p: { waiting: Promise<number | null> }): React.JSX.Element | null {
   const waiting = use(p.waiting);
-  if (waiting <= 0) return null;
+  if (waiting === null || waiting <= 0) return null;
   return (
     // REQ-040 c2 in the dock: the number, never a `0`.
     <span
@@ -55,7 +55,7 @@ function DockCount(p: { waiting: Promise<number> }): React.JSX.Element | null {
 
 export function AppDock(p: {
   /** The count, as a promise: the dock does not wait for it (issue 912). */
-  waiting: Promise<number>;
+  waiting: Promise<number | null>;
   words: NavWords;
 }): React.JSX.Element {
   const current = destinationOf(usePathname());
