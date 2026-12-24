@@ -2,19 +2,14 @@
 //
 // A `db`-project suite (`scripts/live-schema-tests.mjs`), run against `scripts/db-substrate/` in CI's `schema · RLS` gate.
 import { execFileSync } from "node:child_process";
-import { readdirSync } from "node:fs";
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { SETTINGS_READS_SQL } from "../../scripts/daily-check/settings-reads.mjs";
 import { applyEnvFixture } from "../mail/env-fixture";
-import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "./substrate";
+import { REST_URL, SERVICE_ROLE_KEY, applyMigrations, loopbackFetch, psql, psqlRows, resetSchema } from "./substrate";
 
 // Local, not `../stores`: that file would pull every store it mocks into the database job's reach.
 let auth: Partial<import("@/lib/account/identity/auth").IdentityAuth> = {};
 vi.mock(import("@/lib/account/identity/auth"), async (original) => ({ ...(await original()), identityAuth: () => auth as import("@/lib/account/identity/auth").IdentityAuth }));
-
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
-const APPLIED = readdirSync(MIGRATIONS).filter((file) => file.endsWith(".sql")).sort();
 
 function run(sql: string): void {
   psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
@@ -22,10 +17,6 @@ function run(sql: string): void {
 
 function value(sql: string): string | undefined {
   return psqlRows(sql)[0]?.[0];
-}
-
-function resetSchema(): void {
-  run("drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;");
 }
 
 let events: typeof import("@/lib/ops/events");
@@ -43,7 +34,7 @@ beforeAll(async () => {
   resetSchema();
   // Supabase's own default, so the purge reaches every table as it does in production.
   run("alter default privileges in schema public grant all on tables to service_role;");
-  for (const file of APPLIED) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
+  applyMigrations();
   run("NOTIFY pgrst, 'reload schema';");
   execFileSync("sleep", ["0.3"]); // PostgREST's schema-cache reload is async.
 });

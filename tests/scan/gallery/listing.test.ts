@@ -4,24 +4,8 @@
 // `/scans` unless removed; a removed or refused site appears in neither the
 // gallery nor the landing's strip. Both read `free_scan_listing`, so this is
 // that view against a live, fully migrated schema.
-import { readdirSync } from "node:fs";
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { psql, psqlRows } from "../../db/substrate";
-
-const MIGRATIONS = path.resolve(
-  import.meta.dirname,
-  "../../../supabase/migrations",
-);
-
-function resetSchema(): void {
-  psql([
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-c",
-    "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;",
-  ]);
-}
+import { applyMigrations, psql, psqlRows, resetSchema } from "../../db/substrate";
 
 function raises(sql: string): boolean {
   try {
@@ -78,11 +62,7 @@ function listing(): string[][] {
 
 beforeAll(() => {
   resetSchema();
-  for (const name of readdirSync(MIGRATIONS)
-    .filter((n) => n.endsWith(".sql"))
-    .sort()) {
-    psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, name)]);
-  }
+  applyMigrations();
   scan({
     domain: "harbour.example",
     score: 30,

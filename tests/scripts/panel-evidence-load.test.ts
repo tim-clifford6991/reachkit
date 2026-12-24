@@ -2,14 +2,13 @@
 // load them: triggers off, so each row takes the activity and outcome the attribution trigger would have given it.
 //
 // A `db`-project suite (`scripts/live-schema-tests.mjs`), run against `scripts/db-substrate/` in CI's `schema · RLS` gate.
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { insertRows } from "../../scripts/local-run.mjs";
-import { DATABASE_URL, psql, psqlRows } from "../db/substrate";
+import { DATABASE_URL, applyMigrations, psql, psqlRows, resetSchema } from "../db/substrate";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
-const MIGRATIONS = path.join(ROOT, "supabase/migrations");
 const SCAN = "00000000-0000-4000-8000-0000000e71de";
 
 type Row = Record<string, unknown>;
@@ -24,10 +23,8 @@ function expectTestCalls(count: number): void {
 
 beforeAll(() => {
   process.env.DATABASE_URL = DATABASE_URL;
-  psql(["-v", "ON_ERROR_STOP=1", "-c", "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;"]);
-  for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort()) {
-    psql(["-v", "ON_ERROR_STOP=1", "-q", "-f", path.join(MIGRATIONS, file)]);
-  }
+  resetSchema();
+  applyMigrations();
 });
 
 beforeEach(() => {

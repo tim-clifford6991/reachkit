@@ -2,20 +2,12 @@
 // the last 7 in a class the stored reason and the day's open rows decide, an unknown reason named.
 //
 // A `db`-project suite (`scripts/live-schema-tests.mjs`), run against `scripts/db-substrate/` in CI's `schema · RLS` gate.
-import { readdirSync } from "node:fs";
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RUNWAY_SQL } from "../../scripts/daily-check/runway.mjs";
-import { psql, psqlRows } from "./substrate";
-
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
+import { applyMigrations, psql, psqlRows, resetSchema } from "./substrate";
 
 function run(sql: string): void {
   psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
-}
-
-function resetSchema(): void {
-  run("drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;");
 }
 
 const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
@@ -42,9 +34,7 @@ function day(siteN: number, ago: number, outcome: string, reason: string | null)
 
 beforeAll(() => {
   resetSchema();
-  for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort()) {
-    psql(["-v", "ON_ERROR_STOP=1", "-q", "-f", path.join(MIGRATIONS, file)]);
-  }
+  applyMigrations();
   site(1, "a.example");
   topic(11, 1);
   topic(12, 1);

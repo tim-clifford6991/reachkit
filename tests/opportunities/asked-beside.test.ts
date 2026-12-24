@@ -1,15 +1,10 @@
 // `askedBeside` against a live schema: the indexed site_id read returns exactly the rows the key-only read did,
 // and only the two lists it reads leave the database.
 // A `db`-project suite (`LIVE_SCHEMA_TESTS`).
-import { readdirSync } from "node:fs";
-import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "../db/substrate";
+import { REST_URL, SERVICE_ROLE_KEY, applyMigrations, loopbackFetch, psql, psqlRows, resetSchema } from "../db/substrate";
 import "./env";
-
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
-const ALL = readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort();
 
 function run(sql: string): void {
   psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
@@ -19,10 +14,6 @@ function value(sql: string): string {
   const id = psqlRows(sql)[0]?.[0];
   if (id === undefined) throw new Error(`no row from: ${sql}`);
   return id;
-}
-
-function resetSchema(): void {
-  run("drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;");
 }
 
 function site(domain: string): string {
@@ -57,7 +48,7 @@ beforeAll(async () => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE_KEY;
   globalThis.fetch = loopbackFetch as unknown as typeof fetch;
   resetSchema();
-  for (const file of ALL) psql(["-v", "ON_ERROR_STOP=1", "-q", "-f", path.join(MIGRATIONS, file)]);
+  applyMigrations();
   X = site("x.example.org");
   const Y = site("y.example.org");
   const xScan = scan("x.example.org", "deep", X);
@@ -74,7 +65,7 @@ beforeAll(async () => {
   run("NOTIFY pgrst, 'reload schema';");
   await new Promise((resolve) => setTimeout(resolve, 500));
   store = (await import("../../src/lib/opportunities/store")).supabaseOpportunityStore();
-}, 60_000);
+});
 
 afterAll(() => resetSchema());
 

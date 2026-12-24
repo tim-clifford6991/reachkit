@@ -24,18 +24,12 @@
 //
 // A `db`-project suite (`vitest.config.ts`'s `LIVE_SCHEMA_TESTS`), run
 // against `scripts/db-substrate/` in CI's `schema · RLS` gate.
-import { readdirSync } from "node:fs";
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { psql, psqlRows } from "./substrate";
+import { MIGRATIONS, applyMigrations, psql, psqlRows, resetSchema } from "./substrate";
 
-const MIGRATIONS_DIR = path.resolve(import.meta.dirname, "../../supabase/migrations");
 const THIS_MIGRATION = "20261017120000_rls_privileges.sql";
-const ALL = readdirSync(MIGRATIONS_DIR)
-  .filter((name) => name.endsWith(".sql"))
-  .sort();
-const BEFORE = ALL.filter((name) => name < THIS_MIGRATION);
-const FROM = ALL.filter((name) => name >= THIS_MIGRATION);
+const BEFORE = MIGRATIONS.filter((name) => name < THIS_MIGRATION);
+const FROM = MIGRATIONS.filter((name) => name >= THIS_MIGRATION);
 
 /** Who may run a function in `public` from a session, and why. A name here
  *  is a decision, not a default. Empty: every caller is `dbAdmin()`. */
@@ -45,10 +39,6 @@ function run(sql: string): void {
   psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
 }
 
-function apply(files: readonly string[]): void {
-  for (const file of files) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS_DIR, file)]);
-}
-
 /** The Postgres default (`PUBLIC` executes every new function) and the
  *  production project's own default privileges in `public`. */
 function productionDefaults(): void {
@@ -56,10 +46,6 @@ function productionDefaults(): void {
     "alter default privileges grant execute on functions to public; " +
       "alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;"
   );
-}
-
-function resetSchema(): void {
-  run("drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;");
 }
 
 /** Every function in `public` a session may execute, by name and
@@ -119,9 +105,9 @@ beforeAll(() => {
   productionDefaults();
   resetSchema();
   productionDefaults();
-  apply(BEFORE);
+  applyMigrations(BEFORE);
   policiesBefore = policies();
-  apply(FROM);
+  applyMigrations(FROM);
 });
 
 afterAll(() => {

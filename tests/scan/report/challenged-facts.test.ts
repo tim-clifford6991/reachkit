@@ -1,14 +1,11 @@
 // `challengedHomes` against a live schema: a home read the re-score already judged is answered from its kept facts,
 // with no page body downloaded, and the same as from the stored payloads where no fact is kept. The maintenance tick's report clears share its schema.
 // A `db`-project suite (`LIVE_SCHEMA_TESTS`).
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
+import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } from "../../db/substrate";
+import { REST_URL, SERVICE_ROLE_KEY, applyMigrations, loopbackFetch, psql, psqlRows, resetSchema } from "../../db/substrate";
 import "../../opportunities/env";
 
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../../supabase/migrations");
-const ALL = readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort();
 const BLOCK_PAGE = readFileSync(new URL("../../measure/domain/fixtures/challenge/cloudflare-block.sage.com.html", import.meta.url), "utf8");
 const SITE_PAGE = `<html><head><title>Garden tools</title></head><body><h1>Garden tools</h1><p>${"Spades and rakes made to last. ".repeat(80)}</p></body></html>`;
 const VERSION = "facts-test";
@@ -22,10 +19,6 @@ function value(sql: string): string {
   const id = psqlRows(sql)[0]?.[0];
   if (id === undefined) throw new Error(`no row from: ${sql}`);
   return id;
-}
-
-function resetSchema(): void {
-  run("drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;");
 }
 
 const quoted = (json: unknown) => `'${JSON.stringify(json).replaceAll("'", "''")}'::jsonb`;
@@ -81,14 +74,14 @@ beforeAll(async () => {
     return response;
   }) as typeof fetch;
   resetSchema();
-  for (const file of ALL) psql(["-v", "ON_ERROR_STOP=1", "-q", "-f", path.join(MIGRATIONS, file)]);
+  applyMigrations();
   await seed();
   current("crossed.example.org", 7 * 24 * 60 + 5);
   current("young.example.org", 6 * 24 * 60 + 23 * 60);
   run("NOTIFY pgrst, 'reload schema';");
   await new Promise((resolve) => setTimeout(resolve, 500));
   ({ challengedHomes } = await import("../../../src/lib/scan/challenged"));
-}, 60_000);
+});
 
 afterEach(() => {
   bodies.length = 0;

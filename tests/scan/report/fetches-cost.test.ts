@@ -1,11 +1,8 @@
 // The html prune's listing and prune cost the same at N and 4N reads, and only the pruned rows' TOAST is read.
 // A `db`-project suite (`LIVE_SCHEMA_TESTS`).
-import { readdirSync } from "node:fs";
-import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { psql, psqlRows } from "../../db/substrate";
+import { applyMigrations, psql, psqlRows, resetSchema } from "../../db/substrate";
 
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../../supabase/migrations");
 const N = 400;
 const K = 5;
 const run = (...sql: string[]) => psql(["-v", "ON_ERROR_STOP=1", ...sql.flatMap((s) => ["-c", s])]);
@@ -48,10 +45,8 @@ let small: ReturnType<typeof measure>;
 let large: ReturnType<typeof measure>;
 
 beforeAll(() => {
-  run("drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;");
-  for (const file of readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort()) {
-    psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
-  }
+  resetSchema();
+  applyMigrations();
   const quiet = "set (autovacuum_enabled = false, toast.autovacuum_enabled = false)";
   run(`alter table fetches alter column payload set storage external, ${quiet};`, `alter table fetch_facts ${quiet};`, `alter table fetch_text ${quiet};`,
     "insert into scans (domain, tier, status) values ('cost.example', 'free', 'done');");
@@ -59,7 +54,7 @@ beforeAll(() => {
   small = measure();
   seed(3 * N, N);
   large = measure();
-}, 120_000);
+});
 
 describe("the html prune's cost does not grow with fetches or its derived rows", () => {
   it("lists through the index: the same blocks at N and 4N, and no TOAST", () => {
