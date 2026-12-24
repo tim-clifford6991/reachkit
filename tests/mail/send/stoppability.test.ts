@@ -122,22 +122,6 @@ describe("ADR-042 — one store per send", () => {
     expect(sent).toBe(3);
   });
 
-  it("suppressible: false skips both consults and reaches the vendor", async () => {
-    state.rows = { [USER]: { notify: { "draft-ready": false } } };
-    await expect(
-      sendEmail({ event: "e",
-        kind: "draft-ready",
-        to: TO,
-        userId: USER,
-        subject: f.HEADING_KEY,
-        blocks: [f.HEADING],
-        suppressible: false,
-      })
-    ).resolves.toEqual({ sent: true, id: "vendor-1" });
-    expect(state.reads).toEqual([]);
-    expect(MAIL_KINDS["draft-ready"].unsuppressibleWhen).toBeTruthy();
-  });
-
   it("an unreadable toggle store stops the send, and says so distinctly", async () => {
     state.failRead = true;
     await expect(

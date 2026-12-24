@@ -28,9 +28,6 @@ interface SendCommon {
   optOut?: OptOutControl;
   /** Footer links drawn before the stop control. */
   footerLinks?: readonly { label: CopyKey; href: string }[];
-  /** A page going live under autopilot at a zero veto window, where the mail is the whole telling
-   *  (`MAIL_KINDS['draft-ready'].unsuppressibleWhen`). Only `false`, so no `true` is left lying around. */
-  suppressible?: false;
   /** The occasion this mail tells (a draft, a touch, a request), never its text: a retry names the same one, another occasion another. */
   event: string;
   /** Where a reply goes, where it is a person and not our mailbox. */
@@ -66,12 +63,10 @@ function log(a: {
   console.log(JSON.stringify({ event: "mail_seam", ...a }));
 }
 
-/** The one store the kind's row chooses, asked once; `false` kinds and unsuppressible sends ask nothing. */
+/** The one store the kind's row chooses, asked once; `false` kinds ask nothing. */
 type Stopped = Extract<SendResult, { sent: false }>;
 
 async function consultOneStore(m: SendInput): Promise<Stopped | "send"> {
-  if (m.suppressible === false) return "send";
-
   const stoppable = MAIL_KINDS[m.kind].stoppable;
 
   if (stoppable === "toggle") {

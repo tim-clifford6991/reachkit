@@ -245,24 +245,13 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.hosting_end.stops_on": "Your ReachKit pages go offline on {date}. They stay as they are until then.",
   "mail.account.hosting_end.export_stays": "Your content export stays available afterwards, with no end date.",
 
-  // 2026-09-06, issue #46 (the telling, §9 · §12). Seven keys.
-  //
-  // Three for the three things §12's `draft-ready` mail can be, one per
-  // governing pair. They are three keys and not one with a conditional
-  // because "here is your window to stop it", "there is no window because
-  // you set none" and "nothing happens until you approve" are three
-  // different statements, and a mail missing the right one must fail to
-  // compose rather than ship the wrong one.
-  //
   // `{publishesAt}` is a date slot: the exact moment the page publishes,
   // stated in the customer's own zone (REQ-073 c3).
   // S20's one line on this mail, and the arm it draws: a page with a
   // window in which to stop it. "Publishes tomorrow at 07:00 unless you
   // say no." — the moment is the slot this key already declared, which is
-  // what renders as "tomorrow at 07:00". The other two arms are not drawn
-  // by the set; their lines are the owner's 2026-09-10 approval (#458).
+  // what renders as "tomorrow at 07:00".
   "mail.draftReady.autopilotWindow": "It goes live {publishesAt}. Until then, you can edit or stop it.",
-  "mail.draftReady.autopilotZero": "It goes live {publishesAt}. You set no time to stop it.",
 
   // A hosted address still waiting for its record: no page goes live there
   // until it is connected, so this mail names no moment. Drafted (#759).
@@ -281,7 +270,7 @@ export const MAIL_COPY = Object.freeze({
   // `stopAction` is the label on §12's "one veto link" — one, and only on
   // the arm that has an interval to stop the page inside. It is the
   // customer's own action and says what pressing it does; it is not an
-  // unsubscribe, and REQ-057 c7's zero-window mail carries neither.
+  // unsubscribe.
   // 2026-09-07, issue #183. §12's "why-data", as two rows of §7's own
   // stored evidence: the search this page targets, and how often it is
   // searched. Read from the row §7 wrote when it chose the page and never

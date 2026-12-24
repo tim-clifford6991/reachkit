@@ -20,7 +20,6 @@ import { neverClaimOf, overdueDay, siteHold, waitsItsTurn } from "@/lib/publish/
 import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
 import { recordForHost } from "@/lib/publish/setup/cards";
 import {
-  isUnsuppressible,
   issueVetoLink,
   recordTold,
   tellingFor,
@@ -93,7 +92,7 @@ export async function sendDraftReadyMail(a: {
   if (draft.state !== "in_review") return { sent: false, reason: "not-in-review" };
   if (toldCurrentPair(draft).told) return { sent: false, reason: "already-told" };
 
-  // The link is minted before the telling that carries it; at a zero window it is empty and the telling offers no interval.
+  // The link is minted before the telling that carries it; with no window left it is empty and the mail offers no stop.
   const stopAction = await issueVetoLink(a.draftId, at);
   const telling = await tellingFor({ draft, stopAction });
   if (telling.kind === "not_yet_tellable") return { sent: false, reason: "not-yet-tellable" };
@@ -113,7 +112,7 @@ export async function sendDraftReadyMail(a: {
     held: await siteHold(draft.siteId),
     untimed: waitsItsTurn(draft.scheduledFor ?? null, await overdueDay(draft.siteId, settingsOf(draft.governing), await neverClaimOf(draft.siteId), at)),
     publishesAt: writePublishesAt(telling.publishesAt, account.timeZone),
-    ...(telling.kind === "interval" && telling.stopAction.token !== ""
+    ...(telling.stopAction.token !== ""
       ? { stopHref: stopHref(telling.stopAction.token) }
       : {}),
     ...(await withRecord(telling as TellableTelling, draft.siteId)),
@@ -131,8 +130,6 @@ export async function sendDraftReadyMail(a: {
     preheader: mail.preheader,
     blocks: mail.blocks,
     reason: mail.reason,
-    // §4.7's switch is asked except at autopilot with a zero window, where this mail is the whole telling; `isUnsuppressible` decides (REQ-057 c7).
-    ...(isUnsuppressible(telling) ? { suppressible: false as const } : {}),
   });
 
   // A switched-off mail must never hold the page it would have announced.

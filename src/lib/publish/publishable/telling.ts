@@ -1,8 +1,5 @@
-// BUILD §9 · §12 — the telling: what the customer is told, when the pair changes, and the one mail that cannot be
-// suppressed. It is best-effort: autopilot asks for nothing, so no page waits for it.
-// It writes no mail and no sentence: the occasion, the copy key and its values. Two kinds, from the pair alone:
-//   autopilot, window > 0  → `interval`      (c1)
-//   autopilot, window = 0  → `no_interval`   (c7)
+// BUILD §9 · §12 — the telling: what the customer is told, and when the pair changes. It is best-effort: autopilot asks for nothing, so no page waits for it.
+// It writes no mail and no sentence: the occasion, the copy key and its values.
 // No telling says an approval is needed. The destination clause is not part of the pair (BP-046 decision 5), or every
 // health flap would re-open the telling; `destination_working` holds such a page.
 import { dbAdmin, type Json } from "@/lib/db";
@@ -25,40 +22,22 @@ export type Telling =
       destination: DestinationClause | null;
       copy: "mail.draftReady.autopilotWindow";
     }
-  | {
-      kind: "no_interval";
-      publishesAt: Date;
-      destination: DestinationClause | null;
-      copy: "mail.draftReady.autopilotZero";
-    }
   /** No moment to name yet, so no mail names one. */
   | { kind: "not_yet_tellable"; because: NotPublishable };
 
-export type TellingKind = Telling["kind"];
-
 export interface TellingInput {
   draft: DraftView;
-  /** The stop action, issued by the caller; only `interval` offers one. */
+  /** The stop action, issued by the caller. */
   stopAction?: VetoLink;
 }
 
 /** The telling owed now. Async because criterion 9 reads the destination's health "at the moment that telling is sent",
  *  never from `drafts.told`; everything else is the `DraftView`'s. */
 export async function tellingFor(a: TellingInput): Promise<Telling> {
-  const kind = kindOf(a.draft.governing);
   const destination = await destinationClause(a.draft.siteId);
 
   const answer = becomesPublishable(withoutHolds(a.draft));
   if (!answer.publishable) return { kind: "not_yet_tellable", because: answer.because };
-
-  if (kind === "no_interval") {
-    return {
-      kind,
-      publishesAt: answer.at,
-      destination,
-      copy: "mail.draftReady.autopilotZero",
-    };
-  }
 
   return {
     kind: "interval",
@@ -67,17 +46,6 @@ export async function tellingFor(a: TellingInput): Promise<Telling> {
     destination,
     copy: "mail.draftReady.autopilotWindow",
   };
-}
-
-/** The kind, from the pair alone, so criterion 1's first telling and criterion 8's later ones share it. */
-export function kindOf(pair: GoverningPair): Exclude<TellingKind, "not_yet_tellable"> {
-  return pair.vetoHours === 0 ? "no_interval" : "interval";
-}
-
-/** Only `no_interval`: that mail is the whole telling, so no setting suppresses it and it carries no unsubscribe link,
- *  "because no link would stop it" (REQ-057 c7). Adding one is not a compliance fix but a false statement. */
-export function isUnsuppressible(t: Telling): boolean {
-  return t.kind === "no_interval";
 }
 
 export type ToldAnswer =
