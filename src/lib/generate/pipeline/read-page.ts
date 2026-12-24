@@ -7,7 +7,7 @@ import { safeFetch } from "@/lib/egress";
 import { hostOf } from "@/lib/host";
 import { isPlatformDomain, nameLetters, registrableDomain } from "@/lib/market/rivals/domains";
 import { brandOf } from "@/lib/market/questions/select";
-import { visibleText } from "@/lib/measure/parse";
+import { elementsOf, visibleText, withoutElements } from "@/lib/measure/parse";
 import { datedOf, datesOf, type PageDates } from "./dated";
 import { sourcedBlocks, type SourcedBlock } from "./original";
 
@@ -50,8 +50,6 @@ export async function fetchBody(url: string): Promise<{ url: string; html: strin
 /** HTML by its stated type, or by its markup where it states none: a PDF decoded as text is no page. */
 const isHtml = (body: { html: string; type: string }): boolean => (body.type === "" ? /<(?:!doctype html|html|body)\b/i.test(body.html) : /html/i.test(body.type));
 
-const CHROME_RE = /<(nav|header|footer|aside)\b[^>]*>[\s\S]*?<\/\1>/gi;
-const HEADING_RE = /<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
 
 /**
  * The H2 and H3 headings of a page, in order, read off its markup:
@@ -60,12 +58,12 @@ const HEADING_RE = /<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
  * Code only: the page was already read.
  */
 function headingsOf(html: string): string[] {
-  const scoped = /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(html)?.[1] ?? /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(html)?.[1] ?? html;
-  const body = scoped.replace(CHROME_RE, " ");
+  const scoped = elementsOf(html, ["main"])[0]?.inner ?? elementsOf(html, ["article"])[0]?.inner ?? html;
+  const body = withoutElements(scoped, ["nav", "header", "footer", "aside"]);
   const seen = new Set<string>();
   const headings: string[] = [];
-  for (const match of body.matchAll(HEADING_RE)) {
-    const text = visibleText(match[2] ?? "").replace(/\s+/g, " ").trim();
+  for (const heading of elementsOf(body, ["h2", "h3"])) {
+    const text = visibleText(heading.inner).replace(/\s+/g, " ").trim();
     const key = text.toLowerCase();
     if (text === "" || text.length > 120 || seen.has(key)) continue;
     seen.add(key);

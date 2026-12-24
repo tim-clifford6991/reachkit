@@ -34,7 +34,6 @@
 // can decide any other path by the same rule, and each group's
 // `Crawl-delay` is kept for the site-profile crawl to pace itself by.
 import { AI_READER_AGENTS, AI_TRAINING_CRAWLERS } from "@/lib/config/constants";
-import { escapeRegExp } from "@/lib/regexp";
 import { memoiseRobots } from "./robots-memo";
 import { safeFetch } from "./safe-fetch";
 import type { RobotsPolicy, RobotsRule } from "./types";
@@ -57,15 +56,22 @@ const PINNED_BY_LOWER: ReadonlyMap<string, string> = new Map(
 );
 
 /** RFC 9309 §2.2.3: `*` matches any run of characters, a trailing `$`
- *  anchors the end; everything else is literal. Anchored at the start. */
+ *  anchors the end; everything else is literal. Anchored at the start.
+ *  A left-to-right walk, so the work stays in step with the path's length. */
 function patternMatches(pattern: string, path: string): boolean {
   const anchored = pattern.endsWith("$");
-  const body = anchored ? pattern.slice(0, -1) : pattern;
-  const source = body
-    .split("*")
-    .map(escapeRegExp)
-    .join(".*");
-  return new RegExp(`^${source}${anchored ? "$" : ""}`).test(path);
+  const parts = (anchored ? pattern.slice(0, -1) : pattern).split("*");
+  const first = parts[0] ?? "";
+  if (parts.length === 1) return anchored ? path === first : path.startsWith(first);
+  if (!path.startsWith(first)) return false;
+  let at = first.length;
+  for (const part of parts.slice(1, -1)) {
+    const found = path.indexOf(part, at);
+    if (found < 0) return false;
+    at = found + part.length;
+  }
+  const last = parts[parts.length - 1] ?? "";
+  return anchored ? path.length - last.length >= at && path.endsWith(last) : path.indexOf(last, at) >= 0;
 }
 
 /** Longest matching rule decides; an `Allow` wins a tie; no match allows. */

@@ -15,6 +15,7 @@
 import { safeFetch } from "@/lib/egress/safe-fetch";
 import { SITE_LOGO } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
+import { elementsOf, throughLastTag } from "@/lib/measure/parse";
 import { attributes, resolve, sniffLogo, type LogoFetch, type SiteLogo } from "./logo";
 
 export type LogoTone = "light" | "dark";
@@ -30,11 +31,7 @@ interface Candidate {
   inline?: string;
 }
 
-const HEADERS_RE = /<header[\s>][\s\S]*?<\/header>/gi;
-const LINK_RE = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
-const SVG_RE = /<svg\b([^>]*)>[\s\S]*?<\/svg>/gi;
 const IMG_RE = /<img\b([^>]*)>/gi;
-const LD_RE = /<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi;
 const PLACEHOLDER_RE = /logoipsum|yourlogo|placeholder/;
 
 const words = (text: string): string[] => text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w !== "");
@@ -87,9 +84,10 @@ function ldLogos(html: string): string[] {
       else walk(x);
     }
   };
-  for (const m of html.matchAll(LD_RE)) {
+  for (const script of elementsOf(html, ["script"])) {
+    if (!/application\/ld\+json/i.test(script.attrs)) continue;
     try {
-      walk(JSON.parse(m[1] ?? ""));
+      walk(JSON.parse(script.inner));
     } catch {
       continue;
     }
@@ -100,27 +98,28 @@ function ldLogos(html: string): string[] {
 /** The full-logo candidates that name the company: inline SVG first because it needs no fetch, then the
  *  home link's and the headers' logo images, then the JSON-LD logo. */
 export function fullLogoCandidates(a: { html: string; homeUrl: string; company: string; domain: string }): Candidate[] {
-  const homeLinks = [...a.html.matchAll(LINK_RE)]
+  const homeLinks = elementsOf(a.html, ["a"])
     .filter((m) => {
-      const href = resolve(attributes(m[1] ?? "").get("href"), a.homeUrl);
+      const href = resolve(attributes(m.attrs).get("href"), a.homeUrl);
       if (href === null) return false;
       const url = new URL(href);
       return hostOf(href) === hostOf(a.homeUrl) && /^\/?$/.test(url.pathname);
     })
-    .map((m) => m[2] ?? "");
-  const headers = [...a.html.matchAll(HEADERS_RE)].map((m) => m[0]);
+    .map((m) => m.inner);
+  const headers = elementsOf(a.html, ["header"]).map((m) => a.html.slice(m.start, m.end));
   const inline = [...homeLinks, ...headers].flatMap((zone) =>
-    [...zone.matchAll(SVG_RE)].map((m) => {
-      const attrs = attributes(m[1] ?? "");
-      const title = /<title\b[^>]*>([^<]*)<\/title>/i.exec(m[0])?.[1] ?? "";
+    elementsOf(zone, ["svg"]).map((m) => {
+      const svg = zone.slice(m.start, m.end);
+      const attrs = attributes(m.attrs);
+      const title = elementsOf(svg, ["title"]).find((t) => !t.inner.includes("<"))?.inner ?? "";
       const evidence = `${title} ${attrs.get("aria-label") ?? ""} ${attrs.get("id") ?? ""}`;
-      return { source: `${a.homeUrl}#inline-svg`, evidence, inline: standalone(m[0]) };
+      return { source: `${a.homeUrl}#inline-svg`, evidence, inline: standalone(svg) };
     }),
   );
   const images = [
-    ...homeLinks.flatMap((zone) => [...zone.matchAll(IMG_RE)].map((m) => attributes(m[1] ?? ""))),
+    ...homeLinks.flatMap((zone) => [...throughLastTag(zone).matchAll(IMG_RE)].map((m) => attributes(m[1] ?? ""))),
     ...headers.flatMap((zone) =>
-      [...zone.matchAll(IMG_RE)]
+      [...throughLastTag(zone).matchAll(IMG_RE)]
         .map((m) => attributes(m[1] ?? ""))
         .filter((at) => /logo/i.test(`${at.get("class") ?? ""} ${at.get("id") ?? ""} ${at.get("src") ?? ""} ${at.get("alt") ?? ""}`)),
     ),

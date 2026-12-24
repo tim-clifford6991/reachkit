@@ -61,8 +61,73 @@ export interface OnPageFacts {
 // DOM (jsdom or otherwise) is also how "no headless browser is used"
 // (BP-010) is read literally, not just for script execution.
 
-const COMMENT_RE = /<!--[\s\S]*?-->/g;
-const NOISE_BLOCK_RE = /<(script|style|template)\b[^>]*>[\s\S]*?<\/\1>/gi;
+const NOISE_BLOCKS = ["script", "style", "template"];
+
+/** One `<name …>inner</name>` of a document; `end` is past its closing tag. */
+interface Span {
+  name: string;
+  attrs: string;
+  inner: string;
+  start: number;
+  end: number;
+}
+
+/** Each `<name …>inner</name>` for any of `names`, left to right, as
+ *  `/<(names)\b[^>]*>([\s\S]*?)<\/\1>/gi` finds them, in one pass over the document. */
+export function elementsOf(html: string, names: readonly string[]): Span[] {
+  const open = new RegExp(`<(${names.join("|")})\\b`, "gi");
+  const closes = new Map(names.map((name) => [name, new RegExp(`</${name}>`, "gi")]));
+  const neverClosed = new Set<string>();
+  const out: Span[] = [];
+  for (let m = open.exec(html); m !== null; m = open.exec(html)) {
+    const name = asciiLowerCase(m[1] ?? "");
+    const closeRe = closes.get(name);
+    if (closeRe === undefined || neverClosed.has(name)) continue;
+    const gt = html.indexOf(">", open.lastIndex);
+    if (gt < 0) break;
+    closeRe.lastIndex = gt + 1;
+    const close = closeRe.exec(html)?.index ?? -1;
+    if (close < 0) {
+      neverClosed.add(name);
+      continue;
+    }
+    const end = close + name.length + 3;
+    out.push({ name, attrs: html.slice(open.lastIndex, gt), inner: html.slice(gt + 1, close), start: m.index, end });
+    open.lastIndex = end;
+  }
+  return out;
+}
+
+/** The document with each of `names`' elements replaced by one space. */
+export function withoutElements(html: string, names: readonly string[]): string {
+  let out = "";
+  let at = 0;
+  for (const el of elementsOf(html, names)) {
+    out += `${html.slice(at, el.start)} `;
+    at = el.end;
+  }
+  return out + html.slice(at);
+}
+
+/** The document without its `<!-- … -->` comments, in one pass; an unclosed
+ *  `<!--` and all after it stay, as the lazy expression left them. */
+export function withoutComments(html: string): string {
+  let out = "";
+  let at = 0;
+  for (let open = html.indexOf("<!--"); open >= 0; open = html.indexOf("<!--", at)) {
+    const close = html.indexOf("-->", open + 4);
+    if (close < 0) break;
+    out += html.slice(at, open);
+    at = close + 3;
+  }
+  return out + html.slice(at);
+}
+
+/** The document up to its last `>`, the only part a `[^>]*>` expression can
+ *  match, so it reads each tag once. */
+export function throughLastTag(html: string): string {
+  return html.slice(0, html.lastIndexOf(">") + 1);
+}
 
 /** ASCII-only case fold — never the runtime's `toLowerCase`/
  *  `toLocaleLowerCase`, so a document's or process's locale can never
@@ -110,7 +175,8 @@ function decodeEntities(text: string): string {
 }
 
 function stripTags(html: string): string {
-  return html.replace(/<[^>]*>/g, " ");
+  const tagged = throughLastTag(html);
+  return tagged.replace(/<[^>]*>/g, " ") + html.slice(tagged.length);
 }
 
 function collapseWhitespace(text: string): string {
@@ -176,12 +242,12 @@ function findMatchingClose(html: string, tagName: string, from: number): number 
 
 /** The first block-level element after `fromIndex`, or `null` if the next
  *  thing that qualifies is another heading (no block) or the document
- *  simply ends first. Only ever reads `html`; never fetches, never times
- *  anything. */
-function firstBlockAfter(html: string, fromIndex: number): string | null {
+ *  simply ends first. Tags are read off `tagged`, `html` through its last
+ *  `>`. Only ever reads `html`; never fetches, never times anything. */
+function firstBlockAfter(html: string, tagged: string, fromIndex: number): string | null {
   OPEN_TAG_RE.lastIndex = fromIndex;
   let match: RegExpExecArray | null;
-  while ((match = OPEN_TAG_RE.exec(html)) !== null) {
+  while ((match = OPEN_TAG_RE.exec(tagged)) !== null) {
     const tagName = asciiLowerCase(match[1] ?? "");
     const selfClosing = match[2] === "/";
     if (HEADING_TAG_RE.test(tagName)) {
@@ -189,7 +255,7 @@ function firstBlockAfter(html: string, fromIndex: number): string | null {
     }
     if (!selfClosing && BLOCK_TAGS.has(tagName)) {
       const contentStart = OPEN_TAG_RE.lastIndex;
-      const closeIndex = findMatchingClose(html, tagName, contentStart);
+      const closeIndex = findMatchingClose(tagged, tagName, contentStart);
       const inner = closeIndex === -1 ? html.slice(contentStart) : html.slice(contentStart, closeIndex);
       return inner;
     }
@@ -223,7 +289,7 @@ function isQuestionShaped(headingText: string): boolean {
   return OPENER_RE.test(asciiLowerCase(trimmed));
 }
 
-const HEADING_RE = /<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi;
+const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"];
 
 function numeralCount(text: string): number {
   const matches = text.match(/\d+/g);
@@ -283,7 +349,7 @@ function outboundCitationCount(html: string, pageUrl: string): number {
 
 // ── Structured data (JSON-LD + microdata) and Open Graph ──────────────
 
-const JSON_LD_RE = /<script\b[^>]*\btype\s*=\s*(?:"application\/ld\+json"|'application\/ld\+json')[^>]*>([\s\S]*?)<\/script>/gi;
+const JSON_LD_TYPE_RE = /\btype\s*=\s*(?:"application\/ld\+json"|'application\/ld\+json')/i;
 const ITEMTYPE_RE = /\bitemtype\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
 
 function collectJsonLdTypes(value: unknown, out: string[]): void {
@@ -308,10 +374,9 @@ function collectJsonLdTypes(value: unknown, out: string[]): void {
 
 function schemaTypesOf(withoutComments: string): readonly string[] {
   const types: string[] = [];
-  let match: RegExpExecArray | null;
-  JSON_LD_RE.lastIndex = 0;
-  while ((match = JSON_LD_RE.exec(withoutComments)) !== null) {
-    const body = match[1] ?? "";
+  for (const script of elementsOf(withoutComments, ["script"])) {
+    if (!JSON_LD_TYPE_RE.test(script.attrs)) continue;
+    const body = script.inner;
     try {
       const parsed: unknown = JSON.parse(body);
       collectJsonLdTypes(parsed, types);
@@ -319,6 +384,7 @@ function schemaTypesOf(withoutComments: string): readonly string[] {
       // Malformed JSON-LD — never thrown, never counted.
     }
   }
+  let match: RegExpExecArray | null;
   ITEMTYPE_RE.lastIndex = 0;
   while ((match = ITEMTYPE_RE.exec(withoutComments)) !== null) {
     const value = match[1] ?? match[2] ?? "";
@@ -369,9 +435,7 @@ function scanMetaTags(withoutComments: string): MetaGates {
  *  takes the document's text content. No JavaScript is executed and no
  *  headless browser is used (BP-010 `## Error & edge behavior`). */
 export function visibleText(html: string): string {
-  const withoutComments = html.replace(COMMENT_RE, "");
-  const cleaned = withoutComments.replace(NOISE_BLOCK_RE, " ");
-  return renderedText(cleaned);
+  return renderedText(withoutElements(withoutComments(html), NOISE_BLOCKS));
 }
 
 /** Deterministic and total: any string parses, including an empty one,
@@ -379,22 +443,20 @@ export function visibleText(html: string): string {
 export function parseOnPage(a: { url: string; html: string }): OnPageFacts {
   try {
     const html = a.html;
-    const withoutComments = html.replace(COMMENT_RE, "");
-    const cleaned = withoutComments.replace(NOISE_BLOCK_RE, " ");
+    const uncommented = withoutComments(html);
+    const cleaned = withoutElements(uncommented, NOISE_BLOCKS);
+    const tagged = throughLastTag(cleaned);
 
     let headings = 0;
     let questionShapedHeadings = 0;
     let directAnswerHeadings = 0;
 
-    HEADING_RE.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = HEADING_RE.exec(cleaned)) !== null) {
+    for (const heading of elementsOf(cleaned, HEADINGS)) {
       headings++;
-      const rawInner = match[2] ?? "";
-      const headingText = renderedText(rawInner);
+      const headingText = renderedText(heading.inner);
       if (isQuestionShaped(headingText)) {
         questionShapedHeadings++;
-        const blockAfter = firstBlockAfter(cleaned, HEADING_RE.lastIndex);
+        const blockAfter = firstBlockAfter(cleaned, tagged, heading.end);
         const blockChars = blockAfter === null ? 0 : renderedText(blockAfter).length;
         if (blockChars >= SCORING.directAnswerCharsMin && blockChars <= SCORING.directAnswerCharsMax) {
           directAnswerHeadings++;
@@ -408,8 +470,8 @@ export function parseOnPage(a: { url: string; html: string }): OnPageFacts {
     const outboundCitations = outboundCitationCount(cleaned, a.url);
     const visibleChars = wholeVisibleText.length;
 
-    const schemaTypes = schemaTypesOf(withoutComments);
-    const { openGraphProperties, noindex, noindexAppliesToEveryReader } = scanMetaTags(withoutComments);
+    const schemaTypes = schemaTypesOf(uncommented);
+    const { openGraphProperties, noindex, noindexAppliesToEveryReader } = scanMetaTags(uncommented);
 
     return {
       url: a.url,

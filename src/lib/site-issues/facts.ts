@@ -7,7 +7,7 @@
 // reason to read.
 import { parse } from "node-html-parser";
 import { AI_READER_AGENTS, NOSNIPPET_MAIN_CONTENT_SHARE } from "@/lib/config/constants";
-import { asciiLowerCase, MARKUP_OPTIONS, parseOnPage } from "@/lib/measure/parse";
+import { asciiLowerCase, MARKUP_OPTIONS, parseOnPage, withoutComments as uncommented } from "@/lib/measure/parse";
 import { identityOf, type Identity } from "@/lib/business/identity";
 
 export interface PageIssueFacts {
@@ -65,8 +65,6 @@ function mainContentHidden(html: string): boolean {
   return hidden / total >= NOSNIPPET_MAIN_CONTENT_SHARE;
 }
 
-const COMMENT_RE = /<!--[\s\S]*?-->/g;
-
 function decode(value: string): string {
   return value
     .replace(/&(?:amp|AMP);/g, "&")
@@ -81,7 +79,7 @@ function decode(value: string): string {
 
 export function readPageFacts(url: string, html: string): PageIssueFacts {
   const onPage = parseOnPage({ url, html });
-  const withoutComments = html.replace(COMMENT_RE, "");
+  const withoutComments = uncommented(html);
 
   let metaDescription = "";
   let phoneViewport = false;
