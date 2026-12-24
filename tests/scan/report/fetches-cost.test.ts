@@ -63,7 +63,8 @@ describe("the html prune's cost does not grow with fetches or its derived rows",
   });
 
   it("prunes k reads for the same blocks at N and 4N, reading TOAST for those k alone", () => {
-    expect(Math.abs(large.prune.table - small.prune.table)).toBeLessThanOrEqual(2);
+    // An index that gains its root page between N and 4N costs each pruned row one block, once: a step, not growth.
+    expect(Math.abs(large.prune.table - small.prune.table)).toBeLessThanOrEqual(K);
     expect(small.prune.toast).toBeGreaterThan(0);
     expect(Math.abs(large.prune.toast - small.prune.toast)).toBeLessThanOrEqual(2);
   });
