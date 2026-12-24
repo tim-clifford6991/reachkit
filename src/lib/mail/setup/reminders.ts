@@ -23,36 +23,13 @@ export type ReminderOutcome =
   | { sent: true; index: number }
   | { sent: false; reason: "not-due" | "live" | "cancelled" | "no-link" | "mail" };
 
-/** The `sites.setup_*` columns are missing from the generated `Database` type: the narrow cast `src/lib/scan/deep/release.ts` documents. */
 interface ReminderRow {
   id: string;
-  domain: string;
+  domain: string | null;
   created_at: string;
   setup_completed_at: string | null;
   setup_reminders_sent: number;
   user_id: string;
-}
-
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  update(values: Record<string, unknown>): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  is(column: string, value: null): MinimalQuery<T>;
-  not(column: string, operator: "is", value: null): MinimalQuery<T>;
-  lt(column: string, value: unknown): MinimalQuery<T>;
-  gt(column: string, value: unknown): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
 }
 
 /** Which reminder is due, as an index into `REMINDER_OFFSETS_H`, or `null`. Pure, and the whole schedule; more than three is refused here too. */
@@ -74,9 +51,9 @@ const ROW_COLUMNS = "id, domain, created_at, setup_completed_at, setup_reminders
 export async function sitesDueSetupReminder(now: Date = new Date()): Promise<readonly string[]> {
   const hoursAgo = (h: number) => new Date(now.getTime() - h * MS_PER_HOUR).toISOString();
   const [unstamped, stamped] = await Promise.all([
-    untyped().from<ReminderRow>("sites").select(ROW_COLUMNS).is("setup_completed_at", null).lt("created_at", hoursAgo(REMINDER_OFFSETS_H[0]!)),
-    untyped()
-      .from<ReminderRow>("sites")
+    dbAdmin().from("sites").select(ROW_COLUMNS).is("setup_completed_at", null).lt("created_at", hoursAgo(REMINDER_OFFSETS_H[0]!)),
+    dbAdmin()
+      .from("sites")
       .select(ROW_COLUMNS)
       .not("setup_completed_at", "is", null)
       .lt("setup_reminders_sent", REMINDER_OFFSETS_H.length)
@@ -104,11 +81,11 @@ interface Standing {
 }
 
 async function standingOf(row: ReminderRow): Promise<Standing> {
-  const db = untyped();
+  const db = dbAdmin();
   const [published, destinations, written] = await Promise.all([
-    db.from<{ id: string }>("publications").select("id").eq("site_id", row.id).not("published_at", "is", null).limit(1),
-    db.from<{ kind: string; health: string }>("destinations").select("kind, health").eq("site_id", row.id).is("deleted_at", null),
-    db.from<{ id: string }>("drafts").select("id").eq("site_id", row.id).not("body_md", "is", null).limit(1),
+    db.from("publications").select("id").eq("site_id", row.id).not("published_at", "is", null).limit(1),
+    db.from("destinations").select("kind, health").eq("site_id", row.id).is("deleted_at", null),
+    db.from("drafts").select("id").eq("site_id", row.id).not("body_md", "is", null).limit(1),
   ]);
   const error = published.error ?? destinations.error ?? written.error;
   if (error) throw new Error(`sendSetupReminder: could not read site ${row.id}: ${error.message}`);
@@ -131,8 +108,8 @@ async function providerFor(domain: string): Promise<string | null> {
 }
 
 async function readReminderRow(siteId: string): Promise<ReminderRow | null> {
-  const { data, error } = await untyped()
-    .from<ReminderRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select(ROW_COLUMNS)
     .eq("id", siteId)
     .limit(1);
@@ -142,8 +119,8 @@ async function readReminderRow(siteId: string): Promise<ReminderRow | null> {
 
 /** `users.email`, or `"cancelled"` once the founder has cancelled or withdrawn: a reminder to connect is never sent after either. */
 async function addressFor(userId: string): Promise<string | "cancelled" | null> {
-  const { data, error } = await untyped()
-    .from<{ email: string; cancelled_at: string | null; deleted_at: string | null }>("users")
+  const { data, error } = await dbAdmin()
+    .from("users")
     .select("email, cancelled_at, deleted_at")
     .eq("id", userId)
     .limit(1);
@@ -173,7 +150,7 @@ export async function sendSetupReminder(
   const to = await addressFor(row.user_id);
   if (to === "cancelled") return { sent: false, reason: "cancelled" };
   const past = async () => {
-    await untyped().from<ReminderRow>("sites").update({ setup_reminders_sent: index + 1 }).eq("id", siteId);
+    await dbAdmin().from("sites").update({ setup_reminders_sent: index + 1 }).eq("id", siteId);
   };
   const failed = async (reason: "no-link" | "mail", why: string): Promise<ReminderOutcome> => {
     if (await noteUnsent(`setup-reminder/${siteId}/${index}`, why)) await past();
@@ -195,7 +172,7 @@ export async function sendSetupReminder(
   const connect =
     standing === null
       ? undefined
-      : { written: standing.written, provider: standing.hosted ? await providerFor(row.domain).catch(() => null) : null };
+      : { written: standing.written, provider: standing.hosted ? await providerFor(row.domain!).catch(() => null) : null };
   // A failed read is no place, so the mail offers no call it cannot keep.
   const held = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(row.user_id, null)).catch(() => null);
   const mail = buildSetupReminder({ signInHref: href, connect, at: now, place: held?.place != null });

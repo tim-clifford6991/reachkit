@@ -266,42 +266,16 @@ export async function finishReads(
 
 // ── The database and the vendor ─────────────────────────────────────────
 
-/** `report_md5` and `is_current` are not in the generated `Database` type —
- *  the same narrow cast `rescore-db.ts` makes. */
-interface MinimalQuery<T> extends PromiseLike<{ data: T[] | null; error: { message: string } | null }> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-interface FinishRecord {
-  id: string;
-  domain: string;
-  created_at: string;
-  status: StoredScanRow["status"];
-  score: number | null;
-  drivers: unknown;
-  report: unknown;
-  report_md5: string;
-  site_id: string | null;
-  is_current: boolean | null;
-  cost_cents: number | string | null;
-  free_page_state: string | null;
-}
-
 /** The database, imported at the call: a job reaches this module. */
 export function databaseFinish(): FinishStore {
-  async function client(): Promise<MinimalClient> {
+  async function client() {
     const { dbAdmin } = await import("@/lib/db");
-    return dbAdmin() as unknown as MinimalClient;
+    return dbAdmin();
   }
   return {
     async row(scanId) {
       const { data, error } = await (await client())
-        .from<FinishRecord>("scans")
+        .from("scans")
         .select("id, domain, created_at, status, score, drivers, report, report_md5, site_id, is_current, cost_cents, free_page_state")
         .eq("id", scanId)
         .limit(1);
@@ -313,10 +287,10 @@ export function databaseFinish(): FinishStore {
         id: s.id,
         domain: s.domain,
         createdAt: s.created_at,
-        status: s.status,
+        status: s.status as FinishRow["status"],
         score: s.score,
         drivers: s.drivers,
-        md5: s.report_md5,
+        md5: s.report_md5!,
         report: s.report,
         siteId: s.site_id,
         isCurrent: s.is_current === true,
@@ -328,7 +302,7 @@ export function databaseFinish(): FinishStore {
     homeReads: (domain) => databaseRescoreReads(domain),
     async siteName(domain) {
       const { data, error } = await (await client())
-        .from<{ domain: string; site_name: string | null; home_title: string | null }>("site_profiles")
+        .from("site_profiles")
         .select("domain, site_name, home_title:inventory->0->>title")
         .eq("domain", domain)
         .limit(1);
@@ -396,7 +370,7 @@ export function lateVendor(scanId: string): FinishVendor {
   let rows: Promise<HeldSerp[]> | null = null;
   const held = async (): Promise<HeldSerp[]> => {
     const [{ dbAdmin }, { SERP_SOURCE }] = await Promise.all([import("@/lib/db"), import("@/lib/vendors/dataforseo/serp")]);
-    const { data, error } = await (dbAdmin() as unknown as MinimalClient).from<HeldSerp>("fetches").select("id, cache_key, payload").eq("scan_id", scanId).eq("source", SERP_SOURCE);
+    const { data, error } = await dbAdmin().from("fetches").select("id, cache_key, payload").eq("scan_id", scanId).eq("source", SERP_SOURCE);
     if (error !== null) throw new Error(error.message);
     return data ?? [];
   };

@@ -30,17 +30,9 @@ async function recordStage(
   opts: { reset?: boolean } = {}
 ): Promise<void> {
   try {
-    const client = dbAdmin() as unknown as {
-      from(table: string): {
-        update(values: Record<string, unknown>): {
-          eq(column: string, value: unknown): PromiseLike<{ error: { message: string } | null }>;
-        };
-      };
-    };
-    // Read-modify-write on one row the pass owns: the alternative is a
-    // `jsonb_set` through the REST filter grammar, which this minimal
-    // client shape does not carry. The pass is the only writer, so there
-    // is no second hand to race with.
+    const client = dbAdmin();
+    // Read-modify-write: the pass is the row's only writer, so there is no
+    // second hand to race with.
     const times = opts.reset === true ? {} : await stageTimes(siteId);
     const entered =
       stage === null ? times : { ...times, [stage]: new Date().toISOString() };
@@ -249,27 +241,13 @@ async function measure(a: {
  *  no instant for. */
 async function stageTimes(siteId: string): Promise<Record<string, string>> {
   try {
-    const client = dbAdmin() as unknown as {
-      from(table: string): {
-        select(columns: string): {
-          eq(
-            column: string,
-            value: unknown
-          ): {
-            limit(n: number): PromiseLike<{
-              data: { setup_stage_times: Record<string, string> | null }[] | null;
-              error: { message: string } | null;
-            }>;
-          };
-        };
-      };
-    };
+    const client = dbAdmin();
     const { data } = await client
       .from("sites")
       .select("setup_stage_times")
       .eq("id", siteId)
       .limit(1);
-    return data?.[0]?.setup_stage_times ?? {};
+    return (data?.[0]?.setup_stage_times ?? {}) as Record<string, string>;
   } catch {
     return {};
   }

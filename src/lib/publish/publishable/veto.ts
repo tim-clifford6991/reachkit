@@ -10,10 +10,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { VETO_TOKEN_BYTES } from "@/lib/config/constants";
 import { addDays, mondayOf } from "@/lib/scan/weekly/week";
 import type { PlanReason } from "@/lib/opportunities/types";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { machineDraftFor, transition } from "../machine";
 import { becomesPublishable } from "./predicate";
-import type { Actor, State, ToldRecord, TransitionRecord, VetoLink } from "../types";
+import type { Actor, ToldRecord, TransitionRecord, VetoLink } from "../types";
 
 /** `failed` is a read or a stop that did not go through: it says nothing about the link, which can be tried again. */
 export type VetoRefusal = "unknown" | "expired" | "used" | "not_in_review" | "failed";
@@ -36,8 +36,8 @@ export async function issueVetoLink(draftId: string, at: Date = new Date()): Pro
   }
 
   const token = randomBytes(VETO_TOKEN_BYTES).toString("base64url");
-  const { error } = await publishDb()
-    .from<never>("drafts")
+  const { error } = await dbAdmin()
+    .from("drafts")
     .update({
       veto_token_hash: hashToken(token),
       veto_token_expires_at: deadline.toISOString(),
@@ -70,8 +70,8 @@ function refusalOf(row: LinkRow, at: Date): "used" | "expired" | "not_in_review"
 export async function redeemVeto(token: string, by: Actor | null, at: Date = new Date()): Promise<RedeemResult> {
   if (token.length === 0) return { ok: false, reason: "unknown" };
 
-  const { data, error } = await publishDb()
-    .from<LinkRow & { id: string; sites: { user_id: string } | null }>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("id, state, transitions, veto_token_expires_at, sites(user_id)")
     .eq("veto_token_hash", hashToken(token))
     .limit(1);
@@ -102,8 +102,8 @@ export async function redeemVetoLink(token: string, at: Date = new Date()): Prom
 }
 
 async function readDeadline(draftId: string): Promise<Date | null> {
-  const { data, error } = await publishDb()
-    .from<{ veto_deadline: string | null }>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("veto_deadline")
     .eq("id", draftId)
     .single();
@@ -175,8 +175,8 @@ export async function previewVetoLink(
 ): Promise<PreviewResult> {
   if (token.length === 0) return { ok: false, reason: "unknown" };
 
-  const { data, error } = await publishDb()
-    .from<PreviewRow>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select(
       "id, site_id, state, scheduled_for, told, title, body_md, transitions, veto_token_expires_at, opportunities(target_query, volume, plan_reason), sites(domain, timezone)"
     )
@@ -184,7 +184,7 @@ export async function previewVetoLink(
     .limit(1);
   if (error !== null) return { ok: false, reason: "failed" };
 
-  const row = data?.[0];
+  const row = data?.[0] as PreviewRow | undefined;
   if (row === undefined) return { ok: false, reason: "unknown" };
   const refused = refusalOf(row, at);
   if (refused === "used") {
@@ -275,14 +275,14 @@ async function weekOf(siteId: string, day: string): Promise<readonly WeekDay[] |
   const start = mondayOf(day);
   const dates = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const [drafts, planned] = await Promise.all([
-    publishDb()
-      .from<{ scheduled_for: string; state: State }>("drafts")
+    dbAdmin()
+      .from("drafts")
       .select("scheduled_for, state")
       .eq("site_id", siteId)
       .gte("scheduled_for", dates[0]!)
       .lte("scheduled_for", dates[6]!),
-    publishDb()
-      .from<{ planned_for: string }>("opportunities")
+    dbAdmin()
+      .from("opportunities")
       .select("planned_for")
       .eq("site_id", siteId)
       .eq("status", "open")
