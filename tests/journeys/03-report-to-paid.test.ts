@@ -506,7 +506,7 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
     leads.leads.length = 0;
     await untilTheAccountIsOpen();
     leads.leads.push(blankLead({ id: "lead-2", email: NORMALISED, domain: "other.example", scan_id: "scan-2", first_page_state: "sent", page_delivered_at: new Date().toISOString() }));
-    await scheduleSequence({ email: NORMALISED, domain: "other.example", deliveredAt: new Date() });
+    await scheduleSequence({ email: NORMALISED, domain: "other.example" });
     expect(leads.leads[0]?.sequence_state).toBeNull();
     expect((await advanceSequences(new Date())).sent).toBe(0);
   });

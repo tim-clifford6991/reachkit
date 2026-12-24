@@ -12,9 +12,8 @@
 // `tidy` is the rest of that review, applied to every string a reader will
 // meet: a prompt's fact labels are stripped; "actually" is cut; a pull-quote
 // that is not a handed passage word for word is dropped (a quotation is
-// admitted only word for word — SPEC §7, *Two pools of facts*); a sentence
-// of legal, removal or refund text, a demo caption and a byline or date line
-// are dropped (the page prints its own byline and dates); and a promise of
+// admitted only word for word — SPEC §7, *Two pools of facts*); a demo
+// caption and a byline or date line are dropped (the page prints its own byline and dates); and a promise of
 // the business's own is said at most twice, and the closing section on how
 // the business handles it says at most two of them (issue 1509). Nothing
 // here writes a word: it lays out, cuts and drops, and the battery reads
@@ -39,8 +38,6 @@ export interface TidyInputs {
   promises: readonly string[];
   /** The page's language, whose capitals its title and headings take. Absent is English. */
   language?: Language;
-  /** The target search and the searches it absorbed. */
-  queries: readonly string[];
   /** Names that keep their capital in a heading: the business, its rivals. */
   names: readonly string[];
   /** Each passage with the page it was read from, so a pull-quote of one that came back without its link is given it
@@ -130,23 +127,19 @@ export function sentenceCase(text: string, proper: ReadonlySet<string>): string 
 
 // ── What a page never says ──────────────────────────────────────────────
 
-/** Legal, removal and refund text (round-1 review). A page whose own target
- *  search asks about one of these is exempt: that is its subject. */
-const LEGAL_RE =
-  /\b(?:refund(?:s|ed|able)?|money[- ]back|removal requests?|takedown|right to (?:be forgotten|erasure)|terms (?:of service|of use|and conditions)|privacy policy|cookie policy|all rights reserved|data processing agreement)\b/i;
 /** A caption that says what it sits beside is an example — "Demo data",
  *  "An example business." — as `measure/prose.ts` drops them from the facts.
  *  Not a sentence that merely opens with the word. */
-const DEMO_RE =
-  /^(?:this is )?(?:an? )?(?:example|demo|sample)(?: \p{L}+){0,2}[.:]?$|\b(?:example|demo|sample) (?:business|company|data|dashboard|account|report|site|store)\b/iu;
-const DEMO_CAPTION_MAX_CHARS = 60;
+const DEMO_RE = /^(?:this is )?(?:an? )?(?:example|demo|sample)(?: \p{L}+){0,2}[.:]?$/iu;
 /** A byline or a date line in the body. The page prints its own, from what
  *  setup recorded and what publishing did. */
 const BYLINE_RES: readonly RegExp[] = [
-  // A name and little else: "By Friday the team had moved" is a sentence.
-  /^(?:[Bb]y|[Ww]ritten by|[Aa]uthor:?)\s+\p{Lu}[^\s]*(?:\s+[^\s]+){0,6}$/u,
+  // A name and little else.
+  /^(?:[Ww]ritten by|[Aa]uthor:?)\s+\p{Lu}[^\s]*(?:\s+[^\s]+){0,6}$/u,
   /^(?:last updated|updated on|published on|posted on|first published)\b/i,
 ];
+/** A paragraph that is only "By" and a name: a sentence that goes on ("By German law, …") is not one. */
+const NAME_LINE_RE = /^(?:By|Von)(?:\s+\p{Lu}[^\s,.!?:;]*\.?){0,2}\s+\p{Lu}[^\s,.!?:;]*$/u;
 const ACTUALLY_OPENS_RE = /(^|[.!?]\s+)actually,?\s+(\p{L})/giu;
 const ACTUALLY_RE = /\s+actually\b,?/gi;
 const LABELS_RE = new RegExp(FACT_LABEL_RE.source, "g");
@@ -184,7 +177,6 @@ function runsOf(promise: string): string[] {
 export function tidy(markdown: string, a: TidyInputs): string {
   // A passage short enough to be a name is not a quotation's source.
   const facts = a.facts.map(lower).filter((fact) => fact.length >= QUOTE_MIN_CHARS);
-  const legalIsSubject = a.queries.some((query) => LEGAL_RE.test(query));
   const promises = a.promises.map(runsOf).filter((runs) => runs.length > 0);
   const said = promises.map(() => 0);
 
@@ -213,12 +205,15 @@ export function tidy(markdown: string, a: TidyInputs): string {
       continue;
     }
     const marker = MARKER_RE.exec(block.raw)?.[0] ?? "";
+    if (marker === "" && NAME_LINE_RE.test(collapse(renderOf(block.raw)))) {
+      edits.push({ from: block.from, to: block.to, text: "" });
+      continue;
+    }
     const kept: string[] = [];
     for (const piece of block.raw.slice(marker.length).split(SENTENCE_END_RE)) {
       const words = collapse(renderOf(piece));
       if (BYLINE_RES.some((pattern) => pattern.test(words))) continue;
-      if (DEMO_RE.test(words) && words.length <= DEMO_CAPTION_MAX_CHARS) continue;
-      if (!legalIsSubject && LEGAL_RE.test(words)) continue;
+      if (DEMO_RE.test(words)) continue;
       const repeats = promises.flatMap((runs, index) =>
         runs.some((run) => lower(words).replace(/[^\p{L}\d\s]/gu, "").includes(run)) ? [index] : []
       );

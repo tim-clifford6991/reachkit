@@ -131,7 +131,7 @@ export async function concludeMarketForPass(a: {
   /** What the home page's structured data states of its address. */
   stated?: PlaceSignals;
 }): Promise<PassMarket | null> {
-  const [{ readSiteMarket, writeSiteMarket }, { inferMarketFields }, { settleMarket }, { readCurrentReport }] = await Promise.all([
+  const [{ readSiteMarket, writeSiteMarket }, { inferMarketFields }, { settleMarket }, { readSiteReport }] = await Promise.all([
     import("@/lib/market/infer/stored"), import("@/lib/market/infer/infer"), import("@/lib/market/infer/stability"), import("./report"),
   ]);
   const site = await readSiteMarket(a.siteId);
@@ -162,7 +162,7 @@ export async function concludeMarketForPass(a: {
     return stands ? passMarket(current, site.stored.rivalsOverridden, await founderBuyer(a.siteId), place) : null;
   }
 
-  const before = await readCurrentReport(a.domain).catch(() => null);
+  const before = await readSiteReport(a).catch(() => null);
   const evidence = marketEvidence({
     domain: a.domain,
     siteName: text.siteName,

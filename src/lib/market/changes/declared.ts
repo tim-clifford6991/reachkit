@@ -21,11 +21,13 @@
 // **A changed market, website or country leaves nothing concluded.** The
 // caller starts a pass at once, and that pass concludes the market again.
 //
-// **This module never imports `src/lib/scan/`.** `src/lib/scan/**` imports
-// `@/lib/market`, so the reverse at node level would close a cycle.
+// **This module never imports `src/lib/scan/`'s barrel.** `src/lib/scan/**`
+// imports `@/lib/market`, so the reverse at node level would close a cycle;
+// the one read it needs comes from `@/lib/scan/report` by file.
 //
 // The archived plans are WO-089 and WO-090.
 import { dbAdmin } from "@/lib/db";
+import { siteScan } from "@/lib/scan/report";
 import { resolvesInDns } from "@/lib/egress";
 import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
@@ -114,6 +116,16 @@ export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> 
   };
 }
 
+/** The site's newest finished pass with only the three report paths read here, not the whole report. */
+interface CurrentScanRow {
+  id: string;
+  domain: string;
+  category: unknown;
+  rivals: unknown;
+  measuredAt: unknown;
+  created_at: string;
+}
+
 /** The rival domains one stored report measured against — the presence
  *  card's own rows, which is where `deriveRivals` put them. */
 function reportRivals(rivals: unknown): readonly string[] {
@@ -145,14 +157,10 @@ function measuredAtOf(at: unknown, createdAt: string): Date {
  * changes — there is no old answer for the new one to differ from.
  */
 export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers | null> {
-  const { data, error } = await dbAdmin()
-    .from("scans")
-    .select("id, domain, created_at, category:report->measuredCategory, rivals:report->presence->rivals, measuredAt:report->verdict->measuredAt")
-    .eq("site_id", siteId)
-    .is("is_current", true)
-    .limit(1);
-  if (error !== null) throw new Error(`measuredAnswers: ${error.message}`);
-  const row = data?.[0];
+  const row = await siteScan<CurrentScanRow>(
+    "id, domain, created_at, category:report->measuredCategory, rivals:report->presence->rivals, measuredAt:report->verdict->measuredAt",
+    siteId
+  );
   if (row === undefined) return null;
   // Issue 866: the category the pass measured under, as the pass recorded
   // it (`StoredReport.measuredCategory`). Not `categoryOf(market)`: that is

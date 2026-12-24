@@ -1,7 +1,7 @@
 // BUILD §7 — the opportunity engine's store in Postgres (`port.ts`).
 import { AsyncLocalStorage } from "node:async_hooks";
 import { canonicalUrl } from "@/lib/measure/page-reading";
-import { readStoredReport, REPORT_VERSION, type StoredReport } from "@/lib/scan/report";
+import { readStoredReport, REPORT_VERSION, siteScan, type StoredReport } from "@/lib/scan/report";
 import { linkBackOf, type Evidence, type Opportunity, type OpportunityType, type PlanReason } from "./types";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { dbAdmin, type Json, type TablesInsert, type TablesUpdate } from "@/lib/db";
@@ -339,7 +339,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
     inventoryFor: (domain) => import("@/lib/site-profile/store").then(async (m) => (await m.readSiteProfile(domain))?.inventory ?? []).catch(() => []),
 
     async profileForSite(siteId) {
-      const market = (await currentOf<{ market: StoredReport["market"] | null }>(siteId, "market:report->market"))?.market;
+      const market = (await siteScan<{ market: StoredReport["market"] | null }>("market:report->market", siteId))?.market;
       return market == null || market.kind === "unmeasured" ? null : market.value.profile;
     },
 
@@ -347,17 +347,10 @@ export function supabaseOpportunityStore(): OpportunityStore {
   };
 }
 
-/** `columns` is built at run time, so the caller names the row. */
-async function currentOf<T>(siteId: string, columns: string): Promise<T | undefined> {
-  const { data, error } = await dbAdmin().from("scans").select(columns).eq("site_id", siteId).is("is_current", true).limit(1);
-  if (error) throw new Error(`opportunities.currentScan: ${error.message}`);
-  return (data as T[] | null)?.[0];
-}
-
 async function currentReportOf(siteId: string, only?: readonly (keyof StoredReport)[]): Promise<StoredReport | null> {
-  const parts = only && (await currentOf<{ version: unknown }>(siteId, ["version", ...only].map((key) => `${key}:report->${key}`).join(", ")));
+  const parts = only && (await siteScan<{ version: unknown }>(["version", ...only].map((key) => `${key}:report->${key}`).join(", "), siteId));
   // An older version's report is lifted whole, since its parts are not yet stored as this build reads them.
-  const blob = parts?.version === REPORT_VERSION ? parts : (await currentOf<{ report: unknown }>(siteId, "report"))?.report;
+  const blob = parts?.version === REPORT_VERSION ? parts : (await siteScan<{ report: unknown }>("report", siteId))?.report;
   return blob === undefined || blob === null ? null : readStoredReport(blob);
 }
 

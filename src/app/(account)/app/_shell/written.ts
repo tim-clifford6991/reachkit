@@ -19,6 +19,8 @@
 // reports which of the shell's keys are owed today, so filling one is a
 // visible change and forgetting one is not silence.
 import { COPY, copy, type CopyKey } from "@/lib/presentation/copy";
+import type { RemeasureStart } from "@/lib/scan/deep/remeasure";
+import { formatDateTime } from "./format";
 
 export function isUnwritten(key: CopyKey): boolean {
   return COPY[key] === "";
@@ -32,4 +34,26 @@ export function writtenLine(
 ): string | null {
   if (isUnwritten(key)) return null;
   return copy(key, vars);
+}
+
+const NO_ACCESS_KEY = {
+  past_due: "next-publish.unpaid",
+  ended: "setup.remeasure.refused.ended",
+  unreadable: "settings.destination.check.could-not-ask",
+} as const satisfies Record<Extract<RemeasureStart, { because: "no_access" }>["cause"], CopyKey>;
+
+/** A no-access refusal that follows a stored change says the change was saved first. */
+function savedLine(line: string): string {
+  return writtenLine("setup.remeasure.saved", { line }) ?? line;
+}
+
+/** What a refused measurement says, on every screen that starts one; the daily bound names its time in the site's own zone. */
+export function remeasureRefusal(refused: Exclude<RemeasureStart, { started: true }>, timeZone: string | null, after: "press" | "save" = "press"): string {
+  if (refused.because === "no_access") {
+    const line = writtenLine(NO_ACCESS_KEY[refused.cause]) ?? "";
+    return after === "save" ? savedLine(line) : line;
+  }
+  // These two say what a stored change waits for, so after a save each has its own sentence, "Saved" included.
+  if (refused.because === "running") return writtenLine(after === "save" ? "settings.market.saved.running" : "setup.remeasure.refused.running") ?? "";
+  return writtenLine(after === "save" ? "settings.market.saved.daily-limit" : "setup.remeasure.refused.daily-limit", { time: timeZone === null ? "" : formatDateTime(refused.nextAt, timeZone) }) ?? "";
 }

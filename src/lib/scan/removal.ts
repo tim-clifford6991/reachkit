@@ -26,11 +26,11 @@ export async function siteHolds(domain: string): Promise<boolean> {
   return (data?.length ?? 0) > 0;
 }
 
-/** Whether a current scan holds the domain's report or a scan of it is running, the takedown list aside: the logo route
+/** Whether any scan holds a report of the domain, a paid one too since the app draws its own site's logo, or one is running, the takedown list aside: the logo route
  *  asks `isDomainRemoved` beside it, so a takedown takes the picture down with the report. */
 export async function hasReportOrScan(domain: string): Promise<boolean> {
   const [report, running] = await Promise.all([
-    dbAdmin().from("scans").select("id").eq("domain", domain).is("is_current", true).not("report", "is", null).limit(1),
+    dbAdmin().from("scans").select("id").eq("domain", domain).not("report", "is", null).limit(1),
     dbAdmin().from("scans").select("id").eq("domain", domain).eq("status", "running").limit(1),
   ]);
   const error = report.error ?? running.error;

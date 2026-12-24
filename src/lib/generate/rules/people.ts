@@ -14,19 +14,12 @@ import type { RuleFailure } from "./types";
 /** Long enough to be a remark rather than a quoted term. */
 const REMARK_MIN_CHARS = 25;
 
-/** The phrases that make a block a reported opinion of the business: what
- *  customers are said to say, a recommendation. A closed list, and
- *  each is a claim, never a word.
- *
- *  It held bare words until issue 1187 — "review", "testimonial", "our
- *  customers". Measured, those stopped two stored drafts and three evaluation
- *  drafts that reported nobody's opinion: "you review each page", a heading
- *  repeating the target search "best seo software review", and "your
- *  customers", which contains "our customers". */
+/** The phrases that make a block a reported opinion of this business. Each names it ("our", "us") or an endorsement:
+ *  what customers in general say or a page recommends is ordinary prose. */
 const TESTIMONIAL_RES: readonly RegExp[] = Object.freeze([
-  /\b(?:customers?|clients?|users?|reviewers?)\s+(?:say|says|said)\b/i,
+  /\bour\s+(?:customers|clients|users|reviewers)\s+(?:say|said)\b/i,
   /\brated us\b/i,
-  /\b(?:recommends us|would recommend|highly recommend(?:s|ed)?)\b/i,
+  /\brecommends us\b/i,
   /\bendorsed by\b/i,
 ]);
 

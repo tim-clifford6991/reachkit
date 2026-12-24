@@ -2,6 +2,7 @@
 // the page's facts was read from. A sentence, not a paragraph, so one sourced figure never covers its neighbours.
 import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
+import { namesBrand } from "./brand";
 import type { MarketFactRead } from "./brief";
 import { urlKey } from "../links/select";
 import { PRICE_RE } from "../price";
@@ -14,20 +15,6 @@ import type { RuleFailure } from "./types";
  *  symbol. A bare year is still a figure — "raised $4M in 2019" states two
  *  things about a rival and both want a source. */
 const FIGURE_RE = /[$€£]?\d[\d,.]*\s*%?/g;
-
-/** A rival is named by its domain or by its name. Both are stored values on
- *  the site; nothing here recognises a company it was not given. */
-function namesRival(sentence: string, rivals: readonly string[]): boolean {
-  const haystack = sentence.toLowerCase();
-  return rivals.some((rival) => {
-    const token = rival.trim().toLowerCase();
-    if (token.length === 0) return false;
-    if (haystack.includes(token)) return true;
-    // A rival recorded as a domain is also named by its registrable label.
-    const label = token.split(".")[0] ?? "";
-    return label.length > 2 && haystack.includes(label);
-  });
-}
 
 function firstFigure(sentence: string): string | null {
   FIGURE_RE.lastIndex = 0;
@@ -44,7 +31,7 @@ export function unsourcedRivalFigure(
   pages: ReadonlySet<string | null> | null
 ): string | null {
   const cited = pages === null ? sentence.hasLink : (sentence.links ?? []).some((link) => pages.has(urlKey(link)));
-  if (cited || !namesRival(sentence.text, rivals)) return null;
+  if (cited || !rivals.some((rival) => namesBrand(sentence.text, { businessName: null, domain: rival }))) return null;
   return firstFigure(sentence.text);
 }
 

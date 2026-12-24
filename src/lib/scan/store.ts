@@ -2,7 +2,7 @@
 // `assembleReport` is pure and total: one required member per section, so a missing section is a compile error. It computes and re-shapes nothing,
 // deriving only `complete` and `version`, and reads no clock: the report's one date is the caller's `verdict.measuredAt`.
 // `storeCurrentReport` writes the row and flips the pointer in one transaction (`store_current_report`), since the partial unique index forces
-// two statements that cannot be two PostgREST round trips. A `failed` pass, or one that read nothing, never sets `is_current` nor clears the previous one.
+// two statements that cannot be two PostgREST round trips. A pass that `failed`, read nothing or was paid never sets `is_current` nor clears the previous one: it is the public report.
 // Every change to `scans.status` or `scans.report` on a standing row is written here: `setScanStatus`, `writeReport`, and the two
 // functions that move both in one transaction (`store_current_report`, `rescore_scan`).
 import { dbAdmin, type Database, type Json } from "@/lib/db";
@@ -210,7 +210,7 @@ export async function storeCurrentReport(a: {
     p_stopped_reason: a.report.stoppedReason,
     p_correction_state: a.report.correctionState,
     p_supersedes_scan_id: (a.supersedesScanId ?? null) as string,
-    p_make_current: status !== "failed",
+    p_make_current: a.report.tier === "free" && status !== "failed",
   });
   if (error) throw new Error(`storeCurrentReport: ${error.message}`);
 

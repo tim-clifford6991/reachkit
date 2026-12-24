@@ -148,6 +148,10 @@ export function memoryStore(state: MemoryState): LeadStore {
       return { ok: true, leads: state.leads.filter((lead) => states.includes(lead.sequence_state)) };
     },
 
+    async isRemoved() {
+      return { ok: true, removed: false };
+    },
+
     async leadsInFirstPageState(states: readonly FirstPageState[]) {
       if (state.failLeadRead) return { ok: false };
       return {
@@ -188,6 +192,11 @@ export function memoryStore(state: MemoryState): LeadStore {
     async scanDomain(scanId) {
       if (state.failScanRead) return { ok: false };
       return { ok: true, domain: state.scans.get(scanId) ?? null };
+    },
+
+    async publicScan(domain) {
+      if (state.failScanRead) return { ok: false };
+      return { ok: true, scanId: [...state.scans].find(([, held]) => held === domain)?.[0] ?? null };
     },
 
     async scanReport(scanId) {

@@ -25,8 +25,8 @@ function at(offsetMs: number): Date {
   return new Date(START.getTime() + offsetMs);
 }
 
-/** A vendor failure the caller may retry: it names a window. */
-const RETRIABLE = { sent: false, reason: "vendor", retryUntil: new Date(START.getTime() + HOUR) };
+/** A timeout, a 5xx or a rate limit. */
+const RETRIABLE = { sent: false, reason: "vendor", retriable: true };
 
 function pendingLead(over: Record<string, unknown> = {}) {
   return blankLead({
@@ -80,6 +80,24 @@ describe('REQ-010 c8 — "what is retried is whichever of the two things they ar
     expect(sendCalls.length).toBeGreaterThan(1);
     expect(sendCalls.every((call) => call.kind === "first-page")).toBe(true);
     expect(state.leads[0]?.first_page_state).toBe("written");
+  });
+
+  it("a report's failed write is paid for once more and no further, whatever its leads and their notices", async () => {
+    const ids = ["lead-1", "lead-2", "lead-3", "lead-4"];
+    state.leads = ids.map((id) => pendingLead({ id, email: `${id}@example.com` }));
+    setDraftWriter(async () => {
+      draftCalls += 1;
+      return { written: false, refused: false };
+    });
+    sendOutcome.next = RETRIABLE;
+
+    await deliverFirstPage("lead-1", at(0));
+    expect(sendCalls).toEqual([]);
+    for (const minute of [5, 30, 120]) for (const id of ids) await deliverFirstPage(id, at(minute * MINUTE));
+
+    expect(draftCalls).toBe(2);
+    expect(new Set(sendCalls.map((call) => call.kind))).toEqual(new Set(["first-page-unavailable"]));
+    expect(new Set(sendCalls.map((call) => call.to)).size).toBe(4);
   });
 });
 

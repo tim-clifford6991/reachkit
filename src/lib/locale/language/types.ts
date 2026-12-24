@@ -216,8 +216,6 @@ export interface LanguagePack {
   };
   /** How a sentence opens that leans on the one before it, lower case (`standalone_lead`). */
   backReferences: readonly string[];
-  /** A sentence that refers to the one before it, by its opening or a word that points back: it goes with a sentence a repair drops. */
-  refersBack: RegExp;
   /** Where a sentence makes the product it names first the better pick for a need ("Otterly is the better pick if…"). */
   prefersRival: RegExp;
   /** The words a page speaks in as its business (the first person plural): a sentence in them is the business's claim. */

@@ -37,10 +37,10 @@ export interface PageVoice {
   chosen: "customer" | "automatic";
 }
 
-/** A category that names a profession people expect to be spoken to
- *  formally by, in English and German word roots. */
+/** A category that names a profession people expect to be spoken to formally by: whole words in English, so "lawn care"
+ *  and "taxi" name none, and word roots in German, whose words are compounds. */
 const REGULATED_RE =
-  /\b(?:law|legal|lawyer|attorney|solicitor|barrister|notar|account|tax|audit|bookkeep|financ|insur|bank|invest|mortgage|pension|wealth|medic|dental|dentist|clinic|doctor|physician|surgeon|health|pharma|hospital|anwalt|anwält|kanzlei|steuer|wirtschaftsprüf|buchhalt|versicher|finanz|arzt|ärzt|zahn|praxis|klinik|apothek)/iu;
+  /(?<![\p{L}\p{N}])(?:(?:law|legal|lawyers?|attorneys?|solicitors?|barristers?|notary|notaries|accounting|accountants?|accountancy|tax|taxes|taxation|audits?|auditing|auditors?|bookkeep(?:ing|ers?)|financ(?:e|es|ial|ing)|insur(?:ance|ers?)|banks?|banking|invest(?:ing|ments?|ors?)|mortgages?|pensions?|wealth|medical|medicine|dental|dentists?|dentistry|clinics?|clinical|doctors?|physicians?|surgeons?|surgery|surgical|health(?!\s+foods?(?!\p{L}))|healthcare|pharma|pharmac(?:y|ies|ists?|euticals?)|hospitals?)(?![\p{L}\p{N}])|notar(?!y|ies)|anwalt|anwält|kanzlei|steuer|wirtschaftsprüf|buchhalt|versicher|finanz|arzt|ärzt|zahn|praxis|klinik|apothek)/iu;
 /** A voice text that says the business writes formally. */
 const FORMAL_VOICE_RE = /\b(?:formal|third[- ]person|impersonal|reserved|authoritative|clinical|institutional|förmlich|sachlich|distanziert|dritten? person)\b/iu;
 
