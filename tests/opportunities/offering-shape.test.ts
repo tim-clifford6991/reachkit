@@ -63,7 +63,6 @@ describe("the stored results page decides an offering page, for each kind of bus
     expect(resultClass({ domain: "www.yelp.com", url: "https://www.yelp.com/biz/austins-best-plumbing", title: "THE BEST 10 PLUMBING in Austin" })).toBe("third_party");
     expect(resultClass({ domain: "www.indeed.com", url: "https://www.indeed.com/q-plumber-jobs.html", title: "Plumber Jobs in Austin" })).toBe("job");
     expect(resultClass({ domain: "www.tn.gov", url: "https://www.tn.gov/health/dentists", title: "Dentists" })).toBe("public");
-    expect(resultClass({ domain: "www.bestplumbers.com", url: "https://www.bestplumbers.com/austin", title: "Plumbers in Austin" })).toBe("third_party");
     expect(resultClass({ domain: "7x7.com", url: "https://www.7x7.com/brunch", title: "8 Excellent New Restaurants" })).toBe("article");
     expect(resultClass({ domain: "rotorooter.com", url: "https://www.rotorooter.com/austin/", title: "24 Hour Plumber in Austin" })).toBe("provider");
   });

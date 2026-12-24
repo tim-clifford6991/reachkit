@@ -22,9 +22,9 @@
 // `domain.ts` does not expose.
 import { parse as pslParse } from "psl";
 import { parseDomain } from "@/lib/scan/domain";
-import { PLATFORM_DOMAINS } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import { SHAPES } from "@/lib/locale/language";
+import { letters, spellings } from "@/lib/spelling";
 
 /** eTLD+1, lower-cased. Accepts a bare host or a full URL (scheme, userinfo,
  *  port, path, query and a trailing dot are all stripped by `parseDomain`).
@@ -43,9 +43,10 @@ export function registrableDomain(hostOrUrl: string): string | null {
 
 /**
  * Sites that only list, review or report on other businesses — app stores,
- * review sites, directories, social networks, news and publishers — and are
- * never a business's rival (SPEC §0 Rival, D24; issue 1417). A closed list
- * of the ones a top ten or an AI answer most often holds in the product's
+ * review sites, directories, social networks, news and publishers — read
+ * where no model judges the domain: the free report. A model's own word that
+ * one competes in the market stands over this list (`rivalHome`). It holds
+ * the ones a top ten or an AI answer most often shows in the product's
  * countries. An entry with a subdomain (`apps.apple.com`) is that host and
  * the ones under it, never the rest of its registrable domain: Apple's own
  * products stay at `apple.com`. The customer panel judges its rivals
@@ -54,8 +55,8 @@ export function registrableDomain(hostOrUrl: string): string | null {
 export const LISTING_HOSTS: ReadonlySet<string> = new Set(
   (
     "yelp.com yelp.co.uk tripadvisor.com tripadvisor.co.uk tripadvisor.de google.com facebook.com instagram.com linkedin.com " +
-    "youtube.com tiktok.com x.com twitter.com pinterest.com reddit.com quora.com wikipedia.org idealo.de check24.de " +
-    "g2.com capterra.com getapp.com softwareadvice.com trustpilot.com trustradius.com producthunt.com clutch.co sortlist.com " +
+    "youtube.com tiktok.com x.com twitter.com pinterest.com reddit.com quora.com stackoverflow.com medium.com wikipedia.org idealo.de check24.de " +
+    "g2.com capterra.com capterra.co.uk capterra.com.de capterra.in getapp.com softwareadvice.com trustpilot.com trustradius.com producthunt.com clutch.co sortlist.com " +
     "goodfirms.co designrush.com angi.com angieslist.com homeadvisor.com thumbtack.com houzz.com " +
     "bbb.org yellowpages.com nextdoor.com checkatrade.com trustatrader.com mybuilder.com ratedpeople.com bark.com yell.com " +
     "freeindex.co.uk which.co.uk gelbeseiten.de dasoertliche.de 11880.com golocal.de kennstdueinen.de jameda.de " +
@@ -82,7 +83,7 @@ export const LISTING_HOSTS: ReadonlySet<string> = new Set(
  */
 export const MARKETPLACE_HOSTS: ReadonlySet<string> = new Set(
   (
-    "medium.com substack.com amazon.com amazon.co.uk amazon.de ebay.com ebay.co.uk ebay.de etsy.com walmart.com " +
+    "substack.com amazon.com amazon.co.uk amazon.de ebay.com ebay.co.uk ebay.de etsy.com walmart.com " +
     "otto.de zalando.de upwork.com fiverr.com doctolib.de zocdoc.com treatwell.co.uk treatwell.de fresha.com booksy.com " +
     "opentable.com opentable.co.uk thefork.com resy.com doordash.com ubereats.com grubhub.com deliveroo.co.uk lieferando.de " +
     "booking.com expedia.com airbnb.com airbnb.co.uk udemy.com coursera.org skillshare.com"
@@ -94,9 +95,6 @@ export const MARKETPLACE_HOSTS: ReadonlySet<string> = new Set(
 const LISTING_SECTION =
   /^(marketplace|products?|apps?|biz|course|courses|learn|specializations|dp|itm|str|listing|ip|shop|store|stores|seller|restaurant|restaurants|r|a|menu|speisekarte|hotel|hotels|rooms|place|places|venue|venues|salon|doctor|practice|profile|freelancers)$/;
 
-/** Marketplaces where each publication has its own subdomain. */
-const PUBLICATION_HOSTS: ReadonlySet<string> = new Set(["substack.com", "medium.com"]);
-
 function under(host: string, hosts: ReadonlySet<string>): string | null {
   for (const entry of hosts) if (host === entry || host.endsWith(`.${entry}`)) return entry;
   return null;
@@ -104,8 +102,8 @@ function under(host: string, hosts: ReadonlySet<string>): string | null {
 
 /** Whether `host` is one of `LISTING_HOSTS`, or under one. Read on the host
  *  as written, so `apps.apple.com` is a store and `apple.com` is not. A
- *  marketplace is not a listing host. */
-export function isListingHost(hostOrUrl: string): boolean {
+ *  marketplace is not one. */
+export function isPlatformDomain(hostOrUrl: string): boolean {
   const parsed = parseDomain(hostOrUrl);
   return parsed.ok && under(parsed.domain, LISTING_HOSTS) !== null;
 }
@@ -118,13 +116,14 @@ export function isListingHost(hostOrUrl: string): boolean {
  * home or product pages are not, so the marketplace stays a candidate rival.
  */
 export function isListingAddress(hostOrUrl: string): boolean {
-  if (isListingHost(hostOrUrl)) return true;
+  if (isPlatformDomain(hostOrUrl)) return true;
   const parsed = parseDomain(hostOrUrl);
   if (!parsed.ok) return false;
   const marketplace = under(parsed.domain, MARKETPLACE_HOSTS);
   if (marketplace === null) return false;
   const sub = parsed.domain === marketplace ? "" : parsed.domain.slice(0, -marketplace.length - 1);
-  if (PUBLICATION_HOSTS.has(marketplace) && sub !== "" && sub !== "www") return true;
+  // Each publication on Substack has its own subdomain.
+  if (marketplace === "substack.com" && sub !== "" && sub !== "www") return true;
   let path: string;
   try {
     path = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(hostOrUrl) ? hostOrUrl : `https://${hostOrUrl}`).pathname;
@@ -138,37 +137,6 @@ export function isListingAddress(hostOrUrl: string): boolean {
   // results `/s` or `/<a word>/s` (issue 1465).
   if (first === "s" || second === "s") return true;
   return second !== undefined && (LISTING_SECTION.test(first) || second === "dp");
-}
-
-/** Membership in BP-005's closed `PLATFORM_DOMAINS` list, or a listing
- *  (`isListingHost`) — a domain absent from both is a product domain by
- *  default (BP-026 `## Error & edge behavior`: "the open-world side is the
- *  rival side"). Pass the host as written where it is held: a store's
- *  subdomain is a listing, its registrable domain may not be.
- *
- *  `PLATFORM_DOMAINS` (`src/lib/config/constants.ts`, BP-005/BUILD.md §6.1)
- *  is a closed list of bare names — `"reddit"`, not `"reddit.com"` — with no
- *  TLD recorded, so membership cannot be a full eTLD+1 comparison. Matching
- *  is against the registrable domain's second-level label (`psl`'s `sld`:
- *  the single label immediately before the public suffix — `"example"` in
- *  `example.co.uk`, always dot-free, so `registrableDomain(...).split(".")[0]`
- *  reads it without a second `psl` call). This is a parameter this file
- *  chooses under constitution rule 1.1, not a customer promise: the
- *  membership *set* is BP-005's pin, transcribed and cited above, never
- *  restated here; only the *matching granularity* — sld-only rather than
- *  full eTLD+1 — is this file's own choice, forced by the set being
- *  recorded without TLDs. Reversal cost: low — it changes only which
- *  domains under an unlisted TLD false-positive-match a platform name
- *  (e.g. a hypothetical `reddit.io` would match `"reddit"`); no test in
- *  this WO's plan depends on the distinction, and no customer promise
- *  reads this file's granularity rather than the set itself. */
-export function isPlatformDomain(host: string): boolean {
-  const domain = registrableDomain(host);
-  if (!domain) return false;
-  if (isListingHost(host)) return true;
-
-  const sld = domain.split(".")[0] ?? domain;
-  return (PLATFORM_DOMAINS as readonly string[]).includes(sld);
 }
 
 /** A path that is an article about others: a blog post, a guide, a review,
@@ -411,7 +379,7 @@ export type PageClass = "third_party" | "article" | "provider";
 const SEARCH_PARAM = /^(find_desc|find_loc|q|query|search|s|k|keyword|what|where)$/;
 const DIRECTORY_SEGMENT =
   /^(search|suche|find|directory|verzeichnis|branchen|firmen|companies|categories|listings?|profiles?|biz|doctor-locator|filialen|threads?|forums?|community|groups|questions)$/;
-const DIRECTORY_NAME = /agencies|companies|firms|directory|listings|branchenbuch|telefonbuch|^(best|top)\p{L}+s$/u;
+const DIRECTORY_NAME = /agencies|companies|firms|directory|listings|branchenbuch|telefonbuch/u;
 const ARTICLE_SEGMENT = /^(stories|story|features|maps|magazin(e)?|journal|news|presse|ratgeber|wissen|lexikon)$/;
 const QUESTION_TITLE = /\?\s*$|^(what|why|how|where|who|which|wie|was|warum|wo|welche)(?![\p{L}\p{N}])/iu;
 const NUMBERED_TITLE = /^\d+\s+(?!(hours?|stunden?)(?![\p{L}\p{N}]))\p{L}/iu;
@@ -456,7 +424,7 @@ export function pageClass(row: { domain: string; url?: string; title?: string })
   const name = (registrableDomain(host) ?? host).split(".")[0] ?? "";
   if (
     isListingAddress(row.url ?? row.domain) ||
-    isListingHost(row.domain) ||
+    isPlatformDomain(row.domain) ||
     params.some((key) => SEARCH_PARAM.test(key)) ||
     [host.split(".")[0] ?? "", ...path].some((segment) => DIRECTORY_SEGMENT.test(segment)) ||
     DIRECTORY_NAME.test(name)
@@ -506,12 +474,19 @@ export function isOwnDomain(host: string, ownDomain: string): boolean {
  *  "A and B". */
 const JOINERS = new Set(["and", "und", "et", "y", "e", "en"]);
 
+function withoutJoiners(text: string): string {
+  return (text.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).filter((word) => !JOINERS.has(word)).join(" ");
+}
+
 /** A name as letters only, accents folded, joining words left out: what a
  *  page and a domain both spell. */
 export function nameLetters(text: string): string {
-  return (text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/ß/g, "ss").match(/[\p{L}\p{N}]+/gu) ?? [])
-    .filter((word) => !JOINERS.has(word))
-    .join("");
+  return letters(withoutJoiners(text));
+}
+
+/** Every way a domain may spell a name, joining words left out. */
+export function nameSpellings(text: string): readonly string[] {
+  return spellings(withoutJoiners(text));
 }
 
 /** Google's own hosts, on any of its country domains. */

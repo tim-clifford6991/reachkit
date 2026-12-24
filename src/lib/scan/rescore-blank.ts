@@ -73,7 +73,7 @@ export function withdrawnSitesOf(sites: readonly StoredSiteRow[], rows: readonly
     if (because === null) return [];
     const previous = { category: site.category ?? null, current: market.current, competitors: site.competitors };
     const withdrawn = { previous, because, at: o.at.toISOString(), by: o.by };
-    return [{ id: site.id, domain: site.domain, because, category: null, competitors: site.competitors, market: { ...market, current: null, pending: null, withdrawn } }];
+    return [{ id: site.id, domain: site.domain, because, category: null, competitors: site.competitors, was: site.competitors, market: { ...market, current: null, pending: null, withdrawn } }];
   });
 }
 
