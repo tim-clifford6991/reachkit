@@ -31,9 +31,9 @@ import { dbAdmin } from "@/lib/db";
 import { now as clock } from "@/lib/config/now";
 import { critical, needsYouOf } from "@/lib/publish/record/needs-you";
 import type { State } from "@/lib/publish/types";
-import { goesLive, checksPassed, type GoesLive } from "@/lib/publish/publishable/goes-live";
+import { goesLive, withChecks, type GoesLive } from "@/lib/publish/publishable/goes-live";
 import { readPublishingSettings } from "@/lib/publish/settings";
-import { readHold, readStop } from "./stop";
+import { readHold, readNeverClaim, readStop } from "./stop";
 import { nextDueOn } from "@/lib/scan/weekly";
 import { lastPass } from "@/lib/scan/deep/pass-end";
 import { measuredWeeksOf } from "./week-rows";
@@ -72,8 +72,7 @@ interface ScheduledDraftRow extends DraftStateRow {
   /** The site's language, which its titles are cased in. */
   sites?: { language: string | null } | null;
   veto_deadline: string | null;
-  hard_rules_passed?: boolean | null;
-  claim_check?: unknown;
+  passed: boolean | null;
 }
 
 interface WaitingDraftRow extends ScheduledDraftRow {
@@ -110,7 +109,7 @@ async function waiting(siteId: string, when: When): Promise<{ count: number; rev
     row.state !== "in_review" && critical(needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta }), clock());
   const inReview = (row: WaitingDraftRow): boolean =>
     row.state === "in_review" && (row.meta as { correction?: unknown } | null | undefined)?.correction == null;
-  const rows = data as WaitingDraftRow[];
+  const rows: WaitingDraftRow[] = await withChecks(data, await readNeverClaim(siteId));
   const pages = rows.filter(inReview).map((row): WaitingPage => {
     const { at, held } = when(row);
     return { draftId: row.id, title: pageTitle(row.title, row.sites?.language), goesLiveAt: at, held };
@@ -152,7 +151,7 @@ async function pagesOnTheirWay(siteId: string): Promise<ScheduledDraftRow[]> {
     .eq("site_id", siteId)
     .in("state", COMING_STATES);
   if (error !== null) throw new Error(`shell: pages on their way — ${error.message}`);
-  return data as ScheduledDraftRow[];
+  return withChecks(data, await readNeverClaim(siteId));
 }
 
 /** The soonest page that goes live on its own, or `null`: a held page is no next publish. */
@@ -234,7 +233,7 @@ const readSite = cache(async function readSite(site: ShellSite) {
   const [stopped, hold, settings] = await Promise.all([readStop(), readHold(site.siteId), readPublishingSettings(site.siteId)]);
   const now = clock();
   const when: When = (row) =>
-    goesLive({ state: row.state, vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline), scheduledFor: row.scheduled_for, passed: checksPassed(row) }, settings, hold, now);
+    goesLive({ state: row.state, vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline), scheduledFor: row.scheduled_for, passed: row.passed }, settings, hold, now);
   return { when, stopped, hold };
 });
 

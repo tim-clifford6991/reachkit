@@ -59,7 +59,6 @@ export { type BatteryOutcome } from "./rules";
 
 export { type ClaimVerdict } from "./claims/check";
 export { claimRecheckOutstanding, outstandingMatch } from "./claims/outstanding";
-export { sweepOutstandingRechecks, type SweepOutcome } from "./claims/sweep";
 
 export { type GenerateOutcome } from "./pipeline";
 export { type PipelineStep } from "./pipeline";

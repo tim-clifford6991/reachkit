@@ -107,8 +107,6 @@ export interface JobInput {
 export interface SubjectEvent {
   readonly key: string;
   readonly data: Readonly<Record<string, unknown>>;
-  /** When the run starts, where it waits for a moment; absent, now. */
-  readonly at?: Date;
 }
 
 /** At most `limit` runs at once, per value of the `key` field where one is

@@ -98,7 +98,7 @@ export async function passRunning(scanId: string): Promise<boolean> {
 
 /** A UUID named by the site (the version-5 layout over SHA-1): the same
  *  site always names the same row, and no two sites name one. */
-async function onboardingPassId(siteId: string): Promise<string> {
+export async function onboardingPassId(siteId: string): Promise<string> {
   const name = new TextEncoder().encode(`reachkit/onboarding-pass/${siteId}`);
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-1", name)).slice(0, 16);
   bytes[6] = (bytes[6]! & 0x0f) | 0x50;

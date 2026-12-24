@@ -191,7 +191,7 @@ function watchNetwork(o: Options, spent: () => number): Watch {
 export const panelStep =
   (siteId: string, plan: typeof planFirstWeek = planFirstWeek): PassStep =>
   async (name, body) => {
-    if (name !== "first-draft") return body();
+    if (name !== "release") return name.startsWith("first-draft-") ? (null as never) : body();
     await plan(siteId, new Date());
     return "completed" as never;
   };

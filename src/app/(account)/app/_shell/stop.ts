@@ -23,7 +23,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { now as clock } from "@/lib/config/now";
 import { stopCause, type SiteHold, type WorkStop } from "@/lib/presentation/stopped";
-import { inDemo } from "../_session/demo";
+import { inDemo, spare } from "../_session/demo";
 
 /** Whether the day's product-wide spend has reached the day's ceiling,
  *  over the same ledger the cost seam refuses calls from. A ledger that
@@ -89,3 +89,9 @@ export const readHold = cache(async (siteId: string): Promise<SiteHold | null> =
   if (hold === "unread" && inDemo()) throw new Error("hold: unread");
   return hold;
 });
+
+/** The site's own row, once per request: every page on a screen is judged against the one never-claim list. */
+export const readSiteFacts = cache(async (siteId: string) => (await import("@/lib/generate/store")).generateStore().siteFacts(siteId));
+
+/** The customer's never-claim list, or `null` where it could not be read. */
+export const readNeverClaim = (siteId: string): Promise<readonly string[] | null> => readSiteFacts(siteId).then((site) => site?.doNotClaim ?? null).catch(spare(null));

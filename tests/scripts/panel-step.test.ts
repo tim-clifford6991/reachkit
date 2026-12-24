@@ -7,14 +7,14 @@ applyEnvFixture();
 const { panelStep } = await import("../../scripts/panel/run");
 
 describe("panelStep", () => {
-  it("commits the site's first week on the first-draft step and never runs the draft", async () => {
+  it("commits the site's first week on the release step and never runs the draft", async () => {
     const plan = vi.fn(async () => []);
     const draft = vi.fn(async () => "released");
     const step = panelStep("site-1", plan);
 
-    await step("first-draft", draft);
+    for (const name of ["first-draft-day", "first-draft-write", "release"]) await step(name, draft);
 
-    expect(plan).toHaveBeenCalledWith("site-1", expect.any(Date));
+    expect(plan.mock.calls).toEqual([["site-1", expect.any(Date)]]);
     expect(draft).not.toHaveBeenCalled();
   });
 

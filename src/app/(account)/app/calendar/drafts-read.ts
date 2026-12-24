@@ -35,7 +35,7 @@ import { dayEndingsBetween, type DayEnding } from "@/lib/publish/daily/day-reaso
 import { heldPages } from "@/lib/publish/switch";
 import type { DestinationKind } from "@/lib/publish/types";
 import { daysOfMonth, type DayKey, type MonthKey } from "./dates";
-import { readHold } from "../_shell/stop";
+import { readHold, readNeverClaim } from "../_shell/stop";
 import { spare } from "../_session/demo";
 
 export type { ScheduledPage };
@@ -109,7 +109,7 @@ export async function readPublishingFacts(a: {
   let standing: Awaited<ReturnType<typeof destinationStanding>>;
   try {
     [pages, held, hold, settings, standing] = await Promise.all([
-      scheduledPagesFor({ siteId: a.siteId, from, to }),
+      readNeverClaim(a.siteId).then((neverClaim) => scheduledPagesFor({ siteId: a.siteId, from, to, neverClaim })),
       heldPages(a.siteId),
       readHold(a.siteId),
       readPublishingSettings(a.siteId),

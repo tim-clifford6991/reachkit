@@ -170,6 +170,16 @@ const OBLIGATIONS: readonly Obligation[] = Object.freeze([
   // the way in: staleness is a fact about a clock, and the sweep is the
   // one place in the product allowed to decide a pass is not coming back.
   { name: "stuck-scans", due: scansLeftRunning, handOff: finishScanLeftRunning },
+  // A new site's pass that died, or that the kill switch or the day's spend stopped: ended, and a first pass measured again
+  // once. Nothing is started while the switch is on, so a first pass waits for its release.
+  {
+    name: "passes-owed",
+    due: async () => ((await import("./kill-switch")).killSwitchEngaged() ? [] : (await import("@/lib/scan/deep/remeasure")).passesOwed(new Date())),
+    handOff: async (scanId) => {
+      await (await import("@/lib/scan/deep/remeasure")).pickUpPass(scanId);
+      return { done: true as const };
+    },
+  },
   // A process that died mid-correction left the corrected report's state behind, which offers no retry.
   { name: "stuck-corrections", due: correctionsLeftRunning, handOff: freeCorrectionLeftRunning },
   // SPEC §8: the cancellation mail, re-decided at send time.

@@ -15,6 +15,7 @@ import { dbAdmin } from "@/lib/db";
 import type { PageHold } from "@/lib/presentation/stopped";
 import { transition } from "../machine";
 import { readPublishingSettings } from "../settings";
+import { generateStore, type DraftRow } from "@/lib/generate/store";
 import { checksPassed, goesLive, siteHold } from "./goes-live";
 import type { Actor, ToldRecord, TransitionRecord, VetoLink } from "../types";
 
@@ -173,6 +174,7 @@ interface PreviewRow extends LinkRow {
   told: ToldRecord | null;
   title: string | null;
   body_md: string | null;
+  meta: DraftRow["meta"];
   opportunities?: { target_query?: string | null; volume?: number | null; plan_reason?: PlanReason | null } | null;
   sites?: { domain?: string | null; timezone?: string | null } | null;
 }
@@ -186,7 +188,7 @@ export async function previewVetoLink(
   const { data, error } = await dbAdmin()
     .from("drafts")
     .select(
-      "id, site_id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check, told, title, body_md, transitions, veto_token_expires_at, opportunities(target_query, volume, plan_reason), sites(domain, timezone)"
+      "id, site_id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check, told, title, body_md, meta, transitions, veto_token_expires_at, opportunities(target_query, volume, plan_reason), sites(domain, timezone)"
     )
     .eq("veto_token_hash", hashToken(token))
     .limit(1);
@@ -210,11 +212,12 @@ export async function previewVetoLink(
   // The moment every screen reads; unreadable, the card still offers the stop. The zone travels with it, as `UTC` would
   // be a zone we picked (REQ-073 c1).
   const zone = row.sites?.timezone ?? null;
-  const [hold, settings] = await Promise.all([
+  const [hold, settings, neverClaim] = await Promise.all([
     siteHold(row.site_id, at).catch(() => "unread" as const),
     readPublishingSettings(row.site_id).catch(() => null),
+    generateStore().siteFacts(row.site_id).then((site) => site?.doNotClaim ?? null, () => null),
   ]);
-  const page = { state: row.state, vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline), scheduledFor: row.scheduled_for, passed: checksPassed(row) };
+  const page = { state: row.state, vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline), scheduledFor: row.scheduled_for, passed: checksPassed(row, neverClaim) };
   const goes = settings === null ? { at: null, held: "unread" as const } : goesLive(page, settings, hold, at);
 
   return {

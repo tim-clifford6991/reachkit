@@ -1,7 +1,11 @@
 // BUILD §9 — the one answer to "when does this page go live, or what holds it", read by every screen and mail. It reports
 // what the publish guards would answer and refuses nothing itself; each fact stays its own module's.
 import { SITE_HOLDS, type PageHold, type SiteHold } from "@/lib/presentation/stopped";
+import { dbAdmin } from "@/lib/db";
+import { claimNow } from "@/lib/generate/claims/outstanding";
+import { listHash } from "@/lib/generate/claims/hash";
 import { readRecordedVerdict } from "@/lib/generate/record";
+import type { DraftRow } from "@/lib/generate/store";
 import { addressWaiting, readLiveDestinations } from "../destinations/store";
 import type { PublishingSettings } from "../settings/settings";
 import { publishingSwitch } from "../switch";
@@ -16,8 +20,8 @@ export interface GoingPage {
   vetoDeadline: Date | null;
   /** The page's own day; a window never moves it. */
   scheduledFor: string | null;
-  /** `checksPassed` of its row. */
-  passed: boolean;
+  /** `checksPassed` of its row; `null` where that could not be read. */
+  passed: boolean | null;
 }
 
 /** A moment still ahead, or what holds the page; neither for a page not on its way or with no moment to name. */
@@ -25,15 +29,36 @@ export type GoesLive = { at: Date; held: null } | { at: null; held: PageHold | n
 
 export function goesLive(page: GoingPage, settings: PublishingSettings, hold: SiteHold | null, now: Date): GoesLive {
   if (!ON_ITS_WAY.includes(page.state as State)) return { at: null, held: null };
-  const held = hold === "reachkit_stopped" || page.passed ? hold : "checks";
+  const held = hold !== "reachkit_stopped" && page.passed === false ? "checks" : (hold ?? (page.passed === null ? "unread" : null));
   if (held !== null || page.vetoDeadline === null) return { at: null, held };
   const at = publishMoment(page.vetoDeadline, page.scheduledFor, settings);
   return at > now ? { at, held: null } : { at: null, held: null };
 }
 
-/** Whether the row's text may publish: its rules and its claims both recorded as passed. */
-export function checksPassed(row: { hard_rules_passed?: boolean | null; claim_check?: unknown }): boolean {
-  return row.hard_rules_passed === true && readRecordedVerdict(row.claim_check)?.state === "passed";
+type Checked = Pick<DraftRow, "claim_check"> & { hard_rules_passed?: boolean | null };
+
+/** Whether the page's text may publish: its rules recorded as passed, and its claims against the never-claim list as it
+ *  stands now, as the hand-off judges them. `null` where the list could not be read. */
+export function checksPassed(row: Checked & Pick<DraftRow, "title" | "body_md" | "meta">, neverClaim: readonly string[] | null): boolean | null {
+  if (row.hard_rules_passed !== true) return false;
+  return neverClaim === null ? null : claimNow(row, neverClaim)?.state === "passed";
+}
+
+/** The same answer for many pages. Only a page last checked against an older list needs its text, read in one query. */
+export async function withChecks<R extends Checked & { id: string; state: string }>(rows: readonly R[], neverClaim: readonly string[] | null): Promise<(R & { passed: boolean | null })[]> {
+  const hash = neverClaim === null ? null : listHash(neverClaim);
+  const outdated = (row: R): boolean => {
+    const verdict = readRecordedVerdict(row.claim_check);
+    return hash !== null && row.hard_rules_passed === true && ON_ITS_WAY.includes(row.state as State) && verdict !== null && verdict.state !== "unrun" && verdict.listHash !== hash;
+  };
+  const ids = rows.filter(outdated).map((row) => row.id);
+  const read = ids.length === 0 ? null : await dbAdmin().from("drafts").select("id, title, body_md, meta").in("id", ids);
+  const texts = new Map((read?.data ?? []).map((text) => [text.id, text]));
+  return rows.map((row) => {
+    const text = texts.get(row.id);
+    const unread = text === undefined && ids.includes(row.id);
+    return { ...row, passed: unread ? null : checksPassed({ title: null, body_md: null, meta: null, ...text, hard_rules_passed: row.hard_rules_passed, claim_check: row.claim_check }, neverClaim) };
+  });
 }
 
 /** What holds every page of the site now, or `null`. `stopped` is a caller's own reading of ReachKit's stop. */

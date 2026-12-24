@@ -31,6 +31,7 @@ import { readFaq } from "@/lib/publish/render/faq";
 import type { State } from "@/lib/publish/types";
 import { withDraftCost } from "./cost";
 import { claimCheck, type ClaimVerdict } from "./claims/check";
+import { claimNow } from "./claims/outstanding";
 import type { WrittenType } from "@/lib/opportunities/content-type";
 import { batteryInputs } from "./pipeline/battery";
 import type { LaidSection } from "./pipeline/compose";
@@ -40,7 +41,6 @@ import { siteSets, storedBasis } from "./recheck";
 import {
   readRecordedRules,
   readRecordedRun,
-  readRecordedVerdict,
   recordedRulesValue,
   recordedRunValue,
   type RecordedRun,
@@ -143,7 +143,8 @@ export async function saveDraftEdit(a: DraftEdit): Promise<DraftEditOutcome> {
     // Nothing to write and nothing to spend: the recorded verdict already
     // speaks for this text. A text whose last re-check could not run is
     // checked again.
-    return { ok: true, savedAt: at, state, moved: false, ...recorded(row) };
+    const site = await store.siteFacts(a.siteId);
+    return { ok: true, savedAt: at, state, moved: false, ...recorded(row, site === null ? null : claimNow(row, site.doNotClaim)) };
   }
 
   const nextMeta: Meta = {
@@ -209,9 +210,8 @@ function enteredReview(row: DraftRow): boolean {
   return Array.isArray(row.transitions) && row.transitions.some((move: { to?: unknown } | null) => move?.to === "in_review");
 }
 
-/** An unchanged save answers with what the row already records. */
-function recorded(row: DraftRow): { claim: ClaimVerdict | null; failed: readonly RuleFailure[] | null; run: RecordedRun | null; passed: boolean } {
-  const claim = readRecordedVerdict(row.claim_check);
+/** An unchanged save answers with what the row already records, its claims against the list as it stands. */
+function recorded(row: DraftRow, claim: ClaimVerdict | null): { claim: ClaimVerdict | null; failed: readonly RuleFailure[] | null; run: RecordedRun | null; passed: boolean } {
   const failed = readRecordedRules(row.rule_failures);
   const passed = claim !== null && claim.state === "passed" && failed !== null && !failed.some((failure) => stops(failure));
   return { claim, failed, run: readRecordedRun(row.meta), passed };

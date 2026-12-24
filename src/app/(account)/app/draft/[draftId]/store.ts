@@ -52,15 +52,18 @@ import {
   readRecordedRun,
   readRecordedVerdict,
   recordedChecks,
+  recordedVerdictValue,
   stops,
 } from "@/lib/generate/record";
+import { claimNow } from "@/lib/generate/claims/outstanding";
+import { SHORT_OF_HAND_OFF } from "@/lib/generate/store";
 import type { State } from "../../calendar/stages";
 import { checksPassed, goesLive } from "@/lib/publish/publishable/goes-live";
 import { pageRecordFor } from "@/lib/publish/record";
 import { needsYouLine } from "@/lib/publish/record/lines";
 import { needsYouOf } from "@/lib/publish/record/needs-you";
 import { readPublishingSettings } from "@/lib/publish/settings";
-import { readHold } from "../../_shell/stop";
+import { readHold, readSiteFacts } from "../../_shell/stop";
 import { standingAtRead } from "./stage";
 import { readingOf } from "@/lib/measure/page-reading";
 import { readVisits } from "@/lib/publish/reads/visits";
@@ -263,10 +266,9 @@ function factsUsedAt(
 
 /**
  * The claim check's last verdict, as §8 recorded it in `drafts.claim_check`
- * — the column the pipeline writes at generation and the re-check sweep
- * rewrites whenever the customer changes their list. The badge therefore
- * states the check the product last actually ran, not the one it ran the
- * day the page was written.
+ * — the column the pipeline and an edit write. A page still to go out is
+ * matched again first where the list has changed since (`claimNow`), so the
+ * badge states what publishing will answer.
  *
  * `outstanding` where no verdict has been recorded and where one records
  * that the check could not run: a badge the screen leaves without an
@@ -376,8 +378,7 @@ function targetOf(choice: Choice | null): DraftTarget {
 async function ruleFactsOf(siteId: string, read: Promise<{ opportunity: Opportunity } | null>): Promise<RuleFacts> {
   try {
     // Lazily, like `readOpportunity` above and for the same reason.
-    const { generateStore } = await import("@/lib/generate/store");
-    const [site, opportunity] = await Promise.all([generateStore().siteFacts(siteId), read]);
+    const [site, opportunity] = await Promise.all([readSiteFacts(siteId), read]);
     if (site === null) return NO_RULE_FACTS;
 
     if (opportunity === null) {
@@ -454,9 +455,12 @@ export async function readDraftRow(a: {
     ruleFactsOf(a.site.siteId, opportunity),
   ]);
   const { pack } = packAt(row.meta, at);
-  const passed = checksPassed(row);
+  const neverClaim = ruleFacts === NO_RULE_FACTS ? null : ruleFacts.doNotClaim;
+  const passed = checksPassed(row, neverClaim);
   const vetoDeadline = row.veto_deadline === null ? null : new Date(row.veto_deadline);
   const goes = goesLive({ state: row.state, vetoDeadline, scheduledFor: row.scheduled_for, passed }, settings, hold, at);
+  // A page still to go out answers against the list as it stands, as publishing will; with the list unread, the check on record.
+  const claimed = neverClaim === null || !(SHORT_OF_HAND_OFF as readonly string[]).includes(row.state) ? null : claimNow(row, neverClaim);
 
   return {
     draftId: row.id,
@@ -495,7 +499,7 @@ export async function readDraftRow(a: {
     // §8's recorded fact through the one reader (`@/lib/generate/fact`); `null` where generation recorded no
     // grounding, so `assembleDraft` draws no highlight and no source line rather than an empty address.
     groundedFact: readRecordedFact(row.grounded_fact),
-    claim: claimStateOf(row.claim_check),
+    claim: claimStateOf(claimed === null ? row.claim_check : recordedVerdictValue(claimed)),
     doNothing: { publishesAt: goes.at, held: goes.held, needsYou: needsYouLine(needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta })) },
     lastSavedAt: lastSaved === null ? null : new Date(lastSaved),
     record,
@@ -509,7 +513,8 @@ export async function readDraftRow(a: {
     }),
     recordedChecks: recordedChecks(row.rule_failures, readRecordedRun(row.meta)),
     rulesFailed: rulesFailedOf(row.rule_failures),
-    passed,
+    // An unread list is its own hold above, never a failed check.
+    passed: passed !== false,
     target,
     timeZone: a.site.timeZone,
     ruleFacts,
