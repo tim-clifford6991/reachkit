@@ -14,6 +14,7 @@
 // miss; no negative cache", BUILD §6.4), so a timeout today never becomes
 // "timeout" for the rest of the cache window.
 import { OWN_DOCUMENT_MAX_BYTES } from "@/lib/config/constants";
+import { tooCostlyToParse } from "@/lib/egress/markup-cost";
 import type { SafeFetchOpts } from "@/lib/egress/safe-fetch";
 import type { FetchOutcome } from "@/lib/egress/types";
 import { CHALLENGE_HEADERS, notTheSiteOf } from "./challenge";
@@ -60,9 +61,13 @@ export function toStoredDocument(outcome: Extract<FetchOutcome, { ok: true }>): 
   };
 }
 
+// One verdict per row read back, held only as long as the row itself.
+const readable = new WeakMap<object, boolean>();
+
 /** Structural check over an `unknown` payload read back from `fetches` —
  *  a row written under `OWN_FETCH_SOURCE` by a different shape (none
- *  exists today) is skipped, never thrown on. */
+ *  exists today), or one whose page `safeFetch` would now refuse as too
+ *  large, is skipped, never thrown on. */
 export function isStoredDocument(payload: unknown): payload is StoredDocument {
   if (payload === null || typeof payload !== "object") return false;
   const p = payload as Record<string, unknown>;
@@ -72,8 +77,18 @@ export function isStoredDocument(payload: unknown): payload is StoredDocument {
     typeof p.html === "string" &&
     typeof p.bytes === "number" &&
     typeof p.readAt === "string" &&
-    !Number.isNaN(new Date(p.readAt).getTime())
+    !Number.isNaN(new Date(p.readAt).getTime()) &&
+    readableHtml(p, p.html)
   );
+}
+
+function readableHtml(row: object, html: string): boolean {
+  let verdict = readable.get(row);
+  if (verdict === undefined) {
+    verdict = !tooCostlyToParse(html);
+    readable.set(row, verdict);
+  }
+  return verdict;
 }
 
 /** A stored row's document where it is the site's own page: `null` for a

@@ -217,34 +217,31 @@ const BLOCK_TAGS = new Set([
 const HEADING_TAG_RE = /^h[1-6]$/;
 const OPEN_TAG_RE = /<([a-zA-Z][a-zA-Z0-9]*)\b[^>]*?(\/?)>/g;
 
-/** Scans forward from `fromIndex` in `html` for the closing tag of
- *  `tagName` that matches the one already opened (depth 1), so a nested
- *  element of the same name does not end the block early. Returns the
- *  index of the closing tag's `<`, or -1 if the document never closes it
- *  (never thrown — the caller takes "to the end of the document"). */
-function findMatchingClose(html: string, tagName: string, from: number): number {
+/** Each opening of a tag's name in `html`, by where its `>` ends, paired
+ *  with the index of the `<` of the closing tag that matches it (depth
+ *  counted, so a nested element of the same name does not end the block
+ *  early), or -1 where the document never closes it. One pass per name. */
+function closesOf(html: string, tagName: string): Map<number, number> {
   const tagRe = new RegExp(`<(/?)${tagName}\\b[^>]*?(/?)>`, "gi");
-  tagRe.lastIndex = from;
-  let depth = 1;
-  let match: RegExpExecArray | null;
-  while ((match = tagRe.exec(html)) !== null) {
-    const isClose = match[1] === "/";
-    const isSelfClosing = match[2] === "/";
-    if (isClose) {
-      depth--;
-      if (depth === 0) return match.index;
-    } else if (!isSelfClosing) {
-      depth++;
+  const closes = new Map<number, number>();
+  const open: number[] = [];
+  for (let match = tagRe.exec(html); match !== null; match = tagRe.exec(html)) {
+    if (match[1] === "/") {
+      const opened = open.pop();
+      if (opened !== undefined) closes.set(opened, match.index);
+    } else if (match[2] !== "/") {
+      open.push(tagRe.lastIndex);
+      closes.set(tagRe.lastIndex, -1);
     }
   }
-  return -1;
+  return closes;
 }
 
 /** The first block-level element after `fromIndex`, or `null` if the next
  *  thing that qualifies is another heading (no block) or the document
  *  simply ends first. Tags are read off `tagged`, `html` through its last
  *  `>`. Only ever reads `html`; never fetches, never times anything. */
-function firstBlockAfter(html: string, tagged: string, fromIndex: number): string | null {
+function firstBlockAfter(html: string, tagged: string, fromIndex: number, closes: (tagName: string) => Map<number, number>): string | null {
   OPEN_TAG_RE.lastIndex = fromIndex;
   let match: RegExpExecArray | null;
   while ((match = OPEN_TAG_RE.exec(tagged)) !== null) {
@@ -255,7 +252,8 @@ function firstBlockAfter(html: string, tagged: string, fromIndex: number): strin
     }
     if (!selfClosing && BLOCK_TAGS.has(tagName)) {
       const contentStart = OPEN_TAG_RE.lastIndex;
-      const closeIndex = findMatchingClose(tagged, tagName, contentStart);
+      // An opening the pass did not see sits inside another tag's markup, and is taken as never closed.
+      const closeIndex = closes(tagName).get(contentStart) ?? -1;
       const inner = closeIndex === -1 ? html.slice(contentStart) : html.slice(contentStart, closeIndex);
       return inner;
     }
@@ -446,6 +444,12 @@ export function parseOnPage(a: { url: string; html: string }): OnPageFacts {
     const uncommented = withoutComments(html);
     const cleaned = withoutElements(uncommented, NOISE_BLOCKS);
     const tagged = throughLastTag(cleaned);
+    const pairs = new Map<string, Map<number, number>>();
+    const closes = (tagName: string): Map<number, number> => {
+      let found = pairs.get(tagName);
+      if (found === undefined) pairs.set(tagName, (found = closesOf(tagged, tagName)));
+      return found;
+    };
 
     let headings = 0;
     let questionShapedHeadings = 0;
@@ -456,7 +460,7 @@ export function parseOnPage(a: { url: string; html: string }): OnPageFacts {
       const headingText = renderedText(heading.inner);
       if (isQuestionShaped(headingText)) {
         questionShapedHeadings++;
-        const blockAfter = firstBlockAfter(cleaned, tagged, heading.end);
+        const blockAfter = firstBlockAfter(cleaned, tagged, heading.end, closes);
         const blockChars = blockAfter === null ? 0 : renderedText(blockAfter).length;
         if (blockChars >= SCORING.directAnswerCharsMin && blockChars <= SCORING.directAnswerCharsMax) {
           directAnswerHeadings++;

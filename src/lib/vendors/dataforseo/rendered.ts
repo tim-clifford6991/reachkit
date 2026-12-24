@@ -4,6 +4,7 @@
 // The second request only fetches the first's answer and is free, so the pair is one ledgered call at `RENDERED_PAGE_C`.
 // Live only: the knowledge-base step waits for it. A page that did not answer 200 with HTML is the uncached zero-result.
 import { OWN_DOCUMENT_MAX_BYTES, PRICE_BOOK } from "@/lib/config/constants";
+import { tooCostlyToParse } from "@/lib/egress/markup-cost";
 import type { CostContext } from "@/lib/costs";
 import type { Measured } from "@/lib/measure/measured";
 import { RENDERED_FETCH_SOURCE, type StoredDocument } from "@/lib/measure/own-fetch";
@@ -22,6 +23,8 @@ export function parseRendered(result: unknown, url: string, readAt: Date): Store
   const html = isRecord(result.html.items) ? asString(result.html.items.html) : undefined;
   if (status !== 200 || page.resource_type !== "html" || html === undefined) return [];
   const kept = html.slice(0, OWN_DOCUMENT_MAX_BYTES);
+  // The one page of the site that does not pass `safeFetch`, so it is weighed here as `safeFetch` weighs it.
+  if (tooCostlyToParse(kept)) return [];
   return [{ url, status, html: kept, bytes: Buffer.byteLength(kept, "utf8"), readAt: readAt.toISOString() }];
 }
 
