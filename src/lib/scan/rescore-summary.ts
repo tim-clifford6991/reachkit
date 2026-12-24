@@ -5,7 +5,6 @@ import type { RehomedSite, RescoredMembers } from "./rescore";
 import type { ProfileNameWrite, RescoreOptions, StoredProfileName, StoredSiteRow } from "./rescore-port";
 import { readingLines } from "./rescore-reading";
 import { moves, type Row } from "./rescore-row";
-import { behind } from "./rescore-write";
 
 const FACTORS: readonly ScoreFactorName[] = ["foundations", "answerability", "presence"];
 
@@ -77,7 +76,7 @@ function totals(rows: readonly Row[], unreadable: readonly { id: string; because
   const down = deltas.filter((d) => d < 0);
   return [
     `- Scans read: ${rows.length}; not readable by this build: ${unreadable.length}`,
-    `- Scans that change: ${count(moves)}; stored at an older report version: ${count(behind)}`,
+    `- Scans that change: ${count(moves)}`,
     `- Score moves on ${deltas.length}: ${up.length} up (${up.join(", ") || "none"}), ${down.length} down (${down.join(", ") || "none"})`,
     `- Score becomes unmeasured (no number): ${unscored}; becomes measured: ${scored}`,
     `- Band changes: ${count((row) => bandText(row.result.before) !== bandText(row.result.after))}`,

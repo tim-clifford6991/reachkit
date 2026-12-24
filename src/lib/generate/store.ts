@@ -14,7 +14,7 @@ import { DRAFT_RUN_FLOOR_MS } from "@/lib/config/constants";
 import { dbAdmin, type TablesInsert, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import type { KnownPage } from "@/lib/known-content/types";
-import { readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { reportOrNone, type StoredReport } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { readStoredCheck } from "@/lib/publish/verify/stored";
 import { parseStoredMarket } from "@/lib/market/infer/stored";
@@ -261,8 +261,7 @@ export function supabaseGenerateStore(): GenerateStore {
         .limit(1);
       if (result.error) throw new Error(`generate/store: read from scans failed: ${result.error.message}`);
       const row = (result.data ?? [])[0];
-      if (row === undefined) return null;
-      return readStoredReport(row.report);
+      return reportOrNone(row?.report);
     },
 
     async insertDraft(row) {

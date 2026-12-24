@@ -902,13 +902,13 @@
         }
       },
       "blockedReaders": {
-        "at": "2026-09-18T14:12:24.079Z",
         "kind": "zero",
-        "value": 0
+        "value": 0,
+        "at": "2026-09-18T14:12:24.079Z"
       },
       "unmeasuredElsewhere": []
     },
-    "version": 10,
+    "version": 15,
     "complete": true,
     "freePage": {
       "slug": {
@@ -1309,7 +1309,8 @@
       "measuredAt": "2026-09-18T14:12:35.400Z",
       "answeredSearches": 2,
       "measuredSearches": 2,
-      "customerCitations": 0
+      "customerCitations": 0,
+      "reusedFrom": null
     },
     "coherence": {
       "verdict": "unjudgeable",
@@ -1491,7 +1492,7 @@
         {
           "ran": true,
           "doer": "free_fix",
-          "over": 6,
+          "over": 4,
           "unit": "ai_readers",
           "check": "ai_readers_blocked",
           "count": 0,
@@ -1870,7 +1871,8 @@
     "stoppedReason": "complete",
     "correctionState": "none",
     "measuredCategory": null,
-    "fromIncompleteRescan": false
+    "fromIncompleteRescan": false,
+    "pageQuestions": null
   },
   "siteProfile": {
     "siteName": "The system for product development",

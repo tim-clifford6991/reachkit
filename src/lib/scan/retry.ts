@@ -11,7 +11,7 @@ import { CAPS } from "@/lib/config/constants";
 import { readPastProtection } from "./challenged";
 import { isDomainRemoved, siteHolds } from "./removal";
 import type { CanonicalDomain } from "./domain";
-import { oneScan, readStoredReport, type StoredReport } from "./report";
+import { oneScan, reportOrNone, type StoredReport } from "./report";
 import { cutByCeiling } from "./sections";
 import type { StageName } from "./stages";
 
@@ -149,17 +149,18 @@ export async function carrySpentCents(scanId: string, cents: number): Promise<vo
   if (error !== null) throw new Error(error.message);
 }
 
-/** The domain's current report and what its row spent, or `null`, as for a site's domain, which no free pass measures. A blob this build cannot lift throws, as at every reader. */
+/** The domain's current report and what its row spent, or `null`, as for a site's domain, which no free pass measures. A blob a newer build wrote throws, as at every reader. */
 export async function readRetryFacts(domain: CanonicalDomain): Promise<RetryFacts | null> {
   if (await siteHolds(domain)) return null;
   const row = await oneScan<{ id: string; cost_cents: number | string | null; report: unknown }>("id, cost_cents, report", "domain", domain);
-  if (!row || row.report === null || row.report === undefined) return null;
+  const report = reportOrNone(row?.report);
+  if (!row || report === null) return null;
 
   // An unreadable total is not a zero: it reads as the whole cap spent and the offer closes.
   const spent = Number(row.cost_cents);
   return {
     scanId: row.id,
-    report: await readPastProtection(readStoredReport(row.report)),
+    report: await readPastProtection(report),
     spentCents: Number.isFinite(spent) ? spent : CAPS.FREE_C,
     // An unreadable takedown list refuses, as admission does: failing open would re-measure a removed report.
     domainRemoved: await isDomainRemoved(domain).catch(() => true),

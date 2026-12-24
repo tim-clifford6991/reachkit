@@ -2,7 +2,7 @@
 // and the before and after written back. Every scoring, rival or market change reaches every stored scan at 0¢: only stored rows are downloaded,
 // and each computation runs inside `offline`, so no vendor, model or site is reachable; the database is the only network, outside it.
 // Each stored read is scored from its facts (`fetch-facts.ts`), a cache outside these writes.
-// A dry run, or an apply its guard holds, writes the summary only. An apply writes each moved scan, and each of an older report version whole, through `rescore_scan`: only moved paths,
+// A dry run, or an apply its guard holds, writes the summary only. An apply writes each moved scan through `rescore_scan`: only moved paths,
 // the old report under `report.previous`, the stamps, and the checksum as guard, so a scan written since it was read is left alone and a second apply
 // changes nothing. It raises on a change that did not land; the other scans are still written, and the run then ends with an error that counts the unwritten.
 import { offline } from "@/lib/egress/offline";
@@ -19,7 +19,7 @@ import { databaseRescore } from "./rescore-db";
 import type { RescoreAnswer, RescoreOptions, RescoreQueue, RescoreRequest, RescoreStore, SiteWrite, StoredScanRow, StoredSiteRow } from "./rescore-port";
 import { moves, onPageAtOf, rescoreRow, type Row } from "./rescore-row";
 import { summaryOf } from "./rescore-summary";
-import { behind, scanWriteOf } from "./rescore-write";
+import { scanWriteOf } from "./rescore-write";
 
 const OFFLINE_ADVICE = "The re-score reads stored data only and buys nothing (issues 1426, 1433).";
 
@@ -160,7 +160,7 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions): Pro
   const unwritten: string[] = [];
   if (o.apply && held === null) {
     written = { scans: 0, left: [], names: 0 };
-    for (const row of rows.filter((r) => moves(r) || behind(r))) {
+    for (const row of rows.filter(moves)) {
       try {
         if (await store.writeScan(scanWriteOf(row, o.at.toISOString(), o.version))) written.scans += 1;
         else written.left.push(row.scan.id);
@@ -181,7 +181,7 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions): Pro
     }
   }
   // Every run stores its stale list, which the report shows, so a dry run clears the stale reports too.
-  invalidateReport([...rows.filter((row) => moves(row) || behind(row) || row.result.stale).map((row) => row.scan.domain), ...renamed.map((name) => name.domain)]);
+  invalidateReport([...rows.filter((row) => moves(row) || row.result.stale).map((row) => row.scan.domain), ...renamed.map((name) => name.domain)]);
   if (unwritten.length > 0) throw new Error(`${unwritten.length} stored ${unwritten.length === 1 ? "report was" : "reports were"} not written: ${unwritten.join("; ")}`);
   return {
     scansRead: rows.length + unreadable.length,

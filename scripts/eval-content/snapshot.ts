@@ -4,7 +4,7 @@
 // A snapshot holds what the pipeline reads for a domain and nothing else:
 //
 //   * `report` — the stored report of the domain's scan, verbatim as
-//     `scans.report` holds it. `readStoredReport` upgrades and revives it, as
+//     `scans.report` holds it. `readStoredReport` revives it, as
 //     the product does.
 //   * `siteProfile` / `site` — the `site_profiles` and `sites` rows, where
 //     the domain has them. `null` is a domain nobody has crawled or signed up.

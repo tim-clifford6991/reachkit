@@ -738,8 +738,7 @@ To ask by hand, as before:
    a moved rival set and a rewritten name. If `error` is set, the run failed. Read the
    message and ask again.
 3. **Ask for the apply**: `insert into rescore_runs (mode) values ('apply') returning id;`, then
-   start the job and read it the same way. Each scan that moves is written by `rescore_scan`, and so is
-   each one stored at an older report version, lifted whole even where nothing moves. The function rewrites
+   start the job and read it the same way. Each scan that moves is written by `rescore_scan`, which rewrites
    only the members that moved. It keeps the original report under `report.previous` and the
    original `score`, `status` and `drivers` under `report.previousColumns`, and stamps
    `rescoredAt` and `rescoredBy`. It is guarded by the report's checksum as the job read it:
@@ -759,12 +758,12 @@ scan (issue 1420). A profile's products, claims and voice read off a protection'
 Overview are read from each week's report, so they follow; a Monday mail already sent is not sent
 again.
 
-To undo one scan:
+To undo one scan, where the kept original is of the version it has now (`UPDATE 0` means no build reads the original, so it stays):
 
 ```sql
 update scans set report = report->'previous', score = (report->'previousColumns'->>'score')::int,
        status = report->'previousColumns'->>'status', drivers = report->'previousColumns'->'drivers'
- where id = '<scan id>' and report ? 'previous';
+ where id = '<scan id>' and report->'previous'->'version' = report->'version';
 ```
 
 Then clear its report with the box trigger's `revalidate` call (§ The box's trigger) for the scan's domain.

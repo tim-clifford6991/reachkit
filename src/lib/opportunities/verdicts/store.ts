@@ -33,7 +33,7 @@ import { reviveDates } from "../row";
 // nothing under `src/lib/publish/` imports this module.
 import type { VerifyOutcome } from "@/lib/publish/types";
 import { readStoredCheck } from "@/lib/publish/verify/stored";
-import { readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { reportOrNone, type StoredReport } from "@/lib/scan/report";
 import type { Acceptance } from "../types";
 import { addressOf } from "@/lib/measure/page-reading";
 import { readingOf, type PageReading } from "@/lib/measure/page-reading";
@@ -315,8 +315,8 @@ export function supabaseVerdictStore(): VerdictStore {
         .limit(1);
       if (error) throw new Error(`page_verdicts.weekReport: ${error.message}`);
       const row = data?.[0];
-      if (row === undefined || row.report === null || row.report === undefined) return null;
-      return { scanId: row.id, report: readStoredReport(row.report) };
+      const report = reportOrNone(row?.report);
+      return row === undefined || report === null ? null : { scanId: row.id, report };
     },
 
     async historyBefore(a) {

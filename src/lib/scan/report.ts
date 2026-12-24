@@ -6,7 +6,7 @@
 // Each fact has one home. The category is `market`'s (`categoryOf`). The twelve keep two shapes: `questions` is the measurement, and
 // `aiAnswers.rows[].question` the screen's projection behind `GeneratedText`, written only by `storedQuestionOf` at assembly.
 // `coherence` is a member of the blob, not of `MarketSet`.
-// Old versions are upgraded here, since `readStoredReport` is the blob's one reader; each upgrade writes frozen literals, never a moving helper.
+// Only the current version is read (`readStoredReport`); a new version needs its own step that rewrites the stored reports first.
 import { measuredLocale, type Country, type Locale } from "@/lib/locale/locales";
 import { AI_READER_AGENTS, TIMING, type PROMPT_ENGINES } from "@/lib/config/constants";
 import type { AccessRules } from "@/lib/egress/types";
@@ -30,7 +30,6 @@ import type { Verdict } from "@/lib/measure/verdict";
 import type { RankedRow, SerpResult } from "@/lib/vendors/dataforseo/types";
 import { readPastProtection } from "./challenged";
 import type { CanonicalDomain } from "./domain";
-import { upgradeFromVersion13, upgradeFromVersion14 } from "./upgrade-v14";
 
 export type Tier = "free" | "deep" | "weekly";
 
@@ -370,194 +369,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const MIGRATABLE_VERSIONS: readonly number[] = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
-
-/** The two battery columns of a report written before anything bought them: `not_attempted`, not `no_answer`, since nobody asked.
- *  Frozen literals, not `engineColumns(...)`: a migration does not follow a moving helper. */
-function engineColumnsAtVersion3(overview: unknown): unknown[] {
-  return [
-    { engine: "ai_overview", cell: overview },
-    { engine: "ai_mode", cell: { kind: "unmeasured", reason: "not_attempted" } },
-    { engine: "chatgpt", cell: { kind: "unmeasured", reason: "not_attempted" } },
-  ];
-}
-
-/** Version 3 → 4: every AI-answers row gains its `engines` triple, adding one member per row so an old report renders as it did. */
-function upgradeFromVersion3(blob: Record<string, unknown>): Record<string, unknown> {
-  const answers = blob.aiAnswers;
-  if (!isRecord(answers) || !Array.isArray(answers.rows)) {
-    return { ...blob, version: 4 };
-  }
-  const rows = answers.rows.map((row) =>
-    isRecord(row) ? { ...row, engines: engineColumnsAtVersion3(row.cell) } : row
-  );
-  return { ...blob, version: 4, aiAnswers: { ...answers, rows } };
-}
-
-/** Version 4 → 5: `category` and `rows[].question.namedBrands` were second copies derived at assembly, so dropping them loses nothing
- *  and a v4 report renders as it did. */
-function without(record: Record<string, unknown>, key: string): Record<string, unknown> {
-  const out = { ...record };
-  delete out[key];
-  return out;
-}
-
-function upgradeFromVersion4(blob: Record<string, unknown>): Record<string, unknown> {
-  const rest = without(blob, "category");
-  const answers = rest.aiAnswers;
-  if (!isRecord(answers) || !Array.isArray(answers.rows)) {
-    return { ...rest, version: 5 };
-  }
-  const rows = answers.rows.map((row) => {
-    if (!isRecord(row) || !isRecord(row.question)) return row;
-    return { ...row, question: without(row.question, "namedBrands") };
-  });
-  return { ...rest, version: 5, aiAnswers: { ...answers, rows } };
-}
-
-/** Version 5 → 6: the verdict carries the three score factors. An older report did not keep them, so they arrive `unmeasured/undeterminable`
- *  and the header draws a dash; nothing is guessed, and the score and band render as they did. */
-function upgradeFromVersion5(blob: Record<string, unknown>): Record<string, unknown> {
-  const verdict = blob.verdict;
-  if (!isRecord(verdict)) return { ...blob, version: 6 };
-  const at = verdict.measuredAt;
-  const unmeasured = { kind: "unmeasured", reason: "undeterminable", at };
-  return {
-    ...blob,
-    version: 6,
-    verdict: {
-      ...verdict,
-      factors: {
-        foundations: unmeasured,
-        answerability: unmeasured,
-        presence: unmeasured,
-      },
-    },
-  };
-}
-
-/** Version 6 → 7: SPEC §9's checks. An older report never ran them, so `siteIssues` arrives `null`, never nine zeros. */
-function upgradeFromVersion6(blob: Record<string, unknown>): Record<string, unknown> {
-  return { ...blob, version: 7, siteIssues: null };
-}
-
-/** Version 7 → 8: each check names the pages it counted. None is recovered: `pages: null`, and no Fix opportunity is derived from it. */
-function upgradeFromVersion7(blob: Record<string, unknown>): Record<string, unknown> {
-  const section = blob.siteIssues;
-  if (!isRecord(section) || !Array.isArray(section.issues)) return { ...blob, version: 8 };
-  const issues = section.issues.map((issue: unknown) =>
-    isRecord(issue) && issue.ran === true ? { ...issue, pages: null } : issue
-  );
-  return { ...blob, version: 8, siteIssues: { ...section, checkedPages: null, issues } };
-}
-
-/** Version 8 → 9: the report keeps the customer's ranked rows. None is recovered: `ownRankedRows` arrives empty. */
-function upgradeFromVersion8(blob: Record<string, unknown>): Record<string, unknown> {
-  // The literal `9`, not `REPORT_VERSION`: each upgrade lifts one version and the chain does the rest, so no later upgrade is skipped.
-  return { ...blob, version: 9, ownRankedRows: [] };
-}
-
-/** Version 9 → 10: the category the pass measured under. None is invented: `measuredCategory` arrives `null`, so nothing reads as pending;
- *  the inferred category is not it, and using it would hold pages on sites where nothing changed. */
-function upgradeFromVersion9(blob: Record<string, unknown>): Record<string, unknown> {
-  return { ...blob, version: 10, measuredCategory: null };
-}
-
-/** Version 10 → 11: the page questions. An older pass asked none, so `pageQuestions` arrives `null`, never an empty section or rows from the twelve. */
-function upgradeFromVersion10(blob: Record<string, unknown>): Record<string, unknown> {
-  return { ...blob, version: 11, pageQuestions: null };
-}
-
-/** Version 11 → 12: when a reused answer was bought. Not recorded before, so `reusedFrom` arrives `null`, which claims nothing;
- *  a report with no `aiAnswers` keeps `null` there rather than gaining an invented card. */
-function upgradeFromVersion11(blob: Record<string, unknown>): Record<string, unknown> {
-  const section = blob.aiAnswers;
-  return {
-    ...blob,
-    version: 12,
-    aiAnswers: isRecord(section) ? { ...section, reusedFrom: null } : section,
-  };
-}
-
-/** Version 12 → 13: blocked readers count the answer readers, not training crawlers. The access rules are in the blob, so the list and counts
- *  are re-read from them against the pin (old keys were lowercased). Snippet controls were not read, so the score stays as measured. */
-function upgradeFromVersion12(blob: Record<string, unknown>): Record<string, unknown> {
-  const next = { ...blob, version: 13 };
-  const robots = blob.robots;
-  if (!isRecord(robots) || robots.kind === "unmeasured" || !isRecord(robots.value)) return next;
-  const policy = robots.value;
-  const named = isRecord(policy.disallowedAgents) ? policy.disallowedAgents : {};
-  const blocked =
-    policy.absent === true
-      ? []
-      : AI_READER_AGENTS.filter(
-          (agent) => policy.disallowsAll === true || named[agent] === true || named[agent.toLowerCase()] === true
-        );
-  const count = blocked.length;
-
-  const verdict = blob.verdict;
-  const prior = isRecord(verdict) ? verdict.blockedReaders : undefined;
-  const section = blob.siteIssues;
-  return {
-    ...next,
-    blockedAgents: blocked,
-    verdict:
-      isRecord(verdict) && isRecord(prior) && prior.kind !== "unmeasured"
-        ? { ...verdict, blockedReaders: { kind: count === 0 ? "zero" : "measured", value: count, at: prior.at } }
-        : verdict,
-    siteIssues:
-      isRecord(section) && Array.isArray(section.issues)
-        ? {
-            ...section,
-            issues: section.issues.map((issue: unknown) =>
-              isRecord(issue) && issue.check === "ai_readers_blocked" && issue.ran === true
-                ? {
-                    ...issue,
-                    count,
-                    over: AI_READER_AGENTS.length,
-                    severity: count === 0 ? "nothing_to_fix" : "critical",
-                  }
-                : issue
-            ),
-          }
-        : section,
-  };
-}
-
-const UPGRADES: readonly ((blob: Record<string, unknown>) => Record<string, unknown>)[] = [
-  upgradeFromVersion3,
-  upgradeFromVersion4,
-  upgradeFromVersion5,
-  upgradeFromVersion6,
-  upgradeFromVersion7,
-  upgradeFromVersion8,
-  upgradeFromVersion9,
-  upgradeFromVersion10,
-  upgradeFromVersion11,
-  upgradeFromVersion12,
-  upgradeFromVersion13,
-  upgradeFromVersion14,
-];
-
-/** The version guard and upgrade. Throws loudly on a blob this build can neither read nor lift: `null` would read as "no report" and take
- *  a customer's report off its address. Forward only: an older build throws on a newer blob, so production rolls forward only.
- *  The message names the on-disk version and this build's, which are the whole diagnosis. */
+/** The version guard. Throws on a blob this build cannot read, and names the on-disk version and this build's, which are the whole diagnosis.
+ *  An older build throws on a newer blob, so production rolls forward only. */
 export function readStoredReport(blob: unknown): StoredReport {
   if (!isRecord(blob)) {
     throw new Error("readCurrentReport: the stored report is not an object");
   }
-  let current = blob;
-  while (typeof current.version === "number" && MIGRATABLE_VERSIONS.includes(current.version)) {
-    const upgrade = UPGRADES[current.version - MIGRATABLE_VERSIONS[0]!];
-    if (upgrade === undefined) break;
-    current = upgrade(current);
-  }
-  if (current.version !== REPORT_VERSION) {
+  if (blob.version !== REPORT_VERSION) {
     throw new Error(
       `readCurrentReport: stored report version ${String(blob.version)} is not readable by this build (expected ${REPORT_VERSION})`
     );
   }
-  return reviveDates(current) as StoredReport;
+  return reviveDates(blob) as StoredReport;
+}
+
+/** The stored report, or `null` where none is stored or an older version wrote it, so a page says there is no report instead of failing.
+ *  Any other blob this build cannot read still throws: a newer one is there, and `null` would take it off its address. */
+export function reportOrNone(blob: unknown): StoredReport | null {
+  if (blob === null || blob === undefined) return null;
+  if (isRecord(blob) && typeof blob.version === "number" && blob.version < REPORT_VERSION) return null;
+  return readStoredReport(blob);
 }
 
 /** One `scans` row, the domain's public one or one scan's by id; `columns` may name paths inside the blob. */
@@ -581,20 +412,22 @@ export async function siteScan<T>(columns: string, siteId: string, domain?: stri
 /** What the app and the jobs read: the site's own newest report of its address, or before its first pass the public one. */
 export async function readSiteReport(a: { siteId: string; domain: string }): Promise<StoredReport | null> {
   const row = await siteScan<{ report: unknown }>("report", a.siteId, a.domain);
-  return row === undefined ? readCurrentReport(a.domain) : readPastProtection(readStoredReport(row.report));
+  if (row === undefined) return readCurrentReport(a.domain);
+  const report = reportOrNone(row.report);
+  return report === null ? null : readPastProtection(report);
 }
 
 /** The domain's one public report, its newest finished free scan, or `null`: a customer's paid scan is read through `readSiteReport` alone. */
 export async function readCurrentReport(domain: string): Promise<StoredReport | null> {
   const row = await oneScan<{ report: unknown; correction_state: CorrectionState }>("report, correction_state", "domain", domain);
-  if (!row || row.report === null || row.report === undefined) return null;
+  const report = reportOrNone(row?.report);
+  if (!row || report === null) return null;
   // Bot-protection pages read as unmeasured. The correction's state is the row's: it moves after the blob, which keeps the state it was stored with.
-  return readPastProtection({ ...readStoredReport(row.report), correctionState: row.correction_state });
+  return readPastProtection({ ...report, correctionState: row.correction_state });
 }
 
 /** One scan's own stored report by id, or `null`, for a step after the pass that stored it; not the current report, which a later pass may have replaced. */
 export async function readScanReport(scanId: string): Promise<StoredReport | null> {
   const row = await oneScan<{ report: unknown }>("report", "id", scanId);
-  if (!row || row.report === null || row.report === undefined) return null;
-  return readStoredReport(row.report);
+  return reportOrNone(row?.report);
 }

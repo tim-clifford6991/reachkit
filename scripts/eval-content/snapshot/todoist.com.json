@@ -1071,13 +1071,13 @@
         }
       },
       "blockedReaders": {
-        "at": "2026-09-17T10:37:40.462Z",
         "kind": "zero",
-        "value": 0
+        "value": 0,
+        "at": "2026-09-17T10:37:40.462Z"
       },
       "unmeasuredElsewhere": []
     },
-    "version": 9,
+    "version": 15,
     "complete": true,
     "freePage": {
       "slug": {
@@ -1683,7 +1683,8 @@
       "measuredAt": "2026-09-17T10:37:49.619Z",
       "answeredSearches": 5,
       "measuredSearches": 5,
-      "customerCitations": 2
+      "customerCitations": 2,
+      "reusedFrom": null
     },
     "coherence": {
       "verdict": "coherent"
@@ -1893,7 +1894,7 @@
         {
           "ran": true,
           "doer": "free_fix",
-          "over": 6,
+          "over": 4,
           "unit": "ai_readers",
           "check": "ai_readers_blocked",
           "count": 0,
@@ -2225,7 +2226,9 @@
     ],
     "stoppedReason": "complete",
     "correctionState": "none",
-    "fromIncompleteRescan": false
+    "fromIncompleteRescan": false,
+    "measuredCategory": null,
+    "pageQuestions": null
   },
   "siteProfile": {
     "siteName": "A To-Do List to Organize Your Work & Life",
