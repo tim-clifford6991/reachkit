@@ -20,6 +20,7 @@ import { copy } from "@/lib/presentation/copy";
 import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
 import { jsonLd } from "@/app/(hosted)/hosted-page/[[...slug]]/seo";
 import { canonicalUrl } from "../_chrome/canonical";
+import { sharePicture } from "./share-card";
 
 /** ReachKit's own home, and the entity that is ReachKit. */
 export const OWN_HOME = `https://${PREVIEW_HOST_SUFFIX}/`;
@@ -27,8 +28,6 @@ export const ORGANIZATION_ID = `${OWN_HOME}#organization`;
 const WEBSITE_ID = `${OWN_HOME}#website`;
 /** The mark, as the 180-pixel PNG every public page links as its icon. */
 const LOGO = `${OWN_HOME}apple-icon.png`;
-/** The group's share card at its fixed address (`share-card/route.tsx`). */
-export const SHARE_CARD_PATH = "/share-card";
 
 const SCHEMA_CONTEXT = "https://schema.org";
 /** Bound to a name: the copy sweep reads a bare JSX attribute as voice. */
@@ -92,7 +91,7 @@ export function articleSchemas(a: {
   trail: readonly Crumb[];
 }): string[] {
   const canonical = canonicalUrl(a.path);
-  const image = canonicalUrl(SHARE_CARD_PATH);
+  const image = canonicalUrl(sharePicture(a.path).url);
   if (canonical === null || image === null) return [];
   const parts = [...a.trail, { name: a.headline, path: a.path }];
   return [

@@ -13,11 +13,6 @@
 // **The customer's, like the page.** No ReachKit mark, name or colour: the
 // card is the base surface and the base ink, as the header is.
 //
-// **Satori is not a browser** (`(public)/_seo/og-card.tsx` says the rest):
-// no custom property resolves, so colours come from the resolved token
-// table; no font is named; and every element with more than one child
-// declares `display: "flex"`.
-//
 // **The logo is drawn only where Satori can draw it.** A PNG, a JPEG or a
 // GIF; any other kept format, a read that fails and a read that is slow all
 // draw the first-letter tile the header draws for a business with no logo.
@@ -29,13 +24,12 @@
 // same card at each: only the canvas is taller. Any other `shape` is the
 // card's own.
 import type React from "react";
-import { ImageResponse } from "next/og";
 import { siteLocale } from "@/lib/locale/site";
 import { copyInto } from "@/lib/presentation/copy/reader";
 import { token } from "@/lib/mail/shell/tokens";
 import { hostedIdentity, livePagesForSite } from "@/lib/publish/destinations/hosted";
 import { readSiteLogo } from "@/lib/site-profile";
-import { OgAddress } from "@/app/(public)/_seo/og-card";
+import { FONT_FAMILY, Headline, drawn, fitted } from "@/app/(public)/_seo/og-card";
 import { resolveHost } from "../../../resolve-host";
 import { SHARE_SHAPES, SHARE_SHAPE_PARAM, type ShareShape } from "../../[[...slug]]/seo";
 
@@ -64,7 +58,7 @@ async function logoFor(domain: string): Promise<string | null> {
   }
 }
 
-/** The most of a title the card sets: three lines at its smallest size. */
+/** The most of a title the card sets. */
 const TITLE_CHARS = 110;
 
 function cut(text: string): string {
@@ -75,13 +69,8 @@ function cut(text: string): string {
   return `${(space > 0 ? head.slice(0, space) : head).trimEnd()}…`;
 }
 
-/** A short title is set large; a long one steps down so it still fits. */
-function titleSize(title: string): number {
-  if (title.length <= 40) return 76;
-  return title.length <= 80 ? 60 : 48;
-}
-
-const MARK = 64;
+const PAD = 72;
+const MARK = 80;
 /** Decorative: the name is written beside it. */
 const LOGO_ALT = "";
 
@@ -100,6 +89,8 @@ function Card(p: {
   host: string;
 }): React.JSX.Element {
   const title = cut(p.title);
+  // The logo row, the address and a line under the title keep the rest of the height.
+  const box = { width: p.size.width - 2 * PAD, height: p.size.height - (p.line === null ? 330 : 390) };
   return (
     <div
       style={{
@@ -108,9 +99,10 @@ function Card(p: {
         justifyContent: "space-between",
         width: p.size.width,
         height: p.size.height,
-        padding: 72,
+        padding: PAD,
         background: token("--color-base-100"),
         color: token("--color-base-content"),
+        fontFamily: FONT_FAMILY,
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
@@ -125,8 +117,8 @@ function Card(p: {
               borderRadius: token("--r-field"),
               background: token("--color-base-200"),
               color: token("--ink-2"),
-              fontSize: 32,
-              fontWeight: 600,
+              fontSize: 40,
+              fontWeight: 800,
             }}
           >
             {p.name.trim().charAt(0).toUpperCase()}
@@ -135,19 +127,17 @@ function Card(p: {
           // eslint-disable-next-line @next/next/no-img-element -- Satori draws an `<img>`; there is no document to optimise for.
           <img src={p.logo} alt={LOGO_ALT} width={MARK} height={MARK} style={{ objectFit: "contain" }} />
         )}
-        <div style={{ display: "flex", fontSize: 36, fontWeight: 800 }}>{p.name}</div>
+        <div style={{ display: "flex", flex: 1, fontSize: 44, fontWeight: 800 }}>{p.name}</div>
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-        <div style={{ display: "flex", fontSize: titleSize(title), fontWeight: 800, lineHeight: 1.15 }}>
-          {title}
-        </div>
+        <Headline text={title} size={fitted(title, box, 104)} />
         {p.line === null ? null : (
-          <div style={{ display: "flex", fontSize: 32, color: token("--ink-2") }}>{cut(p.line)}</div>
+          <div style={{ display: "flex", fontSize: 36, fontWeight: 600, color: token("--ink-2") }}>{cut(p.line)}</div>
         )}
       </div>
 
-      <OgAddress address={p.host} />
+      <div style={{ display: "flex", fontSize: 36, fontWeight: 600, color: token("--ink-2"), wordBreak: "break-all" }}>{p.host}</div>
     </div>
   );
 }
@@ -177,13 +167,10 @@ export async function GET(
   }
 
   const size = shapeOf(request);
-  return new ImageResponse(
+  return drawn(
     <Card size={size} name={identity.name} logo={logo} host={disposition.host} {...card} />,
-    {
-      ...size,
-      // An hour, as the logo beside it: a refreshed title reaches a new
-      // share within it, and `ImageResponse`'s own default is a year.
-      headers: { "Cache-Control": "public, max-age=3600" },
-    }
+    size,
+    // An hour, as the logo beside it; the renderer's own default is a year.
+    { "Cache-Control": "public, max-age=3600" }
   );
 }

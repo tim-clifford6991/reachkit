@@ -35,6 +35,7 @@
 // `metadata` export below, and the `X-Robots-Tag` header is declared for
 // this path in `next.config.ts` so it rides on every response the path
 // produces, the 308 included. Neither half is enough alone.
+import { cache } from "react";
 import { permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { parseDomain } from "@/lib/scan/domain";
@@ -45,6 +46,8 @@ import { resolveAddress } from "./_address/resolve";
 import { fixtureStateFor } from "./_fixture/states";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { publicMetadata } from "../../_seo/metadata";
+import { reportPicture } from "../../_seo/share-card";
+import { shownReading } from "@/lib/scan/shown-score";
 import { REFUSED_IN_QUERY } from "./_modules/pricing";
 import { placesTaken } from "@/lib/account/offer/places";
 import { phaseAt } from "@/lib/account/offer/launch";
@@ -97,10 +100,14 @@ export async function generateMetadata({
   const { domain } = await params;
   const raw = decodeURIComponent(domain);
   const parsed = parseDomain(raw);
+  if (!parsed.ok) return publicMetadata({ seo: PUBLIC_ROUTE_SEO.report, path: PUBLIC_ROUTE_SEO.report.route, vars: { domain: raw } });
+  const state = canonicalRedirect(raw) === null ? await resolve(raw) : null;
+  const reading = shownReading(state?.kind === "report" ? state.report : null, now());
   return publicMetadata({
     seo: PUBLIC_ROUTE_SEO.report,
-    path: parsed.ok ? `/scan/${parsed.domain}` : PUBLIC_ROUTE_SEO.report.route,
-    vars: { domain: parsed.ok ? parsed.domain : raw },
+    path: `/scan/${parsed.domain}`,
+    vars: { domain: parsed.domain },
+    picture: reportPicture(parsed.domain, reading.kind === "unmeasured" ? null : reading.value),
   });
 }
 
@@ -108,7 +115,7 @@ export async function generateMetadata({
  *  `malformed` arm — one written line and the landing field — never a 404
  *  and never a scan. Every other arm comes from the store, except on a
  *  reserved name, where the fixture answers instead. */
-async function resolve(rawSegment: string): Promise<AddressState> {
+const resolve = cache(async (rawSegment: string): Promise<AddressState> => {
   const parsed = parseDomain(rawSegment);
   if (!parsed.ok) {
     return { kind: "malformed", problem: parsed.problem, value: rawSegment };
@@ -120,7 +127,7 @@ async function resolve(rawSegment: string): Promise<AddressState> {
   // A read that failed throws, so the CDN keeps its last good copy instead of storing the failure.
   if (state.kind === "refused" && state.refusal.reason === "unavailable") throw new Error(`report ${parsed.domain}: the store could not be read`);
   return state;
-}
+});
 
 export default async function ScanAddressPage({ params }: { params: Promise<{ domain: string }> }): Promise<React.JSX.Element> {
   const { domain } = await params;

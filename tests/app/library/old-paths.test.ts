@@ -26,6 +26,8 @@ function patterns(dir: string, prefix: string[] = []): string[][] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isFile() && /^(page|route)\.tsx?$/.test(entry.name)) found.push(prefix);
     if (!entry.isDirectory() || entry.name.startsWith("_")) continue;
+    // An optional catch-all answers its parent's address too.
+    if (entry.name.startsWith("[[")) found.push(prefix);
     const next = entry.name.startsWith("(") ? prefix : [...prefix, entry.name];
     found.push(...patterns(path.join(dir, entry.name), next));
   }

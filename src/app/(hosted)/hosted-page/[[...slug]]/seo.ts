@@ -13,7 +13,7 @@ import { META_DESCRIPTION } from "@/lib/config/constants";
 import type { Language } from "@/lib/locale/locales";
 import { copy, copyInto, readerLanguage, readerTag } from "@/lib/presentation/copy/reader";
 import type { HostedListing, HostedPage } from "@/lib/publish/destinations/hosted";
-import { OG_SIZE } from "@/app/(public)/_seo/og-card";
+import { OG_SIZE, pictureVersion } from "@/app/(public)/_seo/picture";
 import { INDEX_PATH, LOGO_PATH, mainSiteOf, servesOf, type HostedBusiness } from "./chrome";
 import { pageAuthorOf } from "./author";
 import { FEED_PATH, indexHref } from "./present";
@@ -55,10 +55,12 @@ const ARTICLE_SHAPES: readonly ShareShape[] = ["16x9", "4x3", "1x1"];
 /** The query a shape other than the card's is asked with. */
 export const SHARE_SHAPE_PARAM = "shape";
 
-export function shareImageUrl(origin: string, slug: string | null, shape: ShareShape = "wide"): string {
+/** `says` is the title the picture draws, so a new title is a new address. */
+export function shareImageUrl(origin: string, slug: string | null, says: string, shape: ShareShape = "wide"): string {
   const path =
     slug === null ? `${origin}${SHARE_IMAGE_PATH}` : `${origin}${SHARE_IMAGE_PATH}/${encodeURIComponent(slug)}`;
-  return shape === "wide" ? path : `${path}?${SHARE_SHAPE_PARAM}=${shape}`;
+  const version = `v=${pictureVersion(says)}`;
+  return shape === "wide" ? `${path}?${version}` : `${path}?${SHARE_SHAPE_PARAM}=${shape}&${version}`;
 }
 
 /** What every hosted head says to a crawler beside its canonical: its
@@ -195,7 +197,7 @@ export function blogPostingSchema(a: {
     dateModified: a.page.publishedAt.toISOString(),
     inLanguage: readerTag(),
     // The card in each shape the article markup asks for: 16:9, 4:3, 1:1.
-    image: ARTICLE_SHAPES.map((shape) => shareImageUrl(origin, a.page.slug, shape)),
+    image: ARTICLE_SHAPES.map((shape) => shareImageUrl(origin, a.page.slug, a.page.title, shape)),
     author: authorOf(a.page.byline, a.business),
     publisher: publisherOf(a.business, origin),
   });
@@ -371,7 +373,7 @@ export function indexMetadata(a: {
     title,
     description,
     business: a.business,
-    image: shareImageUrl(originOf(a.canonical), null),
+    image: shareImageUrl(originOf(a.canonical), null, a.business.name),
   });
   return {
     ...HEAD_SIGNALS,
