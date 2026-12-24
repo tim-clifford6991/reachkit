@@ -142,7 +142,6 @@ export interface Tile {
 
 /** The addresses Linked by AI counts over its weeks: `aiPagesFor` turns them into the rows every AI count is taken from. */
 export interface AiWindow {
-  weeks: number;
   asked: readonly string[];
   /** Asked, and an AI app gave an answer: the only pages that can read "none". */
   answered: readonly string[];
@@ -452,7 +451,7 @@ export function serpReadOf(passes: readonly TilePass[], pages: readonly TilePage
 }
 
 /** On Google's counts: the rule each row of its detail is also given (`googleStateOf`). */
-export function googleCountsOf(pages: readonly PublishedPage[], serpRead: ReadonlySet<string>, gsc: GoogleConsole | null, start: string | null): GoogleCounts {
+function googleCountsOf(pages: readonly PublishedPage[], serpRead: ReadonlySet<string>, gsc: GoogleConsole | null, start: string | null): GoogleCounts {
   const states = pages.map((page) => googleStateOf(page.reading ?? null, serpRead.has(page.id)));
   const read = pages.flatMap((page) => googleRead(page.reading?.google) ?? []);
   const visited = pages.filter((page) => page.reading?.googlebot === true || page.reading?.google?.lastCrawl != null).length;
@@ -536,7 +535,7 @@ function pageResultsOf(a: GoogleRows & { live: readonly PublishedPage[]; rows: r
   };
 }
 
-/** The tiles from the stored reads, with the live list they count, each page's figures and On Google's counts start; `null` where the pages were not read. */
+/** The tiles from the stored reads, with the live list they count and each page's figures; `null` where the pages were not read. */
 export function resultsOf(a: {
   published: PublishedRead;
   passes: readonly TilePass[];
@@ -545,7 +544,7 @@ export function resultsOf(a: {
   gsc: GoogleConsole | null;
   week: string;
   domain: string;
-}): { model: TilesModel; pages: ContentModel; rows: readonly PageResult[]; totals: PageTotals; visits: Visits | null; start: string | null; firstLive: Date | null } | null {
+}): { model: TilesModel; pages: ContentModel; rows: readonly PageResult[]; totals: PageTotals; visits: Visits | null; firstLive: Date | null } | null {
   const published = withHeldPlaces(a.published, a.passes, a.rows);
   const pages = contentOf(published);
   if (pages === null) return null;
@@ -560,5 +559,5 @@ export function resultsOf(a: {
   const stored = { passes: a.passes, visits, week: a.week };
   const figures = googleFiguresOf({ ...stored, pages: live });
   const model = tilesOf({ ...a, visits, pages: a.rows, lists: { live: pages.pages.length, google, figures }, now });
-  return { model, pages, ...pageResultsOf({ ...stored, live, rows: a.rows, now, total: figures }), visits, start, firstLive: all.length === 0 ? null : new Date(Math.min(...all.map((page) => page.publishedAt.getTime()))) };
+  return { model, pages, ...pageResultsOf({ ...stored, live, rows: a.rows, now, total: figures }), visits, firstLive: all.length === 0 ? null : new Date(Math.min(...all.map((page) => page.publishedAt.getTime()))) };
 }

@@ -62,7 +62,7 @@ it("a local business stored as named beside a cited host that carries its name c
   const pass = { weekStart: "2026-12-21", at: AT.toISOString(), healthy: true, report, prompts: null, overview: [{ search: "plumber leeds", cell }] } as unknown as TilePass;
   const page = { id: "p", liveUrl: "https://joesplumbing.com/a", publishedAt: "2026-01-01", unpublishedAt: null } as unknown as TilePage;
   expect(aiWindowOf([pass], [page], "2026-12-21").mentioned.size).toBe(1);
-  const republished = { weeks: 4, rows: [{ id: "p2", address: "joesplumbing.com/a", mark: "mentions", question: null }] } as unknown as AiPages;
+  const republished = { rows: [{ id: "p2", address: "joesplumbing.com/a", mark: "mentions", question: null }] } as unknown as AiPages;
   expect(aiQuestionsOf(republished, [pass], [page])!.rows.map((row) => row.best)).toEqual(["mentions"]);
   expect(aiAnswersOf([pass], "2026-12-21", "joesplumbing.com")).toMatchObject({ k: 1, n: 1 });
 });
@@ -71,7 +71,7 @@ it("a pass that failed a health check still counts the page questions it read, a
   const row = (publicationId: string, cell: object) => ({ publicationId, question: { search: `${publicationId} leeds` }, engines: [{ engine: "chatgpt", cell }] });
   const pass = (rows: object[]) => ({ weekStart: "2026-12-14", at: AT.toISOString(), healthy: false, report: { pageQuestions: { rows } } }) as unknown as TilePass;
   const page = (id: string) => ({ id, liveUrl: `https://joesplumbing.com/${id}`, publishedAt: "2026-01-01", unpublishedAt: null }) as unknown as TilePage;
-  const listed = { weeks: 4, rows: ["a", "b"].map((id) => ({ id, title: id, address: `joesplumbing.com/${id}`, question: null, mark: "unchecked" })) } as unknown as AiPages;
+  const listed = { rows: ["a", "b"].map((id) => ({ id, title: id, address: `joesplumbing.com/${id}`, question: null, mark: "unchecked" })) } as unknown as AiPages;
   const [read, cut] = [row("a", { kind: "answered", namesCustomer: true }), row("b", { kind: "unmeasured", reason: "not_attempted" })];
   expect([...aiWindowOf([pass([read, cut])], [page("a"), page("b")], "2026-12-14").asked]).toHaveLength(1);
   expect(aiQuestionsOf(listed, [pass([read, cut])], [page("a"), page("b")])!.rows.map((r) => [r.page.id, r.best])).toEqual([["a", "mentions"], ["b", "unchecked"]]);
@@ -85,7 +85,7 @@ it("only an answer that left the site out reads as not mentioned; no answer show
   const pass = { weekStart: "2026-12-21", at: AT.toISOString(), healthy: true, report: { pageQuestions: { rows } } } as unknown as TilePass;
   const pages = Object.keys(cells).map((id) => ({ id, title: id, url: `https://joesplumbing.com/${id}`, liveUrl: `https://joesplumbing.com/${id}`, publishedAt: new Date("2026-01-01"), unpublishedAt: null }));
   const { asked, answered, linked, mentioned } = aiWindowOf([pass], pages as unknown as TilePage[], "2026-12-21");
-  const listed = aiPagesFor(pages as unknown as PublishedPage[], [], AT, { weeks: 4, asked: [...asked], answered: [...answered], linked: [...linked], mentioned: [...mentioned] }, []);
+  const listed = aiPagesFor(pages as unknown as PublishedPage[], [], AT, { asked: [...asked], answered: [...answered], linked: [...linked], mentioned: [...mentioned] }, []);
   expect(listed!.rows.map((row) => [row.id, row.mark])).toEqual([["silent", "no_answer"], ["other", "none"]]);
   expect(aiQuestionsOf(listed, [pass], pages as unknown as TilePage[])!.rows.map((row) => [row.page.id, row.best])).toEqual([["silent", "no_answer"], ["other", "none"]]);
 });
