@@ -151,7 +151,7 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
       writtenPageOf(report),
       siteHolds(domain).catch(() => true),
     ]);
-    // A site's market is changed in Settings, and its report is the paid pass's, so nothing here measures it again.
+    // A site's market is changed in Settings and measured by its own passes, so nothing here measures it again.
     const offer: CorrectionOffer = site ? { offered: false, because: "used" } : correctionOfferOn(report, now);
     // The same for every visitor, so the cached page may hold it; an unread or finished rerun draws no line.
     const rerun = !offer.offered && offer.because === "in_progress" ? await runningFreeScanOf(domain).catch(() => null) : null;
@@ -169,8 +169,8 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
     };
   }
 
-  // A site's first paid scan is not stored yet: the claim would refuse, so nothing posts. A failed read falls to the press, which fails closed.
-  if (await siteHolds(domain).catch(() => false)) return { kind: "refused", domain, refusal: { reason: "first-scan" } };
+  // A site's own scans are its customer's to read, and the claim would refuse, so nothing posts. A failed read falls to the press, which fails closed.
+  if (await siteHolds(domain).catch(() => false)) return { kind: "refused", domain, refusal: { reason: "no-public-report" } };
 
   // 4. No report: the frame posts, and the press joins a running scan, refuses in writing or claims (REQ-001 c9).
   return { kind: "starting", domain };

@@ -59,7 +59,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 
 ## §2 Free scan
 
-**User gets** A scan of any domain with no account. Named stages with elapsed times (no spinner, %, scan countdown). A permanent public report: score, band, limiting factor, a first page, linked by mail on request, the missing searches and the price first; then AI-answers card, Google-search card, technical issues (§9), DIY method.
+**User gets** A scan of any domain with no account. Named stages with elapsed times (no spinner, %, scan countdown). A permanent public report, the site's newest free scan (customers' scans are private): score, band, limiting factor, a first page, linked by mail on request, the missing searches and the price first; then AI-answers card, Google-search card, technical issues (§9), DIY method.
 
 | name | block/warn | outcome protected | ruling |
 |---|---|---|---|
@@ -79,7 +79,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | Channel tag | warn | A free scan started with an allow-listed `?ref=` stores the tag on the scan, and a payment counts under it. No cookie, no browser storage, never shown, never sent to PostHog. | owner D7, 2026-11-15 |
 | Who's first names a source | warn | Where the first result of a search is a directory or publication, the report names it and marks it as a source, not a competitor. The title claims only whom buyers see. | owner rulings 103.4, 79, 2026-11-24 |
 
-**Done when** A stranger gets a scored report from `/` with no account; the same URL is the same report a day later; a production free scan is ≤ 12¢ and ≤ 50 s; an unreadable site says so and shows no score.
+**Done when** A stranger gets a scored report from `/`; the same URL is the same report a day later; a production free scan is ≤ 12¢ and ≤ 50 s.
 
 ## §3 Pay and sign-in
 

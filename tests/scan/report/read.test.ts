@@ -4,6 +4,7 @@
 // domain has no report", and a version guard that fails loudly rather than
 // handing back a blob this build cannot read.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeDb } from "../../publish/harness";
 import "../run/harness";
 
 interface Recorded {
@@ -43,12 +44,14 @@ function builder(table: string) {
   return self;
 }
 
+const table = fakeDb();
+let seeded = false;
 vi.mock("@/lib/db", () => ({
-  dbAdmin: () => ({ from: builder }),
+  dbAdmin: () => (seeded ? table.client : { from: builder }),
   db: () => ({ from: builder }),
 }));
 
-const { readCurrentReport, readStoredReport, REPORT_VERSION } = await import("../../../src/lib/scan/report");
+const { readCurrentReport, readSiteReport, readStoredReport, REPORT_VERSION } = await import("../../../src/lib/scan/report");
 const { assembleReport } = await import("../../../src/lib/scan/store");
 const { fullSections, AT, PROFILE } = await import("./fixtures");
 const { categoryOf } = await import("../../../src/lib/scan/sections");
@@ -65,28 +68,24 @@ beforeEach(() => {
 });
 
 describe("the read", () => {
-  it("is one indexed read of the domain's current row, and asks for the blob and the correction's state", async () => {
-    answer = { data: [{ report: asStoredJson() }], error: null };
-    await readCurrentReport("example.com");
-    // The ledger read beside it is issue 1383's (`challenged.test.ts`).
-    const scans = recorded.filter((r) => r.table === "scans");
-    expect(scans).toHaveLength(1);
-    const [read] = scans;
-    expect(read?.table).toBe("scans");
-    expect(read?.columns).toBe("report, correction_state");
-    expect(read?.filters).toEqual([
-      ["domain", "example.com"],
-      ["is_current", true],
-    ]);
-    expect(read?.limit).toBe(1);
-  });
-
-  it("never falls back to a latest-scan query — a failed re-scan is not the report", async () => {
-    answer = { data: [], error: null };
-    expect(await readCurrentReport("example.com")).toBeNull();
-    expect(recorded).toHaveLength(1);
-    expect(recorded[0]?.filters.map(([column]) => column)).toContain("is_current");
-    expect(JSON.stringify(recorded)).not.toMatch(/created_at|order/);
+  // Each row is written as `store_current_report` leaves it; `paid` rows still holding the old pointer are what stands before the backfill.
+  const free = { id: "free", tier: "free", site_id: null, is_current: true, created_at: "1" };
+  const paidA = { id: "a", tier: "deep", site_id: "A", is_current: false, created_at: "2" };
+  const paidB = { id: "b", tier: "weekly", site_id: "B", is_current: false, created_at: "3" };
+  it.each([
+    ["free only", [free], "free", "free", "free"],
+    ["paid only", [paidA], null, "a", null],
+    ["paid holding the old pointer", [{ ...paidA, is_current: true }], null, "a", null],
+    ["free then paid", [free, paidA], "free", "a", "free"],
+    ["two accounts", [free, paidA, paidB], "free", "a", "b"],
+    ["a later pass that failed", [free, paidA, { ...paidA, id: "f", status: "failed", created_at: "4" }], "free", "a", "free"],
+  ])("%s: a visitor and each customer read their own scan", async (_name, rows, visitor, a, b) => {
+    table.seed("scans", rows.map((row) => ({ domain: "example.com", status: "done", ...row, report: { ...(asStoredJson() as object), scanId: row.id } })));
+    seeded = true;
+    const site = (siteId: string) => readSiteReport({ siteId, domain: "example.com" });
+    const read = [await readCurrentReport("example.com"), await site("A"), await site("B")];
+    seeded = false;
+    expect(read.map((report) => report?.scanId ?? null)).toEqual([visitor, a, b]);
   });
 
   it("returns null for a domain with no current row, and for a row whose blob is null", async () => {

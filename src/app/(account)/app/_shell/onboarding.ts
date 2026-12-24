@@ -94,7 +94,7 @@ export const readReleaseNotice = cache(async function readReleaseNotice(): Promi
   const account = await requireSetUpAccount();
   // Imported at the call: the report reader reaches `@/lib/db`.
   const { releaseNotice } = await import("@/lib/scan/deep/notice");
-  return releaseNotice({ domain: account.domain });
+  return releaseNotice({ siteId: account.siteId, domain: account.domain });
 });
 
 export const readOnboarding = cache(async function readOnboarding(): Promise<OnboardingState> {

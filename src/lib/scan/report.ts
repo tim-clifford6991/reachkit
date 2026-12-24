@@ -560,24 +560,31 @@ export function readStoredReport(blob: unknown): StoredReport {
   return reviveDates(current) as StoredReport;
 }
 
-/** One `scans` row, the domain's current one or one scan's by id; `columns` may name paths inside the blob, so the caller names the row. */
+/** One `scans` row, the domain's public one or one scan's by id; `columns` may name paths inside the blob. */
 export async function oneScan<T>(columns: string, by: "domain" | "id", value: string): Promise<T | undefined> {
   const { dbAdmin } = await import("@/lib/db");
   const query = dbAdmin().from("scans").select(columns).eq(by, value);
-  const { data, error } = await (by === "domain" ? query.is("is_current", true) : query).limit(1);
+  const { data, error } = await (by === "domain" ? query.eq("tier", "free").is("is_current", true) : query).limit(1);
   if (error) throw new Error(`${by === "domain" ? "readCurrentReport" : "readScanReport"}: ${error.message}`);
   return (data as T[] | null)?.[0];
 }
 
-/**
- * The domain's one current report, or `null` where it has none.
- *
- * One indexed read off the partial unique index that makes two current
- * reports for one domain unrepresentable — never a "latest scan wins"
- * query, which would make a failed re-scan the report. Writes nothing,
- * opens no transaction, and takes no tier and no `forFree` parameter:
- * there is one report and everyone sees all of it.
- */
+/** A site's newest finished pass that holds a report, by site id, so another account's pass on the same website is never read; `domain` narrows it to one address. */
+export async function siteScan<T>(columns: string, siteId: string, domain?: string): Promise<T | undefined> {
+  const { dbAdmin } = await import("@/lib/db");
+  const own = dbAdmin().from("scans").select(columns).eq("site_id", siteId).in("status", ["done", "degraded"]).not("report", "is", null);
+  const { data, error } = await (domain === undefined ? own : own.eq("domain", domain)).order("created_at", { ascending: false }).limit(1);
+  if (error) throw new Error(`siteScan: ${error.message}`);
+  return (data as T[] | null)?.[0];
+}
+
+/** What the app and the jobs read: the site's own newest report of its address, or before its first pass the public one. */
+export async function readSiteReport(a: { siteId: string; domain: string }): Promise<StoredReport | null> {
+  const row = await siteScan<{ report: unknown }>("report", a.siteId, a.domain);
+  return row === undefined ? readCurrentReport(a.domain) : readPastProtection(readStoredReport(row.report));
+}
+
+/** The domain's one public report, its newest finished free scan, or `null`: a customer's paid scan is read through `readSiteReport` alone. */
 export async function readCurrentReport(domain: string): Promise<StoredReport | null> {
   const row = await oneScan<{ report: unknown; correction_state: CorrectionState }>("report, correction_state", "domain", domain);
   if (!row || row.report === null || row.report === undefined) return null;

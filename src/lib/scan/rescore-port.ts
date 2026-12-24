@@ -18,6 +18,7 @@ export interface StoredScanRow {
   md5: string;
   report: unknown;
   siteId: string | null;
+  /** The public report of its domain, or its site's newest finished pass. */
   isCurrent: boolean;
   freePageState?: string | null;
 }
