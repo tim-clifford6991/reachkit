@@ -146,13 +146,13 @@ describe("a model call reserves one attempt at a time", () => {
     [reserved, reserved, 0, answered + reserved].forEach((cents, at) => expect(rows()[at]?.costCents).toBeCloseTo(cents, 6));
   });
 
-  it("an attempt that never reached the vendor is 0¢: no address, a refused connection, one given up before it was sent, or an error of our own", async () => {
+  it("an attempt that never reached the vendor is 0¢: no address, a refused connection, or one given up before it was sent; a reply that cannot be read keeps its reservation", async () => {
     createMock.mockRejectedValueOnce(lost("ENOTFOUND")).mockRejectedValueOnce(lost("ECONNREFUSED")).mockRejectedValueOnce(new TypeError("x is not a function")).mockRejectedValueOnce(new APIUserAbortError());
     await draftDay(0, async (cost) => {
       for (let call = 0; call < 3; call++) await fix(cost);
       await llm(cost, { site: "generate.fix", tier: "writer", input: INPUT, schema: SCHEMA, signal: AbortSignal.abort() });
     });
-    expect(rows().map((row) => row.costCents)).toEqual([0, 0, 0, 0]);
+    expect(rows().map((row) => row.costCents)).toEqual([0, 0, rows()[2]!.reservedCents, 0]);
   });
 
   it("a call refused for lack of credit is ledgered at 0¢ and marks the day refused for funds", async () => {

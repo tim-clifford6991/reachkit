@@ -1,5 +1,4 @@
 // Why a model call failed, and whether the vendor may bill it: read off the error's shape, never its text.
-import { APIConnectionError, APIUserAbortError } from "@anthropic-ai/sdk/error";
 
 /** Why a call came back without a conforming answer, in one closed word: the vendor's HTTP status, `funds`, `timeout`,
  *  `parse` (answers came back and none conformed) or `vendor`. Read off the error's shape, never its text, which
@@ -41,16 +40,17 @@ export function failureClassOf(error: unknown): FailureClass {
   return "vendor";
 }
 
-/** The codes of a connection that was never made, and of one that broke while in use. */
+/** The codes of a connection that was never made. */
 const NEVER_CONNECTED: ReadonlySet<string> = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH"]);
-const DROPPED: ReadonlySet<string> = new Set(["ECONNRESET", "EPIPE", "UND_ERR_SOCKET"]);
 
-/** Whether a failed attempt may have reached the vendor. The SDK wraps the network's own error two causes deep; a
- *  connection that breaks while the answer is read is thrown bare; any other error that is not the SDK's is ours. */
+/** Whether the vendor may bill a failed attempt: not where it answered with an HTTP error, nor where no connection was
+ *  made, whose code sits two causes deep in the SDK's error. Anything else may have run, a reply cut short included. */
 export function mayHaveReached(error: unknown): boolean {
-  const codes: unknown[] = [];
-  for (let at = error, depth = 0; at instanceof Error && depth < 5; at = at.cause, depth++) codes.push((at as { code?: unknown }).code);
-  const has = (set: ReadonlySet<string>) => codes.some((code) => typeof code === "string" && set.has(code));
-  if (has(NEVER_CONNECTED)) return false;
-  return failureClassOf(error) === "timeout" || error instanceof APIConnectionError || error instanceof APIUserAbortError || has(DROPPED);
+  const failure = failureClassOf(error);
+  if (failure === "funds" || failure.startsWith("http_")) return false;
+  for (let at = error, depth = 0; at instanceof Error && depth < 5; at = at.cause, depth++) {
+    const { code } = at as { code?: unknown };
+    if (typeof code === "string" && NEVER_CONNECTED.has(code)) return false;
+  }
+  return true;
 }
