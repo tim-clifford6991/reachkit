@@ -1,6 +1,7 @@
-// SPEC §7 *A live page changes four ways only*: an older live page gains one sentence linking a newer page. Code copies
-// the live version, one small call writes the sentence, code puts it at the end of the section it names, and the version
-// enters review undated, as a fact's correction does. A reply that is not that sentence writes no version.
+// SPEC §7 *A live page changes four ways only*: a live page gains one link to another (`./link-plan`). Code copies the
+// live version and links the words that already name the other page, at 0¢; where there are none, one small call writes a
+// sentence and code puts it at the end of the section it names. The version enters review undated, as a fact's
+// correction does. A reply that is not that sentence writes no version.
 import { z } from "zod";
 import { CAPS, LINK_BACKS_A_RUN, LINK_BACK_CALL_C } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
@@ -9,13 +10,17 @@ import { llm } from "@/lib/llm";
 import type { Locale } from "@/lib/locale/locales";
 import { writingLocale } from "@/lib/locale/site";
 import { opportunityById } from "@/lib/opportunities";
+import { pastRefreshFloor } from "@/lib/opportunities/derive/known";
+import { persist } from "@/lib/opportunities/derive/persist";
+import { addressKey, type OwnLivePage } from "@/lib/opportunities/refresh";
 import { readOpportunity } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
-import { linkBackOf, type Opportunity } from "@/lib/opportunities/types";
+import { isOwnRefresh, linkBackOf, type Opportunity } from "@/lib/opportunities/types";
 import { holdsOf } from "@/lib/publish/take-down/standing";
 import type { Actor } from "@/lib/publish/types";
 import { DRAFT_POLICY_VERSION } from "./cost";
 import { waitingVersion } from "./edit-live";
+import { linkPlan, mentionOf } from "./link-plan";
 import { linkTextProblem } from "./links/text";
 import { siteSets, versionAt0, type RecheckWorld } from "./recheck";
 import { hasLink, linksOf, renderOf, splitSentences } from "./rules/text";
@@ -53,11 +58,13 @@ export interface LinkReply {
   sentence: string;
 }
 
-/** Why a reply is not one sentence linking `url` once under a live heading, or `null` where it is. Pure. */
-export function refusedReply(reply: LinkReply, markdown: string, url: string): "heading" | "sentence" | "link" | "figure" | null {
+/** Why a reply is not one sentence linking `url` once, by words no page links it by yet, under a live heading, or `null`
+ *  where it is. Pure. */
+export function refusedReply(reply: LinkReply, markdown: string, url: string, used: ReadonlySet<string>): "heading" | "sentence" | "link" | "label" | "figure" | null {
   const sentence = reply.sentence.trim(), links = linksOf(sentence), label = /\[([^\]]*)\]/.exec(sentence)?.[1] ?? "";
   if (!sectionsOf(markdown).some((section) => section.heading === reply.heading.trim())) return "heading";
   if (links.length !== 1 || links[0] !== url || !sentence.includes(`[${label}](${url})`) || /[<>]|!\[/.test(sentence) || linkTextProblem(label) !== null) return "link";
+  if (used.has(label.toLowerCase())) return "label";
   if (/\n/.test(sentence) || MARKED_RE.test(sentence) || splitSentences(sentence).length !== 1 || !/[.!?]$/.test(sentence)) return "sentence";
   return /\p{N}/u.test(sentence.replace(`](${url})`, "]")) ? "figure" : null;
 }
@@ -70,35 +77,45 @@ export function withSentence(markdown: string, reply: LinkReply): string {
 }
 
 /** The one call. `null` where no answer came back, which leaves the link for the next run. */
-export async function askSentence(cost: CostContext, a: { markdown: string; link: { url: string; title: string }; locale: Locale }): Promise<LinkReply | null> {
+export async function askSentence(cost: CostContext, a: { markdown: string; link: { url: string; title: string }; used: ReadonlySet<string>; locale: Locale }): Promise<LinkReply | null> {
   const reply = await llm(cost, {
     site: "generate.link_back",
     tier: "haiku",
     schema: z.strictObject({ heading: z.string(), sentence: z.string() }),
     locale: a.locale,
     input: {
-      task: "`page` is a live page's sections, each by its heading and how it opens. Write one sentence to stand at the end of the one section that speaks most to `newer`, pointing its reader to that newer page of the same site. `heading` is that section's heading exactly as given. `sentence` is one new sentence of at most 25 words, in the page's language, that repeats nothing the section says, with one full stop, its last character. `link` stands once inside the sentence, as part of its grammar and never after it: WORDS becomes the sentence's own words for what the newer page covers, and the rest of `link` stays as given. Say only what the newer page covers, as its title gives it, and who would want it. State no figure, no digit and nothing about what any business or product offers, and never write \"here\" or \"read more\" as the link's text.",
+      task: "`page` is a live page's sections, each by its heading and how it opens. Write one sentence to stand at the end of the one section that speaks most to `other`, pointing its reader to that other page of the same site. `heading` is that section's heading exactly as given. `sentence` is one new sentence of at most 25 words, in the page's language, that repeats nothing the section says, with one full stop, its last character. `link` stands once inside the sentence, as part of its grammar and never after it: WORDS becomes the sentence's own words for what the other page answers, none of those in `used`, and the rest of `link` stays as given. Say only what the other page covers, as its title gives it, and who would want it. State no figure, no digit and nothing about what any business or product offers, and never write \"here\" or \"read more\" as the link's text.",
       page: sectionsOf(a.markdown).map(({ heading, opening }) => ({ heading, opening })),
       // A title's count or year is the figure a sentence copies from it.
-      newer: { ...a.link, title: a.link.title.replace(/^\d+\s+|\s*\(\d{4}\)/g, "") },
+      other: { ...a.link, title: a.link.title.replace(/^\d+\s+|\s*\(\d{4}\)/g, "") },
+      used: [...a.used],
       link: `[WORDS](${a.link.url})`,
     },
   });
   return reply.kind === "unmeasured" ? null : reply.value;
 }
 
-/** Every open link of the site's live pages, each written and entered for review, or ended with why in the log. Returns
- *  the versions that entered review. A row whose page has another version waiting is left for a later run. */
+/** The day's links planned over the site's live pages, then every open one written and entered for review, or ended with
+ *  why in the log. Returns the versions that entered review. A row whose page has another version waiting is left for a
+ *  later run; a pair ended without a link rests for §6's floor. */
 export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<string[]> {
-  const rows = (await opportunityStore().clusterable(a.siteId)).filter((row) => row.status === "open" || row.status === "queued").map(readOpportunity).filter((row) => linkBackOf(row) !== null);
+  const store = generateStore(), opportunities = opportunityStore();
+  const [pages, locale] = await Promise.all([opportunities.refreshPages(a.siteId), writingLocale(a.siteId)]);
+  // An update whose version is live is finished; a queued one would hold the page's one open place forever.
+  for (const { row } of pages) if (row.status === "queued" && isOwnRefresh(row)) await opportunities.markDone(row.id);
+  const held = (await opportunities.clusterable(a.siteId)).filter((row) => row.type === "refresh_page").map(readOpportunity);
+  const waiting = held.filter((row) => row.status === "open" || row.status === "queued").filter((row) => !pages.some((page) => page.row.id === row.id));
+  const linkOf = (row: Opportunity): string | null => (linkBackOf(row) === null ? null : addressKey(linkBackOf(row)!.url));
+  const tried = held.flatMap((row) => (linkOf(row) === null || pastRefreshFloor(row.createdAt, a.now) ? [] : [`${addressKey(row.targetRef)}>${linkOf(row)}`]));
+  const { created } = await persist({ candidates: linkPlan(pages, { at: a.now, language: locale.language, busy: new Map(waiting.map((row) => [addressKey(row.targetRef), linkOf(row)])), tried: new Set(tried) }) });
+  const rows = [...waiting.filter((row) => linkBackOf(row) !== null), ...created];
   if (rows.length === 0) return [];
-  const store = generateStore();
-  const [site, report, locale, holdAt] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId), writingLocale(a.siteId), holdsOf(a.siteId)]);
+  const [site, report, holdAt] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId), holdsOf(a.siteId)]);
   if (site === null || report === null) return [];
   const sets = await siteSets(a.siteId, site, report);
   const entered: string[] = [];
   for (const row of rows.slice(0, LINK_BACKS_A_RUN)) {
-    const draftId = await addLink({ ...a, row, scanId: report.scanId, locale, holdAt, sets }).catch((error: unknown) => (log(a.siteId, row, error instanceof Error ? error.message : "error"), null));
+    const draftId = await addLink({ ...a, row, pages, scanId: report.scanId, locale, holdAt, sets }).catch((error: unknown) => (log(a.siteId, row, error instanceof Error ? error.message : "error"), null));
     if (draftId !== null) entered.push(draftId);
   }
   return entered;
@@ -106,7 +123,7 @@ export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<st
 
 const log = (siteId: string, row: Opportunity, why: string): void => console.log(JSON.stringify({ event: "link_not_added", siteId, opportunityId: row.id, url: row.targetRef, why }));
 
-async function addLink(a: { siteId: string; now: Date; row: Opportunity; scanId: string; locale: Locale; holdAt: Awaited<ReturnType<typeof holdsOf>>; sets: Omit<RecheckWorld, "opportunity" | "now"> }): Promise<string | null> {
+async function addLink(a: { siteId: string; now: Date; row: Opportunity; pages: readonly OwnLivePage[]; scanId: string; locale: Locale; holdAt: Awaited<ReturnType<typeof holdsOf>>; sets: Omit<RecheckWorld, "opportunity" | "now"> }): Promise<string | null> {
   const store = generateStore(), opportunities = opportunityStore(), url = a.row.targetRef, link = linkBackOf(a.row)!;
   const ended = async (why: string): Promise<null> => (log(a.siteId, a.row, why), await opportunities.markDone(a.row.id), null);
   const [live, newer] = await Promise.all([store.liveVersionAt(a.siteId, url), store.liveVersionAt(a.siteId, link.url)]);
@@ -127,23 +144,19 @@ async function addLink(a: { siteId: string; now: Date; row: Opportunity; scanId:
   if ((await setsHeld(a.siteId, live.draft.opportunity_id)).open) return null;
   const opportunity = await opportunityById(live.draft.opportunity_id);
   if (opportunity === null) return ended("no_topic");
-  return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", holdBackCents: CAPS.DRAFT_C - LINK_BACK_CALL_C }, async (cost) => {
-    const reply = await askSentence(cost, { markdown: body, link, locale: a.locale });
-    if (reply === null) return (log(a.siteId, a.row, "no_answer"), null);
-    const refused = refusedReply(reply, body, link.url);
-    if (refused !== null) return ended(refused);
-    const body_md = withSentence(body, reply), judged = await versionAt0(live.draft, body, body_md, { ...a.sets, opportunity, now: a.now });
+  const enter = async (body_md: string, added: string, cost?: CostContext): Promise<string | null> => {
+    const judged = await versionAt0(live.draft, body, body_md, { ...a.sets, opportunity, now: a.now });
     if ("reason" in judged) return ended(judged.reason);
     const { checked } = judged;
-    // The verdict is on the battery's mended copy, so a sentence the mending cut was never judged.
-    if (!(checked.patch.body_md ?? "").includes(reply.sentence.trim())) return ended("repair");
+    // The verdict is on the battery's mended copy, so words the mending cut were never judged.
+    if (!(checked.patch.body_md ?? "").includes(added)) return ended("repair");
     if (judged.added.length > 0) return ended(`rules:${judged.added.join(",")}`);
     const links = [...(Array.isArray(meta.links) ? meta.links : []), { url: link.url, label: link.title, source: "known", why: { kind: "newer" } }];
     const draftId = await store.insertDraft({
       site_id: a.siteId, opportunity_id: a.row.id, state: "generating", title: live.draft.title, body_md, grounded_fact: live.draft.grounded_fact, attribution: live.draft.attribution, scheduled_for: null,
       meta: { ...meta, links, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : live.publishedAt.toISOString(), checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { at: url, from: live.draft.id, link: link.url } },
     });
-    await cost.forDraft?.(draftId);
+    await cost?.forDraft?.(draftId);
     await store.patchDraft(draftId, { claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: true });
     const { enterReview } = await import("@/lib/publish/attempt/window");
     const entry = await enterReview({ draftId, at: a.now, by: BY });
@@ -152,7 +165,18 @@ async function addLink(a: { siteId: string; now: Date; row: Opportunity; scanId:
       await transition(draftId, "needs_attention", BY, { at: a.now, reason: `step_failed:link_${entry.reason}` });
       return null;
     }
-    console.log(JSON.stringify({ event: "link_added", siteId: a.siteId, url, draftId, cents: cost.spentCents() }));
+    console.log(JSON.stringify({ event: "link_added", siteId: a.siteId, url, draftId, cents: cost?.spentCents() ?? 0 }));
     return draftId;
+  };
+  const { used, named } = mentionOf(a.pages, { url, publishedAt: live.publishedAt, row: a.row, markdown: body }, link.url, a.locale.language);
+  if (named !== null) {
+    const linked = `[${body.slice(named.from, named.to)}](${link.url})`;
+    return enter(`${body.slice(0, named.from)}${linked}${body.slice(named.to)}`, linked);
+  }
+  return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", holdBackCents: CAPS.DRAFT_C - LINK_BACK_CALL_C }, async (cost) => {
+    const reply = await askSentence(cost, { markdown: body, link, used, locale: a.locale });
+    if (reply === null) return (log(a.siteId, a.row, "no_answer"), null);
+    const refused = refusedReply(reply, body, link.url, used);
+    return refused === null ? enter(withSentence(body, reply), reply.sentence.trim(), cost) : ended(refused);
   });
 }

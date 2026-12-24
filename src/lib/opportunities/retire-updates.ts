@@ -12,7 +12,7 @@ const TICK: Actor = { kind: "system", job: "publish/execute" };
 const COLUMNS = "id, type, shortfall:evidence->shortfall";
 const KEPT: readonly unknown[] = ["link", "edited"] satisfies RefreshCause[];
 
-/** Every update but a link to a newer page and the customer's own edit. Pure. */
+/** Every update but a link to another page and the customer's own edit. Pure. */
 export function isRetired({ type, shortfall }: Pick<Row, "type" | "shortfall">): boolean {
   return type !== "refresh_page" || shortfall?.kind !== "due" || !KEPT.includes(shortfall.cause) || shortfall.link?.replaces != null;
 }

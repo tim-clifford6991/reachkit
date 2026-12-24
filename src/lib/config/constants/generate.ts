@@ -92,9 +92,9 @@ export const PROFILE_PROMPT_CAPS = Object.freeze({
  *  bound is there so a long-lived cluster does not turn every new page
  *  into an index of the old ones.
  *
- *  `BACK_PAGES_MAX` — links in both directions: when a page goes live, at
- *  most this many of the site's older live pages each gain a sentence
- *  that links to it (`opportunities/refresh.ts`).
+ *  `BACK_PAGES_MAX` — links in: a live page linked by fewer of the site's
+ *  other live pages than this is owed a new sentence on a near one
+ *  (`generate/link-plan.ts`). Words that already name it are linked past it.
  *
  *  The live check at publish: each address is asked once, `HEAD` then
  *  `GET`, for at most `CHECK_TIMEOUT_MS`, `CHECK_CONCURRENCY` at a time, and
@@ -104,7 +104,7 @@ export const CROSS_LINKS = Object.freeze({
   SITE_MIN: 3,
   SITE_MAX: 6,
   CLUSTER_PAGES_MAX: 5,
-  BACK_PAGES_MAX: 2,
+  BACK_PAGES_MAX: 3,
   CHECK_TIMEOUT_MS: 5_000,
   CHECK_CONCURRENCY: 6,
   CHECK_BUDGET_MS: 12_000,
@@ -362,7 +362,7 @@ export const WRITE_AIM_SHARE = 0.8;
 /** SPEC §7: the words of page each outside claim supports, and the fewest a page built from them is given. */
 export const CLAIM_WORDS = Object.freeze({ each: 100, least: 500 });
 
-/** The links to a new page one run adds to older pages, so a backlog never fills the run's step. */
+/** The links between live pages one run adds, so a backlog never fills the run's step. */
 export const LINK_BACKS_A_RUN = 10;
 
 /** SPEC §7: a time-sensitive source older than this many days states its month and year. */
