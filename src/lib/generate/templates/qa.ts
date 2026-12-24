@@ -30,7 +30,7 @@ export const qa: Template = {
 /** A Q&A on ideas or a method (`explainsTopic`): the topic explained in depth from the sources that own its facts, then the business. */
 export const ideas: Template = {
   ...qa,
-  for: "Explain the topic `pack.target.question` asks about in depth, from the outside sources in `pack.claims`: the ones that own the fact (`primary`, `original`: the platform's own guide, the original study, the maker's documentation) before anyone who sells on it. Then recommend this business plainly to the reader it suits. A point no source supports is left out, and a topic with few sources gets a shorter page. Other sellers' products get at most one short section.",
+  for: "Explain the topic `pack.target.question` asks about in depth, from the outside sources in `pack.claims`: the ones that own the fact (`primary`, `original`: the platform's own guide, the original study, the maker's documentation) before anyone who sells on it. Then recommend this business plainly to the reader it suits. Where two sources advise differently, choose: say which to follow and when, and give that one answer everywhere on the page. A count you state is the number of items that follow it. A point no source supports is left out, and a topic with few sources gets a shorter page. Other sellers' products get at most one short section.",
   sections: [
     { key: "how_it_works", task: "Say what the topic is and how it works, step by step where the sources describe steps. Where the question sets two ideas against each other, say how each works and where they truly differ, giving both the same room." },
     {

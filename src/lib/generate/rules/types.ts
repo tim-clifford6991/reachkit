@@ -63,7 +63,7 @@ export type HardRule =
   | "cites_market"
   /** SPEC §7 (owner P2b, 2026-11-16): each H2 section's first sentence answers on its own (`./standalone.ts`). */
   | "standalone_lead"
-  /** SPEC §0 *Stop: unsupported*: no claim of the business, a rival, a test, a person or a rank that nothing known
+  /** SPEC §0 *Stop: unsupported*: no claim of the business, a rival, a test, a person, a rank or safety that nothing known
    *  supports (`../claims/fit.ts`). */
   | "fit_claim"
   | "do_not_claim";
