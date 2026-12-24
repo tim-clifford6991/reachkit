@@ -36,7 +36,7 @@ export async function newsFit(
         "neighbouring market, is not. Answer for every result by its number; where you cannot tell, answer false. " +
         "Say for each whether it is an `event`: it reports something that happened on a stated day — a launch, an update, a rule, " +
         "a price change, a study, a ruling. An explainer, a guide, an opinion, a list or a press release about a vendor's own " +
-        "service is not an event. Say whether it is `sensitive`: about a disaster, a death, a crime, an election, a political event or a tragedy. Give each result's `names`: the new product, model, version, rule or price it reports, as the story names it, or null.",
+        "service is not an event. Say whether it is `sensitive`: about the event of a disaster, a death, a crime, an election, a political event or a tragedy itself, not a new rule, price, product or service in a trade that deals with such things. Give each result's `names`: the new product, model, version, rule or price it reports, as the story names it, or null.",
       market: {
         category: a.market.category.trim() === "" ? a.fallback : a.market.category,
         synonyms: a.market.synonyms,
