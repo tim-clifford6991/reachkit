@@ -12,6 +12,8 @@ import { GENERATED_DB_TYPES } from "../../../scripts/lib/budgets.mjs";
 vi.mock("@/lib/db", () => ({ dbAdmin: vi.fn() }));
 
 import { dbAdmin } from "@/lib/db";
+import { FREE_DAY_C } from "../../../src/lib/config/constants/costs.ts";
+import { refusalOf } from "../../../src/app/(public)/scan/refused/no-report.ts";
 import type { CanonicalDomain } from "../../../src/lib/scan/domain.ts";
 import type { Admission, NetworkKey } from "../../../src/lib/scan/admission.ts";
 import {
@@ -286,6 +288,14 @@ describe(
         claimed: false,
         refusal: { refuse: "in_flight", sameDomain: true, runningScanId: "winner-scan-id" },
       });
+    });
+
+    it("admission/claim · free work at its share of the day is refused as our own stop, paused rather than the visitor's network", async () => {
+      daySpendCents = FREE_DAY_C;
+      const result = await claimFreeScanSlot({ domain: DOMAIN, network: NETWORK, fromIncompleteRescan: false });
+      expect(result).toEqual({ claimed: false, refusal: { refuse: "spent" } });
+      expect(refusalOf({ refuse: "spent" }, new Date())).toEqual({ reason: "stopped" });
+      expect(scansInserts()).toHaveLength(0);
     });
 
     it("admission/claim · a winning claim returns the inserted row's id", async () => {

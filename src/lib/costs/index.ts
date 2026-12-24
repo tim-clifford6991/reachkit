@@ -197,6 +197,8 @@ export async function withCostContext<T>(
     row.siteId === null ? null : await openSiteDayLedger(row.siteId, now());
   let capHitLogged = false;
   let freeShareSpent = false;
+  // An unreadable row also has no site, and is no evidence the pass is free.
+  const free = row.unreadable === null && row.siteId === null;
   let refusedForFunds = false;
   // A context that writes no roll-up is a draft's, and its rows say so; any other's activity the database reads off the scan.
   const isDraft = ctx.rollUp === "none" && ctx.activity === undefined;
@@ -241,7 +243,7 @@ export async function withCostContext<T>(
 
     // Free work stops at its share of the day, so strangers never spend what paying customers need; read only once
     // the whole day has reached that share, since free spend is part of it. An unreadable figure holds the call.
-    if (site === null && day.spentCents() + tally.inFlight >= FREE_DAY_C) {
+    if (free && day.spentCents() + tally.inFlight >= FREE_DAY_C) {
       const free = await readFreeDaySpendCents(now());
       if (free === null || free + tally.inFlight >= FREE_DAY_C) {
         freeShareSpent = true;

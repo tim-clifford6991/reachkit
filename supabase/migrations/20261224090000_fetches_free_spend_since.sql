@@ -1,4 +1,4 @@
--- supabase/migrations/20261223120000_fetches_free_spend_since.sql
+-- supabase/migrations/20261224090000_fetches_free_spend_since.sql
 --
 -- SPEC §0 *Stop: cap*: free work (every call on a scan with no site: free
 -- scans, corrections, part retries and the free page) stops at its share of
