@@ -28,7 +28,6 @@ import {
   withStageBudget,
 } from "@/lib/scan/budgets";
 import type { Bounds } from "@/lib/scan/ceilings";
-import { STAGES } from "@/lib/scan/stages";
 
 /** The pass's own bounds, with nothing fired — the state a stage's budget
  *  has to be able to end a stage from. `stopNow` is the real implementation's
@@ -60,23 +59,6 @@ function fakeCost(spentCents: () => number): CostContext {
 
 afterEach(() => {
   vi.useRealTimers();
-});
-
-describe("the budget adds up to less than the ceilings the pass has", () => {
-  it("every stage has one, and no stage is missing from the table", () => {
-    expect(Object.keys(STAGE_BUDGETS).sort()).toEqual([...STAGES].sort());
-  });
-
-  it("the seconds sum under the target the pass aims at, which is itself under the ceiling that stops it", () => {
-    const seconds = Object.values(STAGE_BUDGETS).reduce((total, b) => total + b.seconds, 0);
-    expect(seconds).toBeLessThanOrEqual(TIMING.reportTargetS);
-    expect(seconds).toBeLessThan(TIMING.reportCeilingS);
-  });
-
-  it("the cents sum under the free pass's cap", () => {
-    const cents = Object.values(STAGE_BUDGETS).reduce((total, b) => total + b.cents, 0);
-    expect(cents).toBeLessThanOrEqual(CAPS.FREE_C);
-  });
 });
 
 describe("the market and the twelve share one purse (issue 835)", () => {

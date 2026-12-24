@@ -15,7 +15,7 @@
 // exactly):** this file must run serialized against the live substrate, not
 // under Vitest's default file parallelism — `vitest.config.ts`'s `db`
 // project is where every other live-substrate test in this corpus lives
-// (`tests/db/baseline.test.ts`, `tests/db/rls.test.ts`,
+// (`tests/db/rls.test.ts`,
 // `tests/db/clients.test.ts`, `tests/scan/free/admission-claim.test.ts`).
 // `vitest.config.ts` is outside this work order's file plan (rule 2), but
 // WO-058 hit the identical gap for its own live-substrate file and closed

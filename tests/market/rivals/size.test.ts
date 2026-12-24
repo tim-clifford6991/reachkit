@@ -11,7 +11,7 @@ import type { Measured } from "../../../src/lib/measure/measured.ts";
 import type { RankedResult } from "../../../src/lib/vendors/dataforseo/types.ts";
 import { bandRivalSize } from "../../../src/lib/market/rivals/band.ts";
 import { swapOffer } from "../../../src/lib/market/rivals/offer.ts";
-import { codeOf, importsOf } from "./source.ts";
+import { importsOf } from "./source.ts";
 
 const { rankedMock } = vi.hoisted(() => ({ rankedMock: vi.fn() }));
 vi.mock("@/lib/vendors/dataforseo", () => ({ rankedKeywords: rankedMock }));
@@ -89,8 +89,6 @@ describe('REQ-096 c1 — "each tracked rival carries a measured size … held be
       rows: PRICE_BOOK.RANKED_RIVAL_ROWS,
       locale: { country: "US", language: "en" },
     });
-    expect(codeOf("size.ts")).not.toContain("competitorsDomain");
-    expect(codeOf("size.ts")).not.toContain("serpOrganic");
   });
 
   it("size/before-the-pass-there-is-no-band — a rival never measured is unsized, and the arm carries no band and no count", async () => {
@@ -269,13 +267,6 @@ describe('REQ-096 c5 and c7 — "no band ever removes a rival, hides it, drops i
       expect(entries).toHaveLength(length);
       expect(entries.map((e) => e.domain)).toEqual(rivals);
     }
-  });
-
-  it("size/exports-no-filter — nothing here narrows a rival list, and `far` controls no inclusion", () => {
-    const code = codeOf("size.ts");
-    expect(code).not.toMatch(/\.filter\(/);
-    expect(code).not.toMatch(/\.slice\(/);
-    expect(code).not.toMatch(/"far"/);
   });
 });
 

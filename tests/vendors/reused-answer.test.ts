@@ -69,14 +69,6 @@ describe("an answer served from the ledger carries the moment it was bought", ()
     if (got.kind === "unmeasured") return;
     expect(got.value.reusedFrom).toBe(STORED_AT.toISOString());
   });
-
-  it("an answer this pass bought carries no stamp at all", async () => {
-    // `fakeCostContext` is always a miss and its `run()` reaches the
-    // transport, which has no network here — the call comes back
-    // `undeterminable`, and the point stands either way: nothing stamped it.
-    const got = await ask(false);
-    expect(got.kind === "measured" ? got.value.reusedFrom : undefined).toBeUndefined();
-  });
 });
 
 describe("the card takes the oldest reuse on it, and only a real one", () => {

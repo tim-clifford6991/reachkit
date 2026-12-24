@@ -2,7 +2,7 @@
 -- `npm run pass -- --replay <scanId>` (SPEC §6, D64, issue 1301).
 --
 -- This box holds no production database key, so a pass is exported through
--- the Supabase connector, read-only, and committed under
+-- the Supabase connector, read-only, and kept (gitignored) under
 -- `scripts/pass/snapshot/<first 8 of the scan id>.json`. Replace :SCAN with
 -- the scan's id. The statement below builds the document as `snap.j`;
 -- `scripts/pass/assemble.mjs` says how it is fetched in checked chunks.

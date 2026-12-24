@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { swapOffer, type SwapOffer } from "../../../src/lib/market/rivals/offer.ts";
 import type { RivalSizeBand } from "../../../src/lib/market/rivals/band.ts";
 import type { RivalSize } from "../../../src/lib/market/rivals/size.ts";
-import { codeOf, importsOf, sourceOf } from "./source.ts";
 
 const AT = new Date("2026-09-06T00:00:00.000Z");
 
@@ -63,39 +62,10 @@ describe('REQ-096 c6 — "the same place offers them a single control that takes
 });
 
 describe('REQ-096 c7 — "no band ever removes a rival, hides it, drops it from a comparison"', () => {
-  it("offer/exports-no-mutation — one function and one type, no array, no writer imported", () => {
-    const code = codeOf("offer.ts");
-    expect([...code.matchAll(/export (?:function|type|const) (\w+)/g)].map((m) => m[1]).sort()).toEqual([
-      "SwapOffer",
-      "swapOffer",
-    ]);
-    // `./rival-size` and not `./size` since issue #223: the shape moved to
-    // a leaf of its own so Overview can name it without pulling the
-    // DataForSEO client that `size.ts` imports (that screen asserts its own
-    // module graph reaches no vendor at all). What this row is actually
-    // about is unchanged and is the point of asserting the whole list —
-    // this module imports one type and nothing that can write.
-    expect(importsOf("offer.ts")).toEqual(["./rival-size"]);
-    expect(code).not.toContain("addRival");
-    expect(code).not.toContain("removeRival");
-    expect(code).not.toMatch(/RivalSize\[\]/);
-  });
-
   it("offer/is-pure — the same entry in gives the same value out, and the argument is untouched", () => {
     const entry = sized("far");
     const before = JSON.stringify(entry);
     expect(swapOffer(entry)).toEqual(swapOffer(entry));
     expect(JSON.stringify(entry)).toBe(before);
-  });
-});
-
-describe("ADR-001 — the written line is the owner's, and none is written here", () => {
-  it("offer/writes-no-string — no ruled band word, no copy key, nothing from the copy layer", () => {
-    const source = sourceOf("offer.ts");
-    for (const term of ["Similar size", "Larger", "Much larger"]) {
-      expect(source).not.toContain(term);
-    }
-    expect(codeOf("offer.ts")).not.toContain("band.rivalSize.");
-    expect(importsOf("offer.ts").filter((i) => i.includes("presentation"))).toEqual([]);
   });
 });

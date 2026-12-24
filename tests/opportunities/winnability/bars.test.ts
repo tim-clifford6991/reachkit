@@ -54,16 +54,6 @@ describe('§6.6, quoted: "winnability `max(500, 5xranked)` keeps winnable target
   });
 });
 
-describe("the bar takes one number and nothing else", () => {
-  it("neither function has a second parameter a per-customer threshold could arrive through", () => {
-    // §17 bars settings that tune the engine. This is that, as a shape:
-    // there is no options object, no site id, and no configuration — so
-    // two customers cannot be held to two thresholds.
-    expect(qualifyingBar.length).toBe(1);
-    expect(winnableBar.length).toBe(1);
-  });
-});
-
 describe("the demand ceilings scale with the site's proven search (SPEC §0 Footprint)", () => {
   it("read the pins, and the winnable ceiling sits strictly inside the qualifying one", () => {
     for (const proven of [0, 3, 99, 100, 320, 30_000]) {

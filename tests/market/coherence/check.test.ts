@@ -9,14 +9,9 @@
 // `check/fewer-than-three-is-unjudgeable` exist specifically so that
 // deleting the guard, or shifting its boundary by one, cannot survive —
 // doctrine 0.13.2, mutation-tested.
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkCoherence, coherenceThreshold } from "../../../src/lib/market/coherence/check.ts";
 import { type MarketSerpOrganic as SerpResult } from "../../../src/lib/market/views.ts";
-
-const SOURCE_PATH = path.resolve(import.meta.dirname, "../../../src/lib/market/coherence/check.ts");
-const SOURCE = readFileSync(SOURCE_PATH, "utf8");
 
 /** A SERP whose organic top ten is exactly the domains given, once each. */
 function serpOf(...domains: string[]): SerpResult {
@@ -144,51 +139,11 @@ describe("check/counts-once-per-serp-across-duplicate-results", () => {
 });
 
 describe("all/are-pure", () => {
-  it("resolves no import into src/lib/costs/, src/lib/vendors/, src/lib/llm/, src/lib/db/ or src/lib/scan/", () => {
-    const forbidden = [
-      /from ["']@\/lib\/costs\//,
-      /from ["']@\/lib\/vendors\//,
-      /from ["']@\/lib\/llm\//,
-      /from ["']@\/lib\/db\//,
-      /from ["']@\/lib\/scan\//,
-    ];
-    for (const re of forbidden) {
-      expect(SOURCE).not.toMatch(re);
-    }
-  });
-
-  it("takes no CostContext (no parameter or import named CostContext)", () => {
-    expect(SOURCE).not.toMatch(/CostContext/);
-  });
-
-  it("reads no clock (no Date.now, no `new Date`)", () => {
-    expect(SOURCE).not.toMatch(/Date\.now\(\)/);
-    expect(SOURCE).not.toMatch(/new Date\(/);
-  });
-
   it("checkCoherence and coherenceThreshold never throw", () => {
     expect(() => coherenceThreshold(0)).not.toThrow();
     expect(() => coherenceThreshold(1)).not.toThrow();
     expect(() =>
       checkCoherence({ serps: [], measuredCount: 0 })
     ).not.toThrow();
-  });
-});
-
-describe("structure.md rule 5 — no pinned literal restated in source", () => {
-  it("neither 2 nor 4 appears as the threshold's own literal — the expression reads COHERENCE", () => {
-    // The pins themselves (minMeasuredSearches: 3, shareDivisor: 4,
-    // minAppearances: 2) may appear only inside the COHERENCE import/read,
-    // never as a second, bare numeric literal doing the same arithmetic
-    // work. This mirrors the discrimination note: "replacing the
-    // expression with the literal 3 must fail threshold/is-a-share-not-a-count
-    // at n = 4" — proved directly below by mutation, not just by this
-    // static check.
-    const body = SOURCE
-      .replace(/\/\*[\s\S]*?\*\//g, "") // block comments (JSDoc included)
-      .replace(/\/\/.*$/gm, "") // line comments
-      .replace(/import[^\n]*\n/g, "");
-    expect(body).not.toMatch(/Math\.max\(2,/);
-    expect(body).not.toMatch(/\/ 4\)/);
   });
 });

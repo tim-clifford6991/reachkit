@@ -10,8 +10,8 @@
 // `structure.md` rule 4: tests live beside the module they exercise —
 // `tests/db/**` is BP-002's.
 //
-// **Run this file, `baseline.test.ts` and `rls.test.ts` with
-// `--no-file-parallelism`** — see `baseline.test.ts`'s header for why.
+// **Run this file and `rls.test.ts` with
+// `--no-file-parallelism`**: they reset the same one schema.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";

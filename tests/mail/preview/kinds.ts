@@ -3,7 +3,7 @@
 //
 // One place that builds them, so a preview and a test look at the same
 // mails. The seven UI-SPEC S20 draws come first and all seven compose
-// (issue #388): `NOT_PREVIEWABLE` is empty, and the switch below is
+// (issue #388), and the switch below is
 // exhaustive over `PREVIEW_KINDS`, so a kind cannot join the list without a
 // fixture. SPEC §8's five retention mails and the four kinds the set does
 // not draw follow, at the foot of the file.
@@ -365,24 +365,6 @@ export async function composeUnmeasuredWeek(): Promise<PreviewMail> {
   });
 }
 
-/** The draft-ready mail while a hosted address waits for its setting: no
- *  moment is named, and the record the Overview shows rides below the line. */
-export async function composeWaitingForAddress(): Promise<PreviewMail> {
-  const composeMail = await composer();
-  const { buildDraftReady } = await import("../../../src/lib/mail/templates/draft-ready");
-  const mail = buildDraftReady({
-    telling: {
-      ...PREVIEW_TELLING,
-      destination: { site: "help.harborplumbing.example", copy: "mail.draftReady.dest.addressNotConnected" },
-    } as TellableTelling,
-    stopHref: `${APP}/veto/preview`,
-    readHref: `${APP}/app/draft/preview`,
-    page: PREVIEW_PAGE,
-    record: { type: "CNAME", name: "help", value: "hosted.example.net" },
-  });
-  return composeMail({ kind: "draft-ready", subject: mail.subject, preheader: mail.preheader, blocks: mail.blocks, reason: mail.reason });
-}
-
 /** SPEC §8's retention mails (issue 641). Their lines are owner-owed, so a
  *  preview shows each `TODO(copy)` marker where a sentence will go. */
 export const RETENTION_PREVIEW_KINDS = [
@@ -409,11 +391,6 @@ export async function composeRetentionPreview(
   })();
   return composeMail({ kind, ...mail });
 }
-
-/** Empty since issue #388: every kind the set draws composes. The name
- *  stays, pinned by `preview.test.ts`, so a kind that stopped composing
- *  would have to be written down here to be skipped. */
-export const NOT_PREVIEWABLE: readonly PreviewKind[] = [];
 
 // ---------------------------------------------------------------------------
 // Issue #339 — the four kinds outside the set's seven and the retention five.
@@ -496,15 +473,6 @@ export async function composeRemainingPreview(
     }
   }
 }
-
-/** Every kind the product sends: the seven the set draws, SPEC §8's five
- *  retention mails, then the four above. `preview.test.ts` is what checks
- *  this covers `MAIL_KINDS` exactly. */
-export const EVERY_MAIL_KIND = [
-  ...PREVIEW_KINDS,
-  ...RETENTION_PREVIEW_KINDS,
-  ...REMAINING_PREVIEW_KINDS,
-] as const;
 
 function isPreviewKind(kind: MailKind): kind is PreviewKind {
   return (PREVIEW_KINDS as readonly string[]).includes(kind);

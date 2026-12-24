@@ -3,7 +3,7 @@
 The proof of SPEC §7 D41–D43 (#1252), for the owner's read. Each page was written by
 `npm run page -- --site reachkit.app --type <type> --topic "<q>" --out tests/fixtures/walk/pipeline-v2`,
 from the site's production export (`scripts/page/snapshot/reachkit.app.json`). Beside each page is
-the context pack it was written from (`<type>.pack.json`) and the run's record (`<type>.run.json`).
+the context pack it was written from (`<type>.pack.json`).
 
 **Five of the seven types passed every check on 2026-10-04; current insights passed the same day once it read a news search (#1259). The listicle did not, and is not papered over.**
 

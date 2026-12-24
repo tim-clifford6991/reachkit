@@ -79,31 +79,6 @@ export const SCROLL_CONTAINER_ALLOWLIST: readonly string[] = [
   "textarea",
   ".sr-only",
 ];
-// 2026-09-08, issue #354: the calendar cell's own two strings, and the
-// first rows this list has ever carried.
-//
-// A month grid cell is `--w-cell-min` wide by construction (§4.6 fixes the
-// columns at `repeat(7, minmax(0, 1fr))`) and holds a string of unbounded
-// length — a page's title, or the one written line a date with no page
-// states. ADR-093 decision 2 offers a box that grows; here that box is one
-// of seven in a row, and every cell in the row grows with it, so one long
-// title re-cuts the whole month. Decision 3 refuses the other way out,
-// which is smaller type.
-//
-// So the approved S14 clamps: three lines, and the full value on the
-// cell's own `title` attribute (`CalendarView.tsx`), which is what makes
-// this a **registered truncation** rather than a loss — the string is
-// still in the document and still reachable. `tests/app/calendar` asserts
-// that the attribute carries the whole of whichever string the cell drew.
-//
-// Neither element is set in the mono face, and check 3 re-derives that
-// mechanically rather than trusting these rows: a clipped **value** is
-// reported whatever this list says, because a value cut in half is a
-// different value. Both of these are prose.
-export const TRUNCATION_ALLOWLIST: readonly string[] = [
-  ".rk-cal-label",
-  ".rk-cal-empty",
-];
 
 /** Check 1 — no horizontal document scroll. */
 export function checkNoHorizontalScroll(): Offender[] {
@@ -286,8 +261,7 @@ export function checkContainment(opts: {
  * element that simply spills its parent, is exactly what this check exists
  * to find.
  *
- * **This is not a widening of the allow-list, and `TRUNCATION_ALLOWLIST`
- * stays empty.** An allow-list forgives an element for cutting text off; a
+ * **This is not a widening of the allow-list.** An allow-list forgives an element for cutting text off; a
  * scroll container means no text was cut off. The distinction is what keeps
  * "a value is never saved by an allow-list" true — a value *outside* a
  * scroll container is an offender with no exemption available to it, which

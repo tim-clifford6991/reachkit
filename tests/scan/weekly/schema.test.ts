@@ -21,7 +21,6 @@
 // `public` schema.
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "../../db/topics";
 import {
   REST_URL,
   psql,
@@ -194,12 +193,6 @@ describe("the week is written once and never recomputed", () => {
         `where n.nspname = 'public' and p.proname = 'store_current_report';`
     );
     expect(row).toEqual(["1", "f"]);
-  });
-});
-
-describe("the file is named for the topic that owns it", () => {
-  it("resolves to the `scans` topic and to exactly one owner", () => {
-    expect(topicOf(MIGRATION_NAME)).toEqual({ token: "scans", owner: "BP-012" });
   });
 });
 

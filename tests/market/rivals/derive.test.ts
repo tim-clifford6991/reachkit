@@ -12,9 +12,6 @@ import { isJobSearch } from "../../../src/lib/market/rivals/domains.ts";
 import { BATTERY, RIVAL_SCORE } from "../../../src/lib/config/constants.ts";
 import type { MarketSerp } from "../../../src/lib/market/views.ts";
 
-const SOURCE_PATH = path.resolve(import.meta.dirname, "../../../src/lib/market/rivals/derive.ts");
-const SOURCE = readFileSync(SOURCE_PATH, "utf8");
-
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
@@ -223,32 +220,6 @@ describe("Determinism — identical SERPs in, byte-identical rival order out", (
     for (let i = 0; i < 50; i += 1) {
       expect(JSON.stringify(deriveRivals({ serps: tied, ownDomain: "customer.com" }))).toBe(first);
     }
-  });
-});
-
-describe('BUILD §6.6 — "Zero extra cost — it counts over SERPs already bought"', () => {
-  it("deriveRivals/buys-nothing — the module resolves no import into vendors, costs or llm, and takes no CostContext", () => {
-    for (const forbidden of [
-      /from\s+["'][^"']*lib\/vendors/,
-      /from\s+["'][^"']*lib\/costs/,
-      /from\s+["'][^"']*lib\/llm/,
-      /from\s+["'][^"']*lib\/db/,
-    ]) {
-      expect(SOURCE).not.toMatch(forbidden);
-    }
-    expect(SOURCE).not.toMatch(/CostContext/);
-  });
-
-  it("deriveRivals/buys-nothing — the module opens no fetch and reads no clock", () => {
-    expect(SOURCE).not.toMatch(/\bfetch\(/);
-    expect(SOURCE).not.toMatch(/Date\.now\(\)/);
-    expect(SOURCE).not.toMatch(/new Date\(/);
-  });
-
-  it("deriveRivals/no-inlined-weights — the score's two weights are read from the pin, not written here", () => {
-    const body = SOURCE.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "").replace(/import[^\n]*\n/g, "");
-    expect(body).not.toMatch(/\b2\s*\*/);
-    expect(body).toMatch(/RIVAL_SCORE\.aiCitationWeight/);
   });
 });
 

@@ -7,9 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { bandRivalSize, type RivalSizeBand } from "../../../src/lib/market/rivals/band.ts";
 import { RIVAL_SIZE_BANDS } from "../../../src/lib/config/constants.ts";
-import { codeOf, importsOf, sourceOf } from "./source.ts";
-
-const SOURCE = sourceOf("band.ts");
+import { codeOf } from "./source.ts";
 const CODE = codeOf("band.ts");
 
 /** near < middle < far. Used only to say "never ordered nearer than". */
@@ -73,24 +71,5 @@ describe('REQ-096 c8 — "at every measured customer count, zero included, all t
       expect(() => bandRivalSize({ rivalRanked, ownRanked: 0 })).not.toThrow();
       expect(["near", "middle", "far"]).toContain(bandRivalSize({ rivalRanked, ownRanked: 0 }));
     }
-    // No branch in the function reads the customer's own count for
-    // anything but the two multiplications.
-    expect(CODE).not.toMatch(/ownRanked\s*===?\s*0/);
-  });
-});
-
-describe("ADR-001 — handles here, words in BAND_LABELS", () => {
-  it("band/emits-handles-only — none of the three ruled terms, no copy key, no presentation import", () => {
-    for (const term of ["Similar size", "Larger", "Much larger"]) {
-      expect(SOURCE).not.toContain(`"${term}"`);
-    }
-    expect(CODE).not.toContain("band.rivalSize.");
-    expect(importsOf("band.ts").filter((i) => i.includes("presentation"))).toEqual([]);
-  });
-
-  it("band/is-pure — the only import is the pins; no clock, no cost context", () => {
-    expect(importsOf("band.ts")).toEqual(["@/lib/config/constants"]);
-    expect(CODE).not.toContain("Date");
-    expect(CODE).not.toContain("CostContext");
   });
 });

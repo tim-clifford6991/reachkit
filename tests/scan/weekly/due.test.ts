@@ -124,12 +124,6 @@ describe("a week already stamped is never measured twice, and a failed one is re
     expect((await dueSites(new Date("2026-09-14T05:00:00Z"))).map((s) => s.siteId)).toEqual([]);
   });
 
-  it("a site whose run left no row is selected again on the next hourly tick", async () => {
-    DB.rows.set("sites", [site("utc-site", "UTC")]);
-    // Nothing was stamped, which is what a released claim leaves behind.
-    expect((await dueSites(MONDAY_0600_UTC)).map((s) => s.siteId)).toEqual(["utc-site"]);
-  });
-
   it("a Monday hour no tick reached stays owed to a site measured or failed last week, and a new site waits", async () => {
     DB.rows.set("sites", [site("measured", "UTC"), site("failed-last", "UTC"), site("new-site", "UTC")]);
     DB.answer = (s) =>

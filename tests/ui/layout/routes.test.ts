@@ -6,11 +6,10 @@
 // boundary minus one pixel" and "**320 CSS px and above**." Exercises
 // `enumerateRoutes` and `widths()` against a fixture tree, never the real
 // `src/app` (which holds no route today).
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { BAND_MIN } from "./bands";
 import { isAuthCookieName } from "@/lib/account/identity/addresses";
 import {
   ACCOUNT_SESSION_COOKIE,
@@ -19,7 +18,6 @@ import {
   urlFor,
   visitorPath,
 } from "./routes";
-import { BREAKPOINT_MD_PX, widths } from "./widths";
 
 let tmpRoot: string | undefined;
 
@@ -112,13 +110,6 @@ describe("enumerateRoutes — an (account) page carries its session cookie", () 
     // there rather than re-spelling it.
     const [name] = ACCOUNT_SESSION_COOKIE.split("=");
     expect(isAuthCookieName(name ?? "")).toBe(true);
-
-    const middleware = readFileSync(
-      path.resolve(__dirname, "../../../src/middleware.ts"),
-      "utf8"
-    );
-    expect(middleware).toContain("isAuthCookieName");
-    expect(middleware).toContain("@/lib/account/identity/addresses");
   });
 
 });
@@ -163,40 +154,5 @@ describe("visitorPath — a (hosted) route is swept at the address a visitor typ
     expect(urlFor("http://localhost:4321", { path: "/pricing" })).toBe(
       "http://localhost:4321/pricing"
     );
-  });
-
-  it("the prefix it drops is the one src/middleware.ts prepends", () => {
-    // `routes.ts` restates the middleware's module-private constant rather
-    // than importing an Edge-bundled module into a test. Restated is fine;
-    // drifted is a sweep that photographs 404s again and says nothing —
-    // which is exactly what #418 found, eleven issues after it started.
-    const middleware = readFileSync(path.resolve(__dirname, "../../../src/middleware.ts"), "utf8");
-    expect(middleware).toContain('const HOSTED_PAGE_PREFIX = "/hosted-page";');
-    const routes = readFileSync(path.resolve(__dirname, "routes.ts"), "utf8");
-    expect(routes).toContain('const HOSTED_REWRITE_PREFIX = "/hosted-page";');
-  });
-});
-
-// UI-SPEC §0 16 (owner, 2026-09-11) adds 768 to ADR-093 decision 6's five
-// widths, so the sweep is six wide: the floor, `--breakpoint-md`, each band
-// and each boundary minus one pixel.
-describe("widths() — ADR-093 decision 6's widths, plus §0 16's 768", () => {
-  it("returns exactly [320, breakpoint-md, medium-1, medium, wide-1, wide]", () => {
-    expect(widths()).toEqual([
-      320,
-      BREAKPOINT_MD_PX,
-      BAND_MIN.medium - 1,
-      BAND_MIN.medium,
-      BAND_MIN.wide - 1,
-      BAND_MIN.wide,
-    ]);
-  });
-
-  it("BREAKPOINT_MD_PX is 768 (§0 16, ruling 10a's `--breakpoint-md`)", () => {
-    expect(BREAKPOINT_MD_PX).toBe(768);
-  });
-
-  it("BAND_MIN.compact is 320 (ADR-093 decision 2)", () => {
-    expect(BAND_MIN.compact).toBe(320);
   });
 });

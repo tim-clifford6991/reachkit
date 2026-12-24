@@ -23,11 +23,6 @@ import type { StoredReport } from "@/lib/scan/report";
 import { AT, panelDomains, panelSite, SITE_ID, storedEvidence, storedSerps, type PanelSite } from "./panel";
 import { setOpportunityStore } from "../../stores";
 
-/** A site whose stored rows commit no page, the gate that holds them, and
- *  where the finding is filed. A hold that clears fails its case. */
-const HELD: Readonly<Record<string, string>> = {
-};
-
 const FROM = AT.toISOString().slice(0, 10);
 const REJECTED_SHOWN = 20;
 
@@ -42,7 +37,6 @@ function render(site: PanelSite, choice: Choice): string {
     `From \`scripts/panel/runs/${site.run}.json\`: ${site.rows.length} stored topics, ${choice.committed.length} committed from ${FROM}.`,
     "",
     supplyLine(site, choice),
-    ...(HELD[site.domain] === undefined ? [] : ["", `**Held:** ${HELD[site.domain]}.`]),
     "",
     ...week(site, choice),
   ].join("\n");
@@ -90,9 +84,8 @@ describe("the golden week of each panel site", () => {
       const site = panelSite(domain);
       const choice = chosen(site);
       await expect(render(site, choice)).toMatchFileSnapshot(`./${domain}.md`);
-      // Every kind of business gets a first-day page, unless a named hold says why not.
-      if (HELD[domain] === undefined) expect(choice.committed.length).toBeGreaterThanOrEqual(1);
-      else expect(choice.committed).toHaveLength(0);
+      // Every kind of business gets a first-day page.
+      expect(choice.committed.length).toBeGreaterThanOrEqual(1);
     });
   }
 });
@@ -165,10 +158,6 @@ describe("the goldens are the customer panel's", () => {
     expect(domains).not.toContain("reachkit.app");
     const goldens = readdirSync(new URL(".", import.meta.url)).filter((file) => file.endsWith(".md"));
     expect(goldens.sort()).toEqual(domains.map((domain) => `${domain}.md`).sort());
-  });
-
-  it("a held site is a panel site", () => {
-    for (const domain of Object.keys(HELD)) expect(panelDomains()).toContain(domain);
   });
 });
 

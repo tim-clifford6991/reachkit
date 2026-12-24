@@ -12,7 +12,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { topicOf } from "../../db/topics";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const MIGRATIONS = path.join(ROOT, "supabase", "migrations");
@@ -28,14 +27,6 @@ function source(name: string): string {
 
 const USERS_ERASURE = "20260906150000_users_erasure_columns.sql";
 const TICKETS = "20260906150100_users_erasure_tickets.sql";
-
-describe("`structure.md` rule 3a — the two files carry the users_erasure sub-token", () => {
-  it("both resolve to BP-063, the erasure leaf, and not to the users topic's owner", () => {
-    for (const file of [USERS_ERASURE, TICKETS]) {
-      expect(topicOf(file)).toEqual({ token: "users_erasure", owner: "BP-063" });
-    }
-  });
-});
 
 describe("REQ-079 c7 — the promised purge date is stored, and the tombstone is not re-created", () => {
   it("users.purge_due_at is added, nullable and timestamped", () => {

@@ -2,7 +2,7 @@
 // business is what the business does, never an answer to a setup question.
 //
 // Found on content.reachkit.app: the index was described by the founder's
-// answer to "what sets you apart", typo included.
+// answer to "what sets you apart".
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb } from "../../harness";
 
@@ -13,8 +13,8 @@ import { hostedIdentity } from "@/lib/publish/destinations/hosted";
 
 const SITE = { siteId: "site-1", domain: "reachkit.app" };
 const ANSWERS = {
-  edge: "Automation, Competitor Analysis, Correct Sizing for your business, Intelligent Daily Posts, Business Knowledge Bade",
-  byline: "Tim, Reachkit Founder based in Berlin, Germany",
+  edge: "Every finding ends in one step the owner can take today.",
+  byline: "Alex Example, founder",
 };
 const JOB = "Understand where AI and search send buyers, then write pages to rank in those results";
 

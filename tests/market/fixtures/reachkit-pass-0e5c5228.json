@@ -1,0 +1,2214 @@
+{
+ "report": {
+  "tier": "deep",
+  "serps": [
+   {
+    "at": "2026-10-07T14:30:51.593Z",
+    "kind": "measured",
+    "value": {
+     "organic": [
+      {
+       "url": "https://www.rankability.com/blog/best-ai-search-visibility-tracking-tools/",
+       "title": "22 Best AI Search Rank Tracking & Visibility Tools for 2026",
+       "domain": "www.rankability.com",
+       "position": 1
+      },
+      {
+       "url": "https://www.tryanalyze.ai/blog/ai-search-monitoring-tools",
+       "title": "AI Search Monitoring Tools: 15 Best Compared - Analyze AI",
+       "domain": "www.tryanalyze.ai",
+       "position": 2
+      },
+      {
+       "url": "https://llmclicks.ai/blog/top-ai-visibility-tracker-tools/",
+       "title": "11 Top AI Visibility Trackers & LLM Tracking Tools",
+       "domain": "llmclicks.ai",
+       "position": 3
+      },
+      {
+       "url": "https://www.position.digital/blog/best-ai-visibility-tracking-tools/",
+       "title": "The Best AI Visibility Tracking Tools (My Honest Reviews)",
+       "domain": "www.position.digital",
+       "position": 4
+      },
+      {
+       "url": "https://www.gartner.com/reviews/market/ai-evaluation-and-observability-platforms",
+       "title": "Best AI Evaluation and Observability Platforms Reviews 2026",
+       "domain": "www.gartner.com",
+       "position": 5
+      },
+      {
+       "url": "https://devhelm.io/blog/best-ai-monitoring-tools",
+       "title": "Best AI Monitoring Tools in 2026: LLM, Agent, and MCP ...",
+       "domain": "devhelm.io",
+       "position": 6
+      },
+      {
+       "url": "https://explodingtopics.com/blog/ai-search-monitoring-tools",
+       "title": "AI Search Monitoring Tools: My Top Favorites for 2026",
+       "domain": "explodingtopics.com",
+       "position": 7
+      },
+      {
+       "url": "https://thatmarketingbuddy.com/best/ai-search-visibility-tools",
+       "title": "27 Best GEO Tools and AI Visibility Trackers (2026)",
+       "domain": "thatmarketingbuddy.com",
+       "position": 8
+      },
+      {
+       "url": "https://visible.seranking.com/blog/best-ai-visibility-tools/",
+       "title": "10 Best AI Visibility Tools You Need to Know In 2026",
+       "domain": "visible.seranking.com",
+       "position": 9
+      }
+     ],
+     "aiOverview": {
+      "present": true,
+      "referenceUrls": [
+       "https://www.realmlabs.ai/articles/best-ai-monitoring-tools",
+       "https://newrelic.com/platform/ai-observability",
+       "https://montecarlo.ai/blog-best-ai-observability-tools",
+       "https://www.braintrust.dev/articles/best-ai-observability-tools-2026",
+       "https://www.youtube.com/watch?v=5VJwO_dgUd0&t=1",
+       "https://www.youtube.com/watch?v=DMPSZw75vko",
+       "https://www.sophyx.io/resource-hub/ai-monitoring-tools",
+       "https://zapier.com/blog/best-ai-visibility-tool/",
+       "https://pinggy.io/blog/best_ai_search_analytics_monitoring_tools/",
+       "https://www.position.digital/blog/best-ai-visibility-tracking-tools/",
+       "https://www.reddit.com/r/Infosec/comments/1u92bj0/best_tools_for_ai_usage_monitoring_that_actually/",
+       "https://www.logicmonitor.com/cloud/ai-monitoring"
+      ],
+      "referenceDomains": [
+       "www.realmlabs.ai",
+       "newrelic.com",
+       "montecarlo.ai",
+       "www.braintrust.dev",
+       "www.youtube.com",
+       "www.sophyx.io",
+       "zapier.com",
+       "pinggy.io",
+       "www.position.digital",
+       "www.reddit.com",
+       "www.logicmonitor.com"
+      ],
+      "asynchronousAiOverview": false
+     },
+     "reusedFrom": "2026-10-07T11:29:19.823Z",
+     "relatedSearches": [
+      "Best ai monitoring tools",
+      "AI visibility tools free",
+      "Otterly AI",
+      "Rankscale AI",
+      "Perplexity AI",
+      "Peec AI",
+      "AI visibility tracker",
+      "AI visibility audit"
+     ]
+    }
+   },
+   {
+    "at": "2026-10-07T14:30:51.593Z",
+    "kind": "measured",
+    "value": {
+     "organic": [
+      {
+       "url": "https://qvery.ai/blog/best-ai-engine-visibility-tracking-tools",
+       "title": "5 Best AI Visibility Tracking Tools in 2026 (Reviewed)",
+       "domain": "qvery.ai",
+       "position": 1
+      },
+      {
+       "url": "https://www.dageno.ai/blog/best-ai-keyword-tracking-tools",
+       "title": "6 Best AI Keyword Tracking Tools in 2026",
+       "domain": "www.dageno.ai",
+       "position": 2
+      },
+      {
+       "url": "https://www.reddit.com/r/SaaS/comments/1vo4r4a/guide_to_ai_brand_visibility_tracking_tools_in/",
+       "title": "Guide to AI Brand Visibility Tracking Tools in 2026 : r/SaaS",
+       "domain": "www.reddit.com",
+       "position": 3
+      },
+      {
+       "url": "https://builtin.com/articles/track-brand-mentions-ai-search",
+       "title": "Track Brand Mentions in AI Search: Tools and Methods",
+       "domain": "builtin.com",
+       "position": 4
+      },
+      {
+       "url": "https://www.therankmasters.com/insights/ai-visibility/google-ai-overviews-tracking-tools",
+       "title": "Best Tools to Track Google AI Overviews (2026 Guide)",
+       "domain": "www.therankmasters.com",
+       "position": 5
+      },
+      {
+       "url": "https://www.linkedin.com/posts/alisascharf_what-tool-do-you-recommend-for-tracking-activity-7402745843273166848-jGbk",
+       "title": "What tool do you recommend for tracking AI Search visibility?",
+       "domain": "www.linkedin.com",
+       "position": 6
+      },
+      {
+       "url": "https://topify.ai/blog/best-ai-overview-tracking-tools",
+       "title": "Best AI Overview Tracking Tools in 2026 - Topify",
+       "domain": "topify.ai",
+       "position": 7
+      },
+      {
+       "url": "https://thesocialcat.com/blog/7-best-ai-overviews-trackers-that-show-where-your-brand-appears-in-2026",
+       "title": "Best Google AI Overviews Tracking Tools to Try in 2026",
+       "domain": "thesocialcat.com",
+       "position": 8
+      },
+      {
+       "url": "https://saastorm.io/blog/top-llm-performance-tracking-software/",
+       "title": "LLM Performance Tracking Software 2026: 24 Tools for AI ...",
+       "domain": "saastorm.io",
+       "position": 9
+      }
+     ],
+     "aiOverview": {
+      "present": true,
+      "referenceUrls": [
+       "https://www.reddit.com/r/ProductMarketing/comments/1k10tlt/top_5_tools_to_monitor_your_brands_presence_in_ai/",
+       "https://www.youtube.com/watch?v=HxGgy1nk2EA&t=1",
+       "https://www.youtube.com/watch?v=5VJwO_dgUd0&t=1",
+       "https://medium.com/@ivanpalii/7-best-ai-search-visibility-trackers-29c14eb8f202",
+       "https://www.youtube.com/watch?v=DMPSZw75vko",
+       "https://rankllm.link/blog/best-ai-search-monitoring-tools/",
+       "https://www.seomonitor.com/ai-search-tracking-software",
+       "https://www.youtube.com/watch?v=3xdVrCmy1N8&t=189",
+       "https://mangools.com/ai-search-watcher/",
+       "https://zapier.com/blog/best-ai-visibility-tool/",
+       "https://www.tryanalyze.ai/blog/ai-search-monitoring-tools",
+       "https://www.youtube.com/shorts/oClNIWjN9dg"
+      ],
+      "referenceDomains": [
+       "www.reddit.com",
+       "www.youtube.com",
+       "medium.com",
+       "rankllm.link",
+       "www.seomonitor.com",
+       "mangools.com",
+       "zapier.com",
+       "www.tryanalyze.ai"
+      ],
+      "asynchronousAiOverview": false
+     },
+     "reusedFrom": "2026-10-07T11:29:30.709Z",
+     "peopleAlsoAsk": [
+      "Can AI searches be tracked?",
+      "What is the most powerful AI search tool?",
+      "How to track visibility in AI search?",
+      "What is the 30% rule for AI?"
+     ]
+    }
+   },
+   {
+    "at": "2026-10-07T14:30:51.593Z",
+    "kind": "measured",
+    "value": {
+     "organic": [
+      {
+       "url": "https://subconscious.ai/blog/use-cases/ai-brand-awareness-tracking-tools-compared-2026",
+       "title": "9 AI Brand Awareness Tracking Tools Compared (2026)",
+       "domain": "subconscious.ai",
+       "position": 1
+      },
+      {
+       "url": "https://www.reddit.com/r/AIAssisted/comments/1rdjk0g/best_ai_toolworkflow_for_tracking_billable_hours/",
+       "title": "Best AI tool/workflow for tracking billable hours via voice ...",
+       "domain": "www.reddit.com",
+       "position": 2
+      },
+      {
+       "url": "https://wellows.com/features/prompt-tracking/",
+       "title": "AI Prompt Tracking Across ChatGPT, Gemini & Beyond",
+       "domain": "wellows.com",
+       "position": 3
+      },
+      {
+       "url": "https://readdy.ai/blog/best-rank-tracker-tools",
+       "title": "Best rank tracker tools in 2026",
+       "domain": "readdy.ai",
+       "position": 4
+      },
+      {
+       "url": "https://www.botric.ai/blog/best-chatgpt-rank-trackers",
+       "title": "Top ChatGPT Rank & Citation Tracker Tools for AI Visibility in ...",
+       "domain": "www.botric.ai",
+       "position": 5
+      },
+      {
+       "url": "https://www.linkedin.com/pulse/tools-tracking-ai-citations-alina-khursheed-bbkbc/",
+       "title": "11 Best Tools for Tracking AI Citation and Source URLs",
+       "domain": "www.linkedin.com",
+       "position": 6
+      },
+      {
+       "url": "https://searchengineland.com/guide/ai-overviews-tools-software",
+       "title": "Google AI Overviews: Tools & software to optimize & track ...",
+       "domain": "searchengineland.com",
+       "position": 7
+      },
+      {
+       "url": "https://www.workduo.ai/zh-tw/blog/best-tools-for-tracking-ai-brand-mentions",
+       "title": "5 Best Tools For Tracking AI Brand Mentions in 2026",
+       "domain": "www.workduo.ai",
+       "position": 8
+      },
+      {
+       "url": "https://blog.hubspot.com/marketing/brand-tracking-tools",
+       "title": "Brand tracking tools for scaling companies",
+       "domain": "blog.hubspot.com",
+       "position": 9
+      }
+     ],
+     "aiOverview": {
+      "present": true,
+      "referenceUrls": [
+       "https://otterly.ai/",
+       "https://zapier.com/blog/best-ai-visibility-tool/",
+       "https://www.position.digital/blog/best-ai-visibility-tracking-tools/",
+       "https://www.sitepoint.com/best-ai-mode-tracking-tools/",
+       "https://www.youtube.com/watch?v=3xdVrCmy1N8&t=189",
+       "https://thatmarketingbuddy.com/best/ai-search-visibility-tools"
+      ],
+      "referenceDomains": [
+       "otterly.ai",
+       "zapier.com",
+       "www.position.digital",
+       "www.sitepoint.com",
+       "www.youtube.com",
+       "thatmarketingbuddy.com"
+      ],
+      "asynchronousAiOverview": false
+     },
+     "reusedFrom": "2026-10-07T11:29:22.688Z",
+     "peopleAlsoAsk": [
+      "Can AI track a person?",
+      "What are the 5 most popular AI tools?",
+      "What is the best tracking software?",
+      "Can AI monitor your phone?"
+     ],
+     "relatedSearches": [
+      "Ai tracking tool free",
+      "Best ai tracking tool"
+     ]
+    }
+   },
+   {
+    "at": "2026-10-07T14:30:51.593Z",
+    "kind": "measured",
+    "value": {
+     "organic": [
+      {
+       "url": "https://www.reddit.com/r/aeo/comments/1vbmsn1/most_ai_visibility_tools_show_citations_now_so/",
+       "title": "Most AI visibility tools show citations now. So how do you ...",
+       "domain": "www.reddit.com",
+       "position": 1
+      },
+      {
+       "url": "https://builtin.com/articles/agencies-for-ai-search-visibility",
+       "title": "Agencies That Help Brands Appear in AI Search Results",
+       "domain": "builtin.com",
+       "position": 2
+      },
+      {
+       "url": "https://softcircles.com/blog/ai-search-visibility-tools-for-multi-location-brands",
+       "title": "5 Best AI Search Visibility Tools for Multi-location Brands ...",
+       "domain": "softcircles.com",
+       "position": 3
+      },
+      {
+       "url": "https://www.quora.com/What-tools-should-we-use-to-audit-our-current-AI-search-visibility-and-get-a-baseline-AEO-score",
+       "title": "What tools should we use to audit our current AI search ...",
+       "domain": "www.quora.com",
+       "position": 4
+      },
+      {
+       "url": "https://www.linkedin.com/posts/kai-cromwell_unpopular-opinion-ai-visibility-tools-are-activity-7405624044307398656-8qth",
+       "title": "Unpopular opinion: AI visibility tools are a waste of money.",
+       "domain": "www.linkedin.com",
+       "position": 5
+      },
+      {
+       "url": "https://www.reddit.com/r/DigitalMarketing/comments/1pp8ywr/are_these_ai_visibility_tools_actually_is_helpful/",
+       "title": "Are these AI visibility tools actually is helpful?",
+       "domain": "www.reddit.com",
+       "position": 6
+      },
+      {
+       "url": "https://www.rankfirms.com/software/ai-search-visibility-software/",
+       "title": "Top AI Search Visibility Software",
+       "domain": "www.rankfirms.com",
+       "position": 7
+      },
+      {
+       "url": "https://www.litespace.io/blog/what-are-the-most-powerful-ai-brand-visibility-monitoring-tools-top-11-options-spotted",
+       "title": "What are the Most Powerful AI Brand Visibility Monitoring ...",
+       "domain": "www.litespace.io",
+       "position": 8
+      },
+      {
+       "url": "https://www.reddit.com/r/artificial/comments/1u8887l/free_ai_visibility_tool/",
+       "title": "Free AI Visibility Tool : r/artificial",
+       "domain": "www.reddit.com",
+       "position": 9
+      }
+     ],
+     "aiOverview": {
+      "present": true,
+      "referenceUrls": [],
+      "referenceDomains": [],
+      "asynchronousAiOverview": true
+     },
+     "reusedFrom": "2026-10-07T11:29:26.658Z",
+     "peopleAlsoAsk": [
+      "What is the best AI visibility platform?",
+      "How to see AI visibility?",
+      "How to increase your AI visibility?",
+      "What is AI visibility?"
+     ]
+    }
+   },
+   {
+    "at": "2026-10-07T14:30:51.594Z",
+    "kind": "measured",
+    "value": {
+     "organic": [
+      {
+       "url": "https://airankchecker.net/blog/llm-search-ranking-analysis-tools/",
+       "title": "7 Best LLM Search Ranking Analysis Tools in 2026",
+       "domain": "airankchecker.net",
+       "position": 1
+      },
+      {
+       "url": "https://sanbi.ai/blog/ai-seo-software-tools-guide-2026-reddit",
+       "title": "Best AI SEO Software & Tools Reddit 2026 — Buyer's ...",
+       "domain": "sanbi.ai",
+       "position": 2
+      },
+      {
+       "url": "https://www.linkedin.com/posts/lmckenzie16_best-ai-seo-tools-everyone-wants-a-definitive-activity-7401596824660365312-pY8L",
+       "title": "“Best AI SEO tools?” | Leigh McKenzie",
+       "domain": "www.linkedin.com",
+       "position": 3
+      },
+      {
+       "url": "https://www.reddit.com/r/AISEOInsider/comments/1tw9azc/ai_seo_ranking_tool_helps_you_rank_in_ai_search/",
+       "title": "AI SEO Ranking Tool Helps You Rank In AI Search",
+       "domain": "www.reddit.com",
+       "position": 4
+      },
+      {
+       "url": "https://scopicstudios.com/blog/best-ai-tools-for-local-seo-optimization/",
+       "title": "Top 8 AI Local SEO Tools for 2026: Boost Your Local Rank",
+       "domain": "scopicstudios.com",
+       "position": 5
+      },
+      {
+       "url": "https://www.quora.com/What-are-the-best-AI-tools-for-content-optimization",
+       "title": "What are the best AI tools for content optimization?",
+       "domain": "www.quora.com",
+       "position": 6
+      },
+      {
+       "url": "https://smartclick.agency/blog/best-ai-seo-tools/",
+       "title": "Best AI SEO Tools for Keyword Research and Analysis",
+       "domain": "smartclick.agency",
+       "position": 7
+      },
+      {
+       "url": "https://www.therankmasters.com/insights/ai-visibility/best-tools-tracking-brand-visibility-ai-search",
+       "title": "Best AI Search Visibility Tools 2026 – Pricing, Coverage & ...",
+       "domain": "www.therankmasters.com",
+       "position": 8
+      }
+     ],
+     "aiOverview": {
+      "present": true,
+      "referenceUrls": [
+       "https://www.reddit.com/r/AI_Agents/comments/1tzw7gx/what_are_the_best_ai_tools_by_category/",
+       "https://www.techradar.com/best/best-ai-tools",
+       "https://www.youtube.com/shorts/pv_pbu6rtRw",
+       "https://medium.com/artificial-corner/the-best-ai-tools-for-2026-933535a44f8b",
+       "https://www.youtube.com/watch?v=huariiK4_us",
+       "https://blog.logrocket.com/ai-dev-tool-power-rankings/",
+       "https://www.pcmag.com/picks/the-best-ai-chatbots"
+      ],
+      "referenceDomains": [
+       "www.reddit.com",
+       "www.techradar.com",
+       "www.youtube.com",
+       "medium.com",
+       "blog.logrocket.com",
+       "www.pcmag.com"
+      ],
+      "asynchronousAiOverview": false
+     },
+     "reusedFrom": "2026-10-07T11:29:34.865Z",
+     "peopleAlsoAsk": [
+      "What are top 10 AI tools?",
+      "What is the best AI tool right now?",
+      "Who are the big 5 of AI?",
+      "What are the top 15 AI tools?"
+     ],
+     "relatedSearches": [
+      "Ai ranking tools reddit",
+      "Best ai ranking tools",
+      "Ai ranking tools free"
+     ]
+    }
+   },
+   {
+    "at": "2026-10-07T14:30:51.594Z",
+    "kind": "measured",
+    "value": {
+     "organic": [
+      {
+       "url": "https://www.semrush.com/blog/how-to-do-seo-competitive-analysis/",
+       "title": "How to do an SEO competitor analysis [+ template]",
+       "domain": "www.semrush.com",
+       "position": 1
+      },
+      {
+       "url": "https://seranking.com/competitor-traffic-research.html",
+       "title": "SEO Competitor Analysis Tool: Outsmart Rivals in SEO & ...",
+       "domain": "seranking.com",
+       "position": 2
+      },
+      {
+       "url": "https://www.competitiveintelligencealliance.io/seo-competitive-analysis/",
+       "title": "Your 7-step guide to SEO competitive analysis",
+       "domain": "www.competitiveintelligencealliance.io",
+       "position": 3
+      },
+      {
+       "url": "https://www.siteimprove.com/glossary/seo-competitor-analysis/",
+       "title": "How to do a complete SEO competitor analysis: full guide",
+       "domain": "www.siteimprove.com",
+       "position": 4
+      },
+      {
+       "url": "https://www.responsify.com/competitor-blog-analysis",
+       "title": "How to do a Competitor Blog Analysis to Gain Traction",
+       "domain": "www.responsify.com",
+       "position": 5
+      },
+      {
+       "url": "https://www.coursera.org/articles/competitor-analysis",
+       "title": "How to Perform Competitor Analysis: A Step-by-Step Guide",
+       "domain": "www.coursera.org",
+       "position": 6
+      },
+      {
+       "url": "https://ahrefs.com/blog/seo-competitor-analysis/",
+       "title": "How to Do an SEO Competitor Analysis [With Template]",
+       "domain": "ahrefs.com",
+       "position": 7
+      },
+      {
+       "url": "https://digitalmarketinginstitute.com/blog/how-to-do-a-competitive-analysis-in-digital-marketing",
+       "title": "How to Do a Competitive Analysis in Digital Marketing",
+       "domain": "digitalmarketinginstitute.com",
+       "position": 8
+      }
+     ],
+     "aiOverview": {
+      "present": true,
+      "referenceUrls": [
+       "https://www.siteimprove.com/glossary/seo-competitor-analysis/",
+       "https://www.semrush.com/blog/how-to-do-seo-competitive-analysis/",
+       "https://www.youtube.com/watch?v=EqMjWU7vF2o&t=124",
+       "https://www.youtube.com/watch?v=U7IEaWjoNWo",
+       "https://digitalmarketinginstitute.com/blog/how-to-do-a-seo-competitive-analysis"
+      ],
+      "referenceDomains": [
+       "www.siteimprove.com",
+       "www.semrush.com",
+       "www.youtube.com",
+       "digitalmarketinginstitute.com"
+      ],
+      "asynchronousAiOverview": false
+     },
+     "peopleAlsoAsk": [
+      "What is the best tool for competitor analysis in SEO?",
+      "What are the 5 steps of a competitive analysis?",
+      "What is SEO competitive analysis?",
+      "What is a SEO competitor analysis report?"
+     ],
+     "relatedSearches": [
+      "How to do competitor analysis seo template",
+      "How to do competitor analysis seo example",
+      "How to do competitor analysis seo pdf",
+      "SEO competitor analysis template",
+      "Free competitor analysis tool",
+      "Semrush competitor analysis",
+      "SEO competitor analysis tools",
+      "Ahrefs competitor analysis"
+     ]
+    }
+   },
+   {
+    "at": "2026-10-07T14:30:51.594Z",
+    "kind": "measured",
+    "value": {
+     "organic": [
+      {
+       "url": "https://www.kaizen-seo.com/cm/seo-services",
+       "title": "SEO Services - Kaizen SEO",
+       "domain": "www.kaizen-seo.com",
+       "position": 1
+      },
+      {
+       "url": "https://www.reddit.com/r/freelanceWriters/comments/usxvoz/for_those_who_do_seo_content_writing_what/",
+       "title": "For those who do SEO & content writing: what programs ...",
+       "domain": "www.reddit.com",
+       "position": 2
+      },
+      {
+       "url": "https://community.hubspot.com/t/best-content-writing-agency/139132/24",
+       "title": "Best Content Writing Agency - #24 by taniyahunter",
+       "domain": "community.hubspot.com",
+       "position": 3
+      },
+      {
+       "url": "https://www.revvgrowth.com/ai-seo/best-ai-seo-agencies-for-saas",
+       "title": "7 Best AI SEO Agencies for SaaS: Get Your Brand Cited by AI",
+       "domain": "www.revvgrowth.com",
+       "position": 4
+      },
+      {
+       "url": "https://www.webfx.com/content-marketing/services/content-creation/",
+       "title": "Content Creation Services | 65+ Content Types Offered",
+       "domain": "www.webfx.com",
+       "position": 5
+      },
+      {
+       "url": "https://cognitiveseo.com/blog/24549/content-marketing-services/",
+       "title": "Content Marketing Services | The Complete List for Your ...",
+       "domain": "cognitiveseo.com",
+       "position": 6
+      },
+      {
+       "url": "https://support.google.com/business/thread/25155851/google-my-business-how-do-i-categorize-seo-and-content-services-in-support-of-a-client-s-websites?hl=en",
+       "title": "Google my business: How do I categorize SEO and content ...",
+       "domain": "support.google.com",
+       "position": 7
+      },
+      {
+       "url": "https://www.geekytech.co.uk/seo-friendly-content-writing-services/",
+       "title": "SEO Friendly Content Writing Services",
+       "domain": "www.geekytech.co.uk",
+       "position": 8
+      },
+      {
+       "url": "https://stlcodescape.com/services/local-seo-services/",
+       "title": "Local SEO Services in St. Louis",
+       "domain": "stlcodescape.com",
+       "position": 9
+      }
+     ],
+     "aiOverview": {
+      "present": true,
+      "referenceUrls": [
+       "https://www.seoclarity.net/seo-content-writing-services",
+       "https://www.growandconvert.com/content-marketing-service-agency/",
+       "https://www.gobluemedia.com/services/seo-content-marketing-services-company/",
+       "https://nathanojaokomo.com/blog/best-seo-content-writing-services",
+       "https://www.textbroker.com/seo-content-writing-services",
+       "https://www.contentrefined.com/best-seo-content-writing-services/",
+       "https://thriveagency.com/digital-marketing-services/content-writing/",
+       "https://www.youtube.com/watch?v=tKItL7tZ5Ns",
+       "https://thriveagency.com/seo-agency-los-angeles/"
+      ],
+      "referenceDomains": [
+       "www.seoclarity.net",
+       "www.growandconvert.com",
+       "www.gobluemedia.com",
+       "nathanojaokomo.com",
+       "www.textbroker.com",
+       "www.contentrefined.com",
+       "thriveagency.com",
+       "www.youtube.com"
+      ],
+      "asynchronousAiOverview": false
+     },
+     "reusedFrom": "2026-10-07T11:29:29.780Z",
+     "peopleAlsoAsk": [
+      "How much should I pay for SEO services?",
+      "Is SEO dead now with AI?",
+      "Can ChatGPT write SEO content?",
+      "How much does it cost to write content for SEO?"
+     ],
+     "relatedSearches": [
+      "Seo content services list",
+      "Seo content services reddit",
+      "Seo content services reviews",
+      "Seo content services jobs",
+      "Best seo content services"
+     ]
+    }
+   },
+   {
+    "at": "2026-10-07T14:30:51.594Z",
+    "kind": "measured",
+    "value": {
+     "organic": [
+      {
+       "url": "https://www.searchable.com/ads/google",
+       "title": "Google AI Ads Intelligence",
+       "domain": "www.searchable.com",
+       "position": 1
+      },
+      {
+       "url": "https://www.workduo.ai/blog/best-tools-for-monitoring-ai-overviews",
+       "title": "9 Best Tools For Monitoring AI Overviews in 2026 (Reviewed)",
+       "domain": "www.workduo.ai",
+       "position": 2
+      },
+      {
+       "url": "https://topify.ai/blog/best-ai-overview-tracking-tools",
+       "title": "Best AI Overview Tracking Tools in 2026 - Topify",
+       "domain": "topify.ai",
+       "position": 3
+      },
+      {
+       "url": "https://searchfit.ai/blog/how-to-track-your-brands-visibility-in-google-ai-overviews",
+       "title": "How to Track Your Brand's Visibility in Google AI Overviews",
+       "domain": "searchfit.ai",
+       "position": 4
+      },
+      {
+       "url": "https://respona.com/blog/ai-traffic/",
+       "title": "How To Track AI Traffic: Google AI Overviews, ChatGPT, & ...",
+       "domain": "respona.com",
+       "position": 5
+      },
+      {
+       "url": "https://aioseo.fr/en/how-to-track-your-position-in-google-ai-mode-and-ai-overviews/",
+       "title": "How to track your position in google ai mode and ai overviews",
+       "domain": "aioseo.fr",
+       "position": 6
+      },
+      {
+       "url": "https://www.linkedin.com/posts/monica-karpinski_you-know-those-ai-overviews-on-top-of-google-activity-7322515082003812367-ywaN",
+       "title": "You know those AI overviews on top of Google searches?",
+       "domain": "www.linkedin.com",
+       "position": 7
+      },
+      {
+       "url": "https://geotoolbox.ai/blog/what-are-google-ai-overviews",
+       "title": "What Are Google AI Overviews? How They Work - GEO Toolbox",
+       "domain": "geotoolbox.ai",
+       "position": 8
+      },
+      {
+       "url": "https://localsearchforum.com/threads/local-ranking-reports-that-show-ai-overviews.62519/",
+       "title": "Local Ranking reports that show AI Overviews?",
+       "domain": "localsearchforum.com",
+       "position": 9
+      }
+     ],
+     "aiOverview": {
+      "present": true,
+      "referenceUrls": [],
+      "referenceDomains": [],
+      "asynchronousAiOverview": true
+     },
+     "reusedFrom": "2026-10-07T11:29:27.869Z",
+     "peopleAlsoAsk": [
+      "What is the 30% rule for AI?",
+      "Why do I keep getting AI Overviews?",
+      "What triggers Google AI Overviews?",
+      "Where are my saved AI Overviews?"
+     ]
+    }
+   },
+   {
+    "at": "2026-10-07T14:30:51.594Z",
+    "kind": "measured",
+    "value": {
+     "organic": [
+      {
+       "url": "https://nuwtonic.com/blog/ai-rank-tracker",
+       "title": "7 Best AI Rank Tracker Tools to Watch in 2026",
+       "domain": "nuwtonic.com",
+       "position": 1
+      },
+      {
+       "url": "https://www.reddit.com/r/AISEOInsider/comments/1wipo55/how_to_rank_a_new_site_1_with_ai_seo/",
+       "title": "How to Rank a NEW Site #1 with AI SEO! : r/AISEOInsider",
+       "domain": "www.reddit.com",
+       "position": 2
+      },
+      {
+       "url": "https://www.eesel.ai/blog/best-ai-tools-for-seo",
+       "title": "I tested dozens of platforms to find the 6 best AI tools for SEO",
+       "domain": "www.eesel.ai",
+       "position": 3
+      },
+      {
+       "url": "https://www.wix.com/app-market/seo-genius",
+       "title": "AI Visibility Booster | Wix App Market",
+       "domain": "www.wix.com",
+       "position": 4
+      },
+      {
+       "url": "https://www.searchinfluence.com/blog/the-future-of-search-seo-and-ai-impacts-explained/",
+       "title": "The Future of Search: SEO and AI Impacts Explained",
+       "domain": "www.searchinfluence.com",
+       "position": 5
+      },
+      {
+       "url": "https://www.quora.com/Which-AI-tools-are-best-for-SEO-and-blogging",
+       "title": "Which AI tools are best for SEO and blogging?",
+       "domain": "www.quora.com",
+       "position": 6
+      },
+      {
+       "url": "https://smartclick.agency/blog/llms-seo-best-practices/",
+       "title": "LLMs SEO Best Practices: How to Rank on LLMs (2026)",
+       "domain": "smartclick.agency",
+       "position": 7
+      },
+      {
+       "url": "https://www.linkedin.com/posts/jeremylitwicki_the-only-seo-ai-keyword-research-guide-activity-7370823249477279746-1gof",
+       "title": "Most companies don't rank in Google... | Jeremy Litwicki",
+       "domain": "www.linkedin.com",
+       "position": 8
+      },
+      {
+       "url": "https://www.youtube.com/watch?v=9WPazkEp7VU",
+       "title": "This Is The AI SEO Strategy You're Missing!",
+       "domain": "www.youtube.com",
+       "position": 9
+      }
+     ],
+     "aiOverview": {
+      "present": true,
+      "referenceUrls": [
+       "https://www.youtube.com/watch?v=cxosRgOy2HA",
+       "https://seranking.com/",
+       "https://www.sitepoint.com/top-ai-seo-tools/",
+       "https://www.ranked.ai/",
+       "https://www.brainlabsdigital.com/how-to-rank-in-ai-search-seo-strategy/",
+       "https://www.youtube.com/watch?v=3RFxybF0_MM",
+       "https://www.advancedwebranking.com/",
+       "https://seranking.com/ai-visibility-tracker.html",
+       "https://onelittleweb.com/top-tools/best-ai-seo-tools/"
+      ],
+      "referenceDomains": [
+       "www.youtube.com",
+       "seranking.com",
+       "www.sitepoint.com",
+       "www.ranked.ai",
+       "www.brainlabsdigital.com",
+       "www.advancedwebranking.com",
+       "onelittleweb.com"
+      ],
+      "asynchronousAiOverview": false
+     },
+     "reusedFrom": "2026-10-07T11:29:35.401Z",
+     "peopleAlsoAsk": [
+      "Which is the best AI for SEO?",
+      "How to rank on AI SEO?",
+      "Is SEO still worth it with AI?",
+      "What is the best top 10 AI?"
+     ]
+    }
+   },
+   {
+    "at": "2026-10-07T14:30:51.594Z",
+    "kind": "measured",
+    "value": {
+     "organic": [
+      {
+       "url": "https://rankscale.ai/resources/glossary/click-economy",
+       "title": "Click Economy - GEO Glossary",
+       "domain": "rankscale.ai",
+       "position": 1
+      },
+      {
+       "url": "https://rankscale.ai/resources/glossary/freshness-signals",
+       "title": "Freshness Signals - GEO Glossary",
+       "domain": "rankscale.ai",
+       "position": 2
+      },
+      {
+       "url": "https://www.stork.ai/en/rankscale-ai",
+       "title": "Rankscale AI Review (2026)",
+       "domain": "www.stork.ai",
+       "position": 3
+      },
+      {
+       "url": "https://www.linkedin.com/posts/rankscale-ai_generativeengineoptimization-geo-ai-activity-7477949129550151681-NJAQ",
+       "title": "#generativeengineoptimization #geo #ai #search #saas",
+       "domain": "www.linkedin.com",
+       "position": 4
+      },
+      {
+       "url": "https://ecommerceguide.com/apps/rankscale/",
+       "title": "Rankscale: AI search visibility tracking platform",
+       "domain": "ecommerceguide.com",
+       "position": 5
+      },
+      {
+       "url": "https://checkthat.ai/brands/rankscale",
+       "title": "Rankscale: Details, Reviews, Pricing, & Features",
+       "domain": "checkthat.ai",
+       "position": 6
+      },
+      {
+       "url": "https://www.reddit.com/r/geotoolsreview/comments/1sfpq7z/top_7_rankscale_ai_alternatives_for_geo/",
+       "title": "Top 7 Rankscale AI Alternatives for GEO : r/geotoolsreview",
+       "domain": "www.reddit.com",
+       "position": 7
+      },
+      {
+       "url": "https://www.amicited.com/reviews/amicited-vs-rankscale/",
+       "title": "Am I Cited vs Rankscale: AI Visibility Compared",
+       "domain": "www.amicited.com",
+       "position": 8
+      }
+     ],
+     "aiOverview": {
+      "present": true,
+      "referenceUrls": [],
+      "referenceDomains": [],
+      "asynchronousAiOverview": true
+     },
+     "reusedFrom": "2026-10-07T11:29:14.454Z"
+    }
+   }
+  ],
+  "domain": "reachkit.app",
+  "scanId": "0e5c5228-b999-45a9-b920-f488660d6627",
+  "supply": {
+   "missingPages": {
+    "at": "2026-10-05T04:00:32.367Z",
+    "kind": "unmeasured",
+    "reason": "not_attempted"
+   },
+   "unquotablePages": {
+    "at": "2026-10-05T04:00:32.367Z",
+    "kind": "unmeasured",
+    "reason": "not_attempted"
+   }
+  },
+  "sources": [
+   "youtube.com",
+   "reddit.com",
+   "linkedin.com",
+   "medium.com",
+   "quora.com"
+  ],
+  "version": 13,
+  "complete": true,
+  "freePage": {
+   "slug": {
+    "text": "rankscale-ai",
+    "source": "model"
+   },
+   "beats": "rankscale.ai",
+   "title": {
+    "text": "What is rankscale AI?",
+    "source": "model"
+   },
+   "format": "answer_page",
+   "target": {
+    "volume": 90,
+    "keyword": "rankscale ai"
+   },
+   "totalPages": 10,
+   "opportunityId": "0e5c5228-b999-45a9-b920-f488660d6627:rankscale-ai"
+  },
+  "coherence": {
+   "verdict": "coherent"
+  },
+  "ownRanked": {
+   "at": "2026-10-05T04:00:32.367Z",
+   "kind": "measured",
+   "value": 3
+  },
+  "blockedAgents": [],
+  "pageQuestions": null,
+  "stoppedReason": "complete",
+  "correctionState": "none",
+  "measuredCategory": "AI discovery monitoring and content",
+  "fromIncompleteRescan": false,
+  "aiAnswers": {
+   "rows": [
+    {
+     "cell": {
+      "kind": "answered",
+      "ownUrls": [],
+      "citedDomains": [
+       "realmlabs.ai",
+       "newrelic.com",
+       "montecarlo.ai",
+       "braintrust.dev",
+       "youtube.com",
+       "sophyx.io",
+       "zapier.com",
+       "pinggy.io",
+       "position.digital",
+       "reddit.com",
+       "logicmonitor.com"
+      ],
+      "namesCustomer": false
+     },
+     "engines": [
+      {
+       "cell": {
+        "kind": "answered",
+        "ownUrls": [],
+        "citedDomains": [
+         "realmlabs.ai",
+         "newrelic.com",
+         "montecarlo.ai",
+         "braintrust.dev",
+         "youtube.com",
+         "sophyx.io",
+         "zapier.com",
+         "pinggy.io",
+         "position.digital",
+         "reddit.com",
+         "logicmonitor.com"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "ai_overview"
+      },
+      {
+       "cell": {
+        "kind": "unmeasured",
+        "reason": "undeterminable",
+        "because": "timeout"
+       },
+       "engine": "ai_mode"
+      },
+      {
+       "cell": {
+        "kind": "answered",
+        "citedDomains": [],
+        "namesCustomer": false
+       },
+       "engine": "chatgpt"
+      }
+     ],
+     "question": {
+      "n": 1,
+      "search": "ai monitoring tools",
+      "wording": {
+       "text": "What tools can I use to monitor AI?",
+       "source": "model"
+      }
+     }
+    },
+    {
+     "cell": {
+      "kind": "answered",
+      "ownUrls": [],
+      "citedDomains": [
+       "reddit.com",
+       "youtube.com",
+       "medium.com",
+       "rankllm.link",
+       "seomonitor.com",
+       "mangools.com",
+       "zapier.com",
+       "tryanalyze.ai"
+      ],
+      "namesCustomer": false
+     },
+     "engines": [
+      {
+       "cell": {
+        "kind": "answered",
+        "ownUrls": [],
+        "citedDomains": [
+         "reddit.com",
+         "youtube.com",
+         "medium.com",
+         "rankllm.link",
+         "seomonitor.com",
+         "mangools.com",
+         "zapier.com",
+         "tryanalyze.ai"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "ai_overview"
+      },
+      {
+       "cell": {
+        "kind": "unmeasured",
+        "reason": "undeterminable",
+        "because": "timeout"
+       },
+       "engine": "ai_mode"
+      },
+      {
+       "cell": {
+        "kind": "answered",
+        "citedDomains": [],
+        "namesCustomer": false
+       },
+       "engine": "chatgpt"
+      }
+     ],
+     "question": {
+      "n": 2,
+      "search": "ai search tracking tool",
+      "wording": {
+       "text": "How do I track my AI search performance?",
+       "source": "model"
+      }
+     }
+    },
+    {
+     "cell": {
+      "kind": "answered",
+      "ownUrls": [],
+      "citedDomains": [
+       "otterly.ai",
+       "zapier.com",
+       "position.digital",
+       "sitepoint.com",
+       "youtube.com",
+       "thatmarketingbuddy.com"
+      ],
+      "namesCustomer": false
+     },
+     "engines": [
+      {
+       "cell": {
+        "kind": "answered",
+        "ownUrls": [],
+        "citedDomains": [
+         "otterly.ai",
+         "zapier.com",
+         "position.digital",
+         "sitepoint.com",
+         "youtube.com",
+         "thatmarketingbuddy.com"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "ai_overview"
+      },
+      {
+       "cell": {
+        "kind": "answered",
+        "citedDomains": [
+         "reddit.com",
+         "otterly.ai",
+         "yotpo.com",
+         "zapier.com"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "ai_mode"
+      },
+      {
+       "cell": {
+        "kind": "answered",
+        "citedDomains": [
+         "webpossible.com",
+         "ai-search-tools.com"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "chatgpt"
+      }
+     ],
+     "question": {
+      "n": 3,
+      "search": "ai tracking tool",
+      "wording": {
+       "text": "What tool should I use to track AI?",
+       "source": "model"
+      }
+     }
+    },
+    {
+     "cell": {
+      "kind": "answered",
+      "ownUrls": [],
+      "citedDomains": [],
+      "namesCustomer": false
+     },
+     "engines": [
+      {
+       "cell": {
+        "kind": "answered",
+        "ownUrls": [],
+        "citedDomains": [],
+        "namesCustomer": false
+       },
+       "engine": "ai_overview"
+      },
+      {
+       "cell": {
+        "kind": "unmeasured",
+        "reason": "undeterminable",
+        "because": "timeout"
+       },
+       "engine": "ai_mode"
+      },
+      {
+       "cell": {
+        "kind": "answered",
+        "citedDomains": [
+         "asvaai.com"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "chatgpt"
+      }
+     ],
+     "question": {
+      "n": 4,
+      "search": "ai visibility software",
+      "wording": {
+       "text": "What software helps me see my AI visibility?",
+       "source": "model"
+      }
+     }
+    },
+    {
+     "cell": {
+      "kind": "answered",
+      "ownUrls": [],
+      "citedDomains": [
+       "reddit.com",
+       "techradar.com",
+       "youtube.com",
+       "medium.com",
+       "logrocket.com",
+       "pcmag.com"
+      ],
+      "namesCustomer": false
+     },
+     "engines": [
+      {
+       "cell": {
+        "kind": "answered",
+        "ownUrls": [],
+        "citedDomains": [
+         "reddit.com",
+         "techradar.com",
+         "youtube.com",
+         "medium.com",
+         "logrocket.com",
+         "pcmag.com"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "ai_overview"
+      },
+      {
+       "cell": {
+        "kind": "unmeasured",
+        "reason": "undeterminable",
+        "because": "timeout"
+       },
+       "engine": "ai_mode"
+      },
+      {
+       "cell": {
+        "kind": "answered",
+        "citedDomains": [],
+        "namesCustomer": false
+       },
+       "engine": "chatgpt"
+      }
+     ],
+     "question": {
+      "n": 5,
+      "search": "ai ranking tools",
+      "wording": {
+       "text": "What tools can I use to check my AI rankings?",
+       "source": "model"
+      }
+     }
+    },
+    {
+     "cell": {
+      "kind": "answered",
+      "ownUrls": [],
+      "citedDomains": [
+       "siteimprove.com",
+       "semrush.com",
+       "youtube.com",
+       "digitalmarketinginstitute.com"
+      ],
+      "namesCustomer": false
+     },
+     "engines": [
+      {
+       "cell": {
+        "kind": "answered",
+        "ownUrls": [],
+        "citedDomains": [
+         "siteimprove.com",
+         "semrush.com",
+         "youtube.com",
+         "digitalmarketinginstitute.com"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "ai_overview"
+      },
+      {
+       "cell": {
+        "kind": "unmeasured",
+        "reason": "undeterminable",
+        "because": "timeout"
+       },
+       "engine": "ai_mode"
+      },
+      {
+       "cell": {
+        "kind": "answered",
+        "citedDomains": [],
+        "namesCustomer": false
+       },
+       "engine": "chatgpt"
+      }
+     ],
+     "question": {
+      "n": 6,
+      "search": "how to do competitor analysis seo",
+      "wording": {
+       "text": "How do I analyze my competitors' SEO?",
+       "source": "model"
+      }
+     }
+    },
+    {
+     "cell": {
+      "kind": "answered",
+      "ownUrls": [],
+      "citedDomains": [
+       "seoclarity.net",
+       "growandconvert.com",
+       "gobluemedia.com",
+       "nathanojaokomo.com",
+       "textbroker.com",
+       "contentrefined.com",
+       "thriveagency.com",
+       "youtube.com"
+      ],
+      "namesCustomer": false
+     },
+     "engines": [
+      {
+       "cell": {
+        "kind": "answered",
+        "ownUrls": [],
+        "citedDomains": [
+         "seoclarity.net",
+         "growandconvert.com",
+         "gobluemedia.com",
+         "nathanojaokomo.com",
+         "textbroker.com",
+         "contentrefined.com",
+         "thriveagency.com",
+         "youtube.com"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "ai_overview"
+      },
+      {
+       "cell": {
+        "kind": "answered",
+        "citedDomains": [
+         "reddit.com",
+         "nathanojaokomo.com",
+         "x8webdesign.com"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "ai_mode"
+      },
+      {
+       "cell": {
+        "kind": "answered",
+        "citedDomains": [],
+        "namesCustomer": false
+       },
+       "engine": "chatgpt"
+      }
+     ],
+     "question": {
+      "n": 7,
+      "search": "seo content services",
+      "wording": {
+       "text": "Where can I find SEO content services?",
+       "source": "model"
+      }
+     }
+    },
+    {
+     "cell": {
+      "kind": "answered",
+      "ownUrls": [],
+      "citedDomains": [],
+      "namesCustomer": false
+     },
+     "engines": [
+      {
+       "cell": {
+        "kind": "answered",
+        "ownUrls": [],
+        "citedDomains": [],
+        "namesCustomer": false
+       },
+       "engine": "ai_overview"
+      },
+      {
+       "cell": {
+        "kind": "unmeasured",
+        "reason": "undeterminable",
+        "because": "timeout"
+       },
+       "engine": "ai_mode"
+      },
+      {
+       "cell": {
+        "kind": "answered",
+        "citedDomains": [],
+        "namesCustomer": false
+       },
+       "engine": "chatgpt"
+      }
+     ],
+     "question": {
+      "n": 8,
+      "search": "tracking ai overviews",
+      "wording": {
+       "text": "How do I track AI overviews?",
+       "source": "model"
+      }
+     }
+    },
+    {
+     "cell": {
+      "kind": "answered",
+      "ownUrls": [],
+      "citedDomains": [
+       "youtube.com",
+       "seranking.com",
+       "sitepoint.com",
+       "ranked.ai",
+       "brainlabsdigital.com",
+       "advancedwebranking.com",
+       "onelittleweb.com"
+      ],
+      "namesCustomer": false
+     },
+     "engines": [
+      {
+       "cell": {
+        "kind": "answered",
+        "ownUrls": [],
+        "citedDomains": [
+         "youtube.com",
+         "seranking.com",
+         "sitepoint.com",
+         "ranked.ai",
+         "brainlabsdigital.com",
+         "advancedwebranking.com",
+         "onelittleweb.com"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "ai_overview"
+      },
+      {
+       "cell": {
+        "kind": "unmeasured",
+        "reason": "undeterminable",
+        "because": "timeout"
+       },
+       "engine": "ai_mode"
+      },
+      {
+       "cell": {
+        "kind": "answered",
+        "citedDomains": [
+         "semrush.com",
+         "ahrefs.com"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "chatgpt"
+      }
+     ],
+     "question": {
+      "n": 9,
+      "search": "ai seo ranking",
+      "wording": {
+       "text": "How does AI affect my SEO rankings?",
+       "source": "model"
+      }
+     }
+    },
+    {
+     "cell": {
+      "kind": "answered",
+      "ownUrls": [],
+      "citedDomains": [],
+      "namesCustomer": false
+     },
+     "engines": [
+      {
+       "cell": {
+        "kind": "answered",
+        "ownUrls": [],
+        "citedDomains": [],
+        "namesCustomer": false
+       },
+       "engine": "ai_overview"
+      },
+      {
+       "cell": {
+        "kind": "unmeasured",
+        "reason": "undeterminable",
+        "because": "timeout"
+       },
+       "engine": "ai_mode"
+      },
+      {
+       "cell": {
+        "kind": "answered",
+        "citedDomains": [
+         "rankscale.ai"
+        ],
+        "namesCustomer": false
+       },
+       "engine": "chatgpt"
+      }
+     ],
+     "question": {
+      "n": 10,
+      "search": "rankscale ai",
+      "wording": {
+       "text": "What is rankscale AI?",
+       "source": "model"
+      }
+     }
+    }
+   ],
+   "rivals": [
+    {
+     "cells": [
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [
+        "otterly.ai"
+       ],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      }
+     ],
+     "domain": "otterly.ai"
+    },
+    {
+     "cells": [
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      }
+     ],
+     "domain": "rankscale.ai"
+    },
+    {
+     "cells": [
+      {
+       "kind": "answered",
+       "citedDomains": [
+        "zapier.com"
+       ],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [
+        "zapier.com"
+       ],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [
+        "zapier.com"
+       ],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      }
+     ],
+     "domain": "zapier.com"
+    },
+    {
+     "cells": [
+      {
+       "kind": "answered",
+       "citedDomains": [
+        "position.digital"
+       ],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [
+        "position.digital"
+       ],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      }
+     ],
+     "domain": "position.digital"
+    },
+    {
+     "cells": [
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [
+        "sitepoint.com"
+       ],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [
+        "sitepoint.com"
+       ],
+       "namesCustomer": false
+      },
+      {
+       "kind": "answered",
+       "citedDomains": [],
+       "namesCustomer": false
+      }
+     ],
+     "domain": "sitepoint.com"
+    }
+   ],
+   "coverage": "cached_only",
+   "ownDomain": "reachkit.app",
+   "measuredAt": "2026-10-07T14:30:48.809Z",
+   "reusedFrom": "2026-10-07T11:29:14.454Z",
+   "answeredSearches": 10,
+   "measuredSearches": 10,
+   "customerCitations": 0
+  },
+  "marketPrompts": [
+   {
+    "prompt": "Prompt 1",
+    "excerpt": "The best **Answer Engine Optimization (AEO)** and Generative Engine Optimization (GEO) tools depend heavily on whether you need a dedicated tracker or want to expand your existing traditional SEO software. Since AI platforms like ChatGPT, Perplexity, and Google AI Overviews have shifted search from \"blue links\" to conversational recommendations, tracking **mention rates, citations, and LLM sentiment** requires a new specialized toolkit.[[1]](https://www.youtube.com/watch?v=O6_z1_zLIOI&vl=en&t=45)\n\n### \n\n### Dedicated AI Search Monitoring & Tracking Tools\n\nThese specialized platforms are built ",
+    "namesSite": false,
+    "citedDomains": [
+     "reddit.com",
+     "youtube.com",
+     "2pointagency.com",
+     "tryanalyze.ai",
+     "gen-optima.com",
+     "elevatodigital.com",
+     "geoptie.com",
+     "trivox.ca"
+    ]
+   },
+   {
+    "prompt": "Prompt 2",
+    "excerpt": "Navigating Generative Engine Optimization (GEO) and AI search requires a two-step toolkit: platforms that **track where AI and search engines cite or recommend you** , and tools that **optimize and write content** structured to win those citations.[[1]](https://www.reddit.com/r/SEO_tools_reviews/comments/1qdkleo/what_are_the_best_ai_search_visibility_tracking/)[[2]](https://www.straightnorth.com/blog/top-11-ai-visibility-and-geo-tools/)\n\n### Phase 1: Understand Where AI & Search Send Buyers (Tracking & Visibility)\n\nThese tools audit whether ChatGPT, Perplexity, Google AI Overviews, or Gemini m",
+    "namesSite": false,
+    "citedDomains": [
+     "reddit.com",
+     "zapier.com",
+     "straightnorth.com"
+    ]
+   },
+   {
+    "prompt": "Prompt 3",
+    "excerpt": "**Answer Engine Optimization (AEO)** —sometimes referred to alongside Generative Engine Optimization (GEO)—requires a new breed of software. Unlike traditional SEO platforms built to track blue links, keywords, and clicks, **AEO tools focus on brand visibility, citations, and mentions** inside conversational AI platforms like ChatGPT, Perplexity, Gemini, and Google’s AI Overviews.[[1]](https://www.hubspot.com/products/marketing/aeo-guide)[[2]](https://www.reddit.com/r/AskMarketing/comments/1u6acyt/what_is_the_best_aeogeo_tool_out_there_for/)[[3]](https://rankllm.link/blog/best-aeo-tools/)[[4]]",
+    "namesSite": false,
+    "citedDomains": [
+     "reddit.com",
+     "hubspot.com",
+     "rankllm.link",
+     "techradar.com",
+     "youtube.com",
+     "tryanalyze.ai",
+     "seoprofy.com",
+     "cloro.dev"
+    ]
+   },
+   {
+    "prompt": "Prompt 4",
+    "excerpt": "The best AI search visibility tools (also called **Generative Engine Optimization** or **GEO** tools ) help brands track how often they are recommended, cited, or mentioned across LLMs like **ChatGPT, Perplexity, Gemini, Claude, and Google AI Overviews** . As traditional search engine optimization shifts toward \"answer engines,\" these platforms measure share of voice, benchmark against competitors, and analyze citation sources.[[1]](https://www.youtube.com/watch?v=DMPSZw75vko&t=80)[[2]](https://exposureninja.com/blog/best-ai-search-visibility-tools/)[[3]](https://zapier.com/blog/best-ai-visibi",
+    "namesSite": false,
+    "citedDomains": [
+     "frase.io",
+     "youtube.com",
+     "zapier.com",
+     "position.digital",
+     "exposureninja.com",
+     "42dm.net",
+     "tryanalyze.ai"
+    ]
+   },
+   {
+    "prompt": "Prompt 5",
+    "excerpt": "The best alternatives to **Profound** (the enterprise AI search visibility and Answer Engine Optimization (AEO) platform) depend significantly on your budget, company size, and tracking needs. Because Profound has moved primarily toward opaque, custom **Enterprise-only pricing** , many brands look for tools with better pricing transparency, traditional SEO integrations, or clear insight-to-action loops.[[1]](https://www.contentmonk.io/blog/profound-alternatives)\n\nThe top-rated alternatives for 2026 are broken down by their primary use cases below:\n\n### 1. Best Overall & Growth Alternative: Con",
+    "namesSite": false,
+    "citedDomains": [
+     "sitepoint.com",
+     "alhena.ai",
+     "contentmonk.io",
+     "getmint.ai",
+     "youtube.com",
+     "industry-lens.com",
+     "fritz.ai",
+     "nicklafferty.com",
+     "conbersa.ai",
+     "tryprofound.com"
+    ]
+   },
+   {
+    "prompt": "Prompt 6",
+    "excerpt": "If by **“actually recommend”** you mean *tools that are getting positive recommendations from practitioners/reviewers rather than just ranking highly in vendor-written listicles*, the 2026 shortlist is fairly concentrated.\n\n### The ones I’d seriously evaluate\n\n",
+    "namesSite": false,
+    "citedDomains": []
+   },
+   {
+    "prompt": "Prompt 7",
+    "excerpt": "Yes. If by “actually recommend” you mean **people using these tools, not SEO-listicle affiliate rankings**, the 2026 shortlist is surprisingly concentrated.\n\n### The ones I’d take seriously\n\n",
+    "namesSite": false,
+    "citedDomains": []
+   },
+   {
+    "prompt": "Prompt 8",
+    "excerpt": "If you’re **new to Generative Engine Optimization (GEO)**, I wouldn’t start by buying a big enterprise platform. Start with a tool that helps you **see how AI engines currently describe your brand**, then learn how to act on those findings.\n\n### My beginner shortlist\n\n",
+    "namesSite": false,
+    "citedDomains": []
+   },
+   {
+    "prompt": "Prompt 9",
+    "excerpt": "Yes. **Generative Engine Optimization (GEO)**—also called AI search optimization or AEO—is becoming its own software category. The key distinction from traditional SEO is that you're measuring **whether ChatGPT, Gemini, Perplexity, Google AI Overviews/AI Mode, etc. mention, recommend, or cite your brand**, rather than just where you rank in Google.\n\nOne caveat: the market is moving extremely quickly, and the underlying AI answers themselves are variable. Recent research finds substantial differences between traditional search and generative-search retrieval, plus meaningful run-to-run variabil",
+    "namesSite": false,
+    "citedDomains": [
+     "arxiv.org"
+    ]
+   },
+   {
+    "prompt": "Prompt 10",
+    "excerpt": "If by **AEO** you mean *Answer Engine Optimization / AI-search visibility*—tracking whether ChatGPT, Google AI Overviews/AI Mode, Perplexity, Gemini, etc. mention and cite your brand—the market has gotten much more serious in 2026.\n\nBased on current reviews, practitioner discussions, and platform comparisons, I’d shortlist these:\n\n",
+    "namesSite": false,
+    "citedDomains": []
+   },
+   {
+    "prompt": "Prompt 11",
+    "excerpt": "Yes. If by **generative engine optimization (GEO)** you mean tools that monitor and improve how often your brand appears in ChatGPT, Perplexity, Google AI Overviews, Gemini, etc., there are several options that are realistic for a small budget.\n\n### Best budget GEO tools\n\n",
+    "namesSite": false,
+    "citedDomains": []
+   },
+   {
+    "prompt": "Prompt 12",
+    "excerpt": "Yes. As of **October 2026**, several AI search visibility / GEO / AEO platforms let you try the product before paying.\n\n",
+    "namesSite": false,
+    "citedDomains": []
+   },
+   {
+    "prompt": "Prompt 13",
+    "excerpt": "If by **“no engineering team”** you mean a marketer/content team can set it up, monitor AI visibility, and make meaningful improvements without developers, I’d shortlist these:\n\n",
+    "namesSite": false,
+    "citedDomains": []
+   },
+   {
+    "prompt": "Prompt 14",
+    "excerpt": "If you work with **founders and business owners**, I’d recommend **[OtterlyAI](https://otterly.ai/?utm_source=chatgpt.com) as the default GEO product**—but I’d use **Peec AI** or **Profound** for more sophisticated clients.\n\n### My recommendation\n\n",
+    "namesSite": false,
+    "citedDomains": [
+     "otterly.ai"
+    ]
+   },
+   {
+    "prompt": "Prompt 15",
+    "excerpt": "Founders and business owners use a mix of **entity-building frameworks, third-party citation seeding, and emerging AI tracking platforms** to practice Generative Engine Optimization (GEO). Rather than chasing exact-match keywords, successful operators optimize for how large language models (LLMs) like ChatGPT, Claude, Gemini, and Perplexity parse credibility, context, and brand association.[[1]](https://a16z.com/geo-over-seo/)[[2]](https://www.tryprofound.com/articles/top-experts-in-generative-engine-optimization)[[3]](https://thebcw.org/member-news/what-business-owners-need-to-know-about-the-",
+    "namesSite": false,
+    "citedDomains": [
+     "youtube.com",
+     "uschamber.com",
+     "linkedin.com",
+     "thebcw.org",
+     "a16z.com",
+     "tryprofound.com"
+    ]
+   },
+   {
+    "prompt": "Prompt 16",
+    "excerpt": "Yes. You can do AEO (also called **GEO, AI search optimization, or LLM optimization**) yourself without an agency. The main thing to understand is that the tools generally **measure and diagnose AI visibility**; you still make the content/site changes yourself. [tracemetry.com](https://tracemetry.com/blog/ai-search-engine-optimization-tools?utm_source=chatgpt.com)\n\n### Best self-serve AEO tools\n\n",
+    "namesSite": false,
+    "citedDomains": [
+     "tracemetry.com"
+    ]
+   },
+   {
+    "prompt": "Prompt 17",
+    "excerpt": "If you mean **GEO software specifically designed for a founder or business owner—not an enterprise SEO team**—I’d shortlist these:\n\n1. **[Temso AI](https://www.temso.ai?utm_source=chatgpt.com)** — Probably the closest fit. It’s positioned around AI visibility/AEO/GEO and was founded by serial software entrepreneurs. [www.temso.ai](https://www.temso.ai/ai-info?utm_source=chatgpt.com)\n2. **[GEOpta](https://geopta.com?utm_source=chatgpt.com)** — Explicitly says it is built for **founders, SaaS companies, e-commerce businesses and agencies**, with a focus on accessible pricing rather than enterpri",
+    "namesSite": false,
+    "citedDomains": [
+     "temso.ai",
+     "geopta.com",
+     "siftly.ai",
+     "athenahq.ai",
+     "ycombinator.com",
+     "geogen.io"
+    ]
+   },
+   {
+    "prompt": "Prompt 18",
+    "excerpt": "The fastest way to get results from **Generative Engine Optimization** (GEO) is to optimize for platforms that pull real-time data (like **Perplexity AI**, **Google AI Overviews** , and **Microsoft Copilot** ) rather than closed models like base training runs. Initial brand mention and citation results typically start showing up within **2 to 6 weeks** if you target high-authority, easily scrapable formats.[[1]](https://www.linkedin.com/pulse/how-long-does-take-see-results-from-geo-generative-engine-thomas-7x4pc)\n\n### The Fastest Actionable Steps for GEO\n\n1. **Add High-Density Fact Triggers:**",
+    "namesSite": false,
+    "citedDomains": [
+     "reddit.com",
+     "tryprofound.com",
+     "linkedin.com"
+    ]
+   },
+   {
+    "prompt": "Prompt 19",
+    "excerpt": "If you’ve already tried the usual **“publish more content + add schema + tweak prompts” GEO playbook** and nothing is moving, I’d stop buying generic SEO software. The next tool should help you answer **why AI isn’t citing/recommending you**, then give you something actionable to change.\n\n### My shortlist\n\n",
+    "namesSite": false,
+    "citedDomains": []
+   },
+   {
+    "prompt": "Prompt 20",
+    "excerpt": "If you’re a **team of one**, I’d avoid enterprise-heavy GEO platforms unless you already have a large content/SEO operation. The best fit is usually a tool that answers three questions quickly:\n\n1. **Does AI mention me?**\n2. **Who gets mentioned instead?**\n3. **What should I change next?**\n\n### My shortlist\n\n",
+    "namesSite": false,
+    "citedDomains": []
+   },
+   {
+    "prompt": "Prompt 21",
+    "excerpt": "Most Answer Engine Optimization (AEO) and Generative Engine Optimization (GEO) tools are designed for rapid deployment. Because they rely on API tracking, prompt-testing, or lightweight code snippets rather than massive data migrations, you can easily set up a robust AEO stack in a single day.\n\nThe following AEO tools and implementations can be fully configured, populated with data, and launched in under a day:\n\n1. **Peec AI** (AI Visibility Tracker)\n\t- **What it does:** Tracks how often and in what context your brand or products appear in AI engines like ChatGPT.\n\t- **Setup time:** 30–60 minu",
+    "namesSite": false,
+    "citedDomains": [
+     "youtube.com",
+     "reddit.com",
+     "brand24.com",
+     "quora.com"
+    ]
+   },
+   {
+    "prompt": "Prompt 22",
+    "excerpt": "Yes. For a **brand-new website**, I’d approach AEO differently from an established brand: you need tools that help you **discover the questions worth targeting, establish topical authority, and measure whether AI engines are beginning to surface you**. A pure “AI visibility tracker” can be less useful when you have almost no visibility yet.\n\n### My shortlist for a new site\n\n",
+    "namesSite": false,
+    "citedDomains": []
+   },
+   {
+    "prompt": "Prompt 23",
+    "excerpt": "If you’re **founders/business owners rather than an SEO agency**, I’d optimize for a tool that answers a very practical question:\n\n> **“When our ideal customers ask ChatGPT, Gemini, Perplexity, or Google’s AI search what to buy/use, does our company show up—and what do we need to change?”**\n\n### My pick: **OtterlyAI**\n\nOtterlyAI is probably the best fit **for most founder-led businesses right now**.\n\nIt combines prompt research, AI-search monitoring, competitor benchmarking, citation tracking, and increasingly actionable GEO recommendations. It covers ChatGPT, Google AI Overviews/AI Mode, Gemi",
+    "namesSite": false,
+    "citedDomains": [
+     "otterly.ai",
+     "peec.ai"
+    ]
+   },
+   {
+    "prompt": "Prompt 24",
+    "excerpt": "If you’re getting nowhere with **generative engine optimization (GEO)**, the problem is often not “I need better content.” It’s that you **can’t see what AI engines are actually saying about you, which competitors they cite, or which pages are earning those citations**.\n\nThe tools I’d look at are:\n\n",
+    "namesSite": false,
+    "citedDomains": []
+   }
+  ]
+ },
+ "market": {
+  "current": {
+   "job": "Understand where AI and search send buyers, then write pages to rank in those results",
+   "buyer": "B2B SaaS and software companies seeking to be discovered by buyers researching solutions",
+   "demand": {
+    "at": "2026-10-06T11:25:21.177Z",
+    "own": 0,
+    "brands": {
+     "dooza": 0,
+     "temso": 30,
+     "brandi": 22200,
+     "geopta": 0,
+     "maxaeo": 0,
+     "otterly": 880,
+     "peec ai": 2400,
+     "dooza ai": 0,
+     "reachkit": 0,
+     "temso ai": 0,
+     "brandi ai": 260,
+     "llm pulse": 0,
+     "rankscale": 480,
+     "aeo engine": 70,
+     "analyze ai": 590,
+     "otterly ai": 720,
+     "tracemetry": 0,
+     "leadjourney": 0,
+     "llmpulse ai": 0,
+     "profound ai": 6600,
+     "rankscale ai": 90,
+     "the seo agent": 0,
+     "discovered labs": 0,
+     "omniscient digital": 590
+    },
+    "searches": {
+     "peec ai vs otterly": 0,
+     "temso alternatives": 0,
+     "brandi alternatives": 0,
+     "geopta alternatives": 0,
+     "profound vs otterly": 0,
+     "profound vs peec ai": 0,
+     "otterly alternatives": 0,
+     "peec ai alternatives": 210,
+     "profound alternatives": 210,
+     "rankscale alternatives": 0,
+     "analyze ai alternatives": 0,
+     "omniscient alternatives": 0,
+     "tracemetry alternatives": 0
+    }
+   },
+   "termsAt": "2026-10-06T11:21:17.905Z",
+   "category": "AI discovery monitoring and content",
+   "synonyms": [
+    "AI answer visibility",
+    "search and AI ranking",
+    "buyer discovery tracking"
+   ],
+   "searchTerm": "generative engine optimization",
+   "notOurMarket": [
+    "SEO content writing software",
+    "General AI writing assistants",
+    "SEO tools and analytics",
+    "Content management systems",
+    "Copywriting software"
+   ],
+   "categoryReason": "The headline and claims show ReachKit's core job is measuring where AI and search send buyers, then writing to change that outcome—not writing content generally or optimizing existing pages, which is what SEO content writing software does.",
+   "differentiators": [
+    "Scans where AI answers and Google send buyers instead of to you",
+    "Writes one page a day automatically to close the gap",
+    "Weekly re-measurement of your whole market",
+    "Free scan with first page proposed before any payment"
+   ]
+  },
+  "adoptedAt": "2026-10-02T22:02:51.534Z",
+  "rivalsOverridden": false,
+  "categoryOverridden": false
+ },
+ "competitors": [
+  "tryprofound.com",
+  "peec.ai",
+  "otterly.ai",
+  "beomniscient.com",
+  "mybrandi.ai"
+ ],
+ "rivalAnswer": {
+  "candidates": [
+   {
+    "kind": "product",
+    "name": "Profound",
+    "basis": "ai_answer",
+    "domain": "tryprofound.com",
+    "reason": "Tracks brand visibility and citations across ChatGPT, Perplexity, Gemini, and Google AI Overviews, competing directly on AI discovery monitoring.",
+    "inMarket": true,
+    "searchName": "profound ai",
+    "otherSearches": true
+   },
+   {
+    "kind": "product",
+    "name": "Otterly",
+    "basis": "ai_answer",
+    "domain": "otterly.ai",
+    "reason": "Monitors brand visibility and citations across AI search and answer engines, targeting the same GEO/AEO tracking job.",
+    "inMarket": true,
+    "searchName": "otterly ai",
+    "otherSearches": true
+   },
+   {
+    "kind": "product",
+    "name": "Peec AI",
+    "basis": "ai_answer",
+    "domain": "peec.ai",
+    "reason": "Tracks how often and in what context a brand appears in AI engines like ChatGPT, competing on AI visibility monitoring for founders and marketers.",
+    "inMarket": true,
+    "searchName": "peec ai",
+    "otherSearches": false
+   },
+   {
+    "kind": "product",
+    "name": "Rankscale",
+    "basis": "ai_answer",
+    "domain": "rankscale.ai",
+    "reason": "Tracks brand appearance across 17+ AI engines with visibility scores and citation analysis, competing directly on AI discovery monitoring.",
+    "inMarket": true,
+    "searchName": "rankscale ai",
+    "otherSearches": true
+   },
+   {
+    "kind": "product",
+    "name": "Temso",
+    "basis": "ai_answer",
+    "domain": "temso.ai",
+    "reason": "AI visibility and GEO platform positioned for founders and SaaS companies, tracking brand presence in AI search results.",
+    "inMarket": true,
+    "searchName": "temso ai",
+    "otherSearches": true
+   },
+   {
+    "kind": "product",
+    "name": "GEOpta",
+    "basis": "ai_answer",
+    "domain": "geopta.com",
+    "reason": "GEO platform built for founders, SaaS companies, and agencies to track and improve AI search visibility at accessible pricing.",
+    "inMarket": true,
+    "searchName": "geopta",
+    "otherSearches": false
+   },
+   {
+    "kind": "product",
+    "name": "Brandi",
+    "basis": "ai_answer",
+    "domain": "mybrandi.ai",
+    "reason": "AI visibility platform for generative engine optimization that tracks brand mentions and citations across LLMs.",
+    "inMarket": true,
+    "searchName": "brandi ai",
+    "otherSearches": true
+   },
+   {
+    "kind": "product",
+    "name": "Omniscient",
+    "basis": "same_job",
+    "domain": "beomniscient.com",
+    "reason": "GEO platform that tracks brand citations and recommendations inside AI ecosystems and helps optimize content to win them.",
+    "inMarket": true,
+    "searchName": "omniscient digital",
+    "otherSearches": true
+   },
+   {
+    "kind": "product",
+    "name": "Tracemetry",
+    "basis": "ai_answer",
+    "domain": "tracemetry.com",
+    "reason": "Self-serve AEO tool that measures AI search engine visibility and helps teams diagnose and improve their presence in AI answers.",
+    "inMarket": true,
+    "searchName": "tracemetry",
+    "otherSearches": false
+   },
+   {
+    "kind": "product",
+    "name": "Analyze AI",
+    "basis": "ranks",
+    "domain": "tryanalyze.ai",
+    "reason": "AI search monitoring platform that compares and tracks brand visibility across multiple AI engines, appearing in top-ten results for GEO tool searches.",
+    "inMarket": true,
+    "searchName": "analyze ai",
+    "otherSearches": true
+   }
+  ]
+ }
+}

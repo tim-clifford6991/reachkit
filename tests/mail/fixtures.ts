@@ -14,15 +14,12 @@ export const AT = new Date("2026-09-05T00:00:00.000Z");
 
 export const HEADING_KEY = "band.score.dominant" satisfies CopyKey; // "Dominant"
 export const LABEL_KEY = "band.winnability.winnable" satisfies CopyKey;
-export const EMPTY_KEY = "control.retry" satisfies CopyKey; // "Try again"
-export const NOTE_KEY = "copy-link.label" satisfies CopyKey; // "Copy link"
+export const EMPTY_KEY = "control.retry" satisfies CopyKey;
 export const ACTION_KEY = "severity.low" satisfies CopyKey; // "Minor"
 
 export const HEADING_TEXT = "Dominant";
 export const LABEL_TEXT = "Good";
 export const EMPTY_TEXT = "Try again";
-export const NOTE_TEXT = "Copy link";
-export const ACTION_TEXT = "Minor";
 
 export function num(value: number): Measured<number> {
   return value === 0 ? measuredZero(0, AT) : measured(value, AT);
@@ -45,33 +42,4 @@ export function stat(value: Measured<number>, opts?: { note?: CopyKey; format?: 
 
 export function list(items: Measured<readonly { label: CopyKey }[]>): MailBlock {
   return { block: "list", label: LABEL_KEY, items, emptyLine: EMPTY_KEY };
-}
-
-/** #933's two new arms, over the same four fixture sentences. */
-export function hero(
-  value: Measured<number>,
-  opts?: { change?: Measured<number>; note?: CopyKey }
-): MailBlock {
-  return {
-    block: "hero",
-    label: LABEL_KEY,
-    value,
-    format: "integer",
-    ...(opts?.change === undefined ? {} : { change: opts.change }),
-    ...(opts?.note === undefined ? {} : { note: opts.note }),
-  };
-}
-
-export function stats(
-  items: readonly { value: Measured<number>; change?: Measured<number> }[]
-): MailBlock {
-  return {
-    block: "stats",
-    items: items.map((item) => ({
-      label: LABEL_KEY,
-      value: item.value,
-      format: "integer" as const,
-      ...(item.change === undefined ? {} : { change: item.change }),
-    })),
-  };
 }

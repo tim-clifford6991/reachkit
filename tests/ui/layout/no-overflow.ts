@@ -31,7 +31,6 @@ import type { Page } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import {
   SCROLL_CONTAINER_ALLOWLIST,
-  TRUNCATION_ALLOWLIST,
   type Offender,
 } from "./checks";
 import { BAND_MIN } from "./bands";
@@ -184,16 +183,11 @@ export const NO_OVERFLOW_TEXT_SCROLLERS: readonly string[] = [...SCROLL_CONTAINE
  * whose author chose the ellipsis. Four rows, each a utility a reader can
  * find in the route file that wrote it.
  *
- * `checks.ts`'s two calendar rows are spread in rather than retyped, for the
- * same reason the list above spreads: two lists of what this product clamps
- * is how they come to disagree.
- *
  * **This list still saves nothing whose text is a value.** `checks.ts`
  * re-derives that from the computed font — a number, a date, a domain or a
  * query cut in half is a different value, and no selector exempts one.
  */
 export const NO_OVERFLOW_CLAMPED_TEXT: readonly string[] = [
-  ...TRUNCATION_ALLOWLIST,
   ".truncate",
   ".line-clamp-1",
   ".line-clamp-2",

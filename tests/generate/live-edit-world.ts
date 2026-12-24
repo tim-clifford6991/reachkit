@@ -3,7 +3,7 @@
 // and a local business. Not a suite.
 import { insertFor } from "@/lib/opportunities/derive/persist";
 import { installSiteSpendRpc, installTransitionRpc, type FakeDb, type Row } from "../publish/harness";
-import { CLEAN_MARKDOWN, SOURCE_TEXT, opportunity, report } from "./fixtures";
+import { CLEAN_MARKDOWN, opportunity, report } from "./fixtures";
 
 export interface LiveSite {
   kind: string;
@@ -46,12 +46,6 @@ const SCAN_ID = "scan-1";
 
 /** The grounded passage, read off the site's own pricing page. */
 export const GROUNDED_PASSAGE = "Teams on the starter plan get 25 seats and unlimited projects for a flat monthly fee.";
-
-/** What the measurement read of the customer's own pages. */
-export function measuredText(site: LiveSite): { url: string; text: string; measuredAt: Date }[] {
-  const measuredAt = new Date("2026-09-20T10:00:00.000Z");
-  return [{ url: site.sourceUrl, text: SOURCE_TEXT, measuredAt }];
-}
 
 /** The live body with the grounded link pointed at the site's own page. */
 export function liveBody(site: LiveSite): string {
@@ -161,46 +155,4 @@ export function seedWorld(db: FakeDb, site: LiveSite): void {
       unpublished_at: null,
     },
   ]);
-}
-
-/** A row as JSON, so "untouched" means every byte of it. */
-export function snapshot(db: FakeDb, table: string, id: string): string {
-  return JSON.stringify(db.rows(table).find((row) => row.id === id) ?? null);
-}
-
-/** The customer's live edit, approved and published through the real
- *  `publish()` on the hosted destination. Returns the new version's id. */
-export async function publishLiveEdit(site: LiveSite, a: { bodyMd: string; editedAt: Date; outAt: Date }): Promise<string> {
-  const { startLiveEdit } = await import("@/lib/generate/edit-live");
-  const { publish } = await import("@/lib/publish/attempt");
-  const { transition } = await import("@/lib/publish/machine");
-  const made = await startLiveEdit({
-    siteId: site.siteId,
-    userId: USER_ID,
-    liveDraftId: LIVE_DRAFT,
-    title: LIVE_TITLE,
-    bodyMd: a.bodyMd,
-    description: LIVE_DESCRIPTION,
-    at: a.editedAt,
-  });
-  if (!made.ok || !made.changed || made.state !== "in_review") throw new Error(`the live edit did not enter review: ${JSON.stringify(made)}`);
-  const by = { kind: "system", job: "publish/execute" } as const;
-  if (!(await transition(made.draftId, "approved", by, { at: a.outAt })).ok) throw new Error("the new version was not approved");
-  const published = await publish({
-    draftId: made.draftId,
-    destination: site.destination,
-    by,
-    at: a.outAt,
-    deps: {
-      claimRecheckOutstanding: async () => false,
-      outstandingMatch: async () => null,
-      reachKitStopped: async () => false,
-      isPublishingOn: async () => true,
-      hasCeilingRoom: async () => true,
-      destinationWorking: async () => true,
-      rule: { becomesPublishable: () => true },
-    },
-  });
-  if (!published.ok) throw new Error(`the new version did not publish: ${JSON.stringify(published)}`);
-  return made.draftId;
 }

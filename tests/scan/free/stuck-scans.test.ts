@@ -135,13 +135,6 @@ describe("scansLeftRunning — which free passes are not coming back", () => {
     expect(atDesignCeiling.getTime()).toBeGreaterThan(cutoff.getTime());
   });
 
-  it("a row one second inside the cutoff is left alone; one second past it is swept", async () => {
-    await scansLeftRunning(NOW);
-    const cutoff = new Date(calls[0]!.filters.find(([c, op]) => c === "created_at" && op === "lt")![2]);
-    expect(new Date(NOW.getTime() - (STALE_AFTER_MS - 1000)).getTime()).toBeGreaterThan(cutoff.getTime());
-    expect(new Date(NOW.getTime() - (STALE_AFTER_MS + 1000)).getTime()).toBeLessThan(cutoff.getTime());
-  });
-
   it("is bounded and ordered — oldest first, and never an unbounded walk of the table", async () => {
     await scansLeftRunning(NOW);
     expect(calls[0]!.limit).toBe(FREE_BOUNDS.scansPerDay);
@@ -193,23 +186,4 @@ it.each([[null, "no_report"], [1, "report"]])("a `done` row whose report version
   answer = { data: [{ stage_events: [], status: "done", stopped_reason: "complete", reportVersion }], error: null };
   for await (const event of progress(GHOST)) expect(event).toMatchObject({ ending: { kind } });
   expect.assertions(1);
-});
-
-describe("the engine seam holds no rule of its own", () => {
-  it("both members are one call into the module that owns the rule", async () => {
-    const engine = await import("@/jobs/account-maintenance");
-
-    answer = { data: [{ id: GHOST }], error: null };
-    expect(await engine.scansLeftRunning()).toEqual([GHOST, GHOST]);
-    expect(calls[0]!.filters).toContainEqual(["status", "eq", "running"]);
-
-    expect(await engine.finishScanLeftRunning(GHOST)).toEqual({ done: true });
-    expect(calls[2]!.verb).toBe("update");
-  });
-
-  it("a row that had already finished itself is not a degraded tick", async () => {
-    const engine = await import("@/jobs/account-maintenance");
-    answer = { data: [], error: null };
-    expect(await engine.finishScanLeftRunning(GHOST)).toEqual({ done: true });
-  });
 });

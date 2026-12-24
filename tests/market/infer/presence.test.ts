@@ -100,10 +100,11 @@ describe("what the evidence shows of a candidate", () => {
 });
 
 describe("reachkit.app's pass 0e5c5228, from what production stored", () => {
-  const snapshot = JSON.parse(readFileSync("scripts/pass/snapshot/0e5c5228.json", "utf8")) as {
-    scan: { report: unknown };
-    site: { market: unknown; competitors: string[] };
-    fetches: { source: string; payload: { value: unknown } }[];
+  const snapshot = JSON.parse(readFileSync("tests/market/fixtures/reachkit-pass-0e5c5228.json", "utf8")) as {
+    report: unknown;
+    market: unknown;
+    competitors: string[];
+    rivalAnswer: unknown;
   };
   const evidence = marketEvidence({
     domain: "reachkit.app",
@@ -112,24 +113,24 @@ describe("reachkit.app's pass 0e5c5228, from what production stored", () => {
     pages: [],
     products: [],
     claims: [],
-    report: readStoredReport(snapshot.scan.report),
+    report: readStoredReport(snapshot.report),
   });
-  const stored = parseStoredMarket(snapshot.site.market);
+  const stored = parseStoredMarket(snapshot.market);
   // The pass's own last rival conclusion, as the model answered it.
-  const answer = RIVALS_SCHEMA.parse(snapshot.fetches.filter((f) => f.source === "rival-inference").at(-1)!.payload.value);
+  const answer = RIVALS_SCHEMA.parse(snapshot.rivalAnswer);
   const candidates = concludeRivals(answer, evidence, 10);
   const fresh = byDemand(candidates, stored.current!.demand!);
   const seenHere = seenByDomain(evidence, candidates);
 
   it("none of the five it tracked held a first-page place, and two of its candidates did", () => {
-    expect(snapshot.site.competitors.map((domain) => seenHere.get(domain)?.firstPage)).toEqual([0, 0, 0, 0, 0]);
+    expect(snapshot.competitors.map((domain) => seenHere.get(domain)?.firstPage)).toEqual([0, 0, 0, 0, 0]);
     expect(candidates.filter((r) => (seenHere.get(r.domain)?.firstPage ?? 0) > 0).map((r) => r.name).sort()).toEqual(["Analyze AI", "Rankscale"]);
   });
 
   it("wants the two on its first pages with the three its answers name, and gets there in two passes", () => {
     expect(names(chooseRivals({ fresh, seen: seenHere }))).toEqual(["Analyze AI", "Rankscale", "Profound", "Peec AI", "Otterly"]);
 
-    const first = settleRivals({ stored, standing: snapshot.site.competitors, fresh, seen: seenHere, scanId: "one", at: new Date("2026-10-12T06:00:00Z") });
+    const first = settleRivals({ stored, standing: snapshot.competitors, fresh, seen: seenHere, scanId: "one", at: new Date("2026-10-12T06:00:00Z") });
     // D65: one pass's reading swaps nobody.
     expect(first.changed).toBe(false);
     expect(first.next.rivalsLeftOut).toEqual(["beomniscient.com", "mybrandi.ai"]);

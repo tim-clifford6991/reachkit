@@ -11,18 +11,13 @@
 // written — what that proved is stated in the PR, not here.
 //
 // The archived plan is WO-223.
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { topicOf } from "../../../db/topics";
 
 const MIGRATIONS = path.resolve(import.meta.dirname, "../../../../supabase/migrations");
 const FILE = "20260906140000_destinations_core.sql";
 const SQL = readFileSync(path.join(MIGRATIONS, FILE), "utf8");
-const STAMP_FILE = "20260907113000_destinations_stamp.sql";
-/** SPEC §5's ruling of 2026-09-12 (issue #322): the customer's own host
- *  and what the project's domain list says about it. */
-const HOSTNAME_FILE = "20260912120000_destinations_hostname.sql";
 
 /** The eight reasons the constraint admits; the type now names five of them. */
 const REASONS = [
@@ -35,21 +30,6 @@ const REASONS = [
   "destination_rejected",
   "cannot_publish",
 ] as const;
-
-describe("the migration is on the destinations topic", () => {
-  it("its name carries exactly one assigned topic token", () => {
-    expect(topicOf(FILE)).toEqual({ token: "destinations", owner: "BP-058" });
-    expect(topicOf(STAMP_FILE)).toEqual({ token: "destinations", owner: "BP-058" });
-    expect(topicOf(HOSTNAME_FILE)).toEqual({ token: "destinations", owner: "BP-058" });
-  });
-
-  it("these are the only migrations on that topic beyond the baseline", () => {
-    const onTopic = readdirSync(MIGRATIONS)
-      .filter((name) => name.endsWith(".sql"))
-      .filter((name) => topicOf(name)?.token === "destinations");
-    expect(onTopic).toEqual([FILE, STAMP_FILE, HOSTNAME_FILE, "20261121120000_destinations_hosted_hostname_backfill.sql"]);
-  });
-});
 
 describe("the state and the last-checked date have somewhere to live", () => {
   it("`health_reason` is nullable and constrained to exactly the eight reasons", () => {

@@ -4,10 +4,10 @@
 //
 // # Usage
 //
-//   npm run pass -- --site reachkit.app --replay d4bb3740
-//   npm run pass -- --site reachkit.app --replay d4bb3740 --live --cap-cents 30 --env-file ../../.env.local
-//   npm run pass -- --site reachkit.app --replay d4bb3740 --keep      # leave the local database up
-//   npm run pass -- --site reachkit.app --replay d4bb3740 --eval-site opportunity-typing,topic-typed --model claude-haiku-5-5 --eval-mode plan
+//   npm run pass -- --site reachkit.app --replay <scanId>
+//   npm run pass -- --site reachkit.app --replay <scanId> --live --cap-cents 30 --env-file ../../.env.local
+//   npm run pass -- --site reachkit.app --replay <scanId> --keep      # leave the local database up
+//   npm run pass -- --site reachkit.app --replay <scanId> --eval-site opportunity-typing,topic-typed --model claude-haiku-5-5 --eval-mode plan
 //
 // `--eval-site` (the model evaluation, `scripts/eval-models/pass-site.ts`) makes the named call sites miss the
 // store, so each goes to `--model` through the eval transport and ledger; `--eval-mode` is fake (the default), plan

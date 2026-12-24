@@ -5,7 +5,7 @@
 // decision 1 name, asserted against a live, migrated scratch database.
 //
 // **Substrate note (owner ruling, 2026-09-03; Docker unavailable on this
-// host, mirroring `tests/scan/free/schema.test.ts` and `tests/measure/
+// host, mirroring `tests/measure/
 // verdict/constraint.test.ts`'s own mechanism):** resets and re-applies
 // the baseline plus this WO's own `*_scans_current.sql` against native
 // PostgreSQL 18 at `127.0.0.1:5432`, database `reachkit_scratch`, via

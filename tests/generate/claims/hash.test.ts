@@ -23,8 +23,7 @@ describe("listHash — one definition, used by the writer of a verdict and the r
     expect(listHash([list[0]!])).not.toBe(listHash(list));
   });
 
-  it("the empty list has a stable hash of its own", () => {
-    expect(listHash([])).toBe(listHash([]));
+  it("the empty list has a hash of its own", () => {
     expect(listHash([])).not.toBe(listHash(list));
   });
 

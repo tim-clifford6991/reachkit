@@ -17,7 +17,6 @@
 import "../env";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { topicOf } from "../../db/topics";
 import type { NotJudgeableCause } from "../../../src/lib/opportunities/verdicts/types";
 import {
   psql,
@@ -101,12 +100,6 @@ function refuses(opts: {
       `'${publicationId}', '${SITE_ID}', '${weekStart}', '${verdict}', ${cause === null ? "null" : `'${cause}'`});`
   );
 }
-
-describe("ARCHITECTURE rule 6: the migration is topic-prefixed and topic-owned", () => {
-  it("resolves to the opportunities_verdicts sub-token and to no other topic", () => {
-    expect(topicOf(FILE)).toEqual({ token: "opportunities_verdicts", owner: "BP-051" });
-  });
-});
 
 describe("REQ-063 c1: one verdict per page per week", () => {
   it("the unique key is (publication_id, week_start), which is what makes a re-run idempotent", () => {

@@ -14,11 +14,9 @@
  * it too, so a pull request that changes one of these files runs `schema · RLS`.
  */
 export const LIVE_SCHEMA_TESTS = [
-  "tests/db/baseline.test.ts",
   "tests/db/rls.test.ts",
   "tests/db/clients.test.ts",
   "tests/scan/free/admission-claim.test.ts",
-  "tests/scan/free/schema.test.ts",
   "tests/account/columns.test.ts",
   "tests/costs/fetches-schema.test.ts",
   "tests/costs/context.test.ts",
@@ -62,7 +60,7 @@ export const LIVE_SCHEMA_TESTS = [
   // Issue 1483: no `public` function a session can execute unless
   // allow-listed, the closed default, and every policy's `(select auth.uid())`.
   "tests/db/function-privileges.test.ts",
-  // Every table that refers to a purged table is purged before it.
+  // Every table that refers to a purged table is purged before it, no delete cascades, one draft a date.
   "tests/db/purge-order.test.ts",
   // Issue 1478: every ledger row's site, activity, draft and outcome, the
   // roll-ups derived from the ledger, `vendor_days` and `cost_site_day`.
@@ -76,6 +74,6 @@ export const LIVE_SCHEMA_TESTS = [
   "tests/scan/report/challenged-facts.test.ts",
   // The html prune's listing and prune cost the same at N and 4N reads.
   "tests/scan/report/fetches-cost.test.ts",
-  // The panel's evidence and a pass snapshot, loaded with the attribution trigger off.
+  // The panel's evidence, loaded with the attribution trigger off.
   "tests/scripts/panel-evidence-load.test.ts",
 ];

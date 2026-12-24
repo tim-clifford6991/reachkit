@@ -1,4 +1,4 @@
-// The account purge cannot stop half way: every table referring to a table it empties is emptied first. The access gate's query runs on the same full schema.
+// The account purge cannot stop half way: every table referring to a table it empties is emptied first, and nothing cascades. A date's one draft and the access gate's query run on the same full schema.
 import { beforeAll, expect, it, vi } from "vitest";
 import { stubEnv } from "../jobs/env-fixture";
 import { applyEnvFixture } from "../mail/env-fixture";
@@ -21,6 +21,24 @@ it("every table referring to a purged table is purged before it", () => {
   ];
   const refs = psqlRows(`select conrelid::regclass::text, confrelid::regclass::text from pg_constraint where contype = 'f' and connamespace = 'public'::regnamespace and conname not in ('${exempt.join("','")}');`);
   expect(refs.filter(([child, parent]) => at(parent) >= 0 && !(at(child) >= 0 && at(child) < at(parent)))).toEqual([]);
+});
+it("no delete cascades: a customer's rows go in the purge's own order or not at all", () => {
+  expect(psqlRows("select conname from pg_constraint where contype = 'f' and confdeltype = 'c' and connamespace = 'public'::regnamespace;")).toEqual([]);
+});
+it("a date holds one draft whatever its state, dateless drafts are no duplicates, and a grounded passage is written once", () => {
+  const add = (sql: string): string => psqlRows(`${sql} returning id;`)[0]![0]!;
+  const user = add("insert into users (email, plan_status) values ('one-a-date@example.com', 'active')");
+  const site = add(`insert into sites (user_id, domain) values ('${user}', 'one-a-date.example')`);
+  const scan = add("insert into scans (domain, tier, status) values ('one-a-date.example', 'free', 'done')");
+  const draft = (ref: string, state: string, date: string): string => {
+    const topic = add(`insert into opportunities (site_id, scan_id, type, family, target_query, target_ref, proposed_slug, fit_band, effort, evidence, acceptance, status) values ('${site}', '${scan}', 'answer_page', 'write', 'query ${ref}', '${ref}', 'slug-${ref}', 'winnable', 0.50, '{"family":"write"}', '{"check":"${ref}"}', 'open')`);
+    return add(`insert into drafts (opportunity_id, site_id, state, title, scheduled_for, grounded_fact) values ('${topic}', '${site}', '${state}', 't', ${date}, '{"passage":"One.","url":"https://a.example"}')`);
+  };
+  const first = draft("a", "skipped", "'2026-12-24'");
+  expect(() => draft("b", "generating", "'2026-12-24'")).toThrow(/drafts_one_per_site_per_date/);
+  draft("c", "generating", "null");
+  draft("d", "generating", "null");
+  expect(() => psql(["-v", "ON_ERROR_STOP=1", "-c", `update drafts set grounded_fact = '{"passage":"Two.","url":"https://a.example"}' where id = '${first}';`])).toThrow();
 });
 it("the access gate: the owner's account has access with its term over, a customer's in the same state has none, and the day's count agrees", async () => {
   psql(["-v", "ON_ERROR_STOP=1", "-c", "notify pgrst, 'reload schema';"]);

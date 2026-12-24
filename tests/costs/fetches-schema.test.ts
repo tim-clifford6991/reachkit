@@ -6,12 +6,12 @@
 // `tests/costs/**` is BP-007's).
 //
 // **Substrate note (owner ruling, 2026-09-03; Docker unavailable on this
-// host, carried from `tests/db/baseline.test.ts`):** `supabase db reset`
+// host):** `supabase db reset`
 // cannot run. In its place this file resets and re-applies
 // `00000000000001_baseline.sql` and `20260903080000_fetches.sql` against
 // native PostgreSQL 18 at `127.0.0.1:5432`, database `reachkit_scratch`,
 // via `psql` spawned from `child_process` — the same mechanism
-// `tests/db/baseline.test.ts` and `tests/scan/free/schema.test.ts` use.
+// `tests/db/rls.test.ts` uses.
 // The RLS row below also needs PostgREST + a self-minted JWT (the same
 // mechanism `tests/db/rls.test.ts` uses) to exercise an actual anon-key
 // and authenticated-key read, not merely the policy catalogue —
@@ -20,8 +20,7 @@
 // RLS on it, with no policy).
 //
 // **Run this file with `--no-file-parallelism`** alongside `tests/db/*`,
-// `tests/account/columns.test.ts` and `tests/scan/free/schema.test.ts`
-// (see `tests/db/baseline.test.ts`'s header for why): all reset and
+// `tests/account/columns.test.ts`: all reset and
 // rebuild the same physical `public` schema on the one scratch database.
 // `vitest.config.ts` is outside this work order's file plan (`src/lib/
 // costs/`, `tests/costs/`, `supabase/migrations/` only — WO-276's own

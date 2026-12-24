@@ -2,41 +2,35 @@
 // a page is written for the site's market in force (`sites.market`), and
 // the stored report's category stands in only where none is stored.
 //
-// The first case reads reachkit.app's own stored rows, frozen for round 2
-// (`scripts/eval-content/snapshot/reachkit.app.round-2.json`): a report
+// The first case reads reachkit.app's own stored rows, as exported
+// (`scripts/page/snapshot/reachkit.app.json`): a report
 // bought under one category and a `sites.market` that has since moved.
 import "../env";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const { llmMock } = vi.hoisted(() => ({ llmMock: vi.fn() }));
-vi.mock("@/lib/llm", () => ({ llm: llmMock }));
+import { describe, expect, it } from "vitest";
 
 const { parseStoredMarket } = await import("../../../src/lib/market/infer/stored");
 const { writingMarket } = await import("../../../src/lib/generate/voice/market");
 
 const FROZEN = JSON.parse(
-  readFileSync(path.resolve(__dirname, "../../../scripts/eval-content/snapshot/reachkit.app.round-2.json"), "utf8")
-) as { market: unknown; report: { market: { value: { profile: { category: string } } } } };
+  readFileSync(path.resolve(__dirname, "../../../scripts/page/snapshot/reachkit.app.json"), "utf8")
+) as { market: { current: object }; report: { market: { value: { profile: { category: string } } } } };
+/** The market as concluded, before its searched terms were read: its category is then the label itself. The rivals are the founder's own choice. */
+const MARKET = { ...FROZEN.market, rivalsOverridden: true, current: { ...FROZEN.market.current, termsAt: undefined, rivals: [{ name: "AEO Engine", domain: "aeoengine.ai", reason: "Tracks AI citations.", basis: "ranks" }] } };
 const REPORT_CATEGORY = FROZEN.report.market.value.profile.category;
 
 function site(over: { category?: string | null; competitors?: string[]; market?: unknown } = {}) {
   return {
     category: over.category ?? null,
     competitors: over.competitors ?? [],
-    stored: parseStoredMarket("market" in over ? over.market : FROZEN.market),
+    stored: parseStoredMarket("market" in over ? over.market : MARKET),
   };
 }
 
-beforeEach(() => {
-  llmMock.mockReset();
-  llmMock.mockResolvedValue({ kind: "unmeasured", reason: "undeterminable", at: new Date() });
-});
-
 describe("the market a page is written for", () => {
   it("is the site's current market, not the category its stored report was bought under", () => {
-    const stored = parseStoredMarket(FROZEN.market);
+    const stored = parseStoredMarket(MARKET);
     const writing = writingMarket({ site: site({ competitors: ["aeoengine.ai", "peec.ai"] }), reportCategory: REPORT_CATEGORY });
 
     expect(REPORT_CATEGORY).not.toBe(stored.current!.category);
@@ -67,7 +61,7 @@ describe("the market a page is written for", () => {
   });
 
   it("keeps a category the founder set over the one ReachKit concluded", () => {
-    const market = { ...(FROZEN.market as object), categoryOverridden: true, rivalsOverridden: false };
+    const market = { ...MARKET, categoryOverridden: true, rivalsOverridden: false };
     const writing = writingMarket({ site: site({ category: "answer engine optimization", market }), reportCategory: REPORT_CATEGORY });
     expect(writing.category).toBe("answer engine optimization");
     expect(writing.market!.category).toBe("answer engine optimization");

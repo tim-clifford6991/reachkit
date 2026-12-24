@@ -601,7 +601,7 @@
        "text": "ReachKit's own free report available at reachkit.app"
       }
      ],
-     "byline": "Tim, ReachKit Founder based in Berlin, Germany",
+     "byline": "Alex Example, founder",
      "places": [
       {
        "from": "https://reachkit.app/",
@@ -627,7 +627,7 @@
      "audience": [
       {
        "from": "founder",
-       "text": "Founders and Business Owners"
+       "text": "Small business owners"
       },
       {
        "from": "https://reachkit.app/",
@@ -774,7 +774,7 @@
      "questions": [
       {
        "from": "founder",
-       "text": "How does SEO work? How can I get Ai to recommend my business? SEO and GEO take too much time for me to do myself"
+       "text": "How long until it works for a business like mine?"
       },
       {
        "from": "https://reachkit.app/",
@@ -834,7 +834,7 @@
      "differentiators": [
       {
        "from": "founder",
-       "text": "Automation, Competitor Analysis, Correct Sizing for your business, Intelligent Daily Posts, Business Knowledge Bade",
+       "text": "Every finding ends in one step the owner can take today.",
        "rival": null
       },
       {
@@ -883,12 +883,12 @@
    "business": {
     "name": "ReachKit",
     "voice": "Your writing is direct and economical. You speak to the reader in second person throughout, focusing on what they stand to lose—their buyers finding competitors instead of them—and what they gain by subscribing. You avoid jargon and flowery language in favour of concrete actions: scans, pages, measures, emails. You state prices and features plainly, with no upsells or hidden clauses. You have the tone of someone solving a problem that matters: you're not enthusiastic, you're practical.",
-    "byline": "Tim, ReachKit Founder based in Berlin, Germany",
+    "byline": "Alex Example, founder",
     "domain": "reachkit.app",
     "market": {
      "job": "Understand where AI and search send buyers, then write pages to rank in those results",
      "from": "site",
-     "buyer": "Founders and Business Owners",
+     "buyer": "Small business owners",
      "rivals": [
       {
        "name": "Profound",
@@ -1099,7 +1099,7 @@
   "market": {
    "job": "Understand where AI and search send buyers, then write pages to rank in those results",
    "from": "site",
-   "buyer": "Founders and Business Owners",
+   "buyer": "Small business owners",
    "rivals": [
     {
      "name": "Profound",
@@ -1359,9 +1359,9 @@
    "Free scan and first page",
    "Monthly plan",
    "ReachKit",
-   "Founders and Business Owners",
-   "How does SEO work? How can I get Ai to recommend my business? SEO and GEO take too much time for me to do myself",
-   "Automation, Competitor Analysis, Correct Sizing for your business, Intelligent Daily Posts, Business Knowledge Bade"
+   "Small business owners",
+   "How long until it works for a business like mine?",
+   "Every finding ends in one step the owner can take today."
   ],
   "rulesChecked": 22
  },
