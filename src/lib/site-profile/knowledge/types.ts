@@ -66,7 +66,7 @@ export const KNOWLEDGE_LISTS = ["audience", "problems", "proof", "questions", "i
 export type KnowledgeList = (typeof KNOWLEDGE_LISTS)[number];
 
 export interface KnowledgeBase extends Readonly<Record<KnowledgeList, readonly KnowledgeItem[]>> {
-  /** When the business is open, each row with its label (`./hours.ts`). */
+  /** When the business is open, each line under the name that keeps it (`./hours.ts`). */
   readonly hours: readonly KnowledgeItem[];
   readonly offerings: readonly Offering[];
   readonly differentiators: readonly Differentiator[];
@@ -105,7 +105,7 @@ export interface StoredKnowledge {
    *  it showed inside an example or demo widget, kept from read to read so
    *  a page stored before the widget was marked is still cleaned. */
   readonly demoPhrases: readonly string[];
-  /** The site's opening hours, read by code off every page of the pass; absent on a base stored before they were. */
+  /** The site's opening hours, read by code off its pages' structured data; absent on a base stored before they were. */
   readonly hours?: readonly { readonly text: string; readonly url: string }[];
 }
 

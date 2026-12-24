@@ -94,7 +94,7 @@ export async function readRenderedPages(
     const said = prose(document.html);
     const root = parseMarkup(document.html);
     if (said === null || root === null) continue;
-    out.push({ url, text: said.text, examples: said.examples, questions: said.questions, hours: hoursInMarkup(root) });
+    out.push({ url, text: said.text, examples: said.examples, questions: said.questions, hours: hoursInMarkup(root, url) });
     for (const link of ownLinks(url, document.html, a.domain)) enqueue(link);
   }
   return out;

@@ -35,10 +35,6 @@ const QUESTIONS: ReadonlyArray<readonly [RegExp, (m: RegExpMatchArray) => string
 
 export const EN: LanguagePack = {
   language: "en",
-  hours: {
-    days: "(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?s?|daily|every ?day|weekdays?|weekends?|(?:7|seven) days a week",
-    closed: "closed|open 24 hours|24 hours",
-  },
   machine: {
     tells: [
       { pattern: "this-matters", re: /\b(?:(?:why|here(?:'|’)s why) (?:this|it|that) matters|this matters|that matters because)\b/gi },

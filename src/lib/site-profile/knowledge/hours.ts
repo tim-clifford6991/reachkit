@@ -1,132 +1,116 @@
-// SPEC §0 "Knowledge base" — the opening hours a page sets as rows, or gives in its structured data. A row is no
-// sentence, so no passage carries it. Pure and free: each row keeps its days, its times and the label it stands under.
+// SPEC §0 "Knowledge base" — the opening hours a business's own structured data gives. Pure and free. Wrong hours are
+// worse than none, so a business's hours are read whole or left out: one value not understood leaves out all of them.
 import type { HTMLElement } from "node-html-parser";
-import { KNOWLEDGE_BASE } from "@/lib/config/constants";
-import { languagePack } from "@/lib/locale/language";
-import type { Language } from "@/lib/locale/locales";
+import { identityOf } from "@/lib/business/identity";
+import { PROFILE_PROMPT_CAPS } from "@/lib/config/constants";
+import { registrableDomain } from "@/lib/market/rivals/domains";
+import { derivePurpose } from "../purpose";
 
-const LINE_CHARS = 120, LABEL_CHARS = 60, LABEL_WORDS = 4;
-/** One item stays inside what a prompt carries of one, so no day is cut off its end. */
-const ITEM_CHARS = 200;
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const TIME = "(?:[01]?\\d|2[0-3]):[0-5]\\d|24:00";
+const TIME_RE = new RegExp(`^(${TIME})(?::[0-5]\\d)?$`);
+const DAY = "(?:Mo|Tu|We|Th|Fr|Sa|Su)", SPAN = `(?:${TIME})-(?:${TIME})`;
+/** One group of the documented form, "Mo,Tu 09:00-12:00" or "Mo-Fr 09:00-12:00,13:00-17:00", and a whole value of them. */
+const GROUP = `(${DAY}(?:-${DAY})?(?:,${DAY}(?:-${DAY})?)*) (${SPAN}(?:,${SPAN})*)`;
+const GROUP_RE = new RegExp(GROUP, "g");
+const WHOLE_RE = new RegExp(`^${GROUP}(?:[,; ]${GROUP})*$`);
 
-const TO = "\\s*(?:[-–—]|to|until|till|bis)\\s*";
-const MARK = "(?:\\s*(?:[ap]\\.?m\\b\\.?|uhr\\b))";
-const CLOCK = "(?:[01]?\\d|2[0-4])(?:[:.][0-5]\\d)?";
-const RANGE = new RegExp(`(?<![\\d.,:/£$€])(${CLOCK}${MARK}?)${TO}(${CLOCK}${MARK}?)(?![\\d%/])`, "giu");
-/** "5" and "9" may be anything; "5 pm" and "17:00" are times. */
-const IS_TIME = new RegExp(`[:.]\\d\\d|${MARK}`, "iu");
-const JOINERS = /(?<!\p{L})(?:to|through|thru|and|on|from|bis|und|von|am)(?!\p{L})|[\s\p{P}|]+/giu;
-
-interface Row { days: boolean; times: boolean; label: string }
-
-/** What a line holds once its days and its times are taken out of it. */
-function rowOf(line: string, language: Language): Row | null {
-  if (line.length > LINE_CHARS) return null;
-  const { days, closed } = languagePack(language).hours;
-  let sure = false, times = false;
-  const word = (words: string): RegExp => new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, "giu");
-  const untimed = line
-    .replace(RANGE, (range) => ((times = true), (sure ||= IS_TIME.test(range)), " "))
-    .replace(word(closed), () => ((times = sure = true), " "));
-  const label = untimed.replace(word(days), " ");
-  const rest = label.replace(JOINERS, " ").trim();
-  // A date is an event's or a holiday's, and many words are a sentence, which the passages read.
-  if (/\d/.test(rest) || rest.split(" ").length > LABEL_WORDS || (times && !sure && rest !== "")) return null;
-  return { days: label !== untimed, times, label: rest };
-}
-
-/** A short line over the rows that names them: no sentence, no address, no row of its own. */
-function labelOf(line: string | undefined): string {
-  const label = (line ?? "").replace(/:$/, "").trim();
-  return label === "" || label.length > LABEL_CHARS || /\d|[.!?,]$/.test(label) ? "" : label;
-}
-
-/** Rows under one label as few items as hold them. */
-function itemsOf(label: string, rows: readonly string[]): string[] {
-  const out: string[] = [];
-  for (const row of rows) {
-    const last = out.at(-1);
-    if (last !== undefined && last.length + row.length + 2 <= ITEM_CHARS) out[out.length - 1] = `${last}; ${row}`;
-    else out.push(label === "" ? row : `${label}: ${row}`);
-  }
-  return out;
-}
-
-/** The hours a page's text sets as rows: days and times on one line, or days on one and their times on the next. */
-export function hoursInText(text: string, language: Language = "en"): string[] {
-  // Two table cells with no space between them are read apart ("Monday9:00", "MondayClosed").
-  const lines = text.split("\n").map((line) => line.replace(/(?<=\p{Ll})(?=\p{Lu}|\d)/gu, " ").replace(/\s+/g, " ").trim());
-  const out: string[] = [];
-  let label = "", run: string[] = [];
-  const close = (): void => {
-    out.push(...itemsOf(label, run));
-    run = [];
-  };
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!, row = rowOf(line, language);
-    let said: string | null = row?.days === true && row.times ? line : null;
-    const labelled = row !== null && row.label !== "";
-    const over = labelOf(lines[i - 1]);
-    if (row?.days === true && !row.times && !labelled) {
-      const times: string[] = [];
-      for (let next = rowOf(lines[i + 1] ?? "", language); next !== null && next.times && !next.days && next.label === ""; next = rowOf(lines[i + 1] ?? "", language)) times.push(lines[++i]!);
-      if (times.length > 0) said = `${line.replace(/:$/, "")} ${times.join(", ")}`;
-    }
-    if (said === null) close();
-    else if (labelled) {
-      // A row with its own label stands alone.
-      close();
-      out.push(said);
-    } else {
-      if (run.length === 0) label = over;
-      run.push(said);
-    }
-  }
-  close();
-  return [...new Set(out)].slice(0, KNOWLEDGE_BASE.PAGE_ITEMS);
-}
-
-const DAYS: Readonly<Record<string, string>> = { mo: "Monday", tu: "Tuesday", we: "Wednesday", th: "Thursday", fr: "Friday", sa: "Saturday", su: "Sunday" };
-const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]);
+type Node = Record<string, unknown>;
+const nodeOf = (value: unknown): Node | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Node) : null);
+const listOf = (value: unknown): unknown[] => (value === undefined || value === null ? [] : [value].flat());
 const textOf = (value: unknown): string => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
 
-/** "Mo-Fr 09:00-17:00, Sa 10:00-14:00", as rows with their days in full. */
-const shorthand = (value: string): string[] =>
-  value
-    .split(/[,;]\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su)[^,;]*\d)/)
-    .filter((row) => /\d:\d\d\s*-\s*\d/.test(row) && !/\b00:00\s*-\s*00:00\b/.test(row))
-    .map((row) => row.trim().replace(/\b(?:Mo|Tu|We|Th|Fr|Sa|Su)\b/g, (day) => DAYS[day.toLowerCase()]!));
+/** Each day's spans, by the day's place in the week. */
+type Week = Map<number, Set<string>>;
 
-/** One `OpeningHoursSpecification` as a row; none for a dated one, which is a holiday's, or one that never opens. */
-function specified(value: unknown): string[] {
-  const spec = (value ?? {}) as Record<string, unknown>;
-  const [opens, closes] = [textOf(spec.opens), textOf(spec.closes)].map((time) => /^\d\d?:\d\d/.exec(time)?.[0]);
-  const days = listOf(spec.dayOfWeek).flatMap((day) => DAYS[textOf(day).replace(/^.*\//, "").slice(0, 2).toLowerCase()] ?? []);
-  if (days.length === 0 || opens === undefined || closes === undefined || opens === closes || spec.validFrom !== undefined || spec.validThrough !== undefined) return [];
-  return [`${days.join(", ")} ${opens === "00:00" && closes === "23:59" ? "open 24 hours" : `${opens}–${closes}`}`];
+function open(week: Week, day: number, opens: string, closes: string): void {
+  // The documented way to say a day is closed.
+  if (opens === closes) return;
+  const said = /^0?0:00$/.test(opens) && /^(?:23:59|24:00)$/.test(closes) ? "open 24 hours" : `${opens}–${closes}`;
+  week.set(day, (week.get(day) ?? new Set()).add(said));
 }
 
-function schemaHours(value: unknown, out: string[]): void {
-  if (Array.isArray(value)) return value.forEach((entry) => schemaHours(entry, out));
-  if (typeof value !== "object" || value === null) return;
-  const node = value as Record<string, unknown>;
-  const rows = [...listOf(node.openingHours).flatMap((hours) => shorthand(textOf(hours))), ...listOf(node.openingHoursSpecification).flatMap(specified)];
-  // Two branches of one name are told apart by their towns.
-  const town = textOf((node.address as Record<string, unknown> | null | undefined)?.addressLocality);
-  out.push(...itemsOf([textOf(node.name), town].filter((part) => part !== "").join(", "), rows));
-  for (const child of Object.values(node)) schemaHours(child, out);
+/** Adds an `openingHours` value; false where any of it is not understood. */
+function addShorthand(week: Week, value: unknown): boolean {
+  const text = textOf(value).replace(/[–—]/g, "-").replace(/\s*([-,;])\s*/g, "$1");
+  if (!WHOLE_RE.test(text)) return false;
+  const at = (day: string): number => DAYS.findIndex((name) => name.startsWith(day));
+  for (const [, days, spans] of text.matchAll(GROUP_RE)) {
+    for (const part of days!.split(",")) {
+      const [from, to = from] = part.split("-").map(at) as [number, number?];
+      for (let day = from; ; day = (day + 1) % 7) {
+        for (const span of spans!.split(",")) open(week, day, ...(span.split("-") as [string, string]));
+        if (day === to) break;
+      }
+    }
+  }
+  return true;
 }
 
-/** The hours a document's structured data gives, each under the name of the place that keeps them. */
-export function hoursInMarkup(root: HTMLElement): string[] {
-  const out: string[] = [];
-  for (const script of root.querySelectorAll('script[type="application/ld+json"]')) {
+/** Adds an `OpeningHoursSpecification`; false where any of it is not understood. A dated one is a holiday's, and is passed over. */
+function addSpecified(week: Week, value: unknown): boolean {
+  const spec = nodeOf(value);
+  if (spec === null) return false;
+  if (spec.validFrom !== undefined || spec.validThrough !== undefined) return true;
+  const opens = TIME_RE.exec(textOf(spec.opens))?.[1], closes = TIME_RE.exec(textOf(spec.closes))?.[1];
+  const days = listOf(spec.dayOfWeek).map((day) => DAYS.indexOf(textOf(day).replace(/^https?:\/\/schema\.org\//, "")));
+  if (opens === undefined || closes === undefined || days.length === 0 || days.includes(-1)) return false;
+  for (const day of days) open(week, day, opens, closes);
+  return true;
+}
+
+/** One business's hours as one line under its name and town, days of the same hours together; null where they are not read whole. */
+function lineOf(node: Node): { label: string; line: string } | null {
+  const week: Week = new Map();
+  const specified = listOf(node.openingHoursSpecification);
+  const whole = specified.length > 0 ? specified.every((spec) => addSpecified(week, spec)) : listOf(node.openingHours).every((hours) => addShorthand(week, hours));
+  if (!whole || week.size === 0) return null;
+  const rows = new Map<string, string[]>();
+  for (const [day, spans] of [...week].sort(([a], [b]) => a - b)) {
+    const said = [...spans].join(", ");
+    rows.set(said, [...(rows.get(said) ?? []), DAYS[day]!]);
+  }
+  const label = [textOf(node.name), textOf(nodeOf(node.address)?.addressLocality)].filter((part) => part !== "").join(", ");
+  const line = `${label === "" ? "" : `${label}: `}${[...rows].map(([said, days]) => `${days.join(", ")} ${said}`).join("; ")}`;
+  // A longer line would be cut in the prompt, and lose its last days.
+  return line.length > PROFILE_PROMPT_CAPS.knowledgeItemChars ? null : { label, line };
+}
+
+/** Whether a node is the business whose site this is: a business by type, and none that names another site. */
+function isOwn(node: Node, url: string): boolean {
+  const types = listOf(node["@type"]).filter((type): type is string => typeof type === "string");
+  const kind = identityOf(types)?.kind;
+  if (kind !== "local_business" && kind !== "organization") return false;
+  const site = registrableDomain(new URL(url).hostname);
+  return [node.url, node["@id"]].flatMap(listOf).every((address) => {
     try {
-      schemaHours(JSON.parse(script.rawText), out);
+      return registrableDomain(new URL(textOf(address), url).hostname) === site;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * The hours the site's home, about or contact page gives for the business itself. Only a node at the top of its schema
+ * is read, never one inside a review, a mention or an event, and only a script in the page's head or straight under its
+ * body, which no example or template holds.
+ */
+export function hoursInMarkup(root: HTMLElement, url: string): string[] {
+  const purpose = derivePurpose({ url, title: "", h1: "" });
+  if (new URL(url).pathname !== "/" && purpose !== "about" && purpose !== "contact") return [];
+  const own: Node[] = [];
+  for (const script of root.querySelectorAll('script[type="application/ld+json"]')) {
+    if (!["head", "body"].includes(script.parentNode?.rawTagName?.toLowerCase() ?? "")) continue;
+    try {
+      const top = [JSON.parse(script.rawText) as unknown].flat().flatMap((value) => [value, ...listOf(nodeOf(value)?.["@graph"])]);
+      own.push(...top.map(nodeOf).filter((node): node is Node => node !== null && isOwn(node, url)));
     } catch {
       // A schema that is not JSON says nothing.
     }
   }
-  const marked = root.querySelectorAll("[itemprop=openingHours]").flatMap((element) => shorthand(element.getAttribute("content") ?? element.getAttribute("datetime") ?? ""));
-  return [...new Set([...out, ...itemsOf("", marked)])].slice(0, KNOWLEDGE_BASE.PAGE_ITEMS);
+  const lines = [...new Map(own.map(lineOf).filter((read) => read !== null).map((read) => [read.line, read])).values()];
+  // Entries no name tells apart may contradict each other: then none is certain.
+  const labels = new Set(lines.map(({ label }) => label));
+  return labels.size < lines.length || (lines.length > 1 && labels.has("")) ? [] : lines.map(({ line }) => line);
 }

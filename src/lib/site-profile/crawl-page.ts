@@ -113,7 +113,7 @@ export function pageOf(
   const text = read.text;
   const about = derivePurpose({ url, title, h1 }) === "about";
   const unread = unreadPageOf(html);
-  const hours = hoursInMarkup(root);
+  const hours = hoursInMarkup(root, url);
   return {
     url,
     title,

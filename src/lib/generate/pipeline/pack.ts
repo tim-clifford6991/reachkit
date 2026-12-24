@@ -190,7 +190,7 @@ export function packStatements(pack: ContextPack): string[] {
           ...knowledge.proof.map((item) => item.text),
           ...knowledge.audience.map((item) => item.text),
           ...knowledge.problems.map((item) => item.text),
-          ...[...knowledge.questions, ...(knowledge.hours ?? [])].map((item) => item.text),
+          ...knowledge.questions.map((item) => item.text),
         ]),
     ...(measured === null
       ? []

@@ -27,8 +27,6 @@ import type { CostContext } from "@/lib/costs";
 import { figuresOf } from "@/lib/generate/rules/figures";
 import { llm } from "@/lib/llm";
 import { isBuyerQuestion, isSpecificAudience } from "./clean";
-import { derivePurpose } from "../purpose";
-import { hoursInText } from "./hours";
 import { isReadForFacts } from "./priority";
 import type { PageReading, StoredKnowledge, StoredPage } from "./types";
 
@@ -132,17 +130,6 @@ export function readablePages(
     }
   });
   return out.slice(0, KNOWLEDGE_BASE.MAX_PAGES);
-}
-
-/** The site's opening hours, off every page read for facts, however short and without a call. What a reader sees comes
- *  first: structured data is read only where no page shows a row. A post may give another business's hours. */
-function siteHours(pages: readonly KnowledgePage[], demoPhrases: readonly string[] = [], language: Language = "en"): { text: string; url: string }[] {
-  const demo = new Set(demoPhrases);
-  const own = pages.filter((page) => isReadForFacts(page.url) && derivePurpose({ url: page.url, title: "", h1: "" }) !== "blog");
-  const each = (read: (page: KnowledgePage) => readonly string[]) => own.flatMap((page) => read(page).map((text) => ({ text, url: page.url })));
-  const shown = each((page) => hoursInText(page.text.split("\n").filter((line) => !demo.has(line)).join("\n"), language));
-  const seen = new Set<string>();
-  return (shown.length > 0 ? shown : each((page) => page.hours ?? [])).filter(({ text }) => !seen.has(text) && seen.add(text)).slice(0, KNOWLEDGE_BASE.ITEMS);
 }
 
 /** Every number a text carries, each with the values it may be read as. One written against a letter ("CHF49") is read too. */
@@ -321,7 +308,9 @@ export async function readKnowledge(
     kept++;
   });
 
-  const hours = siteHours(a.pages, demoPhrases, a.locale?.language);
+  // Off the first page that gives any, with no call: a later page's could contradict them.
+  const open = a.pages.find((page) => (page.hours ?? []).length > 0);
+  const hours = (open?.hours ?? []).map((text) => ({ text, url: open!.url }));
 
   console.log(
     JSON.stringify({

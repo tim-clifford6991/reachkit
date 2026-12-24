@@ -58,10 +58,6 @@ function withStems(words: readonly string[]): Set<string> {
 
 export const DE: LanguagePack = {
   language: "de",
-  hours: {
-    days: "(?:mon|diens|donners|frei|sams|sonn)tags?|mittwochs?|sonnabends?|mo|di|mi|do|fr|sa|so|täglich|werktags|feiertags?|wochenende",
-    closed: "geschlossen|ruhetag|24 stunden",
-  },
   joinsWords: true,
   nounCapitals: { polite: /^(?:sie|ihnen|ihr(?:e[mnrs]?)?)$/ },
   // Drafted (issue 759); the owner may correct the lists.
