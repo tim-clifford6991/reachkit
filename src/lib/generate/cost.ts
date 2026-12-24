@@ -1,7 +1,6 @@
 // A draft's `CAP_DRAFT` contexts. Its calls are ledgered against the scan that grounds the page, since `fetches.scan_id`
 // is `not null`, with the roll-up off: the draft's cost is `drafts.cost_cents`, and on the scan it would overstate the scan.
 import { withCostContext, type CostContext } from "@/lib/costs";
-import { untypedFetches, type FetchesRow } from "@/lib/costs/ledger";
 import { dbAdmin } from "@/lib/db";
 import { CAPS, INFERENCE_MAX_OUTPUT_TOKENS, RESEARCH } from "@/lib/config/constants";
 import { costCentsFor } from "@/lib/llm/tiers";
@@ -31,12 +30,12 @@ export const GAVE_UP = "gaveUpDate";
 /** What the date's drafts ledgered, the ones stopped on it included; `null`, which buys nothing, where unread. */
 async function daySpent(siteId: string, publishDate: string | null): Promise<number | null> {
   if (publishDate === null) return 0;
-  const db = untypedFetches(dbAdmin());
-  const on = (column: string) => db.from<{ id: string }>("drafts").select("id").eq("site_id", siteId).eq(column, publishDate);
+  const db = dbAdmin();
+  const on = (column: string) => db.from("drafts").select("id").eq("site_id", siteId).eq(column, publishDate);
   try {
     const drafts = await Promise.all([on("scheduled_for"), on(`meta->>${GAVE_UP}`)]);
     const ids = drafts.flatMap((read) => (read.data ?? []).map((row) => row.id));
-    const spend = ids.length === 0 ? { data: [], error: null } : await db.from<Pick<FetchesRow, "cost_cents">>("fetches").select("cost_cents").in("draft_id", ids);
+    const spend = ids.length === 0 ? { data: [], error: null } : await db.from("fetches").select("cost_cents").in("draft_id", ids);
     const total = (spend.data ?? []).reduce((sum, row) => sum + Number(row.cost_cents), 0);
     if ([...drafts, spend].every((read) => read.error === null && read.data !== null) && Number.isFinite(total)) return total;
   } catch {

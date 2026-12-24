@@ -30,7 +30,7 @@
 // cadence is stated twice.
 import { invalidateReport } from "@/lib/scan/report-cache";
 import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
-import { AUTH_USERS_TABLE, HOSTED_HOSTS_TABLE, lifecycleStore } from "./store";
+import { AUTH_USERS_TABLE, HOSTED_HOSTS_TABLE, lifecycleStore, type PurgeTable } from "./store";
 
 /** Children first. Each row is one table, the column that reaches it, and
  *  which set of ids fills that column — so the order is a value a reader can
@@ -42,7 +42,7 @@ import { AUTH_USERS_TABLE, HOSTED_HOSTS_TABLE, lifecycleStore } from "./store";
  *  does not name it. Purging it would turn a departure into permission to
  *  mail them again. */
 const PURGE_ORDER: readonly {
-  readonly table: string;
+  readonly table: PurgeTable;
   readonly column: string;
   readonly from: "scanIds" | "siteIds" | "userIds" | "hostedHosts";
 }[] = Object.freeze([

@@ -14,7 +14,7 @@ import { env } from "@/lib/config/env";
 import { buildReadOptions, lanedFetch } from "./rest";
 import type { Database } from "./types.generated";
 
-export type { Database } from "./types.generated";
+export type { Database, Json, TablesInsert, TablesUpdate } from "./types.generated";
 
 let adminClient: SupabaseClient<Database> | undefined;
 

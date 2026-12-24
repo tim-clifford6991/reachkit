@@ -256,17 +256,6 @@ interface QueryResult<T> {
   error: { message: string } | null;
 }
 
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  gte(column: string, value: string): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-  or(filters: string): MinimalQueryBuilder<T>;
-}
-
-function untyped(): { from<T>(table: string): MinimalQueryBuilder<T> } {
-  return dbAdmin() as unknown as { from<T>(table: string): MinimalQueryBuilder<T> };
-}
-
 function rowsOf<T>(result: QueryResult<T>, what: string): T[] {
   if (result.error) throw new Error(`readCostPage: could not read ${what}: ${result.error.message}`);
   return result.data ?? [];
@@ -278,28 +267,27 @@ export async function readCostPage(now: Date = new Date()): Promise<CostPage> {
   const days = costDays(now);
   const from = days[days.length - 1] ?? utcDay(now);
   const [ledger, vendorDays] = await Promise.all([
-    untyped()
-      .from<SiteDayRow>("cost_site_day")
+    dbAdmin()
+      .from("cost_site_day")
       .select("day, site_id, segment, vendor, activity, calls, estimated_cents, billed_cents, billed_calls, judged_cents, failed_calls, timeout_calls")
       .gte("day", from),
-    untyped()
-      .from<VendorDay>("vendor_days")
+    dbAdmin()
+      .from("vendor_days")
       .select("vendor, day, kind, billed_cents, currency")
       .or(`day.gte.${from},day.eq.${previousMonth(now)}`),
   ]);
   const rows = rowsOf(ledger, "the ledger");
   const siteIds = [...new Set(rows.flatMap((row) => (row.site_id === null ? [] : [row.site_id])))];
-  type SiteRow = { id: string; domain: string | null; is_test: boolean; user_id: string };
-  const sites = siteIds.length === 0 ? [] : rowsOf(await untyped().from<SiteRow>("sites").select("id, domain, is_test, user_id").in("id", siteIds), "the sites");
+  const sites = siteIds.length === 0 ? [] : rowsOf(await dbAdmin().from("sites").select("id, domain, is_test, user_id").in("id", siteIds), "the sites");
   const userIds = [...new Set(sites.filter((site) => !site.is_test).map((site) => site.user_id))];
-  type UserRow = { id: string; created_at: string; stripe_subscription_id: string | null };
-  const users = userIds.length === 0 ? [] : rowsOf(await untyped().from<UserRow>("users").select("id, created_at, stripe_subscription_id").in("id", userIds), "the accounts");
+  const users = userIds.length === 0 ? [] : rowsOf(await dbAdmin().from("users").select("id, created_at, stripe_subscription_id").in("id", userIds), "the accounts");
   // No stored column holds a site's price; the account's start stands in for its checkout's.
   const paidSince = new Map(users.flatMap((user) => (user.stripe_subscription_id === null ? [] : [[user.id, new Date(user.created_at)] as const])));
   return costPage({
     now,
-    rows,
-    vendorDays: rowsOf(vendorDays, "what the vendors billed"),
+    // The view's columns read as nullable; its group keys and counts never are.
+    rows: rows as SiteDayRow[],
+    vendorDays: rowsOf(vendorDays, "what the vendors billed") as VendorDay[],
     domains: new Map(sites.flatMap((site) => (site.domain === null ? [] : [[site.id, site.domain] as const]))),
     started: new Map(sites.flatMap((site) => (site.is_test || !paidSince.has(site.user_id) ? [] : [[site.id, paidSince.get(site.user_id) as Date] as const]))),
   });
