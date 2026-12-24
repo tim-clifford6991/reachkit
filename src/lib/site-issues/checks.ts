@@ -35,6 +35,7 @@ export interface CheckedPage {
   links: readonly string[];
   fetchMs: number | null;
   againMs?: number | null;
+  unlisted?: true;
 }
 
 export interface CrawlReading {
@@ -61,6 +62,7 @@ export function readingOf(crawl: {
     links: readonly string[];
     fetchMs: number | null;
     againMs?: number | null;
+    unlisted?: true;
   }[];
   fetched: readonly string[];
   broken: readonly string[];
@@ -75,6 +77,7 @@ export function readingOf(crawl: {
       links: page.links,
       fetchMs: page.fetchMs,
       ...(page.againMs === undefined ? {} : { againMs: page.againMs }),
+      ...(page.unlisted === undefined ? {} : { unlisted: page.unlisted }),
     })),
     fetchedKeys: new Set(crawl.fetched),
     brokenKeys: new Set(crawl.broken),
@@ -234,7 +237,7 @@ export function checkSite(a: {
   const keysOf = (list: readonly CheckedPage[]): readonly string[] => list.map((p) => p.key);
 
   // A `noindex` home page is the whole site kept out of search.
-  const noindexed = keysOf(pages.filter((p) => p.facts.noindex));
+  const noindexed = keysOf(pages.filter((p) => p.facts.noindex && p.unlisted !== true));
   const noindex =
     pages[0]?.facts.noindex === true
       ? siteWide("noindex_pages", noindexed.length, total, "pages", noindexed)
