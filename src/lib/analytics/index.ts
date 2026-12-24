@@ -44,7 +44,7 @@ export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 export type ScanTier = "free" | "deep" | "weekly";
 
 /** Where a Start was pressed; closed, and sent only from a surface that draws a Start. */
-export type StartSurface = "report" | "pricing" | "how_it_works" | "landing" | "bar" | "first_page" | "banner";
+export type StartSurface = "report" | "pricing" | "how_it_works" | "landing" | "first_page" | "banner";
 
 /** One page view's real load times, in rounded milliseconds, and where it was: never a path, an address or a browser string. */
 export type WebVitals = {

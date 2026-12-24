@@ -225,13 +225,8 @@
   }
 }
 
-/* The offer bar's height until the bar measures itself; a page that carries the bar reserves it at its foot. */
-:root {
-  --offer-bar-h: calc(6rem + env(safe-area-inset-bottom));
-}
-
 /* The public pages' sticky block, the offer banner over the navbar: one height that the banner is drawn at and that
- * every anchor jump and sticky part clears. The banner says which form it draws; a paid first page draws none. */
+ * every anchor jump and sticky part clears. A paid first page draws none. */
 html:has([data-public-shell]) {
   --banner-h: 0rem;
   --head-top: 0rem;
@@ -239,16 +234,8 @@ html:has([data-public-shell]) {
   --head-clear: calc(var(--head-h) + 1rem);
   scroll-padding-top: var(--head-clear);
 }
-html:has([data-banner="standing"]) {
-  --banner-h: 2.75rem;
-}
-html:has([data-banner="sale"]) {
+html:has([data-banner]) {
   --banner-h: 3.5rem;
-}
-@media (width >= 64rem) {
-  html:has([data-banner="sale"]) {
-    --banner-h: 4.75rem;
-  }
 }
 html:has([data-paid]) {
   --banner-h: 0rem;

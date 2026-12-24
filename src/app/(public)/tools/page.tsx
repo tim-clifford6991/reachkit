@@ -143,7 +143,7 @@ export default function ToolsPage(): React.JSX.Element {
             <CardHead icon={Search} name="tools.scan.name" solid />
             <ScanExample />
             <p>{copy("tools.scan.line")}</p>
-            <ScanForm soft words={scanFormWords()} />
+            <ScanForm words={scanFormWords()} />
             <p className={SMALL}>{copy("landing.hero.assurance")}</p>
           </div>
         </div>

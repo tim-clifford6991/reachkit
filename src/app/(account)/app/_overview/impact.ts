@@ -5,11 +5,11 @@ import type { PublishedPage } from "@/lib/measure/published";
 import { MARK_RANK, type AiMark } from "./ai-mark";
 
 /** Compares two pages, best first: 28-day visits, clicks, place, AI mark, impressions, newest live. A figure not read sorts as none. */
-export function byImpact(visits: Readonly<Record<string, number>>, marks: ReadonlyMap<string, AiMark>): (a: PublishedPage, b: PublishedPage) => number {
+export function byImpact(visits: Readonly<Record<string, { n: number }>>, marks: ReadonlyMap<string, AiMark>): (a: PublishedPage, b: PublishedPage) => number {
   const figures = (page: PublishedPage): readonly number[] => {
     const google = googleRead(page.reading?.google);
     return [
-      -(visits[page.id] ?? 0),
+      -(visits[page.id]?.n ?? 0),
       -(google?.clicks ?? 0),
       page.reading?.place?.value ?? Number.MAX_VALUE,
       MARK_RANK[marks.get(page.id) ?? "unchecked"],

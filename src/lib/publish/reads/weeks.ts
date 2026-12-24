@@ -37,16 +37,16 @@ export function closedWeeks(now: Date): string[] {
 /** The oldest week kept; a row starting before it is trimmed. */
 export const weeksKeptFrom = (now: Date): string => addDays(mondayOf(localDay(now, "UTC")), -7 * BLOG_WEEKS_KEPT_W);
 
-/** One live hosted page's closed weeks since it went live; the newest carries this pass's reading. */
+/** One hosted version's closed weeks while it stood; a live page's newest carries this pass's reading, one replaced or taken down has none. */
 export function pageWeeks(a: {
   siteId: string;
-  page: { id: string; published_at: string | null };
+  page: { id: string; published_at: string | null; unpublished_at?: string | null };
   reads: readonly { publication_id: string; day: string; engine: string; kind: string; hits: number }[];
-  reading: PageReading;
+  reading: PageReading | null;
   now: Date;
 }): WeekRow[] {
-  const google = googleRead(a.reading.google);
-  const reading: WeekReading = {
+  const google = googleRead(a.reading?.google);
+  const reading: WeekReading | null = a.reading === null ? null : {
     indexed: a.reading.google?.indexed ?? null,
     impressions: google?.impressions ?? null,
     clicks: google?.clicks ?? null,
@@ -55,9 +55,10 @@ export function pageWeeks(a: {
     ...(google?.days === undefined ? {} : { days: google.days }),
   };
   const live = Date.parse(a.page.published_at ?? "");
+  const gone = a.page.unpublished_at == null ? Infinity : Date.parse(a.page.unpublished_at);
   const weeks = closedWeeks(a.now);
   return weeks
-    .filter((start) => Date.parse(start) + WEEK_MS > live)
+    .filter((start) => Date.parse(start) + WEEK_MS > live && Date.parse(start) < gone)
     .map((start) => {
       const counts: Record<string, number> = {};
       for (const row of a.reads) {

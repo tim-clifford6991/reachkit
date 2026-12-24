@@ -54,8 +54,6 @@ import type React from "react";
 import { Header } from "./_chrome/Header";
 import { Footer } from "./_chrome/Footer";
 import { Motion } from "./_chrome/Motion";
-import { startCheckout } from "./pricing/actions";
-import { REFUSED_IN_QUERY, StartBar } from "./scan/[domain]/_modules/pricing";
 import { ENTER_PUBLIC } from "@/ui/motion";
 import ReachKitDocument from "../_root/document";
 
@@ -70,7 +68,6 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         <Header />
         {children}
         <Footer />
-        <StartBar startAction={startCheckout.bind(null, "bar")} refused={REFUSED_IN_QUERY} />
         <Motion />
       </div>
     </ReachKitDocument>

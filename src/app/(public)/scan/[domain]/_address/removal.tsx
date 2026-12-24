@@ -60,6 +60,7 @@
 import type React from "react";
 import Link from "next/link";
 import { CircleSlash } from "lucide-react";
+import { SCAN_LOOK } from "@/app/(public)/_landing/sections";
 import { QuietPage } from "@/app/_quiet/QuietCard";
 import { REPORT_REMOVED_STATUS } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
@@ -85,7 +86,7 @@ export function RemovedView(p: { domain: CanonicalDomain }): React.JSX.Element {
       heading={copy("quiet.removed.head")}
       lines={[copy("removal.line.removed", { domain: p.domain, address: removalAddress() })]}
       actions={
-        <Link href="/" className="btn btn-soft btn-primary btn-sm" data-testid="report-removed-scan-another">
+        <Link href="/" className={`${SCAN_LOOK} btn-sm`} data-testid="report-removed-scan-another">
           {copy("control.scan-another")}
         </Link>
       }

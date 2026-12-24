@@ -21,6 +21,7 @@ import { SITE_PROFILE } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { parseDomain } from "@/lib/scan/domain";
 import { HOW_FACTS } from "../_how/facts";
+import { SCAN_LOOK } from "../_landing/sections";
 import { Head } from "./head";
 import { type ComparisonGroup } from ".";
 
@@ -164,7 +165,7 @@ export const FIGURES = {
 export function ScanJump(): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col items-start gap-2">
-      <Link href={`#${START_ID}`} className="btn btn-primary btn-soft">
+      <Link href={`#${START_ID}`} className={SCAN_LOOK}>
         {copy("landing.start.cta")}
         <ArrowRight size={16} strokeWidth={1.75} aria-hidden />
       </Link>

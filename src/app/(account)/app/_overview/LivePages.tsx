@@ -22,7 +22,6 @@ import type { TilesView } from "./tiles-build";
 import type { Label } from "@/lib/opportunities/verdicts/types";
 import { inDemo } from "../_session/demo";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
-import { addDays, localDay } from "@/lib/scan/weekly/week";
 import { LABEL_KEYS, LabelBadge } from "../_shell/verdict";
 
 const INK = "text-base-content/70";
@@ -58,12 +57,11 @@ export function liveRowsOf(view: TilesView & { questions: AiQuestions | null; se
   }
   const asked = new Map((view.questions?.rows ?? []).filter((row) => row.lastAsked !== null).map((row) => [row.page.address, row]));
   const read = new Set(view.visits?.aiRead ?? []);
+  const visits = new Map(view.results.rows.map((row) => [row.id, row.visits]));
   return view.pages.pages.map((page): LiveRow => {
     const address = page.url === null ? null : addressOf(page.url);
     const reading = page.reading ?? null;
     const row = google.get(page.id);
-    // Visits are counted by UTC day, so the first full one is the day after it went live.
-    const counted = addDays(localDay(page.publishedAt, "UTC"), 2) <= localDay(view.now, "UTC");
     const next = formatShortDay(due, timeZone);
     return {
       page,
@@ -74,7 +72,7 @@ export function liveRowsOf(view: TilesView & { questions: AiQuestions | null; se
       asked: (address === null ? undefined : asked.get(address)) ?? null,
       read: read.has(page.id),
       isNew: row?.isNew ?? true,
-      visits: view.visits?.pages[page.id] ?? (view.visits !== null && counted ? 0 : null),
+      visits: visits.get(page.id) ?? null,
       label: reading === null ? null : verdict(reading, view.now),
     };
   });

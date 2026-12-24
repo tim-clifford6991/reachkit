@@ -11,7 +11,7 @@ import { HOW_FACTS } from "../_how/facts";
 import { FieldCta } from "../_landing/FieldCta";
 import { ScanForm } from "../_landing/ScanForm";
 import { scanFormWords } from "../_landing/scan-form-words";
-import { FIELD_SECTION_ID, SECTION_HEADING } from "../_landing/sections";
+import { FIELD_SECTION_ID, SCAN_LOOK_ON_BRAND, SECTION_HEADING } from "../_landing/sections";
 import { START_ID } from "../_library/parts";
 import { Guarantee, phased, Places, PlainPrice, SaleClock, SalePrice, slotsOf } from "../scan/[domain]/_modules/pricing";
 
@@ -33,7 +33,7 @@ const BANDS = [
 
 type Offer = { offer?: string };
 
-/** Start, with the day's price, large unless `className` sizes it; `data-ask` hides the offer bar while it is on screen. */
+/** Start, with the day's price, large unless `className` sizes it; `data-ask` is what the motion leaf pulses. */
 export function Start(p: Offer & { className?: string }): React.JSX.Element {
   return (
     <Link href={p.offer ?? OFFER_HREF} prefetch={false} data-ask className={`btn ${p.className ?? "btn-lg btn-primary"}`}>
@@ -44,15 +44,15 @@ export function Start(p: Offer & { className?: string }): React.JSX.Element {
 
 export const ShortGuarantee = (): React.JSX.Element => <p className="text-sm">{copy("ask.guarantee.short", offerSlots(now()))}</p>;
 
-/** The scan beside a Start: soft, its checked address kept, and stacked where the button carries that address. */
+/** The scan beside a Start, its checked address kept, and stacked where the button carries that address. */
 function Scan(p: { domain?: string }): React.JSX.Element {
   const domain = p.domain;
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {domain === undefined ? (
-        <ScanForm soft words={scanFormWords()} />
+        <ScanForm words={scanFormWords()} />
       ) : (
-        <ScanForm key={domain} soft stacked words={scanFormWords(copy("library.close.scan.domain", { domain }))} initial={{ value: domain }} />
+        <ScanForm key={domain} stacked words={scanFormWords(copy("library.close.scan.domain", { domain }))} initial={{ value: domain }} />
       )}
       <p className={SMALL}>{copy("landing.hero.assurance")}</p>
     </div>
@@ -110,7 +110,7 @@ const BAND = {
   result: ["tools.ask.page.heading", "tools.ask.page.line"],
 } as const satisfies Record<string, readonly [CopyKey, CopyKey]>;
 
-const BAND_SCAN = "btn btn-lg border-white/40 bg-transparent text-white focus-visible:outline-white!";
+const BAND_SCAN = `${SCAN_LOOK_ON_BRAND} btn-lg`;
 
 /** Full width and loud, with a heading that answers the section above; its scan goes to the page's own field.
  *  `small` is for a page with no field: its scan goes to the landing's. `otherField` is the second section of a page
