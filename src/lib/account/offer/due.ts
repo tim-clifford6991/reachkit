@@ -1,5 +1,5 @@
 // src/lib/account/offer/due.ts — which founder's extras the owner owes: the report video a day after paying, and each check-in on its day.
-import { accessEndedAt } from "@/lib/account/billing";
+import { accountsWithAccess } from "@/lib/account/billing";
 import { OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -30,12 +30,11 @@ export async function founderDues(since: Date, now: Date): Promise<FounderDue[]>
   const owed = places.data.flatMap((row) => dueFor(new Date(row.taken_at), since, now).map((due) => ({ ...due, place: row.place, userId: row.user_id })));
   if (owed.length === 0) return [];
   const ids = [...new Set(owed.map((due) => due.userId))];
-  const [users, sites] = await Promise.all([
-    dbAdmin().from("users").select("id, email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at").in("id", ids),
+  const [paying, sites] = await Promise.all([
+    accountsWithAccess(ids, now),
     dbAdmin().from("sites").select("user_id, domain").in("user_id", ids),
   ]);
-  if (users.error !== null || sites.error !== null) throw new Error((users.error ?? sites.error)!.message);
-  const paying = new Set(users.data.filter((user) => accessEndedAt(user, now) === null).map((user) => user.id));
+  if (sites.error !== null) throw new Error(sites.error.message);
   return owed
     .filter((due) => paying.has(due.userId))
     .map(({ userId, ...due }) => ({ ...due, domain: sites.data.find((site) => site.user_id === userId)?.domain ?? null }))

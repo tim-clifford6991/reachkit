@@ -127,7 +127,8 @@ const DIGEST_SUBJECT = "ops.digest.subject" satisfies CopyKey;
 const DIGEST_HEADING = "ops.digest.heading" satisfies CopyKey;
 const DIGEST_LEAD = "ops.digest.lead" satisfies CopyKey;
 const DIGEST_LINE = "ops.digest.line" satisfies CopyKey;
-const DUE_WHO = "ops.digest.due.who" satisfies CopyKey;
+const DUE_VIDEO = "ops.digest.due.video" satisfies CopyKey;
+const DUE_CHECK_IN = "ops.digest.due.check-in" satisfies CopyKey;
 
 const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned">, CopyKey>> = Object.freeze({
   "job-failed": "mail.ops.incident.job-failed",
@@ -429,13 +430,14 @@ export interface DigestLine {
   readonly codes: readonly string[];
 }
 
-/** Who the owner owes a founder's extra, and which by when. */
+/** One founder's extra the owner owes, and who to: the founder place where no site is held yet. */
 function dueRow({ place, domain, days, by }: FounderDue): FactRow {
-  return {
-    label: DUE_WHO,
-    labelVars: { domain: domain === null ? "no domain yet" : closedDomain(domain), place: count(place) },
-    value: days === null ? copy("ops.digest.due.video", { by: closedInstant(by.toISOString()) }) : copy("ops.digest.due.check-in", { day: count(days), on: by.toISOString().slice(0, 10) }),
-  };
+  const value = domain === null ? `founder place ${count(place)}` : closedDomain(domain);
+  // Short, so an ordinary domain keeps to one line on a phone.
+  const on = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" }).format(by);
+  return days === null
+    ? { label: DUE_VIDEO, labelVars: { on, time: by.toISOString().slice(11, 16) }, value }
+    : { label: DUE_CHECK_IN, labelVars: { day: count(days), on }, value };
 }
 
 /** The owner's digest: each founder's extra due, above the lead that says nothing below was urgent, then each stored occasion, oldest first, then the week's section where one is due. */

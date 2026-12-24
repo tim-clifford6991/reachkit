@@ -17,6 +17,7 @@
 // publishing — all *spend money* on a `true`, and spending a departed
 // customer's money because a read failed is the worse of the two errors.
 import { cache } from "react";
+import { accessEndedAt } from "./status";
 import { billingStore } from "./store";
 
 /** THE access gate: paid through today with no outstanding invoice, or the owner's own.
@@ -57,6 +58,17 @@ export const accessCause = cache(async (siteId: string): Promise<AccessCause> =>
 export async function sitesWithActiveAccess(siteIds: readonly string[]): Promise<ReadonlySet<string>> {
   const decided = await Promise.all(siteIds.map(async (siteId) => [siteId, await hasActiveAccess(siteId)] as const));
   return new Set(decided.filter(([, active]) => active).map(([siteId]) => siteId));
+}
+
+/** Which of these accounts have access at `at`, with a site or without one yet. Throws where the store cannot answer. */
+export async function accountsWithAccess(userIds: readonly string[], at: Date): Promise<ReadonlySet<string>> {
+  const reads = await Promise.all(userIds.map((userId) => billingStore().account(userId)));
+  return new Set(
+    reads.flatMap((read) => {
+      if (!read.ok) throw new Error("account unreadable");
+      return read.account !== null && accessEndedAt(read.account, at) === null ? [read.account.id] : [];
+    })
+  );
 }
 
 /** How many sites had active access at `at`, by the same comparison. Throws

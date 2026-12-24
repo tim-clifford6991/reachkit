@@ -40,7 +40,6 @@ export const OPS_COPY = Object.freeze({
   "ops.digest.heading": "Since Yesterday’s Digest",
   "ops.digest.lead": "Nothing below needed you at once. Each line is one kind of event, how many times it happened, and the sites or codes it named, oldest first.",
   "ops.digest.line": "{occasion} × {n}",
-  "ops.digest.due.who": "{domain}, founder place {place}",
-  "ops.digest.due.video": "Report video due by {by}",
-  "ops.digest.due.check-in": "Day-{day} check-in due {on}",
+  "ops.digest.due.video": "Video by {on}, {time} UTC",
+  "ops.digest.due.check-in": "Day-{day} check-in, {on}",
 }) satisfies CopyPartition;
