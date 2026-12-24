@@ -31,12 +31,12 @@ export function OnboardingStatus(p: {
   if (p.state.kind === "ended") return <PassEndLine end={p.state.end} timeZone={p.timeZone} due={p.due} />;
 
   if (p.state.kind === "notice") {
-    // A notice that asks for a choice stands at every width, under the top bar below `lg` as the running line does.
+    // A notice that asks for a choice stands at every width, under the top bar below `lg` as the running line does, and stacks: beside the sentence the form is wider than the panel.
     const asks = p.choice !== undefined && p.choice !== null;
     return (
       <div
         role={asks ? undefined : "status"}
-        className={`alert alert-warning flex-col items-start text-sm lg:grid ${asks ? "mt-4 flex lg:mt-0" : "hidden"}`}
+        className={`alert alert-warning flex-col items-start text-sm ${asks ? "mt-4 flex lg:mt-0" : "hidden lg:grid"}`}
         data-testid="shell-onboarding-notice"
       >
         {/* The live region is the sentence alone, so the form inside the notice is never announced as a status. */}

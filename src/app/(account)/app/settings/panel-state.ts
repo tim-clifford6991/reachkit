@@ -55,10 +55,10 @@ export const BUSINESS_ANSWER_FIELD = "business_answer_";
 export const ON = "on";
 export const OFF = "off";
 
-export type SettingEffect = "now" | "next-page" | "facts";
+export type SettingEffect = "now" | "window" | "next-page" | "facts";
 
 /** Which sentence a saved setting earns, total over the effects so a third cannot ship unwritten; then the one refusal. */
-export const SAVED_COPY_KEY = Object.freeze({ now: "settings.answer.saved", "next-page": "settings.answer.saved-next-page", facts: "settings.answer.saved-facts" } as const);
+export const SAVED_COPY_KEY = Object.freeze({ now: "settings.answer.saved", window: "settings.answer.saved-window", "next-page": "settings.answer.saved-next-page", facts: "settings.answer.saved-facts" } as const);
 export const SETTING_KEYS = [...Object.values(SAVED_COPY_KEY), "settings.answer.refused"] as const;
 
 export type SettingAnswer =

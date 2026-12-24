@@ -15,6 +15,7 @@
 // read.
 import type { ClaimState } from "./model";
 import type { RecordedChecks } from "@/lib/generate/rules/types";
+import type { CopyKey } from "@/lib/presentation/copy";
 import type { LiveEditOutcome } from "@/lib/generate/edit-live";
 import { saveDraft, saveLiveEdit } from "./save-actions";
 
@@ -49,6 +50,8 @@ export type SaveResult =
       claim: ClaimState;
       recordedChecks: RecordedChecks;
       rulesFailed: boolean;
+      /** Its rules and its claims both passed. */
+      passed: boolean;
       /** The save took a stopped page into review (#1180). */
       entered: boolean;
     }
@@ -59,6 +62,17 @@ export interface DraftStore {
   /** A live page's edit (R19): `draftId` is the live version. */
   saveLive(body: SaveBody): Promise<LiveEditOutcome | { ok: false; refused: "store_unavailable" }>;
 }
+
+/** Why a save did not land; each says its own sentence, and none discards the text. */
+export type SaveRefusal = Extract<Awaited<ReturnType<DraftStore["save"] | DraftStore["saveLive"]>>, { ok: false }>["refused"];
+
+export const REFUSED_COPY_KEY = Object.freeze({
+  store_unavailable: "draft.unsaved",
+  too_large: "draft.unsaved.too-long",
+  not_editable: "draft.unsaved.closed",
+  not_live: "draft.unsaved.closed",
+  pending_version: "draft.unsaved.version",
+} as const satisfies Record<SaveRefusal, CopyKey>);
 
 /** The declared seam. One module-level constant; no caller constructs its own. */
 export const draftStore: DraftStore = Object.freeze({

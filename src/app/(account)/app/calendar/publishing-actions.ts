@@ -51,6 +51,9 @@ import { requireAppAccount } from "../_session/account";
  *  inventing one is what that module forbids. */
 const NOT_YOUR_PAGE = "not_your_page";
 
+/** `matchedEntry` where the customer's never-claim list refused it: their own words. */
+type PageRefusal = { ok: false; refused: string; matchedEntry?: string };
+
 /**
  * The one shape every §9 write here takes: ask the machine, and report what
  * it answered. A refusal is a value all the way out (issue #913): the seam
@@ -105,24 +108,24 @@ export async function vetoDraft(draftId: string): Promise<string | null> {
  */
 async function pageWrite(
   draftId: string,
-  write: (a: { draftId: string; userId: string }) => Promise<{ ok: true } | { ok: false; refused: string }>
-): Promise<string | null> {
+  write: (a: { draftId: string; userId: string }) => Promise<{ ok: true } | PageRefusal>
+): Promise<PageRefusal | null> {
   const account = await requireAppAccount("write");
   const { siteOwnsDraft } = await import("../_session/store");
-  if (!(await siteOwnsDraft(account.siteId, draftId))) return NOT_YOUR_PAGE;
+  if (!(await siteOwnsDraft(account.siteId, draftId))) return { ok: false, refused: NOT_YOUR_PAGE };
   const result = await write({ draftId, userId: account.userId });
-  if (!result.ok) return result.refused;
+  if (!result.ok) return result;
   revalidatePath(DESTINATION_HREF.calendar);
   revalidatePath(`/app/draft/${draftId}`);
   return null;
 }
 
-export async function takeDownDraft(draftId: string): Promise<string | null> {
+export async function takeDownDraft(draftId: string): Promise<PageRefusal | null> {
   const { takeDown } = await import("@/lib/publish/attempt/take-down");
   return pageWrite(draftId, takeDown);
 }
 
-export async function putBackDraft(draftId: string): Promise<string | null> {
+export async function putBackDraft(draftId: string): Promise<PageRefusal | null> {
   const { putBack } = await import("@/lib/publish/attempt/take-down");
   return pageWrite(draftId, putBack);
 }

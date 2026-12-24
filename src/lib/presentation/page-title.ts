@@ -41,9 +41,9 @@ function questionMarked(text: string, language: Language): string {
 /** Title Case in English: each of `names` in its own casing, a small word after the first lowered, and the casing a word
  *  already carries kept (ChatGPT, iPhone, SEO); German capitalises nouns, not every word, so it stands as written.
  *  `language` is the site's stored one; none reads as the default, English. */
-export function pageTitle(title: string, language: unknown, names: readonly string[] = []): string {
+export function pageTitle(title: string | null, language: unknown, names: readonly string[] = []): string {
   const read = isLanguage(language) ? language : DEFAULT_LOCALE.language;
-  const text = questionMarked(title, read);
+  const text = questionMarked(title ?? "", read);
   if (read !== "en") return text;
   const named = new Map([...names, ...ENGINES].map((name) => [name.toLowerCase(), name]));
   const recased = text.replace(WORD, (word, at: number) => named.get(word.toLowerCase()) ?? (at > 0 && SMALL_WORDS.has(word.toLowerCase()) && /^\p{Lu}\p{Ll}*$/u.test(word) ? word.toLowerCase() : word));

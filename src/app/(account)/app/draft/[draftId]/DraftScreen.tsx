@@ -27,6 +27,7 @@ import { factPresentIn } from "./grounded";
 import { HeldAlert } from "./HeldAlert";
 import { LiveAddress, LiveRail } from "./LivePage";
 import type { DraftView } from "./model";
+import { REFUSED_COPY_KEY } from "./save";
 import { SHAPE } from "./shape";
 import { useDraftText } from "./useDraftText";
 import type { DraftWords } from "./words";
@@ -60,6 +61,7 @@ export function DraftScreen(p: {
   /** The editor lives in the Page tab, so Edit opens it from whichever tab is showing. */
   const openEditor = (): void => {
     if (!writable) return;
+    draft.open();
     setEditing(true);
     void setTab(null);
   };
@@ -74,11 +76,6 @@ export function DraftScreen(p: {
   /** Which command the pending press is, so only its button spins. */
   const [pressed, setPressed] = useState<DraftCommand | null>(null);
 
-  /** What each decision says once the machine has answered. */
-  function decisionLine(command: DraftCommand): string {
-    return p.words[command === "veto" ? "draft.answer.veto" : "calendar.answer.skip"];
-  }
-
   /** One press: show the state the command asks for, ask for it, and say
    *  what came back. Neither arm is silent. */
   function decide(command: DraftCommand): void {
@@ -87,7 +84,7 @@ export function DraftScreen(p: {
       expect(COMMAND_TARGET[command]);
       const outcome = await ask(command, view.draftId);
       say(
-        outcome.ok ? decisionLine(command) : p.words["draft.answer.refused"],
+        outcome.ok ? p.words["draft.answer.veto"] : p.words["draft.answer.refused"],
         outcome.ok ? "ok" : "bad",
       );
     });
@@ -115,8 +112,7 @@ export function DraftScreen(p: {
       onPane={setPane}
       frame={frame}
       onFrame={setFrame}
-      onBack={() => setEditing(false)}
-      onDone={() => {
+      onLeave={() => {
         setEditing(false);
         draft.finish();
       }}
@@ -135,7 +131,7 @@ export function DraftScreen(p: {
       )}
       {draft.unsaved ? (
         <p className="text-xs text-base-content/70" data-testid="draft-unsaved">
-          {p.words["draft.unsaved"]}
+          {draft.refused === null ? p.words["draft.edit.saving"] : p.words[REFUSED_COPY_KEY[draft.refused]]}
         </p>
       ) : null}
       {p.record}

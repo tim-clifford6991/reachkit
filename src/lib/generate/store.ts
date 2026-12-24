@@ -120,7 +120,8 @@ export interface GenerateStore {
    *  has none, which stops generation rather than guessing one. */
   latestReport(siteId: string): Promise<StoredReport | null>;
   insertDraft(row: DraftInsert): Promise<string>;
-  patchDraft(draftId: string, patch: DraftPatch): Promise<void>;
+  /** With `savedAt`, only while the row still holds the text that edit saved: `false` where a later save replaced it. */
+  patchDraft(draftId: string, patch: DraftPatch, savedAt?: string): Promise<boolean | void>;
   draftById(draftId: string): Promise<DraftRow | null>;
   /** SPEC §7 (issue 1507): the version live at an address — its row, and
    *  when it went live, and its stored search reading — or `null` where none is. */
@@ -291,9 +292,11 @@ export function supabaseGenerateStore(): GenerateStore {
       }
     },
 
-    async patchDraft(draftId, patch) {
-      const result = await dbAdmin().from("drafts").update(patch as TablesUpdate<"drafts">).eq("id", draftId);
+    async patchDraft(draftId, patch, savedAt) {
+      const update = dbAdmin().from("drafts").update(patch as TablesUpdate<"drafts">).eq("id", draftId);
+      const result = await (savedAt === undefined ? update : update.eq("meta->>last_saved_at", savedAt)).select("id");
       if (result.error) throw new Error(`generate/store: update of drafts failed: ${result.error.message}`);
+      return (result.data ?? []).length > 0;
     },
 
     async draftById(draftId) {
@@ -446,7 +449,7 @@ export function generateStore(): GenerateStore {
   const marked = <R extends { meta?: unknown }>(row: R): R => (inTest() && row.meta !== undefined ? { ...row, meta: { ...(row.meta as object | null), test: true } } : row);
   return Object.assign(Object.create(store) as GenerateStore, {
     insertDraft: (row: DraftInsert) => store.insertDraft(withCitations(inTest() ? marked({ ...row, scheduled_for: null, meta: row.meta ?? {} }) : row)),
-    patchDraft: (id: string, patch: DraftPatch) => store.patchDraft(id, withCitations(marked(patch))),
+    patchDraft: (id: string, patch: DraftPatch, savedAt?: string) => store.patchDraft(id, withCitations(marked(patch)), savedAt),
     draftOnDate: (siteId: string, date: string) => (inTest() ? Promise.resolve(false) : store.draftOnDate(siteId, date)),
   });
 }

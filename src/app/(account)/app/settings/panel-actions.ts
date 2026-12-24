@@ -73,7 +73,7 @@ function typed(form: FormData, field: string): string {
  *  a client-side belief about it. The shell is revalidated too: the side
  *  panel names the autopilot state, and the publishing switch is what that
  *  sentence is about. */
-function saved(effect: "now" | "next-page"): SettingAnswer {
+function saved(effect: "now" | "window" | "next-page"): SettingAnswer {
   revalidatePath(DESTINATION_HREF.settings);
   revalidatePath("/app", "layout");
   return { answer: "saved", effect };
@@ -98,10 +98,8 @@ export async function saveVetoHoursAction(form: FormData): Promise<SettingAnswer
   const { siteId, by } = await actor();
   const { savePublishingSettings } = await import("@/lib/publish/settings");
   const result = await savePublishingSettings(siteId, { vetoHours: hours }, by);
-  // A saved window re-deadlines every page not yet published, there and
-  // then (the writer's own rule) — so it takes effect straight away, and
-  // a page whose governing pair changed is told again.
-  return result.ok ? saved("now") : REFUSED;
+  // A window never moves a waiting page off its own day.
+  return result.ok ? saved("window") : REFUSED;
 }
 
 /** REQ-070 c1's publish time, `HH:mm` in the site's own zone. */

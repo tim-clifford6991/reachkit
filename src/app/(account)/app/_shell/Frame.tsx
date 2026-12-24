@@ -49,7 +49,7 @@
 // owns the gate, and hands in the nonce and the one shell read.
 import type React from "react";
 import { Suspense } from "react";
-import { PanelLeftClose, PanelLeftOpen, Send } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Brand, BrandMark } from "@/app/_brand/Brand";
 import { Surface } from "@/ui/layout";
 import { ENTER_APP } from "@/ui/motion";
@@ -66,6 +66,7 @@ import {
   DomainSlot,
   OnboardingSlot,
   PublishingSlot,
+  RailPublishingSlot,
   StoppedNoticeSlot,
   TopBarSlot,
   WaitingCardSlot,
@@ -252,14 +253,9 @@ export function Frame({
               <SidebarNav waiting={waiting} words={navWords()} rail />
               <div className="mt-auto flex flex-col items-center gap-2">
                 <ThemeToggle names={themeNames()} up />
-                <span
-                  className="text-success tooltip tooltip-right grid size-10 shrink-0 place-items-center"
-                  data-tip={copy("shell.publishing.mode.autopilot")}
-                  data-testid="shell-rail-autopilot"
-                >
-                  <Send size={20} strokeWidth={1.75} aria-hidden />
-                  <span className="sr-only">{copy("shell.publishing.mode.autopilot")}</span>
-                </span>
+                <Suspense fallback={null}>
+                  <RailPublishingSlot shell={shell} />
+                </Suspense>
               </div>
             </div>
           </aside>

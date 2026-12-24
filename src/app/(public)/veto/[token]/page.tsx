@@ -45,6 +45,7 @@ import { StopButton } from "./StopButton";
 import { CHIP, DOT, EYEBROW, SIGN_IN_PATH, Told, pagePanel, refusal, retryPath, signInLink, split, type Read } from "./arms";
 import { FactChange } from "./fact-change";
 import { isFactStopToken, previewFactStop } from "@/lib/fact-changes/stop";
+import { HELD_COPY_KEY } from "@/lib/presentation/stopped";
 import { copy } from "@/lib/presentation/copy";
 import { previewVetoLink, redeemVetoLink, vetoLinkPath } from "@/lib/publish/publishable";
 import type { VetoPreview } from "@/lib/publish/publishable";
@@ -135,7 +136,7 @@ function asRead(read: PlannedPreview): Read {
         // A planned page has no opening: where a hot page moved it, the line says from when.
         excerpt: movedFrom === null ? null : copy("publish.veto.planned.moved", { day: written(movedFrom) }),
         publishes: null,
-        unconnected: false,
+        held: null,
         mailedAt: null,
       },
     };
@@ -265,13 +266,9 @@ function Ask(p: { token: string; it: Omit<VetoPreview, "draftId">; failed?: bool
     redirect(`${vetoLinkPath(p.token)}?${DONE}=1`);
   }
 
-  // An unconnected address names no hour anywhere on the page (owner ruling Q11).
-  const publishes = p.it.unconnected ? null : p.it.publishes;
-  const head = p.it.unconnected
-    ? copy("publish.veto.ask.head.unconnected")
-    : publishes === null
-      ? null
-      : copy("publish.veto.ask.head", { when: writeMoment(publishes) });
+  // A held page names no hour anywhere on the page (owner ruling Q11).
+  const { publishes, held } = p.it;
+  const head = publishes === null ? null : copy("publish.veto.ask.head", { when: writeMoment(publishes) });
   // The line naming the screen is its `<h1>` (#328): the title, or with none the eyebrow.
   const when = publishes === null ? null : writeMoment(publishes);
   // A failed stop states its moment once, in its own still-goes-live line.
@@ -352,7 +349,7 @@ function Ask(p: { token: string; it: Omit<VetoPreview, "draftId">; failed?: bool
         signInLink()
       ) : (
         <p className="text-base-content/70 border-base-300 border-t pt-3 text-sm">
-          {copy("publish.veto.ask.do-nothing")}
+          {copy(held === null ? "publish.veto.ask.do-nothing" : HELD_COPY_KEY[held])}
           <Link href={SIGN_IN_PATH} className="link link-primary ms-1 font-semibold">
             {copy("publish.veto.ask.signin")}
           </Link>

@@ -91,7 +91,8 @@ export const readWeek = cache(async function readWeek(today: DayKey): Promise<We
 export const readSupplyNotice = cache(async function readSupplyNotice(): Promise<CalendarSupplyNotice | null> {
   const site = await currentCalendarSite();
   const [{ weekSupply }, { siteDepth }] = await Promise.all([import("@/lib/opportunities"), import("./store")]);
-  return weekSupply(site.siteId, await siteDepth(site.siteId), spare(null));
+  const depth = await siteDepth(site.siteId).catch(spare(null));
+  return depth === null ? null : weekSupply(site.siteId, depth, spare(null));
 });
 
 /**

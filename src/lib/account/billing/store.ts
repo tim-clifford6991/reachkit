@@ -335,7 +335,7 @@ export function supabaseBillingStore(): BillingStore {
         ok: true,
         pages: (pages.data ?? []).map(({ published_at, drafts }) => ({
           published_at: published_at!,
-          title: drafts.title!,
+          title: drafts.title ?? "",
           refresh: drafts.opportunities.type === "refresh_page",
           rule_failures: drafts.rule_failures,
           meta: drafts.meta,

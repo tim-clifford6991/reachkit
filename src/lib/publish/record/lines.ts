@@ -68,14 +68,14 @@ export function verificationLine(verification: VerifyDisposition): VerificationL
 
 /** Why a page needs the customer, one key per cause that can be critical, so the day panel and the Overview alert tell
  *  one story. A cause the system resolves itself has no sentence. */
-export const NEEDS_YOU_COPY: Readonly<Record<CriticalKind, CopyKey>> = Object.freeze({
+export const NEEDS_YOU_COPY = Object.freeze({
   destination: "publish.needs-you.destination",
   delivery: "publish.needs-you.delivery",
   live_edit: "publish.needs-you.live-edit",
   unknown: "publish.needs-you.unknown",
-});
+} as const satisfies Record<CriticalKind, CopyKey>);
 
 /** The sentence for a cause, or `null` where it has none. */
-export function needsYouLine(cause: NeedsYouCause | null): CopyKey | null {
+export function needsYouLine(cause: NeedsYouCause | null): (typeof NEEDS_YOU_COPY)[CriticalKind] | null {
   return cause !== null && Object.hasOwn(NEEDS_YOU_COPY, cause.kind) ? NEEDS_YOU_COPY[cause.kind as CriticalKind] : null;
 }

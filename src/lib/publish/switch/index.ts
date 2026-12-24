@@ -16,13 +16,17 @@ export const HELD_STATES: readonly State[] = Object.freeze([
 
 /** Reads `sites.publishing_enabled`; an unreadable row is `false`, never a default that lets an attempt begin. */
 export async function isPublishingOn(siteId: string): Promise<boolean> {
+  return (await publishingSwitch(siteId)) === true;
+}
+
+/** The switch as stored, or `null` where it could not be read, so no screen says the customer paused it. */
+export async function publishingSwitch(siteId: string): Promise<boolean | null> {
   const { data, error } = await dbAdmin()
     .from("sites")
     .select("publishing_enabled")
     .eq("id", siteId)
     .single();
-  if (error !== null || data === null) return false;
-  return data.publishing_enabled === true;
+  return error !== null || data === null ? null : data.publishing_enabled === true;
 }
 
 /** Records the switch and returns when; every attempt reads the column, so no page moves. §9's promise is stated
@@ -78,6 +82,7 @@ async function heldRows(siteId: string): Promise<HeldRow[]> {
     .not("publishable_since", "is", null)
     .order("publishable_since", { ascending: true })
     .order("id", { ascending: true });
-  if (error !== null || data === null) return [];
+  // Unread is not "none held".
+  if (error !== null) throw new Error(`src/lib/publish/switch: could not read the held pages: ${error.message}`);
   return data.map((row) => ({ id: row.id }));
 }
