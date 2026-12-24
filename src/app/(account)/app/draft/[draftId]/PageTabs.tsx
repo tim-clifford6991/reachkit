@@ -10,8 +10,6 @@ import { parseAsString, useQueryState } from "nuqs";
 export interface PageTab {
   id: string;
   label: string;
-  /** The tab's accessible name where its label is a count. */
-  name?: string;
   panel: React.ReactNode;
 }
 
@@ -52,7 +50,6 @@ export function PageTabs(p: { label: string; tabs: readonly PageTab[] }): React.
             role="tab"
             aria-selected={tab.id === on}
             aria-controls={`draft-panel-${tab.id}`}
-            aria-label={tab.name}
             tabIndex={tab.id === on ? 0 : -1}
             className={`tab min-h-11 ${CLEAR} ${tab.id === on ? "tab-active" : ""}`}
             onClick={() => pick(index)}

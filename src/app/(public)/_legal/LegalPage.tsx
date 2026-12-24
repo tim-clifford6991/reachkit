@@ -141,7 +141,7 @@ function FollowUps(): React.JSX.Element {
   ];
   return (
     <figure className="flex flex-col gap-2" data-testid="legal-follow-ups">
-      <ul className="steps w-full">
+      <ul className="steps steps-vertical w-full">
         {marks.map((m, i) => (
           <li key={m.at} className={i === 0 ? "step step-primary text-xs" : "step text-xs"} data-content={DOT}>
             <span className="flex flex-col">

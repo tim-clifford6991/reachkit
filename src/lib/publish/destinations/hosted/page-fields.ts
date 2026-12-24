@@ -38,3 +38,7 @@ export function readHeading(meta: Record<string, unknown> | null): string | null
 export function emptyToNull(value: string | null): string | null {
   return value === null || value.trim() === "" ? null : value;
 }
+
+/** A whole sentence with the business as its subject: a slogan, a line cut from its start, or one about the buyer does
+ *  not say who published the page. */
+export const speaksAsBusiness = (line: string, name: string): boolean => /[.!]$/.test(line) && (/^(?:We|Wir)\b/.test(line) || line.startsWith(`${name} `));

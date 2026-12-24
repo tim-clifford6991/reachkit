@@ -41,7 +41,7 @@ import {
   supplyMeasured,
   type Choice,
 } from "@/lib/opportunities";
-import { fromStored, generatedLabel, renderGenerated } from "@/lib/presentation/generated";
+import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { siteLocale } from "@/lib/locale/site";
 import type { Language } from "@/lib/locale/locales";
@@ -256,14 +256,14 @@ function plannedOn(day: DayKey, row: Opportunity, language: Language, now: Date)
   const choice = choiceOf(row);
   const at = measuredAtOf(choice, now);
   const search = choice.evidence.family === "fix" ? "" : choice.evidence.query;
-  // Model-written, so it reaches the card only through `renderGenerated`, labelled with the search it goes after.
+  // Model-written, so it reaches the card only through `renderGenerated`, with its label.
   const stored = row.title === null || search === "" ? "" : pageTitle(row.title.trim(), language);
   const title = fromStored("opportunities.proposed_title", stored);
   const proposed = stored === "" ? null : renderGenerated(title, { state: "proposed", opportunityId: row.id, title, slug: fromStored("opportunities.proposed_slug", row.targetRef) });
   return {
     draftId: null,
     title: pageTitle(search, language),
-    ...(proposed === null ? {} : { proposed: { title: proposed.text, label: generatedLabel({ pageTitle: search, written: false }).label } }),
+    ...(proposed === null ? {} : { proposed: { title: proposed.text, label: proposed.label } }),
     state: "planned",
     scheduledFor: day,
     why: whyOf(choice, at),

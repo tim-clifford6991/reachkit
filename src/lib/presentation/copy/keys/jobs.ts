@@ -105,7 +105,7 @@ export const JOBS_COPY = Object.freeze({
   "job.current.1": "Change a price on your site, and we change our pages to match.",
   "job.current.2": "Every Monday we check how each live page is doing.",
   "job.current.3": "Then we plan that week’s pages, from what buyers search and ask AI now.",
-  "job.current.more.1": "We never rewrite a page you edited.",
+  "job.current.more.1": "A page you edited keeps your words.",
   "job.current.more.2": "We also check which of your pages Google’s AI and ChatGPT link to.",
   "job.current.more.3": "Keep a download of every page, even after you cancel.",
 }) satisfies CopyPartition;

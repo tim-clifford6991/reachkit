@@ -220,11 +220,10 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.competitors.not-measured": "not checked yet",
   "settings.competitors.measured-from": "First check {date}",
   "settings.competitors.you": "You",
-  // Issue 858: a far larger competitor stays named apart from the comparison.
   "settings.competitors.full": "You can follow up to {max} competitors. Remove one to add another.",
   "settings.competitors.row": "On Google’s first page {google} · In AI answers to your market’s questions {ai}",
   "settings.competitors.you.line": "You, for comparison: on Google’s first page {google} · AI answers to your market’s questions {ai}",
-  "settings.competitors.leaders": "For now we don’t compare you with {names}. They’re far larger.",
+  "settings.competitors.leaders": "Market leaders, far larger than you: {names}.",
   "settings.competitors.none-yet": "No competitors yet. Comparison begins when you add one.",
   // `addRival`'s own five refusals, one sentence each (issue #231). The
   // rules are `setup/rivals.ts`'s — REQ-071 c4 says they are the same rules

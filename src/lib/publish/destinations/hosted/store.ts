@@ -15,7 +15,7 @@ import type { HostedOwnPages } from "./own-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { siteZone } from "@/lib/scan/weekly/week";
-import { datedAt, emptyToNull, readDescription, readHeading, readSectionHeading } from "./page-fields";
+import { datedAt, emptyToNull, readDescription, readHeading, readSectionHeading, speaksAsBusiness } from "./page-fields";
 import { mainSiteOf, type MainSite } from "@/lib/site-profile/main-site-row";
 
 export { readFaq, type FaqEntry } from "../../render/faq";
@@ -273,9 +273,6 @@ export async function hostedIdentity(a: { siteId: string; domain: string }): Pro
     return fallback;
   }
 }
-
-/** A whole sentence with the business as its subject: a slogan, or a line about the buyer, does not say who published the page. */
-const speaksAsBusiness = (claim: string, name: string): boolean => /[.!]$/.test(claim) && (/^(?:we|wir)\b/i.test(claim) || claim.startsWith(`${name} `));
 
 /** The identity off its stored rows, pure, so the scorecard (`scripts/panel/score.ts`) draws the page the host does. */
 export function identityOfRows({ domain, profile: row, market: stored, removedClaims, mainSite }: { domain: string; profile: IdentityRow | undefined; market: unknown; removedClaims: readonly string[] | null; mainSite: MainSite | null }): HostedIdentity {
