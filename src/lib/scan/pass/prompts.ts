@@ -4,7 +4,7 @@ import { hostOf } from "@/lib/host";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { spokenMarket } from "@/lib/market/infer/terms";
 import { buyerPrompts } from "@/lib/market/questions/buyer-prompts";
-import { readPromptAnswer } from "@/lib/market/prompts/answer";
+import { askedWords, readPromptAnswer } from "@/lib/market/prompts/answer";
 import { panelOf, type SameQuestion } from "@/lib/market/prompts/generate";
 import { promptSiteName } from "@/lib/market/prompts/names";
 import { nextPromptSet, type TrackedPrompt } from "@/lib/market/prompts/set";
@@ -108,9 +108,9 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
       const locale = localeOfPass(a);
       const got = await attempt("asking_the_twelve", () =>
         engine === "chatgpt"
-          ? llmScraper(cost, { query: prompt.question ?? prompt.text, mode: "std", scope, locale, untilMs, run, asOf })
+          ? llmScraper(cost, { query: askedWords(prompt, engine), mode: "std", scope, locale, untilMs, run, asOf })
           : // The standard queue on every tier: the same ask whichever pass makes it, at one price.
-            aiMode(cost, { query: prompt.text, mode: "std", scope, locale, untilMs, run, asOf, abortMs: serpAbortFor(bounds, parameters) })
+            aiMode(cost, { query: askedWords(prompt, engine), mode: "std", scope, locale, untilMs, run, asOf, abortMs: serpAbortFor(bounds, parameters) })
       );
       if (failed(got) || got.kind === "unmeasured" || !got.value.answered) return;
       const reading = readPromptAnswer({
@@ -163,17 +163,7 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
       asked: set.prompts.map((prompt) => ({ id: prompt.id, kind: prompt.kind, text: prompt.text, ...(prompt.question === undefined ? {} : { question: prompt.question }) })),
       asks: set.prompts.length * PROMPT_ENGINES.length * TRACKED_PROMPTS.RUNS,
       ...(set.rebuiltAt === undefined ? {} : { restartedAt: set.rebuiltAt }),
-      answers: answers.map((answer) => ({
-          promptId: answer.promptId,
-          engine: answer.engine,
-          run: answer.run,
-          named: answer.named,
-          linked: answer.linked,
-          ownUrls: answer.ownUrls,
-          rivals: answer.rivals,
-          ...(answer.alternatives === undefined ? {} : { alternatives: answer.alternatives }),
-          ...(answer.cited === undefined ? {} : { cited: answer.cited }),
-        })),
+      answers,
     };
     for (const answer of evidence.values()) sections.marketPrompts.push(answer);
   } catch (error) {

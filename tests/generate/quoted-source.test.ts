@@ -49,7 +49,7 @@ afterEach(() => { createMock.mockReset(); });
 
 it("the writer, research and fit check calls send what they read as quoted material", async () => {
   createMock.mockResolvedValue(toolUseMessage({}));
-  const text = prose(HTML).text;
+  const text = prose(HTML)!.text;
   const stored = JSON.parse(readFileSync("tests/fixtures/walk/pipeline-v2/how_to.pack.json", "utf8"));
   await writePage(cost, { template: TEMPLATES.how_to, pack: { ...stored, facts: [{ ...stored.facts[0], passage: text }] }, pageType: "product", length: { floor: 900, ceiling: 1400 } });
   await readClaims(cost, [{ url: PAGE, title: "Acme pricing", text, readAt: "2026-11-01T00:00:00.000Z", kind: "rival_pricing" }], { locale: { country: "US", language: "en" }, search: "acme pricing", rivals: [], today: new Date("2026-11-21") });

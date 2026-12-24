@@ -5,7 +5,8 @@
 // Identity is not readability: it comes from the document's own canonical, `og:url` or `<title>`, so a JavaScript-gated
 // page stays `found` and fails the readability check. This module never imports `bodyCoverage`.
 // A CMS with none of the three reads as `not_our_page`: the safe direction, asserting nothing.
-import { parse, type HTMLElement } from "node-html-parser";
+import { type HTMLElement } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import type { NotConfirmed } from "../types";
 
 /** One fetch of the page's own address; `status: null` is no HTTP answer at all, for whatever reason. */
@@ -79,12 +80,13 @@ function resolve(href: string, against: string): string | null {
 }
 
 /** Is this the page we published, whether or not its body reads? A declared canonical or `og:url` stands, so a
- *  template reusing the title is not ours; only with neither is the `<title>` consulted. */
+ *  template reusing the title is not ours; only with neither is the `<title>` consulted. `null` where it was not read. */
 export function isOurPage(
   html: string,
   a: { requestedUrl: string; publishedTitle: string }
-): boolean {
-  const root = parse(html);
+): boolean | null {
+  const root = parseMarkup(html);
+  if (root === null) return null;
   const declared = canonicalHref(root) ?? openGraphUrl(root);
   if (declared !== null) {
     const absolute = resolve(declared, a.requestedUrl);
@@ -117,9 +119,9 @@ export function classify(a: Answer): ClassifiedAnswer {
     return { outcome: "could_not_confirm", why: "redirected_away" };
   }
 
-  if (a.html !== null && isOurPage(a.html, a)) {
-    return { outcome: "found", html: a.html };
-  }
+  const ours = a.html === null ? false : isOurPage(a.html, a);
+  if (ours === null) return { outcome: "could_not_confirm", why: "unreachable" };
+  if (ours && a.html !== null) return { outcome: "found", html: a.html };
 
   return { outcome: "could_not_confirm", why: "not_our_page" };
 }
