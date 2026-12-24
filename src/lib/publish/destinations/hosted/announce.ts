@@ -5,7 +5,7 @@
 // live pages with no stamp, or one from before IndexNow came back.
 import { safeFetch, type FetchOutcome, type SafeFetchOpts } from "@/lib/egress";
 import { INDEXNOW_SINCE, sendIndexNow } from "@/lib/vendors/indexnow";
-import { publishDb } from "../../db";
+import { dbAdmin } from "@/lib/db";
 import { hostedHostFor } from "./hostname";
 
 /** Google's public WebSub hub, which the feed names and each change pings. */
@@ -60,7 +60,7 @@ export async function announceHosted(a: { siteId: string; urls: readonly string[
     log(accepted(indexNow) ? "indexnow_sent" : "indexnow_dropped", { siteId: a.siteId, status: statusOf(indexNow), urls: urlList.length });
     log(accepted(hub) ? "websub_sent" : "websub_dropped", { siteId: a.siteId, status: statusOf(hub), urls: urlList.length });
     if (accepted(hub)) {
-      await publishDb()
+      await dbAdmin()
         .from("publications")
         .update({ announced_at: (a.at ?? new Date()).toISOString() })
         .eq("site_id", a.siteId)
@@ -77,7 +77,7 @@ export async function announceHosted(a: { siteId: string; urls: readonly string[
 /** `announceHosted` for the site a draft belongs to. Never throws. */
 export async function announceForDraft(a: { draftId: string; urls: readonly string[]; send?: AnnounceSend }): Promise<void> {
   try {
-    const { data } = await publishDb().from<{ site_id: string }>("drafts").select("site_id").eq("id", a.draftId).limit(1);
+    const { data } = await dbAdmin().from("drafts").select("site_id").eq("id", a.draftId).limit(1);
     const siteId = data?.[0]?.site_id;
     if (typeof siteId !== "string") return;
     await announceHosted({ siteId, urls: a.urls, ...(a.send === undefined ? {} : { send: a.send }) });
@@ -89,8 +89,8 @@ export async function announceForDraft(a: { draftId: string; urls: readonly stri
 /** Sends once for every live hosted page no accepted ping has stamped since IndexNow came back. Never throws. */
 export async function announceUnannounced(a: { siteId: string; send?: AnnounceSend; at?: Date }): Promise<void> {
   try {
-    const { data } = await publishDb()
-      .from<{ live_url: string | null; announced_at: string | null }>("publications")
+    const { data } = await dbAdmin()
+      .from("publications")
       .select("live_url, announced_at")
       .eq("site_id", a.siteId)
       .eq("destination", "hosted")

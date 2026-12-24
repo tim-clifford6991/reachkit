@@ -1,7 +1,7 @@
 # R8: Setup-call checklist
 
 **Audience:** the owner, on the Founder Setup Call: 15 minutes, one of the founder's extras for the
-first 20 customers who start by 15 Jan 2027 (`offer.extras.call.*`, `src/lib/presentation/copy/keys/offer.ts:134-136`;
+first 20 customers who start by 31 Dec 2026 (`offer.extras.call.*`, `src/lib/presentation/copy/keys/offer.ts:134-136`;
 `OFFER_CALL_MINUTES`). A founder-place holder reads "Stuck? We'll set it up with you on a call." on
 `/setup` (`offer.setup.help`, `offer.ts:102`). Every other buyer reads "Stuck? Email us at
 hello@reachkit.app and we'll help you finish." (`offer.setup.help.all`, `offer.ts:99`); answer that
@@ -44,7 +44,7 @@ paid). If they book first, start here; otherwise go to step 2.
 - [ ] Stripe Checkout asks for email and card, and a billing address only where Stripe needs it;
       no account first (SPEC §3 *Checkout asks for card and email*). Let them fill it; don't guess.
 - [ ] Stripe shows the amount before they pay: €49 a month if checkout starts by 23:59 UTC on
-      15 Jan 2027, €79 a month after (SPEC §3 *Two live Prices, one sold*). After paying they land
+      31 Dec 2026, €79 a month after (SPEC §3 *Two live Prices, one sold*). After paying they land
       on `/setup`, signed in (SPEC §3 *Checkout lands signed in*). A founder-place holder reads "You
       have founder place {place} of 20. Your price stays €49 a month." (`offer.setup.place`,
       `offer.ts:98`); a launch customer after the 20th reads "You're a launch customer: your price

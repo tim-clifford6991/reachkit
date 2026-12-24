@@ -2,41 +2,12 @@
 // (#1185). The one module that touches the column: the passes and setup
 // write conclusions through it, and the founder's saves set the overrides
 // through it.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json, type TablesUpdate } from "@/lib/db";
 import { areaOf, placeOf } from "@/lib/locale/place";
 import { isBusinessKind } from "@/lib/market/kinds";
 import { registrableDomain } from "../rivals/domains";
 import type { MarketChange, StoredMarketWithChange } from "./stability";
 import { EMPTY_STORED_MARKET, type BrandDemand, type MarketConclusion, type MarketTerm, type RivalConclusion } from "./types";
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQuery<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  update(values: Record<string, unknown>): MinimalQuery<T>;
-  eq(column: string, value: string): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-/** The generated `Database` type predates this column, as it does several
- *  others on `sites` (`market/changes/declared.ts`). */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
-interface SiteMarketRow {
-  domain: string;
-  category: string | null;
-  competitors: unknown;
-  market: unknown;
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -191,8 +162,8 @@ export interface SiteMarket {
 }
 
 export async function readSiteMarket(siteId: string): Promise<SiteMarket | null> {
-  const { data, error } = await untyped()
-    .from<SiteMarketRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("domain, category, competitors, market")
     .eq("id", siteId)
     .limit(1);
@@ -204,7 +175,7 @@ export async function readSiteMarket(siteId: string): Promise<SiteMarket | null>
     const domain = registrableDomain(entry);
     if (domain !== null && !competitors.includes(domain)) competitors.push(domain);
   }
-  return { domain: row.domain, category: row.category, competitors, stored: parseStoredMarket(row.market) };
+  return { domain: row.domain!, category: row.category, competitors, stored: parseStoredMarket(row.market) };
 }
 
 /** One write of the conclusion and, where they follow it, the two columns
@@ -213,10 +184,10 @@ export async function writeSiteMarket(
   siteId: string,
   a: { stored: StoredMarketWithChange; category?: string; competitors?: readonly string[] }
 ): Promise<void> {
-  const values: Record<string, unknown> = { market: a.stored };
+  const values: TablesUpdate<"sites"> = { market: a.stored as unknown as Json };
   if (a.category !== undefined) values.category = a.category;
   if (a.competitors !== undefined) values.competitors = [...a.competitors];
-  const { error } = await untyped().from<SiteMarketRow>("sites").update(values).eq("id", siteId);
+  const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
   if (error !== null) throw new Error(`writeSiteMarket: ${error.message}`);
 }
 

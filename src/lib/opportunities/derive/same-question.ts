@@ -20,7 +20,9 @@ const SAME_QUESTION_SCHEMA = z.strictObject({
 const TASK = [
   "Each entry of `topics` is a search with its index `i`. For each one marked `ask`, name the index of one **other** topic that asks the same question in different words, so that one page answers both.",
   "Never pair a search with itself. Leave a search out when no other topic asks its question.",
-  "An audience that is the market's own buyer (`buyer`, where given) is the same question; a different audience, a different product or a comparison is a different question, and so is a thing's price against the thing itself.",
+  "An audience that is the market's own buyer (`buyer`, where given) is the same question; a different audience or a different product is a different question, and so is a thing's price against the thing itself.",
+  "An abbreviation and its full form are the same words: 'hvac repair' and 'heating, ventilation and air conditioning repair' are one search.",
+  "Two comparisons of the same two things are one question in either order, also when asked as the difference between them: 'x vs y', 'y vs x' and 'what is the difference between x and y' are one. A comparison is a different question from either thing alone and from a comparison of other things.",
   "Two wordings of one price are the same question: 'acme pricing', 'acme cost' and 'how much is acme' are one.",
   "Where a topic has an `angle`, the page it would be, judge by what that page answers for the buyer: two angles that answer one question are the same question however their searches are worded, and a list of tools, a page of software and a 'best' page for one category are one.",
 ].join(" ");

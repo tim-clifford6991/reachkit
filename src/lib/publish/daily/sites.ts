@@ -6,7 +6,7 @@
 //   4. active access, from the gate the weekly tick asks (ADR-050, one rule, one reader); grace is `hasActiveAccess()`'s alone.
 // Two statements per tick whatever the number of sites, and the gate asked once, for the survivors.
 // The gate fails closed: a site whose access cannot be read is not selected, and the next tick asks again.
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { toPublishingSettings } from "../settings/settings";
 
 /** One candidate, with the zone, publish time and veto window its due hour is decided from. */
@@ -23,20 +23,9 @@ export interface DailySelection {
   readonly sites: readonly DailySite[];
 }
 
-interface SiteRow {
-  id: string;
-  timezone: string | null;
-  veto_hours?: number | null;
-  publish_time?: string | null;
-}
-
-interface DestinationSiteRow {
-  site_id: string;
-}
-
 export async function sitesForDailyTick(): Promise<DailySelection> {
-  const allSites = await publishDb()
-    .from<SiteRow>("sites")
+  const allSites = await dbAdmin()
+    .from("sites")
     .select("id, timezone, veto_hours, publish_time")
     .eq("publishing_enabled", true)
     .not("timezone", "is", null);
@@ -44,16 +33,14 @@ export async function sitesForDailyTick(): Promise<DailySelection> {
     throw new Error(`publish/daily: could not read the sites: ${allSites.error.message}`);
   }
 
-  const withAZone = (allSites.data ?? []).filter(
-    (row): row is SiteRow & { timezone: string } => typeof row.timezone === "string" && row.timezone.length > 0
-  );
+  const withAZone = (allSites.data ?? []).filter((row) => typeof row.timezone === "string" && row.timezone.length > 0);
   if (withAZone.length === 0) {
     logSelection({ sites: 0, withDestination: 0, paying: 0 });
     return { sites: [] };
   }
 
-  const destinations = await publishDb()
-    .from<DestinationSiteRow>("destinations")
+  const destinations = await dbAdmin()
+    .from("destinations")
     .select("site_id")
     .in(
       "site_id",

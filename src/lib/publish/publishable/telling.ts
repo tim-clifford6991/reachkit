@@ -5,7 +5,7 @@
 //   autopilot, window = 0  → `no_interval`   (c7)
 // No telling says an approval is needed. The destination clause is not part of the pair (BP-046 decision 5), or every
 // health flap would re-open the telling; `destination_working` holds such a page.
-import { publishDb } from "../db";
+import { dbAdmin, type Json } from "@/lib/db";
 import type { DraftView, GoverningPair, ToldRecord, VetoLink } from "../types";
 import { samePair } from "../settings/pair";
 import { becomesPublishable, type NotPublishable } from "./predicate";
@@ -110,9 +110,9 @@ export async function recordTold(
     sentAt: sentAt.toISOString(),
     ...(mailed === undefined ? {} : { mailed }),
   };
-  const { error } = await publishDb()
-    .from<never>("drafts")
-    .update({ told: record as unknown as Record<string, unknown> })
+  const { error } = await dbAdmin()
+    .from("drafts")
+    .update({ told: record as unknown as Json })
     .eq("id", draftId);
   if (error !== null) {
     throw new Error(`src/lib/publish/publishable: could not record the telling: ${error.message}`);

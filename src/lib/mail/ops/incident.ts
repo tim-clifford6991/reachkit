@@ -24,17 +24,10 @@ export interface ErrorMailKey {
   readonly day: string;
 }
 
-interface ClaimQuery extends PromiseLike<{ data: unknown[] | null; error: { message: string } | null }> {
-  upsert(values: Record<string, unknown>, options: { onConflict: string; ignoreDuplicates: boolean }): ClaimQuery;
-  select(columns: string): ClaimQuery;
-  delete(): ClaimQuery;
-  eq(column: string, value: unknown): ClaimQuery;
-}
-
 // The client, not the query: a query is thenable, and an async function returning one would run it.
-async function claims(): Promise<{ from(table: "job_error_mails"): ClaimQuery }> {
+async function claims() {
   const { dbAdmin } = await import("@/lib/db");
-  return dbAdmin() as unknown as { from(table: "job_error_mails"): ClaimQuery };
+  return dbAdmin();
 }
 
 /** True when this caller inserted the key, the one that sends. Throws when the table cannot answer. */

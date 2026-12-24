@@ -39,7 +39,7 @@ export const ANSWERS: readonly Answer[] = [
               amount: null,
               ours: true,
             },
-            { name: "ReachKit", terms: `${P.price} a month`, limit: `up to ${P.competitors}, every Monday`, amount: Number(P.competitors), ours: true },
+            { name: "ReachKit", get terms() { return `${P.price} a month`; }, limit: `up to ${P.competitors}, every Monday`, amount: Number(P.competitors), ours: true },
           ],
         },
         {
@@ -52,7 +52,9 @@ export const ANSWERS: readonly Answer[] = [
             { name: "ReachKit free scan", terms: "free, no account", limit: `${P.searches} searches · once`, amount: Number(P.searches), ours: true },
             {
               name: "ReachKit",
-              terms: `${P.price} a month`,
+              get terms() {
+                return `${P.price} a month`;
+              },
               limit: `${P.searches} searches + up to ${P.prompts} AI questions · every Monday`,
               amount: Number(P.searches),
               ours: true,
@@ -112,7 +114,9 @@ export const ANSWERS: readonly Answer[] = [
       },
       {
         q: "Does ReachKit have a free competitor analysis tool?",
-        a: `In part. ReachKit's free scan checks ${P.searches} Google searches buyers in your market make and shows the competitors on the first page of them, with no account. It does not list their search terms or the sites that link to them. The paid plan, ${P.price} a month, follows up to ${P.competitors} competitors and checks them again every week.`,
+        get a() {
+          return `In part. ReachKit's free scan checks ${P.searches} Google searches buyers in your market make and shows the competitors on the first page of them, with no account. It does not list their search terms or the sites that link to them. The paid plan, ${P.price} a month, follows up to ${P.competitors} competitors and checks them again every week.`;
+        },
       },
       {
         q: "What does ReachKit check for free?",

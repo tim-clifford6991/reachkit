@@ -110,7 +110,9 @@ const GONE_PATH = "/gone";
 export const PUBLIC_PATHS: readonly string[] = [
   "/api/scan",
   "/api/scan/:scanId/progress",
+  "/api/scan/:scanId/reads",
   "/api/report/:domain/correct",
+  "/api/report/:domain/retry",
   "/api/lead",
   // The outside uptime monitor has no session; the route reads job_runs only.
   "/api/health",

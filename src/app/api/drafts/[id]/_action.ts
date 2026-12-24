@@ -23,7 +23,7 @@
 // The archived plan is WO-245.
 import { adapter } from "../../_adapter";
 import { currentSession } from "@/lib/account/identity";
-import { publishDb } from "@/lib/publish/db";
+import { dbAdmin } from "@/lib/db";
 import { transition } from "@/lib/publish/machine";
 import type { State } from "@/lib/publish/types";
 import type { CopyKey } from "@/lib/presentation/copy";
@@ -89,8 +89,8 @@ export function draftAction(routeId: string, to: Extract<State, "skipped">, reas
  *  be engine logic in the application container; it is one filtered read
  *  and it is reported rather than generalised. */
 async function ownsDraft(siteId: string, draftId: string): Promise<boolean> {
-  const { data, error } = await publishDb()
-    .from<{ id: string }>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("id, site_id")
     .eq("id", draftId)
     .eq("site_id", siteId)

@@ -24,16 +24,9 @@ export interface SetupChoiceApplied {
   connected: false;
 }
 
-interface MinimalRpcClient {
-  rpc(
-    fn: string,
-    args: Record<string, unknown>
-  ): PromiseLike<{ data: unknown; error: { message: string } | null }>;
-}
-
 /** Creates the deferred destination in one transaction. Throws: "half worked" helps no caller. */
 export async function applySetupChoice(a: SetupChoice): Promise<SetupChoiceApplied> {
-  const { data, error } = await (dbAdmin() as unknown as MinimalRpcClient).rpc(
+  const { data, error } = await dbAdmin().rpc(
     "apply_setup_choice",
     {
       p_site_id: a.siteId,

@@ -46,29 +46,6 @@ export interface VendorDayRow {
   read_at: string;
 }
 
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string; code?: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-  upsert(rows: readonly object[], options: { onConflict: string }): MinimalQueryBuilder<T>;
-  update(values: object): MinimalQueryBuilder<T>;
-  gte(column: string, value: string): MinimalQueryBuilder<T>;
-  lt(column: string, value: string): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 export function utcDay(at: Date): string {
   return at.toISOString().slice(0, 10);
 }
@@ -92,8 +69,8 @@ function lacksTable(error: { message: string; code?: string }): boolean {
 export async function vendorDaysDue(now: Date = new Date()): Promise<readonly string[]> {
   const today = utcDay(now);
   const month = previousMonth(now);
-  const { data, error } = await untyped()
-    .from<{ vendor: string; day: string; kind: string }>("vendor_days")
+  const { data, error } = await dbAdmin()
+    .from("vendor_days")
     .select("vendor, day, kind")
     .in("day", [today, month]);
   if (error) {
@@ -124,8 +101,8 @@ export function billedBetween(
 
 async function upsert(rows: readonly VendorDayRow[]): Promise<void> {
   if (rows.length === 0) return;
-  const { error } = await untyped()
-    .from<VendorDayRow>("vendor_days")
+  const { error } = await dbAdmin()
+    .from("vendor_days")
     .upsert(rows.map((row) => ({ domain: "", currency: "usd", ...row })), { onConflict: "vendor,day,kind,domain" });
   if (error) throw new Error(`vendor_days: ${error.message}`);
 }
@@ -145,8 +122,8 @@ export function runwayOf(balanceCents: number, weekSpendCents: number | null): {
  *  `null` where it could not be read. */
 async function weekSpendCents(day: string): Promise<number | null> {
   const from = addDays(day, -SPEND_DAYS);
-  const { data, error } = await untyped()
-    .from<{ estimated_cents: number | string | null }>("cost_site_day")
+  const { data, error } = await dbAdmin()
+    .from("cost_site_day")
     .select("estimated_cents")
     .eq("vendor", "dataforseo")
     .gte("day", from)
@@ -163,8 +140,8 @@ async function readUsage(day: string, now: Date): Promise<{ done: true } | { deg
   if (reading === null) console.warn(JSON.stringify({ event: "vendor_balance_unread", vendor: "dataforseo" }));
   if (reading !== null) {
     const before = addDays(day, -1);
-    const { data, error } = await untyped()
-      .from<{ balance_cents: number | string | null; deposited_cents: number | string | null; read_at: string | null }>("vendor_days")
+    const { data, error } = await dbAdmin()
+      .from("vendor_days")
       .select("balance_cents, deposited_cents, read_at")
       .eq("vendor", "dataforseo")
       .eq("kind", "usage")

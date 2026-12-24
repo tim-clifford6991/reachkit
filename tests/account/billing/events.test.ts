@@ -69,6 +69,7 @@ function subscriptionEvent(a: {
   periodEnd: Date;
   status?: string;
   cancelAtPeriodEnd?: boolean;
+  cancelAt?: Date;
 }): Parameters<typeof onSubscriptionEvent>[0] {
   return {
     id: a.id ?? "evt_1",
@@ -80,6 +81,7 @@ function subscriptionEvent(a: {
         periodEnd: a.periodEnd,
         status: a.status,
         cancelAtPeriodEnd: a.cancelAtPeriodEnd,
+        cancelAt: a.cancelAt,
       }),
     },
   } as unknown as Parameters<typeof onSubscriptionEvent>[0];
@@ -385,21 +387,18 @@ describe("idempotence, and the direction the gate may move", () => {
     expect(storedUser(state).cancelled_at).not.toBeNull();
   });
 
-  it("the cancellation the vendor reports is mirrored, and is not the gate", async () => {
+  it("a cancel in either billing mode or on a set date is mirrored at once, is not the gate, and taking it back clears it", async () => {
     const periodEnd = new Date(NOW.getTime() + 20 * DAY);
     paying({ paidThrough: periodEnd });
-
-    await onSubscriptionEvent(
-      subscriptionEvent({ id: "evt_cancel", periodEnd, cancelAtPeriodEnd: true })
-    );
-    expect(storedUser(state).cancelled_at).not.toBeNull();
-    // ADR-050: a cancelled account keeps access until the date passes.
-    expect(await hasActiveAccess("s1")).toBe(true);
-
-    await onSubscriptionEvent(
-      subscriptionEvent({ id: "evt_resume", periodEnd, cancelAtPeriodEnd: false })
-    );
-    expect(storedUser(state).cancelled_at).toBeNull();
+    // Stripe's billing-mode comparison: a classic cancel sets the flag and `cancel_at`, a flexible one `cancel_at` alone.
+    for (const [i, cancel] of [{ cancelAtPeriodEnd: true }, { cancelAt: periodEnd }, { cancelAt: new Date(NOW.getTime() + 5 * DAY) }].entries()) {
+      await onSubscriptionEvent(subscriptionEvent({ id: `evt_cancel_${i}`, periodEnd, ...cancel }));
+      expect(storedUser(state).cancelled_at).not.toBeNull();
+      // ADR-050: a cancelled account keeps access until the date passes.
+      expect(await hasActiveAccess("s1")).toBe(true);
+      await onSubscriptionEvent(subscriptionEvent({ id: `evt_resume_${i}`, periodEnd }));
+      expect(storedUser(state).cancelled_at).toBeNull();
+    }
   });
 });
 
