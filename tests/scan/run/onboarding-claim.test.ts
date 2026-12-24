@@ -95,6 +95,12 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
     expect([db.tables.scans!.length, sent.mock.calls.length]).toEqual([1, 1]);
   });
 
+  it("a website changed again before its check began is checked at the address it has now", async () => {
+    db = fakeDb({ scans: [{ id: "p1", domain: "old.com", tier: "deep", status: "running", site_id: "site-1", created_at: new Date().toISOString() }], sites: [{ id: "site-1", domain: "founder.com" }] });
+    await weeklyRefresh.perSubject!({ data: { siteId: "site-1", domain: "old.com", first: true, again: true }, now: new Date(), attempt: 0 });
+    expect(db.tables.scans!.map((row) => [row.domain, row.status])).toEqual([["old.com", "failed"], ["founder.com", "running"]]);
+  });
+
   it.each([
     ["ended", { plan_status: "canceled", paid_through: "2026-01-01T00:00:00Z" }],
     ["past_due", { plan_status: "past_due" }],

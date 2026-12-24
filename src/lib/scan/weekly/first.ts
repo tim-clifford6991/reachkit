@@ -222,19 +222,16 @@ async function measure(a: {
   remeasure?: boolean;
 }): Promise<{ scanId: string; status: ScanStatus }> {
   // A pass for an address the site has since left buys nothing: the address the customer corrected is the one measured.
-  if (await addressMoved(a)) return { scanId: "", status: "failed" };
+  if (await addressMoved(a)) {
+    // Setup sends the corrected address a pass of its own; a website changed in Settings while this one was queued has none.
+    if (a.remeasure === true) await measureAddress({ siteId: a.siteId, domain: (await siteAddress(a.siteId))! });
+    return { scanId: "", status: "failed" };
+  }
   if (a.remeasure !== true) {
     // The row setup claimed, or claimed now at the address setup committed; the pass adopts it and inserts no second. A throw is the job's to retry.
     // A second send after the pass ended finds its own row ended, whatever re-measure runs beside it: it resets no stage and buys nothing.
     if (!(await passRunning(await claimOnboardingPass({ siteId: a.siteId, domain: a.domain })))) {
-      // The site's newest pass was for another address, so this one is measured again now, on a fresh row, inside the day's caps.
-      const { latestPass, startRemeasure } = await import("../deep/remeasure");
-      const last = await latestPass(a.siteId);
-      if (last?.domain !== a.domain) {
-        // A pass still claimed for the address left has not begun measuring and stops at its own check; its row would hold this one.
-        if (last?.status === "running") await (await import("../stuck")).finishScanLeftRunning(last.id);
-        console.log(JSON.stringify({ event: "first_pass_address_corrected", siteId: a.siteId, start: await startRemeasure({ siteId: a.siteId, domain: a.domain }) }));
-      }
+      await measureAddress(a);
       return { scanId: "", status: "failed" };
     }
     // Cleared here, not on the first stage, so this file need not name the pipeline's stage order. A re-measure's request already cleared them and wrote its stage.
@@ -256,11 +253,26 @@ async function measure(a: {
   });
 }
 
-/** Whether the site now stands at another address than the one this pass was sent for. A failed read throws: the job retries rather than measure a stale address. */
-async function addressMoved(a: { siteId: string; domain: string }): Promise<boolean> {
-  const { data, error } = await dbAdmin().from("sites").select("domain").eq("id", a.siteId).limit(1);
+/** Where the site's newest pass was for another address, this one is measured again now, on a fresh row, inside the day's caps. */
+async function measureAddress(a: { siteId: string; domain: string }): Promise<void> {
+  const { latestPass, startRemeasure } = await import("../deep/remeasure");
+  const last = await latestPass(a.siteId);
+  if (last?.domain === a.domain) return;
+  // A pass still claimed for the address left has not begun measuring and stops at its own check; its row would hold this one.
+  if (last?.status === "running") await (await import("../stuck")).finishScanLeftRunning(last.id);
+  console.log(JSON.stringify({ event: "first_pass_address_corrected", siteId: a.siteId, start: await startRemeasure({ siteId: a.siteId, domain: a.domain }) }));
+}
+
+/** The site's address now. A failed read throws: the job retries rather than measure a stale address. */
+async function siteAddress(siteId: string): Promise<string | null | undefined> {
+  const { data, error } = await dbAdmin().from("sites").select("domain").eq("id", siteId).limit(1);
   if (error) throw new Error(`first pass: could not read the site's address: ${error.message}`);
-  const domain = data?.[0]?.domain;
+  return data?.[0]?.domain;
+}
+
+/** Whether the site now stands at another address than the one this pass was sent for. */
+async function addressMoved(a: { siteId: string; domain: string }): Promise<boolean> {
+  const domain = await siteAddress(a.siteId);
   return domain !== undefined && domain !== a.domain;
 }
 
