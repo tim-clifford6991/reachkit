@@ -10,7 +10,8 @@ import { noteVars, pageFrame, sellingBlocks, type NotePage } from "./selling";
 export type DeadlineMail = "open" | "three" | "last";
 
 // The opening day's preheader is the offer card's own lock line.
-const OPEN_PREHEADER = "offer.locked.never" satisfies CopyKey;
+const OPEN_PREHEADER = "offer.locked.ends" satisfies CopyKey;
+const PREHEADER = "mail.deadline.preheader" satisfies CopyKey;
 const OPEN_BODY = "mail.deadline.open.body.1" satisfies CopyKey;
 const THREE_BODY = "mail.deadline.three.body.2" satisfies CopyKey;
 const LAST_BODY = "mail.deadline.last.body.1" satisfies CopyKey;
@@ -49,7 +50,7 @@ export function buildDeadline(a: { email: string; domain: string; mail: Deadline
   return {
     subject: `mail.deadline.${a.mail}.subject`,
     subjectVars: vars,
-    preheader: a.mail === "open" ? OPEN_PREHEADER : `mail.deadline.${a.mail}.preheader`,
+    preheader: a.mail === "open" ? OPEN_PREHEADER : PREHEADER,
     preheaderVars: vars,
     blocks: [
       { block: "heading", level: 1, text: `mail.deadline.${a.mail}.heading`, vars },

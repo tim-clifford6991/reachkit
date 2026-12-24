@@ -8,15 +8,13 @@ import { LAST_HOURS_MS } from "@/lib/config/constants";
 import { ToField } from "./HeaderArm";
 import { Clock, PlacesText, useSecond, type ClockUnits } from "./launch-leaf";
 
-type SaleWords = { phase: Phase; ends: number; name: string; price: string; timer: string };
+type SaleWords = { phase: Phase; ends: number; name: string; price: string; last: string; timer: string };
 export type BannerWords = {
   label: string;
   sales: SaleWords[];
   struck: string;
   standard: string;
   interval: string;
-  last: string;
-  never: string;
   endsIn: string;
   see: string;
   seeShort: string;
@@ -59,14 +57,14 @@ export function OfferBannerLeaf(p: { builtAt: number; words: BannerWords }): Rea
   );
 }
 
-/** One sale: its name (or "Last hours.") over the places left, the price pill, the clock, and the way to the offer; a phone drops the first. */
+/** One sale: its name (its end date in the last hours) over the places left, the price pill, the clock, and the way to the offer; a phone drops the first. */
 function Sale(p: { sale: SaleWords; at: number; second: number | null; words: BannerWords; see: boolean }): React.JSX.Element {
   const { sale, words: w } = p;
   const last = sale.ends - p.at <= LAST_HOURS_MS;
   return (
     <>
       <div className="hidden min-w-0 flex-1 flex-col md:flex">
-        <b className="lg:text-lg lg:leading-6">{last ? [w.last, w.never].join(" ") : sale.name}</b>
+        <b className="lg:text-lg lg:leading-6">{last ? sale.last : sale.name}</b>
         {/* The line's room is kept, so the count arriving moves nothing. */}
         <span className="min-h-5">
           <PlacesText left={w.places.left} all={w.places.all} className="block" />
