@@ -4,6 +4,7 @@
 // Page 1 only (docs/SPEC.md §8 The first page's live mail only): later pages are told in the Monday mail.
 // It lives here, not in `src/lib/publish/verify/`, so publishing does not import the mail seam; the job runs the check, then tells.
 import { dbAdmin } from "@/lib/db";
+import { countedBy } from "@/lib/measure/published";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { tellingFor } from "@/lib/publish/verify";
 import { siteZone } from "@/lib/scan/weekly/week";
@@ -64,19 +65,21 @@ export async function sendPublishedMail(publicationId: string): Promise<Publishe
   return { sent: false, reason: "mail" };
 }
 
-/** Whether no other publication of the site went live before this one. A
- *  page taken down later still counts: the customer was told about page 1. */
+/** Whether this is the site's first page, or the version that replaced it before any check: told once, on its first check.
+ *  A page taken down later still counts: the customer was told about page 1. */
 async function isFirstLivePage(publicationId: string, siteId: string): Promise<boolean> {
   const { data, error } = await dbAdmin()
     .from("publications")
-    .select("id")
+    .select("id, live_url, verify")
     .eq("site_id", siteId)
     .not("published_at", "is", null)
-    .order("published_at", { ascending: true })
-    .limit(1);
+    .order("published_at", { ascending: true });
   if (error !== null) throw new Error(`sendPublishedMail(${publicationId}): ${error.message}`);
-  const first = data?.[0];
-  return first === undefined || first.id === publicationId;
+  const [first] = data;
+  if (first === undefined || first.id === publicationId) return true;
+  const keyOf = (row: typeof first): string => countedBy({ id: row.id, url: row.live_url });
+  const versions = data.filter((row) => keyOf(row) === keyOf(first));
+  return versions.some((row) => row.id === publicationId) && versions.every((row) => row.id === publicationId || row.verify == null);
 }
 
 /** The live page's title and first lines, as the page-ready mail draws them; `null` where unread, so the address row stands in. */

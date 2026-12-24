@@ -10,6 +10,7 @@ import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { SiteHold } from "@/lib/presentation/stopped";
 import { measured, type Measured } from "@/lib/measure/measured";
+import { pagesLive } from "@/lib/measure/publications";
 import { readPublishedPages } from "@/lib/measure/published-store";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { readStoredLocale } from "@/lib/locale/site";
@@ -251,20 +252,20 @@ async function pagesLiveLastWeek(siteId: string, weekStart: string, zone: string
   const lastWeek = addDays(weekStart, -7);
   const { data, error } = await dbAdmin()
     .from("publications")
-    .select("live_url, destination, published_at, unpublished_at, drafts(title, meta, sites(language), opportunities(target_query, family))")
+    .select("id, live_url, destination, published_at, unpublished_at, drafts(title, meta, scheduled_for, transitions, correction:meta->correction, sites(language), opportunities(target_query, family))")
     .eq("site_id", siteId)
+    .not("published_at", "is", null)
     .gte("published_at", `${addDays(lastWeek, -1)}T00:00:00Z`);
   if (error !== null) return [];
-  return (data ?? [])
-    // A fact's change was told the Monday it was found, so it is no page of last week's.
-    .filter((row) => row.live_url !== null && row.unpublished_at === null && (row.drafts?.meta as { correction?: unknown } | null)?.correction == null && weekStartFor({ at: new Date(row.published_at!), zone }) === lastWeek)
-    .sort((x, y) => x.published_at!.localeCompare(y.published_at!))
-    .map((row) => {
-      const opportunity = row.drafts?.opportunities ?? null;
+  return pagesLive(data)
+    .filter(({ page, standing }) => standing.live_url !== null && weekStartFor({ at: new Date(page.published_at), zone }) === lastWeek)
+    .reverse()
+    .map(({ page, standing: row }) => {
+      const opportunity = page.drafts?.opportunities ?? null;
       return {
         search: pageTitle(row.drafts?.title?.trim() || nameOf(opportunity?.target_query, row.live_url!), row.drafts?.sites?.language),
         liveUrl: row.destination === "hosted" ? fromMail(row.live_url!) : row.live_url!,
-        update: opportunity?.family === "improve" || opportunity?.family === "fix" || becameUpdate(row.drafts?.meta),
+        update: opportunity?.family === "improve" || opportunity?.family === "fix" || becameUpdate(page.drafts?.meta),
       };
     });
 }
