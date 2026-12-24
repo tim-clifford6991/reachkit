@@ -24,7 +24,7 @@ From `scripts/panel/evidence/streaksapp.com.json`: 14 stored searches, 5 rivals.
 | daily habit tracker | answer_page | clockify.me |
 | habit tracker app review | answer_page | zapier.com |
 | habit tracker app | answer_page | drginacleo.com |
-| habit builder app | comparison_page | zapier.com |
+| habit builder app | keyword_page | zapier.com |
 | track daily habits | answer_page | reclaim.ai |
 
 | Absent from | Who's first |

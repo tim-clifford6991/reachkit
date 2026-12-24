@@ -325,7 +325,7 @@ export const REPORT_COPY = Object.freeze({
   "check.noindex-pages.fix": "In your site builder or plugin, turn off noindex on pages buyers should find. Take the rest out of your sitemap.",
   "check.sitemap.fix": "Turn on your sitemap in your site builder or plugin. Add its address to robots.txt.",
   "check.slow-pages.fix": "Turn on page caching with your host. Shrink the biggest images on these pages.",
-  "check.broken-links.fix": "These links lead to error pages. Fix or remove them.",
+  "check.broken-links.fix": "Each page listed here links to a page that no longer exists. Fix or remove that link.",
   "check.phone-usability.fix": "Add a viewport tag to these pages’ template. Then they fit a phone screen.",
   "check.ai-readers.fix": "If robots.txt keeps AI out, let it in. If pages are listed, remove the nosnippet or max-snippet:0 that hides their main text.",
 

@@ -52,7 +52,7 @@ describe("d149c119 (bakersdelight.com.au) stored bakingcareer.com.au as a rival;
     expect(pagesOf(report)).toContain("baker near me");
   });
 
-  it("after the re-score it is not among the rivals, and the page is not proposed", () => {
+  it("after the re-score it is not among the rivals, and the page names no competitor", () => {
     const rescored = rescoreRow(row, []);
     if (!("result" in rescored)) throw new Error(rescored.because);
     const rivals = rescored.result.after.rivals;
@@ -64,6 +64,7 @@ describe("d149c119 (bakersdelight.com.au) stored bakingcareer.com.au as a rival;
       for (const key of change.path.slice(0, -1)) at = at[key] as Node;
       at[change.path.at(-1)!] = structuredClone(change.value);
     }
-    expect(pagesOf(next)).toEqual([]);
+    const rows = writeCandidates({ siteId: "site", scanId: scan.id, report: readStoredReport(next), ownRanked: 0, rankedCounts: new Map() }).candidates;
+    expect(rows.map((c) => [c.targetQuery, c.type, c.evidence.family === "write" ? c.evidence.rival : undefined])).toEqual([["baker near me", "keyword_page", null], ["baker", "keyword_page", null]]);
   });
 });

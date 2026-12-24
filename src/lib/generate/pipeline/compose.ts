@@ -26,7 +26,7 @@ import { hostOf } from "@/lib/host";
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { FACT_LABEL_RE } from "../rules/blocks";
-import { numeralsOf } from "../rules/figures";
+import { figuresOf } from "../rules/figures";
 import { SENTENCE_END_RE, isQuestionShaped, renderOf, sourceBlocksOf } from "../rules/text";
 import { countedIn } from "../rules/title";
 import type { Template } from "../templates";
@@ -439,8 +439,8 @@ export function linkedPassage(passage: string, url: string): string {
 
 /** The title's figure, its count aside, stands with its claim linked in the short answer, the takeaways or the first
  *  section: where the writer left it out, the claim is the last takeaway, word for word and linked, at 0¢. */
-function withTitleFigure(takeaways: string[], title: string, near: string, sources: readonly { passage: string; url: string }[]): string[] {
-  const values = (line: string): Set<string> => new Set(numeralsOf(line.replace(/\b(?:19|20)\d\d\b/g, "")).map((each) => each.normalised));
+function withTitleFigure(takeaways: string[], title: string, near: string, sources: readonly { passage: string; url: string }[], language: Language): string[] {
+  const values = (line: string): Set<string> => new Set(figuresOf(line.replace(/\b(?:19|20)\d\d\b/g, ""), language).flatMap((each) => each.values));
   const stated = values(near);
   for (const figure of values(title)) {
     const holders = sources.filter((source) => values(source.passage).has(figure));
@@ -498,7 +498,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
   const picked = a.pickTitle?.(proposed, { description, sections: laid }) ?? proposed[0] ?? "";
   // A planned title was never cleaned above.
   const title = nounCapitals !== undefined ? capitals(picked) : picked;
-  const takeaways = withTitleFigure(listed, title, [box, ...listed, text[0] ?? ""].join("\n"), a.sources ?? []);
+  const takeaways = withTitleFigure(listed, title, [box, ...listed, text[0] ?? ""].join("\n"), a.sources ?? [], a.language ?? "en");
   const lead = [box, `:::takeaways\n${takeaways.map((item) => `- ${item}`).join("\n")}\n:::`];
   return {
     body: {

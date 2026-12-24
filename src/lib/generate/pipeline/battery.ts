@@ -101,6 +101,9 @@ export function batteryBasis(a: {
     // A planned title's number was read from the titles that rank, so it is handed to the page.
     queries: [...searches, pack.target.question],
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),
+    language: listAs.language,
+    // What a figure beside a link may be read from: the customer's pages as read, and the market facts.
+    sources: [...a.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })), ...pack.claims.map((claim) => ({ url: claim.url, text: claim.passage }))],
     // Issue 1490: the report's own sentences, withheld from every page that
     // is not research.
     ...(reportFactsAllowed(pack.type)
@@ -217,10 +220,7 @@ export async function checkPage(
     const named = stillAsked(outcome.fit, reading(writer));
     const mended = repairRecorded(writer, tried, {
         brief: b.brief,
-        sources: [
-          ...b.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })),
-          ...b.pack.claims.map((claim) => ({ url: claim.url, text: claim.passage })),
-        ],
+        sources: b.brief.sources,
         rivals: b.site.rivals,
         domain: b.site.domain,
         prose: inputs.prose,

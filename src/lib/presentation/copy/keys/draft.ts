@@ -340,6 +340,8 @@ export const DRAFT_COPY = Object.freeze({
   // A price cell's period, after the amount as its page writes it.
   "body.table.monthly": "{price} a month",
   "body.table.yearly": "{price} a year",
+  // A price its page gives as the lowest it starts at.
+  "body.table.from": "from {price}",
   "body.table.currencies": "Prices are shown in the currency each vendor publishes; none is converted.",
   // Issue 1508 (SPEC §7, 2026-10-18): the row of the product an alternatives
   // page lists alternatives to. It is compared against and is not counted.

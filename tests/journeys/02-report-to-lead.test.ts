@@ -458,7 +458,7 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     // nurture stops (one lead row in both stores) — the sequence exists to persuade
     // somebody to buy and this person has.
     accounts.leads.push(theOneLead());
-    const converted = await convertLead(ADDRESS, atTouch(startedAt, 0));
+    const converted = await convertLead({ email: ADDRESS, scanId: null }, atTouch(startedAt, 0));
     expect(converted).toEqual({ stamped: 1 });
 
     // Every later touch is refused, and the label converges on the fact
