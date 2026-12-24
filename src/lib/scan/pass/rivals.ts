@@ -9,7 +9,7 @@ import type { MarketSerp } from "@/lib/market/views";
 import { measured, measuredZero, type Measured } from "@/lib/measure/measured";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import type { CanonicalDomain } from "../domain";
-import { readCurrentReport } from "../report";
+import { readSiteReport } from "../report";
 import { attempt, failed, localeOfPass, type StageArgs, withPurse } from "./sections";
 
 /** §6.6's sizing of the rivals the customer chose, buying their `ranked_keywords`@100 (§6.3). Only tiers whose `sizesRivals` says so:
@@ -33,7 +33,7 @@ export async function sizeTrackedRivals(a: StageArgs): Promise<void> {
   const at = measurement === null ? a.startedAt : measurement.drivers.foundations.at;
   const ownRanked = measurement === null ? 0 : ownSizeOf(measurement.ownRanked, a.sections.proven);
 
-  const previous = await attempt("checking_your_presence", () => previousSizes(a.domain));
+  const previous = await attempt("checking_your_presence", () => previousSizes({ siteId, domain: a.domain }));
   // A weekly pass sizes one due rival again; the rest keep their size.
   const purse = a.parameters.rivalResizes === null ? a.cost : withPurse(a.cost, a.parameters.rivalResizes * PRICE_BOOK.RANKED_RIVAL_COST_C);
   const sized = await attempt("checking_your_presence", () =>
@@ -154,8 +154,8 @@ async function storedMarketOf(siteId: string | undefined): Promise<MarketConclus
 
 /** The sizing the last stored report carries, or `undefined` where no pass
  *  has sized this domain's rivals yet. */
-async function previousSizes(domain: CanonicalDomain): Promise<readonly RivalSize[] | undefined> {
-  const stored = await readCurrentReport(domain);
+async function previousSizes(site: { siteId: string; domain: CanonicalDomain }): Promise<readonly RivalSize[] | undefined> {
+  const stored = await readSiteReport(site);
   if (stored === null || stored.rivalSizes.kind === "unmeasured") return undefined;
   return stored.rivalSizes.value;
 }

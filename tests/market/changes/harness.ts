@@ -116,6 +116,7 @@ export function fakeDb(): FakeDb {
         inList.push({ column, values });
         return self;
       },
+      not: () => self,
       gte: (column: string, value: unknown) => {
         gte[column] = value;
         return self;
