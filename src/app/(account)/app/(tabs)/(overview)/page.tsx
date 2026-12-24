@@ -18,6 +18,7 @@ import { readTiles } from "../../_overview/tiles-provider";
 import { Tiles } from "../../_overview/Tiles";
 import { overviewNotice, readOnboarding, readReleaseNotice } from "../../_shell/onboarding";
 import { FirstPageNotice, ReleaseNoticeLine } from "../../_shell/OnboardingStatus";
+import { MARKET_TOO_SMALL } from "../../_shell/remeasure";
 import { Failed, Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
 import { writtenLine } from "../../_shell/written";
@@ -84,12 +85,15 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
     onboarding.kind === "none" || onboarding.kind === "ended"
       ? overviewNotice({ onboarding, notice: await noticeRead, weekZero: weeks.kind !== "counted" })
       : null;
+  // The side panel's choice is the one request; the supply line below asks only where the panel is collapsed and the choice is not on screen.
+  const panelAsks = onboarding.kind === "notice" && onboarding.key === MARKET_TOO_SMALL;
+  const asks = panelAsks || notice === MARKET_TOO_SMALL;
 
   const facts = await factsRead;
   const week = thisWeek?.week ?? null;
   const weekPages = week?.pages ?? 0;
 
-  // The head. A page that cannot go out without the customer outranks "nothing needs you".
+  // The head. A page that cannot go out without the customer outranks "nothing needs you"; while a notice asks for a market the day alone is the heading.
   const today = formatDay(overview.today, timeZone);
   const eyebrow = weeks.kind === "counted" ? copy("overview.head.eyebrow", { n: String(weeks.week), day: today }) : today;
   const needs = overview.alerts.find((alert) => alert.kind === "needs_you") ?? null;
@@ -134,8 +138,8 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
         <FirstPageNotice state={onboarding} />
         <ReleaseNoticeLine noticeKey={notice} due={formatDate(nextDueOn, timeZone)} />
         <OverviewHead
-          eyebrow={eyebrow}
-          title={needs === null ? copy("overview.head.title") : copy(needs.key, needs.vars)}
+          eyebrow={needs === null && asks ? null : eyebrow}
+          title={needs !== null ? copy(needs.key, needs.vars) : asks ? eyebrow : copy("overview.head.title")}
           action={needs === null ? null : { label: copy(needs.actionKey), href: needs.href }}
           lead={lead}
         />
@@ -186,7 +190,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
       ) : weekUnread ? (
         <Failed testId="overview-week-failed" words={partWords()} />
       ) : supply === null ? null : (
-        <p className="min-w-0 text-sm text-base-content/70" data-testid="overview-supply">
+        <p className={`min-w-0 text-sm text-base-content/70 ${panelAsks ? "hidden lg:in-[:checked~*]:block" : ""}`} data-testid="overview-supply">
           {supply}
         </p>
       )}

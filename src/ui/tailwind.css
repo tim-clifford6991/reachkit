@@ -19,7 +19,7 @@
 @source "../app/**/*.{ts,tsx}";
 @source "../ui/**/*.{ts,tsx}";
 /* Words that appear here only in code comments, so no screen draws them. */
-@source not inline("{backdrop-filter,transform,container,shadow,blur,ordinal,overflow-x-hidden,end-1,top-1,align-bottom}");
+@source not inline("{backdrop-filter,transform,container,shadow,blur,ordinal,overflow-x-hidden,end-1,top-1,align-bottom,outline}");
 
 /* daisyUI's base reset, components and utilities, with none of its bundled
  * themes: `themes: false` emits no palette, so no second copy of any value

@@ -4,7 +4,8 @@ import type React from "react";
 import Link from "next/link";
 
 export function OverviewHead(p: {
-  eyebrow: string;
+  /** `null` where the week and the day are the title. */
+  eyebrow: string | null;
   title: string;
   /** The one control a page that needs the customer carries; `null` otherwise. */
   action: { label: string; href: string } | null;
@@ -12,9 +13,11 @@ export function OverviewHead(p: {
 }): React.JSX.Element {
   return (
     <header className="flex min-w-0 flex-col gap-1.5" data-testid="overview-head">
-      <p className="eyebrow" data-testid="overview-head-eyebrow">
-        {p.eyebrow}
-      </p>
+      {p.eyebrow === null ? null : (
+        <p className="eyebrow" data-testid="overview-head-eyebrow">
+          {p.eyebrow}
+        </p>
+      )}
       <h1 className="min-w-0">{p.title}</h1>
       {p.lead === null ? null : (
         <p className="min-w-0 text-base-content/70" data-testid="overview-head-lead">
