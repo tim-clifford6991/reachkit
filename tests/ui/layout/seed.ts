@@ -31,8 +31,7 @@
 // than like contention. Locally, start the substrate with
 // `eval "$(scripts/db-substrate/up.sh --run)"` — it gives this worktree its
 // own database and its own ports, and the constants below read them out of
-// the environment. No lock is needed. CI passes `--run` as well: its jobs
-// run on the same box, each with an id of its own (#1013).
+// the environment. No lock is needed. CI passes `--run` as well.
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { LIVE_ACCOUNT, WEEK_ZERO_ACCOUNT } from "../../app/accounts";
