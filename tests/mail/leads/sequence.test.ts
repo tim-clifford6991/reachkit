@@ -52,7 +52,7 @@ describe('REQ-010 c13 — "when that domain\'s page is delivered to that address
       ];
 
       await expect(
-        scheduleSequence({ email: "anna@example.com", domain: "acme.com", deliveredAt: DELIVERED })
+        scheduleSequence({ email: "anna@example.com", domain: "acme.com" })
       ).resolves.toBeUndefined();
 
       const second = state.leads.find((lead) => lead.id === "second");
@@ -80,7 +80,7 @@ describe('REQ-010 c13 — "when that domain\'s page is delivered to that address
     ];
 
     // No throw, no retry, and nothing sent.
-    await scheduleSequence({ email: "anna@example.com", domain: "acme.com", deliveredAt: DELIVERED });
+    await scheduleSequence({ email: "anna@example.com", domain: "acme.com" });
     expect(sendCalls).toEqual([]);
   });
 
@@ -101,7 +101,7 @@ describe('REQ-010 c13 — "when that domain\'s page is delivered to that address
       }),
     ];
 
-    await scheduleSequence({ email: "anna@example.com", domain: "beta.com", deliveredAt: DELIVERED });
+    await scheduleSequence({ email: "anna@example.com", domain: "beta.com" });
     expect(state.leads.find((lead) => lead.id === "beta")?.sequence_state).toBe("waiting");
   });
 });
@@ -119,7 +119,7 @@ describe('REQ-010 c11, last limb — "any sequence a future delivery would other
       }),
     ];
 
-    await scheduleSequence({ email: "anna@example.com", domain: "acme.com", deliveredAt: DELIVERED });
+    await scheduleSequence({ email: "anna@example.com", domain: "acme.com" });
     expect(state.leads[0]?.sequence_state).toBeNull();
   });
 
@@ -135,7 +135,7 @@ describe('REQ-010 c11, last limb — "any sequence a future delivery would other
       }),
     ];
 
-    await scheduleSequence({ email: "anna@example.com", domain: "acme.com", deliveredAt: DELIVERED });
+    await scheduleSequence({ email: "anna@example.com", domain: "acme.com" });
     expect(state.leads[0]?.sequence_state).toBe("waiting");
   });
 });

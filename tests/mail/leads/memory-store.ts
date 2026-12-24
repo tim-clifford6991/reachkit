@@ -148,6 +148,10 @@ export function memoryStore(state: MemoryState): LeadStore {
       return { ok: true, leads: state.leads.filter((lead) => states.includes(lead.sequence_state)) };
     },
 
+    async isRemoved() {
+      return { ok: true, removed: false };
+    },
+
     async leadsInFirstPageState(states: readonly FirstPageState[]) {
       if (state.failLeadRead) return { ok: false };
       return {

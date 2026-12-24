@@ -1,4 +1,4 @@
-// BUILD §4.2 — sweep, then release, then send: one sequence per address at a time, in delivery order, at most three touches a domain,
+// BUILD §4.2 — start, then sweep, then release, then send: one sequence per address at a time, in delivery order, at most three touches a domain,
 // and none for an address that opted out or bought. Read ADR-041 before "fixing" a lead who got no follow-ups:
 // 1. A waiting sequence past its deadline is dropped forever, swept first on every run. Releasing it breaks REQ-010's bound that no
 //    follow-up reaches an address more than 14 days after its page was delivered.
@@ -31,7 +31,6 @@ function log(a: Record<string, unknown>): void {
 export async function scheduleSequence(a: {
   email: string;
   domain: string;
-  deliveredAt: Date;
 }): Promise<void> {
   const email = normaliseAddress(a.email);
   const domain = a.domain.toLowerCase();
@@ -56,6 +55,8 @@ export async function scheduleSequence(a: {
   }
 
   const forDomain = read.leads.filter((lead) => lead.domain === domain);
+  // The index refuses a second row, not a reset of the one that has the sequence.
+  if (forDomain.some((lead) => lead.sequence_state !== null)) return;
   const delivered = forDomain
     .filter((lead) => lead.page_delivered_at !== null)
     .sort((left, right) => (left.page_delivered_at ?? "") < (right.page_delivered_at ?? "") ? 1 : -1);
@@ -66,10 +67,7 @@ export async function scheduleSequence(a: {
     return;
   }
 
-  const patched = await leadStore().patchLead(target.id, {
-    sequence_state: "waiting",
-    page_delivered_at: a.deliveredAt.toISOString(),
-  });
+  const patched = await leadStore().patchLead(target.id, { sequence_state: "waiting" });
 
   if (patched.ok) {
     log({ leadId: target.id, domain, outcome: "waiting" });
@@ -92,12 +90,24 @@ export async function advanceSequences(now: Date): Promise<{
   sent: number;
 }> {
   const deadline = await sendDeadlineMails(now);
+  await start(now);
   const dropped = await sweep(now);
   const released = await release(now);
   const sent = await sendDueTouches(now);
   // Last and outside the notes' count and pace, so it holds none of them up.
   const checkout = await sendCheckoutMails(now);
   return { dropped, released, sent: deadline + sent + checkout };
+}
+
+/** Before the steps: every delivered page still inside its start deadline with no sequence, so a read that fails one hour is asked the next. */
+async function start(now: Date): Promise<void> {
+  const read = await leadStore().leadsInSequenceState([null]);
+  if (!read.ok) throw new Error("leads unreadable: start");
+  const since = now.getTime() - SEQUENCE_START_DEADLINE_DAYS * DAY_MS;
+  for (const { email, domain, converted_at, first_page_state, page_delivered_at } of read.leads) {
+    if (first_page_state !== "sent" || page_delivered_at === null || converted_at !== null) continue;
+    if (Date.parse(page_delivered_at) >= since) await scheduleSequence({ email, domain });
+  }
 }
 
 /** Step 1: `waiting` rows past `SEQUENCE_START_DEADLINE_DAYS` go to `dropped`, first and on every run, so the stored state is true. No path back. */
@@ -210,6 +220,8 @@ export type TouchOutcome =
         | "converted"
         /** REQ-010 c11 — they opted out. */
         | "suppressed"
+        /** The report was taken down. */
+        | "removed"
         /** Three touches have gone; there is no fourth. */
         | "finished"
         /** The lead's report gives this touch no fact: counted as done, nothing sent. */
@@ -247,6 +259,14 @@ async function advanceLead(lead: LeadRow, now: Date): Promise<TouchOutcome> {
     await store.patchLead(lead.id, { sequence_state: "stopped", next_touch_at: null });
     log({ leadId: lead.id, domain: lead.domain, outcome: "stopped", cause: suppression, rule: "REQ-010 c11" });
     return { advanced: false, reason: "suppressed" };
+  }
+
+  const taken = await store.isRemoved(lead.domain);
+  if (!taken.ok) return touchNotSent(lead, "removal-unreadable");
+  if (taken.removed) {
+    await store.patchLead(lead.id, { sequence_state: "stopped", next_touch_at: null });
+    log({ leadId: lead.id, domain: lead.domain, outcome: "stopped", cause: "removed" });
+    return { advanced: false, reason: "removed" };
   }
 
   const touch = (lead.touch_count + 1) as NurtureTouch;
