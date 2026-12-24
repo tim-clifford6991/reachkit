@@ -16,14 +16,19 @@ function clean(text: string): string {
   return text.replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "");
 }
 
+/** Whether the thing asked about, before its "for …" or "in …", is more than one: "ai tools for shops", not "service for shops". */
+function many(thing: string): boolean {
+  return /(?:[^s]s|people|men|women|children)$/.test(thing.split(/ (?:for|in|to|of|with|on|near|that) /)[0]!);
+}
+
 /** The keyword shapes BUILD §6.7 step 4 names, plus the bare fallback that
  *  makes the template form total — every keyword has one, which is why a
  *  phrasing failure can never remove a question. */
 const QUESTIONS: ReadonlyArray<readonly [RegExp, (m: RegExpMatchArray) => string]> = Object.freeze([
-  [/^best (.+)$/, (m) => `What's the best ${m[1]}?`],
+  [/^best (.+)$/, (m) => `${many(m[1]!) ? "What are" : "What's"} the best ${m[1]}?`],
   [/^(.+?) (?:vs|versus) (.+)$/, (m) => `${sentenceCase(m[1] ?? "")} or ${m[2]} — which should I pick?`],
   [/^(.+?) alternatives?$/, (m) => `What are the alternatives to ${m[1]}?`],
-  [/^top (?:\d+ )?(.+)$/, (m) => `What are the top ${m[1]}?`],
+  [/^top (?:\d+ )?(.+)$/, (m) => `${many(m[1]!) ? "What are" : "What's"} the top ${m[1]}?`],
   [/^how (?:to|do i|can i) (.+)$/, (m) => `How do I ${m[1]}?`],
   [/^what (is|are) (.+)$/, (m) => `What ${m[1]} ${m[2]}?`],
 ]);

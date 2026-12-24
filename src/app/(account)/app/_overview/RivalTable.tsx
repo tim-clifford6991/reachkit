@@ -118,11 +118,7 @@ export function RivalTable(p: {
             </tr>
             {rows.map((row, i) => (
               <tr key={row.search} className={rowClass(i, all, true)} data-testid="rivals-row">
-                <td>
-                  <span className="line-clamp-1 max-w-[16rem] font-mono text-sm break-words" title={row.search}>
-                    {row.search}
-                  </span>
-                </td>
+                <td className="min-w-44 font-mono text-sm">{row.search}</td>
                 <td className="whitespace-nowrap">{row.volume === null ? <Dash sr={copy("overview.google.unmeasured.sr")} /> : formatCount(row.volume)}</td>
                 <td>
                   <You place={row.you} />

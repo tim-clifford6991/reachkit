@@ -127,7 +127,8 @@ export function DecidePanel(p: {
       data-testid="draft-decide"
     >
       <div className="card-body min-w-0 gap-4 p-5">
-        {counting && publishesAt !== null ? (
+        {/* What the page does on its own is said beside the controls that change it, never without them. */}
+        {!writable ? null : counting && publishesAt !== null ? (
           <GoesLive at={publishesAt} timeZone={view.timeZone} words={p.words} />
         ) : view.doNothing.held !== null && p.state === view.state ? (
           <p className="text-sm text-base-content/70" data-testid="draft-held">
@@ -143,13 +144,13 @@ export function DecidePanel(p: {
           </p>
         ) : null}
 
-        <div
+        {!writable ? null : <div
           className={SHAPE.foot}
           role="group"
           aria-label={p.words["draft.decide.title"]}
           data-testid="draft-decide-bar"
         >
-          {actions.length === 0 || !writable ? null : (
+          {actions.length === 0 ? null : (
             <div
               className="grid grid-cols-1 gap-2 max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:grid-cols-none"
               data-testid="draft-actions"
@@ -196,7 +197,7 @@ export function DecidePanel(p: {
               ]}
             </p>
           ) : null}
-        </div>
+        </div>}
 
         {/* Below `lg` the day ends the Page tab instead. */}
         {counting && publishesAt !== null ? (

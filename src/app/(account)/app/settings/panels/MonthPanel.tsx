@@ -1,9 +1,8 @@
-// SPEC §4 (owner, 2026-10-19, E3) — Billing's "This month": the period and four counted lines, as plate F3 draws them.
+// SPEC §4 (owner, 2026-10-19, E3) — Billing's "This month": the period and what was counted in it.
 import type React from "react";
 import { Fragment } from "react";
 import { copy } from "@/lib/presentation/copy";
 import type { MonthGot } from "@/lib/account/billing";
-import type { DayKey } from "../../calendar/dates";
 import { SHELL_LOCALE } from "../../_shell/format";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
 
@@ -12,8 +11,6 @@ const INK = "text-base-content/70";
 /** What the tiles need beyond the stored month. */
 export interface MonthContext {
   timeZone: string;
-  /** The days this week with a page still to go live; `null` where Plan could not be read. */
-  planned: readonly DayKey[] | null;
   /** When the first page goes live, where none has yet. */
   first: string | null;
 }
@@ -79,14 +76,12 @@ export function MonthPanel(p: { got: MonthGot | null; context: MonthContext }): 
 
         <ul className="flex min-w-0 flex-col">
           <Tile value={got.live} label={copy("settings.month.live")} testId="billing-month-live" />
-          <Tile value={got.reports.length} label={copy("settings.month.reports")} testId="billing-month-reports" />
           <Tile
             value={got.asked === null ? null : got.asked.searches + (got.asked.questions ?? 0)}
             label={copy("settings.month.asked")}
-            cap={got.asked?.questions === null ? copy("settings.month.asked.split.unmeasured", { searches: String(got.asked.searches) }) : null}
+            cap={got.asked?.questions === null ? copy("settings.month.asked.split.unmeasured") : null}
             testId="billing-month-asked"
           />
-          <Tile value={context.planned === null ? null : context.planned.length} label={copy("settings.month.planned")} testId="billing-month-planned" />
         </ul>
         {got.live === 0 && context.first !== null ? (
           <p className={CARD_LEAD} data-testid="billing-month-first">

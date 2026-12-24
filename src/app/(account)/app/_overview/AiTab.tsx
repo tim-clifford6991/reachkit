@@ -8,6 +8,7 @@ import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { ANSWER_RATE_WEEKS } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
+import { ownCased } from "@/lib/presentation/page-title";
 import { renderQuestion } from "@/lib/presentation/generated";
 import type { AnswerEngine } from "@/lib/opportunities/types";
 import { ENGINE_LABEL } from "../_shell/page-target-words";
@@ -64,7 +65,7 @@ export function Question(p: { row: AiQuestionRow; timeZone: string; shown?: stri
   const pair = p.row.wording === null ? null : renderQuestion({ wording: p.row.wording, provenance: from });
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
-      {pair === null ? null : <span className="line-clamp-2 font-semibold break-words">{pair[0].text}</span>}
+      {pair === null ? null : <span className="line-clamp-2 font-semibold break-words">{ownCased(pair[0].text, [p.row.page.title])}</span>}
       <span className={`font-mono text-xs break-words ${INK}`}>{pair === null ? from : pair[1].text}</span>
     </span>
   );

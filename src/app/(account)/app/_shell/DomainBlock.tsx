@@ -1,8 +1,8 @@
 // SPEC §4 — the domain block in the shell: the site's own mark, the domain,
 // and the week line.
 //
-// From `WeekCount` (REQ-040 c6 and c7): a counted number of measured weeks
-// with the date of the last one, or — before the first weekly pass — no
+// From `WeekCount`: the week of service
+// with the date of the last check, or — before the first weekly pass — no
 // number at all: the deep pass checking now, the day it checked and the
 // next date, or, with no pass yet, the date the first is due. The mark is decoration (`aria-hidden`);
 // the domain beside it carries the meaning.
@@ -19,7 +19,7 @@ import type { ShellModel } from "./model";
 function domainLine(shell: ShellModel): string | null {
   if (shell.weeks.kind === "counted") {
     return writtenLine("shell.domain.measured-weeks", {
-      weeks: shell.weeks.weeks,
+      weeks: shell.weeks.week,
       on: formatDate(shell.weeks.lastMeasuredOn, shell.timeZone),
     });
   }

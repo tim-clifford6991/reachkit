@@ -1,6 +1,5 @@
-// The month card's reads, through the real store: Monday mails sent in the
-// period, and the newest finished weekly or deep pass's report, never a
-// failed, running or free one.
+// The month card's reads, through the real store: the report of every weekly or deep pass
+// finished in the period, never a failed, running or free one.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -35,14 +34,14 @@ beforeEach(() => {
   db.seed("publications", []);
 });
 
-it("reads the period's Monday mails and its newest finished pass, never a failed or running one", async () => {
+it("reads every finished pass in the period, never a failed or running one", async () => {
   db.seed("scans", [
-    { id: "s1", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-09-10T00:00:00.000Z", digest_sent_at: "2026-09-14T08:00:00.000Z", report: { pass: "s1" } },
-    { id: "s2", site_id: "site-1", tier: "deep", status: "degraded", created_at: "2026-09-20T00:00:00.000Z", digest_sent_at: "2026-09-21T08:00:00.000Z", report: { pass: "s2" } },
-    { id: "s3", site_id: "site-1", tier: "weekly", status: "failed", created_at: "2026-09-21T00:00:00.000Z", digest_sent_at: null, report: { pass: "s3" } },
-    { id: "s4", site_id: "site-1", tier: "weekly", status: "running", created_at: "2026-10-01T00:00:00.000Z", digest_sent_at: null, report: null },
-    { id: "s5", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-10-08T00:00:00.000Z", digest_sent_at: "2026-10-12T08:00:00.000Z", report: { pass: "s5" } },
-    { id: "s6", site_id: "site-2", tier: "weekly", status: "done", created_at: "2026-09-10T00:00:00.000Z", digest_sent_at: "2026-09-14T08:00:00.000Z", report: { pass: "s6" } },
+    { id: "s1", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-09-10T00:00:00.000Z", report: { pass: "s1" } },
+    { id: "s2", site_id: "site-1", tier: "deep", status: "degraded", created_at: "2026-09-20T00:00:00.000Z", report: { pass: "s2" } },
+    { id: "s3", site_id: "site-1", tier: "weekly", status: "failed", created_at: "2026-09-21T00:00:00.000Z", report: { pass: "s3" } },
+    { id: "s4", site_id: "site-1", tier: "weekly", status: "running", created_at: "2026-10-01T00:00:00.000Z", report: null },
+    { id: "s5", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-10-08T00:00:00.000Z", report: { pass: "s5" } },
+    { id: "s6", site_id: "site-2", tier: "weekly", status: "done", created_at: "2026-09-10T00:00:00.000Z", report: { pass: "s6" } },
   ]);
 
   const read = await supabaseBillingStore().period("site-1", FROM, TO);
@@ -50,25 +49,24 @@ it("reads the period's Monday mails and its newest finished pass, never a failed
   expect(read).toEqual({
     ok: true,
     pages: [],
-    reports: ["2026-09-14T08:00:00.000Z", "2026-09-21T08:00:00.000Z"],
-    newestReport: { pass: "s2" },
+    reports: [{ pass: "s1" }, { pass: "s2" }],
   });
 });
 
-it("a free-tier scan in the period is not the newest pass", async () => {
+it("a free-tier scan in the period is not counted", async () => {
   db.seed("scans", [
-    { id: "w1", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-09-14T06:00:00.000Z", digest_sent_at: null, report: WEEKLY },
-    { id: "f1", site_id: "site-1", tier: "free", status: "done", created_at: "2026-09-16T10:00:00.000Z", digest_sent_at: null, report: FREE },
+    { id: "w1", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-09-14T06:00:00.000Z", report: WEEKLY },
+    { id: "f1", site_id: "site-1", tier: "free", status: "done", created_at: "2026-09-16T10:00:00.000Z", report: FREE },
   ]);
 
   const read = await supabaseBillingStore().period("site-1", FROM, TO);
 
-  expect(read.ok && read.newestReport).toBe(WEEKLY);
+  expect(read.ok && read.reports).toEqual([WEEKLY]);
 });
 
 it("with only free-tier scans in the period, nothing is measured, never zero", async () => {
   db.seed("scans", [
-    { id: "f1", site_id: "site-1", tier: "free", status: "done", created_at: "2026-09-16T10:00:00.000Z", digest_sent_at: null, report: FREE },
+    { id: "f1", site_id: "site-1", tier: "free", status: "done", created_at: "2026-09-16T10:00:00.000Z", report: FREE },
   ]);
   setBillingStore(supabaseBillingStore());
   try {
@@ -78,10 +76,10 @@ it("with only free-tier scans in the period, nothing is measured, never zero", a
   }
 });
 
-it("Billing counts the newest weekly pass as its stored report counts it, not a newer free scan", async () => {
+it("Billing counts a weekly pass as its stored report counts it", async () => {
   db.seed("scans", [
-    { id: "w1", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-09-14T06:00:00.000Z", digest_sent_at: null, report: WEEKLY },
-    { id: "f1", site_id: "site-1", tier: "free", status: "done", created_at: "2026-09-16T10:00:00.000Z", digest_sent_at: null, report: FREE },
+    { id: "w1", site_id: "site-1", tier: "weekly", status: "done", created_at: "2026-09-14T06:00:00.000Z", report: WEEKLY },
+    { id: "f1", site_id: "site-1", tier: "free", status: "done", created_at: "2026-09-16T10:00:00.000Z", report: FREE },
   ]);
   setBillingStore(supabaseBillingStore());
   try {

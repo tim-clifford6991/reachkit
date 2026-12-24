@@ -144,14 +144,13 @@ export interface BillingStore {
     stopsOn: Date
   ): Promise<{ ok: true } | { ok: false }>;
 
-  /** The pages delivered to a site in `[from, to)` that are still up, when
-   *  each Monday mail went in that span, and the newest finished weekly or deep pass's report. */
+  /** The pages delivered to a site in `[from, to)` that are still up, and the report of every weekly or deep pass finished in that span. */
   period(
     siteId: string,
     from: Date,
     to: Date
   ): Promise<
-    | { ok: true; pages: readonly PeriodPageRow[]; reports: readonly string[]; newestReport: unknown }
+    | { ok: true; pages: readonly PeriodPageRow[]; reports: readonly unknown[] }
     | { ok: false }
   >;
 }
@@ -306,7 +305,7 @@ export function supabaseBillingStore(): BillingStore {
     },
 
     async period(siteId, from, to) {
-      const [pages, digests, newest] = await Promise.all([
+      const [pages, passes] = await Promise.all([
         dbAdmin()
           .from("publications")
           .select("published_at, drafts!inner(title, rule_failures, meta, opportunities!inner(type))")
@@ -317,23 +316,15 @@ export function supabaseBillingStore(): BillingStore {
           .lt("published_at", to.toISOString()),
         dbAdmin()
           .from("scans")
-          .select("digest_sent_at")
-          .eq("site_id", siteId)
-          .gte("digest_sent_at", from.toISOString())
-          .lt("digest_sent_at", to.toISOString()),
-        dbAdmin()
-          .from("scans")
           .select("report")
           .eq("site_id", siteId)
           .in("tier", SITE_PASS_TIERS)
           .in("status", ["done", "degraded"])
           .not("report", "is", null)
           .gte("created_at", from.toISOString())
-          .lt("created_at", to.toISOString())
-          .order("created_at", { ascending: false })
-          .limit(1),
+          .lt("created_at", to.toISOString()),
       ]);
-      if (pages.error || digests.error || newest.error) return { ok: false };
+      if (pages.error || passes.error) return { ok: false };
       return {
         ok: true,
         pages: (pages.data ?? []).map(({ published_at, drafts }) => ({
@@ -343,8 +334,7 @@ export function supabaseBillingStore(): BillingStore {
           rule_failures: drafts.rule_failures,
           meta: drafts.meta,
         })),
-        reports: (digests.data ?? []).map((row) => row.digest_sent_at!).sort(),
-        newestReport: newest.data?.[0]?.report ?? null,
+        reports: (passes.data ?? []).map((row) => row.report),
       };
     },
   };
