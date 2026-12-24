@@ -32,7 +32,7 @@ import { voiceRules } from "../voice/register";
 import type { ContextPack } from "./pack";
 import type { FixNote } from "./repair";
 import { comparisonTable } from "./table";
-import { titleOf } from "./title";
+import { targetOf, titleOf } from "./title";
 
 /** One buyer question and its answer, as `drafts.meta.faq` holds it. */
 export interface FaqEntry {
@@ -328,6 +328,7 @@ const tableOf = (a: WriteInputs) => (a.template.blocks.table === undefined || a.
 function packForPrompt(pack: ContextPack): object {
   return {
     ...pack,
+    target: targetOf(pack),
     adds: undefined,
     mix: undefined,
     ages: undefined,

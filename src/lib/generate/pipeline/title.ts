@@ -1,10 +1,10 @@
 // SPEC §7 — a page's title, and what it is held to, read off its context pack. The page keeps the title its row was
-// planned with, held only to its figures; a row with none takes its search, which stage 4 warns on (`../rules/title.ts`).
+// planned with; a row with none, or whose title states a rival's figure no source holds, takes its search (`../rules/title.ts`).
 import { SHAPES } from "@/lib/locale/language";
 import { brandOf } from "@/lib/market/questions/select";
 import { namedRivals } from "../rules/rivals";
 import { figuresOf as figuresIn } from "../rules/figures";
-import { asksQuestion, countedIn, names, undated, withoutSerials, type TitleRuleInputs } from "../rules/title";
+import { asksQuestion, countedIn, figureUnowned, names, undated, withoutSerials, type TitleRuleInputs } from "../rules/title";
 import { undatedTimely } from "./claims";
 import { packStatements, type ContextPack } from "./pack";
 import { comparisonTable } from "./table";
@@ -89,8 +89,9 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
   // A count leads a title only as the top results' titles do, two of their first five, and only as the page's questions or steps.
   const serp = [...new Set(pack.claims.filter((claim) => claim.kind === "top_result").map((claim) => claim.title))].slice(0, 5);
   const sectionCounts = serp.filter((title) => countedIn(title) !== null).length >= 2 ? [counts.get("question") ?? 0, counts.get("steps") ?? 0, ...listed] : [];
-  return {
+  const rule: TitleRuleInputs = {
     type: pack.type,
+    searches: pack.target.searches,
     terms: [...new Set([...searches, pack.target.question].map(undated))],
     follow: pack.questions,
     asks: (searches.length === 0 ? [pack.target.question] : searches).some((search) => asksQuestion(search, language)),
@@ -105,7 +106,6 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
     ].join("\n"),
     year: new Date(pack.builtAt).getUTCFullYear(),
     titles: pack.pages.flatMap((each) => text(each.title)),
-    ...(plannedTitle(pack) === null && pack.refreshed !== true ? {} : { planned: true as const }),
     description: page.description,
     ...(pack.locale === undefined ? {} : { language }),
     ...(pack.hot === true ? { hot: true as const } : {}),
@@ -113,6 +113,8 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
     ...(compares && business.length > 0 ? { business } : {}),
     owners: { rivals: rivalOwners, business: { names: business, holds: [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ownPassages(pack.business.domain)].join("\n") }, page: pageCounts },
   };
+  const title = plannedTitle(pack);
+  return pack.refreshed === true || (title !== null && figureUnowned(title, rule) === null) ? { ...rule, planned: true } : rule;
 }
 
 /** The title the row was planned with, as This Week shows it. `null` where the row holds none. */
@@ -122,11 +124,18 @@ function plannedTitle(pack: Pick<ContextPack, "target">): string | null {
   return undated(title.trim()) || null;
 }
 
+/** What the page is written for: the row's target, or its search alone where the planned title states a rival's figure
+ *  no source holds, so neither that title nor its promise reaches the writer or vouches for the figure. */
+export function targetOf(pack: ContextPack): ContextPack["target"] {
+  const { searches, question } = pack.target;
+  return plannedTitle(pack) === null || titleRuleFor(pack, { description: "" }).planned === true ? pack.target : { question: searches[0] ?? question, searches };
+}
+
 /** The page's title and its H1: the planned one, else its search. One still as typed, no capital past its first letter,
  *  takes each name as the pack writes it ("ai" is "AI"). Never empty, 0¢. */
 export function titleOf(pack: ContextPack): string {
-  const search = pack.target.question.trim();
-  const title = plannedTitle(pack) ?? (unclaimedSuperlatives(pack)(undated(search)) || search);
+  const target = targetOf(pack), search = target.question.trim();
+  const title = plannedTitle({ target }) ?? (unclaimedSuperlatives(pack)(undated(search)) || search);
   const typed = !/\p{Lu}/u.test(title.slice(1));
   return pageTitle(typed ? ownCased(title, [...pack.facts, ...pack.claims].map((each) => each.passage)) : title, pack.locale?.language);
 }

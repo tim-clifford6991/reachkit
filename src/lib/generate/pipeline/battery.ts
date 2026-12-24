@@ -30,7 +30,7 @@ import { reportFactsAllowed } from "./report-scope";
 import { withSources } from "./sources";
 import { datesOf } from "./dated";
 import { comparisonTable } from "./table";
-import { titleRuleFor } from "./title";
+import { targetOf, titleRuleFor } from "./title";
 import type { FaqEntry } from "./write";
 
 /** The site as the rules read it. The one name the product holds for the business is the brand the profile measured
@@ -87,7 +87,7 @@ export function batteryBasis(a: {
   // A page written short aims at what its claims support; one short of claims alone keeps its type's ceiling, so no page already written is newly over it.
   const scale = Math.min(1, supported / Math.max(1, fitted.ceiling));
   const length = short ? { ...(roomless ? fitted : held), floor: 0, target: Math.round(fitted.target * scale), each: Math.round((fitted.each ?? 0) * scale) } : held;
-  const searches = pack.target.searches;
+  const target = targetOf(pack), searches = target.searches;
   const names = [site.businessName ?? "", site.domain.split(".")[0] ?? "", ...site.rivals];
   const passages = [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ...(pack.profile?.knowledge?.hours ?? []).map((item) => item.text), ...(pack.fitFact === undefined ? [] : [pack.fitFact.passage])];
   const cited = pack.claims.map((claim) => ({ ...claim, readAt: new Date(claim.readAt) }));
@@ -99,7 +99,7 @@ export function batteryBasis(a: {
   const brief = {
     facts: [...passages, ...ownFacts.map((fact) => fact.passage)],
     // A planned title's number was read from the titles that rank, so it is handed to the page.
-    queries: [...searches, pack.target.question, ...(pack.target.title === undefined ? [] : [pack.target.title])],
+    queries: [...searches, target.question, ...(target.title === undefined ? [] : [target.title])],
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),
     language: listAs.language,
     // What a figure beside a link may be read from: the customer's pages as read, and the market facts with their page's title.

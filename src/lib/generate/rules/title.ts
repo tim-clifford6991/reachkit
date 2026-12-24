@@ -3,9 +3,9 @@
 // question only where the search is one, no year, no banned pattern, not another page's title, the business on
 // a page that compares products, an H1 that is the title, and a meta description that is there at all.
 //
-// A planned title (a kept angle's) stands, held only to its figures: one beside a rival no
-// owner holds, and a description figure the body never states. A row planned with none takes its search
-// (`../pipeline/title.ts`), held to these rules as a warning: no model judges a title. A founder's own edit is asked nothing.
+// A planned title stands, held only to its figures: one beside a rival no
+// owner holds, and a description figure the body never states. A row with none, or with such a figure, takes
+// its search (`../pipeline/title.ts`), held to these rules as a warning: no model judges a title. A founder's own edit is asked nothing.
 //
 // How code reads the rules (drafted, the owner may correct):
 //   * **The search's wording in the first 30 characters:** the first three non-filler words of the target query or a
@@ -70,6 +70,8 @@ export interface TitleRuleInputs {
   type: WrittenType;
   /** The searches the title may lead with: D49's `searchTerm` where the market holds one, and the target query. */
   terms: readonly string[];
+  /** The row's own searches, as typed: a figure one states is the searcher's. */
+  searches?: readonly string[];
   /** The follow-up questions buyers were seen to ask about the target, where the pack holds them. A title may lead with one as with a search. */
   follow: readonly string[];
   /** Whether the search itself is a question. */
@@ -222,13 +224,12 @@ function hasSpecific(title: string, a: TitleRuleInputs): boolean {
 }
 
 /** A figure a title that names a rival states that no owner it names holds, nor the page counts. */
-function figureUnowned(title: string, a: TitleRuleInputs): string | null {
+export function figureUnowned(title: string, a: TitleRuleInputs): string | null {
   const owners = a.owners;
   const named = (owner: FigureOwner) => owner.names.some((name) => names(title, name));
   if (owners === undefined || !owners.rivals.some(named)) return null;
   const language = languageOf(a);
-  // A figure the search itself states is the searcher's, no claim about the rival.
-  const held = [{ holds: a.terms.join("\n") }, ...owners.rivals.filter(named), ...(named(owners.business) ? [owners.business] : [])].map((owner) => heldIn(`${owner.holds}\n${owners.page}`, language));
+  const held = [{ holds: (a.searches ?? []).join("\n") }, ...owners.rivals.filter(named), ...(named(owners.business) ? [owners.business] : [])].map((owner) => heldIn(`${owner.holds}\n${owners.page}`, language));
   return statedIn(title, language).find((figure) => !held.some((holds) => holds(figure)))?.figure ?? null;
 }
 
