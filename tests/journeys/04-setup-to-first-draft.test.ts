@@ -311,8 +311,7 @@ function answerScans(query: DbQuery): unknown[] {
     for (const row of matches) Object.assign(row, query.values);
     return matches;
   }
-  // Rows are pushed as claimed, so newest first is the order the pass's reads ask for.
-  return matches.reverse();
+  return matches.reverse(); // Rows are pushed as claimed, so this is newest first, the order the pass's reads ask for.
 }
 
 /** The `sites` table, as PostgREST would answer for it. Everything else on
@@ -828,8 +827,7 @@ describe("three decisions → deep pass → the first page already on the calend
     const again: unknown[] = [];
     for (const domain of ["acme-corrected.com", DOMAIN]) {
       [site.domain, jobEvents.length] = [domain, 0];
-      await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId: SITE_ID, domain });
-      await runTheQueuedPass();
+      await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId: SITE_ID, domain }).then(runTheQueuedPass);
       again.push(...jobEvents.filter((e) => e.payload.again === true).map((e) => e.payload.domain));
     }
     expect(again).toEqual([DOMAIN]);
