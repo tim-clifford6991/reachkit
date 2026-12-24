@@ -31,7 +31,8 @@ async function saveRivals(form: FormData, stored: readonly string[], w: Competit
     }
     for (const domain of added) {
       const answer = await addRivalAction(one(domain));
-      if (answer.answer === "refused") return { ok: false, line: done === 0 ? w[answer.lineKey] : `${w[answer.lineKey]} ${w["settings.competitors.part-saved"]}` };
+      // Already on the list is what a second Save finds where the first one stored it.
+      if (answer.answer === "refused" && answer.lineKey !== "settings.competitors.refused.already-present") return { ok: false, line: done === 0 ? w[answer.lineKey] : `${w[answer.lineKey]} ${w["settings.competitors.part-saved"]}` };
       done += 1;
     }
   } catch {

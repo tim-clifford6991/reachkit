@@ -168,6 +168,8 @@ export function RivalTable(p: {
       </ul>
       <div className="flex min-w-0 flex-col gap-2 p-3">
         <p className={`text-xs ${INK}`}>{copy("overview.rivals.caption")}</p>
+        {/* A phone draws no volumes. */}
+        {rows.some((row) => row.volume === null) ? <p className={`hidden text-xs md:block ${INK}`}>{copy("overview.rivals.caption.volume")}</p> : null}
         {rows.some((row) => row.you === "map" || Object.values(row.places).includes("map")) ? (
           <p className={`text-xs ${INK}`}>{copy("overview.rivals.caption.map")}</p>
         ) : null}

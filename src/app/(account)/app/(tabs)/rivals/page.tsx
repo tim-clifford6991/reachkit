@@ -60,6 +60,8 @@ export default async function RivalsTabPage(p: { searchParams: Promise<Record<st
   // No tracked competitor counted: the site's column alone, and who holds those first pages (SPEC §4, 2026-10-09).
   const columns = firstPage.noRival ? [] : [...firstPage.rivals].sort((a, b) => b.count - a.count);
   const holders = model.firstPageHolders.join(", ");
+  // One not checked yet may hold a first-page place, so "none of your competitors" waits for its check.
+  const none = firstPage.noRival && model.pending.length === 0;
 
   return (
     <div className={OVERVIEW} data-testid="rivals-tab">
@@ -84,7 +86,7 @@ export default async function RivalsTabPage(p: { searchParams: Promise<Record<st
           all={all}
           started={began === null ? null : startedLine(began)}
           pending={model.pending.length === 0 ? null : `${model.pending.join(", ")} · ${copy("settings.competitors.measured-from", { date: formatShortDay(nextDueOn, timeZone) })}`}
-          holders={firstPage.noRival ? (holders === "" ? copy("overview.rivals.first-page.none") : copy("overview.rivals.first-page.none.holders", { holders })) : null}
+          holders={none ? (holders === "" ? copy("overview.rivals.first-page.none") : copy("overview.rivals.first-page.none.holders", { holders })) : null}
           ai={aiLine(model, tiles.answers)}
         />
       ) : (

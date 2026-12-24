@@ -108,9 +108,10 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   const firstLive = week?.checked === null ? ((await tilesRead)?.firstLive ?? null) : null;
 
   // The week's supply line: under an empty week, or as today's line when supply left today empty.
-  // A first check that did not finish is why nothing is planned, never the market; the panel that says it is not drawn on a phone.
+  // A first check that did not finish is why nothing is planned, never the market; the side panel says it wherever it is open.
   const unfinished = onboarding.kind === "notice" && onboarding.key === "setup.release.incomplete" ? copy(onboarding.key, { due: formatDate(nextDueOn, timeZone) }) : null;
   const supplyLine = unfinished ?? (overview.supply == null ? null : writtenLine(overview.supply.key, overview.supply.vars));
+  const supplyClass = `min-w-0 text-sm text-base-content/70 ${unfinished === null ? "" : "lg:[.drawer-toggle:not(:checked)~*_&]:hidden"}`;
   // In place of the today card: paused, or one quiet line about today.
   const paused = publishing.next === null && publishing.because === "publishing_paused";
   const liveToday =
@@ -164,7 +165,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
           now={overview.today}
         />
       ) : quiet === null ? null : (
-        <p className="min-w-0 text-sm text-base-content/70" data-testid="overview-today-line">
+        <p className={liveToday ? "min-w-0 text-sm text-base-content/70" : supplyClass} data-testid="overview-today-line">
           {quiet}
         </p>
       )}
@@ -188,7 +189,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
       ) : weekUnread ? (
         <Failed testId="overview-week-failed" words={partWords()} />
       ) : supply === null ? null : (
-        <p className="min-w-0 text-sm text-base-content/70" data-testid="overview-supply">
+        <p className={supplyClass} data-testid="overview-supply">
           {supply}
         </p>
       )}
