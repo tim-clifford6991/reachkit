@@ -39,6 +39,7 @@ function answers(answer: Answer): void {
 const { hostnameTaken, syncHostname } = await import(
   "@/lib/publish/destinations/hosted/hostname"
 );
+const { supabaseLifecycleStore } = await import("@/lib/account/lifecycle/store");
 const { env } = await import("@/lib/config/env");
 
 beforeEach(() => {
@@ -96,6 +97,14 @@ describe('§5 — "refusing an … already-taken label in one written line"', ()
     await expect(
       hostnameTaken({ hostname: "blog.example.com", exceptSiteId: "site-2" })
     ).resolves.toBe(false);
+  });
+
+  it("ReachKit's own address is given to no new site, and a purge releases only the customer's", async () => {
+    const row = { site_id: "site-1", kind: "hosted", deleted_at: null };
+    db.seed("sites", [{ id: "site-1", user_id: "u-1" }]);
+    db.seed("destinations", [{ ...row, id: "d-1", hostname: "blog.example.com" }, { ...row, id: "d-2", hostname: "demo.reachkit.app" }]);
+    expect(await hostnameTaken({ hostname: "www.reachkit.app", exceptSiteId: "site-2" })).toBe(true);
+    expect(await supabaseLifecycleStore().purgeScope("u-1")).toMatchObject({ ok: true, scope: { hostedHosts: ["blog.example.com"] } });
   });
 });
 

@@ -10,14 +10,13 @@ import {
 } from "@/lib/config/constants";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { FreePageSection } from "@/lib/scan/report";
-import { sendEmail } from "../send";
+import { sendEmail, type SendResult } from "../send";
 import { buildFirstPage } from "../templates/first-page";
 import { buildFirstPageUnavailable } from "../templates/first-page-unavailable";
 import { hoursAfter, minutesAfter } from "./clock";
 import { readFirstPageOffer, type FirstPageOffer } from "./offer";
 import { writeDraft } from "./ports";
 import { noteFacts } from "./report";
-import { scheduleSequence } from "./sequence";
 import { leadStore, type LeadRow } from "./store";
 
 /** The four ways a page can fail to arrive; a fifth is a change to this union and the map below. */
@@ -46,8 +45,12 @@ function log(a: Record<string, unknown>): void {
   console.log(JSON.stringify({ event: "lead_first_page", ...a }));
 }
 
+/** Stored after a page's first failed write, whose one more try is owed; the final cause replaces it. */
+const RETRY_OWED = "writing-retry";
+
 /** A stored cause, or the window closing where none was stored. */
 export function asFailure(value: string | null): FirstPageFailure {
+  if (value === RETRY_OWED) return "writing-failed";
   return value !== null && value in FIRST_PAGE_UNAVAILABLE_COPY
     ? (value as FirstPageFailure)
     : "delivery-failed";
@@ -182,16 +185,13 @@ export async function deliverFirstPage(leadId: string, now = new Date()): Promis
     page_delivered_at: now.toISOString(),
   });
   log({ leadId: lead.id, domain: lead.domain, outcome: "page-sent", attempts });
-
-  // The sequence begins no earlier than the delivery of its own page.
-  await scheduleSequence({ email: lead.email, domain: lead.domain, deliveredAt: now });
   return { delivered: "page" };
 }
 
 type ReportPage =
   | { kind: "page"; title: string; markdown: string; wrote: boolean; section?: FreePageSection | null }
   | { kind: "unavailable"; cause: FirstPageFailure }
-  | { kind: "deferred"; cause: "stored-page-unreadable" | "page-being-written" };
+  | { kind: "deferred"; cause: "stored-page-unreadable" | "page-being-written" | typeof RETRY_OWED };
 
 /** The report's one page: stored, or written now by the claimant and stored for later leads. */
 async function reportPage(
@@ -214,6 +214,14 @@ async function reportPage(
   );
   if (!claim.ok || !claim.claimed) return { kind: "deferred", cause: "page-being-written" };
 
+  // One more try a report, whichever lead had the first: counted and stored while the claim is held, so no lead adds another.
+  const leads = await store.leadsOfScans([lead.scan_id]);
+  const causes = leads.ok ? [lead, ...leads.leads].map((each) => each.first_page_failure) : [];
+  if (!leads.ok || causes.includes("writing-failed")) {
+    await store.settleScanFirstPage(lead.scan_id, { state: "released" });
+    return leads.ok ? { kind: "unavailable", cause: "writing-failed" } : { kind: "deferred", cause: "stored-page-unreadable" };
+  }
+
   // The one place the draft port is reached, and only by the claimant.
   const written = await writeDraft({
     leadId: lead.id,
@@ -232,14 +240,16 @@ async function reportPage(
     if (!settled.ok) log({ leadId: lead.id, outcome: "page-not-stored", scanId: lead.scan_id });
     return { kind: "page", title: written.title, markdown: written.markdown, wrote: true, section: written.card ?? null };
   }
-  // A refusal is the report's answer and is kept; a failure releases the claim for a later lead.
+  // A refusal is the report's answer and is kept; a failure releases the claim for its one more try.
+  const cause = written.refused ? "writing-refused" : causes.includes(RETRY_OWED) ? "writing-failed" : RETRY_OWED;
+  if (!written.refused) await store.patchLead(lead.id, { first_page_failure: cause });
   await store.settleScanFirstPage(lead.scan_id, { state: written.refused ? "refused" : "released" });
-  return { kind: "unavailable", cause: written.refused ? "writing-refused" : "writing-failed" };
+  return cause === RETRY_OWED ? { kind: "deferred", cause } : { kind: "unavailable", cause };
 }
 
-/** A vendor rejection with no retry window ends the window early, rather than six attempts at an address that never accepts mail. */
-function isPermanent(result: { sent: false; reason: string; retryUntil?: Date }): boolean {
-  return result.reason === "vendor" && result.retryUntil === undefined;
+/** A refusal for good ends the window early, rather than six attempts at an address that never accepts mail. */
+function isPermanent(result: Extract<SendResult, { sent: false }>): boolean {
+  return result.reason === "vendor" && !result.retriable;
 }
 
 /** Criterion 7's message: unstoppable since it closes the founder's request, naming its cause through the one map. */

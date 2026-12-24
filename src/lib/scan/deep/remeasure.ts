@@ -1,6 +1,7 @@
 // A thin market is measured again now, never "on Monday", bounded per site per day so it cannot be spammed.
 // No second pipeline: a re-measure is the site's first weekly pass again on a fresh claimed row; this file decides, claims and sends.
 // The rate is read from `scans` rows, not a counter that could drift from the passes it started.
+import type { AccessCause } from "@/lib/account/billing";
 import { REMEASURE } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { parseDomain } from "../domain";
@@ -12,6 +13,8 @@ const MS_PER_MINUTE = 60_000;
 
 export type RemeasureStart =
   | { started: true; scanId: string }
+  /** The site has no paid access, so nothing is measured; `cause` is what the screen states. */
+  | { started: false; because: "no_access"; cause: Exclude<AccessCause, "active"> }
   /** A pass for this site is still under way; the founder's loader says so. */
   | { started: false; because: "running" }
   /** `REMEASURE.perDay` passes started inside the last day. `nextAt` is when
@@ -70,8 +73,11 @@ export async function remeasureUnderWay(siteId: string, after: Date, now: Date =
   return underWay(await passesSince(siteId, since), now);
 }
 
-/** Whether this site may start a pass now, from its last day of passes. */
+/** Whether this site may start a pass now: its paid access first, then its last day of passes. */
 export async function remeasureAllowed(siteId: string, now: Date = new Date()): Promise<RemeasureStart | null> {
+  const { accessCause } = await import("@/lib/account/billing");
+  const cause = await accessCause(siteId);
+  if (cause !== "active") return { started: false, because: "no_access", cause };
   const rows = await passesSince(siteId, new Date(now.getTime() - DAY_MS));
   if (underWay(rows, now)) return { started: false, because: "running" };
   if (rows.length >= REMEASURE.perDay) {

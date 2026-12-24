@@ -18,6 +18,7 @@ export interface StoredScanRow {
   md5: string;
   report: unknown;
   siteId: string | null;
+  /** The public report of its domain, or its site's newest finished pass. */
   isCurrent: boolean;
   freePageState?: string | null;
 }
@@ -59,6 +60,8 @@ export interface SiteWrite {
   id: string;
   market: Record<string, unknown>;
   competitors: readonly string[];
+  /** The competitors stored when this was worked out: changed since, nothing is written. */
+  was: readonly string[];
   /** Only where the market is withdrawn. */
   category?: null;
 }

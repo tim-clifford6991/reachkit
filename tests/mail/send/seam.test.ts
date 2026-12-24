@@ -74,11 +74,11 @@ describe("BUILD §12 — one send, one request", () => {
     expect(requests[0]?.text).toContain("0");
   });
 
-  it("maps a permanent vendor rejection to reason 'vendor' with no retry deadline", async () => {
+  it("maps a permanent vendor rejection to reason 'vendor' that is not retriable", async () => {
     vendorReturns(422, "");
     await expect(
       sendEmail({ event: "e", kind: "report", to: "reader@example.com", subject: f.HEADING_KEY, blocks: [f.HEADING] })
-    ).resolves.toEqual({ sent: false, reason: "vendor" });
+    ).resolves.toEqual({ sent: false, reason: "vendor", retriable: false });
   });
 
   it("never throws, whatever the vendor does", async () => {
@@ -87,7 +87,7 @@ describe("BUILD §12 — one send, one request", () => {
     });
     await expect(
       sendEmail({ event: "e", kind: "report", to: "reader@example.com", subject: f.HEADING_KEY, blocks: [f.HEADING] })
-    ).resolves.toEqual({ sent: false, reason: "vendor" });
+    ).resolves.toEqual({ sent: false, reason: "vendor", retriable: true });
   });
 
   it("refuses a kind outside the register at compile time", () => {

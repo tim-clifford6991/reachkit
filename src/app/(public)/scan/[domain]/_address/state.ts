@@ -47,8 +47,8 @@ export type AddressRefusal =
   | { reason: "stopped" }
   /** The report or admission could not be read: no removal, no pause, and no wait anyone can name. */
   | { reason: "unavailable" }
-  /** A site holds the domain and its first paid scan is not stored yet: no free scan starts, and the report opens once it is. */
-  | { reason: "first-scan" };
+  /** A site holds the domain and no free scan of it was made: none starts, and its customer's scans are not shown. */
+  | { reason: "no-public-report" };
 
 /** At most one line ever renders (REQ-001 c14/c16, REQ-003 c12). `null`
  *  is an arm of the switch, not a missing value. */

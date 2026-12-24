@@ -1,7 +1,7 @@
 // SPEC §8, Retention — the sequence the maintenance tick runs: two triggers, each touch stopped when its condition resolves.
 // Due at send time, never queued: each send re-reads the row and re-asks `rules.ts`, so a resume leaves nothing to cancel.
 // Each stamp is claimed directly before the send and given back when the mail did not leave. The hosting-end notice is `account/billing`'s.
-import { pagesOfflineOn, planOfUser } from "@/lib/account/billing";
+import { accessEndedAt, pagesOfflineOn, planOfUser } from "@/lib/account/billing";
 import { euros } from "@/lib/account/offer/launch";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { formatMailDate } from "../blocks/format";
@@ -88,7 +88,7 @@ export async function sendCancellation(userId: string, now: Date = new Date()): 
   // A price that cannot be read costs the loss line, never the mail: some never can be.
   const plan = await planOfUser(userId);
   const mail = buildCancellation({
-    accessEndsOn: formatMailDate(account.paidThrough, zone),
+    accessEndsOn: accessEndedAt(account.access, now) === null ? formatMailDate(account.paidThrough, zone) : null,
     pagesOfflineOn: offline === null ? null : formatMailDate(offline, zone),
     launchPrice: plan?.launch ? euros(plan.cents) : null,
     at: now,

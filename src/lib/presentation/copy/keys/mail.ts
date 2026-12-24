@@ -202,6 +202,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.next.measuring": "We’re still checking your market, so no pages are planned yet. Nothing is needed from you.",
   "mail.weekly.next.exhausted": "Nothing worth publishing is left in your market. Next Monday’s check looks for more.",
   "mail.weekly.next.short": "Only {days} pages are left in your market. Next Monday’s check looks for more.",
+  "mail.weekly.next.short.one": "Only one page is left in your market. Next Monday’s check looks for more.",
   "mail.weekly.next.unmeasured": "We haven’t found enough searches in your market yet. Name a broader one in Settings.",
   "mail.weekly.next.few": "{n} pages this week: the ones your business can answer well.",
   "mail.weekly.next.few.one": "One page this week: the one your business can answer well.",

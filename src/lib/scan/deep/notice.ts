@@ -1,10 +1,10 @@
-// BUILD §4.3: the release notice, one sentence projected from the current report, never a stored flag.
+// BUILD §4.3: the release notice, one sentence projected from the site's newest report, never a stored flag.
 // Derived each time, so it stops once a later pass makes a complete report current, with nothing to clear.
 // It states what could not be measured; a complete report with zero opportunities yields `null`.
 import type { CopyKey } from "@/lib/presentation/copy";
 import { marketTooSmall, stoppedOnCeiling } from "../market-floor";
 import { homeWasProtection } from "../challenged";
-import { oneScan, readCurrentReport, REPORT_VERSION } from "../report";
+import { oneScan, readSiteReport, REPORT_VERSION, siteScan } from "../report";
 import type { StoredReport } from "../report";
 
 export interface ReleaseNotice {
@@ -28,11 +28,11 @@ const STATUS_COLUMNS =
   "market:report->market->>kind,rivals:report->rivals->>kind,aiAnswers:report->aiAnswers->measuredSearches,presence:report->presence->measuredSearches," +
   "onPage:report->onPage->>kind,at:report->onPage->>at";
 
-/** The current report narrowed to `ReportStatus`, as `readCurrentReport` reads it, without moving the whole blob, which runs past 100 KB. */
-async function readCurrentStatus(domain: string): Promise<ReportStatus | null> {
-  const row = await oneScan<StatusRow>(STATUS_COLUMNS, "domain", domain);
+/** The current report narrowed to `ReportStatus`, as `readSiteReport` reads it, without moving the whole blob, which runs past 100 KB. */
+async function readCurrentStatus(a: { siteId: string; domain: string }): Promise<ReportStatus | null> {
+  const row = (await siteScan<StatusRow>(STATUS_COLUMNS, a.siteId, a.domain)) ?? (await oneScan<StatusRow>(STATUS_COLUMNS, "domain", a.domain));
   if (row === undefined) return null;
-  if (row.version !== REPORT_VERSION) return readCurrentReport(domain);
+  if (row.version !== REPORT_VERSION) return readSiteReport(a);
   return {
     complete: row.complete && !(await homeWasProtection({ domain: row.domain, onPage: { kind: row.onPage, at: new Date(row.at) } })),
     stoppedReason: row.stoppedReason,
@@ -73,8 +73,8 @@ export function unmeasuredParts(report: ReportStatus): readonly string[] {
  *     measured, with the unmeasured parts carried alongside
  *   - a complete report → `null`, however empty its findings are
  */
-export async function releaseNotice(a: { domain: string }): Promise<ReleaseNotice | null> {
-  const report = await readCurrentStatus(a.domain);
+export async function releaseNotice(a: { siteId: string; domain: string }): Promise<ReleaseNotice | null> {
+  const report = await readCurrentStatus(a);
 
   if (report === null || report.stoppedReason === "failed") {
     return { key: "setup.release.incomplete", vars: {}, parts: [] };

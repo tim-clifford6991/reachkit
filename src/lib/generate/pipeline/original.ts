@@ -3,11 +3,10 @@
 // A page that repeats a statistic and links where it came from (the survey, the study, the vendor's own docs) is
 // followed to that link with a free, cached page read. Where the linked page states the statistic's figures, the
 // claim is cited there in the original's own sentence, and the repeating page is kept only as `via`, a supporting
-// source. Where the link cannot be read or does not state them, the claim stays on the repeating page, marked
-// `secondHand`: never a title's figure, and never by itself what makes its page a cited source. A claim that is not
-// a statistic, and one whose page links no source beside it, are cited as before. No model call: 0¢.
+// source. Where the original is not found, a figure the page only repeats is left out of the page's research. Every
+// other claim is kept as read. No model call: 0¢.
 import { parse } from "node-html-parser";
-import { RIVAL_PRICE_MAX_AGE_D } from "@/lib/config/constants";
+import { RESEARCH, RIVAL_PRICE_MAX_AGE_D } from "@/lib/config/constants";
 import { isPlatformDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import { visibleText } from "@/lib/measure/parse";
 import { isAccountPage } from "@/lib/site-profile/knowledge/priority";
@@ -18,6 +17,7 @@ import { datesOf } from "./dated";
 import type { PackClaim } from "./pack";
 import type { ReadPage } from "./read-page";
 import type { MarketFact } from "./research";
+import { repeats } from "./source-tier";
 
 /** A passage of a read page with the outside pages it links: where a statistic says it came from. */
 export interface SourcedBlock {
@@ -79,29 +79,39 @@ function originalSentence(passage: string, text: string): string | null {
   return best?.sentence ?? null;
 }
 
-/** Each statistic read on a page that links its source, cited to that source where it states it, else marked
- *  `secondHand`. The first linked page that states it wins. The claims are followed at once, a page two share read once. */
+/** Each figure the claims call judged repeated, or left unjudged as a dated statistic beside a link, cited to the first
+ *  linked page that states it as its own, else left out; one judged the page's own is kept as read. `reported` is how the
+ *  language attributes a finding, for the original's sentence, which no call reads. A page two claims share is read once,
+ *  and no read is waited for past `RESEARCH.followMs`, so the step keeps its time. The claims keep their order. */
 export async function toOriginals(
   facts: readonly MarketFact[],
   pages: readonly { url: string; sourced?: readonly SourcedBlock[] }[],
-  read: ReadOriginal
+  reported: RegExp, read: ReadOriginal
 ): Promise<MarketFact[]> {
   const reads = new Map<string, ReturnType<ReadOriginal>>();
+  let late = false, timer: ReturnType<typeof setTimeout> | undefined;
+  const over = new Promise<null>((resolve) => { timer = setTimeout(() => { late = true; resolve(null); }, RESEARCH.followMs); });
   const once: ReadOriginal = (url) => {
-    const held = reads.get(url) ?? read(url);
+    const held = reads.get(url) ?? (late ? over : Promise.race([read(url), over]));
     reads.set(url, held);
     return held;
   };
-  const followed = await Promise.all(facts.map(async (fact) => {
-    const hrefs = fact.product !== undefined || statisticYear(fact.passage, null) === null ? [] : linkedFrom(fact, pages);
+  const follow = async (fact: MarketFact): Promise<MarketFact | null> => {
+    const borrowed = repeats(fact) && figuresOf(fact.passage).length > 0;
+    const hrefs = fact.product === undefined && fact.judged?.ownFinding !== true && (borrowed || statisticYear(fact.passage, null) !== null) ? linkedFrom(fact, pages) : [];
     for (const href of hrefs.slice(0, 2)) {
       const found = await publisherOf(fact.passage, href, once);
-      if (found !== null) return { fact, cited: citedAt(fact, found) };
+      if (found !== null && !reported.test(found.sentence)) return citedAt(fact, found);
     }
-    return { fact: hrefs.length === 0 ? fact : { ...fact, secondHand: true as const }, cited: null };
-  }));
+    return borrowed || hrefs.length > 0 ? null : fact;
+  };
+  const followed: (MarketFact | null)[] = [], queue = [...facts.entries()];
+  const worker = async (): Promise<void> => {
+    for (let next = queue.shift(); next !== undefined; next = queue.shift()) followed[next[0]] = await follow(next[1]);
+  };
+  await Promise.all(Array.from({ length: RESEARCH.followAtOnce }, worker)).finally(() => clearTimeout(timer));
   const out: MarketFact[] = [];
-  for (const { fact, cited } of followed) if (cited === null || !out.some((held) => held.passage === cited.passage)) out.push(cited ?? fact);
+  for (const fact of followed) if (fact !== null && (fact.via === undefined || !out.some((held) => held.passage === fact.passage))) out.push(fact);
   return out;
 }
 
@@ -141,7 +151,7 @@ function linkedFrom(fact: MarketFact, pages: readonly { url: string; sourced?: r
   return blocks.find((block) => block.text.includes(fact.passage) || fact.passage.includes(block.text))?.hrefs ?? [];
 }
 
-/** The addresses a page's sources count: a page whose only claims are second-hand statistics is a supporting source. */
+/** The addresses a page's sources count: a page whose only claims are second-hand is a supporting source. */
 export function sourcingUrls(claims: readonly Pick<PackClaim, "url" | "secondHand">[]): string[] {
   return [...new Set(claims.filter((claim) => claim.secondHand !== true).map((claim) => claim.url))];
 }

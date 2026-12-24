@@ -22,7 +22,7 @@
 // model-facing sentence the drafting prompts carry for each type, held
 // beside the rule that enforces it. It is not a customer-visible string.
 import type { PageType } from "@/lib/opportunities/types";
-import { brandTokens, namesBrand } from "./brand";
+import { namesBrand } from "./brand";
 import type { RuleFailure } from "./types";
 
 /** What the drafting prompts tell the model, per type. Model-facing only. */
@@ -72,11 +72,7 @@ function tableRowsOf(markdown: string): string[] {
 
 export function checkHonestRow(a: HonestRowInputs): RuleFailure | null {
   if (a.pageType !== "market_comparison") return null;
-  const tokens = brandTokens(a);
-  if (tokens.length === 0) return null;
   const rows = tableRowsOf(a.markdown);
-  const rivals = a.rivals.flatMap((rival) =>
-    rival.includes(".") ? brandTokens({ businessName: null, domain: rival }) : [rival]
-  );
-  return rows.some((row) => namesBrand(row, rivals)) && !rows.some((row) => namesBrand(row, tokens)) ? { rule: "required_blocks", detail: { rule: "required_blocks", block: "business_row" } } : null;
+  const rivals = a.rivals.map((domain) => ({ businessName: null, domain }));
+  return rows.some((row) => rivals.some((rival) => namesBrand(row, rival))) && !rows.some((row) => namesBrand(row, a)) ? { rule: "required_blocks", detail: { rule: "required_blocks", block: "business_row" } } : null;
 }

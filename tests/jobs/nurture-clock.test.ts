@@ -161,6 +161,21 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     expect(lead().touch_count).toBe(1);
     expect(Object.keys(lead().deadline_mails as object)).toEqual(["three"]);
   });
+  it.each(["stopped", "finished", "dropped", "running"] as const)("a page delivered again leaves a %s sequence as it is, and both dated mails still go", async (existing) => {
+    const due = await threeDaysLeft();
+    const started = new Date(due - 5 * DAY_MS).toISOString();
+    const again = { email: "anna@example.com", domain: "acme.com", first_page_state: "sent" as const };
+    state.leads = [
+      blankLead({ ...again, id: "lead-1", sequence_state: existing, sequence_started_at: started, page_delivered_at: new Date(due - DAY_MS).toISOString(), touch_count: 1, next_touch_at: new Date(due + 9 * DAY_MS).toISOString() }),
+      blankLead({ ...again, id: "lead-2", page_delivered_at: new Date(due - 2 * DAY_MS).toISOString() }),
+    ];
+    for (let when = due; when < due + LAST_HOURS_MS; when += MS_PER_HOUR) await tick(new Date(when));
+    expect(sendCalls.map((call) => call.subject)).toEqual(["mail.deadline.three.subject", "mail.deadline.last.subject"]);
+    expect(lead().sequence_started_at).toBe(started);
+    expect(lead().sequence_state).toBe(existing === "running" ? "finished" : existing);
+    expect(state.leads[1]?.sequence_state).toBeNull();
+  });
+
   it("a deadline mail that failed is tried once more later that day, and never a third time", async () => {
     const due = await threeDaysLeft();
     sendOutcome.next = { sent: false, reason: "vendor" };

@@ -67,6 +67,6 @@ describe("a plumber's title brief", () => {
 it("a title's figure the writer left out of the body is added as its claim, word for word and linked", () => {
   const adobe = { passage: "Traffic from generative AI sources to U.S. retail sites rose 693% during the 2025 holiday season.", url: "https://business.adobe.com/blog/holiday-2025" };
   const parts = { ...pageParts(), titles: ["Why doesn't ChatGPT recommend my business: AI traffic up 693%"] };
-  const laid = layoutPage(parts, TEMPLATES.qa, { facts: [], promises: [], queries: [], names: [], sources: [adobe] });
+  const laid = layoutPage(parts, TEMPLATES.qa, { facts: [], promises: [], names: [], sources: [adobe] });
   expect(laid.body.bodyMarkdown).toContain(`- [${adobe.passage.slice(0, -1)}](${adobe.url}).\n:::`);
 });

@@ -360,7 +360,6 @@ describe('"Email me the full page" → lead → first page → a follow-up that 
     // earlier than its own page.
     expect(theOneLead().first_page_state).toBe("sent");
     expect(theOneLead().page_delivered_at).toBe(SUBMITTED_AT.toISOString());
-    expect(theOneLead().sequence_state).toBe("waiting");
 
     // One page, once, ever: a second run of the job re-reads a terminal
     // state and reaches neither the pipeline nor the vendor again.

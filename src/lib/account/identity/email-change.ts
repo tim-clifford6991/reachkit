@@ -39,6 +39,7 @@
 // would fail the build if one appeared.
 import { z } from "zod";
 import { EMAIL_CHANGE_TTL_H } from "@/lib/config/constants";
+import { takeLimits } from "@/lib/limits";
 import { sendEmail } from "@/lib/mail/send";
 import { buildMagicLink } from "@/lib/mail/templates/magic-link";
 import { issueLink } from "./links";
@@ -72,6 +73,7 @@ export type BeginEmailChange =
   | { ok: true; expiresAt: Date }
   | { ok: false; reason: "in_use"; lineKey: "settings.account.email-in-use" }
   | { ok: false; reason: "invalid"; lineKey: "settings.account.email-invalid" }
+  | { ok: false; reason: "limited"; lineKey: "setup.connect.send.limited" }
   | { ok: false; reason: "unavailable"; lineKey: "settings.account.email-change-unavailable" };
 
 export async function accountCard(
@@ -119,6 +121,10 @@ export async function beginEmailChange(
   const candidate = next.trim().toLowerCase();
   if (!address.safeParse(candidate).success) {
     return { ok: false, reason: "invalid", lineKey: "settings.account.email-invalid" };
+  }
+
+  if (!(await takeLimits("email_change", { user: userId }))) {
+    return { ok: false, reason: "limited", lineKey: "setup.connect.send.limited" };
   }
 
   const store = identityStore();

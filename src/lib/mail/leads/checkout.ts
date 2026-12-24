@@ -1,4 +1,4 @@
-// The checkout-not-finished mail: one per lead's unpaid checkout, on the first hourly tick an hour after it was opened. It is outside
+// The checkout-not-finished mail: one per unpaid checkout of a report with one lead, on the first hourly tick an hour after it was opened. It is outside
 // the three notes and their one-a-day pace, so it moves no note. The mark on the lead is claimed before the send, so a re-run sends nothing twice.
 import { accountStore } from "@/lib/account/store";
 import { CHECKOUT_MAIL_AFTER_H } from "@/lib/config/constants";
@@ -40,7 +40,10 @@ export async function sendCheckoutMails(now: Date): Promise<number> {
   let sent = 0;
   for (const lead of read.leads) {
     const opening = due.get(lead.scan_id);
-    if (opening === undefined) continue;
+    // A checkout names its report and no person, so with two leads it cannot be told whose it was.
+    if (opening === undefined || read.leads.some((other) => other.id !== lead.id && other.scan_id === lead.scan_id)) continue;
+    const taken = await store.isRemoved(lead.domain);
+    if (!taken.ok || taken.removed) continue;
     const address = await store.leadsForAddress(lead.email);
     if (!address.ok || address.leads.some((each) => each.converted_at !== null)) continue;
     // At most one of these a day per address, and a checkout opened within that day is not told later.

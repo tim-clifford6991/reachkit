@@ -68,11 +68,15 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
             md5: s.report_md5,
             report: s.report,
             siteId: s.site_id,
-            isCurrent: s.is_current === true,
+            isCurrent: s.site_id === null && s.is_current === true,
             freePageState: written.has(s.id) ? "written" : null,
           });
         }
-        if (page.length < PAGE) return out;
+        if (page.length < PAGE) {
+          // Oldest first, so the last finished pass kept for each site is its newest.
+          const newest = new Map(out.flatMap((s) => (s.siteId === null || s.status === "failed" ? [] : [[s.siteId, s.id] as const])));
+          return out.map((s) => (s.siteId === null ? s : { ...s, isCurrent: newest.get(s.siteId) === s.id }));
+        }
         after = page.at(-1);
       }
     },
@@ -144,7 +148,7 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
       return writeRescored(await client(), w);
     },
     async writeSite(w) {
-      checked(await (await client()).from("sites").update({ market: w.market as Json, competitors: [...w.competitors], ...(w.category === undefined ? {} : { category: w.category }) }).eq("id", w.id));
+      checked(await (await client()).from("sites").update({ market: w.market as Json, competitors: [...w.competitors], ...(w.category === undefined ? {} : { category: w.category }) }).eq("id", w.id).eq("competitors", JSON.stringify(w.was)));
     },
     async writeProfileName(w) {
       const rows = checked(await (await client()).from("site_profiles").update({ site_name: w.to }).eq("domain", w.domain).eq("site_name", w.from).select("domain"));

@@ -124,13 +124,10 @@ export interface TextBlock extends Sentence {
   listItem: boolean;
 }
 
-/** A sentence ends at `.`, `!` or `?` followed by whitespace or the end of
- *  a block. Deliberately simple and deliberately over-eager at an
- *  abbreviation: splitting "Inc. sells" into two sentences can only *fail*
- *  a draft that would otherwise pass (the link and the figure land in
- *  different pieces), and a hard rule that errs toward stopping a page is
- *  the safe direction. */
-export const SENTENCE_END_RE = /(?<=[.!?])\s+/;
+/** A sentence ends at `.`, `!` or `?` followed by whitespace, never after an abbreviation a sentence goes on from
+ *  ("z. B.", "St. Albans", "approx."). One that may end a sentence ("Inc.", "etc.") still ends it. */
+export const SENTENCE_END_RE =
+  /(?<=[.!?])(?<!(?<![\p{L}\p{N}])(?:[Zz]\.\s?B|[Dd]\.\s?h|[Uu]\.\s?a|e\.g|i\.e|St|[Aa]pprox|[Cc]a|Dr|Mrs?|Ms|Prof|vs|bzw|inkl|zzgl|ggf|evtl|Nr)\.)(?!(?<=(?<!\p{L})[ZzDdUu]\.)\s(?:B|h|a)\.)\s+/u;
 
 /**
  * A block's Markdown, cut into its sentences.

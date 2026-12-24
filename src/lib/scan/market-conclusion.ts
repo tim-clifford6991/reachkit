@@ -124,7 +124,7 @@ export async function concludeMarketForPass(a: {
   /** What the home page's structured data states of its address. */
   stated?: PlaceSignals;
 }): Promise<PassMarket | null> {
-  const [{ readSiteMarket, writeSiteMarket }, { inferMarketFields }, { settleMarket }, { readCurrentReport }] = await Promise.all([
+  const [{ readSiteMarket, writeSiteMarket }, { inferMarketFields }, { settleMarket }, { readSiteReport }] = await Promise.all([
     import("@/lib/market/infer/stored"), import("@/lib/market/infer/infer"), import("@/lib/market/infer/stability"), import("./report"),
   ]);
   const site = await readSiteMarket(a.siteId);
@@ -141,11 +141,11 @@ export async function concludeMarketForPass(a: {
     // No market is concluded here. A founder's place is still looked up,
     // and the next pass, which reads it stored, is made from that city.
     const area = await settleArea({ siteId: a.siteId, area: site.stored.area, read: undefined, locale: stored });
-    if (!sameArea(area, site.stored.area) && area !== undefined) await writeSiteMarket(a.siteId, { stored: { ...site.stored, area } });
+    if (!sameArea(area, site.stored.area) && area !== undefined) await writeSiteMarket(a.siteId, { stored: { ...site.stored, area } }, site);
     return null;
   }
 
-  const before = await readCurrentReport(a.domain).catch(() => null);
+  const before = await readSiteReport(a).catch(() => null);
   const text = await siteText(a.domain);
   const evidence = marketEvidence({
     domain: a.domain,
@@ -199,7 +199,7 @@ export async function concludeMarketForPass(a: {
   await writeSiteMarket(a.siteId, {
     stored: { ...settled.next, current, ...(area === undefined ? {} : { area }) },
     ...(settled.adopted && current !== null ? { category: current.category } : {}),
-  });
+  }, site);
   log("market_conclusion", {
     siteId: a.siteId,
     adopted: settled.adopted,
@@ -276,7 +276,7 @@ export async function judgeSearchesForPass(a: {
     const judged = withJudged(a.market.judged, read.value);
     const site = await readSiteMarket(a.siteId);
     if (site !== null && site.stored.current !== null) {
-      await writeSiteMarket(a.siteId, { stored: { ...site.stored, current: { ...site.stored.current, judged } } });
+      await writeSiteMarket(a.siteId, { stored: { ...site.stored, current: { ...site.stored.current, judged } } }, site);
     }
     log("market_searches", {
       siteId: a.siteId,
@@ -352,13 +352,13 @@ export async function recheckRivals(a: {
       const rivals = market.rivals.map((r) => ({ ...r, volume: volume.get(r.domain) ?? 0 }));
       current = { ...market, rivals, demand: weighed.demand };
     }
-    await writeSiteMarket(a.siteId, { stored: { ...site.stored, current, rivalsCheckedAt: checkedAt } });
+    await writeSiteMarket(a.siteId, { stored: { ...site.stored, current, rivalsCheckedAt: checkedAt } }, site);
     return none;
   }
   // The report's own derived rivals are the ones in force: the model has nothing to change, once it has named them.
   if (market.rivals.length > 0 && a.report.rivals.kind === "measured" && sameDomains(a.report.rivals.value.map((r) => r.domain), site.competitors)) {
     log("rival_conclusion_skipped", { siteId: a.siteId, because: "unchanged" });
-    await writeSiteMarket(a.siteId, { stored: { ...site.stored, rivalsCheckedAt: checkedAt } });
+    await writeSiteMarket(a.siteId, { stored: { ...site.stored, rivalsCheckedAt: checkedAt } }, site);
     return none;
   }
   const evidence = marketEvidence({
@@ -394,7 +394,7 @@ export async function recheckRivals(a: {
     scanId: a.report.scanId,
     at: a.at,
   });
-  await writeSiteMarket(a.siteId, {
+  const written = await writeSiteMarket(a.siteId, {
     // A first set is no change for the weekly mail to announce.
     stored: {
       ...settled.next,
@@ -403,7 +403,8 @@ export async function recheckRivals(a: {
       ...((settled.next.current?.rivals.length ?? 0) > 0 ? { rivalsCheckedAt: checkedAt } : {}),
     },
     ...(settled.changed ? { competitors: settled.rivals } : {}),
-  });
+  }, site);
+  if (!written) return none;
   const change = settled.next.lastChange;
   log("rival_conclusion", {
     siteId: a.siteId,

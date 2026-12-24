@@ -17,7 +17,7 @@ const SOURCES = [{ url: "https://acme.test/pricing", text: "Acme is trusted by 1
 
 describe("repairRecorded", () => {
   it("links a figure to the customer's page that states it, and drops one no page states", () => {
-    const markdown = `${OPENING}\n\n## What decides it\n\nAcme serves 1,200 teams. It once won 47 awards. Seats matter most.`;
+    const markdown = `${OPENING}\n\n## What decides it\n\nAcme serves 1,200 teams. Seats matter most. It once won 47 awards.`;
     const repaired = repairRecorded(markdown, ["traceable_numerals"], { brief: BRIEF, sources: SOURCES }).markdown;
     // Issue 1391: the link takes in the words the figure counts.
     expect(repaired).toContain("[1,200 teams](https://acme.test/pricing).");
@@ -40,7 +40,7 @@ describe("repairRecorded", () => {
     const lead = repairRecorded("Profound, Peec AI and Otterly track AI answers, at prices from €29 a month.", ["rival_claim"], { brief: BRIEF, sources, rivals: ["otterly.ai", "profound.com"], domain: "reachkit.app" }).markdown;
     expect(lead).toContain("[€29](https://otterly.ai/pricing)");
     const heading = "Is ReachKit an Analyze AI alternative that writes pages?";
-    const fit = repairRecorded(`${OPENING}\n\n## ${heading}\n\nReachKit sits in a different column. Seats matter most.`, ["fit_claim"], { brief: BRIEF, sources: [], fit: [heading, "ReachKit sits in a different column."] });
+    const fit = repairRecorded(`${OPENING}\n\n## ${heading}\n\nSeats matter most. ReachKit sits in a different column.`, ["fit_claim"], { brief: BRIEF, sources: [], fit: [heading, "ReachKit sits in a different column."] });
     expect(fit.markdown).toBe(`${OPENING}\n\n## ${heading}\n\nSeats matter most.`);
     expect(stillAsked({ state: "failed", sentences: ["How ReachKit Guarantees Page-One Rankings"] }, { title: "", markdown: "## How ReachKit Guarantees Page-One Rankings\n\nSeats matter most.", businessName: "ReachKit", domain: "reachkit.app" }).state).toBe("failed");
   });

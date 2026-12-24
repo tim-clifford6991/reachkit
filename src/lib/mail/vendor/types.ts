@@ -21,4 +21,4 @@ export interface VendorSend {
 
 export type VendorResult =
   | { ok: true; id: string }
-  | { ok: false; retriable: boolean; retryUntil?: Date };
+  | { ok: false; retriable: boolean };
