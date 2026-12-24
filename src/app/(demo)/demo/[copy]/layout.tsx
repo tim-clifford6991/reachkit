@@ -68,7 +68,7 @@ export default async function DemoLayout({ children }: { children: React.ReactNo
                 <p className="max-sm:hidden">{copy("demo.bar.line", { asOf })}</p>
                 {since === null ? null : <p data-testid="demo-since">{since}</p>}
               </div>
-              <a href="/scan" className="btn btn-primary in-data-framed:hidden">
+              <a href="/scan" className="btn btn-primary whitespace-nowrap in-data-framed:hidden">
                 {copy("chrome.cta.scan")}
               </a>
             </div>
