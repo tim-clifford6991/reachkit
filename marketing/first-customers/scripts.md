@@ -32,7 +32,7 @@ Launch (`offer.md`).
 Placeholders: `{name}`, `{company}`, `{domain}`, `{category}` (their market in plain words),
 `{rival A}`, `{rival B}`, `{exact question}`, `{signal}`, `{booking}`, `{channel}`.
 
-The launch price ends at **23:59 UTC on Friday 15 Jan 2027**, and the date does not move. From 16 Jan
+The launch price ends at **23:59 UTC on Thursday 31 Dec 2026**, and the date does not move. From 1 Jan
 2027 a script that names €49 as the price a new buyer pays is wrong: drop the launch lines and the
 founder's extras and say "€537 of work every month, for €79". Until the booking link (R7) exists,
 replace the booking line with "reply here and we'll find 15 minutes".
@@ -100,8 +100,8 @@ with a price, and the first with the offer. Record the video with `walkthrough-v
 > put live there. Each Monday an email shows what went live and what's next. Your part: one line in
 > your domain settings.
 >
-> That's €537 of work every month, for €49. Start by 23:59 UTC on 15 Jan 2027 and it's €49 a month
-> while you stay; new customers pay €79 from 16 Jan. The first 20 customers also get me: a 15-minute
+> That's €537 of work every month, for €49. Start by 23:59 UTC on 31 Dec 2026 and it's €49 a month
+> while you stay; new customers pay €79 from 1 Jan. The first 20 customers also get me: a 15-minute
 > setup call, a video of their report, check-ins and my direct line. And the 30-Day Worth-It
 > Guarantee: not worth it in 30 days? Reply to any email for your money back.
 >
@@ -140,7 +140,7 @@ To a no-reply on the opener:
 To a no-reply after the walkthrough:
 
 > Hi {name}, did the walkthrough make sense? Happy to answer anything in a reply here. €49 a month
-> stays locked for anyone who starts by 23:59 UTC on 15 Jan 2027.
+> stays locked for anyone who starts by 23:59 UTC on 31 Dec 2026.
 
 ## 5. Follow-up, day 7 (last)
 
@@ -152,8 +152,8 @@ To a no-reply after the walkthrough:
 
 After a walkthrough:
 
-> Hi {name}, last note from me. Start by 23:59 UTC on 15 Jan 2027 and it's €49 a month for as long
-> as you stay; new customers pay €79 from 16 Jan. Your report is always at
+> Hi {name}, last note from me. Start by 23:59 UTC on 31 Dec 2026 and it's €49 a month for as long
+> as you stay; new customers pay €79 from 1 Jan. Your report is always at
 > https://reachkit.app/scan/{domain}.
 
 ## 6. The call agenda (15 minutes, CLOSER)
@@ -175,7 +175,7 @@ and their row in the private `leads.csv`.
 | They say | Answer | Evidence |
 |---|---|---|
 | "Too expensive" | "An AI-written page costs about €117 elsewhere. At one a week that's €508 a month, and checking ChatGPT and Google every Monday is another €29. That's €537 of work every month, for €49." | `price-anchors.md`; `offer.stack.total` (`offer.ts:104`) |
-| "I'll think about it" | "Sure. What would you need to see? One thing to know: €49 is locked for anyone who starts by 23:59 UTC on 15 Jan 2027, and that date won't move. New customers pay €79 from 16 Jan. And the 30-Day Worth-It Guarantee covers your first month." | `offer.card.until`, `offer.card.now.desc`, `offer.guarantee.*` (`offer.ts:71-75`); `LAUNCH_ENDS_AT` |
+| "I'll think about it" | "Sure. What would you need to see? One thing to know: €49 is locked for anyone who starts by 23:59 UTC on 31 Dec 2026, and that date won't move. New customers pay €79 from 1 Jan. And the 30-Day Worth-It Guarantee covers your first month." | `offer.card.until`, `offer.card.now.desc`, `offer.guarantee.*` (`offer.ts:71-75`); `LAUNCH_ENDS_AT` |
 | "SEO didn't work before" | "You've seen the report before paying. And every Monday the email shows how your pages are doing, so you're never guessing." | `how.found.body`; `pricing.plan.mail` (`chrome.ts:71`) |
 | "I can do it with ChatGPT" | "You can. The question is whether you'll research, write, check and publish up to 7 pages every week." | `offer.stack.pages.line` (`offer.ts:98`) |
 | "Is this AI spam?" | "No. Claude, an AI model, writes each page from your site and linked sources. A page that fails its checks twice never goes live." | `landing.faq.spam.a`, `report.ts:658` |
@@ -184,7 +184,7 @@ and their row in the private `leads.csv`.
 | "I'm on WordPress" | "Not yet. I'm starting with sites that connect by subdomain. Can I come back to you later?" | Owner D8, widened on #2698; WordPress publishing is off on production (SPEC §5 *DNS only at launch*) |
 | "Do I have to approve every page?" | "No. Each page goes live by itself after a waiting time. You can edit or stop it first, or do nothing." | `landing.plan.control.line`, `landing.ts:67` |
 | "Can I get a refund?" | "Yes, that's the 30-Day Worth-It Guarantee. Not worth it in 30 days? Reply to any email for your money back. You keep a download of every page we wrote." | `offer.guarantee.*`, `pricing.faq.refund.a` (`offer.ts:74-77`); Terms §4 |
-| "Who gets the setup call?" | "The first 20 customers who start by 15 Jan. It's me, so it stops at 20, and a place is never reopened. Everyone who starts by then keeps €49 a month." | `pricing.faq.places.a` (`offer.ts:123`); `OFFER_PLACES` |
+| "Who gets the setup call?" | "The first 20 customers who start by 31 Dec. It's me, so it stops at 20, and a place is never reopened. Everyone who starts by then keeps €49 a month." | `pricing.faq.places.a` (`offer.ts:123`); `OFFER_PLACES` |
 | "My site is in German" | "Sites in Germany, Austria and Switzerland get pages in German. The dashboard and emails are in English." | `landing.faq.german.short`, `report.ts:680`; `icp-and-sources.md` |
 
 ## 7. "Will Google penalise AI pages?": the written answer

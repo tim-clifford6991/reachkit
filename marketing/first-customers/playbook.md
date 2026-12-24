@@ -7,8 +7,8 @@ without the owner's go.
 ## 1. Build the offer (in order)
 
 1. **The offer is live** (#3645 and #3656, 2026-12-04): €537 of work every month, for €49, locked
-   for as long as you stay for a subscription started by 23:59 UTC on 15 Jan 2027; €79 for new
-   customers from 16 Jan; the 30-Day Worth-It Guarantee for every buyer; the founder's extras (setup
+   for as long as you stay for a subscription started by 23:59 UTC on 31 Dec 2026; €79 for new
+   customers from 1 Jan; the 30-Day Worth-It Guarantee for every buyer; the founder's extras (setup
    call, report video, two check-ins, direct email) for the first 20. Done.
 2. **Prove delivery before pushing strangers.** Close G1 (friendly businesses on subdomain connects
    only; no WordPress-run sites for now, D8) and G2 (7 of 7 days). Time both setups. The public
@@ -57,13 +57,13 @@ The full set, with follow-ups, the call agenda and the evidence for each claim, 
 **After the scan (with the walkthrough video)**
 > Here's a 5-minute walkthrough of your report. The short version: {one gap}. ReachKit writes and
 > publishes pages to close it, up to 7 a week, on your own site. €537 of work every month, for €49.
-> Start by 23:59 UTC on 15 Jan 2027 and it's €49 a month while you stay; new customers pay €79
-> from 16 Jan. The first 20 also get me: a setup call, a video of their report, check-ins and a
+> Start by 23:59 UTC on 31 Dec 2026 and it's €49 a month while you stay; new customers pay €79
+> from 1 Jan. The first 20 also get me: a setup call, a video of their report, check-ins and a
 > direct line. 30-Day Worth-It Guarantee. Start here: {report}, or book 15 minutes: {link}.
 
 **Referral ask (day 30)**
 > Glad it's working. Who else do you know who owns a business website and hates marketing? Send
-> them this link, or introduce us. {Only until 15 Jan 2027: "If they start by 15 Jan, they get the
+> them this link, or introduce us. {Only until 31 Dec 2026: "If they start by 31 Dec, they get the
 > launch price too."}
 
 Full version: `check-ins.md`.
@@ -84,14 +84,14 @@ Full version: `check-ins.md`.
 | They say | Answer (true today) |
 |---|---|
 | "Too expensive" | Compare with the stack, not zero: €537 of work every month, for €49 (`price-anchors.md`) |
-| "I'll think about it" | "What would you need to see? €49 is locked for anyone who starts by 23:59 UTC on 15 Jan 2027, new customers pay €79 from 16 Jan, and the date won't move. The 30-Day Worth-It Guarantee covers your first month." |
+| "I'll think about it" | "What would you need to see? €49 is locked for anyone who starts by 23:59 UTC on 31 Dec 2026, new customers pay €79 from 1 Jan, and the date won't move. The 30-Day Worth-It Guarantee covers your first month." |
 | "SEO didn't work before" | The report is the proof before you pay; the Monday mail measures it every week; the 30-Day Worth-It Guarantee if it's not worth it |
 | "I can do it with ChatGPT" | You can; the question is whether you will write and publish up to 7 pages every week |
 | "Will Google penalise AI pages?" | `scripts.md` §6 and §7 (seo-master, #2693) |
 | "I'm not technical" | "Your part: one line in your domain settings"; the first 20 do it with the founder on a call |
 | "I'm on WordPress" | "Not yet, I'm starting with sites that connect by subdomain. Can I come back to you later?" (D8). WordPress publishing is off on production today |
 | "Can I get a refund?" | "Yes, the 30-Day Worth-It Guarantee. Not worth it in 30 days? Reply to any email for your money back." |
-| "Will the price go up for me?" | "Not if you start by 15 Jan: it stays €49 for as long as that subscription runs. If you cancel and come back after 15 Jan, it's the price then." (Terms §4) |
+| "Will the price go up for me?" | "Not if you start by 31 Dec: it stays €49 for as long as that subscription runs. If you cancel and come back after 31 Dec, it's the price then." (Terms §4) |
 
 ## 3. Resources to create
 
@@ -101,7 +101,7 @@ Full version: `check-ins.md`.
 | R2 | 30+ warm contacts, scored | Owner | LinkedIn export, phone | open; `lead-week.md` Day 1 makes 20 a week |
 | R3 | 200 leads with a recorded AI-answer gap, reached on LinkedIn (D11) | Owner (or agent research) | README rule 2 | 111 researched (private tracker); AI-answer gaps to record |
 | R4 | Scripts EN | Agent | Owner's voice edit | drafted: `scripts.md`, Get Found Launch words (#3645) |
-| R5 | One-page offer sheet (PDF or private page) | Agent | — | drafted: `offer-sheet.md`, Get Found Launch, the `/pricing` figures, valid to 15 Jan 2027 |
+| R5 | One-page offer sheet (PDF or private page) | Agent | — | drafted: `offer-sheet.md`, Get Found Launch, the `/pricing` figures, valid to 31 Dec 2026 |
 | R6 | Walkthrough video template: what to show in 5 minutes | Agent | — | drafted: `walkthrough-video.md`; owner records |
 | R7 | Booking link (Cal.com or Calendly free) | Owner | — | open. `OFFER_BOOKING_URL` is empty, so a founder-place holder sees "Email the Founder" in setup instead of "Book 15 Minutes" until it exists |
 | R8 | Founder Setup Call checklist (first 20) | Agent | G1 timings | drafted: `setup-call.md`; timings from G1 open |
@@ -112,12 +112,12 @@ Full version: `check-ins.md`.
 | R13 | "See it work" video (#1030) | Owner records | — | open |
 | R14 | Cost-elsewhere values and the €537 total | Agent | — | done: `price-anchors.md`, the `/pricing` figures (#3656 ruling 1) |
 | R15 | The launch post (LinkedIn, X), the last-week post and the founder note | Agent | D13 | drafted: `launch.md` |
-| R16 | Lead mail "Launch price ends 15 Jan" | Agent drafts; customer-success and an engineer build | D14 | drafted copy: `lead-mail-launch-ends.md`; not built |
+| R16 | Lead mail "Launch price ends 31 Dec" | Agent drafts; customer-success and an engineer build | D14 | drafted copy: `lead-mail-launch-ends.md`; not built |
 | R17 | One week of leads, ten minutes a day | Agent | — | drafted: `lead-week.md` |
 
-## 4. From now to 15 Jan 2027
+## 4. From now to 31 Dec 2026
 
-One offer, one date: 23:59 UTC on Friday 15 Jan 2027 (#3645). The weeks below pace the outreach;
+One offer, one date: 23:59 UTC on Thursday 31 Dec 2026 (#3645). The weeks below pace the outreach;
 they are never told to a customer.
 
 | Week | Starts | Owner | Agent | Exit |
@@ -125,10 +125,8 @@ they are never told to a customer.
 | 1 | Mon 7 Dec 2026 | `lead-week.md` week 1; launch post once D13 is ruled; G1 with one friendly business; booking link (R7) | — | First warm scans; G1 started |
 | 2 | Mon 14 Dec | `lead-week.md` week 2; the researched leads by LinkedIn connection and message (D11); `social-posts.md` posts | Progress table weekly | G1 and G2 closed before strangers are pushed |
 | 3 | Mon 21 Dec | Lighter: holidays. Follow-ups and walkthroughs only | — | — |
-| 4 | Mon 28 Dec | Lighter: holidays. Follow-ups only | — | — |
-| 5 | Mon 4 Jan 2027 | `lead-week.md` again: businesses plan the year | Lead mail built if D14 is yes | — |
-| 6 | Mon 11 Jan | Last week: the site counts down; the last-week post (`launch.md`); the lead mail (if built) on Mon 11 Jan 09:00 UTC | — | Launch customers counted at 23:59 UTC on Fri 15 Jan |
-| After | Sat 16 Jan | Launch material stops. €79 for new customers. The founder-place holders keep their extras (video, check-ins, email) | Offer sheet and scripts for €79, under a new name (`offer.md` › *Naming convention*) | — |
+| 4 | Mon 28 Dec | Last week, lighter: holidays. The site counts down; the last-week post (`launch.md`) and the lead mail (if built, D14) on Mon 28 Dec 09:00 UTC; follow-ups | — | Launch customers counted at 23:59 UTC on Thu 31 Dec |
+| After | Fri 1 Jan | Launch material stops. €79 for new customers. The founder-place holders keep their extras (video, check-ins, email) | Offer sheet and scripts for €79, under a new name (`offer.md` › *Naming convention*) | — |
 
 **Pause rule:** if a paying customer has no page live within a week of setup, or a P0 is open,
 new outreach pauses until it is fixed. A stalled week waits; it is not pushed with more outreach.
@@ -139,5 +137,5 @@ The date does not move for a pause.
 Contacts, replies, scans, calls, paying, founder places taken, set up by themselves or on a founder
 call (README Progress table), plus where each payer heard of us: the `?ref=` channel link, stored with the scan (README ›
 Channel links, #2692), and asked by hand for a purchase that reads `(none)` (D7). Refunds asked for
-under the 30-Day Worth-It Guarantee, from Stripe. The deciding number to 15 Jan is every paying
+under the 30-Day Worth-It Guarantee, from Stripe. The deciding number to 31 Dec is every paying
 customer set up with a first page live within a week of setup: 100%.

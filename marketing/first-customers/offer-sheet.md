@@ -5,7 +5,7 @@ one `/pricing` prints, with the same sources. **Audience:** an owner who has run
 **Message:** get found on Google and AI: €537 of work every month, for €49. **Call to action:**
 Start Now for €49 a Month, from their report.
 
-**Valid until 23:59 UTC on 15 Jan 2027.** After that, do not send this sheet. A sheet for the €79
+**Valid until 23:59 UTC on 31 Dec 2026.** After that, do not send this sheet. A sheet for the €79
 price is a new resource.
 
 ## Owner to do
@@ -20,7 +20,7 @@ price is a new resource.
 
 ## The sheet (copy below the line into the PDF)
 
-### Get Found Launch: €49 a month, start by 23:59 UTC on 15 Jan 2027
+### Get Found Launch: €49 a month, start by 23:59 UTC on 31 Dec 2026
 
 **When your buyers ask Google or ChatGPT about {category}, they should hear your name.**
 
@@ -44,8 +44,8 @@ and a direct line. (€67, once)
 
 **Save €360 Every Year You Stay**
 
-**€49 a month.** Yours for as long as you stay. New customers pay €79 from 16 Jan 2027.
-Start by 23:59 UTC on 15 Jan 2027.
+**€49 a month.** Yours for as long as you stay. New customers pay €79 from 1 Jan 2027.
+Start by 23:59 UTC on 31 Dec 2026.
 
 **Start Now for €49 a Month:** https://reachkit.app/scan/{domain}
 
@@ -74,8 +74,8 @@ $101, about €90 (WebFX). A founder hour: $75, about €67 (Ahrefs).</small>
 | How we value the work | `offer.stack.how.*` (`:105-110`), a closed fold-out on the card; `price-anchors.md` |
 | The Founder's Extras, first 20, never reopened | `offer.extras.line`, `.value` (`:114-115`); `pricing.faq.places.a` (`:123`); `OFFER_PLACES` (`constants/offer.ts:10`) |
 | Save €360 Every Year You Stay | `offer.card.save.title` (`:111`); Terms §4 *Launch price lock* |
-| Yours for as long as you stay; €79 for new customers from 16 Jan 2027 | `offer.card.now.desc` (`:71`); `LIST_PRICE_EUR_CENTS` (`src/lib/config/constants/offer.ts:6`) |
-| Start by 23:59 UTC on 15 Jan 2027 | `offer.card.until` (`:73`) |
+| Yours for as long as you stay; €79 for new customers from 1 Jan 2027 | `offer.card.now.desc` (`:71`); `LIST_PRICE_EUR_CENTS` (`src/lib/config/constants/offer.ts:6`) |
+| Start by 23:59 UTC on 31 Dec 2026 | `offer.card.until` (`:73`) |
 | Start Now for €49 a Month | `offer.start.priced` (`:40`) |
 | 30-Day Worth-It Guarantee | `offer.guarantee.*` (`:74-75`); `GUARANTEE_DAYS`; Terms §4 |
 | Cancel any time. Setup is one line in your domain settings. | `pricing.plan.cancel` (`chrome.ts:72`) |
