@@ -9,6 +9,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 import { putBack, takeDown } from "@/lib/publish/attempt/take-down";
 import { pageRecordFor } from "@/lib/publish/record";
+import { listHash } from "@/lib/generate/claims/hash";
 import type { DestinationAdapter, RestoreResult, TransitionRecord, UnpublishResult } from "@/lib/publish/types";
 
 const AT = new Date("2026-10-18T12:00:00.000Z");
@@ -52,7 +53,7 @@ function publication(id: string, draftId: string, over: Row = {}): Row {
 }
 
 function draft(id: string, over: Row = {}): Row {
-  return { id, site_id: "s1", state: "published", transitions: [], hard_rules_passed: true, opportunity_id: null, ...over };
+  return { id, site_id: "s1", state: "published", transitions: [], hard_rules_passed: true, opportunity_id: null, claim_check: { state: "passed", listHash: listHash([]), at: REPLACED_AT }, ...over };
 }
 
 function seed(): void {
@@ -157,6 +158,14 @@ describe("put back: the same version at the same address, through the state mach
       expect(moves(d).map((move) => move.reason)).toEqual(["take_down", "put_back"]);
     }
     expect(opportunity("o-write")).toMatchObject({ status: "dismissed", stopped: true });
+  });
+
+  it("a claim put on the never-claim list since: the destination is never asked, the page stays down, and the entry is named", async () => {
+    const hosted = await takenDownAt(new Date(AT.getTime() - DAY));
+    Object.assign(db.rows("sites")[0]!, { do_not_claim: ["HIPAA compliant"] });
+    draftRow("d-new").body_md = "We are HIPAA compliant.";
+    expect(await putBack({ draftId: "d-new", userId: "u1", at: AT, deps: { adapterFor: hosted.adapterFor } })).toEqual({ ok: false, refused: "claim_recheck", matchedEntry: "HIPAA compliant" });
+    expect([hosted.calls.restore, pub("p-new").unpublished_at === null, draftRow("d-new").state]).toEqual([[], false, "unpublished"]);
   });
 
   it("eight days later it is refused, and the page stays down", async () => {
