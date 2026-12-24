@@ -11,12 +11,10 @@
 //
 // **The predicate is the real one.** `claimRecheckOutstanding` and
 // `outstandingMatch` are taken from `DEFAULT_GUARD_DEPS` and run against a
-// seeded database, so what is asserted is the comparison of two hashes and
+// seeded database, so what is asserted is the page's own words against the list and
 // not a stub agreeing with the test. Every other guard is opened, because
 // a page held by something else would prove nothing about this one.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import path from "node:path";
 import { fakeDb, installTransitionRpc, type Row } from "../harness";
 
 const db = fakeDb();
@@ -77,6 +75,9 @@ function seed(state: State, claimCheck: unknown, over: Row = {}): void {
       veto_deadline: null,
       opportunity_id: "o1",
       claim_check: claimCheck,
+      title: "Our security page",
+      body_md: claimCheck === CURRENT ? "How we store your files." : `We are ${ENTRY}.`,
+      meta: {},
       ...over,
     },
   ]);
@@ -167,8 +168,8 @@ describe("the guard is the real predicate, not a literal", () => {
     expect(result).toEqual({ ok: true, state: "publishing" });
   });
 
-  it("adding an entry holds every page waiting, with no job run and nothing written", async () => {
-    seed("approved", CURRENT);
+  it("adding an entry holds every waiting page that states it, with no job run and nothing written", async () => {
+    seed("approved", CURRENT, { body_md: "Our kit is FDA approved." });
     db.rows("sites")[0]!.do_not_claim = [ENTRY, "FDA approved"];
     const result = await transition("d1", "publishing", SYSTEM, { at: AT, deps: deps() });
     expect(result).toMatchObject({ failedGuard: "no_outstanding_claim_recheck" });
@@ -186,13 +187,6 @@ describe("a held page names the entry it matched, in the customer's own words", 
     });
     // The customer's own words, not a reason code and not model output.
     expect(db.rows("sites")[0]?.do_not_claim).toContain(ENTRY);
-  });
-
-  it("a stale hash names nothing — no entry has been matched yet", async () => {
-    seed("approved", STALE);
-    const result = await transition("d1", "publishing", SYSTEM, { at: AT, deps: deps() });
-    expect(result).toMatchObject({ failedGuard: "no_outstanding_claim_recheck" });
-    expect(result).not.toHaveProperty("matchedEntry");
   });
 
   it("the entry never reaches the log line, which carries ids and closed-union names only", async () => {
@@ -224,75 +218,14 @@ describe("the attempt path reports the hold as its own word", () => {
     expect(db.rows("drafts")[0]?.state).toBe("approved");
   });
 
-  it("a stale hash holds at the same word and names nothing", async () => {
-    seed("approved", STALE);
-    const result = await claim({ draftId: "d1", destination: "hosted", by: SYSTEM, at: AT, deps: deps() });
-    expect(result).toEqual({ ok: false, reason: "held", heldBy: "claim_recheck" });
+  it("a clean page checked against an older list goes out: it is matched again, not held", async () => {
+    seed("approved", STALE, { body_md: "How we store your files." });
+    expect(await claim({ draftId: "d1", destination: "hosted", by: SYSTEM, at: AT, deps: deps() })).toMatchObject({ ok: true });
   });
 
   it("a passing check lets the claim through — the hold is the guard's, not the claim's", async () => {
     seed("approved", CURRENT);
     const result = await claim({ draftId: "d1", destination: "hosted", by: SYSTEM, at: AT, deps: deps() });
     expect(result).toMatchObject({ ok: true, attemptNo: 1 });
-  });
-});
-
-// ── REQ-053 c5's timeliness half ───────────────────────────────────────────
-describe("a settings write that changes `sites.do_not_claim` calls `sweepOutstandingRechecks`", () => {
-  /** Every `.ts`/`.tsx` under `src/`, as text. */
-  function sources(): { file: string; text: string }[] {
-    const root = path.resolve(import.meta.dirname, "../../../");
-    const out: { file: string; text: string }[] = [];
-    (function walk(dir: string): void {
-      for (const entry of readdirSync(dir)) {
-        const full = path.join(dir, entry);
-        if (statSync(full).isDirectory()) walk(full);
-        else if (/\.tsx?$/.test(entry)) {
-          out.push({
-            file: path.relative(root, full).split(path.sep).join("/"),
-            text: readFileSync(full, "utf8"),
-          });
-        }
-      }
-    })(path.join(root, "src"));
-    return out;
-  }
-
-  it("exactly one file under `src/` writes the list — `claims/save.ts`, and no other", () => {
-    // The obligation this suite held open until #42: while there was no
-    // writer, there was no write that could skip the sweep. Now there is
-    // one, and this is the assertion that a second never appears somewhere
-    // that forgets to sweep beside it.
-    const writers = sources().filter(({ text }) =>
-      /(update|upsert|insert)[\s\S]{0,400}?do_not_claim/.test(text)
-    );
-    expect(writers.map((w) => w.file)).toEqual(["src/lib/generate/claims/save.ts"]);
-  });
-
-  it("that writer calls the sweep, in the same function that made the write", () => {
-    const save = sources().find((s) => s.file === "src/lib/generate/claims/save.ts");
-    expect(save).toBeDefined();
-    const body = save!.text.slice(save!.text.indexOf("export async function saveDoNotClaim"));
-    expect(body).toContain("do_not_claim");
-    expect(body).toContain("sweepOutstandingRechecks");
-    // The write is first: the guard reads the stored list, so a page must
-    // never be re-checked against a list the customer has not saved.
-    expect(body.indexOf("do_not_claim")).toBeLessThan(body.indexOf("sweepOutstandingRechecks"));
-  });
-
-  it("`savePublishingSettings` — the other `sites` writer — still names no claim list", () => {
-    const save = sources().find((s) => s.file === "src/lib/publish/settings/save.ts");
-    expect(save).toBeDefined();
-    expect(save?.text).not.toContain("do_not_claim");
-  });
-
-  it("the sweep is exported, and a sweep that cannot run leaves the hold standing", async () => {
-    // Timeliness only: the guard already holds every page from the instant
-    // the list changes, because outstanding-ness is derived from the two
-    // hashes rather than from anything the sweep writes. The sweep clears
-    // the hold sooner; it is not what creates it — which is why
-    // `saveDoNotClaim` reports a failed sweep instead of failing the save.
-    const generate = await import("@/lib/generate");
-    expect(typeof generate.sweepOutstandingRechecks).toBe("function");
   });
 });

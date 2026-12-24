@@ -162,7 +162,7 @@ export async function supplyDepth(siteId: string, held = true): Promise<Depth> {
 
 async function readDepth(siteId: string): Promise<Depth> {
   const store = opportunityStore();
-  if ((await store.countUnused(siteId)) > 0) return { unused: await writableDays(siteId), exhaustedSince: null };
+  if ((await store.countUnused(siteId)) > 0) return { unused: await writableDays(siteId, await liveTwinIds(siteId, new Date())), exhaustedSince: null };
   // Since the last non-Fix status change, else the scan that last looked and found nothing, else no date.
   return { unused: 0, exhaustedSince: (await store.lastStatusChangeAt(siteId)) ?? (await store.latestCompletedScanAt(siteId)) };
 }

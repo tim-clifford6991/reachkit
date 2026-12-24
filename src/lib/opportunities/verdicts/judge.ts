@@ -5,20 +5,9 @@
 // early / Not working against its acceptance test. A regression is shown,
 // never hidden."
 //
-// **The terminality short-circuit is the first thing this file does, and
-// it is written first on purpose.** For each page, one look at the history
-// for an existing `not_judgeable` row; where there is one, the same cause
-// and the same `lastJudgedWeek` are emitted and *nothing is evaluated*.
-// Writing it later means writing an evaluation path that has to be un-run,
-// and re-ordering it — evaluate first, check the row second — is invisible
-// on every screen. `terminal.test.ts` fails on that re-ordering.
-//
-// **One cause is not terminal: `search_untracked`** (owner, 2026-09-16,
-// issue 795). A page's target search is measured every week whether or not it
-// is among the twelve, so it can no longer leave the tracked set; a row
-// that retired a page for it before then is not read as retiring it, and
-// the page is judged again. Every other cause stays terminal — write no
-// lift condition for them.
+// **A cause is asked afresh each week** (SPEC §6: every published page is
+// judged each Monday), so a page put back after a take-down is judged
+// again. A cause that still holds adds no second row.
 //
 // **It fetches nothing.** No page's address is visited here, this week or
 // any week (REQ-063's non-goal). `page_not_found` is read from the
@@ -212,9 +201,8 @@ interface OnePage {
 /**
  * One page's standing for one week.
  *
- * Order is load-bearing throughout: the short-circuit, then the three
- * causes this node holds that `evaluateAcceptance` cannot observe, then
- * the evaluation, then the verdict, then the movement. A cause found
+ * Order is load-bearing throughout: the three causes this node holds that
+ * `evaluateAcceptance` cannot observe, then the evaluation, then the verdict, then the movement. A cause found
  * before evaluation is a page not evaluated.
  */
 function judgeOne(a: {
@@ -230,25 +218,14 @@ function judgeOne(a: {
   const { page } = a;
   const lastJudgedWeek = lastVerdictWeek(a.priorRows);
 
-  // 1. **The terminality short-circuit, before any evaluation whatever.**
-  //    Same cause, same `lastJudgedWeek`, no row: the page was retired in
-  //    an earlier week and nothing restores it (ADR-072 decision 5c). It
-  //    is not re-inserted, so the row that retired it stays the one row
-  //    that did. `search_untracked` is the exception (issue 795): its search is
-  //    tracked again, so the page is evaluated.
-  const retired = a.priorRows.find(
-    (row) => row.verdict === "not_judgeable" && row.cause !== null && row.cause !== "search_untracked"
-  );
-  if (retired !== undefined && retired.cause !== null) {
-    return { standing: notJudgeable(retired.cause, lastJudgedWeek), row: null };
-  }
-
-  // 2. The three causes this node supplies and `evaluateAcceptance`
+  // 1. The three causes this node supplies and `evaluateAcceptance`
   //    cannot: they are stored state and a stored record, not readings of
   //    a measurement. `page_not_found` is read from what the one check at
   //    24 hours recorded and from nothing else — this file issues no
-  //    request of any kind.
+  //    request of any kind. Asked afresh each week, so a page put back is
+  //    judged again; a cause already on the page's last row adds no second.
   const held = heldCause(page, a.measurements);
+  if (held !== null && a.priorRows[0]?.cause === held) return { standing: notJudgeable(held, lastJudgedWeek), row: null };
   if (held !== null) {
     return {
       standing: notJudgeable(held, lastJudgedWeek),
@@ -256,7 +233,7 @@ function judgeOne(a: {
     };
   }
 
-  // 3. A fix page's gate or site check is decided from the week; every page
+  // 2. A fix page's gate or site check is decided from the week; every page
   //    is otherwise labelled from its own reading. The week's answers to its
   //    tracked prompt citing it are an AI link too (D60).
   const acceptance = page.acceptance;

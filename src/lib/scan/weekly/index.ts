@@ -7,7 +7,7 @@ export { claimWeekly, finishWeekly, measureWeekly, refreshWeeklyKnowledge } from
 export { watchedSteps } from "./dead-attempts";
 export type { UnmeasuredPart } from "./account";
 export { accountForWeek, nextDueOn } from "./account";
-export { previousWeekStart, windowWeeks } from "./movement";
+export { windowWeeks } from "./movement";
 export { weekKey, weekStartFor } from "./week";
 // The shell's "Week n" counts through `weeksAlreadyStamped`, so "a week was measured" has one meaning and one spelling (`weekKey`).
 export { weeksAlreadyStamped } from "./store";

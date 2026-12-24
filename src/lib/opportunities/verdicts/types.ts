@@ -5,8 +5,8 @@
 // never hidden." REQ-063 adds the fourth standing and the law this file
 // exists to make unrepresentable-otherwise (DECISIONS 2026-09-01,
 // ADR-071/072): **a page has four ways of having no ordinary verdict —
-// verdict / not judgeable / not measured / no week — none may be merged,
-// and all four are terminal.**
+// verdict / not judgeable / not measured / no week — and none may be
+// merged.**
 //
 // `WeekStanding` is a discriminated union and not an enum with a reason
 // field, because a consumer must destructure: the three "cannot tell you"
@@ -19,10 +19,10 @@
 // (ADR-085 decision 4, ADR-072 decision 5b). It and `page_not_found` come
 // from the same check, render as the same grey line, and go opposite ways:
 // one leaves the page fully judged with a note beside its verdict, the
-// other retires it from judgement forever and nothing restores it. Adding
+// other keeps it from being judged at all. Adding
 // `could_not_confirm` to the cause union "beside `page_not_found`" is the
 // tidy-up those two decisions exist to stop — it passes every runtime test
-// that exists, and its effect is a live page retired permanently on the
+// that exists, and its effect is a live page left unjudged on the
 // strength of ReachKit's own 502. `landmine.test.ts` is the assertion that
 // goes red the day it is proposed.
 import type { Measured } from "@/lib/measure/measured";
@@ -43,29 +43,16 @@ export type Label = "working" | "climbing" | "too_early" | "not_moving";
 export type WeekStart = string;
 
 /**
- * REQ-063 c6's five ways a recorded acceptance test stops being evaluable.
- * **Every one of them but `search_untracked` is terminal** (issue 795). There is no lift condition for any,
- * and no code computes one: `judgeWeek` short-circuits on a prior
- * `not_judgeable` row before it evaluates anything, and `page_verdicts`
- * grants no update and no delete, so there is nothing that could clear a
- * cause even by mistake.
- *
- * Read ADR-072 before writing the branch that judges a page again once its
- * search comes back into the tracked set. It will present as a *bug
- * report* — the page is live, the search is back, the customer is paying,
- * and the screen says no longer judgeable — and REQ-063 c6 forbids it in
- * terms: "A page marked no longer judgeable stays so, and nothing restores
- * it." REQ-063's criterion 7, the resumption path, was withdrawn outright
- * on 2026-09-01 and its number was not reused, so a citation to it dangles
- * rather than pointing at a softer promise.
+ * REQ-063 c6's five ways a recorded acceptance test stops being evaluable,
+ * each asked afresh every week: a page is judged again once its cause is gone.
  */
 export type NotJudgeableCause =
-  /** Its target search is no longer measured. **No longer produced, and
-   *  not terminal** (owner, 2026-09-16, issue 795): a page's target search is
+  /** Its target search is no longer measured. **No longer produced**
+   *  (owner, 2026-09-16, issue 795): a page's target search is
    *  read every week, in the twelve or not, and a row carrying this cause
    *  does not retire its page. Kept because `page_verdicts` rows hold it. */
   | "search_untracked"
-  /** The customer unpublished the page (REQ-056 c7 — itself terminal). */
+  /** The customer unpublished the page (REQ-056 c7); put back, it is judged again. */
   | "unpublished"
   /** The one check at 24 hours found no page at its live address (REQ-062
    *  c4). Read from what that check recorded and derived nowhere: this

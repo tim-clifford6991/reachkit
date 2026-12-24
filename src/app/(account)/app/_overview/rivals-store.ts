@@ -5,17 +5,17 @@ import { dbAdmin } from "@/lib/db";
 import { classifyReferences } from "@/lib/measure/drivers";
 import type { StoredReport } from "@/lib/scan/report";
 import type { SerpResult } from "@/lib/vendors/dataforseo/types";
-import { previousWeekStart, readWeekScans, weekStartFor } from "@/lib/scan/weekly";
-import { FIRST_PAGE_PLACES, OVERVIEW_TRAILING_WEEKS, OWN_PLACE_DEPTH, RIVAL_PRESENCE } from "@/lib/config/constants";
+import { readFirstWeek } from "@/lib/scan/weekly/store";
+import { FIRST_PAGE_PLACES, OWN_PLACE_DEPTH, RIVAL_PRESENCE } from "@/lib/config/constants";
 import { isPlatformDomain, registrableDomain, resolvedRows } from "@/lib/market/rivals/domains";
 import { trackedRivals } from "@/lib/market/rivals/tracked";
-import { onFirstPage } from "@/lib/measure/results-store";
-import type { RivalSearchRow, RivalSearchStatus, RivalsFacts } from "./rivals-model";
+import { firstPageOf as searchesOnFirstPage, onFirstPage } from "@/lib/measure/results-store";
+import type { State } from "@/lib/publish/types";
+import { STATUS_ORDER, type RivalSearchRow, type RivalSearchStatus, type RivalsFacts, type RivalsStart } from "./rivals-model";
 import { spare } from "../_session/demo";
 
 export interface RivalsSite {
   siteId: string;
-  timeZone: string;
   domain: string;
 }
 
@@ -27,18 +27,22 @@ export function isTheirs(domain: string, hosts: readonly string[]): boolean {
   return classifyReferences(hosts, domain).cited;
 }
 
-export async function readRivalFacts(site: RivalsSite, at: Date): Promise<RivalsFacts> {
-  const { opportunityStore } = await import("@/lib/opportunities/store");
+export async function readRivalFacts(site: RivalsSite): Promise<RivalsFacts> {
+  const [{ opportunityStore }, { measuredAnswers }] = await Promise.all([import("@/lib/opportunities/store"), import("@/lib/market/changes")]);
   const store = opportunityStore();
 
-  const [rivals, report, statuses] = await Promise.all([
+  const [rivals, report, statuses, last, first] = await Promise.all([
     // A failed read throws to the app's error screen: an empty answer here would be a false "not checked" or "none".
     trackedRivals(site.siteId),
     store.currentReport(site.siteId, ["questions", "serps", "ownRankedRows", "verdict"]),
     readStatuses(site.siteId),
+    measuredAnswers(site.siteId),
+    readFirstWeek(site.siteId).catch(spare(null)),
   ]);
 
-  const tracked = rivals ?? [];
+  // Settings' own test: a competitor added since the last check has no figure anywhere until the next one.
+  const all = rivals ?? [];
+  const tracked = all.filter((domain) => last?.rivals.includes(domain) === true);
   const domains = [...tracked, site.domain];
 
   // ── Who is on the first page, over the twelve the pass could read.
@@ -57,11 +61,12 @@ export async function readRivalFacts(site: RivalsSite, at: Date): Promise<Rivals
 
   return {
     rivals: tracked,
+    pending: all.filter((domain) => !tracked.includes(domain)),
     ownDomain: site.domain,
     firstPage,
     firstPageOf,
-    firstPageAtStart: await startedAt(site, domains, at),
-    firstPageHolders: holdersOf(serps, domains),
+    start: report === null || first === null || first.scanId === last?.scanId ? null : startOf(first.report, report, site.domain),
+    firstPageHolders: holdersOf(serps, [...all, site.domain]),
     rows,
     // One date governs the whole blob (`src/lib/scan/report.ts`): the
     // verdict's own `measuredAt`.
@@ -141,86 +146,50 @@ export function rowsOf(
       const place = placeIn(serp.value, organic, rival);
       if (place !== null) places[rival] = place;
     }
-    const status = statuses.get(key) ?? (you !== null && (you === "map" || you <= FIRST_PAGE_PLACES) ? "live" : "needs_page");
-    rows.push({ search: question.search.keyword, volume: question.search.volume, you, places, status });
+    const held = statuses.get(key) ?? "needs_page";
+    const onFirst = you !== null && (you === "map" || you <= FIRST_PAGE_PLACES);
+    const status = onFirst && (held === "needs_page" || held === "none") ? "live" : held;
+    // The keyword source gives no volume as 0, so a 0 is a search nobody measured.
+    rows.push({ search: question.search.keyword, volume: question.search.volume || null, you, places, status });
   });
   return rows;
 }
 
-/**
- * How many of the twelve the customer was on the first page for in the
- * **first** week this window measured — the "when you started" line.
- *
- * `null` where the window read only one week: there is then no earlier
- * reading to have started from, and a line comparing this week with itself
- * would be a zero dressed as a change.
- */
-async function startedAt(
-  site: RivalsSite,
-  domains: readonly string[],
-  at: Date
-): Promise<number | null> {
-  const weeks: string[] = [weekStartFor({ at, zone: site.timeZone })];
-  for (let back = 1; back < OVERVIEW_TRAILING_WEEKS; back += 1) {
-    weeks.unshift(previousWeekStart(weeks[0] as string));
-  }
-  const scans = await readWeekScans({ siteId: site.siteId, weekStarts: weeks }).catch(spare(null));
-  if (scans === null) return null;
-  const measuredWeeks = weeks.filter((week) => scans.get(week)?.report != null);
-  if (measuredWeeks.length < 2) return null;
-  const first = scans.get(measuredWeeks[0] as string)?.report ?? null;
-  if (first === null) return null;
-  const own = domains[domains.length - 1] as string;
-  let count = 0;
-  for (const serp of first.serps) {
-    if (serp.kind === "unmeasured") continue;
-    if (onFirstPage(serp.value, own)) count += 1;
-  }
-  return count;
+/** Where the customer began: the first measured week against the latest check, over the searches both read. */
+export function startOf(first: Twelve, latest: Twelve, own: string): RivalsStart | null {
+  const [was, is] = [first, latest].map((read) => new Map([...(searchesOnFirstPage(read.questions, read.serps, own) ?? [])].filter(([, on]) => on !== null)));
+  const both = [...is!.keys()].filter((search) => was!.has(search));
+  return both.length === 0 ? null : { k: both.filter((search) => was!.get(search) === true).length, changed: is!.size - both.length };
 }
 
-/**
- * What ReachKit is doing about each search it already holds a row for.
- *
- * Three of the table's four words are decided here; the fourth —
- * `needs_page` — is the absence of a row and is filled in by the caller,
- * because "nothing on file" is not a status a row can carry.
- *
- * `in_review` is any row that has left `open`: the page has been written
- * and is the customer's to read. `too_big` is exactly `unready_reason =
- * 'outsized'` (SPEC §6's right-sizing law), the one unready reason that is
- * about the market rather than about ReachKit's own plumbing — the same
- * rule, and the same spelling, as the Search tab's `statusOf`.
- */
+type Twelve = Pick<StoredReport, "questions" | "serps">;
+
+/** The states of a page still on its way to its day. */
+const ON_ITS_WAY: ReadonlySet<string> = new Set<State>(["planned", "generating", "in_review", "approved", "publishing"]);
+
+/** What ReachKit is doing about one row's search: its page's own state once one is written, else whether the plan may take it. */
+export function statusOf(row: { status: string; ready: boolean | null; drafts: readonly { state: string }[] }): RivalSearchStatus {
+  if (row.status === "open") return row.ready === true ? "up_next" : "none";
+  if (row.status !== "dismissed" && row.drafts.some((draft) => ON_ITS_WAY.has(draft.state))) return "in_review";
+  return row.drafts.some((draft) => draft.state === "published") ? "live" : "none";
+}
+
+/** What ReachKit is doing about each search it holds a row for; a search with none is the caller's to word. */
 async function readStatuses(siteId: string): Promise<ReadonlyMap<string, RivalSearchStatus>> {
-  const client = dbAdmin();
-  const { data, error } = await client
+  const { data, error } = await dbAdmin()
     .from("opportunities")
-    .select("target_query, status, ready, unready_reason")
+    .select("target_query, status, ready, drafts(state)")
     .eq("site_id", siteId)
     .neq("family", "fix");
   if (error !== null || data === null) throw new Error(`rivals: opportunities — ${error?.message ?? "no rows"}`);
 
   const statuses = new Map<string, RivalSearchStatus>();
   for (const row of data) {
-    const search = row.target_query;
-    if (search === null) continue;
-    const key = search.trim().toLowerCase();
-    const status: RivalSearchStatus =
-      row.status !== "open" ? "in_review" : row.unready_reason === "outsized" ? "too_big" : "up_next";
-    // A search with two rows keeps the one furthest along: a page already
-    // written is what the customer can act on, whatever else is on file.
+    if (row.target_query === null) continue;
+    const key = row.target_query.trim().toLowerCase();
+    const status = statusOf(row);
     const held = statuses.get(key);
-    if (held === undefined || RANK[status] < RANK[held]) statuses.set(key, status);
+    if (held === undefined || STATUS_ORDER[status] < STATUS_ORDER[held]) statuses.set(key, status);
   }
   return statuses;
 }
-
-/** Which of two rows for one search the table states. Smaller wins. */
-const RANK: Readonly<Record<RivalSearchStatus, number>> = Object.freeze({
-  in_review: 0,
-  up_next: 1,
-  needs_page: 2,
-  too_big: 3,
-  live: 4,
-});

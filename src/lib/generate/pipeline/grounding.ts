@@ -195,7 +195,7 @@ export async function readAllFacts(a: FactRead): Promise<SourcedFact[]> {
   const [measured, report, { language }, inventory] = await Promise.all([
     a.latest ? readLatestMeasuredText(a.siteId) : readMeasuredText({ siteId: a.siteId, newest: true, customerOnly: true }),
     readReportPage(a.siteId),
-    import("@/lib/locale/site").then(({ siteLocale }) => siteLocale(a.siteId)),
+    import("@/lib/locale/site").then(({ writingLocale }) => writingLocale(a.siteId)),
     siteInventory(a.siteId),
   ]);
   return factsInOrder({ measured, report, language, inventory, target: a.target });

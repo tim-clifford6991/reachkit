@@ -28,7 +28,7 @@
 //
 // **The do-not-claim rule is not in that record, and must not be.** The
 // do-not-claim check has its own column because it is re-run after
-// generation — the customer edits their list, the sweep re-checks, and the
+// generation — the customer edits their list, the page is matched again, and the
 // verdict that matters is the current one. Reading it out of a battery
 // record frozen at generation would state a check that has since been
 // overtaken.
@@ -40,10 +40,10 @@ import { HARD_RULES, HIDDEN_RULES, NO_CHECKS, SWITCHED_RULES, WARNING_RULES, typ
 // ── Hard rule 4: the claim check's verdict ──────────────────────────────
 
 /**
- * What the pipeline and the sweep store in `drafts.claim_check`.
+ * What a check stores in `drafts.claim_check`.
  *
- * `jsonb` has no `Date`. One projection, used by both writers, so a verdict
- * written by either reads back the same way — and the optional members are
+ * `jsonb` has no `Date`. One projection, used by every writer, so a verdict
+ * written by any reads back the same way — and the optional members are
  * written only where the verdict carries them, so a passing check stores no
  * empty `matchedEntry` for a reader to mistake for one.
  */

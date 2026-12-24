@@ -6,7 +6,7 @@
 
 import type React from "react";
 import { CircleQuestionMark, Download, ExternalLink, LogOut } from "lucide-react";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { fill } from "@/lib/presentation/copy/fill";
 import { useAction } from "./useAction";
 import { useWritable } from "../../_shell/writable";
@@ -32,6 +32,7 @@ export function AccountPanel(p: { account: SettingsModel["account"]; pages: numb
   const w = p.words;
   const action = useAction(w);
   const [cancelling, startCancelling] = useTransition();
+  const [kept, setKept] = useState(false);
   if (!useWritable()) return null;
   const pending = p.account.pending;
   const name = p.account.name ?? "";
@@ -83,12 +84,13 @@ export function AccountPanel(p: { account: SettingsModel["account"]; pages: numb
                 <span className="num">{pending.expiresAt}</span>
                 {afterAt}
               </span>
-              <form action={() => startCancelling(() => cancelEmailChangeAction())}>
+              <form action={() => startCancelling(async () => setKept(await cancelEmailChangeAction().then(() => false, () => true)))}>
                 <button type="submit" className={GHOST} disabled={cancelling}>
                   {cancelling ? <span className="loading loading-spinner loading-xs" aria-hidden /> : null}
                   {w["settings.account.cancel-change"]}
                 </button>
               </form>
+              <p role="status" className="basis-full text-sm text-error empty:hidden">{kept ? w["settings.account.email-change-unavailable"] : null}</p>
             </div>
           )}
           {/* REQ-078: export is always available, so nothing gates this control. */}
