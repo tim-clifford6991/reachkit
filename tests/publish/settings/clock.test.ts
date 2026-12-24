@@ -6,7 +6,7 @@
 //
 // The archived plan is WO-219.
 import { describe, expect, it } from "vitest";
-import { nextPublishTimeAtOrAfter } from "@/lib/publish/settings/clock";
+import { nextPublishTimeAtOrAfter, publishTimeOn } from "@/lib/publish/settings/clock";
 import type { PublishingSettings } from "@/lib/publish/settings/settings";
 
 function at(zone: string | null, publishTime = "09:00"): PublishingSettings {
@@ -69,6 +69,16 @@ describe('REQ-073 c3 — "it publishes at that hour in the customer\'s stated ti
     const instant = new Date("2026-03-08T05:00:00Z");
     const answer = nextPublishTimeAtOrAfter(instant, at("America/New_York", "02:30"));
     expect(wall(answer, "America/New_York").startsWith("08/03/2026")).toBe(true);
+  });
+
+  // Asked in the last hour before a 23-hour day, that day's own publish time answers.
+  it.each([
+    ["Europe/Berlin", "2027-03-27T22:30:00Z", "28/03/2027, 09:00"],
+    ["America/New_York", "2027-03-14T04:30:00Z", "14/03/2027, 09:00"],
+  ])("%s: the Sunday the clocks go forward is not skipped", (zone, instant, answer) => {
+    expect(wall(nextPublishTimeAtOrAfter(new Date(instant), at(zone)), zone)).toBe(answer);
+    const date = answer.slice(0, 10).split("/").reverse().join("-");
+    expect(wall(publishTimeOn(date, at(zone, "23:30")), zone)).toBe(`${answer.slice(0, 10)}, 23:30`);
   });
 
   it("the autumn-back repetition resolves to the first of the two", () => {

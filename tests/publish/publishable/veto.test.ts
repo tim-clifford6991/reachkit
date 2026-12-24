@@ -15,7 +15,6 @@ applyEnvFixture();
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-import { VETO_TOKEN_BYTES } from "@/lib/config/constants";
 import {
   hashToken,
   issueVetoLink,
@@ -89,18 +88,17 @@ describe('REQ-057 c1 — "is given a single action to stop it"', () => {
     expect(stored).toBe(createHash("sha256").update(link.token, "utf8").digest("hex"));
   });
 
-  it("the token carries the pinned entropy and is URL-safe", async () => {
-    const link = await issueVetoLink("d1", AT);
-    expect(link.token).toMatch(/^[A-Za-z0-9_-]+$/);
-    // base64url of N bytes is ceil(4N/3) characters, unpadded.
-    expect(link.token.length).toBe(Math.ceil((VETO_TOKEN_BYTES * 4) / 3));
+  it("issued again after a setting is changed and changed back, the link already mailed still stops the page", async () => {
+    const mailed = await issueVetoLink("d1", AT);
+    expect(mailed.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    await issueVetoLink("d1", AT);
+    expect(await redeemVetoLink(mailed.token, AT)).toEqual({ ok: true, draftId: "d1" });
   });
 
   it("two drafts never share a token", async () => {
     const first = await issueVetoLink("d1", AT);
-    seed();
-    const second = await issueVetoLink("d1", AT);
-    expect(first.token).not.toBe(second.token);
+    seed({ id: "d2" });
+    expect((await issueVetoLink("d2", AT)).token).not.toBe(first.token);
   });
 });
 

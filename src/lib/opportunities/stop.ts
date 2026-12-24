@@ -3,7 +3,7 @@
 import { readToken, signToken } from "@/lib/crypto/keys";
 import { dbAdmin } from "@/lib/db";
 import { vetoLinkPath } from "@/lib/publish/publishable/veto";
-import { addDays, mondayOf } from "@/lib/scan/weekly/week";
+import { addDays, localDay, mondayOf, siteZone } from "@/lib/scan/weekly/week";
 import { opportunityStore } from "./store";
 import type { PlanReason } from "./types";
 
@@ -53,10 +53,10 @@ export async function previewPlannedStop(token: string, at: Date = new Date()): 
   if (read === null) return { ok: false, reason: "unknown" };
   const row = await opportunityStore().byId(read.opportunityId);
   if (row === null || row.site_id !== read.siteId) return { ok: false, reason: "unknown" };
-  const domain = await domainOf(read.siteId);
+  const { domain, zone } = await siteOf(read.siteId);
   if (row.status === "dismissed") return { ok: false, reason: "used", domain };
   // The token's day only names the link: a page still in the week is read at its current day, which it goes live on.
-  const today = at.toISOString().slice(0, 10), day = row.plan_place == null ? read.day : (row.planned_for ?? null);
+  const today = localDay(at, zone), day = row.plan_place == null ? read.day : (row.planned_for ?? null);
   if (day !== null && day < today) return { ok: false, reason: "expired" };
   if (row.status !== "open") return { ok: false, reason: "written" };
   const waitsFor = day === null ? addDays(mondayOf(today), 7) : null;
@@ -72,6 +72,7 @@ export async function stopPlannedPage(token: string, at: Date = new Date()): Pro
   return previewPlannedStop(token, at);
 }
 
-async function domainOf(siteId: string): Promise<string | null> {
-  return (await dbAdmin().from("sites").select("domain").eq("id", siteId)).data?.[0]?.domain ?? null;
+async function siteOf(siteId: string): Promise<{ domain: string | null; zone: string }> {
+  const site = (await dbAdmin().from("sites").select("domain, timezone").eq("id", siteId)).data?.[0];
+  return { domain: site?.domain ?? null, zone: siteZone(site?.timezone) };
 }

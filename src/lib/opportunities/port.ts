@@ -61,6 +61,8 @@ export interface OpportunityStore {
   rejudgeOpen?(siteId: string): Promise<void>;
   /** The site's drafted pages, newest date first, at most `limit`: what a brief is told is covered, and where the week starts. */
   draftedPages(siteId: string, limit: number): Promise<readonly DraftedPage[]>;
+  /** The zone the site's days are read in. */
+  siteZone(siteId: string): Promise<string>;
   /** Q8: every draft of the site, newest first, with its row and what its pack's research read. Optional: absent reads none. */
   draftsOnTopics?(siteId: string): Promise<readonly DraftOnTopic[]>;
   /** The site's pages a tracked prompt's answer cited in the four weeks ending at `at`, from stored passes; nothing is bought. */

@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { readStoredReport, REPORT_VERSION, siteScan, type StoredReport } from "@/lib/scan/report";
 import { linkBackOf, type Evidence, type Opportunity, type OpportunityType, type PlanReason } from "./types";
-import { DAY_MS } from "@/lib/scan/weekly/week";
+import { DAY_MS, siteZone } from "@/lib/scan/weekly/week";
 import { dbAdmin, type Json, type TablesInsert, type TablesUpdate } from "@/lib/db";
 import { moveRow, supplyChanged, updateRow } from "./client";
 import { topTenRowsOf, topTensOf } from "./cluster";
@@ -72,6 +72,11 @@ export function supabaseOpportunityStore(): OpportunityStore {
         .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: false });
       if (error) throw new Error(`opportunities.liveOpportunityIds: ${error.message}`);
       return new Map((data ?? []).flatMap((page) => (page.drafts?.opportunity_id == null ? [] : [[page.drafts.opportunity_id, new Date(page.published_at)] as const])));
+    },
+
+    async siteZone(siteId) {
+      const { readSiteZone } = await import("@/lib/scan/weekly/store");
+      return siteZone(await readSiteZone(siteId));
     },
 
     async draftedPages(siteId, limit) {
