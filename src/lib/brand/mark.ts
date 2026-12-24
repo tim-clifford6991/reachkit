@@ -1,5 +1,4 @@
-// The ReachKit mark, once — the one drawing every size and every file reads.
-// src/lib/brand/mark.ts — issue #982
+// The ReachKit mark, once — the one drawing every size and every file reads. src/lib/brand/mark.ts
 //
 // **In `src/lib/` because everything needs it.** The screens draw it
 // (`src/app/_brand/Brand.tsx`), the share cards draw it, the mail shell
@@ -9,12 +8,10 @@
 // no framework, which is what `src/lib/` is for: `src/lib/mail/shell/
 // tokens.ts` holds the mail's design values on the same footing.
 //
-// **Owner ruling 2026-09-21:** the mark is Round 9 · `R9-L1-Chip` · **Fade**
-// — the rising dome with its grain as a smooth fade, inside the violet chip
-// — from the logo canvas's own board. The geometry below is that board's,
-// redrawn rather than traced: a 64-unit box, a 15-unit corner, and one
-// semicircle of radius 24 centred at (32, 50), filled with a single linear
-// gradient from opaque to nearly clear across the rise.
+// The mark: the rising dome with its grain as a smooth fade, inside the violet chip — from the logo
+// canvas's own board. The geometry below is that board's, redrawn rather than traced: a 64-unit
+// box, a 15-unit corner, and one semicircle of radius 24 centred at (32, 50), filled with a single
+// linear gradient from opaque to nearly clear across the rise.
 //
 // **One SVG at every size** (the owner's standing rule). The small sizes are
 // this drawing scaled down and nothing else — there is no 16px variant, no
@@ -22,12 +19,11 @@
 // `<linearGradient>`: a grain drawn as dots would have to be redrawn for
 // each size, and the rule exists precisely to forbid that.
 //
-// **The chip's violet is fixed, and does not follow the theme.** `--color-primary`
-// is `#5b4be0` in light and `#b4a9ff` in dark, and `--color-primary` reads
-// it — so `bg-primary` would repaint the mark in dark. The ruling is "the
-// chip stays violet; the wordmark takes the dark theme's ink. One drawing,
-// two inks", so the chip carries the brand's own colour and only the word
-// beside it moves. This is the one place that colour is written.
+// **The chip's violet is fixed, and does not follow the theme.** `--color-primary` is `#5b4be0` in
+// light and `#b4a9ff` in dark, and `--color-primary` reads it — so `bg-primary` would repaint the
+// mark in dark. "The chip stays violet; the wordmark takes the dark theme's ink. One drawing, two
+// inks", so the chip carries the brand's own colour and only the word beside it moves. This is the
+// one place that colour is written.
 //
 // Every consumer reads from here: `Brand.tsx` (the screens), the share
 // cards under `(public)/_seo/`, and `scripts/brand/` for the committed
@@ -85,11 +81,10 @@ export const MARK_FADE = Object.freeze({
 /**
  * The gradient's `id`.
  *
- * The default for a standalone document (`brandMarkSvg`). The React
- * `BrandMark` does not share it across instances: a document that draws
- * the mark twice resolves `url(#…)` to the first definition, and when that
- * one is inside a `display:none` subtree Chromium paints nothing for the
- * rest (#1060). Each rendered instance appends its own `useId()`.
+ * The default for a standalone document (`brandMarkSvg`). The React `BrandMark` does not share it
+ * across instances: a document that draws the mark twice resolves `url(#…)` to the first
+ * definition, and when that one is inside a `display:none` subtree Chromium paints nothing for the
+ * rest. Each rendered instance appends its own `useId()`.
  *
  * It is a prop on the component all the same, so a caller that needs a
  * distinct one — a standalone document, an embedded sprite — can say so.

@@ -1,5 +1,6 @@
-// SPEC §8 — the Monday mail's stop link for a page planned but not written: signed over (site, opportunity, day), storing
-// nothing. Stopping dismisses the open row, so no draft moves and ADR-080 is not reached; a written page has its own link.
+// SPEC §8 — the Monday mail's stop link for a page planned but not written: signed over (site,
+// opportunity, day), storing nothing. Stopping dismisses the open row, so no draft moves; a written
+// page has its own link.
 import { readToken, signToken } from "@/lib/crypto/keys";
 import { dbAdmin } from "@/lib/db";
 import { vetoLinkPath } from "@/lib/publish/publishable/veto";

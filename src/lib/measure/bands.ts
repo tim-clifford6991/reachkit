@@ -1,10 +1,8 @@
-// BUILD §5 — the band a score falls in.
-// src/lib/measure/bands.ts — WO-277 (consolidates WO-054), BP-024
+// BUILD §5 — the band a score falls in. src/lib/measure/bands.ts
 //
-// The four band handles and the boundaries they turn on. Thresholds are
-// BP-005's `SCORE_BAND_BOUNDS`, imported, never written here
-// (`structure.md` rule 5). No band *word* appears in this file — the words
-// (Invisible, Hard to find, Findable, Dominant) are BP-019's `SCORE_BANDS`.
+// The four band handles and the boundaries they turn on. Thresholds are `SCORE_BAND_BOUNDS`,
+// imported, never written here (`structure.md` rule 5). No band *word* appears in this file — the
+// words (Invisible, Hard to find, Findable, Dominant) are `SCORE_BANDS`.
 import { SCORE_BAND_BOUNDS } from "@/lib/config/constants";
 
 export type BandHandle = "invisible" | "hard-to-find" | "findable" | "dominant";

@@ -1,6 +1,5 @@
-// SPEC §6 (owner, D60, issue 1288) — `drafts.meta.intent`, written for a
-// page whose intent Monday's verdict filled or matched again. The
-// generator writes it with the page's row for every page decided since.
+// SPEC §6 — `drafts.meta.intent`, written for a page whose intent Monday's verdict filled or
+// matched again. The generator writes it with the page's row for every page decided since.
 import { dbAdmin, type Json } from "@/lib/db";
 import type { PageIntent } from "./intent";
 

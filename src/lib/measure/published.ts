@@ -1,14 +1,12 @@
-// SPEC §4 (owner, 2026-10-15, issue 1457) — the Content tile and the list
-// it opens, in one shape.
+// SPEC §4 — the Content tile and the list it opens, in one shape.
 //
 // The pages published and still standing, newest first; how many went live
 // in the last `CONTENT_RECENT_WEEKS` weeks; and the newest. One selector:
 // Overview's Content tile, Plan's *Published* list and Settings' page count
 // all read `contentOf`, so the tile's numbers are the list's rows.
 //
-// Issue 1553: each page also carries how far it has got toward being found
-// (`@/lib/measure/ladder`), and the tile counts the pages at each
-// step. A step no page can be read on is absent, never a zero.
+// Each page also carries how far it has got toward being found (`@/lib/measure/ladder`), and the
+// tile counts the pages at each step. A step no page can be read on is absent, never a zero.
 //
 // **This file is pure.** Reading the pages is `published-store.ts`'s.
 import { CONTENT_RECENT_WEEKS } from "@/lib/config/constants";
@@ -24,10 +22,10 @@ export interface PublishedPage {
   /** The address it is live at, where the publish recorded one. */
   url: string | null;
   publishedAt: Date;
-  /** The draft it is a version of, which *Take down* acts on (issue 1532). */
+  /** The draft it is a version of, which *Take down* acts on. */
   draftId?: string;
-  /** Published → crawled → indexed → impressions → best place → cited
-   *  (issue 1553); absent where it could not be read. */
+  /** Published → crawled → indexed → impressions → best place → cited; absent where it could not be
+   * read. */
   ladder?: Ladder;
   /** The stored weekly reading, read with the ladder; `null` for a page never read. */
   reading?: PageReading | null;

@@ -95,9 +95,8 @@ export function correctionOffer(a: { report: ReportFacts; now: Date }): Correcti
   );
 }
 
-/** BP-028 `## NFR budget`: the offer outcome. The returned value already
- *  carries everything a caller needs to log and nothing is added to it
- *  here; no category and no scan id reaches a log line from this file. */
+/** The offer outcome. The returned value already carries everything a caller needs to log and
+ * nothing is added to it here; no category and no scan id reaches a log line from this file. */
 function logged(offer: CorrectionOffer): CorrectionOffer {
   console.log(
     JSON.stringify(

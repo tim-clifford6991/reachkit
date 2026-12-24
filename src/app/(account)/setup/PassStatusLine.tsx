@@ -34,9 +34,8 @@ export function PassStatusLine(p: {
       // line a screen reader never hears change.
       aria-live="polite"
     >
-      {/* A still dot, not a loading loop: the calm layer spends its one loop
-          on *Live* and *Your review* (#1059), and the words already say the
-          pass is under way. */}
+      {/* A still dot, not a loading loop: the calm layer spends its one loop on *Live* and *Your
+          review*, and the words already say the pass is under way. */}
       <span className="status status-primary shrink-0" aria-hidden />
       {started === null
         ? p.words[ROW_COPY_KEY[row]]

@@ -110,25 +110,22 @@ export interface SerpResult {
   /** SPEC §2: when the cache's `fetches` row was bought, where another pass bought it; absent means this pass paid.
    *  On the result because the stored report carries the result and must say where its answers came from. */
   reusedFrom?: string;
-  /** Google's "People also ask" questions on this SERP, in its order (SPEC
-   *  §7, D61). Absent where it showed none, and on a SERP
-   *  stored before they were read — which is why a caller that needs them
-   *  buys under a key of its own (`serpOrganic`'s `questions`). */
+  /** Google's "People also ask" questions on this SERP, in its order (SPEC §7). Absent where it
+   * showed none, and on a SERP stored before they were read — which is why a caller that needs
+   * them buys under a key of its own (`serpOrganic`'s `questions`). */
   peopleAlsoAsk?: readonly string[];
   /** The searches Google lists as related to this one. Absent as above. */
   relatedSearches?: readonly string[];
-  /** The businesses Google's local pack shows on this SERP that have a site
-   *  of their own (SPEC §6, D67). Absent where it showed
-   *  none: a search that is not asked of a place has no pack. */
+  /** The businesses Google's local pack shows on this SERP that have a site of their own (SPEC §6).
+   * Absent where it showed none: a search that is not asked of a place has no pack. */
   localPack?: readonly { title: string; domain: string; unresolved?: true }[];
   /** Google showed a Top Stories block on this SERP (SPEC §6 *Market changes*). Absent where it showed none. */
   topStories?: true;
 }
 
-/** `serpNews` — one result of a Google News search (SPEC §7, D48): the
- *  page, who published it, and the day the search itself dates it. A result
- *  the vendor gave no date is not a row: a date is all this search is
- *  bought for. */
+/** `serpNews` — one result of a Google News search (SPEC §7): the page, who published it, and the
+ * day the search itself dates it. A result the vendor gave no date is not a row: a date is all
+ * this search is bought for. */
 export interface NewsRow {
   url: string;
   domain: string;

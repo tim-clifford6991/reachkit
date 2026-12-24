@@ -1,12 +1,8 @@
 // BUILD §9 — the four standings, and the two unions that must never merge.
 //
-// §9: "Monday → full re-measure; each published page gets Working / Too
-// early / Not working against its acceptance test. A regression is shown,
-// never hidden." REQ-063 adds the fourth standing and the law this file
-// exists to make unrepresentable-otherwise (DECISIONS 2026-09-01,
-// ADR-071/072): **a page has four ways of having no ordinary verdict —
-// verdict / not judgeable / not measured / no week — and none may be
-// merged.**
+// §9: "Monday → full re-measure; each published page gets Working / Too early / Not working against
+// its acceptance test. A regression is shown, never hidden." **A page has four ways of having no
+// ordinary verdict — verdict / not judgeable / not measured / no week — and none may be merged.**
 //
 // `WeekStanding` is a discriminated union and not an enum with a reason
 // field, because a consumer must destructure: the three "cannot tell you"
@@ -15,10 +11,9 @@
 // four with an exhaustiveness fixture that fails to compile if one is
 // dropped.
 //
-// **`could_not_confirm` is never a `NotJudgeableCause`** (ADR-085 decision
-// 4): it leaves the page fully judged, where `page_not_found`, from the
-// same check, keeps it from being judged at all. `landmine.test.ts` holds
-// the two apart.
+// **`could_not_confirm` is never a `NotJudgeableCause`**: it leaves the page fully judged, where
+// `page_not_found`, from the same check, keeps it from being judged at all. `landmine.test.ts`
+// holds the two apart.
 import type { Measured } from "@/lib/measure/measured";
 import type { SearchRows } from "@/lib/measure/page-reading";
 import type { SiteIssuesSection } from "@/lib/site-issues/types";
@@ -36,33 +31,30 @@ export type Label = "working" | "climbing" | "too_early" | "not_moving";
 export type WeekStart = string;
 
 /**
- * REQ-063 c6's five ways a recorded acceptance test stops being evaluable,
- * each asked afresh every week: a page is judged again once its cause is gone.
+ * The five ways a recorded acceptance test stops being evaluable, each asked afresh every week: a
+ * page is judged again once its cause is gone.
  */
 export type NotJudgeableCause =
-  /** Its target search is no longer measured. **No longer produced**
-   *  (owner, 2026-09-16, issue 795): a page's target search is
-   *  read every week, in the twelve or not, and a row carrying this cause
-   *  does not retire its page. Kept because `page_verdicts` rows hold it. */
+  /** Its target search is no longer measured. **No longer produced**: a page's target search is
+   * read every week, in the twelve or not, and a row carrying this cause does not retire its page.
+   * Kept because `page_verdicts` rows hold it. */
   | "search_untracked"
-  /** The customer unpublished the page (REQ-056 c7); put back, it is judged again. */
+  /** The customer unpublished the page; put back, it is judged again. */
   | "unpublished"
-  /** The one check at 24 hours found no page at its live address (REQ-062
-   *  c4). Read from what that check recorded and derived nowhere: this
-   *  module makes no request of any kind (ADR-085). */
+  /** The one check at 24 hours found no page at its live address. Read from what that check
+   * recorded and derived nowhere: this module makes no request of any kind. */
   | "page_not_found"
-  /** The question it named left the tracked set (REQ-071 c7). **No longer
-   *  produced**: a question not asked this week is `not_measured`, since the
-   *  asked set is capped. Kept because `page_verdicts` rows hold it. */
+  /** The question it named left the tracked set. **No longer produced**: a question not asked this
+   * week is `not_measured`, since the asked set is capped. Kept because `page_verdicts` rows hold
+   * it. */
   | "question_left_set"
-  /** The customer changed the domain the site is measured under, so every
-   *  measurement the test was written against is about a different
-   *  website (REQ-071 c14). */
+  /** The customer changed the domain the site is measured under, so every measurement the test was
+   * written against is about a different website. */
   | "domain_changed";
 
 /**
- * REQ-063 c3's decline, carried rather than smoothed: both raw values,
- * the interval the change spans, and the fact that it went backwards.
+ * The decline, carried rather than smoothed: both raw values, the interval the change spans, and
+ * the fact that it went backwards.
  *
  * `from` and `to` are the measurements themselves, so nothing on the
  * render path can round a decline away or substitute the better earlier
@@ -71,9 +63,8 @@ export type NotJudgeableCause =
  */
 export interface Movement {
   readonly previousWeek: WeekStart;
-  /** 1 unless a week was missed — REQ-063 c4's "the interval that change
-   *  spans", stated wherever the measurement compared against is not the
-   *  previous week's. */
+  /** 1 unless a week was missed, stated wherever the measurement compared against is not the
+   * previous week's. */
   readonly spansWeeks: number;
   readonly from: Measured<number>;
   readonly to: Measured<number>;
@@ -85,12 +76,10 @@ export interface Movement {
 }
 
 /**
- * One page's standing for one week. **Four shapes, and they never collapse
- * into three** (ADR-071, carried forward unchanged by ADR-072).
+ * One page's standing for one week. **Four shapes, and they never collapse into three.**
  *
- * `no_week` is a property of the *week*, not of the page: it is returned
- * once per page only so the type is uniform, and a surface or a mail
- * renders it once for the week and never once per page (ADR-071 point 3).
+ * `no_week` is a property of the *week*, not of the page: it is returned once per page only so the
+ * type is uniform, and a surface or a mail renders it once for the week and never once per page.
  */
 export type WeekStanding =
   | {
@@ -114,47 +103,40 @@ export type WeekStanding =
   /** c5, first half — the week was not measured at all. */
   | { readonly kind: "no_week" };
 
-/** Whether the week's answers to a page's tracked prompt cited the page
- *  (SPEC §6, D60, issue 1288). */
+/** Whether the week's answers to a page's tracked prompt cited the page (SPEC §6). */
 export interface AiCitation {
   readonly promptId: string;
   readonly cited: Measured<boolean>;
 }
 
-/** What `page_verdicts.measured` holds: the page's place for its search
- *  and, where its intent names a tracked prompt, whether that prompt's
- *  answers cited it. Rows written before D60 carry the place alone. */
+/** What `page_verdicts.measured` holds: the page's place for its search and, where its intent names
+ * a tracked prompt, whether that prompt's answers cited it. Older rows carry the place alone. */
 export type PageMeasured = Measured<number> & { readonly ai?: AiCitation };
 
 /**
- * What one week measured, in exactly the three readings the three
- * acceptance forms are decided from — REQ-047 c6's forms, no more and no
- * fewer.
+ * What one week measured, in exactly the three readings the three acceptance forms are decided
+ * from, no more and no fewer.
  *
- * **An absent key and an `unmeasured` value are different facts and are
- * never merged.** A key that is absent says the thing left the tracked set
- * — which is terminal. A key that is present carrying an `unmeasured`
- * value says this week did not reach it — which is REQ-063 c5's transient
- * `not_measured` and must never be written down. Getting this backwards
- * retires a paying customer's live page forever on the strength of one
- * missed measurement, and every screen still renders correctly.
+ * **An absent key and an `unmeasured` value are different facts and are never merged.** A key that
+ * is absent says the thing left the tracked set — which is terminal. A key that is present carrying
+ * an `unmeasured` value says this week did not reach it — which is a transient `not_measured` and
+ * must never be written down. Getting this backwards retires a paying customer's live page forever
+ * on the strength of one missed measurement, and every screen still renders correctly.
  */
 export interface WeekMeasurements {
   readonly week: WeekStart;
   /** The date the measurement was taken — the report's own. */
   readonly measuredAt: Date;
-  /** The domain this week measured. Compared with the publication's own; a
-   *  difference is `domain_changed` (REQ-071 c14). */
+  /** The domain this week measured. Compared with the publication's own; a difference is
+   * `domain_changed`. */
   readonly domain: string;
-  /** The rows each search still measured this week holds, keyed by the
-   *  query a `top20` test records. A page's own place is read from them by
-   *  its own addresses (`placeOf`, issue 1518), never as the best place of
-   *  any page of the domain. A key absent is `search_untracked`. */
+  /** The rows each search still measured this week holds, keyed by the query a `top20` test
+   * records. A page's own place is read from them by its own addresses (`placeOf`), never as the
+   * best place of any page of the domain. A key absent is `search_untracked`. */
   readonly positions: ReadonlyMap<string, Measured<SearchRows>>;
-  /** The site's own pages the week's answers to each tracked prompt cited,
-   *  keyed by the prompt's id (SPEC §6, D60, issue 1288). `unmeasured` where
-   *  none of the week's asks of it answered; a key absent is a prompt this
-   *  week did not ask. */
+  /** The site's own pages the week's answers to each tracked prompt cited, keyed by the prompt's id
+   * (SPEC §6). `unmeasured` where none of the week's asks of it answered; a key absent is a prompt
+   * this week did not ask. */
   readonly promptCitations: ReadonlyMap<string, Measured<readonly string[]>>;
   /** Whether each barrier is cleared, keyed by the `Barrier` a
    *  `gate_cleared` test records. A key absent is a gate this week did not

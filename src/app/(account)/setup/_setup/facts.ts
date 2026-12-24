@@ -26,21 +26,20 @@ import type { OnboardingStage } from "@/lib/scan/deep/progress";
 export interface SetupQuestions {
   scanId: string;
   items: readonly StoredQuestion[];
-  /** §12 ruling 4: what a corrected category re-derives the twelve over —
-   *  the market this scan already bought. `null` where it measured none,
-   *  and then a correction derives nothing rather than guessing. */
+  /** §12: what a corrected category re-derives the twelve over — the market this scan already
+   * bought. `null` where it measured none, and then a correction derives nothing rather than
+   * guessing. */
   derivable: DerivableMarket | null;
 }
 
 export interface SetupFacts {
-  /** REQ-021 c6 versus c7. The address the account will use and the
-   *  completed report for it, if any — whether or not it was the report the
-   *  purchase came from — or `null` where the site holds no address, in
-   *  which case the field is empty and nothing is pre-filled from the payment. */
+  /** A measured address versus none. The address the account will use and the completed report for
+   * it, if any — whether or not it was the report the purchase came from — or `null` where the
+   * site holds no address, in which case the field is empty and nothing is pre-filled from the
+   * payment. */
   measured: { domain: string; report: ReportFacts | null } | null;
-  /** D28 (#1185): the market and rivals ReachKit already concluded for
-   *  this site, each with its reason, or `null` where it has concluded none
-   *  yet — and then the rivals card opens seeking. */
+  /** The market and rivals ReachKit already concluded for this site, each with its reason, or `null`
+   * where it has concluded none yet — and then the rivals card opens seeking. */
   concluded: {
     category: string;
     reason: string;
@@ -52,31 +51,25 @@ export interface SetupFacts {
   /** The record's value, this site's own (`siteEdgeOf`). Read by the
    *  provider, never by the cards. */
   cnameTarget: string;
-  /** SPEC.md §5 (2026-09-12), "The site profile is confirmed here": what
-   *  the scan read of this site — the inventory, the site name and the
-   *  brand-voice summary. `null` where no scan has built one for this
-   *  domain yet, and then the card does not render: a profile card with
-   *  no profile in it would state a reading nobody made. */
+  /** SPEC.md §5, "The site profile is confirmed here": what the scan read of this site — the
+   * inventory, the site name and the brand-voice summary. `null` where no scan has built one for
+   * this domain yet, and then the card does not render: a profile card with no profile in it would
+   * state a reading nobody made. */
   profile: SiteProfile | null;
-  /** SPEC §5 and §7 (2026-09-20, #970): the other two readings step two's
-   *  lists are made of — the market's four fields, and the customer's own
-   *  decisions over both. `null` and `NO_EDITS` are the ordinary states of
-   *  a founder whose market has not been measured and who has corrected
-   *  nothing; the step then shows what the crawl read, which is what it
-   *  showed before it had a store. */
+  /** SPEC §5 and §7: the other two readings step two's lists are made of — the market's four
+   * fields, and the customer's own decisions over both. `null` and `NO_EDITS` are the ordinary
+   * states of a founder whose market has not been measured and who has corrected nothing; the step
+   * then shows what the crawl read, which is what it showed before it had a store. */
   market: MarketReading | null;
   edits: BusinessEdits;
-  /** SPEC §5 (2026-09-20, #922): what this founder has already answered and
-   *  which step they left. `null` for a founder with nothing saved — the
-   *  screen then opens on its first step with only what the scan read. */
+  /** SPEC §5: what this founder has already answered and which step they left. `null` for a founder
+   * with nothing saved — the screen then opens on its first step with only what the scan read. */
   saved: SavedAnswers | null;
-  /** The country and language the site step's question opens on (SPEC §6,
-   *  owner D66, issue 1311), as `localeKey` spells it: the site's stored
-   *  answer, else the reading of the site. */
+  /** The country and language the site step's question opens on (SPEC §6), as `localeKey` spells
+   * it: the site's stored answer, else the reading of the site. */
   locale: string;
-  /** The city or area the site step's second question opens on (SPEC §6,
-   *  owner D67, issue 1318): the site's stored answer or reading, else what
-   *  its home page states, else empty. */
+  /** The city or area the site step's second question opens on (SPEC §6): the site's stored answer
+   * or reading, else what its home page states, else empty. */
   place: string;
   /** The pass's step as the server knows it. */
   passStage: OnboardingStage | null;
@@ -95,28 +88,26 @@ export interface SavedAnswers {
 
 export interface SetupScreenModel {
   state: SetupState;
-  /** §9's edge hostname, carried onto the model (SPEC §5, 2026-09-12).
+  /** §9's edge hostname, carried onto the model (SPEC §5).
    *
-   *  The record is no longer a fact the server can settle alone: its name
-   *  is `<label>.<domain>` and both halves move while the founder is on
-   *  the screen — they type their address, and they choose their label. So
-   *  the screen composes it, and the one thing it cannot derive is the
-   *  target the record points at. It is a deployment binding, not a
-   *  sentence and not a secret. */
+   * The record is no longer a fact the server can settle alone: its name
+   * is `<label>.<domain>` and both halves move while the founder is on
+   * the screen — they type their address, and they choose their label. So
+   * the screen composes it, and the one thing it cannot derive is the
+   * target the record points at. It is a deployment binding, not a
+   * sentence and not a secret. */
   cnameTarget: string;
   /** The profile, carried through unchanged. Nothing is derived from it
    *  here: the chips' counts are `purposeCounts`'s, over the inventory. */
   profile: SiteProfile | null;
-  /** SPEC §5 and §7 (2026-09-20, #970): the same confirmed business profile
-   *  Settings › Your business draws — the crawl's reading and the market's,
-   *  with the customer's removals and additions applied. Step two's four
-   *  lists open on it, so a correction made in Settings is already here. */
+  /** SPEC §5 and §7: the same confirmed business profile Settings › Your business draws — the
+   * crawl's reading and the market's, with the customer's removals and additions applied. Step
+   * two's four lists open on it, so a correction made in Settings is already here. */
   business: BusinessProfile;
-  /** SPEC §5 (2026-09-29, #1133): the five questions' answers as stored,
-   *  which the fields open on. */
+  /** SPEC §5: the five questions' answers as stored, which the fields open on. */
   answers: FounderAnswers;
-  /** REQ-026 c9: the limit is stated on screen, so the screen is given it
-   *  rather than spelling the number itself. */
+  /** The limit is stated on screen, so the screen is given it rather than spelling the number
+   * itself. */
   competitorsMax: number;
   questions: SetupQuestions | null;
   /** What the voice box opens on: the founder's own words where a voice
@@ -126,13 +117,11 @@ export interface SetupScreenModel {
   locale: string;
   /** `SetupFacts.place`: the city or area it serves, as read; empty for none. */
   place: string;
-  /** SPEC §5 (2026-09-20): the step `/setup` opens on when the address
-   *  carries no `?step=` of its own. */
+  /** SPEC §5: the step `/setup` opens on when the address carries no `?step=` of its own. */
   openAt: SetupStepId;
-  /** The step the pass was on when the server rendered, or `null` where no
-   *  pass is running (#923). The status line opens on this and is only ever
-   *  *replaced* by something newer, so it never starts empty and never
-   *  shows a spinner in front of a fact the server already had. */
+  /** The step the pass was on when the server rendered, or `null` where no pass is running. The
+   * status line opens on this and is only ever *replaced* by something newer, so it never starts
+   * empty and never shows a spinner in front of a fact the server already had. */
   passStage: OnboardingStage | null;
   /** `SetupFacts.passStartedAt`: the instant Check's status line names. */
   passStartedAt: string | null;
@@ -177,10 +166,9 @@ export function assembleSetup(facts: SetupFacts): SetupScreenModel {
 }
 
 /**
- * SPEC §5 (2026-09-20, issue 922): "Each step saves as it is left so a
- * reload resumes." A founder who answered the site step and came back is
- * shown their own market and their own rivals, not the scan's reading of
- * them again.
+ * SPEC §5: "Each step saves as it is left so a reload resumes." A founder who answered the site
+ * step and came back is shown their own market and their own rivals, not the scan's reading of them
+ * again.
  *
  * A saved category that is the one the scan inferred leaves the market card
  * *inferred*, so the report's own rivals stay on offer; a category the

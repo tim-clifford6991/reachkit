@@ -1,19 +1,16 @@
 // BUILD §4.6 — the one read the calendar makes.
 //
-// The typed seam WO-164 calls `readMonth`. The screen calls it and nothing
-// else; what it reads behind the type is now §7's own rows for a real site
-// (`store.ts`) — one request-cached read, no second caller, no second
-// shape.
+// The typed seam: `readMonth`. The screen calls it and nothing else; what it reads behind the type
+// is now §7's own rows for a real site (`store.ts`) — one request-cached read, no second caller, no
+// second shape.
 //
-// **Which account.** Which site a request belongs to is the session's,
-// through `_session/account.ts` (issue #169) — and a request with no
-// session never reaches this file at all, because `requireAppAccount()`
-// answers §4.3's refusal first. §4.6's "the calendar is never padded" is
-// held by `store.ts`, which creates nothing.
+// **Which account.** Which site a request belongs to is the session's, through
+// `_session/account.ts` — and a request with no session never reaches this file at all, because
+// `requireAppAccount()` answers §4.3's refusal first. §4.6's "the calendar is never padded" is held
+// by `store.ts`, which creates nothing.
 //
-// **A site with no stated zone is not drawn in one nobody chose**
-// (REQ-073 c1). `timeZone` is nullable on the account and the calendar
-// needs a zone for every date it draws, so such a site takes the same
+// **A site with no stated zone is not drawn in one nobody chose**. `timeZone` is nullable on the
+// account and the calendar needs a zone for every date it draws, so such a site takes the same
 // branch a missing site takes: it goes to setup, where the zone is stated.
 //
 // **`./store` is reached through `await import`, and that is not style.**
@@ -84,9 +81,8 @@ export const readWeek = cache(async function readWeek(today: DayKey): Promise<We
  * At most one, and the precedence between the three arms is the engine's
  * (`supplyNotice`): "the customer reads one statement of supply, not two".
  *
- * An exhausted notice is told apart by `supplyMeasured` (issue 765, issue 784): a
- * market never measured reads `unmeasured`, and one whose distinction could
- * not be read states neither rather than "used up".
+ * An exhausted notice is told apart by `supplyMeasured`: a market never measured reads
+ * `unmeasured`, and one whose distinction could not be read states neither rather than "used up".
  */
 export const readSupplyNotice = cache(async function readSupplyNotice(): Promise<CalendarSupplyNotice | null> {
   const site = await currentCalendarSite();
@@ -96,10 +92,9 @@ export const readSupplyNotice = cache(async function readSupplyNotice(): Promise
 });
 
 /**
- * Issue 1184: the last seven site-local dates' pages and how many of them
- * stopped before review. `null` for a site with no
- * page in the window, and where the read could not answer — a count that
- * could not be read is not a week in which nothing stopped.
+ * The last seven site-local dates' pages and how many of them stopped before review. `null` for a
+ * site with no page in the window, and where the read could not answer — a count that could not be
+ * read is not a week in which nothing stopped.
  */
 export const readStalledWeek = cache(async function readStalledWeek(): Promise<StalledCount | null> {
   const site = await currentCalendarSite();

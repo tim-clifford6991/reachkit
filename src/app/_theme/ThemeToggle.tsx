@@ -1,13 +1,10 @@
-// docs/DESIGN.md (2026-09-14) — the Light / Dark / System control (#681),
-// in the /app shell. The public header has the two-state `ThemeSwitch`
-// since 2026-09-24 (#1066). A daisyUI
-// `dropdown` with a `menu`, lucide glyphs at 1.75. Never on hosted pages:
-// those are the customer's domain, not ReachKit chrome.
+// docs/DESIGN.md — the Light / Dark / System control, in the /app shell. The public header has the
+// two-state `ThemeSwitch`. A daisyUI `dropdown` with a `menu`, lucide glyphs at 1.75. Never on
+// hosted pages: those are the customer's domain, not ReachKit chrome.
 //
-// **Its four sentences arrive written** (#988). This is a Client Component,
-// and a `copy()` call in one puts the whole merged registry in the bundle —
-// 39 kB a stranger downloads before reading the landing page. `./names.ts`
-// holds the keys and resolves them on the server; this file holds the
+// **Its four sentences arrive written**. This is a Client Component, and a `copy()` call in one
+// puts the whole merged registry in the bundle — 39 kB a stranger downloads before reading the
+// landing page. `./names.ts` holds the keys and resolves them on the server; this file holds the
 // glyphs and the state, and no copy key at all.
 "use client";
 
@@ -32,11 +29,10 @@ export function ThemeToggle(p: {
   /** What the control and its three choices are called, resolved by the
    *  Server Component that renders it — `themeNames()` in `./names.ts`. */
   names: ThemeNames;
-  /** The menu opens above the control — the foot of the sidebar — rather
-   *  than under it, and from the control's start edge: the side is at the
-   *  viewport's left edge (#1100), so a menu aligned to the rail's 32px
-   *  button end would open off the screen. From the start it opens over
-   *  the content instead, which the side's `overflow-visible` allows. */
+  /** The menu opens above the control — the foot of the sidebar — rather than under it, and from
+   * the control's start edge: the side is at the viewport's left edge, so a menu aligned to the
+   * rail's 32px button end would open off the screen. From the start it opens over the content
+   * instead, which the side's `overflow-visible` allows. */
   up?: boolean;
 }): React.JSX.Element {
   // The server cannot know the stored choice, so it renders `system` and

@@ -1,5 +1,5 @@
-// src/app/api/scan/[scanId]/reads/route.ts — whether an open report is still
-// reading searches in the background (SPEC §2, issue 1440).
+// src/app/api/scan/[scanId]/reads/route.ts — whether an open report is still reading searches in
+// the background (SPEC §2).
 //
 // The report polls this instead of re-rendering itself, and re-renders once
 // when the answer turns false. The body is one boolean the page already

@@ -1,16 +1,10 @@
-// SPEC §5 and §7 (2026-09-20) · issues #926, #970 — the confirmed business
-// profile, read and written in one place.
+// SPEC §5 and §7 — the confirmed business profile, read and written in one place.
 //
-// **Why this file exists.** Two screens edit the same facts about a
-// business: setup's step two, *what we learned about your business*, and
-// Settings › Your business. Until #970 each had its own reading — setup's
-// off `site_profiles` alone, held in the browser for the length of a setup
-// and stored nowhere; Settings' off the same row with `site_profile_edits`
-// over it. Two readings of one fact is two answers to "what does this
-// business sell", and a correction made on one screen was invisible on the
-// other. So the three reads behind that profile, and the one write that
-// records a screen's final lists, live here and both screens go through
-// them.
+// **Why this file exists.** Two screens edit the same facts about a business: setup's step two,
+// *what we learned about your business*, and Settings › Your business. Two readings of one fact is
+// two answers to "what does this business sell", and a correction made on one screen would be
+// invisible on the other. So the three reads behind that profile, and the one write that records a
+// screen's final lists, live here and both screens go through them.
 //
 // **It decides nothing.** `./confirm.ts` applies the customer's decisions
 // and is pure; `./edits.ts` moves the row. This file fetches the three
@@ -29,10 +23,10 @@ export interface ConfirmedReadings {
   readonly profile: SiteProfile | null;
   readonly market: MarketReading | null;
   readonly edits: BusinessEdits;
-  /** What the pages were read to say (#1133); nothing where no read ran. */
+  /** What the pages were read to say; nothing where no read ran. */
   readonly knowledge: StoredKnowledge;
   /**
-   * Whether the customer's decisions were actually read (#927).
+   * Whether the customer's decisions were actually read.
    *
    * `edits` falls back to `NO_EDITS` when the read fails, which is right for
    * a **screen**: it draws the crawl's reading and the customer corrects it
@@ -174,8 +168,8 @@ export async function saveChosenLists(a: {
   domain: string;
   chosen: Readonly<Partial<Record<BusinessList, readonly string[]>>>;
   job?: string;
-  /** The five questions as the screen left them (#1133). Absent, the
-   *  stored answers stand; present, an emptied field clears its answer. */
+  /** The five questions as the screen left them. Absent, the stored answers stand; present, an
+   * emptied field clears its answer. */
   answers?: FounderAnswers;
 }): Promise<void> {
   const readings = await readConfirmedBusiness({ siteId: a.siteId, domain: a.domain }, strict);

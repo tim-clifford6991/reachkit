@@ -1,6 +1,7 @@
-// SPEC §6 *Every topic is an angle* (owner rulings 91–92, #2722): the one place a found search becomes a page's angle.
-// The model proposes two or three angles per search in one of five patterns; code keeps the one with the fewest faults
-// that promises most of what the top results miss. Only a name no source holds excludes one. The weekly topic step and the hot-topic lane both call `pickAngle`.
+// SPEC §6 *Every topic is an angle*: the one place a found search becomes a page's angle. The model
+// proposes two or three angles per search in one of five patterns; code keeps the one with the
+// fewest faults that promises most of what the top results miss. Only a name no source holds
+// excludes one. The weekly topic step and the hot-topic lane both call `pickAngle`.
 import { carriesAsk, names, plannedTitleFaults, undated } from "@/lib/generate/rules/title";
 import { languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";

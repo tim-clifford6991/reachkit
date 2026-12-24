@@ -1,16 +1,9 @@
-// The product's mark, in one place.
-// src/app/_brand/Brand.tsx — issue #936
+// The product's mark, in one place. src/app/_brand/Brand.tsx
 //
-// The public header, the public footer, the app shell's sidebar and the
-// app shell's phone bar all drew the same mark, each from its own copy of
-// the same eleven-class span. This is that markup, written once.
+// The public header, the public footer, the app shell's sidebar and its phone bar draw the same
+// mark, so its markup is written once.
 //
-// **It is one file because the mark is still being chosen.** The owner's
-// logo round (`R7-L1`, `R8-*`, `R9-*` on the 2026-09-20 canvas) has not
-// been decided, so what this draws today is deliberately unchanged — the
-// lucide `TrendingUp` in a `--primary` tile beside the wordmark, exactly
-// as the app shell has drawn it. What changes is that swapping it is one
-// edit here rather than four edits that have to be found first.
+// **One file**, so changing the mark is one edit.
 //
 // It lives outside the three route groups because it belongs to all of
 // them. A `_`-prefixed directory is private to the router (Next's own
@@ -61,12 +54,8 @@ export function Brand(p: { href: string; name: string; testId?: string }): React
 /**
  * The mark alone, with no wordmark beside it and no link around it.
  *
- * Two places need it: the app shell's 72px icon rail, which has no room
- * for the word, and the sign-in card, which states the brand without
- * offering it as a way off the screen. Both drew their own copy of the
- * tile before #936 — which is three copies of the glyph the owner is
- * about to replace, in a product whose whole reason for this file is that
- * there should be one.
+ * Two places need it: the app shell's 72px icon rail, which has no room for the word, and the
+ * sign-in card, which states the brand without offering it as a way off the screen.
  *
  * `size` is the tile's, in Tailwind's own scale: the rail draws it one
  * step up. It is not a variant system — there are two sizes because there
@@ -74,23 +63,18 @@ export function Brand(p: { href: string; name: string; testId?: string }): React
  */
 export function BrandMark(p: { size?: "md" | "lg"; id?: string } = {}): React.JSX.Element {
   const lg = p.size === "lg";
-  // **Each instance mints its own id (#1060).** The app shell draws the
-  // mark three times — the top bar's (hidden at `lg`), the sidebar's and
-  // the rail's — and `url(#…)` resolves to the first definition in the
-  // document. When that first one sits in a `display:none` subtree,
-  // Chromium paints no gradient and no clip for the others: the chip drew
-  // as a plain violet square. `useId` is available to Server Components,
-  // so this stays one. Its punctuation is stripped so the id is safe in
-  // `url(#…)` whatever React's format.
+  // **Each instance mints its own id.** The app shell draws the mark three times — the top bar's
+  // (hidden at `lg`), the sidebar's and the rail's — and `url(#…)` resolves to the first definition
+  // in the document. When that first one sits in a `display:none` subtree, Chromium paints no
+  // gradient and no clip for the others: the chip drew as a plain violet square. `useId` is
+  // available to Server Components, so this stays one. Its punctuation is stripped so the id is
+  // safe in `url(#…)` whatever React's format.
   const minted = useId().replace(/[^A-Za-z0-9_-]/g, "");
   const id = p.id ?? `${MARK_FADE_ID}-${minted}`;
-  // **The chip is the drawing, not a box around it.** It used to be a
-  // `bg-primary` span with a lucide glyph inside — two elements, and a
-  // ground that repainted with the theme. The mark is one `<svg>` now: the
-  // chip is its own clipped rect, so the corner, the violet and the dome
-  // scale together and there is nothing for a size to get out of step
-  // with. `aria-hidden` because the wordmark beside it says the name, and
-  // where there is no wordmark the link around it carries one.
+  // **The chip is the drawing, not a box around it.** The mark is one `<svg>` now: the chip is its
+  // own clipped rect, so the corner, the violet and the dome scale together and there is nothing
+  // for a size to get out of step with. `aria-hidden` because the wordmark beside it says the name,
+  // and where there is no wordmark the link around it carries one.
   return (
     <svg
       viewBox={`0 0 ${MARK_BOX} ${MARK_BOX}`}

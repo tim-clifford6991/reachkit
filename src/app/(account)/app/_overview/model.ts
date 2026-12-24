@@ -15,7 +15,8 @@ export interface OverviewModel {
   waitingPage: WaitingPage | null;
   /** The page that went live last, and when; `null` where none has. */
   lastLive: LastLive | null;
-  /** REQ-095's one statement, never two. Absent where there is nothing to say about supply; `null` where it could not be read. */
+  /** One statement, never two. Absent where there is nothing to say about supply; `null` where it
+   * could not be read. */
   supply?: SupplyStatement | null;
   /** The address to connect, or a live one visitors cannot open; `null` while it works. */
   connect: AddressWaiting | null;

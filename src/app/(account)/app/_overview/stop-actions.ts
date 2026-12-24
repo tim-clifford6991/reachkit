@@ -1,4 +1,4 @@
-// SPEC §4 (2026-09-20, #908) — the Server Function behind "Stop this page".
+// SPEC §4 — the Server Function behind "Stop this page".
 //
 // The Overview's own transport between the button's click and §9's one
 // mover. It holds no engine logic: `publishing.veto` is the calendar's

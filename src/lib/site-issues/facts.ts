@@ -21,13 +21,12 @@ export interface PageIssueFacts {
   phoneViewport: boolean;
   /** How many structured-data types the page declares. */
   schemaTypes: number;
-  /** The page forbids the snippet an AI answer is built from (SPEC §9,
-   *  2026-09-29, D14): `nosnippet` or `max-snippet:0` for every reader or
-   *  for an answer reader, or `data-nosnippet` on the main content. Absent
-   *  on a page read before issue 1145, which claims nothing. */
+  /** The page forbids the snippet an AI answer is built from (SPEC §9): `nosnippet` or
+   * `max-snippet:0` for every reader or for an answer reader, or `data-nosnippet` on the main
+   * content. Absent on an older page read, which claims nothing. */
   snippetBlocked?: boolean;
-  /** Who the page's structured data says runs the site; `null` where none
-   *  says so. Absent on a page read before issue 1915, which claims nothing. */
+  /** Who the page's structured data says runs the site; `null` where none says so. Absent on an
+   * older page read, which claims nothing. */
   identity?: Identity | null;
 }
 
@@ -119,7 +118,7 @@ export function readPageFacts(url: string, html: string, robotsHeader = ""): Pag
   let noindex = headerForbidsIndex(robotsHeader);
   for (const tag of head.querySelectorAll("meta")) {
     const name = asciiLowerCase(tag.getAttribute("name") ?? "");
-    // As written, so a stored page reads the facts it read before the parser (issue 2293).
+    // As written, so a stored page reads the facts it read before the parser.
     const value = Object.entries(tag.rawAttributes).find(([key]) => asciiLowerCase(key) === "content")?.[1] ?? "";
     if (SNIPPET_META_NAMES.has(name) && forbidsSnippet(value)) {
       snippetBlocked = true;

@@ -12,13 +12,11 @@
 // error and the seam the panel calls all live in `./publishing`, which both
 // this file and the screen import.
 //
-// **Which account is acting, and whose page it is.** `src/middleware.ts`
-// has already refused this request unless it carried a session cookie;
-// *which* account it is, is the session's, through `_session/account.ts`
-// (issue #169). The actor on every transition this file writes is that
-// customer's own user id — a transition is never anonymous, and until this
-// issue it carried a fixture id, so every move a real customer made was
-// recorded against an account that was not theirs.
+// **Which account is acting, and whose page it is.** `src/middleware.ts` has already refused this
+// request unless it carried a session cookie; *which* account it is, is the session's, through
+// `_session/account.ts`. The actor on every transition this file writes is that customer's own user
+// id — a transition is never anonymous, and until this issue it carried a fixture id, so every move
+// a real customer made was recorded against an account that was not theirs.
 //
 // **And the page has to be theirs.** A Server Function is an addressable
 // endpoint: the draft id arrives from the browser, and nothing about being
@@ -55,10 +53,9 @@ const NOT_YOUR_PAGE = "not_your_page";
 type PageRefusal = { ok: false; refused: string; matchedEntry?: string };
 
 /**
- * The one shape every §9 write here takes: ask the machine, and report what
- * it answered. A refusal is a value all the way out (issue #913): the seam
- * hands it to the screen, and the screen states the written line that says
- * nothing changed. A control that changed nothing never settles silently.
+ * The one shape every §9 write here takes: ask the machine, and report what it answered. A refusal
+ * is a value all the way out: the seam hands it to the screen, and the screen states the written
+ * line that says nothing changed. A control that changed nothing never settles silently.
  */
 async function move(draftId: string, to: State): Promise<string | null> {
   // No session is §4.3's refusal, and `requireAppAccount` answers it by
@@ -74,13 +71,11 @@ async function move(draftId: string, to: State): Promise<string | null> {
   const { transition } = await import("@/lib/publish/machine");
   const result = await transition(draftId, to, actor);
   if (result.ok) {
-    // Issue #913: the screen that asked re-reads, so the optimistic badge
-    // it drew on the press is replaced by the page's real state rather
-    // than standing until the customer navigates. Both surfaces are
-    // revalidated because both project their controls from that one state
-    // — the day panel and the draft view must not disagree about a page
-    // the customer has just stopped. A refusal revalidates nothing:
-    // nothing was written, so there is nothing stale to re-read, and the
+    // The screen that asked re-reads, so the optimistic badge it drew on the press is replaced by
+    // the page's real state rather than standing until the customer navigates. Both surfaces are
+    // revalidated because both project their controls from that one state — the day panel and the
+    // draft view must not disagree about a page the customer has just stopped. A refusal
+    // revalidates nothing: nothing was written, so there is nothing stale to re-read, and the
     // optimistic value rolls back on its own when the transition ends.
     revalidatePath(DESTINATION_HREF.calendar);
     revalidatePath(`/app/draft/${draftId}`);
@@ -101,10 +96,9 @@ export async function vetoDraft(draftId: string): Promise<string | null> {
 }
 
 /**
- * SPEC §7 (issue 1532): **Take down** a live page — `unpublish()` with this
- * customer as actor, the one live version at its address — and **Put back**
- * one inside its window, through §9's `unpublished → published`. The same
- * ownership proof as every write above; the refusal is the engine's word.
+ * SPEC §7: **Take down** a live page — `unpublish()` with this customer as actor, the one live
+ * version at its address — and **Put back** one inside its window, through §9's `unpublished →
+ * published`. The same ownership proof as every write above; the refusal is the engine's word.
  */
 async function pageWrite(
   draftId: string,

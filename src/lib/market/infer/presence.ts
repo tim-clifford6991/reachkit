@@ -1,12 +1,9 @@
-// src/lib/market/infer/presence.ts — rivals are chosen from who the pass
-// saw (SPEC §6, 2026-10-09, issue 1365).
+// src/lib/market/infer/presence.ts — rivals are chosen from who the pass saw (SPEC §6).
 //
-// D50 puts the candidates buyers search for first, so a site's rivals were
-// the brands its market is known for. reachkit.app tracked Profound, Peec
-// AI, Otterly, Omniscient and Brandi, and none of the five held a first-page
-// place on any of its ten measured searches: the Rivals tab drew 0 of 10 for
-// every one. So each candidate also carries what the pass's own evidence
-// shows of it, and that is weighed before its brand.
+// The candidates buyers search for come first, but on that order alone a site's rivals are the
+// brands its market is known for, and none of them need hold a first-page place on any of its
+// measured searches. So each candidate also carries what the pass's own evidence shows of it, and
+// that is weighed before its brand.
 //
 // Pure: no I/O. The evidence is what the pass already bought.
 import { BATTERY, RIVAL_PRESENCE } from "@/lib/config/constants";
@@ -62,17 +59,15 @@ export function seenByDomain(evidence: MarketEvidence, rivals: readonly RivalCon
  * The rivals a pass wants, from every candidate it concluded: at most
  * `max`, in the order they are chosen.
  *
- * - First the products that hold the most first-page places on the measured
- *   searches, up to `RIVAL_PRESENCE.FIRST_PAGE_PLACES` of them: who wins
- *   those searches is a rival whatever its brand's volume. Only one that
- *   does the business's own job (issue 1314) takes such a place.
- * - Then D50's order — searched and direct, searched and partial, the rest —
- *   with a candidate the pass saw (a first-page place, or an AI answer that
- *   names it) before one it saw nowhere, and a standing rival before a new
- *   one of the same standing.
+ * - First the products that hold the most first-page places on the measured searches, up to
+ *   `RIVAL_PRESENCE.FIRST_PAGE_PLACES` of them: who wins those searches is a rival whatever its
+ *   brand's volume. Only one that does the business's own job takes such a place.
+ * - Then the demand order — searched and direct, searched and partial, the rest — with a candidate
+ *   the pass saw (a first-page place, or an AI answer that names it) before one it saw nowhere, and
+ *   a standing rival before a new one of the same standing.
  *
- * `fresh` is in D50's order (`byDemand`). Without `seen` — a caller that
- * read no evidence — the order is D50's alone.
+ * `fresh` is in demand order (`byDemand`). Without `seen` — a caller that read no evidence — the
+ * order is demand's alone.
  */
 export function chooseRivals(a: {
   fresh: readonly RivalConclusion[];

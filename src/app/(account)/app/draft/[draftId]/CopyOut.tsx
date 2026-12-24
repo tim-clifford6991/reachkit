@@ -26,7 +26,7 @@ export function CopyOut(p: { bodyMd: string; words: DraftWords }): React.JSX.Ele
   }
   return (
     // Two ghosts at the foot of the Decide panel (board `R12-6-Page`): the
-    // group carries the name its old card heading used to.
+    // group carries its own name.
     <div
       className="flex flex-wrap gap-1"
       role="group"

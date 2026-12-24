@@ -1,9 +1,8 @@
-// src/lib/market/infer/stability.ts — when a conclusion replaces the one in
-// force (#1185, owner 2026-10-02): "a newly inferred market replaces the
-// stored one only when it is consistently better across two passes, or
-// clearly better on evidence. Never on one noisy guess." Rivals are
-// re-checked every pass, and a new or dropped rival is a change the product
-// makes and reports. A field the founder overrode is never replaced.
+// src/lib/market/infer/stability.ts — when a conclusion replaces the one in force: "a newly
+// inferred market replaces the stored one only when it is consistently better across two passes, or
+// clearly better on evidence. Never on one noisy guess." Rivals are re-checked every pass, and a
+// new or dropped rival is a change the product makes and reports. A field the founder overrode is
+// never replaced.
 //
 // Pure: no I/O, no clock. The caller reads and writes `sites.market`.
 import { BATTERY, MARKET_CLEARLY_BETTER } from "@/lib/config/constants";
@@ -83,8 +82,8 @@ export function support(m: Pick<MarketFields, "category" | "synonyms">, siteText
  *   supported by the site's own words: adopted.
  * - Otherwise it waits as `pending` for the next pass.
  *
- * `standing` is the category passes measure today (`sites.category`), which
- * a site that never had a conclusion still has — set at setup before #1185.
+ * `standing` is the category passes measure today (`sites.category`), which a site that never had a
+ * conclusion still has.
  */
 export function settleMarket(a: {
   stored: StoredMarketWithChange;
@@ -131,12 +130,10 @@ export function settleMarket(a: {
 }
 
 /**
- * The rivals after one pass's conclusion (SPEC §6, owner D65 of 2026-10-07,
- * issue 1303). `fresh` is every rival the pass concluded, more than five
- * where it found more: the ones buyers search for first where their volume
- * was read (D50), then closest first. The five D50 would choose from it are
- * what the pass *wants*; the set moves towards them one careful step at a
- * time, so one pass's noise never swaps a rival:
+ * The rivals after one pass's conclusion (SPEC §6). `fresh` is every rival the pass concluded, more
+ * than five where it found more: the ones buyers search for first where their volume was read, then
+ * closest first. The five the demand order would choose from it are what the pass *wants*; the set
+ * moves towards them one careful step at a time, so one pass's noise never swaps a rival:
  *
  * - A rival in force that the pass left out stays, and is remembered as
  *   left out. It is dropped only when the next pass leaves it out as well.
@@ -149,8 +146,8 @@ export function settleMarket(a: {
  * none changes nothing, and the founder's own set stands; the rivals first
  * concluded beside it are kept for their names and volumes.
  *
- * `seen` is what the pass's own evidence shows of each candidate (issue
- * 1365): the five the pass wants are `chooseRivals`'s.
+ * `seen` is what the pass's own evidence shows of each candidate: the five the pass wants are
+ * `chooseRivals`'s.
  */
 export function settleRivals(a: {
   stored: StoredMarketWithChange;
@@ -200,8 +197,8 @@ export function settleRivals(a: {
     else waiting.push(rival.domain);
   }
 
-  // The order the pass read them in — most searched first (D50) — with a
-  // rival it did not read placed by the volume it holds.
+  // The order the pass read them in — most searched first — with a rival it did not read placed by
+  // the volume it holds.
   const order = new Map(a.fresh.map((r, i) => [r.domain, i]));
   const ordered = [...kept.map(recordOf), ...entering]
     .map((rival, i) => ({ rival, i }))
@@ -240,12 +237,10 @@ export function settleRivals(a: {
 }
 
 /**
- * Whether setup's saved rivals are the founder's own (owner D55 of
- * 2026-10-06, issue 1281): only adding or removing one is their choice
- * (D28). `shown` is what the step showed — ReachKit's own rivals as the
- * site held them, which may be fewer than it concluded. Saving those as
- * they are changes nothing, and a set put back to the concluded one hands
- * the rivals back to ReachKit.
+ * Whether setup's saved rivals are the founder's own: only adding or removing one is their choice.
+ * `shown` is what the step showed — ReachKit's own rivals as the site held them, which may be fewer
+ * than it concluded. Saving those as they are changes nothing, and a set put back to the concluded
+ * one hands the rivals back to ReachKit.
  */
 export function setupRivalsOverridden(a: {
   marked: boolean;

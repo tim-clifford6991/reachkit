@@ -102,16 +102,16 @@ async function waitingItems(siteId: string): Promise<readonly WaitingItem[]> {
     title: row.title ?? "",
     since: new Date(row.created_at),
     vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline),
-    // Issue 880: the page's own cause, so the alert states it and offers the act that matches.
+    // The page's own cause, so the alert states it and offers the act that matches.
     cause: needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta }),
     href: `/app/draft/${row.id}`,
   }));
 }
 
 /**
- * Issue 1550: the checks waiting on the customer, from the same report
- * Overview's needs-you reads them from — so an item there and the view it
- * opens hold the same issues. No figures where no report is stored yet.
+ * The checks waiting on the customer, from the same report Overview's needs-you reads them from —
+ * so an item there and the view it opens hold the same issues. No figures where no report is stored
+ * yet.
  */
 export async function readWaitingIssues(site: OverviewSite): Promise<IssuesReading> {
   const { report } = await standingReport(site);
@@ -170,9 +170,9 @@ async function addressWaiting(siteId: string): Promise<AddressWaiting | null> {
   }
 }
 
-/** SPEC §9 on the dashboard (#572): the customer's own open issues from the
- *  standing report. A fault fixed before Monday reads as a zero on that report
- *  and so is not here. Nothing is re-checked for the screen. */
+/** SPEC §9 on the dashboard: the customer's own open issues from the standing report. A fault fixed
+ * before Monday reads as a zero on that report and so is not here. Nothing is re-checked for the
+ * screen. */
 function issuesWaiting(report: WeekReport | null): readonly WaitingItem[] {
   if (report === null) return [];
   return waitingIssues(report.siteIssues, { measuredAt: report.verdict.measuredAt });

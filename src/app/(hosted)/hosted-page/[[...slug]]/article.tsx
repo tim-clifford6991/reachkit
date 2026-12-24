@@ -68,19 +68,17 @@ export interface Resolved {
   /** The site's other live pages, newest first. */
   others: HostedListing[];
   business: HostedBusiness;
-  /** The slugs of this host that answer 410 (issue 1506): a link to one is
-   *  unwrapped. Absent reads as none. */
+  /** The slugs of this host that answer 410: a link to one is unwrapped. Absent reads as none. */
   retired?: ReadonlySet<string>;
-  /** The slugs of this host that answer 301, with the slug each answers with
-   *  now (issue 1511): a link to one is drawn at that address. Absent reads
-   *  as none. */
+  /** The slugs of this host that answer 301, with the slug each answers with now: a link to one is
+   * drawn at that address. Absent reads as none. */
   moved?: ReadonlyMap<string, string>;
 }
 
 /** The business a resolved host belongs to, as its pages draw it. */
 export async function businessOf(site: { siteId: string; domain: string }): Promise<HostedBusiness> {
-  // D66: the blog is read in its site's own language. Said here, where the
-  // host is resolved, so the listing, a page and their metadata all read it.
+  // The blog is read in its site's own language. Said here, where the host is resolved, so the
+  // listing, a page and their metadata all read it.
   const locale = await siteLocale(site.siteId);
   readIn(locale.language, localeTag(locale));
   return { ...(await hostedIdentity(site)), domain: site.domain };
@@ -134,10 +132,9 @@ function descriptionOf(page: HostedPage): string | undefined {
   return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
-/** `FAQPage` from the questions the page draws (SPEC §7, 2026-10-17,
- *  issue 1489), or nothing at all: `withFaq`'s pairs are the visible text
- *  of the blocks the body renders, so the data states nothing the reader
- *  cannot see. */
+/** `FAQPage` from the questions the page draws (SPEC §7), or nothing at all: `withFaq`'s pairs are
+ * the visible text of the blocks the body renders, so the data states nothing the reader cannot
+ * see. */
 function faqSchema(shown: readonly FaqEntry[], canonical: string): string | null {
   if (shown.length === 0) return null;
   return jsonLd({
@@ -309,13 +306,11 @@ function redrawn(href: string, canonical: string, moved: ReadonlyMap<string, str
 
 export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.Element {
   const { page, canonical, others, business } = resolved;
-  // The one Markdown renderer (`markdown.ts`), which escapes every text
-  // node on the way out — so a body cannot introduce markup and this
-  // string is safe to set as HTML by construction rather than by a
-  // sanitiser someone has to remember to call. A second renderer here is
-  // exactly what that module's header forbids.
-  // The buyer questions are drawn before the levels are set, so their
-  // section sits at the body's own top level (SPEC §7, 2026-10-17).
+  // The one Markdown renderer (`markdown.ts`), which escapes every text node on the way out — so a
+  // body cannot introduce markup and this string is safe to set as HTML by construction rather than
+  // by a sanitiser someone has to remember to call. A second renderer here is exactly what that
+  // module's header forbids. The buyer questions are drawn before the levels are set, so their
+  // section sits at the body's own top level (SPEC §7).
   const asked = withFaq(
     withoutRepeatedTitle(withoutRepeatedTitle(labelledIn(parseMarkdown(page.bodyMd), copy), page.title), page.heading ?? page.title),
     page.faq,
@@ -344,11 +339,10 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
     breadcrumbSchema({ page, canonical, business }),
     ...(faq === null ? [] : [faq]),
   ];
-  // The business's action inside the body (owner R1, 2026-10-22), only
-  // where one is stored: on an offering page the full block under the short
-  // answer, and on a guide whose search is its own offering (fit 3) the
-  // compact block after the takeaways, else after the short answer. Both sit
-  // between top-level blocks, so no question section holds one.
+  // The business's action inside the body, only where one is stored: on an offering page the full
+  // block under the short answer, and on a guide whose search is its own offering (fit 3) the
+  // compact block after the takeaways, else after the short answer. Both sit between top-level
+  // blocks, so no question section holds one.
   const stored = actionsOf(business).primary !== null;
   const answerAt = blocks.findIndex((block) => block.kind === "answer");
   const takeawaysAt = blocks.findIndex((block) => block.kind === "takeaways");
@@ -403,16 +397,14 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
   const sources = drawn ?? listed;
   const listedContents = contentsOf(headings);
   const contents = offering ? [] : drawn === null || listedContents.length === 0 ? listedContents : [...listedContents, drawn];
-  // SPEC §7 (2026-10-11, issue 1397): how the page was made, and the way to
-  // its sources.
+  // SPEC §7: how the page was made, and the way to its sources.
   const madeText = page.made === null ? null : madeLine({ counts: page.made, site: business.domain, say: copy });
   // The space before the link is text, so the two sentences are two to a
   // reader that takes the page's words without its styles.
   const made = madeText === null || sources === undefined ? madeText : `${madeText} `;
-  // Related guides: the site's own live pages on this host, minted by
-  // `guidesBlock` (SPEC §7, 2026-09-20: "chosen in code, never by the
-  // model") and drawn by the one serialiser, as cards. None where the body
-  // has its See also: a page has one block of related links.
+  // Related guides: the site's own live pages on this host, minted by `guidesBlock` (SPEC §7:
+  // "chosen in code, never by the model") and drawn by the one serialiser, as cards. None where the
+  // body has its See also: a page has one block of related links.
   const lead = `${copy("body.related.lead")}:`;
   const seeAlso = blocks.some((block) => block.kind === "paragraph" && inlineText(block.children).startsWith(lead));
   const guides = seeAlso ? "" : toHtml(
@@ -437,12 +429,10 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
   return (
     <Surface
       arms={{
-        // **Declared, not one column** (issue #375). A single-column arm
-        // caps the whole surface at `--w-read`, which is right for the
-        // article and wrong for everything around it. `declared` takes no
-        // measure and no gutter, so the widths on this screen are the
-        // screen's own: the frame at `max-w-5xl`, the article at
-        // `max-w-2xl`, and from `lg` the table of contents beside it.
+        // **Declared, not one column**. A single-column arm caps the whole surface at `--w-read`,
+        // which is right for the article and wrong for everything around it. `declared` takes no
+        // measure and no gutter, so the widths on this screen are the screen's own: the frame at
+        // `max-w-5xl`, the article at `max-w-2xl`, and from `lg` the table of contents beside it.
         compact: { kind: "declared", note: "their header, the article at max-w-2xl, their footer" },
         medium: { kind: "same-as-below" },
         wide: { kind: "declared", note: "the article with a sticky table of contents beside it" },
@@ -464,11 +454,10 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
           <h1 className="text-base-content my-3 text-4xl font-extrabold tracking-tight text-balance">
             {page.heading ?? page.title}
           </h1>
-          {/* SPEC §7 (2026-09-29): the text face, not mono. The byline setup
-              recorded, else the business's name; the day the address first
-              carried a page, and the day it was last refreshed where it has
-              been; and the reading time. */}
-          {/* Owner R1 (2026-10-22): an offering page states its dates only. */}
+          {/* SPEC §7: the text face, not mono. The byline setup recorded, else the business's name;
+              the day the address first carried a page, and the day it was last refreshed where it
+              has been; and the reading time. */}
+          {/* Owner R1: an offering page states its dates only. */}
           <p className="text-base-content/70 text-sm">
             <time dateTime={page.firstPublishedAt.toISOString().slice(0, 10)}>
               {offering ? datedLine(dates) : bylineLine({ ...dates, byline: page.byline ?? business.name })}
@@ -508,10 +497,9 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
               makes, so what the customer approved and what a visitor reads
               are marked alike; a passage that no longer occurs marks
               nothing rather than marking the nearest thing to it. */}
-          {/* SPEC §7 (2026-09-20, issue 929): `prose` — the article
-              typography `docs/DESIGN.md` admits for exactly this.
-              `max-w-none` because the column's measure is the article's
-              already, and a second one would narrow it again. */}
+          {/* SPEC §7: `prose` — the article typography `docs/DESIGN.md` admits for exactly this.
+              `max-w-none` because the column's measure is the article's already, and a second one
+              would narrow it again. */}
           {bodyParts}
           {/* The text face, not mono: it is a sentence, and the address
               in it is a host and a path rather than a URL to copy. */}

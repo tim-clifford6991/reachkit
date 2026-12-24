@@ -1,5 +1,4 @@
-// src/lib/market/infer/demand.ts — rivals weighed by brand search volume
-// (SPEC §6, owner D50 of 2026-10-05, issue 1271).
+// src/lib/market/infer/demand.ts — rivals weighed by brand search volume (SPEC §6).
 //
 // The evidence that names a rival says it competes; it does not say anyone
 // looks for it. reachkit.app's concluded rivals were AEO Engine (70
@@ -25,8 +24,8 @@ export function searched(volume: number | undefined): boolean {
   return volume !== undefined && volume >= RIVAL_DEMAND.MIN_VOLUME;
 }
 
-/** Whether a rival does the business's own job, for its own buyer (issue
- *  1314). One the conclusion did not weigh is read as doing so. */
+/** Whether a rival does the business's own job, for its own buyer. One the conclusion did not weigh
+ * is read as doing so. */
 export function direct(rival: Pick<RivalConclusion, "closeness">): boolean {
   return rival.closeness !== "partial";
 }
@@ -37,11 +36,10 @@ function labelOf(domain: string): string {
 }
 
 /**
- * Whether a one-word name needs a word beside it to mean its product (issue
- * 1285): its company's own domain holds the name with something added
- * ("mybrandi.ai", "tryprofound.com"), which is what a company registers
- * when the bare word is an ordinary word or a first name. "Brandi" was read
- * at 22,200 searches for the name; "brandi ai" has 260.
+ * Whether a one-word name needs a word beside it to mean its product: its company's own domain
+ * holds the name with something added ("mybrandi.ai", "tryprofound.com"), which is what a company
+ * registers when the bare word is an ordinary word or a first name. "Brandi" was read at 22,200
+ * searches for the name; "brandi ai" has 260.
  */
 export function nameNeedsQualifier(name: string, domain: string): boolean {
   const bare = key(name);
@@ -49,10 +47,9 @@ export function nameNeedsQualifier(name: string, domain: string): boolean {
   return bare.length >= 3 && !bare.includes(" ") && label !== bare && label.includes(bare);
 }
 
-/** The keywords a rival's brand volume is read under: what the conclusion
- *  says buyers type, else — a rival concluded before D50 — its name. Never
- *  the bare name where that needs a qualifier: then the qualified forms,
- *  else the domain's own label. */
+/** The keywords a rival's brand volume is read under: what the conclusion says buyers type, else —
+ * an older rival — its name. Never the bare name where that needs a qualifier: then the qualified
+ * forms, else the domain's own label. */
 export function brandKeywords(rival: Pick<RivalConclusion, "name" | "searchNames"> & { domain?: string }): string[] {
   const names = (rival.searchNames ?? [rival.name]).map(key).filter(Boolean);
   if (rival.domain === undefined || !nameNeedsQualifier(rival.name, rival.domain)) return names;
@@ -96,8 +93,7 @@ export function keywordsOwed(a: {
 export function mergeDemand(a: {
   demand: BrandDemand | undefined;
   bought: readonly string[];
-  /** The comparison searches read in the same call (D64); kept apart from
-   *  the brands. */
+  /** The comparison searches read in the same call; kept apart from the brands. */
   searched?: readonly string[];
   volumes: readonly { keyword: string; searchVolume: number }[];
   own: readonly string[];
@@ -120,24 +116,21 @@ export function mergeDemand(a: {
 }
 
 /**
- * The comparison searches a set of rivals yields (SPEC §6, D50): "{rival}
- * alternatives" for each one, and either "{product} vs {rival}" for each
- * where the business's own brand is searched, or the `RIVAL_DEMAND.PAIRS`
- * most-searched set against each other. One derivation, so the searches a
- * pass reads the volume of (D64) are the searches it then proposes.
- * `searchedOnly` leaves out a rival nobody searches, which is what a topic
- * needs; the volume read asks about every candidate, searched or not yet
- * read.
+ * The comparison searches a set of rivals yields (SPEC §6): "{rival} alternatives" for each one,
+ * and either "{product} vs {rival}" for each where the business's own brand is searched, or the
+ * `RIVAL_DEMAND.PAIRS` most-searched set against each other. One derivation, so the searches a pass
+ * reads the volume of are the searches it then proposes. `searchedOnly` leaves out a rival nobody
+ * searches, which is what a topic needs; the volume read asks about every candidate, searched or
+ * not yet read.
  *
- * A rival is named by its name, never by its domain (issue 1314,
- * `comparisonName`).
+ * A rival is named by its name, never by its domain (`comparisonName`).
  */
 export function comparisonsOf(a: {
   rivals: readonly (Pick<RivalConclusion, "name" | "domain" | "searchNames"> & { volume?: number })[];
   product: string | null;
   ownSearched: boolean;
   searchedOnly: boolean;
-  /** The language the searches are written in (D66). Absent is English. */
+  /** The language the searches are written in. Absent is English. */
   language?: Language;
 }): { query: string; rival: string }[] {
   const pack = languagePack(a.language ?? "en");
@@ -173,11 +166,10 @@ export function searchesOwed(a: { demand: BrandDemand | undefined; wanted: reado
  * ten names before the one named from knowledge. The rest follow in the
  * order the conclusion gave them, closest first.
  *
- * Demand orders rivals that do the same job; it never lets a different
- * product lead because it is famous (SPEC §6, 2026-10-07, issue 1314). A
- * scheduling product's most-searched "rival" was a free poll tool at
- * 110,000 searches a month. So a searched rival that does only part of the
- * job comes after every searched rival that does all of it.
+ * Demand orders rivals that do the same job; it never lets a different product lead because it is
+ * famous (SPEC §6). A scheduling product's most-searched "rival" was a free poll tool at 110,000
+ * searches a month. So a searched rival that does only part of the job comes after every searched
+ * rival that does all of it.
  */
 export function byDemand(rivals: readonly RivalConclusion[], demand: BrandDemand): RivalConclusion[] {
   const sighted = (r: RivalConclusion): number => (r.basis === "same_job" ? 1 : 0);
@@ -197,8 +189,8 @@ export function byDemand(rivals: readonly RivalConclusion[], demand: BrandDemand
     .map((entry) => entry.rival);
 }
 
-/** Whether the business's own brand is one buyers search for (D50): only
- *  then is "{business} vs X" a target. */
+/** Whether the business's own brand is one buyers search for: only then is "{business} vs X" a
+ * target. */
 export function ownSearched(market: Pick<MarketConclusion, "demand"> | null): boolean {
   return searched(market?.demand?.own);
 }

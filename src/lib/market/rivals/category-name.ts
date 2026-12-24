@@ -1,14 +1,11 @@
-// src/lib/market/rivals/category-name.ts — a rival whose name is the
-// category's own words has no brand to read (SPEC §6, 2026-10-09, issue
-// 1369).
+// src/lib/market/rivals/category-name.ts — a rival whose name is the category's own words has no
+// brand to read (SPEC §6).
 //
-// The customer panel's pass of tattly.com concluded the shop at
-// temporarytattoos.com as the rival "Temporary Tattoos". Every step that
-// reads a rival's name then read the category as that rival's brand: its
-// brand volume was the category's 60,500 searches a month, so it led the
-// rivals; and seven of the twelve measured searches held its "name". The
-// same class as issue 1285's polluted brand, from the other side: there a
-// brand's name was an ordinary word, here the name is the market's.
+// The customer panel's pass of tattly.com concluded the shop at temporarytattoos.com as the rival
+// "Temporary Tattoos". Every step that reads a rival's name then read the category as that rival's
+// brand: its brand volume was the category's 60,500 searches a month, so it led the rivals; and
+// seven of the twelve measured searches held its "name". The name is the market's own words, not a
+// brand's.
 //
 // So a name that says nothing but the market's own words — its category,
 // the other names buyers type for it, and the term it is measured under —

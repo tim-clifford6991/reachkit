@@ -1,5 +1,5 @@
-// BUILD §9 — the hosted index: what a visitor sees at the root of a
-// customer's hosted host (SPEC §7, owner 2026-09-16).
+// BUILD §9 — the hosted index: what a visitor sees at the root of a customer's hosted host (SPEC
+// §7).
 //
 // Every live page of the site, newest first — the same list the sitemap is
 // (`livePagesForSite`), so a page cannot be in one and missing from the
@@ -11,12 +11,11 @@
 // and the filter runs on the server: it works for a crawler, a reader with
 // scripts off and a shared link alike, and it writes nothing.
 //
-// **It carries the customer's identity** (SPEC §7, 2026-09-29, issue 1140;
-// the *Hosted index* board in `docs/DESIGN.md`): their header, the
-// business's name and one line, the three newest pages featured, the rest
-// as a grid of cards in numbered pages, every page A to Z in one closed
-// disclosure, and their about card. Paging is `?page=` on the address, a
-// link like the search is a form — no script. No ReachKit name, link or colour.
+// **It carries the customer's identity** (SPEC §7, the *Hosted index* board in `docs/DESIGN.md`):
+// their header, the business's name and one line, the three newest pages featured, the rest as a
+// grid of cards in numbered pages, every page A to Z in one closed disclosure, and their about
+// card. Paging is `?page=` on the address, a link like the search is a form — no script. No
+// ReachKit name, link or colour.
 import type React from "react";
 import { copy } from "@/lib/presentation/copy/reader";
 import type { HostedListing } from "@/lib/publish/destinations/hosted";
@@ -57,9 +56,8 @@ export const INDEX_PAGE_SIZE = 12;
 /** How many of page 1's twelve the unfiltered index features above the grid. */
 const FEATURED = 3;
 
-/** The page number as the address carries it: the first `page`, a whole
- *  number from 1. Anything else is the first page. A number past the last
- *  page is kept, so the route can answer it 404 (issue 1514). */
+/** The page number as the address carries it: the first `page`, a whole number from 1. Anything
+ * else is the first page. A number past the last page is kept, so the route can answer it 404. */
 export function pageOf(raw: string | string[] | undefined): number {
   const value = Array.isArray(raw) ? raw[0] : raw;
   return value !== undefined && /^[1-9]\d*$/.test(value) ? Number(value) : 1;
@@ -102,7 +100,7 @@ function letterOf(title: string): string | null {
   return /^[A-Z]$/.test(first) ? first : null;
 }
 
-/** Every live page once, by first letter (owner R1, 2026-10-22): titles outside A–Z first, then A to Z, each A–Z within. */
+/** Every live page once, by first letter: titles outside A–Z first, then A to Z, each A–Z within. */
 export function guidesByLetter(pages: readonly IndexedPage[]): { letter: string | null; pages: IndexedPage[] }[] {
   const groups = new Map<string | null, IndexedPage[]>();
   for (const page of [...pages].sort(byTitle)) {
@@ -306,8 +304,8 @@ export function HostedIndex({
         wide: { kind: "declared", note: "the newest beside the next two, the grid cards three a line" },
       }}
     >
-      {/* SPEC §7 (2026-09-29, issue 1141): `Blog` with its `WebSite`, naming
-          the pages this page of the list shows and no others. */}
+      {/* SPEC §7: `Blog` with its `WebSite`, naming the pages this page of the list shows and no
+          others. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: blogSchema({ business, canonical, listed: [...featured, ...grid] }) }} />
 
       <HostedHeader business={business} />

@@ -1,14 +1,11 @@
 // BUILD §4.4 — the shell reads the registry, and renders nothing the owner
 // has not written.
 //
-// `copy()` throws on an owner-owed key by design (BP-020: "a key whose
-// string the owner has not yet supplied lands here with `''` … `copy()`
-// refuses to render it"). That is the right behaviour for a caller which
-// can only have reached an unwritten key by mistake. The shell is not that
-// caller: it renders on every app screen, in states whose sentences the
-// owner has not supplied yet (REQ-040 c4's three unfilled `next-publish.*`
-// lines, c6's and c7's domain-block lines), and a screen that throws is
-// worse in every way than a screen that omits a line nobody has written.
+// `copy()` throws on a key whose string is empty, by design. That is the right behaviour for a
+// caller which can only have reached an unwritten key by mistake. The shell is not that caller: it
+// renders on every app screen, in states whose sentences the owner has not supplied yet
+// (`next-publish.*`, the domain block), and a screen that throws is worse in every way than a
+// screen that omits a line nobody has written.
 //
 // So this is the shell's one reader: the sentence when there is one, and
 // `null` — a state the caller must handle, not a fallback string — when the

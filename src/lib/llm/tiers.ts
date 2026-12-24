@@ -76,9 +76,7 @@ export function tierBinding(tier: Tier, site?: keyof typeof INFERENCE_SITE_TIMEO
   });
 }
 
-/** BP-005's own stated formula ("computed at the call site … not here"),
- *  applied at BP-009's call site — this file, not `constants.ts` (rule
- *  2.5). */
+/** The price formula, applied at the call site — this file, not `constants.ts`. */
 export function costCentsFor(tier: Tier, tokensIn: number, tokensOut: number): number {
   const { inCentsPerM, outCentsPerM } = INFERENCE_PRICE_BOOK[tier];
   return (tokensIn / 1_000_000) * inCentsPerM + (tokensOut / 1_000_000) * outCentsPerM;

@@ -1,5 +1,5 @@
 {
-  "citations": 3725,
+  "citations": 1636,
   "bytes": { "docs/SPEC.md": 65230, ".claude/agents": 89755, "docs/DESIGN.md": 103954 },
   "testFiles": { "live": 484, "layout": 14 },
   "lines": {

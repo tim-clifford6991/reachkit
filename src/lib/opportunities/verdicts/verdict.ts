@@ -1,7 +1,6 @@
-// BUILD §9 — a page's label, read from its own stored reading alone
-// (owner, 2026-10-19, B1 · M-a): working at place 20 or better this week, or
-// at a best under the window old (a week the search went unread), or linked by
-// AI, or shown on any Google search; climbing on a gain of `CLIMB_PLACES` inside the window; not moving
+// BUILD §9 — a page's label, read from its own stored reading alone: working at place 20 or better
+// this week, or at a best under the window old (a week the search went unread), or linked by AI, or
+// shown on any Google search; climbing on a gain of `CLIMB_PLACES` inside the window; not moving
 // once its best place is a window old with no AI link; too early otherwise.
 import { CLIMB_PLACES, TOO_EARLY_WEEKS, TRACKED_DEPTH } from "@/lib/config/constants";
 import { googleRead, type PageReading } from "@/lib/measure/page-reading";

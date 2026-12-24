@@ -1,10 +1,8 @@
-// SPEC §5 — setup's Connect step, as plate F7 draws it on one screen: the
-// question, then the record to paste (its Name row is the label the founder
-// chooses). The week after stands beside
-// them from `lg`; doing it later is the foot bar's. No mode pair:
-// Autopilot is the only mode (SPEC §7, #476). The record no longer waits for
-// a screen of its own after setup (#2270, superseding #924's separate step);
-// `/setup/connect` stays the way back to it from Overview and Settings.
+// SPEC §5 — setup's Connect step, as plate F7 draws it on one screen: the question, then the record
+// to paste (its Name row is the label the founder chooses). The week after stands beside them from
+// `lg`; doing it later is the foot bar's. No mode pair: Autopilot is the only mode (SPEC §7). The
+// record does not wait for a screen of its own after setup; `/setup/connect` stays the way back to
+// it from Overview and Settings.
 //
 // The label is the form's, because the step's save stores it. This card holds whether the label is refused, and asks the
 // server whether anyone else already serves at it.
@@ -123,8 +121,7 @@ export function PublishingCard(p: {
   );
 }
 
-/** REQ-028 c2: one written line where the record will sit until the site
- *  address is known — never a blank. */
+/** One written line where the record will sit until the site address is known — never a blank. */
 function DnsPendingLine(p: { dns: DnsPending; words: SetupWords }): React.JSX.Element {
   const w = p.words;
   return (

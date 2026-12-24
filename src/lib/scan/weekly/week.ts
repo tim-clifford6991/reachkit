@@ -1,12 +1,10 @@
 // BUILD §11 — the site-local week: where it starts, what it is keyed by,
 // and when the next measurement is due.
 //
-// ADR-060, verbatim: "Weekly measurement is triggered hourly and gated on
-// each site's own local Monday; 'Mon 06:00 UTC' is not the trigger." This
-// file is the calendar half of that ruling and holds no schedule, no query
-// and no I/O: every question is asked of the site's own zone through
-// `@date-fns/tz`, which reads the platform's own IANA database, so no
-// table of offsets can go stale here.
+// "Weekly measurement is triggered hourly and gated on each site's own local Monday; 'Mon 06:00
+// UTC' is not the trigger." This file is the calendar half of that rule and holds no schedule, no
+// query and no I/O: every question is asked of the site's own zone through `@date-fns/tz`, which
+// reads the platform's own IANA database, so no table of offsets can go stale here.
 //
 // **A week is a calendar date, never an instant.** `weekStartFor` returns
 // `YYYY-MM-DD` — the site-local Monday — because that is what is written
@@ -16,9 +14,8 @@
 // neighbour: the label a measurement was stamped with must survive a zone
 // change, and a stored calendar date does.
 //
-// Nothing here reads UTC to decide anything. A site west of UTC−6 is still
-// in its previous week at 06:00 UTC on Monday, which is the whole of
-// ADR-060's reasoning and the mutation the tests fail on.
+// Nothing here reads UTC to decide anything. A site west of UTC−6 is still in its previous week at
+// 06:00 UTC on Monday.
 //
 // `localClock` lives here rather than in `src/jobs/` because the job
 // runner may import the engine and the engine may not import the job
@@ -105,9 +102,8 @@ export function weekKey(a: { siteId: string; weekStart: string }): string {
   return `${a.siteId}:${a.weekStart}`;
 }
 
-/** ADR-060's gate: the site's own Monday, at the site's own due hour. A
- *  tick lands once an hour, so "due" is a window one hour wide in the
- *  site's own clock — two ticks inside it cannot happen. */
+/** The gate: the site's own Monday, at the site's own due hour. A tick lands once an hour, so "due"
+ * is a window one hour wide in the site's own clock — two ticks inside it cannot happen. */
 export function isWeeklyDue(a: SiteZone): boolean {
   const local = localClock(a.at, a.zone);
   return local.date === weekStartFor(a) && local.hour === WEEKLY_DUE_HOUR_LOCAL;
@@ -120,8 +116,8 @@ export function weekHasBegun(a: SiteZone): boolean {
   return local.date > start || (local.date === start && local.hour >= WEEKLY_DUE_HOUR_LOCAL);
 }
 
-/** The instant a site's week began: its own Monday at 00:00 (issue 1170).
- *  A weekly pass is served nothing read before it. */
+/** The instant a site's week began: its own Monday at 00:00. A weekly pass is served nothing read
+ * before it. */
 export function weekStartInstant(a: { weekStart: string; zone: string }): Date {
   const [year, month, day] = a.weekStart.split("-").map(Number) as [number, number, number];
   return new Date(+new TZDate(year, month - 1, day, a.zone));
@@ -137,11 +133,10 @@ export function mailedInWeek(stamp: string | null, week: { weekStart: string; zo
  * own Monday at `WEEKLY_DUE_HOUR_LOCAL`, this week if that hour has not
  * yet passed and next week otherwise.
  *
- * It names a *scheduled* measurement and nothing else. A week whose run
- * failed is retried on the very next hourly tick inside that same week
- * (`dueSites`), but a retry is not a promise, and this is the one date the
- * shell, Overview and the weekly mail all state — so they cannot state two
- * different ones (rule 7.1).
+ * It names a *scheduled* measurement and nothing else. A week whose run failed is retried on the
+ * very next hourly tick inside that same week (`dueSites`), but a retry is not a promise, and this
+ * is the one date the shell, Overview and the weekly mail all state — so they cannot state two
+ * different ones.
  */
 export function nextDueAfter(a: SiteZone): Date {
   const monday = weekStartOf(a);

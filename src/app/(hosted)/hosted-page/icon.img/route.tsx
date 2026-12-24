@@ -1,4 +1,4 @@
-// SPEC §7 (2026-10-18, issue 1514) — the customer's icon, on their own host.
+// SPEC §7 — the customer's icon, on their own host.
 //
 // Google picks a result's icon per host name, and a hosted page named none
 // (`data:,`), so every result from a content host showed a blank mark. Each
@@ -6,13 +6,11 @@
 // middleware rewrites here like any other path on a customer's host; the
 // name carries a dot, which no page's address does.
 //
-// **The customer's mark, never ours** (#1121, #1129 stand: no icon of
-// ReachKit's on a customer's host). The kept logo (`site_profiles.logo_image`)
-// where Google can show it as one — a PNG, ICO, GIF or JPEG that is a
-// square of at least 48 px — served as `logo.img` serves it. Any other logo
-// (an SVG or a WebP among them), no logo, and a read that fails all draw the
-// first-letter tile the header draws, 96 px square, so a host that serves a
-// site never answers this address 404.
+// **The customer's mark, never ours**: no icon of ReachKit's on a customer's host. The kept logo
+// (`site_profiles.logo_image`) where Google can show it as one — a PNG, ICO, GIF or JPEG that is a
+// square of at least 48 px — served as `logo.img` serves it. Any other logo (an SVG or a WebP among
+// them), no logo, and a read that fails all draw the first-letter tile the header draws, 96 px
+// square, so a host that serves a site never answers this address 404.
 import { ImageResponse } from "next/og";
 import { token } from "@/lib/mail/shell/tokens";
 import { hostedIdentity } from "@/lib/publish/destinations/hosted";

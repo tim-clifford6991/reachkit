@@ -1,9 +1,10 @@
-// SPEC §7 (D48) — serpNews: one Google News search, its first ten results with the day each was published.
-// Bought for the date: *current insights* needs what a market published lately, so an undated result is not a row.
-// A `news_search` row names no publisher, so its domain is the source. Its `timestamp` reads Google's "2 days ago",
-// exact to the day only for recent stories, so the research step prefers a page's own stated date.
-// Live only: a page is written inside one invocation, shorter than the standard queue's wait. A wrapped answer is reported.
-// Cached like the organic SERP, on query, locale and whose purchase it is; the window is the caller's.
+// SPEC §7 — serpNews: one Google News search, its first ten results with the day each was
+// published. Bought for the date: *current insights* needs what a market published lately, so an
+// undated result is not a row. A `news_search` row names no publisher, so its domain is the source.
+// Its `timestamp` reads Google's "2 days ago", exact to the day only for recent stories, so the
+// research step prefers a page's own stated date. Live only: a page is written inside one
+// invocation, shorter than the standard queue's wait. A wrapped answer is reported. Cached like the
+// organic SERP, on query, locale and whose purchase it is; the window is the caller's.
 import type { CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
 import { PRICE_BOOK, VENDOR } from "@/lib/config/constants";
@@ -59,8 +60,7 @@ export async function serpNews(
   c: CostContext,
   a: {
     query: string;
-    /** The site's country and language (D66): where the read is made, and
-     *  part of its cache key. */
+    /** The site's country and language: where the read is made, and part of its cache key. */
     locale: Locale;
     /** Whose purchase this is, as on `serpOrganic`. */
     scope: CacheScope;

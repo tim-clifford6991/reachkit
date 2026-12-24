@@ -1,5 +1,4 @@
-// SPEC §6 thin markets (owner defaults, 2026-09-16; #778) — how a pass short
-// of twelve questions reads more of the market.
+// SPEC §6 thin markets — how a pass short of twelve questions reads more of the market.
 //
 // "Seeds, in order: the confirmed category → a 2–3 word head term derived
 // from it → the site profile's vocabulary … Candidates are pooled from
@@ -12,11 +11,10 @@
 // browser. The purchases the seed ladder names are the scan pipeline's
 // (`src/lib/scan/run.ts`); this file only orders the seeds and selects.
 //
-// **An established market is unchanged.** The suggestions alone at the first
-// step are always tried first, and their answer stands wherever it reaches
-// twelve: the pool and the lower steps are read only while short. Never pad
-// (2026-09-11) still holds — every row selected here is a measured search
-// that passed the same gates.
+// **An established market is unchanged.** The suggestions alone at the first step are always tried
+// first, and their answer stands wherever it reaches twelve: the pool and the lower steps are read
+// only while short. Never pad still holds — every row selected here is a measured search that
+// passed the same gates.
 import type { Place } from "@/lib/locale/locales";
 import { BATTERY, SELECTION } from "@/lib/config/constants";
 import type { SuggestionRow } from "./market-set";
@@ -35,8 +33,7 @@ export interface PoolRow {
   keyword: string;
   volume: number;
   rival: string | null;
-  /** The vendor's keyword difficulty where the ranked row carried one
-   *  (issue 858). */
+  /** The vendor's keyword difficulty where the ranked row carried one. */
   difficulty?: number;
   trend?: SearchTrend;
 }
@@ -71,15 +68,13 @@ function words(text: string): string[] {
 }
 
 /**
- * The category's 2–3 word head term: the words before its first connective
- * ("user onboarding software for SaaS teams" → "user onboarding software"),
- * and of those the last three ("AI SEO content platform" → "seo content
- * platform"). Where fewer than two words come before the connective, the
- * noun phrase is read from the category's last content words instead, three
- * then two ("SEO and content marketing software" → "content marketing
- * software"; "SEO and marketing software" → "marketing software", issue 836).
- * `null` where every choice is the category itself or a single word — there
- * is then no distinct, broader seed to buy.
+ * The category's 2–3 word head term: the words before its first connective ("user onboarding
+ * software for SaaS teams" → "user onboarding software"), and of those the last three ("AI SEO
+ * content platform" → "seo content platform"). Where fewer than two words come before the
+ * connective, the noun phrase is read from the category's last content words instead, three then
+ * two ("SEO and content marketing software" → "content marketing software", "SEO and marketing
+ * software" → "marketing software"). `null` where every choice is the category itself or a single
+ * word — there is then no distinct, broader seed to buy.
  */
 export function headTermOf(category: string): string | null {
   const all = words(category);
@@ -95,23 +90,19 @@ export function headTermOf(category: string): string | null {
 }
 
 /**
- * The seeds in the order SPEC §6 buys them. The first is the one every pass
- * buys (#767): the confirmed category, else the profile's category, else its
- * first vocabulary term. Then the categories of the other lines the
- * business sells (issue 1454), a concluded market's synonyms (#1185), the
- * head term and the vocabulary — bought only while short, except the
- * synonyms and the larger lines' categories, which the pass buys with the
- * category. Case-insensitively distinct; empty where the profile names
- * nothing.
+ * The seeds in the order SPEC §6 buys them. The first is the one every pass buys: the confirmed
+ * category, else the profile's category, else its first vocabulary term. Then the categories of the
+ * other lines the business sells, a concluded market's synonyms, the head term and the vocabulary —
+ * bought only while short, except the synonyms and the larger lines' categories, which the pass
+ * buys with the category. Case-insensitively distinct; empty where the profile names nothing.
  */
 export function seedLadder(
   profile: Profile,
   confirmed?: string,
   synonyms: readonly string[] = [],
-  /** The market's searched terms, most searched first (SPEC §6, owner D65,
-   *  issue 1303; `marketSeeds`). Where it holds any they lead the ladder,
-   *  and the category and its synonyms — labels nobody need search for
-   *  (D49) — follow as the seeds a pass buys only while short. */
+  /** The market's searched terms, most searched first (SPEC §6, `marketSeeds`). Where it holds any
+   * they lead the ladder, and the category and its synonyms — labels nobody need search for —
+   * follow as the seeds a pass buys only while short. */
   searched: readonly string[] = []
 ): string[] {
   const seeds: string[] = [];
@@ -124,16 +115,15 @@ export function seedLadder(
     for (const term of profile.vocabulary) add(term);
     return seeds;
   }
-  // D65: the market's searched terms lead; the category and its synonyms
-  // are labels nobody need search for (D49), bought only while short.
+  // The market's searched terms lead; the category and its synonyms are labels nobody need search
+  // for, bought only while short.
   for (const term of searched) add(term);
   add(category);
-  // Issue 1454: each other line the business sells is a market of its own,
-  // bought before any narrower name of the first.
+  // Each other line the business sells is a market of its own, bought before any narrower name of
+  // the first.
   for (const offering of offeringSeeds(profile)) add(offering);
-  // A concluded market's other names come next (#1159, #1185): each is the
-  // same market in a buyer's other words, so each is a seed before the
-  // head term narrows any of them.
+  // A concluded market's other names come next: each is the same market in a buyer's other words,
+  // so each is a seed before the head term narrows any of them.
   for (const synonym of synonyms) add(synonym);
   const head = headTermOf(category);
   if (head !== null) add(head);
@@ -176,7 +166,7 @@ export function pooledMarket(suggestions: readonly SuggestionRow[], pool: readon
 export function selectWidened(a: {
   profile: Profile;
   category?: string;
-  /** A concluded market's other names (#1195), as `selectTwelve` reads them. */
+  /** A concluded market's other names, as `selectTwelve` reads them. */
   synonyms?: readonly string[];
   suggestions: readonly SuggestionRow[];
   pool: readonly PoolRow[];
@@ -184,10 +174,9 @@ export function selectWidened(a: {
   /** `selectTwelve`'s two ceilings, applied at every step, so widening continues until twelve right-sized searches survive. */
   ownRanked: number;
   proven: Proof;
-  /** The market in force and how many to return, as `selectTwelve` reads
-   *  them (D65). */
+  /** The market in force and how many to return, as `selectTwelve` reads them. */
   measured?: MeasuredMarket;
-  /** Where the pass measures (issue 1441), as `selectTwelve` reads it. */
+  /** Where the pass measures, as `selectTwelve` reads it. */
   place?: Place;
   limit?: number;
 }): SelectedSearch[] {

@@ -1,12 +1,9 @@
-// SPEC §7 (2026-09-20, #908) — "**Editor.** Text on the left, the live page
-// on the right, a desktop/phone switch, a formatting bar, title and
-// search-result description with a length count. A sentence that breaks a
-// hard rule or matches the never-claim list is marked where it stands as it
-// is typed; the save-and-hold behaviour of 2026-09-16 (#789) is unchanged.
-// On a phone: Text / Preview tabs."
+// SPEC §7 — "**Editor.** Text on the left, the live page on the right, a desktop/phone switch, a
+// formatting bar, title and search-result description with a length count. A sentence that breaks a
+// hard rule or matches the never-claim list is marked where it stands as it is typed. On a phone:
+// Text / Preview tabs."
 //
-// Two panes and one buffer, as before. What changed with issue 932 is what
-// each pane is:
+// Two panes and one buffer:
 //
 //   left   CodeMirror 6 (`@uiw/react-codemirror`, `docs/DESIGN.md`'s
 //          allow-list), with the Markdown language and a formatting bar.
@@ -80,8 +77,7 @@ const PANE_LABEL = {
   search: "draft.editor.tab.search",
 } as const;
 
-/** §7's desktop/phone switch. The two frames daisyUI ships, named by the
- *  two words the ruling uses. */
+/** §7's desktop/phone switch. The two frames daisyUI ships. */
 export const PREVIEW_FRAMES = ["desktop", "phone"] as const;
 export type PreviewFrame = (typeof PREVIEW_FRAMES)[number];
 
@@ -105,7 +101,7 @@ const BREAK_MARK_CLASS =
 
 
 /**
- * CodeMirror, in the product's own colours (issue 932).
+ * CodeMirror, in the product's own colours.
  *
  * **Why the library's theming API and not a stylesheet.** `docs/DESIGN.md`
  * forbids a new sheet under `src/ui/`, and rightly: a second place that
@@ -125,13 +121,11 @@ const EDITOR_THEME = EditorView.theme({
     backgroundColor: "var(--color-base-100)",
     color: "var(--color-base-content)",
     fontSize: "inherit",
-    // The field's height lives here rather than on the element, with the
-    // rest of what the field looks like — and because a `height="24rem"`
-    // attribute is a string literal in JSX, which the copy sweep reads as
-    // a sentence the screen might be speaking.
-    // The field fills the box it stands in, and that box is the same
-    // height as the preview's frame beside it (#1095) — one height set in
-    // one place, on the grid in `Editor` below.
+    // The field's height lives here rather than on the element, with the rest of what the field
+    // looks like — and because a `height="24rem"` attribute is a string literal in JSX, which the
+    // copy sweep reads as a sentence the screen might be speaking. The field fills the box it
+    // stands in, and that box is the same height as the preview's frame beside it — one height set
+    // in one place, on the grid in `Editor` below.
     height: "100%",
   },
   ".cm-content": { fontFamily: "inherit", padding: "0.75rem" },
@@ -141,10 +135,9 @@ const EDITOR_THEME = EditorView.theme({
     border: "none",
   },
   "&.cm-focused": { outline: "2px solid var(--color-primary)" },
-  // The lint marks (#1095): `@codemirror/lint`'s base theme draws them in
-  // its own orange, a yellow triangle and a grey tooltip — a second palette.
-  // Each is restated here from the theme's warn family, so a break reads in
-  // the same colour as the mark the preview puts on it.
+  // The lint marks: `@codemirror/lint`'s base theme draws them in its own orange, a yellow triangle
+  // and a grey tooltip — a second palette. Each is restated here from the theme's warn family, so a
+  // break reads in the same colour as the mark the preview puts on it.
   ".cm-lintRange-warning": {
     backgroundImage: "none",
     textDecorationLine: "underline",
@@ -188,19 +181,17 @@ const EDITOR_THEME = EditorView.theme({
 /**
  * The scroll box, reachable from a keyboard.
  *
- * `.cm-scroller` is a scroll container CodeMirror owns and exposes no
- * attribute facet for, and a scroller a mouse can reach and a keyboard
- * cannot is an axe failure of its own (`scrollable-region-focusable`) —
- * the same finding #962 fixed everywhere else in the product, answered the
- * same way. A `ViewPlugin` is the library's own door to its DOM.
+ * `.cm-scroller` is a scroll container CodeMirror owns and exposes no attribute facet for, and a
+ * scroller a mouse can reach and a keyboard cannot is an axe failure of its own
+ * (`scrollable-region-focusable`). A `ViewPlugin` is the library's own door to its DOM.
  */
 const REACHABLE_SCROLLER = ViewPlugin.define((view) => {
   view.scrollDOM.setAttribute("tabindex", "0");
   return {};
 });
 
-/** A pane's name, in the one key/value label style the page arm sets
- *  (#1072): sentence case, small, the quiet ink. */
+/** A pane's name, in the one key/value label style the page arm sets: sentence case, small, the
+ * quiet ink. */
 const PANE_LABEL_CLASS = "text-sm text-base-content/70";
 
 /** One formatting control: the word it is called, its glyph, and what it
@@ -394,11 +385,10 @@ export function Editor(p: {
   );
 
   /**
-   * A pane's classes (#1095). Below `lg` the tab bar shows one pane, a
-   * column. From `lg` up the two panes stand side by side and each spans the
-   * grid's two rows as a subgrid — its head in the first, its box in the
-   * second — so the formatting bar and the frame switch share one row, and
-   * the field and the frame start on one line and are one height.
+   * A pane's classes. Below `lg` the tab bar shows one pane, a column. From `lg` up the two panes
+   * stand side by side and each spans the grid's two rows as a subgrid — its head in the first, its
+   * box in the second — so the formatting bar and the frame switch share one row, and the field and
+   * the frame start on one line and are one height.
    */
   const paneClass = (pane: EditorPane): string =>
     `min-w-0 flex-col gap-2 ${p.pane === pane ? "flex" : "hidden"} lg:row-span-2 lg:grid lg:grid-rows-subgrid`;
@@ -426,9 +416,9 @@ export function Editor(p: {
           <div className="flex min-w-0 flex-col justify-end gap-2">
             <p className={`hidden lg:block ${PANE_LABEL_CLASS}`}>{w["draft.editor.tab.markdown"]}</p>
 
-            {/* The formatting bar. daisyUI `join` of ghost buttons, each with
-                its own word as its accessible name — a glyph alone is not a
-                label (#962), and `tooltip` gives the same word to a mouse. */}
+            {/* The formatting bar. daisyUI `join` of ghost buttons, each with its own word as its
+                accessible name — a glyph alone is not a label, and `tooltip` gives the same word to
+                a mouse. */}
             <div
               className="join join-horizontal flex flex-wrap"
               role="toolbar"
@@ -539,11 +529,9 @@ export function Editor(p: {
             <div className="flex min-w-0 justify-center" data-testid="draft-preview-frame-phone">
               <div className="mockup-phone border-base-300">
                 <div className="mockup-phone-camera" />
-                {/* `tabIndex`: the display is a scroll box with a phone's
-                    height, so a page taller than it scrolls inside — and a
-                    scroller a mouse can reach and a keyboard cannot is an
-                    axe failure (`scrollable-region-focusable`), the same
-                    one #962 answered this way everywhere else. */}
+                {/* `tabIndex`: the display is a scroll box with a phone's height, so a page taller
+                    than it scrolls inside — and a scroller a mouse can reach and a keyboard cannot
+                    is an axe failure (`scrollable-region-focusable`). */}
                 <div
                   className="mockup-phone-display bg-base-100 overflow-y-auto px-4 py-6"
                   tabIndex={0}

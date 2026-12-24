@@ -1,4 +1,4 @@
-// SPEC §4 · §6 (2026-09-20, #908) — the one read the AI answers tab makes.
+// SPEC §4 · §6 — the one read the AI answers tab makes.
 //
 // The typed seam behind which this screen's data sits, built exactly like
 // `search-provider.ts` next door and for the same two reasons:

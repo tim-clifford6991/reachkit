@@ -24,9 +24,8 @@ import { targetFactsOf } from "./target";
 /** A "vs" that also asks for alternatives, a price or an integration is anchored on a product by those words. */
 const COMPARISON_ONLY_BY_NAME = new RegExp(`${SHAPES.alternatives.source}|${SHAPES.price.source}`, "u");
 
-/** A search or a name as these rules compare it: lower case, punctuation
- *  to spaces. Its letters stay as they are written (issue 1314): "Zuni
- *  Café" is "zuni café", never "zuni caf", in every topic it names. */
+/** A search or a name as these rules compare it: lower case, punctuation to spaces. Its letters
+ * stay as they are written: "Zuni Café" is "zuni café", never "zuni caf", in every topic it names. */
 function normalise(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
@@ -42,13 +41,12 @@ function names(text: string, brands: readonly string[]): boolean {
 }
 
 /**
- * The source of a search that no answer measured: `product` where it names
- * the site or a rival, or is a comparison, a price or an integration;
- * `best_x` for a category's "best" or "top" list; `problem` for a how, a why
- * or a pain; otherwise `category`. A "vs" between two category terms names
- * no product ("aeo vs geo") and is `category` (issue 1506): it asks what
- * two things are, and no product is its subject. `products` are the other
- * products a pass read a brand volume for, which a "vs" may name too.
+ * The source of a search that no answer measured: `product` where it names the site or a rival, or
+ * is a comparison, a price or an integration; `best_x` for a category's "best" or "top" list;
+ * `problem` for a how, a why or a pain; otherwise `category`. A "vs" between two category terms
+ * names no product ("aeo vs geo") and is `category`: it asks what two things are, and no product is
+ * its subject. `products` are the other products a pass read a brand volume for, which a "vs" may
+ * name too.
  */
 export function sourceOf(query: string, a: { brands: readonly string[]; products?: readonly string[] }): Exclude<TopicSource, "ai_gap"> {
   const text = normalise(query);
@@ -63,14 +61,12 @@ export function sourceOf(query: string, a: { brands: readonly string[]; products
 }
 
 /**
- * SPEC §6 (2026-10-03, issue 1208): a rival's own price is a topic only as
- * a comparison. Where `query` asks nothing but what one rival costs, the
- * rival it names and the comparison that stands in for it ("reachkit vs
- * meltwater pricing"; `null` where the site has no name to set against it,
- * or its brand is not searched (D50) — the rival's alternatives page, where
- * the rival is searched, then carries its price).
- * `null` for every other search — the site's own price and a comparison
- * that already names both included.
+ * SPEC §6: a rival's own price is a topic only as a comparison. Where `query` asks nothing but what
+ * one rival costs, the rival it names and the comparison that stands in for it ("reachkit vs
+ * meltwater pricing"; `null` where the site has no name to set against it, or its brand is not
+ * searched — the rival's alternatives page, where the rival is searched, then carries its price).
+ * `null` for every other search — the site's own price and a comparison that already names both
+ * included.
  */
 export function rivalPriceOf(
   query: string,
@@ -167,14 +163,14 @@ export interface ProposedTopic {
   difficulty?: number | null;
   /** The rival the search names, where it names one. */
   rival: string | null;
-  /** Where buyers were seen asking it (issue 1519): the search whose SERP showed it and when that SERP was bought. */
+  /** Where buyers were seen asking it: the search whose SERP showed it and when that SERP was bought. */
   asked?: { term: string; serpAt: Date; newSince?: Date };
   /** The trend the market set read for it, where the vendor gave one. */
   trend?: Omit<ReadTrend, "at">;
-  /** Issue 1520: a search ReachKit composed from the market's own words
-   *  (`composedSearches`), not one anyone was seen typing. */
+  /** A search ReachKit composed from the market's own words (`composedSearches`), not one anyone
+   * was seen typing. */
   composed?: true;
-  /** Composed from a further line the business sells (issue 1454). */
+  /** Composed from a further line the business sells. */
   offering?: true;
   /** The competitor's page an AI answer linked, which proposed it. */
   cited?: string;
@@ -212,19 +208,18 @@ export function namesBrand(text: string, brand: string): boolean {
   return names(normalise(text), [normalise(brand)]);
 }
 
-/** One SERP the site's research read for what buyers ask beside it (D61,
- *  D62's store): its search, its "People also ask" and its related
- *  searches. */
+/** One SERP the site's research read for what buyers ask beside it: its search, its "People also
+ * ask" and its related searches. */
 export interface AskedBeside {
   term: string;
   peopleAlsoAsk: readonly string[];
   related: readonly string[];
-  /** When the SERP was bought (issue 1519). Absent where the reader did not say. */
+  /** When the SERP was bought. Absent where the reader did not say. */
   at?: Date;
 }
 
-/** A "People also ask" question or a related search, as a topic (issue
- *  1519): the search it was seen beside and when that SERP was bought. */
+/** A "People also ask" question or a related search, as a topic: the search it was seen beside and
+ * when that SERP was bought. */
 export interface AskedTopic {
   query: string;
   term: string;
@@ -233,8 +228,8 @@ export interface AskedTopic {
   newSince?: Date;
 }
 
-/** The SERPs the report's own measured searches bought, as what buyers were
- *  seen asking beside each (issue 1519). Nothing is bought. */
+/** The SERPs the report's own measured searches bought, as what buyers were seen asking beside
+ * each. Nothing is bought. */
 export function askedOfReport(report: Pick<StoredReport, "questions" | "serps">): AskedBeside[] {
   if (report.questions.kind === "unmeasured") return [];
   return report.questions.value.flatMap((question, index) => {
@@ -285,9 +280,8 @@ export function namesOwnOnly(query: string, a: { own: readonly string[]; rivals:
   return names(text, a.own) && !(SHAPES.versus.test(text) && names(text, a.rivals));
 }
 
-/** Whether a question buyers were seen asking is a topic for this site
- *  (issue 1519): on the market in force (D59), not the business's own name,
- *  and never a rival's name asked about as a word (issue 1506). */
+/** Whether a question buyers were seen asking is a topic for this site: on the market in force, not
+ * the business's own name, and never a rival's name asked about as a word. */
 export function askedOnMarket(
   query: string,
   a: { market: MarketConclusion | null; own: readonly string[]; rivals: readonly string[] }
@@ -296,16 +290,15 @@ export function askedOnMarket(
   return !(names(normalise(query), a.rivals) && SHAPES.wordSense.test(normalise(query)));
 }
 
-/** Whether `query` names any of `brands` as a word (issue 1549). */
+/** Whether `query` names any of `brands` as a word. */
 export function namesAnyBrand(query: string, brands: readonly string[]): boolean {
   return names(normalise(query), brands);
 }
 
 /**
- * The searches a pass composes from the market's own words, in `language`
- * (issue 1520): the category and each synonym for its buyer and with its
- * price, the category against each thing it is not, and the job as a how.
- * They are ReachKit's words until someone is seen asking them.
+ * The searches a pass composes from the market's own words, in `language`: the category and each
+ * synonym for its buyer and with its price, the category against each thing it is not, and the job
+ * as a how. They are ReachKit's words until someone is seen asking them.
  */
 export function composedSearches(
   market: Pick<MarketConclusion, "category" | "synonyms" | "buyer" | "job" | "notOurMarket">,
@@ -351,9 +344,9 @@ export function proposedTopics(a: {
   comparisons?: readonly { query: string; rival: string }[];
   /** The buyer's own searches the pass wrote (`derive/buyer-searches.ts`), problems first. */
   written?: readonly string[];
-  /** The language the searches composed here are written in (D66). Absent is English. */
+  /** The language the searches composed here are written in. Absent is English. */
   language?: Language;
-  /** What buyers were seen asking beside the site's searches (`askedTopics`, issue 1519). */
+  /** What buyers were seen asking beside the site's searches (`askedTopics`). */
   asked?: readonly AskedTopic[];
   /** The SERPs buyers were seen asking beside. No proposal is held for want of them. */
   seen?: readonly AskedBeside[];
@@ -379,7 +372,7 @@ export function proposedTopics(a: {
     const key = queryKey(query);
     if (key === "" || seen.has(key) || out.length >= a.max) return;
     if (rivalBrandOnly(key, { market: a.market, own, rivals }) || namesOwnOnly(key, { own, rivals })) return;
-    // Issue 1314: a search nobody would type as it stands is no topic.
+    // A search nobody would type as it stands is no topic.
     if (malformedSearch(key, a.market?.rivals) !== null) return;
     seen.add(key);
     out.push({ query: key, source, volume: volumes.get(key) ?? null, rival, ...(trends.get(key) === undefined ? {} : { trend: trends.get(key) }), ...more });
@@ -402,18 +395,16 @@ export function proposedTopics(a: {
 
   if (market !== null) {
     const product = own[0] ?? null;
-    // Anchored on the product: a searched rival's alternatives, the
-    // product against each rival where its own brand is searched — else the
-    // most-searched rivals against each other (D50) — the category for its
-    // buyer, its price, and what it is not.
-    // D50's comparisons, by the one derivation the pass read volumes for (D64).
-    // A comparison nobody was seen asking is proposed unmeasured, so it ranks with no demand part.
+    // Anchored on the product: a searched rival's alternatives, the product against each rival
+    // where its own brand is searched — else the most-searched rivals against each other — the
+    // category for its buyer, its price, and what it is not. The comparisons, by the one derivation
+    // the pass read volumes for. A comparison nobody was seen asking is proposed unmeasured, so it
+    // ranks with no demand part.
     for (const comparison of comparisonsOf({ rivals: market.rivals, product, ownSearched: ownSearched(market), searchedOnly: true, language })) add(comparison.query, "product", comparison.rival);
     for (const search of a.written ?? []) add(search, sourceOf(search, { brands }), null);
-    // The market's own names, what it is not, and the problem the product is
-    // hired for. They are the vendor's words until the pass's "would a buyer
-    // search this?" check says a buyer types them, and composed (issue 1520)
-    // until someone is seen asking them.
+    // The market's own names, what it is not, and the problem the product is hired for. They are
+    // the vendor's words until the pass's "would a buyer search this?" check says a buyer types
+    // them, and composed until someone is seen asking them.
     for (const composed of composedSearches(market, language)) add(composed.query, composed.source, null, { composed: true });
   }
 
@@ -497,8 +488,8 @@ export function candidateFor(
 }
 
 /**
- * SPEC §7 (issue 1549): the questions buyers were seen asking that no pass
- * judged, written unscored, best first. Pure.
+ * SPEC §7: the questions buyers were seen asking that no pass judged, written unscored, best first.
+ * Pure.
  *
  * Those asked beside the market's own searched terms first, and only where the
  * business's vocabulary supports every word and no rival is named. Each is

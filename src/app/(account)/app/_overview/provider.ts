@@ -5,10 +5,9 @@
 // signed-in account's own rows (`store.ts`) — one
 // request-cached read, no second caller, no second shape.
 //
-// **Which account.** The session's, through `_session/account.ts` (issue
-// #169). A request with no session is refused before any read — back to
-// `/signin`, saying nothing about whether an account or a payment exists —
-// and a session whose account has not finished setup goes to `/setup`.
+// **Which account.** The session's, through `_session/account.ts`. A request with no session is
+// refused before any read — back to `/signin`, saying nothing about whether an account or a payment
+// exists — and a session whose account has not finished setup goes to `/setup`.
 //
 // **No module fetches for itself.** Every module on this screen is a pure
 // function of the model this returns, so the render performs no

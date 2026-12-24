@@ -19,22 +19,18 @@
 //      is the many-to-one the drawing asks for, and it is why the screen
 //      shows five rows and not six.
 //
-//      **`asking_the_twelve` sat on row two until issue 903**, so through
-//      the longest stretch of a pass — twelve live SERPs — the founder read
-//      "Sizing your rivals" while the pass was buying question SERPs and
-//      `sites.setup_stage` said `asking_the_twelve`. The owner read that as
-//      a stuck pass. The stage the pass wrote was right and the row it was
-//      drawn on was wrong: rivals are sized by `checking_your_presence`
-//      (`sizeTrackedRivals`, SPEC §6.6) and by nothing else, and the twelve
-//      are bought to decide which pages are worth writing. So row two holds
-//      the sizing handle alone and the twelve moved to row three.
-//   2. **Rows four and five hold no handle.** The engine's six end at
-//      `scoring`; writing the page and checking it are §8's and §9's. Row
-//      four lights for the first draft, which the pass writes before it
-//      releases the founder (issue #782) under its own stage value; row
-//      five lights for no pass. The set draws both rows blank for the same reason — they
-//      say what is coming, not what is running. A row that could never be
-//      current would be a defect if the set did not draw it; it does.
+//      **`asking_the_twelve` has a row of its own**: it is the longest stretch of a pass — twelve
+//      live SERPs — and the founder must not read "Sizing your rivals" through it. The owner read
+//      that as a stuck pass. The stage the pass wrote was right and the row it was drawn on was
+//      wrong: rivals are sized by `checking_your_presence` (`sizeTrackedRivals`, SPEC §6.6) and by
+//      nothing else, and the twelve are bought to decide which pages are worth writing. So row two
+//      holds the sizing handle alone and the twelve moved to row three.
+//   2. **Rows four and five hold no handle.** The engine's six end at `scoring`; writing the page
+//      and checking it are §8's and §9's. Row four lights for the first draft, which the pass
+//      writes before it releases the founder under its own stage value; row five lights for no
+//      pass. The set draws both rows blank for the same reason — they say what is coming, not what
+//      is running. A row that could never be current would be a defect if the set did not draw it;
+//      it does.
 //   3. **The order is the engine's, not this file's.** `ROW_STAGES` lists
 //      handles in `STAGES`' own order and `stages.test.ts` asserts the
 //      concatenation is exactly `STAGES`, so a handle added, removed or
@@ -81,8 +77,8 @@ export const ROW_STAGES: Readonly<Record<DrawnRow, readonly StageName[]>> = Obje
 /** Which row a handle is drawn on. Derived from `ROW_STAGES`, so the two
  *  cannot disagree. */
 export function rowOf(stage: OnboardingStage): DrawnRow | null {
-  // The first draft is written after the scan and before the release (issue
-  // #782), so row four is current while it is.
+  // The first draft is written after the scan and before the release, so row four is current while
+  // it is.
   if (stage === "writing_first_draft") return "writing_your_first_page";
   for (const row of DRAWN_ROWS) {
     if (ROW_STAGES[row].includes(stage)) return row;

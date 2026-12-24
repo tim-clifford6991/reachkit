@@ -114,7 +114,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const store = opportunityStore();
   const heldRows = await store.clusterable(a.siteId);
   const held = heldRows.map(readOpportunity);
-  // A row the committed week dated keeps its day: no re-check this pass empties it (ruling 97).
+  // A row the committed week dated keeps its day: no re-check this pass empties it.
   const dated = new Set(heldRows.filter((row) => row.planned_for != null).map((row) => row.id));
 
   const isNewPage = (row: { family: Opportunity["family"] }) => row.family === "write" || row.family === "earn";
@@ -174,7 +174,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const beyond = unreached.filter((topic) => !asked.some((one) => queryKey(one.query) === queryKey(topic.query))).length;
   const room = Math.max(0, TOPIC_FIT.maxCandidates - judgedHere.length - HELD_ROWS_JUDGED - beyond);
   const searchRivals = a.report.rivals.kind === "measured" ? a.report.rivals.value.map((rival) => rival.domain) : [];
-  // SPEC §6 (owner, 2026-11-16): an earlier healthy pass's answers, as this pass checks its health after deriving and its late answers land later still.
+  // SPEC §6: an earlier healthy pass's answers, as this pass checks its health after deriving and its late answers land later still.
   const answered = await import("@/lib/scan/health-record").then(({ healthyPrompts }) => healthyPrompts(a.siteId)).catch(() => null);
   const have = held.filter((row) => !gone.has(row.id) && !a.liveTwins?.has(row.id) && writable(row)).length;
   const topUp = a.topUp === undefined ? undefined : topUpRecord(have);

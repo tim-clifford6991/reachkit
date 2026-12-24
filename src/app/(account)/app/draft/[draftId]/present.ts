@@ -7,17 +7,14 @@
 import type { HtmlClasses } from "@/lib/publish/render/markdown";
 
 /**
- * The grounded passage's tint, in the mint the approved set draws it in
- * (issue #414). The set's own rule is `.mark{background:var(--ok-bg);
- * box-shadow:0 0 0 1px var(--ok-line);border-radius:var(--s-1);
- * padding:1px 3px;color:var(--color-base-content)}` on S16's body and S19's alike, so the
- * tint is the `--color-success` family's own pair and the edge is its line — not
- * `--color-success` at an alpha, which is a fifth mint nothing else in the product
- * spends. This was the warn family, on the reading that §2.5 rules red
- * out; mint is what the drawing settles, and it says the same thing
- * better — a grounded fact is a check that passed, which is what `--color-success`
- * means everywhere else on this screen (the Checks list's ticks are `--color-success`
- * too).
+ * The grounded passage's tint, in the mint the approved set draws it in. The set's own rule is
+ * `.mark{background:var(--ok-bg); box-shadow:0 0 0 1px var(--ok-line);border-radius:var(--s-1);
+ * padding:1px 3px;color:var(--color-base-content)}` on S16's body and S19's alike, so the tint is
+ * the `--color-success` family's own pair and the edge is its line — not `--color-success` at an
+ * alpha, which is a fifth mint nothing else in the product spends. This was the warn family, on the
+ * reading that §2.5 rules red out; mint is what the drawing settles, and it says the same thing
+ * better — a grounded fact is a check that passed, which is what `--color-success` means everywhere
+ * else on this screen (the Checks list's ticks are `--color-success` too).
  *
  * `--ok-bg` and `--ok-line` reach no daisyUI slot: §2.1 maps `success` to
  * `--color-success` and stops, so they are read by name. That is a token reference
@@ -29,12 +26,9 @@ import type { HtmlClasses } from "@/lib/publish/render/markdown";
  * standing on a dark ground. `text-base-content` is §2.1's own slot for
  * `--color-base-content`, which is what the set writes.
  *
- * **It is its own constant since issue 929**, because it is the one class
- * two screens must agree on: the draft screen's map below and the hosted
- * page's (`(hosted)/hosted-page/…/page.tsx`) both take it from here, so a
- * grounded fact reads the same wherever it is read. The rest of what used
- * to be `BODY_CLASSES` went with the hosted page, which is where its own
- * note said it belonged.
+ * **It is its own constant**, because it is the one class two screens must agree on: the draft
+ * screen's map below and the hosted page's (`(hosted)/hosted-page/…/page.tsx`) both take it from
+ * here, so a grounded fact reads the same wherever it is read.
  */
 export const MARK_CLASS = "bg-[var(--ok-bg)] text-base-content ring-1 ring-[var(--ok-line)] rounded px-1";
 

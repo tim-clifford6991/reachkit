@@ -1,5 +1,4 @@
-// SPEC.md §2 Logo route — the one logo the free scan keeps per site.
-// src/lib/site-profile/logo.ts — issue #1069
+// SPEC.md §2 Logo route — the one logo the free scan keeps per site. src/lib/site-profile/logo.ts
 //
 // The gallery at `/scans` and the landing's strip draw each scanned site by
 // its own mark. It is read, like the site's name (`site-name.ts`), off the
@@ -8,7 +7,7 @@
 // inside `SITE_LOGO.BUDGET_MS` — 0¢, so the free pass's 12¢ cap is
 // untouched and its 50 s ceiling loses at most three seconds.
 //
-// **The first usable of four, in the order a site means them** (#1069):
+// **The first usable of four, in the order a site means them**:
 //
 //   1. `apple-touch-icon` — square by definition and at least 180px.
 //   2. A large `icon` — one declaring a square size of `MIN_ICON_PX` or
@@ -49,12 +48,10 @@ export interface SiteLogo {
   source: string;
 }
 
-/** The kept-logo formats Google shows as a result's icon (its favicon
- *  guidelines list BMP, GIF, ICO, PNG, JPEG, PPM and TIFF; a kept logo is
- *  only ever four of those). An SVG or a WebP logo is not one, and the host
- *  serves the letter tile instead (issue 1514). `image-size`'s parsers for
- *  every other format are switched off, so bytes that only look like one
- *  are never parsed as it. */
+/** The kept-logo formats Google shows as a result's icon (its favicon guidelines list BMP, GIF,
+ * ICO, PNG, JPEG, PPM and TIFF; a kept logo is only ever four of those). An SVG or a WebP logo is
+ * not one, and the host serves the letter tile instead. `image-size`'s parsers for every other
+ * format are switched off, so bytes that only look like one are never parsed as it. */
 const ICON_TYPES: Readonly<Record<string, string>> = {
   "image/png": "png",
   "image/x-icon": "ico",

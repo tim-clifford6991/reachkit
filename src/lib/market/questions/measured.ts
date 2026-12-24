@@ -1,16 +1,12 @@
-// SPEC §6 (owner D65 of 2026-10-07, issue 1303) — which searches a pass
-// measures, for any market.
+// SPEC §6 — which searches a pass measures, for any market.
 //
-// A pass used to seed its measured searches from the concluded category, a
-// label taken from the site's own copy that nobody need search for (D49).
-// So it bought suggestions for a phrase with no searches, fell back on
-// whatever its rivals rank for, and measured searches beside its market
-// while the market's largest searches went unmeasured. Three rules follow,
-// and none of them reads a particular market's words:
+// The concluded category is a label taken from the site's own copy that nobody need search for, so
+// a pass seeded from it measures searches beside its market. Three rules follow, and none of them
+// reads a particular market's words:
 //
-//   * **Seeds.** The market's searched terms (D49: the search term, the
-//     other names buyers type, the outcome in a buyer's words), most
-//     searched first. The category only where nothing is searched.
+//   * **Seeds.** The market's searched terms (the search term, the other names buyers type, the
+//     outcome in a buyer's words), most searched first. The category only where nothing is
+//     searched.
 //   * **The terms themselves are measured.** Each searched term that no
 //     other meaning pollutes is a measured search at its own volume.
 //   * **What is never measured.** A search that uses a term from
@@ -36,12 +32,11 @@ export interface MeasuredMarket {
   brands: readonly string[];
   /** `MarketConclusion.judged`. */
   judged: Readonly<Record<string, boolean>>;
-  /** The rivals in force, by name and domain (issue 1314): a search that
-   *  calls one by its domain is not a search. */
+  /** The rivals in force, by name and domain: a search that calls one by its domain is not a
+   * search. */
   rivals?: readonly NamedRival[];
-  /** The one place the business serves (SPEC §6, owner D67, issue 1318):
-   *  every measured search names it, or says "near me" where the search
-   *  can be read there. Absent for a business that sells nationally. */
+  /** The one place the business serves (SPEC §6): every measured search names it, or says "near me"
+   * where the search can be read there. Absent for a business that sells nationally. */
   place?: Place;
 }
 
@@ -68,7 +63,7 @@ export function measuredMarketOf(market: MarketConclusion | null | undefined, pl
     ...(place === undefined ? {} : { place }),
     terms: (market.terms ?? [])
       .filter((term) => term.polluted !== true && term.volume > 0)
-      // D67: a term read before the place was known is the whole country's.
+      // A term read before the place was known is the whole country's.
       .filter((term) => place === undefined || namesPlace(term.term, place))
       .map((term) => ({ term: term.term, volume: term.volume }))
       .sort((a, b) => b.volume - a.volume),
@@ -94,10 +89,9 @@ export function marketSeeds(market: MarketConclusion | null | undefined, place?:
 
 const MARKET_SUFFIX = /\s+(?:tools?|software|platforms?|apps?|systems?|services?)$/;
 
-/** Why a search is never measured in this market, or `null` where it may
- *  be. A term from `notOurMarket` is read as D59 reads it: the phrase, or
- *  the phrase without its closing "software" or "tools" where two words or
- *  more are left; one word alone is never a match. */
+/** Why a search is never measured in this market, or `null` where it may be. A term from
+ * `notOurMarket` is read as the phrase, or the phrase without its closing "software" or "tools"
+ * where two words or more are left; one word alone is never a match. */
 export function neverMeasured(search: string, m: MeasuredMarket): "not_our_market" | "brand" | "judged" | "malformed" | "elsewhere" | null {
   const key = searchKey(search);
   if (m.place !== undefined && !localTo(search, m.place)) return "elsewhere";
@@ -111,15 +105,15 @@ export function neverMeasured(search: string, m: MeasuredMarket): "not_our_marke
       if (term.length > 2 && text.includes(` ${term} `)) return "not_our_market";
     }
   }
-  // Issue 1314: nor a search nobody would type as it stands.
+  // Nor a search nobody would type as it stands.
   if (malformedSearch(search, m.rivals) !== null) return "malformed";
   return null;
 }
 
 /**
- * Whether a search is one a business in `place` is measured on (D67): it
- * names the place, or it says "near me" and the search vendor can read it
- * from there. A search that names neither is asked by the whole country.
+ * Whether a search is one a business in `place` is measured on: it names the place, or it says
+ * "near me" and the search vendor can read it from there. A search that names neither is asked by
+ * the whole country.
  */
 export function localTo(search: string, place: Place): boolean {
   if (namesPlace(search, place)) return !closesElsewhere(search, place);

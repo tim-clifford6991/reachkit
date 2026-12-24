@@ -1,6 +1,5 @@
-// SPEC §5 — the rivals step of `/setup`: the rivals ReachKit concluded, each
-// with its reason, already chosen (D28, #1185) — removable, add their own, at
-// most five. daisyUI classes in the route (DESIGN.md
+// SPEC §5 — the rivals step of `/setup`: the rivals ReachKit concluded, each with its reason,
+// already chosen — removable, add their own, at most five. daisyUI classes in the route (DESIGN.md
 // rule 1): `card`, `badge`, `btn`, `input`, `alert`; lucide glyphs at 1.75.
 //
 // The rules are `@/lib/market/setup/rivals`'s — what a refusal is called,
@@ -36,7 +35,7 @@ const REFUSAL_COPY = {
   signed_out: "setup.refused.signed-out",
 } as const satisfies Record<RivalRefusal | "could_not_ask" | "signed_out", keyof SetupWords>;
 
-/** REQ-026 c10: what the card says while there is nothing to offer. */
+/** What the card says while there is nothing to offer. */
 const SUGGESTION_STATUS = {
   awaiting_market: { key: "setup.competitors.awaiting-market", testId: "setup-competitors-awaiting" },
   seeking: { key: "setup.competitors.seeking", testId: "setup-competitors-seeking" },
@@ -55,10 +54,10 @@ const ADD_PLACEHOLDER = {
 
 const TEST_ID = "setup-competitors";
 const ICON = { strokeWidth: 1.75 } as const;
-// A chosen suggestion is a solid ink pill, the rest soft (#1063).
+// A chosen suggestion is a solid ink pill, the rest soft.
 const INK_PILL = "border-base-content bg-base-content text-base-100";
-/** A quiet empty (the calm layer, #1059): a flat grey cell and one line —
- *  never a white card or a coloured alert for a thing that is not there. */
+/** A quiet empty (the calm layer): a flat grey cell and one line — never a white card or a coloured
+ * alert for a thing that is not there. */
 const EMPTY = "rounded-box bg-base-200 px-3 py-2 text-sm text-base-content/70";
 
 export function RivalsCard(p: {
@@ -83,8 +82,8 @@ export function RivalsCard(p: {
   const shown: keyof typeof REFUSAL_COPY | null = refusal ?? (full ? "set_full" : null);
   const status =
     p.suggestions.state === "offered" ? null : SUGGESTION_STATUS[p.suggestions.state];
-  // D28 (#1185): rivals ReachKit concluded arrive chosen, each with its
-  // reason; the pills then offer back only the ones the founder removed.
+  // Rivals ReachKit concluded arrive chosen, each with its reason; the pills then offer back only
+  // the ones the founder removed.
   const reasons = p.suggestions.reasons ?? null;
   const explained = Object.keys(reasons ?? {}).length > 0;
   const offered =

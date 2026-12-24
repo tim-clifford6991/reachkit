@@ -19,14 +19,12 @@
 //   noindex            the home document tells every reader not to index
 //                      it.
 //
-// **A second shape, `fix_page`** (SPEC §9, #690). A crawled page failed a
-// check ReachKit fixes itself — its title, its meta description, its
-// structured data — and the fix is an update to that page, so unlike an
-// `unblock` it publishes. It keeps the family's shape all the same: no
-// search, no band, no slug. One per page, naming every such check the page
-// failed, and never for a page the site's own hosted destination serves:
-// those are ReachKit's own template, which a daily update is not the way to
-// fix (owner ruling 2026-09-14).
+// **A second shape, `fix_page`** (SPEC §9). A crawled page failed a check ReachKit fixes itself —
+// its title, its meta description, its structured data — and the fix is an update to that page, so
+// unlike an `unblock` it publishes. It keeps the family's shape all the same: no search, no band,
+// no slug. One per page, naming every such check the page failed, and never for a page the site's
+// own hosted destination serves: those are ReachKit's own template, which a daily update is not the
+// way to fix.
 //
 // `login_wall` and `js_only` are members of the closed union and storable,
 // and nothing produces them: the parser reads a fetched document and

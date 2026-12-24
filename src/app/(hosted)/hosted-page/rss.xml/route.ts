@@ -1,5 +1,4 @@
-// SPEC §7 (2026-09-29, issue 1141) — the hosted blog's feed, on the
-// customer's own host.
+// SPEC §7 — the hosted blog's feed, on the customer's own host.
 //
 // The middleware rewrites `/rss.xml` on a customer's host to this route like
 // any other path there; the name carries a dot, which no page's address
@@ -14,16 +13,14 @@
 // **Never cached**, for the sitemap's reason: a page taken down leaves this
 // document when its row changes, not after a TTL.
 //
-// **It names a WebSub hub** (SPEC §7, 2026-10-18, issue 1511): Google's
-// public one, which each publish, update and unpublish pings
-// (`publish/destinations/hosted/announce.ts`), so a subscriber hears of a
-// change without polling.
+// **It names a WebSub hub** (SPEC §7): Google's public one, which each publish, update and
+// unpublish pings (`publish/destinations/hosted/announce.ts`), so a subscriber hears of a change
+// without polling.
 //
-// **It is in the site's language** (D66; issue 1514): `<language>` is the
-// site's tag, the one the pages state as `inLanguage`, `og:locale` and
-// `<html lang>`, never a fixed English; and its channel's title and
-// description are that language's words (issue 1545). A route handler is not
-// a render, so the language is handed over, not read from `readIn`.
+// **It is in the site's language**: `<language>` is the site's tag, the one the pages state as
+// `inLanguage`, `og:locale` and `<html lang>`, never a fixed English; and its channel's title and
+// description are that language's words. A route handler is not a render, so the language is handed
+// over, not read from `readIn`.
 //
 // The document is the `feed` package's, not ours. It names no generator:
 // nothing on a customer's host names what wrote it.

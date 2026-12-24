@@ -1,12 +1,9 @@
-// src/lib/market/questions/buyer-prompts.ts — the questions a buyer in the
-// site's market asks an AI assistant, built from templates over the
-// structured market (#1159, #1162's design, D19), asked by a paid pass
-// beside the twelve so its rivals are concluded from answers in the market
-// it measures (#1195).
+// src/lib/market/questions/buyer-prompts.ts — the questions a buyer in the site's market asks an AI
+// assistant, built from templates over the structured market, asked by a paid pass beside the
+// twelve so its rivals are concluded from answers in the market it measures.
 //
-// Pure: no I/O. The prompts are what the engines are asked, never a
-// customer-visible sentence, and they are never counted in the score — the
-// twelve stay the AI measure until D19 takes effect (§6).
+// Pure: no I/O. The prompts are what the engines are asked, never a customer-visible sentence, and
+// they are never counted in the score — the twelve stay the AI measure (§6).
 import { languagePack } from "@/lib/locale/language";
 import type { Language, Place } from "@/lib/locale/locales";
 import { withoutPlace } from "@/lib/locale/place";
@@ -31,9 +28,8 @@ export function buyerPrompts(market: Market, max: number, language: Language = "
   const add = (prompt: string): void => {
     if (!out.some((held) => held.toLowerCase() === prompt.toLowerCase())) out.push(prompt);
   };
-  // D69 (issue 1318): a business that is not software is asked about as
-  // its tracked prompts ask — and where it serves, where it serves one
-  // place (D67).
+  // A business that is not software is asked about as its tracked prompts ask — and where it
+  // serves, where it serves one place.
   if (kind !== DEFAULT_KIND) {
     const tracked = languagePack(language).prompts[kind];
     const said = (name: string): string => {

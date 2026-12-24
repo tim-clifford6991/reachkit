@@ -1,20 +1,15 @@
-// One shape for every quiet page.
-// src/app/_quiet/QuietCard.tsx — issue #936
+// One shape for every quiet page. src/app/_quiet/QuietCard.tsx
 //
-// A quiet page is one a visitor did not mean to land on: a refusal, a
-// removed report, a used-up opt-out link, a mistyped address, a scan that
-// stopped. The 2026-09-20 board (`R6-6`, six of them side by side) draws
-// them all the same way, and #936 asks for that in one place: **an icon
-// tile, a heading, one or two lines, and at least one control.**
+// A quiet page is one a visitor did not mean to land on: a refusal, a removed report, a used-up
+// opt-out link, a mistyped address, a scan that stopped. Every quiet page is drawn the same way:
+// **an icon tile, a heading, one or two lines, and at least one control.**
 //
-// The last of those is the whole point. Before this, the refusal arm was a
-// bare alert with nothing to press, and the removed arm was one sentence
-// with nowhere to go — a stranger's first and only meeting with the
-// product, ending in a dead end. `actions` is required and not optional
-// for that reason: a quiet page with no way onward cannot be written with
-// this component, which is the cheapest possible guarantee of SPEC §1's
-// 2026-09-20 line ("the removed and refused arms offer a way back to the
-// landing").
+// The last of those is the whole point. Before this, the refusal arm was a bare alert with nothing
+// to press, and the removed arm was one sentence with nowhere to go — a stranger's first and only
+// meeting with the product, ending in a dead end. `actions` is required and not optional for that
+// reason: a quiet page with no way onward cannot be written with this component, which is the
+// cheapest possible guarantee of SPEC §1's line ("the removed and refused arms offer a way back to
+// the landing").
 //
 // **Not a wrapper around a daisyUI class** (DESIGN rule 1, "no new
 // component where a daisyUI class exists): this is a *screen shape* shared
@@ -104,9 +99,8 @@ export function QuietCardBody(p: QuietCardProps): React.JSX.Element {
 /**
  * The whole screen: the card, centred, as the document's one `Surface`.
  *
- * ADR-093 decision 6 — the sweep asserts exactly one `[data-surface]` per
- * document, so this is the root wherever it is used and a caller that
- * already has a `Surface` reaches for `QuietCardBody` instead.
+ * The sweep asserts exactly one `[data-surface]` per document, so this is the root wherever it is
+ * used and a caller that already has a `Surface` reaches for `QuietCardBody` instead.
  */
 export function QuietPage(p: QuietCardProps): React.JSX.Element {
   return (

@@ -1,9 +1,7 @@
 // src/jobs/weekly-refresh.ts — BUILD §11
 //
-// "`weekly/refresh` · Mon 06:00 UTC" as ADR-060 rules it: the tick is
-// hourly and due-ness is each site's own local Monday at its own local
-// hour. `Mon 06:00 UTC` is not the trigger, and this file schedules on no
-// UTC hour at all.
+// The tick is hourly, and due-ness is each site's own local Monday at its own local hour. `Mon
+// 06:00 UTC` is not the trigger, and this file schedules on no UTC hour at all.
 //
 // One tick asks the engine which sites are due — the site's own local
 // Monday at its own due hour, active access, a stated zone, and no
@@ -15,9 +13,9 @@
 // database. The `(site_id, week_start)` key is likewise computed and
 // enforced behind that call; this file never writes one.
 //
-// The due list is a step of its own (#1160), and each site's pass, its
-// late answers and its plan are steps of that site's run. The same tick sends each
-// measured week's Monday mail to a run of its own, once that pass has ended.
+// The due list is a step of its own, and each site's pass, its late answers and its plan are steps
+// of that site's run. The same tick sends each measured week's Monday mail to a run of its own,
+// once that pass has ended.
 //
 // Not in the kill switch's scope directly; the scan each due site starts
 // is stopped at its own door, inside `claimWeekly`, before any spend.

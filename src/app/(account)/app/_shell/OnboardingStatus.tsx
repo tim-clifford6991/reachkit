@@ -1,6 +1,6 @@
-// SPEC §5 — what the shell says about onboarding (issue #782): the running
-// pass's step, the founder's reason once a thin or failed pass has released
-// them, or nothing. The state is `readOnboarding`'s; this writes the words.
+// SPEC §5 — what the shell says about onboarding: the running pass's step, the founder's reason
+// once a thin or failed pass has released them, or nothing. The state is `readOnboarding`'s; this
+// writes the words.
 //
 // `FirstPageNotice` is the same state on Overview and Calendar: while the
 // pass and the first draft run, the screen says the first page is being
@@ -19,10 +19,9 @@ import type { PassEnd } from "@/lib/scan/deep/pass-end";
 
 export function OnboardingStatus(p: {
   state: OnboardingState;
-  /** Issue 837: the broader categories a market too small is offered, where
-   *  the notice is that one. */
+  /** The broader categories a market too small is offered, where the notice is that one. */
   choice?: CategoryChoiceModel | null;
-  /** The site's zone, for the times the panel states (issue 1196). */
+  /** The site's zone, for the times the panel states. */
   timeZone: string;
   /** The weekly clock's next date, already formatted, for a pass that ended early or released short. */
   due: string;
@@ -57,9 +56,8 @@ export function OnboardingStatus(p: {
   );
 }
 
-/** Issue 1196: the one line for each way a pass ends, with the alert tone
- *  and the icon that carry it. The icon makes the state readable without
- *  colour. */
+/** The one line for each way a pass ends, with the alert tone and the icon that carry it. The icon
+ * makes the state readable without colour. */
 const END_LINE = {
   done: { key: "shell.pass.ended.done", tone: "alert-success", Icon: CircleCheck },
   degraded: { key: "shell.pass.ended.degraded", tone: "alert-warning", Icon: CirclePause },
@@ -77,9 +75,8 @@ function endLineOf(end: PassEnd): (typeof END_LINE)[keyof typeof END_LINE] {
   return END_LINE.failed;
 }
 
-/** Issue 1196: how the founder's newest pass ended — done, failed with its
- *  reason, or stopped with its cause — for a while after it did, in the
- *  place the running steps stood. */
+/** How the founder's newest pass ended — done, failed with its reason, or stopped with its cause —
+ * for a while after it did, in the place the running steps stood. */
 export function PassEndLine(p: { end: PassEnd; timeZone: string; due: string }): React.JSX.Element {
   const { key, tone, Icon } = endLineOf(p.end);
   return (
@@ -96,8 +93,7 @@ export function PassEndLine(p: { end: PassEnd; timeZone: string; due: string }):
 }
 
 /**
- * SPEC §4 (2026-09-20), issue 912 — the first day after setup, in the
- * hero.
+ * SPEC §4 — the first day after setup, in the hero.
  *
  * "First day after setup: Overview shows the pass's named steps (done / now
  * / next) in the hero and skeletons for the week; it fills in when the pass
@@ -136,9 +132,9 @@ export function FirstPageNotice(p: { state: OnboardingState }): React.JSX.Elemen
   );
 }
 
-/** Issue 837: the choice a market too small offers — broader categories and
- *  the founder's own words, each measuring the market again now. The words
- *  are written here; `CategoryChoice` only sends the press. */
+/** The choice a market too small offers — broader categories and the founder's own words, each
+ * measuring the market again now. The words are written here; `CategoryChoice` only sends the
+ * press. */
 function MarketChoice(p: { choice: CategoryChoiceModel }): React.JSX.Element {
   return (
     <CategoryChoice
@@ -152,7 +148,7 @@ function MarketChoice(p: { choice: CategoryChoiceModel }): React.JSX.Element {
   );
 }
 
-/** Overview's release notice (issue 784) — `overviewNotice`'s key, or nothing. */
+/** Overview's release notice — `overviewNotice`'s key, or nothing. */
 export function ReleaseNoticeLine(p: { noticeKey: CopyKey | null; due: string }): React.JSX.Element | null {
   if (p.noticeKey === null) return null;
   return (

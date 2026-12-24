@@ -9,27 +9,22 @@
 // judged each Monday), so a page put back after a take-down is judged
 // again. A cause that still holds adds no second row.
 //
-// **It fetches nothing.** No page's address is visited here, this week or
-// any week (REQ-063's non-goal). `page_not_found` is read from the
-// recorded check and is derived nowhere; a `could_not_confirm` is not
-// folded into a failed `reachable` and not routed to `not_judgeable` — it
-// leaves the page fully judged (ADR-085).
+// **It fetches nothing.** No page's address is visited here, this week or any week.
+// `page_not_found` is read from the recorded check and is derived nowhere; a `could_not_confirm` is
+// not folded into a failed `reachable` and not routed to `not_judgeable` — it leaves the page fully
+// judged.
 //
-// **Why this does not call `accountForWeek`.** #41's account
-// (`src/lib/scan/weekly/account.ts`) states a week's status in the terms a
-// *surface* needs — complete, partly measured and what it missed, not
-// measured, not owed — and this node needs the measurement itself, which
-// the account does not carry. Both read the same row, and `no_week` is the
-// same fact the account's `not_measured` and `not_owed` arms are read
-// from: there is no readable weekly report stamped with that week. So
-// this is one read of that row rather than a second account of it, and
-// nothing here re-derives what §4.4, §4.5, §4.6 and the Monday mail read
-// from the account.
+// **Why this does not call `accountForWeek`.** The account (`src/lib/scan/weekly/account.ts`)
+// states a week's status in the terms a *surface* needs — complete, partly measured and what it
+// missed, not measured, not owed — and this node needs the measurement itself, which the account
+// does not carry. Both read the same row, and `no_week` is the same fact the account's
+// `not_measured` and `not_owed` arms are read from: there is no readable weekly report stamped with
+// that week. So this is one read of that row rather than a second account of it, and nothing here
+// re-derives what §4.4, §4.5, §4.6 and the Monday mail read from the account.
 //
-// `no_week` is a property of the **week**, not of the page: it is returned
-// once per page only so the returned type is uniform, and a surface or a
-// mail states it once for the week and never once per page (ADR-071
-// point 3).
+// `no_week` is a property of the **week**, not of the page: it is returned once per page only so
+// the returned type is uniform, and a surface or a mail states it once for the week and never once
+// per page.
 import { measured, measuredZero, unmeasured, type Measured } from "@/lib/measure/measured";
 import { intentFor, type IntentPrompt, type PageIntent } from "../intent";
 import { addressOf, placeOf, consolePlace } from "@/lib/measure/page-reading";
@@ -74,30 +69,27 @@ export async function judgeWeek(a: {
   const history = await store.historyBefore({ siteId: a.siteId, week: a.week });
   const byPage = groupByPage(history);
 
-  // The week's own measurement, and no other week's. A verdict is a fact
-  // about the week it was taken in; reading any other measurement is what
-  // REQ-063's first non-goal forbids.
+  // The week's own measurement, and no other week's. A verdict is a fact about the week it was
+  // taken in; no other measurement is read.
   const week = await store.weekReport({ siteId: a.siteId, week: a.week });
   if (week === null) {
-    // REQ-065 c3's unmeasured week: **no rows at all**, and every page
-    // reads `no_week`. There is nowhere to write a week that was not
-    // measured, which is what stops one missed Monday being recorded as a
-    // permanent state (ADR-071 point 2).
+    // The unmeasured week: **no rows at all**, and every page reads `no_week`. There is nowhere to
+    // write a week that was not measured, which is what stops one missed Monday being recorded as a
+    // permanent state.
     return { standings: pages.map((page) => ({ publicationId: page.publicationId, standing: NO_WEEK })) };
   }
-  // Every page's own target search is read this week, in the twelve or not
-  // (issue 795): a search that left the set is still measured, never untracked.
+  // Every page's own target search is read this week, in the twelve or not: a search that left the
+  // set is still measured, never untracked.
   const targets = pages.flatMap((page) => searchOf(page) ?? []);
-  // Issue 1548: the targets the keyword database measured demand for — the
-  // only ones whose silence in its ranked rows is a measured zero.
+  // The targets the keyword database measured demand for — the only ones whose silence in its
+  // ranked rows is a measured zero.
   const withDemand = pages.flatMap((page) => ((page.volume ?? 0) > 0 ? (searchOf(page) ?? []) : []));
   const measurements = weekMeasurementsFrom({ report: week.report, week: a.week, targets, withDemand });
 
-  // Issue 1518: the previous place a movement compares with is the page's
-  // own, read again from that week's stored report by the rule this week is
-  // read by. A row written while a page's place was the domain's best is
-  // then compared as the page's, at no cost: the report is stored. One read
-  // per distinct week, never one per page.
+  // The previous place a movement compares with is the page's own, read again from that week's
+  // stored report by the rule this week is read by. A row written while a page's place was the
+  // domain's best is then compared as the page's, at no cost: the report is stored. One read per
+  // distinct week, never one per page.
   const previousWeeks = new Set<WeekStart>();
   for (const page of pages) {
     const previous = previousMeasurement(byPage.get(page.publicationId) ?? []);
@@ -109,9 +101,8 @@ export async function judgeWeek(a: {
     earlier.set(previous, stored === null ? null : weekMeasurementsFrom({ report: stored.report, week: previous, targets, withDemand }));
   }
 
-  // SPEC §6 (D60, issue 1288): each page's intent, against the prompts
-  // tracked today. A set that could not be read matches nothing and
-  // changes nothing stored.
+  // SPEC §6: each page's intent, against the prompts tracked today. A set that could not be read
+  // matches nothing and changes nothing stored.
   const prompts = await store.trackedPrompts(a.siteId).catch(() => []);
 
   const standings: PageStanding[] = [];
@@ -135,12 +126,10 @@ export async function judgeWeek(a: {
 }
 
 /**
- * SPEC §6 (D60, issue 1288): what this page is for. The search is the one
- * its test names. A recorded intent stands while its prompt is still
- * tracked; a page that recorded none, or whose prompt has left the set, is
- * matched against the set as it is today — which is how a page published
- * before intent was recorded gets one. `null` for a page whose test is not
- * a search.
+ * SPEC §6: what this page is for. The search is the one its test names. A recorded intent stands
+ * while its prompt is still tracked; a page that recorded none, or whose prompt has left the set,
+ * is matched against the set as it is today — which is how a page published before intent was
+ * recorded gets one. `null` for a page whose test is not a search.
  */
 export function intentOf(page: PublishedPage, prompts: readonly IntentPrompt[]): PageIntent | null {
   if (page.acceptance.form !== "top20") return null;
@@ -232,9 +221,8 @@ function judgeOne(a: {
     };
   }
 
-  // 2. A fix page's gate or site check is decided from the week; every page
-  //    is otherwise labelled from its own reading. The week's answers to its
-  //    tracked prompt citing it are an AI link too (D60).
+  // 2. A fix page's gate or site check is decided from the week; every page is otherwise labelled
+  //    from its own reading. The week's answers to its tracked prompt citing it are an AI link too.
   const acceptance = page.acceptance;
   const fix =
     acceptance.form === "gate_cleared" || acceptance.form === "issues_cleared"
@@ -250,8 +238,8 @@ function judgeOne(a: {
         ? null
         : verdict(reading, a.measurements.measuredAt);
   const place = consolePlaceOf(page, a.measurements) ?? measurementOf(page, a.measurements);
-  // A page this week cannot label, or would call not moving on a place it did
-  // not read, writes no row, so a miss is never permanent (ADR-071 point 2).
+  // A page this week cannot label, or would call not moving on a place it did not read, writes no
+  // row, so a miss is never permanent.
   if (label === null || (label === "not_moving" && place?.kind === "unmeasured")) return { standing: NOT_MEASURED, row: null };
   const judged = VERDICT_OF[label];
   const measuredAt = fix?.decided === true ? fix.measuredAt : a.measurements.measuredAt;
@@ -260,7 +248,7 @@ function judgeOne(a: {
     place === null
       ? null
       : movementFor({ previous: previousPlace(page, a.priorRows, a.earlier), current: place, week: a.week });
-  // Both readings, in the one record (D60).
+  // Both readings, in the one record.
   const measured: PageMeasured | null = place === null || citation === null ? place : { ...place, ai: citation };
 
   return {
@@ -289,10 +277,9 @@ function notJudgeable(cause: NotJudgeableCause, lastJudgedWeek: WeekStart | null
  * The three causes that are stored state rather than a reading of this
  * week's measurement, in the order they are asked.
  *
- * `unpublished` first: a page the customer took down is not a page whose
- * domain we argue about. `page_not_found` is the record of the one check
- * at 24 hours, read and never re-taken; `could_not_confirm` is deliberately
- * **not** here — it leaves the page fully judged, and adding it beside `page_not_found` is the tidy-up ADR-085 exists to stop.
+ * `unpublished` first: a page the customer took down is not a page whose domain we argue about.
+ * `page_not_found` is the record of the one check at 24 hours, read and never re-taken;
+ * `could_not_confirm` is deliberately **not** here — it leaves the page fully judged.
  */
 function heldCause(page: PublishedPage, week: WeekMeasurements): NotJudgeableCause | null {
   if (page.unpublishedAt !== null) return "unpublished";
@@ -301,10 +288,9 @@ function heldCause(page: PublishedPage, week: WeekMeasurements): NotJudgeableCau
   return null;
 }
 
-/** The figure this page's test was decided from, where its form yields
- *  one. Only `top20` does: a named-on question and a cleared gate are
- *  booleans, and REQ-063 c3's decline is about "the measurement for its
- *  target search". */
+/** The figure this page's test was decided from, where its form yields one. Only `top20` does: a
+ * named-on question and a cleared gate are booleans, and the decline is about "the measurement for
+ * its target search". */
 function measurementOf(page: PublishedPage, week: WeekMeasurements): Measured<number> | null {
   if (page.acceptance.form !== "top20") return null;
   const reading = week.positions.get(page.acceptance.query);
@@ -327,15 +313,13 @@ function searchOf(page: PublishedPage): string | null {
   return page.acceptance.form === "named_on" ? (page.targetQuery ?? null) : null;
 }
 
-/** Every address a page's rows are counted at: where it answers now, and
- *  where it answered before (issue 1487). */
+/** Every address a page's rows are counted at: where it answers now, and where it answered before. */
 function addressesOf(page: PublishedPage): readonly string[] {
   return [page.liveUrl, ...(page.earlierUrls ?? [])];
 }
 
-/** The previous recorded place, as this page's own (issue 1518): read again
- *  from that week's stored report where it can be, else the figure the row
- *  recorded. */
+/** The previous recorded place, as this page's own: read again from that week's stored report where
+ * it can be, else the figure the row recorded. */
 function previousPlace(
   page: PublishedPage,
   priorRows: readonly VerdictRecord[],
@@ -365,10 +349,8 @@ function previousMeasurement(
   return null;
 }
 
-/** REQ-063 c6's "the date of the last verdict it did receive — or, where
- *  it never received one, that it was never judged". `null` is that second
- *  half, and it is a value rather than an absent field so a consumer must
- *  handle it. */
+/** The date of the last verdict a page received, or that it was never judged. `null` is that second
+ * half, and it is a value rather than an absent field so a consumer must handle it. */
 function lastVerdictWeek(priorRows: readonly VerdictRecord[]): WeekStart | null {
   for (const row of priorRows) {
     if (row.verdict !== "not_judgeable") return row.week;

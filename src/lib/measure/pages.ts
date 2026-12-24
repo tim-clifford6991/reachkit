@@ -1,7 +1,6 @@
-// BUILD §5
-// src/lib/measure/pages.ts — the pages Content reads and how a stored read
-// of one is read (issue 1551), apart from `index.ts` so the re-score, which
-// reaches no network and loads no vendor, reads them as a pass does.
+// BUILD §5 src/lib/measure/pages.ts — the pages Content reads and how a stored read of one is read,
+// apart from `index.ts` so the re-score, which reaches no network and loads no vendor, reads them
+// as a pass does.
 import { parseMarkup } from "@/lib/markup";
 import { BATTERY } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
@@ -21,8 +20,7 @@ export const EXTRA_PAGES_BY_TIER: Readonly<Record<Tier, number>> = Object.freeze
   weekly: BATTERY.MEASURED_PAGES_MAX,
 });
 
-/** A read document as its facts: `zero` when it parsed to nothing (no
- *  headings, no visible text — REQ-004 c7's "read it; it contained none"). */
+/** A read document as its facts: `zero` when it parsed to nothing (no headings, no visible text). */
 export function factsOf(document: StoredDocument, at: Date): Measured<OnPageFacts> {
   const facts = parseOnPage({ url: document.url, html: document.html });
   if (facts === null) return unmeasured("undeterminable", at);
@@ -44,12 +42,11 @@ export function stampedAt<T>(m: Measured<T>, at: Date): Measured<T> {
 
 // ── Pricing-page detection over the home document's own links ───────────
 //
-// BUILD §6.4: "no crawling — the page set is only URLs we already hold …
-// or construct by name". The pricing page is the one page §6.7 step 1
-// reads beside the home, found by its link on the home document: the
-// first anchor on the same host, `www.` or not, whose path's last segment is a pricing word.
-// Deterministic — document order, first match.
-// The other supported languages name the same page in their own words (D66).
+// BUILD §6.4: "no crawling — the page set is only URLs we already hold … or construct by name". The
+// pricing page is the one page §6.7 step 1 reads beside the home, found by its link on the home
+// document: the first anchor on the same host, `www.` or not, whose path's last segment is a
+// pricing word. Deterministic — document order, first match. The other supported languages name the
+// same page in their own words.
 const PRICING_PATH_RE = new RegExp(`(?:^|/)(?:pricing|prices?|plans|${pagePathAlternation("pricing")})/?$`, "i");
 
 export function detectPricingUrl(html: string, homeUrl: string): string | null {
@@ -82,13 +79,12 @@ export function homeUrlOf(domain: string): string {
   return `https://${domain}/`;
 }
 
-// ── The site's measured pages (issue 1551) ───────────────────────────────
+// ── The site's measured pages ───────────────────────────────
 //
-// BUILD §5's Content is the "shape of the home + measured pages". The pages
-// beyond the home and pricing page are the ones the site's crawl read and
-// the ones ReachKit published for it, which the crawl does not read (issue
-// 1511): the caller names them once the crawl is done, and every one is a
-// zero-cent own read that the crawl's own read of it serves from the cache.
+// BUILD §5's Content is the "shape of the home + measured pages". The pages beyond the home and
+// pricing page are the ones the site's crawl read and the ones ReachKit published for it, which the
+// crawl does not read: the caller names them once the crawl is done, and every one is a zero-cent
+// own read that the crawl's own read of it serves from the cache.
 
 /** The pages Content reads beside the home and pricing page: `pages` in the
  *  order given, without those two and without repeats, up to the tier's

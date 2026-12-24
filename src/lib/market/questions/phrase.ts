@@ -1,4 +1,4 @@
-// BUILD §6.7 step 4 — phrase the selected searches as questions (issue #26; WO-075's plan)
+// BUILD §6.7 step 4 — phrase the selected searches as questions
 //
 // "Template-first … the LLM only words the question. **Phrasing never changes
 // which searches were selected**." Two things make that structural rather
@@ -11,13 +11,11 @@
 //      response**, not a re-selection — and an unparseable response is
 //      `llm()`'s own `unmeasured`, which degrades to the template below.
 //
-// **This is the free path's second Haiku call, and that is deliberate.** BUILD
-// §6.7 step 4 reads "same call as step 1", which is arithmetically
-// impossible: deterministic selection sits between step 1 and step 4, so this
-// call's input does not exist when the profile call is issued. BP-025
-// decision 2 settles it at two Haiku calls, ≈0.6¢ against a 12¢ cap. Folding
-// them back into one would let the model see the candidate set before
-// selection runs — exactly the coupling §6.7 forbids.
+// **This is the free path's second Haiku call, and that is deliberate.** BUILD §6.7 step 4 reads
+// "same call as step 1", which is arithmetically impossible: deterministic selection sits between
+// step 1 and step 4, so this call's input does not exist when the profile call is issued. Two Haiku
+// calls, ≈0.6¢ against a 12¢ cap. Folding them back into one would let the model see the candidate
+// set before selection runs — exactly the coupling §6.7 forbids.
 //
 // **A failed phrasing degrades, it never drops.** The returned array is
 // always exactly as long as the selection handed in: a missing question would
@@ -27,9 +25,9 @@
 // **Cold-start law (§6.6).** An empty selection is a complete result —
 // `zero` with `[]`, and no model call, because there is nothing to word.
 //
-// The template forms are mechanical transforms of the keyword — BUILD §6.7
-// step 4's own "best X" / "X vs Y" shapes — not sentences the product speaks
-// in its own voice, so no copy key is minted here (BP-025 decision 3).
+// The template forms are mechanical transforms of the keyword — BUILD §6.7 step 4's own "best X" /
+// "X vs Y" shapes — not sentences the product speaks in its own voice, so no copy key is minted
+// here.
 import { COUNTRIES, DEFAULT_LOCALE, type Locale } from "@/lib/locale/locales";
 import { z } from "zod";
 import type { CostContext } from "@/lib/costs";
@@ -42,7 +40,6 @@ import { templateQuestion } from "./template";
 // caller that words a search without buying one reaches no model seam.
 export { templateQuestion } from "./template";
 
-/** BP-025 `## Public interface`. */
 export interface Question {
   id: string; // stable within a scan; the matrix keys on it
   text: string; // the wording only
@@ -51,37 +48,32 @@ export interface Question {
 }
 
 /** `.strictObject` per element: a response carrying a `keyword`, a `volume`
- *  or a `rank` does not parse, so the model has no field to re-select in.
+ * or a `rank` does not parse, so the model has no field to re-select in.
  *
- *  The list rides inside one `questions` field (issue #512): `llm()` asks
- *  for every answer as a tool call, and a tool's input is an object,
- *  so a top-level array is wrapped here and unwrapped below. */
+ * The list rides inside one `questions` field: `llm()` asks for every answer as a tool call, and a
+ * tool's input is an object, so a top-level array is wrapped here and unwrapped below. */
 const PHRASING_SCHEMA = z.strictObject({
   questions: z.array(z.strictObject({ id: z.string(), text: z.string() })),
 });
 
-/** The fixed instruction the phrasing call carries ahead of the keywords
- *  (issue #519), the way `profile.ts` carries `PROFILE_TASK`: the
- *  schema says what shape an answer takes, this says what a question is.
- *  Every clause is traceable:
+/** The fixed instruction the phrasing call carries ahead of the keywords, the way `profile.ts`
+ * carries `PROFILE_TASK`: the schema says what shape an answer takes, this says what a question
+ * is. Every clause is traceable:
  *
- *   - one question per keyword, standing for that search and no other —
- *     §6.7 step 4 ("the LLM only words the question"); REQ-006 c13 /
- *     REQ-007 c6 (the wording never changes which search it stands for);
- *   - in a buyer's own words, as asked of an AI assistant — §6.7 step 1's
- *     "buyer vocabulary"; REQ-006's "what AI tells buyers";
- *   - no brand, product or company the keyword does not itself name, and no
- *     "best" / "top" it does not carry — either would make it a different
- *     search (§6.7 step 3's own-brand drop and intent shapes; step 4,
- *     "phrasing never changes which searches were selected"). A keyword that
- *     names brands ("X vs Y") keeps them, as step 4's own template does;
- *   - one sentence ending in a question mark — step 4's template forms;
- *   - the market's language — the site's own (SPEC §6, owner D66): US
- *     English is this sentence as it always read; any other locale is told
- *     to the model beside it, by the seam (`llm`'s `locale`).
+ *  - one question per keyword, standing for that search and no other — §6.7 step 4 ("the LLM only
+ *    words the question"); the wording never changes which search it stands for;
+ *  - in a buyer's own words, as asked of an AI assistant — §6.7 step 1's "buyer vocabulary";
+ *  - no brand, product or company the keyword does not itself name, and no
+ *    "best" / "top" it does not carry — either would make it a different
+ *    search (§6.7 step 3's own-brand drop and intent shapes; step 4,
+ *    "phrasing never changes which searches were selected"). A keyword that
+ *    names brands ("X vs Y") keeps them, as step 4's own template does;
+ *  - one sentence ending in a question mark — step 4's template forms;
+ *  - the market's language — the site's own (SPEC §6): US English is this sentence as it always
+ *    read; any other locale is told to the model beside it, by the seam (`llm`'s `locale`).
  *
- *  No REQ fixes the question mark, so `PHRASING_SCHEMA` does not enforce it:
- *  a wording without one is still the same measured search. */
+ * `PHRASING_SCHEMA` does not enforce the question mark: a wording without one is still the same
+ * measured search. */
 export function phraseTask(locale: Locale): string {
   return (
     "Each entry under `keywords` is a search buyers type into Google. For each one, write the question " +
@@ -151,8 +143,7 @@ export async function phraseQuestions(
   return measured(questions, worded.at);
 }
 
-/** BP-025 `## NFR budget`: "phrasing fallbacks". Counts only — never a
- *  question's wording and never a keyword. */
+/** "phrasing fallbacks". Counts only — never a question's wording and never a keyword. */
 function logPhrasing(questions: number, fallbacks: number): void {
   console.log(JSON.stringify({ event: "question_phrasing", questions, fallbacks }));
 }

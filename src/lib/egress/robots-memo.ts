@@ -1,11 +1,8 @@
-// BUILD §6.4
-// src/lib/egress/robots-memo.ts — one robots.txt read per origin per scan
-// (issue #73).
+// BUILD §6.4 src/lib/egress/robots-memo.ts — one robots.txt read per origin per scan.
 //
-// §6.4's first rule is that nothing is fetched that a scan already holds.
-// Since #22 wired robots into `safeFetch`, every call and every redirect hop
-// read `/robots.txt` again — about two requests per page fetched, and a deep
-// pass fetches up to `MEASURED_PAGES_MAX` of them from one origin. The
+// §6.4's first rule is that nothing is fetched that a scan already holds. wired robots into
+// `safeFetch`, every call and every redirect hop read `/robots.txt` again — about two requests per
+// page fetched, and a deep pass fetches up to `MEASURED_PAGES_MAX` of them from one origin. The
 // document had to be read; it did not have to be read twenty-five times.
 //
 // **The scope is the cost context's, and it is opened by

@@ -19,40 +19,31 @@
 // also the authorisation boundary: with it, *no* path on a customer's
 // domain can reach a ReachKit screen, because every one of them lands here.
 //
-// **The whole page is in the HTML at first byte.** No `"use client"` in
-// this module graph, no client component, no script but the JSON-LD block —
-// which is data, not behaviour. REQ-062 c1 verifies exactly this property
-// in the world, against "a crawler that runs no scripts"; this file is
-// where it is true at the source.
+// **The whole page is in the HTML at first byte.** No `"use client"` in this module graph, no
+// client component, no script but the JSON-LD block — which is data, not behaviour. A crawler that
+// runs no scripts must read the whole page; this file is where that is true at the source.
 //
-// **`FAQPage` restates the questions the page draws, and only those**
-// (SPEC §7, owner, 2026-10-17, issue 1489). `drafts.meta.faq` is drawn as a
-// visible section above the sources list by `render/faq.ts`, and the data
-// is built from the text of those very blocks — never from a guess at the
-// body's headings (the archived BP-047 decision 2), and never from a
-// question the reader cannot see. An absent or empty section draws nothing
-// and emits no `FAQPage` at all, never an empty one.
+// **`FAQPage` restates the questions the page draws, and only those** (SPEC §7). `drafts.meta.faq`
+// is drawn as a visible section above the sources list by `render/faq.ts`, and the data is built
+// from the text of those very blocks — never from a guess at the body's headings, and never from a
+// question the reader cannot see. An absent or empty section draws nothing and emits no `FAQPage`
+// at all, never an empty one.
 //
-// **Every page describes itself** (issue 697). §9's crawl flags a page with
-// no meta description and a page with no structured data, and a hosted page
-// is ReachKit's template, not the customer's: a fault there is ours to fix
-// in the template, never a Fix opportunity. So every live page's head
-// carries the description generation wrote for it (`drafts.meta`), and
-// every page carries a `BlogPosting` and a `BreadcrumbList` block built
-// from what the page already shows (SPEC §7, 2026-09-29, issue 1141;
-// `seo.ts`) — its title, its description, its dates, its byline, its
-// canonical, its publisher and the three parts of its breadcrumb — with
-// the share tags and the link to the feed beside them in the head.
+// **Every page describes itself**. §9's crawl flags a page with no meta description and a page with
+// no structured data, and a hosted page is ReachKit's template, not the customer's: a fault there
+// is ours to fix in the template, never a Fix opportunity. So every live page's head carries the
+// description generation wrote for it (`drafts.meta`), and every page carries a `BlogPosting` and a
+// `BreadcrumbList` block built from what the page already shows (SPEC §7, `seo.ts`) — its title,
+// its description, its dates, its byline, its canonical, its publisher and the three parts of its
+// breadcrumb — with the share tags and the link to the feed beside them in the head.
 //
-// **The page carries the customer's identity** (SPEC §7, 2026-09-29, issue
-// 1140; the *Hosted article* board in `docs/DESIGN.md`). Their logo and name
-// in the header, linking to the index, and a button to their main site; the
-// category they chose as the eyebrow; the byline, dates and reading time
-// under the title; a table of contents built from the body's own headings;
-// and at the foot an about card, related guides, a breadcrumb and their
-// footer line — §14.6's "customer is publisher of record: their domain,
-// their identity", rendered. The title and the body are their page — the
-// one place in the product generated prose is rendered (REQ-093 c2).
+// **The page carries the customer's identity** (SPEC §7, the *Hosted article* board in
+// `docs/DESIGN.md`). Their logo and name in the header, linking to the index, and a button to their
+// main site; the category they chose as the eyebrow; the byline, dates and reading time under the
+// title; a table of contents built from the body's own headings; and at the foot an about card,
+// related guides, a breadcrumb and their footer line — §14.6's "customer is publisher of record:
+// their domain, their identity", rendered. The title and the body are their page — the one place in
+// the product generated prose is rendered.
 //
 // **Every sentence of ours is a key, and none names ReachKit.** They are
 // structure around the customer's own data (`publish.ts`'s `hosted.*`):
@@ -70,11 +61,9 @@
 // — the index's search (`listing.tsx`) — is a GET: a crawler cannot advance
 // §9's state machine by fetching a page.
 //
-// **The root of the host is the index** (SPEC §7, 2026-09-16): every live
-// page, newest first, with a search, and an honest empty state for a site
-// that has published nothing. That is why the catch-all is optional.
-//
-// The archived plan is WO-230.
+// **The root of the host is the index** (SPEC §7): every live page, newest first, with a search,
+// and an honest empty state for a site that has published nothing. That is why the catch-all is
+// optional.
 import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -93,8 +82,7 @@ import { indexMetadata } from "./seo";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-/** The root of the host — no segment at all — is the index (SPEC §7,
- *  2026-09-16), not a 404. */
+/** The root of the host — no segment at all — is the index (SPEC §7), not a 404. */
 function isIndex(slug: readonly string[] | undefined): boolean {
   return slug === undefined || slug.length === 0;
 }
@@ -124,9 +112,8 @@ const loadIndex = cache(async (search: boolean): Promise<IndexResolved | null> =
 
 type Search = Promise<Record<string, string | string[] | undefined>> | undefined;
 
-/** The index, the search and the page of it this address asks for. A page
- *  past the last one is `null`: it answers 404 (issue 1514), never the last
- *  page under another address. */
+/** The index, the search and the page of it this address asks for. A page past the last one is
+ * `null`: it answers 404, never the last page under another address. */
 async function listOf(searchParams: Search): Promise<(IndexResolved & { query: string; page: number }) | null> {
   const search = await searchParams;
   const query = queryOf(search?.q);

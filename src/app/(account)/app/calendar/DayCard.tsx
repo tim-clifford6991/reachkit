@@ -1,6 +1,6 @@
-// SPEC §7 (2026-09-20, #908, issue 930) — the parts a day draws, shared by
-// Plan's week rows (`WeekGrid`) and Overview's week (`ThisWeek`): the New or Update chip and the state badge; the lines a
-// day says are `card-lines.ts`'s, read on the server.
+// SPEC §7 — the parts a day draws, shared by Plan's week rows (`WeekGrid`) and Overview's week
+// (`ThisWeek`): the New or Update chip and the state badge; the lines a day says are
+// `card-lines.ts`'s, read on the server.
 import type React from "react";
 import { Calendar, CircleCheck, CircleStop, Clock, PencilLine, Plus, RefreshCw, type LucideIcon } from "lucide-react";
 import { dayStateOf, type DayCell } from "./month";

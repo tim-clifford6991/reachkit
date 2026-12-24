@@ -1,10 +1,9 @@
-// src/lib/market/rivals/reach.ts — issue 1468
+// src/lib/market/rivals/reach.ts
 //
-// Whether a pass's market is a local one: the businesses of one town, where
-// the map leads and a rival is found on two searches (issue 1449), or a
-// national one, where one search finds a rival (issue 1465). Read from what
-// the site says of itself, never from the map alone: a national bookkeeping
-// or forms company is shown a map on some of its searches too.
+// Whether a pass's market is a local one: the businesses of one town, where the map leads and a
+// rival is found on two searches, or a national one, where one search finds a rival. Read from what
+// the site says of itself, never from the map alone: a national bookkeeping or forms company is
+// shown a map on some of its searches too.
 //
 // Pure: no I/O, no clock. It reads what a pass, or a stored report, holds.
 import type { Place } from "@/lib/locale/locales";
@@ -14,25 +13,22 @@ import { BUSINESS_KINDS, isBusinessKind } from "../kinds";
 import { IN_PERSON_TYPES } from "@/lib/business/identity";
 import type { MarketSerp } from "../views";
 
-/** What the free pass's profile read says of the business, as far as reach
- *  goes. `town` is `""` where the pages name none, and absent on a profile
- *  read before it was asked (issue 1441). */
+/** What the free pass's profile read says of the business, as far as reach goes. `town` is `""`
+ * where the pages name none, and absent on a profile read before it was asked. */
 export interface ReachProfile {
   town?: string;
   offeringType?: string;
   category?: string;
-  /** How far it sells and what kind of business it is, where the profile
-   *  read them (issue 1454). */
+  /** How far it sells and what kind of business it is, where the profile read them. */
   reach?: unknown;
   kind?: unknown;
 }
 
 /**
- * The town a profile read, where it is the business's market (issue 1480):
- * none for a business the profile reads as selling across a country or
- * beyond, or as software or teaching, which are bought from anywhere.
- * close.com, a CRM, read "Austin, Texas" off its footer and was stored as
- * local to Austin. `undefined` on a profile read before the town was asked.
+ * The town a profile read, where it is the business's market: none for a business the profile reads
+ * as selling across a country or beyond, or as software or teaching, which are bought from
+ * anywhere. close.com, a CRM, read "Austin, Texas" off its footer and was stored as local to
+ * Austin. `undefined` on a profile read before the town was asked.
  */
 export function profileTown(profile: ReachProfile): string | undefined {
   if (profile.town === undefined) return undefined;
@@ -47,14 +43,12 @@ function inPersonType(type: string | undefined): boolean {
 }
 
 /**
- * Whether a free pass measures in `place` (issue 1480): by the rule a paid
- * pass holds its place to (`servingEvidence`, issue 1370), so the two read
- * one place for one site. A business the profile reads as selling beyond
- * one town, or as software, has none. Otherwise the site has to say it
- * serves the place: an area it lists as served, a page or a sentence that
- * says the service with the place, or a kind carried out in person and the
- * place named at all. An address in a footer is where a business is, not
- * whom it serves. A profile that read no kind keeps the town it named.
+ * Whether a free pass measures in `place`: by the rule a paid pass holds its place to
+ * (`servingEvidence`), so the two read one place for one site. A business the profile reads as
+ * selling beyond one town, or as software, has none. Otherwise the site has to say it serves the
+ * place: an area it lists as served, a page or a sentence that says the service with the place, or
+ * a kind carried out in person and the place named at all. An address in a footer is where a
+ * business is, not whom it serves. A profile that read no kind keeps the town it named.
  */
 export function townHolds(a: {
   place: Place;
@@ -101,7 +95,7 @@ const IN_PERSON_OFFERING = new RegExp(
 );
 
 /**
- * Whether the market is local (owner, 2026-10-16, issue 1468). In order:
+ * Whether the market is local. In order:
  *
  * 1. A pass measured in a town, a profile that read a town it sells in
  *    (`profileTown`), or structured data of a business carried out in

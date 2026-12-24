@@ -1,8 +1,7 @@
-// UI-SPEC S8 — what the root error screen draws (issues #372, #988).
+// UI-SPEC S8 — what the root error screen draws.
 //
-// Everything `src/app/global-error.tsx` used to hold below its `<html>` and
-// `<body>`, moved here whole and unchanged: the document's title, the one
-// written line, the plain anchor home, the same test id.
+// Everything `src/app/global-error.tsx` renders below its `<html>` and `<body>`: the document's
+// title, the one written line, the plain anchor home, the same test id.
 //
 // **The way out is the product's front door.** Every other mount offers a
 // control that belongs to where the reader was — the scan field on a public
@@ -12,13 +11,12 @@
 // still works. `chrome.back-to-reachkit` is a plain link to `/`, and a plain
 // anchor because there may be no router.
 //
-// **Why it is a file of its own** (#988). `global-error` is a Client
-// Component — Next's requirement — and it sits above both route groups, so
-// Next loads it with *every* route in the product. Through `copy()` that
-// put the whole merged copy registry, 39 kB over the wire, into the first
-// download of every visitor to every screen, for a screen that renders only
-// when the root layout itself has failed. `global-error.tsx` keeps the
-// document it is required to carry and imports this one dynamically.
+// **Why it is a file of its own**. `global-error` is a Client Component — Next's requirement — and
+// it sits above both route groups, so Next loads it with *every* route in the product. Through
+// `copy()` that put the whole merged copy registry, 39 kB over the wire, into the first download of
+// every visitor to every screen, for a screen that renders only when the root layout itself has
+// failed. `global-error.tsx` keeps the document it is required to carry and imports this one
+// dynamically.
 //
 // `metadata` is not supported in an error boundary, so the document's title
 // is React's own `<title>`, which Next's `error.md` recommends; React hoists

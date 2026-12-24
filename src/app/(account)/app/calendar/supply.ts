@@ -6,18 +6,12 @@
 // promise on the screen's side: one notice in, one line out, and no arm
 // that renders two.
 //
-// **It composes nothing.** Each arm is a registry key with its own slots,
-// read through the shell's `writtenLine`, so an unwritten line renders as
-// nothing rather than as a placeholder (DECISIONS 2026-09-05, #93). The
-// three keys are the owner's and are empty today.
+// **It composes nothing.** Each arm is a registry key with its own slots, read through the shell's
+// `writtenLine`, so an unwritten line renders as nothing rather than as a placeholder. The three
+// keys are the owner's and are empty today.
 //
-// **A notice with no date gets its own sentence** (owner, PR #961,
-// 2026-09-21). This file used to fill the `{since}` slot with an empty
-// string on the reasoning that ADR-061's exhausted arm is a proven claim
-// whether or not the moment it ran out is knowable, and that splitting it
-// in two would make the date look like part of the claim. The claim was
-// right and the rendering was not: what a customer read was "… is left in
-// your market, since . Monday’s re-measure looks for more."
+// **A notice with no date gets its own sentence**. An empty `{since}` slot would read "… is left in
+// your market, since."
 //
 // `SupplyNotice`'s `since` is `Date | null` by declaration, so this is a
 // state a real site reaches. The two arms are two keys, both approved, and
@@ -29,9 +23,8 @@ import { formatDate } from "../_shell/format";
 import type { weekSupply } from "@/lib/opportunities";
 import type { StalledCount } from "@/lib/publish/record/stalled";
 
-/** §7's notice, with its zero told apart (issue 765, issue 784): `unmeasured` is an
- *  exhausted count over a market that was never measured — there was
- *  nothing to use up, and "nothing worth publishing is left" is false. */
+/** §7's notice, with its zero told apart: `unmeasured` is an exhausted count over a market that was
+ * never measured — there was nothing to use up, and "nothing worth publishing is left" is false. */
 export type CalendarSupplyNotice = NonNullable<Awaited<ReturnType<typeof weekSupply>>>;
 
 export function supplyLine(notice: CalendarSupplyNotice | null, timeZone: string): string | null {

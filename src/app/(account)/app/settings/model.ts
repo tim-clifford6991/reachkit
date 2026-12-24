@@ -1,26 +1,21 @@
 // BUILD §4.7 — the whole of what Settings states, in one shape.
 //
-// WO-179 `## Goal`: "Assemble `SettingsModel` from one read of `sites`,
-// `destinations` and `users`, with notification toggles projected from the
-// stoppable subset of `MAIL_KINDS` rather than hand-written."
+// "Assemble `SettingsModel` from one read of `sites`, `destinations` and `users`, with notification
+// toggles projected from the stoppable subset of `MAIL_KINDS` rather than hand-written."
 //
 // `assembleSettings` is pure: facts in, model out. The reading of those facts
 // is `provider.ts`'s. Keeping the assembly pure is what lets every criterion be
 // decided by a test with no database at all.
 //
-// The model carries a value for each of the fourteen settings a customer may change and
-// nothing a control could bind to besides. It carries no measurement, no
-// derived number and no billing figure at all: REQ-097 keeps the next
-// invoice, the card and the invoice history off every ReachKit surface
-// (`billing.ts` records the owner's ruling on which of §4.7's four things
-// survive it).
+// The model carries a value for each of the fourteen settings a customer may change and nothing a
+// control could bind to besides. It carries no measurement, no derived number and no billing figure
+// at all: the next invoice, the card and the invoice history stay off every ReachKit surface
+// (`billing.ts`).
 //
-// **`vetoHours` is read, never corrected.** WO-179 step 5: the rule — a whole
-// multiple of 24 in [0, 168] — belongs to the publishing settings writer
-// (issue #46) and to nothing else. "A read that 'corrects' a stored value
-// would hide the very state [the] validator exists to prevent from ever being
-// stored", so this module validates nothing and the screen renders what is
-// there.
+// **`vetoHours` is read, never corrected.** The rule — a whole multiple of 24 in [0, 168] — belongs
+// to the publishing settings writer and to nothing else. "A read that 'corrects' a stored value
+// would hide the very state [the] validator exists to prevent from ever being stored", so this
+// module validates nothing and the screen renders what is there.
 import type { WritingVoice } from "@/lib/generate/voice/register";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, localeKey, localeOf, type Locale } from "@/lib/locale/locales";
 import type { DestinationView } from "@/lib/publish/types";
@@ -33,24 +28,23 @@ import type { PlanPrice } from "@/lib/account/billing";
 import { euros } from "@/lib/account/offer/launch";
 import { notificationRows, type NotificationRow, type NotifyKind } from "./notifications";
 
-/** The destination read model, entire — **the registry's own
- *  `DestinationView`, not a narrower copy of it** (#48).
+/** The destination read model, entire — **the registry's own `DestinationView`, not a narrower copy
+ * of it**.
  *
- *  This screen carried three fields of its own until the registry landed
- *  (an id, a kind and a health), and with them it could not render the
- *  one written line a broken destination owes the customer. A screen-shaped copy of an engine's
- *  read model is how a surface ends up unable to say what the engine
- *  knows, so there is one shape and the screen reads it.
+ * This screen carried three fields of its own until the registry landed
+ * (an id, a kind and a health), and with them it could not render the
+ * one written line a broken destination owes the customer. A screen-shaped copy of an engine's
+ * read model is how a surface ends up unable to say what the engine
+ * knows, so there is one shape and the screen reads it.
  *
- *  `health` is a **state** and never an error (ADR-086): under `expired`
- *  the queue holds — it is not a failure the screen
- *  apologises for. */
+ * `health` is a **state** and never an error: under `expired` the queue holds — it is not a
+ * failure the screen apologises for. */
 export type { DestinationHealth, DestinationView } from "@/lib/publish/types";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 
-/** A destination as this screen renders it: the registry's view, plus the
- *  record a hosted destination still waiting for DNS asks the customer to
- *  create (#754). `null` on a row with no host of its own. */
+/** A destination as this screen renders it: the registry's view, plus the record a hosted
+ * destination still waiting for DNS asks the customer to create. `null` on a row with no host of
+ * its own. */
 export type SettingsDestination = DestinationView & { dns: DnsRecord | null };
 
 export interface PublishingSettings {
@@ -60,42 +54,37 @@ export interface PublishingSettings {
   vetoHours: number;
   /** Time of day, as stored: 24-hour `HH:MM`. */
   publishTime: string;
-  /** REQ-073 c1's one stored preference — the zone every time this screen
-   *  and the shell state is expressed in. */
+  /** The one stored zone preference — the zone every time this screen and the shell state is
+   * expressed in. */
   timeZone: string;
-  /** REQ-070 c1's "whether pages publish at all". */
+  /** Whether pages publish at all. */
   enabled: boolean;
 }
 
-/** What `src/lib/account/billing`'s `billingSummary` answers, as this
- *  screen needs it. Deliberately three members and no billing value:
- *  REQ-097 criterion 5 keeps the next invoice, the card and the invoice
- *  history off every ReachKit surface, and `billing.ts` records the ruling
- *  that settled which of §4.7's four things survive it. */
+/** What `src/lib/account/billing`'s `billingSummary` answers, as this screen needs it. Deliberately
+ * three members and no billing value: the next invoice, the card and the invoice history stay off
+ * every ReachKit surface (`billing.ts`). */
 /**
- * The billing facts, or the arm that says they could not be read (#228).
+ * The billing facts, or the arm that says they could not be read.
  *
- * **A union, not a nullable field.** Until #228 an unreadable read fell
- * back to the fixture's plan state and date, which put a state the customer
- * never held and a date nobody measured on their own screen. There is no
- * honest value for either, so the shape has no place to put one: the
- * `readable: false` arm carries the control and nothing else, and REQ-097
- * c6's three sentences are what the card states in their place.
+ * **A union, not a nullable field.** An unreadable read never falls back to a stand-in plan state
+ * or date. There is no honest value for either, so the shape has no place to put one: the
+ * `readable: false` arm carries the control and nothing else, and the three sentences are what the
+ * card states in their place.
  */
 export type BillingFacts =
   | {
       readable: true;
       state: PlanState;
-      /** `users.paid_through` — the access gate (ADR-050), and REQ-076
-       *  criterion 3's "the exact date their access ends". It is also the
-       *  day the next invoice falls, which is why S18's "next invoice" row
-       *  needs no second date and no second read (#374). */
+      /** `users.paid_through` — the access gate, the exact date their access ends. It is also the
+       * day the next invoice falls, which is why S18's "next invoice" row needs no second date and
+       * no second read. */
       paidThrough: Date;
       /** The day hosted pages go offline once cancelled or ended, else `null`. */
       pagesOfflineOn: Date | null;
       /** `users.plan_status` read as a failed payment, or `null` where it says nothing we know. */
       paymentFailed: boolean | null;
-      /** REQ-097 c1's one destination. */
+      /** The one destination. */
       surfaceHref: string;
       /** The customer's own price from Stripe; `null` where it could not be read. */
       plan: PlanPrice | null;
@@ -104,8 +93,8 @@ export type BillingFacts =
     }
   | { readable: false; surfaceHref: string };
 
-/** D28 (#1185): ReachKit's conclusion, as Settings' *Market and rivals*
- *  states it — one line of reason for the category and for each rival. */
+/** ReachKit's conclusion, as Settings' *Market and rivals* states it — one line of reason for the
+ * category and for each rival. */
 export interface MarketConcluded {
   category: string;
   categoryReason: string;
@@ -123,18 +112,16 @@ export interface SettingsModel {
   competitors: readonly string[];
   /** The rivals the current scan measured against; `null` before any scan. */
   measuredRivals: readonly string[] | null;
-  /** D28 (#1185): what ReachKit concluded — the category's reason and each
-   *  rival's — and whether the founder overrode either. `null` where
-   *  ReachKit has concluded nothing for this site yet. */
+  /** What ReachKit concluded — the category's reason and each rival's — and whether the founder
+   * overrode either. `null` where ReachKit has concluded nothing for this site yet. */
   concluded: MarketConcluded | null;
-  /** D66: the pair measured, as `localeKey` spells it, and every pair on
-   *  the list, the ones the site declares first. */
+  /** The pair measured, as `localeKey` spells it, and every pair on the list, the ones the site
+   * declares first. */
   locale: { current: string; options: readonly string[] };
   domain: string;
   publishing: PublishingSettings;
   destinations: readonly SettingsDestination[];
-  /** `writing` is the voice the customer fixed for their pages (issue
-   *  1390); `null` leaves it to ReachKit. */
+  /** `writing` is the voice the customer fixed for their pages; `null` leaves it to ReachKit. */
   voice: { text: string; writing: WritingVoice | null };
   doNotClaim: readonly string[];
   notifications: readonly NotificationRow[];
@@ -143,13 +130,11 @@ export interface SettingsModel {
 }
 
 /**
- * The account card, as the screen states it (#134).
+ * The account card, as the screen states it.
  *
- * `noteKeys` is `accountCard()`'s own list and not a copy of it: REQ-077
- * criterion 1 names two note lines in an order, identity returns the keys
- * in that order, and a screen that held its own array would be the copy
- * that goes stale the day a third is added. The card speaks no sentence of
- * its own — it renders the keys it is handed.
+ * `noteKeys` is `accountCard()`'s own list, in its order, and not a copy of it, which would go
+ * stale the day a third is added. The card speaks no sentence of its own — it renders the keys it
+ * is handed.
  */
 /** The account half of `SettingsFacts`, named so the provider's read and
  *  its fallback are one shape and a field cannot be forgotten in either. */
@@ -175,16 +160,13 @@ export interface SettingsFacts {
   /**
    * The instant this screen is being read at.
    *
-   * A fact like every other, and a parameter rather than a clock read
-   * inside `assembleSettings` (issue #304). Two things follow from it. The
-   * function's own header says it is pure — facts in, model out — and a
-   * `new Date()` in the middle of it made that untrue: the same facts gave
-   * two different models on two different weeks. And the market card
-   * carries two dates that must mean the same moment, `pendingChange`'s and
-   * `wouldTakeEffectOn`'s; the store read the clock once for the first and
-   * the model read it again for the second, so a render that straddled the
-   * boundary between them would have stated two different weeks on one
-   * card.
+   * A fact like every other, and a parameter rather than a clock read inside `assembleSettings`.
+   * Two things follow from it. The function's own header says it is pure — facts in, model out —
+   * and a `new Date()` in the middle of it made that untrue: the same facts gave two different
+   * models on two different weeks. And the market card carries two dates that must mean the same
+   * moment, `pendingChange`'s and `wouldTakeEffectOn`'s; the store read the clock once for the
+   * first and the model read it again for the second, so a render that straddled the boundary
+   * between them would have stated two different weeks on one card.
    */
   now: Date;
   /** `sites` (§10). */
@@ -195,21 +177,20 @@ export interface SettingsFacts {
   competitors: readonly string[];
   /** `pendingChanges()`'s measured side: who the current scan compared. */
   measuredRivals: readonly string[] | null;
-  /** D28 (#1185), from `sites.market`. */
+  /** From `sites.market`. */
   concluded: MarketConcluded | null;
-  /** `sites.country` and `sites.language` (D66), and the other markets the
-   *  newest pass read the site declaring (`alsoServes`). Absent reads as
-   *  the default pair, declaring none. */
+  /** `sites.country` and `sites.language`, and the other markets the newest pass read the site
+   * declaring (`alsoServes`). Absent reads as the default pair, declaring none. */
   locale?: { current: Locale; alsoServes: readonly string[] };
   vetoHours: number;
   publishTime: string;
   timeZone: string;
   publishingEnabled: boolean;
   voiceText: string;
-  /** `sites.writing_voice` (issue 1390). Absent reads as not chosen. */
+  /** `sites.writing_voice`. Absent reads as not chosen. */
   writingVoice?: WritingVoice | null;
   doNotClaim: readonly string[];
-  /** `destinations` (§10), health included — read as a state (#48). */
+  /** `destinations` (§10), health included — read as a state. */
   destinations: readonly DestinationView[];
   /** The value of the record a hosted destination is waiting on: this site's own (`siteEdgeOf`), the one setup showed. */
   cnameTarget: string;
@@ -219,15 +200,12 @@ export interface SettingsFacts {
    *  a blank is a fact rather than a missing string to be filled in. */
   name: string | null;
   email: string;
-  /** REQ-077 c4's change awaiting confirmation, or `null`. An **instant**
-   *  here and a written moment on the model, the same one-place-only rule
-   *  `BillingFacts.paidThrough` follows. A change past its
-   *  window arrives here as `null`: the window is computed by
-   *  `accountCard()` and never stored, so its lapse needs no sweeper and
-   *  this screen holds no clock of its own. */
+  /** The address change awaiting confirmation, or `null`. An **instant** here and a written moment
+   * on the model, the same one-place-only rule `BillingFacts.paidThrough` follows. A change past
+   * its window arrives here as `null`: the window is computed by `accountCard()` and never stored,
+   * so its lapse needs no sweeper and this screen holds no clock of its own. */
   pendingEmail: { email: string; expiresAt: Date } | null;
-  /** REQ-077 c1's two note lines, in the order the criterion names them —
-   *  `accountCard()`'s `noteKeys`, carried through untouched. */
+  /** The two note lines, in order — `accountCard()`'s `noteKeys`, carried through untouched. */
   noteKeys: typeof ACCOUNT_NOTE_KEYS;
   notifyPrefs: Partial<Record<NotifyKind, boolean>>;
   /** The strict reads that failed; their fields hold no value, so a panel that states one draws its error line instead. */

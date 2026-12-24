@@ -4,18 +4,16 @@
 // type is now the signed-in account's own `drafts` row (`store.ts`) — one
 // request-cached read, no second caller, no second shape.
 //
-// **Which account.** The session's, through `_session/account.ts` (issue
-// #169). A request with no session is refused before any read: back to
-// `/signin`, saying nothing about whether an account or a payment exists.
+// **Which account.** The session's, through `_session/account.ts`. A request with no session is
+// refused before any read: back to `/signin`, saying nothing about whether an account or a payment
+// exists.
 //
-// **An id this account does not own resolves to `null`, never to a
-// throw, and never differently from an id that does not exist.** The
-// archived BP-044 fixes the behaviour — "a draft the customer does not own,
-// or an id that does not exist, resolves to one written line, never a stack
-// trace or a vendor payload" — and `store.ts` keeps it by making ownership
-// a filter on the query rather than a check afterwards. One nullable value,
-// not two distinguishable failures the screen would have to word
-// separately, and not an address that tells a stranger which ids exist.
+// **An id this account does not own resolves to `null`, never to a throw, and never differently
+// from an id that does not exist.** A draft the customer does not own, or an id that does not
+// exist, resolves to one written line, never a stack trace or a vendor payload, and `store.ts`
+// keeps that by making ownership a filter on the query rather than a check afterwards. One nullable
+// value, not two distinguishable failures the screen would have to word separately, and not an
+// address that tells a stranger which ids exist.
 //
 // `React.cache` is what makes it one read per request even though the page
 // and its siblings each ask.
@@ -37,8 +35,7 @@ export const readDraft = cache(async function readDraft(
     site: {
       siteId: account.siteId,
       timeZone: account.timeZone,
-      // The customer's own domain: the viewer's frame (#931) and the
-      // editor's live rule pass (#932) both read it.
+      // The customer's own domain: the viewer's frame and the editor's live rule pass both read it.
       domain: account.domain,
     },
   });

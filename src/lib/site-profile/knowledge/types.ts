@@ -1,4 +1,4 @@
-// SPEC §0 "Knowledge base" · §5 (2026-09-29, #1133).
+// SPEC §0 "Knowledge base" · §5.
 //
 // "What the business sells and how: each offering with its features, prices
 // and uses; who it serves; the problems it solves; how it differs from each
@@ -101,9 +101,8 @@ export interface StoredPage {
 export interface StoredKnowledge {
   readonly pages: readonly StoredPage[];
   readonly readAt: string | null;
-  /** The site's demo phrases (§5, 2026-10-04, issue 1249): what any page of
-   *  it showed inside an example or demo widget, kept from read to read so
-   *  a page stored before the widget was marked is still cleaned. */
+  /** The site's demo phrases (§5): what any page of it showed inside an example or demo widget,
+   * kept from read to read so a page stored before the widget was marked is still cleaned. */
   readonly demoPhrases: readonly string[];
   /** The site's opening hours, read by code off its pages' structured data; absent on a base stored before they were. */
   readonly hours?: readonly { readonly text: string; readonly url: string }[];

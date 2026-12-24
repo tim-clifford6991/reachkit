@@ -5,8 +5,8 @@ import { tz } from "@date-fns/tz";
 import { differenceInCalendarWeeks } from "date-fns";
 import { WEEK_STARTS_ON } from "@/lib/scan/weekly/week";
 
-/** Each date's scheduled draft: the first on it (REQ-043 c1), with the held
- *  ones on dates already past set apart. */
+/** Each date's scheduled draft: the first on it, with the held ones on dates already past set
+ * apart. */
 export function placedByDay<P extends { readonly scheduledFor: string; readonly draftId: string }>(
   pages: readonly P[],
   held: ReadonlySet<string>,

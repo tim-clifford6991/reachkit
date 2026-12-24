@@ -1,5 +1,5 @@
-// src/lib/market/prompts/rate.ts — the AI mention rate, its margin, share
-// of voice and the pages cited (SPEC §4 D22 and §6 D19, #1162).
+// src/lib/market/prompts/rate.ts — the AI mention rate, its margin, share of voice and the pages
+// cited (SPEC §4 and §6).
 //
 // The rate is answers that name or link the site over answers read, on the
 // unbranded prompts: a prompt that names the site is answered about the

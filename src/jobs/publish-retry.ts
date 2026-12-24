@@ -1,9 +1,7 @@
 // src/jobs/publish-retry.ts — BUILD §11, §9
 //
-// §9: "failed → retry ×3 → needs_attention". #199 built the edge that
-// decides a retry and the moment it falls due; nothing claimed it when it
-// did, so a page that failed once never tried again unless a person acted.
-// This is the tick that claims it.
+// §9: "failed → retry ×3 → needs_attention". The publish edge decides a retry and the moment it
+// falls due; this job claims it then. This is the tick that claims it.
 //
 // **It is a clock job, for the reasons `src/jobs/lead-nurture.ts` states,
 // verbatim in shape.** A
@@ -34,14 +32,12 @@
 // **In the kill switch's scope**: §11 stops "scan + generate + publish",
 // and this publishes. `runJob()` stops it before the first write.
 //
-// **It is also the backstop that closes a veto window** (issue 709). Since
-// issue #790 a page's own `publish/execute` is sent for the moment it falls
-// due — on approval and when its window opens — and delivers it then. This
-// tick still reads every window that has run out and every approved page
-// that is due, so an event that was lost, arrived before a setting moved
-// the moment later, or was held re-enters here: the same work, through
-// `publishApproved()`, inside the kill switch's scope. Which windows have
-// run out is `publish/attempt/window.ts`'s, not this file's.
+// **It is also the backstop that closes a veto window**. A page's own `publish/execute` is sent for
+// the moment it falls due — on approval and when its window opens — and delivers it then. This tick
+// still reads every window that has run out and every approved page that is due, so an event that
+// was lost, arrived before a setting moved the moment later, or was held re-enters here: the same
+// work, through `publishApproved()`, inside the kill switch's scope. Which windows have run out is
+// `publish/attempt/window.ts`'s, not this file's.
 //
 // **Before the due pages are read it ends the updates of live pages that
 // are no longer made** (SPEC §7), so none of them publishes. 0¢.

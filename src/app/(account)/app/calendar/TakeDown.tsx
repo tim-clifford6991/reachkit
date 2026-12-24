@@ -1,12 +1,10 @@
-// SPEC §7 (R9, owner 2026-10-22) — *Stop this page* on a live page and *Put
-// it back* inside its window, on Plan's *Published* list and on the page's
-// own screen.
+// SPEC §7 — *Stop this page* on a live page and *Put it back* inside its window, on Plan's
+// *Published* list and on the page's own screen.
 //
-// One press stops: what Stop does is said beside the button before it is
-// pressed, so nothing asks again. The press is the busy pattern
-// (`docs/DESIGN.md`, 2026-10-02): disabled at once, a spinner in place of the
-// icon, and one `sonner` answer when the write lands or is refused. The
-// action revalidates Plan and the page, so the screen re-reads on its own.
+// One press stops: what Stop does is said beside the button before it is pressed, so nothing asks
+// again. The press is the busy pattern (`docs/DESIGN.md`): disabled at once, a spinner in place of
+// the icon, and one `sonner` answer when the write lands or is refused. The action revalidates Plan
+// and the page, so the screen re-reads on its own.
 //
 // Every sentence arrives as a prop, read from the registry by the caller.
 "use client";

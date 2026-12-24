@@ -11,14 +11,13 @@
 import { env } from "@/lib/config/env";
 import type { JobId } from "./types";
 
-/** The ids §11 names, closed. `publish/retry` is one of them (issue #200):
- *  it is the same delivery `publish/execute` makes, occasioned by a clock
- *  rather than by an approval, and a stop that held one and not the other
- *  would stop publishing for a page a customer approved while letting one
- *  that failed go out. A live check waits with it: its row stays due, so the
- *  first tick after the release runs it. */
+/** The ids §11 names, closed. `publish/retry` is one of them: it is the same delivery
+ * `publish/execute` makes, occasioned by a clock rather than by an approval, and a stop that held
+ * one and not the other would stop publishing for a page a customer approved while letting one
+ * that failed go out. A live check waits with it: its row stays due, so the first tick after the
+ * release runs it. */
 export const KILL_SWITCH_SCOPE = Object.freeze([
-  // Issue 1440: it buys the searches a free scan left unread.
+  // It buys the searches a free scan left unread.
   "scan/finish-reads",
   // It writes a lead's free page, which spends on a model.
   "lead/first-page",
@@ -42,19 +41,15 @@ let lastObserved: boolean | null = null;
  * Looks at the switch and says whether this process has just found it
  * engaged for the first time — `null` otherwise.
  *
- * **Why this reports an engagement and never a release.** `KILL_SWITCH` is
- * an environment binding `env` parses once at boot, so within one process
- * it cannot change: a flip is a redeploy, and the only transition anything
- * here can witness is a *new* process's first look. A first look that
- * finds the switch engaged is that transition — the deployment carrying it
- * is the flip — and is reported. A first look that finds it off is
- * indistinguishable from every ordinary cold start, so it is reported by
- * nothing: a release can only be told apart from an ordinary boot by a
- * durable record of what the last process saw, and BUILD §10 gives this
- * product no table to keep one in ("a 10th table needs a rendered surface
- * that reads it, specified first"). Reporting the release is therefore
- * owed, not built — it waits on somewhere to remember (issue #329's PR
- * names it).
+ * **Why this reports an engagement and never a release.** `KILL_SWITCH` is an environment binding
+ * `env` parses once at boot, so within one process it cannot change: a flip is a redeploy, and the
+ * only transition anything here can witness is a *new* process's first look. A first look that
+ * finds the switch engaged is that transition — the deployment carrying it is the flip — and is
+ * reported. A first look that finds it off is indistinguishable from every ordinary cold start, so
+ * it is reported by nothing: a release can only be told apart from an ordinary boot by a durable
+ * record of what the last process saw, and BUILD §10 gives this product no table to keep one in ("a
+ * 10th table needs a rendered surface that reads it, specified first"). Reporting the release is
+ * owed, not built — it waits on somewhere to remember.
  *
  * The other consequence, stated rather than hidden: while the switch is
  * engaged, each new process reports the engagement once, so a scaled

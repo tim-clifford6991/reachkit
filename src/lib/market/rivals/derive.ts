@@ -1,14 +1,12 @@
 // src/lib/market/rivals/derive.ts — BUILD §6.6, zero extra cost
 //
-// The market decides who the rivals are; the customer's own rankings never
-// enter. §6.6's cold-start law is held here by construction rather than by
-// a branch: this function reads twelve SERPs and an own-domain string, and
-// there is no argument through which a customer's ranked count, presence
-// or history could reach it. The output is identical whether the customer
-// ranks for 10,000 searches or for none — the property the cold-start test
-// pins directly. The one exception is the bands a paid pass already holds
-// (issue 858): right-sizing keeps a rival far beyond the site out of its
-// rivals, and a pass that holds no band derives exactly as before.
+// The market decides who the rivals are; the customer's own rankings never enter. §6.6's cold-start
+// law is held here by construction rather than by a branch: this function reads twelve SERPs and an
+// own-domain string, and there is no argument through which a customer's ranked count, presence or
+// history could reach it. The output is identical whether the customer ranks for 10,000 searches or
+// for none — the property the cold-start test pins directly. The one exception is the bands a paid
+// pass already holds: right-sizing keeps a rival far beyond the site out of its rivals, and a pass
+// that holds no band derives exactly as before.
 //
 // **This module buys nothing.** §6.6: "Zero extra cost — it counts over
 // SERPs already bought." It resolves no import into `src/lib/vendors/`,
@@ -46,11 +44,11 @@ interface Tally {
   domain: string;
   top10Appearances: number;
   aiCitations: number;
-  /** The searches it was found on, by their index: a top-ten place, a place
-   *  in the local pack or an AI citation, once a search (issue 1449). */
+  /** The searches it was found on, by their index: a top-ten place, a place in the local pack or an
+   * AI citation, once a search. */
   searches: Set<number>;
-  /** The searches it was found on other than as an explanation an AI
-   *  overview cited on a search that asks what something is (issue 1468). */
+  /** The searches it was found on other than as an explanation an AI overview cited on a search
+   * that asks what something is. */
   offered: Set<number>;
   /** How many searches showed it in the local pack. */
   localPack: number;
@@ -100,13 +98,11 @@ function hostWords(host: string): string[] {
 }
 
 /**
- * Whether a search finds a name rather than a market (issue 1468): at least
- * half its top ten sits on hosts that carry one word, held by at least
- * three different businesses — `workspace.google.com`, `my.workspace.cc`,
- * `workspace-tok-jp.jpmchase.com`. A word one business holds on many
- * pages is that business's own search, and stays, as does the trade's own
- * word: `abc-plumbing.com` and `smith-plumbing.com` are what "plumbing
- * services" buys.
+ * Whether a search finds a name rather than a market: at least half its top ten sits on hosts that
+ * carry one word, held by at least three different businesses — `workspace.google.com`,
+ * `my.workspace.cc`, `workspace-tok-jp.jpmchase.com`. A word one business holds on many pages is
+ * that business's own search, and stays, as does the trade's own word: `abc-plumbing.com` and
+ * `smith-plumbing.com` are what "plumbing services" buys.
  */
 function isNamesakeSearch(serp: MarketSerp, category: string | null | undefined): boolean {
   const trade = spellings(category ?? "");
@@ -147,31 +143,26 @@ function isNamesakeSearch(serp: MarketSerp, category: string | null | undefined)
 export function deriveRivals(a: {
   serps: readonly MarketSerp[];
   ownDomain: Own;
-  /** The market is a local business's (`readsLocal`, issue 1468): the
-   *  businesses of its local pack lead, and a marketplace is a source
-   *  (issue 1449). Absent is a national market. */
+  /** The market is a local business's (`readsLocal`): the businesses of its local pack lead, and a
+   * marketplace is a source. Absent is a national market. */
   local?: boolean;
-  /** The bands a pass already holds for some of these domains (SPEC §6
-   *  right-sizing, owner walk 2026-09-17, issue 858) — the tracked rivals a
-   *  paid pass sized, never a new purchase. A domain banded `far` is not
-   *  one of the site's rivals, and near ones come before middle ones before
-   *  those nobody sized. Absent (the free path): the score order alone. */
+  /** The bands a pass already holds for some of these domains (SPEC §6) — the tracked rivals a paid
+   * pass sized, never a new purchase. A domain banded `far` is not one of the site's rivals, and
+   * near ones come before middle ones before those nobody sized. Absent (the free path): the score
+   * order alone. */
   sizes?: ReadonlyMap<string, SizeBand>;
   /** The business's own category: one that recruits, staffs or trains keeps
    *  the searches of job seekers. Absent reads as none. */
   category?: string | null;
 }): { rivals: RivalCandidate[]; sources: string[] } {
-  // Whether the market is local is the site's own reach (`readsLocal`),
-  // never the map alone: a national bookkeeping or forms company is shown a
-  // map on some of its searches too (issue 1468).
+  // Whether the market is local is the site's own reach (`readsLocal`), never the map alone: a
+  // national bookkeeping or forms company is shown a map on some of its searches too.
   const local = a.local === true;
-  // A top-ten page that is an article about others (issue 1449), or one
-  // that explains a subject (issue 1468). Outside a local market, not one
-  // in the domain's own blog or resources (issue 1465): a software maker's
-  // "15 best email platforms" in its blog is that business writing about
-  // its market, while a review site's roundup is the site.
-  // In a local market any page about others is a publisher's; outside one
-  // a directory's page is, and an article outside the domain's own blog.
+  // A top-ten page that is an article about others, or one that explains a subject. Outside a local
+  // market, not one in the domain's own blog or resources: a software maker's "15 best email
+  // platforms" in its blog is that business writing about its market, while a review site's roundup
+  // is the site. In a local market any page about others is a publisher's; outside one a
+  // directory's page is, and an article outside the domain's own blog.
   const isRoundup = (row: { domain: string; url?: string; title?: string }): boolean =>
     local
       ? isOthersPage(row, true)
@@ -215,10 +206,9 @@ export function deriveRivals(a: {
     const domain = registrableDomain(host);
     if (domain === null) return null;
     if (isOwnDomain(domain, a.ownDomain)) return null;
-    // A public body or a university informs, and a marketplace lists the
-    // businesses a local buyer goes to: none is a local business's rival
-    // (issue 1449). A marketplace's page of one product is a listing
-    // wherever it ranks (issue 1465).
+    // A public body or a university informs, and a marketplace lists the businesses a local buyer
+    // goes to: none is a local business's rival. A marketplace's page of one product is a listing
+    // wherever it ranks.
     if (isSourceDomain(host, url, { local })) {
       toSources(domain);
       return null;
@@ -226,9 +216,8 @@ export function deriveRivals(a: {
     return domain;
   };
 
-  // The addresses some top ten shows as a page that ranks or weighs others
-  // (issue 1476): an AI overview citing one cites a list, whatever its
-  // address says ("Best Free Accounting Software … 2026" at
+  // The addresses some top ten shows as a page that ranks or weighs others: an AI overview citing
+  // one cites a list, whatever its address says ("Best Free Accounting Software … 2026" at
   // `/co/run/finance/free-accounting-tools-…`).
   const roundupPages = new Set<string>();
   for (const serp of a.serps) {
@@ -245,25 +234,22 @@ export function deriveRivals(a: {
   a.serps.forEach((stored, index) => {
     // A row behind a Google redirect names nobody; the resolved rows, pack and citations still name rivals.
     const serp = { ...stored, organic: resolvedOf(stored.organic) };
-    // Issue 1468: in a national market, a search whose top ten is mostly
-    // pages of one place each ("Office Space in Merced, CA") looks for
-    // another town's businesses, and none of them is this one's rival.
+    // In a national market, a search whose top ten is mostly pages of one place each ("Office Space
+    // in Merced, CA") looks for another town's businesses, and none of them is this one's rival.
     if (!local && mostly(serp, isPlaceTitle)) return;
-    // A search whose top ten is mostly businesses that share one word of
-    // their name ("workspace": a bank's portal, a coworking chain, a
-    // collaboration suite) finds what is called that, not what this market
-    // buys (issue 1468). In a town the trade's word names its businesses.
+    // A search whose top ten is mostly businesses that share one word of their name ("workspace": a
+    // bank's portal, a coworking chain, a collaboration suite) finds what is called that, not what
+    // this market buys. In a town the trade's word names its businesses.
     if (!local && isNamesakeSearch(serp, a.category)) return;
     // A search whose top ten is mostly job pages ("baker") is a job
     // seeker's, and its employers and agencies are no bakery's rivals.
     if (isJobSearch(serp.organic, a.category)) return;
-    // A search whose top ten mostly explains a subject ("What is a PEO?",
-    // "11 types of web pages") asks what something is (issue 1468).
+    // A search whose top ten mostly explains a subject ("What is a PEO?", "11 types of web pages")
+    // asks what something is.
     const informational = mostly(serp, isExplainerTitle);
-    // The overview of such a search cites what explains the subject: a
-    // domain cited there for a page other than its home is found as a
-    // publisher of that explanation, unless it is found otherwise too, or
-    // explains on two searches (issue 1468).
+    // The overview of such a search cites what explains the subject: a domain cited there for a
+    // page other than its home is found as a publisher of that explanation, unless it is found
+    // otherwise too, or explains on two searches.
     const countedTop10 = new Set<string>();
     for (const row of serp.organic) {
       const domain = classify(row.domain, row.url);
@@ -279,9 +265,8 @@ export function deriveRivals(a: {
       t.searches.add(index);
       t.offered.add(index);
     }
-    // A business in the local pack appears in the search as one in the top
-    // ten does (D67, issue 1441). In a national market the map shows the
-    // businesses of whatever town the search was read in (issue 1468).
+    // A business in the local pack appears in the search as one in the top ten does. In a national
+    // market the map shows the businesses of whatever town the search was read in.
     const countedPack = new Set<string>();
     for (const row of local ? (serp.localPack ?? []) : []) {
       const domain = classify(row.domain);
@@ -297,17 +282,16 @@ export function deriveRivals(a: {
     }
 
     const countedCitations = new Set<string>();
-    // A domain the overview cites only for pages about others — articles,
-    // lists, a directory's profiles — is cited as a publisher, not
-    // recommended as a product (issue 1417), as is an address a top ten
-    // shows as a list of others (issue 1476).
+    // A domain the overview cites only for pages about others — articles, lists, a directory's
+    // profiles — is cited as a publisher, not recommended as a product, as is an address a top ten
+    // shows as a list of others.
     const urls = serp.aiOverview.referenceUrls ?? [];
     const onlyArticles = (domain: string): boolean => {
       const own = urls.filter((url) => registrableDomain(url) === domain);
       return own.length > 0 && own.every((url) => isArticleUrl(url) || isRoundupAddress(url) || isRoundup({ domain: url, url }));
     };
-    // The address it cited on this host, where the read kept one: a
-    // marketplace's listing is no rival (issue 1465).
+    // The address it cited on this host, where the read kept one: a marketplace's listing is no
+    // rival.
     const citedAt = (host: string): string | undefined =>
       urls.find((url) => {
         try {
@@ -329,20 +313,16 @@ export function deriveRivals(a: {
     });
   });
 
-  // Issue 1449: for a local business, a rival is found on at least two of
-  // the searches, or in a local pack; one search's top ten alone is not a
-  // local market. A domain a paid pass sized and found within the site's
-  // reach stands on one (issue 858: a small rival holds one search where a
-  // giant holds them all). And a domain whose every top-ten page is an
-  // article about others ("10 Best Cafés in Leeds", a recipe, a guide) is a
-  // publisher, as one the AI overview cites only for articles is (issue
-  // 1417).
+  // For a local business, a rival is found on at least two of the searches, or in a local pack; one
+  // search's top ten alone is not a local market. A domain a paid pass sized and found within the
+  // site's reach stands on one (a small rival holds one search where a giant holds them all). And a
+  // domain whose every top-ten page is an article about others ("10 Best Cafés in Leeds", a recipe,
+  // a guide) is a publisher, as one the AI overview cites only for articles is.
   //
-  // Issue 1465: a business measured in no town is often found on one of the
-  // few searches its pass read, and a software maker writes the "best"
-  // lists of its own market in its own blog. There one search is enough,
-  // and only articles outside the domain's own blog or resources (a review
-  // site's roundup, a magazine's list) make it a publisher.
+  // A business measured in no town is often found on one of the few searches its pass read, and a
+  // software maker writes the "best" lists of its own market in its own blog. There one search is
+  // enough, and only articles outside the domain's own blog or resources (a review site's roundup,
+  // a magazine's list) make it a publisher.
   const sizes = a.sizes ?? new Map<string, SizeBand>();
   const minSearches = local ? RIVAL_SCORE.minSearches : 1;
   const kept: Tally[] = [];
@@ -380,20 +360,17 @@ export function deriveRivals(a: {
     y.score - x.score ||
     y.aiCitations - x.aiCitations ||
     y.top10Appearances - x.top10Appearances ||
-    // Then, outside a local market, the higher place in Google's own order
-    // (issue 1465), never the name's letters. A local market's tie of
-    // one-search businesses is left out below, as issue 1449 rules.
+    // Then, outside a local market, the higher place in Google's own order, never the name's
+    // letters. A local market's tie of one-search businesses is left out below.
     position(x.domain) - position(y.domain) ||
     citation(x.domain) - citation(y.domain);
   const ordered = scored
     .filter((candidate) => sizes.get(candidate.domain) !== "far")
     .sort((x, y) => ranked(x, y) || byScoreThenDomain(x, y));
-  // Never chosen by its name's letters (issue 1449): where the last places
-  // fall inside a tie of businesses each found on one search only, the
-  // whole tie is left out rather than broken alphabetically. Outside a local
-  // market the places it leaves go to the businesses ranked after it (issue
-  // 1465); in one, they stay empty, as a local market's tail is the
-  // directories and guides issue 1449 left out.
+  // Never chosen by its name's letters: where the last places fall inside a tie of businesses each
+  // found on one search only, the whole tie is left out rather than broken alphabetically. Outside
+  // a local market the places it leaves go to the businesses ranked after it; in one, they stay
+  // empty, as a local market's tail is the directories and guides.
   let pool = ordered;
   let cut = Math.min(pool.length, BATTERY.COMPETITORS_MAX);
   for (;;) {
@@ -416,9 +393,8 @@ export function deriveRivals(a: {
   return { rivals, sources };
 }
 
-/** BP-026 `## NFR budget`: candidate count before and after the platform
- *  partition, and the rival count kept. Counts only — no domain reaches a
- *  log line from here. */
+/** Candidate count before and after the platform partition, and the rival count kept. Counts only —
+ * no domain reaches a log line from here. */
 function logDerivation(before: number, after: number, kept: number): void {
   console.log(
     JSON.stringify({ event: "rival_derivation", candidatesBeforePartition: before, candidatesAfterPartition: after, rivalsKept: kept })

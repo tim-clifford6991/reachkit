@@ -1,5 +1,5 @@
-// SPEC §6 (owner ruling 2026-09-17, issue 837) — the broader categories a
-// founder is offered when a paid pass, widened, still found no market.
+// SPEC §6 — the broader categories a founder is offered when a paid pass, widened, still found no
+// market.
 //
 // "The app suggests 2–3 broader categories derived from the site's own
 // profile (vocabulary, head term, offering type) and a free-text field."

@@ -1,5 +1,5 @@
-// SPEC §7 (2026-09-20, #928) — "New pages link to known content where it
-// helps the reader", and "the existing page is linked from related pages".
+// SPEC §7 — "New pages link to known content where it helps the reader", and "the existing page is
+// linked from related pages".
 //
 // Which of the pages the site already has a new page may link to. Pure, and
 // five conditions, each of which is a way a link can be wrong rather than a
@@ -67,8 +67,8 @@ function vetted(page: KnownPage, q: LinkQuery, self: string | null): page is Kno
 /**
  * The known pages a page about `about` may link to, best first.
  *
- * This is the function #973's `guidesBlock()` mint is given "which pages"
- * from: every entry is vetted, published and on the customer's own site.
+ * This is the function `guidesBlock()` is given "which pages" from: every entry is vetted,
+ * published and on the customer's own site.
  */
 export function knownLinkTargets(pages: readonly KnownPage[], q: LinkQuery): KnownLink[] {
   const self = q.selfUrl == null ? null : urlKey(q.selfUrl);

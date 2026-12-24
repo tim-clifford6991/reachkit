@@ -15,13 +15,11 @@
 // customer outranks a page merely awaiting review, because one is blocked
 // and the other is running — then by the item's own `since`, oldest first.
 //
-// **Technical issues rank last** (SPEC §9 on the dashboard, #572). Only the
-// ones the customer fixes ("Free fix · 10 min") are waiting on them —
-// ReachKit's own rewrites are its Fix work — and only where the stored
-// Monday reading counts one. Critical before Worth fixing, then §9's order.
-// A fault fixed before Monday is a zero on the next stored reading, so it
-// leaves this list with nothing deleted here.
-// A caller's array order is never trusted: two customers with the same
+// **Technical issues rank last** (SPEC §9 on the dashboard). Only the ones the customer fixes
+// ("Free fix · 10 min") are waiting on them — ReachKit's own rewrites are its Fix work — and only
+// where the stored Monday reading counts one. Critical before Worth fixing, then §9's order. A
+// fault fixed before Monday is a zero on the next stored reading, so it leaves this list with
+// nothing deleted here. A caller's array order is never trusted: two customers with the same
 // waiting items must see the same two alerts.
 import type { CopyKey } from "@/lib/presentation/copy";
 import { needsYouLine } from "@/lib/publish/record/lines";
@@ -46,15 +44,15 @@ export interface WaitingIssue {
   severity: "worth_fixing" | "critical";
   /** When it was measured. */
   since: Date;
-  /** Issue 1550: the one sentence that says what to do. */
+  /** The one sentence that says what to do. */
   fix: CopyKey;
   /** The addresses it is about, as stored — empty for a fault of the whole
    *  site (no sitemap, a reader blocked in `robots.txt`). */
   pages: readonly string[];
   /** Slow pages only: each page's measured time, in `pages` order. */
   ms?: readonly number[];
-  /** The account's own view of this check (issue 1550), never the public
-   *  report, which is a sales page with a checkout on it. */
+  /** The account's own view of this check, never the public report, which is a sales page with a
+   * checkout on it. */
   href: string;
 }
 
@@ -66,16 +64,14 @@ export interface WaitingDraft {
   title: string;
   /** When it started waiting; the tie-break, oldest first. */
   since: Date;
-  /** When its veto window closes — the draft's own stored `veto_deadline`,
-   *  stamped from the site's `veto_hours` when it entered review (issue
-   *  794). `null` where no window is running: nothing publishes it on a
-   *  clock, so there is no countdown to state. */
+  /** When its veto window closes — the draft's own stored `veto_deadline`, stamped from the site's
+   * `veto_hours` when it entered review. `null` where no window is running: nothing publishes it
+   * on a clock, so there is no countdown to state. */
   vetoDeadline: Date | null;
   /** The one control: where it takes them. */
   href: string;
-  /** Why the page needs the customer (issue 880), from its own record.
-   *  `null` on the veto arm, which needs nothing explained, and on a page
-   *  whose record states no cause. */
+  /** Why the page needs the customer, from its own record. `null` on the veto arm, which needs
+   * nothing explained, and on a page whose record states no cause. */
   cause?: NeedsYouCause | null;
 }
 
@@ -114,17 +110,16 @@ const ALERT_COPY: Readonly<
 
 const ISSUE_ACTION_KEY = "overview.alert.site-issue.action" satisfies CopyKey;
 const PENDING_NO_WINDOW_KEY = "overview.alert.pending-veto.no-window" satisfies CopyKey;
-/** Issue 880: the word on a needs-you alert whose page is not waiting on a
- *  destination — the page is read and resolved where it is, and the alert
- *  already points there. */
+/** The word on a needs-you alert whose page is not waiting on a destination — the page is read and
+ * resolved where it is, and the alert already points there. */
 const NEEDS_YOU_READ_ACTION_KEY = "overview.alert.needs-you.read" satisfies CopyKey;
 
-/** Issue 1550: the account's view of the checks waiting on the customer. */
+/** The account's view of the checks waiting on the customer. */
 export const ISSUES_HREF = "/app/issues";
 
-/** What the customer can act on, or `null` where the stored reading gives
- *  them nothing to act on (issue 1550): a check with no fix sentence, a
- *  count of pages or links with no address kept, or slow pages read once. */
+/** What the customer can act on, or `null` where the stored reading gives them nothing to act on: a
+ * check with no fix sentence, a count of pages or links with no address kept, or slow pages read
+ * once. */
 function actionable(
   issue: Extract<SiteIssue, { ran: true }>
 ): { fix: CopyKey; pages: readonly string[]; ms?: readonly number[] } | null {
@@ -205,7 +200,7 @@ export function readAlerts(
   alerts: readonly Alert[];
   issuesOverflow?: Overflow;
 } {
-  // Owner O7: a page whose cause the system resolves itself is never an alert.
+  // A page whose cause the system resolves itself is never an alert.
   const ranked = waiting.filter((item) => item.kind !== "needs_you" || item.cause == null || critical(item.cause, at)).sort(byRankThenAge);
   const shown = ranked.slice(0, OVERVIEW_ALERT_CAP);
   const issuesRemaining = ranked.slice(OVERVIEW_ALERT_CAP).filter((item) => item.kind === "site_issue").length;
@@ -224,11 +219,9 @@ export function readAlerts(
       };
     }
     const copyKeys = ALERT_COPY[item.kind];
-    // Issue 880: the needs-you alert states the page's **own** cause and
-    // offers the act that matches it. It said "The page couldn't be
-    // delivered to your site" and offered "Reconnect" for every page in
-    // `needs_attention` — including one the §8 hard rules stopped, which
-    // was never sent anywhere.
+    // The needs-you alert states the page's **own** cause and offers the act that matches it. It
+    // said "The page couldn't be delivered to your site" and offered "Reconnect" for every page in
+    // `needs_attention` — including one the §8 hard rules stopped, which was never sent anywhere.
     const cause = item.kind === "needs_you" ? (item.cause ?? null) : null;
     // A page in review with no window running is not on a clock: its line
     // says it waits for the customer rather than stating a countdown.

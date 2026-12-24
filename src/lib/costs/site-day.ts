@@ -55,7 +55,7 @@ export interface Cell {
   /** `null` where no call in the cell carried a charge. */
   billedCents: number | null;
   billedCalls: number;
-  /** Billed where the vendor said, estimated where it did not (D34). */
+  /** Billed where the vendor said, estimated where it did not. */
   judgedCents: number;
   failedCalls: number;
   timeoutCalls: number;
@@ -80,7 +80,7 @@ export interface WeekLine {
 export interface VendorLine {
   day: string;
   vendor: "dataforseo" | "anthropic";
-  /** The ledger's spend with this vendor, judged as D34 does. */
+  /** The ledger's spend with this vendor. */
   recordedCents: number;
   /** What the vendor's own account says it billed; `null` where not read. */
   vendorBilledCents: number | null;

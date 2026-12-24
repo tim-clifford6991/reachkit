@@ -1,6 +1,5 @@
-// src/lib/market/infer/evidence.ts — what the market is concluded from
-// (#1185): the site's own words, how AI answers in its market read, and the
-// searches it and its market's top tens are found for.
+// src/lib/market/infer/evidence.ts — what the market is concluded from: the site's own words, how
+// AI answers in its market read, and the searches it and its market's top tens are found for.
 //
 // Pure and bounded: the caller hands over what a pass already holds, and
 // this trims it to one prompt's worth. Nothing here buys anything.
@@ -23,8 +22,8 @@ export interface EvidenceAnswer {
   question: string;
   citedDomains: readonly string[];
   namesSite: boolean;
-  /** The start of the answer's own text, where the pass kept it — a buyer
-   *  prompt's (#1195): an answer names products it does not link. */
+  /** The start of the answer's own text, where the pass kept it — a buyer prompt's: an answer names
+   * products it does not link. */
   excerpt?: string;
 }
 
@@ -43,11 +42,11 @@ export interface EvidenceTopTen {
 }
 
 export interface MarketEvidence {
-  /** What the home page's structured data states of the business's address
-   *  (SPEC §6, owner D67, issue 1318). Absent where it states nothing. */
+  /** What the home page's structured data states of the business's address (SPEC §6). Absent where
+   * it states nothing. */
   stated?: PlaceSignals;
-  /** True where a measured search showed the site itself in Google's local
-   *  pack (issue 1370): Google reads it as a business of that place. */
+  /** True where a measured search showed the site itself in Google's local pack: Google reads it as
+   * a business of that place. */
   ownLocalPack?: boolean;
   domain: string;
   /** The other domain the site's home page answers at (`ownOf`). */

@@ -1,17 +1,13 @@
-// src/lib/market/infer/infer.ts — ReachKit concludes a site's market and
-// rivals from evidence (#1185; SPEC §0, §5 and §6, owner D28 of
-// 2026-10-02).
+// src/lib/market/infer/infer.ts — ReachKit concludes a site's market and rivals from evidence (SPEC
+// §0, §5 and §6).
 //
-// Two model calls through `llm()`, the one seam every model call's cost
-// passes through. The first decides the market from the site's own words,
-// with the measurements as a check. The second names the rivals **for that
-// market**: the measurements were bought for whatever category the site was
-// measured under, and a site measured in the wrong market has a top ten full
-// of the wrong market's companies (reachkit.app, measured as "SEO software",
-// #1159 and #1161). Asked together, the model took its rivals from those top
-// tens; asked second, against the market it has just concluded, it judges
-// each domain by the job it does. Only what survives `concludeRivals()` is
-// a rival.
+// Two model calls through `llm()`, the one seam every model call's cost passes through. The first
+// decides the market from the site's own words, with the measurements as a check. The second names
+// the rivals **for that market**: the measurements were bought for whatever category the site was
+// measured under, and a site measured in the wrong market has a top ten full of the wrong market's
+// companies (reachkit.app, measured as "SEO software"). Asked together, the model took its rivals
+// from those top tens; asked second, against the market it has just concluded, it judges each
+// domain by the job it does. Only what survives `concludeRivals()` is a rival.
 import { BATTERY } from "@/lib/config/constants";
 import { listedRegion, type Locale, type Place } from "@/lib/locale/locales";
 import { z } from "zod";
@@ -40,8 +36,8 @@ function bounded(min: number, max: number) {
 export const MARKET_SCHEMA = z.strictObject({
   buyer: z.string().min(1),
   job: z.string().min(1),
-  // A placeholder (`<UNKNOWN>`, "n/a") is refused as an empty one is
-  // (issue 1377): an answer with no category concludes no market.
+  // A placeholder (`<UNKNOWN>`, "n/a") is refused as an empty one is: an answer with no category
+  // concludes no market.
   category: z.string().min(1).refine((category) => !isPlaceholder(category)),
   synonyms: bounded(2, 4),
   differentiators: bounded(1, 5),
@@ -49,7 +45,6 @@ export const MARKET_SCHEMA = z.strictObject({
   // Optional, so an answer without it still concludes the market.
   watch: bounded(0, 4).optional(),
   categoryReason: z.string().min(1),
-  // D69 and D67 (issue 1318).
   kind: z.enum(BUSINESS_KIND_NAMES as [string, ...string[]]),
   servesCity: z.string(),
   servesRegion: z.string().optional(),
@@ -101,12 +96,12 @@ export const RIVALS_SCHEMA = z.strictObject({
         z.strictObject({
           domain: z.string(),
           name: z.string(),
-          // D50: optional, so an answer without it is still an answer.
+          // Optional, so an answer without it is still an answer.
           searchName: z.string().optional(),
           otherSearches: z.boolean().optional(),
-          // Issue 1314: optional, as the two above are.
+          // Optional, as the two above are.
           closeness: z.enum(["direct", "partial"]).optional(),
-          // D67 (issue 1318): optional, as those are.
+          // Optional, as those are.
           national: z.boolean().optional(),
           kind: z.enum(KINDS),
           inMarket: z.boolean(),
@@ -131,8 +126,7 @@ export const RIVALS_TASK = [
   "Each reason is one short plain sentence a founder can read: what the company sells and why it competes.",
 ].join(" ");
 
-/** What the rivals call is told beside its task where the business serves
- *  one place (SPEC §6, owner D67, issue 1318). */
+/** What the rivals call is told beside its task where the business serves one place (SPEC §6). */
 export function localRivalsInstruction(place: Place): string {
   const region = listedRegion(place);
   const where = region === undefined ? place.name : `${place.name}, ${region}`;
@@ -154,26 +148,24 @@ export function concludeRivals(
   answer: RivalsAnswer,
   evidence: MarketEvidence,
   max: number = BATTERY.COMPETITORS_MAX,
-  /** The one place the business serves (D67). A national chain is its
-   *  rival only where this place's own results show it, and its brand is
-   *  read as buyers there search it: with the place. */
+  /** The one place the business serves. A national chain is its rival only where this place's own
+   * results show it, and its brand is read as buyers there search it: with the place. */
   place?: Place,
   /** The business is itself a firm hired for its work, so an agency is its
    *  rival; a software maker's is not. */
   hired = false
 ): RivalConclusion[] {
   const seen = evidenceDomains(evidence);
-  // An answer names products it does not link (#1195): a name read in an
-  // answer's excerpt is a sighting too.
+  // An answer names products it does not link: a name read in an answer's excerpt is a sighting
+  // too.
   const named = (name: string): boolean => evidence.answers.some((a) => says(a.excerpt ?? "", name));
   const rivals: RivalConclusion[] = [];
   const taken = new Set<string>();
   for (const candidate of answer.candidates) {
     if (rivals.length >= max) break;
     if (!(candidate.kind === "product" || (hired && candidate.kind === "agency")) || !candidate.inMarket) continue;
-    // Issue 1417: a product known by its store page or directory entry is
-    // kept at its own site where this pass read one, and is dropped where
-    // it did not — never stored under the listing's domain.
+    // A product known by its store page or directory entry is kept at its own site where this pass
+    // read one, and is dropped where it did not — never stored under the listing's domain.
     const listed = isPlatformDomain(candidate.domain) || isListingAddress(candidate.domain);
     const domain = rivalHome(candidate, evidence);
     if (listed) console.log(JSON.stringify({ event: "rival_on_a_listing", name: candidate.name, listing: candidate.domain, kept: domain }));
@@ -184,8 +176,8 @@ export function concludeRivals(
     const national = candidate.national === true;
     if (place !== undefined && national && !sighted) continue;
     taken.add(domain);
-    // D50: the keywords its brand is searched under — its name, unless
-    // that mostly means something else, and what a buyer adds to it.
+    // The keywords its brand is searched under — its name, unless that mostly means something else,
+    // and what a buyer adds to it.
     const spelt = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
     const bare = spelt(candidate.name);
     const said = spelt(candidate.searchName ?? "");
@@ -193,15 +185,14 @@ export function concludeRivals(
     // added word ("acme ai"), which is the form buyers type.
     const added = said.startsWith(`${bare} `) ? said.slice(bare.length + 1).split(" ") : [];
     const short = added.length > 1 ? `${bare} ${added[0]}` : "";
-    // Only a one-word name can mean something else on its own: "peec ai"
-    // is already the qualified form. A name its own domain qualifies
-    // ("mybrandi.ai") is one too, whatever the answer said (issue 1285).
+    // Only a one-word name can mean something else on its own: "peec ai" is already the qualified
+    // form. A name its own domain qualifies ("mybrandi.ai") is one too, whatever the answer said.
     const ambiguous = (candidate.otherSearches === true || nameNeedsQualifier(bare, domain)) && !bare.includes(" ");
     const read = [...new Set([bare, said, short])].filter(
       (keyword) => keyword !== "" && !(ambiguous && keyword === bare)
     );
-    // D67: a chain's bare name is searched across the country, so in one
-    // place it is weighed by its name beside the place's.
+    // A chain's bare name is searched across the country, so in one place it is weighed by its name
+    // beside the place's.
     const searchNames =
       place !== undefined && national ? [...new Set(read.map((keyword) => localSearch(keyword, place)))] : read;
     rivals.push({
@@ -235,10 +226,9 @@ export function concludeMarket(answer: MarketAnswer): Omit<MarketConclusion, "ri
 }
 
 /**
- * The conclusion with its serving area held to the site's own evidence
- * (SPEC §6, issue 1370). The market call answers a town for a business
- * whose only tie to it is an address; that answer stands only where the
- * site says it serves the place, and what said so is kept beside it.
+ * The conclusion with its serving area held to the site's own evidence (SPEC §6). The market call
+ * answers a town for a business whose only tie to it is an address; that answer stands only where
+ * the site says it serves the place, and what said so is kept beside it.
  */
 export function heldToEvidence(
   market: Omit<MarketConclusion, "rivals">,
@@ -262,8 +252,8 @@ export function heldToEvidence(
 export async function inferMarketFields(
   c: CostContext,
   e: MarketEvidence,
-  /** The site's country and language (D66): the market is named in the
-   *  words its buyers search. Absent is the United States in English. */
+  /** The site's country and language: the market is named in the words its buyers search. Absent is
+   * the United States in English. */
   locale?: Locale
 ): Promise<Measured<Omit<MarketConclusion, "rivals">>> {
   const evidence = boundEvidence(e);
@@ -302,8 +292,7 @@ export async function inferRivals(
       measured: { answers: evidence.answers, topTens: evidence.topTens },
     },
     schema: RIVALS_SCHEMA,
-    // SPEC §6 (owner, D56; issue 1282): `haiku` read Meltwater under its
-    // bare name in one run of three on the same evidence.
+    // SPEC §6: `haiku` read Meltwater under its bare name in one run of three on the same evidence.
     tier: "sonnet",
     ...(locale === undefined ? {} : { locale }),
   });

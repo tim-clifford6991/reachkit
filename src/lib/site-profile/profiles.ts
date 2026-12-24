@@ -1,6 +1,5 @@
-// SPEC §7 (2026-10-18, issues 1511 and 1509) — which links of a page are
-// profile pages: a business's or a person's own page on a network
-// (`linkedin.com/company/…`, `linkedin.com/in/…`, `github.com/…`).
+// SPEC §7 — which links of a page are profile pages: a business's or a person's own page on a
+// network (`linkedin.com/company/…`, `linkedin.com/in/…`, `github.com/…`).
 //
 // A leaf the crawl and the main-site reading share, so both call one link a
 // profile. Pure; no I/O.

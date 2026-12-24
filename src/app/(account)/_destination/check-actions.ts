@@ -1,21 +1,18 @@
-// SPEC §5 — the founder's own "check connection" press, from `/setup` and
-// from Settings (issue #757; owner ruling 2026-09-16).
+// SPEC §5 — the founder's own "check connection" press, from `/setup` and from Settings.
 //
-// One Server Function for both screens, so the two cannot come to ask about
-// different hosts or read one answer two ways (#754's lesson). It names the
-// account, derives the host, and hands back what `checkHostnameNow` learned.
+// One Server Function for both screens, so the two cannot come to ask about different hosts or read
+// one answer two ways. It names the account, derives the host, and hands back what
+// `checkHostnameNow` learned.
 //
 // **The host is never the browser's.** A signed-in account must not be able
 // to attach an arbitrary host to our project, so the host is the one the
 // site's own live hosted destination stores.
 //
-// **Public DNS first** (issue 856, owner 2026-09-17). Before the vendor is
-// asked, the press asks public DNS whether `<host>` points at the edge: no
-// credential, so it answers on a deployment with no verification bound too,
-// and the founder learns whether they added the record right. The domain
-// list — the certificate — stays the second step, where it is bound. A
-// press inside the floor still asks public DNS, which is free; only the
-// vendor waits. A refused press carries no DNS answer.
+// **Public DNS first**. Before the vendor is asked, the press asks public DNS whether `<host>`
+// points at the edge: no credential, so it answers on a deployment with no verification bound too,
+// and the founder learns whether they added the record right. The domain list — the certificate —
+// stays the second step, where it is bound. A press inside the floor still asks public DNS, which
+// is free; only the vendor waits. A refused press carries no DNS answer.
 //
 // **The engine is imported at the call, not at the top**, for the reason
 // `label-actions.ts` gives: this module is imported statically by client
@@ -36,10 +33,9 @@ const SETTINGS_PATH = "/app/settings";
  * What a press answers. `HostnameCheck`'s three outcomes, plus the refusal
  * that stops a press before the vendor is asked.
  *
- * `could_not_ask` says why nothing was asked (issue 840): `not_configured`
- * is a deployment with no verification bound — pressing again changes
- * nothing, and the founder must not be told to — and `no_answer` is a
- * vendor or read that did not answer this time.
+ * `could_not_ask` says why nothing was asked: `not_configured` is a deployment with no verification
+ * bound — pressing again changes nothing, and the founder must not be told to — and `no_answer` is
+ * a vendor or read that did not answer this time.
  *
  * `no_host` is an account with no hosted destination to check.
  *
@@ -93,9 +89,8 @@ export async function checkConnection(a: {
 
   if (destination === null) return { outcome: "refused", because: "no_host" };
   const dns = await publicDnsOf(destination.hostname, site.siteId);
-  // A deployment that cannot verify any host asks the vendor nothing,
-  // writes nothing and spends no floor: the founder is told what DNS
-  // confirmed, and that the second step is not set up (issue 840).
+  // A deployment that cannot verify any host asks the vendor nothing, writes nothing and spends no
+  // floor: the founder is told what DNS confirmed, and that the second step is not set up.
   if (!domainsConfigured()) return { outcome: "could_not_ask", because: "not_configured", dns };
   const checked = await checkHostnameNow({
     siteId: site.siteId,

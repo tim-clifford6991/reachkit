@@ -25,7 +25,7 @@ import type { Language } from "@/lib/locale/locales";
 import { FAMILY_OF, OPPORTUNITY_TYPES, type OpportunityType } from "../types";
 import { slugify, type Candidate } from "./candidate";
 
-/** BP-009's call sites are string literals; this is §7's one. */
+/** The call sites are string literals; this is §7's one. */
 export const TYPING_CALL_SITE = "opportunity-typing";
 
 /** `.strictObject`: a response carrying a query, a volume, an acceptance
@@ -51,9 +51,8 @@ function promptFor(candidate: Candidate): Record<string, unknown> {
   };
 }
 
-/** A slug that is not URL-safe, or empty, is not a slug. Re-slugified
- *  rather than rejected, in the site's language (issue 1514): the model's
- *  words are the contribution, the shape is ours. */
+/** A slug that is not URL-safe, or empty, is not a slug. Re-slugified rather than rejected, in the
+ * site's language: the model's words are the contribution, the shape is ours. */
 function safeSlug(proposed: string, fallback: string, language: Language): string {
   const slug = slugify(proposed, language);
   return slug === "" ? fallback : slug;

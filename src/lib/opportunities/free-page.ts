@@ -1,16 +1,15 @@
-// SPEC §2 · §6 (issue 787) — the free report's one first page.
+// SPEC §2 · §6 — the free report's one first page.
 //
 // The report offers the page the paid engine would write first, chosen from
 // what the scan already measured. It spends nothing and calls no model: the
 // candidates are `writeCandidates`' — the same Write derivation, which keeps
 // an outsized search with its band; the one first page is never one.
 //
-// **The order.** A search that is only a rival's brand or own price last (the
-// paid path drops it; here it stays only where nothing else is), then the
-// owner's Write type order (`comparePrecedence`, 2026-09-15), the search's
-// right-sized band and §7's points. The free path sizes no rival (§6.4), so
-// its band is the demand band, the search against the site's own footprint; a
-// paid report's band is the full one the derivation recorded.
+// **The order.** A search that is only a rival's brand or own price last (the paid path drops it;
+// here it stays only where nothing else is), then the owner's Write type order
+// (`comparePrecedence`), the search's right-sized band and §7's points. The free path sizes no
+// rival (§6.4), so its band is the demand band, the search against the site's own footprint; a paid
+// report's band is the full one the derivation recorded.
 //
 // **One candidate per search, and the count is of those.** "Page 1 of N" is
 // N searches with a page worth writing, never N rows for the same search.

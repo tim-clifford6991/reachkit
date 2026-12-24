@@ -1,8 +1,7 @@
 // BUILD §4.7 — the declared answers, the measured answers, and the saves.
 //
-// Three answers decide what every number in this product is a measurement
-// of: the domain, the market category and the rival set (REQ-071). Each is
-// stored **twice**, and the two are different facts:
+// Three answers decide what every number in this product is a measurement of: the domain, the
+// market category and the rival set. Each is stored **twice**, and the two are different facts:
 //
 //   *declared* — on `sites`. What setup wrote and what a save changes:
 //               "what are we measuring against from now on".
@@ -10,13 +9,12 @@
 //               number was measured against, carrying its own date:
 //               "what was this number measured against".
 //
-// **There is no pending-change record, and adding one is the mistake this
-// module exists to prevent** (ADR-030, a landmine decision — read it before
-// adding `sites.pending_category`, a `site_changes` table, or any "apply
-// this later" queue). A pending change is the *difference* between these
-// two reads and nothing else, which is why `pending.ts` is pure and why the
-// pending state clears itself: the moment a pass completes, its scan is
-// current, measured equals declared, and there is nothing left to drain.
+// **There is no pending-change record, and adding one is the mistake this module exists to
+// prevent** (a landmine decision, read it before adding `sites.pending_category`, a `site_changes`
+// table, or any "apply this later" queue). A pending change is the *difference* between these two
+// reads and nothing else, which is why `pending.ts` is pure and why the pending state clears
+// itself: the moment a pass completes, its scan is current, measured equals declared, and there is
+// nothing left to drain.
 //
 // **A changed market, website or country leaves nothing concluded.** The
 // caller starts a pass at once, and that pass concludes the market again.
@@ -24,8 +22,6 @@
 // **This module never imports `src/lib/scan/`'s barrel.** `src/lib/scan/**`
 // imports `@/lib/market`, so the reverse at node level would close a cycle;
 // the one read it needs comes from `@/lib/scan/report` by file.
-//
-// The archived plans are WO-089 and WO-090.
 import { dbAdmin } from "@/lib/db";
 import { siteScan } from "@/lib/scan/report";
 import { resolvesInDns } from "@/lib/egress";
@@ -48,13 +44,10 @@ export interface DeclaredAnswers {
   category: string | null;
   /** The stored domains, in the customer's own order.
    *
-   *  **`readonly string[]`, not `RivalSet`.** `sites.competitors` is a
-   *  `jsonb` array of domains and carries no origin — origin is the
-   *  editing type's (`addRival`/`removeRival` and REQ-026 c12's
-   *  suggestion-clearing at setup), not the stored answer's. The archived
-   *  WO-089 sketched `RivalSet` here; the column is what it is, and
-   *  inventing an origin on read would be a fact this product does not
-   *  have. */
+   * **`readonly string[]`, not `RivalSet`.** `sites.competitors` is a `jsonb` array of domains and
+   * carries no origin — origin is the editing type's (`addRival`/`removeRival` and the
+   * suggestion-clearing at setup), not the stored answer's. Inventing an origin on read would be a
+   * fact this product does not have. */
   rivals: readonly string[];
 }
 
@@ -62,8 +55,7 @@ export interface MeasuredAnswers {
   domain: string;
   category: string | null;
   rivals: readonly string[];
-  /** The date the measurement carries — REQ-065 c1's date, the one every
-   *  surface states for it. */
+  /** The date the measurement carries, the one every surface states for it. */
   at: Date;
   scanId: string;
 }
@@ -162,12 +154,11 @@ export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers |
     siteId
   );
   if (row === undefined) return null;
-  // Issue 866: the category the pass measured under, as the pass recorded
-  // it (`StoredReport.measuredCategory`). Not `categoryOf(market)`: that is
-  // the category the model inferred from the site, and a founder measured in
-  // their own confirmed one would have that difference read as a pending
-  // change forever. A report written before version 10 carries none, and
-  // claims none.
+  // The category the pass measured under, as the pass recorded it
+  // (`StoredReport.measuredCategory`). Not `categoryOf(market)`: that is the category the model
+  // inferred from the site, and a founder measured in their own confirmed one would have that
+  // difference read as a pending change forever. A report written before version 10 carries none,
+  // and claims none.
   return {
     domain: row.domain,
     category: typeof row.category === "string" ? row.category : null,
@@ -242,6 +233,6 @@ export async function saveLocale(a: { siteId: string; locale: Locale }): Promise
 export async function saveRivals(a: { siteId: string; rivals: RivalSet }): Promise<void> {
   const { error } = await dbAdmin().from("sites").update({ competitors: a.rivals.map((rival) => rival.domain) }).eq("id", a.siteId);
   if (error !== null) throw new Error(`src/lib/market/changes: could not save: ${error.message}`);
-  // D28 (#1185): a set the founder edited is theirs; no pass replaces it.
+  // A set the founder edited is theirs; no pass replaces it.
   await markRivalsOverridden(a.siteId);
 }

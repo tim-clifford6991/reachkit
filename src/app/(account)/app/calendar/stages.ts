@@ -1,40 +1,31 @@
-// BUILD §4.6 — "Stage = chip color", and REQ-043 criterion 2's five stages.
+// BUILD §4.6 — "Stage = chip color", and the five stages.
 //
-// The ten publish states BUILD.md §9 draws as one state machine, mapped
-// onto the five stages §4.6 names, by one total table. The
-// mapping is REQ-043's own non-goal handed here ("which publish state is
-// shown as which of criterion 2's stages — the exhaustive mapping is the
-// blueprint's"), and WO-164 is where it was worked out.
+// The ten publish states BUILD.md §9 draws as one state machine, mapped onto the five stages §4.6
+// names, by one total table. The mapping from publish state to stage is exhaustive.
 //
-// **The state set is no longer on loan** (issue #198). It was declared here
-// while §9's machine did not exist (issue #45); #45 landed it at
-// `src/lib/publish/types.ts` (`State`) and `src/lib/publish/machine/table.ts`
-// (`STATES`), and #175 now feeds real §9 states through this table. So this
-// module declares no state union of its own and imports the machine's,
-// exactly as `actions.ts` imports its `TRANSITIONS` — one set, one home, and
-// nothing here to drift the day §9 gains a member. What this module still
-// owns is the *projection*: five stages, and which state is shown as which.
+// **The state set is no longer on loan**. The states are `src/lib/publish/types.ts` (`State`) and
+// `src/lib/publish/machine/table.ts` (`STATES`). So this module declares no state union of its own
+// and imports the machine's, exactly as `actions.ts` imports its `TRANSITIONS` — one set, one home,
+// and nothing here to drift the day §9 gains a member. What this module still owns is the
+// *projection*: five stages, and which state is shown as which.
 import type { CopyKey } from "@/lib/presentation/copy";
 import { critical, type NeedsYouCause } from "@/lib/publish/record/needs-you";
 import type { State } from "@/lib/publish/types";
 import type { Tone } from "@/ui/types";
 
-/** REQ-043 criterion 2's five stages. Closed — a sixth is a requirement
- *  change, not a new member. */
+/** The five stages. Closed — a sixth is a requirement change, not a new member. */
 export const STAGES = ["live", "your_review", "scheduled", "planned", "needs_you"] as const;
 export type Stage = (typeof STAGES)[number];
 
 /**
- * The exhaustive map from the ten states. Total over the union by
- * construction — `Record<State, …>` makes a new state a compile error here
- * rather than a page that renders with no stage (REQ-043 c2: "no page
- * renders without a stage"), and the union is §9's own, so a state added to
- * the machine fails here on the day it is added.
+ * The exhaustive map from the ten states. Total over the union by construction — `Record<State, …>`
+ * makes a new state a compile error here rather than a page that renders with no stage ("no page
+ * renders without a stage"), and the union is §9's own, so a state added to the machine fails here
+ * on the day it is added.
  *
- * `null` means the state occupies no date at all: REQ-043 criterion 4 names
- * "a page that can no longer go live" as a cause that *empties* a date, so
- * `skipped` and `unpublished` hand their date to `accountFor` instead of
- * carrying a page on it.
+ * `null` means the state occupies no date at all: a page that can no longer go live *empties* its
+ * date, so `skipped` and `unpublished` hand their date to `accountFor` instead of carrying a page
+ * on it.
  *
  * `failed` maps to `scheduled`, not to `needs_you`: BUILD §9 puts a failed
  * publish "back in the queue with a written reason" and retries it three
@@ -55,8 +46,9 @@ export const STAGE_OF: Readonly<Record<State, Stage | null>> = Object.freeze({
   unpublished: null,
 });
 
-/** The stage a page is shown at. A page resting for a cause that is not critical for the customer (owner O7) is the
- *  system's to rescue or set aside, so it reads as planned, never Needs you; an unread cause stays Needs you. */
+/** The stage a page is shown at. A page resting for a cause that is not critical for the customer
+ * is the system's to rescue or set aside, so it reads as planned, never Needs you; an unread cause
+ * stays Needs you. */
 export function stageOf(page: { state: State; needsYou: NeedsYouCause | null }, now: Date): Stage | null {
   const stage = STAGE_OF[page.state];
   return stage === "needs_you" && page.needsYou !== null && !critical(page.needsYou, now) ? "planned" : stage;
@@ -97,13 +89,12 @@ export const TONE_BADGE: Readonly<Record<Tone, string>> = Object.freeze({
 export type { State };
 
 /**
- * The one loop in the product (`docs/DESIGN.md`, *The calm layer*,
- * "Motion", #1065): a soft 2.4s pulse on the *Live* and *Your review* dots —
- * the two stages where something is happening on the customer's domain or
- * waiting on them. A ring of the dot's own colour widens and fades behind
- * it; the dot itself does not move. It runs only under `motion-safe`, and
- * the ring rests at `opacity-0`, so under reduced motion the dot is drawn
- * still. Whole class names: Tailwind finds a utility by reading the source.
+ * The one loop in the product (`docs/DESIGN.md`, *The calm layer*, "Motion"): a soft 2.4s pulse on
+ * the *Live* and *Your review* dots — the two stages where something is happening on the customer's
+ * domain or waiting on them. A ring of the dot's own colour widens and fades behind it; the dot
+ * itself does not move. It runs only under `motion-safe`, and the ring rests at `opacity-0`, so
+ * under reduced motion the dot is drawn still. Whole class names: Tailwind finds a utility by
+ * reading the source.
  */
 const BEACON =
   "relative after:absolute after:inset-0 after:rounded-full after:bg-inherit after:opacity-0 motion-safe:after:animate-beacon";

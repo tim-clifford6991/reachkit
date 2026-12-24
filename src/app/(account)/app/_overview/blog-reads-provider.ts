@@ -1,5 +1,4 @@
-// SPEC §6 (2026-09-20, #908) measure (d) — the one read the *AI engines on
-// your blog* card makes.
+// SPEC §6 measure (d) — the one read the *AI engines on your blog* card makes.
 //
 // The typed seam behind which this card's data sits, built exactly like
 // `answers-provider.ts` beside it and for the same two reasons: the

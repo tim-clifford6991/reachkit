@@ -1,4 +1,4 @@
-// SPEC.md §5 (2026-09-12) — the voice card's wire name.
+// SPEC.md §5 — the voice card's wire name.
 //
 // A file of its own for the reason `./market-state.ts` is one: a
 // `"use server"` module may export only async functions, so the field name
@@ -14,11 +14,11 @@
 import type { WritingVoice } from "@/lib/generate/voice/register";
 import type { CopyKey } from "@/lib/presentation/copy";
 
-/** The native `name` on the voice field. Internal (rule 1.1), not a
- *  sentence: it is the wire name a browser puts in `FormData`. */
+/** The native `name` on the voice field. Internal, not a sentence: it is the wire name a browser
+ * puts in `FormData`. */
 export const VOICE_FIELD = "voice_text";
 
-/** The native `name` on the page-voice choice (SPEC §7, issue 1390). */
+/** The native `name` on the page-voice choice (SPEC §7). */
 export const WRITING_VOICE_FIELD = "writing_voice";
 
 /** The two voices a customer may fix, each with the keys of its option's words and its fixed example sentence;

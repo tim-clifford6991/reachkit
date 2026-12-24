@@ -10,13 +10,10 @@
 // (`DraftScreen`: the read/edit switch, the editor's autosave and the
 // copy-out). Everything above it is server-rendered.
 //
-// **The generated-content label is resolved here, not in the client.**
-// REQ-093 criterion 2 binds the label to the text wherever the page
-// appears, and `renderGenerated` is the one sink that returns them as one
-// value — so the body a customer reads and the label saying who wrote it
-// are produced by a single call and cannot be rendered apart. The label
-// travels down as a plain string; the brand's constructor never crosses
-// into a client bundle.
+// **The generated-content label is resolved here, not in the client.** `renderGenerated` is the one
+// sink that returns the label and the text as one value, so the body a customer reads and the label
+// saying who wrote it are produced by a single call and cannot be rendered apart. The label travels
+// down as a plain string; the brand's constructor never crosses into a client bundle.
 //
 // It declares no `Surface`: the shell's layout owns this route's screen
 // root (`../../layout.tsx`), and a second one would be a second
@@ -46,10 +43,8 @@ import { spare } from "../../_session/demo";
 /**
  * /app/draft/{draftId}'s own `<title>`.
  *
- * #945 gave this screen a name of its own; the owner's ruling of
- * 2026-09-21 (#984) makes that name **the page's own title**, so a reader
- * holding twenty tabs sees which page is waiting for them rather than which
- * kind of screen they left open.
+ * This screen's name is **the page's own title**, so a reader holding twenty tabs sees which page
+ * is waiting for them.
  *
  * It reads the owned row only, the one request-cached read the render below
  * shares, so a prefetch never builds the draft and the two cannot disagree.
@@ -86,14 +81,12 @@ export default async function DraftPage(p: {
     // payload." The line is the owner's; until it is written this renders
     // its marker, which is a screen the owner can see and correct.
     //
-    // **And a way out** (SPEC §7, 2026-09-20, #908, issue #913: "no control
-    // is drawn that cannot act", and its opposite — a screen that offers
-    // nothing at all). A customer who followed a stale link, or a link to
-    // a page that has since been stopped, met one sentence and no way
-    // forward: the one route with no navigation of its own, and nothing on
-    // it to press. The back link is the same one the draft itself carries,
-    // to the same address and under the same word, so the dead end reads
-    // like the screen it failed to be.
+    // **And a way out** (SPEC §7: "no control is drawn that cannot act", and its opposite — a
+    // screen that offers nothing at all). A customer who followed a stale link, or a link to a page
+    // that has since been stopped, met one sentence and no way forward: the one route with no
+    // navigation of its own, and nothing on it to press. The back link is the same one the draft
+    // itself carries, to the same address and under the same word, so the dead end reads like the
+    // screen it failed to be.
     const line = writtenLine("draft.not-found");
     return (
       <div className="flex flex-col items-start gap-4" data-testid="draft-not-found">
@@ -106,10 +99,9 @@ export default async function DraftPage(p: {
     );
   }
 
-  // The page as ReachKit wrote it. `body` is `bodyMdGenerated` — the text
-  // at generation, not the text as it now stands — so the label speaks for
-  // what ReachKit produced and never for what the customer has since
-  // typed (REQ-093's non-goal on text the customer writes themselves).
+  // The page as ReachKit wrote it. `body` is `bodyMdGenerated` — the text at generation, not the
+  // text as it now stands — so the label speaks for what ReachKit produced and never for what the
+  // customer has since typed.
   const generated = renderGenerated(fromStored("drafts.body", view.bodyMdGenerated), {
     state: "written",
     pageId: view.draftId,

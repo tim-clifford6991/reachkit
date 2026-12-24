@@ -1,6 +1,5 @@
-// SPEC §4 (2026-10-08, owner, issue 1339) — "On a phone the bottom bar is
-// the navigation." Below the large breakpoint there is no side panel and
-// this is the only menu.
+// SPEC §4 — "On a phone the bottom bar is the navigation." Below the large breakpoint there is no
+// side panel and this is the only menu.
 //
 // A daisyUI `dock`: the same three destinations, from the same tuple, with
 // their words under their glyphs and the waiting count where the panel puts
@@ -8,10 +7,9 @@
 // daisyUI's own rule, which is why the shell's content column reserves room
 // for it below `lg` rather than this component trying to push anything.
 //
-// **It floats** (the calm layer, SPEC §4 2026-09-24, #1070, board R12-7):
-// 12px off the viewport's sides and foot, rounded, on a frosted ground. The
-// ground stays near-opaque so the words keep their contrast over whatever
-// scrolls beneath it.
+// **It floats** (the calm layer, SPEC §4, board R12-7): 12px off the viewport's sides and foot,
+// rounded, on a frosted ground. The ground stays near-opaque so the words keep their contrast over
+// whatever scrolls beneath it.
 //
 // It disappears at `lg`, where the side panel is always on screen and a
 // second copy of the same three links would be a second navigation.
@@ -36,14 +34,13 @@ import {
 import { IntentLink } from "./IntentLink";
 import type { NavWords } from "./words";
 
-/** The count, once it is known — the dock's own copy of the panel's rule
- *  (issue 912). The three links are the phone's menu and have no read
- *  behind them; only this badge waits. */
+/** The count, once it is known — the dock's own copy of the panel's rule. The three links are the
+ * phone's menu and have no read behind them; only this badge waits. */
 function DockCount(p: { waiting: Promise<number | null> }): React.JSX.Element | null {
   const waiting = use(p.waiting);
   if (waiting === null || waiting <= 0) return null;
   return (
-    // REQ-040 c2 in the dock: the number, never a `0`.
+    // In the dock: the number, never a `0`.
     <span
       className="badge badge-xs badge-primary num absolute end-0 top-0 text-(length:--t-eyebrow)"
       data-testid="shell-dock-count"
@@ -54,7 +51,7 @@ function DockCount(p: { waiting: Promise<number | null> }): React.JSX.Element | 
 }
 
 export function AppDock(p: {
-  /** The count, as a promise: the dock does not wait for it (issue 912). */
+  /** The count, as a promise: the dock does not wait for it. */
   waiting: Promise<number | null>;
   words: NavWords;
 }): React.JSX.Element {

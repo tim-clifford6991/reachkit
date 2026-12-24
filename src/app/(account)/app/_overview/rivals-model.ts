@@ -16,7 +16,7 @@ export interface PresenceCard {
   rivals: readonly PresenceRow[];
   you: PresenceRow;
   of: number;
-  /** Measured, and every tracked competitor counted zero (SPEC §4, 2026-10-09). */
+  /** Measured, and every tracked competitor counted zero (SPEC §4). */
   noRival: boolean;
 }
 

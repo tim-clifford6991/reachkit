@@ -1,7 +1,6 @@
-// SPEC §7 (2026-09-29, issue 1141) — the picture a link to a hosted page
-// unfurls as: the page's title, the customer's logo and name, and their
-// host. The index's is the business's name, the index's own heading and
-// the business's one line.
+// SPEC §7 — the picture a link to a hosted page unfurls as: the page's title, the customer's logo
+// and name, and their host. The index's is the business's name, the index's own heading and the
+// business's one line.
 //
 // **A route, not an `opengraph-image.tsx`.** Next addresses that file under
 // the route's own path — `/hosted-page/{slug}/opengraph-image` — and the
@@ -18,11 +17,10 @@
 // draw the first-letter tile the header draws for a business with no logo.
 // A share image is never the reason a link has no card.
 //
-// **One card, four shapes** (issues 1514, 1545): the 1200×630 a pasted link
-// unfurls as, and `?shape=16x9`, `?shape=4x3` and `?shape=1x1`, which the
-// article's structured data offers as Google's article markup asks. The
-// same card at each: only the canvas is taller. Any other `shape` is the
-// card's own.
+// **One card, four shapes** (1545): the 1200×630 a pasted link unfurls as, and `?shape=16x9`,
+// `?shape=4x3` and `?shape=1x1`, which the article's structured data offers as Google's article
+// markup asks. The same card at each: only the canvas is taller. Any other `shape` is the card's
+// own.
 import type React from "react";
 import { siteLocale } from "@/lib/locale/site";
 import { copyInto } from "@/lib/presentation/copy/reader";

@@ -1,6 +1,7 @@
-// SPEC §4 *Pages tab*, plate F2: the Publishing switch, the next page's three moments, and four lines whose *Change*
-// opens a dialog. Autopilot is the only mode, so there is no mode control; every write is `../panel-actions.ts`'s, and
-// its refusal is what the customer is told. Health is a state, not an error (ADR-086).
+// SPEC §4 *Pages tab*, plate F2: the Publishing switch, the next page's three moments, and four
+// lines whose *Change* opens a dialog. Autopilot is the only mode, so there is no mode control;
+// every write is `../panel-actions.ts`'s, and its refusal is what the customer is told. Health is a
+// state, not an error.
 "use client";
 
 import type React from "react";

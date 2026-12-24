@@ -1,4 +1,4 @@
-// Issue #331, read a second time (#911) — this request's CSP nonce.
+// This request's CSP nonce.
 //
 // `src/middleware.ts` mints a nonce per request and sets it on the
 // `Content-Security-Policy` header it forwards; the root layout reads it

@@ -1,19 +1,15 @@
 // BUILD §4.7 — every settings fact, read for the account that owns it.
 //
-// **Billing degrades; the other reads leave their panel unread, and that asymmetry is the
-// point.** A stand-in value is a *claim* — a mode the customer never chose,
-// a date nobody measured — and a customer acting on one is worse off than a
-// customer told the product could not read it. Billing has a stated
-// degraded arm because REQ-097 c5 and c6 design one for it.
-// The rest have none: there is no honest way to draw a veto window or a
-// do-not-claim list that was not read, and a default in its place is the
-// same defect. Those reads are
-// named in `unread`, and every panel that states one draws its error line
-// while the tab's other panels, and billing, still draw.
+// **Billing degrades; the other reads leave their panel unread, and that asymmetry is the point.**
+// A stand-in value is a *claim* — a mode the customer never chose, a date nobody measured — and a
+// customer acting on one is worse off than a customer told the product could not read it. Billing
+// has a stated degraded arm. The rest have none: there is no honest way to draw a veto window or a
+// do-not-claim list that was not read, and a default in its place is the same defect. Those reads
+// are named in `unread`, and every panel that states one draws its error line while the tab's other
+// panels, and billing, still draw.
 //
-// **Every read is made concurrently** (DECISIONS 2026-09-07, #186): ten
-// sequential reads would be ten round trips deep on a database that is slow.
-// A read waits for its answer; only a real failure leaves its panel unread.
+// **Every read is made concurrently**: ten sequential reads would be ten round trips deep on a
+// database that is slow. A read waits for its answer; only a real failure leaves its panel unread.
 import { now as clock } from "@/lib/config/now";
 import { isDemoAccount, type AppAccount } from "../_session/account";
 import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
@@ -45,18 +41,16 @@ async function read<M, T>(
   }
 }
 
-/** REQ-097 c1's one destination. A ReachKit address rather than a vendor
- *  one, so a stale portal session is never baked into a page. */
+/** The one destination. A ReachKit address rather than a vendor one, so a stale portal session is
+ * never baked into a page. */
 const BILLING_SURFACE = "/app/settings";
 
 /**
  * The billing facts, or the arm that says they could not be read.
  *
- * REQ-097 c5 keeps every billing *value* off this surface — what the card
- * states is the plan state, the date access runs to, and one control — so
- * a failed read costs the customer two statements and no number. REQ-097
- * c6's three sentences are what the degraded arm renders, and they already
- * exist as keys (#136).
+ * Every billing *value* stays off this surface — what the card states is the plan state, the date
+ * access runs to, and one control — so a failed read costs the customer two statements and no
+ * number. The three sentences are what the degraded arm renders, and they already exist as keys.
  */
 export async function readBilling(userId: string): Promise<BillingFacts> {
   const summary = await read("billing", () => import("@/lib/account/billing"), ({ billingSummary }) => billingSummary(userId));
@@ -80,10 +74,9 @@ export async function readBilling(userId: string): Promise<BillingFacts> {
  * §4.7's account card: the name, the address, a change awaiting
  * confirmation, and the note keys.
  *
- * A read that fails leaves the card unrenderable — there is no honest arm
- * for "we do not know your address" — so it propagates and the card's own
- * failure states it. Until #228 it fell back to the fixture's founder, which
- * showed a real customer somebody else's address.
+ * A read that fails leaves the card unrenderable — there is no honest arm for "we do not know your
+ * address" — so it propagates and the card's own failure states it. It never falls back to a
+ * fixture, which would show a real customer somebody else's address.
  *
  * Exported because it is the account half of this screen's read and is
  * asserted as one (`tests/app/settings/account-read.test.ts`); the other
@@ -120,9 +113,8 @@ export async function readAccountFacts(userId: string): Promise<AccountFacts> {
  * uses.
  */
 export async function readLiveSettingsFacts(
-  /** A *set-up* account: REQ-073 c1's zone is stated, because every time on
-   *  this screen is expressed in it and no read path falls back to the
-   *  server's. `requireSetUpAccount()` is what narrows it. */
+  /** A *set-up* account: its zone is stated, because every time on this screen is expressed in it
+   * and no read path falls back to the server's. `requireSetUpAccount()` is what narrows it. */
   account: AppAccount & { timeZone: string }
 ): Promise<SettingsFacts> {
   const { siteId, userId } = account;
@@ -148,7 +140,7 @@ export async function readLiveSettingsFacts(
       settle("card", demo ? Promise.resolve(undefined) : readAccountFacts(userId)),
       concludedFor(siteId),
       localeFor(siteId),
-      // Issue 1390. A read that fails is "not chosen": the select then shows what ReachKit does, which is choose.
+      // A read that fails is "not chosen": the select then shows what ReachKit does, which is choose.
       logged("writingVoice", () => import("@/lib/generate/store"), async (m) => m.generateStore().writingVoice(siteId), siteId).catch(spare(null)),
       // The record's value, this site's own, as setup reads it.
       import("@/lib/publish/destinations/hosted/hostname").then((m) => m.siteEdgeOf(siteId)),
@@ -163,8 +155,8 @@ export async function readLiveSettingsFacts(
 
   return {
     now,
-    // The three answers the site is measured as (#42). The domain and the
-    // zone come from the session's own row rather than a second read of it.
+    // The three answers the site is measured as. The domain and the zone come from the session's
+    // own row rather than a second read of it.
     domain: account.domain,
 
     pendingChange,
@@ -197,8 +189,8 @@ export async function readLiveSettingsFacts(
   };
 }
 
-/** D66: the stored pair, and the markets the newest pass read the site
- *  declaring. Fails soft: a read that raised leaves the default pair. */
+/** The stored pair, and the markets the newest pass read the site declaring. Fails soft: a read
+ * that raised leaves the default pair. */
 async function localeFor(siteId: string): Promise<Pick<SettingsFacts, "locale">> {
   try {
     const [{ dbAdmin }, { DEFAULT_LOCALE, localeOf }] = await Promise.all([import("@/lib/db"), import("@/lib/locale/locales")]);
@@ -226,9 +218,8 @@ async function localeFor(siteId: string): Promise<Pick<SettingsFacts, "locale">>
   }
 }
 
-/** D28 (#1185): the market and rivals ReachKit concluded, with their
- *  reasons. Fails soft: a read that raised states no reasons, and the two
- *  cards stand as they did before. */
+/** The market and rivals ReachKit concluded, with their reasons. Fails soft: a read that raised
+ * states no reasons, and the two cards stand as they did before. */
 async function concludedFor(siteId: string): Promise<SettingsFacts["concluded"]> {
   try {
     const { readSiteMarket } = await import("@/lib/market/infer/stored");

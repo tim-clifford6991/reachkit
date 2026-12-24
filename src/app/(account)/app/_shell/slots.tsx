@@ -1,11 +1,8 @@
-// SPEC §4 (2026-09-20, #908), issue 912 — the shell's parts, each able to
-// arrive on its own.
+// SPEC §4 — the shell's parts, each able to arrive on its own.
 //
-// **Why these exist at all.** The layout used to `await` the shell read,
-// the onboarding read and the nonce together before returning any JSX, so a
-// *cold* arrival at `/app` painted nothing until the database answered —
-// the gap the old `app/loading.tsx` documented in its own header and could
-// not close, because "if the layout accesses uncached or runtime data …
+// **Why these exist at all.** A layout that awaits its reads before
+// returning any JSX paints nothing on a *cold* arrival at `/app` until the
+// database answers, and an `app/loading.tsx` cannot close that gap, because "if the layout accesses uncached or runtime data …
 // `loading.js` will not show a fallback for it" (Next's `loading.md`).
 //
 // A `<Suspense>` boundary can only suspend a *child*, so each part of the
@@ -87,8 +84,7 @@ export async function RailPublishingSlot(p: Reading): Promise<React.JSX.Element>
 }
 
 /**
- * The onboarding line, and the broader categories a market too small is
- * offered beside it (issue 837).
+ * The onboarding line, and the broader categories a market too small is offered beside it.
  *
  * The `key` on `OnboardingStatus` is the state's own kind, as the layout
  * set it: the panel's running arm holds the step it last read, and a state
@@ -113,7 +109,7 @@ export async function OnboardingSlot(p: Reading): Promise<React.JSX.Element | nu
 }
 
 /**
- * The waiting count, as a promise (REQ-040 c2).
+ * The waiting count, as a promise.
  *
  * **Handed to the nav rather than awaited for it.** The three menu items
  * are the shell: they have no read behind them and they must be on screen

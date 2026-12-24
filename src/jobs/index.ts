@@ -36,8 +36,8 @@ export const jobs: readonly JobDefinition[] = Object.freeze([
   leadFirstPage,
 ]);
 
-/** Mounting the registry is also what installs the heartbeat (issue #799):
- *  where jobs are served, each run is recorded against this schedule. */
+/** Mounting the registry is also what installs the heartbeat: where jobs are served, each run is
+ * recorded against this schedule. */
 export function serve() {
   installHeartbeat(jobs);
   return serveJobs(jobs);

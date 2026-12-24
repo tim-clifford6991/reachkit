@@ -1,6 +1,6 @@
-// src/lib/market/prompts/misstated-types.ts — the shapes of issue 1539's
-// statements and findings, in a file that imports nothing, so a screen that
-// names them reaches none of the reading code (`./misstated.ts`).
+// src/lib/market/prompts/misstated-types.ts — the shapes of misstated statements and findings, in a
+// file that imports nothing, so a screen that names them reaches none of the reading code
+// (`./misstated.ts`).
 
 export type StatedKind = "price" | "count" | "place";
 

@@ -1,5 +1,5 @@
-// SPEC §7 (2026-09-29, issue 1141) — what a hosted page tells a machine
-// about itself: the share tags, the structured data, the feed link.
+// SPEC §7 — what a hosted page tells a machine about itself: the share tags, the structured data,
+// the feed link.
 //
 // **Hygiene, not a lever.** The structured data restates what the page
 // visibly shows and nothing else: the title, the byline, the two dates, the
@@ -31,16 +31,14 @@ export function originOf(address: string): string {
   return new URL(address).origin;
 }
 
-/** The customer's icon on their own host (`../icon.img`, issue 1514):
- *  their kept logo where it is a square a result can show, else the first
- *  letter of their name on a tile. Never ours, and never an address that
- *  answers 404 on a host that serves a site. */
+/** The customer's icon on their own host (`../icon.img`): their kept logo where it is a square a
+ * result can show, else the first letter of their name on a tile. Never ours, and never an address
+ * that answers 404 on a host that serves a site. */
 export const ICON_PATH = "/icon.img";
 
-/** The shapes the share image is drawn in (issues 1514, 1545): the card a
- *  pasted link unfurls as, and the 16:9, 4:3 and 1:1 that Google's article
- *  markup asks for, each at least 1,200 wide. The card's 1200×630 is not
- *  16:9, so the article markup never offers it. */
+/** The shapes the share image is drawn in (1545): the card a pasted link unfurls as, and the 16:9,
+ * 4:3 and 1:1 that Google's article markup asks for, each at least 1,200 wide. The card's 1200×630
+ * is not 16:9, so the article markup never offers it. */
 export const SHARE_SHAPES = {
   wide: OG_SIZE,
   "16x9": { width: 1200, height: 675 },
@@ -90,11 +88,10 @@ function sentenceOf(line: string): string {
 }
 
 /**
- * The index's description (D53, issue 1268): what the business does, then
- * what this page of it is, in 120–155 characters. It is written from the
- * business's line and never from an answer to a setup question. A line too
- * long for a result is cut at a word; a business with no line has the one
- * sentence it can honestly have, and nothing is padded to reach the length.
+ * The index's description: what the business does, then what this page of it is, in 120–155
+ * characters. It is written from the business's line and never from an answer to a setup question.
+ * A line too long for a result is cut at a word; a business with no line has the one sentence it
+ * can honestly have, and nothing is padded to reach the length.
  */
 export function indexDescription(business: HostedBusiness, language: Language = readerLanguage(), paging = ""): string {
   // A later page's sentence is kept whole, so the rest gives up its room.
@@ -118,11 +115,10 @@ export function jsonLd(schema: Record<string, unknown>): string {
   return JSON.stringify(schema).replace(/</g, "\\u003c");
 }
 
-/** The author the page prints. A page with no recorded byline prints the
- *  business's name, and is authored by the publisher, named by its `@id`
- *  alone; a recorded one is the founder's own name, with their line where
- *  they gave one, the business they work for as the one Organization the publisher is (issue 1509), and
- *  the main site's page and profiles of theirs where it has them. */
+/** The author the page prints. A page with no recorded byline prints the business's name, and is
+ * authored by the publisher, named by its `@id` alone; a recorded one is the founder's own name,
+ * with their line where they gave one, the business they work for as the one Organization the
+ * publisher is, and the main site's page and profiles of theirs where it has them. */
 function authorOf(byline: string | null, business: HostedBusiness): Record<string, unknown> {
   const person = pageAuthorOf(byline, business);
   if (person === null) {
@@ -139,9 +135,8 @@ function authorOf(byline: string | null, business: HostedBusiness): Record<strin
   };
 }
 
-/** The business's one entity (SPEC §7, 2026-10-18, issue 1511): the `@id`
- *  the main site's own markup declares, else `{home}#organization`, so the
- *  content host and the main site name one Organization. */
+/** The business's one entity (SPEC §7): the `@id` the main site's own markup declares, else
+ * `{home}#organization`, so the content host and the main site name one Organization. */
 export function organizationIdOf(business: HostedBusiness): string {
   return business.mainSite?.organization.id ?? `${mainSiteOf(business)}#organization`;
 }
@@ -174,10 +169,9 @@ function publisherOf(business: HostedBusiness, origin: string): Record<string, u
   };
 }
 
-/** `BlogPosting`, on every article: what the page is, from what it states.
- *  It carries no `description`: the meta description is written for a
- *  search result and the page does not print it, so stating it here would
- *  be text the reader cannot see (SPEC §7, 2026-10-17, issue 1489). */
+/** `BlogPosting`, on every article: what the page is, from what it states. It carries no
+ * `description`: the meta description is written for a search result and the page does not print
+ * it, so stating it here would be text the reader cannot see (SPEC §7). */
 export function blogPostingSchema(a: {
   page: HostedPage;
   canonical: string;
@@ -188,11 +182,11 @@ export function blogPostingSchema(a: {
     "@context": SCHEMA_CONTEXT,
     "@type": "BlogPosting",
     "@id": `${a.canonical}#article`,
-    // The heading a reader sees (D51); the `<title>` is the search form.
+    // The heading a reader sees; the `<title>` is the search form.
     headline: a.page.heading ?? a.page.title,
     url: a.canonical,
     mainEntityOfPage: a.canonical,
-    // The dates the page itself prints (SPEC §7, 2026-09-29).
+    // The dates the page itself prints (SPEC §7).
     datePublished: a.page.firstPublishedAt.toISOString(),
     dateModified: a.page.publishedAt.toISOString(),
     inLanguage: readerTag(),
@@ -203,10 +197,9 @@ export function blogPostingSchema(a: {
   });
 }
 
-/** `WebPage` with its `Service`, on an offering page (owner R1, 2026-10-22):
- *  the business's own page about what it provides, so no posting and no
- *  person, and the dates are the two the page prints. `areaServed` is the
- *  page's visible "Where and when" list, and absent where it draws none (E10). */
+/** `WebPage` with its `Service`, on an offering page: the business's own page about what it
+ * provides, so no posting and no person, and the dates are the two the page prints. `areaServed`
+ * is the page's visible "Where and when" list, and absent where it draws none (E10). */
 export function offeringSchema(a: {
   page: HostedPage;
   canonical: string;
@@ -344,10 +337,9 @@ export function shareTags(a: {
   };
 }
 
-/** The address one page of the index declares as its own (issue 1514).
- *  Each later page of the list is its own canonical, as Google's guide to
- *  paging asks, so the pages it alone links to stay reachable; a search is
- *  not a page of the blog and names the index. */
+/** The address one page of the index declares as its own. Each later page of the list is its own
+ * canonical, as Google's guide to paging asks, so the pages it alone links to stay reachable; a
+ * search is not a page of the blog and names the index. */
 export function indexCanonical(root: string, query: string, page: number): string {
   return query !== "" || page === 1 ? root : new URL(indexHref("", page), root).toString();
 }

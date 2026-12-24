@@ -1,5 +1,5 @@
-// src/lib/market/prompts/store.ts — `sites.tracked_prompts`, read and
-// written (#1162). The weekly pass is the one writer.
+// src/lib/market/prompts/store.ts — `sites.tracked_prompts`, read and written. The weekly pass is
+// the one writer.
 import { dbAdmin, type Json } from "@/lib/db";
 import { EMPTY_PROMPT_SET, parsePromptSet, type PromptSet } from "./set";
 

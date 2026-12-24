@@ -1,5 +1,4 @@
-// SPEC §7 (2026-09-20) · issue #926 — reading and writing the customer's
-// corrections.
+// SPEC §7 — reading and writing the customer's corrections.
 //
 // `site_profile_edits` is one row per site, and this module is the only way
 // in or out of it. Two reads and one write, and the write is always a whole

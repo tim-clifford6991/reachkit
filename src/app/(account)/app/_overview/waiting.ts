@@ -1,6 +1,6 @@
-// SPEC §4 (2026-09-20, #908) — the page waiting for review, as the Overview
-// tab leads with it: the page the shell's *Waiting for you* card names, its
-// opening as readers will see it, and the address it goes live at.
+// SPEC §4 — the page waiting for review, as the Overview tab leads with it: the page the shell's
+// *Waiting for you* card names, its opening as readers will see it, and the address it goes live
+// at.
 
 import type { PageHold } from "@/lib/presentation/stopped";
 

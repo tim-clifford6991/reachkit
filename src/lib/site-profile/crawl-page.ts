@@ -28,20 +28,18 @@ export interface CrawledPage {
   /** The in-scope pages this page links to, as crawl identities
    *  (`dedupeKey`), once each. */
   links: readonly string[];
-  /** Those of `links` this page reaches only through an anchor whose `rel`
-   *  asks search engines not to follow it (`nofollow`, `sponsored`, `ugc`;
-   *  issue 1511). Absent reads as none. */
+  /** Those of `links` this page reaches only through an anchor whose `rel` asks search engines not
+   * to follow it (`nofollow`, `sponsored`, `ugc`). Absent reads as none. */
   unfollowed?: readonly string[];
-  /** Issue 1509: on a page whose purpose is `about` (an about or team
-   *  page), its visible text at more length and the profile pages it links:
-   *  what tells whether it names a page's author, and their own profiles. */
+  /** On a page whose purpose is `about` (an about or team page), its visible text at more length
+   * and the profile pages it links: what tells whether it names a page's author, and their own
+   * profiles. */
   about?: { text: string; profiles: readonly string[] };
   /** How long this crawl's own fetch of the document took, or `null` where
    *  no fetch was timed (a document handed over or served from the cache). */
   fetchMs: number | null;
-  /** Issue 1550: a second timed read of a page whose first read reached
-   *  `SITE_ISSUES.SLOW_PAGE_MS` — `null` where it did not come back. Absent
-   *  on every page whose first read was quick or untimed. */
+  /** A second timed read of a page whose first read reached `SITE_ISSUES.SLOW_PAGE_MS` — `null`
+   * where it did not come back. Absent on every page whose first read was quick or untimed. */
   againMs?: number | null;
   /** The opening hours its structured data gives; absent where it gives none. */
   hours?: readonly string[];

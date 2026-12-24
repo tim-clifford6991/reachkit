@@ -1,4 +1,4 @@
-// SPEC §4 (2026-10-07, issue 1324) — a detail's head while its read is in flight: boxes only (`_shell/skeletons.tsx`).
+// SPEC §4 — a detail's head while its read is in flight: boxes only (`_shell/skeletons.tsx`).
 import type React from "react";
 import { Box, Waiting } from "../_shell/skeletons";
 import { REGION } from "./frame";

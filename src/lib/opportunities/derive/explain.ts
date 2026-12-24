@@ -10,8 +10,7 @@ export interface Choice {
   family: Family;
   /** Null only for `unblock`. */
   fitBand: Winnability | null;
-  /** SPEC §0 business fit, as the pass judged it; absent or `null` where
-   *  no pass has (issue 1395). */
+  /** SPEC §0 business fit, as the pass judged it; absent or `null` where no pass has. */
   businessFit?: BusinessFit | null;
   acceptance: Acceptance;
   evidence: Evidence;

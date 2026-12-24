@@ -226,8 +226,9 @@ const researchedDay = (m: Member): boolean => m.kind === "row" && m.row.status =
 
 function compareMembers(a: Member, b: Member, band: (m: Member) => Winnability | null): number {
   const first = (f: (m: Member) => boolean) => Number(f(b)) - Number(f(a));
-  // By today's band, so a stale outsized row never wins; one the business is not the answer to never takes a topic from
-  // one it is; and a day the committed week gave, its research paid for, outranks a newer twin (ruling 97).
+  // By today's band, so a stale outsized row never wins; one the business is not the answer to
+  // never takes a topic from one it is; and a day the committed week gave, its research paid for,
+  // outranks a newer twin.
   return first(hasAPage) || first((m) => qualifiesForADay(band(m))) || first(fitsTheBusiness) || first(researchedDay) || comparePrecedence(shapeOf(a), shapeOf(b)) || first((m) => m.kind === "row") || volumeOf(b) - volumeOf(a);
 }
 

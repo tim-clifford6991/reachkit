@@ -1,5 +1,4 @@
 // src/lib/market/rivals/candidates.ts — BUILD §6.6, SPEC §6 right-sizing
-// (issue 901)
 //
 // **Which domains a pass sizes, read off the questions it actually
 // asked.** §6.6's sizing measured exactly one set — the rivals the
@@ -118,23 +117,19 @@ export function serpRivalCandidates(a: {
 }
 
 /**
- * **Only an on-market candidate is sized** (SPEC §6, owner D64, issue 1301).
+ * **Only an on-market candidate is sized** (SPEC §6).
  *
- * A top ten holds publishers, aggregators and agencies beside the products
- * of a market, and each sizing is a 2.4¢ read: reachkit.app's re-measure of
- * 2026-10-07 spent 24¢ sizing ten domains that are not in its market. What
- * the pass knows about a domain is what its market holds: the rivals in
- * force, and `demand.brands` — the brand keywords of every candidate a
- * rival conclusion called a product in this market (D50), read at most 30
- * days ago. A publisher, an aggregator and a domain the conclusion called
- * off-market are never among them.
+ * A top ten holds publishers, aggregators and agencies beside the products of a market, and each
+ * sizing is a 2.4¢ read. What the pass knows about a domain is what its market holds: the rivals in
+ * force, and `demand.brands` — the brand keywords of every candidate a rival conclusion called a
+ * product in this market, read at most 30 days ago. A publisher, an aggregator and a domain the
+ * conclusion called off-market are never among them.
  *
- * So a domain is kept where it is a rival in force, or where one of those
- * brands is its own name — the domain's label, or the label and its ending
- * said apart ("peec ai" for `peec.ai`, "llm pulse" for `llmpulse.ai`) — and
- * the brand is searched (D50's 100 a month) or an AI answer of this pass
- * cited the domain or named the brand. A market that holds neither rivals
- * nor brands keeps none: nothing has called any domain on-market.
+ * So a domain is kept where it is a rival in force, or where one of those brands is its own name —
+ * the domain's label, or the label and its ending said apart ("peec ai" for `peec.ai`, "llm pulse"
+ * for `llmpulse.ai`) — and the brand is searched (100 a month) or an AI answer of this pass cited
+ * the domain or named the brand. A market that holds neither rivals nor brands keeps none: nothing
+ * has called any domain on-market.
  */
 export function onMarketCandidates(a: {
   candidates: readonly string[];

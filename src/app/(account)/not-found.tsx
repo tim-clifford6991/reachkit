@@ -1,5 +1,4 @@
-// The account not-found screen (issue #372).
-// src/app/(account)/not-found.tsx
+// The account not-found screen. src/app/(account)/not-found.tsx
 //
 // The `(account)` group's own `notFound()` boundary, in S8's shape. Two
 // things differ from the public one, and both are the same difference: a

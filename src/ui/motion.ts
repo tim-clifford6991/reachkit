@@ -1,9 +1,8 @@
 /// <reference types="react/canary" />
-// The motion layer's pieces that are not CSS (owner, 2026-09-24,
-// #1059 · #1065). `docs/DESIGN.md`, *The calm layer*, "Motion": one easing,
-// `cubic-bezier(.2,.7,.2,1)`, and under `prefers-reduced-motion` nothing
-// moves and the final state is drawn. The easing and the other timings are
-// Tailwind theme values in `tailwind.css`; these are read by React and scripts.
+// The motion layer's pieces that are not CSS. `docs/DESIGN.md`, *The calm layer*, "Motion": one
+// easing, `cubic-bezier(.2,.7,.2,1)`, and under `prefers-reduced-motion` nothing moves and the
+// final state is drawn. The easing and the other timings are Tailwind theme values in
+// `tailwind.css`; these are read by React and scripts.
 import * as React from "react";
 
 /** Whether the reader asked for no motion; a script's animation is not reached by the rule in `tailwind.css`. */
@@ -28,14 +27,12 @@ export const SERIES_DRAW = {
 } as const;
 
 /**
- * Screen enter, on a client navigation only: each section of the new screen
- * rises 8px into place in 600ms, 60ms after the one before it — the stagger
- * capped at the seventh. A document load paints its content at once, never
- * held back from LCP (owner, 2026-11-07, R-D): the rise waits for
- * `<html data-navigated>`, which `NavigatedFlag` (`./navigated.tsx`) sets
- * on the first route change. Spent by the two shells on the element whose
- * grandchildren (`/app`) or whose `<main>`'s children (the public pages)
- * are a screen's sections. A daisyUI `skeleton` keeps its own shimmer.
+ * Screen enter, on a client navigation only: each section of the new screen rises 8px into place in
+ * 600ms, 60ms after the one before it — the stagger capped at the seventh. A document load paints
+ * its content at once, never held back from LCP (R-D): the rise waits for `<html data-navigated>`,
+ * which `NavigatedFlag` (`./navigated.tsx`) sets on the first route change. Spent by the two shells
+ * on the element whose grandchildren (`/app`) or whose `<main>`'s children (the public pages) are a
+ * screen's sections. A daisyUI `skeleton` keeps its own shimmer.
  *
  * `sibling-index()` is newer than some browsers; where it is not read, the
  * delay is dropped and the sections rise together. Whole class names, for

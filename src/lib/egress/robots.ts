@@ -1,6 +1,4 @@
-// BUILD §6.4
-// src/lib/egress/robots.ts — `readRobots`, robots.txt and its per-agent
-// verdicts (BP-006 `## Public interface`, issue #22).
+// BUILD §6.4 src/lib/egress/robots.ts — `readRobots`, robots.txt and its per-agent verdicts.
 //
 // Reads one origin's `/robots.txt` through `safeFetch` — the robots document
 // itself is the one fetch not gated by robots (`respectRobots: false`), or
@@ -9,30 +7,26 @@
 // document, never a judgement about it: what each verdict means for the
 // blocked-readers count is `src/lib/measure/verdict.ts`'s.
 //
-// Three answers, never collapsed (BP-006 error behaviour):
+// Three answers, never collapsed:
 //   - could not read it at all (transport failure, policy refusal, 5xx,
 //     429) → `{ ok: false, reason }` — "could not determine". `safeFetch`
 //     treats this as no policy known and never fabricates a disallow.
-//   - read it and the origin has none (404 or any other 4xx, RFC 9309
-//     §2.3.1.3 "unavailable") → a policy with `absent: true` and empty
-//     verdicts — a read with nothing in it, REQ-004 c7's zero.
+//   - read it and the origin has none (404 or any other 4xx, RFC 9309 §2.3.1.3 "unavailable") → a
+//     policy with `absent: true` and empty verdicts — a read with nothing in it, a zero.
 //   - read it and it says something (2xx) → `absent: false`, verdicts filled.
 //
-// **Keying of `disallowedAgents` (chosen here, recorded once).** BP-006 says
-// "keyed by the token as written in the document, lowercased" and that the
-// closed set `AI_READER_AGENTS` "is applied by the caller, not here". The
-// caller that applies it (`verdict.ts`) reads the map by the pinned
-// spelling (`GPTBot`, not `gptbot`). Both are honoured: a document token
-// that names a pinned reader — matched case-insensitively, as RFC 9309
-// requires of product tokens — is keyed by the pinned spelling; every other
-// token is keyed lowercased. The membership list is read from
-// `constants.ts`, never restated here (ADR-022, ADR-090).
+// **Keying of `disallowedAgents` (chosen here, recorded once).** Keyed by the token as written in
+// the document, lowercased; the closed set `AI_READER_AGENTS` is applied by the caller, not here.
+// The caller that applies it (`verdict.ts`) reads the map by the pinned spelling (`GPTBot`, not
+// `gptbot`). Both are honoured: a document token that names a pinned reader — matched
+// case-insensitively, as RFC 9309 requires of product tokens — is keyed by the pinned spelling;
+// every other token is keyed lowercased. The membership list is read from `constants.ts`, never
+// restated here.
 //
-// Verdicts are at the origin root (`/`); longest-match wins, `Allow` wins a
-// tie, `*` and `$` are the only pattern characters (RFC 9309 §2.2.2–2.2.3).
-// The merged rules themselves are kept too (issue 610), so `robotsAllows`
-// can decide any other path by the same rule, and each group's
-// `Crawl-delay` is kept for the site-profile crawl to pace itself by.
+// Verdicts are at the origin root (`/`); longest-match wins, `Allow` wins a tie, `*` and `$` are
+// the only pattern characters (RFC 9309 §2.2.2–2.2.3). The merged rules themselves are kept too, so
+// `robotsAllows` can decide any other path by the same rule, and each group's `Crawl-delay` is kept
+// for the site-profile crawl to pace itself by.
 import { AI_READER_AGENTS, AI_TRAINING_CRAWLERS } from "@/lib/config/constants";
 import { memoiseRobots } from "./robots-memo";
 import { safeFetch } from "./safe-fetch";
@@ -200,9 +194,8 @@ function groupKey(
  * Whether this document lets a reader known by `tokens` fetch `path` — the
  * path and query of the address, as RFC 9309 §2.2.2 matches them.
  *
- * A policy that carries no rules (one built by hand, before issue 610) is
- * decided at the root, exactly as it always was: the named verdict, else
- * the wildcard's.
+ * A policy that carries no rules (one built by hand) is decided at the root: the named verdict,
+ * else the wildcard's.
  */
 export function robotsAllows(policy: RobotsPolicy, tokens: readonly string[], path: string): boolean {
   if (policy.rules === undefined) {
@@ -232,12 +225,11 @@ export function crawlDelayMs(policy: RobotsPolicy, tokens: readonly string[]): n
 }
 
 /**
- * BP-006 `readRobots(origin)`. Never throws.
+ * `readRobots(origin)`. Never throws.
  *
- * **Read once per origin per scan** (issue #73). Inside a cost context the
- * answer is memoised for that context's lifetime; outside one — a direct
- * call, the publish verifier, a test — this is `readOrigin` and nothing
- * else, with no lookup, no write and no behaviour change.
+ * **Read once per origin per scan**. Inside a cost context the answer is memoised for that
+ * context's lifetime; outside one — a direct call, the publish verifier, a test — this is
+ * `readOrigin` and nothing else, with no lookup, no write and no behaviour change.
  *
  * The memo sits here rather than at `safe-fetch.ts`'s robots port because
  * two callers read the same origin during one pass: the port, on every page

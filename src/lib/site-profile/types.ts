@@ -1,5 +1,5 @@
-// §0 "Site profile" · §2 Rules ("The scan builds the site profile") · §5
-// Rules ("The site profile is confirmed here") · §12 ruling 8 (2026-09-12).
+// §0 "Site profile" · §2 Rules ("The scan builds the site profile") · §5 Rules ("The site profile
+// is confirmed here") · §12.
 //
 // What ReachKit has read of the customer's own site, as one closed shape.
 //
@@ -9,21 +9,18 @@
 // domain is the one identity both a free scan and a paid site share, and
 // the account reads its own profile by the domain it set up with.
 //
-// **Two things, kept apart on purpose.** The profile is *derived* — every
-// field is what a crawl and one model call read off the site, and a
-// refresh may overwrite any of it. `sites.voice_text` is the *customer's*
-// — the voice they confirmed or edited at setup and in settings, which a
-// refresh must never overwrite (§5 done-when, 2026-09-12). The derived
-// voice seeds that field once, while it is untouched; after that the two
-// are separate facts and the customer's wins.
+// **Two things, kept apart on purpose.** The profile is *derived* — every field is what a crawl and
+// one model call read off the site, and a refresh may overwrite any of it. `sites.voice_text` is
+// the *customer's* — the voice they confirmed or edited at setup and in settings, which a refresh
+// must never overwrite (§5 done-when). The derived voice seeds that field once, while it is
+// untouched; after that the two are separate facts and the customer's wins.
 //
 // Nothing here is a sentence the product speaks: a purpose token is an
 // identifier the screen renders through its own copy key, and the voice
 // text is the model's reading of the customer's site, not product voice.
 
-/** §2's closed purpose set, in the order the ruling states it. One page
- *  carries exactly one purpose; `other` is the honest arm, never a
- *  fallback that hides a miss. */
+/** §2's closed purpose set, in its order. One page carries exactly one purpose; `other` is the
+ * honest arm, never a fallback that hides a miss. */
 export const PAGE_PURPOSES = [
   "pricing",
   "about",
@@ -37,10 +34,9 @@ export const PAGE_PURPOSES = [
 
 export type PagePurpose = (typeof PAGE_PURPOSES)[number];
 
-/** One page the crawl read. Every member is a fact off that page — a row
- *  is only written for a page that was actually fetched and parsed, so a
- *  site of fewer pages than the bound records what it has and nothing is
- *  invented to fill the list (§2, issue #577 done-when 8). */
+/** One page the crawl read. Every member is a fact off that page — a row is only written for a page
+ * that was actually fetched and parsed, so a site of fewer pages than the bound records what it
+ * has and nothing is invented to fill the list (§2). */
 export interface InventoryRow {
   url: string;
   /** The `<title>`, trimmed; empty where the page carries none. */

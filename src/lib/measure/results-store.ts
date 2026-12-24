@@ -30,7 +30,7 @@ type PassRow = { id: string; week_start: string; created_at: string; health: unk
 
 const NOT_READ = { kind: "unmeasured", reason: "not_attempted" } as const;
 
-/** Whether a domain holds a first-page place on one measured search: one of the ten, or the local pack above them (SPEC §6, D67). */
+/** Whether a domain holds a first-page place on one measured search: one of the ten, or the local pack above them (SPEC §6). */
 export function onFirstPage(serp: SerpResult, domain: string): boolean {
   const theirs = (host: string): boolean => classifyReferences([host], domain).cited;
   return (resolvedRows(serp.organic) ?? []).some((row) => row.position <= FIRST_PAGE_PLACES && theirs(row.domain)) || (serp.localPack ?? []).some((row) => theirs(row.domain));

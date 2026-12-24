@@ -1,4 +1,4 @@
-// SPEC §5 (2026-10-07, issue 1314) — the questions a page itself asks.
+// SPEC §5 — the questions a page itself asks.
 //
 // Three sites of the customer panel built a knowledge base with no buyer
 // question, though a site that answers its buyers' questions usually says
@@ -10,13 +10,12 @@
 //   * any short line phrased as a question inside a section the page marks
 //     as its FAQ.
 //
-// "Phrased as a question" is the rule D65 already keeps (`isBuyerQuestion`,
-// `site-profile/knowledge/clean.ts`): it ends in a question mark and is
-// longer than a label. A heading has to do more, because a call to action
-// is often dressed as one ("Ready to get started?", "Need a plumber
-// today?") and D65 keeps a call to action out: outside an FAQ, a heading
-// is taken only where it opens as a question does — with the word that
-// asks. A page with none yields none.
+// "Phrased as a question" is the rule already kept (`isBuyerQuestion`,
+// `site-profile/knowledge/clean.ts`): it ends in a question mark and is longer than a label. A
+// heading has to do more, because a call to action is often dressed as one ("Ready to get
+// started?", "Need a plumber today?") and a call to action is kept out: outside an FAQ, a heading
+// is taken only where it opens as a question does — with the word that asks. A page with none
+// yields none.
 //
 // Read from the parsed document before `prose.ts` removes its chrome: an
 // accordion's question is usually a `button`, and the schema is a `script`.

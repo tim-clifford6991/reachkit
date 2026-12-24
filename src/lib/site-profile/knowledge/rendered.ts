@@ -1,5 +1,4 @@
-// SPEC §6 (issue 1374) — a site drawn by JavaScript is read as a browser
-// draws it.
+// SPEC §6 — a site drawn by JavaScript is read as a browser draws it.
 //
 // The plain read comes first and is free. Only where it left no page with
 // enough text to read (the site serves an empty shell) does this ask the

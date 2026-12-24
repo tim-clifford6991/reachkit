@@ -10,13 +10,12 @@
 // Right-sizing (SPEC §0 *Footprint*): where the vendor measured no difficulty, `demandBand` measures the search against the
 // biggest search the site has proven; the band is the lower of it and the competition's, and above the limit it is outsized.
 //
-// Difficulty (SPEC §6, owner walk 2026-09-17, issue 858): the vendor's own
-// keyword difficulty for the search, where it gave one, decides alone: above the site's
-// difficulty ceiling the search is outsized, and its volume never is. At or
-// under it, difficulty is a measurement of that very top ten — so it bands
-// the competition where the top ten's ranked counts could not be read (the
-// small domains of a long-tail SERP are never sized), and a top ten of
-// giants whose pages are weak for this search is not read as unwinnable.
+// Difficulty (SPEC §6): the vendor's own keyword difficulty for the search, where it gave one,
+// decides alone: above the site's difficulty ceiling the search is outsized, and its volume never
+// is. At or under it, difficulty is a measurement of that very top ten — so it bands the
+// competition where the top ten's ranked counts could not be read (the small domains of a long-tail
+// SERP are never sized), and a top ten of giants whose pages are weak for this search is not read
+// as unwinnable.
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Winnability } from "../types";
 import { difficultyCeiling, difficultyFootprint, qualifyingBar, qualifyingDemand, winnableBar, winnableDemand, winnableDifficulty, type Proof } from "./bars";

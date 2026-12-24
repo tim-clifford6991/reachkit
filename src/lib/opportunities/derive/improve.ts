@@ -122,9 +122,8 @@ export function improveCandidates(a: ImproveInput): DerivationResult {
         if (home !== null && canonicalUrl(row.url) === canonicalUrl(home.url) && home.visibleChars < THIN_PAGE_VISIBLE_CHARS) {
           return { row, type: "expand_page", shortfall: { kind: "thin", words: measured(home.visibleChars, at) } };
         }
-        // SPEC §6 (2026-09-29, D15, issue 1146): a page at 4–20 is close
-        // to being quoted, and its update is offered whatever the answer
-        // said. Below that band the answer still has to ignore the site.
+        // SPEC §6: a page at 4–20 is close to being quoted, and its update is offered whatever the
+        // answer said. Below that band the answer still has to ignore the site.
         if (ignoredByTheAnswer || row.position <= CLOSE_PAGE_POSITION_BAND.max) {
           return { row, type: "answerable_page", shortfall: { kind: "position", position: measured(row.position, at) } };
         }
@@ -151,7 +150,7 @@ export function improveCandidates(a: ImproveInput): DerivationResult {
       volume,
       pageUrl: row.url,
       shortfall,
-      // What this page is optimising for, copied at creation (issue 867).
+      // What this page is optimising for, copied at creation.
       target: targetFactsOf({
         difficulty: question.search.difficulty,
         footprint: difficultyFootprint(a.ownRanked, proofOf(report)),

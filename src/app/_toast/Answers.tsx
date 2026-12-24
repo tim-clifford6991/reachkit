@@ -1,4 +1,4 @@
-// SPEC §4 and §7 (2026-09-20, #908) — where the answers land.
+// SPEC §4 and §7 — where the answers land.
 //
 // `sonner` keeps one stack per document, so this is mounted **once**, in
 // the root layout, and nowhere else: a second one inside a route's own

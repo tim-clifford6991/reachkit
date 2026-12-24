@@ -145,7 +145,7 @@ export async function weekChosenOn(siteId: string): Promise<string | null> {
 // nowhere; a screen's copy is held at most 5 minutes and cleared by any opportunity write.
 
 export interface Depth {
-  /** Days of pages: writable days up to `PLAN_DEPTH` (decisions 1549, 1559). */
+  /** Days of pages: writable days up to `PLAN_DEPTH`. */
   unused: number;
   /** Set only while `unused` is 0, so a stale date is never read as live. */
   exhaustedSince: Date | null;
@@ -167,7 +167,7 @@ async function readDepth(siteId: string): Promise<Depth> {
   return { unused: 0, exhaustedSince: (await store.lastStatusChangeAt(siteId)) ?? (await store.latestCompletedScanAt(siteId)) };
 }
 
-/** Whether a site with no supply ever had a market to use up (#765): its report asked questions and it held a non-Fix row. */
+/** Whether a site with no supply ever had a market to use up: its report asked questions and it held a non-Fix row. */
 export async function supplyMeasured(siteId: string): Promise<boolean> {
   const store = opportunityStore();
   const [report, lastChange] = await Promise.all([store.currentReport(siteId, ["questions"]), store.lastStatusChangeAt(siteId)]);
@@ -175,8 +175,8 @@ export async function supplyMeasured(siteId: string): Promise<boolean> {
   return questions !== undefined && questions.kind !== "unmeasured" && questions.value.length > 0 && lastChange !== null;
 }
 
-/** What a site's zero supply is (issue 855): `measured` — a market used up; `unmeasured` — never measured (#765);
- *  `measuring` — a ceiling stopped the pass, so it is being measured again. */
+/** What a site's zero supply is: `measured` — a market used up; `unmeasured` — never measured;
+ * `measuring` — a ceiling stopped the pass, so it is being measured again. */
 export type SupplyState = "measured" | "unmeasured" | "measuring";
 
 export async function supplyState(siteId: string): Promise<SupplyState> {
@@ -185,7 +185,7 @@ export async function supplyState(siteId: string): Promise<SupplyState> {
   return (await supplyMeasured(siteId)) ? "measured" : "unmeasured";
 }
 
-/** At most one statement of supply: `exhausted` > `short` (ADR-061); the lines are the copy registry's. */
+/** At most one statement of supply: `exhausted` > `short`; the lines are the copy registry's. */
 export type SupplyNotice =
   | { kind: "exhausted"; days: 0; since: Date | null }
   /** 1..SUPPLY_SHORT_BELOW-1 */

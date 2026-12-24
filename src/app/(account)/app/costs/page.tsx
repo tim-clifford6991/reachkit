@@ -1,4 +1,4 @@
-// SPEC §6, issue 1478 — the owner's cost page, at `/app/costs`.
+// SPEC §6 — the owner's cost page, at `/app/costs`.
 //
 // What each site cost, each UTC day and the week, estimated beside billed,
 // with what the vendors' own accounts say and the test sites' day judged
@@ -146,9 +146,8 @@ function Closed(p: { title: string; sub: string; testId: string; children: React
 
 const TABLE = "table table-sm";
 
-/** A table wider than its card scrolls inside its own box, never the page.
- *  It scrolls, so it is reachable from a keyboard: a named region and a tab
- *  stop, named by its card's head (#947). */
+/** A table wider than its card scrolls inside its own box, never the page. It scrolls, so it is
+ * reachable from a keyboard: a named region and a tab stop, named by its card's head. */
 function Scroll(p: { label: string; children: React.ReactNode }): React.JSX.Element {
   return (
     <div className="min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label={p.label}>

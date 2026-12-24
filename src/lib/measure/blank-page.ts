@@ -34,9 +34,8 @@ export function blankHomeOf(html: string | null): BlankHome {
   return html !== null && saysNothing(html) ? { homeWordless: true } : {};
 }
 
-/** Issue 1387: a site whose own pages stay unread, or say nothing, has its
- *  market read from its ranked rows, so they are bought carrying what
- *  Google shows for each: the same one purchase. */
+/** A site whose own pages stay unread, or say nothing, has its market read from its ranked rows, so
+ * they are bought carrying what Google shows for each: the same one purchase. */
 export function listingWanted(a: { unread: boolean; html: string | null }): { listing?: true } {
   return a.unread || (a.html !== null && saysNothing(a.html)) ? { listing: true } : {};
 }

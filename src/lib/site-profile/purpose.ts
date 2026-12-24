@@ -1,13 +1,11 @@
-// SPEC.md §2 Rules ("The scan builds the site profile") · §12 ruling 8
-// (2026-09-12) — "a purpose per page", over the closed set in `types.ts`.
+// SPEC.md §2 Rules ("The scan builds the site profile") · §12 — "a purpose per page", over the
+// closed set in `types.ts`.
 //
-// **Deterministic, total, and free.** One purpose per page, decided from
-// the page's own address and its two headings. No model call: the ruling
-// bounds the profile to one inference call for the voice summary, and a
-// classification that spent a second one would put the 12¢ free ceiling in
-// reach of a hundred pages. A rule table is also the arm a customer can
-// argue with — a page filed as `blog` is filed that way because its path
-// says `/blog/`, not because a model felt it.
+// **Deterministic, total, and free.** One purpose per page, decided from the page's own address and
+// its two headings. No model call: the profile is bounded to one inference call for the voice
+// summary, and a classification that spent a second one would put the 12¢ free ceiling in reach of
+// a hundred pages. A rule table is also the arm a customer can argue with — a page filed as `blog`
+// is filed that way because its path says `/blog/`, not because a model felt it.
 //
 // **The address outranks the words.** A site's own URL is the strongest
 // statement of what a page is for: `/pricing` is the pricing page whatever
@@ -69,8 +67,8 @@ const ENGLISH_HEADINGS: readonly { purpose: PagePurpose; phrases: readonly strin
  * than a throw — the crawl only ever hands this URLs it fetched, and a
  * classification is never the reason a pass fails.
  */
-// D66: each supported language's own words for the same pages
-// (`src/lib/locale/language/`), read beside the English ones.
+// Each supported language's own words for the same pages (`src/lib/locale/language/`), read beside
+// the English ones.
 const PATH_RULES = ENGLISH_PATHS.map((rule) => ({ purpose: rule.purpose, tokens: pagePathWords(rule.purpose as PageKind, rule.tokens) }));
 const HEADING_RULES = ENGLISH_HEADINGS.map((rule) => ({
   purpose: rule.purpose,

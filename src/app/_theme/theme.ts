@@ -1,4 +1,4 @@
-// docs/DESIGN.md (2026-09-14) — the Light / Dark / System choice (#681).
+// docs/DESIGN.md — the Light / Dark / System choice.
 //
 // One `reachkit` daisyUI theme; `src/ui/theme.css` flips its tokens three
 // ways: no `data-theme` on `<html>` follows the OS, `data-theme="light"`

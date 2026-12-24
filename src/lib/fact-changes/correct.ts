@@ -1,7 +1,8 @@
-// One live page corrected for the facts its business changed: a new version at its address, never an edit of the live
-// row (ADR-080), with each mention swapped in code at 0¢, only what code cannot fix sent to one small call capped at
-// `FACT_CORRECTION_CALL_C`, and nothing else changed. It keeps its live version's `datedAs`, so no planner clock restarts, and enters
-// review on today's battery's verdict like any other version, never on the battery's repaired markdown.
+// One live page corrected for the facts its business changed: a new version at its address, never
+// an edit of the live row, with each mention swapped in code at 0¢, only what code cannot fix sent
+// to one small call capped at `FACT_CORRECTION_CALL_C`, and nothing else changed. It keeps its live
+// version's `datedAs`, so no planner clock restarts, and enters review on today's battery's verdict
+// like any other version, never on the battery's repaired markdown.
 import { z } from "zod";
 import { CAPS, FACT_CORRECTION_CALL_C } from "@/lib/config/constants";
 import { withCostContext } from "@/lib/costs";

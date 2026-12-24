@@ -10,32 +10,25 @@
 // present at its address, or the reverse, and a listed address cannot
 // disagree with the canonical the page at it declares.
 //
-// **The index is listed with them** (SPEC §7, 2026-09-29, issue 1141): the
-// root of the Host, once the site has a live page for it to list.
+// **The index is listed with them** (SPEC §7): the root of the Host, once the site has a live page
+// for it to list.
 //
-// **A site with no live page gets a valid, empty sitemap**, never an error
-// and never a 404: an empty index is a true statement about a site that has
-// published nothing yet, and REQ-062's 24-hour check reads this document
-// for pages that are not there yet.
+// **A site with no live page gets a valid, empty sitemap**, never an error and never a 404: an
+// empty index is a true statement about a site that has published nothing yet, and the 24-hour
+// check reads this document for pages that are not there yet.
 //
-// **ReachKit's own address is answered too** (issue #326). BUILD §3 lists
-// `/sitemap.xml` among the public routes, and this is the one route file
-// Next will let answer that path, so the app host gets the sitemap of its
-// own indexable public routes — composed under `(public)`, from the same
-// table each of those routes reads its `robots` directive off, so a route
-// cannot be listed here and told not to be indexed. Every other host is
-// 404, exactly as before.
+// **ReachKit's own address is answered too**. BUILD §3 lists `/sitemap.xml` among the public
+// routes, and this is the one route file Next will let answer that path, so the app host gets the
+// sitemap of its own indexable public routes — composed under `(public)`, from the same table each
+// of those routes reads its `robots` directive off, so a route cannot be listed here and told not
+// to be indexed. Every other host is 404, exactly as before.
 //
-// **No report address, ever** (ADR-002 decision 1: report pages are
-// `noindex` forever and in no sitemap). Neither document can name one: the
-// hosted arm emits only the live URLs of hosted publications, and the app
-// arm only the `indexable` rows of `_seo/routes.ts`, where the report's is
-// not.
+// **No report address, ever** (report pages are `noindex` forever and in no sitemap). Neither
+// document can name one: the hosted arm emits only the live URLs of hosted publications, and the
+// app arm only the `indexable` rows of `_seo/routes.ts`, where the report's is not.
 //
-// **Never cached**: an unpublished page leaves this document at the moment
-// its row changes (WO-028's NFR), not after a TTL.
-//
-// The archived plan is WO-231.
+// **Never cached**: an unpublished page leaves this document at the moment its row changes, not
+// after a TTL.
 import { env } from "@/lib/config/env";
 import { livePagesForSite } from "@/lib/publish/destinations/hosted";
 import { appSitemapDocument } from "@/app/(public)/_seo/policies";
@@ -81,9 +74,8 @@ export async function GET(request: Request): Promise<Response> {
   // An empty sitemap would tell a crawler the pages are gone; a 503 asks it to come back.
   if (pages === null) return unavailableResponse();
   const [newest] = pages;
-  // The index first (SPEC §7, 2026-09-29, issue 1141), dated by the newest
-  // page on it — and only for a site that has one: an index that says
-  // nothing has been published is not a page to send a crawler to.
+  // The index first (SPEC §7), dated by the newest page on it — and only for a site that has one:
+  // an index that says nothing has been published is not a page to send a crawler to.
   const listed =
     newest === undefined
       ? []

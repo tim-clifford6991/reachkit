@@ -1,19 +1,16 @@
-// BUILD §4.7, REQ-079 c2 — the shapes the danger handshake carries between
-// the panel and its Server Functions, and the one comparison both sides
-// make.
+// BUILD §4.7 — the shapes the danger handshake carries between the panel and its Server Functions,
+// and the one comparison both sides make.
 //
 // A file of its own because a `"use server"` module may export only async
 // functions: `danger-actions.ts` produces these values and `DangerZone.tsx`
 // renders them, and neither can hold the types.
 //
-// **The word is compared here, by both sides, against the same registry
-// value** (owner ruling, 2026-09-07). The client compares it to arm the
-// control; the Server Function compares it again before the engine is
-// reached, so a client that skipped its check changes nothing. Trimmed and
-// case-insensitive, because a customer who typed a trailing space or a
-// capital has confirmed exactly as clearly as one who did not — and the
-// pause REQ-079 c2 asks for is that they typed the word at all, never that
-// they typed it precisely.
+// **The word is compared here, by both sides, against the same registry value**. The client
+// compares it to arm the control; the Server Function compares it again before the engine is
+// reached, so a client that skipped its check changes nothing. Trimmed and case-insensitive,
+// because a customer who typed a trailing space or a capital has confirmed exactly as clearly as
+// one who did not — and the pause is that they typed the word at all, never that they typed it
+// precisely.
 import type { CopyKey } from "@/lib/presentation/copy";
 
 /** The two §4.7 prints, as the settings screen's own action keys. */
@@ -36,7 +33,7 @@ export function matchesConfirmWord(typed: string, word: string): boolean {
   return typed.trim().toLowerCase() === word.trim().toLowerCase();
 }
 
-/** A destination whose pages this run could not take down (c4). */
+/** A destination whose pages this run could not take down. */
 export interface StillLive {
   readonly kind: string;
   readonly liveUrls: readonly string[];

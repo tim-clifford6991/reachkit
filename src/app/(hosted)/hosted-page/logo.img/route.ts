@@ -1,4 +1,4 @@
-// SPEC §7 (2026-09-29, issue 1140) — the customer's logo, on their own host.
+// SPEC §7 — the customer's logo, on their own host.
 //
 // The header and the about card draw it from here, so a hosted page asks
 // neither ReachKit's address nor the customer's main site for a picture. The

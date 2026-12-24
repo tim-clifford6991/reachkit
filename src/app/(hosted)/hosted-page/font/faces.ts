@@ -5,7 +5,7 @@ import path from "node:path";
 export const STYLE_PATH = "/style.css";
 export const FONT_PATH = "/font/";
 
-/** The two faces every hosted page preloads (SPEC §7, 2026-10-18, issue 1514): Jakarta 400 and 800. */
+/** The two faces every hosted page preloads (SPEC §7): Jakarta 400 and 800. */
 export const PRELOADED_FACES: readonly string[] = [
   "plus-jakarta-sans-latin-400-normal.woff2",
   "plus-jakarta-sans-latin-800-normal.woff2",

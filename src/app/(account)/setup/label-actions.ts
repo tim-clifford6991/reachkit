@@ -1,4 +1,4 @@
-// SPEC §5 (2026-09-12) — the Server Function behind the subdomain field.
+// SPEC §5 — the Server Function behind the subdomain field.
 //
 // §5 asks setup to refuse "an invalid or already-taken label in one written
 // line". Half of that is a string question and is decided in the browser by

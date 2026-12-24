@@ -52,12 +52,11 @@ export interface Identity {
   type: IdentityType;
 }
 
-/** The types whose `name` is the company's (the name rule's, issue 1380). */
+/** The types whose `name` is the company's (the name rule's). */
 export const NAMED_IDENTITY_TYPES: readonly IdentityType[] = ["Organization", "Corporation", "LocalBusiness", "OnlineBusiness"];
 
-/** The types of a business carried out in person, where it is. A plain
- *  `LocalBusiness`, a `Store` or a `ProfessionalService` says only where it
- *  is (issue 1370). */
+/** The types of a business carried out in person, where it is. A plain `LocalBusiness`, a `Store`
+ * or a `ProfessionalService` says only where it is. */
 export const IN_PERSON_TYPES: readonly IdentityType[] = [
   "Restaurant", "FastFoodRestaurant", "CafeOrCoffeeShop", "Bakery", "BarOrPub", "Brewery", "Winery", "IceCreamShop",
   "FoodEstablishment", "Hotel", "Motel", "Hostel", "BedAndBreakfast", "LodgingBusiness", "Resort", "Plumber",

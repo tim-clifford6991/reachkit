@@ -1,7 +1,7 @@
 // BUILD §4.7 — what Settings may do, as a closed list.
 
-/** REQ-070 criterion 2's list. Each is an action, not a setting; each
- *  delegates to the module that owns the consequence (`actions.ts`). */
+/** Each is an action, not a setting; each delegates to the module that owns the consequence
+ * (`actions.ts`). */
 export const ACTIONS = [
   "invoices",
   "cancel",

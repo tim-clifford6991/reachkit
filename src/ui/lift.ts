@@ -1,5 +1,4 @@
-// docs/DESIGN.md, "The calm layer" — edges and lift (owner, 2026-09-24, #1064).
-// src/ui/lift.ts
+// docs/DESIGN.md, "The calm layer" — edges and lift. src/ui/lift.ts
 //
 // "A clickable card lifts 2px on hover and its arrow nudges 3px; a card that
 // does nothing does not move. The deep floating shadow is spent on a

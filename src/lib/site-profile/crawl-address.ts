@@ -45,13 +45,11 @@ export function absoluteUrl(raw: string, from: string): string | null {
 /** Query parameters that track a click and never address a page. */
 const TRACKING_PARAM_RE = /^(?:utm_.*|gclid|fbclid|msclkid)$/i;
 
-/** The identity two addresses share when they are the same address: scheme
- *  and host lower-cased by the URL parser, no fragment, no trailing slash
- *  below the root, and the query without its tracking parameters, sorted.
- *  The query stays here because `/product?id=1` and `/product?id=2` may be
- *  two pages (issue 609) — whether they are is the document's own canonical
- *  to say (`aliasOf`); the tracking parameters go because they never
- *  address a page. */
+/** The identity two addresses share when they are the same address: scheme and host lower-cased by
+ * the URL parser, no fragment, no trailing slash below the root, and the query without its
+ * tracking parameters, sorted. The query stays here because `/product?id=1` and `/product?id=2`
+ * may be two pages — whether they are is the document's own canonical to say (`aliasOf`); the
+ * tracking parameters go because they never address a page. */
 export function dedupeKey(url: string): string | null {
   let parsed: URL;
   try {

@@ -51,9 +51,8 @@
   --r-box: 14px;
   --r-field: 9px;
   --r-pill: 999px;
-  /* Edges and lift (owner, 2026-09-24, #1064): a card is a 1px ring plus
-   * a 1px shadow, so its edge holds on the ground; `--shadow-float` is the
-   * deep one, spent only where `docs/DESIGN.md` *Edges and lift* names. */
+  /* Edges and lift: a card is a 1px ring plus a 1px shadow, so its edge holds on the ground;
+   * `--shadow-float` is the deep one, spent only where `docs/DESIGN.md` *Edges and lift* names. */
   --shadow-card: 0 0 0 1px rgb(24 24 48/.06), 0 1px 2px rgb(24 24 48/.04);
   --shadow-float: 0 0 0 1px rgb(24 24 48/.06), 0 24px 48px -16px rgb(40 30 120/.18), 0 4px 12px -4px rgb(24 24 48/.06);
 

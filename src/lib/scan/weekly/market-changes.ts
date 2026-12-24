@@ -1,7 +1,8 @@
-// SPEC §6 *Market changes* (owner ruling 90): the weekly pass asks Google News what happened this past week to the things
-// that move the site's market, from the week's one sum, `CAPS.WEEK_C`, a job step of its own. A story is a market change only where two
-// independent publishers reported it inside 30 days and the judgement holds it to be in the market; each is read
-// for claims, so nothing is speculated. The week's row is inserted before any spend, so a second run of the week buys
+// SPEC §6 *Market changes*: the weekly pass asks Google News what happened this past week to the
+// things that move the site's market, from the week's one sum, `CAPS.WEEK_C`, a job step of its
+// own. A story is a market change only where two independent publishers reported it inside 30 days
+// and the judgement holds it to be in the market; each is read for claims, so nothing is
+// speculated. The week's row is inserted before any spend, so a second run of the week buys
 // nothing.
 import { CACHE_WINDOWS_D, RESEARCH } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
@@ -28,7 +29,7 @@ import { addDays } from "./week";
 /** Why a change in the market ranks lower: it reports no dated event, or names nothing new. */
 export type Weak = Extract<NewsVerdict, { weak: string }>["weak"];
 
-/** The owner's guards (rulings 90 and 91): two publishers inside 30 days, and no count; a copy 80% the same as another is that one. */
+/** The guards: two publishers inside 30 days, and no count; a copy 80% the same as another is that one. */
 export const MARKET_CHANGES = Object.freeze({ sources: 2, days: 30, sameText: 0.8 });
 
 /** The ops row, keyed by its scan, that holds what became of each story a pass read and of each event its hot step judged. */

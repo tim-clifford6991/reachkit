@@ -1,8 +1,7 @@
 // SPEC §4 — the gate every /app screen passes before the signed-in frame draws.
 //
-// **2026-09-20 (#908, issue 912): the frame paints before any of it is
-// read.** SPEC §4 — "No loading screens in the app: a route paints its
-// shell and daisyUI `skeleton` placeholders at once and fills in."
+// **The frame paints before any of it is read.** SPEC §4 — "No loading screens in the app: a route
+// paints its shell and daisyUI `skeleton` placeholders at once and fills in."
 //
 // This layout awaits the session gate and the request's nonce, and nothing
 // else. Every part with a query behind it is a child of its own
@@ -11,8 +10,8 @@
 // response** and each part lands as it resolves. The shell is still read
 // once — `readShell` is `React.cache`d, so the slots share one query.
 //
-// The CSP nonce is read the way the root layout reads it (#331): off the
-// policy `src/middleware.ts` forwarded on this request.
+// The CSP nonce is read the way the root layout reads it: off the policy `src/middleware.ts`
+// forwarded on this request.
 import type React from "react";
 import { Frame } from "./_shell/Frame";
 import { cspNonce } from "./_shell/nonce";
@@ -28,7 +27,7 @@ export default async function AppLayout({
   // The setup gate above let this path through unfinished, and the shell has no website to state yet.
   if ((await unfinishedAccount()) !== null) return <LeavingFrame>{children}</LeavingFrame>;
 
-  // **The only two reads this layout waits for** (issue 912).
+  // **The only two reads this layout waits for**.
   //
   // `requireSetUpAccount` is the gate: one signed cookie and one `sites`
   // row, and it decides whether a stranger should be looking at this frame

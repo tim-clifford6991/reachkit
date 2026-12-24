@@ -35,15 +35,13 @@ export function emptyDerivation(): DerivationResult {
 /** Letters Unicode does not take apart into a base letter and a mark. */
 const LETTERS: Readonly<Record<string, string>> = { ß: "ss", æ: "ae", œ: "oe", ø: "o", đ: "d", ð: "d", ł: "l", þ: "th", ı: "i" };
 
-/** A URL-safe slug from a search. Deterministic and ASCII-only: the same
- *  query always proposes the same slug, which is what lets the partial
- *  unique index recognise a weekly re-derivation of the same target. A
- *  letter outside ASCII is written in ASCII, never dropped (issue 1314):
- *  "zuni café" is `zuni-cafe`, "straße" is `strasse`. In the site's
- *  language (D66) a letter is written as that language writes it without
- *  its accent (SPEC §6, 2026-10-18, issue 1514): a German site's "bäckerei
- *  düsseldorf" is `baeckerei-duesseldorf`. It names a new page's address
- *  only: a live page keeps the address it was published at. */
+/** A URL-safe slug from a search. Deterministic and ASCII-only: the same query always proposes the
+ * same slug, which is what lets the partial unique index recognise a weekly re-derivation of the
+ * same target. A letter outside ASCII is written in ASCII, never dropped: "zuni café" is
+ * `zuni-cafe`, "straße" is `strasse`. In the site's language a letter is written as that language
+ * writes it without its accent (SPEC §6): a German site's "bäckerei düsseldorf" is
+ * `baeckerei-duesseldorf`. It names a new page's address only: a live page keeps the address it was
+ * published at. */
 export function slugify(query: string, language: Language = "en"): string {
   const own = languagePack(language).slugLetters;
   // Composed first (NFC): an "ä" typed as "a" plus a combining mark is one letter to the language's own rule.

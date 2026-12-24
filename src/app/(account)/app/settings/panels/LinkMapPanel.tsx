@@ -1,5 +1,6 @@
-// SPEC §7 (2026-10-10) the site link map, off the live articles: which of the customer's pages they link, and which
-// stand alone, each a count with its list behind *Show*. ReachKit chooses and repairs links, so it offers no control.
+// SPEC §7 the site link map, off the live articles: which of the customer's pages they link, and
+// which stand alone, each a count with its list behind *Show*. ReachKit chooses and repairs links,
+// so it offers no control.
 import type React from "react";
 import { copy } from "@/lib/presentation/copy";
 import type { LinkMap } from "@/lib/known-content/link-map";

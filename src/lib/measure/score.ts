@@ -1,31 +1,17 @@
-// BUILD §5 — the 0–100 composite and its drivers.
-// src/lib/measure/score.ts — WO-277 (consolidates WO-054), BP-024
+// BUILD §5 — the 0–100 composite and its drivers. src/lib/measure/score.ts
 //
-// `BUILD.md` §5's arithmetic over `Measured` values. The report shows none
-// of the three factors as a number (owner ruling 2026-09-03, BP-024
-// decision 6): the verdict is the score, its band word, and one written
-// line naming the factor holding it down.
+// `BUILD.md` §5's arithmetic over `Measured` values. The report shows none of the three factors as
+// a number: the verdict is the score, its band word, and one written line naming the factor holding
+// it down.
 import { combine, mapMeasured, type Measured } from "./measured";
 import { bandOf, type BandHandle } from "./bands";
 import { PRESENCE_FLOOR, SCORE_ESTIMATE, SCORING } from "@/lib/config/constants";
 
-/** BP-010's own four measured quantities (`src/lib/measure/index.ts`,
- *  BP-010's file — `measureDomain` and this type's canonical home).
+/** The four measured quantities (`src/lib/measure/index.ts` is the canonical home of
+ * `measureDomain`).
  *
- *  **Provenance note (rule 1.1 — an internal module boundary, not a
- *  customer promise; recorded once, here):** BP-010's own `index.ts` does
- *  not exist in this repo yet — this WO's `depends-on` is
- *  `[WO-001, WO-006, WO-018, WO-051]`, none of which is BP-010's own leaf,
- *  and `## Out of scope` names "the `Drivers` themselves … another
- *  node's" explicitly. `factorsOf` and `verdictOf` still need the shape to
- *  type against, so it is declared here, verbatim from BP-024's own
- *  approved `## Public interface` transcription of BP-010's declaration —
- *  nothing invented (rule 1.2). TypeScript's structural typing means a
- *  real `Drivers` value BP-010's own `measureDomain` produces later will
- *  satisfy this type without either file importing the other; when
- *  BP-010's `index.ts` lands, this local declaration should be replaced by
- *  `import type { Drivers } from './index'` — a one-line, no-behaviour-
- *  change reversal. Flagged once here per constitution rule 4.2. */
+ * `factorsOf` and `verdictOf` need the shape to type against, so it is declared here. A real
+ * `Drivers` value satisfies this type structurally, without either file importing the other. */
 export interface Drivers {
   foundations: Measured<number>; // 0-100; a read generic noindex on the home doc is a measured 0
   answerability: Measured<number>; // 0-100, floored at 1
@@ -41,14 +27,13 @@ function floorAt(m: Measured<number>, floor: number): Measured<number> {
   return mapMeasured(m, (value) => Math.max(floor, value));
 }
 
-/** The `because` of an AI presence where AI answered none of the searches
- *  read (issue 1439): Presence is then search presence alone. Here and not
- *  in `drivers.ts`, so reading it does not load the drivers' word list. */
+/** The `because` of an AI presence where AI answered none of the searches read: Presence is then
+ * search presence alone. Here and not in `drivers.ts`, so reading it does not load the drivers'
+ * word list. */
 export const NO_AI_ANSWERS = "no_ai_answers";
 
-/** How Presence reads one of its two halves (issue 1439): a value to weigh,
- *  `absent` where there is nothing to judge (AI answered none of the
- *  searches read), or `unknown` where it was not read. */
+/** How Presence reads one of its two halves: a value to weigh, `absent` where there is nothing to
+ * judge (AI answered none of the searches read), or `unknown` where it was not read. */
 type Half = { kind: "value"; value: number; zero: boolean } | { kind: "absent" } | { kind: "unknown" };
 
 function halfOf(m: Measured<number>): Half {
@@ -56,18 +41,17 @@ function halfOf(m: Measured<number>): Half {
   return m.because === NO_AI_ANSWERS ? { kind: "absent" } : { kind: "unknown" };
 }
 
-/** `Presence = max(1, 0.5 × SearchPresence + 0.5 × AIPresence)` (owner, issue
- *  1439; the weights are `SCORE_ESTIMATE`'s). A weighted mean, so one zero
- *  no longer collapses it: under `√(SP × AP)` a site that does not rank yet
- *  had Presence 1 and a score of at most 22, whatever its pages and AI
- *  answers. A site nobody finds anywhere still has Presence 1.
+/** `Presence = max(1, 0.5 × SearchPresence + 0.5 × AIPresence)` (the weights are
+ * `SCORE_ESTIMATE`'s). A weighted mean, so one zero no longer collapses it: under `√(SP × AP)` a
+ * site that does not rank yet had Presence 1 and a score of at most 22, whatever its pages and AI
+ * answers. A site nobody finds anywhere still has Presence 1.
  *
- *  Where AI answered none of the searches read, Presence is search presence
- *  alone. A half that was not read is the middle of its scale — the neutral
- *  assumption, never the best case — so the figure sits inside its range
- *  (`presenceRangeOf`), which spans that half's whole scale (master review
- *  of PR 1445). Never `unmeasured`: a score is withheld only where the
- *  site's own pages were not read. */
+ * Where AI answered none of the searches read, Presence is search presence
+ * alone. A half that was not read is the middle of its scale — the neutral
+ * assumption, never the best case — so the figure sits inside its range
+ * (`presenceRangeOf`), which spans that half's whole scale (master review
+ * of PR 1445). Never `unmeasured`: a score is withheld only where the
+ * site's own pages were not read. */
 export function presenceOf(d: Pick<Drivers, "searchPresence" | "aiPresence">): Measured<number> {
   const at = d.searchPresence.at;
   const search = halfOf(d.searchPresence);
@@ -81,10 +65,9 @@ export function presenceOf(d: Pick<Drivers, "searchPresence" | "aiPresence">): M
   return { kind: zero ? "zero" : "measured", value, at };
 }
 
-/** Where Presence could lie (issue 1439): each half that was read is its
- *  Wilson range where the sample behind it is known (`searchRange`,
- *  `aiRange`) and its value otherwise, and a half not read the whole of its
- *  scale. Where AI answered none of the searches read there is no AI term. */
+/** Where Presence could lie: each half that was read is its Wilson range where the sample behind it
+ * is known (`searchRange`, `aiRange`) and its value otherwise, and a half not read the whole of
+ * its scale. Where AI answered none of the searches read there is no AI term. */
 export function presenceRangeOf(
   d: Pick<Drivers, "searchPresence" | "aiPresence">,
   aiRange?: { low: number; high: number } | null,
@@ -104,10 +87,9 @@ export function presenceRangeOf(
   return { low: mean(sp.low, ap.low), high: mean(sp.high, ap.high) };
 }
 
-/** Four measured quantities to the three shown, score-composing factors
- *  (BP-024 decision 1). `foundations` passes through unfloored — a read
- *  generic noindex is a legitimate measured 0. `answerability` is floored
- *  at 1. `presence` is `presenceOf`. */
+/** Four measured quantities to the three shown, score-composing factors. `foundations` passes
+ * through unfloored — a read generic noindex is a legitimate measured 0. `answerability` is
+ * floored at 1. `presence` is `presenceOf`. */
 export function factorsOf(d: Drivers): ScoreFactors {
   return {
     foundations: d.foundations,
@@ -116,11 +98,9 @@ export function factorsOf(d: Drivers): ScoreFactors {
   };
 }
 
-/** `Score = round( ∛(Foundations × Answerability × Presence) )` (`BUILD.md`
- *  §5). `combine` returns `unmeasured` if any of the three factors is
- *  `unmeasured` (ADR-021 decision 3) — no band, no estimate, no
- *  interpolation from the factors that were measured. Exactly one
- *  parameter, no flag (ADR-021 decision 3). */
+/** `Score = round( ∛(Foundations × Answerability × Presence) )` (`BUILD.md` §5). `combine` returns
+ * `unmeasured` if any of the three factors is `unmeasured` — no band, no estimate, no
+ * interpolation from the factors that were measured. Exactly one parameter, no flag. */
 export function computeScore(f: ScoreFactors): Measured<{ score: number; band: BandHandle }> {
   return combine([f.foundations, f.answerability, f.presence] as const, ([foundations, answerability, presence]) => {
     const score = Math.round(Math.cbrt(foundations * answerability * presence));
@@ -128,8 +108,7 @@ export function computeScore(f: ScoreFactors): Measured<{ score: number; band: B
   });
 }
 
-/** How sure a score is (owner, issue 1439): the scores its Presence range
- *  allows, and the word for how wide that is. */
+/** How sure a score is: the scores its Presence range allows, and the word for how wide that is. */
 export interface ScoreEstimate {
   low: number;
   high: number;
@@ -157,16 +136,14 @@ export function estimateOf(
   return { low, high, confidence: thin || high - low > SCORE_ESTIMATE.roughWidth ? "rough" : "close" };
 }
 
-/** Which factor holds the score down — the one thing about the
- *  composition the report says, and it says it in a written line BP-019
- *  holds, never as a value. */
+/** Which factor holds the score down — the one thing about the composition the report says, and it
+ * says it in a written line, never as a value. */
 export type LimitingFactor =
   | { kind: "factor"; factor: ScoreFactorName }
   | { kind: "none"; because: "score_unmeasured" | "at_ceiling" };
 
-// The order in which a founder can act on the three: their own page today,
-// their own wording next, the market's answer last (BP-024's tie-break,
-// fixed there — a parameter, rule 1.1, not re-derived here).
+// The order in which a founder can act on the three: their own page today, their own wording next,
+// the market's answer last: the tie-break.
 const TIE_BREAK_ORDER: readonly ScoreFactorName[] = ["foundations", "answerability", "presence"];
 
 // The top of the 0-100 scale (`BUILD.md` §5) — not a separate pin: every

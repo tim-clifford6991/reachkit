@@ -1,15 +1,10 @@
-// SPEC §7 (2026-09-20, #908, issue 930) — **one** projection of what a page
-// is for, read by This Week's model (`week-screen.ts`).
+// SPEC §7 — **one** projection of what a page is for, read by This Week's model (`week-screen.ts`).
 //
-// Two screens stated these facts and worded them twice. `calendar/
-// WhyThisPage.tsx` drew a definition list of seven rows; `draft/[draftId]/
-// TargetBlock.tsx` drew a definition list of seven rows, with a different
-// subset, a different order and its own opinion about which values are
-// phrases. Issue 867 had already merged the *facts* into `_shell/
-// page-target.ts`; what was still doubled was the projection on top of it
-// and the rendering of it — so a row added to one screen was absent from
-// the other, and a row's unmeasured arm could be drawn one way here and
-// another way there.
+// Two screens stated these facts and worded them twice. `calendar/ WhyThisPage.tsx` drew a
+// definition list of seven rows; `draft/[draftId]/ TargetBlock.tsx` drew a definition list of seven
+// rows, with a different subset, a different order and its own opinion about which values are
+// phrases. One projection and one rendering: a row added to one screen cannot be absent from the
+// other, and a row's unmeasured arm is drawn one way.
 //
 // This module is that projection. `PageTarget` stays where it is — the
 // shared, engine-side fact set — and this adds the two members that are
@@ -19,12 +14,10 @@
 //   bestRival   who holds the answer today, and where they stand
 //   youStand    where the site itself stands for that search
 //
-// Both are **nullable and required**: the draft screen reads a draft's own
-// opportunity and has neither, and a missing field and an unmeasured one
-// are different facts (REQ-004). A `null` here means "this screen does not
-// read that", and the renderer draws no row; an `unmeasured` inside one
-// means "nobody could measure it", and the renderer draws the dash and its
-// own written line.
+// Both are **nullable and required**: the draft screen reads a draft's own opportunity and has
+// neither, and a missing field and an unmeasured one are different facts. A `null` here means "this
+// screen does not read that", and the renderer draws no row; an `unmeasured` inside one means
+// "nobody could measure it", and the renderer draws the dash and its own written line.
 //
 // **No sentence lives here.** This file emits handles and `Measured`
 // values; every word is the registry's, read by the renderer.

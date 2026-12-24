@@ -1,5 +1,5 @@
-// src/lib/market/prompts/misstated.ts — what an AI answer states about the
-// business, and where it contradicts the business's own site (issue 1539).
+// src/lib/market/prompts/misstated.ts — what an AI answer states about the business, and where it
+// contradicts the business's own site.
 //
 // **What an answer states** (`statementsOf`) is read when the answer is read,
 // and stored on its `PromptAnswer`: a price, a count or a country the answer
@@ -8,9 +8,8 @@
 // `SAYS_MAX` characters of the words around it, so the customer can see it
 // was not made up.
 //
-// **Where it contradicts the site** (`misstatedFacts`) is judged where it is
-// shown, against the knowledge base as it stands (#1454), so a fact the
-// customer corrects in Settings is the fact compared:
+// **Where it contradicts the site** (`misstatedFacts`) is judged where it is shown, against the
+// knowledge base as it stands, so a fact the customer corrects in Settings is the fact compared:
 // - a price in a currency the site states prices in, that none of the
 //   site's statements gives;
 // - a count of a thing the site gives exactly one count of, higher than it
@@ -237,9 +236,8 @@ function isStatement(value: unknown): value is AnswerStatement {
 }
 
 /**
- * Where the answers' statements contradict the site's own (issue 1539). One
- * finding per thing the site states and figure an answer gave, the
- * answers' order kept.
+ * Where the answers' statements contradict the site's own. One finding per thing the site states
+ * and figure an answer gave, the answers' order kept.
  */
 export function misstatedFacts(a: {
   answers: readonly { states?: readonly unknown[] }[];

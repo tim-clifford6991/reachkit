@@ -1,18 +1,15 @@
 // BUILD §4.4 — the one read the shell makes.
 //
-// The typed seam WO-154 calls `readShell`. The layout calls it for the
-// whole frame; a page calls only the readers below for the facts it draws,
-// because on a soft navigation the layout's cached result is not there and
-// the frame's every read would run again. Behind both: the signed-in
-// account's own rows (`store.ts`).
+// The typed seam: `readShell`. The layout calls it for the whole frame; a page calls only the
+// readers below for the facts it draws, because on a soft navigation the layout's cached result is
+// not there and the frame's every read would run again. Behind both: the signed-in account's own
+// rows (`store.ts`).
 //
-// **Which account.** The session's, through `_session/account.ts` (issue
-// #169). A request with no session never reaches the store: `readShell`
-// asks `requireSetUpAccount()` first, which answers §4.3's refusal — back
-// to `/signin`, saying nothing about whether an account or a payment
-// exists (REQ-020 c5) — and a session whose account has not finished setup
-// goes to `/setup` rather than being drawn with facts it has not stated
-// yet.
+// **Which account.** The session's, through `_session/account.ts`. A request with no session never
+// reaches the store: `readShell` asks `requireSetUpAccount()` first, which answers §4.3's refusal —
+// back to `/signin`, saying nothing about whether an account or a payment exists — and a session
+// whose account has not finished setup goes to `/setup` rather than being drawn with facts it has
+// not stated yet.
 //
 // **`./store` is reached through `await import`**: it resolves `@/lib/db`,
 // which parses the deployment's own bindings at module load.

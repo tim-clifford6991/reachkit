@@ -1,6 +1,6 @@
-// BUILD §2 — ADR-093's three bands, as types; the breakpoints are `design/tokens.md` §2b's.
+// BUILD §2 — the three bands, as types; the breakpoints are `design/tokens.md` §2b's.
 
-// ── Layout (ADR-093). Three bands, closed; a fourth is an ADR, not a query. ──
+// ── Layout. Three bands, closed; a fourth is an ADR, not a query. ──
 export const BANDS = ["compact", "medium", "wide"] as const;
 export type Band = (typeof BANDS)[number];
 

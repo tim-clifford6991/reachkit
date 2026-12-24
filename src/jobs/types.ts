@@ -12,19 +12,17 @@
 // and each is owned by the module that holds its rule — this tick only
 // hands the subject back.
 //
-// `publish/retry` is the eighth (issue #200). §9's "retry x3" needs a
-// trigger of its own: a retry's moment is derived from the failed row and
-// re-read each hour, which a chained event cannot do. It could
-// not ride an existing tick either — `draft/generate`'s is gated to the
-// site's own due hour, and `account/maintenance` is deliberately outside
-// the kill switch, which a job that publishes may not be.
+// `publish/retry` is the eighth. §9's "retry x3" needs a trigger of its own: a retry's moment is
+// derived from the failed row and re-read each hour, which a chained event cannot do. It could not
+// ride an existing tick either — `draft/generate`'s is gated to the site's own due hour, and
+// `account/maintenance` is deliberately outside the kill switch, which a job that publishes may not
+// be.
 //
-// `scan/rescore` is the ninth (issue 1433): the re-score of every stored
-// scan runs where the data is, on the event the deployer sends.
+// `scan/rescore` is the ninth: the re-score of every stored scan runs where the data is, on the
+// event the deployer sends.
 //
-// `scan/finish-reads` is the tenth (issue 1440): a free pass that stored a
-// report with searches it chose and did not read sends it, and it reads
-// them once in the background, inside the same 12¢.
+// `scan/finish-reads` is the tenth: a free pass that stored a report with searches it chose and did
+// not read sends it, and it reads them once in the background, inside the same 12¢.
 //
 // `lead/first-page` writes a captured lead's free page when it asks; the
 // `lead/nurture` tick stays its retry.
@@ -37,12 +35,12 @@ export type JobId =
   | "draft/generate" // hourly tick, due a veto window before the site's own publish time
   | "publish/execute" // sent on approval and on window open, delivered at the page's due moment
   | "publish/retry" // hourly tick; the retries, the veto windows and the live checks whose moment has come round
-  | "weekly/refresh" // hourly tick, due per site-local Monday (ADR-060)
+  | "weekly/refresh" // hourly tick, due per site-local Monday
   | "lead/nurture" // hourly tick; the free first page, then each nurture mail when it is due
   | "account/maintenance" // every MAINTENANCE_TICK_MINUTES; the obligations due at any minute
   | "account/daily" // once a UTC day; the obligations due once a day
   | "scan/rescore" // sent once a production deploy is live, or by hand; scores stored scans again
-  | "scan/finish-reads" // sent by a free pass that left searches unread (issue 1440)
+  | "scan/finish-reads" // sent by a free pass that left searches unread
   | "lead/first-page"; // sent by a captured lead
 
 /** The event names the product sends. One per event-triggered job; the
@@ -88,10 +86,9 @@ export interface JobInput {
   /** Which delivery of this event this is, zero-indexed — `0` the first,
    *  higher on a retry. Absent where the caller does not know. */
   readonly attempt?: number;
-  /** Runs one named piece of the body as a durable step of its own (issue
-   *  798): its own invocation, retried alone, and not run again once it
-   *  has answered. Absent where the caller has no platform — a test, a
-   *  direct call — and the piece then runs inline. */
+  /** Runs one named piece of the body as a durable step of its own: its own invocation, retried
+   * alone, and not run again once it has answered. Absent where the caller has no platform — a
+   * test, a direct call — and the piece then runs inline. */
   readonly step?: StepRunner;
   /** Holds the run until a moment, at no cost while it waits. Absent where the caller has no platform: nothing waits. */
   readonly waitUntil?: (name: string, at: Date) => Promise<void>;

@@ -22,19 +22,17 @@ type ParseOutcome = "success" | "unparseable" | "unavailable" | "not_attempted";
  *  refused; `cut_off`, the answer stopped at the length limit; `refusal`, the model declined to answer. */
 type ParseFailureKind = "json" | "schema" | "cut_off" | "refusal";
 
-/** What a `json` miss's text began with (issue #512), after any leading
- *  whitespace: a Markdown fence, an object, an array, a word, nothing at
- *  all, or anything else. A closed word, so the log can say *what kind* of
- *  text came back without carrying one character of it. */
+/** What a `json` miss's text began with, after any leading whitespace: a Markdown fence, an object,
+ * an array, a word, nothing at all, or anything else. A closed word, so the log can say *what
+ * kind* of text came back without carrying one character of it. */
 type TextStart = "fence" | "brace" | "bracket" | "letter" | "empty" | "other";
 
-/** Why a `parse` failure got no further attempt: `attempts` — both were
- *  spent; `budget` — an answer came back, did not parse, and the call's
- *  time budget had nothing left to spend on the retry (issue #462: M3 run
- *  4b logged exactly this as `timeout`, which it was not); `deterministic`
- *  — the retry was not spent because it could not have helped (issue 898,
- *  `runAttempts`); `cap` — the cost context refused the retry's reservation, which
- *  is made only when the retry is due, so a call is never refused an attempt it may not need. */
+/** Why a `parse` failure got no further attempt: `attempts` — both were spent; `budget` — an answer
+ * came back, did not parse, and the call's time budget had nothing left to spend on the retry (M3
+ * run 4b logged exactly this as `timeout`, which it was not); `deterministic` — the retry was not
+ * spent because it could not have helped (`runAttempts`); `cap` — the cost context refused the
+ * retry's reservation, which is made only when the retry is due, so a call is never refused an
+ * attempt it may not need. */
 type RetryExhausted = "attempts" | "budget" | "deterministic" | "cap";
 
 /** The last unparseable answer's diagnosis. `schemaIssues` is where the
@@ -46,9 +44,8 @@ type RetryExhausted = "attempts" | "budget" | "deterministic" | "cap";
 interface ParseDiagnosis {
   parseFailure: ParseFailureKind;
   schemaIssues?: string[];
-  /** Present only with `parseFailure: "json"` (issue #512): the shape of
-   *  the text that would not parse — its first character's class and its
-   *  length — and never the text. */
+  /** Present only with `parseFailure: "json"`: the shape of the text that would not parse — its
+   * first character's class and its length — and never the text. */
   textStart?: TextStart;
   textLength?: number;
 }
@@ -59,8 +56,7 @@ interface AttemptOutcome {
   tokensIn: number;
   tokensOut: number;
   durationMs: number;
-  /** Absent on a success — BP-009's `## NFR budget` names six log fields
-   *  and a call that answered adds none of its own. */
+  /** Absent on a success. */
   failure?: FailureClass;
   /** The last attempt was sent and lost, so the vendor may bill it and gives no figure. */
   lost?: true;
@@ -175,12 +171,11 @@ function firstBalancedValue(text: string): JsonRead {
   return { ok: false };
 }
 
-/** The text path's reader (issue #512) — a response that carried text
- *  rather than the tool's `input`. The whole text first; then the
- *  inside of a surrounding fence; then the first balanced object or array,
- *  which is what an answer with a sentence before it or prose after it
- *  holds. It never coerces: a value comes back only where `JSON.parse`
- *  accepted a span of the text as written, and the schema still decides. */
+/** The text path's reader — a response that carried text rather than the tool's `input`. The whole
+ * text first; then the inside of a surrounding fence; then the first balanced object or array,
+ * which is what an answer with a sentence before it or prose after it holds. It never coerces: a
+ * value comes back only where `JSON.parse` accepted a span of the text as written, and the schema
+ * still decides. */
 function parseJson(text: string): JsonRead {
   const whole = parseWhole(text);
   if (whole.ok) return whole;
@@ -288,20 +283,16 @@ async function callModel(
   };
 }
 
-/** Up to `attempts` calls against one schema. A transport failure on
- *  any attempt returns `unavailable` immediately — BP-009's "Model
- *  unavailability degrades the caller" is distinct from, and does not
- *  extend, the schema-parse retry allowance. A response that comes back
- *  but does not parse against `schema` is retried once; a second failure
- *  returns `unparseable`, and the raw payload is never coerced or
- *  returned in its place. A JSON-text field of the expected type is
- *  decoded once and logged `coerced`; nothing else is, and the schema
- *  still decides.
+/** Up to `attempts` calls against one schema. A transport failure on any attempt returns
+ * `unavailable` immediately: the schema-parse retry allowance does not cover it. A response that
+ * comes back but does not parse against `schema` is retried once; a second failure returns
+ * `unparseable`, and the raw payload is never coerced or returned in its place. A JSON-text field
+ * of the expected type is decoded once and logged `coerced`; nothing else is, and the schema still
+ * decides.
  *
- *  An answer that came back unparseable with no budget left for the retry
- *  is still `unparseable` / `parse` — with `retryExhausted: "budget"` —
- *  never `timeout`: the vendor answered in time, the answer was wrong
- *  (issue #462). */
+ * An answer that came back unparseable with no budget left for the retry is still `unparseable` /
+ * `parse` — with `retryExhausted: "budget"` — never `timeout`: the vendor answered in time, the
+ * answer was wrong. */
 async function runAttempts<T>(
   binding: TierBinding,
   schema: ZodType<T>,
@@ -330,11 +321,10 @@ async function runAttempts<T>(
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
     const remainingMs = deadline - Date.now();
-    // The budget, not the attempt, is what `binding.timeoutMs` bounds
-    // (`INFERENCE_TIMEOUT_MS`, issue #452): a retry that would start with
-    // nothing left is not started. If an answer already came back and
-    // missed, that miss is the failure (#462); only a call that never got
-    // an answer at all reads as a timeout.
+    // The budget, not the attempt, is what `binding.timeoutMs` bounds (`INFERENCE_TIMEOUT_MS`): a
+    // retry that would start with nothing left is not started. If an answer already came back and
+    // missed, that miss is the failure; only a call that never got an answer at all reads as a
+    // timeout.
     if (remainingMs <= 0) {
       if (lastMiss !== undefined) return unparseable("budget", lastMiss);
       return {
@@ -415,41 +405,31 @@ interface LogRecord {
   costCents: number;
   durationMs: number;
   parseOutcome: ParseOutcome;
-  /** Present only where the call failed (issue #452) — a successful call
-   *  logs exactly BP-009's six named fields and nothing else, so the
-   *  observability record it specifies is unchanged for every line a
-   *  healthy run writes. */
+  /** Present only where the call failed — a successful call logs six fields and nothing else. */
   failure?: FailureClass;
-  /** Present only with `failure: "parse"` (issue #462) — see
-   *  `RetryExhausted` and `ParseDiagnosis`. */
+  /** Present only with `failure: "parse"` — see `RetryExhausted` and `ParseDiagnosis`. */
   retryExhausted?: RetryExhausted;
   parseFailure?: ParseFailureKind;
   schemaIssues?: string[];
-  /** Present only with `parseFailure: "json"` (issue #512). */
+  /** Present only with `parseFailure: "json"`. */
   textStart?: TextStart;
   textLength?: number;
   coerced?: string[];
 }
 
-/** BP-009 `## NFR budget`, verbatim: "call site, tier, tokens in and out,
- *  cost, duration, parse outcome; never the prompt or the completion in a
- *  log." This is the one place `llm()` writes to a log, and `LogRecord`
- *  is the whole field set — there is no path from `call.input` or a
- *  model's response text into this function, and none from
- *  `binding.apiKey` either.
+/** "call site, tier, tokens in and out, cost, duration, parse outcome; never the prompt or the
+ * completion in a log." This is the one place `llm()` writes to a log, and `LogRecord` is the
+ * whole field set — there is no path from `call.input` or a model's response text into this
+ * function, and none from `binding.apiKey` either.
  *
- *  A seventh field, `failure`, is written only where the call failed
- *  (issue #452): `parseOutcome: "unavailable"` is every transport failure
- *  there is, so a live run could read that the profile never arrived and
- *  not read why. It is one of `FailureClass`'s closed words — a class,
- *  never a message — so the "never the prompt or the completion" half of
- *  the clause is untouched, and a successful line still carries exactly
- *  the six fields BP-009 names. A `parse` failure adds three more (issue
- *  #462): whether a retry was still possible, whether the answer was not
- *  JSON or not the schema, and — for a schema miss — the schema's own
- *  field paths and Zod's issue codes. None of the three is ever a value. A
- *  `json` miss adds the text's shape instead (issue #512): its first
- *  character's class and its length — never a character of it. */
+ * A seventh field, `failure`, is written only where the call failed: `parseOutcome: "unavailable"`
+ * is every transport failure there is, so a live run could read that the profile never arrived and
+ * not read why. It is one of `FailureClass`'s closed words — a class, never a message, so no
+ * prompt or completion reaches a log. A `parse` failure adds three more: whether a retry was still
+ * possible, whether the answer was not JSON or not the schema, and — for a schema miss — the
+ * schema's own field paths and Zod's issue codes. None of the three is ever a value. A `json` miss
+ * adds the text's shape instead: its first character's class and its length — never a character of
+ * it. */
 function logCall(record: LogRecord): void {
   console.log(JSON.stringify(record));
 }
@@ -473,12 +453,9 @@ function promptOf(input: unknown, locale: Locale | undefined): Prompt {
   return { system: `${JSON_ONLY}\n\n${QUOTED}\n\n${part(true)}`, user: part(false) };
 }
 
-/** BP-009 `## Public interface`, verbatim signature (`site`'s type is the
- *  one declared deviation — see file header). Runs inside the caller's
- *  `CostContext` via `recordFetch`, with the call site as the ledger
- *  row's `source` (BP-009 `## Data model delta`). Never throws — a
- *  transport failure, an exhausted parse retry, and the caller's own cost
- *  ceiling all resolve to `unmeasured`, not a rejection. */
+/** Runs inside the caller's `CostContext` via `recordFetch`, with the call site as the ledger row's
+ * `source`. Never throws — a transport failure, an exhausted parse retry, and the caller's own
+ * cost ceiling all resolve to `unmeasured`, not a rejection. */
 export async function llm<T>(
   c: CostContext,
   call: {
@@ -486,11 +463,9 @@ export async function llm<T>(
     input: unknown;
     schema: ZodType<T>;
     tier: Tier;
-    /** Whose market the answer is for (SPEC §6, owner D66, issue 1311): the
-     *  site's country and language. The model is told once, in a `locale`
-     *  field beside the caller's own input, to write as buyers there do.
-     *  Absent, and for the United States in English, the input is sent as
-     *  the caller wrote it. */
+    /** Whose market the answer is for (SPEC §6): the site's country and language. The model is told
+     * once, in a `locale` field beside the caller's own input, to write as buyers there do.
+     * Absent, and for the United States in English, the input is sent as the caller wrote it. */
     locale?: Locale;
     /** Cancels the request; an aborted call is ledgered as a dropped one is. */
     signal?: AbortSignal;
@@ -545,7 +520,7 @@ export async function llm<T>(
     costCents: result.costCents,
     durationMs: outcome.durationMs,
     parseOutcome: outcome.parseOutcome,
-    // Spread, so a successful call's line carries BP-009's six fields exactly.
+    // Spread, so a successful call's line carries its six fields exactly.
     ...(outcome.failure === undefined ? {} : { failure: outcome.failure }),
     ...(outcome.retryExhausted === undefined ? {} : { retryExhausted: outcome.retryExhausted }),
     ...(outcome.diagnosis === undefined ? {} : outcome.diagnosis),

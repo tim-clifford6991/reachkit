@@ -10,11 +10,10 @@
 // vendor payload.** The surface renders the sentence from the key; an error
 // from the store never reaches a visitor as text.
 //
-// **The body admits nothing else.** REQ-010 criterion 1's control asks for
-// an email address and nothing else — "no account, no password, no
-// payment, no further field" — so a body carrying a further property is
-// rejected rather than silently ignored. A field quietly dropped here is a
-// field that could be added to the form tomorrow and reach the engine.
+// **The body admits nothing else.** The control asks for an email address and nothing else — "no
+// account, no password, no payment, no further field" — so a body carrying a further property is
+// rejected rather than silently ignored. A field quietly dropped here is a field that could be
+// added to the form tomorrow and reach the engine.
 import { after } from "next/server";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { captureLead } from "@/lib/mail/leads";

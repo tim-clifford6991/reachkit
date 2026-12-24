@@ -1,7 +1,6 @@
-// BUILD §4.7 — a pending change is a computation, not a state: the
-// difference between the declared answers on `sites` and the measured answers
-// on the current scan (ADR-030). It cannot get stuck, nothing applies it, and
-// it clears itself the moment a pass completes. Nothing is held while it lasts:
+// BUILD §4.7 — a pending change is a computation, not a state: the difference between the declared
+// answers on `sites` and the measured answers on the current scan. It cannot get stuck, nothing
+// applies it, and it clears itself the moment a pass completes. Nothing is held while it lasts:
 // every number on screen carries the date it was measured.
 //
 // Pure over its arguments: no clock is read here and no row.
@@ -15,10 +14,8 @@ export interface PendingChange {
   measured: string;
 }
 
-/** How a rival set is written out for a surface to state. Order is the
- *  customer's own, and an empty set is the empty string rather than a word
- *  — REQ-071 c16's "no rival comparison until they add one" is a sentence
- *  the screen owns, not a value this module invents. */
+/** How a rival set is written out for a surface to state. Order is the customer's own, and an empty
+ * set is the empty string rather than a word: the sentence for it is the screen's. */
 function rivalsAsStated(rivals: readonly string[]): string {
   return rivals.join(", ");
 }

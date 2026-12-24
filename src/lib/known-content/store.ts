@@ -1,4 +1,4 @@
-// SPEC §7 (2026-09-20, #928) — the known-content index's rows.
+// SPEC §7 — the known-content index's rows.
 //
 // Three reads and one write, and every one of them takes a site id: nothing
 // in this file can reach another customer's pages, which is the property the
@@ -141,12 +141,10 @@ export async function nearKnownContent(a: { siteId: string; query: string }): Pr
 
 // ── Our own pages, as the index holds them ──────────────────────────────
 //
-// Two reads, because ours are two things: the pages that went live, which a
-// reader can open and a new page may link to, and the pages waiting — a
-// draft in review, one the rules stopped, one scheduled. Both are topics
-// this site covers, and #928's rule is about topics: a page must not be
-// written twice, and a page must not be written that one already waiting
-// covers.
+// Two reads, because ours are two things: the pages that went live, which a reader can open and a
+// new page may link to, and the pages waiting — a draft in review, one the rules stopped, one
+// scheduled. Both are topics this site covers, and the rule is about topics: a page must not be
+// written twice, and a page must not be written that one already waiting covers.
 
 /** A draft state short of hand-off: written or being written, not yet
  *  published. The same five `generate/store.ts` calls short of hand-off,
@@ -228,10 +226,9 @@ export async function readOurPages(siteId: string): Promise<KnownPage[]> {
 }
 
 /**
- * Every live page ReachKit wrote for this site, as it is served: its
- * address now, its title and its body. One page per address — an update is
- * a later publication at the same one, and the newest is the page (issue
- * 781). What the site link map reads (issue 1391).
+ * Every live page ReachKit wrote for this site, as it is served: its address now, its title and its
+ * body. One page per address — an update is a later publication at the same one, and the newest is
+ * the page. What the site link map reads.
  */
 export async function readOurLiveBodies(
   siteId: string

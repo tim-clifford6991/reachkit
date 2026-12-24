@@ -1,5 +1,5 @@
-// SPEC §7 (2026-09-29, issue 1140) — what every hosted page wears: the
-// customer's header, their about card and their footer line.
+// SPEC §7 — what every hosted page wears: the customer's header, their about card and their footer
+// line.
 //
 // Shared by the article and the index so the two cannot draw the business
 // two ways. daisyUI classes and lucide's drawings only, no client JavaScript, and no
@@ -106,11 +106,10 @@ export interface HostedBusiness extends HostedIdentity {
   domain: string;
 }
 
-/** The main site's home: the canonical one the scan read (issue 1511) —
- *  after its redirects, a `www.` or a language path where the site has one —
- *  else the bare domain. The one address every link back to the main site
- *  uses: the header button, the about card, the breadcrumb, the footer and
- *  the Organization's `url`. */
+/** The main site's home: the canonical one the scan read — after its redirects, a `www.` or a
+ * language path where the site has one — else the bare domain. The one address every link back to
+ * the main site uses: the header button, the about card, the breadcrumb, the footer and the
+ * Organization's `url`. */
 export function mainSiteOf(business: HostedBusiness): string {
   return business.mainSite?.home ?? `https://${business.domain}/`;
 }
@@ -274,9 +273,8 @@ export function CompactAction({ business, ping = false }: { business: HostedBusi
   );
 }
 
-/** The full block: who published the page, in one line of their own, who
- *  wrote it where a person did (issue 1509), then the primary action, at
- *  most two quiet links and the way to their main site. */
+/** The full block: who published the page, in one line of their own, who wrote it where a person
+ * did, then the primary action, at most two quiet links and the way to their main site. */
 export function AboutCard({
   business,
   author = null,
@@ -333,8 +331,7 @@ export function HostedFooter({ business }: { business: HostedBusiness }): React.
     <footer className="border-base-300 border-t">
       <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-2.5 gap-y-2 px-4 py-6">
         <span className="text-base-content/70 text-sm">{copy("hosted.footer", { publisher: business.name })}</span>
-        {/* Issue 1511: a plain link back to the main site, so the two hosts
-            read as one business. */}
+        {/* A plain link back to the main site, so the two hosts read as one business. */}
         <span className={FOOTER_PART}>
           <a href={mainSiteOf(business)} className={`link font-mono break-all ${TARGET}`}>
             {mainSiteName(business)}

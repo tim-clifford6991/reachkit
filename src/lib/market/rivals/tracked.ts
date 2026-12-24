@@ -13,12 +13,10 @@
 // pin the surfaces read; a second bound here would be a third place the
 // same number lives, and the one that eventually disagrees.
 //
-// **Normalised, and only to the one canonical key.** A rival is a domain
-// key, and ADR-020 gives the product one parser for those. A stored value
-// that no longer parses — a customer typed something the settings form
-// admitted before it was validated — is dropped rather than sent to a
-// vendor as a target, because a vendor call for an unparseable host spends
-// money to learn nothing.
+// **Normalised, and only to the one canonical key.** A rival is a domain key, and the product has
+// one parser for those. A stored value that no longer parses — a customer typed something the
+// settings form admitted before it was validated — is dropped rather than sent to a vendor as a
+// target, because a vendor call for an unparseable host spends money to learn nothing.
 //
 // This module reads and does not measure: no vendor, no cost context, no
 // clock. `sizeRivals` is what spends.

@@ -1,6 +1,5 @@
-// SPEC §6 (owner ruling 2026-09-17, issue 837) — the thin market's choice:
-// two or three broader categories and a field for the founder's own words.
-// Any one of them measures the market again now.
+// SPEC §6 — the thin market's choice: two or three broader categories and a field for the founder's
+// own words. Any one of them measures the market again now.
 //
 // The server writes every word (the heading, the field's label, the button)
 // and the suggestions; this component only sends the press and states the
@@ -70,9 +69,9 @@ export function CategoryChoice(p: {
   );
 }
 
-/** Issue 1196: the spinner inside the one suggestion that was pressed. The
- *  form's own status says which value is being sent; every chip is
- *  disabled by the action's pending state, and only the pressed one spins. */
+/** The spinner inside the one suggestion that was pressed. The form's own status says which value
+ * is being sent; every chip is disabled by the action's pending state, and only the pressed one
+ * spins. */
 function PressedMark(p: { value: string }): React.JSX.Element | null {
   const status = useFormStatus();
   if (!status.pending || status.data?.get(REMEASURE_CATEGORY_FIELD) !== p.value) return null;

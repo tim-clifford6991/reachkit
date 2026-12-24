@@ -1,10 +1,9 @@
 // SPEC §9 — the technical-issue checks, as one closed shape.
 //
-// Nine checks, run across the crawled profile pages (up to 100, 2026-09-12).
-// Each one either ran — and then carries a count, the set that count was
-// measured over, one severity and who does the work — or could not run, and
-// then carries one reason and nothing that could be read as "no issues
-// found". The report cards render these; nothing here is a sentence.
+// Nine checks, run across the crawled profile pages (up to 100). Each one either ran — and then
+// carries a count, the set that count was measured over, one severity and who does the work — or
+// could not run, and then carries one reason and nothing that could be read as "no issues found".
+// The report cards render these; nothing here is a sentence.
 import type { Identity } from "@/lib/business/identity";
 
 /** §9's nine, in the order the rule lists them. Closed: a tenth check is a
@@ -66,18 +65,14 @@ export type SiteIssue =
       /** For the two missing/duplicate checks: how the count splits. A page
        *  is counted once even when it is both. */
       parts?: { missing: number; duplicate: number };
-      /** The affected pages' addresses, for a count of pages; for the
-       *  answer-readers check, the pages a snippet control hides; for broken
-       *  links, the addresses that answered with an error (issue 1550);
-       *  `null` for a count of declarations, and on a report written before
-       *  addresses were recorded (version ≤ 7, and for broken links before
-       *  issue 1550). A Fix opportunity is derived per page from this list
-       *  and from nothing else. */
+      /** The affected pages' addresses, for a count of pages; for the answer-readers check, the
+       * pages a snippet control hides; for broken links, the addresses that answered with an
+       * error; `null` for a count of declarations, and on a report written before addresses were
+       * recorded. A Fix opportunity is derived per page from this list and from nothing else. */
       pages: readonly string[] | null;
-      /** Slow pages only (issue 1550): each page's measured time in
-       *  milliseconds, in `pages` order — the quicker of the two reads that
-       *  agreed. Absent on a report written before a second read was taken,
-       *  whose count rests on one read. */
+      /** Slow pages only: each page's measured time in milliseconds, in `pages` order — the quicker
+       * of the two reads that agreed. Absent on a report written before a second read was taken,
+       * whose count rests on one read. */
       ms?: readonly number[];
       /** Broken links only: the crawled pages that hold one, in crawl order, which a page count reads. Absent on a report written
        *  before they were recorded, which draws the link count. */
@@ -96,16 +91,15 @@ export interface SiteIssuesSection {
   /** Why the crawl ended — so "100 pages" reads as a cap, not a whole site. */
   stoppedBy: "complete" | "page_cap" | "byte_cap" | "time_budget" | "not_run";
   issues: readonly SiteIssue[];
-  /** The first crawled page whose structured data says who runs the site,
-   *  `null` where none does. Absent where it was not measured: the crawl did
-   *  not run, or the report was written before issue 1915. Not a tenth check. */
+  /** The first crawled page whose structured data says who runs the site, `null` where none does.
+   * Absent where it was not measured: the crawl did not run, or the report is an older one. Not a
+   * tenth check. */
   identity?: (Identity & { page: string }) | null;
 }
 
-/** Who fixes each check — owner ruling 2026-09-14 (SPEC §9), the same map
- *  the report's cards carry (`_problems/checks.ts`). The ids are that
- *  file's too, plus `ai_readers_blocked`, which the report draws as its
- *  existing blocked-readers card. */
+/** Who fixes each check (SPEC §9), the same map the report's cards carry (`_problems/checks.ts`).
+ * The ids are that file's too, plus `ai_readers_blocked`, which the report draws as its existing
+ * blocked-readers card. */
 export const DOER_OF: Readonly<Record<SiteCheck, IssueDoer>> = Object.freeze({
   page_titles: "free_fix",
   meta_descriptions: "free_fix",

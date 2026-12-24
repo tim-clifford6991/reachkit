@@ -1,9 +1,7 @@
-// BUILD §5 — the score's parts, and what a cut-off factor does to it.
-// src/lib/measure/partition.ts — WO-277 (consolidates WO-053), BP-024
+// BUILD §5 — the score's parts, and what a cut-off factor does to it. src/lib/measure/partition.ts
 //
-// The exhaustive classification REQ-004's last non-goal hands to the
-// blueprint. One function, one closed input union, one arm each — a new
-// input cannot ship without a classification (BP-024 decision 2).
+// One function, one closed input union, one arm each — a new input cannot ship without a
+// classification.
 import { measured, NOT_IN_DATABASE, unmeasured, type Measured } from "./measured";
 import type { ScoreFactorName } from "./score";
 
@@ -21,13 +19,10 @@ export type InputOutcome =
   | { read: false; because: "undeterminable" }
   | { read: false; because: "not_attempted" };
 
-/** REQ-004 criterion 6's second sentence — "an input no driver depends on
- *  never withholds the score" — is this map, not a judgement at each call
- *  site (BP-024 decision 2). Transitively closed: `business_profile` and
- *  `market_suggestions` feed `presence` only through `question_serps` in
- *  the pipeline's own data flow, but the map already carries the closure,
- *  so `verdict.ts` never has to walk a chain to answer "does this input
- *  feed a factor". */
+/** An input no driver depends on never withholds the score, and that is this map, not a judgement at
+ * each call site. Transitively closed: `business_profile` and `market_suggestions` feed `presence`
+ * only through `question_serps` in the pipeline's own data flow, but the map already carries the
+ * closure, so `verdict.ts` never has to walk a chain to answer "does this input feed a factor". */
 export const FEEDS: Readonly<Record<ScanInput, readonly ScoreFactorName[]>> = Object.freeze({
   home_document: Object.freeze(["foundations", "answerability"] as const),
   pricing_document: Object.freeze(["answerability"] as const),

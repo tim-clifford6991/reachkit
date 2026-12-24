@@ -54,9 +54,8 @@ export interface CrawlOutcome {
   broken: readonly string[];
   /** Whether the site declares a sitemap this crawl could read. */
   sitemap: SitemapState;
-  /** The home document this crawl read, handed over or cache-first, so the
-   *  profile reads the published site name off it on every tier (issue
-   *  609). `null` where the home page could not be read. */
+  /** The home document this crawl read, handed over or cache-first, so the profile reads the
+   * published site name off it on every tier. `null` where the home page could not be read. */
   homeHtml: string | null;
 }
 
@@ -65,13 +64,12 @@ export interface CrawlArgs {
   homeUrl: string;
   homeHtml: string | null;
   sitemaps: readonly string[];
-  /** Hosts this crawl records links to and never reads (issue 1511): the
-   *  hosts ReachKit serves pages at (`known-content/ours.ts`, without
-   *  `www.`). Their pages are ours, so they do not spend the site's page
-   *  budget. */
+  /** Hosts this crawl records links to and never reads: the hosts ReachKit serves pages at
+   * (`known-content/ours.ts`, without `www.`). Their pages are ours, so they do not spend the
+   * site's page budget. */
   skipHosts?: ReadonlySet<string>;
-  /** The market the pass measures (D66). On a site split by market, the
-   *  crawl reads that market's section and the unprefixed pages only. */
+  /** The market the pass measures. On a site split by market, the crawl reads that market's section
+   * and the unprefixed pages only. */
   locale?: Locale;
   maxPages?: number; // a free pass reads fewer pages than a paid one
 }
@@ -144,9 +142,9 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
 
   const fetched = new Set<string>();
   const broken = new Set<string>();
-  // The identities already decided, by the address the document was finally
-  // served from — one row per real page, however many addresses redirect to
-  // it (issue 609), and one decision per address that is no row at all.
+  // The identities already decided, by the address the document was finally served from — one row
+  // per real page, however many addresses redirect to it, and one decision per address that is no
+  // row at all.
   const rows = new Set<string>();
   // Whether a path's query addresses a page of its own: `keep` where a
   // variant's canonical carried its query, `drop` where it did not.
@@ -245,8 +243,8 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
     const candidates =
       alone.length > 0 ? alone.splice(0, 1) : take(Math.min(reader.concurrency(), room));
 
-    // A path the site's robots.txt disallows is never read (issue 610). It
-    // stays discovered — it is the site's page — and is not fetched.
+    // A path the site's robots.txt disallows is never read. It stays discovered — it is the site's
+    // page — and is not fetched.
     const batch: string[] = [];
     for (const url of candidates) {
       if (await reader.allows(url)) batch.push(url);
@@ -320,9 +318,9 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
 
   if (stoppedBy === "complete" && pages.length >= maxPages) stoppedBy = "page_cap";
 
-  // Issue 1550: one slow read is not a slow page — a cold start reads the
-  // same. A page whose read reached the bar is read once more, under the
-  // same bounds, and the checks count it only where both reads agree.
+  // One slow read is not a slow page — a cold start reads the same. A page whose read reached the
+  // bar is read once more, under the same bounds, and the checks count it only where both reads
+  // agree.
   for (const page of pages) {
     if (page.fetchMs === null || page.fetchMs < SITE_ISSUES.SLOW_PAGE_MS) continue;
     if (reader.expired()) break;

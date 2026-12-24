@@ -18,14 +18,12 @@
 // measured pages Content reads beyond the home and pricing page. No formula, parser or driver differs by
 // tier — the free and paid readings of the same bytes are identical.
 //
-// **No clock.** Every figure this file computes carries one date, the
-// caller's `at`: the moment the pass started (issue 1392). It was the home
-// document's `readAt`, so a pass served a stored read wore the day of that
-// read, not its own. The same bytes measured twice under one `at` still
-// serialise byte-identically, and every value under one verdict shares one
-// `at` (`verdict.ts` asserts exactly that). The home page's own facts keep
-// the date the page was read. The only `new Date(…)` calls here revive an
-// ISO string a stored outcome carried.
+// **No clock.** Every figure this file computes carries one date, the caller's `at`: the moment the
+// pass started. It was the home document's `readAt`, so a pass served a stored read wore the day of
+// that read, not its own. The same bytes measured twice under one `at` still serialise
+// byte-identically, and every value under one verdict shares one `at` (`verdict.ts` asserts exactly
+// that). The home page's own facts keep the date the page was read. The only `new Date(…)` calls
+// here revive an ISO string a stored outcome carried.
 //
 // **`searchPresence` and `aiPresence` are `not_attempted` here, by design.**
 // SearchPresence is the presence card's page-one share, so it waits for the
@@ -72,11 +70,10 @@ export { type ProtectionVendor } from "./challenge";
 
 export type { Tier } from "./pages";
 
-/** The one place `tier` is read: three parameter tables. Free buys the free
- *  row count, measures the home and the detected pricing page only, and
- *  gives up on a slow home page sooner (issue 1449); the paid tiers buy the
- *  paid row count, measure up to the battery's page cap beyond them, and
- *  wait the fetcher's own time for the home page. */
+/** The one place `tier` is read: three parameter tables. Free buys the free row count, measures the
+ * home and the detected pricing page only, and gives up on a slow home page sooner; the paid tiers
+ * buy the paid row count, measure up to the battery's page cap beyond them, and wait the fetcher's
+ * own time for the home page. */
 const RANKED_ROWS_BY_TIER: Readonly<Record<Tier, 50 | 100 | 300>> = Object.freeze({
   free: PRICE_BOOK.RANKED_FREE_ROWS,
   deep: PRICE_BOOK.RANKED_PAID_ROWS,
@@ -89,13 +86,11 @@ const HOME_READ_MS_BY_TIER: Readonly<Record<Tier, number | undefined>> = Object.
 });
 
 /** The three seams this file crosses, as a port record so a test can
- *  double them at the module boundary without a network, a database or a
- *  vendor. Production callers pass nothing and get the real modules.
+ * double them at the module boundary without a network, a database or a
+ * vendor. Production callers pass nothing and get the real modules.
  *
- *  `readRobots` is `src/lib/egress/robots.ts`' (issue #22, since landed).
- *  A reader that cannot determine a policy answers `{ ok: false }`, which
- *  measures as `undeterminable`, never as a fabricated "nothing
- *  blocked". */
+ * `readRobots` is `src/lib/egress/robots.ts`'. A reader that cannot determine a policy answers `{
+ * ok: false }`, which measures as `undeterminable`, never as a fabricated "nothing blocked". */
 export interface MeasurePorts {
   fetchDocument: (url: string, opts?: SafeFetchOpts) => Promise<FetchOutcome>;
   readRobots: (origin: string) => Promise<RobotsPolicy | { ok: false; reason: string }>;
@@ -103,9 +98,8 @@ export interface MeasurePorts {
     c: CostContext,
     a: { domain: string; rows: 50 | 100 | 300; locale: Locale; listing?: boolean; onFailure?: (failure: VendorFailure) => void }
   ) => Promise<Measured<RankedResult>>;
-  /** The vendor's rendered read (SPEC §6, issue 1374), asked once for a home
-   *  page whose plain read was a bot-protection page (SPEC §2, issue 1379).
-   *  Absent, it is not asked. */
+  /** The vendor's rendered read (SPEC §6), asked once for a home page whose plain read was a
+   * bot-protection page (SPEC §2). Absent, it is not asked. */
   renderedPage?: (c: CostContext, a: { url: string; freshnessDays: number }) => Promise<Measured<StoredDocument[]>>;
 }
 
@@ -146,21 +140,18 @@ interface DocumentRead {
   /** Why the fetcher refused the document, where it did; `null` where it
    *  was read, served from the cache, or never attempted. */
   refusal: FetchRefusalReason | null;
-  /** The bot protection whose page was served in the document's place
-   *  (SPEC §2, issue 1379); `null` where the site's own page was read. */
+  /** The bot protection whose page was served in the document's place (SPEC §2); `null` where the
+   * site's own page was read. */
   protection: ProtectionVendor | null;
-  /** An error or rate-limit answer in the document's place (issue 1427):
-   *  its status, how long the server asked to be left, and whether this
-   *  pass read it or the cache served it. `null` otherwise. */
+  /** An error or rate-limit answer in the document's place: its status, how long the server asked
+   * to be left, and whether this pass read it or the cache served it. `null` otherwise. */
   error: { status: number; retryAfterMs: number | null; fresh: boolean } | null;
 }
 
-/** One own-document read, through `recordFetch` at zero cents so the bytes
- *  are ledgered under `OWN_FETCH_SOURCE`. Maps the outcome to the
- *  trichotomy once, here, so no call site invents a second mapping:
- *  `ok: false` → `undeterminable`; a cap-skip → `not_attempted`; a read
- *  document → `measured`, or `zero` when it parsed to nothing (no headings,
- *  no visible text — REQ-004 c7's "read it; it contained none"). */
+/** One own-document read, through `recordFetch` at zero cents so the bytes are ledgered under
+ * `OWN_FETCH_SOURCE`. Maps the outcome to the trichotomy once, here, so no call site invents a
+ * second mapping: `ok: false` → `undeterminable`; a cap-skip → `not_attempted`; a read document →
+ * `measured`, or `zero` when it parsed to nothing (no headings, no visible text). */
 async function readDocument(
   c: CostContext,
   ports: MeasurePorts,
@@ -183,9 +174,8 @@ async function readDocument(
       const outcome = await ports.fetchDocument(url, opts);
       if (outcome.ok) return toStoredDocument(outcome);
       stash.failure = outcome;
-      // A refusal is a row, never a `null` — `fetches.payload` is `not
-      // null`, and the insert's throw used to become the stage's reason
-      // in place of the refusal itself (issue #479).
+      // A refusal is a row, never a `null` — `fetches.payload` is `not null`, and the insert's
+      // throw would become the stage's reason in place of the refusal itself.
       return refusalOf(outcome);
     },
   });
@@ -211,15 +201,12 @@ async function readDocument(
 }
 
 /**
- * The home page asked once more where it answered with an error or a rate
- * limit (SPEC §2, issue 1427): such an answer is no home document, and
- * nothing is read off it. The second read waits what the server asked
- * (`Retry-After`) where this pass met the answer itself, and none where
- * the cache served it; a server that asks for longer than
- * `HOME_RETRY.MAX_WAIT_MS` is not asked again inside this pass. An answer
- * that is still no document is a refused home: the site is unread and the
- * pass says so (issue 479), so no profile, market or brand is inferred
- * from it.
+ * The home page asked once more where it answered with an error or a rate limit (SPEC §2): such an
+ * answer is no home document, and nothing is read off it. The second read waits what the server
+ * asked (`Retry-After`) where this pass met the answer itself, and none where the cache served it;
+ * a server that asks for longer than `HOME_RETRY.MAX_WAIT_MS` is not asked again inside this pass.
+ * An answer that is still no document is a refused home: the site is unread and the pass says so,
+ * so no profile, market or brand is inferred from it.
  */
 async function readHomeAgain(c: CostContext, ports: MeasurePorts, first: DocumentRead): Promise<DocumentRead> {
   const error = first.error;
@@ -237,10 +224,9 @@ async function readHomeAgain(c: CostContext, ports: MeasurePorts, first: Documen
   return { ...first, refusal: "status", error: last };
 }
 
-/** The home page as the vendor's browser draws it, asked once where the
- *  plain read was a bot-protection page (issue 1379). `null` where the
- *  vendor met the protection too, did not answer inside
- *  `CHALLENGE_RENDER_MS`, or the cap is spent. Never throws. */
+/** The home page as the vendor's browser draws it, asked once where the plain read was a
+ * bot-protection page. `null` where the vendor met the protection too, did not answer inside
+ * `CHALLENGE_RENDER_MS`, or the cap is spent. Never throws. */
 async function renderedHome(
   c: CostContext,
   ports: MeasurePorts,
@@ -271,14 +257,12 @@ export interface DomainMeasurement extends BlankHome {
   /** The other domain the home page answered at (`answersAt`), read off the one home fetch. */
   answersAt?: string;
   drivers: Drivers;
-  /** The rendered text of the documents this call read. Handed over rather
-   *  than re-fetched: BUILD §6.7 step 1 derives the business profile "from
-   *  the fetched home + pricing pages", and this call is the one that
-   *  fetched them — a second read of the customer's own server for text
-   *  already in hand is exactly what §6.4's never-pull list forbids.
-   *  Whole, as the measurement read it: the profile prompt bounds its own
-   *  copy (`PROFILE_INPUT_MAX_CHARS`, issue #523), never this.
-   *  `null` where the document was not read. */
+  /** The rendered text of the documents this call read. Handed over rather than re-fetched: BUILD
+   * §6.7 step 1 derives the business profile "from the fetched home + pricing pages", and this
+   * call is the one that fetched them — a second read of the customer's own server for text
+   * already in hand is exactly what §6.4's never-pull list forbids. Whole, as the measurement read
+   * it: the profile prompt bounds its own copy (`PROFILE_INPUT_MAX_CHARS`), never this. `null`
+   * where the document was not read. */
   text: { home: string | null; pricing: string | null };
   /** The home document's facts — `unmeasured` when it could not be read,
    *  never a fabricated all-zero `OnPageFacts`. */
@@ -292,76 +276,67 @@ export interface DomainMeasurement extends BlankHome {
    *  the measurement rather than being bought a second time. `unmeasured`
    *  carries why the ranked call did not answer. */
   ownRanked: Measured<number>;
-  /** The rows that count was read from (#778) — SPEC §6's thin-market pool
-   *  selects over the site's own ranked keywords without buying them again.
-   *  Empty where the call was not made or did not answer. */
+  /** The rows that count was read from — SPEC §6's thin-market pool selects over the site's own
+   * ranked keywords without buying them again. Empty where the call was not made or did not
+   * answer. */
   ownRankedRows: readonly RankedRow[];
-  /** The country and language this site is measured in (SPEC §6, owner D66,
-   *  issue 1311): the caller's where it holds the founder's own answer, else
-   *  the reading of the address and the home document. Every vendor read of
-   *  the pass is made in it. */
+  /** The country and language this site is measured in (SPEC §6): the caller's where it holds the
+   * founder's own answer, else the reading of the address and the home document. Every vendor read
+   * of the pass is made in it. */
   locale: Locale;
   /** What the site said of itself that is not measured, where the reading
    *  fell back to the nearest supported country in English; `null`
    *  otherwise, and wherever the locale was the caller's. */
   localeFellBack: ResolvedLocale["fellBack"];
-  /** `default` where neither the home page nor the address named a
-   *  country, so the locale is D66's default, guessed. */
+  /** `default` where neither the home page nor the address named a country, so the locale is the
+   * default, guessed. */
   localeBasis?: "default";
   /** The other markets the home document says the site serves, as BCP-47
    *  tags without the measured one; absent where the home was not read. */
   alsoServes?: readonly string[];
-  /** What the home page's structured data states of the business's address
-   *  (SPEC §6, owner D67, issue 1318): evidence for where it serves. */
+  /** What the home page's structured data states of the business's address (SPEC §6): evidence for
+   * where it serves. */
   stated?: PlaceSignals;
-  /** Why the fetcher refused the home document, where it did (issue #479);
-   *  `null` where it was read. A refused home is the whole site unread:
-   *  nothing after it is attempted — no pricing page, no robots read, no
-   *  priced call — and the pass ends `site_unreadable` (`src/lib/scan/
-   *  run.ts`) rather than `complete`. */
+  /** Why the fetcher refused the home document, where it did; `null` where it was read. A refused
+   * home is the whole site unread: nothing after it is attempted — no pricing page, no robots
+   * read, no priced call — and the pass ends `site_unreadable` (`src/lib/scan/ run.ts`) rather
+   * than `complete`. */
   homeRefusal: FetchRefusalReason | null;
-  /** The bot protection that answered the home page's plain read with a
-   *  page of its own (SPEC §2, issue 1379); absent where the site answered.
-   *  Where the vendor's rendered read then returned the site, `onPage` and
-   *  `text` are that read's and `renderedHome` is its document; where it did
-   *  not, the site's own pages are unmeasured and the vendor reads still
-   *  run. */
+  /** The bot protection that answered the home page's plain read with a page of its own (SPEC §2);
+   * absent where the site answered. Where the vendor's rendered read then returned the site,
+   * `onPage` and `text` are that read's and `renderedHome` is its document; where it did not, the
+   * site's own pages are unmeasured and the vendor reads still run. */
   protection?: ProtectionVendor;
   /** The home document of the rendered read above, for the site profile:
    *  the crawl's own read of the home page would be the protection's. */
   renderedHome?: string;
-  /** The home page did not answer in time, and the rendered read did not
-   *  return it (issue 1449): the site's own pages are unmeasured, the
-   *  vendor reads still run, and its market is read from its listing. */
+  /** The home page did not answer in time, and the rendered read did not return it: the site's own
+   * pages are unmeasured, the vendor reads still run, and its market is read from its listing. */
   homeTimedOut?: true;
 }
 
 /** Reads a domain — home document, detected pricing page, robots policy, the customer's own ranked
- *  rows — and returns BUILD §5's four measured quantities with the facts
- *  the verdict rests on. Never throws for a domain that cannot be read:
- *  every failure is an `unmeasured` arm with its reason.
+ * rows — and returns BUILD §5's four measured quantities with the facts
+ * the verdict rests on. Never throws for a domain that cannot be read:
+ * every failure is an `unmeasured` arm with its reason.
  *
- *  The home document is read first and alone — everything else depends on
- *  whether it could be read at all — and the reads that do not depend on
- *  each other then run concurrently (issue #539, see the body). */
+ * The home document is read first and alone — everything else depends on whether it could be read
+ * at all — and the reads that do not depend on each other then run concurrently (see the body). */
 export async function measureDomain(
   c: CostContext,
   a: {
     domain: string;
-    /** The date of the pass, which every figure it computes carries: the
-     *  moment it started (issue 1392), never the age of a stored read. */
+    /** The date of the pass, which every figure it computes carries: the moment it started, never
+     * the age of a stored read. */
     at: Date;
     tier: Tier;
-    /** The site's stored country and language (D66): the founder's answer
-     *  at setup, which wins over anything read. Absent on a free scan and
-     *  on a site that has not answered, which are read from the address and
-     *  the home document. */
+    /** The site's stored country and language: the founder's answer at setup, which wins over
+     * anything read. Absent on a free scan and on a site that has not answered, which are read
+     * from the address and the home document. */
     locale?: Locale;
-    /** SPEC §6 (issue 1170): how old a stored read may be and still be this
-     *  pass's own, so a weekly pass is served no read from the week before.
-     *  Narrows
-     *  the own window for the documents and the ranked rows; never widens
-     *  it. Absent, the window is `CACHE_WINDOWS_D.own` as before. */
+    /** SPEC §6: how old a stored read may be and still be this pass's own, so a weekly pass is
+     * served no read from the week before. Narrows the own window for the documents and the ranked
+     * rows; never widens it. Absent, the window is `CACHE_WINDOWS_D.own` as before. */
     ownWindowDays?: number;
     /** A paying pass (R11): where the locale was guessed and the listing
      *  reads as another supported country, the ranked rows are bought again
@@ -376,18 +351,17 @@ export async function measureDomain(
 
   const at = a.at;
   // 1. The home document. Its facts keep its own `readAt`, which is how
-  //    `src/lib/scan/challenged.ts` finds the read a report was measured from.
-  //    An error or rate-limit answer is asked once more (issue 1427).
-  //    A free pass gives up on it sooner, so a slow site's rendered read and
-  //    its listing still fit the stage (issue 1449).
+  //    `src/lib/scan/challenged.ts` finds the read a report was measured from. An error or
+  //    rate-limit answer is asked once more. A free pass gives up on it sooner, so a slow site's
+  //    rendered read and its listing still fit the stage.
   const plain = await readHomeAgain(c, ports, await readDocument(c, ports, homeUrl, windowDays, HOME_READ_MS_BY_TIER[a.tier]));
   // 1'. A bot-protection page in its place: the vendor's browser is asked
-  //     once (issue 1379). Its document is dated as the plain read is.
+  //     once. Its document is dated as the plain read is.
   const drawn = plain.protection === null ? null : await renderedHome(c, ports, homeUrl, windowDays);
   // 1''. A home page that did not answer in time is the site unread as a
-  //     protected one is, not a refused one (issue 1449): the vendor's
-  //     browser is asked once, beside the reads below, and where it does not
-  //     return the page either, the market is read from the site's listing.
+  //     protected one is, not a refused one: the vendor's browser is asked once, beside the reads
+  //     below, and where it does not return the page either, the market is read from the site's
+  //     listing.
   const slow = plain.refusal === "timeout";
   const drawing = slow ? renderedHome(c, ports, homeUrl, windowDays, SLOW_HOME.RENDER_MS) : Promise.resolve(null);
   let home: DocumentRead =
@@ -409,7 +383,7 @@ export async function measureDomain(
     a.locale === undefined ? readLocale({ domain: a.domain, html: home.html }) : { locale: a.locale, fellBack: null };
 
   // 1a. A refused home document is an unread site. Nothing else is read or
-  //     bought for it: the pass stops here and says why (issue #479).
+  //     bought for it: the pass stops here and says why.
   if (home.refusal !== null) {
     logDriver("home_refused", { domain: a.domain, refusal: home.refusal });
     const robots = unmeasured<RobotsPolicy>("not_attempted", at);
@@ -439,9 +413,8 @@ export async function measureDomain(
   //    before anything else is read.
   const pricingUrl = home.html === null ? null : detectPricingUrl(home.html, homeUrl);
 
-  // The one priced call. `capHit()` first — the ceiling names itself in
-  // the log and the call is not made (BUILD §6.5, BP-010 NFR budget).
-  // The count itself, which §6.6's banding and §7's bars are expressed in
+  // The one priced call. `capHit()` first — the ceiling names itself in the log and the call is not
+  // made (BUILD §6.5). The count itself, which §6.6's banding and §7's bars are expressed in
   // multiples of, and the rows it was read from.
   const rankedIn = async (locale: Locale): Promise<{
     ownRanked: Measured<number>;
@@ -454,9 +427,9 @@ export async function measureDomain(
         ownRankedRows: [],
       };
     }
-    // A failed call is ledgered as the failure and answers `unmeasured`
-    // (issue #504); this is where the stage hears which failure it was, so
-    // the reason it logs is the vendor's and never a ledger insert's.
+    // A failed call is ledgered as the failure and answers `unmeasured`; this is where the stage
+    // hears which failure it was, so the reason it logs is the vendor's and never a ledger
+    // insert's.
     const heard: { failure: VendorFailure | null } = { failure: null };
     try {
       const ranked = await ports.rankedKeywords(c, {
@@ -494,8 +467,7 @@ export async function measureDomain(
     }
   };
 
-  // 4–5. The reads that do not depend on each other, concurrently (issue
-  //      #539).
+  // 4–5. The reads that do not depend on each other, concurrently.
   //
   // Nothing below the home document depends on anything else below it, and
   // one after another a slow robots read would delay the priced call.
@@ -511,10 +483,9 @@ export async function measureDomain(
   const [pricingRead, robots, presence] = await Promise.all([
     pricingUrl === null ? Promise.resolve(null) : readDocument(c, ports, pricingUrl, windowDays),
 
-    // The robots policy at the origin. `absent` is a read with nothing in
-    // it (the `zero` arm); a reader that cannot determine is
-    // `undeterminable`. A server too slow for its home page is waited on no
-    // longer than the rendered read is (issue 1449).
+    // The robots policy at the origin. `absent` is a read with nothing in it (the `zero` arm); a
+    // reader that cannot determine is `undeterminable`. A server too slow for its home page is
+    // waited on no longer than the rendered read is.
     (async (): Promise<Measured<RobotsPolicy>> => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {

@@ -1,4 +1,4 @@
-// SPEC §5 (2026-10-15, issue 1456) — the pages ReachKit wrote for a site.
+// SPEC §5 — the pages ReachKit wrote for a site.
 //
 // A fact is read only off the customer's own pages and their own edits,
 // never off a page ReachKit wrote. Quoting our own page back into the next
@@ -96,8 +96,8 @@ export function withoutOurPages<P extends { url: string }>(pages: readonly P[], 
   return pages.filter((page) => !isOurPage(ours, page.url));
 }
 
-/** The addresses of the site's pages ReachKit has live now, newest first
- *  (issue 1551): what the score's Content reads beside the site's own. */
+/** The addresses of the site's pages ReachKit has live now, newest first: what the score's Content
+ * reads beside the site's own. */
 export async function readLivePages(siteId: string): Promise<string[]> {
   const rows = rowsOf(
     await dbAdmin().from("publications")

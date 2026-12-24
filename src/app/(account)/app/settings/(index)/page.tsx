@@ -31,7 +31,7 @@ import { MarketPanel } from "../panels/MarketPanel";
 import { VoicePanel } from "../panels/VoicePanel";
 import { spare } from "../../_session/demo";
 
-/** `/app/settings` keeps "Settings · ReachKit": it is the address the menu points at (#945). */
+/** `/app/settings` keeps "Settings · ReachKit": it is the address the menu points at. */
 export const metadata: Metadata = { title: copy("meta.app.settings.title") };
 
 /** A card's lines, dated in the account's zone. */

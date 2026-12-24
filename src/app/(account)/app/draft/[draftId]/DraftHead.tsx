@@ -82,7 +82,7 @@ export function DraftHead(p: {
           </span>
         )}
         <span data-testid="draft-written">{words}</span>
-        {/* REQ-093 c2's label, bound to the text it speaks for. */}
+        {/* The generated-content label, bound to the text it speaks for. */}
         <span aria-hidden>{META_SEPARATOR}</span>
         <span data-testid="draft-generated-label">{p.generatedLabel}</span>
       </p>

@@ -1,13 +1,11 @@
-// src/lib/business/retrofit.ts — the reading of a business that a scan
-// stored before the profile call was asked for it (issue 1470).
+// src/lib/business/retrofit.ts — the reading of a business that a scan stored before the profile
+// call was asked for it.
 //
-// Issue 1454 asked the one profile call for a business's lines, its kind and
-// its reach. A scan stored before that holds none of the three, and a free
-// scan is never scanned again. The owner's standing rule (SPEC §2,
-// 2026-10-14) is that every new derivation reaches every stored scan at 0¢,
-// so this reads them from what the scan already holds: its profile (the
-// category, the offering type, the town), the place it measured in, the home
-// page's structured data, its searches' maps, and on a paying site the
+// The one profile call answers a business's lines, its kind and its reach. A scan stored before
+// that holds none of the three, and a free scan is never scanned again. The owner's standing rule
+// (SPEC §2) is that every new derivation reaches every stored scan at 0¢, so this reads them from
+// what the scan already holds: its profile (the category, the offering type, the town), the place
+// it measured in, the home page's structured data, its searches' maps, and on a paying site the
 // market the paid pass concluded. It asks no model and buys nothing.
 //
 // It under-reports. A field the stored words do not decide is left unread,
@@ -41,10 +39,9 @@ export interface Retrofit {
   reach?: Reach;
 }
 
-/** A trade or firm word that, read alone as the whole of what named the
- *  kind, also names a product: a "builder" lays bricks or builds websites,
- *  an "agency" is a firm or a marketplace that books others' work. Such a
- *  word does not decide the kind on its own (issue 1474). */
+/** A trade or firm word that, read alone as the whole of what named the kind, also names a product:
+ * a "builder" lays bricks or builds websites, an "agency" is a firm or a marketplace that books
+ * others' work. Such a word does not decide the kind on its own. */
 const EITHER_WAY = /^(?:builders?|agency|agencies)$/iu;
 
 /** Words that bound a word list, as `KIND_WORDS` bounds its rows. */
@@ -144,18 +141,15 @@ function readPhrase(text: string): PhraseReading {
 }
 
 /**
- * The kind a stored category and offering type name together (issue 1474).
- * Where both name one kind by a word that decides it, it is that kind. A
- * word that is a trade or a product ("builder") stands only where the other
- * phrase names the same kind by a word that decides it, or the business
- * names a town or says it meets its customers in person. Two kinds where
- * one phrase also names the other's ("coffee shop", "café and bakery") are
- * the kind both name. Otherwise, where what stands is two kinds, or one
- * kind by such a word only, the explicit signals weigh it: a software,
- * platform, app or online signal in either phrase outweighs a trade carried
- * out in person; an in-person signal ("on site", "in store", "near you")
- * outweighs software or teaching. The one kind left decides; where none or
- * two are, the kind is unread.
+ * The kind a stored category and offering type name together. Where both name one kind by a word
+ * that decides it, it is that kind. A word that is a trade or a product ("builder") stands only
+ * where the other phrase names the same kind by a word that decides it, or the business names a
+ * town or says it meets its customers in person. Two kinds where one phrase also names the other's
+ * ("coffee shop", "café and bakery") are the kind both name. Otherwise, where what stands is two
+ * kinds, or one kind by such a word only, the explicit signals weigh it: a software, platform, app
+ * or online signal in either phrase outweighs a trade carried out in person; an in-person signal
+ * ("on site", "in store", "near you") outweighs software or teaching. The one kind left decides;
+ * where none or two are, the kind is unread.
  */
 export function kindOfProfile(category: string, offeringType: string, town: boolean): BusinessKind | null {
   const phrases = [category, offeringType].filter((phrase) => phrase !== "" && !isPlaceholder(phrase)).map(readPhrase);
@@ -283,9 +277,8 @@ function text(value: unknown): string {
 }
 
 /**
- * What a stored profile gains of the reading issue 1454 asks a new pass
- * for, from the stored data alone. Empty where it already holds all three,
- * or where nothing stored decides the rest.
+ * What a stored profile gains of that reading, from the stored data alone. Empty where it already
+ * holds all three, or where nothing stored decides the rest.
  *
  * - **Lines.** The stored category's lines (`linesOfCategory`); none where
  *   the category is empty or a placeholder.
@@ -293,15 +286,12 @@ function text(value: unknown): string {
  *   it. Else the kind the category and the offering type name together
  *   (`kindOfProfile`), then the home page's structured data (one kind
  *   only). Else unread.
- * - **Reach.** A paying site's market: a place the founder gave or the
- *   pass settled is local; one read as selling nationally or online is international for a kind that
- *   is bought from anywhere (software, teaching) and national otherwise. A
- *   free scan: a kind bought from anywhere is international; a town
- *   measured or read, or an in-person trade in the structured data, is
- *   local (issue 1468's rule), as is a business met in person whose
- *   offering a map bears out. Else unread: a shop, a firm or a trade that
- *   names no town may sell across its country or beyond, and nothing stored
- *   says which.
+ * - **Reach.** A paying site's market: a place the founder gave or the pass settled is local; one
+ *   read as selling nationally or online is international for a kind that is bought from anywhere
+ *   (software, teaching) and national otherwise. A free scan: a kind bought from anywhere is
+ *   international; a town measured or read, or an in-person trade in the structured data, is local,
+ *   as is a business met in person whose offering a map bears out. Else unread: a shop, a firm or a
+ *   trade that names no town may sell across its country or beyond, and nothing stored says which.
  */
 export function retrofitReading(a: {
   profile: StoredProfile;
@@ -342,9 +332,8 @@ export function retrofitReading(a: {
     } else if (anywhere) {
       reach = "international";
     } else {
-      // Issue 1468's rule, with the map read only for a business the
-      // customer meets in person: a shop or a firm with a map on its
-      // searches may still sell to anywhere (an online coffee roaster).
+      // The same rule, with the map read only for a business the customer meets in person: a shop
+      // or a firm with a map on its searches may still sell to anywhere (an online coffee roaster).
       const said = { measuredInTown: a.measuredInTown, profile: { ...(town === undefined ? {} : { town }), offeringType, category }, schemaTypes: a.schemaTypes };
       const inPerson = kind !== null && BUSINESS_KINDS[kind].inPerson;
       reach = readsLocal({ ...said, serps: [] }) || (inPerson && readsLocal({ ...said, serps: a.serps })) ? "local" : null;

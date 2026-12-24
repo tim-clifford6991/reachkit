@@ -1,10 +1,9 @@
 // src/app/api/setup/rivals/route.ts — §5
 //
-// The rivals the card offers, re-sought when the founder gives an address
-// or states a market (issue 750). A transport adapter: it names the founder
-// from the session, parses the two facts the screen holds, and answers
-// what `seekRivals` settled. The report, the claim and the spend are all
-// the server's — nothing about a report is taken from the body.
+// The rivals the card offers, re-sought when the founder gives an address or states a market. A
+// transport adapter: it names the founder from the session, parses the two facts the screen holds,
+// and answers what `seekRivals` settled. The report, the claim and the spend are all the server's —
+// nothing about a report is taken from the body.
 import { adapter } from "../../_adapter";
 import { currentSession } from "@/lib/account/identity";
 import { seekRivals, type SeekAnswer } from "@/app/(account)/setup/_setup/rivals";
@@ -12,8 +11,8 @@ import { seekRivals, type SeekAnswer } from "@/app/(account)/setup/_setup/rivals
 const BAD_REQUEST = 400;
 const UNAUTHENTICATED = 401;
 
-/** Candidates — possibly none — or `null` where no market is known yet and
- *  nothing was sought (REQ-026 c10), and whether they arrive chosen. */
+/** Candidates — possibly none — or `null` where no market is known yet and nothing was sought, and
+ * whether they arrive chosen. */
 export type SeekRivalsResponse = SeekAnswer;
 
 export const POST = adapter("POST /api/setup/rivals", async (request: Request): Promise<Response> => {

@@ -1,12 +1,12 @@
-// BUILD §6.3 — the one DataForSEO request builder and credential read
-// Imported only inside `src/lib/vendors/dataforseo/**`, never through `index.ts`.
-// Credentials are read only in `authorizationHeader()` and placed only in a request's `Authorization` field: never
-// logged, thrown or put in a `DataForSeoOutcome`.
-// Every call is made in the site's country and language (SPEC §6, D66), one row of `src/lib/locale`'s closed list.
-// The reserved task keys are stripped from the caller's `fields` and set here, so a locale cannot arrive as a free string.
-// `depth` is set only on families that take it; the vendor rejects unknown fields (`40501 Invalid Field`), and On-Page
-// declares no locale either (`NO_LOCALE_PATH_PREFIXES`).
-// Live is one `POST`; the standard queue (BUILD §6.4 "everything scheduled = standard queue") adds `sendGet` for `task_get`.
+// BUILD §6.3 — the one DataForSEO request builder and credential read Imported only inside
+// `src/lib/vendors/dataforseo/**`, never through `index.ts`. Credentials are read only in
+// `authorizationHeader()` and placed only in a request's `Authorization` field: never logged,
+// thrown or put in a `DataForSeoOutcome`. Every call is made in the site's country and language
+// (SPEC §6), one row of `src/lib/locale`'s closed list. The reserved task keys are stripped from
+// the caller's `fields` and set here, so a locale cannot arrive as a free string. `depth` is set
+// only on families that take it; the vendor rejects unknown fields (`40501 Invalid Field`), and
+// On-Page declares no locale either (`NO_LOCALE_PATH_PREFIXES`). Live is one `POST`; the standard
+// queue (BUILD §6.4 "everything scheduled = standard queue") adds `sendGet` for `task_get`.
 import { env } from "@/lib/config/env";
 import { VENDOR } from "@/lib/config/constants";
 import { COUNTRIES, localeOf, type Locale } from "@/lib/locale/locales";
@@ -38,7 +38,7 @@ const GET_PATHS: readonly RegExp[] = [
   /^\/v3\/(?:serp\/google\/organic|serp\/google\/ai_mode|ai_optimization\/chat_gpt\/llm_scraper)\/task_get\/advanced\/[^/?#]+$/,
 ];
 
-/** The path families whose tasks take `depth`: organic SERPs and the news search (D48), both billed per ten results. */
+/** The path families whose tasks take `depth`: organic SERPs and the news search, both billed per ten results. */
 const DEPTH_PATH_PREFIXES = ["/v3/serp/google/organic/", "/v3/serp/google/news/"] as const;
 
 /** On-Page (SPEC §6) reads one address in a browser, and an address has no
@@ -46,10 +46,10 @@ const DEPTH_PATH_PREFIXES = ["/v3/serp/google/organic/", "/v3/serp/google/news/"
  *  declare, so its tasks carry no locale at all. */
 const NO_LOCALE_PATH_PREFIXES = ["/v3/on_page/"] as const;
 
-/** The path families that are read from a city (SPEC §6, D67): Google's own results, organic and AI Mode,
- *  which the vendor serves from any of the cities on its list. Labs holds
- *  volumes by country alone and the ChatGPT scraper is asked by country,
- *  so on every other family a place's read is made in its country. */
+/** The path families that are read from a city (SPEC §6): Google's own results, organic and AI
+ * Mode, which the vendor serves from any of the cities on its list. Labs holds volumes by country
+ * alone and the ChatGPT scraper is asked by country, so on every other family a place's read is
+ * made in its country. */
 const PLACE_PATH_PREFIXES = ["/v3/serp/google/organic/", "/v3/serp/google/ai_mode/"] as const;
 
 /** The vendor's name for where a read is made: the place's own where the
@@ -64,9 +64,8 @@ function locationName(path: string, locale: Locale): string {
   return PLACE_PATH_PREFIXES.some((prefix) => path.startsWith(prefix)) ? city : country;
 }
 
-/** A locale as the cache key of a read made by city spells it: the
- *  country's key, and the city where the read is made there (D67). A
- *  business with no place keeps the key it had. */
+/** A locale as the cache key of a read made by city spells it: the country's key, and the city
+ * where the read is made there. A business with no place keeps the key it had. */
 export function placeCacheKey(locale: Locale): string {
   const city = locationName(PLACE_PATH_PREFIXES[0], locale);
   return city === COUNTRIES[locale.country].location ? localeCacheKey(locale) : `${localeCacheKey(locale)}|${city}`;
@@ -82,9 +81,9 @@ export interface DataForSeoRequestSpec {
   /** The literal vendor path, from the endpoint module, never from a caller's string: no export takes an endpoint name. */
   path: string;
   mode: DataForSeoMode;
-  /** The country and language this read is made in (D66): the site's own,
-   *  one row of the closed list. `null` only for the families that take
-   *  no locale at all (`NO_LOCALE_PATH_PREFIXES`). Required: a default would measure a market in the wrong country. */
+  /** The country and language this read is made in: the site's own, one row of the closed list.
+   * `null` only for the families that take no locale at all (`NO_LOCALE_PATH_PREFIXES`). Required:
+   * a default would measure a market in the wrong country. */
   locale: Locale | null;
   /** Endpoint-specific task fields. A key among `RESERVED_TASK_KEYS` is dropped, never merged. */
   fields?: Record<string, unknown>;
@@ -98,9 +97,8 @@ export interface DataForSeoRequestSpec {
 /** The depths a SERP may be bought at: whole pages of ten, at most a hundred. */
 export type SerpDepth = 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100;
 
-/** A locale as every cache key of this package spells it: the vendor's
- *  country name and the language, so a read bought in one country is never
- *  served to a site in another (D66). */
+/** A locale as every cache key of this package spells it: the vendor's country name and the
+ * language, so a read bought in one country is never served to a site in another. */
 export function localeCacheKey(locale: Locale): string {
   return `${COUNTRIES[locale.country].location}|${locale.language}`;
 }

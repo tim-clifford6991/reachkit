@@ -214,9 +214,8 @@ const MIN_POLL_ABORT_MS = 1_000;
 export async function callEndpoint(
   paths: EndpointPaths,
   mode: DataForSeoMode,
-  /** The site's country and language (D66), or `null` for the one family
-   *  that takes none. Both legs of a queued call are the one task, so it
-   *  rides on the post alone. */
+  /** The site's country and language, or `null` for the one family that takes none. Both legs of a
+   * queued call are the one task, so it rides on the post alone. */
   locale: Locale | null,
   fields: Record<string, unknown>,
   /** The wall clock each request of this call may hold — the

@@ -61,10 +61,9 @@ export function asUpdate(candidate: Candidate, match: KnownMatch, at: Date): Can
   };
 }
 
-/** SPEC §6 (2026-10-02, #1181): a page younger than `REFRESH_MIN_AGE_DAYS`
- *  is not refreshed. A page of ours with no published date is still being
- *  written, so it is young; a crawled page with none has an age we never
- *  read, and is not held back by it. */
+/** SPEC §6: a page younger than `REFRESH_MIN_AGE_DAYS` is not refreshed. A page of ours with no
+ * published date is still being written, so it is young; a crawled page with none has an age we
+ * never read, and is not held back by it. */
 export function tooYoungToRefresh(page: KnownMatch["page"], at: Date): boolean {
   return page.publishedAt === null ? page.source === "reachkit" : !pastRefreshFloor(page.publishedAt, at);
 }
@@ -76,9 +75,9 @@ export const pastRefreshFloor = (publishedAt: Date, at: Date): boolean => at.get
  * The candidates, with every repeat either turned into an update or left to
  * be stored as one the site already covers.
  *
- * Order and count are unchanged: nothing is dropped here. A topic that
- * cannot become an update is refused by readiness, which is where every
- * other "may this fill a day" answer is decided and stored (#884).
+ * Order and count are unchanged: nothing is dropped here. A topic that cannot become an update is
+ * refused by readiness, which is where every other "may this fill a day" answer is decided and
+ * stored.
  */
 export function applyKnownContent(candidates: readonly Candidate[], gate: KnownContentGate): Candidate[] {
   return candidates.map((candidate) => {

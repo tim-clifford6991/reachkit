@@ -1,6 +1,5 @@
-// SPEC §4 (owner, 2026-10-15, issue 1457) — one site's published pages,
-// read from `publications`: published and not taken down, the predicate the
-// hosted sitemap and Settings' count read. Overview reaches it through
+// SPEC §4 — one site's published pages, read from `publications`: published and not taken down, the
+// predicate the hosted sitemap and Settings' count read. Overview reaches it through
 // `content-provider.ts` at the call, and the Monday mail reads it the same way.
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { pageTitle } from "@/lib/presentation/page-title";
@@ -18,8 +17,7 @@ export async function readPublishedPages(siteId: string, at: Date = new Date()):
     return null;
   }
   if (read.error !== null || read.data === null) return null;
-  // Issue 1553: each page's ladder. Pages whose ladder could not be read
-  // are listed without one.
+  // Each page's ladder. Pages whose ladder could not be read are listed without one.
   const ladders = new Map((await readLadders(siteId).catch(() => null))?.map((row) => [row.publicationId, row]) ?? []);
   const pages: PublishedPage[] = [];
   const wentLive = wentLiveAt(read.data);
@@ -31,7 +29,7 @@ export async function readPublishedPages(siteId: string, at: Date = new Date()):
     const stored = pageTitle(row.drafts?.title?.trim() ?? "", row.sites?.language);
     const title = listedName(stored, row.live_url);
     if (Number.isNaN(publishedAt.getTime()) || title === "") continue;
-    // Model-written, so it is listed only with its label (ADR-012).
+    // Model-written, so it is listed only with its label.
     const generated = fromStored("drafts.title", stored);
     const written =
       stored === ""

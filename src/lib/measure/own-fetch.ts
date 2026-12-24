@@ -5,14 +5,12 @@
 // `recordFetch`; `readMeasuredText` (`text.ts`) reads it back. Declared
 // in its own small module so neither of those two files imports the other.
 //
-// A stored document is the JSON-safe projection of `FetchOutcome`'s `ok`
-// arm — `readAt` as an ISO string, because `jsonb` has no Date. A failed
-// read is never stored under this shape: `index.ts` returns the ledger's
-// own `FetchRefusal` row from the `run` closure on `ok: false` — never a
-// `null`, which `fetches.payload`'s `not null` refused (issue #479) — and
-// BP-007's cache treats a refusal as a miss ("an empty payload is always a
-// miss; no negative cache", BUILD §6.4), so a timeout today never becomes
-// "timeout" for the rest of the cache window.
+// A stored document is the JSON-safe projection of `FetchOutcome`'s `ok` arm — `readAt` as an ISO
+// string, because `jsonb` has no Date. A failed read is never stored under this shape: `index.ts`
+// returns the ledger's own `FetchRefusal` row from the `run` closure on `ok: false` — never a
+// `null`, which `fetches.payload`'s `not null` refused — and the cache treats a refusal as a miss
+// ("an empty payload is always a miss; no negative cache", BUILD §6.4), so a timeout today never
+// becomes "timeout" for the rest of the cache window.
 import { OWN_DOCUMENT_MAX_BYTES } from "@/lib/config/constants";
 import type { SafeFetchOpts } from "@/lib/egress/safe-fetch";
 import type { FetchOutcome } from "@/lib/egress/types";
@@ -23,10 +21,9 @@ import { CHALLENGE_HEADERS, notTheSiteOf } from "./challenge";
  *  it. */
 export const OWN_FETCH_SOURCE = "egress.safeFetch";
 
-/** The options every own-document read passes to `safeFetch`: the
- *  measurement token, and the customer's own documents' size cap
- *  (`OWN_DOCUMENT_MAX_BYTES`, ruling 2026-09-10, #479). Vendor and
- *  rival reads never pass it — they keep the fetcher's 2 MB default. */
+/** The options every own-document read passes to `safeFetch`: the measurement token, and the
+ * customer's own documents' size cap (`OWN_DOCUMENT_MAX_BYTES`). Vendor and rival reads never pass
+ * it — they keep the fetcher's 2 MB default. */
 export const OWN_FETCH_OPTS = Object.freeze({
   userAgent: "reachkit-measure",
   maxBytes: OWN_DOCUMENT_MAX_BYTES,
@@ -39,8 +36,8 @@ export interface StoredDocument {
   bytes: number;
   /** ISO-8601, the `readAt` of the outcome this was projected from. */
   readAt: string;
-  /** The response headers the challenge detector reads (`./challenge`,
-   *  issue 1379), and `x-robots-tag`. Absent on a row stored before it and on a rendered read. */
+  /** The response headers the challenge detector reads (`./challenge`), and `x-robots-tag`. Absent
+   * on a row stored before it and on a rendered read. */
   headers?: Readonly<Record<string, string>>;
 }
 
@@ -76,17 +73,15 @@ export function isStoredDocument(payload: unknown): payload is StoredDocument {
   );
 }
 
-/** A stored row's document where it is the site's own page: `null` for a
- *  refusal, any other shape, a bot-protection page served in the site's
- *  place (SPEC §2, issue 1379), and an error or rate-limit answer (issue
- *  1427), none of which a reader takes for the site. */
+/** A stored row's document where it is the site's own page: `null` for a refusal, any other shape,
+ * a bot-protection page served in the site's place (SPEC §2), and an error or rate-limit answer,
+ * none of which a reader takes for the site. */
 export function siteDocumentOf(payload: unknown): StoredDocument | null {
   return isStoredDocument(payload) && notTheSiteOf(payload) === null ? payload : null;
 }
 
-/** The `source` of a page the vendor drew in a browser for us (SPEC §6,
- *  issue 1374): bought only for a site that serves an empty JavaScript
- *  shell, and stored as the one-row list every vendor read is. */
+/** The `source` of a page the vendor drew in a browser for us (SPEC §6): bought only for a site
+ * that serves an empty JavaScript shell, and stored as the one-row list every vendor read is. */
 export const RENDERED_FETCH_SOURCE = "on_page/instant_pages";
 
 /** The document of a rendered read's row, or `null` for a failed read. */

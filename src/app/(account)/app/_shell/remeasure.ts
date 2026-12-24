@@ -1,6 +1,5 @@
-// SPEC §6 (owner ruling 2026-09-17, issue 837) — the choice a thin market
-// offers the founder: two or three broader categories from the site's own
-// profile, and their own words, each of which measures the market again now.
+// SPEC §6 — the choice a thin market offers the founder: two or three broader categories from the
+// site's own profile, and their own words, each of which measures the market again now.
 //
 // `readCategoryChoice` is the one request-cached read behind the choice, on
 // whichever screen draws it — the side panel's notice, Overview and Calendar.

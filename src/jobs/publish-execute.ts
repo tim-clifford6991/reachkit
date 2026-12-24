@@ -1,20 +1,17 @@
 // src/jobs/publish-execute.ts — BUILD §11
 //
-// "`publish/execute` · on approve/expiry · State machine → destination."
-// The event carries the draft, the destination and the moment it was sent
-// for; this file calls the engine once and reports what it said. The
-// at-most-once guarantee is the `publications` row plus the
-// destination-side marker (ADR-080) and the `(draft_id, destination_id)`
-// constraint behind them — none of which is re-implemented here.
+// "`publish/execute` · on approve/expiry · State machine → destination." The event carries the
+// draft, the destination and the moment it was sent for; this file calls the engine once and
+// reports what it said. The at-most-once guarantee is the `publications` row plus the
+// destination-side marker and the `(draft_id, destination_id)` constraint behind them — none of
+// which is re-implemented here.
 //
-// **Who sends it** (issue #790): `schedulePublish` in the engine, when a
-// customer approves a page and when a page enters review with its window
-// stamped, each stamped for the moment the page first becomes publishable
-// and due. The event arrives at that moment, re-reads the page the way the
-// hourly tick does — approving it if its window has run out — and attempts
-// it. A page not due when the event arrives (vetoed, already out, a publish
-// time moved later) is a recorded skip; `publish/retry` remains the
-// backstop that picks up whatever an event did not.
+// **Who sends it**: `schedulePublish` in the engine, when a customer approves a page and when a
+// page enters review with its window stamped, each stamped for the moment the page first becomes
+// publishable and due. The event arrives at that moment, re-reads the page the way the hourly tick
+// does — approving it if its window has run out — and attempts it. A page not due when the event
+// arrives (vetoed, already out, a publish time moved later) is a recorded skip; `publish/retry`
+// remains the backstop that picks up whatever an event did not.
 //
 // **The idempotency key includes `dueAt`.** Two sends for one page are two
 // different moments — the window's end, then an earlier approval — and a

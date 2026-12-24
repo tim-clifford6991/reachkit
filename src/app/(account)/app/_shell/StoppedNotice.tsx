@@ -1,5 +1,5 @@
-// SPEC §4 — "If ReachKit stopped its own work, the screen says so and gives a
-// resume date or none — no vendor/cap detail." REQ-092 c3.
+// SPEC §4 — "If ReachKit stopped its own work, the screen says so and gives a resume date or none —
+// no vendor/cap detail."
 //
 // It lives in the shell's main column, so the screen the customer lands on
 // states it without their opening a calendar day or settings, and it is
@@ -10,9 +10,8 @@
 // that ReachKit stopped, whether anything is needed from the customer, and
 // when the work is expected back. None is conditional.
 //
-// A plain daisyUI `alert` with no tone colour: a stop is a fact about
-// ReachKit, not an alarm about the customer's market. It is not one of
-// Overview's at-most-two "needs you" items (REQ-041 c5).
+// A plain daisyUI `alert` with no tone colour: a stop is a fact about ReachKit, not an alarm about
+// the customer's market. It is not one of Overview's at-most-two "needs you" items.
 import type React from "react";
 import { CirclePause } from "lucide-react";
 import { stoppedWorkStatement, type WorkStop } from "@/lib/presentation/stopped";

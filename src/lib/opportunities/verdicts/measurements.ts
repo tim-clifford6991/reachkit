@@ -13,13 +13,12 @@ import type { WeekMeasurements, WeekStart } from "./types";
 export function weekMeasurementsFrom(a: {
   report: StoredReport;
   week: WeekStart;
-  /** Every published page's target search (issue 795). Each gets a key whether
-   *  or not it is among this week's twelve, read from the site's own ranked
-   *  rows where it is not — so no page's search is ever absent. */
+  /** Every published page's target search. Each gets a key whether or not it is among this week's
+   * twelve, read from the site's own ranked rows where it is not — so no page's search is ever
+   * absent. */
   targets?: readonly string[];
-  /** Issue 1548: the targets the outside keyword database measured demand
-   *  for. Its ranked rows can say a page holds no place only on a search
-   *  it tracks; on any other, a page no row holds is not measured. */
+  /** The targets the outside keyword database measured demand for. Its ranked rows can say a page
+   * holds no place only on a search it tracks; on any other, a page no row holds is not measured. */
   withDemand?: readonly string[];
 }): WeekMeasurements {
   const report = knownPlaces(a.report);
@@ -34,9 +33,8 @@ export function weekMeasurementsFrom(a: {
     positions.set(question.search.keyword, searchRowsFor(report, question.search.keyword, { tracked: false }));
   }
 
-  // Issue 1548: a target outside the twelve reads its page question's
-  // Google result, then the ranked rows; those are complete only for a
-  // search the keyword database tracks.
+  // A target outside the twelve reads its page question's Google result, then the ranked rows;
+  // those are complete only for a search the keyword database tracks.
   const tracked = new Set([
     ...(a.withDemand ?? []).map(normalised),
     ...(report.market.kind === "unmeasured" ? [] : report.market.value.suggestions)
@@ -49,8 +47,8 @@ export function weekMeasurementsFrom(a: {
     positions.set(target, searchRowsFor(report, target, { tracked: tracked.has(normalised(target)) }));
   }
 
-  // SPEC §6 (D60, issue 1288): what each tracked prompt's answers cited,
-  // over every engine and run the week asked it on.
+  // SPEC §6: what each tracked prompt's answers cited, over every engine and run the week asked it
+  // on.
   const promptCitations = new Map<string, Measured<readonly string[]>>();
   for (const asked of report.prompts?.asked ?? []) {
     const answers = (report.prompts?.answers ?? []).filter((answer) => answer.promptId === asked.id);

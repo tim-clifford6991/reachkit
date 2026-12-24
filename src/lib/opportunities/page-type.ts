@@ -1,5 +1,4 @@
-// SPEC §7 (2026-09-29 *honesty by page type*; owner, 2026-10-02, D20; issue
-// 1136) — the three types of page a Write or an Earn row can be, which
+// SPEC §7 (*honesty by page type*) — the three types of page a Write or an Earn row can be, which
 // decide how the business may appear on it.
 //
 //   `product`            anchored on the product: the product against a
@@ -10,14 +9,12 @@
 //                        comparison no brand anchors. Favourable framing,
 //                        never a self-ranked "#1 best" (`fit_claim`).
 //   `answer`             a question answered — "X vs Y" between two
-//                        category terms included (issue 1506), and a
-//                        question buyers were seen asking (issue 1519).
+//                        category terms included, and a question buyers were seen asking.
 //
-// Decided in code from what the row already stores — its type, its search
-// and the source the pass gave it (§6, issue 1134) — never by a model, and
-// stored on the row (`opportunities.page_type`) so the rule set is chosen
-// per page. A row from before the column reads the same answer off the same
-// three values.
+// Decided in code from what the row already stores — its type, its search and the source the pass
+// gave it (§6) — never by a model, and stored on the row (`opportunities.page_type`) so the rule
+// set is chosen per page. A row from before the column reads the same answer off the same three
+// values.
 //
 // A leaf: the draft editor asks it in the browser, so it imports nothing that reaches the database.
 import { SHAPES } from "@/lib/locale/language";
@@ -31,9 +28,9 @@ export type { PageType };
  *  about the product. */
 const ANCHORED_SHAPES = SHAPES.anchored;
 
-/** `null` for a row that writes no new page of ReachKit's: an Improve page
- *  is the customer's own, and a Fix has none. A live page of ours rewritten
- *  for a new search (issue 1268) is written whole, so it has one. */
+/** `null` for a row that writes no new page of ReachKit's: an Improve page is the customer's own,
+ * and a Fix has none. A live page of ours rewritten for a new search is written whole, so it has
+ * one. */
 export function pageTypeOf(
   o: Pick<Opportunity, "type" | "targetQuery" | "source" | "pageType"> & { evidence?: Opportunity["evidence"] | null }
 ): PageType | null {

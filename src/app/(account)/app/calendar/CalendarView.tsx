@@ -3,7 +3,7 @@
 //
 // **The open day lives in the address** (`nuqs`), pushed so Back returns:
 //
-//   ?day=2026-10-04  the open day, at every width.
+//   ?day=2026-10-04 the open day, at every width.
 //   ?day=none        no day open.
 //   (absent)         the model's day from `lg` up, none below it: a phone
 //                    lands on its list, not on a page.
