@@ -19,7 +19,7 @@ const cleared = vi.hoisted(() => [] as string[]);
 vi.mock("next/cache", () => ({ revalidateTag: (tag: string) => void cleared.push(tag), unstable_cache: <F>(fn: F) => fn }));
 
 const { accountsDueForPurge, purgeAccount, PurgeIncomplete, PURGE_ORDER } =
-  await import("@/lib/account/lifecycle");
+  await import("@/lib/account/lifecycle/purge");
 const { memoryLifecycleStore, newMemoryLifecycle, account } = await import("./memory-store");
 const { HOSTED_HOSTS_TABLE } = await import("@/lib/account/lifecycle/store");
 
@@ -77,7 +77,7 @@ describe("REQ-079 c7 — the enumerated sweep, one case per named class", () => 
 
   it("every fetched byte kept against one of the site's own scans is gone", async () => {
     await purgeAccount("u-1");
-    expect(state.deleted.find((step) => step.table === "fetches")).toEqual({
+    expect(state.deleted.find((step) => step.table === "fetches" && step.column === "scan_id")).toEqual({
       table: "fetches",
       column: "scan_id",
       values: ["scan-1"],
@@ -86,7 +86,7 @@ describe("REQ-079 c7 — the enumerated sweep, one case per named class", () => 
 
   it("the text derived from those reads goes with them, by the scan it was read under", async () => {
     await purgeAccount("u-1");
-    expect(state.deleted.find((step) => step.table === "fetch_text")).toEqual({
+    expect(state.deleted.find((step) => step.table === "fetch_text" && step.column === "scan_id")).toEqual({
       table: "fetch_text",
       column: "scan_id",
       values: ["scan-1"],
@@ -105,6 +105,17 @@ describe("REQ-079 c7 — the enumerated sweep, one case per named class", () => 
   it("the site's job invocations and CPU go with it, by the site they ran for", async () => {
     await purgeAccount("u-1");
     expect(state.deleted.find((step) => step.table === "job_days")).toEqual({ table: "job_days", column: "site_id", values: ["site-1"] });
+  });
+
+  it("what a paid pass read off the pages goes from the domain's profile, and its free scans' page reads with it", async () => {
+    await purgeAccount("u-1");
+    const at = tables().indexOf("site_profiles");
+    expect(state.deleted.slice(at, at + 4)).toEqual([
+      { table: "site_profiles", column: "domain", values: ["example.com"] },
+      { table: "fetch_facts", column: "fetch_id", values: ["free-read-1"] },
+      { table: "fetch_text", column: "fetch_id", values: ["free-read-1"] },
+      { table: "fetches", column: "id", values: ["free-read-1"] },
+    ]);
   });
 
   it("the danger-zone ticket goes with the account", async () => {

@@ -11,13 +11,14 @@
 //     as criterion 4 describes";
 //  3. the tombstone and the promised purge date are stamped together
 //     (ADR-051: two columns, and no `DELETE` of any kind);
-//  4. every session is ended, so "a sign-in request at that address finds no
-//     account";
+//  4. every session is ended; the tombstone alone already refuses each one;
 //  5. the name and address go on the churn list, which the purge never reads;
 //  6. one Goodbye `account` mail goes to the address being deleted, naming
-//     any page still live.
+//     any page still live and the DNS record that is no longer needed.
 //
-// **A step that fails stops the ones after it.** A tombstone stamped after a
+// **Up to the tombstone, a step that fails stops the ones after it**, and
+// pressing again finishes the run. After it the account is gone, so a failure
+// is logged and the Goodbye still goes. A tombstone stamped after a
 // take-down that never ran would leave the customer's pages live at their
 // own destinations with no ReachKit surface left to say so.
 //
@@ -51,7 +52,7 @@ export interface DeleteAccountResult {
 
 export type DeleteAccount =
   | { ok: true; result: DeleteAccountResult }
-  | { ok: false; reason: "store" | "no_site" | "unpublish" | "subscription" };
+  | { ok: false; reason: "store" | "no_site" | "unpublish" | "subscription" | "already_deleted" };
 
 export async function deleteAccount(a: {
   siteId: string;
@@ -80,12 +81,14 @@ export async function deleteAccount(a: {
   const purgeDueAt = new Date(now.getTime() + ERASURE_DAYS * DAY_MS);
   const stamped = await store.stampTombstone(userId, { deletedAt: now, purgeDueAt });
   if (!stamped.ok) return { ok: false, reason: "store" };
+  // Another confirmation finished first: its date and its Goodbye stand.
+  if (!stamped.stamped) return { ok: false, reason: "already_deleted" };
   // Every cached address on the site answers 410 from the next request.
   invalidateHosted({ siteId: a.siteId });
 
   // 4 — every session, not this one alone.
   const sessions = await store.endSessions(userId, now);
-  if (!sessions.ok) return { ok: false, reason: "store" };
+  if (!sessions.ok) console.error(JSON.stringify({ event: "deleted_account_sessions_unended", userId }));
 
   // 5 — the churn list, kept past the purge; a failure is logged and never undoes the deletion.
   const kept = await store.keepChurnedContact({
@@ -97,7 +100,11 @@ export async function deleteAccount(a: {
 
   // 6 — one Goodbye, always.
   const stillLive = takenDown.result.stillLive;
+  const destinations = await store.destinations(a.siteId);
+  const host = destinations.ok ? destinations.destinations.find((row) => row.kind === "hosted" && row.hostname !== null)?.hostname : null;
   const facts = {
+    ...(host == null ? {} : { host }),
+    ...((await store.freeReportStays(a.siteId)) ? { freeReport: true as const } : {}),
     stillLive: stillLive.reduce((sum, row) => sum + row.liveUrls.length, 0),
     erasedBy: formatMailDate(purgeDueAt, read.site.timezone),
   };

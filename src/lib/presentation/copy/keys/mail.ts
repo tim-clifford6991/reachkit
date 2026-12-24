@@ -396,6 +396,8 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.deleted.subject": "Goodbye from ReachKit",
   "mail.account.deleted.goodbye": "Your ReachKit account is closed, and your plan has ended with no more charges.",
   "mail.account.deleted.taken_down": "Every page we hosted for you is taken down.",
+  "mail.account.deleted.dns_record": "If you added a DNS record for {host}, delete it at your domain provider. You no longer need it.",
+  "mail.account.deleted.free_report": "Any free report on your website stays public until you ask us to remove it.",
   "mail.account.deleted.erased_by": "We keep your invoices, refund records, name and email, and any opt-out from our mail. The rest is erased by {date}.",
   "mail.account.deleted.kept_removed": "Your name and email are kept to invite you back. To have them removed, reply to this mail.",
   // Pages still live where ReachKit could not reach: the mail "names it and says what they must do about it".

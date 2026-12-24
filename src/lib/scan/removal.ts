@@ -19,6 +19,16 @@ export async function isDomainRemoved(domain: string): Promise<boolean> {
   return Array.isArray(data) && data.length > 0;
 }
 
+/** Whether anyone holding the address can read a report of the domain: its current free scan, unless it was taken down. */
+export async function hasPublicReport(domain: string): Promise<boolean> {
+  const [removed, { data, error }] = await Promise.all([
+    isDomainRemoved(domain),
+    dbAdmin().from("scans").select("id").eq("domain", domain).eq("tier", "free").is("is_current", true).not("report", "is", null).limit(1),
+  ]);
+  if (error) throw new Error(`hasPublicReport: ${error.message}`);
+  return !removed && data.length > 0;
+}
+
 /** Whether a customer's site holds this domain: its report and profile are the paid pass's, so no free pass, retry or correction measures it. */
 export async function siteHolds(domain: string): Promise<boolean> {
   const { data, error } = await dbAdmin().from("sites").select("id").eq("domain", domain).limit(1);

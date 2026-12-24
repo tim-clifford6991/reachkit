@@ -288,6 +288,12 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
       if (final === null || finalKey === null || rows.has(finalKey)) continue;
       rows.add(finalKey);
       seen.add(finalKey);
+      // A document the ledger served from its window was not this fetch's
+      // bytes, so this fetch's time is not its time.
+      const timed = outcome.ok && outcome.readAt.toISOString() === stored.readAt ? fetchMs : null;
+      const page = pageOf(stored.url, stored.html, site, timed, stored.headers);
+      // An unread document names no page, so it settles nothing about its path's query.
+      if (page === null) continue;
       // The document says which page it is. An alias is read at the address
       // it names, where that is on the site, and is no row here.
       const standing = aliasOf(final, stored.html, site);
@@ -299,11 +305,6 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
         if (standing.of !== null) enqueue(standing.of, final);
         continue;
       }
-      // A document the ledger served from its window was not this fetch's
-      // bytes, so this fetch's time is not its time.
-      const timed = outcome.ok && outcome.readAt.toISOString() === stored.readAt ? fetchMs : null;
-      const page = pageOf(stored.url, stored.html, site, timed, stored.headers);
-      if (page === null) continue;
       // Kept out of search on purpose: not the customer's content, and not
       // a page a check may count — unless the sitemap asks for it indexed.
       if (page.facts.noindex && !listed.has(finalKey)) {

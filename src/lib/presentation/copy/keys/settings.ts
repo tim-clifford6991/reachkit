@@ -519,6 +519,7 @@ export const SETTINGS_COPY = Object.freeze({
   // the reason — the four `ExportFailure` arms are an operator's fact, and
   // naming which one failed tells the customer nothing they can act on. The
   // sentence is the owner's; the key and the single-line shape are not.
+  "export.saved": "Your pages are downloaded.",
   "export.failed": "The export didn’t work, and nothing was sent. Try again in a minute.",
   "settings.content.voice": "Your note",
 

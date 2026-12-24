@@ -29,19 +29,25 @@ const DELETED_SUBJECT = "mail.account.deleted.subject" satisfies CopyKey;
 const DELETED_STILL_LIVE = "mail.account.deleted.still_live" satisfies CopyKey;
 const DELETED_GOODBYE = "mail.account.deleted.goodbye" satisfies CopyKey;
 const DELETED_TAKEN_DOWN = "mail.account.deleted.taken_down" satisfies CopyKey;
+const DELETED_DNS_RECORD = "mail.account.deleted.dns_record" satisfies CopyKey;
+const DELETED_FREE_REPORT = "mail.account.deleted.free_report" satisfies CopyKey;
 const DELETED_ERASED_BY = "mail.account.deleted.erased_by" satisfies CopyKey;
 const DELETED_KEPT_REMOVED = "mail.account.deleted.kept_removed" satisfies CopyKey;
 
 /** The Goodbye every deletion sends: what ended, then the pages fact second so a still-live page is never read as taken down, then the rest.
  *  `stillLive` is the pages still live where ReachKit could not reach; absent, not zero, where there are none. */
-export function buildGoodbye(a: { stillLive?: number; erasedBy: string }): AccountMail {
+export function buildGoodbye(a: { stillLive?: number; host?: string; freeReport?: true; erasedBy: string }): AccountMail {
   return {
     subject: DELETED_SUBJECT,
     blocks: [
       { block: "paragraph", text: DELETED_GOODBYE },
-      a.stillLive === undefined
-        ? { block: "paragraph", text: DELETED_TAKEN_DOWN }
-        : { block: "paragraph", text: DELETED_STILL_LIVE, vars: { count: String(a.stillLive) } },
+      ...(a.stillLive === undefined ? [] : [{ block: "paragraph", text: DELETED_STILL_LIVE, vars: { count: String(a.stillLive) } } as const]),
+      // No address means nothing was ever hosted, so the mail says nothing about pages.
+      ...(a.host === undefined ? [] : [
+        ...(a.stillLive === undefined ? [{ block: "paragraph", text: DELETED_TAKEN_DOWN } as const] : []),
+        { block: "paragraph", text: DELETED_DNS_RECORD, vars: { host: a.host } } as const,
+      ]),
+      ...(a.freeReport === undefined ? [] : [{ block: "paragraph", text: DELETED_FREE_REPORT } as const]),
       { block: "paragraph", text: DELETED_ERASED_BY, vars: { date: a.erasedBy } },
       { block: "paragraph", text: DELETED_KEPT_REMOVED },
       { block: "notice", text: REACH_A_PERSON },

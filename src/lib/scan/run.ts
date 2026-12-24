@@ -130,6 +130,8 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
       logPass({ scanId, tier, stoppedReason: "failed", status: "failed", because: "retry_report_unreadable" });
       return { scanId, status: "failed" };
     }
+    // A part retry keeps the value of the report it repairs.
+    fromIncompleteRescan = retried.fromIncompleteRescan;
   }
   const retry = retried === null || a.retryOf === undefined ? undefined : { report: retried, part: a.retryOf.part };
 

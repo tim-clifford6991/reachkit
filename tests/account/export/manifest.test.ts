@@ -10,6 +10,7 @@ import { setExportStore } from "../../stores";
 applyEnvFixture();
 
 const { buildManifest, ManifestUnreadable } = await import("@/lib/account/export/manifest");
+const { slugsFor } = await import("@/lib/account/export/slug");
 const { memoryExportStore, newMemoryExport, page, publication } = await import("./memory-store");
 
 let state = newMemoryExport();
@@ -109,6 +110,10 @@ describe("the archive is byte-stable and its names are safe", () => {
     const [entry] = (await buildManifest("site-1")).pages;
     expect(entry?.path).toBe("pages/etc-passwd-hello.md");
     expect(entry?.title).toBe("../../etc/passwd .. hello");
+  });
+
+  it("no two pages share a file name, whatever their titles slug to", () => {
+    expect(slugsFor(["a", "A!", "a 2"])).toEqual(["a", "a-2", "a-2-2"]);
   });
 
   it("a title with nothing sluggable in it still gets a file name", async () => {

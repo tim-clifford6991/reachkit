@@ -53,6 +53,12 @@ export const readBillingSummary = cache(async function readBillingSummary(restar
   return billingSummaryOf(await readBilling(account.userId), account.timeZone, new Date());
 });
 
+/** Whether deleting leaves a free report of the website public, which the dialog says before it runs. */
+export async function readFreeReport(): Promise<boolean> {
+  const [{ siteId }, { lifecycleStore }] = await Promise.all([requireLeavingAccount(), import("@/lib/account/lifecycle/store")]);
+  return lifecycleStore().freeReportStays(siteId);
+}
+
 /** Pages Live's own count. A count that could not be taken throws: it is never 0. */
 async function livePages(siteId: string): Promise<number> {
   const live = contentOf(await readPublishedFor(siteId));
