@@ -105,7 +105,8 @@ function FixRow(p: { row: Row; open: boolean }): React.JSX.Element {
       <span className={`status status-lg shrink-0 ${severity === null ? "" : STATUS_TONE[severity]}`} aria-hidden />
       {/* The word, not the dot's colour alone, says the severity (WCAG 1.4.1). */}
       {severity === null ? null : <span className="text-base-content/70 shrink-0 text-xs">{copy(SEVERITY[SEVERITY_INDEX[severity]])}</span>}
-      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+      {/* A phone gives the name its own line, above the severity and who does the work. */}
+      <span className="order-first flex min-w-0 basis-full flex-wrap items-baseline gap-x-2 sm:order-none sm:flex-1">
         <span className="font-semibold">{row.title}</span>
         {row.count === null ? null : (
           <span className="text-base-content/70 text-sm">

@@ -275,7 +275,7 @@ export const SETUP_COPY = Object.freeze({
   // issue 759's ruling; the owner corrects the wording.
   "setup.remeasure.suggested": "Broader markets to try",
   "setup.remeasure.own": "Or describe your market in your own words",
-  "setup.remeasure.submit": "Check This Market Now",
+  "setup.remeasure.submit": "Check This Market",
   "setup.remeasure.refused.empty": "Type a market, or pick one of the suggestions.",
   "setup.remeasure.refused.running": "We’re already checking your market. Your pages follow when it’s done.",
   "setup.remeasure.refused.daily-limit": "You can check again after {time}.",
