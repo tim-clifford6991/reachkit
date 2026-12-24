@@ -82,10 +82,9 @@ async function changesBefore(weekStart: string): Promise<ChangesWeek | null> {
     const { readMarketChanges } = await import("./store");
     const weeks = await readMarketChanges({ from, to: from });
     if (weeks.length === 0) return null;
-    const ids = weeks.map((week) => week.siteId);
     const [sites, drafts] = await Promise.all([
-      dbAdmin().from("sites").select("id, domain").in("id", ids),
-      everyRow(() => dbAdmin().from("drafts").select("site_id, meta").in("site_id", ids).gte("created_at", `${from}T00:00:00Z`).lt("created_at", `${weekStart}T00:00:00Z`).order("id")),
+      everyRow(() => dbAdmin().from("sites").select("id, domain").order("id")),
+      everyRow(() => dbAdmin().from("drafts").select("id, site_id, meta").gte("created_at", `${from}T00:00:00Z`).lt("created_at", `${weekStart}T00:00:00Z`).order("id")),
     ]);
     if (sites.error || drafts.error) throw new Error((sites.error ?? drafts.error)!.message);
     const domains = new Map((sites.data ?? []).map((site) => [site.id, site.domain]));
@@ -155,7 +154,7 @@ type UncrawledWeek = NonNullable<MarketWeek["uncrawled"]>;
 async function uncrawledAt(now: Date): Promise<UncrawledWeek | null> {
   try {
     const { readingOf, uncrawled } = await import("@/lib/measure/page-reading");
-    const live = await everyRow(() => dbAdmin().from("publications").select("site_id, live_url, published_at, search_reading").eq("destination", "hosted").is("unpublished_at", null).order("id"));
+    const live = await everyRow(() => dbAdmin().from("publications").select("id, site_id, live_url, published_at, search_reading").eq("destination", "hosted").is("unpublished_at", null).order("id"));
     if (live.error) throw new Error(live.error.message);
     const pages = (live.data ?? []).flatMap((row) => {
       const google = readingOf(row.search_reading)?.google;

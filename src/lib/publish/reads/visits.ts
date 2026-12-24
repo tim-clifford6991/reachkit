@@ -123,8 +123,8 @@ export async function readVisits(a: { siteId: string; now: Date; publicationId?:
 export async function firstsIn(a: { siteId: string; from: string; to: string }): Promise<{ visit: boolean; click: boolean } | null> {
   const db = dbAdmin();
   const [reads, weeks] = await Promise.all([
-    everyRow(() => db.from("publication_reads").select("day, engine, kind, hits").eq("site_id", a.siteId).gte("day", VISITS_COUNTED_FROM).lt("day", a.to).order("publication_id").order("day").order("engine").order("kind")),
-    everyRow(() => db.from("publication_weeks").select("week_start, counts").eq("site_id", a.siteId).gte("week_start", VISITS_COUNTED_FROM).lt("week_start", a.to).order("publication_id").order("week_start")),
+    everyRow(() => db.from("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", a.siteId).gte("day", VISITS_COUNTED_FROM).lt("day", a.to).order("publication_id").order("day").order("engine").order("kind")),
+    everyRow(() => db.from("publication_weeks").select("publication_id, week_start, counts").eq("site_id", a.siteId).gte("week_start", VISITS_COUNTED_FROM).lt("week_start", a.to).order("publication_id").order("week_start")),
   ]);
   if (reads.error !== null || weeks.error !== null) return null;
   const counts = (kind: string, engine: string): boolean => (kind === "referral" ? isVisit(engine) : kind === "outbound");

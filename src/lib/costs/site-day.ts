@@ -283,10 +283,8 @@ export async function readCostPage(now: Date = new Date()): Promise<CostPage> {
       .or(`day.gte.${from},day.eq.${previousMonth(now)}`),
   ]);
   const rows = rowsOf(ledger, "the ledger");
-  const siteIds = [...new Set(rows.flatMap((row) => (row.site_id === null ? [] : [row.site_id])))];
-  const sites = siteIds.length === 0 ? [] : rowsOf(await everyRow(() => dbAdmin().from("sites").select("id, domain, is_test, user_id").in("id", siteIds).order("id")), "the sites");
-  const userIds = [...new Set(sites.filter((site) => !site.is_test).map((site) => site.user_id))];
-  const users = userIds.length === 0 ? [] : rowsOf(await everyRow(() => dbAdmin().from("users").select("id, created_at, stripe_subscription_id").in("id", userIds).order("id")), "the accounts");
+  const sites = rowsOf(await everyRow(() => dbAdmin().from("sites").select("id, domain, is_test, user_id").order("id")), "the sites");
+  const users = rowsOf(await everyRow(() => dbAdmin().from("users").select("id, created_at, stripe_subscription_id").order("id")), "the accounts");
   // No stored column holds a site's price; the account's start stands in for its checkout's.
   const paidSince = new Map(users.flatMap((user) => (user.stripe_subscription_id === null ? [] : [[user.id, new Date(user.created_at)] as const])));
   return costPage({

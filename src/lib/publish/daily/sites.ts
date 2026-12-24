@@ -30,14 +30,14 @@ export async function sitesForDailyTick(): Promise<DailySelection> {
     throw new Error(`publish/daily: could not read the sites: ${allSites.error.message}`);
   }
 
-  const withAZone = (allSites.data ?? []).filter((row) => typeof row.timezone === "string" && row.timezone.length > 0);
+  const withAZone = (allSites.data ?? []).flatMap(({ timezone, ...row }) => (timezone ? [{ ...row, timezone }] : []));
   if (withAZone.length === 0) {
     logSelection({ sites: 0, withDestination: 0, paying: 0 });
     return { sites: [] };
   }
 
   const destinations = await everyRow(() =>
-    dbAdmin().from("destinations").select("site_id").in("site_id", withAZone.map((row) => row.id)).is("deleted_at", null).order("id")
+    dbAdmin().from("destinations").select("id, site_id").is("deleted_at", null).order("id")
   );
   if (destinations.error !== null) {
     throw new Error(`publish/daily: could not read the destinations: ${destinations.error.message}`);

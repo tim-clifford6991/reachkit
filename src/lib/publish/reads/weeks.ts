@@ -73,7 +73,7 @@ export async function shownBySlug(siteId: string): Promise<Map<string, number>> 
   const { data } = await everyRow(() =>
     dbAdmin()
       .from("publication_weeks")
-      .select("impressions:reading->impressions, publications!inner(live_url)")
+      .select("publication_id, week_start, impressions:reading->impressions, publications!inner(live_url)")
       .eq("site_id", siteId)
       .not("reading->impressions", "is", null)
       .order("week_start", { ascending: false })

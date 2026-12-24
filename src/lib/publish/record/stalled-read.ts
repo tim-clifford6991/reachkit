@@ -18,7 +18,7 @@ export async function stalledBySite(a: {
   siteId?: string;
 }): Promise<ReadonlyMap<string, StalledCount>> {
   const { data, error } = await everyRow(() => {
-    const pages = dbAdmin().from("drafts").select("site_id, state, transitions").gte("scheduled_for", a.from).lte("scheduled_for", a.to);
+    const pages = dbAdmin().from("drafts").select("id, site_id, state, transitions").gte("scheduled_for", a.from).lte("scheduled_for", a.to);
     return (a.siteId === undefined ? pages : pages.eq("site_id", a.siteId)).order("id");
   });
   if (error !== null || data === null) throw new Error("stalledBySite: could not read the window's pages");

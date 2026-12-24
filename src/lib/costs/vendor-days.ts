@@ -124,7 +124,7 @@ export function runwayOf(balanceCents: number, weekSpendCents: number | null): {
 async function weekSpendCents(day: string): Promise<number | null> {
   const from = addDays(day, -SPEND_DAYS);
   const { data, error } = await everyRow(() =>
-    dbAdmin().from("cost_site_day").select("estimated_cents").eq("vendor", "dataforseo").gte("day", from).lt("day", day).order("day").order("site_id").order("segment").order("activity")
+    dbAdmin().from("cost_site_day").select("day, site_id, segment, activity, estimated_cents").eq("vendor", "dataforseo").gte("day", from).lt("day", day).order("day").order("site_id").order("segment").order("activity")
   );
   if (error) return null;
   const sum = (data ?? []).reduce((total, row) => total + Number(row.estimated_cents ?? 0), 0);

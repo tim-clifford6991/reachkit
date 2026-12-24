@@ -180,7 +180,7 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
     async runs() {
       const db = await client();
       const rows = checked(
-        await everyRow(() => db.from("rescore_runs").select("mode, derivation, requested_at, finished_at, error, held, scans_unreadable").order("requested_at", { ascending: true }).order("id"))
+        await everyRow(() => db.from("rescore_runs").select("id, mode, derivation, requested_at, finished_at, error, held, scans_unreadable").order("requested_at", { ascending: true }).order("id"))
       );
       return (rows ?? []).map((r) => ({
         mode: r.mode as RunRecord["mode"],

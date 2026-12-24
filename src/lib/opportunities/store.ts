@@ -164,7 +164,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
 
     async dismissedSearches(siteId) {
       const { data, error } = await everyRow(() =>
-        dbAdmin().from("opportunities").select("target_query, volume, stopped, absorbed_queries").eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix").order("id")
+        dbAdmin().from("opportunities").select("id, target_query, volume, stopped, absorbed_queries").eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix").order("id")
       );
       if (error) throw new Error(`opportunities.dismissedSearches: ${error.message}`);
       return (data ?? []).flatMap(dismissedSearchesOf);
@@ -278,7 +278,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
         dbAdmin().from("publications")
           .select("id, live_url, drafts(opportunities(type, target_query, evidence))")
           .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
-        everyRow(() => dbAdmin().from("page_verdicts").select("publication_id, week_start, verdict").eq("site_id", siteId).order("week_start", { ascending: false }).order("id")),
+        everyRow(() => dbAdmin().from("page_verdicts").select("id, publication_id, week_start, verdict").eq("site_id", siteId).order("week_start", { ascending: false }).order("id")),
       ]);
       const error = live.error ?? judged.error;
       if (error) throw new Error(`opportunities.judgedVersions: ${error.message}`);

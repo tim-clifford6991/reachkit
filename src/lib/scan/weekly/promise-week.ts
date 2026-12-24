@@ -88,18 +88,18 @@ function rowsOf<T>(result: { data: T[] | null; error: { message: string } | null
 export async function readPromiseWeek(from: string, weekStart: string): Promise<PromiseWeek | null> {
   const { sitesForDailyTick } = await import("@/lib/publish/daily/sites");
   const selection = await sitesForDailyTick();
-  const ids = selection.sites.map((site) => site.siteId);
-  if (ids.length === 0) return null;
+  const ids = new Set(selection.sites.map((site) => site.siteId));
+  if (ids.size === 0) return null;
   const dates = Array.from({ length: WEEK_PLAN.days }, (_, i) => addDays(from, i));
   const db = dbAdmin();
   const [sites, drafts, days, research] = await Promise.all([
-    db.from("sites").select("id, domain").in("id", ids),
-    everyRow(() => db.from("drafts").select(DRAFT_COLUMNS).in("site_id", ids).gte("scheduled_for", dates[0]!).lte("scheduled_for", dates.at(-1)!).order("id")),
-    everyRow(() => db.from("draft_days").select("site_id, publish_date, outcome, reason").in("site_id", ids).gte("publish_date", dates[0]!).lte("publish_date", dates.at(-1)!).not("outcome", "is", null).order("site_id").order("publish_date")),
-    opsEvents("week_research", { code: weekStart, siteId: ids }),
+    everyRow(() => db.from("sites").select("id, domain").order("id")),
+    everyRow(() => db.from("drafts").select(`id, ${DRAFT_COLUMNS}`).gte("scheduled_for", dates[0]!).lte("scheduled_for", dates.at(-1)!).order("id")),
+    everyRow(() => db.from("draft_days").select("site_id, publish_date, outcome, reason").gte("publish_date", dates[0]!).lte("publish_date", dates.at(-1)!).not("outcome", "is", null).order("site_id").order("publish_date")),
+    opsEvents("week_research", { code: weekStart }),
   ]);
   const [draftRows, dayRows] = [rowsOf(drafts, "the week's pages"), rowsOf(days, "the week's days")];
-  const lines = rowsOf(sites, "the sites").map((site) =>
+  const lines = rowsOf(sites, "the sites").filter((site) => ids.has(site.id)).map((site) =>
     promiseSite({
       domain: site.domain!,
       dates,

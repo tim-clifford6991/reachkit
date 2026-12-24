@@ -44,20 +44,20 @@ function rowsOf<T>(result: { data: T[] | null; error: { message: string } | null
  *  is not measured, and a page with no Google figures adds no clicks. Throws where a store could not be read. */
 export async function readVisitsWeek(from: string): Promise<VisitsWeek | null> {
   const { sitesForDailyTick } = await import("@/lib/publish/daily/sites");
-  const paying = (await sitesForDailyTick()).sites.map((site) => site.siteId);
-  if (paying.length === 0) return null;
+  const paying = new Set((await sitesForDailyTick()).sites.map((site) => site.siteId));
+  if (paying.size === 0) return null;
   const db = dbAdmin();
-  const hosted = rowsOf(await everyRow(() => db.from("destinations").select("site_id").eq("kind", "hosted").is("deleted_at", null).in("site_id", paying).order("id")), "the hosted sites");
-  const ids = [...new Set(hosted.map((row) => row.site_id))];
-  if (ids.length === 0) return null;
+  const hosted = rowsOf(await everyRow(() => db.from("destinations").select("id, site_id").eq("kind", "hosted").is("deleted_at", null).order("id")), "the hosted sites");
+  const ids = new Set(hosted.flatMap((row) => (paying.has(row.site_id) ? [row.site_id] : [])));
+  if (ids.size === 0) return null;
   const to = addDays(from, WEEK_PLAN.days - 1);
   const [sites, reads, pages] = await Promise.all([
-    everyRow(() => db.from("sites").select("id, domain").in("id", ids).order("id")),
-    everyRow(() => db.from("publication_reads").select("site_id, engine, kind, hits").in("site_id", ids).gte("day", from).lte("day", to).order("publication_id").order("day").order("engine").order("kind")),
-    everyRow(() => db.from("publications").select("site_id, search_reading").eq("destination", "hosted").in("site_id", ids).not("published_at", "is", null).is("unpublished_at", null).order("id")),
+    everyRow(() => db.from("sites").select("id, domain").order("id")),
+    everyRow(() => db.from("publication_reads").select("publication_id, day, site_id, engine, kind, hits").gte("day", from).lte("day", to).order("publication_id").order("day").order("engine").order("kind")),
+    everyRow(() => db.from("publications").select("id, site_id, search_reading").eq("destination", "hosted").not("published_at", "is", null).is("unpublished_at", null).order("id")),
   ]);
   const [readRows, pageRows] = [rowsOf(reads, "the week's visits"), rowsOf(pages, "the live pages")];
-  const lines = rowsOf(sites, "the sites").map((site) =>
+  const lines = rowsOf(sites, "the sites").filter((site) => ids.has(site.id)).map((site) =>
     visitsSite({ domain: site.domain!, reads: readRows.filter((row) => row.site_id === site.id), pages: pageRows.filter((row) => row.site_id === site.id) })
   );
   return { weekStart: from, sites: lines.sort((x, y) => x.domain.localeCompare(y.domain)) };

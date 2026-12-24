@@ -217,7 +217,7 @@ async function readListing(a: GalleryView): Promise<GalleryPage> {
 /** The stored categories, among the scans the search matches, that name
  *  this kind: the view stores a category, never a kind. */
 async function categoriesOf(kind: BusinessKind, search: string, withdrawn: readonly string[]): Promise<string[]> {
-  const { data, error } = await everyRow(() => listed(searched(dbAdmin().from("free_scan_listing").select("category"), search), withdrawn).order("domain"));
+  const { data, error } = await everyRow(() => listed(searched(dbAdmin().from("free_scan_listing").select("domain, category"), search), withdrawn).order("domain"));
   if (error) throw new Error(`gallery: could not read the categories: ${error.message}`);
   const stored = new Set((data ?? []).flatMap((row) => (row.category === null ? [] : [row.category])));
   return [...stored].filter((category) => kindOfCategory(listedCategory(category)) === kind);
