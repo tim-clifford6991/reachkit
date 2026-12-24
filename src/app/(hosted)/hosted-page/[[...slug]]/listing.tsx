@@ -20,11 +20,17 @@
 import type React from "react";
 import { copy } from "@/lib/presentation/copy/reader";
 import type { HostedListing } from "@/lib/publish/destinations/hosted";
+import { speaksAsBusiness } from "@/lib/publish/destinations/hosted/page-fields";
 import { Surface } from "@/ui/layout";
 import { readingMinutes } from "./body";
 import { AboutCard, BusinessLine, Glyph, HostedFooter, HostedHeader, type HostedBusiness } from "./chrome";
 import { TARGET, indexHref, writeDate } from "./present";
 import { blogSchema } from "./seo";
+
+/** The blog opens on a whole sentence: the business's own line where it is one, else what the blog holds. */
+export function openingLine({ line, name }: Pick<HostedBusiness, "line" | "name">): string {
+  return line !== null && speaksAsBusiness(line, name) ? line : copy("hosted.index.description", { publisher: name });
+}
 
 /** The query as the address carries it: the first `q`, trimmed, or empty. */
 export function queryOf(raw: string | string[] | undefined): string {
@@ -312,7 +318,7 @@ export function HostedIndex({
           <h1 className="text-base-content text-4xl font-extrabold tracking-tight text-balance">
             {copy("hosted.index.title", { publisher: business.name })}
           </h1>
-          <BusinessLine business={business} className="text-base-content/70 max-w-2xl text-lg" />
+          <BusinessLine business={business} line={openingLine(business)} className="text-base-content/70 max-w-2xl text-lg" />
           <form method="get" action="/" role="search" className="mt-5 w-full max-w-2xl">
             <label htmlFor="q" className="sr-only">
               {label}

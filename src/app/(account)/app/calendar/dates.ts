@@ -105,17 +105,6 @@ export function fullDate(day: DayKey): string {
   }).format(utcOf(day));
 }
 
-/** The date a day card and a day of the phone list name, in words — "8
- *  September". The card itself draws the numeral alone; this is the form
- *  its label speaks, where "8" on its own would say nothing (issue 930). */
-export function cardDate(day: DayKey): string {
-  return new Intl.DateTimeFormat(SHELL_LOCALE, {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "long",
-  }).format(utcOf(day));
-}
-
 /** The weekday a date falls on, short — the phone list's left column
  *  (issue 930). Read from the date rather than from a list of seven
  *  strings. */
