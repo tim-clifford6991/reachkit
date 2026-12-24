@@ -18,7 +18,7 @@ const labelled = (...types: string[]): string =>
 
 function page(path: string, html: string): CheckedPage {
   const key = `https://example.com${path}`;
-  return { key, title: path, facts: readPageFacts(key, html), links: [], fetchMs: 300 };
+  return { key, title: path, facts: readPageFacts(key, html)!, links: [], fetchMs: 300 };
 }
 
 function section(pages: CheckedPage[]) {

@@ -25,7 +25,7 @@
 // long) proves nothing against the domain, and the rival is kept.
 //
 // The judgement is pure; one function reads.
-import { parse } from "node-html-parser";
+import { parseMarkup, removeAll } from "@/lib/markup";
 import type { FetchOutcome } from "@/lib/egress/types";
 import { hostOf } from "@/lib/host";
 import type { RivalConclusion } from "@/lib/market/infer/types";
@@ -45,12 +45,13 @@ function labelsOf(domain: string): readonly string[] {
 
 /** What a home page says of whose it is: its title, the site name its head
  *  declares, and its body's text — as letters, in each spelling. */
-function pageLetters(html: string): readonly string[] {
-  const root = parse(html, { comment: false });
+function pageLetters(html: string): readonly string[] | null {
+  const root = parseMarkup(html, { comment: false });
+  if (root === null) return null;
   const declared = root
     .querySelectorAll('meta[property="og:site_name"], meta[property="og:title"], meta[name="application-name"]')
     .map((meta) => meta.getAttribute("content") ?? "");
-  for (const element of root.querySelectorAll("script, style, template, noscript, svg")) element.remove();
+  removeAll(root.querySelectorAll("script, style, template, noscript, svg"));
   return nameSpellings([root.querySelector("title")?.text ?? "", ...declared, (root.querySelector("body") ?? root).text].join(" "));
 }
 
@@ -60,6 +61,7 @@ function pageLetters(html: string): readonly string[] {
  *  page says too little to judge. */
 export function pageNames(html: string, rival: Pick<RivalConclusion, "name" | "domain" | "searchNames">): boolean | null {
   const page = pageLetters(html);
+  if (page === null) return null;
   const says = (name: string): boolean => page.some((spelling) => spelling.includes(name));
   if ([rival.name, ...(rival.searchNames ?? [])].flatMap(nameSpellings).some((name) => name.length >= 3 && says(name))) return true;
   const words = rival.name.trim().split(/\s+/);

@@ -4,9 +4,10 @@
 import { PROMPT_ENGINES } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { askedIn } from "@/lib/locale/place";
-import { readPromptAnswer } from "@/lib/market/prompts/answer";
+import { askedWords, readPromptAnswer } from "@/lib/market/prompts/answer";
 import { promptSiteName } from "@/lib/market/prompts/names";
 import type { MarketAiAnswer } from "@/lib/market/views";
+import { WRITE_ATTEMPTS } from "../finish-reads";
 import { localeOfReport, readStoredReport, type PageQuestionRow, type PageQuestionsSection, type PromptAnswer, type PromptEngine, type PromptsSection, type StoredReport } from "../report";
 import { invalidateReport } from "../report-cache";
 import { withLateAnswer, type LateReading } from "../sections";
@@ -50,8 +51,7 @@ export function lateAsksOf(report: Asked, rows: readonly LateRow[], sources: Rea
     const asked = (words: string): boolean => row.cache_key.startsWith(`${words}|`);
     const base = { rowId: row.id, taskId, engine };
     if (row.cache_key.includes("|asof:")) {
-      // ChatGPT is asked the prompt's question where it has one (`askTheTrackedPrompts`).
-      const prompt = report.prompts?.asked.find((each) => asked(engine === "chatgpt" ? (each.question ?? each.text) : each.text));
+      const prompt = report.prompts?.asked.find((each) => asked(askedWords(each, engine)));
       if (prompt === undefined) continue;
       const ask = { ...base, promptId: prompt.id, run: Number(/\|run:(\d+)$/.exec(row.cache_key)?.[1] ?? 1) };
       if (report.prompts?.answers.some((answer) => same(answer, ask)) || asks.some((other) => "promptId" in other && same(other, ask))) continue;
@@ -112,9 +112,6 @@ export interface Collected {
   readonly answered: number;
   readonly left: number;
 }
-
-/** Reads and writes of the report before a round gives up: a re-score writes each scan once a run, so a second is rare. */
-const WRITE_ATTEMPTS = 3;
 
 const NOTHING: Collected = Object.freeze({ asks: 0, answered: 0, left: 0 });
 

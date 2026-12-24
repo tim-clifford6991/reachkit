@@ -23,6 +23,7 @@ export function textRowOf(source: string, payload: unknown): TextRow {
   const document = rendered ? renderedDocumentOf(payload) : siteDocumentOf(payload);
   if (document === null) return { url: "", read_at: "", rendered, document: false, text: "", examples: [], questions: [] };
   const read = prose(document.html);
+  if (read === null) return { url: "", read_at: "", rendered, document: false, text: "", examples: [], questions: [] };
   return { url: document.url, read_at: document.readAt, rendered, document: true, text: read.text, examples: read.examples, questions: read.questions };
 }
 

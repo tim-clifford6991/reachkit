@@ -203,10 +203,13 @@ describe("scan/finish-reads — a scan with 0 of 12 read finishes to 12 of 12 (i
     for (const locale of locales) expect(locale).toEqual({ country: "GB", language: "en", place: leeds });
   });
 
-  it("a report written after it was read is left alone", async () => {
+  it("a report that changed under the write gets the same reads, bought once; one that keeps changing is retried", async () => {
     const db = storeOf(zeroOfTwelve());
-    const store: FinishStore = { ...db.store, writeScan: async () => false };
-    expect(await finish(store, vendorOf({ spentCents: 7.2, centsPerRead: 0.1 }).vendor)).toMatchObject({ written: false });
+    const v = vendorOf({ spentCents: 7.2, centsPerRead: 0.1 });
+    let writes = 0;
+    expect(await finish({ ...db.store, writeScan: async (w) => (writes += 1) > 1 && db.store.writeScan(w) }, v.vendor)).toMatchObject({ read: 12, written: true });
+    expect(v.asked).toHaveLength(12);
+    await expect(finish({ ...storeOf(zeroOfTwelve()).store, writeScan: async () => false }, v.vendor)).rejects.toThrow();
   });
 });
 
@@ -247,11 +250,11 @@ describe("one attempt: a search that fails again stays unmeasured with its reaso
 });
 
 describe("a weekly pass's searches whose queued task outlived its ceiling", () => {
-  it("reads only those and writes them into the report", async () => {
+  it("reads only those and writes them into the report, whatever a cap says", async () => {
     const report: Record<string, unknown> = { ...zeroOfTwelve(), tier: "weekly", finishingReads: undefined };
     report.serps = KEYWORDS.map((keyword, i) => (i < 5 ? measured(serpFor(keyword), NOW) : i === 10 ? unmeasured("not_attempted", NOW) : unmeasured("undeterminable", NOW, "deadline")));
     const db = storeOf(report);
-    const v = vendorOf({ spentCents: 0, centsPerRead: 0, answer: (query) => (query === KEYWORDS[11] ? unmeasured("undeterminable", NOW) : measured(serpFor(query), NOW)) });
+    const v = vendorOf({ spentCents: CAPS.FREE_C + 1, centsPerRead: 0, answer: (query) => (query === KEYWORDS[11] ? unmeasured("undeterminable", NOW) : measured(serpFor(query), NOW)) });
     expect(await finish(db.store, v.vendor)).toEqual({ finished: true, asked: 7, read: 6, written: true });
     expect([...v.asked].sort()).toEqual(KEYWORDS.slice(5).sort());
     expect((readStoredReport(db.row().report) as StoredReport).serps.filter((serp) => serp.kind !== "unmeasured")).toHaveLength(11);

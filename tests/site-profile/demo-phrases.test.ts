@@ -44,7 +44,7 @@ const DEMO_LINES = [
 ];
 
 function page(url: string, html: string) {
-  const read = prose(html);
+  const read = prose(html)!;
   return { url, text: read.text, examples: read.examples };
 }
 
@@ -63,7 +63,7 @@ describe("a demo widget is found on a page that carries no mark", () => {
   it("drops a line that names a business at a reserved example domain, and only that line", () => {
     const read = prose(
       `<main><article><p>Our API answers in 40 ms at the median.</p><ul><li>rival-one.example.net 6/9</li><li>example.com 0/9</li></ul></article></main>`
-    );
+    )!;
     expect(read.text).toBe("Our API answers in 40 ms at the median.");
     expect(read.examples).toEqual(["rival-one.example.net 6/9", "example.com 0/9"]);
   });

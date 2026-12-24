@@ -38,6 +38,11 @@ export interface PromptAnswerReading {
   possiblyOther: boolean;
 }
 
+/** The words an engine is asked a tracked prompt in, which its ledger key starts with: ChatGPT gets the prompt's question where it has one. */
+export function askedWords(prompt: { text: string; question?: string }, engine: "chatgpt" | "ai_mode"): string {
+  return engine === "chatgpt" ? (prompt.question ?? prompt.text) : prompt.text;
+}
+
 function within(host: string, domain: string): boolean {
   return host === domain || host.endsWith(`.${domain}`);
 }
