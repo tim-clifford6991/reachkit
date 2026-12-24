@@ -67,7 +67,7 @@ export const SETTINGS_COPY = Object.freeze({
   // word each of them.
   "settings.answer.saved": "Saved. It takes effect straight away.",
   "settings.answer.saved-window": "Saved. Pages already waiting still go live at their planned time.",
-  "settings.answer.saved-next-page": "Saved. Your next page goes live at the new time.",
+  "settings.answer.saved-next-page": "Saved. Pages we write from now on go live at the new time.",
   "settings.answer.saved-facts": "Saved. New pages follow it, and our next Monday check looks for live pages to correct.",
   "settings.answer.refused": "That didn’t save, so nothing changed. Try again.",
   /** Issue 1196: a press whose request never came back — the network or the
