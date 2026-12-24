@@ -25,7 +25,7 @@
 // long) proves nothing against the domain, and the rival is kept.
 //
 // The judgement is pure; one function reads.
-import { parse } from "node-html-parser";
+import { parseMarkup, removeAll } from "@/lib/markup";
 import type { FetchOutcome } from "@/lib/egress/types";
 import { hostOf } from "@/lib/host";
 import type { RivalConclusion } from "@/lib/market/infer/types";
@@ -46,11 +46,11 @@ function labelOf(domain: string): string {
 /** What a home page says of whose it is: its title, the site name its head
  *  declares, and its body's text — as letters. */
 function pageLetters(html: string): string {
-  const root = parse(html, { comment: false });
+  const root = parseMarkup(html, { comment: false });
   const declared = root
     .querySelectorAll('meta[property="og:site_name"], meta[property="og:title"], meta[name="application-name"]')
     .map((meta) => meta.getAttribute("content") ?? "");
-  for (const element of root.querySelectorAll("script, style, template, noscript, svg")) element.remove();
+  removeAll(root.querySelectorAll("script, style, template, noscript, svg"));
   return nameLetters([root.querySelector("title")?.text ?? "", ...declared, (root.querySelector("body") ?? root).text].join(" "));
 }
 

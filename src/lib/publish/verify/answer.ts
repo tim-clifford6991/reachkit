@@ -5,7 +5,8 @@
 // Identity is not readability: it comes from the document's own canonical, `og:url` or `<title>`, so a JavaScript-gated
 // page stays `found` and fails the readability check. This module never imports `bodyCoverage`.
 // A CMS with none of the three reads as `not_our_page`: the safe direction, asserting nothing.
-import { parse, type HTMLElement } from "node-html-parser";
+import { type HTMLElement } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import type { NotConfirmed } from "../types";
 
 /** One fetch of the page's own address; `status: null` is no HTTP answer at all, for whatever reason. */
@@ -84,7 +85,7 @@ export function isOurPage(
   html: string,
   a: { requestedUrl: string; publishedTitle: string }
 ): boolean {
-  const root = parse(html);
+  const root = parseMarkup(html);
   const declared = canonicalHref(root) ?? openGraphUrl(root);
   if (declared !== null) {
     const absolute = resolve(declared, a.requestedUrl);

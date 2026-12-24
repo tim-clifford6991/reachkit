@@ -1,6 +1,7 @@
 // What one document says once read: its text, its links, and whether it is a
 // page of its own or an alias of another address.
-import { parse, type HTMLElement } from "node-html-parser";
+import { type HTMLElement } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { SITE_PROFILE } from "@/lib/config/constants";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { unreadPageOf } from "@/lib/measure/blank-page";
@@ -57,7 +58,7 @@ const UNFOLLOWED_REL_RE = /(?:^|\s)(?:nofollow|sponsored|ugc)(?:\s|$)/i;
 /** Every anchor's address, and whether its `rel` lets a search engine
  *  follow it. */
 function anchorsOf(html: string | HTMLElement): readonly { href: string; followed: boolean }[] {
-  const root = typeof html === "string" ? parse(html) : html;
+  const root = typeof html === "string" ? parseMarkup(html) : html;
   return root.querySelectorAll("a[href]").flatMap((anchor) => {
     const href = (anchor.getAttribute("href") ?? "").trim();
     return href === "" ? [] : [{ href, followed: !UNFOLLOWED_REL_RE.test(anchor.getAttribute("rel") ?? "") }];
@@ -67,7 +68,7 @@ function anchorsOf(html: string | HTMLElement): readonly { href: string; followe
 /** The document's `<link rel="canonical">`, absolute; `null` where it
  *  declares none or one that is not an address. */
 function canonicalOf(html: string, url: string): string | null {
-  const link = parse(html)
+  const link = parseMarkup(html)
     .querySelectorAll("link[rel]")
     .find((tag) => /(?:^|\s)canonical(?:\s|$)/i.test(tag.getAttribute("rel") ?? ""));
   const value = (link?.getAttribute("href") ?? "").trim();
@@ -98,7 +99,7 @@ export function pageOf(
   fetchMs: number | null,
   headers: Readonly<Record<string, string>> = {}
 ): CrawledPage {
-  const root = parse(html);
+  const root = parseMarkup(html);
   const { links, unfollowed } = linkSets(url, root, site);
   const title = firstText(root, "title");
   const h1 = firstText(root, "h1");

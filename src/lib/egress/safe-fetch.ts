@@ -19,7 +19,6 @@ import http from "node:http";
 import https from "node:https";
 import dns from "node:dns";
 import { isIP } from "node:net";
-import { tooCostlyToParse } from "./markup-cost";
 import { checkAddress, checkSchemeAndPort } from "./policy";
 import { readRobots, robotsAllows } from "./robots";
 import type { FetchOutcome, RobotsPolicy } from "./types";
@@ -456,10 +455,6 @@ export async function safeFetch(url: string, opts?: SafeFetchOpts): Promise<Fetc
     // and Postgres stores no text that holds one, so one such page of
     // wesbos.com cost the pass its whole site profile.
     const html = result.body.toString("utf8").replaceAll("\u0000", "");
-    if (tooCostlyToParse(html)) {
-      logFetch(currentUrl.hostname, "too_large", result.status, result.body.length, Date.now() - start);
-      return fail("too_large", hopUrlString, readAt, result.status);
-    }
     // Node lowercases header names and joins a repeated header itself; an
     // array-valued header (`set-cookie`) is joined here rather than
     // dropped, so the map is total over what the server actually sent.

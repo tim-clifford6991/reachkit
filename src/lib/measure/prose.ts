@@ -10,12 +10,18 @@
 // removed, one line per block, so a heading or a menu item never runs on
 // into the sentence after it. The repetition half of the rule needs every
 // page at once and lives with the passages (`generate/pipeline/grounding.ts`).
-import { parse, type HTMLElement } from "node-html-parser";
+import { HTMLElement, type Node } from "node-html-parser";
+import { parseMarkup, removeAll } from "@/lib/markup";
 import { pageQuestions } from "./questions";
 import { visibleText } from "./parse";
 
 /** What a page wears on every page, and what is never read as prose. */
 const CHROME = "script, style, template, noscript, svg, nav, header, footer, button, [aria-hidden], [hidden]";
+const CHROME_TAGS = new Set(["script", "style", "template", "noscript", "svg", "nav", "header", "footer", "button"]);
+const isChrome = (element: HTMLElement): boolean =>
+  CHROME_TAGS.has(tagOf(element)) || element.hasAttribute("aria-hidden") || element.hasAttribute("hidden");
+/** An element holding one of these is a container, not a notice. */
+const BLOCK_TAGS = new Set(["p", "div", "section", "article", "li", "table"]);
 
 /** A class, id or data attribute that names the element as an example. */
 const EXAMPLE_TOKEN_RE = /(?:^|[\s_-])(?:example|demo|specimen|mock|mockup|placeholder|dummy)(?:$|[\s_-])/i;
@@ -97,9 +103,25 @@ function examplesIn(root: HTMLElement): Set<HTMLElement> {
   // theme's setting and marks no example.
   const isThePage = (element: HTMLElement): boolean =>
     PAGE_LEVEL.has(tagOf(element)) || (wholePage > 0 && lettersIn(element) >= wholePage);
+  // Which elements sit in the chrome and which hold a block, read in one walk rather than a selector per element.
+  const inChrome = new Set<HTMLElement>();
+  const holdsBlock = new Set<HTMLElement>();
+  const order: HTMLElement[] = [];
+  const pending: [HTMLElement, boolean][] = [[root, false]];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    const [element, under] = next;
+    const inside = under || isChrome(element);
+    if (inside) inChrome.add(element);
+    order.push(element);
+    for (const child of element.childNodes) if (child instanceof HTMLElement) pending.push([child, inside]);
+  }
+  for (const element of order.reverse()) {
+    const parent = element.parentNode;
+    if (parent !== null && (holdsBlock.has(element) || BLOCK_TAGS.has(tagOf(element)))) holdsBlock.add(parent);
+  }
   for (const element of root.querySelectorAll("*")) {
     if (markedAsExample(element) && !isThePage(element)) examples.add(element);
-    if (element.querySelector("p, div, section, article, li, table") !== null || element.closest(CHROME) !== null) continue;
+    if (holdsBlock.has(element) || inChrome.has(element)) continue;
     const text = element.text.replace(/\s+/g, " ").trim();
     // A notice marked as an example itself still captions what it sits
     // beside (issue 1163): the sign-in panel's caption carries the mark,
@@ -110,25 +132,67 @@ function examplesIn(root: HTMLElement): Set<HTMLElement> {
   return examples;
 }
 
+/** `remove()` in order, carried out only where a later read needs it: an element is marked, and a subtree has its
+ *  marked nodes taken out when it is next read, so a parent of many marked children is rebuilt once. */
+function laterRemoval(): { mark: (element: HTMLElement) => void; flush: (top: HTMLElement) => void } {
+  const marked = new Set<Node>();
+  // An element with a marked node somewhere below it; every ancestor of one is one too.
+  const holding = new Set<HTMLElement>();
+  return {
+    mark(element) {
+      marked.add(element);
+      for (let up = element.parentNode; up !== null && !holding.has(up); up = up.parentNode) holding.add(up);
+    },
+    flush(top) {
+      const pending = holding.has(top) ? [top] : [];
+      for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+        holding.delete(next);
+        const kept: Node[] = [];
+        for (const child of next.childNodes) {
+          if (marked.has(child)) child.parentNode = null;
+          else {
+            kept.push(child);
+            if (child instanceof HTMLElement && holding.has(child)) pending.push(child);
+          }
+        }
+        next.childNodes = kept;
+      }
+    },
+  };
+}
+
 /** Total: any string parses, and one that is not HTML yields its text. */
 export function prose(html: string): Prose {
-  const root = parse(html, { comment: false });
+  const root = parseMarkup(html, { comment: false });
   // Read before the chrome goes: an FAQ's questions are often buttons, and
   // its schema is a script.
   const questions = pageQuestions(root);
-  for (const element of root.querySelectorAll(CHROME)) {
-    if (element.getAttribute("aria-hidden") !== "false") element.remove();
-  }
+  removeAll(root.querySelectorAll(CHROME).filter((element) => element.getAttribute("aria-hidden") !== "false"));
   // Two elements of several words each with nothing between are laid out apart ("Day 2" over "Your first page…").
-  for (const element of root.querySelectorAll("*")) {
-    const next = element.nextSibling;
-    if (next?.nodeType === 1 && /\s/.test(element.text.trim()) && /\s/.test(next.text.trim())) element.insertAdjacentHTML("afterend", "<div></div>");
+  for (const parent of [root, ...root.querySelectorAll("*")]) {
+    const children = parent.childNodes;
+    const spaced: Node[] = [];
+    children.forEach((child, i) => {
+      spaced.push(child);
+      const next = children[i + 1];
+      if (child.nodeType === 1 && next?.nodeType === 1 && /\s/.test(child.text.trim()) && /\s/.test(next.text.trim())) {
+        const gap = parseMarkup("<div></div>", { comment: false }).childNodes[0];
+        if (gap !== undefined) {
+          gap.parentNode = parent;
+          spaced.push(gap);
+        }
+      }
+    });
+    if (spaced.length !== children.length) parent.childNodes = spaced;
   }
   const said: string[] = [];
+  const removal = laterRemoval();
   for (const element of examplesIn(root)) {
+    removal.flush(element);
     said.push(...blockLines(element.structuredText));
-    element.remove();
+    removal.mark(element);
   }
+  removal.flush(root);
   const body = root.querySelector("body") ?? root;
   return { text: blockLines(body.structuredText).join("\n"), examples: [...new Set(said)], questions };
 }
@@ -136,8 +200,8 @@ export function prose(html: string): Prose {
 /** The whole rendered page with its examples gone, chrome kept: what the
  *  profile reads, so a demo's businesses are never taken for the site's rivals. */
 export function pageTextWithoutExamples(html: string): string {
-  const root = parse(html, { comment: false });
-  for (const element of examplesIn(root)) element.remove();
+  const root = parseMarkup(html, { comment: false });
+  removeAll([...examplesIn(root)]);
   return visibleText(root.toString());
 }
 

@@ -2,7 +2,8 @@
 // visitor, fetched once through `safeFetch` (the scan's own guarded reader:
 // public addresses only, robots.txt respected, a size and time cap). No
 // vendor is called and nothing is stored, so a check costs nothing.
-import { parse, type HTMLElement } from "node-html-parser";
+import { type HTMLElement } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { safeFetch } from "@/lib/egress";
 import { parseOnPage } from "@/lib/measure/parse";
 import { readPageFacts } from "@/lib/site-issues";
@@ -60,7 +61,7 @@ function attr(node: HTMLElement | null, name: string): string {
 
 /** Every tag the two tools report on, read off the document as served. */
 export function pageTags(url: string, html: string, headers: Readonly<Record<string, string>> = {}): PageTags {
-  const root = parse(html);
+  const root = parseMarkup(html);
   const onPage = parseOnPage({ url, html });
   const facts = readPageFacts(url, html, headers["x-robots-tag"]);
 

@@ -4,7 +4,8 @@
 // script execution. The structured-data reading is `parseOnPage`'s. The
 // `noindex` reading is this file's and wider than the score's, which reads
 // the meta tag's `noindex` alone, so a form added here moves no score.
-import { parse } from "node-html-parser";
+import type { HTMLElement } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { AI_READER_AGENTS, NOSNIPPET_MAIN_CONTENT_SHARE } from "@/lib/config/constants";
 import { asciiLowerCase, MARKUP_OPTIONS, parseOnPage, withoutComments as uncommented } from "@/lib/measure/parse";
 import { identityOf, type Identity } from "@/lib/business/identity";
@@ -63,12 +64,22 @@ function forbidsSnippet(content: string): boolean {
   return rules.includes("nosnippet") || rules.includes("max-snippet:0");
 }
 
+const NOSNIPPET_TAGS = new Set(["div", "span", "section"]);
+
+/** Whether an ancestor of `element` matches `NOSNIPPET_SELECTOR`, read up the tree rather than by a selector per element. */
+function markedAbove(element: HTMLElement): boolean {
+  for (let up = element.parentNode; up !== null; up = up.parentNode) {
+    if (NOSNIPPET_TAGS.has(up.rawTagName?.toLowerCase() ?? "") && up.hasAttribute("data-nosnippet")) return true;
+  }
+  return false;
+}
+
 /** `data-nosnippet` around the main content: on an element that holds the
  *  page's `<main>`, or over at least half of the main content's text. A
  *  marked aside or a single price is not the page. */
 function mainContentHidden(html: string): boolean {
   if (!/data-nosnippet/i.test(html)) return false;
-  const root = parse(html);
+  const root = parseMarkup(html);
   const main = root.querySelector("main") ?? root.querySelector('[role="main"]') ?? root.querySelector("body") ?? root;
   if (main.closest(NOSNIPPET_SELECTOR) !== null) return true;
   const total = main.textContent.replace(/\s+/g, "").length;
@@ -76,7 +87,7 @@ function mainContentHidden(html: string): boolean {
   let hidden = 0;
   for (const marked of main.querySelectorAll(NOSNIPPET_SELECTOR)) {
     // A marked element inside another is already counted with its parent.
-    if (marked.parentNode?.closest(NOSNIPPET_SELECTOR)) continue;
+    if (markedAbove(marked)) continue;
     hidden += marked.textContent.replace(/\s+/g, "").length;
   }
   return hidden / total >= NOSNIPPET_MAIN_CONTENT_SHARE;
@@ -102,7 +113,7 @@ export function readPageFacts(url: string, html: string, robotsHeader = ""): Pag
   let phoneViewport = false;
   let snippetBlocked = false;
   let noindex = headerForbidsIndex(robotsHeader);
-  for (const tag of parse(withoutComments, MARKUP_OPTIONS).querySelectorAll("meta")) {
+  for (const tag of parseMarkup(withoutComments, MARKUP_OPTIONS).querySelectorAll("meta")) {
     const name = asciiLowerCase(tag.getAttribute("name") ?? "");
     // As written, so a stored page reads the facts it read before the parser (issue 2293).
     const value = Object.entries(tag.rawAttributes).find(([key]) => asciiLowerCase(key) === "content")?.[1] ?? "";

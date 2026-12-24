@@ -6,7 +6,7 @@
 // source. Where the link cannot be read or does not state them, the claim stays on the repeating page, marked
 // `secondHand`: never a title's figure, and never by itself what makes its page a cited source. A claim that is not
 // a statistic, and one whose page links no source beside it, are cited as before. No model call: 0¢.
-import { parse } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { RIVAL_PRICE_MAX_AGE_D } from "@/lib/config/constants";
 import { isPlatformDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import { visibleText } from "@/lib/measure/parse";
@@ -35,7 +35,7 @@ const MOST_BLOCKS = 60;
 export function sourcedBlocks(html: string, pageUrl: string): SourcedBlock[] {
   const own = registrableDomain(pageUrl);
   const out: SourcedBlock[] = [];
-  for (const block of parse(html).querySelectorAll(BLOCKS)) {
+  for (const block of parseMarkup(html).querySelectorAll(BLOCKS)) {
     const text = squash(visibleText(block.innerHTML));
     if (!/\d/.test(text)) continue;
     const hrefs = block.querySelectorAll("a[href]").flatMap((a) => {

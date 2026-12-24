@@ -9,7 +9,8 @@
 // outranks them all: a geo redirect changes the page served, not that.
 //
 // Pure: it reads the bytes it is handed. No fetch, no model call, no clock.
-import { parse, type HTMLElement } from "node-html-parser";
+import { type HTMLElement } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { LANGUAGE_WORDS_TO_DECIDE } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
@@ -219,7 +220,7 @@ export function readLocaleSignals(a: { domain: string; html: string | null }): L
   const fromDomain = countryOfDomain(a.domain);
   if (a.html === null) return { country: fromDomain, language: null };
 
-  const root = parse(a.html, { blockTextElements: { script: false, style: false, noscript: false } });
+  const root = parseMarkup(a.html, { blockTextElements: { script: false, style: false, noscript: false } });
   const lang = ofLangTag(root.querySelector("html")?.getAttribute("lang"));
   const telephones = root.querySelectorAll('a[href^="tel:"]').map((link) => link.getAttribute("href") ?? "").join(" ");
   const text = root.querySelector("body")?.structuredText ?? root.structuredText;
@@ -323,7 +324,7 @@ export interface ServedSignals {
 
 export function servedSignalsOf(a: { domain: string; html: string }): ServedSignals {
   const base = `https://${a.domain}/`;
-  const root = parse(a.html, { blockTextElements: { script: false, style: false, noscript: false } });
+  const root = parseMarkup(a.html, { blockTextElements: { script: false, style: false, noscript: false } });
   const alternates = [...new Set(alternatesOf(root, base).map((each) => each.tag))];
   if (alternates.length > 0) return { alternates, paths: [], countries: [] };
 
@@ -364,7 +365,7 @@ export function marketsServedFrom(s: ServedSignals, measured: Locale): string[] 
 export function outsideMarket(a: { domain: string; html: string; measured: Locale }): (url: string) => boolean {
   const base = `https://${a.domain}/`;
   const host = hostOf(a.domain);
-  const root = parse(a.html, { blockTextElements: { script: false, style: false, noscript: false } });
+  const root = parseMarkup(a.html, { blockTextElements: { script: false, style: false, noscript: false } });
   const measured = measuredBy(a.measured);
   const alternates = alternatesOf(root, base).filter((each) => each.tag !== "x-default");
   const ours = new Set(alternates.filter((each) => measured(each.tag)).map((each) => hostOf(each.url.hostname)));

@@ -1,6 +1,6 @@
 // SPEC §7 *Two pools of facts* — the one reader of outside pages: the ledger first, then the network, at 0¢. What it
 // reads is kept whole, so a page read once is used until `RESEARCH.freshnessDays` pass, whether or not it still answers.
-import { parse } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { HEADING_GAPS, RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { safeFetch } from "@/lib/egress";
@@ -75,7 +75,7 @@ function headingsOf(html: string): string[] {
 
 /** Every `<a href>` of a page and the words it carries; an empty or in-page `#…` address goes nowhere. */
 export function anchorsOf(html: string): { href: string; label: string }[] {
-  const anchors = parse(html).querySelectorAll("a[href]").map((a) => ({ href: a.getAttribute("href")?.trim() ?? "", label: visibleText(a.innerHTML).trim() }));
+  const anchors = parseMarkup(html).querySelectorAll("a[href]").map((a) => ({ href: a.getAttribute("href")?.trim() ?? "", label: visibleText(a.innerHTML).trim() }));
   return anchors.filter((anchor) => anchor.href !== "" && !anchor.href.startsWith("#"));
 }
 
@@ -116,7 +116,7 @@ export async function fetchPage(url: string): Promise<ReadPage | null> {
   if (body === null || !isHtml(body)) return null;
   const words = visibleText(body.html).split(/\s+/).filter(Boolean);
   if (words.length < RESEARCH.minWords) return null;
-  const title = visibleText(parse(body.html).querySelector("title")?.innerHTML ?? "").trim();
+  const title = visibleText(parseMarkup(body.html).querySelector("title")?.innerHTML ?? "").trim();
   return {
     url: body.url,
     title: title.length === 0 ? hostOf(body.url) : title,

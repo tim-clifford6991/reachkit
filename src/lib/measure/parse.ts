@@ -16,7 +16,7 @@
 // file reads is the direct-answer character window and the (unused-here)
 // answerability floor, both transcribed to `SCORING` by WO-251's own first
 // file-plan row — never written as a literal here (`structure.md` rule 5).
-import { parse } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { SCORING } from "@/lib/config/constants";
 
 /** The counted facts of one fetched document. Named by BP-010's
@@ -375,7 +375,7 @@ function outboundCitationCount(html: string, pageUrl: string): number {
     baseHost = "";
   }
   let count = 0;
-  for (const anchor of parse(html, MARKUP_OPTIONS).querySelectorAll("a[href]")) {
+  for (const anchor of parseMarkup(html, MARKUP_OPTIONS).querySelectorAll("a[href]")) {
     const href = anchor.getAttribute("href") ?? "";
     if (!href) continue;
     try {
@@ -451,7 +451,7 @@ function scanMetaTags(withoutComments: string): MetaGates {
   let sawAnyNoindex = false;
   let sawGenericNoindex = false;
 
-  for (const tag of parse(withoutComments, MARKUP_OPTIONS).querySelectorAll("meta")) {
+  for (const tag of parseMarkup(withoutComments, MARKUP_OPTIONS).querySelectorAll("meta")) {
     const property = tag.getAttribute("property");
     if (property && asciiLowerCase(property).startsWith("og:")) {
       openGraphProperties.push(asciiLowerCase(property));

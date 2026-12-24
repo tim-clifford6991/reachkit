@@ -2,7 +2,7 @@
 // src/lib/measure/pages.ts — the pages Content reads and how a stored read
 // of one is read (issue 1551), apart from `index.ts` so the re-score, which
 // reaches no network and loads no vendor, reads them as a pass does.
-import { parse } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { BATTERY } from "@/lib/config/constants";
 import { pagePathAlternation } from "@/lib/locale/language";
 import { BOT_PROTECTION, challengeOf } from "./challenge";
@@ -50,7 +50,7 @@ export function detectPricingUrl(html: string, homeUrl: string): string | null {
   } catch {
     return null;
   }
-  for (const anchor of parse(html, MARKUP_OPTIONS).querySelectorAll("a[href]")) {
+  for (const anchor of parseMarkup(html, MARKUP_OPTIONS).querySelectorAll("a[href]")) {
     const href = anchor.getAttribute("href") ?? "";
     if (!href) continue;
     try {

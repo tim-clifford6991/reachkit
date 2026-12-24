@@ -4,7 +4,7 @@
 //
 // A leaf the crawl and the main-site reading share, so both call one link a
 // profile. Pure; no I/O.
-import { parse } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { MAX_PROFILES } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 
@@ -57,7 +57,7 @@ export function profileUrl(raw: string, base: string): string | null {
 
 /** The profile pages a document's anchors link to, once each, in order. */
 export function profilesOn(html: string, base: string, also: readonly string[] = []): string[] {
-  const anchors = parse(html, { comment: false })
+  const anchors = parseMarkup(html, { comment: false })
     .querySelectorAll("a[href]")
     .map((anchor) => anchor.getAttribute("href") ?? "");
   const out: string[] = [];
