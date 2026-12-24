@@ -22,8 +22,9 @@ import { assembleReading, engineReadingOf, pageSearchOf, readingOf, statedOf, un
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { dbAdmin, type Json } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { readCells } from "../../reads/store";
-import { keepWeeks, pageWeeks, type WeekRow } from "../../reads/weeks";
+import { closedWeeks, keepWeeks, pageWeeks, type WeekRow } from "../../reads/weeks";
 import { announceHosted, announceUnannounced, type AnnounceSend } from "./announce";
 
 /** `destinations.search_verification`. */
@@ -130,8 +131,15 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
     const { data: pageRows, error } = await db.from("publications").select("id, live_url, destination, published_at, acceptance, search_reading, drafts(opportunities(acceptance, target_query))").eq("site_id", a.siteId).not("published_at", "is", null).is("unpublished_at", null).order("published_at", { ascending: false });
     if (error !== null) return;
     const pages = (pageRows ?? []).filter((row) => typeof row.live_url === "string") as (PageRow & { live_url: string })[];
-    // A site with no live page still has its old weeks trimmed.
-    if (pages.length === 0) return await keepWeeks({ siteId: a.siteId, rows: [], now: a.now });
+    const { data: cells, error: readsError } = await readCells(a.siteId);
+    // Bing's crawls are counted for the owner alone; Google's Found steps read only Google.
+    const reads = cells?.filter((row) => row.engine !== "bing");
+    // A version replaced or taken down inside a week was visited in it, so its weeks are folded beside the live pages'.
+    const { data: gone, error: goneError } = await everyRow(() => db.from("publications").select("id, published_at, unpublished_at").eq("site_id", a.siteId).eq("destination", "hosted").not("published_at", "is", null).gte("unpublished_at", closedWeeks(a.now).at(-1)!).order("id"));
+    if (goneError !== null) log("gone_weeks_unread", { siteId: a.siteId, message: goneError.message });
+    const weeks: WeekRow[] = readsError !== null ? [] : (gone ?? []).flatMap((page) => pageWeeks({ siteId: a.siteId, page, reads: reads ?? [], reading: null, now: a.now }));
+    // A site with no live page still has its weeks folded and its old ones trimmed.
+    if (pages.length === 0) return await keepWeeks({ siteId: a.siteId, rows: weeks, now: a.now });
 
     const { data: destinations } = await db.from("destinations").select("id, hostname, hostname_state, search_verification").eq("site_id", a.siteId).eq("kind", "hosted").is("deleted_at", null).limit(1);
     const destination = destinations?.[0];
@@ -179,9 +187,6 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
       report = null;
     }
 
-    const { data: cells, error: readsError } = await readCells(a.siteId);
-    // Bing's crawls are counted for the owner alone; Google's Found steps read only Google.
-    const reads = cells?.filter((row) => row.engine !== "bing");
     const hitsOf = (id: string, kinds: readonly string[], engines?: readonly string[]): number =>
       (reads ?? []).filter((row) => row.publication_id === id && kinds.includes(row.kind) && (engines === undefined || engines.includes(row.engine))).reduce((sum, row) => sum + row.hits, 0);
 
@@ -192,7 +197,6 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
     const reannounced = due.length > 0 && (await announceHosted({ siteId: a.siteId, urls: due, at: a.now, ...(deps.announce === undefined ? {} : { send: deps.announce }) }));
     if (reannounced) log("search_engine_reannounced", { host, siteId: a.siteId, pages: due.length });
 
-    const weeks: WeekRow[] = [];
     for (const page of pages) {
       // Reads are counted on the pages ReachKit serves; elsewhere they are not measured.
       const counted = page.destination === "hosted" && readsError === null;

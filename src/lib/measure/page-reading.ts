@@ -297,6 +297,9 @@ export function engineReadingOf(
   const key = search === null ? null : normalised(search);
   let top: { position: number; query: string } | null = null;
   for (const row of own) if (normalised(row.query) === key && row.position > 0 && (top === null || row.position < top.position)) top = row;
+  // Google rows one day once per form of the address (`www.`, a tracking parameter), so a day's rows are added.
+  const days: Record<string, number> = {};
+  for (const row of total) if (row.date) days[row.date] = (days[row.date] ?? 0) + row.impressions;
   return {
     indexed: inspected?.indexed ?? null,
     lastCrawl: inspected?.lastCrawl ?? null,
@@ -306,7 +309,7 @@ export function engineReadingOf(
     bestQuery: top?.query ?? null,
     ...(lately.some((row) => row.impressions > 0 && normalised(row.query) === key && addressOf(row.page) === addressOf(url)) ? { shownLately: true as const } : {}),
     queries: [...own].sort((x, y) => y.impressions - x.impressions).slice(0, EARNING.kept).map(({ query, impressions, clicks, position }) => ({ query, impressions, clicks, position })),
-    days: Object.fromEntries(total.filter((row) => row.date !== undefined && row.date !== "").map((row) => [row.date, row.impressions])),
+    days,
     ...(inspected === null ? { unread: "inspect_unread" as const } : statedOf({ ...inspected })),
   };
 }
