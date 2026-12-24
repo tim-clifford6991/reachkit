@@ -19,6 +19,12 @@ const INK = "text-base-content/70";
 const ICON: Readonly<Record<PageCard["key"], LucideIcon>> = { impressions: Search, clicks: MousePointer2, visits: MousePointerClick, "read-by-ai": Sparkles };
 /** The columns a group starts at: Google's, visits, AI, the dates. */
 const GROUP: ReadonlySet<PageColumn> = new Set(["impressions", "visits", "read-by-ai", "published"]);
+/** Fixed from 1280, so no column moves when a row opens or the ranking changes; each leaves room for the arrow. */
+const WIDTH: Readonly<Record<PageColumn, string>> = {
+  impressions: "xl:w-[10%]", clicks: "xl:w-[6.5%]", place: "xl:w-[7%]", visits: "xl:w-[6.2%]", "read-by-ai": "xl:w-[7.6%]", published: "xl:w-[8.4%]", updated: "xl:w-[8.6%]",
+};
+/** The two long heads stand on two lines in every state. */
+const TWO_LINES: ReadonlySet<PageColumn> = new Set(["place", "read-by-ai"]);
 const FILTERS = ["all", "on", "not-yet", "unchecked"] as const;
 type Filter = (typeof FILTERS)[number];
 const FILTER_KEY = { all: "pages.filter.all", on: "pages.filter.on", "not-yet": "pages.filter.not-yet", unchecked: "pages.filter.unchecked" } as const satisfies Record<Filter, TableKey>;
@@ -255,19 +261,20 @@ export function PagesTable(p: { view: Omit<PagesView, "live" | "google">; rank: 
           </div>
         </div>
         <div className="hidden min-w-0 overflow-x-auto border-t border-base-300 md:block lg:max-h-[max(20rem,calc(100dvh-27rem))] lg:overflow-y-auto" tabIndex={0} role="region" aria-label={words["overview.pages.caption"]}>
-          <table className="table table-pin-rows">
+          <table className="table table-pin-rows xl:table-fixed">
             <caption className="sr-only">{words["overview.pages.caption"]}</caption>
             <thead className={`text-xs ${INK}`}>
               <tr>
-                <th scope="col" className="w-[46%] text-base-content/70">{words["overview.pages.col.page"]}</th>
+                <th scope="col" className="w-[46%] text-base-content/70 xl:w-auto">{words["overview.pages.col.page"]}</th>
                 {PAGE_COLUMNS.map((column) => {
                   const on = rank === column;
-                  const Arrow = reversed ? ArrowUp : ArrowDown;
+                  const rising = reversed !== (column === "place");
+                  const Arrow = rising ? ArrowUp : ArrowDown;
                   return (
-                    <th key={column} scope="col" aria-sort={on ? (reversed !== (column === "place") ? "ascending" : "descending") : undefined} className={`p-0 whitespace-normal ${GROUP.has(column) ? "border-s border-s-base-300" : ""} ${on ? "bg-primary/5" : ""}`}>
-                      <button type="button" className={`flex min-h-11 w-full cursor-pointer items-center justify-end gap-1 px-2 text-end text-xs in-[th:last-child]:pe-4 ${on ? "font-bold text-base-content" : INK}`} onClick={() => rankBy(column, on && !reversed)}>
-                        {words[COLUMN_KEY[column]]}
+                    <th key={column} scope="col" aria-sort={on ? (rising ? "ascending" : "descending") : undefined} className={`p-0 whitespace-normal ${WIDTH[column]} ${GROUP.has(column) ? "border-s border-s-base-300" : ""} ${on ? "bg-primary/5" : ""}`}>
+                      <button type="button" className={`flex min-h-11 w-full cursor-pointer items-center justify-end gap-0.5 ps-1 pe-2 text-end text-xs in-[th:last-child]:pe-4 ${on ? "font-bold text-base-content" : INK}`} onClick={() => rankBy(column, on && !reversed)}>
                         {on ? <Arrow className="size-3 shrink-0" aria-hidden /> : null}
+                        <span className={TWO_LINES.has(column) ? "max-w-13" : ""}>{words[COLUMN_KEY[column]]}</span>
                       </button>
                     </th>
                   );
