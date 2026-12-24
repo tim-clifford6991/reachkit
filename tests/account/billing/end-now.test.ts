@@ -47,6 +47,7 @@ function given(a: { subscription?: string | null } = {}): void {
   state.users.push(
     account({
       id: "u-1",
+      stripe_customer_id: "cus_1",
       stripe_subscription_id: subscriptionId,
       paid_through: PAID_THROUGH.toISOString(),
       plan_status: "active",
@@ -110,7 +111,6 @@ describe("REQ-079 c6 — the vendor first, so no customer is left paying with no
 
   it("a deletion ends every live subscription on the customer, also where the held one is already cancelled", async () => {
     given();
-    storedUser(state).stripe_customer_id = "cus_1";
     for (const [id, status] of [["sub_2", "past_due"], ["sub_3", "canceled"], ["sub_4", "incomplete_expired"]] as const)
       vendor.subscriptions.set(id, subscriptionDouble({ id, customer: "cus_1", periodEnd: PAID_THROUGH, status }));
     vendor.subscriptions.set("sub_5", subscriptionDouble({ id: "sub_5", customer: "cus_other", periodEnd: PAID_THROUGH }));
@@ -123,7 +123,6 @@ describe("REQ-079 c6 — the vendor first, so no customer is left paying with no
 
   it("a Stripe that cannot list them ends nothing and changes nothing", async () => {
     given();
-    storedUser(state).stripe_customer_id = "cus_1";
     vendor.subscriptionListError = stripeErrors.unavailable();
     expect(await endSubscriptionNow("u-1", NOW, "every")).toEqual({ ok: false, reason: "vendor", transient: true });
     expect([vendor.cancelled, storedUser(state).plan_status, await hasActiveAccess("site-1")]).toEqual([[], "active", true]);
