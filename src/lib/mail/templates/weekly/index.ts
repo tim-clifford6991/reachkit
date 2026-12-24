@@ -128,7 +128,7 @@ export interface WeeklyDid {
   /** When the rows were read. */
   readonly at: Date;
   readonly pages: readonly WeeklyDidPage[];
-  /** Pages the daily re-check set aside, and what the week's stored days say filled them; absent or 0, no line. */
+  /** Pages our checks set aside, and what the week's stored days say filled them; absent or 0, no line. */
   readonly setAside?: { readonly n: number; readonly arm: "replaced" | "unreplaced" };
   /** A competitor or category ReachKit itself changed (owner G), each with its reason. */
   readonly market?: readonly { readonly line: CopyKey; readonly vars: CopyVars }[];

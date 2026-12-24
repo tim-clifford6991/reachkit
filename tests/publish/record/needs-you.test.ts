@@ -12,6 +12,7 @@ import {
   critical,
   needsYouCauseOf,
   needsYouOf,
+  setAsideOf,
   stopReasonOf,
   waitsOnDestination,
 } from "@/lib/publish/record/needs-you";
@@ -75,6 +76,7 @@ describe("the four movers, each read as what it is", () => {
 });
 
 describe("only a page that rests needing the customer has a cause", () => {
+  it.each([["rules:grounding", true], ["step_failed:interrupted", false], ["veto", false]])("a page skipped with %s was set aside by our checks: %s", (reason, aside) => expect(setAsideOf({ state: "skipped", transitions: [move("generating", "skipped", reason)] })).toBe(aside));
   it("`needs_attention` has one", () => {
     expect(
       needsYouOf({
