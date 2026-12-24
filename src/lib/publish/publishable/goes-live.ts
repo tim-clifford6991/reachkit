@@ -6,6 +6,7 @@ import { claimNow } from "@/lib/generate/claims/outstanding";
 import { listHash } from "@/lib/generate/claims/hash";
 import { readRecordedVerdict } from "@/lib/generate/record";
 import { generateStore, type DraftRow } from "@/lib/generate/store";
+import { ceilingRoom } from "../ceilings";
 import { addressWaiting, readLiveDestinations } from "../destinations/store";
 import type { PublishingSettings } from "../settings/settings";
 import { publishingSwitch } from "../switch";
@@ -35,21 +36,23 @@ export function goesLive(page: GoingPage, settings: PublishingSettings, hold: Si
   return at > now ? { at, held: null } : { at: null, held: null };
 }
 
-/** Pages go out one a day, oldest first, so none dated after an overdue one has a time to state. */
-export const waitsItsTurn = (date: string | null, overdue: string | null): boolean => overdue !== null && date !== null && date > overdue;
+/** Pages go out one a day, oldest first, so an overdue page and every one dated after it have no time to state. */
+export const waitsItsTurn = (date: string | null, overdue: string | null): boolean => overdue !== null && date !== null && date >= overdue;
 
-/** The day of the site's earliest page that can publish and is past its time, or `null`. A page its own checks hold keeps
- *  none back. An unread list answers "", before every day, so no page states a time. */
+/** The day of the site's earliest page that can publish and will miss its time, or `null`: one already past it, or one due
+ *  on a day whose one publish is used. A page its own checks hold keeps none back. An unread list answers "", before every day, so no page states a time. */
 export async function overdueDay(siteId: string, settings: PublishingSettings, neverClaim: readonly string[] | null, now: Date): Promise<string | null> {
+  const room = await ceilingRoom(siteId, now);
+  const until = !room.room && room.blockedBy === "day" ? new Date(room.nextFreeAt.getTime() - 1) : now;
   const { data, error } = await dbAdmin()
     .from("drafts")
     .select("id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check")
     .eq("site_id", siteId)
     .in("state", [...ON_ITS_WAY])
     .not("scheduled_for", "is", null)
-    .lte("veto_deadline", now.toISOString());
+    .lte("veto_deadline", until.toISOString());
   if (error !== null) return "";
-  const late = (await withChecks(data, neverClaim)).filter((row) => row.passed !== false && row.veto_deadline !== null && publishMoment(new Date(row.veto_deadline), row.scheduled_for, settings) <= now);
+  const late = (await withChecks(data, neverClaim)).filter((row) => row.passed !== false && row.veto_deadline !== null && publishMoment(new Date(row.veto_deadline), row.scheduled_for, settings) <= until);
   return late.map((row) => row.scheduled_for ?? "").sort()[0] ?? null;
 }
 
