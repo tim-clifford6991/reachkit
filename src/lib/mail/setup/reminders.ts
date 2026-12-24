@@ -150,7 +150,9 @@ export async function sendSetupReminder(
   const to = await addressFor(row.user_id);
   if (to === "cancelled") return { sent: false, reason: "cancelled" };
   const past = async () => {
-    await dbAdmin().from("sites").update({ setup_reminders_sent: index + 1 }).eq("id", siteId);
+    const { error } = await dbAdmin().from("sites").update({ setup_reminders_sent: index + 1 }).eq("id", siteId);
+    // Thrown, so the tick is retried; the mail's own key keeps a second send from leaving.
+    if (error) throw new Error(`sendSetupReminder: could not count the reminder of ${siteId}: ${error.message}`);
   };
   const failed = async (reason: "no-link" | "mail", why: string): Promise<ReminderOutcome> => {
     if (await noteUnsent(`setup-reminder/${siteId}/${index}`, why)) await past();

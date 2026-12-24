@@ -22,7 +22,7 @@ vi.mock("@/jobs/client", async (original) => ({ ...(await original<object>()), s
 
 const { claimOnboardingPass } = await import("../../../src/lib/scan/run");
 const { weeklyRefresh } = await import("@/jobs/weekly-refresh");
-const { remeasureChanged, startRemeasure } = await import("@/lib/scan/deep/remeasure");
+const { passesOwed, pickUpPass, remeasureChanged, startRemeasure } = await import("@/lib/scan/deep/remeasure");
 const { seekRivals } = await import("@/app/(account)/setup/_setup/rivals");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -30,6 +30,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 beforeEach(() => {
   db = fakeDb({ scans: [] });
   setBillingStore(payingStore());
+  sent.mockClear();
 });
 
 describe("claimOnboardingPass — one onboarding row per site", () => {
@@ -95,6 +96,49 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
     expect([db.tables.scans!.length, sent.mock.calls.length]).toEqual([1, 1]);
   });
 
+  it("a first pass spend stopped under a change waits for the next day, and then gets one check, the tick's", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-24T20:00:00Z") });
+    const id = await claimOnboardingPass({ siteId: "site-1", domain: "founder.com" });
+    Object.assign(db.tables.scans![0]!, { status: "degraded", stopped_reason: "spend_ceiling", created_at: "2026-11-24T10:00:00Z", finished_at: "2026-11-24T10:10:00Z" });
+    db.tables.sites = [{ id: "site-1", domain: "founder.com", category: "bakery", country: "GB", language: "en", competitors: [], market: null, setup_completed_at: "2026-11-24T10:00:00Z" }];
+    const changed = { siteId: "site-1", scanId: id, before: { domain: "founder.com", category: "cafe", country: "GB", language: "en", competitors: [], stored: { ...EMPTY_STORED_MARKET, lastChange: null } } };
+    expect([await remeasureChanged(changed), await passesOwed(new Date())]).toEqual([null, []]);
+    vi.setSystemTime(new Date("2026-11-25T00:30:00Z"));
+    expect(await passesOwed(new Date())).toEqual([id]);
+    expect(await remeasureChanged(changed)).toBeNull();
+    await pickUpPass(id);
+    // That check died: it was still the pass's one.
+    Object.assign(db.tables.scans![1]!, { status: "failed", finished_at: "2026-11-25T01:00:00Z" });
+    vi.setSystemTime(new Date("2026-11-25T06:00:00Z"));
+    expect(await passesOwed(new Date())).toEqual([]);
+    await pickUpPass(id);
+    expect([db.tables.scans!.length, sent.mock.calls.length]).toEqual([2, 1]);
+    vi.useRealTimers();
+  });
+
+  it("a corrected address's pass that died is measured again once, though the address before it was measured", async () => {
+    const id = await claimOnboardingPass({ siteId: "site-1", domain: "old.com" }), at = (h: number) => new Date(Date.parse("2026-11-24T00:00:00Z") + h * 3_600_000);
+    Object.assign(db.tables.scans![0]!, { status: "done", remeasure_of: null, created_at: at(5).toISOString(), finished_at: at(5).toISOString() });
+    db.tables.scans!.push({ id: "p2", site_id: "site-1", domain: "founder.com", tier: "deep", status: "running", remeasure_of: null, created_at: at(6).toISOString() });
+    db.tables.sites = [{ id: "site-1", domain: "founder.com", setup_completed_at: at(5).toISOString() }];
+    expect(await passesOwed(at(10))).toEqual(["p2"]);
+    await pickUpPass("p2", at(10));
+    await pickUpPass("p2", at(10));
+    Object.assign(db.tables.scans![2]!, { status: "failed", created_at: at(10).toISOString(), finished_at: at(11).toISOString() });
+    expect([db.tables.scans!.map((row) => [row.id === id, row.domain, row.status]), db.tables.scans![2]!.remeasure_of, await passesOwed(at(20)), sent.mock.calls.length]).toEqual([[[true, "old.com", "done"], [false, "founder.com", "failed"], [false, "founder.com", "failed"]], "p2", [], 1]);
+  });
+
+  it("a press that dies after the check a changed website started measured it well is owed no other pass", async () => {
+    const id = await claimOnboardingPass({ siteId: "site-1", domain: "old.com" }), at = (h: number) => new Date(Date.parse("2026-11-24T00:00:00Z") + h * 3_600_000).toISOString();
+    Object.assign(db.tables.scans![0]!, { status: "done", remeasure_of: null, created_at: at(5), finished_at: at(5) });
+    const pass = { site_id: "site-1", domain: "founder.com", tier: "deep" };
+    db.tables.scans!.push({ ...pass, id: "p2", status: "done", remeasure_of: id, created_at: at(6), finished_at: at(6) }, { ...pass, id: "p3", status: "running", remeasure_of: null, created_at: at(20) });
+    db.tables.sites = [{ id: "site-1", domain: "founder.com", setup_completed_at: at(5) }];
+    expect(await passesOwed(new Date(at(24)))).toEqual(["p3"]);
+    await pickUpPass("p3", new Date(at(24)));
+    expect([db.tables.scans!.map((row) => row.status), await passesOwed(new Date(at(30))), sent.mock.calls.length]).toEqual([["done", "done", "failed"], [], 0]);
+  });
+
   it("a website changed again before its check began is checked at the address it has now", async () => {
     db = fakeDb({ scans: [{ id: "p1", domain: "old.com", tier: "deep", status: "running", site_id: "site-1", created_at: new Date().toISOString() }], sites: [{ id: "site-1", domain: "founder.com" }] });
     await weeklyRefresh.perSubject!({ data: { siteId: "site-1", domain: "old.com", first: true, again: true }, now: new Date(), attempt: 0 });
@@ -117,5 +161,27 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
     setBillingStore(payingStore());
     await seek();
     expect(db.tables.scans).toHaveLength(1);
+  });
+
+  it.each([
+    ["died or was stopped by the kill switch", { status: "running" }, 0],
+    ["was stopped by the day's spend", { status: "degraded", stopped_reason: "spend_ceiling", finished_at: "2026-11-24T05:10:00Z" }, 24],
+  ])("a first pass that %s is measured again once, however often the tick asks", async (_how, ended, laterH) => {
+    const at = (h: number) => new Date(Date.parse("2026-11-24T00:00:00Z") + h * 3_600_000);
+    const id = await claimOnboardingPass({ siteId: "site-1", domain: "founder.com" });
+    Object.assign(db.tables.scans![0]!, { created_at: at(5).toISOString(), ...ended });
+    db.tables.sites = [{ id: "site-1", domain: "founder.com", setup_completed_at: at(5).toISOString() }];
+    expect(await passesOwed(at(7))).toEqual([]);
+    const due = at(9 + laterH);
+    expect([await passesOwed(at(7 + laterH)), await passesOwed(due)]).toEqual([laterH === 0 ? [] : [id], [id]]);
+    await Promise.all([pickUpPass(id, due), pickUpPass(id, due)]);
+    await pickUpPass(id, due);
+    const second = db.tables.scans![1]!;
+    expect([db.tables.scans!.map((row) => [row.status, row.remeasure_of]), sent.mock.calls.length]).toEqual([[[ended.status === "running" ? "failed" : "degraded", undefined], ["running", id]], 1]);
+    // The second dies too: it is ended, and starts nothing.
+    Object.assign(second, { created_at: due.toISOString() });
+    expect(await passesOwed(new Date(due.getTime() + 4 * 3_600_000))).toEqual([second.id]);
+    await pickUpPass(second.id as string, new Date(due.getTime() + 4 * 3_600_000));
+    expect([db.tables.scans!.map((row) => row.status).at(-1), await passesOwed(new Date(due.getTime() + 5 * 3_600_000)), sent.mock.calls.length]).toEqual(["failed", [], 1]);
   });
 });

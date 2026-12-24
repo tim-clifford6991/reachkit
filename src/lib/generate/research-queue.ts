@@ -10,7 +10,7 @@ import { RESEARCH, RESEARCH_COLLECT, RESEARCH_READ } from "@/lib/config/constant
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
 import { languageOfText } from "@/lib/locale/read";
-import { siteLocale } from "@/lib/locale/site";
+import { writingLocale } from "@/lib/locale/site";
 import { isListingAddress, isMarketplaceHost, isOwnDomain, isPlatformDomain, googleWrapper, registrableDomain } from "@/lib/market/rivals/domains";
 import { stemKey } from "@/lib/market/questions/select";
 import { opportunityById } from "@/lib/opportunities";
@@ -43,7 +43,7 @@ export async function askDayResearch(a: { siteId: string; opportunityId: string;
   const { type, own } = o === null ? { type: null } : await dayTypes(a.siteId, o, a.now);
   const target = o === null ? undefined : targetSearches(o)[0];
   if (report === null) return 0;
-  const locale = await siteLocale(a.siteId);
+  const locale = await writingLocale(a.siteId);
   const as = type === null ? null : researchedAs(type, own);
   const writingFor = site === null ? null : siteWritingMarket(site, report);
   const asked = { siteId: a.siteId, locale, target: target ?? "", look: o === null ? undefined : lookOf(o) };
@@ -71,7 +71,7 @@ const recentTerms = (o: Opportunity, writingFor: Pick<WritingMarket, "category" 
  *  A live page's row has none: it is never written again. An offering is never fallen to, so one whose cached results page is not held keeps no other type's needs. */
 export async function dayTypes(siteId: string, o: Opportunity, now: Date, cost?: CostContext): Promise<{ type: WrittenType | null; own?: WrittenType }> {
   const read = o.writeAs === undefined ? ((await researchHeld(siteId, [{ id: o.id, target_query: o.targetQuery }], now, cost)).get(o.id) ?? null) : null;
-  const serp = o.writeAs === undefined || o.writeAs === contentTypeOf(o) || o.targetQuery === null ? null : await cachedSerp(researchSerps({ siteId, locale: await siteLocale(siteId), target: o.targetQuery }, 0)[0]!, DRAFT_POLICY_VERSION);
+  const serp = o.writeAs === undefined || o.writeAs === contentTypeOf(o) || o.targetQuery === null ? null : await cachedSerp(researchSerps({ siteId, locale: await writingLocale(siteId), target: o.targetQuery }, 0)[0]!, DRAFT_POLICY_VERSION);
   const own = ASSET_KIND_OF[o.type] === "update" ? null : ownTypeOf(o, serp === null ? read : { top: topOf(serp) }), type = own === null ? null : (o.writeAs ?? typeTheResearchFills(o, read));
   return { type, ...(type !== null && fellTo(type, own) ? { own } : {}) };
 }
@@ -135,7 +135,7 @@ const STEP_RE = /^(?:\p{L}+\s+)?\d{1,2}\s*[.):\-–]\s*\S/u;
  *  Given `cost`, a result not yet held is read off the network, together, and ledgered at 0¢; one that does not read is no result.
  *  A rival-only `vs` row (R31) is read only given `cost`: each rival it names, its own pricing or features page as research finds it. */
 export async function researchHeld(siteId: string, rows: readonly WeekRow[], now: Date, cost?: CostContext): Promise<Map<string, ResearchRead | null>> {
-  const [site, locale, report, { versusRivals }] = await Promise.all([generateStore().siteFacts(siteId), siteLocale(siteId), generateStore().latestReport(siteId), import("./day-refresh")]);
+  const [site, locale, report, { versusRivals }] = await Promise.all([generateStore().siteFacts(siteId), writingLocale(siteId), generateStore().latestReport(siteId), import("./day-refresh")]);
   // The site's own facts, which documentation and an offering are written from; unreadable, they are not measured.
   const own = report === null ? null : await (await import("./voice/confirmed")).listicleHeldOf({ siteId, scanId: report.scanId }).catch(() => null);
   const facts = own === null ? null : [...own.passages, ...knowledgeTexts(own.profile?.knowledge)];
@@ -207,7 +207,7 @@ const weekCost = <T>(scanId: string, body: (cost: CostContext) => Promise<T>): P
 export async function askWeekResearch(a: { siteId: string; scanId: string; rows: readonly WeekRow[]; waitMs: number }): Promise<number> {
   const targets = a.rows.flatMap((row) => (row.target_query === null ? [] : [row.target_query]));
   if (targets.length === 0) return 0;
-  const locale = await siteLocale(a.siteId);
+  const locale = await writingLocale(a.siteId);
   return weekCost(a.scanId, async (cost) => {
     let waiting = 0;
     const onFailure = (failed: { taskId?: string }) => void (waiting += failed.taskId === undefined ? 0 : 1);

@@ -149,12 +149,6 @@ export function memoryStore(snapshot: PageSnapshot, report: ReturnType<typeof re
     async draftById(draftId: string) {
       return rows.get(draftId) ?? null;
     },
-    async draftsShortOfHandOff() {
-      return [];
-    },
-    async countShortOfHandOff() {
-      return 0;
-    },
     async siteInventory() {
       return inventoryOf(snapshot);
     },

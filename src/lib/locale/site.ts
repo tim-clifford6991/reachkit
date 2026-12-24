@@ -32,15 +32,20 @@ export async function readStoredLocale(siteId: string): Promise<Locale | null> {
   return { ...locale, place: area.place };
 }
 
+/** The locale a site's pages are researched and written in. A failed read throws, so the step is retried rather than a
+ *  German page written in English. */
+export async function writingLocale(siteId: string): Promise<Locale> {
+  return (await readStoredLocale(siteId)) ?? DEFAULT_LOCALE;
+}
+
 /**
- * The locale a site's work is done in: the stored one, else the United
- * States in English — what every site was measured in before D66. A read
- * that fails answers the same, and says so in the log: a page is never left
- * unwritten because one column could not be read.
+ * The locale a site is shown and measured in: the stored one, else the
+ * United States in English — what every site was measured in before D66. A
+ * read that fails answers the same, and says so in the log.
  */
 export async function siteLocale(siteId: string): Promise<Locale> {
   try {
-    return (await readStoredLocale(siteId)) ?? DEFAULT_LOCALE;
+    return await writingLocale(siteId);
   } catch (error) {
     console.log(
       JSON.stringify({ event: "site_locale_unreadable", siteId, because: error instanceof Error ? error.message : String(error) })

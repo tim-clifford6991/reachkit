@@ -176,27 +176,17 @@ export async function setNotificationAction(form: FormData): Promise<SettingAnsw
  * stored list is read, the entries are added to or removed from it, and
  * that is what is written.
  *
- * `saveDoNotClaim` is the product's **one** writer of the column, and it
- * re-checks every page the change affects in the same call — which is why
- * neither of these two goes near the column itself.
+ * `saveDoNotClaim` is the product's **one** writer of the column; every page
+ * waiting to go out is matched against the new list at publish.
  */
 async function writeClaims(change: (stored: readonly string[]) => readonly string[]): Promise<SettingAnswer> {
   const { siteId } = await actor();
   const { generateStore } = await import("@/lib/generate/store");
   const facts = await generateStore().siteFacts(siteId);
   if (facts === null) return REFUSED;
-  // The scan every ledger row the re-check writes is keyed to. A site with
-  // no current scan has no page written from it to re-check, and the
-  // writer takes `null` for exactly that case.
-  const { measuredAnswers } = await import("@/lib/market/changes");
-  const measured = await measuredAnswers(siteId);
   const { saveDoNotClaim } = await import("@/lib/generate/claims/save");
   try {
-    await saveDoNotClaim({
-      siteId,
-      entries: change(facts.doNotClaim),
-      scanId: measured === null ? null : measured.scanId,
-    });
+    await saveDoNotClaim({ siteId, entries: change(facts.doNotClaim) });
   } catch {
     return REFUSED;
   }

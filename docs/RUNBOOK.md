@@ -900,7 +900,8 @@ sign-in, billing, hosted pages and the webhook keep working.
 3. Confirm: a stopped job logs `"outcome":"stopped","by":"kill-switch"`, and the account shell shows
    the stopped notice.
 
-To release it, the same three steps with `false`. The flip writes no row; the log line is the only
+To release it, the same three steps with `false`. A first pass the switch stopped is started by the
+maintenance tick once it is off and three hours old. The flip writes no row; the log line is the only
 record.
 
 ---
