@@ -3,102 +3,73 @@
 import type React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { phaseAt, type Phase } from "@/lib/account/offer/launch";
-import { LAST_HOURS_MS } from "@/lib/config/constants";
+import { ArrowRight } from "lucide-react";
+import { clockParts, LEFT_SLOT, phaseAt, type Phase } from "@/lib/account/offer/launch";
 import { ToField } from "./HeaderArm";
-import { Clock, PlacesText, useSecond, type ClockUnits } from "./launch-leaf";
+import { useSecond } from "./launch-leaf";
 
-type SaleWords = { phase: Phase; ends: number; name: string; price: string; timer: string };
 export type BannerWords = {
   label: string;
-  sales: SaleWords[];
-  struck: string;
-  standard: string;
-  interval: string;
-  last: string;
-  never: string;
-  endsIn: string;
-  see: string;
-  seeShort: string;
+  /** `endsOn` is the tag without script; `price` the message, which a wide screen opens with `lead`. */
+  sales: { phase: Phase; ends: number; endsOn: string; price: string }[];
+  /** The tag, with `{left}` open for the time left. */
+  left: string;
+  lead: string;
+  claim: string;
   standing: string;
   scan: string;
-  units: ClockUnits;
-  /** The founder places left, with `{left}` open, and the line at the full count. */
-  places: { left: string; all: string };
 };
 
 /** Pages a person opens to stop something carry no ask. */
 export const QUIET = ["/opt-out/", "/unsubscribe/", "/veto/", "/pause/"];
-/** The brand purple in both themes, as on the boards; `bg-primary` turns light blue in dark. */
-const BAND = "bg-(--brand) text-white";
-const LINK = "link inline-flex min-h-11 items-center font-bold text-white focus-visible:outline-white!";
-const CHIP = "max-md:px-1 max-md:text-sm lg:px-2 lg:py-1 lg:text-lg";
+/** The whole bar is the link. The brand purple in both themes; `bg-primary` turns light blue in dark. */
+const BAR =
+  "group flex min-h-(--banner-h) w-full cursor-pointer items-center justify-center gap-2.5 bg-(--brand) px-4 py-1.5 text-base leading-snug text-white md:max-lg:text-[0.9375rem] focus-visible:-outline-offset-4 focus-visible:outline-white! lg:text-lg";
+
+/** "7 days", then "5 hours" on the last day, then "20 minutes" in the last hour, never 0. */
+function timeLeft(ends: number, second: number): string {
+  const [days, hours, minutes] = clockParts(ends, second);
+  const [value, unit] = days > 0 ? [days, "day"] : hours > 0 ? [hours, "hour"] : [Math.max(1, minutes), "minute"];
+  return new Intl.NumberFormat("en", { style: "unit", unit, unitDisplay: "long" }).format(value);
+}
 
 export function OfferBannerLeaf(p: { builtAt: number; words: BannerWords }): React.JSX.Element | null {
   const path = usePathname() ?? "";
   const second = useSecond();
   if (QUIET.some((quiet) => path.startsWith(quiet))) return null;
-  const at = second === null ? p.builtAt : second * 1000;
-  const { phase } = phaseAt(new Date(at));
+  const { phase } = phaseAt(new Date(second === null ? p.builtAt : second * 1000));
   const w = p.words;
   const sale = w.sales.find((s) => s.phase === phase);
   return (
     // `data-banner` sets the height the page clears (`surface.css`). A paid first page (`data-paid`) draws none.
-    <aside aria-label={w.label} data-nosnippet data-banner={sale === undefined ? "standing" : "sale"} className={`${BAND} flex min-h-(--banner-h) items-center text-sm group-has-[[data-paid]]/shell:hidden`}>
-      <div className={`mx-auto flex w-full max-w-6xl items-center justify-center px-2 sm:px-4 ${sale === undefined ? "gap-3.5" : "gap-1.5 min-[390px]:gap-2 md:gap-4"}`}>
-        {sale === undefined ? (
-          <>
-            <span>{w.standing}</span>
-            <ToField className={LINK}>{w.scan}</ToField>
-          </>
-        ) : (
-          <Sale sale={sale} at={at} second={second} words={w} see={path !== "/pricing"} />
-        )}
-      </div>
+    <aside aria-label={w.label} data-nosnippet data-banner className="group-has-[[data-paid]]/shell:hidden">
+      {sale === undefined ? (
+        <ToField className={BAR}>
+          <Line says={w.standing} act={w.scan} />
+        </ToField>
+      ) : (
+        <Link href={path === "/" ? "#offer" : "/pricing#offer"} prefetch={false} className={BAR}>
+          <span className="shrink-0 rounded-full bg-white px-2 py-1 text-xs font-bold whitespace-nowrap text-(--brand) uppercase tabular-nums lg:text-sm">
+            {second === null ? sale.endsOn : w.left.replace(LEFT_SLOT, timeLeft(sale.ends, second))}
+          </span>
+          <Line lead={w.lead} says={sale.price} act={w.claim} />
+        </Link>
+      )}
     </aside>
   );
 }
 
-/** One sale: its name (or "Last hours.") over the places left, the price pill, the clock, and the way to the offer; a phone drops the first. */
-function Sale(p: { sale: SaleWords; at: number; second: number | null; words: BannerWords; see: boolean }): React.JSX.Element {
-  const { sale, words: w } = p;
-  const last = sale.ends - p.at <= LAST_HOURS_MS;
+/** One sentence: the message in bold, then what pressing the bar does, on its own line on a phone, which drops the lead. */
+function Line(p: { lead?: string; says: string; act: string }): React.JSX.Element {
   return (
-    <>
-      <div className="hidden min-w-0 flex-1 flex-col md:flex">
-        <b className="lg:text-lg lg:leading-6">{last ? [w.last, w.never].join(" ") : sale.name}</b>
-        {/* The line's room is kept, so the count arriving moves nothing. */}
-        <span className="min-h-5">
-          <PlacesText left={w.places.left} all={w.places.all} className="block" />
-        </span>
-      </div>
-      {/* White in both themes, so `error` keeps its light value on it (`tailwind.css`). */}
-      <p data-on-white className="flex items-baseline gap-1 rounded-full bg-white px-2 min-[390px]:gap-1.5 min-[390px]:px-2.5 py-0.5 whitespace-nowrap text-(--brand) lg:gap-2 lg:px-5">
-        <span className="sr-only">{w.standard} </span>
-        <s aria-hidden className="text-sm font-semibold text-error lg:text-[1.375rem]">
-          {w.struck}
-        </s>
-        <b className="text-2xl font-extrabold lg:text-[2.125rem] lg:leading-11">{sale.price} </b>
-        <span className="text-xs font-semibold max-[359px]:sr-only lg:text-sm">{w.interval}</span>
-      </p>
-      <div className="flex items-center gap-2 font-semibold">
-        {/* Without script the clock cannot run, so the end date is shown instead. */}
-        <span aria-hidden className="hidden lg:inline noscript:hidden">
-          {w.endsIn}
-        </span>
-        <span role="timer" className="sr-only noscript:not-sr-only">
-          {sale.timer}
-        </span>
-        <span className="contents noscript:hidden">
-          <Clock ends={sale.ends} second={p.second} units={w.units} chip={`${CHIP} ${last ? "bg-white text-(--brand)" : "bg-black/20"}`} className="inline-flex gap-1 max-md:[&>:last-child]:hidden" />
-        </span>
-      </div>
-      {p.see ? (
-        <Link href="/pricing" prefetch={false} className="btn min-h-11 border-white bg-transparent px-2 text-white min-[390px]:px-2.5 focus-visible:outline-white! md:px-4">
-          <span className="md:hidden">{w.seeShort}</span>
-          <span className="hidden md:inline">{w.see}</span>
-        </Link>
-      ) : null}
-    </>
+    <span className={p.lead === undefined ? "max-sm:text-center" : undefined}>
+      <b>
+        {p.lead === undefined ? null : <span className="max-md:hidden">{p.lead} </span>}
+        {p.says}
+      </b> <span className="whitespace-nowrap max-sm:block">
+        {p.act}
+        <ArrowRight aria-hidden size={18} strokeWidth={1.75} className="ms-1 inline transition-transform duration-200 motion-safe:group-hover:translate-x-[3px]" />
+      </span>
+    </span>
   );
 }

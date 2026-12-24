@@ -51,19 +51,19 @@ export const OFFER_COPY = Object.freeze({
 
   // The launch offer: every figure and date is a slot from `constants/offer.ts` and `account/offer/launch.ts`.
   "offer.name.launch": "Founding {places} Launch",
-  // The offer banner (board OfferBanner): a sale's name or its last hours, the struck standard price, its price, the clock.
-  "offer.banner.name": "{name}.",
+  // The offer banner's one line: the tag (its date without script), the message, which a phone starts at the price, and the ask.
+  "offer.banner.left": "{left} left",
+  "offer.banner.ends-on": "Ends {endsOn}",
+  "offer.banner.lead": "Get found on Google and ChatGPT for",
+  "offer.banner.line": "{price} a month, not {listPrice}:",
+  "offer.banner.claim": "Claim your place",
   "offer.banner.standard": "Standard price {standardPrice}, now",
   "offer.banner.price": "{price} a month.",
-  "offer.banner.last": "Last hours.",
-  "offer.banner.never": "Never again.",
   "offer.banner.ends": "Ends in",
   "offer.banner.timer": "Ends {endsOn}, 23:59 UTC",
   "offer.banner.standing": "Scan Free. See What Buyers See.",
   "offer.banner.see": "See the Offer",
-  "offer.banner.see.short": "Offer",
   "offer.banner.label": "Offer",
-  "offer.banner.places": "Only {left} of {places} places left",
   "offer.clock.days": "d",
   "offer.clock.hours": "h",
   "offer.clock.minutes": "m",
