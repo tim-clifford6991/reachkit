@@ -1,0 +1,11 @@
+-- supabase/migrations/20261224180000_fetches_utc_day_index.sql
+--
+-- `cost_site_day` limits its rows by this computed day, which no index held,
+-- so every read of a few days scanned the whole ledger. The expression is the
+-- view's own, or the planner cannot match it.
+--
+-- Expand-only: one index, built without blocking reads or writes. One
+-- statement in its own file: `concurrently` fails inside a transaction. A
+-- failed build leaves an invalid index: drop it and run this again
+-- (docs/RUNBOOK.md §9).
+create index concurrently if not exists idx_fetches_utc_day on public.fetches (((created_at at time zone 'utc')::date));
