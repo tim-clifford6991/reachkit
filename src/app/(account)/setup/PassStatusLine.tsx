@@ -14,13 +14,16 @@ export function PassStatusLine(p: {
    *  not running — the line is then not drawn at all rather than drawn
    *  empty. */
   stage: OnboardingStage | null;
-  /** When the pass began, already written on the reader's clock; `null` names the step alone. */
-  started?: string | null;
+  /** When the pass began, as the server knew it; a pass started since is told by the poll. */
+  startedAt: string | null;
+  /** The instant on the reader's clock; `null` names the step alone. */
+  clock: (at: string | null) => string | null;
   words: PassWords;
 }): React.JSX.Element | null {
-  const { stage, ended } = usePassStage(p.stage, null);
+  const { stage, ended, began } = usePassStage(p.stage, null);
   const row = stage === null || ended ? null : rowOf(stage);
   if (row === null) return null;
+  const started = p.clock(began ?? p.startedAt);
 
   return (
     <p
@@ -35,9 +38,9 @@ export function PassStatusLine(p: {
           on *Live* and *Your review* (#1059), and the words already say the
           pass is under way. */}
       <span className="status status-primary shrink-0" aria-hidden />
-      {p.started == null
+      {started === null
         ? p.words[ROW_COPY_KEY[row]]
-        : fill(p.words["setup.pass.started"], { step: p.words[ROW_COPY_KEY[row]], time: p.started })}
+        : fill(p.words["setup.pass.started"], { step: p.words[ROW_COPY_KEY[row]], time: started })}
     </p>
   );
 }

@@ -28,12 +28,14 @@ import type { ResolveDomainResponse } from "@/app/api/setup/domain/route";
 import type { SetupQuestions } from "./_setup/facts";
 import type { SetupWords } from "./words";
 import { useSettle } from "./_setup/settle";
+import { Refused } from "./Refused";
 
 const ADDRESS_REFUSAL_COPY = {
   not_a_domain: "setup.address.refused.not-a-domain",
   does_not_resolve: "setup.address.refused.unreachable",
   could_not_ask: "setup.refused.could-not-ask",
-} as const satisfies Record<AddressRefusal | "could_not_ask", keyof SetupWords>;
+  signed_out: "setup.refused.signed-out",
+} as const satisfies Record<AddressRefusal | "could_not_ask" | "signed_out", keyof SetupWords>;
 
 const ICON = { strokeWidth: 1.75, size: 20, "aria-hidden": true } as const;
 const CARD = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";
@@ -52,7 +54,7 @@ export function SiteCard(p: {
   state: SetupState;
   setState: Dispatch<SetStateAction<SetupState>>;
   words: SetupWords;
-  resolveDomain: (host: string) => Promise<ResolveDomainResponse>;
+  resolveDomain: (host: string) => Promise<ResolveDomainResponse | "signed_out">;
   /** Whether the profile read for this address kept the site's own logo. */
   hasLogo: boolean;
   /** D66: the country and language, as `localeKey` spells it. */
@@ -82,6 +84,10 @@ export function SiteCard(p: {
   /** The typed address, checked: its domain and what was read of it, or `null` with the refusal said under the field. */
   async function checkAddress(): Promise<{ domain: string; answer: ResolveDomainResponse } | null> {
     const answer = await p.resolveDomain(addressDraft).catch(() => null);
+    if (answer === "signed_out") {
+      setAddressRefusal(answer);
+      return null;
+    }
     const checked = answer === null ? null : validateAddress(answer.domain, answer.resolves);
     if (answer === null || checked === null || !checked.ok) {
       setAddressRefusal(checked?.ok === false ? checked.because : "could_not_ask");
@@ -166,7 +172,7 @@ export function SiteCard(p: {
             </div>
             {addressRefusal === null ? null : (
               <div role="alert" className="alert alert-error alert-soft text-sm">
-                {w[ADDRESS_REFUSAL_COPY[addressRefusal]]}
+                <Refused line={ADDRESS_REFUSAL_COPY[addressRefusal]} words={w} />
               </div>
             )}
             {/* REQ-021 c7: the address they paid with is not assumed to
