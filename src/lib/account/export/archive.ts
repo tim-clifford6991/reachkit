@@ -31,7 +31,7 @@ import { buildManifest, type ExportManifest, type ExportManifestPage } from "./m
 import { exportStore, type ExportPageRow } from "./store";
 import { zipStream, type ZipEntry } from "./zip";
 
-export type ExportFailure = "asset_unreadable" | "record_unreadable" | "timeout" | "internal";
+type ExportFailure = "asset_unreadable" | "record_unreadable" | "timeout" | "internal";
 
 export type ExportResult =
   | { ok: true; archive: ReadableStream<Uint8Array>; filename: string; pages: number }

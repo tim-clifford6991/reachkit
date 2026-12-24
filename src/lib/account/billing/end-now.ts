@@ -46,8 +46,11 @@ export async function endSubscriptionNow(
     try {
       await stripe().subscriptions.cancel(account.stripe_subscription_id);
     } catch (error) {
-      console.warn(JSON.stringify({ event: "billing_end_now", outcome: "vendor" }));
-      return isTransient(error) ? { ok: false, reason: "vendor", transient: true } : { ok: false, reason: "vendor" };
+      // Stripe answers a subscription that has already ended as missing, before its webhook has told this row.
+      if ((error as { code?: unknown }).code !== "resource_missing") {
+        console.warn(JSON.stringify({ event: "billing_end_now", outcome: "vendor" }));
+        return isTransient(error) ? { ok: false, reason: "vendor", transient: true } : { ok: false, reason: "vendor" };
+      }
     }
   }
 

@@ -62,11 +62,15 @@ export interface IdentityStore {
   ): Promise<{ ok: true; account: IdentityAccountRow | null } | { ok: false }>;
 
   /** Whether **any** account holds this address, as its sign-in address or
-   *  as a change it is waiting on — including a tombstoned one inside its
+   *  as a change another is waiting on, sent after `lapsedAt` — including a tombstoned one inside its
    *  30-day window (ADR-051 point 5: "the row is present but hidden"). Read
    *  through `dbAdmin()` for exactly that reason: an address that could
-   *  still be restored to somebody is not free. */
-  addressTaken(address: string): Promise<{ ok: true; taken: boolean } | { ok: false }>;
+   *  still be restored to somebody is not free. `lapsedHolders` are the
+   *  other accounts whose change to it ran out. */
+  addressTaken(
+    address: string,
+    a: { userId: string; lapsedAt: Date }
+  ): Promise<{ ok: true; taken: boolean; lapsedHolders: readonly string[] } | { ok: false }>;
 
   /** REQ-024 c5's column: stamped on the first successful redemption and
    *  never re-stamped, which is what the 15-minute chase reads. `stamped`
@@ -146,7 +150,7 @@ export function supabaseIdentityStore(): IdentityStore {
       return { ok: true, account: data?.[0] ?? null };
     },
 
-    async addressTaken(address) {
+    async addressTaken(address, a) {
       // Both columns in one read, which is what makes two customers unable
       // to race onto one address through different columns — the partial
       // unique index only closes the pending-against-pending case.
@@ -154,10 +158,17 @@ export function supabaseIdentityStore(): IdentityStore {
       const pattern = addressPattern(address);
       const { data, error } = await dbAdmin()
         .from("users")
-        .select("email, pending_email")
+        .select("id, email, pending_email, pending_email_sent_at")
         .or(`email.ilike.${pattern},pending_email.ilike.${pattern}`);
       if (error) return { ok: false };
-      return { ok: true, taken: (data ?? []).some((row) => sameAddress(row.email, address) || sameAddress(row.pending_email, address)) };
+      const rows = data ?? [];
+      const waiting = rows.filter((row) => row.id !== a.userId && sameAddress(row.pending_email, address));
+      const inTime = (sentAt: string | null): boolean => sentAt !== null && new Date(sentAt) > a.lapsedAt;
+      return {
+        ok: true,
+        taken: rows.some((row) => sameAddress(row.email, address)) || waiting.some((row) => inTime(row.pending_email_sent_at)),
+        lapsedHolders: waiting.filter((row) => !inTime(row.pending_email_sent_at)).map((row) => row.id),
+      };
     },
 
     async stampFirstSignedIn(userId, at) {

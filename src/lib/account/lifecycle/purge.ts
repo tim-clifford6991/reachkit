@@ -44,21 +44,22 @@ import { AUTH_USERS_TABLE, HOSTED_HOSTS_TABLE, lifecycleStore, type PurgeTable }
 const PURGE_ORDER: readonly {
   readonly table: PurgeTable;
   readonly column: string;
-  readonly from: "scanIds" | "siteIds" | "userIds" | "hostedHosts";
+  readonly from: "scanIds" | "siteIds" | "userIds" | "hostedHosts" | "ownDomains" | "freeReadIds";
 }[] = Object.freeze([
-  // The danger-zone ticket and its record of the action that ended the
-  // account.
+  // Tickets an earlier version of the danger zone wrote.
   { table: "danger_tickets", column: "site_id", from: "siteIds" },
   // The customer's corrections to what we read off their site (#926) —
   // what they removed, added, reworded and switched off. It carries no
   // cascade (ADR-051 point 7), so this row is what removes it, and it must
   // stand before `sites` for the same reason every row here does.
   //
-  // `site_profiles` itself is deliberately **not** here: it is keyed by
-  // domain, not by site, and is shared with every free scan of the same
-  // domain, so purging it would delete a reading that is nobody's account
-  // (its own migration says why it is keyed that way).
   { table: "site_profile_edits", column: "site_id", from: "siteIds" },
+  // Keyed by domain and shared with its free report, so the row stays and only what a paid pass read off the pages is emptied.
+  { table: "site_profiles", column: "domain", from: "ownDomains" },
+  // The page reads of the domain's free scans; the free report built from them stays until its owner asks.
+  { table: "fetch_facts", column: "fetch_id", from: "freeReadIds" },
+  { table: "fetch_text", column: "fetch_id", from: "freeReadIds" },
+  { table: "fetches", column: "id", from: "freeReadIds" },
   // The weekly verdict on each published page.
   { table: "page_verdicts", column: "site_id", from: "siteIds" },
   // How often an answer engine read each hosted page, and how many visitors
@@ -102,7 +103,7 @@ const PURGE_ORDER: readonly {
   { table: "job_days", column: "site_id", from: "siteIds" },
   // The site's own pages, indexed so a new page does not repeat one.
   { table: "known_content", column: "site_id", from: "siteIds" },
-  // The hosted addresses, released at the host while the rows that name them still stand, so a failed release is retried.
+  // The hosted addresses, released at Search Console and at the host while the rows that name them still stand, so a failed release is retried.
   { table: HOSTED_HOSTS_TABLE, column: "hostname", from: "hostedHosts" },
   // Destination credentials.
   { table: "destinations", column: "site_id", from: "siteIds" },
@@ -148,6 +149,8 @@ export async function purgeAccount(userId: string): Promise<{ purged: true }> {
     siteIds: scope.scope.siteIds,
     userIds: [userId],
     hostedHosts: scope.scope.hostedHosts,
+    ownDomains: scope.scope.ownDomains,
+    freeReadIds: scope.scope.freeReadIds,
   };
 
   for (const step of PURGE_ORDER) {

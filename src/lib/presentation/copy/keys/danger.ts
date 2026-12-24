@@ -34,8 +34,8 @@ export const DANGER_COPY = Object.freeze({
   "danger.zone.lead": "Take every page down, or delete your account.",
   "danger.pause.line": "To stop new pages without taking any down, pause publishing instead.",
   "danger.pause.link": "pause publishing",
-  "danger.unpublish-all.consequence": "We send your export first, then take every page down and pause publishing. Your account stays, and you can turn publishing on again.",
-  "danger.delete-account.consequence": "We send your export, then take every page down. Your account closes for good, with no more charges.",
+  "danger.unpublish-all.consequence": "We take every page down and pause publishing. Your account stays, and you can turn publishing on again.",
+  "danger.delete-account.consequence": "We take every page down. Your account closes for good, with no more charges.",
   // The "Are you sure?" step before deletion runs: one line per consequence, then the two buttons.
   "danger.delete-account.sure.title": "Are You Sure?",
   "danger.delete-account.sure.hosted": "Every page we host for you is taken down now.",
@@ -45,37 +45,12 @@ export const DANGER_COPY = Object.freeze({
   "danger.delete-account.sure.kept": "We keep invoices, refund records, your name and email, and any opt-out from our mail.",
   "danger.delete-account.keep": "Keep My Account",
 
-  // Issue #52 — the three lines the danger zone's own outcomes are told in.
-  // The words are the owner's: REQ-079 states what each must convey and no
-  // clause writes them.
-  //
-  // c3, the refusal: "if it cannot be produced, or they do not take it, the
-  // action does not proceed and says why."
-  "danger.export-failed": "Your export didn’t finish, so nothing was changed.",
-  // The refusal a customer fixes themselves: this step's download is missing, used or out of date.
-  "danger.export-again": "Download this step’s pages again, then confirm.",
-  // c4's last clause, the two arms of what an unpublish-everything run
-  // leaves behind: "the pages at any destination that could not be reached
-  // are listed as still live with one written line saying so", and the line
-  // for a run that left none.
+  // Either run stopped part way. It repeats safely, so trying again finishes it.
+  "danger.not-finished": "That didn’t finish. Please try again, or reply to any of our emails.",
   "danger.some-still-live": "We couldn’t reach your site, so some pages are still live. They’re listed below.",
   "danger.all-taken-down": "Every page is down.",
 
-  // 2026-09-07, issue #259 — the sentences the ticket-and-download
-  // handshake speaks, now that a screen reaches it. Every one is a
-  // *screen's*.
-  //
-  // REQ-079 c3's two gates, in the order the criterion states them.
-  // `export-taken` says the download finished on this side, which is
-  // the strongest claim anything on this side can make — `markExportTaken`
-  // is stamped after the last byte, and nothing here can know the customer
-  // holds the file.
-  "danger.export-take": "Get your pages first",
-  // No slots: `danger_tickets` keeps the stamp and not the archive's name
-  // or its page count, so the line says the archive left and no more. A
-  // slot naming a file this side cannot re-derive would be a sentence the
-  // screen could not fill.
-  "danger.export-taken": "Your pages are downloaded",
+  "danger.export-take": "To keep a copy of your pages, download them first.",
 
   // c2's typed confirmation. The label and the placeholder are one key —
   // the `/signin` precedent — and `{word}` is what the customer must type.
@@ -83,12 +58,8 @@ export const DANGER_COPY = Object.freeze({
 
   /* The word itself, one key per action (owner ruling, 2026-09-07).
    *
-   * **The customer types the words §4.7 prints, never the engine's tag.**
-   * `confirmationFor(action)` answers `delete_account` / `unpublish_all` —
-   * an internal identifier with an underscore in it — and stays engine-
-   * internal. What the customer reads in `{word}` and types into the field
-   * is this registry value, and the comparison is against this value on
-   * both sides, trimmed and case-insensitively.
+   * What the customer reads in `{word}` and types is this value, compared
+   * on both sides, trimmed and case-insensitively.
    *
    * Two keys and not one with the action interpolated: they are two words
    * the owner writes, and a single key with a slot would make the product's
@@ -96,17 +67,5 @@ export const DANGER_COPY = Object.freeze({
   "danger.confirm-word.unpublish-all": "unpublish all",
   "danger.confirm-word.delete-account": "delete account",
 
-  /* What a refused handshake leaves behind, and what a completed one took.
-   *
-   * `nothing-changed` is c3's other half said plainly: the action did not
-   * proceed, so no page came down, no account went and no subscription
-   * ended. It is a second sentence beside `export-failed` because that one
-   * says *why* and this one says *what is still true*, and a customer
-   * reading only the first cannot tell whether their pages survived.
-   *
-   * `taken-down-count` carries c5's switch: a run that took pages down also
-   * switches publishing off, and it stays off until the customer switches
-   * it on themselves. The count is the run's own `takenDown`. */
-  "danger.nothing-changed": "Nothing changed. Your pages and account are as they were.",
   "danger.taken-down-count": "Pages taken down: {pages}. Publishing is now off and stays off until you switch it on.",
 }) satisfies CopyPartition;

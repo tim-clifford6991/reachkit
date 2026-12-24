@@ -48,6 +48,8 @@ export async function noteUnsent(mail: string, reason: string): Promise<boolean>
 export interface GoodbyeFacts {
   readonly stillLive: number;
   readonly erasedBy: string;
+  /** The hosted address whose DNS record the customer can now delete; absent where there was none. */
+  readonly host?: string;
 }
 
 /** A mail whose own moment has passed, which the maintenance tick sends again. */

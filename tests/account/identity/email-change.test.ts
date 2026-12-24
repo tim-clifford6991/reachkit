@@ -320,6 +320,16 @@ describe('REQ-077 c4 — a pending change is visible, replaceable, cancellable, 
     expect(state.users[0]?.email).toBe("founder@example.com");
   });
 
+  it("their own change can be asked for again, and a lapsed one holds the address for nobody", async () => {
+    const user = addLinked({ email: "founder@example.com" });
+    const other = addLinked({ email: "other@example.com" });
+    await beginEmailChange(user.id, "next@example.com", NOW);
+    expect(await beginEmailChange(user.id, "next@example.com", NOW)).toMatchObject({ ok: true });
+    const lapsed = new Date(NOW.getTime() + TTL_MS);
+    expect(await beginEmailChange(other.id, "next@example.com", lapsed)).toMatchObject({ ok: true });
+    expect(state.users.map((u) => u.pending_email)).toEqual([null, "next@example.com"]);
+  });
+
   it("it is still pending one minute before it lapses — the boundary, not a rounding", async () => {
     const user = addLinked({ email: "founder@example.com" });
     await beginEmailChange(user.id, "next@example.com", NOW);

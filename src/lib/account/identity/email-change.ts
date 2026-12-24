@@ -12,7 +12,8 @@
 // the change lapses on its own (criterion 4).
 //
 // **The in-use check reads both columns, through `dbAdmin()`.** An address
-// is taken if any account signs in with it *or* is waiting on it — and a
+// is taken if any account signs in with it *or* another is waiting on it in
+// time; their own pending change and a lapsed one hold nothing — and a
 // tombstoned account inside its 30-day window counts, because ADR-051 point
 // 5 leaves that row present but hidden and a support action can bring it
 // back. `identityStore().addressTaken` is that read; the partial unique
@@ -122,7 +123,7 @@ export async function beginEmailChange(
 
   const store = identityStore();
 
-  const taken = await store.addressTaken(candidate);
+  const taken = await store.addressTaken(candidate, { userId, lapsedAt: new Date(now.getTime() - EMAIL_CHANGE_TTL_H * MS_PER_HOUR) });
   if (!taken.ok) {
     return { ok: false, reason: "unavailable", lineKey: "settings.account.email-change-unavailable" };
   }
@@ -132,6 +133,9 @@ export async function beginEmailChange(
   if (taken.taken) {
     return { ok: false, reason: "in_use", lineKey: "settings.account.email-in-use" };
   }
+
+  // A lapsed change still holds the address in the unique index, so it goes before this one is written.
+  for (const lapsed of taken.lapsedHolders) await store.clearPending(lapsed);
 
   const issued = await issueLink({ userId, to: candidate, purpose: "email_change", now });
   if (!issued.issued) {
