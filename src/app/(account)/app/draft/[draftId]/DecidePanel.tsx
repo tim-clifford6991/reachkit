@@ -139,7 +139,7 @@ export function DecidePanel(p: {
           </p>
         ) : p.state === "in_review" && p.state === view.state ? (
           <p className="text-sm text-base-content/70" data-testid="draft-untimed">
-            {p.words["overview.waiting.waits"]}
+            {p.words["publish.veto.ask.do-nothing"]}
           </p>
         ) : null}
 

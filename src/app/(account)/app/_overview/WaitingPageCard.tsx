@@ -17,8 +17,7 @@ import type { WaitingPage } from "./waiting";
 const TEST_ID = "overview-waiting";
 const READ_ACTION = "overview.alert.pending-veto.action" satisfies CopyKey;
 
-function When(p: { goesLiveAt: Date | null; timeZone: string; now: Date }): React.JSX.Element | null {
-  if (p.goesLiveAt === null) return <>{writtenLine("overview.waiting.waits")}</>;
+function When(p: { goesLiveAt: Date; timeZone: string; now: Date }): React.JSX.Element {
   const time = formatTime(p.goesLiveAt, p.timeZone);
   const day = dayKeyOf(p.goesLiveAt, p.timeZone);
   const today = dayKeyOf(p.now, p.timeZone);
@@ -49,9 +48,9 @@ export function WaitingPageCard(p: {
         </span>
         <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-0.5">
           {/* The screen's own notices already say a pause and our own stop. */}
-          {page.held === "publishing_paused" || page.held === "reachkit_stopped" ? null : page.held !== null ? (
+          {page.held === "publishing_paused" || page.held === "reachkit_stopped" ? null : page.held !== null || page.goesLiveAt === null ? (
             <p className="text-sm text-base-content/70" data-testid="overview-waiting-held">
-              {copy(HELD_COPY_KEY[page.held])}
+              {copy(page.held === null ? "publish.veto.ask.do-nothing" : HELD_COPY_KEY[page.held])}
             </p>
           ) : (
             <p className="text-xs font-bold uppercase tracking-[0.1em] text-primary" data-testid="overview-waiting-when">

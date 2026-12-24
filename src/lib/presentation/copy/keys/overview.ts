@@ -88,9 +88,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.tab.rivals": "Competitors",
 
   // ── The page waiting for review.
-  // A page in review with no window running: nothing publishes it on a
-  // clock, so the line states no time.
-  "overview.waiting.waits": "Its go-live time isn’t set yet.",
   // The screen's second control. "Stop this page" is the product's word on
   // every screen and in every mail (SPEC §4 · §7, 2026-09-20); "veto" stays
   // internal.
