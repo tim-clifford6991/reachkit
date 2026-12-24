@@ -24,6 +24,8 @@ it("serves the text kept as each read was written, leaves out a read with none k
         select: (c: string) => (columns.push(`${table}: ${c}`), self),
         eq: (k: string, v: unknown) => (filters.push((row) => row[k] === v), self),
         in: (k: string, vs: readonly unknown[]) => (filters.push((row) => vs.includes(row[k])), self),
+        order: () => self,
+        range: () => self,
         upsert: (rows: Row[]) => ((upserted = JSON.parse(JSON.stringify(rows)) as Row[]), self),
         then: (resolve: (r: unknown) => unknown) => {
           if (upserted !== null) tables[table]!.push(...upserted);

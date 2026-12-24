@@ -116,7 +116,7 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
           .not("live_url", "is", null)
       );
       const ours = livePagesAt(publications ?? [], scan.createdAt);
-      const rows = ours.length === 0 ? [] : got(await everyRow(() => ownFetches(db).in("cache_key", ours).order("id")));
+      const rows = ours.length === 0 ? [] : got(await everyRow((part) => ownFetches(db).in("cache_key", part).order("id"), ours));
       const picked = new Set(oursPicked(rows, own));
       const found = await factsById([...own.map((r) => r.id), ...picked]);
       const asRead = (r: OwnReadRow) => {

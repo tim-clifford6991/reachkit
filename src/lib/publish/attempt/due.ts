@@ -98,14 +98,11 @@ export async function dueRetries(now: Date): Promise<readonly DueRetry[]> {
 export async function inDateOrder<T extends { readonly draftId: string }>(pages: readonly T[]): Promise<readonly (readonly T[])[]> {
   if (pages.length === 0) return [];
   const byId = new Map(pages.map((page) => [page.draftId, page]));
-  const { data, error } = await dbAdmin()
-    .from("drafts")
-    .select("id, site_id")
-    .in("id", [...byId.keys()])
-    .order("scheduled_for", { ascending: true });
+  const { data, error } = await everyRow((ids) => dbAdmin().from("drafts").select("id, site_id, scheduled_for").in("id", ids).order("id"), [...byId.keys()]);
   if (error !== null) throw new Error(`publish/due: could not order the due pages: ${error.message}`);
   const sites = new Map<string, T[]>();
-  for (const row of data ?? []) sites.set(row.site_id, [...(sites.get(row.site_id) ?? []), byId.get(row.id)!]);
+  const dateOf = (row: { scheduled_for: string | null }) => row.scheduled_for ?? "9999";
+  for (const row of data.sort((a, b) => dateOf(a).localeCompare(dateOf(b)))) sites.set(row.site_id, [...(sites.get(row.site_id) ?? []), byId.get(row.id)!]);
   return [...sites.values()];
 }
 
