@@ -1,5 +1,5 @@
 // BUILD §12 · SPEC §8 — the `draft-ready` mail, as a block list only (ADR-040): headline, goes-live line, the page in its frame, the
-// searches a month, the fact rows, *Read the full page* and *Stop this page*.
+// searches a month, the fact rows, *Read or Edit This Page* and *Stop this page*.
 // It lays out the telling `tellingFor` chose; choosing here would copy its rule. The switch is exhaustive
 // over the three tellable arms (`not_yet_tellable` is refused upstream), so a fourth does not compile.
 // Only `interval` carries a `stopAction` (REQ-057 c7: a zero window issues no link); this file mints none and never renders an empty token.
@@ -86,7 +86,7 @@ export function buildDraftReady(a: {
   page?: DraftReadyPage;
   /** §7's stored evidence; absent for a `fix` page, which cannot reach this mail. */
   why?: DraftReadyWhy;
-  /** SPEC §8: the page's address in the app, so *Read the full page* is a deep link; absent leaves the button off. */
+  /** SPEC §8: the page's address in the app, so *Read or Edit This Page* is a deep link; absent leaves the button off. */
   readHref?: string;
   /** Only on the not-connected arm, and only where the host has a record. */
   record?: DraftReadyRecord;
