@@ -138,6 +138,8 @@ const BYLINE_RES: readonly RegExp[] = [
   /^(?:[Ww]ritten by|[Aa]uthor:?)\s+\p{Lu}[^\s]*(?:\s+[^\s]+){0,6}$/u,
   /^(?:last updated|updated on|published on|posted on|first published)\b/i,
 ];
+/** A paragraph that is only "By" and a name: a sentence that goes on ("By German law, …") is not one. */
+const NAME_LINE_RE = /^(?:By|Von)(?:\s+\p{Lu}[^\s,.!?:;]*\.?){0,2}\s+\p{Lu}[^\s,.!?:;]*$/u;
 const ACTUALLY_OPENS_RE = /(^|[.!?]\s+)actually,?\s+(\p{L})/giu;
 const ACTUALLY_RE = /\s+actually\b,?/gi;
 const LABELS_RE = new RegExp(FACT_LABEL_RE.source, "g");
@@ -203,6 +205,10 @@ export function tidy(markdown: string, a: TidyInputs): string {
       continue;
     }
     const marker = MARKER_RE.exec(block.raw)?.[0] ?? "";
+    if (marker === "" && NAME_LINE_RE.test(collapse(renderOf(block.raw)))) {
+      edits.push({ from: block.from, to: block.to, text: "" });
+      continue;
+    }
     const kept: string[] = [];
     for (const piece of block.raw.slice(marker.length).split(SENTENCE_END_RE)) {
       const words = collapse(renderOf(piece));

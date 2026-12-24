@@ -99,6 +99,7 @@ describe("what a page never says is cut in code (round-1 review, 2026-10-02)", (
       "By German law, ask for a refund and a sample report.",
       "Example dashboard.",
       "Written by Jordan Lee",
+      "By Jordan Lee",
     ].join("\n\n");
     // The handed passage stands as a quotation, with the page it was read from.
     expect(tidy(body, { ...TIDY, sources: [{ passage: GROUNDED.passage, url: GROUNDED.url }] })).toBe(
