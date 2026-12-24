@@ -19,7 +19,7 @@ import type { RivalSizeBand } from "@/lib/market/rivals/band";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import { brandOf } from "@/lib/market/questions/select";
-import { citedPagesOf, countedFor } from "@/lib/market/prompts/answer";
+import { askedWords, citedPagesOf, countedFor } from "@/lib/market/prompts/answer";
 import { freePageChanges } from "@/lib/opportunities/free-page";
 import { statementsOf } from "@/lib/market/prompts/misstated";
 import type { PresenceCard } from "@/lib/market/rivals/presence";
@@ -430,7 +430,7 @@ function promptChanges(r: RescoreReport, scan: Pick<RescoreScan, "siteName" | "a
         : scan.answers.find(
             (each) =>
               each.source === AI_ANSWER_SOURCES[answer.engine] &&
-              each.key.startsWith(`${asked.text}|`) &&
+              each.key.startsWith(`${askedWords(asked, answer.engine)}|`) && each.key.includes("|asof:") &&
               Number(/\|run:(\d+)$/.exec(each.key)?.[1] ?? 1) === answer.run
           );
     const next: PromptAnswer = { ...answer };
