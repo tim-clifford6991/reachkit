@@ -405,7 +405,7 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
     expect(html).toContain("offer.tile.write");
     expect(html).toContain("offer.say");
     expect(html).toContain("offer.start");
-    expect(html).toContain("pricing.plan.cancel");
+    expect(html).toContain("offer.next");
 
     // No account, no password, no questionnaire before the control
     // (REQ-020 c1) — and beginning checkout writes nothing at all.

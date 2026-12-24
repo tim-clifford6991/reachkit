@@ -272,8 +272,8 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
       ) : null}
       {p.start}
       <Guarantee />
+      <p className="text-base-content/70 text-sm">{copy("offer.next")}</p>
       <ScanFirst href={p.scanFirst} />
-      <p className="text-base-content/70 text-sm">{copy("pricing.plan.cancel")}</p>
       {p.firstPage !== false && <p className="text-base-content/70 text-center text-sm">{p.firstPage ? linked(copy("offer.free"), copy("offer.free.link")) : copy("offer.free")}</p>}
     </div>
   );

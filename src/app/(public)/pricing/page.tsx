@@ -122,7 +122,11 @@ export default function PricingPage(): React.JSX.Element {
             top={<p className="eyebrow">{copy("chrome.nav.pricing")}</p>}
             title={copy("pricing.title")}
             mark={copy("pricing.title.mark")}
-            lead={<p className={LEAD}>{copy("pricing.subline", weekPages)}</p>}
+            lead={
+              <p className={LEAD}>
+                {copy("pricing.subline", weekPages)} {copy("offer.address")}
+              </p>
+            }
           />
           {/* Full width under the head, so Start sits near the top of the page at every width. */}
           <div className="mt-8 lg:mt-6">
