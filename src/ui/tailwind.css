@@ -108,12 +108,44 @@
  * And room between words (the calm layer, `docs/DESIGN.md` 2026-09-24,
  * #1062): Plus Jakarta Sans ships a 0.17em space where Arial's is 0.28em,
  * so *Sign in* and *Scan my site* read as one word. `.06em` more brings it
- * to about 0.23em. It inherits, so every label and button takes it;
- * headings take their own `.04em` in `type.css`. */
+ * to about 0.23em; headings take `.04em` in `type.css`. An `em` on `body`
+ * inherits as pixels, so the number inherits and each element spends it at
+ * its own size. */
+:root {
+  --word-space: 0.06;
+}
+@layer base {
+  * {
+    word-spacing: calc(var(--word-space) * 1em);
+  }
+}
 body {
   background: var(--bg);
   color: var(--color-base-content);
-  word-spacing: 0.06em;
+}
+
+/* An article is read, not scanned: a space as wide as Arial's, full ink, and
+ * a German compound longer than a phone's line breaks instead of widening the page. */
+:is(.prose, article:has(.prose)),
+:is(.prose, article:has(.prose)) :is(h1, h2, h3, h4, h5, h6) {
+  --word-space: 0.12;
+}
+:is(.prose, article:has(.prose)) {
+  overflow-wrap: break-word;
+  hyphenate-limit-chars: 10 4 4;
+  @media (width < 40rem) {
+    &:lang(de) {
+      hyphens: auto;
+    }
+  }
+}
+.prose {
+  --tw-prose-body: var(--color-base-content);
+}
+.prose a {
+  font-weight: inherit;
+  text-decoration: underline 1px color-mix(in oklab, currentColor 50%, transparent);
+  text-underline-offset: 0.25em;
 }
 
 /* The hairline, named (#243): 1px, the width of every rule, card edge, cell
