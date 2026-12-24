@@ -98,6 +98,8 @@ export interface ShellFacts {
   hasLogo: boolean;
   timeZone: string;
   weeks: readonly MeasuredWeek[];
+  /** The site's week of service (`serviceWeek`). */
+  week: number;
   /** REQ-065's own clock (#41): when this domain's first weekly measurement
    *  is due. Read, never computed here. */
   firstDueOn: Date;
@@ -130,6 +132,7 @@ export function assembleShell(facts: ShellFacts): ShellModel {
   const weeks = weeksMeasured({
     domain: facts.domain,
     weeks: facts.weeks,
+    week: facts.week,
     firstDueOn: facts.firstDueOn,
   });
 

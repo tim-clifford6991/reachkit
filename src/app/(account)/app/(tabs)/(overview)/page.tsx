@@ -91,7 +91,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
 
   // The head. A page that cannot go out without the customer outranks "nothing needs you".
   const today = formatDay(overview.today, timeZone);
-  const eyebrow = weeks.kind === "counted" ? copy("overview.head.eyebrow", { n: String(weeks.weeks), day: today }) : today;
+  const eyebrow = weeks.kind === "counted" ? copy("overview.head.eyebrow", { n: String(weeks.week), day: today }) : today;
   const needs = overview.alerts.find((alert) => alert.kind === "needs_you") ?? null;
   // The lead names no Google figure: the tiles below are the one place for them. Before the first Monday check it names that check.
   const n = String(weekPages);

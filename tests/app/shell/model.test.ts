@@ -19,6 +19,7 @@ const BASE: ShellFacts = {
     { domain: "example.com", weekStart: MONDAY(7), measured: true },
     { domain: "example.com", weekStart: MONDAY(14), measured: true },
   ],
+  week: 3,
   firstDueOn: MONDAY(7),
   pass: null,
   waiting: 0,
@@ -41,7 +42,7 @@ describe("REQ-040 c6/c7 — the model carries the domain and its measured weeks"
   it("states the domain being measured and the counted weeks", () => {
     const shell = assembleShell(BASE);
     expect(shell.domain).toBe("example.com");
-    expect(shell.weeks).toEqual({ kind: "counted", weeks: 2, lastMeasuredOn: MONDAY(14) });
+    expect(shell.weeks).toEqual({ kind: "counted", week: 3, lastMeasuredOn: MONDAY(14) });
   });
 
   it("a never-measured domain carries no count and the date its first measurement is due", () => {

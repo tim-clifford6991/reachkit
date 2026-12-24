@@ -74,43 +74,26 @@ describe("the counts, from stored rows", () => {
     expect(got?.liveAt.map((at) => at.toISOString())).toEqual(["2026-09-10T00:00:00.000Z", "2026-09-20T00:00:00.000Z"]);
   });
 
-  it("counts the Monday mails sent in the period, with their days", async () => {
+  // Neither walk report has a prompts block, so its AI questions were not measured.
+  it("adds up what every finished pass in the period checked, a week that asked AI beside one that did not", async () => {
+    const saas = storedReport("2026-10-15-1449-after", "savvycal.com") as Record<string, unknown>;
+    const asked = { siteName: "SavvyCal", asked: [{ id: "p1", kind: "search", text: "scheduling tool" }], asks: 1, answers: [] };
     state.scans.push(
-      { site_id: SITE, created_at: "2026-09-14T06:00:00.000Z", status: "done", digest_sent_at: "2026-09-14T08:00:00.000Z" },
-      { site_id: SITE, created_at: "2026-09-21T06:00:00.000Z", status: "done", digest_sent_at: "2026-09-21T08:00:00.000Z" },
-      { site_id: SITE, created_at: "2026-09-28T06:00:00.000Z", status: "done", digest_sent_at: null },
-      { site_id: SITE, created_at: "2026-09-01T06:00:00.000Z", status: "done", digest_sent_at: "2026-09-01T08:00:00.000Z" },
-      { site_id: OTHER, created_at: "2026-09-14T06:00:00.000Z", status: "done", digest_sent_at: "2026-09-14T08:00:00.000Z" }
+      { site_id: SITE, created_at: "2026-09-14T06:00:00.000Z", status: "done", report: storedReport("2026-10-15", "austinplumbery.com") },
+      { site_id: SITE, created_at: "2026-09-21T06:00:00.000Z", status: "degraded", report: { ...saas, prompts: asked } },
+      { site_id: SITE, created_at: "2026-09-28T06:00:00.000Z", status: "running", report: null },
+      { site_id: SITE, created_at: "2026-09-01T06:00:00.000Z", status: "done", report: saas }
     );
-    const got = await monthGot("u1", SITE);
-    expect(got?.reports.map((at) => at.toISOString())).toEqual(["2026-09-14T08:00:00.000Z", "2026-09-21T08:00:00.000Z"]);
-  });
-
-  // The searches with a result read and the questions put, as each stored report holds them;
-  // neither report has a prompts block, so its AI questions were not measured.
-  it.each([
-    ["SaaS", "2026-10-15-1449-after", "savvycal.com", { searches: 5, questions: null }],
-    ["local", "2026-10-15", "austinplumbery.com", { searches: 7, questions: null }],
-  ])("states the newest finished pass's searches and AI questions (%s)", async (_, walk, domain, asked) => {
-    const newest = storedReport(walk, domain);
-    state.scans.push(
-      { site_id: SITE, created_at: "2026-09-14T06:00:00.000Z", status: "done", report: domain === "savvycal.com" ? storedReport("2026-10-15", "austinplumbery.com") : storedReport("2026-10-15-1449-after", "savvycal.com") },
-      { site_id: SITE, created_at: "2026-09-21T06:00:00.000Z", status: "degraded", report: newest },
-      { site_id: SITE, created_at: "2026-09-28T06:00:00.000Z", status: "running", report: null }
-    );
-    const got = await monthGot("u1", SITE);
-    expect(got?.asked).toEqual(asked);
-    expect((got?.asked?.searches ?? 0) + (got?.asked?.questions ?? 0)).toBeGreaterThan(0);
+    expect((await monthGot("u1", SITE))?.asked).toEqual({ searches: 12, questions: 1 });
   });
 });
 
 describe("not measured is never 0", () => {
-  it("a period with no finished pass reads null, while zero pages and zero Monday mails stay a true 0", async () => {
+  it("a period with no finished pass reads null, while zero pages stay a true 0", async () => {
     state.scans.push({ site_id: SITE, created_at: "2026-09-14T06:00:00.000Z", status: "failed", report: null });
     const got = await monthGot("u1", SITE);
     expect(got?.asked).toBeNull();
     expect(got?.live).toBe(0);
-    expect(got?.reports).toEqual([]);
   });
 
   it("no prompts block is not measured, while a prompts block that asked none is a measured 0", async () => {

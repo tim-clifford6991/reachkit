@@ -7,6 +7,7 @@ import Link from "next/link";
 import { copy } from "@/lib/presentation/copy";
 import { formatCount, formatShortDay, formatTime } from "../../_shell/format";
 import { readNextDueOn, readPublishNext, readZone } from "../../_shell/provider";
+import { inDemo } from "../../_session/demo";
 import { loadFrom, loadShowAll, OVERVIEW } from "../../_overview/frame";
 import { askedOf, checkedOf, liveRowsOf, LivePages } from "../../_overview/LivePages";
 import { TabHead } from "../../_overview/TabHead";
@@ -59,7 +60,7 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
         </p>
       )}
       {rows.length > 0 ? (
-        <LivePages rows={rows} all={all} due={nextDueOn} timeZone={tz} />
+        <LivePages rows={rows} all={all || inDemo()} due={nextDueOn} timeZone={tz} />
       ) : paused ? null : (
         <p className={INK} data-testid="pages-none">
           {next === null ? copy("overview.tile.pages.none.of") : copy("overview.pages.none", { day: formatShortDay(next, tz), time: formatTime(next, tz) })}

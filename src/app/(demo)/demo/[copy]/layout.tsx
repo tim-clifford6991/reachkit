@@ -7,9 +7,12 @@ import { now } from "@/lib/config/now";
 import ReachKitDocument from "@/app/_root/document";
 import { Frame } from "@/app/(account)/app/_shell/Frame";
 import { readingShell } from "@/app/(account)/app/_shell/slots";
-import { formatShortDay } from "@/app/(account)/app/_shell/format";
+import { formatCount, formatShortDay } from "@/app/(account)/app/_shell/format";
 import { ReadOnly } from "@/app/(account)/app/_shell/writable";
 import { enterDemo, requireSetUpAccount } from "@/app/(account)/app/_session/account";
+import { readTiles } from "@/app/(account)/app/_overview/tiles-provider";
+import { taggedForHosted } from "@/lib/publish/destinations/hosted";
+import { addDays } from "@/lib/scan/weekly/week";
 import { demoOrigins } from "@/app/_root/csp";
 import { THEME_STORAGE_KEY } from "@/app/_theme/theme";
 
@@ -23,7 +26,7 @@ addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a
 
 export const metadata: Metadata = { title: copy("chrome.wordmark"), robots: { index: false } };
 
-// One day. Longer than the global `expireTime`, so no stale window is sent: a GET after the day waits for its render,
+// One day, and cleared when one of the site's own pages goes live or comes down (`taggedForHosted`). Longer than the global `expireTime`, so no stale window is sent: a GET after the day waits for its render,
 // and `scripts/warm-demo.sh` therefore refreshes one address after another, never all at once.
 export const dynamic = "force-static";
 export const revalidate = 86400;
@@ -33,9 +36,23 @@ export function generateStaticParams(): { copy: string }[] {
   return [];
 }
 
+/** What changed on the site since it began, from the tiles' own figures: its first page, and Google's count at the earliest check the tile draws. */
+function growth(tiles: NonNullable<Awaited<ReturnType<typeof readTiles>>>, timeZone: string): string | null {
+  const [pages, google] = [tiles.tiles.find((tile) => tile.key === "pages"), tiles.tiles.find((tile) => tile.key === "google")];
+  if (tiles.firstLive === null || !pages?.n) return null;
+  const live = copy("demo.bar.pages", { first: formatShortDay(tiles.firstLive, timeZone), n: formatCount(pages.n) });
+  const series = google?.series ?? [];
+  const from = series.findIndex((week) => week.read);
+  if (google?.shown?.kind !== "shown" || from === -1 || from === series.length - 1) return live;
+  const date = formatShortDay(new Date(`${addDays(tiles.week, -7 * (series.length - 1 - from))}T12:00:00Z`), "UTC");
+  return `${live} ${copy("demo.bar.shown", { now: formatCount(google.shown.n), date, then: formatCount(series[from]!.value) })}`;
+}
+
 export default async function DemoLayout({ children }: { children: React.ReactNode }): Promise<React.JSX.Element> {
   enterDemo();
-  const { timeZone } = await requireSetUpAccount();
+  const { siteId, timeZone } = await requireSetUpAccount();
+  const [tiles] = await Promise.all([readTiles(), taggedForHosted({ siteId })]);
+  const since = tiles === null ? null : growth(tiles, timeZone);
   const asOf = formatShortDay(now(), timeZone);
 
   return (
@@ -49,6 +66,7 @@ export default async function DemoLayout({ children }: { children: React.ReactNo
                 <p className="font-semibold">{copy("demo.bar.label")}</p>
                 <p className="sm:hidden">{copy("demo.bar.line.short", { asOf })}</p>
                 <p className="max-sm:hidden">{copy("demo.bar.line", { asOf })}</p>
+                {since === null ? null : <p data-testid="demo-since">{since}</p>}
               </div>
               <a href="/scan" className="btn btn-primary in-data-framed:hidden">
                 {copy("chrome.cta.scan")}
