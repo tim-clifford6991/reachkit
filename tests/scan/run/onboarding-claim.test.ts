@@ -128,6 +128,17 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
     expect([db.tables.scans!.map((row) => [row.id === id, row.domain, row.status]), db.tables.scans![2]!.remeasure_of, await passesOwed(at(20)), sent.mock.calls.length]).toEqual([[[true, "old.com", "done"], [false, "founder.com", "failed"], [false, "founder.com", "failed"]], "p2", [], 1]);
   });
 
+  it("a press that dies after the check a changed website started measured it well is owed no other pass", async () => {
+    const id = await claimOnboardingPass({ siteId: "site-1", domain: "old.com" }), at = (h: number) => new Date(Date.parse("2026-11-24T00:00:00Z") + h * 3_600_000).toISOString();
+    Object.assign(db.tables.scans![0]!, { status: "done", remeasure_of: null, created_at: at(5), finished_at: at(5) });
+    const pass = { site_id: "site-1", domain: "founder.com", tier: "deep" };
+    db.tables.scans!.push({ ...pass, id: "p2", status: "done", remeasure_of: id, created_at: at(6), finished_at: at(6) }, { ...pass, id: "p3", status: "running", remeasure_of: null, created_at: at(20) });
+    db.tables.sites = [{ id: "site-1", domain: "founder.com", setup_completed_at: at(5) }];
+    expect(await passesOwed(new Date(at(24)))).toEqual(["p3"]);
+    await pickUpPass("p3", new Date(at(24)));
+    expect([db.tables.scans!.map((row) => row.status), await passesOwed(new Date(at(30))), sent.mock.calls.length]).toEqual([["done", "done", "failed"], [], 0]);
+  });
+
   it("a website changed again before its check began is checked at the address it has now", async () => {
     db = fakeDb({ scans: [{ id: "p1", domain: "old.com", tier: "deep", status: "running", site_id: "site-1", created_at: new Date().toISOString() }], sites: [{ id: "site-1", domain: "founder.com" }] });
     await weeklyRefresh.perSubject!({ data: { siteId: "site-1", domain: "old.com", first: true, again: true }, now: new Date(), attempt: 0 });

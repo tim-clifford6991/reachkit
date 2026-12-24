@@ -164,17 +164,18 @@ const ENDED_COLUMNS = "id, site_id, domain, tier, status, stopped_reason, create
 
 const cutShort = (row: EndedPass): boolean => row.status === "failed" || CEILINGS.has(row.stopped_reason ?? "");
 
-/** The pass that measures a new site first: the onboarding one, or, where the address was corrected since, the first pass made for the address given now. */
+/** The pass that measures a new site first: the onboarding one, or, where the address was corrected since, the first pass made for the address given now,
+ *  a re-measure counted, since one that measured it leaves a later press nothing to be owed. */
 function firstPassOf(passes: readonly EndedPass[], onboarding: string, domain: string): EndedPass | undefined {
   const first = passes.find((row) => row.id === onboarding);
-  const corrected = passes.filter((row) => row.tier === "deep" && row.remeasure_of === null && row.domain === domain && row.domain !== first?.domain);
+  const corrected = passes.filter((row) => row.tier === "deep" && row.domain === domain && row.domain !== first?.domain);
   return corrected.sort((x, y) => Date.parse(x.created_at) - Date.parse(y.created_at))[0] ?? first;
 }
 
-/** Whether `pass` is still owed its one re-measure among its site's passes: it fell short, none was started for it, none begun since
+/** Whether `pass` is still owed its one re-measure among its site's passes: it is no re-measure itself, it fell short, none was started for it, none begun since
  *  measured the site or is running, and, where spend stopped it, the UTC day has rolled over, since what was left may not pay for one. */
 function owed(pass: EndedPass, passes: readonly EndedPass[], now: Date): boolean {
-  if (!cutShort(pass) || passes.some((row) => row.remeasure_of === pass.id || (!cutShort(row) && Date.parse(row.created_at) > Date.parse(pass.created_at)))) return false;
+  if (pass.remeasure_of != null || !cutShort(pass) || passes.some((row) => row.remeasure_of === pass.id || (!cutShort(row) && Date.parse(row.created_at) > Date.parse(pass.created_at)))) return false;
   return pass.stopped_reason !== "spend_ceiling" || pass.finished_at === null || Math.floor(Date.parse(pass.finished_at) / DAY_MS) < Math.floor(now.getTime() / DAY_MS);
 }
 
