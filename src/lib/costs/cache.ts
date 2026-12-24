@@ -3,7 +3,6 @@
 // An empty payload is excluded at the read, not the write, so it is re-bought rather than served, except inside one scan or where the call says it holds.
 import { dbAdmin } from "@/lib/db";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { untypedFetches, type FetchesRow } from "./ledger";
 import { isFetchRefusal, isVendorFailure } from "./refusal";
 
 /** How many of a key's newest rows in the window are scanned past before a
@@ -44,8 +43,8 @@ export async function readCache(params: {
     Date.now() - params.freshnessDays * DAY_MS
   ).toISOString();
 
-  const keyed = untypedFetches(dbAdmin())
-    .from<Pick<FetchesRow, "payload" | "created_at">>("fetches")
+  const keyed = dbAdmin()
+    .from("fetches")
     .select("payload, created_at")
     .eq("source", params.source)
     .eq("cache_key", params.cacheKey)
@@ -70,21 +69,21 @@ export async function readCache(params: {
 
 /** Whether the read stored on a key before its newest row held rows, whatever its age: what an empty answer is held against. */
 export async function heldRowsBefore(source: string, cacheKey: string): Promise<boolean> {
-  const { data } = await untypedFetches(dbAdmin())
-    .from<Pick<FetchesRow, "payload">>("fetches")
+  const { data } = await dbAdmin()
+    .from("fetches")
     .select("payload")
     .eq("source", source)
     .eq("cache_key", cacheKey)
     .order("created_at", { ascending: false })
     .limit(CACHE_READ_SCAN_LIMIT);
-  const before = (data ?? []).slice(1).map((row) => row.payload).find((payload): payload is unknown[] => Array.isArray(payload));
+  const before = (data ?? []).slice(1).map((row) => row.payload as unknown).find((payload): payload is unknown[] => Array.isArray(payload));
   return before !== undefined && before.length > 0;
 }
 
 /** The key's newest row since `since` where it is a paid queued task still out, read by a later ask instead of a second post. */
 export async function pendingTask(source: string, cacheKey: string, since: Date): Promise<{ id: string; taskId: string; storedAt: Date } | null> {
-  const { data, error } = await untypedFetches(dbAdmin())
-    .from<Pick<FetchesRow, "id" | "payload" | "created_at">>("fetches")
+  const { data, error } = await dbAdmin()
+    .from("fetches")
     .select("id, payload, created_at")
     .eq("source", source)
     .eq("cache_key", cacheKey)

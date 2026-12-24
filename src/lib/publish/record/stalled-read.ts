@@ -1,6 +1,6 @@
 // SPEC §7 — the pages of a window of dates, counted by `./stalled`, in one read for one site or every site.
 // The window is `drafts.scheduled_for`, a site-local date, so a week is the same seven dates in every zone.
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { stalledCount, type StalledCount } from "./stalled";
 
 interface StalledRow {
@@ -16,8 +16,8 @@ export async function stalledBySite(a: {
   to: string;
   siteId?: string;
 }): Promise<ReadonlyMap<string, StalledCount>> {
-  let query = publishDb()
-    .from<StalledRow>("drafts")
+  let query = dbAdmin()
+    .from("drafts")
     .select("site_id, state, transitions")
     .gte("scheduled_for", a.from)
     .lte("scheduled_for", a.to);

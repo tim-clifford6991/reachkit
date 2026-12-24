@@ -12,27 +12,24 @@ import { DESTINATION_BREAKAGE_MAIL_DELAY_H, MAILED_LINK_REUSE_MIN } from "@/lib/
 import { sendEmail } from "@/lib/mail/send";
 import { buildDestinationBroken } from "@/lib/mail/templates/account";
 import { mailWaits, oweMail } from "@/lib/mail/unsent";
-import { publishDb } from "../../db";
+import { dbAdmin } from "@/lib/db";
 import { heldPages } from "../../switch";
 import { addressWaiting, liveDestinations, markBreakageMailSent, type DestinationRecord } from "../store";
 
 const HOUR_MS = 3_600_000;
 
-type SiteOwner = { user_id: string; domain: string | null };
-type OwnerRow = { email: string; first_signed_in_at: string | null };
-
 /** The customer's last sign-in, from Supabase Auth, with `users.first_signed_in_at` as the floor if that cannot be
  *  read. The last, not the first, since the rule is "has not signed in since it broke". */
 async function ownerOf(siteId: string): Promise<{ userId: string; email: string; domain: string; lastSignInAt: Date | null } | null> {
-  const site = await publishDb()
-    .from<SiteOwner>("sites")
+  const site = await dbAdmin()
+    .from("sites")
     .select("user_id, domain")
     .eq("id", siteId)
     .single();
   if (site.error !== null || site.data === null) return null;
 
-  const owner = await publishDb()
-    .from<OwnerRow>("users")
+  const owner = await dbAdmin()
+    .from("users")
     .select("email, first_signed_in_at")
     .eq("id", site.data.user_id)
     .single();
@@ -54,8 +51,8 @@ async function ownerOf(siteId: string): Promise<{ userId: string; email: string;
 
 /** Whether the site has ever had a page delivered; an unreadable answer is no, so a doubt never mails. */
 async function hasPublication(siteId: string): Promise<boolean> {
-  const { data, error } = await publishDb()
-    .from<{ id: string }>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select("id")
     .eq("site_id", siteId)
     .limit(1);

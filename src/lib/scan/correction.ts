@@ -1,5 +1,4 @@
 // The stored side of the market correction (BUILD §6.7): the current report's facts and the one conditional write of its `correction_state`. The decision itself is the market module's.
-// `scans.correction_state` and `scans.is_current` are missing from the generated `Database` type, so both queries go through `untyped`.
 // The removal list is asked of `removal.ts`, its one reader.
 // The re-measurement registers itself through `registerCorrectionRunner`; while none is registered a correction is refused before it runs, so no state is stranded.
 import { dbAdmin } from "@/lib/db";
@@ -42,38 +41,6 @@ export function correctionRunner(): CorrectionRunner | null {
   return runner;
 }
 
-// ── The two stale-type gaps ─────────────────────────────────────────────
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  update(values: Record<string, unknown>): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-  is(column: string, value: boolean): MinimalQueryBuilder<T>;
-  limit(n: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** Cast boundary for the two gaps; nothing else here bypasses the generated `Database` type. */
-function untyped(client: ReturnType<typeof dbAdmin>): MinimalClient {
-  return client as unknown as MinimalClient;
-}
-
-interface CurrentScanRow {
-  id: string;
-  created_at: string;
-  correction_state: string;
-  report: unknown;
-}
-
 const CORRECTION_STATES: readonly CorrectionState[] = [
   "none",
   "running",
@@ -112,8 +79,8 @@ function categoryIn(report: unknown): string | null {
  */
 export async function readCorrectionFacts(domain: CanonicalDomain): Promise<ReportFacts | null> {
   if (await siteHolds(domain)) return null;
-  const { data, error } = await untyped(dbAdmin())
-    .from<CurrentScanRow>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("id, created_at, correction_state, report")
     .eq("domain", domain)
     .is("is_current", true)
@@ -147,8 +114,8 @@ export async function advanceCorrectionState(a: {
   from: CorrectionState;
   to: CorrectionState;
 }): Promise<boolean> {
-  const { data, error } = await untyped(dbAdmin())
-    .from<{ id: string; domain: string }>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .update({ correction_state: a.to })
     .eq("id", a.scanId)
     .eq("correction_state", a.from)
@@ -161,8 +128,8 @@ export async function advanceCorrectionState(a: {
 
 /** The current reports whose correction still reads as running. */
 export async function correctionsLeftRunning(): Promise<readonly string[]> {
-  const { data, error } = await untyped(dbAdmin())
-    .from<{ id: string }>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("id")
     .is("is_current", true)
     .in("correction_state", ["running", "running_retry"] satisfies CorrectionState[])
@@ -173,14 +140,14 @@ export async function correctionsLeftRunning(): Promise<readonly string[]> {
 
 /** Ends a correction whose rerun is over without a report, so its one retry is offered; one whose rerun still runs is left alone. */
 export async function freeCorrectionLeftRunning(scanId: string): Promise<void> {
-  const { data, error } = await untyped(dbAdmin())
-    .from<{ domain: CanonicalDomain; correction_state: string }>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("domain, correction_state")
     .eq("id", scanId)
     .limit(1);
   if (error) throw new Error(error.message);
   const row = data?.[0];
-  if (row === undefined || (await runningFreeScanOf(row.domain)) !== null) return;
+  if (row === undefined || (await runningFreeScanOf(row.domain as CanonicalDomain)) !== null) return;
   const from = asCorrectionState(row.correction_state);
   const ended = nextCorrectionState({ current: from, event: "produced_no_report" });
   if ("next" in ended && ended.next !== from) await advanceCorrectionState({ scanId, from, to: ended.next });

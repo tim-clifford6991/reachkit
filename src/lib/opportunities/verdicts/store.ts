@@ -21,7 +21,7 @@
 // hours, whose *record* is read below (`publications.verify`) and never
 // re-taken. `no-look.test.ts` asserts it at source level.
 import { MOVES_FOLLOWED } from "@/lib/config/constants";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 // The shapes the one check at 24 hours records, declared by the publishing
 // module that owns them (#45's `src/lib/publish/types.ts`) and read here,
 // never re-declared: `page_not_found` and `could_not_confirm` carry
@@ -218,36 +218,6 @@ export function readVerification(blob: unknown): VerifyOutcome | null {
   return readStoredCheck(blob)?.result ?? null;
 }
 
-// ── The default, Postgres-backed store ──────────────────────────────────
-//
-// The generated `Database` type predates `page_verdicts` and
-// `scans.week_start` (issue #41's migration). One narrow, explicitly cast
-// boundary — the same worked-around gap `src/lib/scan/report.ts` and
-// `src/lib/opportunities/store.ts` already carry.
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string; code?: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  insert(rows: object): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  lt(column: string, value: string): MinimalQueryBuilder<T>;
-  not(column: string, operator: string, value: unknown): MinimalQueryBuilder<T>;
-  order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 /** Postgres' unique-violation class. The one rejection this module reads
  *  as an answer — "this week is already judged" — rather than a fault. */
 const UNIQUE_VIOLATION = "23505";
@@ -349,17 +319,16 @@ const VERDICT_COLUMNS = "publication_id, week_start, verdict, cause, measured_at
 export function supabaseVerdictStore(): VerdictStore {
   return {
     async publishedPages(siteId) {
-      const { data, error } = await untyped()
-        .from<PublicationRow>("publications")
+      const { data, error } = await dbAdmin()
+        .from("publications")
         .select(
-          "id, live_url, published_at, unpublished_at, verify, acceptance, search_reading, draft_id, " +
-            "drafts(meta, opportunities(acceptance, target_query, volume, family, target_ref)), sites(domain)"
+          "id, live_url, published_at, unpublished_at, verify, acceptance, search_reading, draft_id, drafts(meta, opportunities(acceptance, target_query, volume, family, target_ref)), sites(domain)"
         )
         .eq("site_id", siteId)
         .not("published_at", "is", null)
         .not("live_url", "is", null);
       if (error) throw new Error(`page_verdicts.publishedPages: ${error.message}`);
-      const rows = data ?? [];
+      const rows = (data ?? []) as PublicationRow[];
       if (rows.length === 0) return [];
       const pages: PublishedPage[] = [];
       for (const row of rows) {
@@ -390,8 +359,8 @@ export function supabaseVerdictStore(): VerdictStore {
     },
 
     async weekReport(a) {
-      const { data, error } = await untyped()
-        .from<{ id: string; report: unknown }>("scans")
+      const { data, error } = await dbAdmin()
+        .from("scans")
         .select("id, report")
         .eq("site_id", a.siteId)
         .eq("tier", "weekly")
@@ -404,8 +373,8 @@ export function supabaseVerdictStore(): VerdictStore {
     },
 
     async verdictsForWeek(a) {
-      const { data, error } = await untyped()
-        .from<VerdictRow>("page_verdicts")
+      const { data, error } = await dbAdmin()
+        .from("page_verdicts")
         .select(VERDICT_COLUMNS)
         .eq("site_id", a.siteId)
         .eq("week_start", a.week);
@@ -414,8 +383,8 @@ export function supabaseVerdictStore(): VerdictStore {
     },
 
     async historyBefore(a) {
-      const { data, error } = await untyped()
-        .from<VerdictRow>("page_verdicts")
+      const { data, error } = await dbAdmin()
+        .from("page_verdicts")
         .select(VERDICT_COLUMNS)
         .eq("site_id", a.siteId)
         .lt("week_start", a.week)
@@ -439,8 +408,8 @@ export function supabaseVerdictStore(): VerdictStore {
     async insert(rows) {
       if (rows.length === 0) return;
       for (const row of rows) {
-        const { error } = await untyped()
-          .from<VerdictRow>("page_verdicts")
+        const { error } = await dbAdmin()
+          .from("page_verdicts")
           .insert({
             publication_id: row.publicationId,
             site_id: row.siteId,
@@ -449,8 +418,8 @@ export function supabaseVerdictStore(): VerdictStore {
             cause: row.cause,
             measured_at: row.measuredAt?.toISOString() ?? null,
             scan_id: row.scanId,
-            measured: row.measured,
-            movement: row.movement,
+            measured: row.measured as unknown as Json,
+            movement: row.movement as unknown as Json,
           });
         // The week is already judged for this page. The unique key is the
         // idempotency, so its rejection is the answer and not an error —

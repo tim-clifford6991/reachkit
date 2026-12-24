@@ -393,12 +393,12 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const judging = {
     topics: existing.flatMap((row) => row.targetQuery ?? []),
     buyer: market?.buyer,
-    angles: new Map([...existing, ...labelled].flatMap((row) => (row.targetQuery === null || row.title == null ? [] : [[queryKey(row.targetQuery), row.title] as const]))),
+    angles: new Map([...existing, ...labelled, ...questions].flatMap((row) => (row.targetQuery === null || row.title == null ? [] : [[queryKey(row.targetQuery), row.title] as const]))),
   };
   const judgedSame = await judgeSameQuestion(c, {
     ...judging,
     searches: [
-      ...labelled.filter(isNewPage).flatMap((candidate) => candidate.targetQuery ?? []),
+      ...[...labelled, ...questions].filter(isNewPage).flatMap((candidate) => candidate.targetQuery ?? []),
       ...existing.filter((row) => row.status === "open" && isNewPage(row)).flatMap((row) => row.targetQuery ?? []),
       ...(ask.backfill ? [] : ask.searches),
     ],

@@ -1,34 +1,9 @@
 // A paid pass's health, checked and kept on its own row (`scans.health`): the last thing a deep, weekly or re-measuring pass does,
 // after its rivals are re-checked and topics derived, so the market read is the one it leaves in force. The checks are `./health.ts`'s.
 // It never throws and never changes the pass: unrecorded health stays null, which no reader calls unhealthy.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import { checkHealth, failingChecks, parseHealth, type ScanHealth, type SerpReads } from "./health";
 import type { PromptsSection, StoredReport } from "./report";
-
-interface Result<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface Query<T> extends PromiseLike<Result<T>> {
-  select(columns: string): Query<T>;
-  update(values: Record<string, unknown>): Query<T>;
-  eq(column: string, value: string): Query<T>;
-  in(column: string, values: readonly string[]): Query<T>;
-  gte(column: string, value: string): Query<T>;
-  lt(column: string, value: string): Query<T>;
-  not(column: string, operator: string, value: null): Query<T>;
-  order(column: string, options: { ascending: boolean }): Query<T>;
-  limit(count: number): Query<T>;
-}
-
-function table<T>(name: string): Query<T> {
-  return (dbAdmin() as unknown as { from(table: string): Query<T> }).from(name);
-}
-
-function scans<T>(): Query<T> {
-  return table<T>("scans");
-}
 
 /** The ledger's names for a Google SERP read: organic results and AI Mode, a SERP endpoint under the same request bound. */
 export const SERP_SOURCES = ["serp/google/organic", "serp/google/ai_mode"] as const;
@@ -38,7 +13,7 @@ export const FAILURE_KIND = "payload->>vendorFailure";
 
 /** The SERP reads one pass's ledger rows hold; a row is a call that reached the vendor, so a search asked twice is two reads. `null` where unreadable: the check then fails nothing. */
 export async function serpReadsOf(scanId: string): Promise<SerpReads | null> {
-  const { data, error } = await table<{ failure: string | null }>("fetches")
+  const { data, error } = await dbAdmin().from("fetches")
     .select(`failure:${FAILURE_KIND}`)
     .eq("scan_id", scanId)
     .in("source", SERP_SOURCES);
@@ -74,7 +49,7 @@ export async function recordPassHealth(a: {
       knowledgePages,
       at: new Date(),
     });
-    const { error } = await scans<{ id: string }>().update({ health }).eq("id", a.scanId);
+    const { error } = await dbAdmin().from("scans").update({ health: health as unknown as Json }).eq("id", a.scanId);
     if (error !== null) throw new Error(error.message);
     console.log(
       JSON.stringify({
@@ -101,7 +76,7 @@ export async function recordPassHealth(a: {
  *  so a pass still running, or one a check failed on, is never read. `null` where there is none or the read fails. */
 export async function healthyPrompts(siteId: string): Promise<PromptsSection | null> {
   try {
-    const { data } = await scans<{ health: unknown; prompts: PromptsSection | null }>()
+    const { data } = await dbAdmin().from("scans")
       .select("health, prompts:report->prompts")
       .eq("site_id", siteId)
       .not("health", "is", null)
@@ -109,7 +84,7 @@ export async function healthyPrompts(siteId: string): Promise<PromptsSection | n
       .limit(8);
     const passed = (row: { health: unknown }) => parseHealth(row.health) !== null && failingChecks(parseHealth(row.health)).length === 0;
     const asked = (row: { prompts: PromptsSection | null }) => Array.isArray(row.prompts?.asked) && Array.isArray(row.prompts.answers);
-    return (data ?? []).find((row) => passed(row) && asked(row))?.prompts ?? null;
+    return ((data ?? []) as { health: unknown; prompts: PromptsSection | null }[]).find((row) => passed(row) && asked(row))?.prompts ?? null;
   } catch {
     return null;
   }
@@ -122,7 +97,7 @@ export async function healthyPrompts(siteId: string): Promise<PromptsSection | n
  */
 export async function unhealthyScans(a: { siteId: string; since: string }): Promise<ReadonlySet<string>> {
   try {
-    const { data, error } = await scans<{ id: string; health: unknown }>()
+    const { data, error } = await dbAdmin().from("scans")
       .select("id, health")
       .eq("site_id", a.siteId)
       .gte("created_at", a.since)
@@ -143,7 +118,7 @@ export interface UnhealthyPass {
 
 /** Every pass created in `[from, to)` that a check failed on, oldest first. */
 export async function unhealthyPassesBetween(a: { from: string; to: string }): Promise<UnhealthyPass[]> {
-  const { data, error } = await scans<{ id: string; domain: string; created_at: string; health: unknown }>()
+  const { data, error } = await dbAdmin().from("scans")
     .select("id, domain, created_at, health")
     .gte("created_at", a.from)
     .lt("created_at", a.to)

@@ -179,28 +179,6 @@ async function startedAt(
   return count;
 }
 
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  neq(column: string, value: unknown): MinimalQuery<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-interface StatusRow {
-  target_query: string | null;
-  status: string;
-  ready: boolean;
-  unready_reason: string | null;
-}
-
 /**
  * What ReachKit is doing about each search it already holds a row for.
  *
@@ -215,9 +193,9 @@ interface StatusRow {
  * rule, and the same spelling, as the Search tab's `statusOf`.
  */
 async function readStatuses(siteId: string): Promise<ReadonlyMap<string, RivalSearchStatus>> {
-  const client = dbAdmin() as unknown as MinimalClient;
+  const client = dbAdmin();
   const { data, error } = await client
-    .from<StatusRow>("opportunities")
+    .from("opportunities")
     .select("target_query, status, ready, unready_reason")
     .eq("site_id", siteId)
     .neq("family", "fix");

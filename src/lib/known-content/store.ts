@@ -18,37 +18,9 @@
 // `KNOWN_CONTENT.COVERED_MIN` and the measure in `./similarity.ts`; this file
 // moves rows. That is what lets the whole net-new rule be asserted with no
 // database at all.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type TablesInsert } from "@/lib/db";
 import { KNOWN_CONTENT } from "@/lib/config/constants";
 import type { KnownPage, KnownSource } from "./types";
-
-/** The generated `Database` type does not carry `known_content` — the same
- *  narrow cast `@/lib/site-profile/store` documents, kept to the surface
- *  these functions use. */
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  upsert(values: Record<string, unknown>[], options: { onConflict: string }): MinimalQuery<T>;
-  delete(): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  in(column: string, values: readonly unknown[]): MinimalQuery<T>;
-  is(column: string, value: unknown): MinimalQuery<T>;
-  lt(column: string, value: unknown): MinimalQuery<T>;
-  not(column: string, operator: string, value: unknown): MinimalQuery<T>;
-  order(column: string, options: { ascending: boolean; nullsFirst?: boolean }): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-  rpc(fn: string, args: Record<string, unknown>): PromiseLike<MinimalResult<KnownRow>>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
 
 interface KnownRow {
   source: string;
@@ -93,7 +65,7 @@ function isSource(value: string): value is KnownSource {
   return value === "reachkit" || value === "site";
 }
 
-function rowOf(siteId: string, page: KnownPage, seenAt: string): Record<string, unknown> {
+function rowOf(siteId: string, page: KnownPage, seenAt: string): TablesInsert<"known_content"> {
   return {
     seen_at: seenAt,
     site_id: siteId,
@@ -125,20 +97,20 @@ export async function writeKnownSource(a: {
   source: KnownSource;
   pages: readonly KnownPage[];
 }): Promise<void> {
-  const client = untyped();
+  const client = dbAdmin();
   const seenAt = new Date().toISOString();
   // One upsert may not touch a key twice; a refresh leaves older versions live at one address, so the first (newest) wins.
   const pages = [...new Map(a.pages.slice().reverse().map((page) => [page.ref, page])).values()];
   if (pages.length > 0) {
     const written = await client
-      .from<KnownRow>("known_content")
+      .from("known_content")
       .upsert(pages.map((page) => rowOf(a.siteId, page, seenAt)), { onConflict: "site_id,source,ref" });
     if (written.error) {
       throw new Error(`known content: writing ${a.source} for ${a.siteId}: ${written.error.message}`);
     }
   }
   const removed = await client
-    .from<KnownRow>("known_content")
+    .from("known_content")
     .delete()
     .eq("site_id", a.siteId)
     .eq("source", a.source)
@@ -151,8 +123,8 @@ export async function writeKnownSource(a: {
 /** The site's whole index, newest first. Bounded by what the refresh writes
  *  (`KNOWN_CONTENT.INVENTORY_MAX` + the site's own pages), so there is no page here to page through. */
 export async function readKnownContent(siteId: string): Promise<KnownPage[]> {
-  const { data, error } = await untyped()
-    .from<KnownRow>("known_content")
+  const { data, error } = await dbAdmin()
+    .from("known_content")
     .select(COLUMNS)
     .eq("site_id", siteId)
     .order("published_at", { ascending: false, nullsFirst: false });
@@ -170,7 +142,7 @@ export async function readKnownContent(siteId: string): Promise<KnownPage[]> {
  */
 export async function nearKnownContent(a: { siteId: string; query: string }): Promise<KnownPage[]> {
   if (a.query.trim() === "") return [];
-  const { data, error } = await untyped().rpc("known_content_near", {
+  const { data, error } = await dbAdmin().rpc("known_content_near", {
     p_site_id: a.siteId,
     p_query: a.query,
     p_limit: KNOWN_CONTENT.NEAR_ROWS,
@@ -200,11 +172,6 @@ interface PublicationRow {
   drafts: { title: string | null } | { title: string | null }[] | null;
 }
 
-interface DraftRow {
-  id: string;
-  title: string | null;
-}
-
 function titleOf(drafts: PublicationRow["drafts"]): string {
   const row = Array.isArray(drafts) ? drafts[0] : drafts;
   return (row?.title ?? "").trim();
@@ -221,9 +188,9 @@ function titleOf(drafts: PublicationRow["drafts"]): string {
  * rather than link targets.
  */
 export async function readOurPages(siteId: string): Promise<KnownPage[]> {
-  const client = untyped();
+  const client = dbAdmin();
   const live = await client
-    .from<PublicationRow>("publications")
+    .from("publications")
     .select("live_url, published_at, drafts(title)")
     .eq("site_id", siteId)
     .not("published_at", "is", null)
@@ -233,7 +200,7 @@ export async function readOurPages(siteId: string): Promise<KnownPage[]> {
   if (live.error) throw new Error(`known content: reading publications for ${siteId}: ${live.error.message}`);
 
   const waiting = await client
-    .from<DraftRow>("drafts")
+    .from("drafts")
     .select("id, title")
     .eq("site_id", siteId)
     .in("state", [...WAITING_STATES]);
@@ -281,12 +248,8 @@ export async function readOurPages(siteId: string): Promise<KnownPage[]> {
 export async function readOurLiveBodies(
   siteId: string
 ): Promise<{ url: string; title: string; markdown: string; publishedAt: Date }[]> {
-  const live = await untyped()
-    .from<{
-      live_url: string | null;
-      published_at: string | null;
-      drafts: { title: string | null; body_md: string | null } | { title: string | null; body_md: string | null }[] | null;
-    }>("publications")
+  const live = await dbAdmin()
+    .from("publications")
     .select("live_url, published_at, drafts(title, body_md)")
     .eq("site_id", siteId)
     .not("published_at", "is", null)
@@ -310,8 +273,8 @@ export async function readOurLiveBodies(
  *  the one host a link candidate may be on. `null` for a site id that names
  *  no row, which is a caller with nothing to refresh rather than an error. */
 export async function siteDomainOf(siteId: string): Promise<string | null> {
-  const { data, error } = await untyped()
-    .from<{ domain: string | null }>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("domain")
     .eq("id", siteId)
     .limit(1);

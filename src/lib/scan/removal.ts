@@ -7,37 +7,11 @@ import { dbAdmin } from "@/lib/db";
 // Named once, so every read of the takedown list is in this file.
 const TABLE = "domain_blocks";
 
-interface DomainBlockRow {
-  domain: string;
-}
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-  count?: number | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string, options?: { count: "exact" }): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(n: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** `domain_blocks` is not in the generated `Database` type: this is the cast boundary, nothing else here bypasses it. */
-function untyped(client: { from: unknown }): MinimalClient {
-  return client as unknown as MinimalClient;
-}
-
 /** Whether this domain's report was taken down on the site owner's written
  *  request. One indexed read. */
 export async function isDomainRemoved(domain: string): Promise<boolean> {
-  const { data, error } = await untyped(dbAdmin())
-    .from<DomainBlockRow>(TABLE)
+  const { data, error } = await dbAdmin()
+    .from(TABLE)
     .select("domain")
     .eq("domain", domain)
     .limit(1);

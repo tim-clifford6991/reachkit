@@ -4,7 +4,7 @@
 // brought to rest as needing the customer.
 // A ReachKit stop (REQ-092 c5) is a second reason, not a second mechanism: the kill switch feeds the
 // `reachkit_not_stopped` guard, and the held set and resume order are blind to which reason holds a page.
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import type { Actor, State } from "../types";
 
 /** The states a page can be publishable in and not yet out; §9's four held kinds land in exactly these. */
@@ -16,8 +16,8 @@ export const HELD_STATES: readonly State[] = Object.freeze([
 
 /** Reads `sites.publishing_enabled`; an unreadable row is `false`, never a default that lets an attempt begin. */
 export async function isPublishingOn(siteId: string): Promise<boolean> {
-  const { data, error } = await publishDb()
-    .from<{ publishing_enabled: boolean | null }>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("publishing_enabled")
     .eq("id", siteId)
     .single();
@@ -33,8 +33,8 @@ export async function setPublishing(
   by: Actor
 ): Promise<{ recordedAt: Date }> {
   const recordedAt = new Date();
-  const { error } = await publishDb()
-    .from<never>("sites")
+  const { error } = await dbAdmin()
+    .from("sites")
     .update({
       publishing_enabled: on,
       publishing_changed_at: recordedAt.toISOString(),
@@ -70,8 +70,8 @@ interface HeldRow {
 }
 
 async function heldRows(siteId: string): Promise<HeldRow[]> {
-  const { data, error } = await publishDb()
-    .from<HeldRow>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("id, publishable_since")
     .eq("site_id", siteId)
     .in("state", [...HELD_STATES])

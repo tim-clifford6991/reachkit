@@ -26,20 +26,14 @@ interface JobDayAdd {
   readonly wallMs: number;
 }
 
-type Answer = PromiseLike<{ error: { message: string } | null }>;
-
-interface Untyped {
-  rpc(fn: string, args: Record<string, unknown>): { abortSignal(signal: AbortSignal): Answer };
-  from(table: string): { delete(): { lt(column: string, value: string): Answer } };
-}
-
 async function databaseStore(add: JobDayAdd): Promise<void> {
   const { dbAdmin } = await import("@/lib/db");
-  const { error } = await (dbAdmin() as unknown as Untyped)
+  const { error } = await dbAdmin()
     .rpc("job_days_add", {
       p_job_id: add.jobId,
       p_day: add.day,
-      p_site_id: add.siteId,
+      // The function takes a null site; the generated argument types leave null out.
+      p_site_id: add.siteId as string,
       p_cpu_ms: add.cpuMs,
       p_wall_ms: add.wallMs,
     })
@@ -89,7 +83,7 @@ export async function measureInvocation<T>(jobId: string, site: () => string | n
 export async function jobDaysPrune(): Promise<readonly string[]> {
   const cutoff = addDays(localDay(Date.now(), "UTC"), -JOB_DAYS_KEPT_DAYS);
   const { dbAdmin } = await import("@/lib/db");
-  const { error } = await (dbAdmin() as unknown as Untyped).from("job_days").delete().lt("day", cutoff);
+  const { error } = await dbAdmin().from("job_days").delete().lt("day", cutoff);
   if (error !== null) throw new Error(`job_days: ${error.message}`);
   return [];
 }

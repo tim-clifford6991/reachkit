@@ -1,7 +1,7 @@
 // Destination health, refreshed on a clock: `destination_working` reads `health = 'ok'`, and no screen re-checks, so the
 // date a customer reads is this tick's. `account/maintenance` asks this every tick and hands each id to `checkHealth`.
 import { DESTINATION_HOSTNAME_RECHECK_H } from "@/lib/config/constants";
-import { publishDb } from "../../db";
+import { dbAdmin } from "@/lib/db";
 
 const HOUR_MS = 3_600_000;
 
@@ -9,8 +9,8 @@ const HOUR_MS = 3_600_000;
  *  stops answering is found within the hour. A read that fails throws: the tick records a fault rather than a quiet
  *  "nothing due". */
 export async function destinationsDueHealth(now: Date): Promise<string[]> {
-  const { data, error } = await publishDb()
-    .from<{ id: string }>("destinations")
+  const { data, error } = await dbAdmin()
+    .from("destinations")
     .select("id")
     .is("deleted_at", null)
     .eq("kind", "hosted")

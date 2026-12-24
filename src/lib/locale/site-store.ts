@@ -15,20 +15,9 @@ export interface Row {
   market?: unknown;
 }
 
-interface MinimalClient {
-  from(table: "sites"): {
-    select(columns: string): {
-      eq(column: string, value: string): { limit(n: number): PromiseLike<{ data: Row[] | null; error: { message: string } | null }> };
-    };
-    update(values: Record<string, unknown>): {
-      eq(column: string, value: string): PromiseLike<{ error: { message: string } | null }>;
-    };
-  };
-}
-
-async function client(): Promise<MinimalClient> {
+async function client() {
   const { dbAdmin } = await import("@/lib/db");
-  return dbAdmin() as unknown as MinimalClient;
+  return dbAdmin();
 }
 
 const sitesRow: SiteLocaleStore = {

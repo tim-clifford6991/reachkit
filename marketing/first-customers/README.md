@@ -11,16 +11,16 @@ fixed.
 | `README.md` | Goal, status, open owner decisions, readiness gates, change log |
 | `offer.md` | The Get Found Launch offer: what it is, the words to use and never use, the naming convention, value equation, the €537 stack, urgency, the founder's extras for the first 20, the 30-Day Worth-It Guarantee, partner offer (deferred, D6) |
 | `icp-and-sources.md` | Who the first customers are, how to score them, where to find them |
-| `playbook.md` | Tactics: the pitch, the resources to make, the timeline to 15 Jan 2027 |
+| `playbook.md` | Tactics: the pitch, the resources to make, the timeline to 31 Dec 2026 |
 | `scripts.md` | R4: outreach scripts (EN), follow-ups and the call agenda |
-| `offer-sheet.md` | R5: the one-page offer sheet, one to one, the same figures as `/pricing`, valid to 15 Jan 2027 |
+| `offer-sheet.md` | R5: the one-page offer sheet, one to one, the same figures as `/pricing`, valid to 31 Dec 2026 |
 | `walkthrough-video.md` | R6: the 5-minute report walkthrough template |
 | `setup-call.md` | R8: the Founder Setup Call checklist (first 20 customers), checked against `/setup` |
 | `social-posts.md` | R10: six LinkedIn and X posts, one finding each, and the posting calendar |
 | `check-ins.md` | R12: day-14 and day-30 check-ins and the referral ask |
 | `price-anchors.md` | R14: what each item costs elsewhere and the €537 monthly total, as `/pricing` prints them |
 | `launch.md` | R15: the launch post (LinkedIn, X), the last-week post and the founder note |
-| `lead-mail-launch-ends.md` | R16: draft copy of the lead mail "Launch price ends 15 Jan", and who would build it |
+| `lead-mail-launch-ends.md` | R16: draft copy of the lead mail "Launch price ends 31 Dec", and who would build it |
 | `lead-week.md` | R17: one week of leads, ten minutes a day, no ad spend |
 | `leads.csv` | The lead tracker's columns (the owner keeps the filled copy private, never in the repo). `entity_type`: `company`, `sole_trader` or `partnership`, blank until known. `opted_out_on`: the date they said no; never contact again |
 
@@ -34,9 +34,9 @@ sales frame is from his sales training. Applied to ReachKit by commercialization
 
 50 paying customers, each with a page live on their own domain, without buying attention first.
 This is an internal goal: it is never said to a customer, and it is not a cap or a count. Everyone
-whose subscription starts by 23:59 UTC on Friday 15 Jan 2027 is a launch customer on €49 a month
-for as long as they stay; new customers pay €79 a month from 16 Jan 2027. The first 20 of them also
-get the founder's extras. The goal is reviewed on 16 Jan 2027.
+whose subscription starts by 23:59 UTC on Thursday 31 Dec 2026 is a launch customer on €49 a month
+for as long as they stay; new customers pay €79 a month from 1 Jan 2027. The first 20 of them also
+get the founder's extras. The goal is reviewed on 1 Jan 2027.
 
 ## The rules this plan works inside
 
@@ -54,7 +54,7 @@ get the founder's extras. The goal is reviewed on 16 Jan 2027.
    (`opted_out_on` in the tracker).
 4. **Customer words** (owner, 2026-12-04, #3645 and #3656). Say "Get Found Launch" as the name,
    "launch price" and "launch customer", "€537 of work every month, for €49", "start by 23:59 UTC on
-   15 Jan 2027: €49 a month while you stay", "new customers pay €79 a month from 16 Jan 2027", "the
+   31 Dec 2026: €49 a month while you stay", "new customers pay €79 a month from 1 Jan 2027", "the
    founder's extras, for the first 20", "30-Day Worth-It Guarantee", "Your part: one line in your
    domain settings" and "Start Now for €49 a Month". The saving ("Save €360 Every Year You Stay") is
    said once, on the card, and only where the card is shown (#3695 ruling 3). No exchange rate, no
@@ -99,10 +99,10 @@ Warm outreach may start now. Strangers are not pushed to pay (signal openers, th
 
 | # | Decision | Recommended | Status |
 |---|---|---|---|
-| D1 | Price lock: €49 a month while they stay | Yes | **replaced 2026-12-04 (#3645 rulings 1 and 3): every subscription started by 23:59 UTC on 15 Jan 2027 keeps €49 while it runs. Live in Terms §4 *Launch price lock* and said to customers** |
+| D1 | Price lock: €49 a month while they stay | Yes | **replaced 2026-12-04 (#3645 rulings 1 and 3): every subscription started by 23:59 UTC on 31 Dec 2026 keeps €49 while it runs. Live in Terms §4 *Launch price lock* and said to customers** |
 | D2 | The setup promise, plus "read your report and first page before you pay" | Yes | **ruled 11-15, lifted 2026-11-20 (#2981); the refund line replaced 2026-12-04 (#3645 ruling 4): a 30-day money back on the first payment, every buyer, named the 30-Day Worth-It Guarantee (#3656). The setup line is now "Your part: one line in your domain settings" (#3695, replacing "Set up in about 10 minutes, and we do the rest"); the call is a founder's extra for the first 20 (#3656)** |
 | D3 | Credit: no page live in 7 days → second month free | Hold | **cut 2026-12-04 (#3645, the Hormozi pass's defaults)** |
-| D4 | Scarcity and end date | Yes | **replaced 2026-12-04 (#3645): one date, 23:59 UTC on Fri 15 Jan 2027, never moved; €79 a month for new customers from 16 Jan 2027. Scarcity ruled the same day on #3656: the founder's extras (setup call, report video, two check-ins, direct email) for the first 20 customers, a place never freed; counted from production (`offer_spots`), shown as "{left} of 20 left" from 5 taken** |
+| D4 | Scarcity and end date | Yes | **replaced 2026-12-04 (#3645): one date, never moved since the owner set it to 23:59 UTC on Thu 31 Dec 2026 on 2026-12-08 (SPEC §1 *Two prices*); €79 a month for new customers from 1 Jan 2027. Scarcity ruled the same day on #3656: the founder's extras (setup call, report video, two check-ins, direct email) for the first 20 customers, a place never freed; counted from production (`offer_spots`), shown as "{left} of 20 left" from 5 taken** |
 | D5 | Raise the daily scan ceiling on outreach days (G4) | Size with commercialization | **ruled 11-15: keep 1,000¢; launch in small steps, no day planned past ~80 scans; Product Hunt waits** |
 | D6 | Partner (web designer) terms | Setup help only until commercialization rules | **ruled 11-15: no partner or affiliate channel now; deferred to Phase 2 or later** |
 | D7 | A "how did you hear about us" field or a fourth analytics event | Ask by hand | **ruled 11-15: tagged links per channel (`?ref=`), table below; stored since #2692** |
@@ -111,9 +111,9 @@ Warm outreach may start now. Strangers are not pushed to pay (signal openers, th
 | D10 | Market | — | **ruled 11-15 (#2698): English-speaking countries and businesses first. The German push waits** |
 | D11 | Cold email | — | **ruled 11-15 (#2698): none for now. The 111 researched leads are reached by LinkedIn (connection plus message) and public posts** |
 | D12 | Offer naming | — | **ruled 2026-12-04 (#3645 ruling 5): a reason-why word + "Get Found" + a bundle word; audience words only in ads; no result time; a name ends when its reason ends; rename after about 90 days or a two-week sag in scan-to-paid. Written out in `offer.md` › *Naming convention*; Get Found Launch is the first name** |
-| D13 | When the launch post goes out (`launch.md`), while G1, G2 and the sell milestone (#3313) are open | **Post on Tue 8 Dec 2026.** The offer is already on every public page, the date does not move, and each week of waiting spends one of the six weeks and leaves founder places to strangers. The pause rule (`playbook.md` §4) still stops outreach if a customer has no page live within a week | **open** |
-| D14 | The lead mail "Launch price ends 15 Jan" (`lead-mail-launch-ends.md`): the privacy notice today allows only the three nurture follow-ups and the win-back mail | **Yes: add this one mail to the privacy notice in the pull request that builds it (customer-success and an engineer), and send it once on Mon 11 Jan 2027 09:00 UTC** | **open** |
-| D15 | Anyone already told the old offer in writing ("first 50", "spots", "31 Jan 2027") | **Check the sent messages. If any went out, send that person one line with the new date before 8 Dec.** Checkout sells €79 from 16 Jan by code, with no coupon, so a 31 Jan promise cannot be kept after 15 Jan | **open; the Progress table shows 0 contacts, so likely none** |
+| D13 | When the launch post goes out (`launch.md`), while G1, G2 and the sell milestone (#3313) are open | **Post on Tue 8 Dec 2026.** The offer is already on every public page, the date does not move, and each week of waiting spends one of the four weeks and leaves founder places to strangers. The pause rule (`playbook.md` §4) still stops outreach if a customer has no page live within a week | **open** |
+| D14 | The lead mail "Launch price ends 31 Dec" (`lead-mail-launch-ends.md`): the privacy notice today allows only the three nurture follow-ups and the win-back mail | **Yes: add this one mail to the privacy notice in the pull request that builds it (customer-success and an engineer), and send it once on Mon 28 Dec 2026 09:00 UTC** | **open** |
+| D15 | Anyone already told the old offer in writing ("first 50", "spots", "31 Jan 2027") | **Check the sent messages. If any went out, send that person one line with the new date before 8 Dec.** Checkout sells €79 from 1 Jan by code, with no coupon, so a 31 Jan promise cannot be kept after 31 Dec | **open; the Progress table shows 0 contacts, so likely none** |
 
 ## Channel links (D7)
 

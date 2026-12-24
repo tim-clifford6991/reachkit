@@ -108,22 +108,6 @@ export function marketReadingOf(report: unknown): MarketReading | null {
   return empty ? null : reading;
 }
 
-/** The narrow slice of the service client this file uses. The same shape
- *  `../store.ts` documents for `site_profiles`: the generated `Database`
- *  type does not describe `scans.report` as anything this file can read,
- *  and a cast kept to four methods is smaller than one to the whole
- *  client. */
-interface ScanQuery {
-  select(columns: string): ScanQuery;
-  eq(column: string, value: unknown): ScanQuery;
-  not(column: string, operator: string, value: unknown): ScanQuery;
-  order(column: string, options: { ascending: boolean }): ScanQuery;
-  limit(n: number): PromiseLike<{
-    data: { report: unknown }[] | null;
-    error: { message: string } | null;
-  }>;
-}
-
 /** The newest deep pass's stored report for this site, or `null`.
  *
  *  The same query `_overview/store.ts`'s `deepPassReading` makes, and for
@@ -131,7 +115,7 @@ interface ScanQuery {
  *  shown the reading that stands. */
 export async function newestDeepReport(siteId: string): Promise<unknown> {
   const { dbAdmin } = await import("@/lib/db");
-  const client = dbAdmin() as unknown as { from(table: string): ScanQuery };
+  const client = dbAdmin();
   const { data, error } = await client
     .from("scans")
     .select("report")

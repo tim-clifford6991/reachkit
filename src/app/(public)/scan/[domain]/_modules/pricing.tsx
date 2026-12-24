@@ -221,22 +221,19 @@ const ScanFirst = (p: { href?: string }): React.ReactNode =>
 /** The price heading turns with its card in the browser, so the static page never shows two prices. */
 export const PriceHeading = (): React.JSX.Element => phased((arm) => copy("landing.price.heading", slotsOf(arm)));
 
-/** The scan wait's teaser, nothing to press: in a sale its price and clock, after it the standing price's line alone. */
+/** The scan wait's teaser, nothing to press: a sale's price and clock; after it nothing, as only a sale's price is locked (Terms §4). */
 export function PriceTeaser(): React.JSX.Element {
   return phased((arm) => {
+    if (arm.ends === null) return null;
     const s = slotsOf(arm);
     return (
       <section className="card border-primary bg-base-100 border-2" aria-labelledby="price-teaser">
         <div className="card-body gap-4 p-5">
           <h2 id="price-teaser" className="text-lg font-bold">
-            {copy(arm.ends === null ? "offer.teaser.standing" : "offer.teaser", s)}
+            {copy("offer.teaser", s)}
           </h2>
-          {arm.ends === null ? null : (
-            <>
-              <SalePrice s={s} />
-              <SaleClock ends={arm.ends} s={s} line={copy("offer.teaser.ends", { weekPages: String(HOW_FACTS.weekPages) })} timer={copy("offer.teaser.timer", s)} />
-            </>
-          )}
+          <SalePrice s={s} />
+          <SaleClock ends={arm.ends} s={s} line={copy("offer.teaser.ends", { weekPages: String(HOW_FACTS.weekPages) })} timer={copy("offer.teaser.timer", s)} />
         </div>
       </section>
     );

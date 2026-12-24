@@ -1,7 +1,7 @@
 // The AI answers behind a site's figures on `/app/review`: the newest weekly pass's tracked-prompt answers, and the one
 // the owner opens read again from its `fetches` row, found by the key the pass bought it under. Reads only, 0¢.
 import { classifyReferences, namesOrLinks } from "@/lib/measure/drivers";
-import { untyped } from "@/lib/opportunities/client";
+import { dbAdmin } from "@/lib/db";
 import type { PromptAnswer, PromptEngine, PromptsSection } from "@/lib/scan/report";
 import { AI_ANSWER_SOURCES, type AiAnswer } from "@/lib/vendors/dataforseo/types";
 
@@ -43,8 +43,8 @@ export interface OpenedAnswer extends AnswerItem {
 const counts = (answer: StoredAnswer): boolean => namesOrLinks({ namesCustomer: answer.linked, ...(answer.named ? { named: true as const } : {}) });
 
 export async function readSiteAnswers(siteId: string): Promise<SiteAnswers | null> {
-  const { data, error } = await untyped()
-    .from<{ id: string; created_at: string; prompts: PromptsSection | null }>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("id, created_at, prompts:report->prompts")
     .eq("site_id", siteId)
     .eq("tier", "weekly")
@@ -53,7 +53,7 @@ export async function readSiteAnswers(siteId: string): Promise<SiteAnswers | nul
     .limit(1);
   if (error !== null) throw new Error(`review.answers: ${error.message}`);
   const row = data?.[0];
-  const section = row?.prompts;
+  const section = row?.prompts as PromptsSection | null | undefined;
   if (row === undefined || !Array.isArray(section?.answers) || !Array.isArray(section.asked)) return null;
   const asked = new Map(section.asked.map((prompt) => [prompt.id, prompt]));
   // The AI tile leaves out branded and unknown questions, so the list does too.
@@ -94,8 +94,8 @@ const runOf = (key: string) => Number(/\|run:(\d+)$/.exec(key)?.[1] ?? 1);
 export async function openAnswer(read: SiteAnswers, n: number, site: { id: string; domain: string }): Promise<OpenedAnswer | null> {
   const answer = read.answers[n], item = read.items[n];
   if (answer === undefined || item === undefined) return null;
-  const { data, error } = await untyped()
-    .from<{ cache_key: string; payload: unknown }>("fetches")
+  const { data, error } = await dbAdmin()
+    .from("fetches")
     .select("cache_key, payload")
     .eq("scan_id", read.scanId)
     .eq("source", AI_ANSWER_SOURCES[answer.engine])
