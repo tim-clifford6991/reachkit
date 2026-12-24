@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
 import { account, memoryBillingStore, newMemoryBilling, payingStore, site as billed } from "../../account/billing/memory-store";
 import { setBillingStore } from "../../stores";
+import { EMPTY_STORED_MARKET } from "@/lib/market/infer/types";
 import { fakeDb, type FakeDb } from "../deep/fake-db";
 
 applyEnvFixture();
@@ -16,9 +17,12 @@ applyEnvFixture();
 let db: FakeDb = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
+const sent = vi.fn(async () => {});
+vi.mock("@/jobs/client", async (original) => ({ ...(await original<object>()), sendSubjectEvents: () => sent() }));
+
 const { claimOnboardingPass } = await import("../../../src/lib/scan/run");
 const { weeklyRefresh } = await import("@/jobs/weekly-refresh");
-const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
+const { remeasureChanged, startRemeasure } = await import("@/lib/scan/deep/remeasure");
 const { seekRivals } = await import("@/app/(account)/setup/_setup/rivals");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -78,6 +82,17 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
     expect(await startRemeasure({ siteId: "site-1", domain: "founder.com", category: "roofing", now })).toEqual({ started: false, because: "daily_limit", nextAt: new Date(now.getTime() + 4 * 3_600_000) });
     expect(db.tables.scans).toHaveLength(3);
     expect(db.tables.sites).toEqual([{ id: "site-1", category: "plumbing", setup_stage: null }]);
+  });
+
+  it("a change saved while a check ran starts one check after it, and a check nothing changed under starts none", async () => {
+    const now = { id: "site-1", domain: "founder.com", category: "plumbing", country: "GB", language: "en", competitors: [], market: null };
+    const before = { domain: "founder.com", category: "plumbing", country: "GB", language: "en", competitors: [], stored: { ...EMPTY_STORED_MARKET, lastChange: null } };
+    db = fakeDb({ scans: [], sites: [now] });
+    for (const same of [before, { ...before, country: null, language: null }]) expect(await remeasureChanged({ siteId: "site-1", scanId: "p1", before: same })).toBeNull();
+    const overtaken = { siteId: "site-1", scanId: "p1", before: { ...before, country: "US" } };
+    expect(await remeasureChanged(overtaken)).toMatchObject({ started: true });
+    expect(await remeasureChanged(overtaken)).toMatchObject({ started: false });
+    expect([db.tables.scans!.length, sent.mock.calls.length]).toEqual([1, 1]);
   });
 
   it.each([

@@ -195,6 +195,12 @@ function domainsOf(competitors: unknown): string[] {
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
+/** Whether two reads of a site are measured as the same thing: its website, country, language and market. */
+export function measuredAlike(a: SiteMarket, b: SiteMarket): boolean {
+  const as = (one: SiteMarket) => [registrableDomain(one.domain), one.country, one.language, one.category, one.stored.categoryOverridden];
+  return same(as(a), as(b));
+}
+
 /** One write of the conclusion and, where they follow it, the columns every
  *  pass measures. `read` is what a pass read before it concluded: the
  *  customer's own changes saved since then stand. Where the website, country,
@@ -221,10 +227,9 @@ export async function writeSiteMarket(
   const row = data[0];
   if (row === undefined) return false;
   const now = siteMarketOf(row);
-  const measuredAs = (one: SiteMarket) => [registrableDomain(one.domain), one.country, one.language, one.category, one.stored.categoryOverridden];
   const rivalsMoved = !same(now.competitors, read.competitors) || now.stored.rivalsOverridden !== read.stored.rivalsOverridden;
   let written = false;
-  if (same(measuredAs(now), measuredAs(read)) && !(a.competitors !== undefined && rivalsMoved)) {
+  if (measuredAlike(now, read) && !(a.competitors !== undefined && rivalsMoved)) {
     const { categoryOverridden, rivalsOverridden, accepted } = now.stored;
     const area = same(now.stored.area, read.stored.area) ? a.stored.area : now.stored.area;
     // An undefined member is left out of the stored value.

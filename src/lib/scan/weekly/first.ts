@@ -6,6 +6,7 @@ import { FIRST_DRAFT_STAGE, type OnboardingStage } from "../deep/progress";
 import { WEEK_RESEARCH } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { sendOnboardingMails } from "@/lib/mail/onboarding";
+import type { SiteMarket } from "@/lib/market/infer/stored";
 import { cachedRivalRows, deriveForPass, planFirstWeek } from "@/lib/opportunities";
 import { claimOnboardingPass, reportSupplyFailed, runScan, spendOnStoredReport } from "../run";
 import { passRunning } from "../pass/row";
@@ -68,12 +69,14 @@ export async function runFirstPass(a: {
 }): Promise<{ scanId: string; status: ScanStatus; reason: ReleaseReason }> {
   const step = a.step ?? inline;
 
+  const before = await step("site-before", async () => (await import("@/lib/market/infer/stored")).readSiteMarket(a.siteId).catch(() => null));
   const result = await step("deep-pass", () => measure(a));
   // Nothing was measured, so no research is bought and no release or mail goes twice.
   if (result.scanId === "") return { scanId: "", status: result.status, reason: reasonFor(result.status) };
   // The address was corrected while this pass measured the old one: the corrected address's pass describes, plans and releases the site.
   const stopped = { scanId: result.scanId, status: result.status, reason: reasonFor(result.status) };
-  if (await step("address-moved", () => addressMoved(a))) return stopped;
+  const again = () => step("re-measure", () => measureAgain({ ...a, scanId: result.scanId, before }));
+  if (await step("address-moved", () => addressMoved(a))) return again().then(() => stopped);
 
   // The pages the pass read become the knowledge base, one small call a page, on the pass's money; a failed read costs the base, never the pass.
   await step("knowledge-base", async () => {
@@ -123,7 +126,7 @@ export async function runFirstPass(a: {
   const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
   for (let n = 0; n * WEEK_RESEARCH.batch < rows.length; n++) checks.push(...(await step(`first-week-check-${n}`, () => held(() => checkWeekResearch({ ...week, rows: rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch), now: new Date() })))));
 
-  if (await step("address-moved-before-draft", () => addressMoved(a))) return stopped;
+  if (await step("address-moved-before-draft", () => addressMoved(a))) return again().then(() => stopped);
   const reason = await step("first-draft", async () => {
     if (a.beforeRelease !== undefined) {
       await recordStage(a.siteId, FIRST_DRAFT_STAGE);
@@ -158,17 +161,19 @@ export async function runFirstPass(a: {
     return null;
   });
 
-  // A first pass a ceiling stopped or that failed is measured again once, so its plan does not wait for Monday; a failure here never fails the pass.
-  if (a.remeasure !== true) {
-    await step("re-measure", async () => {
-      const { remeasureCutShort } = await import("../deep/remeasure");
-      const start = await remeasureCutShort({ siteId: a.siteId, domain: a.domain, scanId: result.scanId }).catch((error: unknown) => String(error));
-      if (start !== null) console.log(JSON.stringify({ event: "first_pass_remeasured", siteId: a.siteId, start }));
-      return null;
-    });
-  }
+  await again();
 
   return { scanId: result.scanId, status: result.status, reason };
+}
+
+/** A pass the customer's change overtook, and a first pass a ceiling stopped or that failed, is measured again once, so neither waits for Monday; a failure here never fails the pass. */
+async function measureAgain(a: { siteId: string; domain: string; scanId: string; remeasure?: boolean; before: SiteMarket | null }): Promise<null> {
+  const { remeasureChanged, remeasureCutShort } = await import("../deep/remeasure");
+  const start = await remeasureChanged(a)
+    .then((changed) => changed ?? (a.remeasure === true ? null : remeasureCutShort(a)))
+    .catch((error: unknown) => String(error));
+  if (start !== null) console.log(JSON.stringify({ event: "first_pass_remeasured", siteId: a.siteId, start }));
+  return null;
 }
 
 /** What a first pass does with its stored report, on its own money: rivals re-checked, topics derived and pruned, health recorded last.

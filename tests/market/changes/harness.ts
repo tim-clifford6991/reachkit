@@ -109,6 +109,7 @@ export function fakeDb(): FakeDb {
         eq[column] = value;
         return self;
       },
+      neq: () => self,
       is: (column: string, value: unknown) => {
         is[column] = value;
         return self;

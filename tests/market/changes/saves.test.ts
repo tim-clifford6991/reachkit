@@ -10,7 +10,15 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 const resolves = vi.fn(async (host: string) => host !== "unreachable.com");
 vi.mock("@/lib/egress", () => ({ resolvesInDns: (host: string) => resolves(host) }));
 
+// What the check's model read of the site, at no cost.
+vi.mock("@/lib/scan/market-evidence", () => ({ marketEvidence: () => ({ headline: "" }) }));
+const READ = { category: "found by the check", buyer: "agencies", job: "", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", serves: null };
+vi.mock("@/lib/market/infer/infer", () => ({ inferMarketFields: async () => ({ kind: "measured", value: READ }) }));
+vi.mock("@/lib/market/infer/read-terms", () => ({ readMarketTerms: async () => ({ kind: "unmeasured", reason: "undeterminable" }) }));
+vi.mock("@/lib/site-profile", () => ({ readSiteProfile: async () => null }));
+
 const { saveCategory, saveDomain, saveLocale, saveRivals } = await import("@/lib/market/changes/declared");
+const { concludeMarketForPass } = await import("@/lib/scan/market-conclusion");
 const { readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
 
 beforeEach(() => {
@@ -92,6 +100,18 @@ describe("an edit saved while a check runs", () => {
     await save();
     expect(await writeSiteMarket("site-1", { stored: read.stored, category: "found by the check", competitors: ["found.com"] }, read)).toBe(false);
     expect(await readSiteMarket("site-1")).toMatchObject(stands);
+  });
+
+  it.each([
+    ["a new country", { country: "GB", language: "en" }, null],
+    ["a new country and language", { country: "DE", language: "de" }, null],
+    ["the same pair", { country: "US", language: "en" }, "found by the check"],
+  ] as const)("a check that crawled in US English, then finds %s, concludes only where it still holds", async (_what, locale, concluded) => {
+    db.seed("sites", [site({ country: "US", language: "en" })]);
+    await saveLocale({ siteId: "site-1", locale });
+    const pass = await concludeMarketForPass({ siteId: "site-1", domain: "acme.test", scanId: "s1", cost: {} as never, pages: [{ url: "https://acme.test/", title: "Acme", text: "Acme" }], at: new Date(), measuredIn: { country: "US", language: "en" } });
+    expect(pass?.category ?? null).toBe(concluded);
+    expect(await readSiteMarket("site-1")).toMatchObject({ ...locale, stored: { current: concluded === null ? null : { category: concluded } } });
   });
 });
 

@@ -3,7 +3,7 @@
 // 2. The rivals, once this pass's answers are in: who the AI answers name and who holds the top tens of the market just measured.
 // A founder's override stands. Every failure leaves what is stored alone: a pass never loses its market because a model call did not come back.
 import { RIVAL_CANDIDATES } from "@/lib/config/constants";
-import type { Locale, Place } from "@/lib/locale/locales";
+import { localeOf, type Locale, type Place } from "@/lib/locale/locales";
 import type { PlaceSignals, ServingArea, ServingEvidence } from "@/lib/locale/place";
 import { siteLocale } from "@/lib/locale/site";
 import type { CostContext } from "@/lib/costs";
@@ -130,14 +130,17 @@ export async function concludeMarketForPass(a: {
   at: Date;
   /** What the home page's structured data states of its address. */
   stated?: PlaceSignals;
+  /** The country and language the pass measures in. */
+  measuredIn: Locale;
 }): Promise<PassMarket | null> {
   const [{ readSiteMarket, writeSiteMarket }, { inferMarketFields }, { settleMarket }, { readSiteReport }] = await Promise.all([
     import("@/lib/market/infer/stored"), import("@/lib/market/infer/infer"), import("@/lib/market/infer/stability"), import("./report"),
   ]);
   const site = await readSiteMarket(a.siteId);
   if (site === null) return null;
-  // The pages in hand are the address this pass was started on, whatever the site's is by now.
-  const read = { ...site, domain: a.domain };
+  // The pages and searches in hand are of the address, country and language this pass measures, whatever the site's are by now; a site with no pair stored is compared as it stands.
+  const { country, language } = localeOf(site.country, site.language) === null ? site : a.measuredIn;
+  const read = { ...site, domain: a.domain, country, language };
   const stored = await siteLocale(a.siteId);
   // A page with none of the site's words is no evidence of its market; its
   // listing seeds a market the site lacks and never displaces one standing.
