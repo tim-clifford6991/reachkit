@@ -24,7 +24,7 @@ const DIALOG = [
 export const dialogWords = () => wordsOf(DIALOG);
 export type DialogWords = ReturnType<typeof dialogWords>;
 
-const ACTION = ["settings.answer.could-not-ask", "settings.billing.resumed", ...UNREACHABLE_BILLING_KEYS] as const;
+const ACTION = ["export.failed", "settings.answer.could-not-ask", "settings.billing.resumed", ...UNREACHABLE_BILLING_KEYS] as const;
 export type ActionWords = Words<(typeof ACTION)[number]>;
 
 export const accountWords = () =>
@@ -98,7 +98,7 @@ export const competitorsWords = () =>
   wordsOf([
     ...DIALOG, ...MARKET_REFUSALS,
     "settings.competitors.added", "settings.competitors.add-label", "settings.competitors.ai", "settings.competitors.full",
-    "settings.competitors.google", "settings.competitors.placeholder", "settings.competitors.title", "settings.competitors.you",
+    "settings.competitors.google", "settings.competitors.part-saved", "settings.competitors.placeholder", "settings.competitors.title", "settings.competitors.you",
   ]);
 export type CompetitorsWords = ReturnType<typeof competitorsWords>;
 

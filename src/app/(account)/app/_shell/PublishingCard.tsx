@@ -16,7 +16,7 @@ import { nextPublishStatement, type NextPublishOtherwise } from "@/lib/presentat
 import { NEXT_PUBLISH_OTHERWISE } from "./nopublish";
 import { formatDateTime, formatShortDay } from "./format";
 import { writtenLine } from "./written";
-import type { PublishingState, ShellModel } from "./model";
+import type { PublishingState, ShellModel, Upcoming } from "./model";
 
 /** The card's one statement, which the phone's top bar states too (SPEC §4,
  *  2026-10-08, issue 1339): one sentence, resolved in one place, and the next page's title where one is coming. */
@@ -25,20 +25,23 @@ export function publishingStatement(shell: ShellModel): { line: string; title: s
   const stopped = publishing.next === null && publishing.because === "reachkit_stopped";
   // A held or stopped state carries no upcoming event, so it names no page.
   const upcoming = "upcoming" in publishing ? publishing.upcoming : null;
+  // Pages nobody could read are said to be unread, never "the Monday check is next".
+  if (upcoming === null && publishing.next === null && publishing.because === null) return { line: copy("chrome.error.part.line"), title: null };
 
   // Through `nextPublishStatement`, REQ-092 c7's one home: while ReachKit has
   // stopped its own work, the statement names the stop and ignores `otherwise`
   // (ADR-011 point 5).
-  const { line } = nextPublishStatement({ stopped, otherwise: otherwiseOf(publishing, timeZone) });
+  const { line } = nextPublishStatement({ stopped, otherwise: otherwiseOf(publishing, upcoming, timeZone) });
   return { line, title: upcoming === null || upcoming.kind === "monday-check" ? null : upcoming.kind === "topic" ? upcoming.topic : upcoming.title };
 }
 
-function otherwiseOf(publishing: PublishingState, timeZone: string): NextPublishOtherwise {
+function otherwiseOf(publishing: PublishingState, upcoming: Upcoming | null, timeZone: string): NextPublishOtherwise {
   if ("because" in publishing && publishing.because !== null) {
     // A stop's line is chosen by `stopped`, which ignores this tag.
     return publishing.because === "reachkit_stopped" ? { tag: "paused" } : { tag: NEXT_PUBLISH_OTHERWISE[publishing.because] };
   }
-  const { upcoming } = publishing;
+  // The caller has already worded an unread list.
+  if (upcoming === null) return { tag: "paused" };
   // A planned date is a site-local calendar day, so it is drawn at noon UTC in UTC and no zone can move it a day.
   const day = (on: string): string => formatShortDay(new Date(`${on}T12:00:00Z`), "UTC");
   if (upcoming.kind === "monday-check") return { tag: "monday-check", on: formatShortDay(upcoming.on, timeZone) };

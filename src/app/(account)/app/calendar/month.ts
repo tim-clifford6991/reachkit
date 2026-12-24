@@ -191,10 +191,12 @@ export interface MonthModel {
   /** REQ-043 c6, from the same result as the grid. */
   counts: Readonly<Record<StageFilter, number>>;
   spares: readonly string[];
+  /** Its pages could not be read, so an empty day says nothing about supply. */
+  unread?: boolean;
 }
 
 /** Everything the calendar reads, before it is a model. */
-export interface CalendarFacts {
+export interface CalendarFacts extends Pick<MonthModel, "unread"> {
   timeZone: string;
   /** §11's stop for this account, read once (`_shell/stop.ts`). */
   stop: WorkStop | null;
@@ -341,6 +343,7 @@ export function assembleMonth(facts: CalendarFacts, month: MonthKey, planEnd?: D
     cells,
     counts: countsOf(cells),
     spares: facts.spares,
+    unread: facts.unread,
   };
 }
 
@@ -366,7 +369,7 @@ function countsOf(cells: readonly DayCell[]): Record<StageFilter, number> {
 
 /** Plan (SPEC §7, E5): the site's week that holds today, the counts the stage filter shows beside them, and the week's
  *  spares. */
-export interface WeekModel extends Pick<MonthModel, "timeZone" | "stopped" | "destination" | "held" | "today" | "spares"> {
+export interface WeekModel extends Pick<MonthModel, "timeZone" | "stopped" | "destination" | "held" | "today" | "spares" | "unread"> {
   cells: readonly DayCell[];
   /** After the week's Sunday: each day holding a page, and the next Monday, whose weekly check plans the days ahead. */
   after: readonly DayCell[];
@@ -413,7 +416,7 @@ export function weekOf(months: readonly MonthModel[], a: { today: DayKey; weekSt
   // The month today falls in carries the site's facts; the first week of a month starts in the month before it.
   const home = months.find((model) => cellFor(model, today) !== undefined) ?? months[0]!;
   const { timeZone, stopped, destination, held, spares } = home;
-  return { cells, after, days: cells.map((cell) => cell.day), weekStart, counts: countsOf(cells), timeZone, stopped, destination, held, today, spares };
+  return { cells, after, days: cells.map((cell) => cell.day), weekStart, counts: countsOf(cells), timeZone, stopped, destination, held, today, spares, unread: months.some((model) => model.unread) };
 }
 
 /** "Pages this week", as This Week and Overview both state it: the drawn days that hold a page. */

@@ -44,6 +44,7 @@ export async function readThisWeek(): Promise<WeekList | null> {
     import("../calendar/week-screen"),
   ]);
   const [week, head] = await Promise.all([planToday().then(readWeek), readPlanHead()]);
+  if (week.unread === true) throw new Error("overview: this week unreadable");
   const check = checkDays(head, week.today);
   return weekListOf(week, weekGoesLive(week, head.publishTime), { chosen: check.chosen, checked: head.lastCheck, next: check.next });
 }

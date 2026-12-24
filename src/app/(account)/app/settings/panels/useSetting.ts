@@ -5,7 +5,7 @@
 // write in flight so a second press cannot race it, call the Server
 // Function, say in words what came back, and remember the last answer so
 // the card can show the canvas's own *Saved* badge. Written once, for the
-// reason `./useAction.ts` gives about the seven actions: written three
+// reason `./useAction.tsx` gives about the seven actions: written three
 // times, two of the three end up swallowing an outcome — which is exactly
 // the defect this issue exists to fix.
 //

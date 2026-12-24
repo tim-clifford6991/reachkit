@@ -61,7 +61,7 @@ async function readPasses(siteId: string, week: string, since: string): Promise<
 }
 
 /** Each main search a pass asked: whether it put `domain` on the first page, `null` where its top ten was not read; `null` where it read none. */
-function firstPageOf(questions: PassRow["questions"], serps: PassRow["serps"], domain: string): Map<string, boolean | null> | null {
+export function firstPageOf(questions: PassRow["questions"], serps: Readonly<PassRow["serps"]>, domain: string): Map<string, boolean | null> | null {
   const out = new Map<string, boolean | null>();
   (questions == null || questions.kind === "unmeasured" ? [] : questions.value).forEach((question, i) => {
     const serp = serps?.[i];
@@ -107,7 +107,8 @@ export async function readTileRows(a: { siteId: string; domain: string; week: st
       publishedAt: row.published_at,
       unpublishedAt: row.unpublished_at,
       search: pageSearchOf(row.acceptance ?? row.drafts?.opportunities?.acceptance, row.drafts?.opportunities?.target_query),
-      volume: row.drafts?.opportunities?.volume ?? null,
+      // The keyword source gives no volume as 0, so a 0 is a search nobody measured.
+      volume: row.drafts?.opportunities?.volume || null,
       onGoogle: onGoogleSince(reading),
       consolePlace: consolePlace(reading)?.value ?? null,
     })),
