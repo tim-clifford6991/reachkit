@@ -112,6 +112,16 @@ describe("take down: the live version at the address, through unpublish() as the
     expect(sent.filter((url) => url.includes("pubsubhubbub"))).toHaveLength(1);
   });
 
+  it("two versions left live at the address both go down, and put back brings back only the newest", async () => {
+    Object.assign(pub("p-old"), { unpublished_at: null, unpublish_outcome: null });
+    const deps = { ...adapter({ ok: true, outcome: "removed" }), announce: async () => ({ ok: true, status: 200 }) as never };
+    const liveAtA = () => db.rows("publications").filter((row) => row.live_url === URL_A && row.unpublished_at === null).map((row) => row.id);
+    expect(await takeDown({ draftId: "d-new", userId: "u1", at: AT, deps })).toEqual({ ok: true });
+    expect([liveAtA(), draftRow("d-new").state, draftRow("d-old").state]).toEqual([[], "unpublished", "unpublished"]);
+    expect(await putBack({ draftId: "d-new", userId: "u1", at: AT, deps })).toEqual({ ok: true });
+    expect(liveAtA()).toEqual(["p-new"]);
+  });
+
   it("afterwards: its topic is dropped for good, and a refresh of it that has not gone out is stopped", async () => {
     await takeDown({ draftId: "d-new", userId: "u1", at: AT, deps: { ...adapter({ ok: true, outcome: "removed" }), announce: async () => ({ ok: true, status: 200 }) as never } });
     for (const id of ["o-write", "o-refresh-done"]) {
