@@ -22,6 +22,7 @@
 // `tests/account/lifecycle/schema.test.ts` holds that true.
 import { dbAdmin, type Database, type TablesUpdate } from "@/lib/db";
 import { siteZone } from "@/lib/scan/weekly/week";
+import { isOwnHost } from "@/lib/publish/destinations/hosted/label";
 import { removeProjectDomain } from "@/lib/vendors/vercel/domains";
 import { identityAuth } from "../identity/auth";
 
@@ -345,7 +346,7 @@ export function supabaseLifecycleStore(): LifecycleStore {
   };
 }
 
-/** A hostname another account's live destination now holds is theirs to serve, so it is never released. */
+/** A hostname another account's live destination now holds is theirs to serve, and one of ReachKit's own is ours, so neither is released. */
 async function hostedHostsOf(siteIds: readonly string[]): Promise<readonly string[] | null> {
   if (siteIds.length === 0) return [];
   const own = await dbAdmin()
@@ -355,7 +356,7 @@ async function hostedHostsOf(siteIds: readonly string[]): Promise<readonly strin
     .eq("kind", "hosted")
     .not("hostname", "is", null);
   if (own.error !== null || own.data === null) return null;
-  const hosts = [...new Set(own.data.map((row) => row.hostname))];
+  const hosts = [...new Set(own.data.map((row) => row.hostname))].filter((host) => !isOwnHost(host));
   if (hosts.length === 0) return [];
   const live = await dbAdmin()
     .from("destinations")

@@ -7,6 +7,8 @@
 // with the founder's, and a pass that has ended never re-opened.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
+import { account, memoryBillingStore, newMemoryBilling, payingStore, site as billed } from "../../account/billing/memory-store";
+import { setBillingStore } from "../../stores";
 import { fakeDb, type FakeDb } from "../deep/fake-db";
 
 applyEnvFixture();
@@ -17,11 +19,13 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 const { claimOnboardingPass } = await import("../../../src/lib/scan/run");
 const { weeklyRefresh } = await import("@/jobs/weekly-refresh");
 const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
+const { seekRivals } = await import("@/app/(account)/setup/_setup/rivals");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 beforeEach(() => {
   db = fakeDb({ scans: [] });
+  setBillingStore(payingStore());
 });
 
 describe("claimOnboardingPass — one onboarding row per site", () => {
@@ -74,5 +78,23 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
     expect(await startRemeasure({ siteId: "site-1", domain: "founder.com", category: "roofing", now })).toEqual({ started: false, because: "daily_limit", nextAt: new Date(now.getTime() + 4 * 3_600_000) });
     expect(db.tables.scans).toHaveLength(3);
     expect(db.tables.sites).toEqual([{ id: "site-1", category: "plumbing", setup_stage: null }]);
+  });
+
+  it.each([
+    ["ended", { plan_status: "canceled", paid_through: "2026-01-01T00:00:00Z" }],
+    ["past_due", { plan_status: "past_due" }],
+  ] as const)("an account whose access is %s measures nothing, and its setup seeks no rivals", async (cause, over) => {
+    const owner = account({ id: "u-1", ...over }), billing = newMemoryBilling();
+    billing.users.push(owner);
+    billing.sites.push(billed({ id: "site-1", user_id: "u-1", owner_paid_through: owner.paid_through }));
+    db = fakeDb({ scans: [], sites: [{ id: "site-1", user_id: "u-1", domain: "founder.com", setup_completed_at: null, category: "plumbing" }] });
+    const seek = () => seekRivals({ userId: "u-1", domain: "founder.com", category: "plumbing", at: new Date() });
+    setBillingStore(memoryBillingStore(billing));
+    expect(await startRemeasure({ siteId: "site-1", domain: "founder.com", category: "roofing" })).toEqual({ started: false, because: "no_access", cause });
+    await seek();
+    expect([db.tables.scans, db.tables.sites![0]!.category]).toEqual([[], "plumbing"]);
+    setBillingStore(payingStore());
+    await seek();
+    expect(db.tables.scans).toHaveLength(1);
   });
 });

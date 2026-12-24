@@ -5,7 +5,7 @@ import { macFor } from "@/lib/crypto/keys";
 import { dbAdmin } from "@/lib/db";
 import type { NetworkKey } from "@/lib/scan/admission";
 
-type KeyName = "network" | "email" | "scanId" | "site" | "domain" | "product";
+type KeyName = "network" | "email" | "user" | "scanId" | "site" | "domain" | "product";
 
 interface Limit {
   readonly key: KeyName;
@@ -20,6 +20,7 @@ export type LimitRule = keyof typeof RULES;
 export interface LimitKeys {
   readonly network?: NetworkKey;
   readonly email?: string;
+  readonly user?: string;
   readonly scanId?: string;
   readonly site?: string;
   readonly domain?: string;

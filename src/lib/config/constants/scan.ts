@@ -251,6 +251,7 @@ export const ABUSE_LIMITS = Object.freeze({
     { key: "network", windowS: 3600, max: 10 },
     { key: "scanId", windowS: 86_400, max: 5 },
   ],
+  email_change: [{ key: "user", windowS: 86_400, max: 10 }],
   tool_check: [{ key: "network", windowS: 3600, max: 30 }],
   checkout: [{ key: "network", windowS: 3600, max: 10 }],
   web_person: [{ key: "site", windowS: 86_400, max: 3 }],

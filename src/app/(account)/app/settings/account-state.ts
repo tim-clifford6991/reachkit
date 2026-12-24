@@ -12,13 +12,14 @@
  *  takes a `name` prop at all. */
 export const NEW_EMAIL_FIELD = "new_email";
 
-/** REQ-077 c2's three refusals, as the keys identity itself returns. The
+/** REQ-077 c2's refusals, as the keys identity itself returns. The
  *  union is `BeginEmailChange`'s own `lineKey`s — not a second list — so a
- *  fourth refusal in the engine is a compile error on this screen rather
+ *  further refusal in the engine is a compile error on this screen rather
  *  than a silent fall-through to nothing. */
 export type EmailChangeRefusal =
   | "settings.account.email-in-use"
   | "settings.account.email-invalid"
+  | "setup.connect.send.limited"
   | "settings.account.email-change-unavailable";
 
 export type EmailChangeState =

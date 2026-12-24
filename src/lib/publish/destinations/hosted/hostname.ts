@@ -14,6 +14,7 @@ import { dbAdmin } from "@/lib/db";
 import type { DestinationHealth } from "../../types";
 import { dateOrNull, hostedHostFor, writeHealth } from "../store";
 import { invalidateHosted } from "./cache";
+import { isOwnHost } from "./label";
 import { addProjectDomain, type TxtChallenge } from "@/lib/vendors/vercel/domains";
 import { edgeForSite } from "../../setup/cards";
 import { checkPublicDns, type PublicDns } from "./dns-check";
@@ -69,7 +70,8 @@ export async function hostnameTakenStrict(a: {
     .limit(2);
   if (error !== null) throw new Error(`hostnameTaken: ${error.message}`);
   if (data === null) throw new Error("hostnameTaken: the read returned no rows array");
-  return data.some((row) => row.site_id !== a.exceptSiteId);
+  // ReachKit's own addresses are taken for every site but one that already holds the host.
+  return data.some((row) => row.site_id !== a.exceptSiteId) || (isOwnHost(host) && data.length === 0);
 }
 
 /** Attaches the host and records the domain list's word: attached and verified, and (`askVendor`) the record names this

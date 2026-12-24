@@ -240,17 +240,19 @@ function hostedRewrite(
   if (isNextInternal(pathname)) return null;
   if (HOSTED_DOCUMENT_PATHS.includes(pathname)) return null;
 
-  const destination = req.nextUrl.clone();
+  // The root is the hosted index, which the optional catch-all serves at the prefix itself (SPEC §7, 2026-09-16).
+  let area = HOSTED_PAGE_PREFIX;
   if (/^\/[^/.]+$/.test(pathname)) {
     const host = hostnameOf(req);
     // A click report gets an empty answer, never the page; counting itself runs after the response.
     if (countHostedRequest(req, { host, slug: pathname.slice(1) }, event) === "ping") return new NextResponse(null, { status: 204 });
     // The hour is in the cached route's key, so no copy outlives it, and none is served stale past it.
-    destination.pathname = `/${HOSTED_LIVE_SEGMENT}/${host}/${ceilingHour()}${pathname}`;
-  } else {
-    // The root is the hosted index, which the optional catch-all serves at the prefix itself (SPEC §7, 2026-09-16).
-    destination.pathname = pathname === "/" ? HOSTED_PAGE_PREFIX : `${HOSTED_PAGE_PREFIX}${pathname}`;
+    area = `/${HOSTED_LIVE_SEGMENT}/${host}/${ceilingHour()}`;
   }
+  const destination = req.nextUrl.clone();
+  destination.pathname = pathname === "/" ? area : `${area}${pathname}`;
+  // Read back as the URL resolved it: a customer's host is answered from its own area and nowhere else.
+  if (destination.pathname !== area && !destination.pathname.startsWith(`${area}/`)) return new NextResponse(null, { status: 404 });
   return NextResponse.rewrite(destination, { request: { headers: forwarded } });
 }
 

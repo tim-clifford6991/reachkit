@@ -289,7 +289,7 @@ export function fakeDb(): FakeDb {
         query.filters.push({ op: `not-${operator}-${String(value)}`, column, value });
         return self;
       },
-      order(column: string, opts: { ascending: boolean }) {
+      order(column: string, opts: { ascending: boolean } = { ascending: true }) {
         ordering = [...ordering, { column, ascending: opts.ascending }];
         return self;
       },
