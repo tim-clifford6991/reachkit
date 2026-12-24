@@ -81,9 +81,9 @@ export function batteryBasis(a: {
   const short = noRoomFor !== null;
   // The words the pack has room for against the floor the page is held to; a page written short is held to none.
   const room = short ? null : { have: fitted.ceiling, need: held.floor, short: noRoomFor !== null };
-  // A page written short carries its sourced questions as its sections, no more: each a question the pack holds a fact for.
-  const sourced = { min: pack.questions.length, max: pack.questions.length };
-  const template = short ? { ...whole, sections: whole.sections.map((slot) => (slot.key === "question" ? { ...slot, repeat: sourced } : slot)) } : whole;
+  // No page is asked for more question sections than the pack holds questions; one written short carries each of them, no more.
+  const sourced = pack.questions.length;
+  const template = { ...whole, sections: whole.sections.map((slot) => (slot.key === "question" && (short || sourced < slot.repeat!.min) ? { ...slot, repeat: { min: sourced, max: sourced } } : slot)) };
   // A page written short aims at what its claims support; one short of claims alone keeps its type's ceiling, so no page already written is newly over it.
   const scale = Math.min(1, supported / Math.max(1, fitted.ceiling));
   const length = short ? { ...(roomless ? fitted : held), floor: 0, target: Math.round(fitted.target * scale), each: Math.round((fitted.each ?? 0) * scale) } : held;
@@ -101,6 +101,9 @@ export function batteryBasis(a: {
     // A planned title's number was read from the titles that rank, so it is handed to the page.
     queries: [...searches, pack.target.question],
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),
+    language: listAs.language,
+    // What a figure beside a link may be read from: the customer's pages as read, and the market facts.
+    sources: [...a.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })), ...pack.claims.map((claim) => ({ url: claim.url, text: claim.passage }))],
     // Issue 1490: the report's own sentences, withheld from every page that
     // is not research.
     ...(reportFactsAllowed(pack.type)
@@ -217,10 +220,7 @@ export async function checkPage(
     const named = stillAsked(outcome.fit, reading(writer));
     const mended = repairRecorded(writer, tried, {
         brief: b.brief,
-        sources: [
-          ...b.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })),
-          ...b.pack.claims.map((claim) => ({ url: claim.url, text: claim.passage })),
-        ],
+        sources: b.brief.sources,
         rivals: b.site.rivals,
         domain: b.site.domain,
         prose: inputs.prose,

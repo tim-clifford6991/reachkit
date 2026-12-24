@@ -41,6 +41,8 @@ export interface CrawledPage {
    *  `SITE_ISSUES.SLOW_PAGE_MS` — `null` where it did not come back. Absent
    *  on every page whose first read was quick or untimed. */
   againMs?: number | null;
+  /** Kept out of search on purpose, in no sitemap: a row, and no fault. */
+  unlisted?: true;
 }
 
 /** Anchor `href`s, in document order, raw. Scope is decided by the caller
@@ -89,7 +91,13 @@ export function aliasOf(url: string, html: string, site: string | null): { alias
 
 /** One read page, parsed. Never throws: a document that carries no title
  *  and no `h1` yields empty strings, which is the truth about it. */
-export function pageOf(url: string, html: string, site: string | null, fetchMs: number | null): CrawledPage {
+export function pageOf(
+  url: string,
+  html: string,
+  site: string | null,
+  fetchMs: number | null,
+  headers: Readonly<Record<string, string>> = {}
+): CrawledPage {
   const root = parse(html);
   const { links, unfollowed } = linkSets(url, root, site);
   const title = firstText(root, "title");
@@ -103,7 +111,7 @@ export function pageOf(url: string, html: string, site: string | null, fetchMs: 
     h1,
     text: text.slice(0, SITE_PROFILE.PAGE_SAMPLE_CHARS),
     ...(unread === null ? {} : { unread }),
-    facts: readPageFacts(url, html),
+    facts: readPageFacts(url, html, headers["x-robots-tag"]),
     links,
     ...(unfollowed.length === 0 ? {} : { unfollowed }),
     ...(about ? { about: { text: text.slice(0, SITE_PROFILE.ABOUT_TEXT_CHARS), profiles: profilesOn(html, url) } } : {}),

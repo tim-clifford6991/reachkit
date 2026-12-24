@@ -29,6 +29,7 @@ export function refusalOf(admission: Exclude<Admission, { admit: true }>, now: D
     case "in_flight":
       return admission.sameDomain ? null : { reason: "scan-running", retryAfterSeconds: inFlightWaitSeconds(admission.runningSince, now) };
     case "switched_off":
+    case "spent":
       return { reason: "stopped" };
     // Admission fails closed on a read it cannot answer; row 2 already asked the removal table directly, so here it is an unread database, never a removal or a pause.
     case "removed":

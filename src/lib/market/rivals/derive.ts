@@ -20,6 +20,7 @@
 // all `./domains`' — one implementation in the product, not two.
 import { BATTERY, RIVAL_SCORE } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
+import { spellings } from "@/lib/spelling";
 import type { MarketSerp } from "../views";
 import { googleWrapper, isArticleRow, isArticleUrl, isExplainerTitle, isHomeUrl, isJobHome, isJobRow, isJobSearch, isOccupationTitle, isOthersPage, isOwnContentUrl, isOwnDomain, isPlaceTitle, isRoundupPage, isSourceDomain, pageClass, pageKey, registrableDomain, resolvedOf, servesJobSeekers } from "./domains";
 
@@ -102,9 +103,12 @@ function hostWords(host: string): string[] {
  * half its top ten sits on hosts that carry one word, held by at least
  * three different businesses — `workspace.google.com`, `my.workspace.cc`,
  * `workspace-tok-jp.jpmchase.com`. A word one business holds on many
- * pages is that business's own search, and stays.
+ * pages is that business's own search, and stays, as does the trade's own
+ * word: `abc-plumbing.com` and `smith-plumbing.com` are what "plumbing
+ * services" buys.
  */
-function isNamesakeSearch(serp: MarketSerp): boolean {
+function isNamesakeSearch(serp: MarketSerp, category: string | null | undefined): boolean {
+  const trade = spellings(category ?? "");
   const owners = new Map<string, Set<string>>();
   const rows = new Map<string, number>();
   for (const row of serp.organic) {
@@ -115,14 +119,14 @@ function isNamesakeSearch(serp: MarketSerp): boolean {
       rows.set(word, (rows.get(word) ?? 0) + 1);
     }
   }
-  for (const [word, held] of owners) if (held.size >= 3 && (rows.get(word) ?? 0) * 2 >= serp.organic.length) return true;
+  for (const [word, held] of owners) if (!trade.some((spelling) => spelling.includes(word)) && held.size >= 3 && (rows.get(word) ?? 0) * 2 >= serp.organic.length) return true;
   return false;
 }
 
 /**
  * §6.6's derivation, step for step: every organic top-ten domain and every
  * AI Overview reference domain across the supplied SERPs, the customer's
- * own domain stripped, the rest partitioned against `PLATFORM_DOMAINS`,
+ * own domain stripped, the rest partitioned against the sources (`isSourceDomain`),
  * scored, and the top `BATTERY.COMPETITORS_MAX` returned.
  *
  * Counting is **once per SERP per domain** on both halves: a domain
@@ -247,8 +251,8 @@ export function deriveRivals(a: {
     // A search whose top ten is mostly businesses that share one word of
     // their name ("workspace": a bank's portal, a coworking chain, a
     // collaboration suite) finds what is called that, not what this market
-    // buys (issue 1468).
-    if (isNamesakeSearch(serp)) return;
+    // buys (issue 1468). In a town the trade's word names its businesses.
+    if (!local && isNamesakeSearch(serp, a.category)) return;
     // A search whose top ten is mostly job pages ("baker") is a job
     // seeker's, and its employers and agencies are no bakery's rivals.
     if (isJobSearch(serp.organic, a.category)) return;

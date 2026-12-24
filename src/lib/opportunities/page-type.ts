@@ -21,7 +21,7 @@
 //
 // A leaf: the draft editor asks it in the browser, so it imports nothing that reaches the database.
 import { SHAPES } from "@/lib/locale/language";
-import { contentTypeOf } from "./content-type";
+import { comparesIdeas, contentTypeOf } from "./content-type";
 import { FAMILY_OF, isRetarget, type Opportunity, type PageType } from "./types";
 
 export type { PageType };
@@ -30,7 +30,6 @@ export type { PageType };
  *  found through — an AI-answer gap for "acme alternatives" is still a page
  *  about the product. */
 const ANCHORED_SHAPES = SHAPES.anchored;
-const VERSUS = SHAPES.versus;
 
 /** `null` for a row that writes no new page of ReachKit's: an Improve page
  *  is the customer's own, and a Fix has none. A live page of ours rewritten
@@ -45,8 +44,7 @@ export function pageTypeOf(
   if (o.pageType !== undefined && o.pageType !== null) return o.pageType;
   const source = o.source ?? null;
   if (source === "best_x") return "market_comparison";
-  // A "vs" between two category terms names no product (`sourceOf` read it as `category`), so it is a question answered.
-  if (source === "category" && VERSUS.test((o.targetQuery ?? "").toLowerCase())) return "answer";
+  if (comparesIdeas(o)) return "answer";
   // A question buyers were seen asking is answered, unless its own words anchor it on a product.
   if (o.evidence?.family === "write" && o.evidence.askedBeside !== undefined) {
     return ANCHORED_SHAPES.test((o.targetQuery ?? "").toLowerCase()) ? "product" : "answer";

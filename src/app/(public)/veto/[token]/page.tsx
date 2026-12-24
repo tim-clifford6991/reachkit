@@ -20,10 +20,10 @@
 // asked for a page a day and silently got none. Reading on GET and stopping
 // on POST removes it, and the set is what settles the shape.
 //
-// **The page does not own the transition.** `redeemVetoLink` marks the token
-// used in the same statement that reads it, and `previewVetoLink` reads
-// without spending. This file passes a segment, renders an arm, and holds no
-// token knowledge or state machine of its own (`ARCHITECTURE.md` rule 1).
+// **The page does not own the transition.** `redeemVetoLink` stops the page,
+// which is what uses the link up, and `previewVetoLink` only reads. This file
+// passes a segment, renders an arm, and holds no token knowledge or state
+// machine of its own (`ARCHITECTURE.md` rule 1).
 //
 // **What it discloses is what the mail already did.** The title, the search
 // and its monthly volume, the site and the moment all reached this reader's
@@ -42,7 +42,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Clock, Info, MessageCircleWarning } from "lucide-react";
 import { StopButton } from "./StopButton";
-import { CHIP, DOT, EYEBROW, SIGN_IN_PATH, Told, pagePanel, refusal, signInLink, split, type Read } from "./arms";
+import { CHIP, DOT, EYEBROW, SIGN_IN_PATH, Told, pagePanel, refusal, retryPath, signInLink, split, type Read } from "./arms";
 import { FactChange } from "./fact-change";
 import { isFactStopToken, previewFactStop } from "@/lib/fact-changes/stop";
 import { copy } from "@/lib/presentation/copy";
@@ -117,7 +117,7 @@ async function preview(token: string): Promise<Read> {
       ? asRead(await withDeadline(previewPlannedStop(token)))
       : await withDeadline(previewVetoLink(token));
   } catch {
-    return { ok: false, reason: "unknown" };
+    return { ok: false, reason: "failed" };
   }
 }
 
@@ -394,7 +394,7 @@ export default async function VetoPage(p: {
     const { head, line, icon } = refusal(result.reason);
     return (
       <Surface arms={ARMS}>
-        <Told head={head} page={null} message={line} icon={icon} />
+        <Told head={head} page={null} message={line} icon={icon} retry={result.reason === "failed" ? retryPath(token, query[DONE] !== undefined) : undefined} />
       </Surface>
     );
   }

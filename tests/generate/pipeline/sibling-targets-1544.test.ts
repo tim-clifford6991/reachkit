@@ -73,7 +73,7 @@ const STEUERBERATER: Business = {
 function inputs(business: Business, sitePages: SitePage[]): PackInputs {
   return {
     type: "qa",
-    opportunity: opportunity({ targetQuery: business.target, targetRef: business.target.replace(/\s+/g, "-"), title: null }),
+    opportunity: opportunity({ targetQuery: business.target, targetRef: business.target.replace(/\s+/g, "-"), title: null, absorbedQueries: [...business.peopleAlsoAsk, ...(business.related ?? []).map((row) => row.search)] }),
     site: { businessName: business.name, domain: business.domain, doNotClaim: [], rivals: [] },
     category: business.category,
     writingFor: null,

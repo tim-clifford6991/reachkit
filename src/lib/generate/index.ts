@@ -295,7 +295,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
         previousResearch,
         now: new Date(),
         locale,
-        livePages: livePages.map((page) => page.markdown),
+        livePages,
       });
     // 2. Research, for the types that read public pages (`researchFor`).
     const market = await researchFor(cost, { ...a, o, type, as, own, locale, writingFor });

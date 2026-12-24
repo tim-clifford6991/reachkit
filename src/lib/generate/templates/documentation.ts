@@ -11,7 +11,6 @@ export const documentation: Template = {
     { key: "what_it_is", task: "Say what it is." },
     { key: "how_it_works", task: "Say how it works." },
     { key: "options_and_limits", task: "State its options and limits; where there are two or more options, plans or limits, set them in a GFM table." },
-    { key: "example", task: "Give one example, from the facts only." },
     // Issue 1390: what buyers were seen to ask beside the target, where the
     // pack holds a question no other section answers.
     {
@@ -21,7 +20,7 @@ export const documentation: Template = {
     },
     businessSection("Link its product page.", "fit"),
   ],
-  blocks: { faq: { min: 3, max: 6 } },
+  blocks: { faq: { max: 6 } },
   length: { floor: 800, target: 1100, ceiling: 1500 },
   research: false,
   sources: 0,

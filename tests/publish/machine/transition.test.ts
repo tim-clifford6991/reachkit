@@ -235,25 +235,12 @@ describe("REQ-092 c5 — a ReachKit stop holds a prepared page, it does not drop
     }
   );
 
-  it("a draft in review when the stop begins is neither dropped nor marked published", async () => {
-    // The ordinary autopilot route, driven under a stop. Approval is not an
-    // attempt and is not held — §9 auto-approves on expiry and REQ-092
-    // stops the *work*, not the customer's own window. The attempt that
-    // follows is where the stop bites, and the page comes to rest in
-    // `approved`: still in the pipeline, not `skipped`, not `published`.
+  it("a draft in review when the stop begins stays in review, where it can still be stopped and edited", async () => {
     seedDraft("in_review", { publishable_since: "2026-09-11T00:00:00.000Z" });
-    const stopped = openDeps({ reachKitStopped: async () => true });
+    const approval = await transition("d1", "approved", SYSTEM, { at: AT, deps: openDeps({ reachKitStopped: async () => true }) });
 
-    await transition("d1", "approved", SYSTEM, { at: AT, deps: stopped });
-    const attempt = await transition("d1", "publishing", SYSTEM, { at: AT, deps: stopped });
-
-    expect(attempt).toMatchObject({ failedGuard: "reachkit_not_stopped" });
-    expect(draftRow().state).toBe("approved");
-    expect(draftRow().state).not.toBe("skipped");
-    expect(draftRow().state).not.toBe("published");
-    // One record, the approval's — the stop appended none of its own.
-    expect((draftRow().transitions as TransitionRecord[]).map((r) => r.to)).toEqual(["approved"]);
-    expect(draftRow().publishable_since).toBe("2026-09-11T00:00:00.000Z");
+    expect(approval).toMatchObject({ failedGuard: "reachkit_not_stopped", state: "in_review" });
+    expect(draftRow()).toMatchObject({ state: "in_review", transitions: [], publishable_since: "2026-09-11T00:00:00.000Z" });
   });
 
   it("the stop names itself even when the customer's switch is off too (ADR-011, REQ-092 c7)", async () => {

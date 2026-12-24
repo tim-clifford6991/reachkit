@@ -1,24 +1,6 @@
 // SPEC §7: the numerals a sentence states, and the floor below which a numeral is not a figure. A number the product
 // measured that no source states is stopped by `traceable_numerals` (`./brief.ts`), never by matching the report's counts.
-
-/** The numerals a sentence states, normalised: grouping separators dropped,
- *  a decimal part rounded. */
-// Digits glued to a letter before them are part of a name — "GA4", "ISO27001",
-// a printed reference label "F101" — and not a figure (issue 1187).
-const NUMERAL_RE = /(?<![\p{L}\d.,])\d[\d,]*(?:\.\d+)?/gu;
-
-export function numeralsOf(sentence: string): Array<{ raw: string; normalised: string }> {
-  NUMERAL_RE.lastIndex = 0;
-  const out: Array<{ raw: string; normalised: string }> = [];
-  let match: RegExpExecArray | null;
-  while ((match = NUMERAL_RE.exec(sentence)) !== null) {
-    const raw = match[0];
-    const parsed = Number(raw.replace(/,/g, ""));
-    if (!Number.isFinite(parsed)) continue;
-    out.push({ raw, normalised: String(Math.round(parsed)) });
-  }
-  return out;
-}
+import { REGISTER_FLOOR } from "@/lib/config/constants";
 
 // SPEC §7 (owner, 2026-10-17, issue 1490): the site's own measurements are
 // stated only on a research page. A measurement is a pair — "4 of the 12",
@@ -76,6 +58,29 @@ function readingsOf(raw: string, language: string): string[] {
  *  be read as. */
 export function figuresOf(text: string, language: string = "en"): Array<{ raw: string; at: number; values: string[] }> {
   return [...text.matchAll(FIGURE_RE)].map((match) => ({ raw: match[0].trim(), at: match.index, values: readingsOf(match[0].trim(), language) }));
+}
+
+const dates = new Map<string, { after: RegExp; before: RegExp }>();
+/** A day beside one of the language's month names, long or short, after it or before it: a date. */
+function dateRe(language: string): { after: RegExp; before: RegExp } {
+  const held = dates.get(language);
+  if (held !== undefined) return held;
+  const names = (["long", "short"] as const).flatMap((month) => Array.from({ length: 12 }, (_, at) => new Intl.DateTimeFormat(language, { month, timeZone: "UTC" }).format(new Date(Date.UTC(2026, at, 15))).replace(/\.$/, "")));
+  const month = `(?:${[...new Set(names)].join("|")})`;
+  const made = { after: new RegExp(`^\\.?\\s+${month}(?![\\p{L}])`, "iu"), before: new RegExp(`(?<![\\p{L}])${month}\\.?\\s+$`, "iu") };
+  dates.set(language, made);
+  return made;
+}
+
+/** Whether a reader takes a figure as stated: at or above the floor — below it a numeral counts steps or items — or
+ *  a price or a share at any size ("£9", "5%"). A day of a date ("22 November", "November 22") is no figure, as a
+ *  year is none. */
+export function isStatedFigure(text: string, figure: { raw: string; at: number; values: readonly string[] }, language: string = "en"): boolean {
+  const before = text.slice(0, figure.at), after = text.slice(figure.at + figure.raw.length);
+  const date = dateRe(language);
+  if (/^\d{1,2}$/.test(figure.raw) && (date.after.test(after) || date.before.test(before))) return false;
+  if (figure.values.some((value) => Number(value) >= REGISTER_FLOOR)) return true;
+  return /[$€£¥]\s*$/u.test(before) || /^\s*(?:[%€$£¥]|(?:usd|eur|euros?|gbp)(?![\p{L}]))/iu.test(after);
 }
 
 /** Every value a text states: its figures, and its numbers written as

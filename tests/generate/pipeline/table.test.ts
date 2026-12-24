@@ -86,7 +86,7 @@ describe("the table is laid out from the pack", () => {
     const rows = table!.markdown.split("\n");
     expect(rows[0]).toBe("| Option | Pricing | What it does |");
     expect(rows[2]).toContain("€");
-    expect(rows[3]).toContain("[$20 a month](https://a.example/pricing)");
+    expect(rows[3]).toContain("[from $20 a month](https://a.example/pricing)");
     // No figure on its pricing page, but it says how it prices: a cell.
     expect(rows[4]).toContain("[Custom pricing](https://b.example/pricing)");
     expect(table?.currencies).toBe("Prices are shown in the currency each vendor publishes; none is converted.");
@@ -108,10 +108,10 @@ describe("the table is laid out from the pack", () => {
       claim("otterly.ai", "rival_pricing", "Lite €29 per month for 15 prompts."),
       claim("otterly.ai", "rival_features", "Otterly tracks brand mentions in AI search."),
     ]), 2)!.markdown;
-    expect(markdown).toContain("[Starter, $95 a month](https://peec.ai/pricing)");
+    expect(markdown).not.toContain("$95");
     expect(markdown).toContain("[Analyze AI tracks your brand across ChatGPT, Perplexity, Gemini, Claude…](https://tryanalyze.ai/features)");
     expect(markdown).toContain("[Enterprise, price on request](https://tryprofound.com/pricing)");
-    expect(markdown).toContain("[Lite, €29 a month](https://otterly.ai/pricing)");
+    expect(markdown).not.toContain("€29");
     expect(markdown).not.toContain("$29");
   });
 

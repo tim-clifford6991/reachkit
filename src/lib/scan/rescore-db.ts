@@ -148,7 +148,7 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
       return writeRescored(await client(), w);
     },
     async writeSite(w) {
-      checked(await (await client()).from("sites").update({ market: w.market as Json, competitors: [...w.competitors], ...(w.category === undefined ? {} : { category: w.category }) }).eq("id", w.id));
+      checked(await (await client()).from("sites").update({ market: w.market as Json, competitors: [...w.competitors], ...(w.category === undefined ? {} : { category: w.category }) }).eq("id", w.id).eq("competitors", JSON.stringify(w.was)));
     },
     async writeProfileName(w) {
       const rows = checked(await (await client()).from("site_profiles").update({ site_name: w.to }).eq("domain", w.domain).eq("site_name", w.from).select("domain"));

@@ -45,7 +45,7 @@
 //
 // **Before the due pages are read it ends the updates of live pages that
 // are no longer made** (SPEC §7), so none of them publishes. 0¢.
-import { duePublishApprovals, duePublishRetries, publishApproved, retireUpdates, runDueChecks, settleStaleClaims } from "@/jobs/engine";
+import { duePagesBySite, duePublishApprovals, duePublishRetries, publishApproved, retireUpdates, runDueChecks, settleStaleClaims } from "@/jobs/engine";
 import { fanOut, settle } from "./fan-out";
 import { CRONS } from "./schedule";
 import type { JobDefinition, Outcome } from "./types";
@@ -63,11 +63,14 @@ export const publishRetry: JobDefinition = {
     // window, never both, but the tick does not rest on that.
     const seen = new Set(retries.map((page) => page.draftId));
     const due = [...retries, ...approvals.filter((page) => !seen.has(page.draftId))];
-    const results = await fanOut(due, async (page) => {
+    const attempt = async (page: (typeof due)[number]) => {
       const result = await publishApproved(page);
       await reportHold(page.draftId, "degraded" in result && result.degraded.startsWith("held:") ? result.degraded.slice("held:".length) : null);
       return result;
-    });
+    };
+    // Sites side by side, a site's own pages in turn: each attempt then counts the page before it.
+    const sites = await fanOut(await duePagesBySite(due), (pages) => fanOut(pages, attempt, 1));
+    const results = sites.flatMap((site) => (site.ok ? site.value : [site]));
     // After the publishing, so a failed check never holds a page; its recorded outcome keeps it to one.
     const checks = await runDueChecks(input.now);
     // An hour with nothing due is the ordinary case and is recorded as

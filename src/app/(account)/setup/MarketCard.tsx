@@ -27,11 +27,13 @@ import {
 import type { ResolveDomainResponse } from "@/app/api/setup/domain/route";
 import type { SetupQuestions } from "./_setup/facts";
 import type { SetupWords } from "./words";
+import { useSettle } from "./_setup/settle";
 
 const ADDRESS_REFUSAL_COPY = {
   not_a_domain: "setup.address.refused.not-a-domain",
   does_not_resolve: "setup.address.refused.unreachable",
-} as const satisfies Record<AddressRefusal, keyof SetupWords>;
+  could_not_ask: "setup.refused.could-not-ask",
+} as const satisfies Record<AddressRefusal | "could_not_ask", keyof SetupWords>;
 
 const ICON = { strokeWidth: 1.75, size: 20, "aria-hidden": true } as const;
 const CARD = "card border border-base-300 bg-base-100 shadow-(--shadow-card)";
@@ -66,7 +68,7 @@ export function SiteCard(p: {
   const localeId = useId();
   const placeId = useId();
   const [addressDraft, setAddressDraft] = useState(state.siteDomain ?? "");
-  const [addressRefusal, setAddressRefusal] = useState<AddressRefusal | null>(null);
+  const [addressRefusal, setAddressRefusal] = useState<keyof typeof ADDRESS_REFUSAL_COPY | null>(null);
   const [editingAddress, setEditingAddress] = useState(state.address.state !== "measured");
 
   // Issue 1196: the address check is a request; its button waits on it.
@@ -77,22 +79,38 @@ export function SiteCard(p: {
     startResolving(commitAddressNow);
   }
 
-  async function commitAddressNow(): Promise<void> {
-    const answer = await p.resolveDomain(addressDraft);
-    const checked = validateAddress(answer.domain, answer.resolves);
-    if (!checked.ok) {
-      setAddressRefusal(checked.because);
-      return;
+  /** The typed address, checked: its domain and what was read of it, or `null` with the refusal said under the field. */
+  async function checkAddress(): Promise<{ domain: string; answer: ResolveDomainResponse } | null> {
+    const answer = await p.resolveDomain(addressDraft).catch(() => null);
+    const checked = answer === null ? null : validateAddress(answer.domain, answer.resolves);
+    if (answer === null || checked === null || !checked.ok) {
+      setAddressRefusal(checked?.ok === false ? checked.because : "could_not_ask");
+      return null;
     }
     setAddressRefusal(null);
     setEditingAddress(false);
+    return { domain: checked.domain, answer };
+  }
+
+  async function commitAddressNow(): Promise<void> {
+    const checked = await checkAddress();
+    if (checked === null) return;
+    const { domain, answer } = checked;
     // REQ-026 c6: the market then stands by the address they gave.
-    setState((current) => onDomainChanged(current, { domain: checked.domain, report: answer.report }));
+    setState((current) => onDomainChanged(current, { domain, report: answer.report }));
     // D66: a new address is a new reading of where its buyers are.
     if (typeof answer.locale === "string") p.setLocale(answer.locale);
     // D67: and of where it serves.
     if (typeof answer.place === "string") p.setPlace(answer.place, "read");
   }
+
+  // Leaving the step checks an address typed and not yet checked; the country and place stay as the screen shows them.
+  useSettle(async () => {
+    const typed = addressDraft.trim();
+    if (!editingAddress || typed === "" || typed === state.siteDomain) return (now) => now;
+    const checked = await checkAddress();
+    return checked === null ? null : (now) => ({ ...now, state: onDomainChanged(now.state, { domain: checked.domain, report: checked.answer.report }) });
+  });
 
   return (
     <section className={CARD} data-testid={ADDRESS_TEST_ID}>
@@ -226,6 +244,15 @@ export function MarketCard(p: {
     setState((current) => onMarketStated(current, category));
     setEditingMarket(false);
   }
+
+  // Leaving the step states a market typed and not yet stated.
+  useSettle(async () => {
+    const category = marketDraft.trim();
+    const open = state.market.state === "empty" || editingMarket;
+    if (!open || category === "" || (state.market.state !== "empty" && state.market.category === category)) return (now) => now;
+    setEditingMarket(false);
+    return (now) => ({ ...now, state: onMarketStated(now.state, category) });
+  });
 
   function openMarket(): void {
     setMarketDraft(state.market.state === "empty" ? "" : state.market.category);

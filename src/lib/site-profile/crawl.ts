@@ -27,14 +27,14 @@
 // so a gallery's forty filters cost one fetch, not forty.
 import { SITE_ISSUES, SITE_PROFILE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
-import type { FetchOutcome } from "@/lib/egress/types";
 import { registrableDomain } from "@/lib/market/rivals/domains";
 import { outsideMarket } from "@/lib/locale/read";
 import type { Locale } from "@/lib/locale/locales";
 import { OWN_FETCH_OPTS } from "@/lib/measure/own-fetch";
+import { parseOnPage } from "@/lib/measure/parse";
 import { dedupeKey, inScopeUrl, skipped, withoutQuery } from "./crawl-address";
 import { aliasOf, anchorHrefs, pageOf, type CrawledPage } from "./crawl-page";
-import { BoundedReader, DEFAULT_PORTS, ledger, readHome, type CrawlPorts } from "./crawl-reader";
+import { BoundedReader, DEFAULT_PORTS, isGone, ledger, readHome, type CrawlPorts } from "./crawl-reader";
 import { sitemapUrls, type SitemapState } from "./crawl-sitemaps";
 import { isReadForFacts } from "./knowledge/priority";
 
@@ -49,8 +49,8 @@ export interface CrawlOutcome {
   stoppedBy: "complete" | "page_cap" | "byte_cap" | "time_budget";
   /** Every in-scope address this crawl fetched, read or not, by identity. */
   fetched: readonly string[];
-  /** The fetched addresses that answered with an HTTP error (4xx/5xx). A
-   *  timeout or a refusal is not a broken page and is in neither list. */
+  /** The fetched addresses whose page is not there (`isGone`). A timeout or
+   *  a refusal is not a broken page and is in neither list. */
   broken: readonly string[];
   /** Whether the site declares a sitemap this crawl could read. */
   sitemap: SitemapState;
@@ -119,7 +119,7 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
   // second one on top of it.
   const home =
     a.homeHtml !== null && a.homeHtml !== ""
-      ? { url: a.homeUrl, html: a.homeHtml, fetchMs: null }
+      ? { url: a.homeUrl, html: a.homeHtml, fetchMs: null, headers: undefined }
       : await readHome(c, a.homeUrl, reader);
   if (home === null) {
     return {
@@ -159,7 +159,7 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
   }
   // The home page is row one whatever it says about itself: a `noindex`
   // home is the site-wide fault §9 names, never a page skipped.
-  pages.push(pageOf(home.url, home.html, site, home.fetchMs));
+  pages.push(pageOf(home.url, home.html, site, home.fetchMs, home.headers));
 
   // The frontier, in discovery order: the pages the business put on its
   // home page come first in any language, and those no fact is read from wait in `last`.
@@ -272,13 +272,11 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
       }
       const key = dedupeKey(url);
       const stored = await ledger(c, url, outcome);
-      if (stored === null) {
-        if (key !== null && isHttpError(outcome)) {
-          fetched.add(key);
-          broken.add(key);
-        }
-        continue;
+      if (key !== null && isGone(outcome)) {
+        fetched.add(key);
+        broken.add(key);
       }
+      if (stored === null) continue;
       if (key !== null) fetched.add(key);
       // A redirect decides which page this is. A final address off the
       // customer's own site is not their page, and a final address that
@@ -302,10 +300,14 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
       // A document the ledger served from its window was not this fetch's
       // bytes, so this fetch's time is not its time.
       const timed = outcome.ok && outcome.readAt.toISOString() === stored.readAt ? fetchMs : null;
-      const page = pageOf(stored.url, stored.html, site, timed);
+      const page = pageOf(stored.url, stored.html, site, timed, stored.headers);
       // Kept out of search on purpose: not the customer's content, and not
       // a page a check may count — unless the sitemap asks for it indexed.
-      if (page.facts.noindex && !listed.has(finalKey)) continue;
+      if (page.facts.noindex && !listed.has(finalKey)) {
+        // The score's Content reads these rows, so only the form its own parser reads drops one.
+        if (parseOnPage({ url: stored.url, html: stored.html }).noindexAppliesToEveryReader) continue;
+        page.unlisted = true;
+      }
       pages.push(page);
       for (const href of anchorHrefs(stored.html)) enqueue(href, stored.url);
     }
@@ -333,10 +335,4 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
     sitemap: sitemap.state,
     homeHtml: home.html,
   };
-}
-
-/** An answer from the site's own server that the page is not there or
- *  failed — the one refusal a link can be called broken for. */
-function isHttpError(outcome: FetchOutcome): boolean {
-  return !outcome.ok && outcome.reason === "status" && outcome.status !== undefined && outcome.status >= 400;
 }

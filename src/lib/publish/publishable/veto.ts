@@ -1,20 +1,22 @@
 // BUILD §9 — the veto link: one hashed, single-use, draft-bound token that expires at the veto deadline and performs
 // exactly one transition, REQ-057 c1's "single action to stop it"; a second use stops nothing further.
-// The token: 32 CSPRNG bytes for a URL, stored only as its SHA-256 hash, bound to one draft until its `veto_deadline`,
-// and marked used in the same statement that reads it (`redeem_veto_token`), so a double click cannot skip twice.
+// The token: 32 CSPRNG bytes for a URL, stored only as its SHA-256 hash, bound to one draft until its `veto_deadline`.
+// The stop is the only record of its use: nothing leaves `skipped`, and `publish_transition` moves a page once, so a
+// double click cannot stop twice and a stop that failed has spent nothing.
 // No token at a zero window (REQ-057 c7); the customer is offered a take-down instead, which is `unpublish()`'s.
 // Refusals disclose nothing: `unknown` and `expired` name no draft, and `not_in_review` lets the surface offer the take-down.
 // No log line here carries a token or its hash.
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { VETO_TOKEN_BYTES } from "@/lib/config/constants";
 import { addDays, mondayOf } from "@/lib/scan/weekly/week";
 import type { PlanReason } from "@/lib/opportunities/types";
 import { dbAdmin } from "@/lib/db";
 import { machineDraftFor, transition } from "../machine";
 import { becomesPublishable } from "./predicate";
-import type { Actor, ToldRecord, VetoLink } from "../types";
+import type { Actor, ToldRecord, TransitionRecord, VetoLink } from "../types";
 
-export type VetoRefusal = "unknown" | "expired" | "used" | "not_in_review";
+/** `failed` is a read or a stop that did not go through: it says nothing about the link, which can be tried again. */
+export type VetoRefusal = "unknown" | "expired" | "used" | "not_in_review" | "failed";
 
 export type RedeemResult =
   | { ok: true; draftId: string }
@@ -23,14 +25,6 @@ export type RedeemResult =
 /** The hex hash in `drafts.veto_token_hash`, so the database compares hashes, never tokens. */
 export function hashToken(token: string): string {
   return createHash("sha256").update(token, "utf8").digest("hex");
-}
-
-/** Constant-time comparison, used wherever both hashes are in hand, since the database's equality filter is not. */
-export function sameHash(a: string, b: string): boolean {
-  const left = Buffer.from(a, "utf8");
-  const right = Buffer.from(b, "utf8");
-  if (left.length !== right.length) return false;
-  return timingSafeEqual(left, right);
 }
 
 /** Issues the stop link. At a zero window nothing is written and `{ token: '', expiresAt: null }` returns: not a failure,
@@ -47,7 +41,6 @@ export async function issueVetoLink(draftId: string, at: Date = new Date()): Pro
     .update({
       veto_token_hash: hashToken(token),
       veto_token_expires_at: deadline.toISOString(),
-      veto_token_used_at: null,
     })
     .eq("id", draftId);
   if (error !== null) {
@@ -57,33 +50,44 @@ export async function issueVetoLink(draftId: string, at: Date = new Date()): Pro
   return { token, expiresAt: deadline };
 }
 
-/** Redeems a token: marks it used and takes `in_review → skipped` through `transition()`, never a direct write, so the
- *  veto is one of §9's edges, recorded like every move. */
-export async function redeemVeto(
-  token: string,
-  by: Actor,
-  at: Date = new Date()
-): Promise<RedeemResult> {
+interface LinkRow {
+  state: string;
+  transitions: unknown;
+  veto_token_expires_at: string | null;
+}
+
+/** Why the link can stop nothing, or `null` where it can. A page its customer stopped reads `used` before `expired`,
+ *  since the stop is what happened; one the system set aside was nobody's stop. */
+function refusalOf(row: LinkRow, at: Date): "used" | "expired" | "not_in_review" | null {
+  const last = Array.isArray(row.transitions) ? (row.transitions as Partial<TransitionRecord>[]).at(-1) : undefined;
+  if (row.state === "skipped" && last?.actor?.kind === "customer") return "used";
+  if (row.veto_token_expires_at !== null && new Date(row.veto_token_expires_at).getTime() <= at.getTime()) return "expired";
+  return row.state === "in_review" ? null : "not_in_review";
+}
+
+/** Stops the token's page: `in_review → skipped` through `transition()`, never a direct write, so the veto is one of
+ *  §9's edges, recorded like every move. With nobody signed in the actor is the page's owner. */
+export async function redeemVeto(token: string, by: Actor | null, at: Date = new Date()): Promise<RedeemResult> {
   if (token.length === 0) return { ok: false, reason: "unknown" };
 
-  const hash = hashToken(token);
-  const { data, error } = await dbAdmin().rpc(
-    "redeem_veto_token",
-    { p_token_hash: hash, p_now: at.toISOString() }
-  );
-  if (error !== null) return { ok: false, reason: "unknown" };
+  const { data, error } = await dbAdmin()
+    .from("drafts")
+    .select("id, state, transitions, veto_token_expires_at, sites(user_id)")
+    .eq("veto_token_hash", hashToken(token))
+    .limit(1);
+  if (error !== null) return { ok: false, reason: "failed" };
 
-  const [row] = data ?? [];
-  if (row === undefined) {
-    // Unknown, used or expired: one read by the presented hash says which, disclosing nothing (`whyUnusable`).
-    return { ok: false, reason: await whyUnusable(hash, at) };
-  }
+  const row = data?.[0];
+  if (row === undefined) return { ok: false, reason: "unknown" };
+  const refused = refusalOf(row, at);
+  if (refused !== null) return { ok: false, reason: refused };
 
-  if (row.state !== "in_review") return { ok: false, reason: "not_in_review" };
+  const owner = row.sites?.user_id;
+  const actor: Actor | null = by ?? (owner ? { kind: "customer", userId: owner } : null);
+  if (actor === null) return { ok: false, reason: "unknown" };
 
-  const moved = await transition(row.draft_id, "skipped", by, { at, reason: "veto" });
-  if (!moved.ok) return { ok: false, reason: "not_in_review" };
-  return { ok: true, draftId: row.draft_id };
+  const moved = await transition(row.id, "skipped", actor, { at, reason: "veto" });
+  return moved.ok ? { ok: true, draftId: row.id } : { ok: false, reason: "failed" };
 }
 
 /** A stop link's path; the mail's composer adds the origin, as for `/opt-out/{token}`. `/veto` is under no
@@ -92,42 +96,9 @@ export function vetoLinkPath(token: string): string {
   return `/veto/${encodeURIComponent(token)}`;
 }
 
-/** Redeems a token from a link, with nobody signed in: the actor is the page's owner, read by the presented hash, so
- *  `drafts.transitions` names who moved it. An unreadable account is `unknown`, as `transition()` could not write either. */
+/** Redeems a token from a link, with nobody signed in. */
 export async function redeemVetoLink(token: string, at: Date = new Date()): Promise<RedeemResult> {
-  if (token.length === 0) return { ok: false, reason: "unknown" };
-  const by = await holderOf(hashToken(token));
-  if (by === null) return { ok: false, reason: "unknown" };
-  return redeemVeto(token, by, at);
-}
-
-/** The draft's site's owner, or `null` where no draft carries the hash or it cannot be read. */
-async function holderOf(hash: string): Promise<Actor | null> {
-  const { data, error } = await dbAdmin()
-    .from("drafts")
-    .select("sites(user_id)")
-    .eq("veto_token_hash", hash)
-    .limit(1);
-  if (error !== null || data === null) return null;
-  const userId = data[0]?.sites?.user_id;
-  if (typeof userId !== "string" || userId.length === 0) return null;
-  return { kind: "customer", userId };
-}
-
-/** Which of the three an unusable token was, by hash, naming no draft. `used` is no disclosure: only the link's holder
- *  can ask, and they learn they already stopped the page. Used and expired reports `used`, which is what happened. */
-async function whyUnusable(hash: string, at: Date): Promise<"unknown" | "expired" | "used"> {
-  const { data, error } = await dbAdmin()
-    .from("drafts")
-    .select("veto_token_expires_at, veto_token_used_at, veto_token_hash")
-    .eq("veto_token_hash", hash)
-    .limit(1);
-  if (error !== null || data === null) return "unknown";
-  const [row] = data;
-  if (row === undefined || !sameHash(row.veto_token_hash!, hash)) return "unknown";
-  if (row.veto_token_used_at !== null) return "used";
-  if (row.veto_token_expires_at === null) return "unknown";
-  return new Date(row.veto_token_expires_at).getTime() <= at.getTime() ? "expired" : "unknown";
+  return redeemVeto(token, null, at);
 }
 
 async function readDeadline(draftId: string): Promise<Date | null> {
@@ -140,7 +111,7 @@ async function readDeadline(draftId: string): Promise<Date | null> {
   return new Date(data.veto_deadline);
 }
 
-/** What the stop page shows before it stops anything (UI-SPEC S6): a read with no write, transition or spent token;
+/** What the stop page shows before it stops anything (UI-SPEC S6): a read with no write or transition;
  *  `redeemVeto` alone stops a page. The stop is a POST, since a GET is followed by mail scanners and link previews.
  *  It discloses only what the `draft-ready` mail already did, and refuses as `redeemVeto` would, in the same order. */
 export interface VetoPreview {
@@ -156,7 +127,7 @@ export interface VetoPreview {
   /** The page's opening as plain text, cut at a word and ellipsed, so a reader sees what it says; `null` with no body. */
   readonly excerpt: string | null;
   /** When it publishes unless the reader acts, with its zone as one fact (REQ-073 c1 forbids picking one). `null` with
-   *  no moment or while held (address unconnected, ReachKit stopped, publishing off, destination down); never substituted. */
+   *  no moment ahead or while held (address unconnected, ReachKit stopped, publishing off, destination down); never substituted. */
   readonly publishes: { readonly at: Date; readonly timeZone: string } | null;
   /** The hosted address waits for its record, so no moment can be promised. */
   readonly unconnected: boolean;
@@ -187,17 +158,13 @@ export type PreviewResult =
     }
   | { ok: false; reason: Exclude<VetoRefusal, "used"> };
 
-interface PreviewRow {
+interface PreviewRow extends LinkRow {
   id: string;
   site_id: string;
-  state: string;
   scheduled_for: string | null;
   told: ToldRecord | null;
   title: string | null;
-  veto_token_used_at: string | null;
-  veto_token_expires_at: string | null;
   body_md: string | null;
-  transitions: unknown;
   opportunities?: { target_query?: string | null; volume?: number | null; plan_reason?: PlanReason | null } | null;
   sites?: { domain?: string | null; timezone?: string | null } | null;
 }
@@ -211,15 +178,16 @@ export async function previewVetoLink(
   const { data, error } = await dbAdmin()
     .from("drafts")
     .select(
-      "id, site_id, state, scheduled_for, told, title, body_md, transitions, veto_token_used_at, veto_token_expires_at, opportunities(target_query, volume, plan_reason), sites(domain, timezone)"
+      "id, site_id, state, scheduled_for, told, title, body_md, transitions, veto_token_expires_at, opportunities(target_query, volume, plan_reason), sites(domain, timezone)"
     )
     .eq("veto_token_hash", hashToken(token))
     .limit(1);
-  if (error !== null) return { ok: false, reason: "unknown" };
+  if (error !== null) return { ok: false, reason: "failed" };
 
   const row = data?.[0] as PreviewRow | undefined;
   if (row === undefined) return { ok: false, reason: "unknown" };
-  if (row.veto_token_used_at !== null) {
+  const refused = refusalOf(row, at);
+  if (refused === "used") {
     return {
       ok: false,
       reason: "used",
@@ -229,13 +197,7 @@ export async function previewVetoLink(
       week: row.scheduled_for === null ? null : await weekOf(row.site_id, row.scheduled_for),
     };
   }
-  if (
-    row.veto_token_expires_at !== null &&
-    new Date(row.veto_token_expires_at).getTime() <= at.getTime()
-  ) {
-    return { ok: false, reason: "expired" };
-  }
-  if (row.state !== "in_review") return { ok: false, reason: "not_in_review" };
+  if (refused !== null) return { ok: false, reason: refused };
 
   // The moment from REQ-057 c2's predicate, never recomputed; unreadable, the card still offers the stop. The zone
   // travels with it, as `UTC` would be a zone we picked (REQ-073 c1).
@@ -254,7 +216,7 @@ export async function previewVetoLink(
       domain: row.sites?.domain ?? null,
       excerpt: excerptOf(row.body_md),
       publishes:
-        answer !== null && answer.publishable && zone !== null && !unconnected && !held
+        answer !== null && answer.publishable && answer.at > at && zone !== null && !unconnected && !held
           ? { at: answer.at, timeZone: zone }
           : null,
       unconnected,

@@ -13,7 +13,7 @@ export const research: Template = {
     { key: "meaning", task: "Say what it means for a buyer." },
     businessSection("Say where it stands in the data, linking its product page."),
   ],
-  blocks: { table: { rivals: 0 }, faq: { min: 3, max: 6 } },
+  blocks: { table: { rivals: 0 }, faq: { max: 6 } },
   length: { floor: 1000, target: 1300, ceiling: 1600 },
   research: false,
   sources: 2,

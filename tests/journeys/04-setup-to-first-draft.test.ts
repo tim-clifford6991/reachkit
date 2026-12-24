@@ -3,54 +3,23 @@
 // Journey: the three setup decisions → the deep pass → the release latch →
 // `/app` with the first page already on the calendar (JN-002 steps 3–9).
 //
-// End to end, at the seams and no further in. Everything the product owns
-// is real: the setup screen's three cards, `POST /api/setup`, the closed
-// submission shape, `completeSetup`, the live setup store's three writes,
-// `applySetupChoice`'s one transaction, the first pass's keyed event, the whole
-// deep pass (`runScan` at `tier: 'deep'` — the same six stages, the paid
-// battery, rival sizing, the real cost seam and its ledger), §7's
-// derivation over what that pass measured, the release latch, the waiting
-// screen's release rule and the calendar's own read. Four things outside
-// the process are doubled, each at the last line of our own code:
+// End to end, at the seams: everything the product owns is real, from the setup screen and `POST /api/setup` through
+// the whole deep pass and its ledger to the release latch and the calendar's read. Four things are doubled at the last
+// line of our own code: the customer's server (`safeFetch` / `readRobots`), DataForSEO (the transport's global `fetch`),
+// Anthropic (the SDK client `llm()` constructs) and Postgres (a PostgREST-shaped double and §7's `OpportunityStore`).
 //
-//   · the customer's own server → `safeFetch` / `readRobots`
-//   · DataForSEO                → the global `fetch` the vendor transport
-//                                 issues
-//   · Anthropic                 → the SDK client `llm()` constructs
-//   · Postgres                  → a PostgREST-shaped double, plus §7's own
-//                                 declared `OpportunityStore`
+// **"Mocked at the vendors" is the transport, not the vendor functions**, which ledger through the `CostContext`:
+// the double is the `fetch` the transport issues, as in journey 01, so every cent below is one the product would write.
 //
-// Five of those need a word.
-//
-// **"Mocked at the vendors" is the transport, not the vendor functions.**
-// `serpOrganic`, `llmScraper`, `aiMode` and `competitorsDomain` each take
-// the `CostContext` and ledger through it, so standing in for them would
-// take the cost seam out of the journey — and the promise this journey has
-// to keep is §6.1's `CAP_DEEP`. So the double sits one layer further out,
-// on the `fetch` the transport issues, exactly as journey 01's does. Every
-// cent below is a cent the product would have written to `fetches`.
-//
-// **The standard queue's poll interval is collapsed.** `llm_scraper` has
-// no live surface, so each of the twelve is a `task_post` and then a
-// `task_get` polled every `VENDOR.stdQueuePollIntervalS` seconds. The
-// journey stubs `setTimeout` to fire immediately: it is about the path,
-// not about waiting two minutes for a fixture to answer.
+// **The standard queue's poll interval is collapsed**: `setTimeout` fires at once, since the path, not the wait, is the point.
 //
 // **The founder signs in, and the submit is theirs.** A real session cookie from identity's own `sessionCookie()`,
 // verified by `currentSession()` against the `users` row below; the provider is mocked only to the live store over this fake db.
 //
-// **The copy registry is a fixture**, for the same reason as journeys 02
-// and 03: `copy()` refuses an owner-owed key, and the screens on this path
-// speak several. `COPY` itself is left real, so `writtenLine`'s
-// owner-owed branch behaves exactly as it does in production.
+// **The copy registry is a fixture**, as in journeys 02 and 03: `copy()` refuses an owner-owed key; `COPY` itself is real.
 //
-// **The cost ledger is the point of the middle of this journey.** A deep
-// pass spends real money — a live SERP and both battery engines for every
-// question the market yielded, the market itself, the rival sizing and
-// Haiku's typing — and §6.1 caps it at `CAPS.DEEP_C`. The journey adds up
-// the `fetches` rows the pass wrote and asserts the ceiling, the sources,
-// and the two things the free path's never-list forbids and this pass
-// buys: per-rival ranked reads, and the paid battery.
+// **The cost ledger is the point of the middle of this journey**: the `fetches` rows the deep pass wrote are summed
+// against `CAPS.DEEP_C`, with the sources and the two things the free path never buys (per-rival ranked reads, the paid battery).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -342,7 +311,7 @@ function answerScans(query: DbQuery): unknown[] {
     for (const row of matches) Object.assign(row, query.values);
     return matches;
   }
-  return matches;
+  return matches.reverse(); // Rows are pushed as claimed, so this is newest first, the order the pass's reads ask for.
 }
 
 /** The `sites` table, as PostgREST would answer for it. Everything else on
@@ -626,6 +595,18 @@ describe("three decisions → deep pass → the first page already on the calend
     expect(row.setup_step).toBe("publishing");
   });
 
+  it("step 3 — a changed address saved on Site clears the old site's corrections, answers and voice", async () => {
+    Object.assign(site, { voice_text: "Blunt and short.", voice_edited_at: "2026-09-06T12:00:00.000Z" });
+    resolving.add("acme-corrected.com");
+    const save = (domain: string) => setupRoute(new Request("https://app.example.com/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "site", domain }) }), undefined);
+    expect((await save(DOMAIN)).status).toBe(200);
+    expect(db.queries.filter((q) => q.table === "site_profile_edits" && q.verb === "upsert")).toEqual([]);
+    expect((await save("acme-corrected.com")).status).toBe(200);
+    const cleared = db.queries.filter((q) => q.table === "site_profile_edits" && q.verb === "upsert").map((q) => [Object.values(q.values?.added as object).flat(), q.values?.job, q.values?.answers]);
+    expect(cleared).toEqual([[[], null, {}]]);
+    expect([site.domain, (site as unknown as Record<string, unknown>).voice_text]).toEqual(["acme-corrected.com", null]);
+  });
+
   it("step 3 — the finish writes the mode-and-destination transaction and the stamp, and queues the pass", async () => {
     const submitted = await submitTheThree();
     expect(submitted).toEqual({ status: 200, body: { ok: true, siteId: SITE_ID } });
@@ -649,7 +630,7 @@ describe("three decisions → deep pass → the first page already on the calend
 
     // The pass is queued as the site's first weekly pass, keyed on the site.
     expect(jobEvents).toEqual([
-      { name: "weekly/refresh/subject", payload: { siteId: SITE_ID, domain: DOMAIN, first: true, key: `first:${SITE_ID}` } },
+      { name: "weekly/refresh/subject", payload: { siteId: SITE_ID, domain: DOMAIN, first: true, key: expect.stringMatching(`^first:${SITE_ID}:${DOMAIN}:`) } },
     ]);
 
     // A second submit starts no second pass (REQ-025 c4).
@@ -809,7 +790,7 @@ describe("three decisions → deep pass → the first page already on the calend
       // Issue 798: the derivation is a step of its own, after the pass's,
       // and the typing it paid for is ledgered against the pass's row, which
       // is what the database sums into the row's cost.
-      expect(steps.filter((name) => !name.startsWith("first-week-"))).toEqual(["deep-pass", "knowledge-base", "opportunities", "voice", "first-draft", "onboarding-mail", "re-measure"]);
+      expect(steps.filter((name) => !name.startsWith("first-week-"))).toEqual(["deep-pass", "address-moved", "knowledge-base", "opportunities", "voice", "address-moved-before-draft", "first-draft", "onboarding-mail", "re-measure"]);
       const typed = db.queries.filter((q) => q.table === "fetches" && q.verb === "insert" && q.values?.source === "opportunity-typing");
       expect(typed.reduce((total, q) => total + Number(q.values?.cost_cents), 0)).toBeGreaterThan(0);
       expect(new Set(typed.map((q) => q.values?.scan_id))).toEqual(new Set([scanRows[0]!.id]));
@@ -830,6 +811,27 @@ describe("three decisions → deep pass → the first page already on the calend
     },
     JOURNEY_TIMEOUT_MS
   );
+
+  it("steps 4–9 — the old address's pass stops once the address is corrected, and the corrected one is measured once more", async () => {
+    await untilTheFounderIsReleased();
+    const spent = ledger().length;
+    site.domain = "acme-corrected.com";
+    steps.length = 0;
+    await runTheQueuedPass();
+    expect([steps, ledger().length]).toEqual([["deep-pass"], spent]);
+    jobEvents.length = 0;
+    await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId: SITE_ID, domain: site.domain });
+    await runTheQueuedPass();
+    expect(jobEvents.filter((e) => e.payload.again === true).map((e) => e.payload.domain)).toEqual(["acme-corrected.com"]);
+    // Sent again after the queue's window, the corrected address starts nothing; the first address, given back, is measured once more.
+    const again: unknown[] = [];
+    for (const domain of ["acme-corrected.com", DOMAIN]) {
+      [site.domain, jobEvents.length] = [domain, 0];
+      await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId: SITE_ID, domain }).then(runTheQueuedPass);
+      again.push(...jobEvents.filter((e) => e.payload.again === true).map((e) => e.payload.domain));
+    }
+    expect(again).toEqual([DOMAIN]);
+  }, JOURNEY_TIMEOUT_MS);
 
   it("steps 4–9 — a first pass that ends failed queues exactly one re-measure, and a second delivery queues none", async () => {
     storedAs = { status: "failed" };
@@ -902,10 +904,7 @@ describe("three decisions → deep pass → the first page already on the calend
       const { month, facts, model } = await readTheCalendar(new Date(`${firstDate}T16:00:00.000Z`));
       expect(facts.drafts.length).toBeGreaterThan(0);
 
-      // The head of §7's one ranked list is the page on the first fillable
-      // date — one list, one order, no second ranking. It is planned and
-      // not yet written: §8 turns it into a draft on the morning it is
-      // due, so a planned date carries a page and no draft id.
+      // The head of §7's one ranked list is the page on the first fillable date, planned and not yet written (§8 drafts it that morning).
       const first = facts.drafts[0];
       expect(first?.state).toBe("planned");
       expect(first?.draftId).toBeNull();
@@ -921,12 +920,7 @@ describe("three decisions → deep pass → the first page already on the calend
       // Never padded: no more dates are accounted for than there is supply.
       expect(facts.drafts.length).toBeLessThanOrEqual(depth.unused);
 
-      // And the screen renders that date, accounted for.
-      // The screen holds the open day in the address (`nuqs`, issue 930),
-      // and in the product the adapter is in the root layout. A journey
-      // renders the view on its own, so it brings the same testing adapter
-      // the calendar suites use — the adapter is stood in, never the
-      // screen.
+      // And the screen renders that date; the view brings the calendar suites' `nuqs` testing adapter, never a stood-in screen.
       const [{ shown, withNuqs }, { calendarWords }] = await Promise.all([import("../app/calendar/nuqs-adapter"), import("@/app/(account)/app/calendar/words")]);
       const html = renderToStaticMarkup(withNuqs(createElement(CalendarView, { ...shown(model), words: calendarWords() })));
       expect(html).toContain(first?.scheduledFor.slice(-2));
