@@ -78,36 +78,48 @@ jobs:
           fi
           git diff --name-only HEAD^1 HEAD | node scripts/ci-changes.mjs
 
-  check:
-    name: typecheck · lint · unit
+  static:
+    name: typecheck · lint
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
       - uses: ./.github/actions/deps
-      # **Caches and four workers**. tsc is `incremental` in
-      # tsconfig.json and eslint runs with `--cache`; both files are kept
-      # between runs of a pull request. A checkout resets every mtime, so
-      # eslint compares content, not metadata. The key carries the lockfile,
-      # so a plugin upgrade starts cold. vitest runs one worker per runner vCPU
-      # (4), which pushes the whole-tree scans past vitest's 5 s default; its
-      # stored results put the longest files first, so none is left running alone.
+      # tsc is `incremental` in tsconfig.json and eslint runs with `--cache`;
+      # both files are kept between runs of a pull request. A checkout resets
+      # every mtime, so eslint compares content, not metadata. The key carries
+      # the lockfile, so a plugin upgrade starts cold.
       - uses: actions/cache@v4
         with:
           path: |
             tsconfig.tsbuildinfo
             .eslintcache
-            node_modules/.vite/vitest
           key: check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
           restore-keys: check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      # The route types `next build` would check, which the sweep's build leaves to this job.
+      - run: npx next typegen
       - run: npm run typecheck
       - run: npm run lint -- --cache --cache-strategy content
       - run: node scripts/daisy-include.mjs
       - run: npm run unused
+
+  unit:
+    name: unit ${{ matrix.part }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/2, 2/2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/deps
       # `affected` hands `vitest related` the merge commit's surviving paths
       # plus every suite that reads the tree from disk, which no import links
       # to the diff; `full` (or a failed filter) runs them all. `test:unit` and
@@ -120,11 +132,26 @@ jobs:
             echo "unit=affected: the test files the diff reaches through an import run, and every test that walks files from disk; 'what changed' lists each path."
             list=$(git diff --name-only --diff-filter=d HEAD^1 HEAD | node scripts/ci-changes.mjs --related)
             mapfile -t files <<< "$list"
-            npm run test:unit:related -- "${files[@]}"
+            npm run test:unit:related -- --shard=${{ matrix.part }} "${files[@]}"
           else
             echo "unit=full: a path in the diff reaches tests through no import, or this is not a pull request; 'what changed' tags it 'full'."
-            npm run test:unit
+            npm run test:unit -- --shard=${{ matrix.part }}
           fi
+
+  # The one check a merge waits for, over the parts above. A document-only pull request skips both.
+  check:
+    name: typecheck · lint · unit
+    needs: [changes, static, unit]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          CODE: ${{ needs.changes.outputs.code }}
+          PARTS: ${{ needs.static.result }} ${{ needs.unit.result }}
+        run: |
+          echo "typecheck · lint and unit: $PARTS"
+          [ "$PARTS" = "success success" ] || { [ "$CODE" = false ] && [ "$PARTS" = "skipped skipped" ]; }
 
   # Each part builds the app and seeds a database of its own, so no two share
   # a row; `no-overflow` below is the one check a merge waits for.
