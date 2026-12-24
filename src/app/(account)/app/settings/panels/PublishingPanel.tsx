@@ -5,7 +5,7 @@
 
 import type React from "react";
 import { useOptimistic, useState } from "react";
-import { Check, Clock4, Globe, Mail, Minus, Plus } from "lucide-react";
+import { Check, Clock4, Globe, Minus, PenLine, Plus } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import { VETO } from "@/lib/config/constants";
 import { vetoHoursFromDays } from "@/lib/publish/settings/veto";
@@ -196,7 +196,7 @@ export function PublishingPanel(p: { settings: SettingsModel; next?: NextPage; w
           </p>
         ) : (
           <ul className="timeline timeline-vertical timeline-compact timeline-snap-icon min-w-0 [&>li]:[--timeline-col-start:0]" aria-label={w["settings.publishing.flow.title"]} data-testid="publishing-timeline">
-            <Moment icon={<Mail {...icon} />} title={w["settings.publishing.flow.written"]} first>
+            <Moment icon={<PenLine {...icon} />} title={w["settings.publishing.flow.written"]} first>
               <span className="num text-base-content/70">{next.written}</span>
             </Moment>
             <Moment icon={<Clock4 {...icon} />} title={fill(w["settings.publishing.flow.window"], { window: stop })}>

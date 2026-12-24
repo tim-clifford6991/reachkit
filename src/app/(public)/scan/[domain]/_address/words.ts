@@ -181,7 +181,7 @@ export function scanningWords() {
 /** The lead route answers with one of these keys; an unexpected one reads as unavailable. */
 export type LeadWords = ReturnType<typeof leadWords>;
 export function leadWords() {
-  const answer: Partial<Record<CopyKey, string>> = written({ "lead.accepted": "lead.accepted", "lead.invalid_address": "lead.invalid_address", "lead.unavailable": "lead.unavailable" });
+  const answer: Partial<Record<CopyKey, string>> = written({ "lead.accepted": "lead.accepted", "lead.invalid_address": "lead.invalid_address", "lead.limited": "lead.limited", "lead.unavailable": "lead.unavailable" });
   return {
     label: copy("free-page.email.label"),
     placeholder: copy("free-page.email.placeholder"),

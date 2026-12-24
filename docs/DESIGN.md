@@ -183,7 +183,7 @@ What each screen, public page and mail holds and says. A line keeps the name and
 ### Sign-in
 
 - **Sign-in preview** (§0). Sign-in shows what is waiting inside (§3). (owner E6, 2026-10-19, #1581)
-- **Sign-in board** (§3). Sign-in is one centred card per state, boards AuthSignIn, AuthCheckEmail and AuthExpired of canvas v36, built as drawn, with the landing footer. Under the form, a way to the scan. The dead-link line is "Links work for 24 hours, and only the newest one works. Nothing in your account changed.", the same whatever the reason. "Works until" is the send time plus `SIGNIN_LINK_TTL_H`, on the reader's clock. (owner, 2026-11-01, #2268)
+- **Sign-in board** (§3). Sign-in is one centred card per state, boards AuthSignIn, AuthCheckEmail and AuthExpired of canvas v36, built as drawn, with the landing footer. Under the form, a way to the scan. The dead-link line is "A link works once, within 24 hours, until a newer one replaces it. Nothing in your account changed.", the same whatever the reason. "Works until" is the send time plus `SIGNIN_LINK_TTL_H`, on the reader's clock. (owner, 2026-11-01, #2268)
 
 ### App
 
