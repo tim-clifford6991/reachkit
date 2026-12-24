@@ -18,6 +18,7 @@
 // wrong by hiding it.
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
+import { pagesLive } from "@/lib/measure/publications";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { accessEndedAt, type AccessAccount } from "./status";
@@ -77,14 +78,10 @@ export interface HostingRow {
   readonly hasHostedPages: boolean;
 }
 
-/** One page delivered to a site, as the month's card counts it: the draft's
- *  title and its last recorded battery, and whether it was a refresh. */
+/** One page delivered to a site, as the month's card counts it: when it went live itself, and whether it was a refresh. */
 export interface PeriodPageRow {
   readonly published_at: string;
-  readonly title: string | null;
   readonly refresh: boolean;
-  readonly rule_failures: unknown;
-  readonly meta: unknown;
 }
 
 /** Which of the two notices REQ-076 c11 requires. Two names, never a
@@ -308,12 +305,10 @@ export function supabaseBillingStore(): BillingStore {
       const [pages, passes] = await Promise.all([
         everyRow(() => dbAdmin()
           .from("publications")
-          .select("id, published_at, drafts!inner(title, rule_failures, meta, opportunities!inner(type))")
+          .select("id, live_url, published_at, unpublished_at, drafts!inner(scheduled_for, transitions, correction:meta->correction, opportunities!inner(type))")
           .eq("site_id", siteId)
           .eq("delivery_state", "delivered")
-          .is("unpublished_at", null)
           .gte("published_at", from.toISOString())
-          .lt("published_at", to.toISOString())
           .order("id")),
         everyRow(() => dbAdmin()
           .from("scans")
@@ -329,13 +324,10 @@ export function supabaseBillingStore(): BillingStore {
       if (pages.error || passes.error) return { ok: false };
       return {
         ok: true,
-        pages: pages.data.map(({ published_at, drafts }) => ({
-          published_at: published_at!,
-          title: drafts.title ?? "",
-          refresh: drafts.opportunities.type === "refresh_page",
-          rule_failures: drafts.rule_failures,
-          meta: drafts.meta,
-        })),
+        // Read past `to`: a page of the period may stand as a version that went live after it.
+        pages: pagesLive(pages.data.map((row) => ({ ...row, published_at: row.published_at! })))
+          .filter(({ page }) => Date.parse(page.published_at) < to.getTime())
+          .map(({ page }) => ({ published_at: page.published_at, refresh: page.drafts.opportunities.type === "refresh_page" })),
         reports: passes.data.map((row) => row.report),
       };
     },

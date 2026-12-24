@@ -39,13 +39,14 @@ export const readPublications = cache(async (siteId: string): Promise<Read> =>
 );
 
 type Version = Pick<PublicationRow, "id" | "live_url" | "published_at">;
+type StoredVersion = Version & Pick<PublicationRow, "unpublished_at"> & { drafts: Parameters<typeof outsideOf>[0] | null };
 const newestFirst = (x: Version, y: Version): number => y.published_at.localeCompare(x.published_at);
 
 /** The day's page a publication is or is a version of: the newest at its address, up to its own time, that is no
  *  correction, link or edit. Each version replaces the row before it, so that page's own row often no longer stands. */
-function dayPageOf(rows: readonly PublicationRow[]): (row: Version) => PublicationRow | undefined {
+function dayPageOf<R extends StoredVersion>(rows: readonly R[]): (row: Version) => R | undefined {
   const keyOf = (row: Version): string => countedBy({ id: row.id, url: row.live_url });
-  const pages = new Map<string, PublicationRow[]>();
+  const pages = new Map<string, R[]>();
   for (const row of rows.filter((each) => outsideOf(each.drafts ?? {}) === undefined).sort(newestFirst)) pages.set(keyOf(row), [...(pages.get(keyOf(row)) ?? []), row]);
   return (row) => pages.get(keyOf(row))?.find((page) => page.published_at <= row.published_at);
 }
@@ -56,8 +57,17 @@ export function wentLiveAt(rows: readonly PublicationRow[]): (row: Version) => s
   return (row) => pageOf(row)?.published_at ?? row.published_at;
 }
 
-/** The page still live that went live last; `undefined` where none has. */
-export function lastPageLive(rows: readonly PublicationRow[]): PublicationRow | undefined {
+/** The pages still live, newest first, one per address: `page` is the row that went live on its day, `standing` the version there
+ *  now. A version whose page is not in `rows` is left out, so rows read from a day on hold every page of the days since. */
+export function pagesLive<R extends StoredVersion>(rows: readonly R[]): { page: R; standing: R }[] {
   const pageOf = dayPageOf(rows);
-  return rows.filter((row) => row.unpublished_at === null).flatMap((row) => pageOf(row) ?? []).sort(newestFirst)[0];
+  const live = new Map<R, R>();
+  for (const standing of rows.filter((row) => row.unpublished_at === null).sort(newestFirst)) {
+    const page = pageOf(standing);
+    if (page !== undefined && !live.has(page)) live.set(page, standing);
+  }
+  return [...live].map(([page, standing]) => ({ page, standing })).sort((x, y) => newestFirst(x.page, y.page));
 }
+
+/** The page still live that went live last; `undefined` where none has. */
+export const lastPageLive = (rows: readonly PublicationRow[]): PublicationRow | undefined => pagesLive(rows)[0]?.page;
