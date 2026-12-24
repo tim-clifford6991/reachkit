@@ -29,6 +29,7 @@ const SURE_LINES = [
   "danger.delete-account.sure.closed",
   "danger.delete-account.sure.kept",
   "danger.delete-account.sure.erased",
+  "danger.delete-account.sure.download",
 ] as const satisfies readonly (keyof DangerWords)[];
 const DAYS = { days: String(ERASURE_DAYS), guaranteeDays: String(GUARANTEE_DAYS) };
 
@@ -125,6 +126,7 @@ function DangerStep(p: {
         {...(sure ? { "aria-describedby": `${id}-sure` } : {})}
         onClose={() => {
           setSure(false);
+          setTyped("");
           opener.current?.focus();
         }}
         data-testid={id}
