@@ -34,7 +34,7 @@ the subscribed webhook events, and `users.paid_through` never moves backwards fr
 
 5. **Check it.** In a private window, sign in as the tester would. `/app` must no longer serve the
    dashboard. In Stripe, the payment must read *Refunded* and the subscription *Canceled*.
-6. **Reply with the export.** The guarantee is "Full refund. Keep every page we wrote." The owner's
+6. **Reply with the export.** The guarantee is "Full refund. Keep a copy of every page we wrote." The owner's
    reply to the refund request points to Settings › *Export Everything*, which still downloads
    every page after access ends (`/api/export` has no access gate). The reply does not say a
    refund was made (`docs/SPEC.md` §3).

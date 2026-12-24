@@ -107,7 +107,7 @@ export type VetoWords = Words<(typeof VETO)[number]>;
 
 export const notificationsWords = () =>
   wordsOf([
-    ...SETTING_KEYS, ...VETO, ...Object.values(NOTIFICATION_COPY_KEY),
+    ...SETTING_KEYS, ...Object.values(NOTIFICATION_COPY_KEY),
     "settings.notifications.always-on", "settings.notifications.draft-ready.note", "settings.notifications.draft-ready.off",
     "settings.notifications.none", "settings.notifications.title", "settings.notifications.to", "settings.notifications.weekly.note", "shell.nav.week",
   ]);
