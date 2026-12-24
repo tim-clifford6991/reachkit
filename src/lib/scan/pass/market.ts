@@ -1,8 +1,8 @@
 // src/lib/scan/pass/market.ts — reading the market: the profile, the searches and the twelve chosen.
-import { BATTERY, PRICE_BOOK, SELECTION, STAGE_BUDGETS } from "@/lib/config/constants";
+import { BATTERY, PRICE_BOOK, PROFILE_HEDGE_MS, SELECTION, STAGE_BUDGETS } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { deriveMarketSet, joinMarketSets, type SuggestionRow } from "@/lib/market/questions/market-set";
-import { phraseQuestions } from "@/lib/market/questions/phrase";
+import { phraseQuestions, templateQuestions } from "@/lib/market/questions/phrase";
 import { deriveProfile, type Profile } from "@/lib/market/questions/profile";
 import { selectTwelve, type SelectedSearch } from "@/lib/market/questions/select";
 import { isShort, seedLadder, selectWidened } from "@/lib/market/questions/widen";
@@ -11,7 +11,7 @@ import { marketSeeds, measuredMarketOf, unjudged } from "@/lib/market/questions/
 import type { Locale, Place } from "@/lib/locale/locales";
 import { localSearch } from "@/lib/locale/place";
 import type { DomainMeasurement } from "@/lib/measure";
-import { unmeasured } from "@/lib/measure/measured";
+import { measured, unmeasured } from "@/lib/measure/measured";
 import { readSiteCategory } from "../site-category";
 import { affordsSeed, questionsAffordable } from "../budgets";
 import type { Bounds } from "../ceilings";
@@ -54,17 +54,14 @@ function listingReadingOf(a: StageArgs, measurement: DomainMeasurement): { searc
   return { search: footprint.text };
 }
 
-/** Half the market stage: the most a profile call waits alone, and the least a second reading needs left. */
-const HALF_THE_STAGE_MS = (STAGE_BUDGETS.reading_your_market.seconds * 1000) / 2;
-
-/** Whether the stage still has time for a second profile call: at least half its own seconds left, so a fast failure leaves room and a timeout does not. */
+/** Whether the stage still has time to ask for the profile again. */
 function roomForAnotherProfile(bounds: Bounds): boolean {
-  return bounds.stopNow() === null && bounds.remainingMs() >= HALF_THE_STAGE_MS;
+  return bounds.stopNow() === null && bounds.remainingMs() >= PROFILE_HEDGE_MS;
 }
 
 type ProfileRead = Awaited<ReturnType<typeof deriveProfile>> | StageFailure;
 
-/** The profile call, sent once more if it has not settled in half the stage, since the model's slow tail outlives the stage clock.
+/** The profile call, sent once more if it has not settled in `PROFILE_HEDGE_MS`, since the model's slow tail outlives the stage clock.
  *  The first to answer is read; the other is aborted and awaited so its billed call is ledgered. */
 async function hedgedProfile(a: StageArgs, reading: NonNullable<ReturnType<typeof marketReadingOf>>, abandoned: () => boolean): Promise<ProfileRead> {
   const stop = new AbortController();
@@ -75,7 +72,7 @@ async function hedgedProfile(a: StageArgs, reading: NonNullable<ReturnType<typeo
   try {
     const first = ask();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const slow = await Promise.race([first.then(() => false), new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(true), HALF_THE_STAGE_MS)))]);
+    const slow = await Promise.race([first.then(() => false), new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(true), PROFILE_HEDGE_MS)))]);
     clearTimeout(timer);
     if (!slow || abandoned() || a.bounds.stopNow() !== null) return await first;
     const calls = [first, ask()];
@@ -115,7 +112,10 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   if ((failed(profile) || profile.kind === "unmeasured" || profile.value.category === "") && "home" in reading && roomForAnotherProfile(bounds)) {
     const listing = listingReadingOf(a, measurement);
     // With no listing to read, a call that gave no answer at all is asked of the pages once more: one fast failure must not cost the market.
-    const again = listing ?? (failed(profile) || profile.kind === "unmeasured" ? reading : null);
+    const unanswered = failed(profile) || profile.kind === "unmeasured";
+    // A thin listing is not why a model that never answered named no market.
+    if (unanswered) a.sections.marketThin = null;
+    const again = listing ?? (unanswered ? reading : null);
     if (again !== null) {
       reading = again;
       profile = await hedgedProfile(a, again, abandoned);
@@ -220,16 +220,6 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   if (abandoned() || bounds.stopNow() !== null) return;
   sections.proven = proven;
   const ownRanked = ownSizeOf(measurement.ownRanked, proven);
-  const market = await attempt("reading_your_market", () =>
-    deriveMarketSet(cost, { seeds: seeds.slice(0, 1 + upfront), ownRanked, proven, locale: localeOfPass(a) })
-  );
-  if (abandoned()) return;
-  // Suggestions that did not come back are not the end of the market: the site's ranked rows and any rival's are the pool selection widens into,
-  // and further seeds are still bought while short. Where none answered, the questions come from the pool alone and the record says the suggestions were not read.
-  const suggestionsRead = !failed(market) && market.kind !== "unmeasured";
-  sections.marketRows = failed(market) ? unmeasured("undeterminable", a.startedAt) : market;
-  if (!suggestionsRead && poolOf(sections).length === 0) return;
-  const bought: readonly SuggestionRow[] = suggestionsRead ? market.value : [];
 
   // The market's other names are its words too, so a search in them is on-market; the market in force says which searches are measured and which never are.
   let measuredMarket = measuredMarketOf(sections.market, place);
@@ -264,6 +254,18 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
       limit
     );
   };
+  // Chosen from the ranked rows already held, so a clock that runs out on the keyword read still leaves searches to ask.
+  sections.selected = widen();
+  const market = await attempt("reading_your_market", () =>
+    deriveMarketSet(cost, { seeds: seeds.slice(0, 1 + upfront), ownRanked, proven, locale: localeOfPass(a) })
+  );
+  if (abandoned()) return;
+  // Suggestions that did not come back are not the end of the market: they are asked for again below while the pass is short, and the site's ranked rows
+  // and any rival's are the pool selection widens into. Where none answered, the questions come from the pool alone and the record says so.
+  const suggestionsRead = !failed(market) && market.kind !== "unmeasured";
+  sections.marketRows = failed(market) ? unmeasured("undeterminable", a.startedAt) : market;
+  const bought: readonly SuggestionRow[] = suggestionsRead ? market.value : [];
+
   // Before a search is worded and asked, those the market holds no judgement for are judged (the twelve and the next twelve in one call)
   // and the twelve are chosen again without the off-market ones.
   const judgeThenPhrase = async (): Promise<void> => {
@@ -307,10 +309,12 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
       ? held() >= SELECTION.freeLadderMinQuestions
       : !isShort(sections.selected);
 
-  for (const seed of seeds.slice(1 + upfront, 1 + a.parameters.extraSeeds)) {
+  for (const seed of seeds.slice(suggestionsRead ? 1 + upfront : 0, 1 + a.parameters.extraSeeds)) {
     if (readEnough() || bounds.stopNow() !== null) break;
     // Widening never spends what the questions already held are asked with.
     if (!affordsSeed({ remainingCents: bounds.remainingCents(), selected: held() })) break;
+    // What the pass asks if the clock runs out on this read.
+    sections.selected = widen();
     const more = await attempt("reading_your_market", () => deriveMarketSet(cost, { seeds: [seed], ownRanked, proven, locale: localeOfPass(a) }));
     if (abandoned()) return;
     if (failed(more)) break;
@@ -319,6 +323,8 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
   }
 
   if (isShort(sections.selected)) sections.selected = widen();
+  // Nobody read this market: that is unread, never a market with no searches in it.
+  if (sections.marketRows.kind === "unmeasured" && sections.selected.length === 0) return;
   return judgeThenPhrase();
 }
 
@@ -357,15 +363,24 @@ async function withFounderEdits(siteId: string, profile: Profile): Promise<Profi
   }
 }
 
+/** The chosen searches as questions in the template's words, as many as `purseCents` can ask: they stand where the model's wording is late or lost,
+ *  and where the stage's clock ran out before they were worded. */
+export function askAsChosen(a: StageArgs, purseCents: number): void {
+  const { sections } = a;
+  if (sections.questions.kind !== "unmeasured") return;
+  const place = localeOfPass(a).place;
+  if (a.parameters.measuresStatedPlace && place !== undefined) sections.selected = inTheTown(sections.selected, place);
+  if (a.parameters.questionsFitThePurse) sections.selected = whatThePurseCanAsk(sections.selected, purseCents);
+  if (sections.selected.length > 0) sections.questions = measured(templateQuestions(sections.selected, localeOfPass(a)), new Date());
+}
+
 /** §6.7 step 4: the selected searches, worded, as many as the pass can pay to ask. */
 async function phrase(a: StageArgs, abandoned: () => boolean): Promise<void> {
   const { bounds, cost, sections } = a;
   if (bounds.stopNow() !== null) return;
-  const place = localeOfPass(a).place;
-  if (a.parameters.measuresStatedPlace && place !== undefined) sections.selected = inTheTown(sections.selected, place);
-  if (a.parameters.questionsFitThePurse) sections.selected = whatThePurseCanAsk(a);
+  askAsChosen(a, bounds.remainingCents());
   const questions = await attempt("reading_your_market", () =>
-    phraseQuestions(cost, { selected: sections.selected, locale: localeOfPass(a) })
+    phraseQuestions(cost, { selected: sections.selected, locale: localeOfPass(a), signal: AbortSignal.timeout(bounds.remainingMs()) })
   );
   if (!failed(questions) && !abandoned()) sections.questions = questions;
 }
@@ -388,10 +403,9 @@ function inTheTown(selected: readonly SelectedSearch[], place: Place): SelectedS
 /** The questions the money left can ask: the market ladder and the twelve share one purse, and fewer questions each with an answer beat a report with gaps.
  *  Runs before phrasing, so no model call words an unasked question. The purse is read as `asking_the_twelve` reads it: its row or what the market left
  *  (`twelveCentsAfter`), whichever is smaller, never more than the pass has. Too few to plan from is `MARKET_QUESTION_FLOOR`'s reading, not a floor here. */
-function whatThePurseCanAsk(a: StageArgs): SelectedSearch[] {
-  const purse = Math.min(STAGE_BUDGETS.asking_the_twelve.cents, a.bounds.remainingCents());
+function whatThePurseCanAsk(selected: SelectedSearch[], purseCents: number): SelectedSearch[] {
+  const purse = Math.min(STAGE_BUDGETS.asking_the_twelve.cents, purseCents);
   const afforded = questionsAffordable(purse);
-  const selected = a.sections.selected;
   if (afforded >= selected.length) return selected;
   console.log(
     JSON.stringify({

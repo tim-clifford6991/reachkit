@@ -6,7 +6,12 @@ import { domainBrand } from "@/lib/site-profile/site-name";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 
 /** Why a listing names no market (the pass's log and the report's record). */
-export type ThinFootprint = "few_ranked_searches" | "brand_only" | "market_not_named";
+const THIN_FOOTPRINTS = ["few_ranked_searches", "brand_only", "market_not_named"] as const;
+export type ThinFootprint = (typeof THIN_FOOTPRINTS)[number];
+
+export function isThinFootprint(because: string | undefined): boolean {
+  return (THIN_FOOTPRINTS as readonly (string | undefined)[]).includes(because);
+}
 
 export type SearchFootprint =
   | { kind: "read"; text: string; searches: number; descriptive: number; pages: number }

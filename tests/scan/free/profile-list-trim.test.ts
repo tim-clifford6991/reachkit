@@ -98,6 +98,8 @@ const profileCalls: unknown[] = [];
 /** How long each profile request takes to answer, in order, or that it fails at once as an overloaded vendor does; none waits once this is empty. */
 let profileDelays: (number | "fails")[] = [];
 const profileAt: number[] = [];
+/** The wording call never answers. */
+let wordingHangs = false;
 
 vi.mock("@anthropic-ai/sdk", () => {
   class FakeAnthropic {
@@ -120,6 +122,7 @@ vi.mock("@anthropic-ai/sdk", () => {
             usage: { input_tokens: 900, output_tokens: 220 },
           };
         }
+        if (wordingHangs) await new Promise((_, reject) => options?.signal?.addEventListener("abort", () => reject(new APIUserAbortError())));
         const answer = {
           questions: (JSON.parse(input) as { keywords: { id: string; keyword: string }[] }).keywords.map((row) => ({
             id: row.id,
@@ -225,6 +228,7 @@ beforeEach(() => {
   profileCalls.length = 0;
   profileAt.length = 0;
   profileDelays = [];
+  wordingHangs = false;
   profileAnswer = OVER_FULL_PROFILE;
   run += 1;
   scanId = `8988988${run}-8988-4898-8898-898898898898`;
@@ -407,11 +411,24 @@ describe("a slow profile call is asked once more at half the stage, and the firs
   }, 30_000);
 
   it("slow twice: the stage clock still ends the market read, nothing is asked a third time, and the cap holds", async () => {
-    const { report, ledger, profiles } = await scanWithProfileDelays([30_000, 30_000]);
+    const { report, ledger, profiles } = await scanWithProfileDelays([40_000, 40_000]);
     expect(report.market.kind).toBe("unmeasured");
     expect(profileAt).toHaveLength(2);
     expect(profiles).toHaveLength(2);
     expect(ledger.reduce((sum, row) => sum + row.cost_cents, 0)).toBeLessThanOrEqual(CAPS.FREE_C);
+  }, 30_000);
+
+  it("the clock runs out on the wording: the searches chosen are still asked, and our own abort is not a vendor fault", async () => {
+    wordingHangs = true;
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const clock = new AbortController();
+      setTimeout(() => clock.abort(), ms);
+      return clock.signal;
+    });
+    const { report, ledger } = await scanWithProfileDelays([2_000]);
+    expect(report).toMatchObject({ stoppedReason: "complete", questions: { kind: "measured" } });
+    expect((report as unknown as { serps: { kind: string }[] }).serps.map((s) => s.kind)).toEqual(["measured", "measured", "measured"]);
+    expect(ledger.find((row) => row.source === "question-phrasing")).toMatchObject({ payload: { failure: "stopped" } });
   }, 30_000);
 
   it.each([[[15_000, 1_000]], [["fails", 1_000] as const]])("a paid pass, with no stage clock, gets the same second ask: %j", async (delays) => {
