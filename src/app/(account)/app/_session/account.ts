@@ -22,7 +22,11 @@
 // for that would sign a paying customer out of their own account.
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { siteZone } from "@/lib/scan/weekly/week";
 import { inDemo } from "./demo";
+
+/** The three facts Settings › Account reads, which exist before setup names a website. */
+export type LeavingAccount = Pick<AppAccount, "userId" | "siteId"> & { timeZone: string };
 
 /** Everything a `/app` surface may know about who is asking. Five members
  *  and no sixth: there is nowhere on this shape for a credential, an email
@@ -150,6 +154,26 @@ export async function requireSetUpAccount(check: SessionCheck = "page"): Promise
 }
 
 /**
+ * The account while setup is unfinished, else `null`. The setup gate lets such an account reach only the way out,
+ * so what this names is the account on Settings › Account. A zone not yet stored reads as UTC and is not written.
+ */
+export const unfinishedAccount = cache(async function unfinishedAccount(): Promise<LeavingAccount | null> {
+  if (inDemo()) return null;
+  const [{ pageAccount }, { readSetupGateState }] = await Promise.all([
+    import("@/lib/account/identity"),
+    import("../../setup/gate-state"),
+  ]);
+  const [session, setup] = await Promise.all([pageAccount(), readSetupGateState()]);
+  if (session === null || session.site === null || setup === null || setup.complete) return null;
+  return { userId: session.userId, siteId: session.site.id, timeZone: siteZone(session.site.timezone) };
+});
+
+/** Settings › Account's reads: leaving never requires finishing setup. */
+export async function requireLeavingAccount(): Promise<LeavingAccount> {
+  return (await unfinishedAccount()) ?? requireSetUpAccount();
+}
+
+/**
  * The site's zone, storing the country's (else UTC) while none is stored.
  *
  * Only once setup is finished: a layout and its page render in parallel, and
@@ -169,6 +193,6 @@ export async function storedZoneOf(account: AppAccount): Promise<string> {
 }
 
 /** The live demo's account: no `users` row holds its user, so nothing keyed on it may be read. */
-export function isDemoAccount(account: AppAccount): boolean {
+export function isDemoAccount(account: Pick<AppAccount, "userId">): boolean {
   return account.userId === DEMO_USER_ID;
 }

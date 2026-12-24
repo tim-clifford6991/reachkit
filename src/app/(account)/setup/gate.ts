@@ -48,7 +48,7 @@ export const APP_PATH = "/app";
  * **Set by `src/middleware.ts`, never read from the client.** It is
  * written onto a *clone* of the incoming headers with `.set()`, which
  * overwrites whatever the caller sent, so a request that arrives carrying
- * `x-rk-path: /app/settings` for `/app` is gated as `/app`. A request that
+ * `x-rk-path: /app/settings/account` for `/app` is gated as `/app`. A request that
  * did not pass through the boundary carries no path, and the layout treats
  * that the way it treats an unnameable account: it lets the request
  * through rather than guessing at one.
@@ -80,9 +80,8 @@ export const SETUP_INCOMPLETE_ALLOWLIST: readonly string[] = Object.freeze([
   "/setup/*",
   "/api/setup",
   "/api/setup/*",
-  // The way out (REQ-070 c2, REQ-076 c3). Settings is where cancelling,
-  // resuming, exporting, invoices, sign-out and deletion all live.
-  "/app/settings",
+  // The way out (REQ-070 c2, REQ-076 c3). Settings › Account is where
+  // cancelling, resuming, exporting, invoices, sign-out and deletion all live.
   "/app/settings/account",
   "/api/settings",
   "/api/export",

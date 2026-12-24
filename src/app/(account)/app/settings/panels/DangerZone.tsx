@@ -63,7 +63,8 @@ const DANGER: readonly { action: Extract<ActionKey, "unpublish_all" | "delete_ac
   },
 ];
 
-export function DangerZone(p: { words: DangerWords }): React.JSX.Element | null {
+/** `site` is false before setup is finished: nothing can be paused or taken down yet, so only deleting is offered. */
+export function DangerZone(p: { words: DangerWords; site: boolean }): React.JSX.Element | null {
   const w = p.words;
   const action = useAction(w);
   if (!useWritable()) return null;
@@ -73,13 +74,15 @@ export function DangerZone(p: { words: DangerWords }): React.JSX.Element | null 
       <div className={CARD_BODY}>
         <div className="flex min-w-0 flex-col">
           <h2 className={CARD_TITLE}>{w["danger.zone.title"]}</h2>
-          <p className={CARD_LEAD}>{w["danger.zone.lead"]}</p>
+          {p.site ? <p className={CARD_LEAD}>{w["danger.zone.lead"]}</p> : null}
         </div>
-        <p className="min-w-0 text-sm wrap-anywhere" data-testid="danger-pause-line">
-          <Linked sentence={w["danger.pause.line"]} word={w["danger.pause.link"]} href={SETTINGS_TAB_HREF.pages} />
-        </p>
+        {p.site ? (
+          <p className="min-w-0 text-sm wrap-anywhere" data-testid="danger-pause-line">
+            <Linked sentence={w["danger.pause.line"]} word={w["danger.pause.link"]} href={SETTINGS_TAB_HREF.pages} />
+          </p>
+        ) : null}
         <div className="flex min-w-0 flex-wrap gap-2 pt-1">
-          {DANGER.map((row) => (
+          {DANGER.filter((row) => p.site || row.action === "delete_account").map((row) => (
             <DangerStep key={row.action} row={row} action={action} words={w} />
           ))}
         </div>

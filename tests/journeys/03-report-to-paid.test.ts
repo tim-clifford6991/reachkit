@@ -578,7 +578,7 @@ describe("Start → Checkout → webhook → magic link → /setup (JN-002 steps
     expect(setupRedirectFor({ setup: unfinished, path: SETUP_PATH })).toBeNull();
     expect(setupRedirectFor({ setup: unfinished, path: "/api/setup" })).toBeNull();
     // Leaving never requires finishing setup (REQ-070 c2, REQ-076 c3).
-    for (const way of ["/app/settings", "/api/export", "/api/stripe/portal"]) {
+    for (const way of ["/app/settings/account", "/api/export", "/api/stripe/portal"]) {
       expect(setupRedirectFor({ setup: unfinished, path: way }), way).toBeNull();
     }
     // Once it is finished they are never asked again.
