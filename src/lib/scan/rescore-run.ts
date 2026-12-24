@@ -93,6 +93,7 @@ function siteWrite(site: StoredSiteRow, moved: RehomedSite, o: Pick<RescoreOptio
       },
     },
     competitors: moved.competitors,
+    was: site.competitors,
   };
 }
 
@@ -140,16 +141,19 @@ async function readAll(store: RescoreStore, at: Date, pagesToo = true) {
   const ids = (pick: (row: Row) => boolean) => rows.filter(pick).map((row) => row.scan.id);
   // A scan that stands as stored though the code reads it differently stays stale once written.
   const [moving, standing] = [ids(moves), ids((row) => row.result.stale)];
-  return { profiles, sites, renamed, rows, unreadable, scoreMoves, moving, standing, stale: [...new Set([...moving, ...standing])], movedSites: quietly(() => rehome(sites, rows)) };
+  return { profiles, sites, renamed, rows, unreadable, scoreMoves, moving, standing, stale: [...new Set([...moving, ...standing])] };
 }
 
 /** Every stored scan and site rival set scored again; on apply, each one
  *  that moves written back unless the guard holds. */
 export async function rescoreStored(store: RescoreStore, o: RescoreOptions): Promise<RescoreAnswer> {
-  const { profiles, sites, renamed, rows, unreadable, scoreMoves, moving, standing, ...read } = await readAll(store, o.at);
+  const { profiles, renamed, rows, unreadable, scoreMoves, moving, standing, ...read } = await readAll(store, o.at);
   // A withdrawn site's rivals are its market's, kept under `withdrawn`: it is not rehomed as well.
-  const withdrawn = withdrawnSitesOf(sites, rows, { at: o.at, by: o.derivation ?? o.version });
-  const movedSites = read.movedSites.filter(({ site }) => !withdrawn.some((w) => w.id === site.id));
+  const movesOf = (sites: readonly StoredSiteRow[]) => {
+    const withdrawn = withdrawnSitesOf(sites, rows, { at: o.at, by: o.derivation ?? o.version });
+    return { sites, withdrawn, movedSites: quietly(() => rehome(sites, rows)).filter(({ site }) => !withdrawn.some((w) => w.id === site.id)) };
+  };
+  let { sites, withdrawn, movedSites } = movesOf(read.sites);
   let held = o.guard === undefined ? null : heldBecause({ moves: scoreMoves, unreadable: unreadable.length, unreadableBefore: o.guard.unreadableBefore, afterApply: false, changed: 0 });
   let stale = read.stale;
   let written: { scans: number; left: string[]; names: number } | null = null;
@@ -159,6 +163,8 @@ export async function rescoreStored(store: RescoreStore, o: RescoreOptions): Pro
       if (await store.writeScan(scanWriteOf(row, o.at.toISOString(), o.version))) written.scans += 1;
       else written.left.push(row.scan.id);
     }
+    // Scoring every scan takes minutes: the sites are read again, so a market or competitor saved meanwhile stands.
+    ({ sites, withdrawn, movedSites } = movesOf(await store.sites()));
     for (const w of [...movedSites.map(({ site, moved }) => siteWrite(site, moved, o)), ...withdrawn]) await store.writeSite(w);
     for (const name of renamed) if (await store.writeProfileName(name)) written.names += 1;
     stale = standing;

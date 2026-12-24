@@ -51,6 +51,7 @@ import { isProtectionName } from "@/lib/measure/challenge";
 import { isPlaceholder } from "@/lib/measure/placeholder";
 import { NAMED_IDENTITY_TYPES } from "@/lib/business/identity";
 import { hostOf } from "@/lib/host";
+import { letters, spellings } from "@/lib/spelling";
 
 /** What a title template puts between a page and a brand: a spaced
  *  hyphen or dash, a middot or bullet, a pipe, a colon before a space.
@@ -104,17 +105,6 @@ function wordsOf(text: string): string[] {
 function generic(phrase: string): boolean {
   const words = wordsOf(phrase);
   return words.length > 0 && words.every((word) => GENERIC_WORDS.has(word));
-}
-
-function letters(text: string): string {
-  return (text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/ß/g, "ss").match(/[\p{L}\p{N}]+/gu) ?? []).join("");
-}
-
-/** A text as a domain may spell it: accents dropped ("café" → "cafe"), and
- *  the German way ("bäckerei" → "baeckerei"). */
-function spellings(text: string): readonly string[] {
-  const german = text.replace(/[äöü]/giu, (vowel) => `${vowel.normalize("NFKD")[0]}e`);
-  return [...new Set([letters(text), letters(german)])].filter((spelling) => spelling !== "");
 }
 
 /** The domain's own label, as written: "paddle" of `www.paddle.com`,

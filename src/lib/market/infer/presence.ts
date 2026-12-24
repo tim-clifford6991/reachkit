@@ -28,7 +28,7 @@ export type SeenByDomain = ReadonlyMap<string, Seen>;
 /** Whether an answer's words say a product's name: as the conclusion wrote
  *  it, whole, in its own capitals — "Profound" is the product and "a
  *  profound change" is not. A name under three letters is never read. */
-function says(text: string, name: string): boolean {
+export function says(text: string, name: string): boolean {
   const wanted = name.trim();
   if (wanted.length < 3) return false;
   let from = text.indexOf(wanted);

@@ -29,7 +29,7 @@ import { parseMarkup, removeAll } from "@/lib/markup";
 import type { FetchOutcome } from "@/lib/egress/types";
 import { hostOf } from "@/lib/host";
 import type { RivalConclusion } from "@/lib/market/infer/types";
-import { isOwnDomain, isPlatformDomain, nameLetters, registrableDomain } from "./domains";
+import { isOwnDomain, isPlatformDomain, nameSpellings, registrableDomain } from "./domains";
 
 /** How long one home page may take, and the whole check. A pass's rival
  *  step has minutes; setup's has seconds. */
@@ -39,19 +39,19 @@ const CHECK_MS = 10_000;
  *  a shell a script fills in, or a bot check. */
 const PAGE_MIN_LETTERS = 200;
 
-function labelOf(domain: string): string {
-  return nameLetters(hostOf(domain).split(".")[0] ?? "");
+function labelsOf(domain: string): readonly string[] {
+  return nameSpellings(hostOf(domain).split(".")[0] ?? "");
 }
 
 /** What a home page says of whose it is: its title, the site name its head
- *  declares, and its body's text — as letters. */
-function pageLetters(html: string): string {
+ *  declares, and its body's text — as letters, in each spelling. */
+function pageLetters(html: string): readonly string[] {
   const root = parseMarkup(html, { comment: false });
   const declared = root
     .querySelectorAll('meta[property="og:site_name"], meta[property="og:title"], meta[name="application-name"]')
     .map((meta) => meta.getAttribute("content") ?? "");
   removeAll(root.querySelectorAll("script, style, template, noscript, svg"));
-  return nameLetters([root.querySelector("title")?.text ?? "", ...declared, (root.querySelector("body") ?? root).text].join(" "));
+  return nameSpellings([root.querySelector("title")?.text ?? "", ...declared, (root.querySelector("body") ?? root).text].join(" "));
 }
 
 /** Whether a home page says this rival's name: the name itself, a name
@@ -60,12 +60,12 @@ function pageLetters(html: string): string {
  *  page says too little to judge. */
 export function pageNames(html: string, rival: Pick<RivalConclusion, "name" | "domain" | "searchNames">): boolean | null {
   const page = pageLetters(html);
-  const names = [rival.name, ...(rival.searchNames ?? [])].map(nameLetters).filter((name) => name.length >= 3);
-  if (names.some((name) => page.includes(name))) return true;
+  const says = (name: string): boolean => page.some((spelling) => spelling.includes(name));
+  if ([rival.name, ...(rival.searchNames ?? [])].flatMap(nameSpellings).some((name) => name.length >= 3 && says(name))) return true;
   const words = rival.name.trim().split(/\s+/);
-  const lead = nameLetters(words.slice(0, 2).join(" "));
-  if (words.length >= 3 && lead.length >= 6 && labelOf(rival.domain).startsWith(lead) && page.includes(lead)) return true;
-  return page.length < PAGE_MIN_LETTERS ? null : false;
+  const leads = words.length < 3 ? [] : nameSpellings(words.slice(0, 2).join(" "));
+  if (leads.some((lead) => lead.length >= 6 && labelsOf(rival.domain).some((label) => label.startsWith(lead)) && says(lead))) return true;
+  return (page[0] ?? "").length < PAGE_MIN_LETTERS ? null : false;
 }
 
 /**
@@ -75,10 +75,10 @@ export function pageNames(html: string, rival: Pick<RivalConclusion, "name" | "d
  * stated domain again.
  */
 export function domainGuesses(rival: Pick<RivalConclusion, "name" | "domain">, seen: Iterable<string>): string[] {
-  const name = nameLetters(rival.name);
-  if (name.length < 3) return [];
+  // The German spelling first: "Müller" registers `mueller`.
+  const names = nameSpellings(rival.name).filter((name) => name.length >= 3).reverse();
   const ending = rival.domain.split(".").slice(1).join(".");
-  const guesses = [...[...seen].filter((domain) => labelOf(domain) === name), `${name}.com`, ...(ending === "" ? [] : [`${name}.${ending}`])];
+  const guesses = [...[...seen].filter((domain) => labelsOf(domain).some((label) => names.includes(label))), ...names.flatMap((name) => [`${name}.com`, ...(ending === "" ? [] : [`${name}.${ending}`])])];
   const out: string[] = [];
   for (const guess of guesses) {
     const domain = registrableDomain(guess);

@@ -112,9 +112,9 @@ function timeliness(about: string, kind: MarketFact["kind"], passage: string): "
 
 /** A claim's dates with its age date (SPEC §7): the data year it states, else its page's published day. A modified day
  *  is no age: a header date cannot show the passage is text the update added, and a render stamps one. A stated
- *  year its page's own day falls in is that day; a future year, or the year a second-hand finding is about, is none. */
-export function aged(claim: ClaimDates & { passage: string; secondHand?: true }, stated: number | null = null): ClaimDates {
-  const found = statisticYear(claim.passage, stated), year = claim.secondHand === true || (found ?? 0) > new Date().getUTCFullYear() ? null : found;
+ *  year its page's own day falls in is that day; a future year is none. */
+export function aged(claim: ClaimDates & { passage: string }, stated: number | null = null): ClaimDates {
+  const found = statisticYear(claim.passage, stated), year = (found ?? 0) > new Date().getUTCFullYear() ? null : found;
   const page = claim.publishedAt;
   const ageAt = claim.ageAt ?? (year === null ? page : page?.startsWith(String(year)) ? page : String(year));
   return datesOf({ ...claim, ageAt });
@@ -174,9 +174,9 @@ export function agesOf(claims: readonly Ranked[], now: Date): SourceAges {
   return { bands: { months3: count(0), months6: count(1), months12: count(2), older: count(3) }, undated: count(BANDS.length), medianDays: middle, oldest: timely.at(-1) ?? null };
 }
 
-/** One claim from each page in turn, so no page is the whole pool. */
+/** One claim from each page read in turn, an original's under the page that led to it, so no page is the whole pool. */
 export function inTurn(facts: readonly MarketFact[], pages: readonly { url: string }[]): MarketFact[] {
-  const queues = pages.map((page) => facts.filter((fact) => fact.url === page.url));
+  const queues = pages.map((page) => facts.filter((fact) => (fact.via ?? fact.url) === page.url));
   const out: MarketFact[] = [];
   for (let round = 0; out.length < RESEARCH.briefFacts && queues.some((queue) => queue[round] !== undefined); round++) {
     for (const queue of queues) {

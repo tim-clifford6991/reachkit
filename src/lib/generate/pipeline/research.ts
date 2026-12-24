@@ -67,7 +67,7 @@ import { hostOf } from "@/lib/host";
 import { visibleText } from "@/lib/measure/parse";
 import type { StoredReport } from "@/lib/scan/report";
 import type { WritingMarket } from "../voice/market";
-import { pagePathAlternation, SHAPES } from "@/lib/locale/language";
+import { languagePack, pagePathAlternation, SHAPES } from "@/lib/locale/language";
 import { GENERIC_TOKENS } from "@/lib/market/questions/select";
 import { topicWords } from "@/lib/opportunities/intent";
 import { queryKey } from "@/lib/opportunities/cluster";
@@ -110,7 +110,7 @@ export interface MarketFact extends ClaimDates {
   source?: string;
   /** A statistic cited to its original publisher: the page that repeated it, a supporting source only. */
   via?: string;
-  /** A statistic whose linked original could not be read or did not state it: cited where it was repeated. */
+  /** Another party's finding, with no figure in it, cited where it was repeated: never a counted source. */
   secondHand?: true;
   tier?: SourceTier;
   /** Ranked last: `capped` where its site is already cited on the week's limit of the site's pages, `offSubject` where the claims call judged its page off the page's subject. `judged` is the claims call's label of its page (`source`, `onSubject`) and of the claim (`ownFinding`), recorded for ranking; absent is not judged. */
@@ -534,10 +534,10 @@ export async function researchMarket(
   const lead = namedIn(target, rivalDomains.map((domain) => ({ domain, name: names.get(domain) ?? a.rivalNames?.find((rival) => rival.domain === domain)?.name ?? null })));
   const facts = await readClaims(c, [...lead.flatMap((domain) => pages.filter((page) => page.product === domain)), ...pages.filter((page) => page.product === undefined || !lead.includes(page.product))], { locale: a.locale, search: target, rivals: rivalDomains, today: a.today, siteId: a.siteId, page: a.page, onLost: () => void (pending = true) });
 
-  // Best tier first, newest credible first and one claim a page in turn inside each, own pages leaving room; originals then read at 0¢.
-  const tiers = { rivals: inForce, products: [...inForce, ...named.map((product) => product.domain)], language: a.locale.language, pages, capped };
-  const dealt = withRoom(byTier(newestCredible(tiered(ownPagesFirst(facts), tiers), a.today), (tier) => inTurn(tier, pages)), RESEARCH.briefFacts, RESEARCH.outsideRoom);
-  const ordered = byTier(tiered(await toOriginals(dealt, pages, (url) => readPage(c, url)), tiers));
+  // A repeated figure goes to its original at 0¢ or goes. Then best tier first, newest credible first and one claim a page in turn inside each, own pages leaving room.
+  const tiers = { rivals: inForce, products: [...inForce, ...named.map((product) => product.domain)], pages, capped };
+  const sourced = await toOriginals(ownPagesFirst(facts), pages, languagePack(a.locale.language).reported, (url) => readPage(c, url));
+  const ordered = withRoom(byTier(newestCredible(tiered(sourced, tiers), a.today), (tier) => inTurn(tier, pages)), RESEARCH.briefFacts, RESEARCH.outsideRoom);
   for (const fact of ordered) if (fact.capped === true) skipped.add(registrableDomain(fact.url) ?? hostOf(fact.url));
   const minimum = compares({ target, options: a.options }) ? 1 : 2;
   const products = rivalDomains

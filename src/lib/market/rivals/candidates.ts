@@ -22,6 +22,7 @@
 import { RIVAL_DEMAND } from "@/lib/config/constants";
 import type { MarketConclusion } from "../infer/types";
 import type { MarketSerp } from "../views";
+import { letters, spellings } from "@/lib/spelling";
 import { isOwnDomain, isPlatformDomain, registrableDomain, resolvedRows } from "./domains";
 
 interface Tally {
@@ -115,8 +116,6 @@ export function serpRivalCandidates(a: {
   return picked;
 }
 
-const letters = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-
 /**
  * **Only an on-market candidate is sized** (SPEC §6, owner D64, issue 1301).
  *
@@ -143,14 +142,14 @@ export function onMarketCandidates(a: {
 }): string[] {
   if (a.market === null) return [];
   const rivals = new Set(a.market.rivals.map((rival) => registrableDomain(rival.domain) ?? rival.domain));
-  const brands = Object.entries(a.market.demand?.brands ?? {}).map(([keyword, volume]) => ({ keyword, volume, spelt: letters(keyword) }));
+  const brands = Object.entries(a.market.demand?.brands ?? {}).map(([keyword, volume]) => ({ keyword, volume, spelt: spellings(keyword).filter((spelling) => spelling.length > 2) }));
   const cited = new Set(a.answers.flatMap((answer) => answer.citedDomains.map((domain) => registrableDomain(domain) ?? domain)));
   const said = ` ${a.answers.map((answer) => (answer.excerpt ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")).join(" ")} `;
   return a.candidates.filter((domain) => {
     if (rivals.has(domain)) return true;
     const [label = "", ...ending] = domain.split(".");
     const own = new Set([letters(label), letters(label + ending.join(""))]);
-    const mine = brands.filter((brand) => brand.spelt.length > 2 && own.has(brand.spelt));
+    const mine = brands.filter((brand) => brand.spelt.some((spelling) => own.has(spelling)));
     if (mine.length === 0) return false;
     return mine.some((brand) => brand.volume >= RIVAL_DEMAND.MIN_VOLUME || said.includes(` ${brand.keyword.toLowerCase()} `)) || cited.has(domain);
   });

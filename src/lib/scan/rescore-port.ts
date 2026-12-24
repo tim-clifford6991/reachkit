@@ -59,6 +59,8 @@ export interface SiteWrite {
   id: string;
   market: Record<string, unknown>;
   competitors: readonly string[];
+  /** The competitors stored when this was worked out: changed since, nothing is written. */
+  was: readonly string[];
   /** Only where the market is withdrawn. */
   category?: null;
 }
