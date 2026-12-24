@@ -273,7 +273,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
 
   const tidy = {
     // Both pools: a quotation stands where it is either's exact words.
-    sources: [...pack.facts, ...pack.claims].map((fact) => ({ passage: fact.passage, url: fact.url })),
+    sources: [...pack.facts.map((fact) => ({ passage: fact.passage, url: fact.url, own: true as const })), ...pack.claims.map((claim) => ({ passage: claim.passage, url: claim.url }))],
     facts: [...passages, ...pack.claims.map((claim) => claim.passage)],
     promises: pack.profile?.promises ?? [],
     language: pack.locale?.language ?? "en",

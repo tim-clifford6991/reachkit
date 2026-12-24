@@ -42,7 +42,7 @@ export interface TidyInputs {
   names: readonly string[];
   /** Each passage with the page it was read from, so a pull-quote of one that came back without its link is given it
    *  (SPEC §7, 2026-09-29, D5: "renders as a quotation with a small link to its source"). */
-  sources?: readonly { passage: string; url: string }[];
+  sources?: readonly PassageSource[];
   /** Which of the titles the writer proposed is the page's (issue 1389), told the page they are for. Absent, it is the first. */
   pickTitle?: (proposed: readonly string[], on: { description: string; sections: readonly LaidSection[] }) => string;
   /** What the business does not claim, taken out of each proposed title and the description (`unclaimedSuperlatives`). Absent, nothing is. */
@@ -432,16 +432,19 @@ export function linkedPassage(passage: string, url: string): string {
   return `[${ends ? text.slice(0, -1) : text}](${url})${ends ? text.slice(-1) : "."}`;
 }
 
-/** The first of a source's sentences the page can carry word for word, linked: one it does not carry yet, and none that
- *  speaks as "we", which there would be the customer. */
-export function sourceSentence(claims: readonly { passage: string; url: string }[], page: string, language: Language): string | null {
+/** A passage with its page; `own` where the business says it, so its "we" is the page's. */
+export type PassageSource = { passage: string; url: string; own?: true };
+
+/** The first of a source's sentences the page can carry word for word, linked: one it does not carry yet, and no outside
+ *  one that speaks as "we", which there would be the customer. */
+export function sourceSentence(claims: readonly PassageSource[], page: string, language: Language): string | null {
   const own = languagePack(language).ownVoice;
-  return claims.filter((claim) => own?.test(claim.passage) !== true).map((claim) => linkedPassage(claim.passage, claim.url)).find((line) => !page.includes(line)) ?? null;
+  return claims.filter((claim) => claim.own === true || own?.test(claim.passage) !== true).map((claim) => linkedPassage(claim.passage, claim.url)).find((line) => !page.includes(line)) ?? null;
 }
 
 /** The title's figure, its count aside, stands with its claim linked in the short answer, the takeaways or the first
  *  section: where the writer left it out, the claim is the last takeaway, word for word and linked, at 0¢. */
-function withTitleFigure(takeaways: string[], title: string, near: string, sources: readonly { passage: string; url: string }[], language: Language): string[] {
+function withTitleFigure(takeaways: string[], title: string, near: string, sources: readonly PassageSource[], language: Language): string[] {
   const values = (line: string): Set<string> => new Set(figuresOf(line.replace(/\b(?:19|20)\d\d\b/g, ""), language).flatMap((each) => each.values));
   const stated = values(near);
   for (const figure of values(title)) {
