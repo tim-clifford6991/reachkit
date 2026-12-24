@@ -95,10 +95,12 @@ const FROM_BEFORE_RE = /(?<![\p{L}])(?:(?:starts?|starting)\s+(?:at|from)|from|a
 const UNIT = "hour|hr|day|night|week|month|mon|mo|year|yr|user|seat|person|visit|site|page|bag|item|lesson|call-?out|kg|loaf|stunde|std|tag|nacht|woche|monat|jahr|nutzer|platz|besuch|seite|stück|behandlung";
 const BY = "per|pro|je|im|an?|und", EVERY = "monthly|yearly|annually|monatlich|jährlich";
 const PER_RE = new RegExp(String.raw`^(?:(?:\s*\/\s*|\s*,?\s+(?:${BY})\s+)(?:${UNIT})(?![\p{L}])|\s+(?:${EVERY})(?![\p{L}]))*`, "iu");
-const END_RE = /^\s*(?:$|[.;:!?)]|[,–—]?\s*(?:but|aber|while|während|whereas)\s)/iu;
+// A dot or colon ends a clause only at the end of the text or before a capital, so "1.000", "1.5" and "approx. 5" stay inside it.
+const STOP = String.raw`[;!?)]|[.:](?=\s+\p{Lu}|\s*$)`;
+const END_RE = new RegExp(String.raw`^\s*(?:$|${STOP}|[,–—]?\s*(?:but|aber|while|während|whereas)\s)`, "u");
 const MONTH_RE = /^(?:mo|mon|month|monthly|monat|monatlich)$/i, YEAR_RE = /^(?:yr|year|yearly|annually|jahr|jährlich)$/i;
 // After a period, a clause on what the price buys, whom it is for or for how long, printed word for word.
-const FOR_RE = /^\s+(?:for|für)\s[^.;:!?)]*/iu;
+const FOR_RE = new RegExp(String.raw`^\s+[Ff](?:or|ür)\s(?:(?!${STOP}).)*`, "u");
 const FOR_WORDS = 12;
 /** A billing term in the next sentence belongs to the price before it. */
 const BILLED_NEXT_RE = new RegExp(String.raw`^\s*[.;:!?)]\s*(?:\p{L}+\s+){0,2}(?:${EVERY})(?![\p{L}])`, "iu");
