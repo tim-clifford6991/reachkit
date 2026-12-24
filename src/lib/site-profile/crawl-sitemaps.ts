@@ -85,6 +85,7 @@ export async function sitemapUrls(
 function locElements(xml: string): readonly string[] {
   const out: string[] = [];
   for (const loc of elementsOf(xml, ["loc"])) {
+    if (loc.attrs !== "") continue; // a sitemap's `<loc>` carries none
     const value = decodeEntities(loc.inner.trim());
     if (value.length > 0) out.push(value);
   }

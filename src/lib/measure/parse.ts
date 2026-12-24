@@ -183,6 +183,56 @@ function collapseWhitespace(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+/** The words of a run of text between tags, decoded as `renderedText` decodes them. */
+function wordsOf(text: string): { chars: number; count: number } {
+  const words = decodeEntities(text).match(/\S+/g) ?? [];
+  return { chars: words.reduce((sum, word) => sum + word.length, 0), count: words.length };
+}
+
+/** `renderedText(html.slice(from, to)).length` for a `from` where a tag of
+ *  `tagged` (`html` through its last `>`) ends, read off one pass over the
+ *  text between tags, so each block is not rendered again from its start. */
+function renderedLengths(html: string, tagged: string): (from: number, to: number) => number {
+  const starts: number[] = [];
+  const chars = [0];
+  const counts = [0];
+  const add = (from: number, to: number): void => {
+    const words = wordsOf(html.slice(from, to));
+    starts.push(from);
+    chars.push((chars[chars.length - 1] ?? 0) + words.chars);
+    counts.push((counts[counts.length - 1] ?? 0) + words.count);
+  };
+  const tag = /<[^>]*>/g;
+  let at = 0;
+  for (let m = tag.exec(tagged); m !== null; m = tag.exec(tagged)) {
+    add(at, m.index);
+    at = tag.lastIndex;
+  }
+  add(at, html.length);
+  const segmentAt = (position: number): number => {
+    let low = 0;
+    let high = starts.length - 1;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if ((starts[mid] ?? 0) <= position) low = mid;
+      else high = mid - 1;
+    }
+    return low;
+  };
+  const tails = new Map<number, { chars: number; count: number }>();
+  return (from, to) => {
+    const first = segmentAt(from);
+    // The run's last text, with any `<…` it ends inside, joins its words as the run itself does.
+    const last = segmentAt(to);
+    let tail = last < first ? { chars: 0, count: 0 } : tails.get(to);
+    if (tail === undefined) tails.set(to, (tail = wordsOf(html.slice(starts[last] ?? 0, to))));
+    const whole = last < first ? 0 : last;
+    const wordChars = (chars[whole] ?? 0) - (chars[first] ?? 0) + tail.chars;
+    const wordCount = (counts[whole] ?? 0) - (counts[first] ?? 0) + tail.count;
+    return wordCount === 0 ? 0 : wordChars + wordCount - 1;
+  };
+}
+
 /** The document's rendered text, over an already noise-stripped fragment. */
 function renderedText(fragment: string): string {
   return collapseWhitespace(decodeEntities(stripTags(fragment)));
@@ -241,7 +291,7 @@ function closesOf(html: string, tagName: string): Map<number, number> {
  *  thing that qualifies is another heading (no block) or the document
  *  simply ends first. Tags are read off `tagged`, `html` through its last
  *  `>`. Only ever reads `html`; never fetches, never times anything. */
-function firstBlockAfter(html: string, tagged: string, fromIndex: number, closes: (tagName: string) => Map<number, number>): string | null {
+function firstBlockAfter(html: string, tagged: string, fromIndex: number, closes: (tagName: string) => Map<number, number>): { from: number; to: number } | null {
   OPEN_TAG_RE.lastIndex = fromIndex;
   let match: RegExpExecArray | null;
   while ((match = OPEN_TAG_RE.exec(tagged)) !== null) {
@@ -254,8 +304,7 @@ function firstBlockAfter(html: string, tagged: string, fromIndex: number, closes
       const contentStart = OPEN_TAG_RE.lastIndex;
       // An opening the pass did not see sits inside another tag's markup, and is taken as never closed.
       const closeIndex = closes(tagName).get(contentStart) ?? -1;
-      const inner = closeIndex === -1 ? html.slice(contentStart) : html.slice(contentStart, closeIndex);
-      return inner;
+      return { from: contentStart, to: closeIndex === -1 ? html.length : closeIndex };
     }
     // Any other tag (an inline element, a void element like `<br>` or
     // `<img>`) is not itself a block — keep scanning past it.
@@ -444,6 +493,7 @@ export function parseOnPage(a: { url: string; html: string }): OnPageFacts {
     const uncommented = withoutComments(html);
     const cleaned = withoutElements(uncommented, NOISE_BLOCKS);
     const tagged = throughLastTag(cleaned);
+    const renderedLength = renderedLengths(cleaned, tagged);
     const pairs = new Map<string, Map<number, number>>();
     const closes = (tagName: string): Map<number, number> => {
       let found = pairs.get(tagName);
@@ -461,7 +511,7 @@ export function parseOnPage(a: { url: string; html: string }): OnPageFacts {
       if (isQuestionShaped(headingText)) {
         questionShapedHeadings++;
         const blockAfter = firstBlockAfter(cleaned, tagged, heading.end, closes);
-        const blockChars = blockAfter === null ? 0 : renderedText(blockAfter).length;
+        const blockChars = blockAfter === null ? 0 : renderedLength(blockAfter.from, blockAfter.to);
         if (blockChars >= SCORING.directAnswerCharsMin && blockChars <= SCORING.directAnswerCharsMax) {
           directAnswerHeadings++;
         }
