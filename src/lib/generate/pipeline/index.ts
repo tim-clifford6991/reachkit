@@ -52,7 +52,7 @@ import { batteryCleared, type BatteryOutcome } from "../rules";
 import { renumberSteps, withoutBrokenLinks } from "../rules/blocks";
 import { proseNotes } from "../rules/prose";
 import { linksOf } from "../rules/text";
-import { titleFigures, titleNotes, type TitleCandidate } from "../rules/title";
+import { titleFigures } from "../rules/title";
 import { namesBrand } from "../rules/brand";
 import { RIVAL_SCOPE_VERSION } from "../live-recheck";
 import type { GroundedFact, HardRule, RuleFailure, SiteRuleInputs } from "../rules/types";
@@ -69,7 +69,7 @@ import { languagePack } from "@/lib/locale/language";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { completeTables } from "./sources";
 import { withTable } from "./table";
-import { pickCased, titleRuleFor, unclaimedSuperlatives } from "./title";
+import { titleOf, titleRuleFor, unclaimedSuperlatives } from "./title";
 import { competitorOf, fixPage, writePage, type PageParts } from "./write";
 
 /** The stages a page can stop at without a rule failing. */
@@ -168,8 +168,6 @@ interface Finished {
   /** The page code lays out of them. */
   markdown: string;
   lay: (writer: string) => string;
-  /** The titles the writer proposed, as code read them (issue 1389). */
-  titles: TitleCandidate[];
   /** How many sentences about the writer's own inputs the repair dropped. */
   notes: number;
 }
@@ -272,6 +270,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   if (written.kind === "unmeasured") return stepFailed(a.siteId, "write", a.draftId, written.because === "cut_off" ? "cut_off" : written.because === "list_unread");
 
   const tidy = {
+    title: titleOf(pack),
     // Both pools: a quotation stands where it is either's exact words.
     sources: [...pack.facts.map((fact) => ({ passage: fact.passage, url: fact.url, own: true as const })), ...pack.claims.map((claim) => ({ passage: claim.passage, url: claim.url }))],
     facts: [...passages, ...pack.claims.map((claim) => claim.passage)],
@@ -291,16 +290,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   const finish = (asWritten: PageParts): Finished => {
     // The row's fit fact stands in the business section, added in code at 0¢.
     const parts = grounding === undefined ? asWritten : withFitFact(asWritten, { pack, template, businessName: a.site.businessName });
-    // Issue 1389: the writer proposes its titles and code picks one, by the rules stage 4 then holds it to.
-    let titles: TitleCandidate[] = [];
-    const shaped = layoutPage(parts, template, {
-      ...tidy,
-      pickTitle: (proposed, on) => {
-        const picked = pickCased(pack, proposed, on);
-        titles = picked.candidates;
-        return picked.chosen;
-      },
-    });
+    const shaped = layoutPage(parts, template, tidy);
     // With no passage of its own, the page names the business nowhere: not in its body, its FAQ or its closing line.
     const quiet = (text: string): boolean => grounding !== undefined || !namesBrand(text, a.site);
     const glance = tabledHeading(template, shaped.sections);
@@ -320,7 +310,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       const tabled = table === null ? body : withTable(body, glance, [table.markdown, table.currencies, table.checked].filter((line) => line !== null).join("\n\n"));
       return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead") }), closed ? closing : "", a.links[0]?.url ?? `https://${a.site.domain}/`));
     };
-    return { laid, writer, markdown: lay(writer), lay, titles, notes: notes.dropped };
+    return { laid, writer, markdown: lay(writer), lay, notes: notes.dropped };
   };
 
   const metaOf = (page: Finished, repairs: readonly RepairRecord[], outcome?: BatteryOutcome): Record<string, unknown> => {
@@ -329,9 +319,6 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     return {
       ...baseMeta,
       description: page.laid.body.description,
-      // Issue 1389: each title the writer proposed and what it failed. The
-      // row's own title is the one code picked, and it is the page's H1.
-      ...(page.titles.length === 0 ? {} : { titles: page.titles }),
       // "Three to six questions buyers ask, stored as `drafts.meta.faq`" —
       // beside the page, never in its body.
       faq: page.laid.faq,
@@ -397,10 +384,8 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   const notesFor = (stopped: Awaited<ReturnType<typeof check>>): FixNote[] => {
     if (stopped.outcome.passed) return [];
     return fixNotes(stopped.page.writer, stopped.outcome.failed, briefRead, stopped.page.laid.body.title, stopped.page.laid.faq).map((note) => {
-      const title = stopped.outcome.failed.find((failure) => failure.rule === "title")?.detail;
       const body = stopped.page.laid.body;
       const titleRule = () => titleRuleFor(pack, { description: body.description, sections: stopped.page.laid.sections });
-      if (note.rule === "title" && title !== undefined && title.rule === "title") return { ...note, sentences: titleNotes(body.title, titleRule(), title.faults) };
       // A figure the title or description states that no source holds is told as the title brief words it.
       if (note.rule === "traceable_numerals") return { ...note, sentences: [...note.sentences, ...titleFigures(body.title, titleRule(), stopped.page.markdown).map((each) => each.note)] };
       if (note.rule === "distinct_headings") {

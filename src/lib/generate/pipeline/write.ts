@@ -21,18 +21,18 @@ import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
 import type { Tier } from "@/lib/llm/tiers";
 import { countryInstruction, languagePack } from "@/lib/locale/language";
-import { DEFAULT_LOCALE, type Language } from "@/lib/locale/locales";
+import { DEFAULT_LOCALE } from "@/lib/locale/locales";
 import { unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import { briefLines } from "../rules/brief-lines";
 import { HONESTY_INSTRUCTION } from "../rules/honest";
 import type { LengthRange } from "../length";
-import { languageRules, sectionBounds, titleFormulas, type Template } from "../templates";
+import { languageRules, sectionBounds, type Template } from "../templates";
 import { voiceRules } from "../voice/register";
 import type { ContextPack } from "./pack";
 import type { FixNote } from "./repair";
 import { comparisonTable } from "./table";
-import { plannedTitle, titleBrief } from "./title";
+import { titleOf } from "./title";
 
 /** One buyer question and its answer, as `drafts.meta.faq` holds it. */
 export interface FaqEntry {
@@ -40,7 +40,6 @@ export interface FaqEntry {
   answer: string;
 }
 
-const TITLES = z.array(z.string());
 const TAKEAWAYS = z.array(z.string());
 const SECTION = { key: z.string(), heading: z.string(), body: z.string() };
 // The free page's notes say which of the lead's own pages each section was written from; the paid call is never asked.
@@ -54,8 +53,8 @@ const FAQ = z.array(z.strictObject(ENTRY));
 const READ = { sections: z.array(z.object({ ...SECTION, heading: z.string().nullable() })), faq: z.array(z.object(ENTRY)) };
 const READ_FREE = z.array(z.object({ ...SECTION, heading: z.string().nullable(), from: FROM.optional() }));
 
-type ListName = "titles" | "takeaways" | "sections" | "faq";
-const isText = (list: ListName): boolean => list === "titles" || list === "takeaways";
+type ListName = "takeaways" | "sections" | "faq";
+const isText = (list: ListName): boolean => list === "takeaways";
 const isObject = (value: unknown): value is object => value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** A text item sent as an object of one text field is that text. */
@@ -82,9 +81,6 @@ const listOrText = <T extends z.ZodType>(list: ListName, schema: T) =>
   }, z.union([schema, z.string()]));
 
 const ANSWER_SCHEMA = z.strictObject({
-  /** The titles the writer proposes (issue 1389): code picks one, and it is
-   *  the page's `<title>` and its H1. */
-  titles: listOrText("titles", TITLES),
   slug: z.string(),
   description: z.string(),
   answer: z.string(),
@@ -99,7 +95,6 @@ const FREE_SCHEMA = ANSWER_SCHEMA.extend({ sections: listOrText("sections", z.ar
 
 /** What the writer returns: the page in the template's parts. */
 export interface PageParts {
-  titles: z.infer<typeof TITLES>;
   slug: string;
   description: string;
   answer: string;
@@ -137,8 +132,8 @@ function escapeControls(text: string): string {
 const linesOf = (text: string): string[] =>
   text.split(/\r?\n/).map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim()).filter((line) => line !== "");
 
-/** The list, or why its text is not that list. A titles or takeaways list
- *  sent as plain text is one item per line. */
+/** The list, or why its text is not that list. A takeaways list sent as
+ *  plain text is one item per line. */
 function listOf<T extends z.ZodType>(list: ListName, schema: T, value: unknown): { list: z.infer<T> } | { why: "json" | "schema" } {
   let got = value;
   if (typeof value === "string") {
@@ -172,7 +167,7 @@ function partsOf(answer: Measured<z.infer<typeof ANSWER_SCHEMA | typeof FREE_SCH
     console.warn(JSON.stringify({ event: "write_section_dropped", section: `sections[${index}].heading`, was: section.heading === null ? "null" : "empty" }));
     return false;
   });
-  const lists = { titles: read("titles", TITLES), takeaways: read("takeaways", TAKEAWAYS), sections, faq: read("faq", READ.faq) };
+  const lists = { takeaways: read("takeaways", TAKEAWAYS), sections, faq: read("faq", READ.faq) };
   if (unread) return unmeasured("undeterminable", answer.at, "list_unread");
   return { ...answer, value: { ...value, ...lists } };
 }
@@ -181,7 +176,7 @@ function partsOf(answer: Measured<z.infer<typeof ANSWER_SCHEMA | typeof FREE_SCH
 export interface DraftBody {
   /** The `<title>`: the search form (D51). */
   title: string;
-  /** The H1: the title (issue 1389). */
+  /** The H1: the title. */
   heading: string;
   slug: string;
   description: string;
@@ -190,7 +185,7 @@ export interface DraftBody {
 
 /** House guidance: how a page is laid out, linked and voiced. Every line that states a hard rule is that rule's own,
  *  in `../rules/brief-lines.ts`, and is told only where the battery asks it (issue 2378). */
-const houseRules = (language: Language): string[] => [
+const HOUSE_RULES: readonly string[] = [
   "A source is cited by a Markdown link and in no other way: never a bare source name in brackets or parentheses after a sentence.",
   // Issue 1248: the market in force. It places the page; it is no fact pool.
   "Where `pack.business.market` is given, it is the market this business is in: its `category`, who buys (`buyer`) and what they hire it for (`job`). Write for that buyer and that job: explain a trade term or abbreviation in a few plain words where it is first used, unless that buyer is of that trade, and use a plain word wherever one does the job. Never describe the business as one of `notOurMarket`. Its `rivals` say who it competes with and are not a source.",
@@ -203,7 +198,7 @@ const houseRules = (language: Language): string[] => [
   "A link's text is words of the sentence that name what the reader finds at the other end — the page's `label` or a plain description of it. Never a bare number, never an address, never \"here\", \"click here\" or \"read more\", and never the page's slogan.",
   "`pack.pages` are this site's published and planned pages: write nothing that repeats one of them. Where one whose `status` is `published` answers something this page raises, send the reader to it; never mention a planned one. A page's `answers` are questions on this topic it already answers: link its `url` where one comes up, and never answer one here.",
   "Print no label, index or id for a fact — link text is the source's name. Write no sentence of legal, removal or refund terms.",
-  `Write the title in ${languagePack(language).title.casing}; write headings in sentence case.`,
+  "Write headings in sentence case.",
   "Write only to the reader. Never write about `pack`, this brief, the sources or facts you were given, held or available, or what this page can or cannot state: where `pack` holds nothing on a point, say nothing of it.",
   "Where `pack` holds a fact of the business's own, state one opinion of its own, once: its judgement on that fact (that a number is low, which step it would take first, what it would not bother with), in the paragraph that states that fact and in plain words, without labelling it an opinion. It is never a claim about what most people, businesses or sites do or get wrong: `pack` holds no such fact.",
   "Do not sum the page up at its end, and do not announce what a section is about to say: the last section ends on its last fact or instruction.",
@@ -287,12 +282,8 @@ export interface WriteInputs {
 /** What the writer is told about the page's shape: the template, as data. */
 function templateFor(a: WriteInputs): Record<string, unknown> {
   const { template } = a;
-  // D51's formulas in the page's own language (D66).
-  const words = titleFormulas(template.type, a.pack.locale?.language ?? "en");
   return {
     for: template.for,
-    titles: words?.titles ?? template.titles,
-    ...(template.titleNever === undefined ? {} : { titleNever: words?.titleNever ?? template.titleNever }),
     sections: template.sections,
     blocks: template.blocks,
     words: a.length,
@@ -317,9 +308,7 @@ function taskFor(a: WriteInputs): string {
   return [
     "Write one page for `pack.target.question`, doing what `template.for` says the page is for.",
     "`template.sections` are the page's sections, in order: return each as one entry of `sections` with its `key` exactly as the template spells it, in that order — a section with `repeat` between `min` and `max` times, one after another — each under its own `heading` and doing what its `task` says.",
-    plannedTitle(a.pack) !== null
-      ? "`titles` is one entry: `titleRules.title`."
-      : `\`titles\` is ${TITLE.candidates} different titles for the page, each one you would publish: the page's \`<title>\` and its H1 are the one of them that best holds \`titleRules\`, chosen in code. Each is the form a searcher types, follows one of \`template.titles\` and holds every rule in \`titleRules\`; make them differ in the specific they carry or in how they lead, not in a word.`,
+    "`title` is the page's title and its H1, already set: write the page it promises, and return no title.",
     `\`description\` is the meta description: ${TITLE.description.min} to ${TITLE.description.max} characters, counted — write about 140 — in whole sentences, and its first sentence answers the target.`,
     lengthTask(a),
     faq === null
@@ -360,7 +349,7 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
     // SPEC §8 hard rule 7: the voice is the customer's own text, verbatim.
     voice: a.pack.business.voice,
     pack: packForPrompt(a.pack),
-    titleRules: titleBrief(a.pack),
+    title: titleOf(a.pack),
     ...(table === null ? {} : { table: table.markdown, options: table.options, alternativesTo: table.baseline }),
     ...(unpriced.length === 0 ? {} : { unpriced }),
     ...(a.competitor === undefined ? {} : { competitor: a.competitor }),
@@ -368,7 +357,7 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
     // write what it would be stopped for.
     avoid: languagePack(a.pack.locale?.language ?? "en").machine.avoid,
     rules: [
-      ...houseRules(a.pack.locale?.language ?? "en"),
+      ...HOUSE_RULES,
       // Issue 2378: each hard rule the battery will ask of this page, from its own line.
       ...briefLines(a),
       ...((a.pack.corrections ?? []).length === 0 ? [] : [CORRECTIONS_RULE]),

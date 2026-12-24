@@ -4,8 +4,8 @@
 // a page that compares products, an H1 that is the title, and a meta description that is there at all.
 //
 // A planned title (a kept angle's) stands, held only to its figures: one beside a rival no
-// owner holds, and a description figure the body never states. Otherwise the writer proposes several and `pickTitle`
-// chooses by these same rules: no model judges a title. A founder's own edit is asked nothing.
+// owner holds, and a description figure the body never states. A row planned with none takes its search
+// (`../pipeline/title.ts`), held to these rules as a warning: no model judges a title. A founder's own edit is asked nothing.
 //
 // How code reads the rules (drafted, the owner may correct):
 //   * **The search's wording in the first 30 characters:** the first three non-filler words of the target query or a
@@ -227,7 +227,8 @@ function figureUnowned(title: string, a: TitleRuleInputs): string | null {
   const named = (owner: FigureOwner) => owner.names.some((name) => names(title, name));
   if (owners === undefined || !owners.rivals.some(named)) return null;
   const language = languageOf(a);
-  const held = [...owners.rivals.filter(named), ...(named(owners.business) ? [owners.business] : [])].map((owner) => heldIn(`${owner.holds}\n${owners.page}`, language));
+  // A figure the search itself states is the searcher's, no claim about the rival.
+  const held = [{ holds: a.terms.join("\n") }, ...owners.rivals.filter(named), ...(named(owners.business) ? [owners.business] : [])].map((owner) => heldIn(`${owner.holds}\n${owners.page}`, language));
   return statedIn(title, language).find((figure) => !held.some((holds) => holds(figure)))?.figure ?? null;
 }
 
@@ -431,88 +432,4 @@ export function checkTitle(a: { title: string; heading?: string; rule: TitleRule
   // The specific is tried for and never stops a page on its own.
   const faults = rule.settled === true && specificOnly(all) ? [] : all;
   return faults.length === 0 ? null : { rule: "title", detail: { rule: "title", faults } };
-}
-
-/** One title the writer proposed, as code read it. */
-export interface TitleCandidate {
-  title: string;
-  /** What its own words fail; empty where it passes. */
-  faults: TitleFault[];
-  /** How close it sits to the search and its follow-up questions: the share
-   *  of the nearest search's words it carries, plus the mean share of each
-   *  follow-up question's. */
-  closeness: number;
-}
-
-/** The share of a text's subject words the title carries. */
-function carried(title: ReadonlySet<string>, text: string, language: Language): number | null {
-  const subject = subjectOf(text, language);
-  return subject.length === 0 ? null : subject.filter((word) => title.has(word)).length / subject.length;
-}
-
-/**
- * The writer proposes, code picks (issue 1389). Of the titles proposed, the
- * one that fails no rule and sits closest to the search and its follow-up
- * questions; among equals, one inside the aimed length, then a statement,
- * then the writer's own order. Where none passes, the one that fails fewest
- * of the rules that stop a page, then fewest in all — so a title that lacks
- * only its specific is kept before one that fails any other rule. Stage 4
- * then stops the page on it and the one fix call is told why. A `floor` code
- * built is one more candidate, ranked after every writer title that stops
- * the page no more than it does.
- */
-export function pickTitle(proposed: readonly string[], a: TitleRuleInputs, floor: string | null = null): { chosen: string; candidates: TitleCandidate[] } {
-  const language = languageOf(a);
-  const shares = (title: string, texts: readonly string[]): number[] => {
-    const words = new Set(wordsOf(title, language));
-    return texts.map((text) => carried(words, text, language)).filter((share) => share !== null);
-  };
-  const written = [...new Set(proposed.map((title) => title.trim()).filter(Boolean))].slice(0, TITLE.candidates);
-  const built = floor === null || floor.trim() === "" || written.includes(floor.trim()) ? [] : [floor.trim()];
-  const candidates = [...written, ...built].map((title) => {
-    const follow = shares(title, a.follow);
-    const closeness = Math.max(0, ...shares(title, a.terms)) + (follow.length === 0 ? 0 : follow.reduce((sum, share) => sum + share, 0) / follow.length);
-    return { title, faults: wordingFaults(title, a), closeness: Math.round(closeness * 100) / 100 };
-  });
-  const aimed = (title: string): number => ([...title].length >= TITLE.aim.min && [...title].length <= TITLE.aim.max ? 0 : 1);
-  // A figure no owner holds is `traceable_numerals`' stop, so it ranks as a fault here too.
-  const unowned = (each: TitleCandidate): number => Number(figureUnowned(each.title, a) !== null);
-  const stopping = (each: TitleCandidate): number => each.faults.filter((fault) => fault !== "specific").length + unowned(each);
-  const ranked = [...candidates].sort(
-    (left, right) =>
-      stopping(left) - stopping(right) ||
-      Number(built.includes(left.title)) - Number(built.includes(right.title)) ||
-      left.faults.length + unowned(left) - right.faults.length - unowned(right) ||
-      right.closeness - left.closeness ||
-      aimed(left.title) - aimed(right.title) ||
-      Number(asksQuestion(left.title, language)) - Number(asksQuestion(right.title, language))
-  );
-  return { chosen: ranked[0]?.title ?? "", candidates };
-}
-
-/** What the one fix call is told of each fault. Model-facing, never shown. */
-export function titleNotes(title: string, a: TitleRuleInputs, faults: readonly TitleFault[]): string[] {
-  const close = closestTitle(title, a.titles);
-  const pack = languagePack(languageOf(a));
-  const twice = saidTwice(title, languageOf(a));
-  const said: Record<TitleFault, string> = {
-    length: `title: "${title}" has ${[...title.trim()].length} characters and must have ${TITLE.chars.min} to ${TITLE.chars.max}`,
-    term: `title: one of these searches must start within its first ${TITLE.headChars} characters, in the searcher's own words: ${a.terms.map((term) => `"${term}"`).join(", ")}`,
-    specific: "title: it must carry one specific that `pack` holds — a number, a price or a measured result stated there, an AI engine's name, a rival's name, or the place the business serves, one the search does not already name; a question or an audience is not one",
-    question: "title: the search is not a question, so the title is a statement that answers it — not \"How to\", \"What is\" or a question mark",
-    year: "title: it carries no year",
-    banned: `title: it must not use ${pack.title.banned.map((phrase) => `"${phrase}"`).join(", ")}, a filler verb or stock phrase like ${pack.title.tropeSamples.map((phrase) => `"${phrase}"`).join(", ")}, two things joined by "and" after "How to", a square bracket, a pipe, or the same word twice${twice === null ? "" : `; it says "${twice}" twice, so say it once`}`,
-    overlap: `title: it reads almost the same as this site's page "${close ?? ""}"; lead with what this page has that one does not`,
-    count:
-      a.options === undefined
-        ? `title: a count leads it only where the top results' titles count and it is the page's questions or steps (${a.counts?.join(", ") || "none"}); else state a figure`
-        : `title: it counts ${countedIn(title) ?? 0} options and the page counts ${a.options}: state ${a.options}, the number \`options\` holds, or no count`,
-    clause: "title: after the search, its figure stands in a whole clause of three words or more, from one sentence of `figures`, ending on a word that does not lead on",
-    business: `title: the search compares products, and this page is the business's own: the title names it, as "${a.business?.[0] ?? ""}", beside the products the search names`,
-    heading: "heading: the H1 is the title itself",
-    description: `description: write one of ${TITLE.description.min} to ${TITLE.description.max} characters, opening with the answer`,
-    promise_figure: "title: a price is no promise on this page; state what the reader gets, and leave the business's price or a rival's plan to the body",
-    claim: "title: after the break it names the decision the comparison helps the reader make, never a clause joined on with \"and\", \"including\" or \"plus\" about one option",
-  };
-  return faults.map((fault) => said[fault]);
 }

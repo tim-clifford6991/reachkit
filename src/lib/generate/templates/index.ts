@@ -32,12 +32,6 @@ export const templateOf = (pack: { type: WrittenType; ideas?: true }): Template 
  *  here. */
 const TEMPLATE_WORDS: Readonly<Partial<Record<Language, TemplateWords>>> = Object.freeze({ de: DE_TEMPLATES });
 
-/** A type's title formulas in `language`, or `null` where the template's
- *  own (English) stand. */
-export function titleFormulas(type: WrittenType, language: Language): { titles: readonly string[]; titleNever?: string } | null {
-  return TEMPLATE_WORDS[language]?.titles[type] ?? null;
-}
-
 /** The rules a page in `language` follows beside the house rules. */
 export function languageRules(language: Language): readonly string[] {
   return TEMPLATE_WORDS[language]?.rules ?? [];

@@ -5,7 +5,7 @@
 import "../env";
 import { describe, expect, it } from "vitest";
 import { layoutPage } from "../../../src/lib/generate/pipeline/compose";
-import { titleRuleFor, unclaimedSuperlatives } from "../../../src/lib/generate/pipeline/title";
+import { titleOf, titleRuleFor, unclaimedSuperlatives } from "../../../src/lib/generate/pipeline/title";
 import { titleFaults } from "../../../src/lib/generate/rules/title";
 import { pack } from "../fixtures";
 import type { PageParts } from "../../../src/lib/generate/pipeline/write";
@@ -15,7 +15,6 @@ import type { WrittenType } from "../../../src/lib/opportunities/content-type";
 const SEARCH = "best dentist portland";
 
 const PARTS: PageParts = {
-  titles: ["Best Dentist Portland: Cleanings from $95"],
   slug: "dentist-portland",
   description: "The best dentist in Portland for a cleaning: $95, evenings and Saturdays, booked online in two minutes.",
   answer: "A cleaning at the practice costs $95 and takes forty minutes, with evening and Saturday times you can book online.",
@@ -28,17 +27,17 @@ const PARTS: PageParts = {
 
 function offeringPack(type: WrittenType, stated: string[] = []) {
   const base = pack();
-  return pack({ type, target: { question: `Who is the ${SEARCH}?`, searches: [SEARCH] }, facts: [...base.facts, ...stated.map((passage) => ({ ...base.facts[0]!, passage }))], pages: [] });
+  return pack({ type, target: { question: SEARCH, searches: [SEARCH] }, facts: [...base.facts, ...stated.map((passage) => ({ ...base.facts[0]!, passage }))], pages: [] });
 }
 
 function laidFor(type: WrittenType, stated: string[] = []) {
-  return layoutPage(PARTS, TEMPLATES[type], { facts: stated, promises: [], names: ["Portland"], unclaimed: unclaimedSuperlatives(offeringPack(type, stated)) }).body;
+  return layoutPage(PARTS, TEMPLATES[type], { title: titleOf(offeringPack(type, stated)), facts: stated, promises: [], names: ["Portland"], unclaimed: unclaimedSuperlatives(offeringPack(type, stated)) }).body;
 }
 
 describe("an offering page claims no superlative its own pages do not state", () => {
   it("its title, H1 and description drop the search's best", () => {
     const body = laidFor("offering");
-    expect(body.title).toBe("Dentist Portland: Cleanings from $95");
+    expect(body.title).toBe("Dentist Portland");
     expect(body.heading).toBe(body.title);
     expect(body.description).not.toMatch(/\bbest\b/i);
     expect(body.description).toMatch(/^The dentist in Portland/);

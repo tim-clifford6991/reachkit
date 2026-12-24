@@ -10,8 +10,6 @@ export const offering: Template = {
   type: "offering",
   // The business's own offer, so no outside source is required.
   for: `Say what this business offers for this search, from its own facts in \`facts\` and \`profile.knowledge\` only — what it is and who it is for, its price or how it is priced, and each other section \`template.sections\` holds — and point the reader to the one action. ${SEARCH_WORDS}`,
-  titles: ["{the offering in the search's words}: {its price or a place from pack}"],
-  titleNever: "Never name a place the business's own pages do not state it serves. Never state opening hours, days or availability times.",
   sections: [
     { key: "what", task: `Say what the offering is and who it is for, from the business's facts. ${SEARCH_WORDS}` },
     {

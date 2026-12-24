@@ -201,16 +201,8 @@ export const VOICE = Object.freeze({
  *  (drafted). */
 export const TITLE = Object.freeze({
   chars: { min: 30, max: 65 },
-  /** The length a title is written for, and preferred among those proposed. */
-  aim: { min: 50, max: 60 },
   /** The search's wording starts within this many characters of the title. */
   headChars: 30,
-  /** How many titles the writer proposes; code picks one. */
-  candidates: 3,
-  /** How many rivals and places the writer is told count as a specific. */
-  namesTold: 8,
-  /** How many of the pack's figures the writer is shown. */
-  figuresTold: 12,
   /** The least token overlap at which an H1 is its title's near twin. */
   headingMin: 0.8,
   /** How many of a search term's leading words the title must carry. */

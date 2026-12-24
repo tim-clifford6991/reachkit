@@ -6,8 +6,8 @@
 // same shape on a local and a shop site of the customer panel.
 import "../env";
 import { describe, expect, it } from "vitest";
-import { titleBrief, titleRuleFor } from "../../../src/lib/generate/pipeline/title";
-import { checkTitle, pickTitle, titleFaults } from "../../../src/lib/generate/rules/title";
+import { titleRuleFor } from "../../../src/lib/generate/pipeline/title";
+import { checkTitle, titleFaults } from "../../../src/lib/generate/rules/title";
 import type { ContextPack } from "../../../src/lib/generate/pipeline/pack";
 import { pack } from "../fixtures";
 
@@ -70,21 +70,11 @@ describe("a comparison's title names the business (issue 1552)", () => {
     expect(titleFaults("Zeit für Brot Alternative: Bäckerei Hinkel in Düsseldorf", bakery)).not.toContain("business");
   });
 
-  it("code picks the title that names the business, and the writer is told to", () => {
-    const rule = reachkit("peec ai vs otterly");
-    const picked = pickTitle(["Peec AI vs Otterly (2026): $29 a month separates them", "Peec AI vs Otterly vs ReachKit (2026): which fits founders"], rule);
-    expect(picked.chosen).toBe("Peec AI vs Otterly vs ReachKit (2026): which fits founders");
-    const brief = titleBrief(comparing({ name: "ReachKit", domain: "reachkit.app", rivals: ["Peec AI", "Otterly"], search: "peec ai vs otterly" }));
-    expect((brief.rules as string[]).join(" ")).toContain('"ReachKit"');
-  });
-
   it("a pack with no domain names the business by its name, and with neither the rule does not apply, never a throw", () => {
     const base = comparing({ name: "ReachKit", domain: "reachkit.app", rivals: ["Peec AI", "Otterly"], search: "peec ai vs otterly" });
     const nameOnly = { ...base, business: { ...base.business, domain: undefined } } as unknown as ContextPack;
     expect(titleFaults("Peec AI vs Otterly (2026): $29 a month separates them", titleRuleFor(nameOnly, { description: DESCRIPTION }))).toContain("business");
-    expect((titleBrief(nameOnly).rules as string[]).join(" ")).toContain('"ReachKit"');
     const unnamed = { ...base, business: { ...base.business, name: undefined, domain: undefined } } as unknown as ContextPack;
     expect(titleRuleFor(unnamed, { description: DESCRIPTION }).business).toBeUndefined();
-    expect(() => titleBrief(unnamed)).not.toThrow();
   });
 });

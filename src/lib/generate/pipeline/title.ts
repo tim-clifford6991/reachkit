@@ -1,23 +1,15 @@
-// SPEC §7 (owner, D51, issue 1266; revised by issue 1389) — what a page's
-// title is held to, read off its context pack.
-//
-// A row planned with a title keeps it, held only to its figures. Else the writer is told it (`./write.ts`), code
-// picks among the titles the writer proposes by it, and stage 4 checks it (`../rules/title.ts`) — from this one
-// reading, so the title asked for, picked and passed are one description.
-import { languagePack, SHAPES } from "@/lib/locale/language";
-import { TITLE } from "@/lib/config/constants";
+// SPEC §7 — a page's title, and what it is held to, read off its context pack. The page keeps the title its row was
+// planned with, held only to its figures; a row with none takes its search, which stage 4 warns on (`../rules/title.ts`).
+import { SHAPES } from "@/lib/locale/language";
 import { brandOf } from "@/lib/market/questions/select";
-import { briefLinesOf } from "../rules/brief-lines";
-import { topicWords } from "../rules/gaps";
 import { namedRivals } from "../rules/rivals";
 import { figuresOf as figuresIn } from "../rules/figures";
-import { addedNames, asksQuestion, carriesYear, closestTitle, countedIn, names, pickTitle, undated, withoutSerials, type TitleRuleInputs } from "../rules/title";
+import { asksQuestion, countedIn, names, undated, withoutSerials, type TitleRuleInputs } from "../rules/title";
 import { undatedTimely } from "./claims";
-import { ownCapitals, recased } from "./compose";
 import { packStatements, type ContextPack } from "./pack";
 import { comparisonTable } from "./table";
 import { TEMPLATES } from "../templates";
-import { pageTitle } from "@/lib/presentation/page-title";
+import { ownCased, pageTitle } from "@/lib/presentation/page-title";
 
 /** The market as the pack carries it (`sites.market`), read defensively:
  *  `searchTerm` is D49's, on a market concluded since it was built, and
@@ -123,51 +115,20 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
   };
 }
 
-/** A search as typed, sentence-cased, each word as the pack's names spell it, or as its passages write it only in
- *  capitals they own ("AI", "ChatGPT", "GmbH"): a word only capitalised to open a sentence is left as typed. */
-function casedAsPack(term: string, pack: ContextPack, rule: TitleRuleInputs): string {
-  const names = [...(rule.owners?.rivals ?? []), ...(rule.owners === undefined ? [] : [rule.owners.business])].flatMap((owner) => owner.names);
-  const named = [...names.join(" ").matchAll(/[\p{L}\p{N}]+/gu)].map(([word]) => word).filter((word) => /\p{Lu}/u.test(word));
-  const cased = new Map([...ownCapitals([...pack.facts, ...pack.claims].map((each) => each.passage).concat(packStatements(pack))), ...named.reverse().map((word) => [word.toLowerCase(), word] as const)]);
-  return recased(term.trim(), cased).replace(/^\p{Ll}/u, (first) => first.toUpperCase());
+/** The title the row was planned with, as This Week shows it. `null` where the row holds none. */
+function plannedTitle(pack: Pick<ContextPack, "target">): string | null {
+  // A pack stored before `title` was carried holds a kept angle's as its question.
+  const { title = pack.target.promise === undefined ? "" : pack.target.question } = pack.target;
+  return undated(title.trim()) || null;
 }
 
-/** `null` where nouns take capitals: a search typed in lower case does not say which words are nouns.
- *  Else the title code builds at 0¢, picked only where every writer title stops the page: the first of the searches that
- *  fits a title's length and reads unlike the site's titles, cased as the pack cases it and
- *  with no year. `null` where none does. */
-export function floorTitle(pack: ContextPack): string | null {
-  if (languagePack(pack.locale?.language ?? "en").nounCapitals !== undefined) return null;
-  const rule = titleRuleFor(pack, { description: "" });
-  const titles = rule.terms.filter((term) => !carriesYear(term)).map((term) => casedAsPack(term, pack, rule));
-  return titles.find((title) => [...title].length >= TITLE.chars.min && [...title].length <= TITLE.chars.max && closestTitle(title, rule.titles) === null) ?? null;
-}
-
-/** The title the row was planned with: its kept angle's, which is the page's question,
- *  held only to a title's maximum, since This Week already shows it. `null` where the row holds none. */
-export function plannedTitle(pack: Pick<ContextPack, "target">): string | null {
-  const planned = pack.target.promise === undefined ? "" : undated(pack.target.question.trim());
-  return planned !== "" && [...planned].length <= TITLE.chars.max ? planned : null;
-}
-
-/** The page's title as the reader sees it, cased first so the rules judge that text and the row stores it: the planned
- *  title where the row holds one, else the pick among the writer's titles and the floor. */
-export function pickCased(pack: ContextPack, proposed: readonly string[], page: TitledPage): ReturnType<typeof pickTitle> {
-  const cased = (title: string): string => pageTitle(title, pack.locale?.language);
-  const planned = plannedTitle(pack);
-  if (planned !== null) return { chosen: cased(planned), candidates: [] };
-  const floor = floorTitle(pack);
-  return pickTitle(proposed.map(cased), titleRuleFor(pack, page), floor === null ? null : cased(floor));
-}
-
-/** The whole passages a title's clause may be built on, word for word, each stating a figure, a year or a serial aside:
- *  the most topic words shared with the target first, then the pack's own on-topic, newest-first order. */
-function figuresOf(pack: ContextPack): string[] {
-  const language = pack.locale?.language ?? "en";
-  const target = topicWords([pack.target.question, ...pack.target.searches].join(" "));
-  const shared = (passage: string): number => [...topicWords(passage)].filter((word) => target.has(word)).length;
-  const stating = evidenceOf(pack).filter((passage) => figuresIn(withoutSerials(passage, language), language).some((each) => !/^(?:19|20)\d\d$/.test(each.raw)));
-  return [...new Set(stating)].sort((left, right) => shared(right) - shared(left)).slice(0, TITLE.figuresTold);
+/** The page's title and its H1: the planned one, else its search. One still as typed, no capital past its first letter,
+ *  takes each name as the pack writes it ("ai" is "AI"). Never empty, 0¢. */
+export function titleOf(pack: ContextPack): string {
+  const search = pack.target.question.trim();
+  const title = plannedTitle(pack) ?? (unclaimedSuperlatives(pack)(undated(search)) || search);
+  const typed = !/\p{Lu}/u.test(title.slice(1));
+  return pageTitle(typed ? ownCased(title, [...pack.facts, ...pack.claims].map((each) => each.passage)) : title, pack.locale?.language);
 }
 
 /** The figures a title states that are the business's own promise, offer or price: a promise figure is never a
@@ -185,28 +146,4 @@ export function promiseFigures(title: string, pack: ContextPack): string[] {
     figuresIn(withoutSerials(line, language), language).flatMap((figure) => (/^(?:19|20)\d\d$/.test(figure.raw) ? [] : figure.values));
   const promised = new Set(own.flatMap(figures));
   return [...new Set(figures(title))].filter((figure) => promised.has(figure));
-}
-
-/** The same reading, as the writer is told it: the planned title where the row holds one, else what to propose by. A
- *  figure or a name is offered only where the search with it passes the very check stage 4 holds the title to, and the
- *  floor is handed over as already passing. */
-export function titleBrief(pack: ContextPack): Record<string, unknown> {
-  const planned = plannedTitle(pack);
-  if (planned !== null) return { title: planned };
-  const rule = titleRuleFor(pack, { description: "" });
-  const titled = (specific: string): string => `${casedAsPack(rule.terms[0] ?? "", pack, rule)}: ${specific}`;
-  const passes = (specific: string): boolean => pickTitle([titled(specific)], rule).candidates[0]?.faults.length === 0 && promiseFigures(titled(specific), pack).length === 0;
-  const names = addedNames(rule).filter(passes).slice(0, TITLE.namesTold);
-  const floor = floorTitle(pack);
-  return {
-    searches: rule.terms,
-    // The rivals and the place that count as the title's specific.
-    names,
-    // Whole sentences `pack` states a figure in, never the business's promise off the page that sells it.
-    figures: figuresOf(pack).filter((sentence) => promiseFigures(sentence, pack).length === 0),
-    // Titles code checked against every rule below.
-    titles: floor === null ? [] : [floor],
-    // Issue 2378: the title rule's lines, from the one list every prompt renders.
-    rules: briefLinesOf("title", { pack, pageType: null, titleRule: rule }),
-  };
 }

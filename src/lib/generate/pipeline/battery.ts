@@ -99,7 +99,7 @@ export function batteryBasis(a: {
   const brief = {
     facts: [...passages, ...ownFacts.map((fact) => fact.passage)],
     // A planned title's number was read from the titles that rank, so it is handed to the page.
-    queries: [...searches, pack.target.question],
+    queries: [...searches, pack.target.question, ...(pack.target.title === undefined ? [] : [pack.target.title])],
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),
     language: listAs.language,
     // What a figure beside a link may be read from: the customer's pages as read, and the market facts with their page's title.
