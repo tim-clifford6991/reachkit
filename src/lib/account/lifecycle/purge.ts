@@ -54,7 +54,7 @@ const PURGE_ORDER: readonly {
   // stand before `sites` for the same reason every row here does.
   //
   { table: "site_profile_edits", column: "site_id", from: "siteIds" },
-  // Keyed by domain and shared with its free report, so the row stays and only what a paid pass read off the pages is emptied.
+  // Keyed by domain: the row goes, unless a free scan of the domain uses it, and then only what a paid pass read off the pages is emptied.
   { table: "site_profiles", column: "domain", from: "ownDomains" },
   // The page reads of the domain's free scans; the free report stays until its owner asks, with the one read it may still rest on.
   { table: "fetch_facts", column: "fetch_id", from: "freeReadIds" },
@@ -108,6 +108,8 @@ const PURGE_ORDER: readonly {
   // Destination credentials.
   { table: "destinations", column: "site_id", from: "siteIds" },
   { table: "sites", column: "user_id", from: "userIds" },
+  // The founder place stays counted, without the ids of who took it.
+  { table: "offer_spots", column: "user_id", from: "userIds" },
   // The live sign-in link, sealed; it refers to `users` with no cascade.
   { table: "signin_links", column: "user_id", from: "userIds" },
   // The sign-in address it was reached at: the account, then the Supabase

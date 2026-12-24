@@ -54,9 +54,12 @@ function watch(changed: () => void): () => void {
 /** Whether a download is still running. */
 export const useDownloading = (): boolean => useSyncExternalStore(watch, () => downloads > 0, () => false);
 
+/** A stalled download ends here, so deleting opens again. */
+const DOWNLOAD_LIMIT_MS = 150_000;
+
 /** Saves a file without leaving the screen, so a failure is a line beside its button and not a page of its own. */
 async function download(href: string): Promise<Outcome | null> {
-  const response = await fetch(href);
+  const response = await fetch(href, { signal: AbortSignal.timeout(DOWNLOAD_LIMIT_MS) });
   if (response.status === 401 || response.redirected) {
     window.location.assign(SIGNIN_PATH);
     return null;
@@ -88,8 +91,9 @@ export function useAction(words: ActionWords): ActionRunner {
 
   const run = useCallback((key: ActionKey) => {
     setPressed(key);
+    // Before the transition, which would hold the old line until the new answer.
+    setOutcome(null);
     startRunning(async () => {
-      setOutcome(null);
       const result = await SETTINGS_ACTIONS[key]().catch((): "failed" => "failed");
       if (result !== "failed" && result.done === "elsewhere" && result.href.startsWith("/api/")) {
         count(1);

@@ -136,8 +136,11 @@ export interface LifecycleStore {
 const PAGE = 1000;
 const IDS_PER_DELETE = 100;
 
-/** What only a paid pass reads off a customer's pages. The row stays: its name and logo stand on the domain's free report. */
+/** What only a paid pass reads off a customer's pages, emptied where the row's name and logo stand on the domain's free report. */
 const PAID_READINGS_EMPTY = { knowledge: {}, products: [], claims: [], voice: null } satisfies TablesUpdate<"site_profiles">;
+
+/** No account has this id: it fills a founder place whose holder is erased, as the column takes no null. */
+const ERASED_USER_ID = "00000000-0000-0000-0000-000000000000";
 
 export function supabaseLifecycleStore(): LifecycleStore {
   return {
@@ -253,8 +256,24 @@ export function supabaseLifecycleStore(): LifecycleStore {
         return { ok: true };
       }
       if (a.table === "site_profiles") {
-        const { error } = await dbAdmin().from(a.table).update(PAID_READINGS_EMPTY).in("domain", [...a.values]);
-        return error === null ? { ok: true } : { ok: false, message: error.message };
+        for (const domain of a.values) {
+          const free = await dbAdmin().from("scans").select("id").eq("domain", domain).is("site_id", null).limit(1);
+          if (free.error !== null) return { ok: false, message: free.error.message };
+          const profile = dbAdmin().from(a.table);
+          const { error } = free.data.length > 0 ? await profile.update(PAID_READINGS_EMPTY).eq("domain", domain) : await profile.delete().eq("domain", domain);
+          if (error !== null) return { ok: false, message: error.message };
+        }
+        return { ok: true };
+      }
+      if (a.table === "offer_spots") {
+        const held = await dbAdmin().from(a.table).select("place").in("user_id", [...a.values]);
+        if (held.error !== null) return { ok: false, message: held.error.message };
+        for (const { place } of held.data) {
+          // The subscription is the row's key, so each erased place needs its own.
+          const { error } = await dbAdmin().from(a.table).update({ user_id: ERASED_USER_ID, subscription_id: `erased:${place}` }).eq("place", place);
+          if (error !== null) return { ok: false, message: error.message };
+        }
+        return { ok: true };
       }
       for (let i = 0; i < a.values.length; i += IDS_PER_DELETE) {
         const { error } = await dbAdmin()

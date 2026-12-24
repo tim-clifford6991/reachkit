@@ -12,11 +12,15 @@
 // remove raises rather than reporting success.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../../mail/env-fixture";
-import { setLifecycleStore } from "../../stores";
+import { fakeDb } from "../../publish/harness";
+import { setIdentityAuth, setLifecycleStore } from "../../stores";
 
 applyEnvFixture();
 const cleared = vi.hoisted(() => [] as string[]);
 vi.mock("next/cache", () => ({ revalidateTag: (tag: string) => void cleared.push(tag), unstable_cache: <F>(fn: F) => fn }));
+
+const db = fakeDb();
+vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { accountsDueForPurge, purgeAccount, PurgeIncomplete, PURGE_ORDER } =
   await import("@/lib/account/lifecycle/purge");
@@ -153,6 +157,23 @@ describe("REQ-079 c7 — the enumerated sweep, one case per named class", () => 
   });
 });
 
+it("a profile goes unless a free scan or another account uses its domain, and a founding place stays counted without its ids", async () => {
+  setLifecycleStore(null);
+  setIdentityAuth({ deleteUser: async () => ({ ok: true }) } as unknown as Parameters<typeof setIdentityAuth>[0]);
+  const domains = ["free.example", "paid.example", "shared.example"];
+  db.seed("sites", [...domains.map((domain) => ({ id: `s-${domain}`, user_id: "u-1", domain })), { id: "s-2", user_id: "u-2", domain: "shared.example" }]);
+  db.seed("scans", [{ id: "f-1", site_id: null, domain: "free.example" }, { id: "p-1", site_id: "s-paid.example", domain: "paid.example" }]);
+  db.seed("site_profiles", domains.map((domain) => ({ domain, site_name: "Kept", claims: ["read"] })));
+  db.seed("offer_spots", ["u-1", "u-2"].map((user_id, i) => ({ place: i + 1, user_id, subscription_id: `sub_${user_id}`, taken_at: NOW.toISOString() })));
+  const { placesTaken } = await import("@/lib/account/offer/places");
+  const before = await placesTaken();
+  await purgeAccount("u-1").finally(() => setIdentityAuth(null));
+  expect(db.rows("site_profiles").map((row) => [row.domain, row.site_name, row.claims])).toEqual([["free.example", "Kept", []], ["shared.example", "Kept", ["read"]]]);
+  expect(await placesTaken()).toEqual(before);
+  expect(db.rows("offer_spots").map((row) => row.subscription_id)).toEqual(["erased:1", "sub_u-2"]);
+  expect(JSON.stringify(db.rows("offer_spots"))).not.toContain("u-1");
+});
+
 describe("REQ-079 c7 — idempotent, resumable, and loud when it cannot finish", () => {
   it("running twice purges once and the second run is a no-op", async () => {
     expect(await purgeAccount("u-1")).toEqual({ purged: true });
@@ -162,10 +183,10 @@ describe("REQ-079 c7 — idempotent, resumable, and loud when it cannot finish",
     expect(await purgeAccount("u-1")).toEqual({ purged: true });
     // The second run finds no site behind the account, so every site-,
     // scan-, draft- and publication-scoped step has an empty id list and
-    // issues no delete at all. What is left is the four steps keyed on the
+    // issues no delete at all. What is left is the five steps keyed on the
     // user id, each of which matches nothing and removes nothing.
     expect(first).toContain("drafts");
-    expect(tables()).toEqual(["sites", "signin_links", "users", "auth.users"]);
+    expect(tables()).toEqual(["sites", "offer_spots", "signin_links", "users", "auth.users"]);
     expect(state.accounts).toEqual([]);
     expect(state.sites).toEqual([]);
   });
