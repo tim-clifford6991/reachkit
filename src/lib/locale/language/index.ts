@@ -61,6 +61,7 @@ export const SHAPES = Object.freeze({
   informational: pattern(atStart("informationalStart"), anywhere("definition")),
   listicle: pattern(anywhere("versus", "alternatives", "compare", "best")),
   guide: pattern(atStart("guideStart"), anywhere("guide")),
+  methods: pattern(anywhere("methods")),
   insights: pattern(anywhere("insights")),
   research: pattern(anywhere("research")),
   documentation: pattern(atStart("documentationStart"), anywhere("documentation")),

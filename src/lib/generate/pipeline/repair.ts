@@ -14,22 +14,25 @@
 import { literalClaimMatch } from "../claims/literal";
 import { widenNumberLinks } from "../links/text";
 import { pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
-import { ownMeasurementIn } from "../rules/figures";
+import { figuresOf, ownMeasurementIn } from "../rules/figures";
+import { urlKey } from "../links/select";
 import { hostOf } from "@/lib/host";
 import { renumberSteps } from "../rules/blocks";
 import { namesBrand } from "../rules/brand";
 import { checkUnsourcedTestimonial } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
+import { leansBack } from "../rules/standalone";
 import { checkRivalSource, factPageKeys, unsourcedRivalFigure } from "../rules/rivals";
 import { blocksOf, hasLink, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
 import { languagePack } from "@/lib/locale/language";
+import type { Language } from "@/lib/locale/locales";
 import { GENERIC_TOKENS } from "@/lib/market/questions/select";
 import { escapeRegExp } from "@/lib/regexp";
 import { topicWords } from "../rules/gaps";
 import type { Template } from "../templates";
 import type { ContextPack } from "./pack";
-import { isSentence, linkedPassage } from "./compose";
+import { isSentence, linkedPassage, sourceSentence } from "./compose";
 import type { PageParts } from "./write";
 
 /** The rules a repair in code is tried for, in the order it is applied. */
@@ -128,15 +131,17 @@ function applyEdits(markdown: string, edits: readonly Edit[]): string {
  *  any language: a block that loses any sentence but its last goes whole, and a section that loses its first paragraph
  *  goes with its heading. Kept: the short answer up to its first lost sentence, and where that is its first the answer as
  *  it stands, for the check to stop, or without it (`unchecked`: no check reads the page for that sentence again);
- *  a section whose table answers its heading, `tabled` naming the one code lays later; and the page's closing line. */
-function mapSentences(markdown: string, fn: (piece: string, heading: boolean) => string | null, tabled?: string, unchecked = false): string {
+ *  a section whose table answers its heading, `tabled` naming the one code lays later; and the page's closing line.
+ *  With `leans` a lost sentence takes only the ones after it that lean on it, and its section stands on what is left. */
+function mapSentences(markdown: string, fn: (piece: string, heading: boolean) => string | null, tabled?: string, unchecked = false, leans?: (piece: string) => boolean): string {
   const blocks = sourceBlocksOf(markdown).map((block) => {
     const marker = MARKER_RE.exec(block.raw)?.[0] ?? "", level = marker.trim().startsWith("#") ? marker.trim().length : 0;
     const table = TABLE_ROW_RE.test(block.raw.split("\n")[0]!);
     const pieces = table ? [] : splitSentences(block.raw.slice(marker.length));
     const mapped = pieces.map((piece) => fn(piece, level > 0) ?? (level > 0 ? piece : null));
+    if (leans !== undefined) for (let n = 1; n < mapped.length; n++) if (mapped[n - 1] === null && leans(pieces[n]!)) mapped[n] = null;
     const lost = mapped.indexOf(null), answer = markdown.slice(0, block.from).trim() === ":::answer";
-    const kept = lost === -1 ? mapped : answer && lost === 0 ? (unchecked ? mapped.filter((piece) => piece !== null) : pieces) : answer || lost === pieces.length - 1 ? mapped.slice(0, lost) : [];
+    const kept = lost === -1 ? mapped : answer && lost === 0 ? (unchecked ? mapped.filter((piece) => piece !== null) : pieces) : answer || lost === pieces.length - 1 ? mapped.slice(0, lost) : leans !== undefined ? mapped.filter((piece) => piece !== null) : [];
     const text = kept.length === 0 ? "" : marker + kept.join(" ");
     return { ...block, level, table, paragraph: marker === "" && !table, text: kept.every((piece, n) => piece === pieces[n]) && kept.length === pieces.length ? block.raw : text };
   });
@@ -148,7 +153,11 @@ function mapSentences(markdown: string, fn: (piece: string, heading: boolean) =>
     const next = blocks.findIndex((each, n) => n > at && each.level > 0 && each.level <= (heading?.level ?? 0));
     const end = next === -1 ? blocks.length : next;
     const opens = block.text === "" && block.paragraph && heading !== undefined && heading.level > 0;
-    if (opens && wordsOf(heading.raw) !== tabled && !blocks.slice(at, end).some((each) => each.table)) {
+    // What is left of the section: never the list a lost line led into, a heading alone or the page's closing line.
+    const led = block.raw.endsWith(":") ? blocks.findIndex((each, n) => n > at && (each.paragraph || each.table || each.level > 0)) : at + 1;
+    const left = leans === undefined || led === -1 ? undefined : blocks.slice(led, end).find((each, n) => each.text !== "" && each.level === 0 && led + n !== closing);
+    const stands = left !== undefined && !leans!(left.text);
+    if (opens && !stands && wordsOf(heading.raw) !== tabled && !blocks.slice(at, end).some((each) => each.table)) {
       const last = closing > at && closing < end ? closing : end;
       edits.push({ from: heading.from, to: blocks[last - 1]!.to, text: "" });
       at = last - 1;
@@ -190,9 +199,19 @@ function sourceOf(raw: string, words: string, sources: RepairInputs["sources"]):
   return null;
 }
 
+/** The cited claim in its source's own sentence, for one the writer gave a figure its source does not state: it shares
+ *  another figure with it, and the page does not carry it yet. `null` where none does. */
+function ownSentence(piece: string, page: string, brief: BriefRuleInputs, language: Language): string | null {
+  const cited = new Set(linksOf(piece).map(urlKey));
+  const said = new Set(figuresOf(wordsOf(piece), language).flatMap((figure) => figure.values));
+  const claims = (brief.marketFacts ?? []).filter((fact) => cited.has(urlKey(fact.url)) && !page.includes(fact.passage) && figuresOf(fact.passage, language).some((figure) => figure.values.some((value) => said.has(value))));
+  return sourceSentence(claims, page, language);
+}
+
 function repairNumerals(markdown: string, inputs: RepairInputs): string {
   const traceable = pageTraceableNumerals(markdown, inputs.brief);
-  const withheld = withheldMeasurements(inputs.brief);
+  const withheld = withheldMeasurements(inputs.brief), language = inputs.prose?.language ?? "en";
+  let page = markdown;
   return mapSentences(markdown, (piece) => {
     // Issue 1490: the site's own measurement on a page that is not research
     // goes with its sentence; linking it to the report would still state it.
@@ -204,13 +223,18 @@ function repairNumerals(markdown: string, inputs: RepairInputs): string {
     for (const figure of figures) {
       const url = sourceOf(figure.raw, words, inputs.sources);
       // A figure no page of theirs states is dropped with its sentence, as is one beside a link that does not state it.
-      if (url === null || hasLink(piece)) return null;
+      if (url === null || hasLink(piece)) {
+        const own = ownSentence(piece, page, inputs.brief, language);
+        page += `\n${own ?? ""}`;
+        return own;
+      }
       out = out.replace(numeralRe(figure.raw), `[${figure.raw}](${url})`);
     }
     // Issue 1391: a link's text is never a bare figure — it takes in the
     // words the figure counts.
     return widenNumberLinks(out);
-  }, inputs.tabled);
+    // A figure with no source goes with its sentence, never with the point it stood in.
+  }, inputs.tabled, false, (piece) => leansBack("", wordsOf(piece), language));
 }
 
 /** A rival's figure with no fact's page beside it, linked to the page among the facts' that states it as the sentence

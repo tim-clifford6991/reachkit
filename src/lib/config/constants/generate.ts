@@ -87,6 +87,8 @@ export const PROFILE_PROMPT_CAPS = Object.freeze({
  *  crawled inventory; a page the writer linked fewer than `SITE_MIN` of
  *  has the best of the rest listed until it holds that many.
  *
+ *  `LISTED_MAX` — the most pages the *See also* list names, of those no sentence reached.
+ *
  *  `CLUSTER_PAGES_MAX` bounds the same list for the cluster's earlier
  *  pages, newest first. At one page a day a cluster rarely reaches it; the
  *  bound is there so a long-lived cluster does not turn every new page
@@ -103,6 +105,9 @@ export const PROFILE_PROMPT_CAPS = Object.freeze({
 export const CROSS_LINKS = Object.freeze({
   SITE_MIN: 3,
   SITE_MAX: 6,
+  /** A live page holding fewer links than this to our other pages may be given one more: past the 17 a new page is offered. */
+  PAGE_MAX: 18,
+  LISTED_MAX: 5,
   CLUSTER_PAGES_MAX: 5,
   BACK_PAGES_MAX: 3,
   CHECK_TIMEOUT_MS: 5_000,
@@ -267,8 +272,13 @@ export const RESEARCH = Object.freeze({
   sitemapUrls: 2000,
   /** The searches the title call writes for a page's sources, and the results of them the picking call reads. */
   looks: 3,
+  /** The pages of other publishers a read page is kept as reporting on. */
+  reported: 5,
   /** A page is read for claims up to this many words. */
   readWords: 1500,
+  /** Where a call reads at most `fewPages` pages, up to this many words of each. */
+  readWordsFew: 2000,
+  fewPages: 3,
   /** A page with fewer readable words than this states nothing to cite. */
   minWords: 80,
   /** SPEC §7 (D41): a page's research is at most two model calls, so the

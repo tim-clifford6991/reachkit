@@ -144,7 +144,7 @@ export function linkPlan(pages: readonly OwnLivePage[], a: { at: Date; language:
     if (awaited.has(to.key)) continue;
     const used = labelsIn(known, to.key);
     const from = known
-      .filter((each) => each !== to && each.page.held == null && each.page.row.targetQuery !== null && !spent.has(each.key) && !each.links.has(to.key) && each.links.size < CROSS_LINKS.SITE_MAX && !a.tried.has(`${each.key}>${to.key}`))
+      .filter((each) => each !== to && each.page.held == null && each.page.row.targetQuery !== null && !spent.has(each.key) && !each.links.has(to.key) && each.links.size < CROSS_LINKS.PAGE_MAX && !a.tried.has(`${each.key}>${to.key}`))
       .map((each) => ({ each, near: near(each.page, to.page) }))
       .filter((each) => each.near >= NEAR_MIN)
       .sort((x, y) => y.near - x.near);

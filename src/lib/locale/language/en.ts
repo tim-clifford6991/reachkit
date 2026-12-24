@@ -75,6 +75,8 @@ export const EN: LanguagePack = {
     compare: "compare|compared|comparison|reviews?",
     guideStart: "how (?:to|do i|do you|can i|should i)",
     guide: "step by step|steps|set ?up|setup|install|configure|tutorial|checklist|template|troubleshoot(?:ing)?|fix",
+    // Where the method is what is asked for: "strategies for a café", never "strategy consultants".
+    methods: "(?:strateg(?:y|ies)|tactics|techniques?|methods?|tips(?: and tricks)?|best practices?|ways?(?= (?:to|of) ))(?= (?:for|to|of|in|on|with|without|from|by|against|at|when|if|that|as)|$)",
     insights: "news|latest|new in|what changed|changes|updates?|trends?|this (?:year|month|week)",
     research: "statistics|stats|data|study|studies|report|benchmarks?|survey|research|numbers",
     documentationStart: "what is|what are|how does|how do",
@@ -160,7 +162,7 @@ export const EN: LanguagePack = {
     answersSource: (date) => `Our own measurements of AI answers, ${date}`,
     rankedSource: (date) => `Our own measurements of Google's results, ${date}`,
   },
-  backReferences: ["this", "these", "it", "as mentioned", "also", "the same"],
+  backReferences: ["this", "these", "that", "those", "they", "it", "as mentioned", "also", "the same"],
   prefersRival: /\b(?:is|are|would be|remains?) (?:the |a )?(?:better|best|right|stronger|cheaper|simpler) (?:pick|choice|fit|option|bet)\b/i,
   ownVoice: /\b(?:[Ww]e|[Oo]urs?|us)\b/,
   writerNotes:

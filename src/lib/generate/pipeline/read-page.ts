@@ -1,7 +1,7 @@
 // SPEC §7 *Two pools of facts* — the one reader of outside pages: the ledger first, then the network, at 0¢. What it
 // reads is kept whole, so a page read once is used until `RESEARCH.freshnessDays` pass, whether or not it still answers.
 import { parseMarkup } from "@/lib/markup";
-import { HEADING_GAPS, RESEARCH } from "@/lib/config/constants";
+import { HEADING_GAPS, RESEARCH, RESEARCH_READ } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { safeFetch } from "@/lib/egress";
 import { hostOf } from "@/lib/host";
@@ -9,7 +9,7 @@ import { isPlatformDomain, nameLetters, registrableDomain } from "@/lib/market/r
 import { brandOf } from "@/lib/market/questions/select";
 import { elementsOf, visibleText, withoutElements } from "@/lib/measure/parse";
 import { datedOf, datesOf, type PageDates } from "./dated";
-import { sourcedBlocks, type SourcedBlock } from "./original";
+import { reportedPages, sourcedBlocks, type ReportedPage, type SourcedBlock } from "./original";
 
 /** The `fetches.source` of every outside page read. */
 export const RESEARCH_READ_SOURCE = "generate.research.read";
@@ -26,6 +26,8 @@ export interface ReadPage extends PageDates {
   headings?: string[];
   /** Its passages that state a figure and link another site. */
   sourced?: SourcedBlock[];
+  /** The pages of other publishers it reports on. */
+  reports?: ReportedPage[];
   /** The products it links by name. */
   links?: ProductLink[];
 }
@@ -51,15 +53,19 @@ export async function fetchBody(url: string): Promise<{ url: string; html: strin
 const isHtml = (body: { html: string; type: string }): boolean => (body.type === "" ? /<(?:!doctype html|html|body)\b/i.test(body.html) : /html/i.test(body.type));
 
 
+/** A page's own content: its `<main>`, else every `<article>`, where it has one, without navigation, header, footer or sidebar. */
+function contentOf(html: string): string {
+  const articles = elementsOf(html, ["article"]).map((each) => each.inner);
+  const scoped = elementsOf(html, ["main"])[0]?.inner ?? (articles.length > 0 ? articles.join("\n") : html);
+  return withoutElements(scoped, ["nav", "header", "footer", "aside"]);
+}
+
 /**
- * The H2 and H3 headings of a page, in order, read off its markup:
- * inside its `<main>` or `<article>` where it has one, and never in
- * its navigation, header, footer or sidebar. Each once, as a reader sees it.
+ * The H2 and H3 headings of a page, in order, read off its own content. Each once, as a reader sees it.
  * Code only: the page was already read.
  */
 function headingsOf(html: string): string[] {
-  const scoped = elementsOf(html, ["main"])[0]?.inner ?? elementsOf(html, ["article"])[0]?.inner ?? html;
-  const body = withoutElements(scoped, ["nav", "header", "footer", "aside"]);
+  const body = contentOf(html);
   const seen = new Set<string>();
   const headings: string[] = [];
   for (const heading of elementsOf(body, ["h2", "h3"])) {
@@ -114,7 +120,9 @@ function productLinks(html: string, pageUrl: string): ProductLink[] {
 export async function fetchPage(url: string): Promise<ReadPage | null> {
   const body = await fetchBody(url);
   if (body === null || !isHtml(body)) return null;
-  const words = visibleText(body.html).split(/\s+/).filter(Boolean);
+  const split = (html: string): string[] => visibleText(html).split(/\s+/).filter(Boolean);
+  // A menu is no text to cite: a guide's own words are what the limit counts, unless its markup marks too few to be the page.
+  const own = split(contentOf(body.html)), whole = own.length < RESEARCH_READ.words, words = whole ? split(body.html) : own;
   if (words.length < RESEARCH.minWords) return null;
   const root = parseMarkup(body.html);
   if (root === null) return null;
@@ -127,6 +135,7 @@ export async function fetchPage(url: string): Promise<ReadPage | null> {
     readAt: body.readAt.toISOString(),
     headings: headingsOf(body.html),
     sourced: sourcedBlocks(body.html, body.url),
+    reports: reportedPages(whole ? body.html : contentOf(body.html), { url: body.url, title }),
     links: productLinks(body.html, body.url),
     ...datesOf(datedOf(body.html, { url: body.url, readAt: body.readAt })),
   };

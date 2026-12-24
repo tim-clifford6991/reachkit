@@ -7,7 +7,7 @@
 // Its page half reads the battery's failures on a written body. Each part is met, short or pending; a part that was
 // not measured is pending, never short. A short part is a warning: recorded and logged, never a stop or a fix call.
 import { ASKED_DEMAND_RESULTS } from "@/lib/config/constants";
-import { contentTypeOf, SHAPED, type WrittenType } from "@/lib/opportunities/content-type";
+import { contentTypeOf, explainsTopic, SHAPED, type WrittenType } from "@/lib/opportunities/content-type";
 import { offeringTopTen, type TopTenRow } from "@/lib/opportunities/derive/top-ten-kind";
 import type { Opportunity } from "@/lib/opportunities/types";
 import { bodyWords, lengthRangeFor, typeLength } from "./length";
@@ -52,7 +52,7 @@ export function partsOf(failure: RuleFailure): Part[] {
 const mark = (part: Part, have: number, need: number, short: boolean, pending = false): PartMark => ({ part, have: short && pending ? null : have, need, state: !short ? "met" : pending ? "pending" : "short" });
 
 /** What the research half reads: the pack, whether its research is still queued, and the room for the type's floor. */
-interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own">; pending?: boolean; words?: { have: number; need: number; short: boolean } | null }
+interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own" | "ideas">; pending?: boolean; words?: { have: number; need: number; short: boolean } | null }
 /** What a row's cached research holds: on-topic readable results (`R`) and their addresses, the buyer questions they
  *  answer (`Q`), the results stating a recent figure (`F`), the results laid out in three or more steps, its
  *  "People also ask", its first organic results (`top`), the site's own facts on its topic (`facts`), and on a rival-only
@@ -60,7 +60,7 @@ interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own">; pe
 export interface ResearchRead { R: number; Q: number; F: number; stepPages: number; asked: number; urls: string[]; top?: readonly TopTenRow[]; facts?: number; rivals?: { need: number; have: number } }
 /** What the commit reads: the type a row is written as, its cached read (`null` with nothing cached), and whether it
  *  must show a buyer asks it, having no measured volume. */
-interface ReadHalf { type: WrittenType; read: ResearchRead | null; demand?: boolean }
+interface ReadHalf { type: WrittenType; read: ResearchRead | null; demand?: boolean; /** Its topic is explained (`explainsTopic`): no buyer questions are needed. */ ideas?: boolean }
 
 const factsNeed = (type: WrittenType) => TEMPLATES[type].packMustHold.find((each) => each.need === "facts_on_topic")?.min;
 /** The least research a type is written from (seo-master's R/Q/F test); a type not named is unchecked until its draft.
@@ -111,8 +111,8 @@ export function meetsStandard(a: ResearchHalf | PageHalf | ReadHalf): Standard {
 
 /** A row's cached research against its type's pass marks, its words the room its questions leave for the type's floor;
  *  with nothing cached every part is pending. */
-function readParts({ type, read, demand }: ReadHalf): PartMark[] {
-  const marks = READ_MARKS[type];
+function readParts({ type, read, demand, ideas }: ReadHalf): PartMark[] {
+  const marks = ideas === true && type === "qa" ? READ_MARKS.listicle : READ_MARKS[type];
   const r = read ?? { R: 0, Q: 0, F: 0, stepPages: 0, asked: 0, urls: [] };
   const part = (name: Part, have: number, need: number | undefined, unread = false): PartMark[] => (need === undefined ? [] : [mark(name, have, need, have < need, read === null || unread)]);
   const parts: PartMark[] = [...(demand === true ? part("demand", showsDemand(r) ? 1 : 0, 1) : []), ...(r.rivals === undefined ? [] : part("rival_evidence", r.rivals.have, r.rivals.need))];
@@ -145,7 +145,7 @@ export function typeTheResearchFills(o: Pick<Opportunity, "type" | "targetQuery"
   if (read === null || start === null || READ_MARKS[start] === undefined) return start;
   const at = LADDER.indexOf(start);
   const rungs = at < 0 ? [start, "qa" as const] : LADDER.slice(at);
-  return rungs.find((type) => meetsStandard({ type, read, demand: mustShowDemand(o, type) }).met) ?? rungs[0]!;
+  return rungs.find((type) => meetsStandard({ type, read, demand: mustShowDemand(o, type), ideas: explainsTopic(o) }).met) ?? rungs[0]!;
 }
 
 /** A query's own type: its shape's, or an offering where its own results page asks for one; `null` for a live page's row, which is never written again. */
@@ -171,8 +171,8 @@ export function packNeeds(type: WrittenType, own?: WrittenType): readonly PackRe
 export const researchedAs = (type: WrittenType, own?: WrittenType): WrittenType => (TEMPLATES[type].research || own === undefined ? type : own);
 
 /** What a pack must hold. R31: every page is held to first-hand rival evidence. */
-function mustHold(pack: Pick<ContextPack, "type" | "own">): PackRequirement[] {
-  return [...packNeeds(pack.type, pack.own), { need: "rival_evidence" }];
+function mustHold(pack: Pick<ContextPack, "type" | "own" | "ideas">): PackRequirement[] {
+  return [...(pack.ideas === true ? templateOf(pack).packMustHold : packNeeds(pack.type, pack.own)), { need: "rival_evidence" }];
 }
 
 /** A claim about a rival read first-hand: off its own site, or off a study

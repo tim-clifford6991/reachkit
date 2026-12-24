@@ -74,7 +74,7 @@ import { queryKey } from "@/lib/opportunities/cluster";
 import { askedOfReport } from "@/lib/opportunities/derive/topics";
 import { googleWrapper, isPlatformDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import type { Locale } from "@/lib/locale/locales";
-import type { NewsRow } from "@/lib/vendors/dataforseo/types";
+import type { NewsRow, SerpOrganicRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
 import { byTier, cappedSites, compares, mixOf, namedIn, pressWire, rivalsInScope, sameSite, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
 import { readClaims, type SourceLabel } from "./claims-read";
@@ -513,8 +513,15 @@ export async function researchMarket(
   // Today's order across the searches: each one's first result, then each one's second.
   const results = (c.capHit() ? [] : await Promise.all(lookReads.map((read) => serpOrganic(c, read)))).flatMap((serp) => (serp.kind === "unmeasured" ? [] : serp.value.organic)).sort((x, y) => x.position - y.position);
   for (const site of results.map((row) => registrableDomain(row.url) ?? hostOf(row.url))) if (capped.has(site)) skipped.add(site);
-  const picked = await pickSources(c, { locale: a.locale, search: target, results: [...new Map(results.filter(eligible).map((row) => [row.url, row])).values()] });
-  for (const read of await Promise.all(picked.map((row) => readPage(c, row.url, row.publishedAt)))) if (read !== null) found.push({ ...read, kind: "study" });
+  // The pages the top results report on stand beside the searches' own results.
+  const reported = readable.slice(0, RESEARCH.topResults).flatMap((read) => read.reports ?? []).map((page): SerpOrganicRow => ({ url: page.url, title: page.label, domain: hostOf(page.url), position: 0 }));
+  const picked = await pickSources(c, { locale: a.locale, search: target, results: [...new Map([...reported, ...results].filter(eligible).map((row) => [row.url, row])).values()] });
+  // A page about what another party published gives its place to that party's own page.
+  const reads = await Promise.all(picked.map(async (row) => {
+    const read = await readPage(c, row.url, row.publishedAt), original = read?.reports?.find((page) => page.subject && eligible(page));
+    return (original === undefined ? null : await readPage(c, original.url)) ?? read;
+  }));
+  for (const read of reads) if (read !== null && !found.some((held) => held.url === read.url)) found.push({ ...read, kind: "study" });
 
   // 2b. A Q&A's related searches measured before the claim calls, so a ceiling met there does not cost the page its
   //     questions. Only the page's own SERP is asked: another search's questions are another page's.

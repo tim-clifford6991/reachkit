@@ -57,7 +57,12 @@ function readingsOf(raw: string, language: string): string[] {
 /** The figures a text states, each as written and with every value it may
  *  be read as. */
 export function figuresOf(text: string, language: string = "en"): Array<{ raw: string; at: number; values: string[] }> {
-  return [...text.matchAll(FIGURE_RE)].map((match) => ({ raw: match[0].trim(), at: match.index, values: readingsOf(match[0].trim(), language) }));
+  return [...text.matchAll(FIGURE_RE)].map((match) => {
+    const raw = match[0].trim(), values = readingsOf(raw, language);
+    // "75K" is also read as 75,000.
+    const thousands = /^k(?![\p{L}\d])/iu.test(text.slice(match.index + match[0].length));
+    return { raw, at: match.index, values: thousands ? [...values, ...values.map((value) => valueKey(Number(value) * 1000))] : values };
+  });
 }
 
 const dates = new Map<string, { after: RegExp; before: RegExp }>();

@@ -27,7 +27,7 @@ import { misstatedFacts, siteFactsOf } from "@/lib/market/prompts/misstated";
 import { GENERIC_TOKENS, brandOf } from "@/lib/market/questions/select";
 import { templateQuestion } from "@/lib/market/questions/template";
 import { hotFacts } from "@/lib/hot/facts";
-import { comparesIdeas, type WrittenType } from "@/lib/opportunities/content-type";
+import { explainsTopic, type WrittenType } from "@/lib/opportunities/content-type";
 import type { SitePage } from "@/lib/opportunities/site-pages";
 import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import type { StoredReport } from "@/lib/scan/report";
@@ -108,7 +108,7 @@ export interface ContextPack {
    *  searches are in it. Absent on a pack built before D66 and on every US
    *  English one, which is what every pack was. */
   locale?: Locale;
-  target: { question: string; searches: string[]; promise?: string }; /** Its search sets two ideas against each other. */ ideas?: true;
+  target: { question: string; searches: string[]; promise?: string }; /** Its search is about ideas or a method (`explainsTopic`). */ ideas?: true;
   business: {
     name: string | null;
     domain: string;
@@ -512,7 +512,7 @@ export function correctionsFor(a: {
 export interface PackInputs {
   type: WrittenType;
   /** The query's own type, where the ladder fell from it to `type`. */ own?: WrittenType;
-  opportunity: Pick<Opportunity, "family" | "targetQuery" | "targetRef" | "absorbedQueries" | "title"> & { evidence?: Opportunity["evidence"] };
+  opportunity: Pick<Opportunity, "family" | "targetQuery" | "targetRef" | "absorbedQueries" | "title"> & { evidence?: Opportunity["evidence"]; source?: Opportunity["source"] };
   site: { businessName: string | null; domain: string; doNotClaim: readonly string[]; rivals: readonly string[] };
   category: string;
   market?: unknown;
@@ -612,7 +612,7 @@ export function buildPack(a: PackInputs): ContextPack {
   const widget = (passage: string): boolean => passage.split(/\s+/).filter((token) => !/\p{L}/u.test(token)).length * 2 > passage.split(/\s+/).length;
   const facts = packFacts(allowed.filter(({ fact, report }) => report === true || fact.passage === fit?.text || (!widget(fact.passage) && (businessPage(fact.url) || shares(topic, fact.passage)))));
   // A new page's planned sections are what it covers already; the business's own section is no subtopic.
-  const ideas = a.type === "qa" && comparesIdeas({ targetQuery: searches[0] ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {}, planned = templateOf({ type: a.type, ...ideas }).sections.filter((slot) => slot.repeat === undefined && slot.key !== "business").map((slot) => slot.key.replace(/_/g, " "));
+  const ideas = a.type === "qa" && explainsTopic({ targetQuery: searches[0] ?? null, source: a.opportunity.source ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {}, planned = templateOf({ type: a.type, ...ideas }).sections.filter((slot) => slot.repeat === undefined && slot.key !== "business").map((slot) => slot.key.replace(/_/g, " "));
   const covered =
     COVERING.has(a.type) && a.pageType !== "product" ? [...planned, ...questions] : null;
   const gaps = covered === null ? [] : headingGaps({ topResults: a.research.topResults ?? [], covered, target: question, claims });

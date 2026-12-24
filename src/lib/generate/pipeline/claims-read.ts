@@ -44,7 +44,10 @@ export async function readClaims(
 ): Promise<MarketFact[]> {
   const facts: MarketFact[] = [];
   const calls = a.calls ?? RESEARCH.calls;
-  const read = pages.slice(0, RESEARCH.pagesPerCall * calls);
+  const kept = pages.slice(0, RESEARCH.pagesPerCall * calls);
+  // Few pages leave a call room to read further into each: what a platform's guide rules out often stands low on it.
+  const further = kept.length > RESEARCH.fewPages * calls ? 0 : RESEARCH.readWordsFew - RESEARCH.readWords;
+  const read = kept.map((page) => (further === 0 || page.rest === undefined ? page : { ...page, text: `${page.text} ${page.rest.split(" ", further).join(" ")}` }));
   // Dealt in turn, so the first pages read, the top results, never all ride the one call that can time out.
   const batches = Array.from({ length: Math.min(calls, read.length) }, (_, call) => read.filter((_, at) => at % calls === call));
   const claimsOf = async (batch: readonly (ReadPage & Wanted)[]) => {
@@ -57,10 +60,10 @@ export async function readClaims(
       input: {
         task:
           "Copy out the claims a writer answering `search` could cite from these pages: prices and what " +
-          "each plan includes, features, limits, statistics, dates, named findings, definitions. At most " +
+          "each plan includes, features, limits, statistics, dates, named findings, definitions, what a guide rules out or warns against. At most " +
           `${RESEARCH.claimsPerPage} a page, each one or two sentences copied exactly, character for ` +
           "character — never paraphrase, never join text from two places. On a pricing page copy each " +
-          "plan's name with its price. Skip menus, cookie notices, author biographies and calls to action. " +
+          "plan's name with its price. Copy a list's items, never only the line that introduces them. Skip menus, cookie notices, author biographies and calls to action. " +
           "For a statistic give the year its data is from; otherwise null. Give each claim's `plan`: the name " +
           "of the plan, tier or trial it belongs to, copied as the page writes it (\"Free trial\", \"Starter\", " +
           "\"Enterprise\"), or null only where it is true of every plan. On a pricing page a limit, an engine " +

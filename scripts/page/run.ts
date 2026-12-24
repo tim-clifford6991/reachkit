@@ -33,14 +33,14 @@ import { DEFAULT_LOCALE, localeOf, type Language } from "@/lib/locale/locales";
 import { slugify } from "@/lib/opportunities/derive/candidate";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { RESEARCH } from "@/lib/config/constants";
+import { RESEARCH, RESEARCH_COLLECT } from "@/lib/config/constants";
 import { bodyWords } from "@/lib/generate/length";
-import { clusterLinkTargets, siteLinkTargets } from "@/lib/generate/links/select";
+import { knownLinkTargets, siteLinkTargets } from "@/lib/generate/links/select";
 import { generateDraft, targetSearches, type GenerateOutcome } from "@/lib/generate/pipeline";
 import { allowedFacts, readAllFacts } from "@/lib/generate/pipeline/grounding";
 import { buildPack, type ContextPack } from "@/lib/generate/pipeline/pack";
-import { newsReads, researchMarket, storedAsk, type MarketResearch } from "@/lib/generate/pipeline/research";
-import { serpNews } from "@/lib/vendors/dataforseo";
+import { newsReads, researchMarket, researchSerps, storedAsk, type MarketResearch } from "@/lib/generate/pipeline/research";
+import { serpNews, serpOrganic } from "@/lib/vendors/dataforseo";
 import { readRecordedRules, readRecordedVerdict } from "@/lib/generate/record";
 import { HARD_RULES } from "@/lib/generate/rules/types";
 import { storeScope, type DraftInsert, type DraftPatch, type DraftRow, type GenerateStore } from "@/lib/generate/store";
@@ -66,6 +66,8 @@ export interface Options {
   site: string;
   type: string;
   topic: string | null;
+  /** The searches for its sources, which the title call stores on a planned row (`lookFor`). */
+  look: string[];
   fresh: boolean;
   /** Stop after stage 2: build the pack and print it, with no write call. */
   packOnly: boolean;
@@ -89,6 +91,7 @@ function reviveResearch(cached: CachedResearch): CachedResearch {
   return { ...cached, research: { ...cached.research, facts: cached.research.facts.map((fact) => ({ ...fact, readAt: new Date(fact.readAt) })) } };
 }
 
+const COLLECT_MS = RESEARCH_COLLECT.rounds * RESEARCH_COLLECT.stepMs;
 const SITE_ID = "00000000-0000-4000-8000-000000000001";
 const slugOf = (text: string): string => slugify(text).slice(0, 60);
 
@@ -254,7 +257,7 @@ export async function main(opts: Options): Promise<number> {
   const site = { businessName, domain: opts.site, doNotClaim: snapshot.site?.doNotClaim ?? [], rivals };
   const store = memoryStore(snapshot, report);
   storeScope.enterWith(store);
-  servePages({ siteId: SITE_ID, domain: opts.site, pages });
+  servePages({ siteId: SITE_ID, domain: opts.site, pages, country: locale.country, language: locale.language });
 
   // The run is refused past `--cap-cents`; the product's own `CAPS.DRAFT_C` still bounds the page.
   const ledger = proofLedger(opts.capCents, 0, "page");
@@ -262,10 +265,9 @@ export async function main(opts: Options): Promise<number> {
   const started = Date.now();
   try {
     const facts = allowedFacts(await readAllFacts({ siteId: SITE_ID, target: topic }), []);
-    const links = [
-      ...siteLinkTargets({ domain: opts.site, inventory, query: topic, selfUrl: null }),
-      ...clusterLinkTargets([]),
-    ];
+    const chosen = siteLinkTargets({ domain: opts.site, inventory, query: topic, selfUrl: null });
+    const known = (snapshot.written ?? []).map((page) => ({ source: "reachkit" as const, ref: page.url, url: page.url, title: page.title, headings: [], live: true, publishedAt: null }));
+    const links = [...chosen, ...knownLinkTargets(known, { domain: opts.site, query: topic, already: chosen })];
 
     // 2. The context pack.
     const packOf = (research: MarketResearch): ContextPack =>
@@ -315,6 +317,8 @@ export async function main(opts: Options): Promise<number> {
     if (cached === null) {
       // Research reads the news from the cache only, so this run buys it first, as the day's asking step does.
       if (template.research && type === "insights") await Promise.all(newsReads({ siteId: SITE_ID, locale, recent: { searches: [category, ...writingFor.synonyms] } }).map((read) => serpNews(cost, read)));
+      // The normal queue answers in minutes: its reads are collected first, as the day's asking steps do, and research serves them from this run.
+      if (template.research) await Promise.all(researchSerps({ siteId: SITE_ID, locale, target: topic, look: opts.look, ...(type === "insights" ? { recent: true } : {}) }, COLLECT_MS).map((read) => serpOrganic(cost, read)));
       const research = !template.research
         ? storedAsk(report, targetSearches(opportunity))
         : await researchMarket(cost, {
@@ -326,11 +330,13 @@ export async function main(opts: Options): Promise<number> {
             rivals,
             today: new Date(),
             // Issue 1390: every page that is researched reads what buyers
-          // ask beside its target, for its headings.
-          questions: true,
+            // ask beside its target, for its headings.
+            questions: true,
+            look: opts.look,
             sources: sourcesNeed(type),
             ...(type === "insights" ? { recent: { searches: [category, ...writingFor.synonyms], days: RESEARCH.recentDays, market: writingFor } } : {}),
           });
+      if (research.pending === true) throw new Error(`Its searches are still on the queue: nothing was written. ${cents(ledger.spentCents())} spent.`);
       cached = { research, researchCents: ledger.spentCents() };
       mkdirSync(path.dirname(packFile), { recursive: true });
       writeFileSync(packFile, `${JSON.stringify(cached, null, 1)}\n`);

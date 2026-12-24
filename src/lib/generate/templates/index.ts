@@ -24,7 +24,7 @@ export const TEMPLATES: Readonly<Record<WrittenType, Template>> = Object.freeze(
   offering,
 });
 
-/** The template a pack is written to: its type's, or a Q&A's on two ideas. */
+/** The template a pack is written to: its type's, or a Q&A's on ideas or a method. */
 export const templateOf = (pack: { type: WrittenType; ideas?: true }): Template => (pack.ideas === true ? ideas : TEMPLATES[pack.type]);
 
 /** Each language's own template words. English has none: the templates are

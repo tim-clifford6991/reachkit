@@ -43,7 +43,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
       : []),
   ],
   rival_claim: () => [
-    "State a claim from `pack.claims` in your own sentence or quote it exactly, and link its `url` in that same sentence.",
+    "State a claim from `pack.claims` in your own sentence or quote it exactly, and link its `url` in that same sentence. A page that is no product's own is linked at most twice on the whole page, the takeaways and tables counted, where its facts help most; any other fact from it names its publisher in the sentence, with no link. Say that a list, a column or a table comes from a source only where that source states every item of it.",
     "Name a competing product only where `pack.claims` holds a claim from that product's own page (`pack.products` lists them), and say what that page says. Never state a figure about a competitor without linking the page it was read from.",
     "A claim with a `plan` is true of that plan only: name the plan in the sentence that states it (\"its free trial includes …\"), and never present a trial, a starter tier or one plan's limits as the whole product. Where `pack.claims` holds a competitor's own page, cite that page for it and no other page's claim about it.",
     "Never say a competitor has no, lacks or does not offer something unless a claim in `pack.claims` says so, linked in that same sentence. A page that does not mention a thing is not a page saying the product lacks it.",
@@ -57,7 +57,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
     (a.pack.type === "listicle" ? " It answers for the whole field: name the real options and how they differ." : "") +
     (a.pack.type === "offering" ? "" : " It is for the reader: unless the target names this business, it never names it, speaks as it, states its price or quotes `pack.fitFact`."),
   required_blocks: () =>
-    `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each. \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it.`,
+    `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each, each a point a section makes with its source linked there. \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it and offering only what \`pack\` says is there: one plan is never "plans" to compare.`,
   distinct_headings: () =>
     `No two section headings ask the same thing: none shares ${Math.round(DISTINCT_HEADINGS.overlap * 100)}% of another's words or opens with the same ${DISTINCT_HEADINGS.opening} words.`,
   // Moved from the title brief (issue 2374), word for word.

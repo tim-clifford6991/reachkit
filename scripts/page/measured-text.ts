@@ -1,4 +1,4 @@
-// scripts/page/measured-text.ts — the one read the run replaces.
+// scripts/page/measured-text.ts — the reads the run replaces: the site's pages, and its country and language.
 //
 // `scripts/page.mjs` aliases this module over `@/lib/measure/text`
 // for the run only, so the grounding read gets the
@@ -6,12 +6,16 @@
 // pages is the product's own code. The signatures are the real module's.
 import type { MeasuredText } from "../../src/lib/measure/text";
 
-let current: { siteId: string; domain: string; pages: MeasuredText[] } | null = null;
+type Served = { siteId: string; domain: string; pages: MeasuredText[]; country?: string; language?: string };
+let current: Served | null = null;
 
 /** The domain being written for. One at a time: the run is sequential. */
-export function servePages(a: { siteId: string; domain: string; pages: MeasuredText[] } | null): void {
+export function servePages(a: Served | null): void {
   current = a === null ? null : { ...a, pages: ordered(a.pages) };
 }
+
+/** `@/lib/locale/site-store`, for the run. */
+export const siteLocaleStore = () => ({ read: async () => current });
 
 function ordered(pages: readonly MeasuredText[]): MeasuredText[] {
   return [...pages].sort((a, b) => {

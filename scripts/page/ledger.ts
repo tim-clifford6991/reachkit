@@ -16,8 +16,8 @@
 //   * a reservation is held until its settlement is recorded, so two calls
 //     in flight are both counted against the cap.
 //
-// and what it drops is the three writes and the cache (nothing is cached: a
-// run that served an earlier run's answer would not be a live run).
+// and what it drops is the three writes and the stored cache: an answer is
+// served again only inside the run that bought it, never from an earlier run.
 //
 // Two ceilings stand over this run. `CAPS.DRAFT_C` — 45¢, the product's own
 // per-draft cap — bounds each draft, exactly as it does in production. The
@@ -97,6 +97,7 @@ export function proofLedger(runCapCents: number, alreadySpentCents: number, scri
   const rows: LedgerRow[] = [];
   const refusals: RefusalRow[] = [];
   let settledCents = alreadySpentCents;
+  const bought = new Map<string, { payload: unknown; at: Date }>();
 
   /** `priorCents` is what earlier attempts at this same draft spent. The
    *  product runs the automatic regeneration inside the draft's one cost
@@ -124,14 +125,11 @@ export function proofLedger(runCapCents: number, alreadySpentCents: number, scri
         billedCents?: () => number | undefined;
         run: () => Promise<P>;
       }): Promise<
-        // `storedAt` is the moment a served row was bought, and the product's
-        // context returns it non-`null` exactly where `fresh` is `false`
-        // (`src/lib/costs/index.ts`, issue #715). Nothing is cached here — a
-        // run that served an earlier run's answer would not be a live run —
-        // so every answer this harness returns is fresh and its `storedAt` is
-        // `null`, which is the same statement the shape makes in the product.
+        // `storedAt` is when a served row was bought: `null` exactly where `fresh`.
         { payload: P; fresh: boolean; costCents: number; storedAt: Date | null } | { skipped: "cap" }
       > {
+        const key = `${call.source}|${call.cacheKey}`, had = call.freshnessDays > 0 ? bought.get(key) : undefined;
+        if (had !== undefined) return { payload: had.payload as P, fresh: false, costCents: 0, storedAt: had.at };
         // The run's own ceiling first, the way the product's day outranks a
         // pass's cap: a draft with headroom of its own still stops when the
         // run has none.
@@ -163,6 +161,7 @@ export function proofLedger(runCapCents: number, alreadySpentCents: number, scri
             settled = proposed > call.costCents ? call.costCents : proposed;
           }
 
+          if (!isFetchRefusal(payload) && !isVendorFailure(payload)) bought.set(key, { payload, at: new Date() });
           ledgeredCents += settled;
           settledCents += settled;
           appendSpend({ script, source: call.source, cents: settled, billed: call.billedCents?.() });
