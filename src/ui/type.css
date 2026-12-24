@@ -2,7 +2,7 @@
  *
  * The families are named on `theme.css`'s `:root`; `fonts.ts` loads them and
  * exports `.rk-fonts`, which the root layout puts on `<html>`. Body text is
- * 15px/1.55; the calm layer's `word-spacing` lives on `body` in
+ * 15px/1.55; the calm layer's `word-spacing` lives in
  * `tailwind.css`. Anything else a screen needs is a Tailwind utility.
  */
 

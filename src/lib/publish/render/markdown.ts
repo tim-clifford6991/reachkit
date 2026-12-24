@@ -615,12 +615,12 @@ function cellsHtml(tag: "th" | "td", cells: readonly Cell[], align: readonly Ali
     .map((cell, i) => {
       const declared = align[i] ?? null;
       const cls = classes[tag];
-      // One `class` attribute, whichever of the two has something to say.
       const both = [cls, declared === null ? undefined : `text-${declared}`]
         .filter((part): part is string => part !== undefined && part !== "")
         .join(" ");
       const attr = both === "" ? "" : ` class="${escapeHtml(both)}"`;
-      return `<${tag}${attr}>${inlineHtml(cell, classes)}</${tag}>`;
+      const el = cell.length === 0 ? "td" : tag; // an empty header names no column
+      return `<${el}${attr}>${inlineHtml(cell, classes)}</${el}>`;
     })
     .join("");
 }

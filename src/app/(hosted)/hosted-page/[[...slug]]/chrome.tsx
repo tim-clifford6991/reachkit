@@ -190,8 +190,9 @@ function PrimaryButton({ action, text, width, ping }: { action: Action; text: st
   );
 }
 
-/** On a phone the name has its own row and the buttons wrap under it; from `sm` each button is capped so the name keeps its share. */
-const HEADER_BUTTON = "max-w-full sm:max-w-[16rem]";
+/** One row at every width: a button is capped so the name keeps its share, and on a phone the business's own action
+ *  stands in for Visit, which the about card and the footer still carry. */
+const HEADER_BUTTON = "max-w-1/2 sm:max-w-[16rem]";
 const CARD_BUTTON = "max-w-full";
 
 /** `ping`: a live article's links to the business report a click to it; the index and the 410 count none. */
@@ -199,13 +200,13 @@ export function HostedHeader({ business, ping = false }: { business: HostedBusin
   const { primary } = actionsOf(business);
   return (
     <header className="border-base-300 border-b">
-      <div className="navbar mx-auto w-full max-w-5xl flex-wrap gap-3 px-4 sm:flex-nowrap">
-        <a href={INDEX_PATH} className="text-base-content flex min-h-11 min-w-0 basis-full items-center gap-2 font-extrabold tracking-tight sm:basis-auto sm:flex-1">
+      <div className="navbar mx-auto w-full max-w-5xl gap-3 px-4">
+        <a href={INDEX_PATH} className="text-base-content flex min-h-11 min-w-0 flex-1 items-center gap-2 font-extrabold tracking-tight">
           <Logo business={business} />
-          <span className="truncate">{business.name}</span>
+          <span className="line-clamp-2 leading-tight">{business.name}</span>
         </a>
         {primary === null ? null : <PrimaryButton action={primary} text={primary.short} width={HEADER_BUTTON} ping={ping} />}
-        <VisitButton business={business} width={HEADER_BUTTON} ping={ping} />
+        <VisitButton business={business} width={primary === null ? HEADER_BUTTON : `max-sm:hidden ${HEADER_BUTTON}`} ping={ping} />
       </div>
     </header>
   );
