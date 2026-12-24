@@ -121,6 +121,13 @@ describe("REQ-079 c6 — the vendor first, so no customer is left paying with no
     expect(vendor.cancelled).toEqual(["sub_2", "sub_1", "sub_2"]);
   });
 
+  it("a deletion reads past the first page of the list", async () => {
+    given();
+    for (let n = 2; n <= 121; n++) vendor.subscriptions.set(`sub_${n}`, subscriptionDouble({ id: `sub_${n}`, customer: "cus_1", periodEnd: PAID_THROUGH }));
+    await endSubscriptionNow("u-1", NOW, "every");
+    expect([vendor.cancelled.length, vendor.cancelled.at(-1)]).toEqual([121, "sub_1"]);
+  });
+
   it("a Stripe that cannot list them ends nothing and changes nothing", async () => {
     given();
     vendor.subscriptionListError = stripeErrors.unavailable();

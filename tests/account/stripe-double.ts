@@ -239,9 +239,13 @@ export function stripeDouble(state: StripeDoubleState): Stripe {
         return updated;
       },
       // With no status asked, Stripe answers every one that is not cancelled.
-      list: async (params: { customer: string; status?: string }) => {
-        raise(state.subscriptionListError);
-        return { data: [...state.subscriptions.values()].filter((s) => s.customer === params.customer && (params.status === undefined ? s.status !== "canceled" : s.status === params.status)) };
+      // Awaited it is the first page; iterated it is every one, as the SDK's list is.
+      list: (params: { customer: string; status?: string; limit: number }) => {
+        const read = async () => (raise(state.subscriptionListError), [...state.subscriptions.values()].filter((s) => s.customer === params.customer && (params.status === undefined ? s.status !== "canceled" : s.status === params.status)));
+        return {
+          then: (...settle: Parameters<Promise<unknown>["then"]>) => read().then((all) => ({ data: all.slice(0, params.limit) })).then(...settle),
+          [Symbol.asyncIterator]: async function* () { yield* await read(); },
+        };
       },
     },
     invoices: {

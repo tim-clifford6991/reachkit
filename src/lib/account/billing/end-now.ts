@@ -79,8 +79,15 @@ function unlessMissing(error: unknown): void {
 
 /** Every subscription on this customer that has not ended; with no status asked, Stripe leaves out the cancelled ones alone. */
 async function liveOn(customer: string): Promise<string[]> {
-  const listed = await stripe().subscriptions.list({ customer, limit: 100 }, { timeout: 10_000 }).catch(unlessMissing);
-  return (listed?.data ?? []).filter((each) => each.status !== "incomplete_expired").map((each) => each.id);
+  const live: string[] = [];
+  try {
+    for await (const each of stripe().subscriptions.list({ customer, limit: 100 }, { timeout: 10_000 })) {
+      if (each.status !== "incomplete_expired") live.push(each.id);
+    }
+  } catch (error) {
+    unlessMissing(error);
+  }
+  return live;
 }
 
 /** SPEC §3: a full refund or an opened dispute ends access and paid generation at once; a partial refund changes nothing. */
