@@ -90,15 +90,17 @@ function aboutRival(passage: string, named: string | null, rivals: readonly stri
 }
 
 /**
- * **A rival's price, plan or limit is the rival's own to state**: another page's claim about it that states a price or
- * is of one plan is not kept, whether or not the rival's own pages yielded one. Anything else a third party says about it stays, ranked as that page's tier, so an independent comparison reaches the page.
+ * **A rival's price, plan or limit is the rival's own to state**: another site's claim about it that states a price
+ * or is of one plan is not kept, whether or not the rival's own pages yielded one. Anything else a third party says
+ * about it stays, ranked as that page's tier, so an independent comparison reaches the page.
  */
 export function ownPagesFirst(facts: readonly MarketFact[]): MarketFact[] {
   const plans = new Map<string, string[]>();
   for (const fact of facts) if (fact.product !== undefined) plans.set(fact.product, [...(plans.get(fact.product) ?? []), ...(fact.plan ? [fact.plan] : [])]);
   const named = (passage: string, plan: string): boolean => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(plan)}(?![\\p{L}\\p{N}])`, "iu").test(passage);
   const priced = (fact: MarketFact): boolean => PRICE_RE.test(fact.passage) || Boolean(fact.plan) || (plans.get(fact.about!) ?? []).some((plan) => named(fact.passage, plan));
-  return facts.filter((fact) => fact.product !== undefined || fact.about === undefined || !priced(fact));
+  const itsOwn = (fact: MarketFact): boolean => `.${hostOf(fact.url)}`.endsWith(`.${fact.about}`);
+  return facts.filter((fact) => fact.product !== undefined || fact.about === undefined || itsOwn(fact) || !priced(fact));
 }
 
 const TIMELY_PAGES: ReadonlySet<MarketFact["kind"]> = new Set(["primary", "recent", "rival_pricing", "rival_features"]);

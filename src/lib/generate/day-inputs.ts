@@ -29,7 +29,7 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   // D66: the page is researched and written in the site's own country and language.
   const locale = await writingLocale(a.siteId);
   // A price that ends this week is given to no new page: it would be wrong within days.
-  const ending = await endingPrices(a.siteId, a.site.domain, new Date());
+  const ending = await endingPrices(a.siteId, new Date());
   const lasting = (text: string) => !ending.some((change) => undatedPrice(text, change, locale.language));
   const confirmed = { ...said, profile: lastingOnly(said.profile, lasting) };
   // Issue 1390: the voice the customer fixed in Settings, where they did.

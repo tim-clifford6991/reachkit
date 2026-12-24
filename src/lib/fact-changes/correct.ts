@@ -73,25 +73,13 @@ function resourced<T>(value: T, changes: readonly FactChange[], language: Langua
   return change === undefined ? value : { ...value, passage: change.now, url: change.url, readAt: change.readAt };
 }
 
-/** The page's claims with each rival's new sentence beside the one it replaces, so the figure check can trace it and the
- *  next pass reads the page on from it. */
-function reclaimed(claims: unknown, changes: readonly FactChange[], language: Language): unknown {
-  if (!Array.isArray(claims)) return claims;
-  const states = (passage: string, change: FactChange) => passage === change.was || figuresIn(passage, language).some((figure) => figure.kind === change.kind && figure.key === change.unit && figure.values.some((value) => change.old.includes(value)));
-  return [...claims, ...changes.flatMap((change) => {
-    const from = change.of === undefined || change.now === "" ? undefined : (claims as { product?: unknown; passage?: unknown }[]).find((claim) => claim?.product === change.of!.domain && typeof claim.passage === "string" && states(claim.passage, change));
-    return from === undefined ? [] : [{ ...from, passage: change.now, url: change.url, readAt: change.readAt }];
-  })];
-}
-
 /** The places no swap fixed, rewritten to the new sentences by one Haiku call inside the page's `FACT_CORRECTION_CALL_C`; a
  *  rewrite stating a figure of the changed kind that no new sentence states, or still naming a changed item, is not used. */
 export async function rewritten(a: { scanId: string; draftId: string; priorCents: number; spans: readonly string[]; titles?: readonly string[]; changes: readonly FactChange[]; language: Language; locale: Locale }): Promise<{ texts: Map<string, string>; cents: number }> {
   if (a.spans.length === 0 || a.priorCents >= FACT_CORRECTION_CALL_C) return { texts: new Map(), cents: 0 };
   const allowed = new Set(a.changes.flatMap((change) => figuresIn(change.now, a.language, true).flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`))));
   const changed = new Set(a.changes.map((change) => `${change.kind}|${change.unit}`));
-  const theirs = a.changes.some((change) => change.of !== undefined), ofWhom = (change: FactChange) => (change.of === undefined ? {} : { of: change.of.name ?? change.of.domain, was: change.was });
-  const offerings = a.changes.filter((change) => change.kind === "offering"), dropped = a.changes.filter((change) => change.kind === "offering" || (change.of !== undefined && change.now === "")), ending = a.changes.filter((change) => change.until !== undefined), titles = a.titles ?? [];
+  const offerings = a.changes.filter((change) => change.kind === "offering"), ending = a.changes.filter((change) => change.until !== undefined), titles = a.titles ?? [];
   for (const change of ending) for (const value of change.old) allowed.add(`${change.kind}|${change.unit}|${value}`);
   const valuesOf = (text: string, change: FactChange) => figuresIn(text, a.language, true).filter((figure) => figure.kind === change.kind && figure.key === change.unit).flatMap((figure) => figure.values);
   // Another price the span already gave, a competitor's or an agency's, is no figure this change brings.
@@ -106,11 +94,11 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
       schema: z.strictObject({ spans: z.array(z.strictObject({ id: z.number().int(), text: z.string() })) }),
       locale: a.locale,
       input: {
-        task: "Each span is from a live page of this business and states a figure " + (theirs ? "another company has since changed on that company's own site; `of` names the company, and nothing a span says of anyone else changes; a list of every item of an old count becomes some of them" : "the business has since changed on its own site") + ". Rewrite each span so it states what `now` says instead: change only the figures and the words that qualify them, keep every other word, the Markdown and the links as they are, and state no figure `now` does not state. Where a span compares with or computes from the figure, state the comparison with the new figure, or state the new figure without the computed words. Return every span by its id." +
-          (dropped.length === 0 ? "" : ` \`dropped\` lists what ${theirs ? "that company's page" : "the business"} no longer offers or says:`+ " rewrite a span naming one so it no longer does, with what `now` says in its place or with nothing invented, and return an empty text where nothing true is left to say.") +
+        task: "Each span is from a live page of this business and states a figure the business has since changed on its own site. Rewrite each span so it states what `now` says instead: change only the figures and the words that qualify them, keep every other word, the Markdown and the links as they are, and state no figure `now` does not state. Where a span compares with or computes from the figure, state the comparison with the new figure, or state the new figure without the computed words. Return every span by its id." +
+          (offerings.length === 0 ? "" : " `dropped` lists what the business no longer offers or says: rewrite a span naming one so it no longer does, with what `now` says in its place or with nothing invented, and return an empty text where nothing true is left to say.") +
           (ending.length === 0 ? "" : " Each of `ending` is a price a new buyer is offered up to and including `until`, and then the other price of its `now`: rewrite a span so it is true before and after that day, giving the ending price, that day with its month and year, and the price a new buyer pays after it. A span in `titles` gives no price: leave it out and say what the reader gets."),
-        now: a.changes.filter((change) => change.now !== "").map((change) => ({ ...ofWhom(change), sentence: change.now, page: change.url })),
-        ...(dropped.length === 0 ? {} : { dropped: dropped.flatMap((change): unknown[] => (change.of === undefined ? change.old : [{ ...ofWhom(change), items: change.kind === "price" ? [`${change.unit}${change.old[0]}`] : change.old }])) }),
+        now: a.changes.filter((change) => change.now !== "").map((change) => ({ sentence: change.now, page: change.url })),
+        ...(offerings.length === 0 ? {} : { dropped: offerings.flatMap((change) => change.old) }),
         ...(ending.length === 0 ? {} : { ending: ending.map(({ old, unit, until, now }) => ({ price: old.map((value) => `${unit}${value}`), until, now })), titles: a.spans.flatMap((text, id) => (titles.includes(text) ? [id] : [])) }),
         spans: a.spans.map((text, id) => ({ id, text })),
       },
@@ -154,13 +142,11 @@ export async function correctPage(a: {
   const meta = (typeof a.live.draft.meta === "object" && a.live.draft.meta !== null ? a.live.draft.meta : {}) as Record<string, unknown>;
   const first = corrected(a.words, a.mentions, new Map());
   const marker = { sets: a.changes.map((change) => change.key), at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt }) => ({ old, was, now, url, readAt })) };
-  // A rival's change never touches what the page says from the business's own site.
-  const own = a.changes.filter((change) => change.of === undefined);
-  const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, own, a.language)) : meta.factsUsed;
+  const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.language)) : meta.factsUsed;
   // The new sentence joins what the page was written from, so the figure check can trace the price it brings.
-  const pack = meta.pack as { facts?: unknown; claims?: unknown } | undefined, read = own.filter((change) => change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
-  const versionMeta = { ...meta, ...(Array.isArray(pack?.facts) ? { pack: { ...pack, facts: [...(pack.facts as unknown[]), ...read], claims: reclaimed(pack.claims, a.changes, a.language) } } : {}), marketFacts: reclaimed(meta.marketFacts, a.changes, a.language), heading: first.words.heading, description: first.words.description, faq: first.words.faq, factsUsed, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : a.live.publishedAt.toISOString(), correction: marker };
-  const grounded = resourced(a.live.draft.grounded_fact, own, a.language);
+  const pack = meta.pack as { facts?: unknown } | undefined, read = a.changes.filter((change) => change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
+  const versionMeta = { ...meta, ...(Array.isArray(pack?.facts) ? { pack: { ...pack, facts: [...(pack.facts as unknown[]), ...read] } } : {}), heading: first.words.heading, description: first.words.description, faq: first.words.faq, factsUsed, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : a.live.publishedAt.toISOString(), correction: marker };
+  const grounded = resourced(a.live.draft.grounded_fact, a.changes, a.language);
   // The row is saved before any call, so a retried step finds it and buys nothing twice.
   const draftId = await store.insertDraft({ site_id: a.siteId, opportunity_id: a.live.draft.opportunity_id, state: "generating", title: first.words.title, body_md: first.words.body, grounded_fact: grounded, attribution: a.live.draft.attribution, scheduled_for: null, meta: versionMeta });
   let cents = 0, entered = false;

@@ -1,7 +1,6 @@
 // SPEC §7 *A fact the business changed* (owner rulings 1, 3 and 4, 2026-12-04): a fact the business changed on its own
 // site or in Settings is corrected in place on every live page of ours that states it, once per set, outside the seven
 // dated days and outside "one page a day"; a claim that breaks a rival rule is removed alone in the same step.
-// A rival's price, plan or limit follows the rival's own page the same way (`./rivals.ts`), once the business's own facts on a page are right.
 // Every version enters review in this step, so the set takes one window from this step's
 // clock, and the Monday mail that follows it is the set's one notice, with its one stop (`./stop.ts`).
 import { FACT_CHANGE_RECENT_SCANS, FACT_CHANGE_SPANS_KEPT, FACT_CHANGE_TRIES } from "@/lib/config/constants";
@@ -9,10 +8,8 @@ import { siteRulesOf } from "@/lib/generate/pipeline/battery";
 import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { siteSets } from "@/lib/generate/recheck";
-import { namedRivals } from "@/lib/generate/rules/rivals";
 import { failingClaims, storedLivePage } from "@/lib/generate/live-recheck";
 import { generateStore } from "@/lib/generate/store";
-import type { Language } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import { readMeasuredText } from "@/lib/measure/text";
 import { opportunityById } from "@/lib/opportunities";
@@ -20,10 +17,9 @@ import { holdOf, stoppedRefreshes } from "@/lib/publish/take-down/standing";
 import { correctPage, type PageOutcome } from "./correct";
 import { askedChanges, changedPages, hash, lastTwoReads, stillOffered, type FactChange } from "./detect";
 import { mentionsOn, type LiveWords, type Mention, type Whose } from "./match";
-import { rereadRivals, rivalChanges, rivalMentions } from "./rivals";
 import { standingSettings } from "./settings";
 import { setAsideUnconfirmed } from "./stop";
-import { citedPassages, citedRivals, claimSets, setPages, setsHeld, storePages, type SetPage } from "./store";
+import { citedPassages, claimSets, setPages, setsHeld, storePages, type SetPage } from "./store";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
@@ -38,22 +34,6 @@ function liveWords(title: string | null, body: string, meta: Record<string, unkn
   return { title: title ?? "", heading: text(meta.heading), description: text(meta.description), faq: faq as { question: string; answer: string }[], body };
 }
 
-/** What the rivals' own pages no longer state of what our live pages say of them. A failure costs only itself. */
-async function rivalsChanged(a: { siteId: string; scanId: string; now: Date }, market: unknown, language: Language): Promise<FactChange[]> {
-  try {
-    const claims = await citedRivals(a.siteId);
-    if (claims.length === 0) return [];
-    const reads = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => rereadRivals(cost, claims, language, a.now));
-    const changes = rivalChanges(a.siteId, claims, reads, namedRivals([], market), language);
-    console.log(JSON.stringify({ event: "rival_pages_reread", siteId: a.siteId, cited: new Set(claims.map((claim) => claim.url)).size, read: reads.size, changes: changes.length }));
-    if (changes.length > 0) await claimSets(a.siteId, a.scanId, changes);
-    return changes;
-  } catch (error) {
-    console.warn(JSON.stringify({ event: "rival_facts_failed", siteId: a.siteId, error: error instanceof Error ? error.message : String(error) }));
-    return [];
-  }
-}
-
 /** The pass's fact step: what changed, and each page that states it corrected or listed. It never throws, so it never
  *  fails the pass or holds back its mail. `left` counts the pages the round's time ran out before. */
 export async function correctChangedFacts(a: { siteId: string; domain: string; scanId: string; now: Date; untilMs: number }): Promise<{ left: number }> {
@@ -65,18 +45,12 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
     const found = (asked ?? []).filter((change) => !stillOffered(change, reads));
     if (found.length > 0) await claimSets(a.siteId, a.scanId, found);
     if (asked !== null) await setAsideUnconfirmed(a.siteId, found, judged.map((page) => page.after.url));
+    const settings = await standingSettings(a.siteId, a.domain), changes = [...found, ...settings];
+    for (const change of changes) console.log(JSON.stringify({ event: "fact_change_set", siteId: a.siteId, set: change.key, kind: change.kind, old: change.old, was: change.was, now: change.now, url: change.url }));
     const store = generateStore();
     const [site, report] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId)]);
     if (site === null || report === null) return { left: 0 };
-    const settings = await standingSettings(a.siteId, a.domain), changes = [...found, ...settings, ...(await rivalsChanged(a, site.market, language))];
-    for (const change of changes) console.log(JSON.stringify({ event: "fact_change_set", siteId: a.siteId, set: change.key, kind: change.kind, old: change.old, was: change.was, now: change.now, url: change.url }));
     const whose: Whose = { name: siteRulesOf(site, report).businessName, domain: a.domain, rivals: rivalNames(site.rivals) };
-    const everyone: Whose = { ...whose, rivals: rivalNames(namedRivals(site.rivals, site.market).flatMap((rival) => [rival.domain, rival.name ?? []].flat())) };
-    // The business's own facts first; a rival's on the same page follow next pass.
-    const stating = (words: LiveWords, sets: readonly FactChange[]): Mention[] => {
-      const own = mentionsOn(words, sets.filter((change) => change.of === undefined), whose, language);
-      return own.length > 0 ? own : rivalMentions(words, sets, everyone, language);
-    };
     const [stopped, stored] = await Promise.all([stoppedRefreshes(a.siteId), setPages(a.siteId, changes.map((change) => change.key))]);
     let world: Awaited<ReturnType<typeof siteSets>> | undefined;
     const pages = new Map(changes.map((change) => [change.key, new Map((stored.get(change.key) ?? []).map((page) => [page.url, page]))]));
@@ -96,7 +70,7 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
       const page = why !== null ? null : storedLivePage({ draftId: live.draft.id, liveUrl: url, markdown: words.body, meta, competitors: site.rivals });
       const claims = page === null ? [] : failingClaims(page);
       if (claims === null) console.warn(JSON.stringify({ event: "fact_not_corrected", siteId: a.siteId, url, why: "rival_not_found" }));
-      if ((claims ?? []).length === 0 && stating(words, changes).length === 0) continue;
+      if ((claims ?? []).length === 0 && mentionsOn(words, changes, whose, language).length === 0) continue;
       const held = await setsHeld(a.siteId, live.draft.opportunity_id);
       if (held.open) continue;
       // One page that cannot be corrected leaves the rest to be.
@@ -130,7 +104,7 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
         }
       }
       const due = changes.filter((change) => !held.keys.has(change.key) && !spent(tried(change)));
-      const mentions = stating(words, due);
+      const mentions = mentionsOn(words, due, whose, language);
       const touched = due.filter((change) => mentions.some((mention) => mention.set === change.key));
       if (touched.length === 0) continue;
       const record = (outcome: PageOutcome & { live?: string }) => touched.forEach((change) => pages.get(change.key)!.set(url, row(outcome, tried(change), change.key)));

@@ -6,7 +6,6 @@ import { isOwnerSite } from "@/lib/account/owner";
 import { readToken, signToken } from "@/lib/crypto/keys";
 import { dbAdmin } from "@/lib/db";
 import { renderOf } from "@/lib/generate/rules/text";
-import { hostOf } from "@/lib/host";
 import { siteLocale } from "@/lib/locale/site";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
 import { copy } from "@/lib/presentation/copy";
@@ -16,7 +15,7 @@ import { siteHold } from "@/lib/publish/publishable/goes-live";
 import type { Actor } from "@/lib/publish/types";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { squash, type FactChange } from "./detect";
-import { isTheirs, setPages, storePages, type SetPage } from "./store";
+import { setPages, storePages, type SetPage } from "./store";
 
 const HKDF_INFO = "reachkit/fact-change-stop-token/v1";
 /** Neither a veto token (bare base64url) nor a planned stop (`.`) ever holds it. */
@@ -79,9 +78,7 @@ export interface FactSet {
   kind: string;
   /** The customer changed it in Settings, so it has no page to link. */
   settings: boolean;
-  /** It is a competitor's, off that competitor's own page. */
-  theirs: boolean;
-  /** The page it changed on. */
+  /** The page the business changed it on. */
   source: string;
   /** The new sentence, as the site states it; empty where nothing replaced it. */
   now: string;
@@ -102,7 +99,7 @@ export interface FactSet {
 async function setsOf(siteId: string, keys?: readonly string[]): Promise<FactSet[]> {
   let query = dbAdmin().from("fact_changes").select("set_key, kind, unit, old, was, now, source_url, pages, scan_id").eq("site_id", siteId).order("set_key", { ascending: true });
   if (keys !== undefined) query = query.in("set_key", [...keys]);
-  const [{ data, error }, site, { language }] = await Promise.all([query, dbAdmin().from("sites").select("domain, timezone, user_id").eq("id", siteId).limit(1), siteLocale(siteId)]);
+  const [{ data, error }, site, { language }] = await Promise.all([query, dbAdmin().from("sites").select("timezone, user_id").eq("id", siteId).limit(1), siteLocale(siteId)]);
   if (error) throw new Error(`fact-changes: could not read the sets: ${error.message}`);
   const rows = data ?? [];
   const pagesOf = (pages: unknown) => (Array.isArray(pages) ? (pages as unknown as SetPage[]) : []);
@@ -119,7 +116,7 @@ async function setsOf(siteId: string, keys?: readonly string[]): Promise<FactSet
     const first = Math.min(...due.filter((at) => !Number.isNaN(at)));
     const pages = pagesOf(row.pages);
     const changed = pages.flatMap((page) => own.filter((version) => version.id === page.draftId && page.outcome === "corrected").map((version) => exampleOf(page, version, language)));
-    return { key: row.set_key, kind: row.kind, settings: row.source_url.startsWith("/"), theirs: isTheirs(row.source_url, site.data?.[0]?.domain ?? row.source_url), source: row.source_url, now: row.now, old: (written.length > 0 ? written : old).join(", "), pages, versions: own, changed, at: Number.isFinite(first) ? new Date(first) : null, zone: siteZone(site.data?.[0]?.timezone), userId: site.data?.[0]?.user_id ?? null, scan: row.scan_id };
+    return { key: row.set_key, kind: row.kind, settings: row.source_url.startsWith("/"), source: row.source_url, now: row.now, old: (written.length > 0 ? written : old).join(", "), pages, versions: own, changed, at: Number.isFinite(first) ? new Date(first) : null, zone: siteZone(site.data?.[0]?.timezone), userId: site.data?.[0]?.user_id ?? null, scan: row.scan_id };
   });
 }
 
@@ -202,16 +199,12 @@ async function stopVersions(siteId: string, versions: readonly Version[], by: Ac
 }
 
 /** The arm of `mail.weekly.fact.*` that says what changed, and its slots. */
-type Said = { arm: "now"; vars: { page: string; new: string } } | { arm: "gone"; vars: { page: string; old: string } } | { arm: "settings"; vars: { old: string } } | { arm: "theirs"; vars: { page: string; new: string } } | { arm: "theirs.gone"; vars: { page: string; old: string } };
-
-/** Another company's page as a reader knows it: its host and path. */
-export const theirPage = (source: string): string => `${hostOf(source)}${new URL(source).pathname.replace(/\/$/, "")}`;
+type Said = { arm: "now"; vars: { page: string; new: string } } | { arm: "gone"; vars: { page: string; old: string } } | { arm: "settings"; vars: { old: string } };
 
 /** Where the business changed the fact and its words, cut whole at a word and never reworded. The line closes the quote with its own full stop. */
 function saidOf(fact: FactSet): Said {
   const quoted = (text: string) => clip(text.replace(/\.\s*$/, "")), old = quoted(fact.old);
   if (fact.settings) return { arm: "settings", vars: { old } };
-  if (fact.theirs) return fact.now === "" ? { arm: "theirs.gone", vars: { page: theirPage(fact.source), old } } : { arm: "theirs", vars: { page: theirPage(fact.source), new: quoted(fact.now) } };
   const path = new URL(fact.source).pathname, page = path === "/" ? copy("mail.weekly.fact.home") : path;
   return fact.now === "" ? { arm: "gone", vars: { page, old } } : { arm: "now", vars: { page, new: quoted(fact.now) } };
 }
