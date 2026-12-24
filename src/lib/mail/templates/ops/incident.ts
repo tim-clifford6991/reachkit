@@ -1,6 +1,7 @@
 // The owner's incident alert and daily digest. An alert told at once has one shape: the occasion picks the line, and fact rows carry
 // closed names only (a registry job id, an attempt, an error class, a boot check, a site), and a day's stopped pages with their
 // rule's sentence, for the owner alone. No payload, error message or subject id reaches it, save the checkout id the owner looks a payment up by. Every other occasion is one digest line: its name, its count and its short codes.
+import type { FounderDue } from "@/lib/account/offer/due";
 import { CAPS, SEARCH_READING_WINDOW_D, WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import type { FactRow, ListRow, MailBlock } from "../../blocks/types";
@@ -126,6 +127,8 @@ const DIGEST_SUBJECT = "ops.digest.subject" satisfies CopyKey;
 const DIGEST_HEADING = "ops.digest.heading" satisfies CopyKey;
 const DIGEST_LEAD = "ops.digest.lead" satisfies CopyKey;
 const DIGEST_LINE = "ops.digest.line" satisfies CopyKey;
+const DUE_VIDEO = "ops.digest.due.video" satisfies CopyKey;
+const DUE_CHECK_IN = "ops.digest.due.check-in" satisfies CopyKey;
 
 const BODY: Readonly<Record<Exclude<AtOnce["occasion"], "payment-unprovisioned">, CopyKey>> = Object.freeze({
   "job-failed": "mail.ops.incident.job-failed",
@@ -427,12 +430,23 @@ export interface DigestLine {
   readonly codes: readonly string[];
 }
 
-/** The owner's digest: each stored occasion, oldest first, then the week's section where one is due. */
-export function buildOwnerDigest(lines: readonly DigestLine[], week: MarketWeek | null): { subject: CopyKey; blocks: readonly MailBlock[] } {
+/** One founder's extra the owner owes, and who to: the founder place where no site is held yet. */
+function dueRow({ place, domain, days, by }: FounderDue): FactRow {
+  const value = domain === null ? `founder place ${count(place)}` : closedDomain(domain);
+  // Short, so an ordinary domain keeps to one line on a phone.
+  const on = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" }).format(by);
+  return days === null
+    ? { label: DUE_VIDEO, labelVars: { on, time: by.toISOString().slice(11, 16) }, value }
+    : { label: DUE_CHECK_IN, labelVars: { day: count(days), on }, value };
+}
+
+/** The owner's digest: each founder's extra due, above the lead that says nothing below was urgent, then each stored occasion, oldest first, then the week's section where one is due. */
+export function buildOwnerDigest(lines: readonly DigestLine[], due: readonly FounderDue[], week: MarketWeek | null): { subject: CopyKey; blocks: readonly MailBlock[] } {
   return {
     subject: DIGEST_SUBJECT,
     blocks: [
       { block: "heading", text: DIGEST_HEADING },
+      ...(due.length === 0 ? [] : ([{ block: "facts", items: due.map(dueRow) }] satisfies MailBlock[])),
       ...(lines.length === 0
         ? []
         : ([

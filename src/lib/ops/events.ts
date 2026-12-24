@@ -55,8 +55,8 @@ interface OpsEvents {
   mail_owed: { code: string; read: OwedMail };
   /** `read` is the occasion, `code` its short detail. */
   "owner-digest": { code: string; read: string };
-  /** `read` is the id of the last digest row it listed. */
-  "owner-digest-sent": { code: Day; read: string };
+  /** `code` is the instant it was sent for, or on older rows the day; `read` the id of the last digest row it listed. */
+  "owner-digest-sent": { code: string; read: string };
 }
 
 /** What the week's commit read of its research. */
