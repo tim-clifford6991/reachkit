@@ -438,7 +438,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
             ) : null}
 
             {/* The old site's description is never drawn beside the new address. */}
-            {step === "check" && waiting ? <div className="skeleton h-48 w-full" aria-hidden /> : null}
+            {step === "check" && waiting ? <div className="skeleton h-80 w-full" aria-hidden /> : null}
             {step === "check" && !waiting ? (
               <CheckStep
                 state={state}
