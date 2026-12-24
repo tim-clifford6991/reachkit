@@ -11,6 +11,7 @@ import { writtenLine } from "../_shell/written";
 import { addDays, dayKeyOf } from "../calendar/dates";
 import { KindChip } from "../calendar/DayCard";
 import { StopThisPage } from "./StopThisPage";
+import { inDemo } from "../_session/demo";
 import { stopWords } from "./words";
 import type { WaitingPage } from "./waiting";
 
@@ -47,8 +48,8 @@ export function WaitingPageCard(p: {
           <Clock4 className="size-5" strokeWidth={1.75} />
         </span>
         <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-0.5">
-          {/* The screen's own notices already say a pause and our own stop. */}
-          {page.held === "publishing_paused" || page.held === "reachkit_stopped" ? null : page.held !== null || page.goesLiveAt === null ? (
+          {/* The screen's own notices already say a pause and our own stop; the demo has no control these lines speak of. */}
+          {inDemo() || page.held === "publishing_paused" || page.held === "reachkit_stopped" ? null : page.held !== null || page.goesLiveAt === null ? (
             <p className="text-sm text-base-content/70" data-testid="overview-waiting-held">
               {copy(page.held === null ? "publish.veto.ask.do-nothing" : HELD_COPY_KEY[page.held])}
             </p>
@@ -65,13 +66,15 @@ export function WaitingPageCard(p: {
         <div className="flex min-w-0 flex-wrap items-start gap-2.5">
           <Link className="btn btn-soft btn-primary min-h-11" href={page.href} data-testid="overview-waiting-read">
             <Eye size={20} strokeWidth={1.75} aria-hidden />
-            {copy(READ_ACTION)}
+            {copy(inDemo() ? "calendar.action.read-full-page" : READ_ACTION)}
           </Link>
           <StopThisPage draftId={page.draftId} words={stopWords()} />
         </div>
-        <p className="basis-full text-xs text-base-content/70" data-testid="overview-stop-note">
-          {copy(page.update ? "overview.today.stop-note.update" : "overview.today.stop-note")}
-        </p>
+        {inDemo() ? null : (
+          <p className="basis-full text-xs text-base-content/70" data-testid="overview-stop-note">
+            {copy(page.update ? "overview.today.stop-note.update" : "overview.today.stop-note")}
+          </p>
+        )}
       </div>
     </section>
   );
