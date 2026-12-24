@@ -97,9 +97,9 @@ const BY = "per|pro|je|im|an?|und", EVERY = "monthly|yearly|annually|monatlich|j
 const PER_RE = new RegExp(String.raw`^(?:(?:\s*\/\s*|\s*,?\s+(?:${BY})\s+)(?:${UNIT})(?![\p{L}])|\s+(?:${EVERY})(?![\p{L}]))*`, "iu");
 const END_RE = /^\s*(?:$|[.;:!?)]|[,–—]?\s*(?:but|aber|while|während|whereas)\s)/iu;
 const MONTH_RE = /^(?:mo|mon|month|monthly|monat|monatlich)$/i, YEAR_RE = /^(?:yr|year|yearly|annually|jahr|jährlich)$/i;
-// After a period, what the price buys or whom it is for, to the end of the clause: "for 15 prompts", "für Agenturen".
-const ALLOWANCE_RE = /^\s+(?:for|für)\s+\d[\d,.]*\s+(?:prompts|users|seats|projects|brands|sites|pages|credits|nutzer|projekte|seiten)(?![\p{L}])/iu;
-const AUDIENCE_RE = /^\s+(?:for|für)\s+(?!(?:a|an|the|ein|eine|einen|den|die|der|das)\s)[^\d.,;:!?)]*?(?<![\p{L}])(?:teams|agencies|businesses|companies|freelancers|managers|marketers|founders|creators|developers|beginners|families|agenturen|unternehmen|freiberufler|einsteiger|familien)(?![\p{L}])[^\d.,;:!?)]*/iu;
+// After a period, a clause on what the price buys, whom it is for or for how long, printed word for word.
+const FOR_RE = /^\s+(?:for|für)\s[^.;:!?)]*/iu;
+const FOR_WORDS = 12;
 /** A billing term in the next sentence belongs to the price before it. */
 const BILLED_NEXT_RE = new RegExp(String.raw`^\s*[.;:!?)]\s*(?:\p{L}+\s+){0,2}(?:${EVERY})(?![\p{L}])`, "iu");
 /** The capitalised word a price follows, the plan's name unless it is a word for prices or the product's own name. */
@@ -120,16 +120,15 @@ function priceOf(pack: TablePack, passage: string, product: string, plan?: strin
   const said = (per.match(/\p{L}+/gu) ?? []).filter((word) => !new RegExp(`^(?:${BY})$`, "iu").test(word));
   const period = said.length === 0 ? undefined : said.every((word) => MONTH_RE.test(word)) ? "body.table.monthly" : said.every((word) => YEAR_RE.test(word)) ? "body.table.yearly" : undefined;
   const after = rest.slice(per.length);
-  const buys = period === undefined ? undefined : ALLOWANCE_RE.exec(after)?.[0];
-  const suits = period === undefined || buys !== undefined ? undefined : AUDIENCE_RE.exec(after)?.[0];
-  // An audience that names a unit or a time ("for teams in their first week") is not understood.
-  if (suits !== undefined && new RegExp(`(?<![\\p{L}])(?:${UNIT}|${EVERY})(?![\\p{L}])`, "iu").test(suits)) return undefined;
-  const tail = after.slice((buys ?? suits ?? "").length);
+  const run = period === undefined ? "" : (FOR_RE.exec(after)?.[0] ?? "");
+  const clause = run.replace(/\s+/g, " ").trim();
+  if (clause.split(" ").length > FOR_WORDS) return undefined;
+  const tail = after.slice(run.length);
   if (!END_RE.test(tail) || BILLED_NEXT_RE.test(tail)) return undefined;
   const amount = at[0].replace(/\s+/g, " ").replace(/[.,]$/, "");
   const unit = per.trim().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
   const priced = period !== undefined ? say(pack, period, { price: amount }) : unit === "" || unit.startsWith("/") ? `${amount}${unit}` : `${amount} ${unit}`;
-  const paid = buys === undefined ? priced : `${priced} ${buys.trim().replace(/\s+/g, " ")}`;
+  const paid = clause === "" ? priced : `${priced} ${clause[0]!.toLowerCase()}${clause.slice(1)}`;
   const value = FROM_BEFORE_RE.test(head) ? say(pack, "body.table.from", { price: paid }) : paid;
   const before = PLAN_BEFORE_RE.exec(head)?.[1];
   const named = plan?.trim() || (before === undefined || NOT_PLAN_RE.test(before) || product.toLowerCase().includes(before.toLowerCase()) ? undefined : before);
