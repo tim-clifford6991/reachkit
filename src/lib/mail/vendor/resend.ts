@@ -42,12 +42,6 @@ function isRetriable(status: number | null): boolean {
   return status < 400 || status >= 500;
 }
 
-function retryUntilFrom(headers: Record<string, string> | null, now: Date): Date | undefined {
-  const seconds = Number(headers?.["retry-after"]);
-  if (!Number.isFinite(seconds) || seconds <= 0) return undefined;
-  return new Date(now.getTime() + seconds * 1000);
-}
-
 /** RFC 8058's two headers. `List-Unsubscribe-Post` promises the URL unsubscribes on a POST alone, as `src/app/api/opt-out/[token]/route.ts` does;
  *  Gmail and Yahoo ask it of bulk senders, and the body link is a second way in, never a substitute. URIs are angle-bracketed by the grammar. */
 function unsubscribeHeaders(url: string | undefined): Record<string, string> {
@@ -110,7 +104,6 @@ export async function sendViaVendor(v: VendorSend): Promise<VendorResult> {
   // No headers means no answer was read (socket, DNS, timeout, unreadable body): nothing is known wrong with the address, so retry.
   const status = answer.error.statusCode ?? null;
   const retriable = isRetriable(status);
-  const retryUntil = retriable ? retryUntilFrom(answer.headers, new Date()) : undefined;
   logSend(answer.headers === null ? "transport" : retriable ? "retriable" : "rejected", status, null);
-  return retryUntil === undefined ? { ok: false, retriable } : { ok: false, retriable, retryUntil };
+  return { ok: false, retriable };
 }

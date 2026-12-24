@@ -122,11 +122,10 @@ describe("BUILD §12 — every outcome is a value, never an exception", () => {
     await expect(sendViaVendor(SEND)).resolves.toEqual({ ok: false, retriable: false });
   });
 
-  it("a 429 is retriable and carries the vendor's own retry-after where it gave one", async () => {
-    respond(429, "", { "retry-after": "120" });
+  it("a 429 is retriable", async () => {
+    respond(429, "");
     const result = await sendViaVendor(SEND);
     expect(result).toMatchObject({ ok: false, retriable: true });
-    expect((result as { retryUntil?: Date }).retryUntil).toBeInstanceOf(Date);
   });
 
   it("a 409 for a reworded retry of a sent event is that send, not a failure", async () => {

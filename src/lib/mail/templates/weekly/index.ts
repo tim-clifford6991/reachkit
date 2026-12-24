@@ -18,6 +18,7 @@ const REASON = "mail.reason.weekly" satisfies CopyKey;
 const HI = "mail.weekly.hi" satisfies CopyKey;
 const HI_UNNAMED = "mail.weekly.hi.unnamed" satisfies CopyKey;
 const CALM = "mail.weekly.calm" satisfies CopyKey;
+const PAUSED = "calendar.head.paused" satisfies CopyKey;
 const NEEDS_YOU_ACTION = "mail.weekly.needsYou.action" satisfies CopyKey;
 const CONNECT = "mail.weekly.connect" satisfies CopyKey;
 const CONNECT_ACTION = "mail.weekly.connect.action" satisfies CopyKey;
@@ -186,6 +187,8 @@ export function buildWeekly(a: {
   greeting: { readonly name: string | null; readonly week: number; readonly business: string };
   /** The address waiting to be connected, or a live one visitors cannot open, with its own line and action; absent once working. */
   connect?: { readonly host: string; readonly href: string; readonly text?: CopyKey; readonly action?: CopyKey };
+  /** The customer's publishing switch is off. */
+  paused?: boolean;
   /** The one critical thing waiting on the customer, where there is one. */
   needsYou?: WeeklyNeedsYou;
   /** Absent on a week that measured nothing: the whole-mail line says so once, and no number is stated. */
@@ -201,6 +204,9 @@ export function buildWeekly(a: {
 }): WeeklyMail {
   const g = a.greeting;
   const blocked = a.needsYou !== undefined || a.connect !== undefined;
+  const paused = a.paused === true;
+  // No page goes live, so none is given a day it does.
+  const held = paused || a.connect !== undefined;
   const first = FIRSTS.find((event) => a.results?.[event] === true);
   const subject = subjectOf(blocked, first, a.did, g);
   const measuredWeek = a.did !== undefined;
@@ -208,14 +214,15 @@ export function buildWeekly(a: {
   const solid = a.connect !== undefined ? "connect" : a.needsYou !== undefined ? "needsYou" : "overview";
   return {
     ...subject,
-    preheader: blocked ? PREHEADER.blocked : first !== undefined ? PREHEADER[first] : PREHEADER.week,
+    preheader: blocked && !paused ? PREHEADER.blocked : first !== undefined ? PREHEADER[first] : PREHEADER.week,
     reason: REASON,
     blocks: [
       g.name === null || g.name.trim() === ""
         ? { block: "heading", level: 1, text: HI_UNNAMED, vars: { week: String(g.week), business: g.business } }
         : { block: "heading", level: 1, text: HI, vars: { name: g.name.trim(), week: String(g.week), business: g.business } },
       // A critical week leads with why nothing goes live (owner F); otherwise the calm line.
-      ...(blocked || a.calendar === undefined ? [] : [{ block: "paragraph", text: CALM, vars: { time: a.calendar.time } } as const]),
+      ...(paused ? [{ block: "notice", text: PAUSED } as const] : []),
+      ...(blocked || paused || a.calendar === undefined ? [] : [{ block: "paragraph", text: CALM, vars: { time: a.calendar.time } } as const]),
       ...(a.connect === undefined
         ? []
         : ([
@@ -229,9 +236,9 @@ export function buildWeekly(a: {
             { block: "action", label: NEEDS_YOU_ACTION, href: a.needsYou.href, variant: solid === "needsYou" ? "primary" : "secondary" },
           ] as const)),
       ...(a.did === undefined ? [] : didBlocks(a.did, a.calendar)),
-      ...(a.results === undefined ? [] : resultBlocks(a.results)),
+      ...(a.results === undefined ? [] : resultBlocks(held ? { ...a.results, goLive: null } : a.results)),
       ...(measuredWeek ? [{ block: "paragraph", text: STANDING, tone: "quiet" } as const] : []),
-      ...weekBlocks(a.next, a.calendar, a.supply),
+      ...weekBlocks(a.next, a.calendar, a.supply, held),
       ...(measuredWeek && g.week <= MAIL_PACE_WEEKS ? [{ block: "paragraph", text: PACE, tone: "quiet" } as const] : []),
       // S20's one solid button unless the week needs the customer, absolute: an inbox resolves no relative path.
       { block: "action", label: ACTION, href: new URL("/app", env.NEXT_PUBLIC_APP_URL).toString(), variant: solid === "overview" ? "primary" : "secondary" },
@@ -317,25 +324,25 @@ function resultBlocks(r: WeeklyResults): readonly MailBlock[] {
 }
 
 /** "This week's pages": title, the first pages with why and two links, a link to Plan, and a short week said as such. */
-function weekBlocks(next: Measured<readonly WeeklyNext[]>, calendar: WeeklyCalendar | undefined, supply: WeekSupply | null | undefined): readonly MailBlock[] {
+function weekBlocks(next: Measured<readonly WeeklyNext[]>, calendar: WeeklyCalendar | undefined, supply: WeekSupply | null | undefined, held: boolean): readonly MailBlock[] {
   if (next.kind === "unmeasured") return [];
   const n = next.value.length;
   const empty = supply != null && supply.kind in NEXT_EMPTY ? NEXT_EMPTY[supply.kind as keyof typeof NEXT_EMPTY] : null;
   return [
     { block: "heading", level: 2, text: NEXT },
-    ...(n === 0 && empty === null ? [] : [{ block: "list", items: { ...next, value: nextRows(next.value, calendar) }, emptyLine: empty ?? NEXT /* never drawn: the list has rows */, ...(supply?.kind === "short" ? { emptyVars: { days: String(supply.days) } } : {}) } as const]),
+    ...(n === 0 && empty === null ? [] : [{ block: "list", items: { ...next, value: nextRows(next.value, calendar, held) }, emptyLine: empty ?? NEXT /* never drawn: the list has rows */, ...(supply?.kind === "short" ? { emptyVars: { days: String(supply.days) } } : {}) } as const]),
     ...(n === 0 || n >= FULL_WEEK ? [] : [{ block: "paragraph", text: n === 1 ? NEXT_FEW.one : NEXT_FEW.many, vars: { n: String(n) } } as const]),
   ];
 }
 
 /** The first pages written out, each as its day, its search, why, and Stop and Edit; then one link to Plan for the rest. */
-function nextRows(next: readonly WeeklyNext[], calendar: WeeklyCalendar | undefined): readonly ListRow[] {
+function nextRows(next: readonly WeeklyNext[], calendar: WeeklyCalendar | undefined, held: boolean): readonly ListRow[] {
   const shown = calendar === undefined ? next : next.slice(0, WRITTEN_OUT);
   const rows = shown.map((page): ListRow => {
     if (page.day === undefined || calendar === undefined) return { label: NEXT_ITEM, vars: { search: page.targetQuery } };
     const today = page.day === calendar.today;
     return {
-      lead: {
+      lead: held ? { text: DID_KIND.new } : {
         text: today ? DAY_LINE.today : DAY_LINE.later,
         vars: { day: formatMailWeekday(page.day), time: calendar.time, ...(today ? {} : { date: formatMailDayMonth(page.day) }) },
       },

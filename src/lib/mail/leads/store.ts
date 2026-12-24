@@ -1,6 +1,7 @@
 // BUILD §4.2 — the one place this feature reaches Postgres. Suites drive `tests/mail/leads/memory-store.ts`, which mirrors the partial
 // unique index on `(lower(email), domain)`, criterion 13's whole enforcement (ADR-041); `patchLead` reports it as `conflict: true`.
 import { dbAdmin, type Json } from "@/lib/db";
+import { isDomainRemoved } from "@/lib/scan/removal";
 import { invalidateReport } from "@/lib/scan/report-cache";
 
 /** Criterion 12's four lifetimes plus a stop. Set when a sequence is created; every later value is terminal. */
@@ -103,6 +104,9 @@ export interface LeadStore {
 
   /** Every lead whose report finished, and the domains of test sites, which get no deadline mail. */
   deadlineAudience(): Promise<{ ok: true; leads: readonly DeadlineLead[]; testDomains: readonly string[] } | { ok: false }>;
+
+  /** Whether the domain's report was taken down, so nothing more is sold on it. */
+  isRemoved(domain: string): Promise<{ ok: true; removed: boolean } | { ok: false }>;
 
   isSuppressed(email: string): Promise<{ ok: true; suppressed: boolean } | { ok: false }>;
 
@@ -290,6 +294,10 @@ export function supabaseLeadStore(): LeadStore {
         leads: rows.map(({ scans, ...lead }) => ({ ...lead, scanned_at: scans.created_at }) as DeadlineLead),
         testDomains: (sites.data ?? []).map((site) => site.domain!.toLowerCase()),
       };
+    },
+
+    async isRemoved(domain) {
+      return isDomainRemoved(domain).then((removed) => ({ ok: true as const, removed }), () => ({ ok: false as const }));
     },
 
     async isSuppressed(email) {
