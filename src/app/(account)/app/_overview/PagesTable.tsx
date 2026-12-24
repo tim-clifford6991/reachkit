@@ -21,7 +21,7 @@ const ICON: Readonly<Record<PageCard["key"], LucideIcon>> = { impressions: Searc
 const GROUP: ReadonlySet<PageColumn> = new Set(["impressions", "visits", "read-by-ai", "published"]);
 /** Fixed from 1280, so no column moves when a row opens or the ranking changes; each leaves room for the arrow. */
 const WIDTH: Readonly<Record<PageColumn, string>> = {
-  impressions: "10%", clicks: "6.5%", place: "7%", visits: "6.2%", "read-by-ai": "7.6%", published: "8.4%", updated: "8.6%",
+  impressions: "10%", clicks: "6.5%", place: "7%", visits: "7.4%", "read-by-ai": "7.6%", published: "8.4%", updated: "8.6%",
 };
 /** The two long heads stand on two lines in every state. */
 const TWO_LINES: ReadonlySet<PageColumn> = new Set(["place", "read-by-ai"]);
@@ -297,7 +297,7 @@ export function PagesTable(p: { view: Omit<PagesView, "live" | "google">; rank: 
               </tr>
             </tfoot>
           </table>
-          {none}
+          <div role="status">{none}</div>
         </div>
         <ul className="card card-border min-w-0 bg-base-100 md:hidden" aria-label={words["overview.pages.caption"]}>
           {shown.map((row) => (

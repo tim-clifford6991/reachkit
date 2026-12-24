@@ -67,7 +67,7 @@ export function PageOpened(p: { row: PageRowView; words: Words<OpenedKey> }): Re
         <section className="flex min-w-0 flex-col gap-2">
           <h2 className="text-sm font-semibold">{words["pages.opened.visits.title"]}</h2>
           {row.sources === null ? (
-            <p className={INK}>{words["pages.visits.early.sr"]}</p>
+            <p className={INK}>{row.cells.visits.none}</p>
           ) : (
             <ul className="flex min-w-0 flex-col gap-2">
               {row.sources.map((source) => (

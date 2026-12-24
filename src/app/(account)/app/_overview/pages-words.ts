@@ -25,7 +25,7 @@ export const RANK_KEY = {
 
 export const OPENED_KEYS = [
   "pages.opened.impressions.title", "overview.tile.trend.label", "pages.col.impressions", "pages.opened.searches.title",
-  "pages.opened.searches.shown", "pages.opened.searches.place", "pages.opened.visits.title", "pages.visits.early.sr", "pages.opened.answers.title",
+  "pages.opened.searches.shown", "pages.opened.searches.place", "pages.opened.visits.title", "pages.opened.answers.title",
   "pages.opened.open", "pages.opened.live",
 ] as const satisfies readonly CopyKey[];
 

@@ -125,8 +125,9 @@ function rowsOf(tiles: AccountTiles, due: string, timeZone: string): PageRowView
       cells: {
         impressions: cell(row.impressions, "overview.google.unmeasured.sr"),
         clicks: cell(row.clicks, "overview.google.unmeasured.sr"),
-        place: cell(on?.place ?? null, "overview.google.unmeasured.sr"),
-        visits: cell(row.visits, "pages.visits.early.sr"),
+        place: cell(on?.place ?? null, !checked ? "overview.google.unmeasured.sr" : on.state.on ? "pages.place.none.sr" : "pages.state.not-yet"),
+        // Read, but the page has had no full day: not yet, where a figure nobody read is a dash.
+        visits: row.visits === null && tiles.results.totals.visits !== null ? { v: null, text: copy("pages.read.not-yet"), none: copy("pages.visits.early.sr") } : cell(row.visits, "overview.google.unmeasured.sr"),
         "read-by-ai": row.readByAi === null ? cell(null, "overview.google.unmeasured.sr") : { v: Number(row.readByAi), text: copy(row.readByAi ? "pages.read.yes" : "pages.read.not-yet") },
         published: { v: row.published.getTime(), text: formatDayMonth(row.published, timeZone) },
         updated: row.updated === null ? { v: null, text: dash(), none: copy("pages.updated.none.sr") } : { v: row.updated.getTime(), text: formatDayMonth(row.updated, timeZone) },

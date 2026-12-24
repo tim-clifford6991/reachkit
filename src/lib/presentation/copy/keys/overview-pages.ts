@@ -74,6 +74,7 @@ export const OVERVIEW_PAGES_COPY = Object.freeze({
   "pages.competitors": "See Your Competitors",
   "pages.visits.gone": "{k} of the {n} visits were to pages no longer live.",
   "pages.visits.gone.one": "1 of the {n} visits was to a page no longer live.",
+  "pages.place.none.sr": "No place yet for its own search",
   "pages.visits.early.sr": "No full day of visits yet",
   "pages.label.working": "Working",
   "pages.label.climbing": "Climbing",
