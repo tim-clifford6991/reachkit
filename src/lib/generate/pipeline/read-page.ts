@@ -145,11 +145,11 @@ class Unread extends Error {}
 
 /** A page as the ledger holds it, else read now and ledgered under the address asked for; `null` where it does not
  *  read. A page that states no date takes `serp`, the day its search result gave it. */
-export async function readPage(c: CostContext, url: string, serp?: string): Promise<ReadPage | null> {
+export async function readPage(c: CostContext, url: string, serp?: string, freshnessDays: number = RESEARCH.freshnessDays): Promise<ReadPage | null> {
   const row = await c.recordFetch<ReadPage>({
     source: RESEARCH_READ_SOURCE,
     cacheKey: url,
-    freshnessDays: RESEARCH.freshnessDays,
+    freshnessDays,
     costCents: 0,
     // A row without its links was kept before the whole page was, so it cannot stand in for a read.
     unusable: (payload) => (payload as ReadPage).links === undefined,

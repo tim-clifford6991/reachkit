@@ -26,7 +26,7 @@ const DID = "mail.weekly.did" satisfies CopyKey;
 const DID_KIND = { new: "calendar.card.new-page", update: "calendar.card.update" } as const satisfies Record<string, CopyKey>;
 const DID_CHECKED = "mail.weekly.did.checked" satisfies CopyKey;
 const FACT = {
-  said: { now: "mail.weekly.fact.now", gone: "mail.weekly.fact.gone", settings: "mail.weekly.fact.settings" },
+  said: { now: "mail.weekly.fact.now", gone: "mail.weekly.fact.gone", settings: "mail.weekly.fact.settings", theirs: "mail.weekly.fact.theirs", "theirs.gone": "mail.weekly.fact.theirs.gone" },
   example: "mail.weekly.fact.example",
   rival: { one: "mail.weekly.fact.rival.done.one", many: "mail.weekly.fact.rival.done", example: "mail.weekly.fact.rival.example" },
   pending: { one: "mail.weekly.fact.pending.one", many: "mail.weekly.fact.pending" },
@@ -149,8 +149,8 @@ export interface WeeklyExample {
 
 /** One changed fact: where the business changed it, its words, and the pages we change or left. */
 export interface WeeklyFact {
-  /** The site says something new, no longer says the old words, or the customer changed them in Settings. */
-  readonly said: { readonly arm: "now" | "gone" | "settings"; readonly vars: CopyVars };
+  /** The site says something new, no longer says the old words, the customer changed them in Settings, or a competitor's page did either. */
+  readonly said: { readonly arm: keyof typeof FACT.said; readonly vars: CopyVars };
   readonly example?: WeeklyExample;
   /** The pages we change; 0 where every page was left. */
   readonly n: number;
