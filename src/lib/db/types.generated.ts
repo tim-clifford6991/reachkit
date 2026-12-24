@@ -139,16 +139,19 @@ export type Database = {
       }
       domain_blocks: {
         Row: {
+          blocked_at: string
           domain: string
           id: string
           note: string
         }
         Insert: {
+          blocked_at?: string
           domain: string
           id?: string
           note: string
         }
         Update: {
+          blocked_at?: string
           domain?: string
           id?: string
           note?: string

@@ -1,4 +1,4 @@
--- Drops seven columns that no code, function, policy, view or script reads or writes. The data in them is not kept.
+-- Drops six columns that no code, function, policy, view or script reads or writes. The data in them is not kept.
 -- Apply AFTER the deploy that stops writing them. `publish_delivered` named two of them, so it is replaced first:
 -- dropping those alone would fail every delivery.
 begin;
@@ -31,7 +31,6 @@ alter table publications
 alter table destinations
   drop column publish_capable,
   drop column stamp_capable;
-alter table domain_blocks drop column blocked_at;
 alter table churned_contacts drop column invited_at;
 alter table users drop column last_seen_at;
 
