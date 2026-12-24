@@ -122,16 +122,6 @@ export const PAGE_QUESTION_READ = Object.freeze({
   CONSOLE_MAX_AGE_D: 8,
 } as const);
 
-
-/** The price book's `PLATFORM_DOMAINS` row (BUILD §6.1): "reddit, quora,
- *  youtube, wikipedia, g2, capterra, medium, linkedin, producthunt,
- *  stackoverflow, … (closed list)". The row ends in an ellipsis, so these ten
- *  are the names it states, and no eleventh is invented here. */
-export const PLATFORM_DOMAINS = Object.freeze([
-  "reddit", "quora", "youtube", "wikipedia", "g2",
-  "capterra", "medium", "linkedin", "producthunt", "stackoverflow",
-] as const);
-
 /** SPEC §6, right-sizing law: a target is offered only if it is winnable *for
  *  this site's presence*:
  *

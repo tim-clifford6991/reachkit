@@ -135,6 +135,7 @@ function embed(db: FakeDb, table: string, columns: string, row: Row): Row {
     const draft = db.rows("drafts").find((d) => d.id === row.draft_id) ?? null;
     out.drafts = draft === null ? null : embed(db, "drafts", columns, draft);
   }
+  if (table === "leads" && names(columns, "scans")) out.scans = db.rows("scans").find((s) => s.id === row.scan_id) ?? null;
   if (names(columns, "scans") && table === "drafts") {
     const opportunity = out.opportunities as Row | null;
     if (opportunity !== null && opportunity !== undefined) {

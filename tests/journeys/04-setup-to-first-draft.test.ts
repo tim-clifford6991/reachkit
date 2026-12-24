@@ -545,7 +545,7 @@ describe("three decisions → deep pass → the first page already on the calend
 
   it("step 3 — a free scan that named no market still opens setup on its address, the market card asking", async () => {
     const [{ readReportFor }, { FIXTURE_REPORT }] = await Promise.all([import("../../src/app/(account)/setup/_setup/provider"), import("../../src/app/(public)/scan/[domain]/_fixture/states")]);
-    scanRows.push({ domain: DOMAIN, is_current: true, report: { ...FIXTURE_REPORT, domain: DOMAIN, market: { kind: "unmeasured", reason: "not_attempted", at: "2026-11-13T15:47:00.000Z" } } });
+    scanRows.push({ domain: DOMAIN, tier: "free", is_current: true, report: { ...FIXTURE_REPORT, domain: DOMAIN, market: { kind: "unmeasured", reason: "not_attempted", at: "2026-11-13T15:47:00.000Z" } } });
     const { state } = assembleSetup({ ...FIXTURE_SETUP_FACTS, concluded: null, saved: null, measured: { domain: DOMAIN, report: await readReportFor(DOMAIN) } });
     expect([state.address.state, state.siteDomain, state.market.state]).toEqual(["measured", DOMAIN, "empty"]);
   });

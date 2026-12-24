@@ -24,6 +24,7 @@ import { localSearch, placeOf } from "@/lib/locale/place";
 import { servingEvidence } from "@/lib/locale/serving";
 import { BUSINESS_KINDS, BUSINESS_KIND_NAMES, type BusinessKind } from "@/lib/market/kinds";
 import { nameNeedsQualifier } from "./demand";
+import { says } from "./presence";
 import { boundEvidence, evidenceDomains, type MarketEvidence } from "./evidence";
 import { rivalHome } from "./rival-home";
 import type { MarketConclusion, RivalBasis, RivalConclusion } from "./types";
@@ -120,9 +121,9 @@ export type RivalsAnswer = z.infer<typeof RIVALS_SCHEMA>;
 
 export const RIVALS_TASK = [
   "You name a business's real competitors in the market given.",
-  "A competitor is a company whose main product is this category, sold to this buyer for this job — closest first, at a broadly similar scale where you can tell. Name the real companies in this market from your knowledge of it.",
+  "A competitor is a company whose main product or service is this category, sold to this buyer for this job — closest first, at a broadly similar scale where you can tell. Name the real companies in this market from your knowledge of it.",
   "The measured domains were bought for measuredUnder, an earlier guess at the market, so most of them may sell something else. A measured domain is a candidate only when its main product is this market's category; then its basis is ai_answer if an AI answer cited it, or ranks if it is in the top tens. An answer's excerpt is what an AI assistant told a buyer in this market: a product it names there is a candidate with basis ai_answer. A company you name from knowledge has basis same_job. List the candidates the measurements show — a domain in the top tens, or a product an answer names — before any you know only from the market, closest first within each, so the list holds who wins these searches and not only who the market is known for.",
-  "inMarket is false for a company whose main product is a category on notOurMarket, even when it has a feature in this market, and for a company best known for a product outside this market unless what it sells here has a product name of its own, which is then the name. A publisher, blog, review site, directory, marketplace, forum, social network, agency or general platform is never a competitor: give it its kind if you list it at all. Never list the business itself.",
+  "inMarket is false for a company whose main product is a category on notOurMarket, even when it has a feature in this market, and for a company best known for a product outside this market unless what it sells here has a product name of its own, which is then the name. kind is product for a real competitor, whatever it sells. A publisher, blog, review site, directory, marketplace, forum, social network or general platform is a competitor only where this business is itself one: otherwise give it its own kind if you list it at all. A firm hired for its work, such as an agency, takes kind agency, and is a competitor only where this business is hired for its work too. Never list the business itself.",
   "name is the product as buyers say it. otherSearches is true where most people who type that bare name into Google want something else: the name is a dictionary word or a first name (\"Linear\", \"Notion\", \"Amplitude\", \"Jasper\"), or the company is best known for a product outside this market. searchName is what a buyer types to find this product in this market: the name in lower case, with one word added where otherSearches is true — the word buyers really add, such as the one in its domain or its product line (\"linear app\", \"notion calendar\") — never a description of what it does.",
   "closeness is direct where a buyer choosing this business would seriously weigh that product against it: it does the same job, for the same kind of buyer, with a comparable offer. It is partial where the product does only part of the job, serves a different kind of buyer, or is a free or single-purpose tool this business's buyer would not choose instead — however well known it is.",
   "national is true where the company trades across the country: a chain, a franchise or a national brand. It is false for a business that serves one city or region.",
@@ -154,18 +155,20 @@ export function concludeRivals(
   /** The one place the business serves (D67). A national chain is its
    *  rival only where this place's own results show it, and its brand is
    *  read as buyers there search it: with the place. */
-  place?: Place
+  place?: Place,
+  /** The business is itself a firm hired for its work, so an agency is its
+   *  rival; a software maker's is not. */
+  hired = false
 ): RivalConclusion[] {
   const seen = evidenceDomains(evidence);
   // An answer names products it does not link (#1195): a name read in an
   // answer's excerpt is a sighting too.
-  const said = evidence.answers.map((a) => (a.excerpt ?? "").toLowerCase()).join(" ");
-  const named = (name: string): boolean => name.trim().length >= 3 && said.includes(name.trim().toLowerCase());
+  const named = (name: string): boolean => evidence.answers.some((a) => says(a.excerpt ?? "", name));
   const rivals: RivalConclusion[] = [];
   const taken = new Set<string>();
   for (const candidate of answer.candidates) {
     if (rivals.length >= max) break;
-    if (candidate.kind !== "product" || !candidate.inMarket) continue;
+    if (!(candidate.kind === "product" || (hired && candidate.kind === "agency")) || !candidate.inMarket) continue;
     // Issue 1417: a product known by its store page or directory entry is
     // kept at its own site where this pass read one, and is dropped where
     // it did not — never stored under the listing's domain.
@@ -173,7 +176,7 @@ export function concludeRivals(
     const domain = rivalHome(candidate, evidence);
     if (listed) console.log(JSON.stringify({ event: "rival_on_a_listing", name: candidate.name, listing: candidate.domain, kept: domain }));
     if (domain === null || taken.has(domain)) continue;
-    if (isOwnDomain(domain, evidence.domain) || isPlatformDomain(domain)) continue;
+    if (isOwnDomain(domain, evidence.domain)) continue;
     const sighted = seen.has(domain) || (candidate.basis === "ai_answer" && named(candidate.name));
     const basis: RivalBasis = candidate.basis !== "same_job" && !sighted ? "same_job" : candidate.basis;
     const national = candidate.national === true;
@@ -303,5 +306,5 @@ export async function inferRivals(
     ...(locale === undefined ? {} : { locale }),
   });
   if (answer.kind === "unmeasured") return unmeasured(answer.reason, answer.at, answer.because);
-  return measured(concludeRivals(answer.value, evidence, max, place), answer.at);
+  return measured(concludeRivals(answer.value, evidence, max, place, market.kind === "professional-services"), answer.at);
 }

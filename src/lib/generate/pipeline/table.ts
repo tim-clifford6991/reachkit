@@ -84,18 +84,26 @@ const isUrl = (text: string): boolean => /^https?:\/\//.test(text);
 /** A price a page says is gone is not one the product charges. */
 const RETIRED_RE = /\b(?:retired|discontinued|no longer|sunset|withdrawn|eingestellt|nicht mehr)\b/i;
 const AMOUNT_RE = /[$€£¥]\s?\d[\d,.]*\d|[$€£¥]\s?\d|\d[\d,.]*\s?(?:[$€£¥]|(?:usd|euros?|eur|gbp)(?![\p{L}]))/giu;
-/** An amount joined to another number is one end of a range, and no single price. */
-const RANGE_AFTER_RE = /^\s*(?:[-–]|to|bis|and|und)\s*[$€£¥]?\s*\d/iu;
+/** An amount after another number and a joining word is the far end of a range, and no single price. */
 const RANGE_BEFORE_RE = /\d\s*[$€£¥]?\s*(?:[-–]|to|bis|and|und)\s*$/iu;
-/** Words that mark an amount as not what is paid now: a former price, or a saving. */
-const NOT_NOW_BEFORE_RE = /(?<![\p{L}])(?:was|were|previously|originally|normally|save|saving|statt|vorher|früher|ursprünglich|spare|sparen)(?:\s+(?:up to|bis zu))?\s*$/iu;
+/** Words that mark an amount as not what is paid now: a former price, a saving, or a limit or an estimate. */
+const NOT_NOW_BEFORE_RE = /(?<![\p{L}])(?:(?:was|were|previously|originally|normally|save|saving|statt|vorher|früher|ursprünglich|spare|sparen)(?:\s+(?:up to|bis zu))?|up to|bis zu|at most|höchstens|max(?:imum|imal)?|under|unter|less than|weniger als|over|über|more than|mehr als|around|about|approx(?:imately)?|ca\.?|circa|etwa|rund)\s*$/iu;
 const NOT_NOW_AFTER_RE = /^\s*(?:off|discount|less|rabatt|günstiger|weniger)(?![\p{L}])/iu;
 const FROM_BEFORE_RE = /(?<![\p{L}])(?:(?:starts?|starting)\s+(?:at|from)|from|ab)(?:\s+(?:just|only|as little as|nur|schon))?\s*$/iu;
-/** Every unit a price is paid per, in the passage's own words: "/user/month", "per month per user", "pro Nutzer und Monat". */
-const PER = String.raw`\s*(?:(?:\/\s*|(?:per|pro|je)\s+(?!nach(?![\p{L}])))\p{L}+|an?\s+(?:hour|day|night|week|visit|person|user|seat|month|year)(?![\p{L}])|im\s+(?:Monat|Jahr)(?![\p{L}]))`;
-const PER_RE = new RegExp(String.raw`^(?:\s+(?:monthly|yearly|annually|monatlich|jährlich)(?![\p{L}])|${PER}(?:${PER}|\s+und\s+\p{L}+)*)`, "iu");
-/** A unit that is only how often a price is paid, which the table says in its own words. */
-const PERIOD_RE = /^\s*(?:\/\s*|per\s+|an?\s+|pro\s+|im\s+)?(mo|mon|month|monthly|monat|monatlich|yr|year|yearly|annually|jahr|jährlich)$/iu;
+// A price is printed only where what follows it is understood in full: named units, then the end of the text or of
+// a clause, or a word that starts a new statement. Anything else leaves the cell empty, never a shortened price.
+const UNIT = "hour|hr|day|night|week|month|mon|mo|year|yr|user|seat|person|visit|site|page|bag|item|lesson|call-?out|kg|loaf|stunde|std|tag|nacht|woche|monat|jahr|nutzer|platz|besuch|seite|stück|behandlung";
+const BY = "per|pro|je|im|an?|und", EVERY = "monthly|yearly|annually|monatlich|jährlich";
+const PER_RE = new RegExp(String.raw`^(?:(?:\s*\/\s*|\s*,?\s+(?:${BY})\s+)(?:${UNIT})(?![\p{L}])|\s+(?:${EVERY})(?![\p{L}]))*`, "iu");
+// A dot or colon ends a clause only at the end of the text or before a capital, so "1.000", "1.5" and "approx. 5" stay inside it.
+const STOP = String.raw`[;!?)]|[.:](?=\s+\p{Lu}|\s*$)`;
+const END_RE = new RegExp(String.raw`^\s*(?:$|${STOP}|[,–—]?\s*(?:but|aber|while|während|whereas)\s)`, "u");
+const MONTH_RE = /^(?:mo|mon|month|monthly|monat|monatlich)$/i, YEAR_RE = /^(?:yr|year|yearly|annually|jahr|jährlich)$/i;
+// After a period, a clause on what the price buys, whom it is for or for how long, printed word for word.
+const FOR_RE = new RegExp(String.raw`^\s+[Ff](?:or|ür)\s(?:(?!${STOP}).)*`, "u");
+const FOR_WORDS = 12;
+/** A billing term in the next sentence belongs to the price before it. */
+const BILLED_NEXT_RE = new RegExp(String.raw`^\s*[.;:!?)]\s*(?:\p{L}+\s+){0,2}(?:${EVERY})(?![\p{L}])`, "iu");
 /** The capitalised word a price follows, the plan's name unless it is a word for prices or the product's own name. */
 const PLAN_BEFORE_RE = /(?<![\p{L}])(\p{Lu}[\p{L}+]*)\s*[:–-]?\s*$/u;
 const NOT_PLAN_RE = /^(?:pricing|prices?|plans?|from|starting|starts?|only|just|costs?|preise?|ab|nur)$/i;
@@ -108,13 +116,21 @@ function priceOf(pack: TablePack, passage: string, product: string, plan?: strin
   if (now.length !== 1) return undefined;
   const at = now[0]!;
   const head = passage.slice(0, at.index), rest = passage.slice(at.index + at[0].length);
-  if (RANGE_BEFORE_RE.test(head) || RANGE_AFTER_RE.test(rest)) return undefined;
+  if (RANGE_BEFORE_RE.test(head)) return undefined;
   const per = PER_RE.exec(rest)?.[0] ?? "";
-  const period = PERIOD_RE.exec(per)?.[1];
+  // A period alone is said in the table's own words.
+  const said = (per.match(/\p{L}+/gu) ?? []).filter((word) => !new RegExp(`^(?:${BY})$`, "iu").test(word));
+  const period = said.length === 0 ? undefined : said.every((word) => MONTH_RE.test(word)) ? "body.table.monthly" : said.every((word) => YEAR_RE.test(word)) ? "body.table.yearly" : undefined;
+  const after = rest.slice(per.length);
+  const run = period === undefined ? "" : (FOR_RE.exec(after)?.[0] ?? "");
+  const clause = run.replace(/\s+/g, " ").trim();
+  if (clause.split(" ").length > FOR_WORDS) return undefined;
+  const tail = after.slice(run.length);
+  if (!END_RE.test(tail) || BILLED_NEXT_RE.test(tail)) return undefined;
   const amount = at[0].replace(/\s+/g, " ").replace(/[.,]$/, "");
   const unit = per.trim().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
-  const units = unit === "" || unit.startsWith("/") ? unit : ` ${unit}`;
-  const paid = period !== undefined ? say(pack, /^mo/i.test(period) ? "body.table.monthly" : "body.table.yearly", { price: amount }) : `${amount}${units}`;
+  const priced = period !== undefined ? say(pack, period, { price: amount }) : unit === "" || unit.startsWith("/") ? `${amount}${unit}` : `${amount} ${unit}`;
+  const paid = clause === "" ? priced : `${priced} ${clause[0]!.toLowerCase()}${clause.slice(1)}`;
   const value = FROM_BEFORE_RE.test(head) ? say(pack, "body.table.from", { price: paid }) : paid;
   const before = PLAN_BEFORE_RE.exec(head)?.[1];
   const named = plan?.trim() || (before === undefined || NOT_PLAN_RE.test(before) || product.toLowerCase().includes(before.toLowerCase()) ? undefined : before);
