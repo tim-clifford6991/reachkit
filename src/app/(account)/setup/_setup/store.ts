@@ -159,6 +159,23 @@ async function writeBusinessLists(a: {
   }
 }
 
+/** A new address is another business to describe: the old one's corrections, answers and voice are not carried onto it.
+ *  Swallowed for `writeVoice`'s reason, and logged so a deployment keeping them can be seen keeping them. */
+async function forgetDescription(siteId: string): Promise<void> {
+  try {
+    const [{ writeBusinessEdits }, { BUSINESS_LISTS, NO_EDITS }] = await Promise.all([
+      import("@/lib/site-profile/business/edits"),
+      import("@/lib/site-profile/business/types"),
+    ]);
+    const seen = {} as Record<BusinessList, readonly string[]>;
+    for (const list of BUSINESS_LISTS) seen[list] = [];
+    await writeBusinessEdits({ siteId, edits: NO_EDITS, seen });
+    await updateSite(siteId, { voice_text: null, voice_edited_at: null });
+  } catch (error) {
+    console.log(JSON.stringify({ event: "setup_description_kept", siteId, detail: String(error) }));
+  }
+}
+
 /** Issue #783: the browser's zone, else the country's, else UTC, stored only
  *  while `sites.timezone` is null. `adoptBrowserTimezone` decides everything —
  *  the IANA check, the fallback and the write. Swallowed for `writeVoice`'s
@@ -331,7 +348,9 @@ export function liveSetupStore(): SetupStore {
       resumeAt: SetupStepId | null;
     }): Promise<void> {
       if (a.save.step === "site") {
+        const was = (await siteById(a.siteId)).domain;
         await updateSite(a.siteId, { domain: a.save.domain });
+        if (was !== a.save.domain) await forgetDescription(a.siteId);
         if (a.save.category !== undefined) {
           const before = await heldBefore(a.siteId);
           await updateSite(a.siteId, { category: a.save.category });
@@ -361,7 +380,7 @@ export function liveSetupStore(): SetupStore {
       await updateSite(a.siteId, { setup_step: a.resumeAt });
     },
 
-    /** Queues the site's first weekly pass, keyed on the site, so a second send starts no second pass. */
+    /** Queues the site's first weekly pass, keyed on the site and its address, so a second send starts no second pass. */
     async enqueueDeepPass(siteId: string): Promise<void> {
       const site = await dbAdmin()
         .from("sites")

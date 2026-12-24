@@ -25,6 +25,7 @@ import { Plus, X } from "lucide-react";
 import { KNOWLEDGE_BASE } from "@/lib/config/constants";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { SetupWords } from "./words";
+import { useSettle } from "./_setup/settle";
 import { FOUNDER_QUESTIONS, type FounderAnswers } from "@/lib/site-profile/knowledge/types";
 import {
   added,
@@ -150,6 +151,13 @@ function Group(p: {
     p.onDraft(added(p.draft, p.group, entry));
     setEntry("");
   }
+
+  // Leaving the step adds an item typed and not yet added.
+  useSettle(async () => {
+    if (entry.trim() === "" || full) return (now) => now;
+    setEntry("");
+    return (now) => ({ ...now, business: added(now.business, p.group, entry) });
+  });
 
   /** Enter adds the item; it must not move the founder to the next step. */
   function onKey(event: KeyboardEvent<HTMLInputElement>): void {
