@@ -45,11 +45,6 @@ export interface MeasuredText {
   rendered?: true;
 }
 
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
 /** Fixed, locale-free ordering: by read date, then by URL as code units.
  *  A comparison set that comes back in a different order on a different
  *  machine is a second source of non-determinism the engine does not need. */
@@ -115,13 +110,8 @@ async function newestText(siteId: string, url?: string): Promise<MeasuredText[]>
   const { scanIds } = await horizon({ siteId });
   if (scanIds.length === 0) return [];
   const client = dbAdmin();
-  type Listed = FetchRead & { cache_key: string };
   const byPage = new Map<string, Listed[]>();
-  const rows = fetchRows(await everyRow(() => {
-    const listing = client.from("fetches").select("id, scan_id, source, cache_key").in("source", [OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE]).in("scan_id", scanIds);
-    return (url === undefined ? listing : listing.in("cache_key", [url, url.endsWith("/") ? url.slice(0, -1) : `${url}/`])).order("created_at", { ascending: false }).order("id", { ascending: true });
-  }));
-  for (const row of rows) {
+  for (const row of await listed(client, scanIds, url)) {
     const page = row.cache_key.replace(/\/+$/, "");
     byPage.set(page, [...(byPage.get(page) ?? []), row]);
   }
@@ -175,16 +165,22 @@ export async function readDomainText(domain: string, read?: TextRead): Promise<M
   return scanIds.length === 0 ? [] : customerPages(await textOfScans(scanIds), read, { domain });
 }
 
-async function textOfScans(scanIds: readonly string[], cap?: number): Promise<MeasuredText[]> {
+/** The text of the newest `cap` page reads of these scans. */
+async function textOfScans(scanIds: readonly string[], cap = 1000): Promise<MeasuredText[]> {
   const client = dbAdmin();
-  const query = client.from("fetches").select("id, scan_id, source").in("source", [OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE]).in("scan_id", scanIds);
-  // Payload-free: the listing walks `idx_fetches_scan_id` and the text is the kept row (`text-store.ts`).
-  const reads = fetchRows(await (cap === undefined ? query : query.order("created_at", { ascending: false }).limit(cap)));
-  const stored = await storedText(client, reads);
+  const stored = await storedText(client, (await listed(client, scanIds)).slice(0, cap));
   return [...stored.values()].filter((text) => text !== null).sort(compareMeasuredText);
 }
 
-function fetchRows<T>(result: QueryResult<T>): T[] {
-  if (result.error) throw new Error(`text.ts: read from fetches failed: ${result.error.message}`);
-  return result.data ?? [];
+type Listed = FetchRead & { cache_key: string; created_at: string };
+
+/** Every own and rendered page read of these scans, newest first; `url` narrows it to one page. Payload-free: the
+ *  listing walks `idx_fetches_scan_id` and the text is the kept row (`text-store.ts`). */
+async function listed(client: ReturnType<typeof dbAdmin>, scanIds: readonly string[], url?: string): Promise<Listed[]> {
+  const { data, error } = await everyRow((part) => {
+    const listing = client.from("fetches").select("id, scan_id, source, cache_key, created_at").in("source", [OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE]).in("scan_id", part);
+    return (url === undefined ? listing : listing.in("cache_key", [url, url.endsWith("/") ? url.slice(0, -1) : `${url}/`])).order("created_at", { ascending: false }).order("id", { ascending: true });
+  }, scanIds);
+  if (error !== null) throw new Error(`text.ts: read from fetches failed: ${error.message}`);
+  return data.sort((a, b) => (a.created_at === b.created_at ? 0 : a.created_at < b.created_at ? 1 : -1));
 }

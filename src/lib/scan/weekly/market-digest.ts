@@ -182,8 +182,8 @@ export function lastEndedMonday(now: Date): string {
 /** A `failed` row is not a measured pass, and a later retry retakes it. */
 const FINISHED = ["done", "degraded"] as const;
 
-/** One page of rows per digest: a larger week is finished by the next digests. */
-const ROWS_PER_DIGEST = 500;
+/** One page of rows per digest, and few enough for the stamp to name them in one address: a larger week is finished by the next digests. */
+const ROWS_PER_DIGEST = 400;
 
 /**
  * Reads the due week's unread weekly passes: the ids of those that found too little market, each paying site's promise line and what
