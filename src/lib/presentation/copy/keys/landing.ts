@@ -108,7 +108,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.cost.ours.time": "Your time",
   "landing.cost.ours.contract": "Contract",
   "landing.cost.included": "included",
-  "landing.cost.ours.time.value": "one line, once",
+  "landing.cost.ours.time.value": "domain settings, once",
   "landing.cost.ours.contract.value": "none",
   "landing.cost.total": "Total a month",
   "landing.cost.agency.source": "The most common fee. Ahrefs, {providers} providers, {year}.",

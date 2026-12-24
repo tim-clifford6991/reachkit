@@ -28,7 +28,7 @@ export const SIGNIN_COPY = Object.freeze({
   // stranger who had an account. Owner-owed.
   "signin.link_requested": "If that address has an account, a sign-in link is on its way.",
   "signin.address.invalid": "That doesn’t look like an email address. Check it and try again.",
-  "signin.link_dead": "Links work for 24 hours, and only the newest one works. Nothing in your account changed.",
+  "signin.link_dead": "A link works once, within 24 hours, until a newer one replaces it. Nothing in your account changed.",
 
   // ── The two answered arms (UI-SPEC S9, issue #373) ───────────────────
   //

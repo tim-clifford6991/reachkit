@@ -52,7 +52,7 @@ export const CHROME_COPY = Object.freeze({
   "chrome.footer.opt-out": "Want your site’s report removed? {address}",
   /** The way out of a subscription, from every public page; signed out the app sends it to sign-in first. */
   "chrome.footer.cancel": "Cancel Your Contract",
-  "chrome.footer.rights": "© 2026 ReachKit",
+  "chrome.footer.rights": "© ReachKit",
   /* ── The live demo's bar; the short line stands in below `sm`, so a phone reads two lines ── */
   "demo.bar.label": "Live Demo",
   "demo.bar.line": "The app you get, on ReachKit’s own site, as of {asOf}. Nothing you press changes it.",
@@ -322,7 +322,7 @@ export const CHROME_COPY = Object.freeze({
   "about.rules.always": "We always",
   "about.rules.source": "Match every figure on a page to a source",
   "about.rules.checks": "Stop a page that fails on facts, honesty or spam",
-  "about.rules.unmeasured": "Show what we couldn’t measure as not measured, never as zero",
+  "about.rules.unmeasured": "Say so when we couldn’t measure something.",
   "about.proof.title": "See It on a Real Site",
   "about.proof.newest": "The newest page on ReachKit’s own blog",
   "about.proof.report": "Our own free report",
@@ -439,7 +439,7 @@ export const CHROME_COPY = Object.freeze({
   "compare.job.results": "Find out whether it worked",
   "compare.job.facts.self": "Gather the facts, check each claim",
   "teardowns.title": "Teardowns",
-  "teardowns.lead": "How real products explain themselves to buyers. Each one sourced and kept current.",
+  "teardowns.lead": "How real products explain themselves to buyers. Each one sourced and dated.",
   "teardowns.reads.title": "What Every Teardown Reads",
   "teardowns.reads.offers": "What it offers",
   "teardowns.reads.offers.line": "What the hero and the plans say, quoted.",

@@ -1,4 +1,4 @@
-// POST /api/lead under the shared limiter: past a limit it writes no lead and answers exactly as an accepted one.
+// POST /api/lead under the shared limiter: past a limit it writes no lead, sends nothing and says so.
 // `take_rate_limits` is stood in for at the PostgREST boundary with its fixed-window count; its SQL is
 // `tests/db/rate-limits.test.ts`'s.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -70,12 +70,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("lead capture is throttled per address, network and scan, silently", () => {
-  it("over-limit is silent and uniform", async () => {
+describe("lead capture is throttled per address, network and scan", () => {
+  it("over-limit says nothing was sent", async () => {
     const answers = [];
     for (let i = 0; i < 4; i++) answers.push(await lead(`scan-${i}`, "anna@example.com", `203.0.113.${i}`));
     expect(rowsFor("anna@example.com")).toBe(3);
-    expect(answers[3]).toEqual(answers[0]);
+    expect(answers[3]).toMatchObject({ status: 429, body: JSON.stringify({ ok: false, message: "lead.limited" }) });
     expect(answers[0]).toMatchObject({ status: 202, body: JSON.stringify({ ok: true, message: "lead.accepted" }) });
 
     vi.setSystemTime(START + 24 * 60 * MINUTE);
@@ -87,7 +87,7 @@ describe("lead capture is throttled per address, network and scan, silently", ()
     const answers = [];
     for (let i = 0; i < 11; i++) answers.push(await lead(`scan-${i}`, `person${i}@example.com`));
     expect(state.leads.map((row) => row.email)).toEqual(Array.from({ length: 10 }, (_, i) => `person${i}@example.com`));
-    expect(answers[10]).toEqual(answers[0]);
+    expect(answers[10]?.status).toBe(429);
 
     await lead("scan-11", "person10@example.com", "198.51.100.4");
     expect(rowsFor("person10@example.com")).toBe(1);
@@ -97,7 +97,7 @@ describe("lead capture is throttled per address, network and scan, silently", ()
     const answers = [];
     for (let i = 0; i < 6; i++) answers.push(await lead("scan-0", `person${i}@example.com`, `203.0.113.${i}`));
     expect(state.leads.map((row) => row.email)).toEqual(Array.from({ length: 5 }, (_, i) => `person${i}@example.com`));
-    expect(answers[5]).toEqual(answers[0]);
+    expect(answers[5]?.status).toBe(429);
 
     await lead("scan-1", "person5@example.com", "203.0.113.5");
     expect(rowsFor("person5@example.com")).toBe(1);
