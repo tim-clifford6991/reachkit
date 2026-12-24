@@ -44,7 +44,7 @@ async function google(url: string, opts: SafeFetchOpts): Promise<FetchOutcome> {
   if (url.includes("/siteVerification/v1/webResource")) return ok({ id: SITE_URL, owners: [ACCOUNT.client_email] });
   if (url.endsWith("/searchAnalytics/query")) {
     // By page alone Google keeps the anonymised queries the page × query rows leave out.
-    if (opts.body?.includes('"date"')) return ok({ rows: [{ keys: [OLD, "2026-10-12"], clicks: 2, impressions: 40, position: 40 }] });
+    if (opts.body?.includes('"date"')) return ok({ rows: [{ keys: [OLD, "2026-10-12"], clicks: 2, impressions: 25, position: 40 }, { keys: [OLD.replace("//", "//www."), "2026-10-12"], clicks: 0, impressions: 15, position: 40 }] });
     return ok({
       rows: [
         { keys: [OLD, "How to  rank"], clicks: 1, impressions: 30, ctr: 0.03, position: 34.2 },
@@ -124,6 +124,8 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     // so Search Console's place 34 — and its own question's answer linked nobody.
     expect(ladderOf(stored("pub-old"), 0)).toEqual({ crawled: true, indexed: true, impressions: 40, showing: true, bestPlace: 34, placeSource: "gsc", cited: false });
     expect(stored("pub-old")?.google).toMatchObject({ indexed: true, bestPlace: 34.2, bestQuery: "How to  rank", shownLately: true });
+    // Google's two rows for the day, one per form of the address, are added.
+    expect(db.rows("publications")[0]?.search_reading).toMatchObject({ google: { days: { "2026-10-12": 40 } } });
     expect(sent.some((r) => r.opts.body?.includes('"startDate":"2026-10-18","endDate":"2026-10-24"'))).toBe(true);
     // The newer page: Googlebot counted, unknown to Google, cited by AI.
     // An index crawler is not an AI app answering someone.
@@ -174,6 +176,9 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
 
   it("a duplicate run writes each closed week once, and the trim drops only weeks older than 57", async () => {
     db.rows("publication_reads").push({ site_id: "s1", publication_id: "pub-old", day: "2026-10-05", engine: "google", kind: "referral", hits: 3 });
+    // A version replaced on the Wednesday keeps that week's visits, and has no week after it.
+    db.rows("publications").push({ id: "pub-was", site_id: "s1", destination: "hosted", live_url: NEW, published_at: "2026-10-06T07:00:00.000Z", unpublished_at: "2026-10-07T07:00:00.000Z" });
+    db.rows("publication_reads").push({ site_id: "s1", publication_id: "pub-was", day: "2026-10-06", engine: "chatgpt", kind: "referral", hits: 2 });
     const aged = (week_start: string) => ({ publication_id: "pub-old", site_id: "s1", week_start, counts: {}, reading: null });
     db.seed("publication_weeks", [aged("2025-09-15"), aged("2025-09-08")]);
     const run = () => readSearchEngines({ siteId: "s1", scanId: "scan-1", now: NOW, deps: { accounts: [], announce: async () => ok({}) } });
@@ -181,8 +186,9 @@ describe("issue 1553 — a live hosted host is verified, and each page's way to 
     const first = structuredClone(db.rows("publication_weeks"));
     await run();
     expect(db.rows("publication_weeks")).toEqual(first);
-    expect(first.map((row) => `${row.publication_id} ${row.week_start}`).sort()).toEqual(["pub-new 2026-10-12", "pub-old 2025-09-15", "pub-old 2026-09-28", "pub-old 2026-10-05", "pub-old 2026-10-12"]);
-    expect(first.find((row) => row.week_start === "2026-10-05")?.counts).toEqual({ "referral:google": 3 });
+    expect(first.map((row) => `${row.publication_id} ${row.week_start}`).sort()).toEqual(["pub-new 2026-10-12", "pub-old 2025-09-15", "pub-old 2026-09-28", "pub-old 2026-10-05", "pub-old 2026-10-12", "pub-was 2026-10-05"]);
+    expect(first.find((row) => row.publication_id === "pub-was")).toMatchObject({ counts: { "referral:chatgpt": 2 }, reading: null });
+    expect(first.find((row) => row.publication_id === "pub-old" && row.week_start === "2026-10-05")?.counts).toEqual({ "referral:google": 3 });
     expect(first.find((row) => row.publication_id === "pub-new")).toMatchObject({ counts: { "crawl:google": 2 }, reading: { indexed: null, linkedBy: ["ai_overview"] } });
   });
 });
