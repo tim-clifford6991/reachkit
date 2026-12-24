@@ -9,10 +9,7 @@
 // **It asks §9's questions through §9's own answers.** The held set is
 // `heldPages` (`src/lib/publish/switch`) — cause-agnostic by design, so a
 // page the customer's switch is holding and one a ReachKit stop is holding
-// are the same page in the same set. The switch is `isPublishingOn`, the
-// destination is `destinationWorking`, the publish moment is
-// `publishMoment` over the site's own stored settings, and the
-// rows are `scheduledPagesFor`. Nothing here re-derives a state, a
+// are the same page in the same set. The rows are `scheduledPagesFor`. Nothing here re-derives a state, a
 // liveness or a due-ness from a column.
 //
 // **A held page vacates a date it has already missed, and only then.**
@@ -24,34 +21,24 @@
 // causes). A held page whose date is today or still to come has missed
 // nothing and is drawn on its date as what it is.
 //
-// **`publishAt` is the site clock's, for the pages that have one.** It is
-// the first publish time at or after the page became publishable, computed
-// from `sites`' own stored settings — never a second clock, and never for
-// a page whose publish moment does not exist yet: a page in review
-// is told the veto deadline instead (the panel's own line).
-import { destinationStanding, destinationWaitingToConnect, destinationWorking } from "@/lib/publish/destinations";
+// **When a page goes live, or what holds it, is `goesLive`'s**, over the site's
+// own stored settings: never a second clock.
+import { now as clock } from "@/lib/config/now";
+import { destinationStanding } from "@/lib/publish/destinations";
 import { scheduledPagesFor, type ScheduledPage } from "@/lib/publish/record";
-import { publishMoment } from "@/lib/publish/publishable/predicate";
+import { goesLive, type GoesLive } from "@/lib/publish/publishable/goes-live";
+import type { SiteHold } from "@/lib/presentation/stopped";
 import { readPublishingSettings } from "@/lib/publish/settings";
 import { placedByDay } from "@/lib/opportunities/days";
 import { startedBetween } from "@/lib/publish/daily";
 import { dayEndingsBetween, type DayEnding } from "@/lib/publish/daily/day-reason";
-import { heldPages, isPublishingOn } from "@/lib/publish/switch";
-import type { DestinationKind, State } from "@/lib/publish/types";
+import { heldPages } from "@/lib/publish/switch";
+import type { DestinationKind } from "@/lib/publish/types";
 import { daysOfMonth, type DayKey, type MonthKey } from "./dates";
-import type { HeldBySetting } from "./empty";
+import { readHold, readNeverClaim, readOverdue } from "../_shell/stop";
 import { spare } from "../_session/demo";
 
 export type { ScheduledPage };
-
-/** The states whose page is on its way out and so has a publish moment to
- *  name. Written as a set over §9's own union, so a tenth state is a
- *  decision here rather than a page that silently loses its date. */
-const HAS_A_PUBLISH_MOMENT: readonly State[] = Object.freeze([
-  "approved",
-  "publishing",
-  "failed",
-] as const);
 
 export interface PublishingFacts {
   /**
@@ -70,20 +57,18 @@ export interface PublishingFacts {
   /** The page §9 put on each date of the month, by that date. A date a
    *  held page has already missed carries none. */
   pagesByDay: ReadonlyMap<DayKey, ScheduledPage>;
-  /** The moment each page that has one is due to go out, by draft id. */
-  publishAt: ReadonlyMap<string, Date>;
+  /** When each page goes live, or what holds it, by draft id. */
+  goes: ReadonlyMap<string, GoesLive>;
   /** REQ-092 c5's dates: the ones a held page did not go live on. */
   heldDays: readonly DayKey[];
   /** What the site publishes to, and whether it is working (issue 880).
    *  `null` where the
    *  site has no live destination. */
   destination: { kind: DestinationKind; healthy: boolean } | null;
-  /** REQ-043 c4's saved change, where one is holding pages back. An
-   *  outstanding invoice outranks every setting, then the switch is asked: it is the customer's own act, and a
-   *  disconnected destination on a site whose publishing is off is not the
-   *  fact they need. A destination that is not working because its host
-   *  is still waiting for DNS is named as that (#754). */
-  customerChangeHoldsPages: HeldBySetting | null;
+  /** What holds every page of the site, or `null`. */
+  held: SiteHold | null;
+  /** Whether an earlier page is overdue, so no later one has a time. */
+  behind: boolean;
   /** When work on each date began: the day job's own stamp, else its page's insert at the write. */
   startedAt: ReadonlyMap<DayKey, Date>;
   /** How each date a due hour left with no page ended; absent where unread, so no day claims a reason. */
@@ -102,10 +87,11 @@ export interface PublishingFacts {
 const UNREADABLE: PublishingFacts = Object.freeze({
   readable: false,
   pagesByDay: new Map<DayKey, ScheduledPage>(),
-  publishAt: new Map<string, Date>(),
+  goes: new Map<string, GoesLive>(),
   heldDays: Object.freeze([]),
   destination: null,
-  customerChangeHoldsPages: null,
+  held: null,
+  behind: false,
   startedAt: new Map<DayKey, Date>(),
 });
 
@@ -121,23 +107,19 @@ export async function readPublishingFacts(a: {
 
   let pages: readonly ScheduledPage[];
   let held: { draftIds: string[] };
-  let publishingOn: boolean;
-  let destinationOk: boolean;
+  let hold: SiteHold | null;
+  let overdue: string | null;
   let settings: Awaited<ReturnType<typeof readPublishingSettings>>;
-  let access: Awaited<ReturnType<typeof import("@/lib/account/billing").accessCause>>;
-  let waitingToConnect: boolean;
   let standing: Awaited<ReturnType<typeof destinationStanding>>;
   try {
-    [pages, held, publishingOn, destinationOk, waitingToConnect, settings, standing, access] = await Promise.all([
-      scheduledPagesFor({ siteId: a.siteId, from, to }),
+    [pages, held, hold, overdue, settings, standing] = await Promise.all([
+      readNeverClaim(a.siteId).then((neverClaim) => scheduledPagesFor({ siteId: a.siteId, from, to, neverClaim })),
       heldPages(a.siteId),
-      isPublishingOn(a.siteId),
-      destinationWorking(a.siteId),
-      destinationWaitingToConnect(a.siteId),
+      readHold(a.siteId),
+      readOverdue(a.siteId),
       readPublishingSettings(a.siteId),
       // Issue 880: the stored row, not a re-check, so it spends no vendor call.
       destinationStanding(a.siteId),
-      import("@/lib/account/billing").then((billing) => billing.accessCause(a.siteId)),
     ]);
   } catch (error) {
     spare(null)(error);
@@ -152,13 +134,8 @@ export async function readPublishingFacts(a: {
   const inReview = new Set(pages.filter((page) => page.state === "in_review").map((page) => page.draftId));
   const { byDay: pagesByDay, heldDays } = placedByDay(pages, new Set(held.draftIds.filter((id) => !inReview.has(id))), a.today);
 
-  const publishAt = new Map<string, Date>();
-  for (const [date, page] of pagesByDay) {
-    if (!HAS_A_PUBLISH_MOMENT.includes(page.state)) continue;
-    const became = page.vetoDeadline;
-    if (became === null) continue;
-    publishAt.set(page.draftId, publishMoment(became, date, settings));
-  }
+  const now = clock();
+  const goes = new Map([...pagesByDay.values()].map((page) => [page.draftId, goesLive(page, settings, hold, now, overdue)] as const));
 
   // The stamp is extra: unreadable, the month still reads, with each page's own insert time.
   const [stamped, endings] = await Promise.all([startedBetween(a.siteId, from, to).catch(spare(new Map<string, Date>())), dayEndingsBetween(a.siteId, from, to).catch(spare(undefined))]);
@@ -170,17 +147,10 @@ export async function readPublishingFacts(a: {
     startedAt,
     ...(endings === undefined ? {} : { endings: endings as ReadonlyMap<DayKey, DayEnding> }),
     pagesByDay,
-    publishAt,
+    goes,
     heldDays,
     destination: standing,
-    customerChangeHoldsPages: access !== "active"
-      ? access === "past_due" ? "unpaid" : access === "ended" ? "ended" : "billing_unreadable"
-      : !publishingOn
-      ? "publishing_off"
-      : !destinationOk
-        ? waitingToConnect
-          ? "destination_pending_dns"
-          : "destination_disconnected"
-        : null,
+    held: hold,
+    behind: overdue !== null,
   };
 }

@@ -9,6 +9,7 @@ import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { Tile } from "@/lib/measure/results";
 import { besideWords, changeWords, clicksWords, lineWords, TILE_NAME, type TileFormat } from "@/lib/measure/results-words";
 import type { CopyKey } from "@/lib/presentation/copy";
+import { HELD_COPY_KEY, type SiteHold } from "@/lib/presentation/stopped";
 import type { weekSupply } from "@/lib/opportunities";
 import { formatMailDayMonth, formatMailWeekday } from "../../blocks/format";
 import type { CopyVars, ListRow, MailBlock, StatRow } from "../../blocks/types";
@@ -18,7 +19,6 @@ const REASON = "mail.reason.weekly" satisfies CopyKey;
 const HI = "mail.weekly.hi" satisfies CopyKey;
 const HI_UNNAMED = "mail.weekly.hi.unnamed" satisfies CopyKey;
 const CALM = "mail.weekly.calm" satisfies CopyKey;
-const PAUSED = "calendar.head.paused" satisfies CopyKey;
 const NEEDS_YOU_ACTION = "mail.weekly.needsYou.action" satisfies CopyKey;
 const CONNECT = "mail.weekly.connect" satisfies CopyKey;
 const CONNECT_ACTION = "mail.weekly.connect.action" satisfies CopyKey;
@@ -187,8 +187,8 @@ export function buildWeekly(a: {
   greeting: { readonly name: string | null; readonly week: number; readonly business: string };
   /** The address waiting to be connected, or a live one visitors cannot open, with its own line and action; absent once working. */
   connect?: { readonly host: string; readonly href: string; readonly text?: CopyKey; readonly action?: CopyKey };
-  /** The customer's publishing switch is off. */
-  paused?: boolean;
+  /** What holds the site's pages. */
+  held?: SiteHold | null;
   /** The one critical thing waiting on the customer, where there is one. */
   needsYou?: WeeklyNeedsYou;
   /** Absent on a week that measured nothing: the whole-mail line says so once, and no number is stated. */
@@ -199,14 +199,18 @@ export function buildWeekly(a: {
   next: Measured<readonly WeeklyNext[]>;
   /** The week's supply, read only where its pages are measured and none; absent, an empty week states no line. */
   supply?: WeekSupply | null;
+  /** An earlier page is overdue, so no later one has a time. */
+  untimed?: boolean;
   /** The week's dates and publish time; absent, no calm line. */
   calendar?: WeeklyCalendar;
 }): WeeklyMail {
   const g = a.greeting;
   const blocked = a.needsYou !== undefined || a.connect !== undefined;
-  const paused = a.paused === true;
+  const hold = a.held ?? null;
   // No page goes live, so none is given a day it does.
-  const held = paused || a.connect !== undefined;
+  const held = hold !== null || a.connect !== undefined || a.untimed === true;
+  // The connect notice below says its own hold.
+  const said = hold !== null && a.connect !== undefined && (hold === "address_waiting" || hold === "destination_broken") ? null : hold;
   const first = FIRSTS.find((event) => a.results?.[event] === true);
   const subject = subjectOf(blocked, first, a.did, g);
   const measuredWeek = a.did !== undefined;
@@ -214,15 +218,15 @@ export function buildWeekly(a: {
   const solid = a.connect !== undefined ? "connect" : a.needsYou !== undefined ? "needsYou" : "overview";
   return {
     ...subject,
-    preheader: blocked && !paused ? PREHEADER.blocked : first !== undefined ? PREHEADER[first] : PREHEADER.week,
+    preheader: blocked && said === null ? PREHEADER.blocked : first !== undefined ? PREHEADER[first] : PREHEADER.week,
     reason: REASON,
     blocks: [
       g.name === null || g.name.trim() === ""
         ? { block: "heading", level: 1, text: HI_UNNAMED, vars: { week: String(g.week), business: g.business } }
         : { block: "heading", level: 1, text: HI, vars: { name: g.name.trim(), week: String(g.week), business: g.business } },
       // A critical week leads with why nothing goes live (owner F); otherwise the calm line.
-      ...(paused ? [{ block: "notice", text: PAUSED } as const] : []),
-      ...(blocked || paused || a.calendar === undefined ? [] : [{ block: "paragraph", text: CALM, vars: { time: a.calendar.time } } as const]),
+      ...(said === null ? [] : [{ block: "notice", text: HELD_COPY_KEY[said] } as const]),
+      ...(blocked || held || a.calendar === undefined ? [] : [{ block: "paragraph", text: CALM, vars: { time: a.calendar.time } } as const]),
       ...(a.connect === undefined
         ? []
         : ([

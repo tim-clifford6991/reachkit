@@ -53,12 +53,16 @@ export const LAWS_COPY = Object.freeze({
   "stopped.work.needs-nothing": "Nothing is needed from you. We start again on our own.",
   "stopped.work.resumes-on": "We expect to start again on {date}.",
   "stopped.work.no-time-promised": "We can’t say yet when we’ll resume.",
-  "next-publish.stopped": "We stopped our own work, so no page is scheduled.",
+  "next-publish.stopped": "We stopped our own work, so no page goes live yet. Nothing is needed from you.",
   "next-publish.scheduled": "Next page goes live {at}",
-  // The hosted address is not connected yet, so no page can go live (the
-  // OverviewDNS board's sidebar line). Drafted; the owner corrects it.
-  "next-publish.address-waiting": "Waiting for your website",
-  "next-publish.paused": "Publishing is paused.",
+  // The hosted address is not connected yet, so no page can go live. Drafted; the owner corrects it.
+  "next-publish.address-waiting": "Your website isn’t connected yet, so no page goes live. See what’s left to do in Settings › Pages.",
+  // `docs/DESIGN.md`'s one sentence for a paused site, on every screen and in every mail.
+  "next-publish.paused": "Publishing is paused. Nothing goes live until you turn it on in Settings › Pages.",
+  "next-publish.destination-broken": "The address your pages go live at isn’t working, so no page goes live. Check it in Settings › Pages.",
+  "next-publish.unread": "We couldn’t check when pages go live just now. Nothing is needed from you.",
+  // One page waits on its own text.
+  "next-publish.checks": "This page goes live once its text passes every check.",
   // The site has an invoice outstanding, so publishing waits on payment; opens with Billing's own words. Drafted; the owner corrects it.
   "next-publish.unpaid": "Your last payment didn’t go through, so no page goes live. Pay in Settings › Account and pages resume.",
   // The paid term has ended, so publishing waits; "access has ended" is the hosting-end mail's word, and no fix is promised.

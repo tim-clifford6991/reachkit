@@ -17,7 +17,7 @@ export const tabWords = () => wordsOf(["settings.tabs.label", ...Object.values(S
 export type TabWords = ReturnType<typeof tabWords>;
 
 const DIALOG = [
-  "settings.answer.refused", "settings.answer.saved", "settings.answer.saved-next-page", "settings.answer.saved-facts", "settings.close", "settings.save", "settings.cancel-edit",
+  "settings.answer.refused", "settings.answer.saved", "settings.answer.saved-next-page", "settings.answer.saved-window", "settings.answer.saved-facts", "settings.close", "settings.save", "settings.cancel-edit",
   "settings.business.remove", "settings.dialog.add.placeholder", "settings.business.add", "settings.show", "settings.show.name", "settings.change",
   "settings.change.name",
 ] as const;

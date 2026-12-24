@@ -10,22 +10,20 @@
 // differ.
 //
 // The clipboard is the browser's and may not be there (an insecure origin, a
-// browser that withholds it). Nothing is claimed either way: this screen
-// states no outcome for a copy, so there is no outcome to be wrong about.
+// browser that withholds it), so the press says whether the copy happened.
 "use client";
 
 import type React from "react";
 import { Copy } from "lucide-react";
 import { renderMarkdownHtml } from "@/lib/publish/render/markdown";
+import { say } from "../../../../_toast/say";
 import type { DraftWords } from "./words";
 
-function writeClipboard(text: string): void {
-  const clipboard = globalThis.navigator?.clipboard;
-  if (!clipboard) return;
-  void clipboard.writeText(text).catch(() => undefined);
-}
-
 export function CopyOut(p: { bodyMd: string; words: DraftWords }): React.JSX.Element {
+  async function copyText(text: string): Promise<void> {
+    const done = await Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => true, () => false);
+    say(p.words[done ? "draft.copy.done" : "draft.copy.failed"], done ? "ok" : "bad");
+  }
   return (
     // Two ghosts at the foot of the Decide panel (board `R12-6-Page`): the
     // group carries the name its old card heading used to.
@@ -39,7 +37,7 @@ export function CopyOut(p: { bodyMd: string; words: DraftWords }): React.JSX.Ele
         type="button"
         className="btn btn-sm btn-ghost"
         data-testid="draft-copy-markdown"
-        onClick={() => writeClipboard(p.bodyMd)}
+        onClick={() => void copyText(p.bodyMd)}
       >
         <Copy size={14} strokeWidth={1.75} aria-hidden />
         {p.words["draft.copy.markdown"]}
@@ -48,7 +46,7 @@ export function CopyOut(p: { bodyMd: string; words: DraftWords }): React.JSX.Ele
         type="button"
         className="btn btn-sm btn-ghost"
         data-testid="draft-copy-html"
-        onClick={() => writeClipboard(renderMarkdownHtml(p.bodyMd, (key) => p.words[key]))}
+        onClick={() => void copyText(renderMarkdownHtml(p.bodyMd, (key) => p.words[key]))}
       >
         <Copy size={14} strokeWidth={1.75} aria-hidden />
         {p.words["draft.copy.html"]}

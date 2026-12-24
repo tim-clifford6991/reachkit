@@ -8,6 +8,7 @@ import type { Example } from "@/lib/fact-changes/stop";
 import { accessCause } from "@/lib/account/billing";
 import { PAGES_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
+import type { SiteHold } from "@/lib/presentation/stopped";
 import { measured, type Measured } from "@/lib/measure/measured";
 import { readPublishedPages } from "@/lib/measure/published-store";
 import { pageTitle } from "@/lib/presentation/page-title";
@@ -23,6 +24,7 @@ import { scheduledPagesFor } from "@/lib/publish/record";
 import { becameUpdate, critical, needsYouOf, setAsideOf } from "@/lib/publish/record/needs-you";
 import { fromMail } from "@/lib/publish/reads/count";
 import { firstsIn, readVisits } from "@/lib/publish/reads/visits";
+import { neverClaimOf, overdueDay, siteHold } from "@/lib/publish/publishable/goes-live";
 import { heldPages } from "@/lib/publish/switch";
 import { pauseTokenFor } from "@/lib/publish/switch/pause-link";
 import { readPublishingSettings } from "@/lib/publish/settings/settings";
@@ -96,9 +98,11 @@ export async function sendWeeklyDigest(a: {
   if (access !== "active") return { sent: false, reason: "access-ended" };
 
   const connect = await addressToConnect(a.siteId);
+  const held = await siteHold(a.siteId);
   const needsYou = await oneNeedsYou(a.siteId, now);
   const settings = await readPublishingSettings(a.siteId).catch(() => null);
   const { zone } = a;
+  const untimed = settings !== null && (await overdueDay(a.siteId, settings, await neverClaimOf(a.siteId), now)) !== null;
   // `created_at` is not null in the schema; a row read without one counts this as its first week.
   const since = recipient.createdAt === null ? a.weekStart : localDay(recipient.createdAt, zone);
   const greeting = { name: recipient.name, week: serviceWeek(since, a.weekStart), business: recipient.domain };
@@ -110,8 +114,8 @@ export async function sendWeeklyDigest(a: {
           time: formatMailClock(settings.publishTime),
           planHref: appHref("/app/calendar"),
         };
-  const head = { greeting, paused: recipient.paused, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
-  const mail = buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, paused: recipient.paused, zone, now })) });
+  const head = { greeting, held, untimed, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
+  const mail = buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, held, zone, now })) });
 
   // The footer's ways out: pause every page, the mail settings, and this mail's unsubscribe, which an inbox can press too.
   const unsubscribe = encodeURIComponent(unsubscribeTokenFor({ userId: recipient.userId, kind: "weekly" }));
@@ -181,7 +185,7 @@ async function measuredWeek(a: {
   domain: string;
   weekStart: string;
   scanId: string;
-  paused: boolean;
+  held: SiteHold | null;
   zone: string;
   now: Date;
 }): Promise<{ did: WeeklyDid; results?: WeeklyResults; next: Measured<readonly WeeklyNext[]>; supply?: Awaited<ReturnType<typeof weekSupply>> }> {
@@ -196,7 +200,7 @@ async function measuredWeek(a: {
     marketChangesSince(siteId, weekStart, zone),
     theWeek(siteId, weekStart, now),
     firstsIn({ siteId, from: addDays(weekStart, -7), to: weekStart }).catch(() => null),
-    factsOf(siteId, a.scanId, a.paused).catch((): WeeklyFact[] => []),
+    factsOf(siteId, a.scanId, a.held).catch((): WeeklyFact[] => []),
     rivalOf(siteId, a.scanId),
   ]);
   const pass = rows?.passes.find((each) => each.weekStart === weekStart);
@@ -276,7 +280,7 @@ async function rivalOf(siteId: string, scanId: string): Promise<Pick<WeeklyDid, 
 }
 
 /** This week's changed facts, each at its first go-live in the site's own day and clock. Fails soft: no line, not no mail. */
-async function factsOf(siteId: string, scanId: string, paused: boolean): Promise<WeeklyFact[]> {
+async function factsOf(siteId: string, scanId: string, held: SiteHold | null): Promise<WeeklyFact[]> {
   const { clip, weekNotices } = await import("@/lib/fact-changes/stop");
   const [notices, locale] = await Promise.all([weekNotices(siteId, scanId), readStoredLocale(siteId).catch(() => null)]);
   const clock = (at: Date, zone: string) => formatMailClock(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at));
@@ -286,8 +290,8 @@ async function factsOf(siteId: string, scanId: string, paused: boolean): Promise
       said: fact.said,
       ...(example === undefined ? {} : { example: exampleVars(example, clip) }),
       n: fact.n,
-      ...(fact.at === null ? {} : { when: { day: formatMailDayMonth(localDay(fact.at, fact.zone)), time: clock(fact.at, fact.zone) } }),
-      paused,
+      ...(fact.at === null || held !== null ? {} : { when: { day: formatMailDayMonth(localDay(fact.at, fact.zone)), time: clock(fact.at, fact.zone) } }),
+      paused: held === "publishing_paused",
       done: fact.done,
       ...(fact.stopPath === null ? {} : { stopHref: appHref(fact.stopPath) }),
       left: fact.left.slice(0, 3).map((page) => ({ search: pageTitle(page.title?.trim() || nameOf(null, page.url), locale?.language), href: appHref(`/app/draft/${encodeURIComponent(page.live)}`) })),

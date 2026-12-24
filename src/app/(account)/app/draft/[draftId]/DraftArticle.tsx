@@ -50,7 +50,8 @@ export function DraftArticle(p: { view: DraftView; bodyMd: string; grounded: boo
         publisher={view.publisher}
         // Nothing of ours belongs inside the frame, so the generated-content label stays in the head.
         source={sourceLine}
-        caption={p.words["draft.preview.caption"]}
+        // A live or stopped page is no preview.
+        {...(view.takeDown === null ? { caption: p.words["draft.preview.caption"] } : {})}
         words={p.words}
       />
       {hasGrounding && !grounded ? (

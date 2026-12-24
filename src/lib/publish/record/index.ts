@@ -13,6 +13,7 @@ import type { CopyKey } from "@/lib/presentation/copy";
 import { dbAdmin } from "@/lib/db";
 import { REPLACED } from "../destinations/hosted/moved";
 import type { State, UnpublishOutcome, VerifyDisposition } from "../types";
+import { withChecks } from "../publishable/goes-live";
 import { dispositionOf, DISPOSITION_COLUMNS, type DispositionRow } from "../verify/due";
 import { endsOf, type PageEnd } from "./ended";
 import { needsYouOf, type NeedsYouCause } from "./needs-you";
@@ -171,6 +172,8 @@ export interface ScheduledPage {
   /** The address, where ReachKit made the page live and it still stands
    *  published. `null` in every other case, never an empty string. */
   readonly liveUrl: string | null;
+  /** Whether its text may publish, as `goesLive` asks it; `null` where the never-claim list was not read. */
+  readonly passed: boolean | null;
   /** The page's publication row, where it has one; the weekly verdicts are keyed by it. */
   readonly publicationId: string | null;
   /** REQ-062 c7 on the month read too, from the same `dispositionOf` as the page record. */
@@ -193,7 +196,7 @@ interface LivePublicationRow extends DispositionRow {
 }
 
 const SCHEDULED_COLUMNS =
-  "id, state, scheduled_for, title, opportunity_id, veto_deadline, transitions, meta, created_at";
+  "id, state, scheduled_for, title, opportunity_id, veto_deadline, hard_rules_passed, claim_check, transitions, meta, created_at";
 
 function asDate(value: string | null): Date | null {
   if (value === null) return null;
@@ -208,6 +211,8 @@ export async function scheduledPagesFor(a: {
   to: string;
   /** The clock due-ness is decided against, injected for tests, as on `pageRecordFor`. */
   now?: Date;
+  /** The site's never-claim list, for a caller that says when a page goes live. */
+  neverClaim?: readonly string[] | null;
 }): Promise<readonly ScheduledPage[]> {
   const db = dbAdmin();
   const { data, error } = await db
@@ -219,7 +224,7 @@ export async function scheduledPagesFor(a: {
   if (error !== null || data === null) {
     throw new Error(`scheduledPagesFor(${a.siteId}): could not read the scheduled pages`);
   }
-  const rows = data.filter((row) => typeof row.scheduled_for === "string" && row.scheduled_for !== "");
+  const rows = await withChecks(data.filter((row) => typeof row.scheduled_for === "string" && row.scheduled_for !== ""), a.neverClaim ?? null);
   if (rows.length === 0) return [];
 
   const live = await db
@@ -248,6 +253,7 @@ export async function scheduledPagesFor(a: {
       title: row.title,
       opportunityId: row.opportunity_id,
       vetoDeadline: asDate(row.veto_deadline),
+      passed: row.passed,
       // From its own record, never its stage.
       needsYou: needsYouOf({ state, transitions: row.transitions, meta: row.meta }),
       edited: typeof (row.meta as { first_edited_at?: unknown } | null)?.first_edited_at === "string",

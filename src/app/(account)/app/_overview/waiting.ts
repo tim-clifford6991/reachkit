@@ -2,6 +2,8 @@
 // tab leads with it: the page the shell's *Waiting for you* card names, its
 // opening as readers will see it, and the address it goes live at.
 
+import type { PageHold } from "@/lib/presentation/stopped";
+
 /** One page in review, as `store.ts` reads it. */
 export interface WaitingPageFacts {
   draftId: string;
@@ -9,6 +11,8 @@ export interface WaitingPageFacts {
   title: string;
   /** When it publishes if the customer does nothing; `null` where nothing publishes it on a clock. */
   goesLiveAt: Date | null;
+  /** What holds it, stated where its time would be. */
+  held: PageHold | null;
   /** Whether this page updates one the site already has (SPEC §7) rather than adding a new one. */
   update: boolean;
   /** The first lines of the body, as readers will see them; empty before the page is written. */
