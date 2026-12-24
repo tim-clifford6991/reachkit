@@ -134,7 +134,7 @@ export default function PricingPage(): React.JSX.Element {
             <PricingCard startAction={startCheckout.bind(null, "pricing")} refused={REFUSED_IN_QUERY} scanFirst={`#${START_ID}`} firstPage={false} />
           </div>
           <div className="mt-8">
-            <GuaranteeCard offer={OFFER} />
+            <GuaranteeCard />
           </div>
         </section>
 

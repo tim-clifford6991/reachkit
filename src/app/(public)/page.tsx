@@ -1,10 +1,10 @@
 // The landing (docs/DESIGN.md *Landing order*, board PubLanding): the hero's scan and Start, one week of the work,
-// the eight jobs and four chapters, the three bills, the to-do list, and the asks between them. Every Start goes to the offer card's `#offer`, which opens the checkout.
+// the score, the four chapters, the guarantee, the three bills, the to-do list and the offer card it ends on. Every Start goes to the card's `#offer`, which opens the checkout.
 //
 // A Server Component, served static (owner R-B, 2026-11-07): it reads no session, no cookie and no query. A refusal's
 // `?problem=&value=` is read in the browser; `/scan/refused` serves the same page per request without JavaScript.
 import type React from "react";
-import { Fragment, Suspense } from "react";
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Check, Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
@@ -19,15 +19,13 @@ import { WALKTHROUGH_SRC, Walkthrough } from "./_landing/Walkthrough";
 import { Receipts } from "./_landing/Receipts";
 import { WorkLog } from "./_landing/WorkLog";
 import { FIELD_SECTION_ID, HOW_SECTION_ID, PRICE_SECTION_ID, SECTION_HEADING } from "./_landing/sections";
-import { CHAPTERS, Job, JOB_NAMES, jobLines, JOBS, Numbers, Points, See, type JobName } from "./_how/jobs";
-import { EXAMPLES } from "./_how/specimen";
-import { Road } from "./_how/visuals";
+import { CHAPTERS, JOBS, Points, See, shortLines, type JobName } from "./_how/jobs";
 import { PUBLIC_ROUTE_SEO } from "./_seo/routes";
 import { staticMetadata } from "./_seo/metadata";
 import { JsonLd, homeSchemas } from "./_seo/structured";
 import { marked } from "./_library/head";
 import { START_ID } from "./_library/parts";
-import { BESIDE_START, GuaranteeCard, OfferStrip, PurpleBand, ScoreTeaser, ShortGuarantee, Start, TwoDoors } from "./_offer/asks";
+import { GuaranteeCard, ScoreTeaser, ShortGuarantee, Start } from "./_offer/asks";
 import { startCheckout } from "./pricing/actions";
 import { PriceHeading, PricingCard } from "./scan/[domain]/_modules/pricing";
 
@@ -36,24 +34,14 @@ const offer = (): readonly string[] => [copy("landing.hero.offer.free"), copy("l
 
 /** Bound to names: the copy sweep reads a bare JSX attribute string as voice. */
 const PAGE_NAME = "landing";
-const JOBS_HEADING_ID = "jobs-h";
 const WORK_ID = "work";
 const WORK_HEADING_ID = "work-h";
-const SCORE_ID = "score";
 /** Every Start here goes to the price panel on this page. */
 const OFFER = "#offer";
 
 const SECTION = "border-t border-base-300 py-16 lg:py-24";
 const INNER = "rise mx-auto w-full max-w-6xl px-4";
-const LABEL = "text-sm font-semibold uppercase tracking-wide text-primary";
 const BODY = "text-base-content/70";
-
-/** An ask between two sections, on a white band where `white`. */
-const Ask = (p: { white?: true; children: React.ReactNode }): React.JSX.Element => (
-  <div className={`border-base-300 border-t py-12 lg:py-16 ${p.white ? "bg-base-100" : ""}`}>
-    <div className={INNER}>{p.children}</div>
-  </div>
-);
 
 /** The customer's whole part: what is asked, and how many. */
 const TODO = [
@@ -62,68 +50,32 @@ const TODO = [
   ["landing.todo.3", 0],
 ] as const;
 
-/** A section's head, centred. */
-const Head = (p: { id?: string; eyebrow: string; heading: string; mark?: string; lead: string }): React.JSX.Element => (
-  <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
-    <p className={LABEL}>{p.eyebrow}</p>
-    {/* A catch word's box is taller than its line; the padding holds it inside the heading. */}
-    <h2 id={p.id} className={`${SECTION_HEADING} ${p.mark === undefined ? "" : "py-1.5"}`}>
-      {marked(p.heading, p.mark)}
-    </h2>
-    <p className={`${BODY} max-w-2xl text-xl`}>{p.lead}</p>
-  </div>
-);
-
-/** Radios, so the browser alone changes the tab: by keyboard, and without scripts. */
-function JobTabs(): React.JSX.Element {
-  return (
-    <div role="group" aria-labelledby={JOBS_HEADING_ID} className="tabs justify-center gap-2 [--tab-height:2.75rem]">
-      {JOB_NAMES.map((name, i) => (
-        <Fragment key={name}>
-          <input
-            type="radio"
-            name={HOW_SECTION_ID}
-            className="tab rounded-field border-base-300 bg-base-100 checked:border-primary checked:bg-primary checked:text-primary-content! border font-semibold"
-            aria-label={copy(`job.${name}.tab`)}
-            defaultChecked={i === 0}
-          />
-          <div className="tab-content rounded-box bg-base-200 mt-6 p-6 lg:p-10">
-            <Job name={name}>
-              <See name={name} />
-            </Job>
-          </div>
-        </Fragment>
-      ))}
-    </div>
-  );
-}
-
-/** One chapter: its jobs in short beside its first two pictures. Only from `lg`: on a phone the tabs already tell the eight jobs. */
+/** One chapter: its jobs in short beside its pictures. */
 function Chapter(p: (typeof CHAPTERS)[number]): React.JSX.Element {
   const jobs: readonly JobName[] = p.jobs;
+  const pictures: readonly JobName[] = p.pictures;
   const heading = `chapter-${p.n}`;
   return (
-    <section aria-labelledby={heading} className={`${SECTION} max-lg:hidden ${p.n % 2 === 1 ? "bg-base-100" : ""}`}>
+    <section id={p.n === 1 ? HOW_SECTION_ID : undefined} aria-labelledby={heading} className={`${SECTION} ${p.n % 2 === 0 ? "bg-base-100" : ""}`}>
       <div className={`${INNER} grid grid-cols-1 items-center gap-12 lg:grid-cols-2`}>
         <div className={`flex min-w-0 flex-col items-start gap-5 ${p.n % 2 === 0 ? "lg:order-2" : ""}`}>
-          <p className="flex items-center gap-3">
-            <span className="text-primary text-6xl font-extrabold tracking-tight">{p.n}</span>
-            <span className={LABEL}>{copy(`chapter.${p.n}.name`)}</span>
-          </p>
+          <span className="text-primary text-6xl font-extrabold tracking-tight" aria-hidden>
+            {p.n}
+          </span>
           <h2 id={heading} className={SECTION_HEADING}>
-            {copy(`chapter.${p.n}.heading`)}
+            {copy(`chapter.${p.n}.name`)}
           </h2>
-          <p className={`${BODY} text-xl`}>{copy(`chapter.${p.n}.line`)}</p>
+          {p.line === null ? null : <p className={`${BODY} text-xl`}>{copy(p.line)}</p>}
           {jobs.map((name) => (
             <div key={name} className="flex min-w-0 flex-col items-start gap-2">
               <h3 className={`${BODY} font-semibold italic`}>{copy(`job.${name}.q`)}</h3>
-              <Points lines={jobLines(name, "", 2)} className="text-lg" />
+              <Points lines={shortLines(name)} className="text-lg" />
               <See name={name} />
             </div>
           ))}
         </div>
         <div className="flex min-w-0 flex-col gap-5">
-          {jobs.slice(0, 2).map((name) => {
+          {pictures.map((name) => {
             const { Picture } = JOBS[name];
             return <Picture key={name} />;
           })}
@@ -152,7 +104,7 @@ export default function LandingPage(props: {
       arms={{
         compact: {
           kind: "declared",
-          note: "full-width bands: the hero, the week of work, the eight jobs, the four chapters, the road, the receipts, the to-do list and the offer card, with an ask between them; each capped at max-w-6xl",
+          note: "full-width bands: the hero, the week of work, the score, the four chapters, the guarantee, the receipts, the to-do list and the offer card; each capped at max-w-6xl",
         },
         medium: { kind: "same-as-below" },
         wide: { kind: "same-as-below" },
@@ -168,7 +120,7 @@ export default function LandingPage(props: {
           {/* Wider than the other bands, so the 1024-wide demo is never drawn below a 0.70 scale. */}
           <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-4 lg:gap-12 xl:grid-cols-[minmax(0,3fr)_minmax(0,5fr)] 2xl:max-w-[90rem]">
             <div className="flex min-w-0 flex-col items-center gap-5 text-center lg:gap-6">
-              <p className="badge badge-soft badge-primary badge-lg gap-1.5 font-semibold">
+              <p className="badge badge-soft badge-primary badge-lg h-auto gap-1.5 py-1 font-semibold">
                 <Sparkles size={16} strokeWidth={1.75} aria-hidden />
                 {copy("landing.hero.why")}
               </p>
@@ -223,11 +175,9 @@ export default function LandingPage(props: {
         <section id={WORK_ID} aria-labelledby={WORK_HEADING_ID} className={`${SECTION} bg-base-100`}>
           <div className={`${INNER} grid grid-cols-1 items-start gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]`}>
             <div className="flex min-w-0 flex-col items-start gap-5 lg:sticky lg:top-(--head-clear)">
-              <p className={LABEL}>{copy("landing.work.eyebrow")}</p>
               <h2 id={WORK_HEADING_ID} className={SECTION_HEADING}>
                 {copy("landing.work.heading")}
               </h2>
-              <p className={`${BODY} text-xl`}>{copy("landing.work.lead", { business: EXAMPLES.plumber.business })}</p>
               <Points lines={[copy("landing.work.point.1"), copy("landing.work.point.2"), copy("landing.work.point.3")]} className="text-lg" />
               <See />
             </div>
@@ -235,65 +185,32 @@ export default function LandingPage(props: {
           </div>
         </section>
 
-        <Ask white>
-          <ScoreTeaser id={SCORE_ID} offer={OFFER} />
-        </Ask>
-
-        <section id={HOW_SECTION_ID} className={SECTION}>
-          <div className={`${INNER} flex flex-col gap-10`}>
-            <Head id={JOBS_HEADING_ID} eyebrow={copy("landing.jobs.eyebrow")} heading={copy("landing.jobs.heading")} lead={copy("landing.jobs.lead")} />
-            <JobTabs />
-            <Numbers />
-            <div className="flex flex-wrap items-center justify-center gap-4">
-              <See />
-              <Start offer={OFFER} className="btn-primary" />
-            </div>
+        <div className="bg-base-100 pb-16 lg:pb-24">
+          <div className={INNER}>
+            <ScoreTeaser offer={OFFER} />
           </div>
-        </section>
-
-        {/* Hidden with the chapters it leads into, so it never meets the Guarantee Card. */}
-        <div className="max-lg:hidden">
-          <Ask>
-            <PurpleBand variant="jobs" offer={OFFER} />
-          </Ask>
         </div>
 
         {CHAPTERS.map((chapter) => (
           <Chapter key={chapter.n} {...chapter} />
         ))}
 
-        <Ask white>
-          <GuaranteeCard offer={OFFER} scanFirst={`#${START_ID}`} />
-        </Ask>
-
         <section className={SECTION}>
-          <div className={`${INNER} flex flex-col gap-10`}>
-            <h2 className={`text-center ${SECTION_HEADING}`}>{copy("landing.road.heading")}</h2>
-            <Road />
+          <div className={INNER}>
+            <GuaranteeCard />
           </div>
         </section>
 
         <section className={`${SECTION} bg-base-100`}>
           <div className={`${INNER} flex flex-col gap-6`}>
-            <Head
-              eyebrow={copy("landing.cost.eyebrow")}
-              heading={copy("landing.cost.heading")}
-              mark={copy("landing.cost.heading.mark")}
-              lead={copy("landing.cost.lead")}
-            />
-            <Receipts />
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-              <Start offer={OFFER} />
-              <a href={`#${START_ID}`} className={BESIDE_START}>
-                {copy("pricing.scan.first")}
-              </a>
+            <div className="flex flex-col items-center gap-3 text-center">
+              {/* The catch word's box is taller than its line; the padding holds it inside the heading. */}
+              <h2 className={`${SECTION_HEADING} py-1.5`}>{marked(copy("landing.cost.heading"), copy("landing.cost.heading.mark"))}</h2>
+              <p className={`${BODY} text-xl`}>{copy("landing.cost.lead")}</p>
             </div>
+            <Receipts />
           </div>
         </section>
-
-        <Ask white>
-          <OfferStrip offer={OFFER} />
-        </Ask>
 
         <section className={SECTION}>
           <div className={`${INNER} flex flex-col gap-8`}>
@@ -310,11 +227,7 @@ export default function LandingPage(props: {
           </div>
         </section>
 
-        <Ask>
-          <TwoDoors offer={OFFER} />
-        </Ask>
-
-        <section id={PRICE_SECTION_ID} className={SECTION}>
+        <section id={PRICE_SECTION_ID} className={`${SECTION} bg-base-100`}>
           <div className={`${INNER} flex flex-col gap-8`}>
             <h2 className={SECTION_HEADING}>
               <PriceHeading />
@@ -322,10 +235,6 @@ export default function LandingPage(props: {
             <PricingCard startAction={startCheckout.bind(null, "landing")} scanFirst={`#${START_ID}`} firstPage={false} />
           </div>
         </section>
-
-        <div className={`${INNER} pb-16 lg:pb-24`}>
-          <PurpleBand variant="close" offer={OFFER} />
-        </div>
       </main>
     </Surface>
   );

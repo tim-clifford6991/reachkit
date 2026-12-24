@@ -15,34 +15,42 @@ interface JobShape {
   readonly icon: LucideIcon;
   /** How many lines its detail holds. */
   readonly more: number;
+  /** The lines the landing keeps: at most two, none that the job's picture or chapter already says. */
+  readonly short: readonly string[];
   readonly Picture: () => React.JSX.Element;
 }
 
 /** The eight jobs in page order. */
 export const JOBS = {
-  know: { id: "research", icon: Building2, more: 4, Picture: FactFile },
-  competitors: { id: "competitors", icon: Users, more: 2, Picture: WhoGetsThem },
-  searches: { id: "questions", icon: Search, more: 2, Picture: SearchList },
-  ai: { id: "ai", icon: MessageSquare, more: 2, Picture: AskedToAi },
-  plan: { id: "plan", icon: Calendar, more: 3, Picture: WeekPlan },
-  true: { id: "true", icon: ShieldCheck, more: 4, Picture: PageWithSources },
-  live: { id: "pages", icon: FileText, more: 4, Picture: BeforeLive },
-  current: { id: "current", icon: RefreshCw, more: 3, Picture: MondayLabels },
+  know: { id: "research", icon: Building2, more: 4, short: ["1"], Picture: FactFile },
+  competitors: { id: "competitors", icon: Users, more: 2, short: ["1", "2"], Picture: WhoGetsThem },
+  searches: { id: "questions", icon: Search, more: 2, short: ["1", "3"], Picture: SearchList },
+  ai: { id: "ai", icon: MessageSquare, more: 2, short: ["1", "3"], Picture: AskedToAi },
+  plan: { id: "plan", icon: Calendar, more: 3, short: ["1"], Picture: WeekPlan },
+  true: { id: "true", icon: ShieldCheck, more: 4, short: ["1", "3"], Picture: PageWithSources },
+  live: { id: "pages", icon: FileText, more: 4, short: ["more.4", "more.3"], Picture: BeforeLive },
+  current: { id: "current", icon: RefreshCw, more: 3, short: ["1"], Picture: MondayLabels },
 } as const satisfies Record<string, JobShape>;
 
 export type JobName = keyof typeof JOBS;
-export const JOB_NAMES = Object.keys(JOBS) as JobName[];
 
+/** `pictures` are the ones the landing draws. */
 export const CHAPTERS = [
-  { n: 1, jobs: ["know"] },
-  { n: 2, jobs: ["competitors", "searches", "ai"] },
-  { n: 3, jobs: ["plan", "true", "live"] },
-  { n: 4, jobs: ["current"] },
-] as const satisfies readonly { n: number; jobs: readonly JobName[] }[];
+  { n: 1, jobs: ["know"], pictures: ["know"], line: "chapter.1.line" },
+  { n: 2, jobs: ["competitors", "searches", "ai"], pictures: ["competitors", "ai"], line: null },
+  { n: 3, jobs: ["plan", "true", "live"], pictures: ["true", "live"], line: "chapter.3.line" },
+  { n: 4, jobs: ["current"], pictures: ["current"], line: null },
+] as const satisfies readonly { n: number; jobs: readonly JobName[]; pictures: readonly JobName[]; line: CopyKey | null }[];
 
 /** `job.{name}.{prefix}1` to `{count}`. */
 export const jobLines = (name: JobName, prefix: string, count: number): string[] =>
   Array.from({ length: count }, (_, i) => copy(`job.${name}.${prefix}${i + 1}` as CopyKey, SLOTS));
+
+/** The lines the landing keeps of a job. */
+export const shortLines = (name: JobName): string[] => {
+  const { short }: JobShape = JOBS[name];
+  return short.map((line) => copy(`job.${name}.${line}` as CopyKey, SLOTS));
+};
 
 export const Points = (p: { lines: readonly string[]; className?: string }): React.JSX.Element => (
   <ul className="flex flex-col gap-2.5">

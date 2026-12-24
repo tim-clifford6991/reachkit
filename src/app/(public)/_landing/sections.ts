@@ -7,7 +7,7 @@
 /** The hero section's own id — the anchor every CTA on the landing names. */
 export const FIELD_SECTION_ID = "landing-field";
 
-/** The eight jobs' and the offer card's anchors, so old links to `/#how` and `/#weekly` still land. */
+/** The first chapter's and the offer card's anchors, so old links to `/#how` and `/#weekly` still land. */
 export const HOW_SECTION_ID = "how";
 export const PRICE_SECTION_ID = "weekly";
 /** Every section heading on the landing is one size (A.0.4 of the v37 board). */

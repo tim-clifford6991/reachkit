@@ -1,6 +1,6 @@
-// How it works' pictures: each one draws Harbor Plumbing from `specimen.ts` in
+// How it works' pictures: each one draws the example from `specimen.ts` in
 // daisyUI parts. No sentence lives here; ReachKit's words are in the copy registry.
-// `data-example` marks what is Harbor's, so no reader takes it for a fact about ReachKit. ReachKit's own words stay
+// `data-example` marks what is the example's, so no reader takes it for a fact about ReachKit. ReachKit's own words stay
 // outside it: a marked line counts as an example on every page of the site.
 import type React from "react";
 import { Fragment } from "react";
@@ -47,12 +47,18 @@ const E = EXAMPLES.plumber;
 /** The day a planned page goes live, the first on Tuesday. */
 const planDay = (i: number): string => weekDays()[i + 1]!;
 
+/** Says a picture is an example, as no business is named on it. */
+export const ExampleTag = (): React.JSX.Element => <span className="badge badge-ghost badge-sm shrink-0 font-normal">{copy("how.example")}</span>;
+
 /** The card every example sits in: what it shows, then what it says under itself. */
 function Card(p: { title: React.ReactNode; foot?: string; children: React.ReactNode }): React.JSX.Element {
   return (
     <figure className={`${CARD} ${FLOAT}`}>
       <div className="card-body gap-3 p-5 lg:p-6">
-        <p className={LABEL}>{p.title}</p>
+        <p className={`${LABEL} flex items-start justify-between gap-2`}>
+          <span className="min-w-0">{p.title}</span>
+          <ExampleTag />
+        </p>
         {p.children}
         {p.foot === undefined ? null : <p className="text-base-content/70 text-sm">{p.foot}</p>}
       </div>
@@ -172,7 +178,7 @@ export function AskedToAi(): React.JSX.Element {
       <p className="rounded-box border-error text-error flex items-start gap-2 border border-dashed px-3 py-2 text-sm font-semibold">
         <CircleX {...ICON} className="mt-0.5 shrink-0" />
         <span className="flex flex-col" data-example>
-          <span>{copy("how.rivals.absent", { business: E.business })}</span>
+          <span>{copy("how.rivals.absent")}</span>
           <span>{copy("how.rivals.next")}</span>
         </span>
       </p>
@@ -183,7 +189,7 @@ export function AskedToAi(): React.JSX.Element {
 /** `#plan`: the week's pages, each with why it was chosen. */
 export function WeekPlan(): React.JSX.Element {
   return (
-    <Card title={<span data-example>{copy("how.week.name", { business: E.business })}</span>} foot={copy("job.plan.more.1", HOW_FACTS)}>
+    <Card title={copy("how.week.name")} foot={copy("job.plan.more.1", HOW_FACTS)}>
       <Rows>
         {E.plan.map((page, i) => (
           <Row
@@ -201,7 +207,7 @@ export function WeekPlan(): React.JSX.Element {
 /** `#true`: a page with where each fact came from. */
 export function PageWithSources(): React.JSX.Element {
   return (
-    <Card title={<span className="font-mono break-all">{E.blog}</span>}>
+    <Card title={<span className="font-mono break-all" data-example>{E.blog}</span>}>
       <p className="text-xl font-bold" data-example>{E.page.title}</p>
       {E.page.facts.map((fact) => (
         <p key={fact.text} className="flex min-w-0 flex-col gap-1" data-example>
@@ -246,7 +252,7 @@ export function BeforeLive(): React.JSX.Element {
         <Clock {...ICON} className="shrink-0" />
         {copy("how.week.waiting", { time: LIVE_AT })}
       </p>
-      <p className="text-base-content/70 font-mono text-sm break-all">{E.blog}</p>
+      <p className="text-base-content/70 font-mono text-sm break-all" data-example>{E.blog}</p>
       <div className="flex flex-wrap items-center gap-2">
         <EditOrStop />
         <span className="text-sm font-semibold">{copy("how.live.nothing")}</span>
@@ -289,30 +295,24 @@ const ROAD = [
 /** The road every page takes; down a phone, across from `lg`. */
 export function Road(): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-8">
-      <ol className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        {ROAD.map(([n, Icon]) => (
-          <Fragment key={n}>
-            {n > 1 ? (
-              <li aria-hidden className="text-base-content/30 hidden self-center lg:block">
-                <ArrowRight size={24} strokeWidth={1.75} />
-              </li>
-            ) : null}
-            <li className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
-              <span className={`grid size-14 place-items-center rounded-full ${n === ROAD.length ? "bg-success/10 text-success" : "bg-primary/10 text-primary"}`}>
-                <Icon size={24} strokeWidth={1.75} aria-hidden />
-              </span>
-              <span className="font-bold">{copy(`landing.road.${n}`)}</span>
-              <span className="text-base-content/70 text-sm">{copy(`landing.road.${n}.line`, HOW_FACTS)}</span>
+    <ol className="flex flex-col gap-6 lg:flex-row lg:items-start">
+      {ROAD.map(([n, Icon]) => (
+        <Fragment key={n}>
+          {n > 1 ? (
+            <li aria-hidden className="text-base-content/30 hidden self-center lg:block">
+              <ArrowRight size={24} strokeWidth={1.75} />
             </li>
-          </Fragment>
-        ))}
-      </ol>
-      <p className="rounded-box border-error text-error mx-auto flex max-w-xl items-center gap-2 border border-dashed px-5 py-3 font-semibold">
-        <CircleX {...ICON} className="shrink-0" />
-        {copy("landing.road.foot")}
-      </p>
-    </div>
+          ) : null}
+          <li className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
+            <span className={`grid size-14 place-items-center rounded-full ${n === ROAD.length ? "bg-success/10 text-success" : "bg-primary/10 text-primary"}`}>
+              <Icon size={24} strokeWidth={1.75} aria-hidden />
+            </span>
+            <span className="font-bold">{copy(`landing.road.${n}`)}</span>
+            <span className="text-base-content/70 text-sm">{copy(`landing.road.${n}.line`, HOW_FACTS)}</span>
+          </li>
+        </Fragment>
+      ))}
+    </ol>
   );
 }
 
@@ -424,7 +424,10 @@ export function ReportGlance(e: Example): React.JSX.Element {
   return (
     <figure className={CARD} aria-label={copy("how.start.glance")}>
       <div className="card-body gap-3">
-        <p className={LABEL}>{copy("how.start.glance")}</p>
+        <p className={`${LABEL} flex items-start justify-between gap-2`}>
+          {copy("how.start.glance")}
+          <ExampleTag />
+        </p>
         <div className="stats stats-vertical min-w-0">
           {/* Spans, so the score, its band and its name read as one line. */}
           <div className="stat px-0">
@@ -455,7 +458,6 @@ export function ReportGlance(e: Example): React.JSX.Element {
             </div>
           </div>
         </div>
-        <figcaption className={SMALL} data-example>{copy("how.start.caption", { business: e.business })}</figcaption>
       </div>
     </figure>
   );

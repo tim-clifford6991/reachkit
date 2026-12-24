@@ -1,5 +1,5 @@
-// The example business the public pages draw, Harbor Plumbing; a library page also names Tidyslot. Values only: what ReachKit itself says is in the copy registry. Every domain ends in `.example`,
-// so no stranger's site is ever drawn.
+// The unnamed plumber the public pages draw as an example. Values only: what ReachKit itself says is in the copy registry.
+// Competitors stay unnamed too, so no reader takes one for a real business.
 import type { CopyKey } from "@/lib/presentation/copy";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 
@@ -17,7 +17,7 @@ interface Search {
 }
 
 const QUOTE: Fact = { text: "Every job starts with a written quote, before any work begins.", path: "/about" };
-const LISTENING: Fact = { text: "Harbor Plumbing finds a slab leak with listening equipment before opening any floor.", path: "/slab-leaks" };
+const LISTENING: Fact = { text: "We find a slab leak with listening equipment before opening any floor.", path: "/slab-leaks" };
 const ONE_DAY: Fact = { text: "Most slab leak repairs are finished in one day.", path: "/services" };
 const SEARCHES: readonly Search[] = [
   { search: "water heater repair austin", volume: 1300, reason: "how.reason.rival" },
@@ -27,10 +27,10 @@ const SEARCHES: readonly Search[] = [
   { search: "plumbing jokes", volume: 2400, reason: "how.reason.off" },
 ];
 
-const HARBOR = Object.freeze({
-  business: "Harbor Plumbing",
-  site: "harborplumbing.example",
-  blog: "help.harborplumbing.example",
+const PLUMBER = Object.freeze({
+  business: "Your business",
+  site: "yourdomain.com",
+  blog: "blog.yourdomain.com",
   buyers: "Austin buyers",
   place: "Austin",
   read: {
@@ -42,11 +42,11 @@ const HARBOR = Object.freeze({
   search: "emergency plumber austin",
   question: "Who’s a good emergency plumber in Austin?",
   answer:
-    "For a burst pipe or no hot water, many Austin homeowners call Austin Pipeworks or Capitol Rooter. Both offer call-outs around the clock.",
+    "For a burst pipe or no hot water, many Austin homeowners call Competitor A or Competitor B. Both offer call-outs around the clock.",
   /** Who buyers find instead; `ai` where the AI answer mentions them, else they are on Google's first page. */
   rivals: [
-    { name: "Austin Pipeworks", ai: true },
-    { name: "Capitol Rooter", ai: true },
+    { name: "Competitor A", ai: true },
+    { name: "Competitor B", ai: true },
     { name: "A national plumbing chain", ai: false },
   ],
   searches: SEARCHES,
@@ -73,9 +73,9 @@ const HARBOR = Object.freeze({
   report: { score: 27, mentioned: 1, asked: 12, missing: 14 },
 });
 
-export type Example = typeof HARBOR;
+export type Example = typeof PLUMBER;
 
-export const EXAMPLES = Object.freeze({ plumber: HARBOR, software: { business: "Tidyslot" } });
+export const EXAMPLES = Object.freeze({ plumber: PLUMBER, software: { business: "Tidyslot" } });
 
 /** The hour a page goes live on every card: the product's default. */
 export const LIVE_AT = "09:00";

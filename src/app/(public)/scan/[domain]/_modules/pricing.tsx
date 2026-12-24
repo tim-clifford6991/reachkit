@@ -8,14 +8,13 @@
 // one solid primary (DESIGN rule 1). A refused checkout's line sits on the card above the Start that will try again.
 import type React from "react";
 import { Suspense } from "react";
-import { CircleCheck, Gift, ShieldCheck } from "lucide-react";
+import { Gift, ShieldCheck } from "lucide-react";
 import { FOUNDING_ENDS_AT, OFFER_CHECKIN_DAYS, OFFER_VIDEO_DAYS } from "@/lib/config/constants";
 import { LEFT_SLOT, SALES, offerSlots, type Phase } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { FLOAT } from "@/ui/lift";
 import { HOW_FACTS } from "@/app/(public)/_how/facts";
-import { AGENCY_BENCHMARK } from "@/app/(public)/_how/specimen";
 import { ByPhase, ByPlaces, PlacesText, type ClockUnits } from "../../../_chrome/launch-leaf";
 import { WhenRefused } from "../../../pricing/refused";
 import type { CheckoutRefusal } from "../../../pricing/state";
@@ -47,45 +46,25 @@ export const phased = (draw: (arm: (typeof ARMS)[number]) => React.ReactNode): R
   <ByPhase builtAt={now().getTime()} arms={Object.fromEntries(ARMS.map((arm) => [arm.phase, draw(arm)]))} />
 );
 
-const TILES = [
-  { name: "offer.tile.write", lines: ["offer.tile.write.1", "offer.tile.write.2", "offer.tile.write.3"] },
-  { name: "offer.tile.publish", lines: ["offer.tile.publish.1", "offer.tile.publish.2", "offer.tile.publish.3"] },
-  { name: "offer.tile.track", lines: ["offer.tile.track.1", "offer.tile.track.2", "offer.tile.track.3"] },
-  { name: "offer.tile.report", lines: ["offer.tile.report.1", "offer.tile.report.2", "offer.tile.report.3"] },
-] as const satisfies readonly { name: CopyKey; lines: readonly CopyKey[] }[];
+const TILES = ["offer.tile.write", "offer.tile.publish", "offer.tile.track", "offer.tile.report"] as const satisfies readonly CopyKey[];
 
 const BONUSES = ["offer.bonus.call", "offer.bonus.video", "offer.bonus.checkins", "offer.bonus.direct"] as const satisfies readonly CopyKey[];
-
-const workSlots = () => ({
-  weekPages: HOW_FACTS.weekPages,
-  answers: HOW_FACTS.answers,
-  searches: HOW_FACTS.searches,
-  competitors: HOW_FACTS.rivals,
-});
 
 /** What we do every week, in four tiles; one column on a phone. */
 export function Work(p: { className?: string }): React.JSX.Element {
   return (
     <ul className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${p.className ?? ""}`}>
       {TILES.map((tile) => (
-        <li key={tile.name} className="rounded-box flex flex-col gap-2 bg-(--accent-bg) p-4">
-          <p className="text-primary text-xs font-bold tracking-widest uppercase">{copy("offer.tile.eyebrow")}</p>
-          <h3 className="text-lg font-bold">{copy(tile.name)}</h3>
-          <ul className="flex flex-col gap-1.5 text-sm">
-            {tile.lines.map((line) => (
-              <li key={line} className="flex items-start gap-2">
-                <CircleCheck size={16} strokeWidth={1.75} aria-hidden className="text-primary mt-0.5 shrink-0" />
-                {copy(line, workSlots())}
-              </li>
-            ))}
-          </ul>
+        <li key={tile} className="rounded-box flex flex-col gap-1 bg-(--accent-bg) p-4">
+          <h3 className="text-lg font-bold">{copy(tile)}</h3>
+          <p className="text-sm">{copy(`${tile}.line`, { weekPages: HOW_FACTS.weekPages })}</p>
         </li>
       ))}
     </ul>
   );
 }
 
-/** The four founder bonuses and why there are only so many; in the launch, while a place is left. */
+/** The four founder bonuses; in the launch, while a place is left. */
 function Bonuses(p: { taken?: number | null }): React.JSX.Element {
   const s = offerSlots(now());
   const slots = { ...s, count: BONUSES.length, videoHours: OFFER_VIDEO_DAYS * 24, firstCheckIn: OFFER_CHECKIN_DAYS[0], lastCheckIn: OFFER_CHECKIN_DAYS[1] };
@@ -108,32 +87,16 @@ function Bonuses(p: { taken?: number | null }): React.JSX.Element {
               </li>
             ))}
           </ul>
-          {copy("offer.bonuses.why", slots)
-            .split("\n")
-            .map((line) => (
-              <p key={line} className="text-base-content/70 text-sm">
-                {line}
-              </p>
-            ))}
         </div>
       }
     />
   );
 }
 
-/** The solid purple price block of a sale: the struck standard price, the tag, the sale's price; read aloud as one line. */
+/** The solid purple price block of a sale: the struck standard price, the sale's price; read aloud as one line. */
 export function SalePrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   return (
     <div className="rounded-box flex flex-col gap-2 bg-(--brand) p-5 text-white">
-      <div className="flex items-center justify-between gap-2">
-        <span aria-hidden className="text-xs font-semibold tracking-wider uppercase">
-          {copy("offer.price.standard")}
-        </span>
-        <span className="badge border-0 bg-white font-bold text-(--brand)">
-          <span aria-hidden>{copy("offer.price.off", p.s)}</span>
-          <span className="sr-only">{copy("offer.price.off.said", p.s)}</span>
-        </span>
-      </div>
       <p className="flex flex-wrap items-baseline gap-x-3">
         <span className="sr-only">
           {copy("offer.banner.standard", p.s)} {p.s.price} {copy("price.interval")}
@@ -255,11 +218,7 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
       ) : (
         <>
           <SalePrice s={s} />
-          <div className="flex flex-col gap-1">
-            <p className="font-semibold">{copy("offer.locked")}</p>
-            <p className="text-success font-semibold">{copy("offer.save", s)}</p>
-          </div>
-          <SaleClock ends={p.arm.ends} s={s} line={copy("offer.ends", s)} />
+          <SaleClock ends={p.arm.ends} s={s} line={copy("offer.locked.ends", s)} />
           {p.arm.phase === "launch" ? <Places s={s} taken={p.taken} /> : null}
         </>
       )}
@@ -356,7 +315,6 @@ export function PricingCard(
     const button = <StartButton label={label} className="btn-lg h-auto min-h-12 py-3 text-balance" submit={p.startAction !== undefined} />;
     return p.startAction ? <form action={p.startAction}>{button}</form> : button;
   };
-  const agency = { fee: AGENCY_BENCHMARK.fee, providers: AGENCY_BENCHMARK.providers, year: AGENCY_BENCHMARK.year };
 
   return (
     <section className={`card card-border bg-base-100 overflow-hidden ${FLOAT}`}>
@@ -367,18 +325,9 @@ export function PricingCard(
       </div>
       <div className="card-body gap-8 p-5 md:p-10 lg:flex-row lg:items-start lg:gap-12">
         <div className="flex min-w-0 flex-1 flex-col gap-5">
-          <div className="flex flex-col gap-1">
-            <p className="text-2xl font-bold text-balance">{copy("offer.week")}</p>
-            <p className="text-base-content/70 font-semibold">{copy("offer.work")}</p>
-          </div>
+          <p className="text-2xl font-bold text-balance">{copy("offer.week")}</p>
           {p.tiles === false ? null : <Work />}
           <p className="font-semibold">{copy("offer.say")}</p>
-          <p className="flex flex-wrap items-baseline gap-x-1.5">
-            <span className="font-semibold">{copy("offer.agency", agency)}</span>
-            <a href={AGENCY_BENCHMARK.url} className="link text-base-content/70 text-sm" target="_blank" rel="noopener">
-              {copy("offer.agency.source", agency)}
-            </a>
-          </p>
           {phased((arm) => (arm.phase === "launch" ? <Bonuses taken={p.taken} /> : null))}
         </div>
         {/* Start Now lands here, so the price and the paying button show together. */}
