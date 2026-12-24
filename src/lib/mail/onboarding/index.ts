@@ -65,7 +65,8 @@ async function readSite(siteId: string): Promise<SiteRow | null> {
   const { data, error } = await dbAdmin().from("sites").select(SITE_COLUMNS).eq("id", siteId).limit(1);
   if (error !== null) throw new Error(`sendOnboardingMails: ${error.message}`);
   const row = data?.[0];
-  return row === undefined ? null : { ...row, domain: row.domain! };
+  // Both mails name the address, so a site without one is due neither.
+  return row === undefined || row.domain === null ? null : { ...row, domain: row.domain };
 }
 
 async function emailOf(userId: string): Promise<string | null> {
