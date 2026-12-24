@@ -98,12 +98,12 @@ function JobTabs(): React.JSX.Element {
   );
 }
 
-/** One chapter: its jobs in short; from `lg` beside them its first two pictures, which the tabs already show. */
+/** One chapter: its jobs in short beside its first two pictures. Only from `lg`: on a phone the tabs already tell the eight jobs. */
 function Chapter(p: (typeof CHAPTERS)[number]): React.JSX.Element {
   const jobs: readonly JobName[] = p.jobs;
   const heading = `chapter-${p.n}`;
   return (
-    <section aria-labelledby={heading} className={`${SECTION} ${p.n % 2 === 1 ? "bg-base-100" : ""}`}>
+    <section aria-labelledby={heading} className={`${SECTION} max-lg:hidden ${p.n % 2 === 1 ? "bg-base-100" : ""}`}>
       <div className={`${INNER} grid grid-cols-1 items-center gap-12 lg:grid-cols-2`}>
         <div className={`flex min-w-0 flex-col items-start gap-5 ${p.n % 2 === 0 ? "lg:order-2" : ""}`}>
           <p className="flex items-center gap-3">
@@ -122,7 +122,7 @@ function Chapter(p: (typeof CHAPTERS)[number]): React.JSX.Element {
             </div>
           ))}
         </div>
-        <div className="flex min-w-0 flex-col gap-5 max-lg:hidden">
+        <div className="flex min-w-0 flex-col gap-5">
           {jobs.slice(0, 2).map((name) => {
             const { Picture } = JOBS[name];
             return <Picture key={name} />;
@@ -251,9 +251,12 @@ export default function LandingPage(props: {
           </div>
         </section>
 
-        <Ask>
-          <PurpleBand variant="jobs" offer={OFFER} />
-        </Ask>
+        {/* Hidden with the chapters it leads into, so it never meets the Guarantee Card. */}
+        <div className="max-lg:hidden">
+          <Ask>
+            <PurpleBand variant="jobs" offer={OFFER} />
+          </Ask>
+        </div>
 
         {CHAPTERS.map((chapter) => (
           <Chapter key={chapter.n} {...chapter} />
