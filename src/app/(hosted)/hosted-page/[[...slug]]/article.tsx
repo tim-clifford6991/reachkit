@@ -238,7 +238,7 @@ export function ArticleHead({ resolved }: { resolved: Resolved }): React.JSX.Ele
     title: page.title,
     description,
     business,
-    image: shareImageUrl(originOf(canonical), page.slug),
+    image: shareImageUrl(originOf(canonical), page.slug, page.title),
   });
   const robots = Object.entries(HEAD_SIGNALS.robots).map((pair) => pair.join(":")).join(", ");
   return (

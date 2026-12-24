@@ -38,9 +38,7 @@
 /** A shape carrying no fill of its own. Named because the copy sweep
  *  presumes a bare string in a JSX attribute is product voice until
  *  something says otherwise, and a fill of `none` is paint, not a
- *  sentence. (`chart-primitives.ts` names the same value for the share
- *  card; that file is debt `docs/DESIGN.md` says to delete with the card
- *  it serves, so the mark keeps its own rather than reaching into it.) */
+ *  sentence. */
 export const MARK_UNFILLED = "none";
 
 /** The drawing's own box. Every coordinate below is in these units; a

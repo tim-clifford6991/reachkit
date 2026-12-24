@@ -41,9 +41,9 @@ export const META_COPY = Object.freeze({
   /** Spent twice: the landing's `<meta name="description">` and the web
    *  manifest's `description`, which describe the same product to two
    *  readers. Read from one key rather than written twice (rule 2.4). */
-  "meta.landing.description": "Free scan: see who Google and its AI answers name instead of you. ReachKit then publishes up to {weekPages} new pages a week, and tracks ChatGPT and Google.",
+  "meta.landing.description": "Does ChatGPT mention you? Free scan, no account. We write your pages and put them live, up to {weekPages} new ones every week.",
   "meta.pricing.title": "Pricing · {price} a month · ReachKit",
-  "meta.pricing.description": "{price} a month: up to {weekPages} new pages a week, live on your site. We check your market every Monday, and you can stop any page first.",
+  "meta.pricing.description": "One plan, everything included: up to {weekPages} new pages a week, live on your own web address. Edit or stop any page. Cancel any time.",
 
   /* ── The three legal pages ────────────────────────────────────────────
      Their on-screen headings are `legal.*.title` and are approved as
@@ -77,29 +77,29 @@ export const META_COPY = Object.freeze({
    *  is declared so that the owner's sentence has to spend it. */
   /** `/scans` — indexed, unlike the reports it lists (SPEC §2 Gallery lists every report,
    *  #1058). Drafted for the owner (#1069). */
-  "meta.scans.title": "Free scans · ReachKit",
-  "meta.scans.description": "Every free ReachKit scan, listed: how each business shows up on Google and in AI answers, its Visibility Score, and a permanent link to its report.",
+  "meta.scans.title": "Free Scans · ReachKit",
+  "meta.scans.description": "Every free scan, in the open: each business’s Visibility Score, and how it shows up on Google and in AI answers.",
   // Issue 1396: the two pages that say how the product works and who
   // builds it. Drafted; named in that pull request.
-  "meta.how.title": "How it works · ReachKit",
-  "meta.how.description": "What ReachKit measures on Google and in AI answers, how a page for your site is chosen and written, the checks before it goes live, and what you control.",
+  "meta.how.title": "How It Works · ReachKit",
+  "meta.how.description": "Four steps. You paste one line. We learn your business, see who buyers find, write your pages, and put them live every week.",
   "meta.about.title": "About · ReachKit",
-  "meta.about.description": "Who builds ReachKit and why, and the rules it keeps about what it publishes.",
+  "meta.about.description": "Your buyers ask AI who to choose. We write the pages that answer them. Who builds ReachKit, and the rules it keeps.",
   // Issue 1458: the pages Google still ranks from earlier versions. An article's own title and description are its data; the two slots below carry them.
-  "meta.compare.title": "ReachKit vs {count} SEO and AI tools",
-  "meta.compare.description": "How ReachKit compares with AI writing tools, research tools and page checkers. What each does well, what ReachKit does instead, and which to pick.",
+  "meta.compare.title": "ReachKit vs {count} SEO and AI Tools",
+  "meta.compare.description": "Tools show you the work. We do it. What each tool does well, what ReachKit does instead, and which to pick.",
   "meta.teardowns.title": "Teardowns · ReachKit",
   "meta.teardowns.description": "How real products present themselves to buyers on Google and in AI answers, read from the outside, dated and revised.",
-  "meta.tools.title": "Free SEO tools · ReachKit",
+  "meta.tools.title": "Free SEO Tools · ReachKit",
   "meta.tools.description": "Free SEO tools with no account: preview how a page looks in Google and when shared, and check the tags search engines read on any page.",
-  "meta.tools.meta.title": "Meta tag preview · ReachKit",
+  "meta.tools.meta.title": "Meta Tag Preview · ReachKit",
   "meta.tools.meta.description": "Free, no account: see how a page looks in a Google result and when shared on X, LinkedIn or Slack, and which title, description and share tags are missing.",
-  "meta.tools.onpage.title": "Free on-page SEO check · ReachKit",
+  "meta.tools.onpage.title": "Free On-Page SEO Check · ReachKit",
   "meta.tools.onpage.description": "Free, no account: check one page’s title, meta description, main heading, canonical, indexing, structured data, share tags, phone layout and image text.",
   "meta.article.title": "{title} · ReachKit",
   "meta.article.description": "{description}",
   "meta.report.title": "{domain} · Visibility Score · ReachKit",
-  "meta.report.description": "How easily buyers find {domain} on Google and in AI answers, and the pages that would change it. Permanent link.",
+  "meta.report.description": "How easily buyers find {domain} on Google and in AI answers, who they find instead, and the pages that would change it.",
   "meta.veto.title": "Stop this page · ReachKit",
   "meta.veto.description": "A page ReachKit wrote for your site is waiting to publish. Stop it here in one step, or do nothing and it goes live as planned.",
   "meta.unsubscribe.title": "Unsubscribed · ReachKit",
@@ -111,14 +111,10 @@ export const META_COPY = Object.freeze({
   // Issue 1512: the 404 had no `<title>`. Next reads no `metadata` from a `not-found.tsx`, so the screen renders this one itself.
   "meta.notfound.title": "Page not found · ReachKit",
 
-  /* ── The two generated share images ───────────────────────────────────
-     `og:image:alt`. Not decoration: it is what a screen reader announces of
-     an unfurled link, and what stands in when the image does not load.
-     Neither declares a slot, and the report's cannot — Next reads an
-     image's `alt` as a module-scope export, before any address is resolved,
-     so no domain is in scope where the sentence is read. */
-  "meta.og.alt": "ReachKit wordmark on a plain card, with the site’s address beneath it.",
-  "meta.report.og.alt": "A ReachKit report card: the domain, its Visibility Score and the band word.",
+  /* The share pictures: the line under every headline, and what a screen reader says of each picture. */
+  "meta.og.free": "Free scan. No account.",
+  "meta.og.alt": "ReachKit: {headline}",
+  "meta.report.og.alt": "ReachKit report for {domain}",
 
   /* ── The signed-in screens (#945) ─────────────────────────────────────
      Every `(account)` route had **no `<title>` at all** — axe's

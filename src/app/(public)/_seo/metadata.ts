@@ -16,8 +16,7 @@
 // same judgement the header makes when it draws no copy control.
 //
 // **`metadataBase` is set on every route rather than at the root.** Next
-// resolves a relative `og:image` — which is what the file-based share
-// images below are — against it, and warns and falls back to
+// resolves a relative `og:image` against it, and warns and falls back to
 // `http://localhost:3000` in production when it is unset
 // (`next/dist/esm/lib/metadata/resolvers/resolve-opengraph.js`). It cannot
 // be set once in `(public)/layout.tsx`: that file is a Client Component
@@ -34,17 +33,9 @@
 // `next.config.ts` still carries the `X-Robots-Tag` half for those two
 // paths — neither half is enough alone (ADR-002, REQ-001 c8).
 //
-// **The share image is named here** (issue 1512). Next merges metadata
-// shallowly: an `openGraph` object a page declares replaces the one a
-// parent segment resolved, file-based image included, so the group's
-// `opengraph-image.tsx` reached `/` alone and every other route shipped an
-// Open Graph block with no image. Each route therefore names the group's
-// card at its fixed address (`/share-card`, the same drawing). A segment
-// with a file-based image of its own — `/`, and the report beside its page
-// — still wins, because the file convention takes priority over this
-// object. The Twitter card names no image: Next fills `twitter.images`
-// from the resolved Open Graph ones when a `twitter` block declares none
-// (`resolve-metadata.js`), so one image serves both cards.
+// **The share picture is named here**, on every route: Next merges `openGraph`
+// shallowly, so an image a parent or a file names is lost under this object.
+// Next fills `twitter.images` from the same ones.
 //
 // **The brand is said once.** An article whose own title already names
 // ReachKit ("ReachKit vs Ahrefs") is not given the `· ReachKit` suffix
@@ -54,8 +45,8 @@ import { isProduction } from "@/lib/config/now";
 import { copy } from "@/lib/presentation/copy";
 import { PUBLIC_ORIGIN, canonicalUrl } from "../_chrome/canonical";
 import type { PublicRouteSeo } from "./routes";
-import { OG_CONTENT_TYPE, OG_SIZE } from "./og-card";
-import { SHARE_CARD_PATH } from "./structured";
+import { OG_CONTENT_TYPE, OG_SIZE } from "./picture";
+import { sharePicture, type SharePicture } from "./share-card";
 
 /** The base every relative metadata URL — the generated share images
  *  included — is resolved against. Absent where no origin is bound, which
@@ -82,6 +73,8 @@ export function publicMetadata(a: {
   seo: PublicRouteSeo;
   path: string;
   vars?: Record<string, string>;
+  /** The report's own; every other route's follows from its path. */
+  picture?: SharePicture;
 }): Metadata {
   const own = a.vars?.title;
   const title =
@@ -107,11 +100,8 @@ export function publicMetadata(a: {
       title,
       description,
       ...(canonical === null ? {} : { url: canonical }),
-      images: [{ url: SHARE_CARD_PATH, ...OG_SIZE, type: OG_CONTENT_TYPE, alt: copy("meta.og.alt") }],
+      images: [{ ...(a.picture ?? sharePicture(a.path)), ...OG_SIZE, type: OG_CONTENT_TYPE }],
     },
-    // One card type across the product: every public route has a share
-    // image (the group's, or the report's own), and `summary` would crop
-    // the score out of the one that carries a number.
     twitter: { card: "summary_large_image", title, description },
     robots: a.seo.indexable ? undefined : { index: false, follow: false },
   };
