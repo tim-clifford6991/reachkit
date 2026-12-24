@@ -1,10 +1,10 @@
 // SPEC §7 — a page's title, and what it is held to, read off its context pack. The page keeps the title its row was
-// planned with; a row with none, or whose title states a rival's figure no source holds, takes its search (`../rules/title.ts`).
+// planned with; a row with none, or whose title states a figure no source holds, takes its search (`../rules/title.ts`).
 import { SHAPES } from "@/lib/locale/language";
 import { brandOf } from "@/lib/market/questions/select";
 import { namedRivals } from "../rules/rivals";
 import { figuresOf as figuresIn } from "../rules/figures";
-import { asksQuestion, countedIn, figureUnowned, names, undated, withoutSerials, type TitleRuleInputs } from "../rules/title";
+import { asksQuestion, countedIn, figuresHeld, figureUnowned, names, undated, withoutSerials, type TitleRuleInputs } from "../rules/title";
 import { undatedTimely } from "./claims";
 import { packStatements, type ContextPack } from "./pack";
 import { comparisonTable } from "./table";
@@ -89,6 +89,7 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
   // A count leads a title only as the top results' titles do, two of their first five, and only as the page's questions or steps.
   const serp = [...new Set(pack.claims.filter((claim) => claim.kind === "top_result").map((claim) => claim.title))].slice(0, 5);
   const sectionCounts = serp.filter((title) => countedIn(title) !== null).length >= 2 ? [counts.get("question") ?? 0, counts.get("steps") ?? 0, ...listed] : [];
+  const evidence = [...evidenceOf(pack), ...pack.target.searches].join("\n");
   const rule: TitleRuleInputs = {
     type: pack.type,
     searches: pack.target.searches,
@@ -99,11 +100,7 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
     // them: anywhere else it is a claim about a rival the title cannot bear out.
     rivals: pack.type === "listicle" ? [...new Set([...named, ...domains])].filter((name) => name.length > 2) : [],
     places: [...text(market.area?.place?.name), ...text(market.area?.place?.region)],
-    holds: [
-      ...evidenceOf(pack),
-      ...pack.target.searches,
-      pageCounts,
-    ].join("\n"),
+    holds: `${evidence}\n${pageCounts}`,
     year: new Date(pack.builtAt).getUTCFullYear(),
     titles: pack.pages.flatMap((each) => text(each.title)),
     description: page.description,
@@ -114,7 +111,9 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
     owners: { rivals: rivalOwners, business: { names: business, holds: [...pack.facts.map((fact) => fact.passage), ...packStatements(pack), ownPassages(pack.business.domain)].join("\n") }, page: pageCounts },
   };
   const title = plannedTitle(pack);
-  return pack.refreshed === true || (title !== null && figureUnowned(title, rule) === null) ? { ...rule, planned: true } : rule;
+  // The planner checked a kept angle's figures; a title with none was proposed from its search alone.
+  const sourced = title !== null && figureUnowned(title, rule) === null && (pack.target.promise !== undefined || figuresHeld(title, evidence, pageCounts, language));
+  return pack.refreshed === true || sourced ? { ...rule, planned: true } : rule;
 }
 
 /** The title the row was planned with, as This Week shows it. `null` where the row holds none. */
@@ -124,8 +123,8 @@ function plannedTitle(pack: Pick<ContextPack, "target">): string | null {
   return undated(title.trim()) || null;
 }
 
-/** What the page is written for: the row's target, or its search alone where the planned title states a rival's figure
- *  no source holds, so neither that title nor its promise reaches the writer or vouches for the figure. */
+/** What the page is written for: the row's target, or its search alone where the planned title states a figure no
+ *  source holds, so neither that title nor its promise reaches the writer or vouches for the figure. */
 export function targetOf(pack: ContextPack): ContextPack["target"] {
   const { searches, question } = pack.target;
   return plannedTitle(pack) === null || titleRuleFor(pack, { description: "" }).planned === true ? pack.target : { question: searches[0] ?? question, searches };

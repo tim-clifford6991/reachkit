@@ -233,6 +233,13 @@ export function figureUnowned(title: string, a: TitleRuleInputs): string | null 
   return statedIn(title, language).find((figure) => !held.some((holds) => holds(figure)))?.figure ?? null;
 }
 
+/** Whether `evidence` holds every figure a title states, a price that reads as a year among them. The page's own `counts`
+ *  back only the count it leads with, never a price. */
+export function figuresHeld(title: string, evidence: string, counts: string, language: Language): boolean {
+  const [held, counted, led] = [heldIn(evidence, language), heldIn(counts, language), String(countedIn(title))];
+  return unitsOf(withoutSerials(title, language).replace(/(?<![$€£¥]\s?)\b(?:19|20)\d\d\b/g, ""), language).every((figure) => held(figure) || (figure.values.includes(led) && counted(figure)));
+}
+
 /** What a title says after the search: past its first colon, question mark or dash; else all of it. */
 const tailOf = (title: string): string => title.split(/[:?–—]\s+|\s-\s/u).slice(1).join(" ").trim() || title;
 
