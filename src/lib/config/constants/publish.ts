@@ -256,11 +256,6 @@ export const PUBLISH_DELIVER_TIMEOUT_MS = 20_000 as const;   // BUILD §9
  *  route's 300 s `maxDuration`, so 15 minutes never takes over a slow one. */
 export const PUBLISH_CLAIM_STALE_MIN = 15 as const;          // BUILD §9
 
-/** The veto token's entropy, in bytes from a CSPRNG: the single action that
- *  stops a draft. 32 bytes is the width every other single-use secret in the
- *  product is minted at; only its SHA-256 hash is stored. */
-export const VETO_TOKEN_BYTES = 32 as const;
-
 // ── The hosted edge — BUILD §9
 /** ReachKit's own domain, the one place the spelling lives. No customer
  *  content is served under it: a draft is read on the app host, never at a

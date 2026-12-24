@@ -6,7 +6,6 @@ import { PUBLISH_DELIVER_TIMEOUT_MS, PUBLISH_VERIFY_DELAY_H } from "@/lib/config
 import { dbAdmin, type Json } from "@/lib/db";
 import { adapterFor as defaultAdapterFor } from "../destinations";
 import { invalidateHosted } from "../destinations/hosted/cache";
-import { slugOf } from "../destinations/hosted/moved";
 import type { GuardDeps } from "../machine";
 import { transition } from "../machine";
 import type {
@@ -20,6 +19,7 @@ import type {
 import { checkPageLinks, type AskAddress } from "../links/live";
 import { withCitations } from "@/lib/generate/citations";
 import { claim, type HeldBy } from "./claim";
+import { liveVersionsAt } from "./unpublish";
 import type { AnnounceSend } from "../destinations/hosted/announce";
 
 export type { FailureReason } from "../types";
@@ -120,7 +120,10 @@ export async function publish(a: PublishArgs): Promise<PublishResult> {
 
   const publishedAt = at;
   const liveUrl = result.liveUrl ?? null;
-  const replaced = liveUrl === null ? [] : await versionsReplaced(claimed, a.destination, liveUrl);
+  const live = liveUrl === null ? [] : await liveVersionsAt({ siteId: claimed.siteId, destination: a.destination, liveUrl });
+  // Unread, an older version could stay live beside this one: retried, and nothing goes live meanwhile.
+  if (live === null) return failWith(a, claimed.publicationId, claimed.attemptNo, "network", at);
+  const replaced = live.filter((row) => row.id !== claimed.publicationId);
   // One write: this version delivered, and the versions it replaces stop being live at its moment (no row deleted).
   const recorded = await dbAdmin().rpc("publish_delivered", {
     p_id: claimed.publicationId,
@@ -221,20 +224,6 @@ async function failWith(
   });
 
   return { ok: false, reason, retryable: isRetryable(reason), attemptNo };
-}
-
-/** The other live versions of this site and destination at `liveUrl`'s slug, newest first: the edge serves by slug. */
-async function versionsReplaced(own: { publicationId: string; siteId: string }, destination: DestinationKind, liveUrl: string): Promise<{ id: string; search_reading: unknown }[]> {
-  const { data } = await dbAdmin()
-    .from("publications")
-    .select("id, live_url, search_reading")
-    .eq("site_id", own.siteId)
-    .eq("destination", destination)
-    .neq("id", own.publicationId)
-    .not("published_at", "is", null)
-    .is("unpublished_at", null)
-    .order("published_at", { ascending: false });
-  return (data ?? []).filter((row) => row.live_url !== null && slugOf(row.live_url) === slugOf(liveUrl));
 }
 
 interface OutcomeRow {
