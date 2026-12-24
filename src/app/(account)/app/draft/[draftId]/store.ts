@@ -63,7 +63,7 @@ import { pageRecordFor } from "@/lib/publish/record";
 import { needsYouLine } from "@/lib/publish/record/lines";
 import { needsYouOf } from "@/lib/publish/record/needs-you";
 import { readPublishingSettings } from "@/lib/publish/settings";
-import { readHold, readSiteFacts } from "../../_shell/stop";
+import { readHold, readOverdue, readSiteFacts } from "../../_shell/stop";
 import { standingAtRead } from "./stage";
 import { readingOf } from "@/lib/measure/page-reading";
 import { readVisits } from "@/lib/publish/reads/visits";
@@ -443,13 +443,14 @@ export async function readDraftRow(a: {
   // Only after the row above proves ownership (asking first would answer about a page the caller may not see), all at once.
   const opportunity = readOpportunity(row.opportunity_id);
   const choice = opportunity.then((read) => read?.choice ?? null);
-  const [[record, live], hold, settings, target, ruleFacts] = await Promise.all([
+  const [[record, live], hold, overdue, settings, target, ruleFacts] = await Promise.all([
     // What became of this page (#217): `pageRecordFor` is the one read behind every surface that states a page's
     // standing; nothing here re-derives liveness from a column.
     pageRecordFor(a.draftId).then(
       async (record) => [record, record?.address.offered === true ? await liveOfDraft(a.site.siteId, a.draftId, record.address.url, at) : null] as const,
     ),
     readHold(a.site.siteId),
+    readOverdue(a.site.siteId),
     readPublishingSettings(a.site.siteId),
     choice.then(targetOf),
     ruleFactsOf(a.site.siteId, opportunity),
@@ -458,7 +459,7 @@ export async function readDraftRow(a: {
   const neverClaim = ruleFacts === NO_RULE_FACTS ? null : ruleFacts.doNotClaim;
   const passed = checksPassed(row, neverClaim);
   const vetoDeadline = row.veto_deadline === null ? null : new Date(row.veto_deadline);
-  const goes = goesLive({ state: row.state, vetoDeadline, scheduledFor: row.scheduled_for, passed }, settings, hold, at);
+  const goes = goesLive({ state: row.state, vetoDeadline, scheduledFor: row.scheduled_for, passed }, settings, hold, at, overdue);
   // A page still to go out answers against the list as it stands, as publishing will; with the list unread, the check on record.
   const claimed = neverClaim === null || !(SHORT_OF_HAND_OFF as readonly string[]).includes(row.state) ? null : claimNow(row, neverClaim);
 

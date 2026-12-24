@@ -154,9 +154,8 @@ export type PublishNext = { next: Date; because: null } | { next: null; because:
 
 /** ReachKit's own stop outranks a time still on a row, which would say the work is coming (REQ-092 c7); a scheduled
  *  page outranks every other hold. */
-export function publishNextOf(facts: Pick<ShellFacts, "stopped" | "next" | "hold">): PublishNext {
-  const hold = facts.stopped !== null ? "reachkit_stopped" : facts.hold;
-  if (hold !== "reachkit_stopped" && facts.next !== null) return { next: facts.next.at, because: null };
+export function publishNextOf({ next, hold }: Pick<ShellFacts, "next" | "hold">): PublishNext {
+  if (hold !== "reachkit_stopped" && next !== null) return { next: next.at, because: null };
   return { next: null, because: hold };
 }
 

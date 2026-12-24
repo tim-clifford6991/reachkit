@@ -5,7 +5,7 @@ import { dbAdmin } from "@/lib/db";
 import { claimNow } from "@/lib/generate/claims/outstanding";
 import { listHash } from "@/lib/generate/claims/hash";
 import { readRecordedVerdict } from "@/lib/generate/record";
-import type { DraftRow } from "@/lib/generate/store";
+import { generateStore, type DraftRow } from "@/lib/generate/store";
 import { addressWaiting, readLiveDestinations } from "../destinations/store";
 import type { PublishingSettings } from "../settings/settings";
 import { publishingSwitch } from "../switch";
@@ -27,13 +27,34 @@ export interface GoingPage {
 /** A moment still ahead, or what holds the page; neither for a page not on its way or with no moment to name. */
 export type GoesLive = { at: Date; held: null } | { at: null; held: PageHold | null };
 
-export function goesLive(page: GoingPage, settings: PublishingSettings, hold: SiteHold | null, now: Date): GoesLive {
+export function goesLive(page: GoingPage, settings: PublishingSettings, hold: SiteHold | null, now: Date, overdue: string | null): GoesLive {
   if (!ON_ITS_WAY.includes(page.state as State)) return { at: null, held: null };
   const held = hold !== "reachkit_stopped" && page.passed === false ? "checks" : (hold ?? (page.passed === null ? "unread" : null));
-  if (held !== null || page.vetoDeadline === null) return { at: null, held };
+  if (held !== null || page.vetoDeadline === null || waitsItsTurn(page.scheduledFor, overdue)) return { at: null, held };
   const at = publishMoment(page.vetoDeadline, page.scheduledFor, settings);
   return at > now ? { at, held: null } : { at: null, held: null };
 }
+
+/** Pages go out one a day, oldest first, so none dated after an overdue one has a time to state. */
+export const waitsItsTurn = (date: string | null, overdue: string | null): boolean => overdue !== null && date !== null && date > overdue;
+
+/** The day of the site's earliest page that can publish and is past its time, or `null`. A page its own checks hold keeps
+ *  none back. An unread list answers "", before every day, so no page states a time. */
+export async function overdueDay(siteId: string, settings: PublishingSettings, neverClaim: readonly string[] | null, now: Date): Promise<string | null> {
+  const { data, error } = await dbAdmin()
+    .from("drafts")
+    .select("id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check")
+    .eq("site_id", siteId)
+    .in("state", [...ON_ITS_WAY])
+    .not("scheduled_for", "is", null)
+    .lte("veto_deadline", now.toISOString());
+  if (error !== null) return "";
+  const late = (await withChecks(data, neverClaim)).filter((row) => row.passed !== false && row.veto_deadline !== null && publishMoment(new Date(row.veto_deadline), row.scheduled_for, settings) <= now);
+  return late.map((row) => row.scheduled_for ?? "").sort()[0] ?? null;
+}
+
+/** The site's never-claim list, or `null` where it could not be read. */
+export const neverClaimOf = (siteId: string): Promise<readonly string[] | null> => generateStore().siteFacts(siteId).then((site) => site?.doNotClaim ?? null, () => null);
 
 type Checked = Pick<DraftRow, "claim_check"> & { hard_rules_passed?: boolean | null };
 
@@ -61,10 +82,11 @@ export async function withChecks<R extends Checked & { id: string; state: string
   });
 }
 
-/** What holds every page of the site now, or `null`. `stopped` is a caller's own reading of ReachKit's stop. */
-export async function siteHold(siteId: string, at: Date = new Date(), stopped?: boolean): Promise<SiteHold | null> {
+/** What holds every page of the site now, or `null`. Our own stop is the kill switch alone, as the publisher asks it: a
+ *  day at its spend ceiling writes nothing new and still sends what is written. */
+export async function siteHold(siteId: string): Promise<SiteHold | null> {
   const [stop, access, destinations, on] = await Promise.all([
-    stopped ?? workStopped(at).catch(() => null),
+    import("@/jobs/kill-switch").then((kill) => kill.killSwitchEngaged()),
     import("@/lib/account/billing").then((billing) => billing.accessCause(siteId)),
     readLiveDestinations(siteId),
     publishingSwitch(siteId).catch(() => null),
@@ -72,21 +94,13 @@ export async function siteHold(siteId: string, at: Date = new Date(), stopped?: 
   const rows = destinations.error === null ? destinations.data : null;
   const waiting = rows !== null && rows.every(addressWaiting);
   const holds: Record<SiteHold, boolean> = {
-    reachkit_stopped: stop === true,
+    reachkit_stopped: stop,
     unpaid: access === "past_due",
     ended: access === "ended",
     address_waiting: waiting,
     publishing_paused: on === false,
     destination_broken: rows !== null && !waiting && !rows.some((row) => row.health === "ok"),
-    unread: stop === null || access === "unreadable" || rows === null || on === null,
+    unread: access === "unreadable" || rows === null || on === null,
   };
   return SITE_HOLDS.find((hold) => holds[hold]) ?? null;
-}
-
-/** The kill switch, or the day's spend at its ceiling; `null` where the spend could not be read. */
-async function workStopped(at: Date): Promise<boolean | null> {
-  const [{ killSwitchEngaged }, daily] = await Promise.all([import("@/jobs/kill-switch"), import("@/lib/costs/daily")]);
-  if (await killSwitchEngaged()) return true;
-  const [spent, ceiling] = await Promise.all([daily.readDaySpendCents(at), daily.readDayCeilingCents(at)]);
-  return spent === null ? null : daily.ceilingReached(spent, ceiling);
 }

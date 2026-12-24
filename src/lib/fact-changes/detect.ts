@@ -136,7 +136,7 @@ export async function askedChanges(c: CostContext, a: { siteId: string; pages: r
   if (a.pages.length === 0) return [];
   const { llm } = await import("@/lib/llm");
   const pages = a.pages.map((page, n) => ({ page: n, ...(page.ends ? { read: localDay(page.after.at, "UTC") } : {}), gone: page.gone.map((s) => ({ sentence: s.text, figures: s.figures.map((f) => ({ kind: f.kind, unit: f.key, values: f.values })) })), now: page.now }));
-  const answer = await llm(c, { site: "generate.fact_change", tier: "haiku", schema: SCHEMA, instructions: ["task"], locale: a.locale, input: { task: TASK, pages } });
+  const answer = await llm(c, { site: "generate.fact_change", tier: "haiku", schema: SCHEMA, locale: a.locale, input: { task: TASK, pages } });
   return answer.kind === "unmeasured" ? null : factChanges(a.siteId, a.pages, answer.value.changes, a.locale.language);
 }
 

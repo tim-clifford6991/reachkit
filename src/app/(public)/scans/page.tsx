@@ -169,16 +169,11 @@ function Card(p: { entry: GalleryEntry }): React.JSX.Element {
 function SortMenu(p: { view: View }): React.JSX.Element {
   return (
     <details className="dropdown dropdown-end">
-      <summary
-        className="btn btn-ghost btn-sm gap-1 font-medium"
-        aria-label={copy("gallery.sort.label")}
-      >
-        <ArrowUpDown
-          size={16}
-          strokeWidth={1.75}
-          aria-hidden
-          className="sm:hidden"
-        />
+      <summary className="btn btn-ghost btn-sm gap-1 font-medium">
+        <span className="sm:hidden">
+          <ArrowUpDown size={16} strokeWidth={1.75} aria-hidden />
+          <span className="sr-only">{copy("gallery.sort.label")}</span>
+        </span>
         <span className="text-base-content/70 hidden sm:inline">
           {copy("gallery.sort.label")}
         </span>

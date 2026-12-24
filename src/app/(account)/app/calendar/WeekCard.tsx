@@ -7,8 +7,8 @@ import { clockTime } from "./dates";
 import type { WeekModel } from "./month";
 
 /** The hour the week's planned pages go live, or `null` while anything holds the site's pages. A written page has its own moment. */
-export function weekGoesLive(week: Pick<WeekModel, "held" | "stopped">, publishTime: string | null): string | null {
-  return week.held === null && week.stopped === null && publishTime !== null ? clockTime(publishTime) : null;
+export function weekGoesLive(week: Pick<WeekModel, "held" | "behind">, publishTime: string | null): string | null {
+  return week.held === null && week.behind !== true && publishTime !== null ? clockTime(publishTime) : null;
 }
 
 export function WeekFoot(p: { words: ScreenFoot }): React.JSX.Element {

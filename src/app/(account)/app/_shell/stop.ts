@@ -84,7 +84,7 @@ export async function readStop(): Promise<WorkStop | null> {
 /** What holds the site's pages, once per request: the shell, This Week and a page's screen all ask. */
 export const readHold = cache(async (siteId: string): Promise<SiteHold | null> => {
   const { siteHold } = await import("@/lib/publish/publishable/goes-live");
-  const hold = await siteHold(siteId, clock(), (await readStop()) !== null);
+  const hold = await siteHold(siteId);
   // The demo's copy is cached for the day, so it never keeps a failed read.
   if (hold === "unread" && inDemo()) throw new Error("hold: unread");
   return hold;
@@ -95,3 +95,12 @@ export const readSiteFacts = cache(async (siteId: string) => (await import("@/li
 
 /** The customer's never-claim list, or `null` where it could not be read. */
 export const readNeverClaim = (siteId: string): Promise<readonly string[] | null> => readSiteFacts(siteId).then((site) => site?.doNotClaim ?? null).catch(spare(null));
+
+/** The day of the site's earliest overdue page, once per request. */
+export const readOverdue = cache(async (siteId: string): Promise<string | null> => {
+  const [{ overdueDay }, { readPublishingSettings }] = await Promise.all([import("@/lib/publish/publishable/goes-live"), import("@/lib/publish/settings")]);
+  const [settings, neverClaim] = await Promise.all([readPublishingSettings(siteId), readNeverClaim(siteId)]);
+  const overdue = await overdueDay(siteId, settings, neverClaim, clock());
+  if (overdue === "" && inDemo()) throw new Error("overdue: unread");
+  return overdue;
+});

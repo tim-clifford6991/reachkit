@@ -25,6 +25,7 @@ const WAITING_HEADING = "mail.draftReady.waiting.heading" satisfies CopyKey;
 const NEEDS_YOU = "calendar.stage.needs-you" satisfies CopyKey;
 const SCHEDULED = "calendar.stage.scheduled" satisfies CopyKey;
 const NOT_LIVE = "first-page.not-live" satisfies CopyKey;
+const UNTIMED = "publish.veto.ask.do-nothing" satisfies CopyKey;
 const REASON = "mail.reason.draftReady" satisfies CopyKey;
 const STOP_ACTION = "mail.draftReady.stopAction" satisfies CopyKey;
 const READ_ACTION = "mail.draftReady.readAction" satisfies CopyKey;
@@ -78,6 +79,8 @@ export function buildDraftReady(a: {
   publishesAt?: string;
   /** What holds the site's pages, so no moment is named. */
   held?: SiteHold | null;
+  /** An earlier page is overdue, so this one has no moment to name. */
+  untimed?: boolean;
   stopHref?: string;
   /** Absent only without a title, which a page in review always has. */
   page?: DraftReadyPage;
@@ -101,7 +104,8 @@ export function buildDraftReady(a: {
   // §12's "publishes tomorrow 09:00 unless you say no", either form; no arm asks for an approval. The moment is said here once.
   if (held !== null) blocks.push({ block: "notice", text: held });
   else if (!waitsForAddress) {
-    blocks.push({ block: "paragraph", text: a.telling.copy, vars: { publishesAt: a.publishesAt ?? "" } });
+    if (a.untimed === true) blocks.push({ block: "paragraph", text: UNTIMED });
+    else blocks.push({ block: "paragraph", text: a.telling.copy, vars: { publishesAt: a.publishesAt ?? "" } });
   }
 
   // The page in its frame, its title linked to the page in the app; no address until it has one.

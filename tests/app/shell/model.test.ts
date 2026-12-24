@@ -122,18 +122,7 @@ describe("REQ-092 — a stop is carried, and no publish is scheduled while it st
   it("a stop outranks a time still on the row: no publish is scheduled (c7)", () => {
     // The row says a publish is due on the 16th and ReachKit has stopped.
     // Carrying that time over would tell the customer the work is coming.
-    const shell = assembleShell(facts({ stopped: STOP }));
-    expect(shell.publishing).toEqual({ next: null, because: "reachkit_stopped" });
-  });
-
-  it("a stop outranks every other cause that is also true (ADR-011)", () => {
-    const shell = assembleShell(
-      facts({
-        next: null,
-        stopped: STOP,
-        hold: "publishing_paused",
-      })
-    );
+    const shell = assembleShell(facts({ hold: "reachkit_stopped" }));
     expect(shell.publishing).toEqual({ next: null, because: "reachkit_stopped" });
   });
 });

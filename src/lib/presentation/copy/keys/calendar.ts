@@ -267,18 +267,6 @@ export const CALENDAR_COPY = Object.freeze({
   // (`calendar.horizon.marker`) is the panel's.
   "calendar.horizon.short": "Planned later",
 
-  // The card's whole label, for a reader who never sees it. Three shapes,
-  // because a card has three: a page, a date that says why it has none, and
-  // a date with nothing to say at all. Composed from a key rather than
-  // joined in the renderer, so the punctuation a screen reader pauses on is
-  // the owner's.
-  "calendar.card.aria.page": "{date}. {stage}. {kind}. {title}",
-  "calendar.card.aria.written": "{date}. {stage}. {kind}. {title}. {label}",
-  "calendar.card.aria.page.why": "{date}. {stage}. {kind}. {title}. {why}",
-  "calendar.card.aria.written.why": "{date}. {stage}. {kind}. {title}. {label}. {why}",
-  "calendar.card.aria.empty": "{date}. {reason}",
-  "calendar.card.aria.date": "{date}",
-
   // What the page is: a new page, or an update of one the site already has
   // (SPEC §7, 2026-09-20 — "a mark for an update"). The card carries the
   // mark and this word names it; the panel says it in full.
@@ -419,8 +407,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.chosen.body": "Every Monday we check where you stand on Google and in AI answers. Then we pick the {n} pages most likely to bring you buyers.",
   "calendar.chosen.stored": "Each reason is the one saved when the page was chosen.",
   "calendar.pane.body.unread": "We couldn’t load the page here. Read the Full Page to see it.",
-  "calendar.sources.summary": "In its paragraphs: {n} sentences. {a} from your site · {b} from {m} public pages · {c} with no source linked",
-  "calendar.sources.summary.one-page": "In its paragraphs: {n} sentences. {a} from your site · {b} from 1 public page · {c} with no source linked",
   "calendar.sources.toggle": "Sources ({n})",
   "calendar.sources.heading": "Sources",
   "calendar.sources.filter.label": "Show sources from",

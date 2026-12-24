@@ -35,7 +35,7 @@ import { dayEndingsBetween, type DayEnding } from "@/lib/publish/daily/day-reaso
 import { heldPages } from "@/lib/publish/switch";
 import type { DestinationKind } from "@/lib/publish/types";
 import { daysOfMonth, type DayKey, type MonthKey } from "./dates";
-import { readHold, readNeverClaim } from "../_shell/stop";
+import { readHold, readNeverClaim, readOverdue } from "../_shell/stop";
 import { spare } from "../_session/demo";
 
 export type { ScheduledPage };
@@ -67,6 +67,8 @@ export interface PublishingFacts {
   destination: { kind: DestinationKind; healthy: boolean } | null;
   /** What holds every page of the site, or `null`. */
   held: SiteHold | null;
+  /** Whether an earlier page is overdue, so no later one has a time. */
+  behind: boolean;
   /** When work on each date began: the day job's own stamp, else its page's insert at the write. */
   startedAt: ReadonlyMap<DayKey, Date>;
   /** How each date a due hour left with no page ended; absent where unread, so no day claims a reason. */
@@ -89,6 +91,7 @@ const UNREADABLE: PublishingFacts = Object.freeze({
   heldDays: Object.freeze([]),
   destination: null,
   held: null,
+  behind: false,
   startedAt: new Map<DayKey, Date>(),
 });
 
@@ -105,13 +108,15 @@ export async function readPublishingFacts(a: {
   let pages: readonly ScheduledPage[];
   let held: { draftIds: string[] };
   let hold: SiteHold | null;
+  let overdue: string | null;
   let settings: Awaited<ReturnType<typeof readPublishingSettings>>;
   let standing: Awaited<ReturnType<typeof destinationStanding>>;
   try {
-    [pages, held, hold, settings, standing] = await Promise.all([
+    [pages, held, hold, overdue, settings, standing] = await Promise.all([
       readNeverClaim(a.siteId).then((neverClaim) => scheduledPagesFor({ siteId: a.siteId, from, to, neverClaim })),
       heldPages(a.siteId),
       readHold(a.siteId),
+      readOverdue(a.siteId),
       readPublishingSettings(a.siteId),
       // Issue 880: the stored row, not a re-check, so it spends no vendor call.
       destinationStanding(a.siteId),
@@ -130,7 +135,7 @@ export async function readPublishingFacts(a: {
   const { byDay: pagesByDay, heldDays } = placedByDay(pages, new Set(held.draftIds.filter((id) => !inReview.has(id))), a.today);
 
   const now = clock();
-  const goes = new Map([...pagesByDay.values()].map((page) => [page.draftId, goesLive(page, settings, hold, now)] as const));
+  const goes = new Map([...pagesByDay.values()].map((page) => [page.draftId, goesLive(page, settings, hold, now, overdue)] as const));
 
   // The stamp is extra: unreadable, the month still reads, with each page's own insert time.
   const [stamped, endings] = await Promise.all([startedBetween(a.siteId, from, to).catch(spare(new Map<string, Date>())), dayEndingsBetween(a.siteId, from, to).catch(spare(undefined))]);
@@ -146,5 +151,6 @@ export async function readPublishingFacts(a: {
     heldDays,
     destination: standing,
     held: hold,
+    behind: overdue !== null,
   };
 }

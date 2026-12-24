@@ -67,7 +67,7 @@ describe("what a home page states of where it is", () => {
 describe("what a model is told", () => {
   it("is told the place, and nothing new for a business that sells across the United States", () => {
     expect(modelInstruction({ country: "US", language: "en" })).toBeNull();
-    expect(modelInstruction({ country: "US", language: "en", place: AUSTIN })).toContain("serves Austin, Texas and nowhere else");
+    expect(modelInstruction({ country: "US", language: "en", place: { ...AUSTIN, region: "read off the site", location: "Austin,Texas,United States" } })).toContain("serves Austin, Texas and nowhere else");
     expect(modelInstruction({ country: "DE", language: "de", place: DUSSELDORF })).toMatch(/Germany.*serves Düsseldorf/s);
   });
 });

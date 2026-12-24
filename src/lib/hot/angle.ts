@@ -68,7 +68,6 @@ export async function angleFor(
     tier: "research",
     locale: a.locale,
     schema: ANGLE_SCHEMA,
-    instructions: ["task", "locale"],
     input: {
       task: TASK,
       event: { name: a.event.names, title: a.event.title, reports: a.event.claims.map((claim) => ({ publisher: claim.publisher, date: claim.publishedAt, quote: claim.quote })) },

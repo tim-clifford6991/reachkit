@@ -24,7 +24,7 @@ import { scheduledPagesFor } from "@/lib/publish/record";
 import { becameUpdate, critical, needsYouOf, setAsideOf } from "@/lib/publish/record/needs-you";
 import { fromMail } from "@/lib/publish/reads/count";
 import { firstsIn, readVisits } from "@/lib/publish/reads/visits";
-import { siteHold } from "@/lib/publish/publishable/goes-live";
+import { neverClaimOf, overdueDay, siteHold } from "@/lib/publish/publishable/goes-live";
 import { heldPages } from "@/lib/publish/switch";
 import { pauseTokenFor } from "@/lib/publish/switch/pause-link";
 import { readPublishingSettings } from "@/lib/publish/settings/settings";
@@ -98,10 +98,11 @@ export async function sendWeeklyDigest(a: {
   if (access !== "active") return { sent: false, reason: "access-ended" };
 
   const connect = await addressToConnect(a.siteId);
-  const held = await siteHold(a.siteId, now);
+  const held = await siteHold(a.siteId);
   const needsYou = await oneNeedsYou(a.siteId, now);
   const settings = await readPublishingSettings(a.siteId).catch(() => null);
   const { zone } = a;
+  const untimed = settings !== null && (await overdueDay(a.siteId, settings, await neverClaimOf(a.siteId), now)) !== null;
   // `created_at` is not null in the schema; a row read without one counts this as its first week.
   const since = recipient.createdAt === null ? a.weekStart : localDay(recipient.createdAt, zone);
   const greeting = { name: recipient.name, week: serviceWeek(since, a.weekStart), business: recipient.domain };
@@ -113,7 +114,7 @@ export async function sendWeeklyDigest(a: {
           time: formatMailClock(settings.publishTime),
           planHref: appHref("/app/calendar"),
         };
-  const head = { greeting, held, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
+  const head = { greeting, held, untimed, ...(connect === undefined ? {} : { connect }), ...(needsYou === undefined ? {} : { needsYou }) };
   const mail = buildWeekly({ ...head, ...(calendar === undefined ? {} : { calendar }), ...(await measuredWeek({ siteId: a.siteId, domain: recipient.domain, weekStart: a.weekStart, scanId: week.id, held, zone, now })) });
 
   // The footer's ways out: pause every page, the mail settings, and this mail's unsubscribe, which an inbox can press too.

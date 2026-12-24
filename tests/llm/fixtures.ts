@@ -31,3 +31,9 @@ export function toolUseMessage(input: unknown, tokensIn = 100, tokensOut = 50, n
     usage: { input_tokens: tokensIn, output_tokens: tokensOut },
   };
 }
+
+/** The whole input a call was asked with, put back together from its instructions and its quoted message. */
+export function askedOf(request: { system?: string; messages: { content: string }[] }): string {
+  const { locale, ...own } = JSON.parse(request.system?.split("\n\n")[2] ?? "{}") as Record<string, unknown>;
+  return JSON.stringify({ ...own, ...(JSON.parse(request.messages[0]?.content ?? "{}") as object), ...(locale === undefined ? {} : { locale }) });
+}

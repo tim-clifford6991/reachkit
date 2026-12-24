@@ -425,7 +425,6 @@ export const DRAFT_COPY = Object.freeze({
   "draft.tabs.label": "About this page",
   "draft.tab.page": "Page",
   "draft.tab.checks": "Checks {passed}/{asked}",
-  "draft.tab.checks.name": "Checks, {passed} of {asked} passed",
   "draft.tab.search": "In Search",
   "draft.tab.sources": "Sources",
   "draft.tab.adds": "What It Adds",

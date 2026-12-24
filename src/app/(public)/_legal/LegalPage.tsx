@@ -141,10 +141,10 @@ function FollowUps(): React.JSX.Element {
   ];
   return (
     <figure className="flex flex-col gap-2" data-testid="legal-follow-ups">
-      <ul className="steps w-full">
+      <ul className="steps steps-vertical w-full">
         {marks.map((m, i) => (
           <li key={m.at} className={i === 0 ? "step step-primary text-xs" : "step text-xs"} data-content={DOT}>
-            <span className="flex flex-col">
+            <span className="flex flex-col text-left">
               <span className="font-mono font-semibold">{m.at}</span> <span>{m.what}</span>
             </span>
           </li>
@@ -174,7 +174,8 @@ function Rights(): React.JSX.Element {
 /** A provider list as the board's table: each item's bold name is the row, the rest its one job. */
 function Providers(p: { list: Extract<Block, { kind: "list" }> }): React.JSX.Element {
   return (
-    <div className="overflow-x-auto">
+    // A table wider than a phone scrolls sideways, so the keyboard can reach it.
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={copy("legal.providers.caption")}>
       <table className="table" data-testid="legal-providers">
         <caption className="text-base-content/70 pb-2 text-left text-xs">{copy("legal.providers.caption")}</caption>
         <tbody>

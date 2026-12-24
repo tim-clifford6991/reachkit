@@ -199,6 +199,8 @@ export function buildWeekly(a: {
   next: Measured<readonly WeeklyNext[]>;
   /** The week's supply, read only where its pages are measured and none; absent, an empty week states no line. */
   supply?: WeekSupply | null;
+  /** An earlier page is overdue, so no later one has a time. */
+  untimed?: boolean;
   /** The week's dates and publish time; absent, no calm line. */
   calendar?: WeeklyCalendar;
 }): WeeklyMail {
@@ -206,7 +208,7 @@ export function buildWeekly(a: {
   const blocked = a.needsYou !== undefined || a.connect !== undefined;
   const hold = a.held ?? null;
   // No page goes live, so none is given a day it does.
-  const held = hold !== null || a.connect !== undefined;
+  const held = hold !== null || a.connect !== undefined || a.untimed === true;
   // The connect notice below says its own hold.
   const said = hold !== null && a.connect !== undefined && (hold === "address_waiting" || hold === "destination_broken") ? null : hold;
   const first = FIRSTS.find((event) => a.results?.[event] === true);

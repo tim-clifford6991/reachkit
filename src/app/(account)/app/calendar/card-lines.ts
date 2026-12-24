@@ -1,9 +1,6 @@
 // SPEC §7 (2026-09-20, #908, issue 930) — "a day with no page says why in
-// at most two words; the day panel carries the full reason", and "every
-// card has a full aria-label".
-//
-// Both are decisions about words, so both are made here rather than in the
-// card's JSX: the card renders what it is handed and composes nothing.
+// at most two words; the day panel carries the full reason": a decision
+// about words, so it is made here rather than in the card's JSX.
 //
 // **The short form is not a truncated long form.** `empty.ts` already
 // decides *which* cause a date has (`accountFor`, one fixed precedence,
@@ -12,13 +9,6 @@
 // words cannot be a sentence cut in half, so they are two keys, and the map
 // below is total over the cause union: a cause added to `EmptyAccount`
 // fails to compile here rather than drawing a blank word on a card.
-//
-// **A card's label is the card's facts, in the owner's punctuation.** A
-// screen reader meets the date as a bare numeral, the stage as a word next
-// to a coloured dot and the title as a clamped line; read out in document
-// order that is three fragments. The label states the same three as one
-// sentence, from a registry key with slots — never joined with literals
-// here, because the full stops a reader pauses on are copy.
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { SITE_CHECK_TITLE } from "@/lib/presentation/site-issues";
 import { pageTypeWord } from "@/lib/presentation/page-type";
@@ -26,7 +16,7 @@ import type { ContentType } from "@/lib/opportunities/content-type";
 import type { PlanReason } from "@/lib/opportunities/types";
 import { whyOf } from "@/lib/opportunities/why";
 import { writtenLine } from "../_shell/written";
-import { cardDate, dayNumber, weekdayShort, type DayKey } from "./dates";
+import { dayNumber, weekdayShort, type DayKey } from "./dates";
 import type { EmptyCause } from "./empty";
 import type { DayCell, PageOnDay } from "./month";
 import type { StageFilter } from "./stages";
@@ -73,24 +63,6 @@ export function shortCauseFor(cell: DayCell): string | null {
  *  the horizon that holds no page. The panel states the full line. */
 export function horizonShortFor(cell: DayCell): string | null {
   return cell.horizonMarker ? writtenLine("calendar.horizon.short") : null;
-}
-
-/**
- * The whole label of a card with no page; a page's card labels itself with its stage and kind (`week-screen.ts`).
- * A date the screen has nothing to say about still gets its date read out — a button with no accessible name is a
- * button nobody can reach.
- */
-export function cardLabel(a: {
-  cell: DayCell;
-  /** The line the card is actually drawing, where it draws one — so the
-   *  label says what is on the card and never a reason the card withheld. */
-  line: string | null;
-  /** The date as the card names it, where that is not the bare date (today's). */
-  date?: string;
-}): string {
-  const date = a.date ?? cardDate(a.cell.day);
-  if (a.line !== null) return copy("calendar.card.aria.empty", { date, reason: a.line });
-  return copy("calendar.card.aria.date", { date });
 }
 
 /** A page's one why label, from the reason the week stored for it, or

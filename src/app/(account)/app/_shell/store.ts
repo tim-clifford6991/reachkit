@@ -31,9 +31,9 @@ import { dbAdmin } from "@/lib/db";
 import { now as clock } from "@/lib/config/now";
 import { critical, needsYouOf } from "@/lib/publish/record/needs-you";
 import type { State } from "@/lib/publish/types";
-import { goesLive, withChecks, type GoesLive } from "@/lib/publish/publishable/goes-live";
+import { goesLive, waitsItsTurn, withChecks, type GoesLive } from "@/lib/publish/publishable/goes-live";
 import { readPublishingSettings } from "@/lib/publish/settings";
-import { readHold, readNeverClaim, readStop } from "./stop";
+import { readHold, readNeverClaim, readOverdue, readStop } from "./stop";
 import { nextDueOn } from "@/lib/scan/weekly";
 import { lastPass } from "@/lib/scan/deep/pass-end";
 import { measuredWeeksOf } from "./week-rows";
@@ -230,11 +230,11 @@ export const readBlog = cache((site: ShellSite) => blogAddress(site.siteId));
 
 /** What holds the site's pages, and when each one goes live. */
 const readSite = cache(async function readSite(site: ShellSite) {
-  const [stopped, hold, settings] = await Promise.all([readStop(), readHold(site.siteId), readPublishingSettings(site.siteId)]);
+  const [stopped, hold, settings, overdue] = await Promise.all([readStop(), readHold(site.siteId), readPublishingSettings(site.siteId), readOverdue(site.siteId)]);
   const now = clock();
   const when: When = (row) =>
-    goesLive({ state: row.state, vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline), scheduledFor: row.scheduled_for, passed: row.passed }, settings, hold, now);
-  return { when, stopped, hold };
+    goesLive({ state: row.state, vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline), scheduledFor: row.scheduled_for, passed: row.passed }, settings, hold, now, overdue);
+  return { when, stopped, hold, overdue };
 });
 
 const readWaiting = cache(async (site: ShellSite) => waiting(site.siteId, (await readSite(site)).when));
@@ -243,8 +243,8 @@ const readComing = cache((site: ShellSite) => pagesOnTheirWay(site.siteId));
 
 /** Whether a page goes live on its own next, and what holds them. */
 export const readPublish = cache(async function readPublish(site: ShellSite) {
-  const [{ when, stopped, hold }, pages] = await Promise.all([readSite(site), readComing(site)]);
-  return { stopped, hold, next: nextScheduled(pages, when) };
+  const [{ when, hold }, pages] = await Promise.all([readSite(site), readComing(site)]);
+  return { hold, next: nextScheduled(pages, when) };
 });
 
 /** The page the *Waiting for you* card names. */
@@ -263,7 +263,7 @@ export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
   // draws on every `/app` screen, so a wall clock here would move every
   // signed-in baseline whatever the screen under it did.
   const today = localDate(clock(), site.timeZone);
-  const [weeks, firstDueOn, pass, waits, blog, { when, stopped, hold }, pages, topics, hasLogo] = await Promise.all([
+  const [weeks, firstDueOn, pass, waits, blog, { when, stopped, hold, overdue }, pages, topics, hasLogo] = await Promise.all([
     readMeasuredWeeks(site),
     readDueOn(site),
     readPass(site),
@@ -286,7 +286,7 @@ export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
     review: waits?.review ?? null,
     blog,
     next: pages === null ? null : nextScheduled(pages, when),
-    coming: pages === null ? null : [...pages.flatMap((row) => comingPage(row, today, site.timeZone, when)), ...topics],
+    coming: pages === null ? null : [...pages.flatMap((row) => comingPage(row, today, site.timeZone, when)), ...topics].filter((day) => !waitsItsTurn(day.on, overdue)),
     stopped,
     hold,
   };

@@ -92,7 +92,6 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
       site: "generate.fact_correct",
       tier: "haiku",
       schema: z.strictObject({ spans: z.array(z.strictObject({ id: z.number().int(), text: z.string() })) }),
-      instructions: ["task"],
       locale: a.locale,
       input: {
         task: "Each span is from a live page of this business and states a figure the business has since changed on its own site. Rewrite each span so it states what `now` says instead: change only the figures and the words that qualify them, keep every other word, the Markdown and the links as they are, and state no figure `now` does not state. Where a span compares with or computes from the figure, state the comparison with the new figure, or state the new figure without the computed words. Return every span by its id." +

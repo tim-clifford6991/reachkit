@@ -31,7 +31,7 @@ export const draftWords = () =>
     "draft.links.why.buy", "draft.links.why.main", "draft.links.why.cluster", "draft.links.why.known", "draft.links.why.newer",
     "draft.links.why.fact", "draft.links.why.source", "draft.links.why.written",
     "calendar.card.new-page", "calendar.card.update", "calendar.live.showing",
-    "draft.adds.business", "draft.adds.lead", "draft.adds.none", "draft.answer.refused", "draft.answer.veto",
+    "overview.waiting.waits", "draft.adds.business", "draft.adds.lead", "draft.adds.none", "draft.answer.refused", "draft.answer.veto",
     "draft.authorship.edited", "draft.back", "draft.checks.count.fixed", "draft.checks.decided", "draft.checks.more",
     "check.status.not-run", "draft.checks.status.failed", "draft.checks.status.skipped", "draft.checks.status.warned", "draft.checks.title", "draft.claim.matched",
     "draft.copy.done", "draft.copy.failed", "draft.copy.html", "draft.copy.markdown", "draft.copy.title", "draft.day.title", "draft.decide.goes-live", "draft.decide.stop-note",
@@ -56,7 +56,7 @@ export const draftWords = () =>
     "draft.next.title", "draft.next.too_early", "draft.next.unmeasured", "draft.next.working", "draft.preview.caption", "draft.put-back.until",
     "draft.rail.day", "draft.rail.today", "draft.search-result.caption", "draft.search.query", "draft.search.rival",
     "draft.search.volume", "draft.stopped.badge", "draft.stopped.line", "draft.tab.adds",
-    "draft.tab.checks", "draft.tab.checks.name", "draft.tab.doing", "draft.tab.links", "draft.tab.page", "draft.tab.search", "draft.tab.sources",
+    "draft.tab.checks", "draft.tab.doing", "draft.tab.links", "draft.tab.page", "draft.tab.search", "draft.tab.sources",
     "draft.tabs.label", "draft.target.fix", "draft.why.fit.answer", "draft.why.fit.helps", "draft.why.title", "draft.words",
   ]);
 export type DraftWords = ReturnType<typeof draftWords>;

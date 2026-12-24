@@ -321,13 +321,11 @@ describe("the stop page's read: why it was chosen, when the mail left, and the w
     expect(live.preview.publishes?.timeZone).toBe("Europe/Berlin");
   });
 
-  it("while the page is held — ReachKit stopped or at its ceiling, publishing off, a broken destination or an unread ledger — it names no go-live moment", async () => {
+  it("while the page is held — ReachKit stopped, publishing off or a broken destination — it names no go-live moment", async () => {
     const holds: { name: string; hold: () => void }[] = [
       { name: "kill switch", hold: () => { process.env.KILL_SWITCH = "true"; } },
       { name: "publishing off", hold: () => { db.rows("sites")[0]!.publishing_enabled = false; } },
       { name: "destination unhealthy", hold: () => { db.rows("destinations")[0]!.health = "failing"; } },
-      { name: "day ceiling reached", hold: () => { db.rpcs.set("fetches_spend_since", () => 1e9); } },
-      { name: "ledger unread", hold: () => { db.rpcs.delete("fetches_spend_since"); } },
     ];
     try {
       for (const { name, hold } of [{ name: "none", hold: () => {} }, ...holds]) {

@@ -16,7 +16,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { explainChoice } from "@/lib/opportunities";
 import { machineDraftFor } from "@/lib/publish/machine";
-import { siteHold } from "@/lib/publish/publishable/goes-live";
+import { neverClaimOf, overdueDay, siteHold, waitsItsTurn } from "@/lib/publish/publishable/goes-live";
 import { nameInZone } from "@/lib/publish/destinations/hosted/dns-guide";
 import { recordForHost } from "@/lib/publish/setup/cards";
 import {
@@ -28,7 +28,7 @@ import {
   vetoLinkPath,
 } from "@/lib/publish/publishable";
 import { sendEmail, type SendResult } from "../send";
-import { pairKeyOf } from "@/lib/publish/settings/pair";
+import { pairKeyOf, settingsOf } from "@/lib/publish/settings/pair";
 import { siteZone } from "@/lib/scan/weekly/week";
 import {
   buildDraftReady,
@@ -110,7 +110,8 @@ export async function sendDraftReadyMail(a: {
     ...(page.why === null ? {} : { why: page.why }),
     // SPEC §8: *Read the full page* deep-links to the page's address in the app, the one the calendar opens.
     readHref: readHref(a.draftId),
-    held: await siteHold(draft.siteId, at),
+    held: await siteHold(draft.siteId),
+    untimed: waitsItsTurn(draft.scheduledFor ?? null, await overdueDay(draft.siteId, settingsOf(draft.governing), await neverClaimOf(draft.siteId), at)),
     publishesAt: writePublishesAt(telling.publishesAt, account.timeZone),
     ...(telling.kind === "interval" && telling.stopAction.token !== ""
       ? { stopHref: stopHref(telling.stopAction.token) }

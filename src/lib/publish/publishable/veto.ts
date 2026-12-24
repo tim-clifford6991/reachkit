@@ -15,8 +15,8 @@ import { dbAdmin } from "@/lib/db";
 import type { PageHold } from "@/lib/presentation/stopped";
 import { transition } from "../machine";
 import { readPublishingSettings } from "../settings";
-import { generateStore, type DraftRow } from "@/lib/generate/store";
-import { checksPassed, goesLive, siteHold } from "./goes-live";
+import type { DraftRow } from "@/lib/generate/store";
+import { checksPassed, goesLive, neverClaimOf, overdueDay, siteHold } from "./goes-live";
 import type { Actor, ToldRecord, TransitionRecord, VetoLink } from "../types";
 
 const HKDF_INFO = "reachkit/veto-token/v1";
@@ -213,12 +213,12 @@ export async function previewVetoLink(
   // be a zone we picked (REQ-073 c1).
   const zone = row.sites?.timezone ?? null;
   const [hold, settings, neverClaim] = await Promise.all([
-    siteHold(row.site_id, at).catch(() => "unread" as const),
+    siteHold(row.site_id).catch(() => "unread" as const),
     readPublishingSettings(row.site_id).catch(() => null),
-    generateStore().siteFacts(row.site_id).then((site) => site?.doNotClaim ?? null, () => null),
+    neverClaimOf(row.site_id),
   ]);
   const page = { state: row.state, vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline), scheduledFor: row.scheduled_for, passed: checksPassed(row, neverClaim) };
-  const goes = settings === null ? { at: null, held: "unread" as const } : goesLive(page, settings, hold, at);
+  const goes = settings === null ? { at: null, held: "unread" as const } : goesLive(page, settings, hold, at, await overdueDay(row.site_id, settings, neverClaim, at));
 
   return {
     ok: true,
