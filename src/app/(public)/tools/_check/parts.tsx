@@ -4,6 +4,7 @@ import { Fragment } from "react";
 import type React from "react";
 import { Check, TriangleAlert } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
+import { ExampleTag } from "../../_how/visuals";
 import type { PageTags } from "./read";
 
 export const RESULT_ID = "res";
@@ -27,27 +28,30 @@ export function Status(p: { fine: boolean }): React.JSX.Element {
 }
 
 /** The result's heading, with the page it read in mono, free to wrap after each slash. */
-export function ResultHead(p: { heading: string; place: string }): React.JSX.Element {
+export function ResultHead(p: { heading: string; place: string; example: boolean }): React.JSX.Element {
   const at = p.heading.indexOf(p.place);
   return (
-    <h2 id={RESULT_ID} className="break-words">
-      {at < 0 ? (
-        p.heading
-      ) : (
-        <>
-          {p.heading.slice(0, at)}
-          <span className="font-mono wrap-anywhere">
-            {p.place.split("/").map((part, i) => (
-              <Fragment key={i}>
-                {i === 0 ? null : <>{SLASH}<wbr /></>}
-                {part}
-              </Fragment>
-            ))}
-          </span>
-          {p.heading.slice(at + p.place.length)}
-        </>
-      )}
-    </h2>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <h2 id={RESULT_ID} className="min-w-0 break-words">
+        {at < 0 ? (
+          p.heading
+        ) : (
+          <>
+            {p.heading.slice(0, at)}
+            <span className="font-mono wrap-anywhere">
+              {p.place.split("/").map((part, i) => (
+                <Fragment key={i}>
+                  {i === 0 ? null : <>{SLASH}<wbr /></>}
+                  {part}
+                </Fragment>
+              ))}
+            </span>
+            {p.heading.slice(at + p.place.length)}
+          </>
+        )}
+      </h2>
+      {p.example ? <ExampleTag /> : null}
+    </div>
   );
 }
 

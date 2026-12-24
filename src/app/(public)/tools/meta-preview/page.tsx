@@ -82,7 +82,7 @@ function Preview(p: { tags: PageTags }): React.JSX.Element {
   const textLength = length(t.description, RESULT_DESCRIPTION_MAX);
   return (
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-4 ${BAND}`} data-testid="meta-preview-result">
-      <ResultHead heading={copy("tools.preview.of", { page: pagePlace(t.url) })} place={pagePlace(t.url)} />
+      <ResultHead heading={copy("tools.preview.of", { page: pagePlace(t.url) })} place={pagePlace(t.url)} example={p.tags === EXAMPLE_META} />
 
       <div className={CARD} data-testid="meta-preview-score">
         <div className={`${BODY} sm:flex-row sm:items-center`} data-example>

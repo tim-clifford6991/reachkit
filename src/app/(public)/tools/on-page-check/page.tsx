@@ -147,7 +147,7 @@ function OnPageResult(p: { tags: PageTags }): React.JSX.Element {
   const fine = checks.length - toFix.length;
   return (
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-4 ${BAND}`} data-testid="on-page-result">
-      <ResultHead heading={copy("tools.result", { fine, total: checks.length, url: pagePlace(p.tags.url) })} place={pagePlace(p.tags.url)} />
+      <ResultHead heading={copy("tools.result", { fine, total: checks.length, url: pagePlace(p.tags.url) })} place={pagePlace(p.tags.url)} example={p.tags === EXAMPLE_ON_PAGE} />
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
         <div className={CARD}>
           <div className={BODY}>
