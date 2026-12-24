@@ -640,14 +640,13 @@ It costs 0¢ and reaches neither production nor a vendor. It prints the measured
 stored one is no longer measured, the rivals with any left out or waiting, the sizings, the cost
 against the stored pass, the checks, the topics and the prompts, and exits 0 when the acceptance
 list holds. A stored weekly pass runs production's own step after the report (`finishWeekly`): the
-topics and their top-up, the rivals' monthly re-check where it is due, and the health checks. The
-baseline snapshot is `0e5c5228`; `d4bb3740` and `17f5bbff` predate D65's export and replay with
-calls refused.
+topics and their top-up, the rivals' monthly re-check where it is due, and the health checks.
 
 The pass is read from `scripts/pass/snapshot/<first 8 of the scan id>.json`. To add one, run the
 statement in `scripts/pass/export.sql` through the Supabase connector, read-only, in the checked
-chunks `scripts/pass/assemble.mjs` describes, and commit the file it writes. A pass older than 30 days
-can no longer be exported: its pages' html was pruned (§8). A committed snapshot replays as before.
+chunks `scripts/pass/assemble.mjs` describes. The file it writes holds the site's own rows, so it is
+gitignored and never committed; `RK_PASS_SNAPSHOTS=<dir>` reads it from another folder. A pass older
+than 30 days can no longer be exported: its pages' html was pruned (§8).
 
 | Flag | Does |
 |---|---|

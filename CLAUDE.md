@@ -10,7 +10,7 @@ Anything written for the owner is a few short sentences: the result, the decisio
 
 - Never add a custom component, CSS sheet, token set, or SVG chart where daisyUI or Recharts covers it. Do not wrap daisyUI in a new `Btn`/`Card`.
 - Never match pixels or copy markup from a board; it says what a screen holds, daisyUI classes say how it looks. Never add a UI dependency that is not on `docs/DESIGN.md`’s list.
-- The `seo-audit` skill does not open ReachKit issues. A finding it would file goes to the product manager first. Vendor skills (daisyUI, Stripe, Supabase, Resend, Vercel) do not add a product rule.
+- A vendor skill (daisyUI, or one a plugin brings) does not add a product rule.
 - Never copy a rule into a memory file or into `/root/ops` that these pages do not already state.
 - A decision is the harness (`/root/ops/bin/trial-judge`). Do not start copywriter, seo-master, commercialization, customer-success, growth-marketing, architect, or strategist (owner, 2026-12-20). engineer, release-qa, the daily check, the product manager, and a blocking UX read stay.
 - Never keep something only because a test, gate, ruling or approved file protects it; where a library does the job, delete the custom version and its test (owner 2026-09-25, #1105).

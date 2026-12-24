@@ -41,14 +41,6 @@ describe("insertRows into fetches", () => {
     expectTestCalls(rows.length);
   });
 
-  it("loads a pass snapshot's reads the same way", () => {
-    const { fetches } = JSON.parse(readFileSync(path.join(ROOT, "scripts/pass/snapshot/17f5bbff.json"), "utf8")) as { fetches: Row[] };
-
-    insertRows("fetches", fetches);
-
-    expectTestCalls(fetches.length);
-  });
-
   it("keeps an activity or outcome the row holds, and reads a failure from the payload as the trigger does", () => {
     const row = { scan_id: SCAN, source: "serp/google/organic", cost_cents: 0, reserved_cents: 0, policy_version: 1 };
     insertRows("fetches", [
