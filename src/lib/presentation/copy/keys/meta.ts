@@ -41,9 +41,9 @@ export const META_COPY = Object.freeze({
   /** Spent twice: the landing's `<meta name="description">` and the web
    *  manifest's `description`, which describe the same product to two
    *  readers. Read from one key rather than written twice (rule 2.4). */
-  "meta.landing.description": "Does ChatGPT mention you? Free scan, no account. We write your pages and put them live, up to {weekPages} new ones every week.",
+  "meta.landing.description": "Free scan, no account: does ChatGPT mention you? We write your pages and put them live, up to {weekPages} a week.",
   "meta.pricing.title": "Pricing · {price} a month · ReachKit",
-  "meta.pricing.description": "One plan, everything included: up to {weekPages} new pages a week, live on your own web address. Edit or stop any page. Cancel any time.",
+  "meta.pricing.description": "Up to {weekPages} new pages a week, live on your own web address. Edit or stop any page, and cancel any time.",
 
   /* ── The three legal pages ────────────────────────────────────────────
      Their on-screen headings are `legal.*.title` and are approved as
@@ -78,16 +78,16 @@ export const META_COPY = Object.freeze({
   /** `/scans` — indexed, unlike the reports it lists (SPEC §2 Gallery lists every report,
    *  #1058). Drafted for the owner (#1069). */
   "meta.scans.title": "Free Scans · ReachKit",
-  "meta.scans.description": "Every free scan, in the open: each business’s Visibility Score, and how it shows up on Google and in AI answers.",
+  "meta.scans.description": "Every free scan, in the open. See each business’s Visibility Score, on Google and in AI answers.",
   // Issue 1396: the two pages that say how the product works and who
   // builds it. Drafted; named in that pull request.
   "meta.how.title": "How It Works · ReachKit",
-  "meta.how.description": "Four steps. You paste one line. We learn your business, see who buyers find, write your pages, and put them live every week.",
+  "meta.how.description": "We learn your business and see who buyers find. We write your pages and put them live every week.",
   "meta.about.title": "About · ReachKit",
-  "meta.about.description": "Your buyers ask AI who to choose. We write the pages that answer them. Who builds ReachKit, and the rules it keeps.",
+  "meta.about.description": "Your buyers ask AI who to choose. We write the pages that answer them.",
   // Issue 1458: the pages Google still ranks from earlier versions. An article's own title and description are its data; the two slots below carry them.
   "meta.compare.title": "ReachKit vs {count} SEO and AI Tools",
-  "meta.compare.description": "Tools show you the work. We do it. What each tool does well, what ReachKit does instead, and which to pick.",
+  "meta.compare.description": "Tools show you the work, we do it. See what each does well, and which to pick.",
   "meta.teardowns.title": "Teardowns · ReachKit",
   "meta.teardowns.description": "How real products present themselves to buyers on Google and in AI answers, read from the outside, dated and revised.",
   "meta.tools.title": "Free SEO Tools · ReachKit",
@@ -99,7 +99,7 @@ export const META_COPY = Object.freeze({
   "meta.article.title": "{title} · ReachKit",
   "meta.article.description": "{description}",
   "meta.report.title": "{domain} · Visibility Score · ReachKit",
-  "meta.report.description": "How easily buyers find {domain} on Google and in AI answers, who they find instead, and the pages that would change it.",
+  "meta.report.description": "How easily do buyers find {domain} on Google and in AI answers? See who they find instead.",
   "meta.veto.title": "Stop this page · ReachKit",
   "meta.veto.description": "A page ReachKit wrote for your site is waiting to publish. Stop it here in one step, or do nothing and it goes live as planned.",
   "meta.unsubscribe.title": "Unsubscribed · ReachKit",
