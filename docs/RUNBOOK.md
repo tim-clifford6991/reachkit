@@ -21,7 +21,9 @@ scripts/box.mjs` (`npm run box`) reports worktrees and leftovers by hand; `--cle
 worktree.
 
 **Deploys.** `rk-deployer` (`/root/ops/reachkit/bin/deployer.sh`) takes main's head to production
-once per UTC day when `main` moved since the last production deploy. There is no standing dev build and no dev check in front of production (owner 2026-11-25).
+once per UTC day when `main` moved since the last production deploy, never starting 07:30–08:30 UTC. A commit whose build
+ends without a Ready twice, by the deployer or by hand (`state/deploy-prod.tries.<sha>`), is held until `main` moves, and the
+owner's digest has one line for it (`{"kind":"build_failed","sha":"<sha>"}` on the box's trigger, §4). There is no standing dev build and no dev check in front of production (owner 2026-11-25).
 Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest, starts `scan/rescore` with
 `{"kind":"rescore","sha":"<shipped sha>"}` on the box's trigger (§4; retried for a minute, and a check that would pass
 is red at `rescore` without a 202), and runs `scripts/smoke.sh --free` against production (`state/prod-check.last`).
@@ -29,12 +31,12 @@ is red at `rescore` without a 202), and runs `scripts/smoke.sh --free` against p
 `[deploy] production check red` issue. `docs/ops/deployer.sh` and
 `docs/ops/redeploy.sh` are exact copies of the box's two scripts, which the box runs from `/root/ops/reachkit/bin/`. To
 recreate one, copy it there with mode 755; a change to one on the box is committed here in the same step.
-`bash docs/ops/redeploy-dry.sh docs/ops/redeploy.sh` runs its dry cases.
+`bash docs/ops/deployer-dry.sh docs/ops/deployer.sh` and `bash docs/ops/redeploy-dry.sh docs/ops/redeploy.sh` run their dry cases.
 
 | Command | Does |
 |---|---|
 | `bash /root/ops/reachkit/bin/deploy-dev-once.sh` | deploys the tip of `main` to dev, when dev has not moved after a merge |
-| `bash /root/ops/reachkit/bin/redeploy.sh --reason "<why>"` | deploys main's head to production by hand, after a reviewed merge; a night's merges go in one deploy. Refuses (exit 3) while `state/deploy-prod.inflight` is under 30 min old, and (exit 4) while the Vercel budget pauses at the cap and under $1.50 of it is left (`state/vercel-budget-next.json`); `--urgent` overrides the budget refusal |
+| `bash /root/ops/reachkit/bin/redeploy.sh --reason "<why>"` | deploys main's head to production by hand, after a reviewed merge; a night's merges go in one deploy. Refuses (exit 3) while `state/deploy-prod.inflight` is under 30 min old, and (exit 4) while the Vercel budget pauses at the cap and under $1.50 of it is left (`state/vercel-budget-next.json`); also (exit 5) 07:30–08:30 UTC, and (exit 6) a commit built twice without a Ready; `--urgent` overrides the budget and the two-build refusal, never the hour |
 
 Every production deploy is one line in `/root/ops/reachkit/state/prod-redeploy.log`: UTC time,
 target, SHA, deployment id, trigger and reason. `state/deploy-prod.sha` is the last Ready production

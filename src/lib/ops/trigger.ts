@@ -1,4 +1,4 @@
-// The box's one way to add or forget a test site, start a test write for a named test site or the owner's, start the re-score after a deploy, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
+// The box's one way to add or forget a test site, start a test write for a named test site or the owner's, start the re-score after a deploy, say a build failed twice, or clear reports after a hand edit: its own secret, the owner's daily caps, and a payload no caller composes.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
@@ -18,6 +18,7 @@ const Body = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("test"), domain: z.string().min(1), date: z.iso.date().optional() }),
   z.strictObject({ kind: z.literal("revalidate"), domains: z.array(z.string().min(1)).min(1).max(50) }),
   z.strictObject({ kind: z.literal("rescore"), sha: z.string().min(1).optional() }),
+  z.strictObject({ kind: z.literal("build_failed"), sha: z.string().regex(/^[0-9a-f]{40}$/) }),
   SiteBody,
   ForgetBody,
 ]);
@@ -61,6 +62,8 @@ async function accepted(body: z.infer<typeof Body>, now: Date, send: Send): Prom
   // Before the switch and the window: it spends and sends nothing, and a takedown must not wait an hour.
   if (body.kind === "revalidate") return revalidate(body.domains, now);
   if (body.kind === "rescore") return rescore(body.sha);
+  // Before the switch and the window: it only adds the owner's digest line, and a held deploy must not go unsaid.
+  if (body.kind === "build_failed") return (await tellOwner("production-build-failed-twice", [body.sha])) ? { status: 200, body: { kind: body.kind } } : { status: 503, body: { error: "untold" } };
   if (killSwitchEngaged()) return { status: 423, body: { error: "kill_switch" } };
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
   if (minute >= BOX_TRIGGER_QUIET.from && minute < BOX_TRIGGER_QUIET.until) return { status: 409, body: { error: "quiet_window" } };
