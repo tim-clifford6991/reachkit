@@ -30,8 +30,8 @@ export const HEADER = "border-b border-base-300 bg-base-100";
 /** The header's measure: the brand, the step bar and the pass's status line. */
 export const HEADER_INNER = "mx-auto grid w-full max-w-[calc(var(--w-read)+2rem)] min-w-0 gap-3 px-4 pt-4 pb-3";
 
-/** The brand's row: a 44px target, as the boards draw it. */
-export const BRAND_ROW = "flex min-h-11 items-center";
+/** The brand's row, with the way to Account at its end: 44px targets, as the boards draw the brand. */
+export const BRAND_ROW = "flex min-h-11 min-w-0 items-center justify-between gap-3";
 
 /** The three equal columns of the step bar. */
 export const STEPS = "grid grid-cols-3 gap-2";

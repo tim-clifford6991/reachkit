@@ -5,7 +5,7 @@ import { DESTINATION_KEYS } from "../_destination/words";
 import { QUESTION_COPY } from "./_setup/business";
 import { ROW_COPY_KEY } from "./_setup/stages";
 
-const HEADER = ["chrome.wordmark", "setup.step.site", "setup.step.check", "setup.step.publishing"] as const;
+const HEADER = ["chrome.wordmark", "settings.account.title", "setup.step.site", "setup.step.check", "setup.step.publishing"] as const;
 export const headerWords = () => wordsOf(HEADER);
 
 /** `/setup/connect`, and the record, the bar and the week that `/setup`'s last step draws too. */

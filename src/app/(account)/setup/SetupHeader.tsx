@@ -1,12 +1,14 @@
 // SPEC §5 — setup's header band, as boards Setup1, Setup2 and Setup draw it:
 // the brand, the three steps as bars over their one-word labels, and the
 // pass's status line where one is running. `/setup`, `/setup/connect` and
-// the wait before a step all draw this one band.
+// the wait before a step all draw this one band. The quiet link beside the
+// brand is there because leaving never requires finishing setup.
 import type React from "react";
 import { Check } from "lucide-react";
 import { Brand } from "@/app/_brand/Brand";
 import type { Words } from "@/lib/presentation/copy/fill";
-import { BRAND_ROW, HEADER, HEADER_INNER, REGION, STEP, STEPS } from "./frame";
+import { SETTINGS_TAB_COPY_KEY, SETTINGS_TAB_HREF } from "../app/settings/tabs";
+import { BRAND_ROW, HEADER, HEADER_INNER, QUIET, REGION, STEP, STEPS } from "./frame";
 import { SETUP_STEPS, stepIndex, type SetupStepId } from "./steps";
 
 const LABEL = {
@@ -16,7 +18,7 @@ const LABEL = {
 } as const;
 
 /** `step` is `null` while the step is not known yet: every bar is drawn, none is current. */
-export type HeaderWords = Words<"chrome.wordmark" | (typeof LABEL)[SetupStepId]>;
+export type HeaderWords = Words<"chrome.wordmark" | typeof SETTINGS_TAB_COPY_KEY.account | (typeof LABEL)[SetupStepId]>;
 
 export function SetupHeader(p: { step: SetupStepId | null; words: HeaderWords; children?: React.ReactNode }): React.JSX.Element {
   const at = p.step === null ? -1 : stepIndex(p.step);
@@ -25,6 +27,9 @@ export function SetupHeader(p: { step: SetupStepId | null; words: HeaderWords; c
       <div className={HEADER_INNER}>
         <div className={BRAND_ROW}>
           <Brand href="/app" name={p.words["chrome.wordmark"]} />
+          <a href={SETTINGS_TAB_HREF.account} className={`link link-hover inline-flex min-h-11 shrink-0 items-center ${QUIET}`} data-testid="setup-account">
+            {p.words[SETTINGS_TAB_COPY_KEY.account]}
+          </a>
         </div>
         <ol className={STEPS} data-testid="setup-steps" data-current={p.step ?? undefined} data-frame={REGION.steps}>
           {SETUP_STEPS.map((id, index) => {
