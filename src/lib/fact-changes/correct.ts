@@ -110,7 +110,7 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
           (dropped.length === 0 ? "" : ` \`dropped\` lists what ${theirs ? "that company's page" : "the business"} no longer offers or says:`+ " rewrite a span naming one so it no longer does, with what `now` says in its place or with nothing invented, and return an empty text where nothing true is left to say.") +
           (ending.length === 0 ? "" : " Each of `ending` is a price a new buyer is offered up to and including `until`, and then the other price of its `now`: rewrite a span so it is true before and after that day, giving the ending price, that day with its month and year, and the price a new buyer pays after it. A span in `titles` gives no price: leave it out and say what the reader gets."),
         now: a.changes.filter((change) => change.now !== "").map((change) => ({ ...ofWhom(change), sentence: change.now, page: change.url })),
-        ...(dropped.length === 0 ? {} : { dropped: dropped.flatMap((change) => (change.of === undefined ? change.old : [{ ...ofWhom(change), items: change.kind === "price" ? [`${change.unit}${change.old[0]}`] : change.old }])) }),
+        ...(dropped.length === 0 ? {} : { dropped: dropped.flatMap((change): unknown[] => (change.of === undefined ? change.old : [{ ...ofWhom(change), items: change.kind === "price" ? [`${change.unit}${change.old[0]}`] : change.old }])) }),
         ...(ending.length === 0 ? {} : { ending: ending.map(({ old, unit, until, now }) => ({ price: old.map((value) => `${unit}${value}`), until, now })), titles: a.spans.flatMap((text, id) => (titles.includes(text) ? [id] : [])) }),
         spans: a.spans.map((text, id) => ({ id, text })),
       },
