@@ -15,8 +15,8 @@ export interface OverviewModel {
   waitingPage: WaitingPage | null;
   /** The page that went live last, and when; `null` where none has. */
   lastLive: LastLive | null;
-  /** REQ-095's one statement, never two. Absent where there is nothing to say about supply. */
-  supply?: SupplyStatement;
+  /** REQ-095's one statement, never two. Absent where there is nothing to say about supply; `null` where it could not be read. */
+  supply?: SupplyStatement | null;
   /** The address to connect, or a live one visitors cannot open; `null` while it works. */
   connect: AddressWaiting | null;
   /** At most two (§4.5: "up to two alerts"). */
@@ -52,7 +52,7 @@ export interface OverviewFacts {
   today: Date;
   waitingPage?: WaitingPageFacts | null;
   lastLive?: LastLive | null;
-  supply: SupplyFacts;
+  supply: SupplyFacts | null;
   connect?: AddressWaiting | null;
   waiting: readonly WaitingItem[];
 }
@@ -66,12 +66,12 @@ export function assembleOverview(facts: OverviewFacts): OverviewModel {
       : facts.waiting.filter((item) => item.kind !== "pending_veto" || item.href !== waitingPage.href),
     facts.today
   );
-  const supply = readSupplyStatement(facts.supply);
+  const supply = facts.supply === null ? null : readSupplyStatement(facts.supply);
   return {
     today: facts.today,
     waitingPage,
     lastLive: facts.lastLive ?? null,
-    ...(supply ? { supply } : {}),
+    ...(supply === undefined ? {} : { supply }),
     connect: facts.connect ?? null,
     alerts,
     ...(issuesOverflow ? { issuesOverflow } : {}),

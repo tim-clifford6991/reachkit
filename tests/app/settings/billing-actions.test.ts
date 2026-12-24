@@ -80,7 +80,7 @@ describe("REQ-097 c1 — the three controls reach the one destination, minted at
     await openBillingSurface();
     const [userId, returnTo] = portalLink.mock.calls[0] as [string, string];
     expect(userId).toBe(SIGNED_IN_USER);
-    expect(new URL(returnTo).pathname).toBe("/app/settings");
+    expect(new URL(returnTo).pathname).toBe("/app/settings/account");
     expect(new URL(returnTo).origin).toBe(new URL("https://reachkit.example").origin);
   });
 });

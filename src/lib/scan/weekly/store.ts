@@ -206,6 +206,22 @@ export async function readWeekScans(a: { siteId: string; weekStarts: readonly st
   return a.weekStarts.length === 0 ? new Map() : readWindow(a.siteId, a.weekStarts.join(","));
 }
 
+/** The site's first measured week, however long ago; `null` before one. */
+export async function readFirstWeek(siteId: string): Promise<{ readonly scanId: string; readonly report: WeekReport } | null> {
+  const { data, error } = await dbAdmin()
+    .from("scans")
+    .select("id, tile_reads")
+    .eq("site_id", siteId)
+    .eq("tier", "weekly")
+    .in("status", ["done", "degraded"])
+    .not("tile_reads->version", "is", null)
+    .order("week_start", { ascending: true })
+    .limit(1);
+  if (error) throw new Error(`weekly: could not read the first week: ${error.message}`);
+  const report = weekReportOf(data?.[0]?.tile_reads);
+  return report === null ? null : { scanId: data![0]!.id, report };
+}
+
 /** The zone one site's Monday is decided in, or `null` where the customer
  *  has stated none yet. */
 export async function readSiteZone(siteId: string): Promise<string | null> {

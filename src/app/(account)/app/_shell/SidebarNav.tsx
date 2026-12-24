@@ -66,9 +66,9 @@ const HERE = "bg-primary/10 text-primary font-semibold";
  *
  *  A `0` and a count nobody could read both draw nothing, which is REQ-040
  *  c2's rule either way: no `0`, no empty badge. */
-function WaitingBadge(p: { waiting: Promise<number>; className: string }): React.JSX.Element | null {
+function WaitingBadge(p: { waiting: Promise<number | null>; className: string }): React.JSX.Element | null {
   const waiting = use(p.waiting);
-  if (waiting <= 0) return null;
+  if (waiting === null || waiting <= 0) return null;
   return (
     <span className={p.className} data-testid="shell-waiting-count">
       {waiting}
@@ -78,7 +78,7 @@ function WaitingBadge(p: { waiting: Promise<number>; className: string }): React
 
 export function SidebarNav(p: {
   /** The count, as a promise: the nav does not wait for it (issue 912). */
-  waiting: Promise<number>;
+  waiting: Promise<number | null>;
   /** The collapsed icon rail's arm: the same three links, icon only. */
   rail?: boolean;
   words: NavWords;

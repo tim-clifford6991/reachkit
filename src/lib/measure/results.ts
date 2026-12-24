@@ -171,11 +171,12 @@ function onGoogleIn(pass: TilePass, pages: readonly TilePage[]): number | null {
 export const namesSite = (cell: QuestionRow["cell"]): boolean => cell.kind === "answered" && namesOrLinks(cell);
 
 /** The one AI count, the customer's and the competitors': the window's answered, unbranded tracked questions on AI Overview, AI Mode and ChatGPT,
- *  and those that mentioned or linked the site; `named` is the sites each of those answers named or cited, which the competitors' counts read over the same N. */
+ *  and those that mentioned or linked the site. `compared` is the answers read for the competitors' names as well as their links, as the
+ *  site's always are: how many mentioned the site, and the competitors each named or cited. */
 export interface AiAnswers {
   k: number;
   n: number;
-  named: readonly (readonly string[])[];
+  compared: { k: number; named: readonly (readonly string[])[] };
 }
 
 /** A pass in the AI window ending at `week`. */
@@ -226,15 +227,19 @@ export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage
 /** The window's answers to the site's one tracked set: its searches over the healthy weeks that asked the newest set, and its pages' own
  *  questions over every week that read one. A question that names the site proves nothing, so it is left out; `null` where none was read. */
 export function aiAnswersOf(passes: readonly TilePass[], week: string, domain: string): AiAnswers | null {
-  let k = 0;
+  let [k, n, comparedK] = [0, 0, 0];
   const named: (readonly string[])[] = [];
-  const count = (sites: readonly string[], mentions: boolean): void => {
-    named.push(sites);
+  // `rivals` is `null` where only the answer's links were read.
+  const count = (rivals: readonly string[] | null, mentions: boolean): void => {
+    n += 1;
     if (mentions) k += 1;
+    if (rivals === null) return;
+    named.push(rivals);
+    if (mentions) comparedK += 1;
   };
   const window = passes.filter((pass) => inAiWindow(pass, week)).sort((x, y) => x.weekStart.localeCompare(y.weekStart));
   for (const { cell, rivals } of window.flatMap((pass) => unbrandedOf(pass, domain)).flatMap(enginesOf)) {
-    if (cell.kind === "answered") count(rivals ?? cell.citedDomains ?? [], namesSite(cell));
+    if (cell.kind === "answered") count(rivals ?? null, namesSite(cell));
   }
   for (const pass of newestSet(window.filter((each) => each.healthy), (p) => p.prompts)) {
     const prompts = pass.prompts ?? null;
@@ -247,17 +252,16 @@ export function aiAnswersOf(passes: readonly TilePass[], week: string, domain: s
     // One Google answer is one answer, though a page and the twelve share its search.
     const pages = new Set(unbrandedOf(pass, domain).flatMap((row) => (row.cell.kind === "answered" ? [normalised(row.question.search)] : [])));
     for (const { search, cell } of pass.overview ?? []) {
-      const c = cell as { kind?: string; citedDomains?: readonly string[] };
-      if (c.kind !== "answered" || pages.has(normalised(search)) || textNamesSite(search, prompts?.siteName ?? null, domain)) continue;
-      count(c.citedDomains ?? [], namesOrLinks(cell as Parameters<typeof namesOrLinks>[0]));
+      if ((cell as { kind?: string }).kind !== "answered" || pages.has(normalised(search)) || textNamesSite(search, prompts?.siteName ?? null, domain)) continue;
+      count(null, namesOrLinks(cell as Parameters<typeof namesOrLinks>[0]));
     }
   }
-  return named.length === 0 ? null : { k, n: named.length, named };
+  return n === 0 ? null : { k, n, compared: { k: comparedK, named } };
 }
 
-/** How many of the set's answers named or cited each domain: the competitors' AI counts, on the site's own N. */
+/** How many of the compared answers named or cited a domain: a competitor's AI count. */
 export function namedCount(answers: AiAnswers, domain: string): number {
-  return answers.named.filter((hosts) => classifyReferences(hosts, domain).cited).length;
+  return answers.compared.named.filter((hosts) => classifyReferences(hosts, domain).cited).length;
 }
 
 export function tilesOf(a: {

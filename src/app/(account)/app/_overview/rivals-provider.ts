@@ -16,12 +16,5 @@ import { assembleRivals, type RivalsModel } from "./rivals-model";
 export const readRivals = cache(async function readRivals(): Promise<RivalsModel> {
   const account = await requireSetUpAccount();
   const { readRivalFacts } = await import("./rivals-store");
-  const { now } = await import("@/lib/config/now");
-  const at = now();
-  return assembleRivals(
-    await readRivalFacts(
-      { siteId: account.siteId, timeZone: account.timeZone, domain: account.domain },
-      at
-    )
-  );
+  return assembleRivals(await readRivalFacts({ siteId: account.siteId, domain: account.domain }));
 });
