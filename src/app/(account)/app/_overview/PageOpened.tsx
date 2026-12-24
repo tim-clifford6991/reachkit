@@ -18,7 +18,7 @@ export function PageOpened(p: { row: PageRowView; words: Words<OpenedKey> }): Re
   const { row, words } = p;
   const most = Math.max(1, ...(row.sources ?? []).map((source) => source.n));
   return (
-    <div className="flex min-w-0 flex-col gap-6 p-4 text-sm font-normal whitespace-normal md:ps-10" data-testid="page-opened">
+    <div className="flex min-w-0 flex-col gap-6 p-4 text-sm font-normal whitespace-normal lg:ps-10" data-testid="page-opened">
       <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         <section className="flex min-w-0 flex-col gap-2">
           <h2 className="text-sm font-semibold">{words["pages.opened.impressions.title"]}</h2>
@@ -26,7 +26,7 @@ export function PageOpened(p: { row: PageRowView; words: Words<OpenedKey> }): Re
             <p className={INK}>{row.googleLine}</p>
           ) : (
             <div className="flex min-w-0 flex-col">
-              <div className="h-28">
+              <div className="h-24">
                 <GrowthLine weeks={row.weeks} label={fill(words["overview.tile.trend.label"], { name: words["pages.col.impressions"], weeks: row.weeks.length })} />
               </div>
               <div className={`flex justify-between gap-2 text-xs ${INK}`} aria-hidden>
@@ -43,18 +43,18 @@ export function PageOpened(p: { row: PageRowView; words: Words<OpenedKey> }): Re
           ) : (
             <>
               <p className={`flex justify-end gap-2 text-xs ${INK}`} aria-hidden>
-                <span className="w-14 text-end">{words["pages.opened.searches.shown"]}</span>
-                <span className="w-10 text-end">{words["pages.opened.searches.place"]}</span>
+                <span className="w-12 text-end">{words["pages.opened.searches.shown"]}</span>
+                <span className="w-12 text-end">{words["pages.opened.searches.place"]}</span>
               </p>
               <ul className="flex min-w-0 flex-col gap-2">
                 {row.searches.map((search) => (
                   <li key={search.query} className="flex min-w-0 gap-2">
                     <span className="min-w-0 flex-1 truncate" title={search.query}>{search.query}</span>
-                    <span className="w-14 shrink-0 text-end font-semibold tabular-nums">
+                    <span className="w-12 shrink-0 text-end font-semibold tabular-nums">
                       <span className="sr-only">{words["pages.opened.searches.shown"]} </span>
                       {search.shown}
                     </span>
-                    <span className="w-10 shrink-0 text-end tabular-nums">
+                    <span className="w-12 shrink-0 text-end tabular-nums">
                       <span className="sr-only">{words["pages.opened.searches.place"]} </span>
                       {search.place}
                     </span>
@@ -74,7 +74,7 @@ export function PageOpened(p: { row: PageRowView; words: Words<OpenedKey> }): Re
                 <li key={source.name} className="flex min-w-0 items-center gap-3">
                   <span className="w-24 shrink-0">{source.name}</span>
                   <progress className="progress progress-primary min-w-0 flex-1" value={source.n} max={most} aria-hidden />
-                  <span className="w-10 shrink-0 text-end font-semibold tabular-nums">{source.text}</span>
+                  <span className="w-12 shrink-0 text-end font-semibold tabular-nums">{source.text}</span>
                 </li>
               ))}
             </ul>

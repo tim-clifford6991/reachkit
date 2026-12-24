@@ -21,7 +21,7 @@ const ICON: Readonly<Record<PageCard["key"], LucideIcon>> = { impressions: Searc
 const GROUP: ReadonlySet<PageColumn> = new Set(["impressions", "visits", "read-by-ai", "published"]);
 /** Fixed from 1280, so no column moves when a row opens or the ranking changes; each leaves room for the arrow. */
 const WIDTH: Readonly<Record<PageColumn, string>> = {
-  impressions: "xl:w-[10%]", clicks: "xl:w-[6.5%]", place: "xl:w-[7%]", visits: "xl:w-[6.2%]", "read-by-ai": "xl:w-[7.6%]", published: "xl:w-[8.4%]", updated: "xl:w-[8.6%]",
+  impressions: "10%", clicks: "6.5%", place: "7%", visits: "6.2%", "read-by-ai": "7.6%", published: "8.4%", updated: "8.6%",
 };
 /** The two long heads stand on two lines in every state. */
 const TWO_LINES: ReadonlySet<PageColumn> = new Set(["place", "read-by-ai"]);
@@ -86,7 +86,7 @@ function Cards(p: { cards: readonly PageCard[]; rank: PageRank; press: (rank: Pa
                 </span>
               </button>
               {card.weeks === null ? null : (
-                <div className="hidden h-12 w-16 shrink-0 self-end sm:block lg:hidden xl:block 2xl:w-24">
+                <div className="hidden h-12 w-16 shrink-0 self-end sm:block lg:hidden xl:block">
                   <GrowthLine weeks={card.weeks} label={fill(p.words["overview.tile.trend.label"], { name: card.name, weeks: card.weeks.length })} bare />
                 </div>
               )}
@@ -106,7 +106,7 @@ function Row(p: { row: PageRowView; rank: PageRank; most: number; open: boolean;
       <tr data-testid="live-page">
         <th scope="row" className="p-0 font-normal">
           <button type="button" className="flex min-h-11 w-full min-w-0 cursor-pointer items-start gap-2 px-4 py-2 text-start" aria-expanded={open} aria-controls={open ? id : undefined} onClick={p.press}>
-            <ChevronDown className={`mt-0.5 size-4 shrink-0 transition-transform duration-250 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} strokeWidth={1.75} aria-hidden />
+            <ChevronDown className={`mt-0.5 size-4 shrink-0 motion-safe:transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={1.75} aria-hidden />
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className={`font-semibold wrap-anywhere ${open ? "" : "line-clamp-2 xl:line-clamp-1"}`} title={row.title}>
                 {row.title}
@@ -119,7 +119,7 @@ function Row(p: { row: PageRowView; rank: PageRank; most: number; open: boolean;
           const on = rank === column;
           const { v } = row.cells[column];
           return (
-            <td key={column} className={`px-2 text-end whitespace-nowrap tabular-nums last:pe-4 ${GROUP.has(column) ? "border-s border-s-base-300" : ""} ${on ? "bg-primary/5 font-semibold" : ""}`}>
+            <td key={column} className={`text-end whitespace-nowrap tabular-nums ${column === "updated" ? "pe-4" : "px-2"} ${GROUP.has(column) ? "border-s border-s-base-300" : ""} ${on ? "bg-primary/5 font-semibold" : ""}`}>
               <Figure cell={row.cells[column]} />
               {column !== "impressions" || row.change === null ? null : (
                 <span className={`block text-xs ${row.change.up ? "text-success" : INK}`}>
@@ -213,7 +213,7 @@ export function PagesTable(p: { view: Omit<PagesView, "live" | "google">; rank: 
   const typed = find.trim().toLowerCase();
   const shown = ranked(view.rows.filter((row) => PICKS[filter](row) && row.title.toLowerCase().includes(typed)), rank, reversed);
   const most = rank === "impact" ? 0 : Math.max(1, ...view.rows.map((row) => row.cells[rank].v ?? 0));
-  const none = shown.length === 0 ? <p className={`px-4 py-7 ${INK}`} data-testid="pages-no-match">{words["pages.none.match"]}</p> : null;
+  const none = shown.length === 0 ? <p className={`px-4 py-6 ${INK}`} data-testid="pages-no-match">{words["pages.none.match"]}</p> : null;
   const competitors = (className: string): React.JSX.Element => (
     <IntentLink className={className} href="/app/rivals" data-testid="pages-competitors">
       {words["pages.competitors"]}
@@ -235,7 +235,7 @@ export function PagesTable(p: { view: Omit<PagesView, "live" | "google">; rank: 
           ))}
         </select>
       </label>
-      <div className="flex min-w-0 flex-col gap-3 md:card md:card-border md:gap-0 md:bg-base-100" data-testid="live-pages">
+      <div className="card card-border min-w-0 bg-base-100 max-md:contents" data-testid="live-pages">
         <div className="flex min-w-0 flex-wrap items-center gap-2 md:p-3">
           <div className="flex min-w-0 flex-wrap gap-2" role="radiogroup" aria-label={words["pages.filter.label"]}>
             {FILTERS.map((id) => {
@@ -254,7 +254,7 @@ export function PagesTable(p: { view: Omit<PagesView, "live" | "google">; rank: 
                 {words["pages.rank.impact"]}
               </button>
             )}
-            <label className="input min-h-11 w-52">
+            <label className="input min-h-11 w-56">
               <Search className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
               <input type="search" placeholder={words["pages.find"]} aria-label={words["pages.find"]} value={find} onChange={(e) => setFind(e.target.value)} />
             </label>
@@ -265,14 +265,14 @@ export function PagesTable(p: { view: Omit<PagesView, "live" | "google">; rank: 
             <caption className="sr-only">{words["overview.pages.caption"]}</caption>
             <thead className={`text-xs ${INK}`}>
               <tr>
-                <th scope="col" className="w-[46%] text-base-content/70 xl:w-auto">{words["overview.pages.col.page"]}</th>
+                <th scope="col" className="text-base-content/70">{words["overview.pages.col.page"]}</th>
                 {PAGE_COLUMNS.map((column) => {
                   const on = rank === column;
                   const rising = reversed !== (column === "place");
                   const Arrow = rising ? ArrowUp : ArrowDown;
                   return (
-                    <th key={column} scope="col" aria-sort={on ? (rising ? "ascending" : "descending") : undefined} className={`p-0 whitespace-normal ${WIDTH[column]} ${GROUP.has(column) ? "border-s border-s-base-300" : ""} ${on ? "bg-primary/5" : ""}`}>
-                      <button type="button" className={`flex min-h-11 w-full cursor-pointer items-center justify-end gap-0.5 ps-1 pe-2 text-end text-xs in-[th:last-child]:pe-4 ${on ? "font-bold text-base-content" : INK}`} onClick={() => rankBy(column, on && !reversed)}>
+                    <th key={column} scope="col" style={{ width: WIDTH[column] }} aria-sort={on ? (rising ? "ascending" : "descending") : undefined} className={`p-0 whitespace-normal ${GROUP.has(column) ? "border-s border-s-base-300" : ""} ${on ? "bg-primary/5" : ""}`}>
+                      <button type="button" className={`flex min-h-11 w-full cursor-pointer items-center justify-end gap-0.5 text-end text-xs ${column === "updated" ? "pe-4" : "px-2"} ${on ? "font-bold text-base-content" : INK}`} onClick={() => rankBy(column, on && !reversed)}>
                         {on ? <Arrow className="size-3 shrink-0" aria-hidden /> : null}
                         <span className={TWO_LINES.has(column) ? "max-w-13" : ""}>{words[COLUMN_KEY[column]]}</span>
                       </button>

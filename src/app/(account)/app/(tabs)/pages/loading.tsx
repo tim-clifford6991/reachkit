@@ -17,7 +17,7 @@ export default function PagesLoading(): React.JSX.Element {
       </header>
       <Waiting testId="pages-cards-skeleton" className={PAGES_CARDS}>
         {[0, 1, 2, 3].map((i) => (
-          <Box key={i} className="h-20 w-full lg:h-28" />
+          <Box key={i} className="h-20 w-full lg:h-24" />
         ))}
       </Waiting>
       <CardSkeleton testId="live-pages-skeleton" rows={8} />

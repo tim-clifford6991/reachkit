@@ -18,8 +18,10 @@
  * candidates (a "vc" domain suffix emits daisyUI's whole calendar). */
 @source "../app/**/*.{ts,tsx}";
 @source "../ui/**/*.{ts,tsx}";
+/* `.loading` alone already draws the spinner, so `loading-spinner` would only repeat its two drawings. */
+@source not inline("loading-spinner");
 /* Words that appear here only in code comments and names, so no screen draws them. */
-@source not inline("{backdrop-filter,transform,container,shadow,blur,ordinal,overflow-x-hidden,end-1,top-1,align-bottom,outline,ring}");
+@source not inline("{drawer-open,text-right,backdrop-filter,transform,container,shadow,blur,ordinal,overflow-x-hidden,end-1,top-1,align-bottom,outline,ring}");
 
 /* daisyUI's base reset, components and utilities, with none of its bundled
  * themes: `themes: false` emits no palette, so no second copy of any value
