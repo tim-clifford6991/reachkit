@@ -124,7 +124,7 @@ export function ScanForm(props: ScanFormProps): React.JSX.Element {
           type="text"
           name="value"
           placeholder={props.words.placeholder}
-          className={`input ${stacked ? "rounded-full" : "join-item rounded-s-full"} ${hero ? "input-lg max-md:placeholder:text-base" : "h-12"} ${problem ? "input-error" : ""} w-full min-w-0 ${stacked ? "" : "flex-1"} placeholder:font-mono`}
+          className={`input ${stacked ? "rounded-full" : "join-item rounded-s-full"} ${hero ? "input-lg text-base" : "h-12"} ${problem ? "input-error" : ""} w-full min-w-0 ${stacked ? "" : "flex-1"} placeholder:font-mono`}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           aria-invalid={problem !== undefined}
