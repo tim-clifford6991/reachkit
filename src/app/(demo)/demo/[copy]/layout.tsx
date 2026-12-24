@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { copy } from "@/lib/presentation/copy";
 import { now } from "@/lib/config/now";
+import { SCAN_LOOK } from "@/app/(public)/_landing/sections";
 import ReachKitDocument from "@/app/_root/document";
 import { Frame } from "@/app/(account)/app/_shell/Frame";
 import { readingShell } from "@/app/(account)/app/_shell/slots";
@@ -68,7 +69,7 @@ export default async function DemoLayout({ children }: { children: React.ReactNo
                 <p className="max-sm:hidden">{copy("demo.bar.line", { asOf })}</p>
                 {since.map((line) => <p key={line} data-testid="demo-since">{line}</p>)}
               </div>
-              <a href="/scan" className="btn btn-primary whitespace-nowrap in-data-framed:hidden">
+              <a href="/scan" className={`${SCAN_LOOK} whitespace-nowrap in-data-framed:hidden`}>
                 {copy("chrome.cta.scan")}
               </a>
             </div>

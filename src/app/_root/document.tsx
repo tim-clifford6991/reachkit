@@ -80,8 +80,7 @@ export default function ReachKitDocument({ children }: { children: React.ReactNo
   return (
     <html
       lang="en"
-      // A page with an offer bar keeps its height free at the foot, so the bar covers no content and no focus.
-      className={`${fontVariables} has-[[data-offer-bar=all]]:scroll-pb-[var(--offer-bar-h)] has-[[data-offer-bar=all]]:pb-[var(--offer-bar-h)] max-md:has-[[data-offer-bar=phone]]:scroll-pb-[var(--offer-bar-h)] max-md:has-[[data-offer-bar=phone]]:pb-[var(--offer-bar-h)]`}
+      className={fontVariables}
       suppressHydrationWarning
     >
       <head>

@@ -136,10 +136,10 @@ export async function createCheckoutSession(a: {
   }
 }
 
-/** Every surface's Start: the per-network limit, then the session, landing on the vendor or back on `returnPath` with a marker. */
-export async function startCheckoutFrom(origin: CheckoutOrigin, returnPath: string): Promise<never> {
+/** Every surface's Start: the per-network limit, then the session, landing on the vendor or back on `returnPath`'s price card with a marker. */
+export async function startCheckoutFrom(origin: CheckoutOrigin, returnPath: string, card: string): Promise<never> {
   // Outside any `try`: `redirect` throws its own control-flow error, which a catch would swallow.
-  if (!(await takeLimits("checkout", { network: networkKeyOf(await headers()) }))) redirect(`${returnPath}?${CHECKOUT_QUERY_KEY}=${LIMITED_MARKER}`);
+  if (!(await takeLimits("checkout", { network: networkKeyOf(await headers()) }))) redirect(`${returnPath}?${CHECKOUT_QUERY_KEY}=${LIMITED_MARKER}#${card}`);
   const result = await createCheckoutSession({ origin, returnTo: new URL(returnPath, env.NEXT_PUBLIC_APP_URL).toString() });
-  redirect(result.ok ? result.url : `${returnPath}?${CHECKOUT_QUERY_KEY}=${REFUSED_MARKER}`);
+  redirect(result.ok ? result.url : `${returnPath}?${CHECKOUT_QUERY_KEY}=${REFUSED_MARKER}#${card}`);
 }

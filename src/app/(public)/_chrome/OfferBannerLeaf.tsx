@@ -28,7 +28,7 @@ export type BannerWords = {
 };
 
 /** Pages a person opens to stop something carry no ask. */
-export const QUIET = ["/opt-out/", "/unsubscribe/", "/veto/", "/pause/"];
+const QUIET = ["/opt-out/", "/unsubscribe/", "/veto/", "/pause/"];
 /** The brand purple in both themes, as on the boards; `bg-primary` turns light blue in dark. */
 const BAND = "bg-(--brand) text-white";
 const LINK = "link inline-flex min-h-11 items-center font-bold text-white focus-visible:outline-white!";

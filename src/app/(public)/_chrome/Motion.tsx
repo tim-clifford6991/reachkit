@@ -97,7 +97,7 @@ export function Motion(): null {
       }
     };
     look();
-    // The next page, the offer bar and a part that turns with the sale's phase all arrive after this runs.
+    // The next page and a part that turns with the sale's phase all arrive after this runs.
     const arrivals = new MutationObserver(() => {
       if (frame === 0) frame = requestAnimationFrame(look);
     });

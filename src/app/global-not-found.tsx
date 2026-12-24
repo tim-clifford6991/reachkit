@@ -51,8 +51,6 @@ import { connection } from "next/server";
 import PublicNotFound from "@/app/(public)/not-found";
 import { Header } from "@/app/(public)/_chrome/Header";
 import { Footer } from "@/app/(public)/_chrome/Footer";
-import { startCheckout } from "@/app/(public)/pricing/actions";
-import { REFUSED_IN_QUERY, StartBar } from "@/app/(public)/scan/[domain]/_modules/pricing";
 import ReachKitDocument from "./_root/document";
 
 /** A test hook, never a sentence — bound to a name for the same reason
@@ -65,7 +63,6 @@ export function NotFoundScreen(): React.JSX.Element {
       <Header />
       <PublicNotFound />
       <Footer />
-      <StartBar startAction={startCheckout.bind(null, "bar")} refused={REFUSED_IN_QUERY} />
     </div>
   );
 }

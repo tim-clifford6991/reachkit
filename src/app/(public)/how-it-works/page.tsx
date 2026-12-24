@@ -22,7 +22,7 @@ import { CHAPTERS, Job, jobLines, JOBS, Numbers, Points, SLOTS, type JobName } f
 import { EXAMPLES } from "../_how/specimen";
 import { CARD, ReportGlance, Road, WhatToExpect, YourPart } from "../_how/visuals";
 import { FieldCta } from "../_landing/FieldCta";
-import { SECTION_HEADING } from "../_landing/sections";
+import { SCAN_LOOK, SECTION_HEADING } from "../_landing/sections";
 import { Head } from "../_library/head";
 import { START_ID } from "../_library/parts";
 import { GuaranteeCard, OfferStrip, PurpleBand, ScoreTeaser, Start, TwoDoors } from "../_offer/asks";
@@ -83,7 +83,7 @@ const Ask = (p: { band?: boolean; children: React.ReactNode }): React.JSX.Elemen
   </div>
 );
 
-const ScanCta = (): React.JSX.Element => <FieldCta section={START_ID} label={copy("landing.submit.label")} className="btn btn-lg btn-soft btn-primary" />;
+const ScanCta = (): React.JSX.Element => <FieldCta section={START_ID} label={copy("landing.submit.label")} className={`${SCAN_LOOK} btn-lg`} />;
 
 /** The four chapters, each card a link to its first job. */
 function Chapters(): React.JSX.Element {

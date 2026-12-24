@@ -14,5 +14,7 @@ export const PRICE_SECTION_ID = "weekly";
 export const SECTION_HEADING = "text-3xl lg:text-4xl tracking-tight";
 /** The logo band is drawn from this many slides, its route reads this many, and a list slower than `wait` ms leaves the label alone. */
 export const LOGO_BAND = { from: 8, read: 24, wait: 5000 } as const;
-/** *Scan My Site* in the navbar, the phone menu and the hero: outlined on the pale accent, so Start stays the one solid button. */
+/** Every way to the free scan: outlined on the pale accent, so Start stays the one solid button. */
 export const SCAN_LOOK = "btn btn-outline btn-primary border-2 border-primary bg-(--accent-bg) font-bold hover:bg-primary focus-visible:bg-primary active:bg-primary";
+/** The same look on the brand purple, where the accent cannot be read. */
+export const SCAN_LOOK_ON_BRAND = "btn btn-outline border-2 border-white bg-white/10 font-bold text-white hover:bg-white hover:text-(--brand) focus-visible:bg-white focus-visible:text-(--brand) focus-visible:outline-white! active:bg-white active:text-(--brand)";
