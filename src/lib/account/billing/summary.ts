@@ -20,12 +20,8 @@
 // plan, the price and the control? — was put to the owner on this issue and
 // answered: **the plan, the price and the control.** The PR records it.
 //
-// What is left is exactly the three kinds of fact ReachKit legitimately
+// What is left here is exactly the two kinds of fact ReachKit legitimately
 // holds:
-//   · **the plan and its price** — a public product fact stated on every
-//     price surface, not a value Stripe holds about one customer (REQ-097's
-//     own non-goal says so), and carried as copy keys so the words stay the
-//     owner's;
 //   · **`paidThrough`** — `users.paid_through`, this product's own access
 //     gate (ADR-050). REQ-076 criterion 3 requires the customer be told
 //     "the exact date their access ends", and that date is this column. It
@@ -42,7 +38,6 @@
 // `state` is `ended` once the subscription is over and its paid-through day
 // has passed (`hasEnded`), and otherwise `cancelled_at` decides; it never
 // decides access (ADR-050).
-import { PRICE_COPY_KEYS } from "../checkout/copy-keys";
 import { hostedServingEndsAt } from "./hosting-end";
 import { hasEnded } from "./status";
 import { billingStore } from "./store";
@@ -52,11 +47,6 @@ export type PlanState = "active" | "cancelled" | "ended";
 
 export interface BillingSummary {
   readonly state: PlanState;
-  /** The one plan. One key, because there is one plan (REQ-022 c3). */
-  readonly planKey: "plan.single";
-  /** The price, as the three keys every price surface already speaks it
-   *  through — never a number this module read back from the vendor. */
-  readonly priceKeys: typeof PRICE_COPY_KEYS;
   /** REQ-076 c3's "the exact date their access ends", as an instant. */
   readonly paidThrough: Date;
   readonly cancelledAt: Date | null;
@@ -67,10 +57,6 @@ export interface BillingSummary {
   readonly planStatus: string;
   /** The subscription the customer's own price is read from (`plan-price.ts`). */
   readonly subscriptionId: string | null;
-  /** REQ-097 c1: the invoices are on the portal, and the card offers a
-   *  control to it rather than a list of its own. A literal, so a second
-   *  destination cannot be introduced by a call site. */
-  readonly invoicesVia: "portal";
 }
 
 export type BillingSummaryResult =
@@ -91,14 +77,11 @@ export async function billingSummary(userId: string): Promise<BillingSummaryResu
     ok: true,
     summary: {
       state: ended ? "ended" : account.cancelled_at === null ? "active" : "cancelled",
-      planKey: "plan.single",
-      priceKeys: PRICE_COPY_KEYS,
       paidThrough: new Date(account.paid_through),
       cancelledAt: account.cancelled_at === null ? null : new Date(account.cancelled_at),
       pagesOfflineOn: offline ?? null,
       planStatus: account.plan_status,
       subscriptionId: account.stripe_subscription_id,
-      invoicesVia: "portal",
     },
   };
 }

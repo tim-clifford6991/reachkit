@@ -88,7 +88,6 @@ export const CALENDAR_COPY = Object.freeze({
   // Plan's lead, cut to the board's first two sentences (SPEC §0 ≤20 words, owner R12 B11).
 
   // §4.6's stage filter cards. `all` is a filter, not a stage.
-  "calendar.stage.all": "All",
   "calendar.stage.live": "Live",
   "calendar.stage.your-review": "Ready",
   "calendar.stage.scheduled": "Scheduled",
@@ -219,7 +218,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.supply.measuring": "We’re still checking your market, so no pages are planned yet. Nothing is needed from you.",
   "calendar.supply.short": "Only {days} pages are left. The Monday check looks for more.",
   // Issue 1559: the depth is a week and its spares, not a month. Drafted.
-  "calendar.supply.first-arrival": "Your first check found {days} pages so far. We look for more every Monday.",
   // Why pages stall, as one line under the statement of supply; a rule's own name never reaches the customer.
   "calendar.supply.stalled": "We wrote {written} pages in the last 7 days. Our writing rules stopped {stopped}.",
 
@@ -274,19 +272,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.card.new-page": "New page",
 
   // The panel's two section heads, and the one control that closes it.
-
-  // 2026-09-06, issue #50 (REQ-043 c12). The two grounds on which the
-  // day panel says a way through leads nowhere **in place of** offering
-  // it. Two keys, two sentences, all the owner's.
-  //
-  // There is no third ground, and in particular **there is no ground for
-  // "the check could not be confirmed"**: that outcome's whole content is
-  // that ReachKit does not know, and refusing a way on it would take a
-  // page the record says nothing against and tell the customer the way
-  // leads nowhere (ADR-085). The offered way claims only that this is
-  // where the page was put, never that it is there now.
-  "waythrough.unpublished-by-us": "This page was taken down through ReachKit, so its address isn’t offered.",
-  "waythrough.page-not-found": "We found no page at its address when we checked, so there’s nothing to open.",
 
   // Board Plan: the head, the four numbers, the week card, how the week was
   // chosen, the day states and the live pages. Drafted (#759).

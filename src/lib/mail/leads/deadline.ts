@@ -1,9 +1,9 @@
-// The launch's three deadline mails: one of each per address, inside its lead's three notes, never two selling mails a day,
+// The launch's two deadline mails: one of each per address, inside its lead's three notes, never two selling mails a day,
 // and only inside each mail's window while the launch runs. The mark on the lead is claimed before the send, so a re-run sends nothing twice.
 import { accountStore } from "@/lib/account/store";
 import { SALES } from "@/lib/account/offer/launch";
 import { isOwnerEmail } from "@/lib/account/owner";
-import { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES, OPENING_MAIL_UNTIL } from "@/lib/config/constants";
+import { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES } from "@/lib/config/constants";
 import { isProduction } from "@/lib/config/now";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { buildDeadline, type DeadlineMail } from "../templates/nurture/deadline";
@@ -11,7 +11,6 @@ import { sendOnce } from "../once";
 import { sendEmail } from "../send";
 import { isCheckoutMark } from "./checkout";
 import { hoursAfter } from "./clock";
-import { notePageOf } from "./report";
 import { leadStore, type DeadlineLead, type LeadRow } from "./store";
 
 const HOUR_MS = 3_600_000;
@@ -34,12 +33,6 @@ function datedMails(): readonly { mail: DeadlineMail; at: number }[] {
 /** The dated mail whose day `at` falls in, if any. */
 function datedToday(at: number): { mail: DeadlineMail; at: number } | undefined {
   return datedMails().find(({ at: start }) => at >= start && at < start + DAY_MS);
-}
-
-/** When the opening-day mail first went, which starts its 24 hours; `null` before the first send. */
-function openedAt(leads: readonly DeadlineLead[]): number | null {
-  const sent = leads.map((lead) => lead.deadline_mails.open).filter((at): at is string => at !== undefined).map(Date.parse);
-  return sent.length === 0 ? null : Math.min(...sent);
 }
 
 /** The mark of a dated mail whose first try failed: the day's one more try is owed, and it is no selling mail. */
@@ -90,18 +83,15 @@ function target(leads: readonly DeadlineLead[], testDomains: ReadonlySet<string>
 /** Sends the mail due at `now`, if any, to every address owed it; returns how many went. */
 export async function sendDeadlineMails(now: Date): Promise<number> {
   const at = now.getTime();
-  // Only production opens the launch: dev shares the database, and a fixture's clock is no opening day.
+  // Only production mails the launch: dev shares the database.
   if (!isProduction() || at >= SALES[0].ends) return 0;
 
-  const dated = datedMails();
-  const openUntil = Date.parse(OPENING_MAIL_UNTIL);
   const today = datedToday(at);
   // Past its first hour, a dated mail is only the one more try owed to an address whose first try failed.
   const retry = today !== undefined && at >= today.at + DATED_LATE_MS;
-  const due = today?.mail ?? (at < openUntil ? "open" : null);
+  const due = today?.mail ?? null;
   // The hour after a window closes: a mail no lead carries was dropped, said once.
-  const closed = [...dated.map(({ mail, at: start }) => ({ mail, end: start + DATED_LATE_MS })), { mail: "open" as const, end: openUntil }]
-    .find(({ end }) => at >= end && at < end + HOUR_MS)?.mail ?? null;
+  const closed = datedMails().find(({ at: start }) => at >= start + DATED_LATE_MS && at < start + DATED_LATE_MS + HOUR_MS)?.mail ?? null;
   if (due === null && closed === null) return 0;
 
   const store = leadStore();
@@ -109,9 +99,6 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
   if (!read.ok) throw new Error("leads unreadable: deadline");
   if (closed !== null && !read.leads.some((lead) => lead.deadline_mails[closed] !== undefined)) log({ mail: closed, outcome: "dropped", reason: "window passed" });
   if (due === null) return 0;
-
-  const opened = openedAt(read.leads);
-  if (due === "open" && opened !== null && at >= opened + DAY_MS) return 0;
 
   const testDomains = new Set(read.testDomains);
   const byAddress = new Map<string, DeadlineLead[]>();
@@ -135,11 +122,7 @@ export async function sendDeadlineMails(now: Date): Promise<number> {
     const account = await accountStore().accountByEmail(address);
     if (!account.ok || account.account !== null) continue;
 
-    // Only the opening day draws the page, from the lead's own row; a failed read draws no frame.
-    const row = due === "open" ? await store.readLead(lead.id) : null;
-    const read = row?.ok === true && row.lead !== null ? await notePageOf(row.lead) : null;
-    const page = read === "unread" ? null : read;
-    const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now, page });
+    const letter = buildDeadline({ email: lead.email, domain: lead.domain, mail: due, at: now });
     const mark = now.toISOString();
     const result = await sendOnce({
       kind: "nurture",

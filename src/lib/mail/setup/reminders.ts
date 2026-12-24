@@ -11,13 +11,10 @@ import { sendEmail } from "../send";
 import { buildSetupReminder } from "../templates/setup-reminder";
 import { mailWaits, noteUnsent } from "../unsent";
 
-/** Re-exported from the pins: `constants.ts` is the one home of a pinned number. */
-export const REMINDER_OFFSETS_H = SETUP_REMINDER_OFFSETS_H;
-
 const MS_PER_HOUR = 3_600_000;
 
 /** A stamped site past its last offset by a day is not reminded, so one stamped before R15 is never sent all three at once. */
-const STAMPED_WINDOW_H = REMINDER_OFFSETS_H.at(-1)! + REMINDER_OFFSETS_H[0]!;
+const STAMPED_WINDOW_H = SETUP_REMINDER_OFFSETS_H.at(-1)! + SETUP_REMINDER_OFFSETS_H[0]!;
 
 /** Why a send did nothing. Every arm is reported; none is a silent skip. */
 export type ReminderOutcome =
@@ -33,14 +30,14 @@ interface ReminderRow {
   user_id: string;
 }
 
-/** Which reminder is due, as an index into `REMINDER_OFFSETS_H`, or `null`. Pure, and the whole schedule; more than three is refused here too. */
+/** Which reminder is due, as an index into `SETUP_REMINDER_OFFSETS_H`, or `null`. Pure, and the whole schedule; more than three is refused here too. */
 export function dueReminderIndex(a: {
   paidAt: Date;
   sent: number;
   now: Date;
 }): number | null {
-  if (a.sent >= REMINDER_OFFSETS_H.length) return null;
-  const offsetH = REMINDER_OFFSETS_H[a.sent]!;
+  if (a.sent >= SETUP_REMINDER_OFFSETS_H.length) return null;
+  const offsetH = SETUP_REMINDER_OFFSETS_H[a.sent]!;
   const dueAt = a.paidAt.getTime() + offsetH * MS_PER_HOUR;
   return a.now.getTime() >= dueAt ? a.sent : null;
 }
@@ -52,13 +49,13 @@ const ROW_COLUMNS = "id, domain, created_at, setup_completed_at, setup_reminders
 export async function sitesDueSetupReminder(now: Date = new Date()): Promise<readonly string[]> {
   const hoursAgo = (h: number) => new Date(now.getTime() - h * MS_PER_HOUR).toISOString();
   const [unstamped, stamped] = await Promise.all([
-    everyRow(() => dbAdmin().from("sites").select(ROW_COLUMNS).is("setup_completed_at", null).lt("created_at", hoursAgo(REMINDER_OFFSETS_H[0]!)).order("id")),
+    everyRow(() => dbAdmin().from("sites").select(ROW_COLUMNS).is("setup_completed_at", null).lt("created_at", hoursAgo(SETUP_REMINDER_OFFSETS_H[0]!)).order("id")),
     everyRow(() => dbAdmin()
       .from("sites")
       .select(ROW_COLUMNS)
       .not("setup_completed_at", "is", null)
-      .lt("setup_reminders_sent", REMINDER_OFFSETS_H.length)
-      .lt("created_at", hoursAgo(REMINDER_OFFSETS_H[0]!))
+      .lt("setup_reminders_sent", SETUP_REMINDER_OFFSETS_H.length)
+      .lt("created_at", hoursAgo(SETUP_REMINDER_OFFSETS_H[0]!))
       .gt("created_at", hoursAgo(STAMPED_WINDOW_H))
       .order("id")),
   ]);

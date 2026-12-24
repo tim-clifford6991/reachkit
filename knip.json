@@ -8,7 +8,6 @@
     "scripts/*/run.ts",
     "scripts/costs/report.ts",
     "scripts/eval-content/*.ts",
-    "scripts/eval-models/{pass-site,transport}.ts",
     "scripts/page/measured-text.ts",
     "scripts/panel/{font,score}.ts",
     "src/lib/account/checkout/build-check.ts",

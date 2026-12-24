@@ -32,8 +32,8 @@ export interface FactRow {
   readonly value: string;
 }
 
-/** How a number is written; a fifth form is a change to this union, not a caller's string. */
-export type StatFormat = "integer" | "delta" | "perMonth" | "percent";
+/** How a number is written; a third form is a change to this union, not a caller's string. */
+export type StatFormat = "integer" | "perMonth";
 
 /** One number in a `stats` group; an unmeasured number omits its row, never the group (SPEC §8). */
 export interface StatRow {
@@ -41,10 +41,6 @@ export interface StatRow {
   readonly labelVars?: CopyVars;
   readonly value: Measured<number>;
   readonly format: StatFormat;
-  /** Omitted on its own when unmeasured: a "0" change nobody measured would be a claim. */
-  readonly change?: Measured<number>;
-  /** A written word that stands before the figure: "at least". */
-  readonly before?: CopyKey;
   /** What the figure is read against (range, sample, window); it travels with the figure. */
   readonly note?: { readonly text: CopyKey; readonly vars?: CopyVars };
   /** Lines under the note, measured or not: a tile's change on the week before, then Visits' clicks through. */
@@ -68,8 +64,8 @@ export type MailBlock =
       readonly block: "paragraph";
       readonly text: CopyKey;
       readonly vars?: CopyVars;
-      /** A tinted box: `ok` for good news, `quiet` for a line to keep in mind. The text twin ignores it. */
-      readonly tone?: "ok" | "quiet";
+      /** A tinted box: `quiet` for a line to keep in mind. The text twin ignores it. */
+      readonly tone?: "quiet";
       /** Lines under the first, in the same box. */
       readonly more?: readonly { readonly text: CopyKey; readonly vars?: CopyVars }[];
     }
@@ -99,20 +95,18 @@ export type MailBlock =
       readonly face?: "body";
     }
   | {
-      /** SPEC §8's one headline number up top. Unmeasured omits the block and its change with it. */
+      /** SPEC §8's one headline number up top. Unmeasured omits the block. */
       readonly block: "hero";
       readonly label: CopyKey;
       readonly value: Measured<number>;
       readonly format: StatFormat;
-      readonly change?: Measured<number>;
-      readonly note?: CopyKey;
     }
   | {
-      /** SPEC §8's four Overview numbers with change, as one group laid two to a row so a dropped number leaves no gap. */
+      /** SPEC §8's numbers as one group, so a dropped number leaves no gap. */
       readonly block: "stats";
       readonly items: readonly StatRow[];
       /** `tiles` draws each number in its own tinted box; `bars` draws each against its `of`. The text twin ignores it. */
-      readonly shape?: "tiles" | "bars";
+      readonly shape: "tiles" | "bars";
     }
   | {
       readonly block: "action";

@@ -85,9 +85,6 @@ export interface BlockRuleInputs {
   /** The business's name: a step that names it, or links its own site, is
    *  the business's own (issue 1486). */
   businessName?: string | null;
-  /** Issue 1521: on a refresh that may add sections, the live page and the
-   *  gaps its pack carries. Absent, no section is read as new. */
-  growth?: { live: string; gaps: readonly { heading: string; claims: readonly string[] }[] };
 }
 
 /** A prompt's label for a fact — `[F7]`, `[M39]`, `[F7, F8]` — which is the

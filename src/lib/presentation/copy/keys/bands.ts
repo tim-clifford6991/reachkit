@@ -14,11 +14,6 @@ export const BANDS_COPY = Object.freeze({
   // 'not-yet' is the internal handle and never renders.
   "band.winnability.notYet": "Not yet",
 
-  // BP-019 decision 6 (owner ruling, 2026-08-31): rival-size band words.
-  "band.rivalSize.near": "Similar size",
-  "band.rivalSize.middle": "Larger",
-  "band.rivalSize.far": "Much larger",
-
   // BP-019 decision 6 (owner ruling, 2026-08-31): REQ-009 criterion 8's
   // three severity words.
   "severity.low": "Minor",

@@ -43,16 +43,13 @@ export function factRowsOf(
 export interface StatRowText {
   readonly label: string;
   readonly value: string | null;
-  /** A written word that stands before the figure, or nothing. */
-  readonly before: string | null;
-  readonly change: string | null;
   readonly line: string | null;
   readonly detail: readonly string[];
   /** The measured value over its `of`, clamped to 0–1; `null` with no whole to draw it against. */
   readonly share: number | null;
 }
 
-/** A kept `stats` group's rows. An unmeasured change is not stated and an unmeasured number is its line, never a zero. */
+/** A kept `stats` group's rows. An unmeasured number is its line, never a zero. */
 export function statRowsOf(block: Extract<MailBlock, { block: "stats" }>): readonly StatRowText[] {
   return keptStatRows(block).map((item) => {
     const label = copy(item.label, item.labelVars);
@@ -61,8 +58,6 @@ export function statRowsOf(block: Extract<MailBlock, { block: "stats" }>): reado
       return {
         label,
         value: null,
-        before: null,
-        change: null,
         line: item.unmeasuredLine === undefined ? null : copy(item.unmeasuredLine, item.unmeasuredVars),
         detail,
         share: null,
@@ -71,11 +66,6 @@ export function statRowsOf(block: Extract<MailBlock, { block: "stats" }>): reado
     return {
       label,
       value: formatStat(item.value, item.format),
-      before: item.before === undefined ? null : copy(item.before),
-      change:
-        item.change === undefined || item.change.kind === "unmeasured"
-          ? null
-          : formatStat(item.change, "delta"),
       line: item.note === undefined ? null : copy(item.note.text, item.note.vars),
       detail,
       share: item.of === undefined || item.of <= 0 ? null : Math.min(1, Math.max(0, item.value.value / item.of)),

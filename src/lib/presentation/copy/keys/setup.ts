@@ -199,10 +199,6 @@ export const SETUP_COPY = Object.freeze({
   "setup.destination.label.refused.invalid": "That name can’t be used here. Try another short word.",
   /** The one written line for a label somebody else already serves at. */
   "setup.destination.label.refused.taken": "That name is already taken. Try another.",
-  /** Issue #757: a "check connection" press on `/setup` for an address the
-   *  founder has changed on screen but not submitted. The server knows only
-   *  the site's stored address as theirs, and asks about no other host. */
-  "setup.destination.check.address-unsaved": "Confirm your website first. This setting depends on it.",
 
   // ── The waiting screen (REQ-029) ────────────────────────────────────
   "setup.waiting.head": "Your first page is coming",

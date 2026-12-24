@@ -45,7 +45,6 @@ import { now as clock } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
 import { readRecordedFact } from "@/lib/generate/fact";
 import { pageTitle } from "@/lib/presentation/page-title";
-import { readPack } from "@/lib/generate/pipeline/pack";
 import {
   checkedAgainstNothing,
   readRecordedRules,
@@ -73,13 +72,9 @@ import { takeDownStanding } from "@/lib/publish/take-down/standing";
 import { askedAs, doneWhen } from "../../calendar/store";
 import type { Choice } from "@/lib/opportunities/derive/explain";
 import type { Opportunity } from "@/lib/opportunities/types";
-import { DAY_MS } from "@/lib/scan/weekly/week";
 import { pageTargetOf } from "../../_shell/page-target";
 import {
   NO_RULE_FACTS,
-  PACK_PAGES_SHOWN,
-  knownNeeds,
-  type PackView,
   type ClaimState,
   type DraftFacts,
   type PageAdds,
@@ -129,50 +124,6 @@ const DRAFT_STATES: readonly string[] = [
   "needs_attention",
   "unpublished",
 ];
-
-/** The stored pack as the card reads it (issue 1252), or nothing on a row
- *  written before the pack. Every member is read defensively: the column is
- *  JSON and `readPack` vouches only for the pack's version and its two fact
- *  lists. */
-/** Whole days from `readAt` to `at` (D59, issue 1287): 0 on the day it was
- *  read. Nothing where the pack kept no date a calendar can read. */
-export function ageOf(readAt: unknown, at: Date): { ageDays?: number } {
-  const read = typeof readAt === "string" ? Date.parse(readAt) : Number.NaN;
-  return Number.isNaN(read) ? {} : { ageDays: Math.max(0, Math.floor((at.getTime() - read) / DAY_MS)) };
-}
-
-function packAt(meta: Record<string, unknown> | null, at: Date): { pack?: PackView } {
-  const pack = readPack(meta);
-  if (pack === null) return {};
-  const texts = (value: unknown): string[] =>
-    Array.isArray(value) ? value.filter((each): each is string => typeof each === "string" && each.trim() !== "") : [];
-  const pages = (Array.isArray(pack.pages) ? pack.pages : []).flatMap((page) => {
-    const name = page?.title ?? page?.question;
-    return typeof name === "string" && name.trim() !== "" ? [name] : [];
-  });
-  return {
-    pack: {
-      question: typeof pack.target?.question === "string" ? pack.target.question : "",
-      claims: pack.claims.flatMap((claim) =>
-        typeof claim?.passage === "string" && typeof claim.url === "string"
-          ? [
-              {
-                passage: claim.passage,
-                url: claim.url,
-                title: typeof claim.title === "string" ? claim.title : "",
-                readAt: typeof claim.readAt === "string" ? claim.readAt : "",
-                ...ageOf(claim.readAt, at),
-              },
-            ]
-          : []
-      ),
-      pages: pages.slice(0, PACK_PAGES_SHOWN),
-      pagesMore: Math.max(0, pages.length - PACK_PAGES_SHOWN),
-      neverClaim: texts(pack.neverClaim),
-      missing: knownNeeds(texts(pack.missing)),
-    },
-  };
-}
 
 /** What the page adds (`meta.adds`, issue 1143), read as defensively as
  *  every other key here. */
@@ -225,15 +176,6 @@ function stringAt(meta: Record<string, unknown> | null, key: string): string | n
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-/** A list of the customer's own strings off `meta`, or empty. Read
- *  defensively for the reason every `meta` read here is: the column is JSON
- *  and a row written by an older pipeline carries no such key (#927, #931). */
-function textsAt(meta: Record<string, unknown> | null, key: string): readonly string[] {
-  const value = meta?.[key];
-  if (!Array.isArray(value)) return [];
-  return value.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "");
-}
-
 /** The facts a page was written from, each with the page it was read from
  *  (#931's done-when).
  *
@@ -243,24 +185,19 @@ function textsAt(meta: Record<string, unknown> | null, key: string): readonly st
  *  page was written from. So a bare string is read as a passage whose source
  *  is unknown, and the card says so rather than dropping the sentence — a
  *  fact with no address is exactly what the card exists to surface. */
-function factsUsedAt(
-  meta: Record<string, unknown> | null,
-  at: Date
-): readonly { passage: string; url: string | null; ageDays?: number }[] {
+function factsUsedAt(meta: Record<string, unknown> | null): readonly { passage: string; url: string | null }[] {
   const value = meta?.factsUsed;
   if (!Array.isArray(value)) return [];
-  // The pack holds the same passages with the day each was read (D59).
-  const readAt = new Map((readPack(meta)?.facts ?? []).map((fact) => [fact?.passage, fact?.readAt]));
-  const out: { passage: string; url: string | null; ageDays?: number }[] = [];
+  const out: { passage: string; url: string | null }[] = [];
   for (const entry of value) {
     if (typeof entry === "string" && entry.trim() !== "") {
       out.push({ passage: entry, url: null });
       continue;
     }
     if (entry === null || typeof entry !== "object") continue;
-    const row = entry as { passage?: unknown; url?: unknown; readAt?: unknown };
+    const row = entry as { passage?: unknown; url?: unknown };
     if (typeof row.passage !== "string" || row.passage.trim() === "") continue;
-    out.push({ passage: row.passage, url: typeof row.url === "string" ? row.url : null, ...ageOf(row.readAt ?? readAt.get(row.passage), at) });
+    out.push({ passage: row.passage, url: typeof row.url === "string" ? row.url : null });
   }
   return out;
 }
@@ -439,7 +376,6 @@ export async function readDraftRow(a: {
   const generated = stringAt(row.meta, "body_md_generated") ?? bodyMd;
   const firstEdited = stringAt(row.meta, "first_edited_at");
   const lastSaved = stringAt(row.meta, "last_saved_at");
-  // One clock read for the screen: every fact's age is as of this read.
   const at = clock();
   // Only after the row above proves ownership (asking first would answer about a page the caller may not see), all at once.
   const opportunity = readOpportunity(row.opportunity_id);
@@ -456,7 +392,6 @@ export async function readDraftRow(a: {
     choice.then(targetOf),
     ruleFactsOf(a.site.siteId, opportunity),
   ]);
-  const { pack } = packAt(row.meta, at);
   const neverClaim = ruleFacts === NO_RULE_FACTS ? null : ruleFacts.doNotClaim;
   const passed = checksPassed(row, neverClaim);
   const vetoDeadline = row.veto_deadline === null ? null : new Date(row.veto_deadline);
@@ -478,8 +413,7 @@ export async function readDraftRow(a: {
     // then absent rather than empty, which is the honest answer for a page
     // nobody wrote a record for.
     writtenFrom: {
-      profileItems: textsAt(row.meta, "profileItems"),
-      facts: factsUsedAt(row.meta, at),
+      facts: factsUsedAt(row.meta),
       ...(Array.isArray(row.meta?.marketFacts)
         ? {
             marketFacts: (row.meta.marketFacts as unknown[]).flatMap((entry) => {
@@ -490,7 +424,6 @@ export async function readDraftRow(a: {
             }),
           }
         : {}),
-      ...(pack === undefined ? {} : { pack }),
     },
     ...addsAt(row.meta),
     linkRecord: linkRecordAt(row.meta),

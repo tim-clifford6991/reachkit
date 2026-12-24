@@ -26,7 +26,6 @@ export function page(a: Partial<ExportPageRow> & { title: string }): ExportPageR
     title: a.title,
     body_md: a.body_md === undefined ? `# ${a.title}\n\nbody\n` : a.body_md,
     state: a.state ?? "published",
-    meta: a.meta ?? null,
     created_at: a.created_at ?? `2026-09-0${nextId}T00:00:00.000Z`,
   };
 }

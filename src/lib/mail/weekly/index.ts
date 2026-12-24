@@ -219,7 +219,7 @@ async function measuredWeek(a: {
   // Only an empty week reads its supply, by the same read This week's supply line makes; unread, it states no line.
   const empty = next.kind === "measured" && next.value.length === 0;
   const supply = empty ? await weekSupply(siteId).catch(() => null) : undefined;
-  if (empty && (supply == null || supply.kind === "arrival_shortfall")) console.warn(JSON.stringify({ event: "weekly_empty_week_unexplained", siteId, supply: supply?.kind ?? null }));
+  if (empty && supply == null) console.warn(JSON.stringify({ event: "weekly_empty_week_unexplained", siteId, supply: null }));
   if (rows === null || published === null) return { did, next, supply };
   // Visits as the tile reads them: an unread read is its unread line, never 0.
   const visits = await readVisits({ siteId, now }).catch(() => null);

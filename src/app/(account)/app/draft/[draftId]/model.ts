@@ -15,12 +15,10 @@
 // … with nothing withheld or summarised", and there is no code path here
 // that shortens a body, so none can be introduced by accident.
 import type { LinkRecord } from "./links-panel";
-import type { CopyKey } from "@/lib/presentation/copy";
 import type { CriticalKind } from "@/lib/publish/record/needs-you";
 import type { NEEDS_YOU_COPY } from "@/lib/publish/record/lines";
 import type { PageHold } from "@/lib/presentation/stopped";
 import type { RecordedFact } from "@/lib/generate/fact";
-import type { PackNeed } from "@/lib/generate/templates/types";
 import type { PageRecord } from "@/lib/publish/record";
 import type { PageReading } from "@/lib/measure/page-reading";
 import type { Visits } from "@/lib/publish/reads/visits";
@@ -125,86 +123,14 @@ export type DraftTarget =
  * filled at generation, and this screen interprets nothing.
  */
 export interface WrittenFrom {
-  /** The profile items the prompt carried: what the business does, sells,
-   *  promises, serves and says. Empty where the site had no profile. */
-  readonly profileItems: readonly string[];
   /** The passages the brief chose, each with the page it was read from.
-   *  `url` is `null` on a draft written before #931 recorded it. */
-  readonly facts: readonly {
-    readonly passage: string;
-    readonly url: string | null;
-    /** Whole days since the passage was read (SPEC §7, D59, issue 1287),
-     *  as of this read of the draft. Absent where the page kept no date
-     *  for it: a draft written before the pack. */
-    readonly ageDays?: number;
-  }[];
+   *  `url` is `null` on a draft written before it was recorded. */
+  readonly facts: readonly { readonly passage: string; readonly url: string | null }[];
   /** The market facts the page was handed, each with the public page it
    *  was read from (issue 1135). Read by the editor's live rules, so a
    *  number a cited page states is not marked. Absent on a page written
    *  before the research step. */
   readonly marketFacts?: readonly { readonly passage: string; readonly url: string }[];
-  /** The context pack the page was written from (`drafts.meta.pack`, SPEC
-   *  §7, D41; issue 1252). Absent on a page written before the pack. */
-  readonly pack?: PackView;
-}
-
-/** How many of the site's pages the pack's fold lists before it counts. */
-export const PACK_PAGES_SHOWN = 10;
-
-/**
- * The context pack as the *Written from your business* card reads it (SPEC
- * §7, 2026-10-04, D41: "readable on the draft screen under *written from
- * your business*"; issue 1252).
- *
- * The groups the card draws and nothing else of the stored object: the
- * business facts already list above the fold, and the profile, the live
- * page's text and the measurements are the writer's inputs in bulk, not
- * lines a founder reads here. Every value is a string, so the view crosses
- * to the browser as it is.
- */
-export interface PackView {
-  /** The target question the page answers. */
-  readonly question: string;
-  /** The market facts: each passage, the public page it was read off, and
-   *  the moment it was read (ISO). */
-  readonly claims: readonly {
-    readonly passage: string;
-    readonly url: string;
-    readonly title: string;
-    readonly readAt: string;
-    /** Whole days since it was read (D59); absent where `readAt` is no date. */
-    readonly ageDays?: number;
-  }[];
-  /** The site's own pages the writer knew about — the first
-   *  `PACK_PAGES_SHOWN`, each by its title or its question. */
-  readonly pages: readonly string[];
-  /** How many more the pack held than are listed. */
-  readonly pagesMore: number;
-  readonly neverClaim: readonly string[];
-  /** What the template asked that the pack lacked, by handle. */
-  readonly missing: readonly PackNeed[];
-}
-
-/** One short noun phrase per thing a pack can lack, total over `PackNeed` so a new need fails to compile, not prints blank. */
-export const PACK_NEED_COPY: Readonly<Record<PackNeed, CopyKey>> = Object.freeze({
-  options: "publish.needs-you.pack.need.options",
-  own_price: "publish.needs-you.pack.need.own_price",
-  difference: "publish.needs-you.pack.need.difference",
-  facts_on_topic: "publish.needs-you.pack.need.facts_on_topic",
-  facts_few: "publish.needs-you.pack.need.facts_few",
-  outside_sources: "publish.needs-you.pack.need.outside_sources",
-  product_page: "publish.needs-you.pack.need.product_page",
-  measured_questions: "publish.needs-you.pack.need.measured_questions",
-  changed_figures: "publish.needs-you.pack.need.changed_figures",
-  buyer_questions: "publish.needs-you.pack.need.buyer_questions",
-  recent_results: "publish.needs-you.pack.need.recent_results",
-  rival_evidence: "publish.needs-you.pack.need.rival_evidence",
-});
-
-/** The handles of a recorded reason that this build has a phrase for. A
- *  handle it does not know is dropped rather than printed. */
-export function knownNeeds(handles: readonly string[]): PackNeed[] {
-  return handles.filter((handle): handle is PackNeed => Object.hasOwn(PACK_NEED_COPY, handle));
 }
 
 /**

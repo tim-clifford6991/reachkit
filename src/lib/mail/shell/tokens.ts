@@ -18,9 +18,6 @@ export const MAIL_TOKENS = Object.freeze({
   "--brand": "#5b4be0",
   "--accent-bg": "#eeecfd",
   "--accent-line": "#ddd8fa",
-  "--color-success": "#1b765b",
-  "--ok-bg": "#e7f6f0",
-  "--ok-line": "#d2ede3",
   "--r-box": "14px",
   "--r-field": "9px",
   "--r-pill": "999px",
@@ -32,8 +29,6 @@ export const MAIL_TOKENS = Object.freeze({
   "--t-sm": "13px",
   "--t-xs": "12px",
   "--t-eyebrow": "12px",
-  "--font-ui": '"Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif',
-  "--font-mono": '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
 
   // The stacks a mail renders in: the app's face where `document.tsx`'s `Font` loads it (Apple Mail), else an installed one,
   // since many inboxes skip `system-ui` and fall to serif. The only values with no `theme.css` counterpart.

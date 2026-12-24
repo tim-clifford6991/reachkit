@@ -80,7 +80,7 @@ export function batteryBasis(a: {
   const noRoomFor = roomless || supported < held.floor ? held.floor : null;
   const short = noRoomFor !== null;
   // The words the pack has room for against the floor the page is held to; a page written short is held to none.
-  const room = short ? null : { have: fitted.ceiling, need: held.floor, short: noRoomFor !== null };
+  const room = short ? null : { have: fitted.ceiling, need: held.floor };
   // No page is asked for more question sections than the pack holds questions; one written short carries each of them, no more.
   const sourced = pack.questions.length;
   const template = { ...whole, sections: whole.sections.map((slot) => (slot.key === "question" && (short || sourced < slot.repeat!.min) ? { ...slot, repeat: { min: sourced, max: sourced } } : slot)) };

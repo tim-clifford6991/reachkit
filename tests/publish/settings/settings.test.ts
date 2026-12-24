@@ -14,13 +14,11 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 import { VETO } from "@/lib/config/constants";
 import {
   adoptBrowserTimezone,
-  explainPair,
   invalidFields,
   isResolvableZone,
   readPublishingSettings,
   vetoDaysFromHours,
   vetoHoursFromDays,
-  type PublishingSettings,
 } from "@/lib/publish/settings";
 import * as settingsModule from "@/lib/publish/settings/settings";
 
@@ -124,41 +122,6 @@ describe('REQ-073 c1 — "they can set … the veto window to any whole number o
     expect(isResolvableZone("UTC")).toBe(true);
     expect(isResolvableZone("")).toBe(false);
     expect(isResolvableZone(null)).toBe(false);
-  });
-});
-
-describe('REQ-073 c2 — "one written line states what that selected pair does to a draft the customer never acts on"', () => {
-  const base: PublishingSettings = {
-    vetoHours: 24,
-    publishTime: "09:00",
-    timezone: "UTC",
-  };
-
-  it("a window above zero and a window of zero each get their own key", () => {
-    expect(explainPair({ ...base, vetoHours: 24 })).toBe(
-      "settings.publishing.pair.autopilotWindow"
-    );
-    expect(explainPair({ ...base, vetoHours: 0 })).toBe(
-      "settings.publishing.pair.autopilotZero"
-    );
-  });
-
-  it("the two keys are distinct, so the line discriminates the two pairs", () => {
-    const keys = new Set([
-      explainPair({ ...base, vetoHours: 24 }),
-      explainPair({ ...base, vetoHours: 0 }),
-    ]);
-    expect(keys.size).toBe(2);
-  });
-
-  it("it returns a key and never a sentence — no fixture in this module contains one", () => {
-    for (const key of [
-      explainPair({ ...base, vetoHours: 24 }),
-      explainPair({ ...base, vetoHours: 0 }),
-    ]) {
-      expect(key.startsWith("settings.publishing.pair.")).toBe(true);
-      expect(key).not.toMatch(/\s/);
-    }
   });
 });
 

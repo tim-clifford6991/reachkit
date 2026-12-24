@@ -15,4 +15,4 @@ export { opportunityById } from "./store";
 // What a paid pass does with what it measured: derive, then count the writable days of a committed week.
 export { cachedRivalRows, deriveForPass } from "./pass";
 
-export { judgeWeek, readWeek } from "./verdicts";
+export { judgeWeek } from "./verdicts";

@@ -179,7 +179,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const have = held.filter((row) => !gone.has(row.id) && !a.liveTwins?.has(row.id) && writable(row)).length;
   const topUp = a.topUp === undefined ? undefined : topUpRecord(have);
   const takenKeys = new Set(taken.map(queryKey));
-  const { gaps, unworded } = competitorWins({ section: answered, competitors: [...business, ...searchRivals], ranked: a.rivalRows ?? new Map(), report: a.report, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...takenKeys], market, ...named, max: room });
+  const gaps = competitorWins({ section: answered, competitors: [...business, ...searchRivals], ranked: a.rivalRows ?? new Map(), report: a.report, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...takenKeys], market, ...named, max: room });
   const ownSources = [...gaps, ...proposedTopics({
     report: a.report,
     market,
@@ -472,7 +472,6 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
       ...existing.filter((row) => !dismissedNow.has(row.id)).map((row) => ({ ...row, businessFit: unjudgedFit.get(row.id) ?? row.businessFit })),
       ...created,
     ],
-    unworded,
     folded: plan.folded.map((fold) => ({ ...fold, into: rowOf(fold.into) })),
     dismissed: lost.map((row) => ({ ...row, into: row.into === null ? null : rowOf(row.into) })),
     ...(topUp === undefined ? {} : { topUp }),

@@ -12,26 +12,20 @@
 // worktree and the behavioural half — a lapsed site exports a complete
 // archive — is not a lexical property at all.
 //
-// **Resolve, then stream** (REQ-078 criterion 5). Every record, every body
-// and every asset byte is in hand before the first byte of the zip is
+// **Resolve, then stream** (REQ-078 criterion 5). Every record and every
+// body is in hand before the first byte of the zip is
 // produced. A failure before that point returns `{ ok: false }` and no
 // archive; there is no point after it at which a failure is possible, which
 // is the strongest form of "not given a partial archive presented as
 // complete" — the customer cannot receive a short zip wearing a valid
 // trailer because no such zip is ever assembled.
-//
-// **A page whose asset cannot be read fails the whole export.** Skipping it
-// is exactly the partial archive criterion 5 forbids, and a customer who
-// opens an archive to find a page's image missing has no way to know it was
-// ever there.
 import { EXPORT_DEADLINE_MS } from "@/lib/config/constants";
-import { assetNamesOf, assetSource } from "./assets";
 import { pageFile } from "./frontmatter";
-import { buildManifest, type ExportManifest, type ExportManifestPage } from "./manifest";
-import { exportStore, type ExportPageRow } from "./store";
+import { buildManifest, type ExportManifest } from "./manifest";
+import { exportStore } from "./store";
 import { zipStream, type ZipEntry } from "./zip";
 
-type ExportFailure = "asset_unreadable" | "record_unreadable" | "timeout" | "internal";
+type ExportFailure = "record_unreadable" | "timeout" | "internal";
 
 export type ExportResult =
   | { ok: true; archive: ReadableStream<Uint8Array>; filename: string; pages: number }
@@ -60,7 +54,7 @@ function manifestJson(manifest: ExportManifest): string {
         published_at: page.publishedAt === null ? null : page.publishedAt.toISOString(),
         live_url: page.liveUrl,
         unpublished_at: page.unpublishedAt === null ? null : page.unpublishedAt.toISOString(),
-        assets: page.assets,
+        assets: [],
       })),
     },
     null,
@@ -70,25 +64,6 @@ function manifestJson(manifest: ExportManifest): string {
 
 function filenameFor(now: Date): string {
   return `reachkit-export-${now.toISOString().slice(0, 10)}.zip`;
-}
-
-async function assetEntries(
-  siteId: string,
-  page: ExportManifestPage,
-  row: ExportPageRow
-): Promise<ZipEntry[] | "unreadable"> {
-  const names = assetNamesOf(row);
-  const entries: ZipEntry[] = [];
-  for (let index = 0; index < names.length; index += 1) {
-    const bytes = await assetSource().read({
-      siteId,
-      draftId: page.draftId,
-      name: names[index] as string,
-    });
-    if (bytes === null) return "unreadable";
-    entries.push({ path: page.assets[index] as string, bytes });
-  }
-  return entries;
 }
 
 async function build(siteId: string): Promise<ExportResult> {
@@ -115,10 +90,6 @@ async function build(siteId: string): Promise<ExportResult> {
     // and say nothing about it.
     if (row === undefined || row.body_md === null) return failed("record_unreadable");
     entries.push({ path: page.path, bytes: encoder.encode(pageFile(page, row.body_md)) });
-
-    const assets = await assetEntries(siteId, page, row);
-    if (assets === "unreadable") return failed("asset_unreadable");
-    entries.push(...assets);
   }
 
   return {
@@ -130,7 +101,7 @@ async function build(siteId: string): Promise<ExportResult> {
 }
 
 /**
- * Every page ReachKit wrote for one site, as a Markdown-and-assets zip.
+ * Every page ReachKit wrote for one site, as a Markdown zip.
  *
  * `siteId` is the only parameter, and there is deliberately no second one:
  * nothing about "every page ReachKit wrote for them" is the caller's to

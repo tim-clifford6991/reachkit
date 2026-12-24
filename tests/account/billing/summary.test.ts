@@ -16,8 +16,6 @@ import { setBillingStore, setStripe } from "../../stores";
 applyEnvFixture();
 
 const { billingSummary, planOf } = await import("@/lib/account/billing");
-const { PRICE_COPY_KEYS } = await import("@/lib/account/checkout/copy-keys");
-const { COPY } = await import("@/lib/presentation/copy");
 const { memoryBillingStore, newMemoryBilling, account } = await import("./memory-store");
 const { newStripeDouble, stripeDouble, subscriptionDouble } = await import("../stripe-double");
 
@@ -38,7 +36,7 @@ afterEach(() => {
 });
 
 describe("REQ-076 c1 — what the card reads", () => {
-  it("the plan, the price keys, the access-end date and the one destination", async () => {
+  it("the plan's state and the access-end date", async () => {
     state.users.push(
       account({ id: "u1", paid_through: PAID_THROUGH.toISOString(), plan_status: "active" })
     );
@@ -48,26 +46,12 @@ describe("REQ-076 c1 — what the card reads", () => {
 
     expect(result.summary).toEqual({
       state: "active",
-      planKey: "plan.single",
-      priceKeys: PRICE_COPY_KEYS,
       paidThrough: PAID_THROUGH,
       cancelledAt: null,
       pagesOfflineOn: null,
       planStatus: "active",
       subscriptionId: "sub_u1",
-      invoicesVia: "portal",
     });
-  });
-
-  it("the plan and the price are copy keys that resolve", async () => {
-    // REQ-097's own non-goal keeps "€49/mo" a public product fact stated on
-    // every price surface, spoken through the same three keys the report's
-    // pricing card and /pricing use — so the price cannot be stated twice.
-    state.users.push(account({ id: "u1" }));
-    const result = await billingSummary("u1");
-    if (!result.ok) throw new Error("unreachable");
-    expect(result.summary.planKey in COPY).toBe(true);
-    for (const key of result.summary.priceKeys) expect(key in COPY).toBe(true);
   });
 
   it("dates are instants, never formatted", async () => {
@@ -91,15 +75,6 @@ describe("REQ-097 c5 — no billing value is on the summary at all", () => {
     for (const absent of ["nextInvoice", "card", "invoices", "amountCents", "last4", "brand"]) {
       expect(keys, absent).not.toContain(absent);
     }
-  });
-
-  it("the invoices are the portal's, named as a literal", async () => {
-    // REQ-097 c1's one destination. A literal, so a call site cannot
-    // introduce a second.
-    state.users.push(account({ id: "u1" }));
-    const result = await billingSummary("u1");
-    if (!result.ok) throw new Error("unreachable");
-    expect(result.summary.invoicesVia).toBe("portal");
   });
 
   it("the summary makes no vendor call — there is nothing on it Stripe holds", async () => {

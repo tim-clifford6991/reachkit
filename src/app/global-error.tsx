@@ -37,7 +37,6 @@ import { Suspense } from "react";
 import "@/ui/theme.css";
 import "@/ui/tailwind.css";
 import "@/ui/type.css";
-import "@/ui/layout/layout.css";
 import "@/ui/layout/surface.css";
 import { fontVariables } from "@/ui/fonts";
 import { lazyBody } from "@/app/_fallback/lazy-body";

@@ -78,7 +78,7 @@ describe("an outcome that could not be recorded is never reported as done", () =
     const unread: DestinationAdapter = { ...adapter, deliver: async () => (db.unreadable.add("publications"), { ok: true, liveUrl: URL }) };
     const run = (use: DestinationAdapter) => publish({ draftId: "d1", destination: "hosted", by: BY, at: AT, adapterFor: () => use, deps });
     const liveNow = () => db.rows("publications").filter((row) => row.published_at != null && row.unpublished_at == null).map((row) => row.draft_id);
-    expect(await run(unread)).toMatchObject({ ok: false, retryable: true });
+    expect(await run(unread)).toMatchObject({ ok: false, reason: "network" });
     db.unreadable.clear();
     expect(liveNow()).toEqual(["d0"]);
     expect((await run(adapter)).ok).toBe(true);

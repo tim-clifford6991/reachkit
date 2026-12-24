@@ -9,11 +9,9 @@
 // and no SQL of its own, and it decides nothing about availability.
 //
 // **Nothing is spent by a refusal this route makes.** Where the offer is
-// closed, the state machine is never asked to advance anything; where the
-// run cannot start at all — the kill switch, or no pipeline registered —
-// the machine is asked with `refused_before_run`, which returns the
-// current state unchanged, and neither of the reader's two attempts is
-// used. The two refusal vocabularies are kept apart on the wire as they
+// closed, or the run cannot start at all — the kill switch, or no pipeline
+// registered — nothing is stored, and neither of the reader's two attempts
+// is used. The two refusal vocabularies are kept apart on the wire as they
 // are in the machine: a correction already under way answers
 // `already_running`, one already spent answers `already_used`, and the two
 // are never collapsed into one key.
@@ -144,12 +142,9 @@ async function handle(
 
   // Free scanning switched off, or no pipeline to run the re-measurement:
   // refused before it ran, so neither attempt is used and the control
-  // still stands. The machine is asked with the event that says exactly
-  // that, and its answer — the current state, unchanged — is what is left
-  // stored.
+  // still stands.
   const runner = correctionRunner();
   if (killSwitchEngaged() || runner === null) {
-    nextCorrectionState({ current: report.correctionState, event: "refused_before_run" });
     return refuse("scanning_unavailable");
   }
   const network = networkKeyOf(request.headers);

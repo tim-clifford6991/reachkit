@@ -21,8 +21,6 @@ export interface SupplyLedger {
   short: number;
   /** The sources that added no row. */
   dry: LedgerSource[];
-  /** `ai_gap` prompts no stored "People also ask" or related search was close enough to word. */
-  unworded: number;
   /** The Monday top-up's sources tried, where the pass may top up. */
   topUp?: TopUpRecord;
   /** Each new-page candidate the collapse did not insert and each held row the pass dismissed, why, and into what; a ledger without `dismissed` did not record them. */
@@ -63,14 +61,13 @@ export function afterReadiness(ledger: SupplyLedger, rows: readonly Parameters<t
 export function supplyLedger(a: {
   stages: Partial<Record<LedgerStage, readonly LedgerSource[]>>;
   rows: readonly Parameters<typeof writable>[0][];
-  unworded?: number;
   topUp?: TopUpRecord; fitUnmeasured?: boolean; unscored?: Record<string, number>; folded?: Fold[]; dismissed?: Dismissal[];
 }): SupplyLedger {
   const counts = Object.fromEntries(LEDGER_SOURCES.map((source) => [source, Object.fromEntries(LEDGER_STAGES.map((stage) => [stage, 0]))])) as Record<LedgerSource, Record<LedgerStage, number>>;
   for (const stage of LEDGER_STAGES) for (const source of a.stages[stage] ?? []) counts[source][stage] += 1;
   const sources = Object.fromEntries(LEDGER_SOURCES.map((source) => [source, a.fitUnmeasured === true ? { ...counts[source], fit: "unmeasured" } : counts[source]])) as Record<LedgerSource, SourceCounts>;
   const dry = LEDGER_SOURCES.filter((source) => sources[source].added === 0);
-  return afterReadiness({ sources, have: 0, short: 0, dry, unworded: a.unworded ?? 0, ...(Object.keys(a.unscored ?? {}).length === 0 ? {} : { unscored: a.unscored }), ...(a.folded === undefined ? {} : { folded: a.folded }), ...(a.dismissed === undefined ? {} : { dismissed: a.dismissed }), ...(a.topUp === undefined ? {} : { topUp: a.topUp }) }, a.rows);
+  return afterReadiness({ sources, have: 0, short: 0, dry, ...(Object.keys(a.unscored ?? {}).length === 0 ? {} : { unscored: a.unscored }), ...(a.folded === undefined ? {} : { folded: a.folded }), ...(a.dismissed === undefined ? {} : { dismissed: a.dismissed }), ...(a.topUp === undefined ? {} : { topUp: a.topUp }) }, a.rows);
 }
 
 /** Pure. A short week's sources for the digest: per source, what was offered, then its rows placed and held by each reason. */

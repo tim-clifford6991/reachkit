@@ -19,13 +19,12 @@ import type { SiteCheck } from "@/lib/site-issues/types";
 import type { ContentType } from "@/lib/opportunities/content-type";
 import type { Evidence, PlanReason } from "@/lib/opportunities/types";
 import type { TargetFacts } from "./target";
-import type { DestinationKind, UnpublishOutcome, VerifyDisposition } from "@/lib/publish/types";
+import type { DestinationKind } from "@/lib/publish/types";
 import type { NeedsYouCause } from "@/lib/publish/record/needs-you";
 import type { DayEnding } from "@/lib/publish/daily/day-reason";
 import { accountFor, isLawCause, isSupplyCause, type EmptyAccount, type EmptyFacts } from "./empty";
-import type { PageStanding } from "./day-number";
 import type { PageHold, SiteHold, WorkStop } from "@/lib/presentation/stopped";
-import { stageOf, type DayState, type State, type Stage, type StageFilter } from "./stages";
+import { stageOf, type DayState, type State, type Stage } from "./stages";
 import { addDays, dayKeyOf, gridDays, monthOf, planHorizonEnd, type DayKey, type MonthKey } from "./dates";
 
 /** REQ-043 criterion 8's evidence, and §7's day-panel rows.
@@ -61,9 +60,6 @@ export interface DraftOnDay {
   state: State;
   scheduledFor: DayKey;
   why: WhyThisPage;
-  /** REQ-043 c10: the one date the panel's provenance line states. Not
-   *  repeated beside each value. */
-  measuredAt: Date;
   /** Where the page went, for a page ReachKit has delivered. `null`
    *  otherwise — never an empty string, which would read as an address. */
   liveUrl: string | null;
@@ -72,33 +68,11 @@ export interface DraftOnDay {
   /** When it goes live, or what holds it, as `goesLive` answers. */
   publishAt: Date | null;
   held?: PageHold | null;
-  /** What became of this page, as the record already decided it (issue
-   *  #217). The panel states it in one line and derives nothing: the
-   *  verification is `dispositionOf`'s and the outcome is the column's, both
-   *  read once in `scheduledPagesFor`.
-   *
-   *  A planned date carries the `never` disposition and no outcome, which
-   *  is true of it: nothing has been delivered, so no check will run. */
-  verification: VerifyDisposition;
-  unpublishOutcome: UnpublishOutcome | null;
   /** Why this page needs the customer, from its own record (issue 880), or
    *  `null` where it does not. The panel states it and `actions.ts` reads
    *  it to decide which control the page earns — never its stage, which
    *  says only that something is wanted of them. */
   needsYou: NeedsYouCause | null;
-  /**
-   * Where the site stands for this page's search, as §9's weekly judgement
-   * recorded it (issue 930). `null` for a page that is not live, and for a
-   * live page this week's pass measured no place for — which is not a zero
-   * and not an outage: the page went out and the next weekly pass is when
-   * it is first placed.
-   *
-   * **Read, never derived.** `Movement` is written by `judgeWeek` and read
-   * back by `readWeek`; nothing on this screen re-measures a place or
-   * re-computes a change, so a decline cannot be rounded away on the render
-   * path (REQ-063 c3).
-   */
-  standing: PageStanding | null;
   /**
    * Whether this page is an update of a page the site already has, rather
    * than a new one (SPEC §7, 2026-09-20 — "a mark for an update").
@@ -108,8 +82,6 @@ export interface DraftOnDay {
    * a mark and decides nothing.
    */
   update: boolean;
-  /** The live address an Improve row rewrites, as the row stored it; absent on a new page. */
-  replaces?: string;
   /** The one line saying why the week holds this page, from the reason its
    *  commit stored; `null` where none is stored. */
   whyLine: string | null;
@@ -189,8 +161,6 @@ export interface MonthModel {
    *  (issue 857). */
   horizonEnd: DayKey;
   cells: readonly DayCell[];
-  /** REQ-043 c6, from the same result as the grid. */
-  counts: Readonly<Record<StageFilter, number>>;
   spares: readonly string[];
   /** Its pages could not be read, so an empty day says nothing about supply. */
   unread?: boolean;
@@ -344,35 +314,13 @@ export function assembleMonth(facts: CalendarFacts, month: MonthKey, planEnd?: D
     today,
     horizonEnd,
     cells,
-    counts: countsOf(cells),
     spares: facts.spares,
     unread: facts.unread,
     behind: facts.behind,
   };
 }
 
-/** Counted off the very cells the grid renders, so REQ-043 c6's "every
- *  stage shows how many items it holds" is a projection of the grid and not
- *  a second query that can disagree with it. */
-function countsOf(cells: readonly DayCell[]): Record<StageFilter, number> {
-  const counts: Record<StageFilter, number> = {
-    all: 0,
-    live: 0,
-    your_review: 0,
-    scheduled: 0,
-    planned: 0,
-    needs_you: 0,
-  };
-  for (const cell of cells) {
-    if (cell.page === null) continue;
-    counts.all += 1;
-    counts[cell.page.stage] += 1;
-  }
-  return counts;
-}
-
-/** Plan (SPEC §7, E5): the site's week that holds today, the counts the stage filter shows beside them, and the week's
- *  spares. */
+/** Plan (SPEC §7, E5): the site's week that holds today, and its spares. */
 export interface WeekModel extends Pick<MonthModel, "timeZone" | "stopped" | "destination" | "held" | "today" | "spares" | "unread" | "behind"> {
   cells: readonly DayCell[];
   /** After the week's Sunday: each day holding a page, and the next Monday, whose weekly check plans the days ahead. */
@@ -381,7 +329,6 @@ export interface WeekModel extends Pick<MonthModel, "timeZone" | "stopped" | "de
   days: readonly DayKey[];
   /** The first day of the site's own week (`weekStartFor`), which a first week drawn from setup does not start on. */
   weekStart: DayKey;
-  counts: Readonly<Record<StageFilter, number>>;
 }
 
 /** A day to come that holds no page and no stored account, which the screen does not draw at the week's end. */
@@ -420,7 +367,7 @@ export function weekOf(months: readonly MonthModel[], a: { today: DayKey; weekSt
   // The month today falls in carries the site's facts; the first week of a month starts in the month before it.
   const home = months.find((model) => cellFor(model, today) !== undefined) ?? months[0]!;
   const { timeZone, stopped, destination, held, spares, behind } = home;
-  return { cells, after, days: cells.map((cell) => cell.day), weekStart, counts: countsOf(cells), timeZone, stopped, destination, held, behind, today, spares, unread: months.some((model) => model.unread) };
+  return { cells, after, days: cells.map((cell) => cell.day), weekStart, timeZone, stopped, destination, held, behind, today, spares, unread: months.some((model) => model.unread) };
 }
 
 /** "Pages this week", as This Week and Overview both state it: the drawn days that hold a page. */

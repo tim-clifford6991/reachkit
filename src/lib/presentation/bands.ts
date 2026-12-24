@@ -11,21 +11,13 @@
 // is banded against are BP-005's `SCORE_BAND_BOUNDS`; this file holds only
 // the words a banded handle renders as.
 //
-// ADR-001 is why the two band sets (`winnability`, `rivalSize`) sit in one
-// file, `BAND_LABELS` — the disjointness it records is a property of this
-// one export (WO-007). No flattened array of the six band
-// terms is exported here, and no `BAND_TERMS` constant: a hand-written
-// six-element array would be the seventh copy that lets a fourth term
-// through undetected (ADR-001 point 4).
 import type { CopyKey } from "./copy/index.ts";
 
-/** BP-019 decision 6 (owner ruling, 2026-08-31): the winnability and
- *  rival-size band words. An annotation, not `satisfies` — totality over
- *  the two handle unions is the property that matters here, and a missing
- *  or a fourth handle is a compile error at the `Record<>`. */
+/** BP-019 decision 6 (owner ruling, 2026-08-31): the winnability
+ *  band words. An annotation, not `satisfies` — totality over the handle
+ *  union is the property that matters here, and a missing or a fourth handle is a compile error at the `Record<>`. */
 export const BAND_LABELS: {
   winnability: Record<"winnable" | "reach" | "not-yet", CopyKey>;
-  rivalSize: Record<"near" | "middle" | "far", CopyKey>;
 } = {
   winnability: {
     winnable: "band.winnability.winnable",
@@ -35,11 +27,6 @@ export const BAND_LABELS: {
     // rendered term is "Not yet", unhyphenated. All three are correct in
     // their own place.
     "not-yet": "band.winnability.notYet",
-  },
-  rivalSize: {
-    near: "band.rivalSize.near",
-    middle: "band.rivalSize.middle",
-    far: "band.rivalSize.far",
   },
 };
 

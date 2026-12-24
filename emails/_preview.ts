@@ -20,14 +20,6 @@ export async function previewDocument(kind: MailKind): Promise<ReactNode> {
   return (await composeAnyKind(kind)).document;
 }
 
-/** The Monday mail on a week nothing could be measured in — a second state
- *  of the `weekly` kind above, not a kind of its own, which is why it
- *  lives in `variants/` exactly as `mail:samples` files it. */
-export async function previewUnmeasuredWeek(): Promise<PreviewMail> {
-  const { composeUnmeasuredWeek } = await import("../tests/mail/preview/kinds");
-  return composeUnmeasuredWeek();
-}
-
 /** One of the Monday mail's sample weeks — a state of the `weekly` kind above, filed in `variants/`. */
 export async function previewWeek(week: "page" | "hard" | "first"): Promise<PreviewMail> {
   const { composeWeekly } = await import("../tests/mail/preview/kinds");
@@ -35,7 +27,7 @@ export async function previewWeek(week: "page" | "hard" | "first"): Promise<Prev
 }
 
 /** A launch deadline mail: a state of the `nurture` kind above, filed in `variants/`. */
-export async function previewDeadline(mail: "open" | "three" | "last"): Promise<PreviewMail> {
+export async function previewDeadline(mail: "three" | "last"): Promise<PreviewMail> {
   const { composeDeadline } = await import("../tests/mail/preview/kinds");
   return composeDeadline(mail);
 }

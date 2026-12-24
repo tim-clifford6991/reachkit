@@ -27,7 +27,7 @@
 // world.
 //
 // Tokens and type are ReachKit's own sheets (`src/ui/theme.css`,
-// `type.css`, `tailwind.css`, `layout/layout.css`, `layout/surface.css`),
+// `type.css`, `tailwind.css`, `layout/surface.css`),
 // imported here as `_root/document.tsx` imports them; this file introduces
 // no stylesheet and no colour or size of its own.
 import type React from "react";
@@ -37,7 +37,6 @@ import { cache } from "react";
 import "@/ui/theme.css";
 import "@/ui/tailwind.css";
 import "@/ui/type.css";
-import "@/ui/layout/layout.css";
 import "@/ui/layout/surface.css";
 import { fontVariables } from "@/ui/fonts";
 import { renderMailHtml } from "@/lib/mail/shell/render";

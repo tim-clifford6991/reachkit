@@ -23,21 +23,17 @@
 // claim about the address that a failed read cannot make, and crawlers drop
 // a 4xx from the index where they retry a 5xx.
 //
-// The archived plan is WO-229. Two departures from it, both forced and both
-// stated: the cache tags live in `@/lib/publish/destinations/hosted`
-// because their callers are the publish and unpublish paths and `src/lib/`
-// may not import `src/app/` (ARCHITECTURE rule 6); and `gone:'unpublished'`
-// is produced by the page route rather than here, because whether a *page*
-// was taken down is not a fact about a *host* — the disposition is shared
-// so that all three reasons still yield one `gone` response and not three.
+// The cache tags live in `@/lib/publish/destinations/hosted` because their
+// callers are the publish and unpublish paths and `src/lib/` may not import
+// `src/app/` (ARCHITECTURE rule 6).
 import { HOSTED_UNAVAILABLE_INIT } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { servingStateOf } from "@/lib/account/billing";
 import { hostedAnswerRow, type HostedAnswerRow } from "@/lib/publish/destinations/hosted";
 
 export type HostDisposition =
-  | { kind: "site"; siteId: string; domain: string; host: string; indexable: true }
-  | { kind: "gone"; reason: "unpublished" | "access_ended" | "account_deleted"; siteId?: string }
+  | { kind: "site"; siteId: string; domain: string; host: string }
+  | { kind: "gone"; reason: "access_ended" | "account_deleted"; siteId?: string }
   | { kind: "unknown" }
   | { kind: "unavailable" };
 
@@ -94,7 +90,7 @@ export function isAppHost(host: string): boolean {
 function dispositionFor(site: HostedAnswerRow): HostDisposition {
   const serving = servingStateOf(site.serving, new Date());
   if (!serving.serve) return goneFor(serving.because, site.siteId);
-  return { kind: "site", siteId: site.siteId, domain: site.domain, host: site.host, indexable: true };
+  return { kind: "site", siteId: site.siteId, domain: site.domain, host: site.host };
 }
 
 /** REQ-076 c10 and REQ-079 c6, through one predicate: a departed

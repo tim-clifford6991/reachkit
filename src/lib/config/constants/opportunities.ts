@@ -47,10 +47,6 @@ export const KNOWN_CONTENT = Object.freeze({
    *  rows share neither a word nor a spelling with the topic, and the
    *  closest of them is what the caller wants. */
   NEAR_ROWS: 25,
-  /** How many of them are named to the writer as topics the site already
-   *  covers. A list of everything the site has is not a list a model can
-   *  use; the pages worth naming are the ones near this one's topic. */
-  PROMPT_PAGES_MAX: 8,
   /** How many related known pages the writer is offered, nearest first: it links the ones a sentence helps with. */
   LINKS_MAX: 12,
 } as const);
@@ -94,11 +90,9 @@ export const SELECTION = Object.freeze({                    // BUILD §6.7 step 
    *  terms, most searched first; the other places go to the searches its
    *  seeds and pool yield, by score. A drafted default the owner may correct. */
   maxMarketTerms: 6,
-  /** The fewest of the twelve that are searches the site has not measured in
-   *  the last `freshWeeks` weeks, where the market holds them, and the fewest
-   *  that are how-to or informational searches — the answer pages D52's cap
-   *  does not hold back. Drafted; the owner may correct them. */
-  minFresh: 4, freshWeeks: 4, minAnswering: 4,
+  /** The fewest of the twelve that are how-to or informational searches.
+   *  Drafted; the owner may correct it. */
+  minAnswering: 4,
 } as const);
 
 /** SPEC §6 *Write targets in the buyer's words*: how many buyer searches a
@@ -169,8 +163,6 @@ export const REFRESH_MIN_AGE_DAYS = 30 as const;               // §6
 /** What a brief and the supply checks read of the site's own pages. The week
  *  itself keeps no mix: it takes the highest-value topics (owner 2026-11-08). */
 export const CONTENT_MIX = Object.freeze({
-  /** The types that answer rather than sell: a Q&A, a how-to or documentation. */
-  NON_COMMERCIAL_TYPES: Object.freeze(["qa", "how_to", "documentation"] as const),
   /** How many of the site's own published and planned pages a brief is
    *  handed, newest first. */
   BRIEF_PAGES_MAX: 100,

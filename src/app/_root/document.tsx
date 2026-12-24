@@ -48,25 +48,20 @@
 //
 // Layout tokens: `src/ui/theme.css` declares the approved set on `:root`,
 // including the ladder's floor `--t-eyebrow` that conformance check 4 reads
-// off every route's document (ADR-093; issues #62, #349). `layout.css` is
-// imported beside it and now declares nothing — its four tokens moved or
-// were resolved; see that file.
+// off every route's document (ADR-093; issues #62, #349).
 //
 // The layout law itself: `src/ui/layout/surface.css` (issue #241) is what
 // renders `Surface`'s `data-surface` and `data-arm-<band>` attributes — the
 // centred column, the band's gutters and the arm's grid. Every route has a
-// `Surface` root, so it is imported here for the same reason `layout.css`
-// is: the one stylesheet every route shares. It carries its own `:root`
-// block — the spacing steps and the two content measures it spends — and
-// sits beside its neighbour rather than inside it, because that file is
-// ADR-093's three tokens and nothing else.
+// `Surface` root, so it is imported here, as the one stylesheet every route
+// shares. It carries its own `:root` block — the spacing steps and the two
+// content measures it spends.
 
 import type React from "react";
 
 import "@/ui/theme.css";
 import "@/ui/tailwind.css";
 import "@/ui/type.css";
-import "@/ui/layout/layout.css";
 import "@/ui/layout/surface.css";
 import { fontVariables } from "@/ui/fonts";
 import { THEME_SCRIPT } from "../_theme/theme";

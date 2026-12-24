@@ -6,14 +6,9 @@
 // fact about the market, not a failure — and what limits it to saying it
 // once.
 //
-// **One key, never two.** Three conditions can hold at the same time: the
-// supply is exhausted, it is short, and the first arrival fell short of what
-// was promised. A screen that stated all three would say the same thing
-// three ways and read as three separate problems. So they are resolved in a
-// fixed order — exhausted, then short, then first-arrival — and exactly one
-// key comes back. Precedence is by strength of claim: "there is nothing
-// left" already implies "there is not much left", and both already account
-// for a thin first arrival.
+// **One key, never two.** The conditions are resolved in a fixed order,
+// strongest claim first, and exactly one key comes back: "there is nothing
+// left" already implies "there is not much left".
 //
 // **The stopped-work statement is not this file's.** ADR-061 rules that
 // "'Nothing worth publishing' is a proven arm, never the fallback; an
@@ -24,7 +19,7 @@
 // that resolver lands, the caller passes the fact in.
 import type { CopyKey } from "@/lib/presentation/copy";
 
-/** The three conditions, and nothing else. No thresholds live here —
+/** The conditions, and nothing else. No thresholds live here —
  *  REQ-095's own are `supplyDepth`'s (§7), read and passed in. */
 export interface SupplyFacts {
   exhausted: boolean;
@@ -37,7 +32,6 @@ export interface SupplyFacts {
    *  current pass stopped on a ceiling. Never true alongside the two above. */
   measuring: boolean;
   short: boolean;
-  firstArrivalShortfall: boolean;
 }
 
 export interface SupplyStatement {
@@ -53,7 +47,6 @@ export const SUPPLY_PRECEDENCE = [
   { when: "exhausted", key: "overview.supply.exhausted" },
   { when: "unmeasured", key: "overview.supply.unmeasured" },
   { when: "short", key: "overview.supply.short" },
-  { when: "firstArrivalShortfall", key: "overview.supply.first-arrival" },
 ] as const satisfies readonly { when: keyof SupplyFacts; key: CopyKey }[];
 
 export function readSupplyStatement(facts: SupplyFacts): SupplyStatement | undefined {

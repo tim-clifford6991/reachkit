@@ -39,7 +39,7 @@ export function isRetryable(reason: FailureReason): boolean {
 
 export type PublishResult =
   | { ok: true; publicationId: string; liveUrl?: string; alreadyPublished: boolean }
-  | { ok: false; reason: FailureReason; retryable: boolean; attemptNo: number }
+  | { ok: false; reason: FailureReason; attemptNo: number }
   /** `matchedEntry` rides the `claim_recheck` hold only: the customer's own words (BUILD §8 hard rule 4). */
   | { ok: false; reason: "held"; heldBy: HeldBy; matchedEntry?: string }
   | { ok: false; reason: "taken" };
@@ -227,7 +227,7 @@ async function failWith(
     reason,
   });
 
-  return { ok: false, reason, retryable: isRetryable(reason), attemptNo };
+  return { ok: false, reason, attemptNo };
 }
 
 interface OutcomeRow {

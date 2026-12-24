@@ -10,7 +10,6 @@ import type { CostContext } from "../../../src/lib/costs/index.ts";
 import type { Measured } from "../../../src/lib/measure/measured.ts";
 import type { RankedResult } from "../../../src/lib/vendors/dataforseo/types.ts";
 import { bandRivalSize } from "../../../src/lib/market/rivals/band.ts";
-import { swapOffer } from "../../../src/lib/market/rivals/offer.ts";
 import { importsOf } from "./source.ts";
 
 const { rankedMock } = vi.hoisted(() => ({ rankedMock: vi.fn() }));
@@ -312,8 +311,7 @@ function index0(length: number): number {
 // Before this, a rival's count was the number of rows the call returned and
 // was therefore capped at `PRICE_BOOK.RANKED_RIVAL_ROWS` (100). `far` needs
 // a count above `max(RIVAL_SIZE_BANDS.middleFloor, middleMultiple × C)` —
-// 500 at the floor — so no live rival could ever be banded `far` and
-// `swapOffer` could never fire in production. These are the assertions that
+// 500 at the floor — so no live rival could ever be banded `far`. These are the assertions that
 // fail if `rankedCount` goes back to reading `rows.length`.
 describe("REQ-096 c2 · BUILD §7 — a rival's size is the vendor's own total, not the page of rows bought", () => {
   it("size/count-is-the-total — the rows bought do not bound the count", async () => {
@@ -328,36 +326,27 @@ describe("REQ-096 c2 · BUILD §7 — a rival's size is the vendor's own total, 
     expect(entry.rankedCount).toBeGreaterThan(PRICE_BOOK.RANKED_RIVAL_ROWS);
   });
 
-  it("size/far-is-reachable — a rival above the middle bar bands `far` and the swap offer fires", async () => {
+  it("size/far-is-reachable — a rival above the middle bar bands `far`", async () => {
     rankedMock.mockResolvedValueOnce(rows(PRICE_BOOK.RANKED_RIVAL_ROWS, 4231));
     const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["big.com"], ownRanked: 40, at: AT });
 
     const entry = (out.kind === "unmeasured" ? [] : out.value)[0] as Extract<RivalSize, { state: "sized" }>;
     expect(entry.band).toBe("far");
-    expect(swapOffer(entry)).toEqual({
-      offered: true,
-      rival: "big.com",
-      destination: "settings.competitors",
-    });
   });
 
   it("size/far-was-unreachable-from-rows — the same rival read as rows is not `far`", async () => {
     // The defect, stated as a test: at the row ceiling the count can never
     // pass the middle floor, so the band this rival deserves is out of
-    // reach and the offer never fires.
+    // reach.
     expect(PRICE_BOOK.RANKED_RIVAL_ROWS).toBeLessThan(RIVAL_SIZE_BANDS.middleFloor);
     const asRows = bandRivalSize({ rivalRanked: PRICE_BOOK.RANKED_RIVAL_ROWS, ownRanked: 40 });
     expect(asRows).not.toBe("far");
-    expect(swapOffer({ domain: "big.com", state: "sized", rankedCount: 100, band: asRows, at: AT, current: true })).toEqual({
-      offered: false,
-    });
   });
 
   it("size/no-total-bands-nearer — the error direction is fewer opportunities, never more", async () => {
     // A vendor answer with no `total_count`: the count falls back to the
     // rows, which understates a large rival and bands it nearer. Fewer
-    // `far` rivals and fewer swap offers — never a swap offered against a
-    // rival we cannot show is out of reach.
+    // `far` rivals — never one we cannot show is out of reach.
     rankedMock.mockResolvedValueOnce(rows(PRICE_BOOK.RANKED_RIVAL_ROWS));
     const out = await sizeRivals(fakeCostContext(), { locale: { country: "US", language: "en" }, rivals: ["big.com"], ownRanked: 40, at: AT });
 
@@ -365,7 +354,6 @@ describe("REQ-096 c2 · BUILD §7 — a rival's size is the vendor's own total, 
     expect(entry.rankedCount).toBe(PRICE_BOOK.RANKED_RIVAL_ROWS);
     expect(entry.countIs).toBe("rows");
     expect(entry.band).not.toBe("far");
-    expect(swapOffer(entry).offered).toBe(false);
   });
 
   it("size/not-in-the-database — an empty answer is never a size, nor is a 0 an older pass stored", async () => {

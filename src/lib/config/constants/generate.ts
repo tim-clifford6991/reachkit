@@ -306,8 +306,6 @@ export const RESEARCH = Object.freeze({
   /** A Q&A's questions (D61): the related searches of the target's SERP
    *  whose volume one keyword-overview call measures. */
   relatedSearches: 10,
-  /** A market comparison stands on at least this many cited market facts. */
-  comparisonMinFacts: 3,
   readTimeoutMs: 10_000,
   /** Repeated figures are followed to their originals this many claims at once, for this long in all. */
   followAtOnce: 8,
@@ -331,16 +329,11 @@ export const HEADING_GAPS = Object.freeze({
  *
  *  `min` is the ruling's: at least three claims found neither in the
  *  target's top results nor on the customer's pages; a page without a
- *  business fact stands on research alone. The rest are drafted bounds: how much of the
- *  customer's own pages the listing is shown, and how many claims it may
- *  return. */
+ *  business fact stands on research alone. `maxClaims` is a drafted bound on
+ *  how many claims the listing may return. */
 export const ADDS = Object.freeze({
   min: 3,
   maxClaims: 12,
-  /** Words of one of the customer's pages shown to the listing, and of all
-   *  of them together. The code check reads every page whole. */
-  sitePageWords: 600,
-  siteWords: 3000,
 } as const);
 
 /** SPEC §7 (drafted default the owner may correct): a how-to or a Q&A is

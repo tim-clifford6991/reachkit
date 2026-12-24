@@ -208,7 +208,7 @@ export const SITE_ISSUES = Object.freeze({
 } as const);
 
 export const BATTERY = Object.freeze({
-  QUESTIONS: 12, TARGET_SERPS_MAX: 13, MEASURED_PAGES_MAX: 25, COMPETITORS_MAX: 5,
+  QUESTIONS: 12, MEASURED_PAGES_MAX: 25, COMPETITORS_MAX: 5,
   /** The market's buyer prompts a deep pass asks AI Mode beside the twelve,
    *  so the rivals are concluded from answers in the market it measures
    *  (drafted default, the owner may correct it; 3.2¢ live). */

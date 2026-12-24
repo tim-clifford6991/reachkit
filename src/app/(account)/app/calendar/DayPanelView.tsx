@@ -35,7 +35,6 @@ import { SourcedBody } from "./PageSources";
 import type { CalendarWords } from "./words";
 
 /** This Week draws every stage. */
-const ALL = "all" as const;
 import type { State } from "@/lib/publish/types";
 
 /** The writes the pane can ask for. Both are §9 edges and go to the state machine through the seam. */
@@ -164,7 +163,7 @@ function Panel(p: {
         </button>
         <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="day-head" aria-live="polite">
           <span className="num min-w-0 text-xs opacity-70">{p.date}</span>
-          <DayStateBadge cell={p.cell} filter={ALL} words={p.words} />
+          <DayStateBadge cell={p.cell} words={p.words} />
           {p.host == null ? null : <span className="num ms-auto min-w-0 text-xs opacity-70 wrap-anywhere">{p.host}</span>}
         </div>
         {p.children}

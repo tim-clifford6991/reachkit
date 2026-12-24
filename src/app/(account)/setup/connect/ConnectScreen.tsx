@@ -54,7 +54,6 @@ export function ConnectScreen(p: { hostname: string; record: DnsRecord; publishT
         {/* Setup is finished here, so there is no step to go back to. */}
         <ConnectBar live={live} words={w}>
           <CheckConnection
-            draft={null}
             keys={CHECK_KEYS}
             words={w}
             pressClass={live ? "hidden" : PRIMARY}

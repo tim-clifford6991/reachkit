@@ -16,7 +16,7 @@
 // Hard to find, 0 of 12 on the report, and the digest's ▲8, ▲1 and
 // its two judged pages — because a preview that showed different numbers
 // from the screen it is checked against would be checking nothing.
-import { measured, unmeasured as notRead } from "../../../src/lib/measure/measured";
+import { measured } from "../../../src/lib/measure/measured";
 import type { ReactNode } from "react";
 import type { MailKind } from "../../../src/lib/mail/kinds";
 import type { ComposedMail, ComposeInput } from "../../../src/lib/mail/shell/compose";
@@ -337,32 +337,14 @@ export async function composeWeekly(
 }
 
 /** A launch deadline mail on its own day: a `nurture` note, so a state of that kind, filed in `variants/`. */
-export async function composeDeadline(mail: "open" | "three" | "last"): Promise<PreviewMail> {
+export async function composeDeadline(mail: "three" | "last"): Promise<PreviewMail> {
   const composeMail = await composer();
   const { buildDeadline } = await import("../../../src/lib/mail/templates/nurture/deadline");
   const { SALES } = await import("../../../src/lib/account/offer/launch");
   const { LAST_HOURS_MS } = await import("../../../src/lib/config/constants");
-  const at = { open: SELLING_AT, three: new Date(SALES[0].ends - LAST_HOURS_MS), last: new Date(SALES[0].ends - 86_400_000) }[mail];
-  const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at, page: NOTE_FACTS.page });
+  const at = { three: new Date(SALES[0].ends - LAST_HOURS_MS), last: new Date(SALES[0].ends - 86_400_000) }[mail];
+  const letter = buildDeadline({ email: "you@example.com", domain: "example.com", mail, at });
   return composeMail({ kind: "nurture", ...letter });
-}
-
-/** The same Monday send on a week nothing could be measured in: no number, and the whole-mail line says when the next is due. */
-export async function composeUnmeasuredWeek(): Promise<PreviewMail> {
-  const composeMail = await composer();
-  const { buildWeekly } = await import("../../../src/lib/mail/templates/weekly");
-  const mail = buildWeekly({ greeting: { name: "Dana", week: 3, business: "harborplumbing.example" }, next: notRead("not_attempted", AT) });
-  return composeMail({
-    kind: "weekly",
-    subject: mail.subject,
-    subjectVars: mail.subjectVars,
-    preheader: mail.preheader,
-    blocks: mail.blocks,
-    reason: mail.reason,
-    measurement: { state: "none", nextDueOn: new Date("2026-09-14T06:00:00.000Z") },
-    optOut: UNSUBSCRIBE,
-    footerLinks: WEEKLY_FOOTER,
-  });
 }
 
 /** SPEC §8's retention mails (issue 641). Their lines are owner-owed, so a

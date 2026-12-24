@@ -16,7 +16,6 @@ function entry(a: Partial<ExportManifestPage> = {}): ExportManifestPage {
     publishedAt: new Date("2026-09-02T09:00:00.000Z"),
     liveUrl: "https://content.example.com/a-page",
     unpublishedAt: null,
-    assets: [],
     ...a,
   };
 }

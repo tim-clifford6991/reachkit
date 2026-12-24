@@ -191,9 +191,8 @@ export function buildWeekly(a: {
   held?: SiteHold | null;
   /** The one critical thing waiting on the customer, where there is one. */
   needsYou?: WeeklyNeedsYou;
-  /** Absent on a week that measured nothing: the whole-mail line says so once, and no number is stated. */
-  did?: WeeklyDid;
-  /** Absent where the week measured nothing or the tiles' rows could not be read. */
+  did: WeeklyDid;
+  /** Absent where the tiles' rows could not be read. */
   results?: WeeklyResults;
   /** In date order. `unmeasured` omits the section; measured-empty states the supply's empty line, never padded. */
   next: Measured<readonly WeeklyNext[]>;
@@ -213,7 +212,6 @@ export function buildWeekly(a: {
   const said = hold !== null && a.connect !== undefined && (hold === "address_waiting" || hold === "destination_broken") ? null : hold;
   const first = FIRSTS.find((event) => a.results?.[event] === true);
   const subject = subjectOf(blocked, first, a.did, g);
-  const measuredWeek = a.did !== undefined;
   // A week that needs the customer makes their action the one solid button: Connect first, else the needs-you action.
   const solid = a.connect !== undefined ? "connect" : a.needsYou !== undefined ? "needsYou" : "overview";
   return {
@@ -239,24 +237,22 @@ export function buildWeekly(a: {
             { block: "notice", text: a.needsYou.line, ...(a.needsYou.vars === undefined ? {} : { vars: a.needsYou.vars }) },
             { block: "action", label: NEEDS_YOU_ACTION, href: a.needsYou.href, variant: solid === "needsYou" ? "primary" : "secondary" },
           ] as const)),
-      ...(a.did === undefined ? [] : didBlocks(a.did, a.calendar)),
+      ...didBlocks(a.did, a.calendar),
       ...(a.results === undefined ? [] : resultBlocks(held ? { ...a.results, goLive: null } : a.results)),
-      ...(measuredWeek ? [{ block: "paragraph", text: STANDING, tone: "quiet" } as const] : []),
+      { block: "paragraph", text: STANDING, tone: "quiet" },
       ...weekBlocks(a.next, a.calendar, a.supply, held),
-      ...(measuredWeek && g.week <= MAIL_PACE_WEEKS ? [{ block: "paragraph", text: PACE, tone: "quiet" } as const] : []),
+      ...(g.week <= MAIL_PACE_WEEKS ? [{ block: "paragraph", text: PACE, tone: "quiet" } as const] : []),
       // S20's one solid button unless the week needs the customer, absolute: an inbox resolves no relative path.
       { block: "action", label: ACTION, href: new URL("/app", env.NEXT_PUBLIC_APP_URL).toString(), variant: solid === "overview" ? "primary" : "secondary" },
-      // A week that measured nothing: the standing line sits under the whole-mail line, which stands above the actions.
-      ...(measuredWeek ? [] : [{ block: "paragraph", text: STANDING, tone: "quiet" } as const]),
     ],
   };
 }
 
 /** Blocked, then a first-ever event, then pages that went live last week, else the week. */
-function subjectOf(blocked: boolean, first: (typeof FIRSTS)[number] | undefined, did: WeeklyDid | undefined, g: { week: number; business: string }): { subject: CopyKey; subjectVars?: CopyVars } {
+function subjectOf(blocked: boolean, first: (typeof FIRSTS)[number] | undefined, did: WeeklyDid, g: { week: number; business: string }): { subject: CopyKey; subjectVars?: CopyVars } {
   if (blocked) return { subject: SUBJECT.blocked };
   if (first !== undefined) return { subject: SUBJECT[first] };
-  const live = did?.pages.filter((page) => !page.update).length ?? 0;
+  const live = did.pages.filter((page) => !page.update).length;
   if (live > 0) return live === 1 ? { subject: SUBJECT.pages.one } : { subject: SUBJECT.pages.many, subjectVars: { n: String(live) } };
   return { subject: SUBJECT.week, subjectVars: { week: String(g.week), business: g.business } };
 }

@@ -3,10 +3,9 @@
 //
 // **Its own file so a screen can name the type without buying the vendor**
 // (issue #223). `size.ts` declares the measurement — it imports
-// `rankedKeywords`, and through it the whole DataForSEO client — and
-// `offer.ts` names `RivalSize` to decide REQ-096 c6's offer. Overview reads
-// the stored entry and hands it to `swapOffer`, so the type reached it
-// through `size.ts`, and with it the vendor: `tests/app/overview/page.test.tsx`
+// `rankedKeywords`, and through it the whole DataForSEO client. Overview
+// reads the stored entry, so the type reached it through `size.ts`, and
+// with it the vendor: `tests/app/overview/page.test.tsx`
 // asserts that this screen's module graph reaches no vendor client at all,
 // and it stopped being true.
 //
@@ -27,8 +26,7 @@ import type { RivalSizeBand } from "./band";
  * report says the candidate is unsized rather than borrowing a reason
  * about a customer's choices it is not about. `not_in_database` is a rival
  * the keyword database answered for with no row. No surface renders any of
- * the four — they are a state's reason, and the offer
- * (`swapOffer`) reads `state` alone.
+ * the four — they are a state's reason.
  */
 export type RivalUnsizedReason = "awaiting_deep_pass" | "added_since_last_sizing" | "budget_reached" | "not_in_database";
 

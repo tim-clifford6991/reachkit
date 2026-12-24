@@ -75,7 +75,7 @@ export const COLUMNS =
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 
-function reviveDates(value: unknown): unknown {
+export function reviveDates(value: unknown): unknown {
   if (typeof value === "string") return ISO_INSTANT.test(value) ? new Date(value) : value;
   if (Array.isArray(value)) return value.map(reviveDates);
   if (typeof value === "object" && value !== null) {

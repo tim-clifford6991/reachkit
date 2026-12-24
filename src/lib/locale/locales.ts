@@ -204,15 +204,14 @@ export function resolveLocale(reading: LocaleReading): ResolvedLocale {
     return { locale: { country, language: own }, fellBack: language === null || language === own ? null : { country: null, language } };
   }
   if (language === "en" && country === null) return { locale: DEFAULT_LOCALE, fellBack: null };
-  if (language === "de" && !isCountry(country)) {
+  if (language === "de") {
     return { locale: { country: "DE", language: "de" }, fellBack: country === null ? null : { country, language: null } };
   }
-  const near: Country =
-    isCountry(country) && COUNTRIES[country].language === "en" ? country : ((country === null ? undefined : NEAREST_ENGLISH[country]) ?? (isCountry(country) ? "GB" : "US"));
+  const near: Country = (country === null ? undefined : NEAREST_ENGLISH[country]) ?? "US";
   return {
     locale: { country: near, language: "en" },
     fellBack: {
-      country: country !== null && country !== near ? country : null,
+      country,
       language: language !== null && language !== "en" ? language : null,
     },
   };

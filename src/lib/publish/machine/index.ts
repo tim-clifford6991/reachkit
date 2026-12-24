@@ -232,7 +232,6 @@ export function toMachineDraft(row: DraftRow): MachineDraft {
     siteId: row.site_id,
     state,
     vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline),
-    hasUnsavedEdit: false,
     claimRecheckOutstanding: false,
     told: toldOf(row.told),
     scheduledFor: row.scheduled_for ?? null,

@@ -218,8 +218,8 @@ not in it is unreachable over HTTP. `src/jobs/client.ts` is the only file that n
 | `scan/finish-reads` | event `scan/finish-reads` | sent by a free pass that stored a report with searches it chose and did not read (issue 1440): reads only those, once, inside the free cap the pass already spent from, and rewrites the report through `rescore_scan`. Step: `finish`; `degraded` where a search failed again, `skipped` / `no-subject` where the report has nothing left to finish. Log line `finish_reads` | ● |
 | `lead/first-page` | event `lead/first-page` | sent by `captureLead` after the insert: writes and mails that lead's free page in step `deliver`; `degraded` where nothing arrived yet, and the `lead/nurture` tick retries it. Five at once, ten starts a minute | ● |
 
-Five ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
-`publish/execute`, `lead/nurture`, `scan/rescore`, `scan/finish-reads`, `lead/first-page`. The other clock-triggered jobs have no event;
+Four ids are sendable events (`src/jobs/types.ts`, `JobEvent`):
+`publish/execute`, `scan/rescore`, `scan/finish-reads`, `lead/first-page`. The other clock-triggered jobs have no event;
 two of them send `…/subject` events to their own per-site runs, so twelve functions are synced.
 Every mail carries `Idempotency-Key: {kind}:{digest of the mail}:{UTC day}`, so a retried send,
 or the same ops alert from a later tick that day, is one mail.

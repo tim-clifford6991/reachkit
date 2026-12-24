@@ -197,7 +197,6 @@ export interface DraftView {
   siteId: string;
   state: State;
   vetoDeadline: Date | null;
-  hasUnsavedEdit: boolean;
   claimRecheckOutstanding: boolean;
   /** What the customer was last told, or `null`: the record, not a verdict, which `toldCurrentPair` decides against
    *  `governing`, never a second copy of the rule (REQ-057 c8). */

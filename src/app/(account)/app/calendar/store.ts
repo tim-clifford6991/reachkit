@@ -57,9 +57,7 @@ import { opportunityStore } from "@/lib/opportunities/store";
 import { readPublishingFacts, type ScheduledPage } from "./drafts-read";
 import { dbAdmin } from "@/lib/db";
 import { urlKey } from "@/lib/generate/links/select";
-import { weekStartFor } from "@/lib/scan/weekly/week";
 import type { GoesLive } from "@/lib/publish/publishable/goes-live";
-import type { PageStanding } from "./day-number";
 import type { BestRival } from "./target";
 import type { CalendarFacts, DayEnd, DraftOnDay, WhyThisPage } from "./month";
 import type { Opportunity, PlanWriteAs } from "@/lib/opportunities/types";
@@ -106,11 +104,6 @@ function isUpdate(choice: Choice): boolean {
 /** The type a page is written as: the week's stored one, else its row's own. */
 function typeOf(choice: Choice, writeAs: PlanWriteAs | undefined): ContentType | null {
   return writeAs ?? contentTypeOf({ type: choice.type, targetQuery: choice.evidence.family === "fix" ? null : choice.evidence.query, evidence: choice.evidence, pageType: choice.pageType });
-}
-
-/** The live page an update rewrites, by the address its row stored — never by title. */
-function replacesOf(choice: Choice): { replaces?: string } {
-  return choice.evidence.family === "improve" ? { replaces: choice.evidence.pageUrl } : {};
 }
 
 /** §4.6's `you`. An Improve target carries the customer's measured
@@ -197,10 +190,6 @@ function pageOn(a: {
   page: ScheduledPage;
   choice: Choice;
   goes: GoesLive | undefined;
-  /** Where the site stands for this page's search this week, as §9's
-   *  weekly judgement recorded it — or `null` where this week measured
-   *  none (issue 930). Read once for the site and handed in. */
-  standing: PageStanding | null;
   /** The site's language, which its titles are cased in. */
   language: Language;
   /** When work on the page's day began. */
@@ -223,20 +212,14 @@ function pageOn(a: {
     state: a.page.state,
     scheduledFor: a.page.scheduledFor as DayKey,
     why: whyOf(a.choice, at),
-    measuredAt: at,
     liveUrl: a.page.liveUrl,
     vetoDeadline: a.page.vetoDeadline,
     publishAt: a.goes?.at ?? null,
     held: a.goes?.held ?? null,
-    verification: a.page.verification,
-    unpublishOutcome: a.page.unpublishOutcome,
     // Issue 880: why the page needs them, as §9's record derived it.
     needsYou: a.page.needsYou,
-    // Issue 930: this week's place, read and never re-measured.
-    standing: a.standing,
     update: isUpdate(a.choice),
     type: typeOf(a.choice, a.writeAs),
-    ...replacesOf(a.choice),
     whyLine: whySentenceOf(a.choice.planReason),
     ...hotOf(a.choice),
     startedAt: a.startedAt,
@@ -269,24 +252,14 @@ function plannedOn(day: DayKey, row: Opportunity, language: Language, now: Date)
     state: "planned",
     scheduledFor: day,
     why: whyOf(choice, at),
-    measuredAt: at,
     liveUrl: null,
     vetoDeadline: null,
     publishAt: null,
-    // Nothing has been delivered for a planned date, so no check will run
-    // and there is no unpublish call to have found anything.
-    verification: { kind: "never", because: "no_live_address" },
-    unpublishOutcome: null,
     // A planned date has no draft, so nothing is wanted of the founder
     // for it (issue 880).
     needsYou: null,
-    // Nothing is published for a planned date, so there is no place to
-    // stand in (issue 930): its card carries the demand it was planned
-    // against.
-    standing: null,
     update: isUpdate(choice),
     type: typeOf(choice, row.writeAs),
-    ...replacesOf(choice),
     whyLine: whySentenceOf(choice.planReason),
     ...hotOf(choice),
   };
@@ -313,76 +286,6 @@ function hotOf({ planReason: reason, evidence }: Choice): Pick<DraftOnDay, "hotL
 export function fillableDates(a: { month: MonthKey; today: DayKey; last?: DayKey }): readonly DayKey[] {
   const last = a.last !== undefined && a.last > planHorizonEnd(a.today) ? a.last : planHorizonEnd(a.today);
   return daysOfMonth(a.month).filter((day) => day >= a.today && day <= last);
-}
-
-/**
- * Where the site stands **this week** for each page it has live, by the
- * publication that page is.
- *
- * §9's own weekly judgement, read (`readWeek`): the verdict
- * row carries the measurement it was taken from and the movement against
- * the previous one, both written by `judgeWeek` on Monday. Nothing here
- * re-measures a place, re-computes a change or falls back to an earlier
- * week — REQ-063 c5 forbids the last of those in terms, and the card's own
- * `first-measure` arm is what a week with no measurement looks like.
- *
- * **Keyed by the publication id**, which the verdict row and
- * `scheduledPagesFor` both carry, so the join needs no address and no
- * second read of the published pages.
- *
- * A standing that is not an ordinary verdict contributes nothing: a page
- * `not_judgeable`, one this week did not reach, and a week that was never
- * measured are all "no place this week", which is the honest reading of
- * each of them and the one the card already has a word for.
- *
- * Lazily imported, for the reason `_overview/store.ts` gives at its own
- * `readWeek` call: a static import of a `@/lib/db`-reaching module from a
- * module the job suites load hangs them.
- */
-async function readStandings(a: {
-  siteId: string;
-  now: Date;
-  timeZone: string;
-  /** This month's live pages' publications. **Empty means no read at all**:
-   *  a month with nothing live has no place to state. */
-  publicationIds: readonly string[];
-}): Promise<ReadonlyMap<string, PageStanding>> {
-  const byId = new Map<string, PageStanding>();
-  if (a.publicationIds.length === 0) return byId;
-  const wanted = new Set(a.publicationIds);
-  try {
-    const { readWeek } = await import("@/lib/opportunities");
-    const week = weekStartFor({ at: a.now, zone: a.timeZone });
-    for (const page of await readWeek({ siteId: a.siteId, week })) {
-      if (!wanted.has(page.publicationId)) continue;
-      const standing = page.standing;
-      if (standing.kind !== "verdict") continue;
-      const movement = standing.movement;
-      // The place itself is the movement's `to`: it is the very figure the
-      // verdict was decided from, written down at judgement. A page judged
-      // with no movement at all was judged on its first measurement, and
-      // has a place and no change; a page whose `to` could not be measured
-      // has no place to state, which is the card's `first-measure` arm.
-      if (movement === null) continue;
-      const to = movement.to;
-      if (to.kind === "unmeasured") continue;
-      const from = movement.from;
-      byId.set(page.publicationId, {
-        position: to.value,
-        previous: from.kind === "unmeasured" ? null : from.value,
-      });
-    }
-  } catch (error) {
-    spare(null)(error);
-    // A standing nobody could read is not a page with no place: every live
-    // card then draws the day its place is first measured, which is what a
-    // founder would be told by a week that has not run. Never a zero and
-    // never last week's number.
-    console.warn(
-      JSON.stringify({ event: "calendar_standings_unreadable", siteId: a.siteId, detail: String(error) })
-    );
-  }
-  return byId;
 }
 
 /** What puts a page on a date, read once per request: the committed week and the language its titles are cased in. */
@@ -467,17 +370,8 @@ export async function readCalendarFacts(a: {
     readPublishingFacts({ siteId: a.site.siteId, month: a.month, today }),
   ]);
 
-  // This week's place for every live page on this month, read once for the site; the opportunities read alongside it.
   const pages = [...publishing.pagesByDay.values()];
-  const [standings, opportunityRows] = await Promise.all([
-    readStandings({
-      siteId: a.site.siteId,
-      now: a.now,
-      timeZone: a.site.timeZone,
-      publicationIds: pages.flatMap((page) => (page.liveUrl === null || page.publicationId === null ? [] : [page.publicationId])),
-    }),
-    pages.length === 0 ? [] : opportunityStore().byIds(pages.map((page) => page.opportunityId)),
-  ]);
+  const opportunityRows = pages.length === 0 ? [] : await opportunityStore().byIds(pages.map((page) => page.opportunityId));
 
   // #765: a zero depth is either a market used up or one never measured,
   // and the empty day says which. Read only where the depth is a proven
@@ -505,7 +399,6 @@ export async function readCalendarFacts(a: {
         page,
         choice,
         goes: publishing.goes.get(page.draftId),
-        standing: page.publicationId === null ? null : (standings.get(page.publicationId) ?? null),
         language: locale.language,
         timeZone: a.site.timeZone,
         startedAt: publishing.startedAt.get(page.scheduledFor as DayKey) ?? null,

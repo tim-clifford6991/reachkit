@@ -1,4 +1,4 @@
-// BUILD §9 · §4.7 — the three values the customer sets, and the one written line each pair produces. Every surface reads
+// BUILD §9 · §4.7 — the three values the customer sets. Every surface reads
 // them through one function (REQ-073 c5), and `save.ts` is their only writer.
 // Whole days 1–7 on screen, hours in `veto_hours` (BUILD §10); the one conversion is `veto.ts`'s.
 // No read falls back to the server's zone: REQ-073 c1's one source is the browser at first sign-in, so none is `null`
@@ -19,12 +19,6 @@ export interface PublishingSettings {
 /** The three fields a patch can name; REQ-070 c1's list is closed. */
 export type SettingsField = "vetoHours" | "publishTime" | "timezone";
 
-export const SETTINGS_FIELDS: readonly SettingsField[] = Object.freeze([
-  "vetoHours",
-  "publishTime",
-  "timezone",
-] as const);
-
 const HH_MM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 /** Re-exported from the `veto.ts` leaf, which the settings screen's formatter reads without parsing every binding. */
@@ -41,7 +35,7 @@ export function isResolvableZone(zone: unknown): zone is string {
   }
 }
 
-/** Every failed field in `SETTINGS_FIELDS` order, not just the first; the patch is refused whole. */
+/** Every failed field, not just the first; the patch is refused whole. */
 export function invalidFields(patch: Partial<PublishingSettings>): readonly SettingsField[] {
   const bad: SettingsField[] = [];
 
@@ -102,18 +96,6 @@ export async function readPublishingSettings(siteId: string): Promise<Publishing
     throw new Error(`src/lib/publish/settings: could not read the site's publishing settings`);
   }
   return toPublishingSettings(data);
-}
-
-/** REQ-073 c2's one written line — the key, never the sentence. */
-export type PairCopyKey =
-  | "settings.publishing.pair.autopilotWindow"
-  | "settings.publishing.pair.autopilotZero";
-
-/** The one place a pair becomes a statement: what it does to a draft the customer never acts on. A key, never a string. */
-export function explainPair(s: Pick<PublishingSettings, "vetoHours">): PairCopyKey {
-  return s.vetoHours === 0
-    ? "settings.publishing.pair.autopilotZero"
-    : "settings.publishing.pair.autopilotWindow";
 }
 
 /** `zone` is the site's zone after the call, so a caller can draw in it without a second read. */

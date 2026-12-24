@@ -192,7 +192,7 @@ export const COHERENCE = Object.freeze({                    // BUILD §6.7 step 
 } as const);
 
 export const CORRECTION = Object.freeze({
-  perScan: 1, retries: 1, offerMaxAgeDays: 7,
+  retries: 1, offerMaxAgeDays: 7,
 } as const);
 
 // ── Rival derivation and the presence card — BUILD §6.6

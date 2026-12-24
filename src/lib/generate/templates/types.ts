@@ -48,8 +48,6 @@ export type PackRequirement =
   | { need: "facts_on_topic"; min: number }
   /** Claims read off more distinct public pages than the body must cite (`sourcesNeed`): what a page built from cited outside facts is built from. */
   | { need: "outside_sources" }
-  /** A product page of the customer's to link. */
-  | { need: "product_page" }
   /** The site's latest complete pass with `min` measured questions. */
   | { need: "measured_questions"; min: number }
   /** A figure that changed since the site's last research page. */

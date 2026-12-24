@@ -20,7 +20,6 @@ import { ACCOUNT_NOTE_KEYS } from "@/lib/account/identity/notes";
 import { recorded } from "@/lib/ops/events";
 import type { AccountFacts, BillingFacts, SettingsFacts, SettingsRead } from "./model";
 import { paymentFailedOf } from "./billing";
-import { swapOffer } from "@/lib/market/rivals/offer";
 import { spare } from "../_session/demo";
 
 /** One read, its module resolved at the call; a real failure is recorded under its name and rethrown. */
@@ -255,6 +254,6 @@ export async function readMarketLeaders(site: { siteId: string; timeZone: string
   const sizes = report === null || report.rivalSizes.kind === "unmeasured" ? [] : report.rivalSizes.value;
   return (tracked ?? []).filter((domain) => {
     const size = sizes.find((entry) => entry.domain === domain);
-    return size !== undefined && swapOffer(size).offered;
+    return size?.state === "sized" && size.band === "far";
   });
 }

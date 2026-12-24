@@ -10,7 +10,6 @@
 //
 // This module reads and writes nothing else. Building the archive is
 // `archive.ts`'s; what a page's file says is `frontmatter.ts`'s.
-import { assetNamesOf } from "./assets";
 import { isWritten, pageStateOf, type PageState } from "./pages";
 import { slugsFor } from "./slug";
 import { exportStore, type ExportPublicationRow } from "./store";
@@ -19,16 +18,14 @@ import type { State } from "@/lib/publish/types";
 export interface ExportManifestPage {
   /** `pages/<slug>.md`, collision-suffixed, never a title. */
   readonly path: string;
-  /** The draft this page came from, so `archive.ts` can find its body and
-   *  its assets without a second read keyed on anything derived. */
+  /** The draft this page came from, so `archive.ts` can find its body
+   *  without a second read keyed on anything derived. */
   readonly draftId: string;
   readonly title: string;
   readonly state: PageState;
   readonly publishedAt: Date | null;
   readonly liveUrl: string | null;
   readonly unpublishedAt: Date | null;
-  /** `assets/<page-slug>/<file>`. */
-  readonly assets: readonly string[];
 }
 
 export interface ExportManifest {
@@ -86,7 +83,6 @@ export async function buildManifest(siteId: string): Promise<ExportManifest> {
         liveUrl: publication?.live_url ?? null,
         unpublishedAt:
           publication?.unpublished_at == null ? null : new Date(publication.unpublished_at),
-        assets: assetNamesOf(page).map((name) => `assets/${slug}/${name}`),
       };
     }),
   };

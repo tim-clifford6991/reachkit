@@ -278,12 +278,6 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.publishing.flow.window.note": "From This Week",
   "settings.publishing.flow.live": "Goes live",
   "settings.publishing.where.same": "Your website stays as it is.",
-  // 2026-09-06, issue #46 (REQ-073 c2). One written line per selected pair,
-  // stating what that pair does to a draft the customer never acts on.
-  // Three keys, one per pair, and a fourth pair is a type error. The
-  // sentences are the owner's.
-  "settings.publishing.pair.autopilotWindow": "A page you leave alone goes live by itself. It goes at the first publish time after its time to stop.",
-  "settings.publishing.pair.autopilotZero": "With no time to stop, a page goes live at your next publish time.",
 
 
   // Three health states; health is a state, never an error (ADR-086), so

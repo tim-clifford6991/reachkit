@@ -386,13 +386,12 @@ const { payingStore } = await import("../account/billing/memory-store");
 const verdicts = await import("../../src/lib/opportunities/verdicts");
 const { readStoredReport } = await import("../../src/lib/scan/report");
 const { buildWeekly } = await import("../../src/lib/mail/templates/weekly");
-const { chooseWholeMailLine } = await import("../../src/lib/mail/shell/compose");
 const { sendEmail } = await import("../../src/lib/mail/send");
 const { sendWeeklyDigest } = await import("../../src/lib/mail/weekly");
 const { copy } = await import("../../src/lib/presentation/copy");
 const { COPY, slotsOf } = await import("../../src/lib/presentation/copy/registry");
 const { escapeHtml } = await import("../mail/escape");
-const { measured, unmeasured } = await import("../../src/lib/measure/measured");
+const { measured } = await import("../../src/lib/measure/measured");
 const { __setVendorTransportForTesting } = await import("../mail/resend-stub");
 
 const opportunityDoubles = await import("../opportunities/memory-store");
@@ -719,13 +718,7 @@ describe("Monday: the week is re-measured, judged, and told (JN-005)", () => {
     expect([outcome.ran && outcome.status !== "failed", report.market.kind]).toEqual([true, "measured"]);
   }, JOURNEY_TIMEOUT_MS);
 
-  it("an unmeasured week states no number, and the digest is told once", async () => {
-    const greeting = { name: "Dana", week: 3, business: "acme.example" };
-    // A week that measured nothing states no number; the whole-mail line says so, and the standing line follows it.
-    const partial = buildWeekly({ greeting, next: unmeasured("not_attempted", MONDAY) });
-    expect(partial.blocks.map((block) => block.block)).toEqual(["heading", "action", "paragraph"]);
-    expect(chooseWholeMailLine({ blocks: partial.blocks, measurement: { state: "none", nextDueOn: MONDAY } })).toBe("mail.week_unmeasured");
-
+  it("the digest is told once", async () => {
     // Through the sender the tick calls: the row `claimWeek` writes, with no report, reads back as a partial week, which still sends.
     scans.push({ id: "scan-told", site_id: SITE_ID, tier: "weekly", week_start: "2026-08-31", status: "done", report: null, digest_sent_at: null });
 
