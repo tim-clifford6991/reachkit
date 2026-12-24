@@ -16,6 +16,7 @@ import Link from "next/link";
 import { Clock } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
 import { HELD_COPY_KEY } from "@/lib/presentation/stopped";
+import { inDemo } from "../_session/demo";
 import { formatDateTime } from "./format";
 import type { WaitingPage } from "./model";
 
@@ -49,7 +50,7 @@ export function WaitingCard(p: {
         <span className="w-full text-xs text-base-content/70" data-testid="shell-waiting-held">
           {copy(HELD_COPY_KEY[review.held])}
         </span>
-      ) : review.goesLiveAt === null ? null : (
+      ) : review.goesLiveAt === null || inDemo() ? null : (
         // #946 (and #986's standing rule): no text spends `opacity-` on a
         // coloured or grey ground. This line takes the quiet *colour* the
         // rest of the product's secondary text takes — a colour, resolved

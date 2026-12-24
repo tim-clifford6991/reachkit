@@ -35,7 +35,7 @@ import { DRAFT_BODY_CLASSES } from "../draft/[draftId]/present";
 import { headOf, weekScreen, writtenDrafts } from "./week-screen";
 import { addsLine } from "./brief";
 import { bracketed, numbered, pageCitations, type PageCitations } from "@/lib/generate/citations";
-import { spare } from "../_session/demo";
+import { inDemo, spare } from "../_session/demo";
 
 /** /app/calendar's own `<title>`. */
 export const metadata: Metadata = { title: copy("meta.app.plan.title") };
@@ -46,7 +46,8 @@ export default async function CalendarPage(): Promise<React.JSX.Element> {
   const [week, onboarding, head, published] = await Promise.all([planToday().then(readWeek), readOnboarding(), readPlanHead(), readPlanPublished().catch(spare(null))]);
   return (
     <div className={PLAN}>
-      <PlanHead words={headOf(head, week)} />
+      {/* The head's timed line offers a stop, which the demo has not. */}
+      <PlanHead words={headOf(inDemo() ? { ...head, publishTime: null } : head, week)} />
 
       <FirstPageNotice state={onboarding} />
       {/* §7's one statement of supply, at the screen's top and nowhere else. */}

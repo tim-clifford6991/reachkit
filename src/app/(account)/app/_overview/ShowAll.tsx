@@ -10,7 +10,7 @@ import { useWritable } from "../_shell/writable";
 
 export function ShowAll(p: { total: number; label: string; shallow?: boolean }): React.JSX.Element | null {
   const [{ all }, set] = useQueryStates(SHOW_ALL, { shallow: p.shallow === true });
-  // A static demo draws its rows on the server once, so only a press the client draws itself can show more there.
+  // The static demo already draws every row its server lists; only a list the client draws can show more there.
   const drawn = useWritable() || p.shallow === true;
   if (all || p.total <= ROWS.below || !drawn) return null;
   return (

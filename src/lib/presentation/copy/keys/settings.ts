@@ -416,11 +416,9 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.month.title": "This Month",
   "settings.month.period": "{from} to {to}.",
   "settings.month.live": "pages went live",
-  "settings.month.reports": "Monday mails",
-  "settings.month.asked": "searches and AI questions checked",
+  "settings.month.asked": "checks on Google and in AI answers",
   // Only where the AI questions were not checked, so the tile's figure is never read as including them.
-  "settings.month.asked.split.unmeasured": "{searches} searches, checked each week. AI questions weren’t checked this time.",
-  "settings.month.planned": "pages planned this week",
+  "settings.month.asked.split.unmeasured": "AI answers weren’t checked this month.",
   "settings.month.not-measured": "not checked",
   "settings.month.first": "Your first page goes live {when}.",
   "settings.month.unread": "This month didn’t load. Your subscription is unaffected.",

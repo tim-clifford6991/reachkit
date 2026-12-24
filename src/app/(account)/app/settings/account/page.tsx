@@ -15,7 +15,6 @@ import { Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
 import { readBlog, readInFlight } from "../../_shell/provider";
 import { CardSkeleton, PanelCardSkeleton } from "../../_shell/skeletons";
-import { planToday, readWeekToGo } from "../../calendar/provider";
 import { nextPageOf } from "../next-page";
 import { AccountPanel } from "../panels/AccountPanel";
 import { BillingPanel } from "../panels/BillingPanel";
@@ -37,7 +36,7 @@ export default async function SettingsAccountTab(p: { searchParams: Query }): Pr
   const site = (await unfinishedAccount()) === null;
   const month = (
     <Part testId="settings-month-failed" words={partWords()}>
-      <Suspense fallback={<CardSkeleton testId="billing-month-skeleton" rows={3} />}>
+      <Suspense fallback={<CardSkeleton testId="billing-month-skeleton" rows={2} />}>
         <Month />
       </Suspense>
     </Part>
@@ -82,16 +81,12 @@ async function Billing(p: { query: Query }): Promise<React.JSX.Element> {
 }
 
 async function Month(): Promise<React.JSX.Element> {
-  const today = recorded(planToday(), "today");
-  // This week's pages still to go live, as Plan shows them; unread is never zero.
-  const toGo = today.then((day) => recorded(readWeekToGo(day), "week")).catch(spare(null));
-  const [month, shell, planned] = await Promise.all([recorded(readMonthGot(), "month"), recorded(readInFlight(), "shell"), toGo, today]);
+  const [month, shell] = await Promise.all([recorded(readMonthGot(), "month"), recorded(readInFlight(), "shell")]);
   return (
     <MonthPanel
       got={month.got}
       context={{
         timeZone: month.timeZone,
-        planned,
         // `live` does not depend on the stop window, so no settings read is needed.
         first: nextPageOf(shell, 0).live,
       }}

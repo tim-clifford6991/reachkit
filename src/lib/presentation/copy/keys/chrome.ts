@@ -57,6 +57,8 @@ export const CHROME_COPY = Object.freeze({
   "demo.bar.label": "Live Demo",
   "demo.bar.line": "The app you get, on ReachKit’s own site, as of {asOf}. Nothing you press changes it.",
   "demo.bar.line.short": "ReachKit’s own site, as of {asOf}.",
+  "demo.bar.pages": "First page live {first}. {n} pages are live now.",
+  "demo.bar.shown": "Google showed them {now} times in the last 28 days. On {date} it was {then}.",
 
   /* ── The pricing page (board Pricing) ─────────────────────────────── */
   "pricing.title": "One Plan, Everything Included",
