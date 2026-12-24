@@ -152,11 +152,11 @@ export function stoppedBy(outcome: Extract<RecheckOutcome, { kind: "checked" }>)
   return rules.length > 0 || outcome.passed ? rules : [outcome.fit !== "passed" ? "fit_claim" : "do_not_claim"];
 }
 
-/** `body` as a new version of a live row, judged at 0¢, with the stops it fails that the live words do not. */
+/** `body` as a new version of a live row under its own title, judged at 0¢, with the stops it fails that the live words do not. */
 export async function versionAt0(live: DraftRow, before: string, body: string, world: RecheckWorld): Promise<{ checked: Extract<RecheckOutcome, { kind: "checked" }>; added: string[] } | { reason: string }> {
-  const row = { ...live, rule_failures: null, hard_rule_attempts: 0 }, checked = await checkStoredAt0(row, body, world);
+  const row = { ...live, rule_failures: null, hard_rule_attempts: 0 }, checked = await checkStoredAt0(row, body, world, live.title ?? "");
   if (checked.kind !== "checked") return { reason: checked.reason };
-  const stops = stoppedBy(checked), was = stops.length === 0 ? null : await checkStoredAt0(row, before, world);
+  const stops = stoppedBy(checked), was = stops.length === 0 ? null : await checkStoredAt0(row, before, world, live.title ?? "");
   return { checked, added: stops.filter((rule) => was?.kind !== "checked" || !stoppedBy(was).includes(rule)) };
 }
 

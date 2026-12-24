@@ -476,7 +476,7 @@ export const CHECKOUT_RETURN_WINDOW_MS = 60 * 60 * 1000;
 /** The most one page's correction call may spend, in cents, inside the site's day (owner, 2026-12-04). */
 export const FACT_CORRECTION_CALL_C = 2;
 
-/** The most the call that links an older page to a new one may spend, in cents. */
+/** The most the call that links one live page from another may spend, in cents. */
 export const LINK_BACK_CALL_C = 1;
 
 /** A model call's attempts unless `INFERENCE_ATTEMPTS` names its site: one retry, both inside the same `binding.timeoutMs`, so a retry never doubles the call's bound. */
