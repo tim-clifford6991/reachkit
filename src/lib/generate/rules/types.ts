@@ -115,6 +115,8 @@ export interface RecordedChecks {
   /** Not asked of this page. `null` where the run did not record what it
    *  asked, and then nothing is said about a switched rule. */
   skipped: readonly HardRule[] | null;
+  /** Owed to this page, and the check never answered. Absent reads as none. */
+  notRun?: readonly HardRule[];
   /** How many of `passed` the run failed first and then cleared. */
   fixed: number;
   /** The rules recorded but not drawn (`HIDDEN_RULES`), which no total counts. Absent reads as none. */
