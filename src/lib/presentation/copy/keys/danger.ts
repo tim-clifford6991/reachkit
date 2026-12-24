@@ -37,6 +37,7 @@ export const DANGER_COPY = Object.freeze({
   "danger.unpublish-all.consequence": "We send your export first, then take every page down and pause publishing. Your account stays, and you can turn publishing on again.",
   "danger.delete-account.consequence": "We send your export, then take every page down. Your account closes for good, with no more charges.",
   // The "Are you sure?" step before deletion runs: one line per consequence, then the two buttons.
+  "danger.delete-account.consequence.no-site": "Your account closes for good, with no more charges.",
   "danger.delete-account.sure.title": "Are You Sure?",
   "danger.delete-account.sure.hosted": "Every page we host for you is taken down now.",
   "danger.delete-account.sure.plan": "Your subscription ends now, with no more charges. In your first {guaranteeDays} days, reply to any of our emails for a refund first.",
@@ -70,12 +71,12 @@ export const DANGER_COPY = Object.freeze({
   // the strongest claim anything on this side can make — `markExportTaken`
   // is stamped after the last byte, and nothing here can know the customer
   // holds the file.
-  "danger.export-take": "Get your pages first",
+  "danger.export-take": "Download your export first",
   // No slots: `danger_tickets` keeps the stamp and not the archive's name
   // or its page count, so the line says the archive left and no more. A
   // slot naming a file this side cannot re-derive would be a sentence the
   // screen could not fill.
-  "danger.export-taken": "Your pages are downloaded",
+  "danger.export-taken": "Your export is downloaded",
 
   // c2's typed confirmation. The label and the placeholder are one key —
   // the `/signin` precedent — and `{word}` is what the customer must type.

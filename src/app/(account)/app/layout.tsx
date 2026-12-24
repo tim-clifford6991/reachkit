@@ -16,7 +16,8 @@
 import type React from "react";
 import { Frame } from "./_shell/Frame";
 import { cspNonce } from "./_shell/nonce";
-import { requireSetUpAccount } from "./_session/account";
+import { LeavingFrame } from "./_shell/LeavingFrame";
+import { requireSetUpAccount, unfinishedAccount } from "./_session/account";
 import { readingShell } from "./_shell/slots";
 
 export default async function AppLayout({
@@ -24,6 +25,9 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }): Promise<React.JSX.Element> {
+  // The setup gate above let this path through unfinished, and the shell has no website to state yet.
+  if ((await unfinishedAccount()) !== null) return <LeavingFrame>{children}</LeavingFrame>;
+
   // **The only two reads this layout waits for** (issue 912).
   //
   // `requireSetUpAccount` is the gate: one signed cookie and one `sites`

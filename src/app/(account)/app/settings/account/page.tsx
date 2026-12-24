@@ -10,7 +10,7 @@ import { ANCHORED, SETTINGS_ANCHOR } from "../tabs";
 import { CARD_COLUMN, CARD_GRID } from "../frame";
 import { recorded } from "@/lib/ops/events";
 import { RESTARTED_QUERY_KEY } from "@/lib/account/identity/addresses";
-import { inDemo } from "../../_session/account";
+import { inDemo, unfinishedAccount } from "../../_session/account";
 import { Part } from "../../_shell/Part";
 import { partWords } from "../../_shell/words";
 import { readBlog, readInFlight } from "../../_shell/provider";
@@ -31,7 +31,9 @@ const BILLING_HEIGHT = { height: "max(398px, calc(509px - (100vw - 390px) * 0.29
 
 type Query = Promise<Record<string, string | string[] | undefined>>;
 
-export default function SettingsAccountTab(p: { searchParams: Query }): React.JSX.Element {
+export default async function SettingsAccountTab(p: { searchParams: Query }): Promise<React.JSX.Element> {
+  // Before setup is finished there is no website: no month, no blog and no pages to pause or take down.
+  const site = (await unfinishedAccount()) === null;
   const month = (
     <Part testId="settings-month-failed" words={partWords()}>
       <Suspense fallback={<CardSkeleton testId="billing-month-skeleton" rows={2} />}>
@@ -56,16 +58,16 @@ export default function SettingsAccountTab(p: { searchParams: Query }): React.JS
               <Billing query={p.searchParams} />
             </Suspense>
           </Part>
-          {month}
+          {site ? month : null}
         </div>
       </div>
       <div className={CARD_COLUMN}>
         <Part testId="settings-account-failed" words={partWords()}>
           <Suspense fallback={<CardSkeleton testId="settings-account-skeleton" />}>
-            <Account />
+            <Account site={site} />
           </Suspense>
         </Part>
-        <DangerZone words={dangerWords()} />
+        <DangerZone words={dangerWords()} site={site} />
       </div>
     </div>
   );
@@ -92,8 +94,8 @@ async function Month(): Promise<React.JSX.Element> {
   );
 }
 
-async function Account(): Promise<React.JSX.Element> {
+async function Account(p: { site: boolean }): Promise<React.JSX.Element> {
   // The shortcuts need the blog address; without it the card still stands, with Help and no blog link.
-  const [card, blog] = await Promise.all([recorded(readAccountCard(), "account"), recorded(readBlog(), "shell").catch(spare(null))]);
+  const [card, blog] = await Promise.all([recorded(readAccountCard(), "account"), p.site ? recorded(readBlog(), "shell").catch(spare(null)) : null]);
   return <AccountPanel account={card.account} pages={card.pages} blog={blog} words={accountWords()} />;
 }

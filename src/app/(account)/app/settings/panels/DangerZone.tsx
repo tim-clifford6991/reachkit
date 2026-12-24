@@ -63,24 +63,28 @@ const DANGER: readonly { action: Extract<ActionKey, "unpublish_all" | "delete_ac
   },
 ];
 
-export function DangerZone(p: { words: DangerWords }): React.JSX.Element | null {
+/** `site` is false before setup is finished: nothing can be paused or taken down yet, so only deleting is offered. */
+export function DangerZone(p: { words: DangerWords; site: boolean }): React.JSX.Element | null {
   const w = p.words;
   const action = useAction(w);
   if (!useWritable()) return null;
+  const rows = p.site ? DANGER : DANGER.flatMap((row) => (row.action === "delete_account" ? [{ ...row, consequence: "danger.delete-account.consequence.no-site" as const }] : []));
 
   return (
     <section className={CARD} data-testid="settings-danger">
       <div className={CARD_BODY}>
         <div className="flex min-w-0 flex-col">
           <h2 className={CARD_TITLE}>{w["danger.zone.title"]}</h2>
-          <p className={CARD_LEAD}>{w["danger.zone.lead"]}</p>
+          {p.site ? <p className={CARD_LEAD}>{w["danger.zone.lead"]}</p> : null}
         </div>
-        <p className="min-w-0 text-sm wrap-anywhere" data-testid="danger-pause-line">
-          <Linked sentence={w["danger.pause.line"]} word={w["danger.pause.link"]} href={SETTINGS_TAB_HREF.pages} />
-        </p>
+        {p.site ? (
+          <p className="min-w-0 text-sm wrap-anywhere" data-testid="danger-pause-line">
+            <Linked sentence={w["danger.pause.line"]} word={w["danger.pause.link"]} href={SETTINGS_TAB_HREF.pages} />
+          </p>
+        ) : null}
         <div className="flex min-w-0 flex-wrap gap-2 pt-1">
-          {DANGER.map((row) => (
-            <DangerStep key={row.action} row={row} action={action} words={w} />
+          {rows.map((row) => (
+            <DangerStep key={row.action} row={row} action={action} words={w} site={p.site} />
           ))}
         </div>
         {action.line === null ? null : <p className={CARD_LEAD}>{action.line}</p>}
@@ -97,6 +101,7 @@ function DangerStep(p: {
   row: (typeof DANGER)[number];
   action: ReturnType<typeof useAction>;
   words: DangerWords;
+  site: boolean;
 }): React.JSX.Element {
   const w = p.words;
   const [running, startRunning] = useTransition();
@@ -155,7 +160,7 @@ function DangerStep(p: {
           <div className={DIALOG_BOX} data-testid="danger-sure">
             <h3 id={`${id}-title`} className="font-semibold">{w["danger.delete-account.sure.title"]}</h3>
             <ul id={`${id}-sure`} className="flex list-disc flex-col gap-1 ps-5 text-sm wrap-anywhere">
-              {SURE_LINES.map((key) => <li key={key}>{fill(w[key], DAYS)}</li>)}
+              {SURE_LINES.filter((key) => p.site || key !== "danger.delete-account.sure.hosted").map((key) => <li key={key}>{fill(w[key], DAYS)}</li>)}
             </ul>
             <div className="modal-action mt-0 flex-wrap">
               <button ref={keep} type="button" className="btn btn-soft min-h-11" disabled={running} onClick={() => dialog.current?.close()}>

@@ -52,7 +52,7 @@ export type BillingWords = ReturnType<typeof billingWords>;
 
 export const dangerWords = () =>
   wordsOf([
-    ...ACTION, ...Object.values(CONFIRM_WORD_KEY),
+    ...ACTION, ...Object.values(CONFIRM_WORD_KEY), "danger.delete-account.consequence.no-site",
     "danger.delete-account.sure.hosted", "danger.delete-account.sure.plan", "danger.delete-account.sure.closed",
     "danger.delete-account.sure.kept", "danger.delete-account.sure.erased", "danger.unpublish-all", "danger.unpublish-all.consequence",
     "danger.delete-account", "danger.delete-account.consequence", "danger.export-failed", "danger.export-again", "danger.some-still-live",
