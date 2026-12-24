@@ -11,7 +11,7 @@ import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
 import { copy } from "@/lib/presentation/copy";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { vetoLinkPath } from "@/lib/publish/publishable/veto";
-import { isPublishingOn } from "@/lib/publish/switch";
+import { siteHold } from "@/lib/publish/publishable/goes-live";
 import type { Actor } from "@/lib/publish/types";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { squash, type FactChange } from "./detect";
@@ -136,8 +136,8 @@ async function previewSet(siteId: string, setKey: string): Promise<FactStopRead>
   const set = (await setsOf(siteId, [setKey]))[0];
   if (set === undefined) return { ok: false, reason: "unknown" };
   const open = new Set(set.versions.filter((version) => version.state === "in_review").map((version) => version.id)), n = open.size;
-  // While publishing is off no go-live time holds, so none is given.
-  if (n > 0) return { ok: true, set: { ...set, changed: set.changed.filter((page) => open.has(page.draftId)), ...((await isPublishingOn(siteId)) ? {} : { at: null }) }, n };
+  // While anything holds the site no go-live time holds, so none is given.
+  if (n > 0) return { ok: true, set: { ...set, changed: set.changed.filter((page) => open.has(page.draftId)), ...((await siteHold(siteId)) === null ? {} : { at: null }) }, n };
   const written = set.pages.filter((page) => page.draftId !== null);
   if (set.pages.some((page) => page.pressed !== undefined) || (written.some((page) => page.outcome === "left:stopped") && written.every((page) => LEFT_THEIRS.includes(page.outcome)))) return { ok: false, reason: "used", set };
   const published = set.versions.filter((version) => version.state === "published" || version.state === "publishing");

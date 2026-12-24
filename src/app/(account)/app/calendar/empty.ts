@@ -15,26 +15,12 @@
 //
 // ADR-011 is the shape: one arbiter, a closed cause union, a fixed
 // precedence, first match. The precedence is data, not the order of a chain
-// of `if`s that a later editor can re-sort without noticing. It is the same
-// shape as the shell's `NO_PUBLISH_PRECEDENCE` (`../_shell/nopublish.ts`),
-// and ADR-061 point 4 requires the two orders to agree: ReachKit's own stop
-// outranks every cause that is also true.
+// of `if`s that a later editor can re-sort without noticing. ADR-061 point 4
+// requires it to agree with `SITE_HOLDS`: ReachKit's own stop outranks every
+// cause that is also true.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { SiteCheck } from "@/lib/site-issues/types";
-import type { WorkStop } from "@/lib/presentation/stopped";
-
-/** The saved setting holding pages back (REQ-043 c4). A hosted host still
- *  waiting for its CNAME is
- *  its own member, apart from a destination that broke, because each has
- *  its own remedy (#754). */
-export type HeldBySetting =
-  /** The site is not paid for (SPEC §3): an invoice outstanding, a term ended, or a billing store that cannot say. */
-  | "unpaid"
-  | "ended"
-  | "billing_unreadable"
-  | "publishing_off"
-  | "destination_pending_dns"
-  | "destination_disconnected";
+import type { SiteHold, WorkStop } from "@/lib/presentation/stopped";
 
 /** REQ-043 criteria 3, 4 and 5. One account per date, resolved in one fixed
  *  order, total. */
@@ -42,7 +28,7 @@ export type EmptyAccount =
   | { cause: "instruction"; check: SiteCheck }
   | { cause: "reachkit_stopped" }
   | { cause: "page_cannot_go_live"; state: "skipped" | "unpublished" }
-  | { cause: "customer_change_holds_pages"; setting: HeldBySetting }
+  | { cause: "customer_change_holds_pages"; setting: SiteHold }
   | { cause: "page_held" }
   /** #765: supply is zero because there was never a market to use up —
    *  the current scan derived no questions, or the site has never held an
@@ -94,7 +80,7 @@ export interface EmptyFacts {
    *  both to `null`), or `null` where there is no such draft. */
   pageCannotGoLive: "skipped" | "unpublished" | null;
   /** A change the customer saved that holds pages back, or `null`. */
-  customerChangeHoldsPages: HeldBySetting | null;
+  customerChangeHoldsPages: SiteHold | null;
   /**
    * REQ-092 c5: a page was planned for this date and did not go live on it,
    * because it was held — the publishing machine refused every route into
@@ -154,20 +140,6 @@ export const EMPTY_COPY_KEY: Record<OneLineCause, CopyKey> = {
   supply_unmeasured: "calendar.empty.supply-unmeasured",
   supply_exhausted: "cause.supply-exhausted",
   unattributed: "calendar.empty.unexplained",
-};
-
-/** REQ-043 c4's held date, one line per setting (#754). The app knows which
- *  setting it is, so the date says that one — and a host waiting for its
- *  CNAME points the customer at the record — rather than one sentence
- *  offering every cause. The same line in the cell and the panel. */
-export const HELD_BY_SETTING_COPY_KEY: Record<HeldBySetting, CopyKey> = {
-  unpaid: "next-publish.unpaid",
-  ended: "next-publish.ended",
-  // It is ReachKit's failure, not the customer's, so it says what ReachKit's own stop says and asks for nothing.
-  billing_unreadable: "calendar.empty.page-held",
-  publishing_off: "calendar.empty.customer-change-holds-pages.publishing-off",
-  destination_pending_dns: "calendar.empty.customer-change-holds-pages.destination-pending-dns",
-  destination_disconnected: "calendar.empty.customer-change-holds-pages.destination-disconnected",
 };
 
 /**

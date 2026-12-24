@@ -32,10 +32,12 @@
 // frame to a stranger and then redirect them — the right answer arriving
 // after the wrong picture.
 import type React from "react";
+import { Send } from "lucide-react";
+import { copy } from "@/lib/presentation/copy";
 import { DomainBlock } from "./DomainBlock";
 import { formatDate } from "./format";
 import { OnboardingStatus } from "./OnboardingStatus";
-import { PublishingCard } from "./PublishingCard";
+import { PublishingCard, publishingOn, publishingStatement } from "./PublishingCard";
 import { StoppedNotice } from "./StoppedNotice";
 import { TopBar } from "./TopBar";
 import { WaitingCard } from "./WaitingCard";
@@ -69,6 +71,19 @@ export async function StoppedNoticeSlot(p: Reading): Promise<React.JSX.Element |
 
 export async function PublishingSlot(p: Reading): Promise<React.JSX.Element> {
   return <PublishingCard shell={await p.shell} />;
+}
+
+/** The folded panel's one icon: publishing on, or what holds it. */
+export async function RailPublishingSlot(p: Reading): Promise<React.JSX.Element> {
+  const shell = await p.shell;
+  const on = publishingOn(shell);
+  const line = on ? copy("shell.publishing.mode.autopilot") : publishingStatement(shell).line;
+  return (
+    <span className={`${on ? "text-success" : "text-warning"} tooltip tooltip-right grid size-10 shrink-0 place-items-center`} data-tip={line} data-testid="shell-rail-autopilot">
+      <Send size={20} strokeWidth={1.75} aria-hidden />
+      <span className="sr-only">{line}</span>
+    </span>
+  );
 }
 
 /**

@@ -58,6 +58,7 @@ import { readPublishingFacts, type ScheduledPage } from "./drafts-read";
 import { dbAdmin } from "@/lib/db";
 import { urlKey } from "@/lib/generate/links/select";
 import { weekStartFor } from "@/lib/scan/weekly/week";
+import type { GoesLive } from "@/lib/publish/publishable/goes-live";
 import type { PageStanding } from "./day-number";
 import type { BestRival } from "./target";
 import type { CalendarFacts, DayEnd, DraftOnDay, WhyThisPage } from "./month";
@@ -195,7 +196,7 @@ function whyOf(choice: Choice, at: Date): WhyThisPage {
 function pageOn(a: {
   page: ScheduledPage;
   choice: Choice;
-  publishAt: Date | null;
+  goes: GoesLive | undefined;
   /** Where the site stands for this page's search this week, as §9's
    *  weekly judgement recorded it — or `null` where this week measured
    *  none (issue 930). Read once for the site and handed in. */
@@ -225,7 +226,8 @@ function pageOn(a: {
     measuredAt: at,
     liveUrl: a.page.liveUrl,
     vetoDeadline: a.page.vetoDeadline,
-    publishAt: a.publishAt,
+    publishAt: a.goes?.at ?? null,
+    held: a.goes?.held ?? null,
     verification: a.page.verification,
     unpublishOutcome: a.page.unpublishOutcome,
     // Issue 880: why the page needs them, as §9's record derived it.
@@ -504,7 +506,7 @@ export async function readCalendarFacts(a: {
       pageOn({
         page,
         choice,
-        publishAt: publishing.publishAt.get(page.draftId) ?? null,
+        goes: publishing.goes.get(page.draftId),
         standing: page.publicationId === null ? null : (standings.get(page.publicationId) ?? null),
         language: locale.language,
         timeZone: a.site.timeZone,
@@ -546,11 +548,12 @@ export async function readCalendarFacts(a: {
     // §9's, read (issue 880): what the site publishes to and whether it
     // works, which decides the control a page waiting on it earns.
     destination: publishing.destination,
-    customerChangeHoldsPages: publishing.customerChangeHoldsPages,
+    customerChangeHoldsPages: publishing.held,
     // A month whose §9 facts are unreadable states no supply either: the
     // exhausted arm is a proven claim (ADR-061 point 1) and a depth read
     // beside pages nobody could see is not one.
     unread: !publishing.readable,
+    behind: publishing.behind,
     unusedSupply: publishing.readable ? depth : null,
     supplyMeasured: publishing.readable ? measured : null,
   };
