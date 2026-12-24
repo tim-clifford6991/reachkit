@@ -48,8 +48,8 @@ export function WaitingPageCard(p: {
           <Clock4 className="size-5" strokeWidth={1.75} />
         </span>
         <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-0.5">
-          {/* The screen's own notices already say a pause and our own stop; the demo has no control these lines speak of. */}
-          {inDemo() || page.held === "publishing_paused" || page.held === "reachkit_stopped" ? null : page.held !== null || page.goesLiveAt === null ? (
+          {/* The screen's own notices already say a pause and our own stop; *do nothing* answers a control the demo has not. */}
+          {page.held === "publishing_paused" || page.held === "reachkit_stopped" || (inDemo() && page.held === null && page.goesLiveAt === null) ? null : page.held !== null || page.goesLiveAt === null ? (
             <p className="text-sm text-base-content/70" data-testid="overview-waiting-held">
               {copy(page.held === null ? "publish.veto.ask.do-nothing" : HELD_COPY_KEY[page.held])}
             </p>

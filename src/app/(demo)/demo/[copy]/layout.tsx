@@ -37,22 +37,22 @@ export function generateStaticParams(): { copy: string }[] {
 }
 
 /** What changed on the site since it began, from the tiles' own figures: its first page, and Google's count at the earliest check the tile draws. */
-function growth(tiles: NonNullable<Awaited<ReturnType<typeof readTiles>>>, timeZone: string): string | null {
+function growth(tiles: NonNullable<Awaited<ReturnType<typeof readTiles>>>, timeZone: string): string[] {
   const [pages, google] = [tiles.tiles.find((tile) => tile.key === "pages"), tiles.tiles.find((tile) => tile.key === "google")];
-  if (tiles.firstLive === null || !pages?.n) return null;
+  if (tiles.firstLive === null || !pages?.n) return [];
   const live = copy("demo.bar.pages", { first: formatShortDay(tiles.firstLive, timeZone), n: formatCount(pages.n) });
   const series = google?.series ?? [];
   const from = series.findIndex((week) => week.read);
-  if (google?.shown?.kind !== "shown" || from === -1 || from === series.length - 1) return live;
+  if (google?.shown?.kind !== "shown" || from === -1 || from === series.length - 1) return [live];
   const date = formatShortDay(new Date(`${addDays(tiles.week, -7 * (series.length - 1 - from))}T12:00:00Z`), "UTC");
-  return `${live} ${copy("demo.bar.shown", { now: formatCount(google.shown.n), date, then: formatCount(series[from]!.value) })}`;
+  return [live, copy("demo.bar.shown", { now: formatCount(google.shown.n), date, then: formatCount(series[from]!.value) })];
 }
 
 export default async function DemoLayout({ children }: { children: React.ReactNode }): Promise<React.JSX.Element> {
   enterDemo();
   const { siteId, timeZone } = await requireSetUpAccount();
   const [tiles] = await Promise.all([readTiles(), taggedForHosted({ siteId })]);
-  const since = tiles === null ? null : growth(tiles, timeZone);
+  const since = tiles === null ? [] : growth(tiles, timeZone);
   const asOf = formatShortDay(now(), timeZone);
 
   return (
@@ -66,7 +66,7 @@ export default async function DemoLayout({ children }: { children: React.ReactNo
                 <p className="font-semibold">{copy("demo.bar.label")}</p>
                 <p className="sm:hidden">{copy("demo.bar.line.short", { asOf })}</p>
                 <p className="max-sm:hidden">{copy("demo.bar.line", { asOf })}</p>
-                {since === null ? null : <p data-testid="demo-since">{since}</p>}
+                {since.map((line) => <p key={line} data-testid="demo-since">{line}</p>)}
               </div>
               <a href="/scan" className="btn btn-primary whitespace-nowrap in-data-framed:hidden">
                 {copy("chrome.cta.scan")}
