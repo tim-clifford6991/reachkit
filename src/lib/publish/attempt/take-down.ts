@@ -28,7 +28,8 @@ export interface TakeDownDeps {
 }
 
 export type TakeDownResult = { ok: true } | { ok: false; refused: "not_live" | "failed" };
-export type PutBackResult = { ok: true } | { ok: false; refused: "not_open" | "address_taken" | "failed" };
+/** `matchedEntry` rides `claim_recheck` only: the entry the page matched, in the customer's own words. */
+export type PutBackResult = { ok: true } | { ok: false; refused: "not_open" | "address_taken" | "failed" | "claim_recheck"; matchedEntry?: string };
 
 /** States a refresh that has not gone out can be stopped from. */
 const STOPPABLE: readonly State[] = ["planned", "in_review", "needs_attention"];
@@ -118,6 +119,9 @@ export async function putBack(a: { draftId: string; userId: string; at?: Date; d
 
   const destination = row.destination as DestinationKind;
   const adapter = (a.deps?.adapterFor ?? defaultAdapterFor)(destination);
+  // Before the destination is asked: a page the list now forbids never answers, even for a moment.
+  const { claimRecheckOutstanding, outstandingMatch } = await import("@/lib/generate");
+  if (await claimRecheckOutstanding(row.draft_id)) return { ok: false, refused: "claim_recheck", ...(await outstandingMatch(row.draft_id)) };
   const restored = await adapter?.restore({ id: row.id, siteId: row.site_id });
   if (restored?.ok !== true) return { ok: false, refused: "failed" };
 
