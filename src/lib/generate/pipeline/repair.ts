@@ -141,9 +141,9 @@ function mapSentences(markdown: string, fn: (piece: string, heading: boolean) =>
   return applyEdits(markdown, edits);
 }
 
-/** The numerals in a sentence the traceable-numerals rule fails it for. */
-function untraceable(piece: string, traceable: ReadonlySet<string>): { raw: string; normalised: string }[] {
-  return hasLink(piece) ? [] : untraceableIn(wordsOf(piece), traceable);
+/** The figures in a sentence the traceable-numerals rule fails it for. */
+function untraceable(piece: string, traceable: ReadonlySet<string>, brief: BriefRuleInputs): { raw: string; values: string[] }[] {
+  return hasLink(piece) && brief.sources === undefined ? [] : untraceableIn(wordsOf(piece), traceable, brief.language);
 }
 
 /** The customer's page that states this figure as the sentence uses it —
@@ -172,14 +172,14 @@ function repairNumerals(markdown: string, inputs: RepairInputs): string {
     // Issue 1490: the site's own measurement on a page that is not research
     // goes with its sentence; linking it to the report would still state it.
     if (ownMeasurementIn(wordsOf(piece), withheld) !== null) return null;
-    const figures = untraceable(piece, traceable);
+    const figures = untraceable(piece, traceable, inputs.brief);
     if (figures.length === 0) return piece;
     const words = wordsOf(piece);
     let out = piece;
     for (const figure of figures) {
       const url = sourceOf(figure.raw, words, inputs.sources);
-      // A figure no page of theirs states is dropped with its sentence.
-      if (url === null) return null;
+      // A figure no page of theirs states is dropped with its sentence, as is one beside a link that does not state it.
+      if (url === null || hasLink(piece)) return null;
       out = out.replace(numeralRe(figure.raw), `[${figure.raw}](${url})`);
     }
     // Issue 1391: a link's text is never a bare figure — it takes in the
@@ -346,7 +346,7 @@ function sentencesFor(markdown: string, failure: RuleFailure, brief: BriefRuleIn
       const withheld = withheldMeasurements(brief);
       return sourceBlocksOf(read)
         .flatMap((block) => splitSentences(block.raw))
-        .filter((piece) => untraceable(piece, traceable).length > 0 || ownMeasurementIn(wordsOf(piece), withheld) !== null)
+        .filter((piece) => untraceable(piece, traceable, brief).length > 0 || ownMeasurementIn(wordsOf(piece), withheld) !== null)
         .map(wordsOf);
     }
     case "rival_claim": {
