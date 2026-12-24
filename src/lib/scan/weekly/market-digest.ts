@@ -84,19 +84,16 @@ async function changesBefore(weekStart: string): Promise<ChangesWeek | null> {
     if (weeks.length === 0) return null;
     const [sites, drafts] = await Promise.all([
       everyRow(() => dbAdmin().from("sites").select("id, domain").order("id")),
-      everyRow(() => dbAdmin().from("drafts").select("id, site_id, meta").gte("created_at", `${from}T00:00:00Z`).lt("created_at", `${weekStart}T00:00:00Z`).order("id")),
+      everyRow(() => dbAdmin().from("drafts").select("id, site_id, facts:meta->marketFacts").gte("created_at", `${from}T00:00:00Z`).lt("created_at", `${weekStart}T00:00:00Z`).order("id")),
     ]);
     if (sites.error || drafts.error) throw new Error((sites.error ?? drafts.error)!.message);
     const domains = new Map((sites.data ?? []).map((site) => [site.id, site.domain]));
-    const urlsOf = (meta: unknown): unknown[] => {
-      const facts = (meta as { marketFacts?: unknown } | null)?.marketFacts;
-      return Array.isArray(facts) ? facts.map((fact) => (fact as { url?: unknown } | null)?.url) : [];
-    };
+    const urlsOf = (facts: unknown): unknown[] => (Array.isArray(facts) ? facts.map((fact) => (fact as { url?: unknown } | null)?.url) : []);
     return {
       weekStart: from,
       sites: weeks
         .map((week) => {
-          const cited = new Set((drafts.data ?? []).filter((draft) => draft.site_id === week.siteId).flatMap((draft) => urlsOf(draft.meta)));
+          const cited = new Set((drafts.data ?? []).filter((draft) => draft.site_id === week.siteId).flatMap((draft) => urlsOf(draft.facts)));
           const changes = week.changes as { claims?: { url?: unknown }[] }[];
           return { domain: domains.get(week.siteId) ?? "unknown", recorded: changes.length, used: changes.filter((change) => (change.claims ?? []).some((claim) => cited.has(claim.url))).length };
         })

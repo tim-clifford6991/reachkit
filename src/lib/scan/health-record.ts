@@ -10,7 +10,7 @@ import type { PromptsSection, StoredReport } from "./report";
 export const SERP_SOURCES = ["serp/google/organic", "serp/google/ai_mode"] as const;
 
 /** A failed call's kind, read out of the row's stored failure. */
-export const FAILURE_KIND = "payload->>vendorFailure";
+const FAILURE_KIND = "payload->>vendorFailure";
 
 /** The SERP reads one pass's ledger rows hold; a row is a call that reached the vendor, so a search asked twice is two reads. `null` where unreadable: the check then fails nothing. */
 export async function serpReadsOf(scanId: string): Promise<SerpReads | null> {

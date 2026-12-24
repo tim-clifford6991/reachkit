@@ -282,9 +282,9 @@ function databaseDraftDayStore(): DraftDayStore {
       return data ?? [];
     },
     async setUpSince(siteIds, since) {
-      const { data, error } = await dbAdmin().from("sites").select("id").gte("setup_completed_at", since.toISOString());
+      const { data, error } = await everyRow(() => dbAdmin().from("sites").select("id").gte("setup_completed_at", since.toISOString()).order("id"));
       if (error !== null) throw new Error(error.message);
-      return (data ?? []).map((row) => row.id).filter((id) => siteIds.includes(id));
+      return data.map((row) => row.id).filter((id) => siteIds.includes(id));
     },
     async goingOutFrom(siteId, publishDate) {
       const { data, error } = await dbAdmin()

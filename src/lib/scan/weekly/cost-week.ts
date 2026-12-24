@@ -7,7 +7,7 @@
 import { BILLED_DRIFT } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
-import { FAILURE_KIND, SERP_SOURCES } from "../health-record";
+import { SERP_SOURCES } from "../health-record";
 import { addDays, DAY_MS } from "./week";
 
 export interface CostLine {
@@ -180,7 +180,7 @@ async function serpWeek(start: string, end: string): Promise<SerpWeek | null> {
   try {
     const [all, timedOut] = await Promise.all([
       dbAdmin().from("fetches").select("id", { count: "exact", head: true }).in("source", SERP_SOURCES).gte("created_at", start).lt("created_at", end),
-      everyRow(() => dbAdmin().from("fetches").select("id, cost_cents").in("source", SERP_SOURCES).gte("created_at", start).lt("created_at", end).eq(FAILURE_KIND, "timeout").order("id")),
+      everyRow(() => dbAdmin().from("fetches").select("id, cost_cents").in("source", SERP_SOURCES).gte("created_at", start).lt("created_at", end).eq("outcome", "timeout").order("id")),
     ]);
     if (all.error || timedOut.error) return null;
     const reads = all.count ?? all.data?.length;
