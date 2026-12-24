@@ -2,6 +2,8 @@
 // No publication row is ever deleted (ADR-080 decision 2): the row proves a page was published, `unpublished_at` that it no longer is.
 import { dbAdmin } from "@/lib/db";
 import { adapterFor as defaultAdapterFor } from "../destinations";
+import { invalidateHosted } from "../destinations/hosted/cache";
+import { slugOf } from "../destinations/hosted/moved";
 import type { GuardDeps } from "../machine";
 import { transition } from "../machine";
 import type { AnnounceSend } from "../destinations/hosted/announce";
@@ -66,6 +68,8 @@ export async function unpublish(a: UnpublishArgs): Promise<UnpublishResult> {
     .eq("id", row.id);
   // Unrecorded, the page is not reported down and the draft stays put: the row is still live, so a later try finishes it.
   if (written.error !== null) return { ok: false, reason: "network" };
+  // Only once the row says so: cleared earlier, a request in between is cached as live.
+  if (destination === "hosted") invalidateHosted({ siteId: row.site_id, publicationId: row.id });
 
   await transition(a.draftId, "unpublished", a.by, {
     at,
@@ -80,6 +84,20 @@ export async function unpublish(a: UnpublishArgs): Promise<UnpublishResult> {
   }
 
   return result;
+}
+
+/** The live versions at `liveUrl`'s slug, newest first, as the edge serves by slug; `null` where they could not be read. */
+export async function liveVersionsAt(a: { siteId: string; destination: string; liveUrl: string }): Promise<(PublicationRow & { search_reading: unknown })[] | null> {
+  const { data, error } = await dbAdmin()
+    .from("publications")
+    .select(`${PUBLICATION_COLUMNS}, search_reading`)
+    .eq("site_id", a.siteId)
+    .eq("destination", a.destination)
+    .not("published_at", "is", null)
+    .is("unpublished_at", null)
+    .order("published_at", { ascending: false });
+  if (error !== null || data === null) return null;
+  return data.filter((row) => row.live_url !== null && slugOf(row.live_url) === slugOf(a.liveUrl));
 }
 
 async function readPublication(draftId: string, publicationId?: string): Promise<PublicationRow | null> {

@@ -10,7 +10,7 @@ import { opportunityStore } from "@/lib/opportunities/store";
 import type { PlanReason } from "@/lib/opportunities/types";
 import { claimOpsEvent, opsEventRead, type WeekResearch } from "@/lib/ops/events";
 import { titleWeek } from "./titles";
-import { addDays, daysToNextMonday } from "./week";
+import { addDays, daysToNextMonday, localDay } from "./week";
 
 const weekRows = (rows: readonly OpportunityRow[]): WeekRow[] => rows.map((row) => ({ id: row.id, target_query: row.target_query }));
 
@@ -52,11 +52,11 @@ export async function commitWeek(a: { siteId: string; scanId?: string; weekStart
  *  `planFirstWeek`. */
 export async function recordFirstWeek(a: { siteId: string; now: Date; rows: readonly WeekRow[]; checks: Checks }): Promise<void> {
   if (a.rows.length === 0) return;
-  const held = await opportunityStore().plannedRows(a.siteId);
+  const held = await opportunityStore().plannedRows(a.siteId), today = localDay(a.now, await opportunityStore().siteZone(a.siteId));
   const week = held.map((row) => ({ opportunityId: row.id, plannedFor: row.planned_for ?? null, reason: row.plan_reason ?? {} }));
   // The first week runs to the first Monday from its first date: a Wednesday 5 days, a Monday 7.
   const first = week.flatMap((entry) => entry.plannedFor ?? []).sort()[0], days = first === undefined ? WEEK_PLAN.days : daysToNextMonday(first);
-  await recordWeek({ ...a, weekStart: a.now.toISOString().slice(0, 10) }, week, { from: first ?? a.now.toISOString().slice(0, 10), days });
+  await recordWeek({ ...a, weekStart: today }, week, { from: first ?? today, days });
 }
 
 async function recordWeek(a: { siteId: string; scanId?: string; weekStart: string; rows: readonly WeekRow[]; checks: Checks }, week: readonly { opportunityId: string; plannedFor: string | null; reason: Pick<PlanReason, "research"> }[], span: { from: string; days: number }): Promise<void> {

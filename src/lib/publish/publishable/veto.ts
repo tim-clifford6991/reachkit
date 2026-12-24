@@ -1,19 +1,22 @@
 // BUILD §9 — the veto link: one hashed, single-use, draft-bound token that expires at the veto deadline and performs
 // exactly one transition, REQ-057 c1's "single action to stop it"; a second use stops nothing further.
-// The token: 32 CSPRNG bytes for a URL, stored only as its SHA-256 hash, bound to one draft until its `veto_deadline`.
+// The token: the draft's MAC under the server's own key, stored only as its SHA-256 hash, open until its `veto_deadline`.
+// One draft has one token, so a link issued again leaves every link already mailed for the page working.
 // The stop is the only record of its use: nothing leaves `skipped`, and `publish_transition` moves a page once, so a
 // double click cannot stop twice and a stop that failed has spent nothing.
 // No token at a zero window (REQ-057 c7); the customer is offered a take-down instead, which is `unpublish()`'s.
 // Refusals disclose nothing: `unknown` and `expired` name no draft, and `not_in_review` lets the surface offer the take-down.
 // No log line here carries a token or its hash.
-import { createHash, randomBytes } from "node:crypto";
-import { VETO_TOKEN_BYTES } from "@/lib/config/constants";
+import { createHash } from "node:crypto";
+import { macFor } from "@/lib/crypto/keys";
 import { addDays, mondayOf } from "@/lib/scan/weekly/week";
 import type { PlanReason } from "@/lib/opportunities/types";
 import { dbAdmin } from "@/lib/db";
 import { machineDraftFor, transition } from "../machine";
 import { becomesPublishable } from "./predicate";
 import type { Actor, ToldRecord, TransitionRecord, VetoLink } from "../types";
+
+const HKDF_INFO = "reachkit/veto-token/v1";
 
 /** `failed` is a read or a stop that did not go through: it says nothing about the link, which can be tried again. */
 export type VetoRefusal = "unknown" | "expired" | "used" | "not_in_review" | "failed";
@@ -35,7 +38,7 @@ export async function issueVetoLink(draftId: string, at: Date = new Date()): Pro
     return { token: "", expiresAt: null };
   }
 
-  const token = randomBytes(VETO_TOKEN_BYTES).toString("base64url");
+  const token = macFor(HKDF_INFO, draftId).toString("base64url");
   const { error } = await dbAdmin()
     .from("drafts")
     .update({

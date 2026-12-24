@@ -176,6 +176,10 @@ export function memoryStore(state: MemoryState): OpportunityStore {
       return new Set((state.drafted ?? []).map((page) => page.row.id));
     },
 
+    async siteZone() {
+      return "UTC";
+    },
+
     async draftedPages(_siteId, limit) {
       return (state.drafted ?? []).slice(0, limit);
     },

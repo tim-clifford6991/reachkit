@@ -73,6 +73,13 @@ describe("the live check at publish", () => {
     expect(checked.record.removed.every((link) => link.kind === "source")).toBe(true);
   });
 
+  it("a section whose only sentence cited a gone source goes with its heading, and its neighbours stay", async () => {
+    const gone = "Rival A charges [$99](https://rival-a.example/pricing).";
+    const markdown = `## A\n\nKept.\n\n## B\n\n:::answer\n${gone}\n:::\n\n### B1\n\n${gone}\n\n## C\n\nKept too.\n`;
+    const checked = await checkPageLinks({ markdown, domain: "example.com", at: AT, ask: answering({ "https://rival-a.example/pricing": 404 }) });
+    expect(checked.markdown).toBe("## A\n\nKept.\n\n## C\n\nKept too.\n");
+  });
+
   it("a timeout, a bot wall and a server error are not gone: the link stays, recorded unchecked", async () => {
     const checked = await checkPageLinks({
       markdown: BODY,
