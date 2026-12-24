@@ -358,7 +358,7 @@ degraded outcome. No payload, no vendor response, no error text — the allow-li
 | `failed` | the body threw. The line says so and says nothing about what was thrown |
 
 Routes log the same way: `{"event":"request","routeId":…,"status":…,"durationMs":…}` and, where
-one exists, `scanId` (`src/app/api/_log.ts`). Vercel's runtime logs are the only place these go —
+one exists, `scanId` (`src/app/api/_log.ts`). `POST /api/scan` adds `outcome`. Vercel's runtime logs are the only place these go —
 there is no log sink, no APM and no error tracker.
 
 The weekly search step: `gsc_key_unreadable {entries, usable}` counts `GOOGLE_SEARCH_CONSOLE_KEYS` entries that are not a

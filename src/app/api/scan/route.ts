@@ -37,7 +37,8 @@
 // value found here should be renamed together with WO-070's own reader,
 // never redefined independently in that WO.
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
-import { networkKeyOf, claimFreeScanSlot } from "@/lib/scan/admission";
+import { networkKeyOf, claimFreeScanSlot, type Admission } from "@/lib/scan/admission";
+import { recordRequest } from "../_log";
 import { startPipeline } from "../_start-pipeline";
 import { refOf, type RefTag } from "@/lib/analytics/ref";
 import { pressRefusalOf } from "@/app/(public)/scan/refused/no-report";
@@ -178,18 +179,40 @@ function landingRedirect(request: Request, problem: DomainProblem, value: string
  *  nothing else in the product carries the platform's ceiling. */
 export const maxDuration = 60;
 
+/** `admit` and the refusals are the admission line's own words; `joined` is a running scan of the same domain. */
+type Outcome = "malformed" | DomainProblem | "admit" | "joined" | Extract<Admission, { refuse: string }>["refuse"] | "failed";
+
+function outcomeOf(decision: Admission): Outcome {
+  if ("admit" in decision) return "admit";
+  return decision.refuse === "in_flight" && decision.sameDomain ? "joined" : decision.refuse;
+}
+
 export async function POST(request: Request): Promise<Response> {
-  const requestStartedAt = Date.now();
+  const startedAt = Date.now();
+  // What a throw leaves behind: it still reaches the platform, which answers it 500.
+  let line: { status: number; outcome: Outcome } = { status: 500, outcome: "failed" };
+  try {
+    const { response, outcome } = await answer(request, startedAt);
+    line = { status: response.status, outcome };
+    return response;
+  } finally {
+    recordRequest({ routeId: "POST /api/scan", ...line, durationMs: Date.now() - startedAt });
+  }
+}
+
+async function answer(request: Request, requestStartedAt: number): Promise<{ response: Response; outcome: Outcome }> {
   const body = await readBody(request);
   if (body.transport === "malformed") {
-    return Response.json({ error: "malformed request body" }, { status: 400 });
+    return { response: Response.json({ error: "malformed request body" }, { status: 400 }), outcome: "malformed" };
   }
   const isForm = body.transport === "form";
 
   const parsed = parseDomain(body.value);
   if (!parsed.ok) {
-    if (isForm) return landingRedirect(request, parsed.problem, body.value);
-    return Response.json({ ok: false, problem: parsed.problem } satisfies StartScanResponse, { status: 422 });
+    const response = isForm
+      ? landingRedirect(request, parsed.problem, body.value)
+      : Response.json({ ok: false, problem: parsed.problem } satisfies StartScanResponse, { status: 422 });
+    return { response, outcome: parsed.problem };
   }
 
   const location = canonicalLocation(parsed.domain);
@@ -239,12 +262,14 @@ export async function POST(request: Request): Promise<Response> {
   const current = !claim.claimed && "refuse" in claim.refusal && claim.refusal.refuse === "current";
   if (current) invalidateReportOnly(parsed.domain);
 
+  const outcome = outcomeOf(claim.claimed ? { admit: true } : claim.refusal);
+
   if (isForm) {
     const to = new URL(refused ? REFUSED_PATH : location, request.url);
     if (refused) to.searchParams.set("domain", parsed.domain);
-    return Response.redirect(to.toString(), 303);
+    return { response: Response.redirect(to.toString(), 303), outcome };
   }
 
   const response: StartScanResponse = { ok: true, location, ...(scanId === undefined ? {} : { scanId }), ...(refused ? { refused } : {}), ...(current ? { current: true as const } : {}) };
-  return Response.json(response, { status: 200 });
+  return { response: Response.json(response, { status: 200 }), outcome };
 }
