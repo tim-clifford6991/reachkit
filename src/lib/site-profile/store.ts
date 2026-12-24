@@ -207,7 +207,6 @@ export async function writeSiteLogo(domain: string, logo: SiteLogo): Promise<voi
       // PostgREST takes a `bytea` as Postgres's own hex spelling.
       logo_image: `\\x${logo.bytes.toString("hex")}`,
       logo_type: logo.type,
-      logo_source: logo.source,
     })
     .eq("domain", domain);
   if (error) throw new Error(`site profile: could not write the logo of ${domain}: ${error.message}`);

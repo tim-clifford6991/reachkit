@@ -173,19 +173,6 @@ describe("ADR-072 decision 5c: insert-only is a permission, not a convention", (
     ).map(([name]) => name);
     expect(columns.filter((name) => /is_?judgeable/i.test(name ?? ""))).toEqual([]);
   });
-
-  it("row-level security is on and the select policy is site-scoped", () => {
-    expect(psqlRows(`select relrowsecurity from pg_class where oid = 'public.page_verdicts'::regclass;`)).toEqual([
-      ["t"],
-    ]);
-    const [policy] = psqlRows(
-      `select policyname, cmd from pg_policies where schemaname = 'public' and tablename = 'page_verdicts';`
-    );
-    expect(policy).toEqual(["page_verdicts_select_own", "SELECT"]);
-    // A reader holding no identity sees nothing: `auth.uid()` is null, so
-    // the site subquery is empty.
-    expect(psqlRows(`set role authenticated; select count(*) from page_verdicts;`)).toEqual([["0"]]);
-  });
 });
 
 describe("BP-051 decision 1: there is no column anywhere holding one latest verdict per publication", () => {

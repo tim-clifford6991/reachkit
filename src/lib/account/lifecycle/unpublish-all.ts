@@ -60,7 +60,7 @@ export async function unpublishEverything(a: {
 }): Promise<UnpublishAll> {
   const store = lifecycleStore();
   const by = { kind: "customer", userId: a.userId } as const;
-  await setPublishing(a.siteId, false, by);
+  await setPublishing(a.siteId, false);
 
   const live = await store.livePublications(a.siteId);
   if (!live.ok) return { ok: false, reason: "store" };

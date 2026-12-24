@@ -5,7 +5,7 @@
 // A ReachKit stop (REQ-092 c5) is a second reason, not a second mechanism: the kill switch feeds the
 // `reachkit_not_stopped` guard, and the held set and resume order are blind to which reason holds a page.
 import { dbAdmin } from "@/lib/db";
-import type { Actor, State } from "../types";
+import type { State } from "../types";
 
 /** The states a page can be publishable in and not yet out; §9's four held kinds land in exactly these. */
 export const HELD_STATES: readonly State[] = Object.freeze([
@@ -33,17 +33,12 @@ export async function publishingSwitch(siteId: string): Promise<boolean | null> 
  *  against the returned moment. */
 export async function setPublishing(
   siteId: string,
-  on: boolean,
-  by: Actor
+  on: boolean
 ): Promise<{ recordedAt: Date }> {
   const recordedAt = new Date();
   const { error } = await dbAdmin()
     .from("sites")
-    .update({
-      publishing_enabled: on,
-      publishing_changed_at: recordedAt.toISOString(),
-      publishing_changed_by: by.kind,
-    })
+    .update({ publishing_enabled: on })
     .eq("id", siteId);
   if (error !== null) {
     throw new Error(`src/lib/publish/switch: could not record the switch: ${error.message}`);

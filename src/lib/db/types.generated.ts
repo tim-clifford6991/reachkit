@@ -620,7 +620,6 @@ export type Database = {
       }
       known_content: {
         Row: {
-          excerpt: string | null
           headings: string
           id: string
           live: boolean
@@ -634,7 +633,6 @@ export type Database = {
           url: string | null
         }
         Insert: {
-          excerpt?: string | null
           headings?: string
           id?: string
           live?: boolean
@@ -648,7 +646,6 @@ export type Database = {
           url?: string | null
         }
         Update: {
-          excerpt?: string | null
           headings?: string
           id?: string
           live?: boolean
@@ -673,7 +670,6 @@ export type Database = {
       }
       leads: {
         Row: {
-          consented_at: string | null
           converted_at: string | null
           deadline_mails: NonNullable<Json>
           domain: string
@@ -692,7 +688,6 @@ export type Database = {
           touch_count: number
         }
         Insert: {
-          consented_at?: string | null
           converted_at?: string | null
           deadline_mails?: NonNullable<Json>
           domain: string
@@ -711,7 +706,6 @@ export type Database = {
           touch_count?: number
         }
         Update: {
-          consented_at?: string | null
           converted_at?: string | null
           deadline_mails?: NonNullable<Json>
           domain?: string
@@ -1508,7 +1502,6 @@ export type Database = {
           logo_full_tone: string | null
           logo_full_type: string | null
           logo_image: string | null
-          logo_source: string | null
           logo_type: string | null
           main_site: Json | null
           pages_read: number
@@ -1527,7 +1520,6 @@ export type Database = {
           logo_full_tone?: string | null
           logo_full_type?: string | null
           logo_image?: string | null
-          logo_source?: string | null
           logo_type?: string | null
           main_site?: Json | null
           pages_read?: number
@@ -1546,7 +1538,6 @@ export type Database = {
           logo_full_tone?: string | null
           logo_full_type?: string | null
           logo_image?: string | null
-          logo_source?: string | null
           logo_type?: string | null
           main_site?: Json | null
           pages_read?: number
@@ -1575,8 +1566,6 @@ export type Database = {
           market: Json | null
           provisioned_from_scan_id: string | null
           publish_time: string
-          publishing_changed_at: string | null
-          publishing_changed_by: string | null
           publishing_enabled: boolean
           setup_completed_at: string | null
           setup_done_mail_sent_at: string | null
@@ -1611,8 +1600,6 @@ export type Database = {
           market?: Json | null
           provisioned_from_scan_id?: string | null
           publish_time?: string
-          publishing_changed_at?: string | null
-          publishing_changed_by?: string | null
           publishing_enabled?: boolean
           setup_completed_at?: string | null
           setup_done_mail_sent_at?: string | null
@@ -1647,8 +1634,6 @@ export type Database = {
           market?: Json | null
           provisioned_from_scan_id?: string | null
           publish_time?: string
-          publishing_changed_at?: string | null
-          publishing_changed_by?: string | null
           publishing_enabled?: boolean
           setup_completed_at?: string | null
           setup_done_mail_sent_at?: string | null

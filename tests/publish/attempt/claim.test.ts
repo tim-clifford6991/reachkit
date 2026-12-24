@@ -251,7 +251,7 @@ describe("the switch is read inside the claim, so switching off is instant", () 
       return site?.publishing_enabled === true;
     } });
 
-    await setPublishing("s1", false, { kind: "customer", userId: "u1" });
+    await setPublishing("s1", false);
 
     const result = await claim({ draftId: "d1", destination: "hosted", by: SYSTEM, at: AT, deps });
     expect(result).toEqual({ ok: false, reason: "held", heldBy: "switch_off" });

@@ -483,9 +483,9 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     // And a site the customer has stopped is not prepared a page at all —
     // the discriminating half, because a list that returned every row would
     // pass the assertion above.
-    await setPublishing(SITE_ID, false, { kind: "customer", userId: USER_ID });
+    await setPublishing(SITE_ID, false);
     expect((await engine.activeSites()).sites).toEqual([]);
-    await setPublishing(SITE_ID, true, { kind: "customer", userId: USER_ID });
+    await setPublishing(SITE_ID, true);
     expect((await engine.activeSites()).sites).toHaveLength(1);
 
     // Nor is a site with an outstanding invoice, until `invoice.paid` records it paid: the next tick drafts.
@@ -694,7 +694,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
 
       // The customer switches publishing off. It is read where the decision
       // is made, so no attempt begins.
-      await setPublishing(SITE_ID, false, { kind: "customer", userId: USER_ID });
+      await setPublishing(SITE_ID, false);
       const held = await publish({
         draftId,
         destination: "hosted",
@@ -714,7 +714,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
 
       // ReachKit's own stop is the second reason no attempt begins, in the same set and order; `reachKitStopped()`
       // reads `KILL_SWITCH`, bound once at module load, so the journey drives it through the machine's declared dependency.
-      await setPublishing(SITE_ID, true, { kind: "customer", userId: USER_ID });
+      await setPublishing(SITE_ID, true);
       const stopped = await publish({
         draftId,
         destination: "hosted",
@@ -799,13 +799,13 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
 
       // The stop holds a retry rather than cancelling it (§9): the sweep asks no switch and goes on offering the page,
       // the claim refuses the attempt, nothing moves, and it is offered again once publishing is back on.
-      await setPublishing(SITE_ID, false, { kind: "customer", userId: USER_ID });
+      await setPublishing(SITE_ID, false);
       expect(await dueRetries(dueAt as Date)).toEqual([{ draftId, destinationId: DEST_ID }]);
       expect(await engine.publishApproved({ draftId, destinationId: DEST_ID })).toEqual({
         degraded: "held:switch_off",
       });
       expect(theDraftRow().state).toBe("failed");
-      await setPublishing(SITE_ID, true, { kind: "customer", userId: USER_ID });
+      await setPublishing(SITE_ID, true);
       // A due retry is held the same way while the site is unpaid, and goes out on the tick after payment.
       pastDue();
       expect(await engine.publishApproved({ draftId, destinationId: DEST_ID })).toEqual({ degraded: "held:unpaid" });

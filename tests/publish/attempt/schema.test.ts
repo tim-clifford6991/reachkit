@@ -306,14 +306,6 @@ describe("the publishing switch", () => {
   it("defaults to true — a site that never opened Settings is publishing", () => {
     expect(columnOf("sites", "publishing_enabled")).toEqual(["boolean", "NO", "true"]);
   });
-
-  it("records the moment §9's promise is stated against", () => {
-    expect(columnOf("sites", "publishing_changed_at")).toEqual([
-      "timestamp with time zone",
-      "YES",
-      "no default",
-    ]);
-  });
 });
 
 describe("#795 — a publication carries its acceptance test, written once", () => {
