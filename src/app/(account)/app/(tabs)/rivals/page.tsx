@@ -1,8 +1,8 @@
 // SPEC §4 *Competitors tab* (plate O5) — Against Competitors: back to Overview, the tiles with On Google
 // current, the head, then the twelve main searches with the site beside each competitor and who AI answers mention.
 //
-// **Every read is a stored one**: the first-page counts are `readRivals().firstPage`, the one reader the Google detail's card
-// and Settings › Market also read; the mentions are `namedOf` over the AI panel's answers. No measurement, vendor
+// **Every read is a stored one**: the first-page counts are `readRivals().firstPage`, the one reader
+// Settings › Market also reads; the mentions are `namedOf` over the AI panel's answers. No measurement, vendor
 // call or model call happens on render. It declares no `Surface`: the shell's layout owns the screen root.
 import type React from "react";
 import type { Metadata } from "next";
@@ -49,7 +49,7 @@ export default async function RivalsTabPage(p: { searchParams: Promise<Record<st
   const shown = model.rows.length > 0;
 
   // Before the first Monday the tile's own reading is the deep pass's; a newer failed pass keeps the last places.
-  const start = tiles.search.readAt === null;
+  const start = tiles.googleReadAt === null;
   const failed = measuredAt !== null && pass?.kind === "ended" && pass.end.outcome === "failed" && Date.parse(pass.end.at) > measuredAt.getTime();
   const measured =
     measuredAt === null

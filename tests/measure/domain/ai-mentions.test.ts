@@ -76,7 +76,7 @@ it("a pass that failed a health check still counts the page questions it read, a
   expect([...aiWindowOf([pass([read, cut])], [page("a"), page("b")], "2026-12-14").asked]).toHaveLength(1);
   expect(aiQuestionsOf(listed, [pass([read, cut])], [page("a"), page("b")])!.rows.map((r) => [r.page.id, r.best])).toEqual([["a", "mentions"], ["b", "unchecked"]]);
   expect(aiWindowOf([pass([cut])], [page("b")], "2026-12-14").asked.size).toBe(0);
-  expect(aiQuestionsOf(listed, [pass([cut])], [page("b")])!.checkedAt).toBeNull();
+  expect(aiQuestionsOf(listed, [pass([cut])], [page("b")])!.rows.map((r) => r.lastAsked)).toEqual([null, null]);
 });
 
 it("only an answer that left the site out reads as not mentioned; no answer shown and a failed read never do", () => {
@@ -87,7 +87,7 @@ it("only an answer that left the site out reads as not mentioned; no answer show
   const { asked, answered, linked, mentioned } = aiWindowOf([pass], pages as unknown as TilePage[], "2026-12-21");
   const listed = aiPagesFor(pages as unknown as PublishedPage[], [], AT, { weeks: 4, asked: [...asked], answered: [...answered], linked: [...linked], mentioned: [...mentioned] }, []);
   expect(listed!.rows.map((row) => [row.id, row.mark])).toEqual([["silent", "no_answer"], ["other", "none"]]);
-  expect(aiQuestionsOf(listed, [pass], pages as unknown as TilePage[])!.rows.map((row) => row.marks.chatgpt)).toEqual(["none", "no_answer"]);
+  expect(aiQuestionsOf(listed, [pass], pages as unknown as TilePage[])!.rows.map((row) => [row.page.id, row.best])).toEqual([["silent", "no_answer"], ["other", "none"]]);
 });
 
 it("a name is another company's where the answer cites that company's domain and never the site's, town or none", () => {

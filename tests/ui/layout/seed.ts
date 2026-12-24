@@ -415,7 +415,7 @@ export function seedLiveAccount(): void {
   sql(ownPagesInsert(rows(`select id from scans where site_id = '${LIVE_ACCOUNT.siteId}' order by created_at desc limit 1;`)[0]!, LIVE_ACCOUNT.domain));
 }
 
-/** Visits from Google on the site's live hosted page, one day in each of the last weeks, oldest first, so the Google tab draws its chart from the database. */
+/** Visits from Google on the site's live hosted page, one day in each of the last weeks, oldest first, so its figures are read from the database. */
 function seedGoogleVisits(siteId: string, weeks: readonly number[]): void {
   const values = weeks
     .map((hits, i) => `('${windowStartDay(sweepNow(), (weeks.length - 1 - i) * 7 + 1)}'::date, ${hits})`)

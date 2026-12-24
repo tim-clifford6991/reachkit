@@ -122,7 +122,6 @@ describe(`the signed-in account — ${routes.length} route(s)`, () => {
   it("every address of the account tree is what is swept, and they are enumerated not listed", () => {
     expect(routes.map((route) => route.path).sort()).toEqual([
       "/app",
-      "/app/ai-answers",
       "/app/calendar",
       "/app/costs",
       `/app/draft/${LIVE_DRAFT_ID}`,
@@ -130,7 +129,6 @@ describe(`the signed-in account — ${routes.length} route(s)`, () => {
       "/app/pages",
       "/app/review",
       "/app/rivals",
-      "/app/search",
       "/app/settings",
       "/app/settings/account",
       "/app/settings/pages",

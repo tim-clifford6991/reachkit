@@ -4,10 +4,9 @@
 import { pageLadderOf } from "@/lib/measure/page-ladder";
 import { addressOf, type PlaceReport } from "@/lib/measure/page-reading";
 import type { PublishedPage } from "@/lib/measure/published";
-import type { AnswerEngine } from "@/lib/opportunities/types";
 import type { GeneratedText } from "@/lib/presentation/generated";
 import type { AnswerQuestion } from "./answers-model";
-import { bestMark, enginesAsked, MARK_RANK, type AiMark } from "./ai-mark";
+import { bestMark, type AiMark } from "./ai-mark";
 import { inAiWindow, liveAt, namesSite, readRowsOf, type AiWindow, type TilePage, type TilePass } from "@/lib/measure/results";
 
 export interface AiPageRow {
@@ -61,32 +60,23 @@ export function aiPagesFor(all: readonly PublishedPage[], pageQuestions: readonl
   return { rows, weeks: window.weeks };
 }
 
-/** One page question on the AI tile's detail: its marks are each engine's best over the window. */
+/** One page's question and the best any engine's answer did with it over the window. */
 export interface AiQuestionRow {
   page: AiPageRow;
   wording: GeneratedText | null;
   search: string;
   /** `null` where the page was read but no engine was read for its question. */
   lastAsked: Date | null;
-  marks: Readonly<Partial<Record<AnswerEngine, AiMark>>>;
   best: AiMark;
-  /** The rivals the latest answers named; `null` where their text was not read, which is not "no one". */
-  rivals: readonly string[] | null;
 }
 
 export interface AiQuestions {
-  /** The engines the window's questions were asked of, in the plate's column order. */
-  engines: readonly AnswerEngine[];
   rows: readonly AiQuestionRow[];
-  weeks: number;
-  checkedAt: Date | null;
 }
 
 type Row = NonNullable<PlaceReport["pageQuestions"]>["rows"][number];
 type Cell = Row["cell"];
-type Asked = { engine: string; cell: Cell; rivals?: readonly string[] };
-
-const ENGINE_ORDER: readonly AnswerEngine[] = ["chatgpt", "ai_overview", "ai_mode"];
+type Asked = { engine: string; cell: Cell };
 
 // A row stored before per-engine cells carries the AI Overview's cell alone.
 const cellsOf = (row: Row): readonly Asked[] => (row.engines.length === 0 ? [{ engine: "ai_overview", cell: row.cell }] : (row.engines as readonly Asked[]));
@@ -97,30 +87,25 @@ function markOf(cell: Cell, address: string): AiMark {
   return namesSite(cell) ? "mentions" : "none";
 }
 
-/** The AI tile's detail: one row per page the tile counts, with each engine's best mark over the window's passes that read a page question.
+/** One row per page the AI tile counts, with its best mark over the window's passes that read a page question.
  *  A pass's answers are read under the version live at the address then, as `aiWindowOf` reads them, so an updated page keeps its earlier ones. */
 export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[], versions: readonly TilePage[]): AiQuestions | null {
   const sorted = [...passes].sort((x, y) => x.weekStart.localeCompare(y.weekStart));
   const week = sorted.at(-1)?.weekStart;
   if (pages === null) return null;
   const inWindow = week === undefined ? [] : sorted.filter((pass) => inAiWindow(pass, week) && readRowsOf(pass).length > 0);
-  const asked = inWindow.flatMap((pass) => readRowsOf(pass).map((row) => ({ engines: cellsOf(row) })));
-  const measured = enginesAsked(asked);
-  const engines = ENGINE_ORDER.filter((engine) => measured.includes(engine));
   const live = new Map(inWindow.map((pass) => [pass, liveAt(versions, Date.parse(pass.at))]));
   const rows = pages.rows.flatMap((page): AiQuestionRow[] => {
-    const weeks = new Map<string, AiMark[]>();
+    const marks: AiMark[] = [];
     let latest: { at: Date; row: Row } | null = null;
     for (const pass of inWindow) {
       const version = live.get(pass)?.get(page.address)?.id;
       for (const row of readRowsOf(pass).filter((r) => r.publicationId === version)) {
         latest = { at: new Date(pass.at), row };
-        for (const { engine, cell } of cellsOf(row)) weeks.set(engine, [...(weeks.get(engine) ?? []), markOf(cell, page.address)]);
+        marks.push(...cellsOf(row).map(({ cell }) => markOf(cell, page.address)));
       }
     }
-    if (latest === null) return page.mark === "unchecked" ? [{ page, wording: null, search: page.question?.search ?? page.title, lastAsked: null, marks: {}, best: "unchecked", rivals: null }] : [];
-    const marks = Object.fromEntries(engines.map((engine) => [engine, bestMark(weeks.get(engine) ?? [])]));
-    const read = cellsOf(latest.row).filter((cell) => cell.rivals !== undefined);
+    if (latest === null) return page.mark === "unchecked" ? [{ page, wording: null, search: page.question?.search ?? page.title, lastAsked: null, best: "unchecked" }] : [];
     const stored = (latest.row.question as { wording?: GeneratedText }).wording;
     return [
       {
@@ -128,13 +113,9 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
         wording: page.question?.wording ?? stored ?? null,
         search: page.question?.search ?? latest.row.question.search,
         lastAsked: latest.at,
-        marks,
-        best: bestMark(Object.values(marks)),
-        rivals: read.length === 0 ? null : [...new Set(read.flatMap((cell) => cell.rivals!))],
+        best: bestMark(marks),
       },
     ];
   });
-  // The pages the tile counts first. Stable: pages alike in both keep the tiles' order.
-  rows.sort((a, b) => Number(b.page.read) - Number(a.page.read) || MARK_RANK[a.best] - MARK_RANK[b.best]);
-  return { engines, rows, weeks: pages.weeks, checkedAt: inWindow.length === 0 ? null : new Date(inWindow.at(-1)!.at) };
+  return { rows };
 }

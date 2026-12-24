@@ -5,7 +5,7 @@ import { failingChecks, parseHealth } from "@/lib/scan/health";
 import { resolvedRows } from "@/lib/market/rivals/domains";
 import { classifyReferences } from "@/lib/measure/drivers";
 import { onGoogleSince } from "@/lib/measure/ladder";
-import { consolePlace, pageSearchOf, readingOf, type PlaceReport } from "@/lib/measure/page-reading";
+import { pageSearchOf, readingOf, type PlaceReport } from "@/lib/measure/page-reading";
 import { readPublications } from "@/lib/measure/publications";
 import { listedName } from "@/lib/measure/published";
 import { readLiveDestinations } from "@/lib/publish/destinations/store";
@@ -107,10 +107,7 @@ export async function readTileRows(a: { siteId: string; domain: string; week: st
       publishedAt: row.published_at,
       unpublishedAt: row.unpublished_at,
       search: pageSearchOf(row.acceptance ?? row.drafts?.opportunities?.acceptance, row.drafts?.opportunities?.target_query),
-      // The keyword source gives no volume as 0, so a 0 is a search nobody measured.
-      volume: row.drafts?.opportunities?.volume || null,
       onGoogle: onGoogleSince(reading),
-      consolePlace: consolePlace(reading)?.value ?? null,
     })),
     gsc: google === undefined ? null : { sitemapAt: typeof sitemapAt === "string" ? sitemapAt : null },
   };

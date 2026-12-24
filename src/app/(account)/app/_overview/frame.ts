@@ -10,7 +10,7 @@
 // paint and once Overview has arrived — at 390 and 1280
 // (`tests/ui/layout/skeletons.test.ts`).
 
-import { createLoader, parseAsBoolean, parseAsStringLiteral } from "nuqs/server";
+import { createLoader, parseAsBoolean, parseAsStringLiteral, type inferParserType } from "nuqs/server";
 
 /** The screen: its parts join the layout's column. */
 export const OVERVIEW = "contents";
@@ -18,16 +18,23 @@ export const OVERVIEW = "contents";
 /** The notices and the head. */
 export const HEAD = "flex min-w-0 flex-col gap-6";
 
+/** The Pages screen's head and its four cards, drawn alike while it loads. */
+export const PAGES_HEAD = "flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-1";
+export const PAGES_CARDS = "grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3";
+
 /** `?all=true`: the one address a detail's *Show All* writes, read by the server and the control alike. */
 export const SHOW_ALL = { all: parseAsBoolean.withDefault(false) };
 export const loadShowAll = createLoader(SHOW_ALL);
 
-/** `?show=`: On Google's pill, the pages the tile counts by default. */
-export const GOOGLE_SHOWN = ["showing", "not-yet", "all"] as const;
-export const SHOW_GOOGLE = { show: parseAsStringLiteral(GOOGLE_SHOWN).withDefault("showing") };
+/** The figures `/app/pages` can be ranked by, in the table's order; "impact" is the order the server sends. */
+export const PAGE_COLUMNS = ["impressions", "clicks", "place", "visits", "read-by-ai", "published", "updated"] as const;
+export type PageColumn = (typeof PAGE_COLUMNS)[number];
+export type PageRank = "impact" | PageColumn;
 
-/** `?from=visits`: the tile that opened `/app/pages`, which its compact row marks. */
-export const loadFrom = createLoader({ from: parseAsStringLiteral(["visits"] as const) });
+/** `?rank=`, and the `?from=visits` older links carry for the same thing. */
+export const PAGE_RANK = { rank: parseAsStringLiteral(["impact", ...PAGE_COLUMNS] as const), from: parseAsStringLiteral(["visits"] as const) };
+export const loadRank = createLoader(PAGE_RANK);
+export const rankOf = (asked: inferParserType<typeof PAGE_RANK>): PageRank => asked.rank ?? asked.from ?? "impact";
 
 /** The rows a detail's list shows before *Show All*: 8 at `lg` and up, 5 below. */
 export const ROWS = { lg: 8, below: 5 } as const;
@@ -44,7 +51,7 @@ export const REGION = {
   detailTiles: "overview-detail-tiles",
 } as const;
 
-/** A filter chip on the Search table, as the calm layer draws it
+/** A filter chip on the Pages table, as the calm layer draws it
  *  (docs/DESIGN.md, 2026-09-24, #1063): a pill, and the chosen one solid ink
  *  — the Plan's stage filter wears the same classes. The chips are daisyUI
  *  `filter` radios, so `checked:` is the chosen state. */

@@ -1,7 +1,7 @@
 // SPEC §4 *Overview's four tiles* — each tile's figure, what its one line says
 // and its 6-week series, from stored rows. Overview's tiles and the Monday
 // mail's results both read it. Pure; a week with no reading is drawn at 0 and marked unread.
-import { ANSWER_RATE_WEEKS, FIRST_PAGE_PLACES, PROPERTY_NEW_D, TILE_WEEKS } from "@/lib/config/constants";
+import { ANSWER_RATE_WEEKS, PROPERTY_NEW_D, TILE_WEEKS } from "@/lib/config/constants";
 import { googleStateOf } from "@/lib/measure/ladder";
 import { addressOf, googleRead, linkedByIn, normalised, ownPlaceIn, searchRowsFor, type PlaceReport } from "@/lib/measure/page-reading";
 import { contentOf, countedBy, standingAt, type ContentModel, type PublishedPage, type PublishedRead } from "@/lib/measure/published";
@@ -38,12 +38,8 @@ export interface TilePage {
   unpublishedAt: string | null;
   /** The search its place is read on. */
   search: string | null;
-  /** That search's searches a month; `null` where never measured. */
-  volume?: number | null;
   /** The first reading it was on Google (`onGoogleSince`); `null` where none was. */
   onGoogle?: string | null;
-  /** The place Search Console holds it at on that search (`consolePlace`); `null` where it has none. */
-  consolePlace?: number | null;
 }
 
 /** On Google's line: how often Google showed the live pages, or why that is not read yet. */
@@ -90,11 +86,11 @@ export interface PageResult extends GoogleFigures {
   updated: Date | null;
 }
 
-/** The rows' totals; `gone` is the visits to pages no longer live, which `visits` holds and no row does. */
+/** The rows' totals; `gone` is the visits to pages no longer live, which `visits` holds and no row does; each `null` where not read. */
 export interface PageTotals extends GoogleFigures {
   clicksLine: readonly TileWeek[];
   visits: number | null;
-  gone: number;
+  gone: number | null;
   readByAi: number | null;
 }
 
@@ -121,10 +117,9 @@ export interface Tile {
   key: TileKey;
   /** `null` is not counted yet, drawn as a dash. */
   n: number | null;
-  /** What the figure is read against: a count of live pages (on Google, with those not checked yet and those on the first page, which its
-   *  detail states), none for Pages Live, or why there is no figure; on Visits, its window (from `since` while shorter than 28 days). */
+  /** What the figure is read against: a count of live pages, none for Pages Live, or why there is no figure; on Visits, its window (from `since` while shorter than 28 days). */
   of:
-    | { kind: "count"; m: number; u?: number; first?: number }
+    | { kind: "count"; m: number }
     | { kind: "all" }
     | { kind: "due" }
     | { kind: "none" }
@@ -199,8 +194,8 @@ type GoogleRows = { passes: readonly TilePass[]; visits: Visits | null; week: st
 /** A figure of Google's stored at a Monday's check, over every page or the one at `address`; `null` where that check stored none. */
 const googleAt = (a: GoogleRows, figure: "shown" | "clicks", address?: string) => (week: string): number | null => {
   const stored = closedBefore(checkAt(a.passes, week));
-  const rows = (a.visits?.googleByWeek ?? []).filter((row) => row.week === stored && (address === undefined || row.page === address));
-  return rows.length === 0 ? null : rows.reduce((sum, row) => sum + row[figure], 0);
+  const read = (a.visits?.googleByWeek ?? []).flatMap((row) => (row.week === stored && (address === undefined || row.page === address) ? row[figure] ?? [] : []));
+  return read.length === 0 ? null : read.reduce((sum, n) => sum + n, 0);
 };
 
 /** Google's figures over `pages`, against the weeks stored for every page or for the one at `address`. */
@@ -368,9 +363,6 @@ export function tilesOf(a: {
 
   const v = a.visits;
   const g = a.lists.google;
-  // Pages on the first page for their own search at the latest healthy Monday check, of those still live now, so it never exceeds {m}.
-  const checked = passes.filter((pass) => pass.healthy).at(-1);
-  const first = checked === undefined ? null : pagesOnPageOne(checked, a.pages.filter((page) => standingAt(page, a.now)));
   const unread = latest?.googleRead === false;
   // Without Search Console nothing counts how often a page is shown, so the line is the figure's own.
   const noConsole = g.shown.kind === "no-console";
@@ -386,7 +378,7 @@ export function tilesOf(a: {
         : {
             key: "google",
             n: g.on,
-            of: { kind: "count", m: g.live, u: g.unchecked, ...(first === null ? {} : { first }) },
+            of: { kind: "count", m: g.live },
             shown: g.shown,
             change: a.lists.figures.change,
           };
@@ -457,24 +449,6 @@ export function serpReadOf(passes: readonly TilePass[], pages: readonly TilePage
     return rows.kind !== "unmeasured" && rows.value.serp !== null;
   };
   return new Set(pages.flatMap((page) => (standingAt(page, at) && page.search !== null && read(page.search) ? [page.id] : [])));
-}
-
-/** How many pages live at a pass are on Google's first page for their own search, by its results-page reads, or by Search Console
- *  where it read none for the page; `null` where neither placed any. */
-function pagesOnPageOne(pass: TilePass, pages: readonly TilePage[]): number | null {
-  const at = new Date(pass.at);
-  const on = new Set<string>();
-  const read = new Set<string>();
-  for (const page of pages) {
-    if (!standingAt(page, at) || page.search === null || page.liveUrl === null) continue;
-    const rows = searchRowsFor(pass.report, page.search, { tracked: false });
-    const bought = rows.kind !== "unmeasured" && rows.value.serp !== null;
-    const place = bought ? (ownPlaceIn({ ...rows.value, ranked: [] }, [page.liveUrl])?.value ?? null) : (page.consolePlace ?? null);
-    if (!bought && place === null) continue;
-    read.add(keyOf(page));
-    if (place !== null && place <= FIRST_PAGE_PLACES) on.add(keyOf(page));
-  }
-  return read.size === 0 ? null : on.size;
 }
 
 /** On Google's counts: the rule each row of its detail is also given (`googleStateOf`). */
@@ -556,7 +530,7 @@ function pageResultsOf(a: GoogleRows & { live: readonly PublishedPage[]; rows: r
       ...a.total,
       clicksLine: seriesOf(a.week, a.total.change?.kind === "unread" ? null : a.total.clicks, googleAt(a, "clicks")),
       visits: v?.n ?? null,
-      gone: (v?.n ?? 0) - rows.reduce((sum, row) => sum + (row.visits ?? 0), 0),
+      gone: v === null ? null : v.n - rows.reduce((sum, row) => sum + (row.visits ?? 0), 0),
       readByAi: v === null ? null : rows.filter((row) => row.readByAi).length,
     },
   };

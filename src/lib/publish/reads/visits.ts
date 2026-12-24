@@ -42,7 +42,7 @@ export interface Visits {
   byWeek: readonly { week: string; visits: number; aiRead: readonly string[] }[];
   /** Times Google showed each page, by address, and its clicks, in the 28 days before a pass, by the closed week that pass stored
    *  them on; once an address and week, and one not read is absent. */
-  googleByWeek: readonly { week: string; page: string; shown: number; clicks: number }[];
+  googleByWeek: readonly { week: string; page: string; shown: number; clicks: number | null }[];
 }
 
 type StoredWeek = { publication_id: string; week_start: string; counts: Record<string, number>; impressions: number | null; clicks: number | null };
@@ -92,7 +92,7 @@ export function visitsOf(a: { reads: readonly ReadRow[]; weeks: readonly StoredW
     byWeek.set(row.week_start, week);
   }
   // Two rows standing at one address in a week hold Google's one reading of it, so it is counted once.
-  const google = new Map(a.weeks.flatMap((row) => (row.impressions === null ? [] : [[`${row.week_start} ${pageOf(row)}`, { week: row.week_start, page: pageOf(row), shown: row.impressions, clicks: row.clicks ?? 0 }] as const])));
+  const google = new Map(a.weeks.flatMap((row) => (row.impressions === null ? [] : [[`${row.week_start} ${pageOf(row)}`, { week: row.week_start, page: pageOf(row), shown: row.impressions, clicks: row.clicks }] as const])));
   return {
     n: bySource.google + bySource.ai + bySource.other,
     bySource,

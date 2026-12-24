@@ -6,12 +6,14 @@ import { requireSetUpAccount } from "../_session/account";
 import { readAnswers } from "./answers-provider";
 import { readPublished } from "./content-provider";
 import { aiQuestionsOf, type AiQuestions } from "./ai-pages";
-import { googleSearchOf, type GoogleSearch } from "./google-pages";
 import { buildTiles, type TilesView } from "./tiles-build";
 import { spare } from "../_session/demo";
 
+/** The tiles, each page's own question, and when a pass last read Google; `null` where none has. */
+export type AccountTiles = TilesView & { questions: AiQuestions | null; googleReadAt: string | null };
+
 /** `null` where the rows could not be read: the row is not drawn, never zeros. */
-export const readTiles = cache(async function readTiles(): Promise<(TilesView & { questions: AiQuestions | null; search: GoogleSearch }) | null> {
+export const readTiles = cache(async function readTiles(): Promise<AccountTiles | null> {
   const account = await requireSetUpAccount();
   try {
     const [published, answers] = await Promise.all([readPublished(), readAnswers().catch(spare(null))]);
@@ -34,7 +36,7 @@ export const readTiles = cache(async function readTiles(): Promise<(TilesView & 
       gsc: stored.gsc,
       week,
     });
-    return view === null ? null : { ...view, questions: aiQuestionsOf(view.ai, stored.passes, stored.pages), search: googleSearchOf(view.google, stored.pages, stored.passes, account.domain) };
+    return view === null ? null : { ...view, questions: aiQuestionsOf(view.ai, stored.passes, stored.pages), googleReadAt: stored.passes.filter((pass) => pass.googleRead).map((pass) => pass.at).sort().at(-1) ?? null };
   } catch (error) {
     return spare(null)(error);
   }

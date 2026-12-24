@@ -116,7 +116,7 @@ describe("SPEC §4 — the live demo shows at /app until a session wins, and on 
       const h = (await first).headers();
       return [(await first).status(), h["location"] ?? (await page.getByTestId("demo-bar").count()), /frame-ancestors ([^;]+)/.exec(h["content-security-policy"] ?? "")?.[1], h["set-cookie"] ?? h["x-frame-options"]];
     }, { extraHTTPHeaders: { Cookie: `${getAccountCookie()}; rk_demo=1` } });
-    for (const path of ["/app", "/app/pages?from=visits", "/app/calendar", "/app/settings/account"]) expect(await at(path)).toEqual([200, 1, app, undefined]);
+    for (const path of ["/app", "/app/pages?rank=visits", "/app/calendar", "/app/settings/account"]) expect(await at(path)).toEqual([200, 1, app, undefined]);
     for (const path of ["/", "/signin", "/demo", "/demo/live", "/api/health"]) expect((await at(path)).slice(0, 2)).toEqual([308, app + path]);
   }, 120_000);
 });
