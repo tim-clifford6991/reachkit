@@ -83,7 +83,7 @@ export interface Template {
     steps?: { min: number; max: number; own?: number };
     /** Buyer questions stored beside the page, each one of `pack.questions`. `null`: the page's own
      *  questions are its FAQ data and it stores no others. */
-    faq: { min: number; max: number } | null;
+    faq: { max: number } | null;
     /** Every repeated section carries a date and a link to its source. */
     datedSources?: boolean;
   };

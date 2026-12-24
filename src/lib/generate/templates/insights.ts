@@ -17,7 +17,7 @@ export const insights: Template = {
     { key: "what_to_do", task: "Say what the reader should do now." },
     businessSection("Say how it responds to these changes, linking its product page."),
   ],
-  blocks: { faq: { min: 3, max: 6 }, datedSources: true },
+  blocks: { faq: { max: 6 }, datedSources: true },
   length: { floor: 700, target: 950, ceiling: 1200 },
   research: true,
   sources: 2,

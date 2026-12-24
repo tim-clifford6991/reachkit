@@ -43,7 +43,7 @@ import type { PromptKnowledge, PromptProfile } from "../voice/profile-block";
 import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/register";
 import type { SourcedFact } from "./grounding";
 import { agesOf, newestCredible, type SourceAges } from "./claims";
-import { byTier, type SourceMix } from "./source-tier";
+import { byTier, holds, subjectStems, type SourceMix } from "./source-tier";
 import { neverASource, staleRivalPrice } from "./original";
 import { ownDataFact, type OwnDataFact } from "./own-data";
 import type { BuyersAsk, JudgedResult, MarketFact, MarketResearch, ResearchedProduct } from "./research";
@@ -308,16 +308,6 @@ const RELATED_MIN_WORDS = 3;
 
 const ASKS_PRICE_RE = SHAPES.asksPrice;
 
-/** A question is on the site's current market (issue 1263) where its wording or search shares a word with the target,
- *  the market's category or synonyms, or names a rival. With no market concluded (`null`), every measured one is. */
-function onMarket(question: { text: string; search: string }, market: WritingMarket | null, target: string): boolean {
-  if (market === null || market.from === "report") return true;
-  const asked = `${question.text} ${question.search}`;
-  const words = subjectWords(asked);
-  const marketWords = subjectWords([target, market.category, ...market.synonyms].join(" "));
-  return [...words].some((word) => marketWords.has(word)) || (market.market?.rivals ?? []).some((rival) => namesRival(asked, rival));
-}
-
 /**
  * The pack holds a fact that answers the question (issue 1263). One that
  * names rivals needs a claim read off each one's own page — its pricing page
@@ -353,37 +343,40 @@ function answerable(
   });
 }
 
+/** Two questions are one where they read alike and the subject words of one hold the other's: "How much does a boiler
+ *  cost?" and "How much does a plumber cost?" read alike and are two. */
+function sameQuestion(one: string, other: string, language: Language): boolean {
+  if (!alikeHeadings(one, other)) return false;
+  const [a, b] = [subjectStems(one, language), subjectStems(other, language)];
+  const within = (x: ReadonlySet<string>, y: ReadonlySet<string>) => [...x].every((word) => y.has(word));
+  return within(a, b) || within(b, a);
+}
+
 /**
- * The questions a Q&A may answer (SPEC §7, D42; issue 1263; owner D61, issue 1295): questions buyers were seen to ask
- * beside the page's own search — Google's "People also ask" for the target and its related searches with a measured
- * volume — each sharing a word with the target. A page whose search shows fewer has fewer, never another search's.
+ * The questions a page may answer (SPEC §7 *Answers deeply*): Google's "People also ask" for the target and its related
+ * searches, then on a Q&A short of five the question headings of the top pages it read. Each holds half the subject
+ * words of the page's question or one of its searches and has a fact in the pack that answers it. One another page of the site answers
+ * is that page's: it is returned under `elsewhere`, with the address to link where that page is live.
  *
- * **A tracked buyer prompt is never one** (D61): templated for measuring (D19), it would ask one question seven times.
- * One question a prompt template is kept, and of two headings too alike for stage 4 (`../rules/headings.ts`), the
- * first. Each goes in only where the pack holds a fact that answers it, and one another page of the site targets is
- * that page's to answer (issue 1544).
+ * A tracked buyer prompt is never one: templated for measuring, it would ask one question seven times.
  */
 function buyerQuestions(a: {
   report: StoredReport;
   asked: BuyersAsk | undefined;
-  target: string;
+  /** The page's own question and its searches: a question on none of them is another page's. */
+  targets: readonly string[];
   market: WritingMarket | null;
   rivals: readonly string[];
   facts: readonly PackFact[];
   claims: readonly PackClaim[];
   knowledge: PromptKnowledge | undefined;
   language: Language;
-  /** The targets of the site's other live and planned pages. */
-  reserved: readonly string[];
+  /** What each other live or planned page of the site answers: its search and, live, its question headings. */
+  others: readonly { url: string | null; answers: readonly string[] }[];
   /** A Q&A's top pages read, whose question headings it may take. */
   headed: readonly { url: string; headings?: string[] }[];
-}): string[] {
+}): { questions: string[]; elsewhere: { question: string; url: string }[] } {
   const flat = (text: string): string => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
-  // A target is a search or a question; either is reserved as worded and as
-  // the question it asks, and a related search by its search too.
-  const reserved = new Set(a.reserved.flatMap((target) => [flat(target), flat(templateQuestion(target, a.language))]));
-  const free = (question: { text: string; search: string }): boolean =>
-    !reserved.has(flat(question.text)) && (question.search === "" || !reserved.has(flat(question.search)));
   // Every product a question could name: the rivals in force, the ones the
   // conclusion names beside them, and the stored report's. Only a rival in
   // force is researched, so a question naming any other has no claim.
@@ -398,46 +391,31 @@ function buyerQuestions(a: {
   ]) {
     if (!rivals.some((known) => known.domain === rival.domain)) rivals.push(rival);
   }
-  const buyerAsks = (text: string) => !otherSenseOfRival(text, rivals);
-  // A related search is a search, not a sentence: it is worded as the
-  // question it asks, the way a measured search is (`templateQuestion`).
-  // One of a word or two is a name or a topic ("hubspot", "apollo ai"), which
+  // A related search is worded as the question it asks. One of a word or two is a name or a topic ("hubspot"), which
   // nobody is asking anything by.
-  const related = (a.asked?.related ?? [])
-    .filter((row) => row.search.trim().split(/\s+/).length >= RELATED_MIN_WORDS)
-    .map((row) => ({ text: templateQuestion(row.search, a.language), search: row.search }));
-  // Google lists what people also ask beside any search, on the market or
-  // off it ("What is the 30% rule for AI?"): each is held to the market, as
-  // a measured question is.
-  const seen = [...(a.asked?.peopleAlsoAsk ?? []).map((text) => ({ text, search: "" })), ...related]
-    .filter((question) => onMarket(question, a.market, a.target) && free(question))
-    .map((question) => question.text)
-    .filter(buyerAsks);
-  // SPEC §6 (D49, issue 1270): a label of the market nobody searches is
-  // never printed.
+  const related = (a.asked?.related ?? []).filter((row) => row.search.trim().split(/\s+/).length >= RELATED_MIN_WORDS).map((row) => templateQuestion(row.search, a.language));
+  // SPEC §6 (D49, issue 1270): a label of the market nobody searches is never printed.
   const labels = (a.market?.unsearched ?? []).map(flat);
-  const printable = (text: string): boolean => !labels.some((label) => flat(text).includes(label));
-  // The stored report may carry a tracked prompt among its questions; it is
-  // a measuring tool wherever it is stored.
   const tracked = new Set((a.report.prompts?.asked ?? []).map((asked) => flat(asked.text)));
-  const all = [...new Set(seen.map((text) => text.replace(/\s+/g, " ").trim()).filter(Boolean))]
-    .filter((text) => !tracked.has(flat(text)))
-    .filter(printable)
-    .filter((text) => answerable(text, { facts: a.facts, claims: a.claims, knowledge: a.knowledge, rivals, target: a.target }));
-  const words = topicWords(a.target);
-  const kept: string[] = [];
-  for (const text of all.filter((each) => shares(words, each))) {
-    if (!kept.some((held) => alikeHeadings(held, text))) kept.push(text);
+  const asked = [...(a.asked?.peopleAlsoAsk ?? []), ...related]
+    .map((text) => text.replace(/\s+/g, " ").trim())
+    .filter((text) => text !== "" && !otherSenseOfRival(text, rivals) && !tracked.has(flat(text)) && !labels.some((label) => flat(text).includes(label)))
+    .filter((text) => answerable(text, { facts: a.facts, claims: a.claims, knowledge: a.knowledge, rivals, target: a.targets.join(" ") }));
+  const headed = a.headed.flatMap((page) =>
+    (page.headings ?? []).filter((text) => /\?\s*$/.test(text) && a.claims.some((claim) => claim.url === page.url && shares(subjectWords(text), claim.passage)))
+  );
+  const topics = a.targets.map((target) => subjectStems(target, a.language));
+  const questions: string[] = [];
+  const elsewhere: { question: string; url: string }[] = [];
+  for (const [index, text] of [...asked, ...headed].entries()) {
+    if (index >= asked.length && questions.length >= 5) break;
+    if (!topics.some((topic) => holds(topic, text, a.language)) || questions.some((held) => alikeHeadings(held, text))) continue;
+    const theirs = a.others.filter((page) => page.answers.some((answer) => sameQuestion(answer, text, a.language)));
+    const live = theirs.find((page) => page.url !== null);
+    if (theirs.length === 0) questions.push(text);
+    else if (live?.url != null) elsewhere.push({ question: text, url: live.url });
   }
-  // Owner, 2026-11-17 (#2722): short of five, a Q&A takes the question headings of the top pages it read, each on the topic and answered by a claim off its own page.
-  if (kept.length >= 5) return kept.slice(0, PACK.questions);
-  for (const page of a.headed) {
-    for (const text of page.headings ?? []) {
-      const answered = a.claims.some((claim) => claim.url === page.url && shares(subjectWords(text), claim.passage));
-      if (/\?\s*$/.test(text) && shares(words, text) && answered && free({ text, search: "" }) && !kept.some((held) => alikeHeadings(held, text))) kept.push(text);
-    }
-  }
-  return kept.slice(0, PACK.questions);
+  return { questions: questions.slice(0, PACK.questions), elsewhere };
 }
 
 /**
@@ -560,9 +538,12 @@ export interface PackInputs {
   /** The voice the customer fixed in Settings (`sites.writing_voice`);
    *  `null` or absent, it is chosen for the page (issue 1390). */
   writingVoice?: WritingVoice | null;
-  /** Issue 1509: the Markdown of the site's other live pages. Absent reads as none. */
-  livePages?: readonly string[];
+  /** The site's other live pages, with their Markdown. Absent reads as none. */
+  livePages?: readonly { url: string; markdown: string }[];
 }
+
+/** A section headed by a question, as a live page's Markdown holds it. */
+const QUESTION_HEADING_RE = /^##[ \t]+(.+\?)[ \t]*$/gm;
 
 /** A page's words as a reader meets them, folded for a verbatim match. */
 const pageText = (markdown: string): string => fold(renderOf(markdown));
@@ -589,10 +570,11 @@ export function freshFirst<T extends { fact: { passage: string } }>(facts: reado
 export function buildPack(a: PackInputs): ContextPack {
   const searches = [...new Set([...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries])];
   const angle = a.opportunity.evidence !== undefined && "angle" in a.opportunity.evidence ? a.opportunity.evidence.angle : null, question = (angle == null ? null : a.opportunity.title) ?? searches[0] ?? a.opportunity.title ?? a.opportunity.targetRef; // a kept angle is the page's question
+  const livePages = a.livePages ?? [], language = a.locale?.language ?? "en";
   // Issue 1490: the site's own measurements only on a research page.
   const allowed = freshFirst(
     a.facts.filter((sourced) => !neverASource(sourced.fact.url) && (sourced.report !== true || reportFactsAllowed(a.type))),
-    a.livePages ?? []
+    livePages.map((page) => page.markdown)
   );
   const packFacts = (from: readonly SourcedFact[]): PackFact[] =>
     from.slice(0, PACK.facts).map(({ fact, report }) => ({ passage: fact.passage, url: fact.url, readAt: fact.readAt.toISOString(), ...(report === true ? { report: true as const } : {}) }));
@@ -607,17 +589,18 @@ export function buildPack(a: PackInputs): ContextPack {
   const newPage = a.opportunity.family === "write" || a.opportunity.family === "earn";
   const fit = a.opportunity.evidence?.family === "write" || a.opportunity.evidence?.family === "earn" ? (a.opportunity.evidence.fitFact ?? null) : null;
   const business = { name: a.site.businessName, domain: a.site.domain, category: a.category, byline: a.byline, voice: a.voice, market: a.market ?? null, rivals: [...a.site.rivals] };
-  const questions = buyerQuestions({
+  const theirs = a.sitePages.map((page) => ({ url: page.status === "published" ? (page.url ?? null) : null, answers: page.question === null ? [] : [page.question, templateQuestion(page.question, language)] }));
+  const { questions, elsewhere } = buyerQuestions({
     report: a.report,
     asked: a.research.asked,
-    target: [question, ...searches].join(" "),
+    targets: [question, ...searches],
     market: a.writingFor ?? null,
     rivals: a.site.rivals,
     facts: packFacts(allowed),
     claims,
     knowledge: a.profile?.knowledge,
-    language: a.locale?.language ?? "en",
-    reserved: a.sitePages.flatMap((page) => (page.question === null ? [] : [page.question])),
+    language,
+    others: [...theirs, ...livePages.map((page) => ({ url: page.url, answers: [...page.markdown.matchAll(QUESTION_HEADING_RE)].map((match) => match[1]!) }))],
     headed: a.type === "qa" ? (a.research.topResults ?? []) : [],
   });
   // A passage on the target or its questions, the fit fact, or the business's own product, pricing or about page; never a page about something
@@ -647,7 +630,10 @@ export function buildPack(a: PackInputs): ContextPack {
     ...(a.research.baseline === undefined || a.type !== "listicle" ? {} : { baseline: a.research.baseline }),
     ...(a.research.news === undefined ? {} : { news: a.research.news }),
     ...(a.research.mix === undefined ? {} : { mix: a.research.mix }), ages: agesOf(claims, a.now),
-    pages: a.sitePages.filter((page) => typeof page.url !== "string" || !neverASource(page.url)).slice(0, PACK.pages),
+    pages: a.sitePages.filter((page) => typeof page.url !== "string" || !neverASource(page.url)).slice(0, PACK.pages).map((page) => {
+      const answers = elsewhere.filter((each) => each.url === page.url).map((each) => each.question);
+      return answers.length === 0 ? page : { ...page, answers };
+    }),
     links: a.links.filter((link) => !neverASource(link.url)).map((link) => ({ url: link.url, label: link.label, purpose: link.source === "site" ? link.purpose : null })),
     questions,
     voice: chooseVoice({

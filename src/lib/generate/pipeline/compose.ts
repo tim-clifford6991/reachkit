@@ -304,7 +304,7 @@ function sectionBody(body: string, heading: string): string {
     .trim();
 }
 
-/** The buyer questions as stored: whole pairs, tidied, the first six. Fewer than three is the structure rule's to refuse. */
+/** The buyer questions as stored: whole pairs, tidied, the first six. */
 export function faqOf(entries: readonly FaqEntry[]): FaqEntry[] {
   return entries
     .map((entry) => ({ question: tidyText(collapse(entry.question)), answer: tidyText(collapse(entry.answer)) }))

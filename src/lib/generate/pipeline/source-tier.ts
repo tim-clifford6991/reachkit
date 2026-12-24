@@ -53,6 +53,12 @@ export function rivalsInScope(inForce: readonly string[], a: { searches: readonl
 
 // A text's topic words, stemmed; a page fits a topic where it holds at least half of its words.
 export const topicStems = (text: string, language: Language): Set<string> => new Set(stemKey(text, language).split(" ").filter((word) => word !== ""));
+/** The words that say what a text is about: those every search shares ("best", "near me", "vs") set aside, unless it has no other. */
+export function subjectStems(text: string, language: Language): Set<string> {
+  const stems = topicStems(text, language), shared = languagePack(language).genericTokens;
+  const own = new Set([...stems].filter((word) => !shared.has(word)));
+  return own.size === 0 ? stems : own;
+}
 export const holds = (topic: ReadonlySet<string>, text: string, language: Language, said = topicStems(text, language)): boolean => topic.size > 0 && [...topic].filter((word) => said.has(word)).length * 2 >= topic.size;
 
 /** Each site's first page before any site's second, otherwise in their order: two slots go to two sites wherever two are read. */

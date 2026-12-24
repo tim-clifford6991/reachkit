@@ -69,11 +69,6 @@ export function firstOpenDay(drafted: readonly DraftedPage[], at: Date): string 
   return [localDay(at, "UTC"), ...drafted.map((page) => addDays(page.date, 1))].sort().at(-1)!;
 }
 
-/** The site's open, rankable opportunities in ranked order. */
-export async function rankOpen(siteId: string, at: Date = new Date(), only?: ReadonlySet<string>): Promise<Ranked[]> {
-  return orderRanked(rankingOf(await loadRanking(siteId, at, only), only).scored);
-}
-
 /** How many of the next `days` days the week's commit fills ("pages left", the low-supply finding), read from the
  *  rows, profile and top tens alone: an unready row is not counted, a topic another row covers (`sameTopic`) counts
  *  once. */

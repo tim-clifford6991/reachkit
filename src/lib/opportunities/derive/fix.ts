@@ -4,7 +4,7 @@
 // generated, never automated**." That promise is a shape here, not a
 // policy anyone has to enforce: an `unblock` is created with a null
 // `targetQuery`, a null `fitBand` and a null `volume`, so it cannot be
-// ranked (`rankOpen` excludes the Fix family), cannot fill a day
+// ranked (`openRankable` excludes the Fix family), cannot fill a day
 // (a week is committed from the ranked list), cannot be counted as supply
 // (`supplyDepth` excludes it), and carries no target search a generation
 // pipeline could write against. A customer holding four outstanding
