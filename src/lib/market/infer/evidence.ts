@@ -8,6 +8,8 @@
 import { EVIDENCE_BOUNDS } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import type { PlaceSignals } from "@/lib/locale/place";
+import { isAccountPage } from "@/lib/site-profile/knowledge/priority";
+import { derivePurpose } from "@/lib/site-profile/purpose";
 
 /** One page of the site, as the crawl read it. */
 export interface EvidencePage {
@@ -63,23 +65,18 @@ export interface MarketEvidence {
   topTens: readonly EvidenceTopTen[];
 }
 
-/** Pages that say nothing about what the business sells. */
-const QUIET_PAGE = /\/(privacy|terms|imprint|legal|cookies?|signin|sign-in|login|signup|register|careers|jobs)(\/|$|\?)/i;
+const CAREERS_PAGE = /\/(careers|jobs|karriere|stellenangebote)(\/|$|\?)/i;
 
 /** The order a page earns its place in the prompt: the home page, then the
- *  pages that say what is sold, then the rest. */
-function pageRank(url: string): number {
-  let path = "/";
-  try {
-    path = new URL(url).pathname;
-  } catch {
-    return 5;
-  }
-  if (path === "/" || path === "") return 0;
-  if (/pricing|plans/i.test(path)) return 1;
-  if (/features?|product|platform|solutions?|how-it-works|use-cases?|customers?|about|why/i.test(path)) return 2;
-  if (/docs?|guide|changelog|compare|vs|alternatives?/i.test(path)) return 3;
-  return 4;
+ *  pages that say what is sold, then the rest. `null` for one that says
+ *  nothing about it: a legal page, a sign-in, a vacancy. */
+function pageRank(url: string): number | null {
+  const purpose = derivePurpose({ url, title: "", h1: "" });
+  if (purpose === "legal" || isAccountPage(url) || CAREERS_PAGE.test(url)) return null;
+  if (/^https?:\/\/[^/]+\/?(?:[?#]|$)/i.test(url)) return 0;
+  if (purpose === "pricing") return 1;
+  if (purpose === "features" || purpose === "product" || purpose === "about") return 2;
+  return purpose === "blog" || purpose === "contact" ? 4 : 3;
 }
 
 function clip(text: string, max: number): string {
@@ -94,8 +91,11 @@ function clip(text: string, max: number): string {
 export function boundEvidence(e: MarketEvidence): MarketEvidence {
   const seen = new Set<string>();
   const candidates = e.pages
-    .filter((p) => !QUIET_PAGE.test(p.url))
-    .filter((p) => {
+    .flatMap((page) => {
+      const rank = pageRank(page.url);
+      return rank === null ? [] : [{ page, rank }];
+    })
+    .filter(({ page: p }) => {
       // One page per address without its query: a listing's sort orders
       // are the same page.
       const key = p.url.split("?")[0]?.replace(/\/$/, "") ?? p.url;
@@ -103,7 +103,8 @@ export function boundEvidence(e: MarketEvidence): MarketEvidence {
       seen.add(key);
       return true;
     })
-    .sort((a, b) => pageRank(a.url) - pageRank(b.url));
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ page }) => page);
 
   const pages: EvidencePage[] = [];
   let budget = EVIDENCE_BOUNDS.allPageChars;

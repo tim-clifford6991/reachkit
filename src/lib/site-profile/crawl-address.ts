@@ -77,11 +77,15 @@ export function withoutQuery(url: string): string | null {
   return at === -1 ? null : key.slice(0, at);
 }
 
-/** Two addresses of one page, whatever scheme or `www.` label each was
- *  written with — a canonical that says `http://www.` on a page served at
- *  `https://` names that same page. */
+/** `dedupeKey` whatever scheme or `www.` label the address was written with:
+ *  a canonical that says `http://www.` on a page served at `https://` names
+ *  that same page. */
+export function bareAddress(url: string): string | null {
+  return dedupeKey(url)?.replace(/^https?:\/\/(?:www\.)?/, "") ?? null;
+}
+
+/** Two addresses of one page, by `bareAddress`. */
 export function sameAddress(a: string, b: string): boolean {
-  const bare = (url: string): string | null => dedupeKey(url)?.replace(/^https?:\/\/(?:www\.)?/, "") ?? null;
-  const left = bare(a);
-  return left !== null && left === bare(b);
+  const left = bareAddress(a);
+  return left !== null && left === bareAddress(b);
 }
