@@ -134,7 +134,7 @@ export function aiQuestionsOf(pages: AiPages | null, passes: readonly TilePass[]
       },
     ];
   });
-  // Stable: pages with the same mark keep the tiles' order.
-  rows.sort((a, b) => MARK_RANK[a.best] - MARK_RANK[b.best]);
+  // The pages the tile counts first. Stable: pages alike in both keep the tiles' order.
+  rows.sort((a, b) => Number(b.page.read) - Number(a.page.read) || MARK_RANK[a.best] - MARK_RANK[b.best]);
   return { engines, rows, weeks: pages.weeks, checkedAt: inWindow.length === 0 ? null : new Date(inWindow.at(-1)!.at) };
 }

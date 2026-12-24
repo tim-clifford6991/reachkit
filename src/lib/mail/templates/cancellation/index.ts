@@ -10,6 +10,7 @@ const LINE = "mail.cancellation.line" satisfies CopyKey;
 const PAGES = "mail.cancellation.pages" satisfies CopyKey;
 const RESUME = "mail.cancellation.resume" satisfies CopyKey;
 const RESUME_KEEP = "mail.cancellation.resume.keep" satisfies CopyKey;
+const RESUME_ACTION = "settings.billing.resume" satisfies CopyKey;
 const LOSS = { launch: "mail.cancellation.launchPrice", standing: "mail.cancellation.launchPrice.standing" } as const satisfies Record<string, CopyKey>;
 const PREHEADER = "mail.cancellation.preheader" satisfies CopyKey;
 const ENDED = { heading: "mail.account.hosting_end.access_ended.heading", stays: "mail.account.hosting_end.export_stays", again: "mail.winback.action" } as const satisfies Record<string, CopyKey>;
@@ -35,9 +36,11 @@ export function buildCancellation(a: { accessEndsOn: string | null; pagesOffline
       { block: "paragraph", text: LINE, vars },
       ...pages,
       ...loss,
-      // Above the resume line, so the mail still ends on its way back.
+      // Above the resume line and its button, so the mail still ends on its way back.
       { block: "founder", text: FOUNDER },
       { block: "paragraph", text: a.launchPrice === null ? RESUME : RESUME_KEEP, vars },
+      // Bordered, not solid: the reader has just chosen to leave.
+      { block: "action", label: RESUME_ACTION, href: appHref("/app/settings/account#billing"), variant: "secondary" },
     ],
   };
 }

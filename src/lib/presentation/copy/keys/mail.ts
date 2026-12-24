@@ -316,7 +316,7 @@ export const MAIL_COPY = Object.freeze({
   // the fact and its right column is the value, already written by the
   // caller that read the stored evidence (`blocks/types.ts` says why the
   // value is the one field that is not a key).
-  "mail.draftReady.readAction": "Read the Full Page",
+  "mail.draftReady.readAction": "Read or Edit This Page",
   "mail.draftReady.stopNote": "Stop This Page works without signing in. It won’t go live, and we won’t write this topic again.",
   // The board already names two of the rows — `mail.draftReady.fact.search`
   // ("search") and `.fact.answeredBy` ("buyers find instead"), with
@@ -563,7 +563,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.cancellation.subject": "Your subscription is cancelled",
   "mail.cancellation.heading": "Your Subscription Is Cancelled",
   "mail.cancellation.preheader": "Nothing more is charged.",
-  "mail.cancellation.resume": "Changed your mind? Press Resume My Subscription in Settings › Account before {accessEndsOn}.",
+  "mail.cancellation.resume": "Changed your mind? Resume before {accessEndsOn}.",
   "mail.cancellation.line": "You keep full access until {accessEndsOn}, and nothing more is charged.",
   "mail.cancellation.pages": "Your pages stay live until {pagesOfflineOn}, then go offline. Come back before then to keep them.",
   "mail.winback.subject": "Pick up where you stopped",

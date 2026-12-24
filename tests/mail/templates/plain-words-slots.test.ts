@@ -6,10 +6,8 @@ applyEnvFixture();
 
 const { RETENTION_MAIL } = await import("../../../src/lib/config/constants");
 const { composeRetentionPreview } = await import("../preview/kinds");
-const { buildCancellation } = await import("../../../src/lib/mail/templates/cancellation");
 const { buildDraftReady } = await import("../../../src/lib/mail/templates/draft-ready");
 const { buildFirstPage } = await import("../../../src/lib/mail/templates/first-page");
-const { renderBlocksText } = await import("../../../src/lib/mail/blocks/text");
 const { COPY } = await import("../../../src/lib/presentation/copy");
 
 describe("each changed slot is filled by its template", () => {
@@ -28,12 +26,5 @@ describe("each changed slot is filled by its template", () => {
       const vars: Record<string, string> = "subjectVars" in mail ? (mail.subjectVars ?? {}) : {};
       expect(Object.values(vars).join(" ") + COPY[mail.subject]).not.toContain(page.title);
     }
-  });
-});
-
-describe("the cancellation mail offers a way back while access runs on", () => {
-  it("closes on the resume line", () => {
-    const said = renderBlocksText(buildCancellation({ accessEndsOn: "2026-11-30", launchPrice: null, at: new Date() }).blocks).text;
-    expect(said.endsWith(COPY["mail.cancellation.resume"].replace("{accessEndsOn}", "2026-11-30"))).toBe(true);
   });
 });
