@@ -74,7 +74,7 @@ export const EN: LanguagePack = {
     research: "statistics|stats|data|study|studies|report|benchmarks?|survey|research|numbers",
     documentationStart: "what is|what are|how does|how do",
     documentation: "documentation|docs|reference|explained|meaning|definition|guide|features?|api|integrations?",
-    asksPrice: "costs?|prices?|priced|pricing|how much|value|cheap\\w*|expensive",
+    asksPrice: "costs?|prices?|priced|pricing|charges?|how much|value|cheap\\w*|expensive",
     // Drafted (issue 1506); the owner may correct the lists.
     agency: "agency|agencies|consultants?|consultancy|consultancies|consulting|services|service providers?|companies|firms?",
     wordSense: "synonyms?|antonyms?|another word|other words?|word for|words?|meaning|define|definition|pronounce|pronunciation|thesaurus|dictionary|crossword",
@@ -88,7 +88,7 @@ export const EN: LanguagePack = {
     "its", "that", "this", "i", "you", "we", "do", "does", "can",
   ]),
   genericTokens: new Set([
-    "best", "top", "vs", "versus", "alternative", "comparison", "compare",
+    "best", "most", "top", "vs", "versus", "alternative", "comparison", "compare",
     "review", "software", "tool", "app", "platform", "solution", "how",
     "what", "why", "which", "who", "when", "where", "online",
     "price", "pricing", "cost", "guide", "example",

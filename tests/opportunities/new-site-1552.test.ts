@@ -5,7 +5,7 @@ import "./env";
 import { afterEach, describe, expect, it } from "vitest";
 import { measured, unmeasured } from "../../src/lib/measure/measured";
 import { choose, type ChooseInput } from "../../src/lib/opportunities/choose";
-import { orderRanked, rankOpen } from "../../src/lib/opportunities/rank/open";
+import { loadRanking, orderRanked, rankingOf } from "../../src/lib/opportunities/rank/open";
 import { opportunity } from "../generate/fixtures";
 import type { OpportunityRow } from "../../src/lib/opportunities/row";
 import type { StoredReport } from "../../src/lib/scan/report";
@@ -87,7 +87,7 @@ describe("the ranking reads whether the site is new from its current report", ()
     const held = rows(KINDS.local).map((row) => ({ ...row, site_id: SITE_ID }));
     const state = newMemoryState({ rows: held, profile: panelSite(KINDS.local.domain).profile, report, now: AT });
     setOpportunityStore({ ...memoryStore(state), footprintOpened: async () => true });
-    const ranked = await rankOpen(SITE_ID, AT);
+    const ranked = orderRanked(rankingOf(await loadRanking(SITE_ID, AT)).scored);
     const byId = new Map(held.map((row) => [row.id, row.target_query]));
     return ranked.map((entry) => byId.get(entry.opportunityId));
   };

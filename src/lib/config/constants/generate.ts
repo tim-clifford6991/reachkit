@@ -148,7 +148,7 @@ export const ANSWER_FIRST_BLOCK_CHARS = Object.freeze({ min: 40, max: 320 } as c
 export const PAGE_BLOCKS = Object.freeze({
   answerWords: { min: 40, max: 60 },
   takeaways: { min: 3, max: 5 },
-  faq: { min: 3, max: 6 },
+  faq: { max: 6 },
   taglineRepeats: 2,
   businessPromises: 2,
 } as const);                                                   // §7

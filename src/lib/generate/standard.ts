@@ -271,7 +271,7 @@ export function fittedTemplate(pack: ContextPack, kept = false): Template {
     (slot) => (slot.onlyWith === undefined || factsHeld(slot.onlyWith.facts, pack) >= slot.onlyWith.min) && !(kept && slot.when === "gaps")
   );
   const held = template.blocks.faq;
-  const faq = held === null ? null : { min: Math.min(held.min, pack.questions.length), max: Math.min(held.max, pack.questions.length) };
+  const faq = held === null ? null : { max: Math.min(held.max, pack.questions.length) };
   const asked = held === null || faq?.max === held.max;
   const length = template.length;
   const max = "ceiling" in length ? (kept ? (length.kept ?? length.ceiling) : length.ceiling) : null;

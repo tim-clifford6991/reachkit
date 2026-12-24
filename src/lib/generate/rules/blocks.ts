@@ -405,8 +405,7 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
   }
 
   if (template.blocks.faq !== null) {
-    const faq = blocks.faq.length;
-    if (faq < template.blocks.faq.min || faq > template.blocks.faq.max) return "faq";
+    if (blocks.faq.length > template.blocks.faq.max) return "faq";
     const asked = blocks.questions;
     if (asked !== undefined && blocks.faq.some((entry) => !asked.some((question) => alikeHeadings(entry.question, question)))) return "faq";
   }
