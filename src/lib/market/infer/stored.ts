@@ -170,25 +170,54 @@ export async function readSiteMarket(siteId: string): Promise<SiteMarket | null>
   if (error !== null) throw new Error(`readSiteMarket: ${error.message}`);
   const row = data?.[0];
   if (row === undefined) return null;
-  const competitors: string[] = [];
-  for (const entry of strings(row.competitors)) {
-    const domain = registrableDomain(entry);
-    if (domain !== null && !competitors.includes(domain)) competitors.push(domain);
-  }
-  return { domain: row.domain!, category: row.category, competitors, stored: parseStoredMarket(row.market) };
+  return { domain: row.domain!, category: row.category, competitors: domainsOf(row.competitors), stored: parseStoredMarket(row.market) };
 }
 
+function domainsOf(competitors: unknown): string[] {
+  return [...new Set(strings(competitors).flatMap((entry) => registrableDomain(entry) ?? []))];
+}
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
 /** One write of the conclusion and, where they follow it, the two columns
- *  every pass measures. */
+ *  every pass measures. `read` is what a pass read before it concluded: the
+ *  customer's own changes saved since then stand. Where the market, or the
+ *  competitors this would write, are no longer what it read, nothing is
+ *  written and the answer is false; their marks and place are always kept. */
 export async function writeSiteMarket(
   siteId: string,
-  a: { stored: StoredMarketWithChange; category?: string; competitors?: readonly string[] }
-): Promise<void> {
+  a: { stored: StoredMarketWithChange; category?: string; competitors?: readonly string[] },
+  read?: SiteMarket
+): Promise<boolean> {
   const values: TablesUpdate<"sites"> = { market: a.stored as unknown as Json };
   if (a.category !== undefined) values.category = a.category;
   if (a.competitors !== undefined) values.competitors = [...a.competitors];
-  const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
+  if (read === undefined) {
+    const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
+    if (error !== null) throw new Error(`writeSiteMarket: ${error.message}`);
+    return true;
+  }
+  const { data, error } = await dbAdmin().from("sites").select("category, competitors, market").eq("id", siteId).limit(1);
   if (error !== null) throw new Error(`writeSiteMarket: ${error.message}`);
+  const row = data[0];
+  if (row === undefined) return false;
+  const now = parseStoredMarket(row.market);
+  const marketMoved = row.category !== read.category || now.categoryOverridden !== read.stored.categoryOverridden;
+  const rivalsMoved = !same(domainsOf(row.competitors), read.competitors) || now.rivalsOverridden !== read.stored.rivalsOverridden;
+  let written = false;
+  if (!marketMoved && !(a.competitors !== undefined && rivalsMoved)) {
+    const { categoryOverridden, rivalsOverridden, accepted } = now;
+    const area = same(now.area, read.stored.area) ? a.stored.area : now.area;
+    // An undefined member is left out of the stored value.
+    values.market = { ...a.stored, categoryOverridden, rivalsOverridden, accepted, area } as unknown as Json;
+    // Matched on the columns just read, so a save landing between the two calls stands as well.
+    const update = dbAdmin().from("sites").update(values).eq("id", siteId).eq("competitors", JSON.stringify(row.competitors));
+    const done = await (row.category === null ? update.is("category", null) : update.eq("category", row.category)).select("id");
+    if (done.error !== null) throw new Error(`writeSiteMarket: ${done.error.message}`);
+    written = done.data.length > 0;
+  }
+  if (!written) console.log(JSON.stringify({ event: "site_market_changed_since_read", siteId }));
+  return written;
 }
 
 /** The founder set a field themselves (D28): from now on no conclusion
