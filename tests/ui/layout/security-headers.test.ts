@@ -36,9 +36,7 @@ const routes = enumerateRoutes(APP_ROOT, { accountCookie: getAccountCookie() });
 const WIDTH = BAND_MIN.compact;
 
 /** `withPage` launches its own Chromium per call (`browser.ts`'s header
- *  says why it cannot share one), and each `it` below walks every route in
- *  one body — the same shape, and the same bound, as `layout.test.ts`'s
- *  per-route tests. */
+ *  says why it cannot share one). */
 const PER_ROUTE_BROWSER_MS = 120_000;
 
 /** The headers `next.config.ts` declares for every path, and the one
@@ -71,10 +69,10 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
     expect(routes.length).toBeGreaterThanOrEqual(0);
   });
 
-  it(
-    "every route answers with the four fixed headers and its CSP",
-    async () => {
-      for (const route of routes) {
+  for (const route of routes) {
+    it.concurrent(
+      `${route.path} answers with the four fixed headers and its CSP`,
+      async () => {
         const { headers, landed } = await withPage(
           WIDTH,
           async (page) => {
@@ -108,16 +106,13 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
         if (route.host === undefined && landed.startsWith("/first-page/")) expect(csp, `${route.path} keeps its nonce`).toMatch(/'nonce-[^']+'/);
         if (!nonce) expect(csp, `${route.path} names no nonce or hash`).not.toMatch(/'(?:nonce|sha256)-/);
         expect(csp).toContain("frame-ancestors 'none'");
-      }
-      if (routes.length === 0) expect(routes).toEqual([]);
-    },
-    PER_ROUTE_BROWSER_MS,
-  );
+      },
+      PER_ROUTE_BROWSER_MS,
+    );
 
-  it(
-    "no route's own scripts, styles or fonts are refused by the policy it ships with",
-    async () => {
-      for (const route of routes) {
+    it.concurrent(
+      `${route.path}'s own scripts, styles and fonts are not refused by the policy it ships with`,
+      async () => {
         const violations = await withPage(
           WIDTH,
           async (page) => {
@@ -155,11 +150,10 @@ describe(`issue #331 — the security headers, on all ${routes.length} route(s)`
         // Next's own bootstrap is refused on a customer's host by design: its pages ship no script.
         const refused = route.host === undefined ? violations : violations.filter((v) => !/script-src/.test(v));
         expect(refused, `${route.path} violates its own policy`).toEqual([]);
-      }
-      if (routes.length === 0) expect(routes).toEqual([]);
-    },
-    PER_ROUTE_BROWSER_MS,
-  );
+      },
+      PER_ROUTE_BROWSER_MS,
+    );
+  }
 
   it(
     "a Server Function posted from another origin is refused before it is looked up",

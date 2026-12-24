@@ -51,7 +51,7 @@ const UI = [
   // The sweep itself: its setup, its data, and the job that runs it.
   /^supabase\/migrations\//,
   /^scripts\/db-substrate\//,
-  /^\.github\/actions\/(layout-suite|db-substrate|db-substrate-down)\//,
+  /^\.github\/actions\/(deps|layout-suite|db-substrate|db-substrate-down)\//,
   /^\.github\/workflows\/ci\.yml$/,
   /^scripts\/ci-changes\.mjs$/,
 ];
@@ -66,7 +66,7 @@ const DB = [
   /^vitest\.config\./,
   /^scripts\/live-schema-tests\.mjs$/,
   /^\.github\/workflows\//,
-  /^\.github\/actions\/db-substrate/,
+  /^\.github\/actions\/(deps|db-substrate)/,
   // What the live-schema suites import at run time; the test walks them.
   /^src\/lib\/config\/((env|now|constants)\.ts$|constants\/)/,
   /^src\/lib\/opportunities\/(verdicts\/)?types\.ts$/,
@@ -103,7 +103,7 @@ const FULL_UNIT = [
   // Shared by many suites: a side-effect env import, and data read from disk.
   /^tests\/generate\/env\.ts$/,
   /(^|\/)fixtures\//,
-  /^\.github\/workflows\/ci\.yml$/,
+  /^\.github\/(workflows\/ci\.yml$|actions\/deps\/)/,
   /^scripts\/ci-changes\.mjs$/,
 ];
 

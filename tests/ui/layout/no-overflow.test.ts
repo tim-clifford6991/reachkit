@@ -100,11 +100,17 @@ describe(`no overflow, no clipping, axe clean — ${routes.length} route(s) × $
     PER_ROUTE_BROWSER_MS,
   );
 
+  // `RK_LAYOUT_PART` is `n/m` on a CI runner that holds one share; unset, every case runs.
+  const [part, parts] = (process.env.RK_LAYOUT_PART ?? "1/1").split("/").map(Number) as [number, number];
+  let dealt = 0;
+  const here = () => dealt++ % parts === part - 1;
+
   for (const route of routes) {
     // An `/app` screen is swept once more between `md` and `lg`, where it
     // wears the phone shell (issue 1484, `noOverflowWidthsFor`).
     for (const { width, themes } of noOverflowCasesFor(route.path)) {
-      it(
+      if (!here()) continue;
+      it.concurrent(
         `${route.path} @ ${width}px, ${themes.join(" and ")}`,
         async () => {
           const found = await withPage(
@@ -130,7 +136,8 @@ describe(`no overflow, no clipping, axe clean — ${routes.length} route(s) × $
   for (const [arm, at] of [["last week", "2026-12-29T12:00:00Z"], ["after", "2027-01-01T01:00:00Z"]] as const) {
     for (const route of offerRoutes) {
       for (const width of [NO_OVERFLOW_WIDTHS[0], NO_OVERFLOW_WIDTHS[2]]) {
-        it(
+        if (!here()) continue;
+        it.concurrent(
           `${route.path} @ ${width}px, the launch offer ${arm}`,
           async () => {
             const found = await withPage(width, async (page) => (await page.clock.setFixedTime(new Date(at)), reportOn(page, urlFor(route), "light", `${route.path === "/" ? "landing" : route.path}, offer ${arm}`)), headersFor(route));

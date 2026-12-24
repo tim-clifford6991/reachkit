@@ -88,22 +88,20 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/deps
       # **Caches and four workers**. tsc is `incremental` in
       # tsconfig.json and eslint runs with `--cache`; both files are kept
       # between runs of a pull request. A checkout resets every mtime, so
       # eslint compares content, not metadata. The key carries the lockfile,
       # so a plugin upgrade starts cold. vitest runs one worker per runner vCPU
-      # (4), which pushes the whole-tree scans past vitest's 5 s default.
+      # (4), which pushes the whole-tree scans past vitest's 5 s default; its
+      # stored results put the longest files first, so none is left running alone.
       - uses: actions/cache@v4
         with:
           path: |
             tsconfig.tsbuildinfo
             .eslintcache
+            node_modules/.vite/vitest
           key: check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
           restore-keys: check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run typecheck
@@ -128,17 +126,22 @@ jobs:
             npm run test:unit
           fi
 
-  no-overflow:
-    name: no overflow · axe (390 / 768 / 1280, light and dark)
+  # Each part builds the app and seeds a database of its own, so no two share
+  # a row; `no-overflow` below is the one check a merge waits for.
+  sweep:
+    name: sweep ${{ matrix.part }}
     needs: changes
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.changes.outputs.ui != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # The sweep's PostgreSQL 18 is this service, as in `db`; where no screen
-    # can change the image is empty and no container starts.
+    strategy:
+      fail-fast: false
+      matrix:
+        # `n/m` is that share of `no-overflow.test.ts`'s cases; `rest` is every other file.
+        part: [1/3, 2/3, 3/3, rest]
     services:
       postgres:
-        image: ${{ needs.changes.outputs.ui != 'false' && 'postgres:18' || '' }}
+        image: postgres:18
         env:
           POSTGRES_USER: reachkit
           POSTGRES_PASSWORD: reachkit
@@ -171,49 +174,60 @@ jobs:
     # applying the migrations and seeding the four accounts, and
     # `tests/ui/layout/auth-stub.ts` answering `getUser()` — the substrate
     # has no GoTrue. Nothing reaches a vendor.
-    #
-    # **Where no screen can change** (owner, 2026-10-18, #1525, amending
-    # #910's "every job reports on every pull request"). It still reports on
-    # every pull request: where `ui` is false it succeeds with one reason
-    # line and runs nothing. Any path that can change a screen runs the
-    # whole sweep, as before. `layout-nightly.yml` sweeps `main` every night
-    # and opens an issue when it is red.
     steps:
-      - name: no screen can change — the sweep is not needed
-        if: ${{ needs.changes.outputs.ui == 'false' }}
-        run: |
-          line="No path in this pull request can change a screen (scripts/ci-changes.mjs, owner 2026-10-18, #1525). The sweep did not run; the nightly run on main sweeps every screen."
-          echo "$line"
-          echo "$line" >> "$GITHUB_STEP_SUMMARY"
-      - if: ${{ needs.changes.outputs.ui != 'false' }}
-        uses: actions/checkout@v4
-      - if: ${{ needs.changes.outputs.ui != 'false' }}
-        uses: ./.github/actions/layout-suite
-      # The sweep runs `next build`; its compiler cache is kept so a rerun rebuilds only what changed.
-      - if: ${{ needs.changes.outputs.ui != 'false' }}
-        uses: actions/cache@v4
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/layout-suite
+      # `next build`'s compiler cache. Only `main` saves it: at 1.5 GB, one per
+      # pull request pushes every other cache out of the repository's 10 GB.
+      - id: next
+        uses: actions/cache/restore@v4
         with:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'public/**', 'next.config.*') }}
           restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-      # The whole `layout` project, the landing's script budget included
-      # (#988).
       # A pull request sweeps each width in one theme (`noOverflowCasesFor`).
       - name: every screen, hydrated — no overflow, axe, the five checks
-        if: ${{ needs.changes.outputs.ui != 'false' }}
         env:
           RK_LAYOUT_PR: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          RK_LAYOUT_PART: ${{ matrix.part }}
         run: npm run test:layout
       # Pictures to read (.claude/skills/verify), seeded data only; keeping them never fails the job.
-      - if: ${{ !cancelled() && needs.changes.outputs.ui != 'false' }}
+      - if: ${{ !cancelled() }}
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: screens-${{ strategy.job-index }}
           path: zz-shots/
           retention-days: 7
-      - if: ${{ always() && needs.changes.outputs.ui != 'false' }}
+      - if: ${{ github.ref == 'refs/heads/main' && matrix.part == 'rest' && steps.next.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .next/cache
+          key: ${{ steps.next.outputs.cache-primary-key }}
+      - if: always()
         uses: ./.github/actions/db-substrate-down
+
+  # **Where no screen can change** (owner, 2026-10-18, #1525) it succeeds with
+  # one reason line. `layout-nightly.yml` sweeps `main` every night and opens
+  # an issue when it is red.
+  no-overflow:
+    name: no overflow · axe (390 / 768 / 1280, light and dark)
+    needs: [changes, sweep]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          UI: ${{ needs.changes.outputs.ui }}
+          SWEEP: ${{ needs.sweep.result }}
+        run: |
+          if [ "$UI" = false ] && [ "$SWEEP" = skipped ]; then
+            line="No path in this pull request can change a screen (scripts/ci-changes.mjs, owner 2026-10-18, #1525). The sweep did not run; the nightly run on main sweeps every screen."
+          else
+            line="Every part of the sweep: $SWEEP."
+          fi
+          echo "$line" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$SWEEP" = success ] || { [ "$UI" = false ] && [ "$SWEEP" = skipped ]; }
 
   db:
     name: schema · RLS (live Postgres)
@@ -243,11 +257,7 @@ jobs:
           --health-retries 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/deps
       - uses: ./.github/actions/db-substrate
       - run: npx vitest run --project db
       - if: always()

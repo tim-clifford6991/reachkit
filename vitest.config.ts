@@ -2,6 +2,10 @@ import path from "node:path";
 import { defineConfig } from "vitest/config";
 import { LIVE_SCHEMA_TESTS } from "./scripts/live-schema-tests.mjs";
 
+/** Which share of the layout suite this runner holds: `n/m` of the sweep's cases, `rest`, or all of it. */
+const LAYOUT_PART = process.env.RK_LAYOUT_PART;
+const SWEEP = "tests/ui/layout/no-overflow.test.ts";
+
 export default defineConfig({
   test: {
     environment: "node",
@@ -32,7 +36,10 @@ export default defineConfig({
         test: {
           name: "layout",
           environment: "node",
-          include: ["tests/ui/layout/**/*.test.ts"],
+          include: [LAYOUT_PART?.includes("/") ? SWEEP : "tests/ui/layout/**/*.test.ts"],
+          exclude: LAYOUT_PART === "rest" ? [SWEEP] : [],
+          // A concurrent case holds a Chromium of its own; a CI runner has four cores.
+          maxConcurrency: 4,
           globalSetup: ["tests/ui/layout/browser.ts"],
         },
       },
