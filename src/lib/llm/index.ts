@@ -4,6 +4,7 @@
 import { modelInstruction } from "@/lib/locale/language";
 import type { Locale } from "@/lib/locale/locales";
 import Anthropic from "@anthropic-ai/sdk";
+import { APIConnectionError, APIUserAbortError } from "@anthropic-ai/sdk/error";
 import { transformJSONSchema } from "@anthropic-ai/sdk/lib/transform-json-schema";
 import { createHash } from "node:crypto";
 import { z, type ZodType } from "zod";
@@ -66,6 +67,8 @@ interface AttemptOutcome {
   /** Absent on a success — BP-009's `## NFR budget` names six log fields
    *  and a call that answered adds none of its own. */
   failure?: FailureClass;
+  /** The last attempt was sent and lost, so the vendor may bill it and gives no figure. */
+  lost?: true;
   /** Present only with `failure: "parse"`. */
   retryExhausted?: RetryExhausted;
   diagnosis?: ParseDiagnosis;
@@ -106,6 +109,20 @@ function failureClassOf(error: unknown): FailureClass {
   if (typeof shape?.message === "string" && /timed out|timeout/i.test(shape.message)) return "timeout";
 
   return "vendor";
+}
+
+/** The codes of a connection that was never made, and of one that broke while in use. */
+const NEVER_CONNECTED: ReadonlySet<string> = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH"]);
+const DROPPED: ReadonlySet<string> = new Set(["ECONNRESET", "EPIPE", "UND_ERR_SOCKET"]);
+
+/** Whether a failed attempt may have reached the vendor. The SDK wraps the network's own error two causes deep; a
+ *  connection that breaks while the answer is read is thrown bare; any other error that is not the SDK's is ours. */
+function mayHaveReached(error: unknown): boolean {
+  const codes: unknown[] = [];
+  for (let at = error, depth = 0; at instanceof Error && depth < 5; at = at.cause, depth++) codes.push((at as { code?: unknown }).code);
+  const has = (set: ReadonlySet<string>) => codes.some((code) => typeof code === "string" && set.has(code));
+  if (has(NEVER_CONNECTED)) return false;
+  return failureClassOf(error) === "timeout" || error instanceof APIConnectionError || error instanceof APIUserAbortError || has(DROPPED);
 }
 
 /** `~4 chars/token` — a standard, widely-used estimate (not vendor data,
@@ -385,6 +402,7 @@ async function runAttempts<T>(
     }
     if (attempt > 1 && !(await retryFits())) return unparseable("cap", lastMiss ?? { parseFailure: "json" });
     let response: ModelResponse;
+    const givenUp = signal?.aborted === true;
     try {
       response = await callModel(binding, prompt, maxOutputTokens, remainingMs, tool, temperature, signal);
     } catch (error: unknown) {
@@ -395,6 +413,7 @@ async function runAttempts<T>(
         tokensOut,
         durationMs: Date.now() - startedAt,
         failure: failureClassOf(error),
+        ...(!givenUp && mayHaveReached(error) ? { lost: true as const } : {}),
       };
     }
     tokensIn += response.tokensIn;
@@ -549,8 +568,8 @@ export async function llm<T>(
     // A weekly pass's retried step is served the answers its dead attempt settled; anywhere else a model call is always asked.
     ...(c.cap === "WEEK" || INFERENCE_REUSE_D[call.site] !== undefined ? { ...(INFERENCE_REUSE_D[call.site] === undefined ? { sameScan: true as const } : {}), unusable: (outcome: unknown) => (outcome as AttemptOutcome).parseOutcome !== "success" } : {}),
     costCents: attemptCents,
-    // The vendor bills a request its client gave up on or lost, and says no figure, so that attempt settles at its reservation.
-    settleCents: (outcome) => costCentsFor(call.tier, outcome.tokensIn, outcome.tokensOut) + (outcome.failure === "timeout" || outcome.failure === "vendor" ? attemptCents : 0),
+    // The vendor bills a sent request its client gave up on or lost, and says no figure, so that attempt settles at its reservation.
+    settleCents: (outcome) => costCentsFor(call.tier, outcome.tokensIn, outcome.tokensOut) + (outcome.lost === true ? attemptCents : 0),
     run: async (more) => {
       const outcome = await runAttempts(binding, call.schema, prompt, maxOutputTokens, tool, INFERENCE_TEMPERATURE[call.site], attempts, async () => more === undefined || (await more(attemptCents)), call.signal);
       // Unbilled and marked funds, so the cost context names the day's cause as credit.

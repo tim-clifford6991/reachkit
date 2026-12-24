@@ -4,6 +4,7 @@
 import "../generate/env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { APIConnectionError, APIUserAbortError } from "@anthropic-ai/sdk/error";
 import { toolUseMessage } from "../llm/fixtures";
 
 const { readCacheMock, writeFetchRowMock, createMock, siteDay } = vi.hoisted(() => ({ readCacheMock: vi.fn(), writeFetchRowMock: vi.fn(), createMock: vi.fn(), siteDay: { siteId: null as string | null, spent: 0 } }));
@@ -21,6 +22,8 @@ const { CAPS, FACT_CORRECTION_CALL_C, INFERENCE_MAX_OUTPUT_TOKENS } = await impo
 const { rewritten } = await import("../../src/lib/fact-changes/correct");
 
 const DRAFT_C = CAPS.DRAFT_C;
+/** A network failure as the SDK throws it: its own error, over `fetch`'s, over the socket's. */
+const lost = (code: string) => new APIConnectionError({ message: undefined, cause: new TypeError("fetch failed", { cause: Object.assign(new Error(code), { code }) }) });
 const SCHEMA = z.object({ page: z.string() });
 /** A fix call's input the size of 11-04's, about 12,000 tokens. */
 const INPUT = { page: "x".repeat(48_000) };
@@ -134,13 +137,22 @@ describe("a model call reserves one attempt at a time", () => {
 
   it("an attempt that times out, drops or is given up is ledgered at its reservation, after the answer already paid for; a failed request is 0¢", async () => {
     const timedOut = new Error("Request timed out.");
-    createMock.mockRejectedValueOnce(timedOut).mockRejectedValueOnce(new Error("Connection error.")).mockRejectedValueOnce(Object.assign(new Error("Overloaded"), { status: 529 }));
+    createMock.mockRejectedValueOnce(timedOut).mockRejectedValueOnce(lost("ECONNRESET")).mockRejectedValueOnce(Object.assign(new Error("Overloaded"), { status: 529 }));
     createMock.mockResolvedValueOnce(toolUseMessage({}, INPUT_TOKENS, 100, "generate_fix")).mockRejectedValueOnce(timedOut);
     await draftDay(0, async (cost) => { for (let call = 0; call < 4; call++) await fix(cost); });
     const reserved = rows()[0]!.reservedCents;
     expect(reserved).toBeGreaterThanOrEqual(ONE_ATTEMPT);
     const answered = (INPUT_TOKENS / 1e6) * 400 + (100 / 1e6) * 2000;
     [reserved, reserved, 0, answered + reserved].forEach((cents, at) => expect(rows()[at]?.costCents).toBeCloseTo(cents, 6));
+  });
+
+  it("an attempt that never reached the vendor is 0¢: no address, a refused connection, one given up before it was sent, or an error of our own", async () => {
+    createMock.mockRejectedValueOnce(lost("ENOTFOUND")).mockRejectedValueOnce(lost("ECONNREFUSED")).mockRejectedValueOnce(new TypeError("x is not a function")).mockRejectedValueOnce(new APIUserAbortError());
+    await draftDay(0, async (cost) => {
+      for (let call = 0; call < 3; call++) await fix(cost);
+      await llm(cost, { site: "generate.fix", tier: "writer", input: INPUT, schema: SCHEMA, signal: AbortSignal.abort() });
+    });
+    expect(rows().map((row) => row.costCents)).toEqual([0, 0, 0, 0]);
   });
 
   it("a call refused for lack of credit is ledgered at 0¢ and marks the day refused for funds", async () => {

@@ -34,6 +34,7 @@ vi.mock("@/lib/costs/daily", async (importOriginal) => ({
 
 setEnvFixture();
 const { withCostContext } = await import("../../src/lib/costs");
+const { costWeek } = await import("../../src/lib/scan/weekly/cost-week");
 const { serpOrganic } = await import("../../src/lib/vendors/dataforseo/serp");
 const { PRICE_BOOK } = await import("../../src/lib/config/constants");
 
@@ -85,6 +86,12 @@ describe("issue 1408 — the row keeps what the vendor billed beside what we est
     const row = db.queries.find((q) => q.table === "fetches" && q.verb === "insert")?.values;
     expect([spent, row?.cost_cents, row?.billed_cents, row?.reserved_cents]).toEqual([5, 5, 5, PRICE_BOOK.SERP_LIVE_C]);
     expect(vi.mocked(console.warn).mock.calls.map(([line]) => String(line))).toContainEqual(expect.stringContaining("vendor_cost_mismatch"));
+  });
+
+  it("the owner's digest names a source billed over what its calls reserve, though each row is ledgered at the bill", () => {
+    const billed = [{ source: "serp", reserved_cents: "0.2000", billed_cents: "0.4000" }, { source: "labs", reserved_cents: "1.8000", billed_cents: "1.8000" }];
+    const week = costWeek({ weekStart: "2026-12-14", scans: [{ domain: "bakery.example", tier: "weekly", smoke: null, cost_cents: 2.2 }], drafts: [], domains: new Map(), totalCents: 2.2, billed });
+    expect(week?.drift?.sources).toEqual([{ source: "serp", billedCents: 0.4, estimatedCents: 0.2 }]);
   });
 
   it("books ten queued searches that timed out unanswered at their posted charge, and the cap's spent figure falls to it", async () => {
