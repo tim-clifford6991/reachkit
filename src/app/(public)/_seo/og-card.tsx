@@ -78,13 +78,11 @@ export function Headline(p: { text: string; size: number }): React.JSX.Element {
   );
 }
 
-/** Both until the owner picks one; the other then goes. */
+/** The home's picture is on the brand's purple, to stand out in a chat; every other is light. */
 const GROUNDS = {
   light: {
     ground: token("--accent-bg"),
     ink: token("--color-base-content"),
-    quiet: token("--ink-2"),
-    figure: token("--color-primary"),
     pill: token("--color-primary"),
     pillInk: token("--color-primary-content"),
     dome: token("--color-primary"),
@@ -92,14 +90,12 @@ const GROUNDS = {
   purple: {
     ground: token("--brand"),
     ink: token("--color-primary-content"),
-    quiet: token("--accent-line"),
-    figure: token("--color-primary-content"),
     pill: token("--color-primary-content"),
     pillInk: token("--color-primary"),
     dome: MARK_INK,
   },
 };
-const GROUND = GROUNDS.light;
+type Ground = (typeof GROUNDS)[keyof typeof GROUNDS];
 
 /** Paint, not sentences: the two gradients, and the dome's own box inside the mark's. */
 const MARK_ID = "mark";
@@ -130,7 +126,7 @@ function Mark(p: { size: number }): React.JSX.Element {
 }
 
 /** The brand over whatever the picture says, with the mark's dome rising large behind it. */
-function Card(p: { children: React.ReactNode }): React.JSX.Element {
+function Card(p: { ground: Ground; children: React.ReactNode }): React.JSX.Element {
   return (
     <div
       style={{
@@ -140,13 +136,13 @@ function Card(p: { children: React.ReactNode }): React.JSX.Element {
         position: "relative",
         ...OG_SIZE,
         padding: PAD,
-        background: GROUND.ground,
-        color: GROUND.ink,
+        background: p.ground.ground,
+        color: p.ground.ink,
         fontFamily: FONT_FAMILY,
       }}
     >
       <svg width={960} height={480} viewBox={DOME_BOX} fill={MARK_UNFILLED} style={{ position: "absolute", right: -240, bottom: 0, opacity: 0.16 }}>
-        <defs>{fade(DOME_ID, GROUND.dome)}</defs>
+        <defs>{fade(DOME_ID, p.ground.dome)}</defs>
         <path d={MARK_DOME} fill={`url(#${DOME_ID})`} />
       </svg>
       <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
@@ -158,9 +154,10 @@ function Card(p: { children: React.ReactNode }): React.JSX.Element {
   );
 }
 
-export function HeadlineCard(p: { headline: string }): React.JSX.Element {
+export function HeadlineCard(p: { headline: string; home?: boolean }): React.JSX.Element {
+  const ground = p.home ? GROUNDS.purple : GROUNDS.light;
   return (
-    <Card>
+    <Card ground={ground}>
       <Headline text={p.headline} size={fitted(p.headline, { width: INNER, height: 300 }, 112)} />
       <div
         style={{
@@ -168,8 +165,8 @@ export function HeadlineCard(p: { headline: string }): React.JSX.Element {
           alignSelf: "flex-start",
           padding: "12px 32px",
           borderRadius: token("--r-pill"),
-          background: GROUND.pill,
-          color: GROUND.pillInk,
+          background: ground.pill,
+          color: ground.pillInk,
           fontSize: 40,
           fontWeight: 800,
         }}
@@ -182,14 +179,14 @@ export function HeadlineCard(p: { headline: string }): React.JSX.Element {
 
 export function ReportCard(p: { domain: string; score: number; band: string }): React.JSX.Element {
   return (
-    <Card>
+    <Card ground={GROUNDS.light}>
       <Headline text={p.domain} size={fitted(p.domain, { width: INNER, height: 130 }, 88)} />
       <div style={{ display: "flex", alignItems: "center", gap: 40 }}>
-        <div style={{ display: "flex", fontSize: 224, fontWeight: 600, lineHeight: 1, letterSpacing: "-0.03em", color: GROUND.figure }}>
+        <div style={{ display: "flex", fontSize: 224, fontWeight: 600, lineHeight: 1, letterSpacing: "-0.03em", color: token("--color-primary") }}>
           {String(p.score)}
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", fontSize: 40, fontWeight: 600, color: GROUND.quiet }}>{copy("verdict.score.label")}</div>
+          <div style={{ display: "flex", fontSize: 40, fontWeight: 600, color: token("--ink-2") }}>{copy("verdict.score.label")}</div>
           <div style={{ display: "flex", fontSize: 72, fontWeight: 800, letterSpacing: "-0.03em" }}>{p.band}</div>
         </div>
       </div>

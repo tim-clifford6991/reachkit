@@ -12,5 +12,5 @@ export function generateStaticParams(): { page: string[] }[] {
 
 export async function GET(_request: Request, { params }: { params: Promise<{ page?: string[] }> }): Promise<Response> {
   const { page = [] } = await params;
-  return drawn(<HeadlineCard headline={headlineAt(`/${page.join("/")}`)} />);
+  return drawn(<HeadlineCard headline={headlineAt(`/${page.join("/")}`)} home={page.length === 0} />);
 }
