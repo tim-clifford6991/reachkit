@@ -1875,7 +1875,6 @@ export type Database = {
       known_content_near: {
         Args: { p_limit?: number; p_query: string; p_site_id: string }
         Returns: {
-          excerpt: string | null
           headings: string
           id: string
           live: boolean
