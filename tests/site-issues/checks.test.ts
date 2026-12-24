@@ -244,7 +244,7 @@ describe("answer readers and training crawlers are two lists (SPEC §9, D14, iss
 
   it("a page that forbids snippets is read as one; a marked aside is not", () => {
     const page = (head: string, body: string): boolean | undefined =>
-      readPageFacts("https://example.com/", `<html><head>${head}</head><body>${body}</body></html>`).snippetBlocked;
+      readPageFacts("https://example.com/", `<html><head>${head}</head><body>${body}</body></html>`)!.snippetBlocked;
     const prose = "<p>What the product does, in enough words to be the page.</p>";
     expect(page('<meta name="robots" content="index, nosnippet">', prose)).toBe(true);
     expect(page('<meta name="googlebot" content="max-snippet: 0">', prose)).toBe(true);

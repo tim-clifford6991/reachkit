@@ -74,8 +74,9 @@ function indexableFrom(a: {
 }): Measured<boolean> {
   const header = a.headers["x-robots-tag"] ?? "";
   const headerMarks = /\b(noindex|none)\b/i.test(header);
-  const documentMarks = parseOnPage({ url: a.url, html: a.html }).noindex;
-  return measured(!headerMarks && !documentMarks, a.at);
+  const document = parseOnPage({ url: a.url, html: a.html });
+  if (document === null) return unmeasured("undeterminable", a.at);
+  return measured(!headerMarks && !document.noindex, a.at);
 }
 
 function locations(xml: string): string[] {

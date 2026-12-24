@@ -30,6 +30,7 @@ import { disableTypes, imageSize, types } from "image-size";
 import { safeFetch } from "@/lib/egress/safe-fetch";
 import type { FetchOutcome } from "@/lib/egress/types";
 import { ICON_MIN_PX, SITE_LOGO } from "@/lib/config/constants";
+import { elementsOf, throughLastTag } from "@/lib/measure/parse";
 
 export const LOGO_TYPES = [
   "image/png",
@@ -80,8 +81,8 @@ export function iconWorthy(logo: { bytes: Buffer; type: string }): boolean {
 }
 
 const TAG_RE = /<(link|meta|img)\b([^>]*)>/gi;
-const ATTR_RE = /([^\s=/"'<>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
-const HEADER_RE = /<header\b[\s\S]*?<\/header>/i;
+// The lookbehind starts a name only at its first character, so each name is read once.
+const ATTR_RE = /(?<![^\s=/"'<>])([^\s=/"'<>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
 
 export function attributes(raw: string): Map<string, string> {
   const out = new Map<string, string>();
@@ -99,8 +100,9 @@ export function attributes(raw: string): Map<string, string> {
 
 function tags(html: string): { tag: string; attrs: Map<string, string> }[] {
   const out: { tag: string; attrs: Map<string, string> }[] = [];
+  const tagged = throughLastTag(html);
   TAG_RE.lastIndex = 0;
-  for (let m = TAG_RE.exec(html); m !== null; m = TAG_RE.exec(html)) {
+  for (let m = TAG_RE.exec(tagged); m !== null; m = TAG_RE.exec(tagged)) {
     out.push({
       tag: (m[1] ?? "").toLowerCase(),
       attrs: attributes(m[2] ?? ""),
@@ -195,7 +197,8 @@ export function logoCandidates(html: string, homeUrl: string): string[] {
   )
     og.push(image);
 
-  const header = HEADER_RE.exec(html)?.[0];
+  const first = elementsOf(html, ["header"])[0];
+  const header = first === undefined ? undefined : html.slice(first.start, first.end);
   const headerLogos = tags(header ?? html)
     .filter(({ tag, attrs }) => {
       if (tag !== "img") return false;
