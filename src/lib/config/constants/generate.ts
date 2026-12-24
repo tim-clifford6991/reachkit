@@ -359,6 +359,11 @@ export const FACT_CHANGE_TRIES = 2;
 /** The newest scans of each kind read for a changed fact (RUNBOOK §9): at most ~1,040 buffers on reachkit.app's history. */
 export const FACT_CHANGE_RECENT_SCANS = 12;
 
+/** The rivals' own pages one site's weekly pass reads again, at 0¢. */
+export const RIVAL_PAGES_REREAD = 30;
+/** The least days between two readings of a rival's page that count as two weeks' readings. */
+export const RIVAL_READINGS_APART_DAYS = 5;
+
 /** The places a changed fact is stated that one page's row keeps. */
 export const FACT_CHANGE_SPANS_KEPT = 3;
 

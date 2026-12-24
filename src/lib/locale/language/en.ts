@@ -104,6 +104,10 @@ export const EN: LanguagePack = {
   ]),
   priceFiller: new Set(["pricing", "price", "prices", "cost", "costs", "how", "much", "is", "does", "do", "the", "a", "plan", "plans"]),
   priceWords: new Set(["price", "pricing", "cost"]),
+  priceTerms: {
+    periods: ["days?|daily", "weeks?|weekly|wk", "months?|monthly|mo", "quarters?|quarterly", "years?|yearly|annual(?:ly)?|annum|yr"],
+    offer: "off|sav(?:e|es|ing|ings)|discount(?:s|ed)?|trials?|intro(?:ductory)?|offers?|promo(?:s|tion|tional)?|sale|deals?|coupon|first|then|was|until|limited time|new customers?|black friday|cyber monday",
+  },
   // Drafted (issue 1449); the owner may correct the lists.
   offering: {
     before: new Set(["for", "in", "near", "with", "at", "by", "from", "on", "of", "to", "around", "that", "who", "which"]),

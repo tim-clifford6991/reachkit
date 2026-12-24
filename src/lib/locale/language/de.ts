@@ -158,6 +158,10 @@ export const DE: LanguagePack = {
   ]),
   priceFiller: new Set(["preis", "preise", "kosten", "kostet", "wie", "viel", "wieviel", "was", "ist", "der", "die", "das", "ein", "eine", "tarif", "tarife"]),
   priceWords: withStems(["preis", "preise", "kosten", "kostet", "tarif", "tarife"]),
+  priceTerms: {
+    periods: ["tage?n?|täglich\\p{L}*", "wochen?|wöchentlich\\p{L}*", "monat(?:s|en?)?|monatlich\\p{L}*|mtl", "quartals?|quartale|vierteljährlich\\p{L}*", "jahr\\p{L}*|jährlich\\p{L}*"],
+    offer: "rabatte?|spar(?:e|en|st|t)|ersparnis|reduziert\\p{L}*|probe\\p{L}*|test(?:en|phase|monat|zeitraum)|angebote?|aktion(?:en|spreis)?|gutschein|erste[nrsm]?|danach|dann|statt|bis|neukunden|black friday|einführungs\\p{L}*",
+  },
   // Drafted (issue 1449); the owner may correct the lists.
   offering: {
     before: new Set(["für", "in", "im", "nahe", "mit", "bei", "beim", "von", "vom", "an", "am", "um", "zum", "zur"]),

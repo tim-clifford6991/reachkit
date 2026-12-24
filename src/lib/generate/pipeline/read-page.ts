@@ -40,10 +40,10 @@ interface ProductLink {
 
 /** What an address answered with, or `null` where it did not answer.
  *  Nothing is thrown: a page that cannot be read is not a fact. */
-export async function fetchBody(url: string): Promise<{ url: string; html: string; readAt: Date; type: string } | null> {
+export async function fetchBody(url: string): Promise<{ url: string; html: string; readAt: Date; type: string; status: number } | null> {
   try {
     const outcome = await safeFetch(url, { userAgent: "reachkit-measure", timeoutMs: RESEARCH.readTimeoutMs });
-    return outcome.ok ? { url: outcome.url, html: outcome.html, readAt: outcome.readAt, type: outcome.headers["content-type"] ?? "" } : null;
+    return outcome.ok ? { url: outcome.url, html: outcome.html, readAt: outcome.readAt, type: outcome.headers["content-type"] ?? "", status: outcome.status } : null;
   } catch {
     return null;
   }
@@ -116,10 +116,11 @@ function productLinks(html: string, pageUrl: string): ProductLink[] {
   return [...found].map(([domain, name]) => ({ domain, name }));
 }
 
-/** One page off the network, dated from its own markup, or `null` where it did not answer with enough HTML to read. */
+/** One page off the network, dated from its own markup, or `null` where it did not answer 2xx with enough HTML to read:
+ *  an error page's words are not the page's. */
 export async function fetchPage(url: string): Promise<ReadPage | null> {
   const body = await fetchBody(url);
-  if (body === null || !isHtml(body)) return null;
+  if (body === null || body.status < 200 || body.status > 299 || !isHtml(body)) return null;
   const split = (html: string): string[] => visibleText(html).split(/\s+/).filter(Boolean);
   // A menu is no text to cite: a guide's own words are what the limit counts, unless its markup marks too few to be the page.
   const own = split(contentOf(body.html)), whole = own.length < RESEARCH_READ.words, words = whole ? split(body.html) : own;
@@ -145,11 +146,11 @@ class Unread extends Error {}
 
 /** A page as the ledger holds it, else read now and ledgered under the address asked for; `null` where it does not
  *  read. A page that states no date takes `serp`, the day its search result gave it. */
-export async function readPage(c: CostContext, url: string, serp?: string): Promise<ReadPage | null> {
+export async function readPage(c: CostContext, url: string, serp?: string, freshnessDays: number = RESEARCH.freshnessDays): Promise<ReadPage | null> {
   const row = await c.recordFetch<ReadPage>({
     source: RESEARCH_READ_SOURCE,
     cacheKey: url,
-    freshnessDays: RESEARCH.freshnessDays,
+    freshnessDays,
     costCents: 0,
     // A row without its links was kept before the whole page was, so it cannot stand in for a read.
     unusable: (payload) => (payload as ReadPage).links === undefined,

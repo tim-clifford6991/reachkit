@@ -132,6 +132,8 @@ export interface LanguagePack {
   priceFiller: ReadonlySet<string>;
   /** Price words, which all name the one price topic. */
   priceWords: ReadonlySet<string>;
+  /** What makes a price another price: each billing period's words, and the words of an offer. */
+  priceTerms: { periods: readonly string[]; offer: string };
   /** How the head of a search is read, for a business measured in its town
    *  (issue 1449): what the buyer is looking for, the last word before any
    *  of `before`, past any word of `local`. */

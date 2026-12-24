@@ -32,6 +32,8 @@ export interface FactChange {
   readAt: string;
   /** The last day a price that ends before the next pass is offered; `now` states it and the price after it. */
   until?: string;
+  /** Whose fact it is where it is a rival's, off the rival's own page. */
+  of?: { domain: string; name: string | null };
   /** Products still offered whose names hold the old one. */
   keeps?: readonly string[];
 }

@@ -1,10 +1,12 @@
 // The stored sets: one row per site and changed fact, claimed before any page is corrected, with each page's outcome.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import { isWritingStop } from "@/lib/publish/record/needs-you";
+import { registrableDomain } from "@/lib/market/rivals/domains";
 import type { Span } from "./correct";
 import { daysNear } from "@/lib/generate/pipeline/dated";
 import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import type { FactChange } from "./detect";
+import type { CitedClaim, CitedPage, Reading } from "./rivals";
 
 /** One page that states a set's old figure: the version that corrects it, or why it was left, and how often it was tried. */
 export interface SetPage {
@@ -37,11 +39,14 @@ export async function setPages(siteId: string, keys: readonly string[]): Promise
   return new Map((data ?? []).map((row) => [row.set_key, Array.isArray(row.pages) ? (row.pages as unknown as SetPage[]) : []]));
 }
 
+/** Whether a set's source is another company's page, never the site's own or Settings. */
+export const isTheirs = (source: string, domain: string): boolean => !source.startsWith("/") && registrableDomain(source) !== registrableDomain(domain);
+
 /** The prices this week's pass read as ending before the next one, each with its last day, until that next pass reads the site again. */
-export async function endingPrices(siteId: string, now: Date): Promise<FactChange[]> {
+export async function endingPrices(siteId: string, domain: string, now: Date): Promise<FactChange[]> {
   const { data, error } = await dbAdmin().from("fact_changes").select("set_key, unit, old, was, now, source_url, read_at").eq("site_id", siteId).eq("kind", "price").gte("read_at", new Date(now.getTime() - 8 * DAY_MS).toISOString());
   if (error) throw new Error(`fact-changes: could not read the ending prices: ${error.message}`);
-  return (data ?? []).flatMap((row): FactChange[] => {
+  return (data ?? []).filter((row) => !isTheirs(row.source_url, domain)).flatMap((row): FactChange[] => {
     const read = row.read_at.slice(0, 10), until = daysNear(row.now, new Date(row.read_at)).find((day) => day >= read && day <= addDays(read, 8));
     return until === undefined ? [] : [{ key: row.set_key, kind: "price", unit: row.unit, old: row.old as string[], was: row.was, now: row.now, url: row.source_url, readAt: row.read_at, until }];
   });
@@ -53,6 +58,29 @@ export async function citedPassages(siteId: string): Promise<string[]> {
   if (error) throw new Error(`fact-changes: could not read what the pages cite: ${error.message}`);
   const facts = ((data ?? []) as unknown as { drafts: { factsUsed?: unknown } | null }[]).flatMap((row) => (Array.isArray(row.drafts?.factsUsed) ? (row.drafts.factsUsed as { passage?: unknown }[]) : []));
   return [...new Set(facts.flatMap((fact) => (typeof fact?.passage === "string" ? [fact.passage] : [])))];
+}
+
+/** What each live page's served version took from a rival's own page, and the first readings it holds. */
+export async function citedRivals(siteId: string): Promise<CitedPage[]> {
+  const { data, error } = await dbAdmin().from("publications").select("live_url, drafts(id, claims:meta->pack->claims, kept:meta->marketFacts, seen:meta->rivalReadings)").eq("site_id", siteId).not("published_at", "is", null).is("unpublished_at", null).order("published_at", { ascending: false });
+  if (error) throw new Error(`fact-changes: could not read what the pages cite of rivals: ${error.message}`);
+  type Row = { live_url: string | null; drafts: { id: string; claims?: unknown; kept?: unknown; seen?: unknown } | null };
+  const served = new Map<string | null, Row["drafts"]>();
+  for (const row of (data ?? []) as unknown as Row[]) if (!served.has(row.live_url)) served.set(row.live_url, row.drafts);
+  return [...served.values()].flatMap((draft) => {
+    const claims = ((Array.isArray(draft?.claims) ? draft.claims : Array.isArray(draft?.kept) ? draft.kept : []) as Partial<CitedClaim>[]).flatMap((claim) =>
+      typeof claim?.product === "string" && typeof claim.passage === "string" && typeof claim.readAt === "string" && URL.canParse(claim.url ?? "") ? [{ url: claim.url!, passage: claim.passage, readAt: claim.readAt, product: claim.product, plan: claim.plan || null }] : []
+    );
+    return draft === null || claims.length === 0 ? [] : [{ draftId: draft.id, claims, seen: Array.isArray(draft.seen) ? (draft.seen as Reading[]) : [] }];
+  });
+}
+
+/** Keeps a page's first readings beside the facts it was written from; the row is read again just before, and only this key changes. */
+export async function keepReadings(draftId: string, seen: readonly Reading[]): Promise<void> {
+  const { data, error } = await dbAdmin().from("drafts").select("meta").eq("id", draftId).single();
+  if (error) throw new Error(`fact-changes: could not read a page's readings: ${error.message}`);
+  const written = await dbAdmin().from("drafts").update({ meta: { ...(data.meta as Record<string, Json> | null), rivalReadings: seen as unknown as Json } }).eq("id", draftId);
+  if (written.error) throw new Error(`fact-changes: could not keep a page's readings: ${written.error.message}`);
 }
 
 /** `scanId` moves a Settings set, stored between passes, to the pass that first tries it. */

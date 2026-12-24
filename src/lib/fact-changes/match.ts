@@ -36,9 +36,9 @@ export interface Whose {
 }
 
 export const TABLE_ROW = /^[ \t]*\|.*\|[ \t]*$/;
-const TABLE_RULE = /^[ \t|:-]+$/;
+export const TABLE_RULE = /^[ \t|:-]+$/;
 /** A list item's mark stays the page's, never part of what is rewritten. */
-const ITEM_MARK = /^\s*(?:[-*+]|\d+[.)])\s+/;
+export const ITEM_MARK = /^\s*(?:[-*+]|\d+[.)])\s+/;
 
 /** Whether a place is the business's: it names no rival, or names the business beside one. */
 function rivalOnly(text: string, whose: Whose): boolean {

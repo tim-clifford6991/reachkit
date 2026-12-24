@@ -4,7 +4,7 @@ import type React from "react";
 import { redirect } from "next/navigation";
 import { MessageCircleWarning } from "lucide-react";
 import { FactSentences, factWhen } from "@/app/(account)/app/_overview/FactSentences";
-import { clip, stopFactChange, type FactStopRead } from "@/lib/fact-changes/stop";
+import { clip, stopFactChange, theirPage, type FactStopRead } from "@/lib/fact-changes/stop";
 import { formatMailDayMonth } from "@/lib/mail/blocks/format";
 import { copy } from "@/lib/presentation/copy";
 import { vetoLinkPath } from "@/lib/publish/publishable";
@@ -56,12 +56,12 @@ export function FactChange(p: { token: string; read: FactStopRead | null; presse
     <>
       <h1>{when === null ? copy("publish.veto.fact.action") : copy(n === 1 ? "publish.veto.fact.head.one" : "publish.veto.fact.head", { n, when })}</h1>
       <dl className="grid grid-cols-1 gap-2 text-sm">
-        <dt className="text-base-content/70">{copy(set.settings ? "publish.veto.fact.row.new.settings" : set.now === "" ? "publish.veto.fact.row.new.gone" : "publish.veto.fact.row.new")}</dt>
+        <dt className="text-base-content/70">{copy(set.settings ? "publish.veto.fact.row.new.settings" : set.theirs ? "publish.veto.fact.row.new.theirs" : set.now === "" ? "publish.veto.fact.row.new.gone" : "publish.veto.fact.row.new")}</dt>
         <dd className="min-w-0 break-words">
           <q className="me-1">{clip(set.settings || set.now === "" ? set.old : set.now)}</q>
           {path === null ? null : (
             <a href={set.source} className="link link-primary break-all">
-              {path === "/" ? copy("mail.weekly.fact.home") : path}
+              {set.theirs ? theirPage(set.source) : path === "/" ? copy("mail.weekly.fact.home") : path}
             </a>
           )}
         </dd>
