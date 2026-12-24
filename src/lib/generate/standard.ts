@@ -6,11 +6,10 @@
 // Before a pack exists, the weekly commit holds a row's cached reads to its type's pass marks (`READ_MARKS`).
 // Its page half reads the battery's failures on a written body. Each part is met, short or pending; a part that was
 // not measured is pending, never short. A short part is a warning: recorded and logged, never a stop or a fix call.
-import { ASKED_DEMAND_RESULTS, VENDOR_PAGE_TOP } from "@/lib/config/constants";
+import { ASKED_DEMAND_RESULTS } from "@/lib/config/constants";
 import { contentTypeOf, SHAPED, type WrittenType } from "@/lib/opportunities/content-type";
 import { offeringTopTen, type TopTenRow } from "@/lib/opportunities/derive/top-ten-kind";
 import type { Opportunity } from "@/lib/opportunities/types";
-import { pageClass } from "@/lib/market/rivals/domains";
 import { bodyWords, lengthRangeFor, typeLength } from "./length";
 import type { BatteryBasis } from "./pipeline/battery";
 import { fold, knowledgeTexts, ownTopicWords, rivalsOnlyVersus, shares, type ContextPack, type PackClaim, type PackMeasurements } from "./pipeline/pack";
@@ -136,19 +135,16 @@ function readParts({ type, read, demand }: ReadHalf): PartMark[] {
 export const mustShowDemand = (o: Pick<Opportunity, "volume">, type: WrittenType): boolean => (o.volume?.kind ?? "unmeasured") === "unmeasured" && (type === "documentation" || type === "offering");
 
 /** The owner's ladder for a page's type, top down (owner, 2026-11-17). */
-const LADDER: readonly WrittenType[] = ["listicle", "how_to", "qa", "documentation"];
+const LADDER: readonly WrittenType[] = ["listicle", "how_to", "qa"];
 
 /** The type a row's research fills, 0¢ and with no model: its shape's own, an offering where its own results page asks
- *  for one, else the first type down the ladder its research fills. A vendor results page is never a Q&A or a how-to.
+ *  for one, else the first type down the ladder its research fills; a type off the ladder falls only to a Q&A.
  *  None filled, the first type it may take, which the commit finds short; with nothing cached, its shape's own. */
 export function typeTheResearchFills(o: Pick<Opportunity, "type" | "targetQuery" | "evidence" | "volume">, read: ResearchRead | null): WrittenType | null {
-  const top = read?.top ?? [];
   const start = ownTypeOf(o, read);
   if (read === null || start === null || READ_MARKS[start] === undefined) return start;
-  const vendors = top.slice(0, VENDOR_PAGE_TOP).filter((row) => pageClass(row) === "provider").length;
-  const vendor = vendors > 0 && vendors * 2 >= Math.min(VENDOR_PAGE_TOP, top.length);
   const at = LADDER.indexOf(start);
-  const rungs = (at < 0 ? [start, "documentation" as const] : LADDER.slice(at)).filter((type) => !(vendor && (type === "qa" || type === "how_to")));
+  const rungs = at < 0 ? [start, "qa" as const] : LADDER.slice(at);
   return rungs.find((type) => meetsStandard({ type, read, demand: mustShowDemand(o, type) }).met) ?? rungs[0]!;
 }
 
@@ -158,9 +154,9 @@ export const ownTypeOf = (o: Pick<Opportunity, "type" | "targetQuery" | "evidenc
   return type !== "update" ? type : null;
 };
 
-/** Whether the ladder falls from a query's own type to `type`: down its rungs, or to documentation, never to an offering. */
+/** Whether the ladder falls from a query's own type to `type`: down its rungs, never off them. */
 export const fellTo = (type: WrittenType, own: WrittenType | null): own is WrittenType =>
-  own !== null && own !== type && (type === "documentation" || (LADDER.indexOf(own) >= 0 && LADDER.indexOf(type) > LADDER.indexOf(own)));
+  own !== null && own !== type && LADDER.indexOf(type) > LADDER.indexOf(own);
 
 /** What a type the ladder fell to keeps of its query's own type: thin research must not drop the page's sources or questions. */
 const KEPT: ReadonlySet<PackNeed> = new Set<PackNeed>(["outside_sources", "buyer_questions"]);

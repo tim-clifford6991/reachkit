@@ -14,31 +14,9 @@ import { readPublications } from "@/lib/measure/publications";
 /** So the retention pin stays in weeks, as §6 states every window here. */
 const DAYS_PER_WEEK = 7;
 
-interface MinimalRpcClient {
-  rpc(
-    fn: string,
-    args: Record<string, unknown>
-  ): PromiseLike<{ data: unknown; error: { message: string } | null }>;
-}
-
-interface MinimalResult<T> {
+interface QueryResult<T> {
   data: T[] | null;
   error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  gte(column: string, value: unknown): MinimalQuery<T>;
-  order(column: string, opts: { ascending: boolean }): MinimalQuery<T>;
-  range(from: number, to: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-/** The cast boundary: `publication_reads` is absent from `src/lib/db/types.generated.ts`. */
-function untyped(): MinimalClient & MinimalRpcClient {
-  return dbAdmin() as unknown as MinimalClient & MinimalRpcClient;
 }
 
 /** Ids and a reason, never a row. */
@@ -59,7 +37,7 @@ export async function recordBlogRead(a: {
   read: BlogRead;
 }): Promise<void> {
   try {
-    const { error } = await untyped().rpc("record_publication_read", {
+    const { error } = await dbAdmin().rpc("record_publication_read", {
       p_site_id: a.siteId,
       p_publication_id: a.publicationId,
       p_day: utcDay(a.at),
@@ -94,10 +72,10 @@ interface ReadRow {
 const PAGE = 1000;
 
 /** Every cell a site holds, once per request: its visits, its pages' ladders and its AI reads are all counted from these. */
-export const readCells = cache(async (siteId: string): Promise<MinimalResult<ReadRow>> => {
+export const readCells = cache(async (siteId: string): Promise<QueryResult<ReadRow>> => {
   const rows: ReadRow[] = [];
   for (let from = 0; ; from += PAGE) {
-    let query = untyped().from<ReadRow>("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", siteId);
+    let query = dbAdmin().from("publication_reads").select("publication_id, day, engine, kind, hits").eq("site_id", siteId);
     for (const key of ["publication_id", "day", "engine", "kind"]) query = query.order(key, { ascending: true });
     const { data, error } = await query.range(from, from + PAGE - 1);
     if (error !== null) return { data: null, error };

@@ -228,23 +228,14 @@ export async function readLiveSettingsFacts(
   };
 }
 
-interface LocaleQuery<R> extends PromiseLike<{ data: R[] | null; error: { message: string } | null }> {
-  eq(column: string, value: string): LocaleQuery<R>;
-  not(column: string, operator: string, value: null): LocaleQuery<R>;
-  order(column: string, opts: { ascending: boolean }): LocaleQuery<R>;
-  limit(n: number): LocaleQuery<R>;
-}
-
 /** D66: the stored pair, and the markets the newest pass read the site
  *  declaring. Fails soft: a read that raised leaves the default pair. */
 async function localeFor(siteId: string): Promise<Pick<SettingsFacts, "locale">> {
   try {
     const [{ dbAdmin }, { DEFAULT_LOCALE, localeOf }] = await Promise.all([import("@/lib/db"), import("@/lib/locale/locales")]);
-    const from = <R,>(table: string, columns: string): LocaleQuery<R> =>
-      (dbAdmin() as unknown as { from(t: string): { select(c: string): LocaleQuery<R> } }).from(table).select(columns);
     const [site, newest] = await Promise.all([
-      from<{ country: unknown; language: unknown }>("sites", "country, language").eq("id", siteId).limit(1),
-      from<{ id: string }>("scans", "id")
+      dbAdmin().from("sites").select("country, language").eq("id", siteId).limit(1),
+      dbAdmin().from("scans").select("id")
         .eq("site_id", siteId)
         .not("report", "is", null)
         .order("created_at", { ascending: false })
@@ -252,7 +243,7 @@ async function localeFor(siteId: string): Promise<Pick<SettingsFacts, "locale">>
     ]);
     // The id first: a path sorted over a site's rows unpacks every stored report to answer from one.
     const id = newest.data?.[0]?.id;
-    const read = id === undefined ? null : await from<{ alsoServes: unknown }>("scans", "alsoServes:report->locale->alsoServes").eq("id", id).limit(1);
+    const read = id === undefined ? null : await dbAdmin().from("scans").select("alsoServes:report->locale->alsoServes").eq("id", id).limit(1);
     const row = site.data?.[0];
     const tags = read?.data?.[0]?.alsoServes;
     return {

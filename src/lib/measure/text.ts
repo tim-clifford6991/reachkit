@@ -27,7 +27,7 @@
 import { SITE_PROFILE } from "@/lib/config/constants/scan";
 import { dbAdmin } from "@/lib/db";
 import { OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE } from "./own-fetch";
-import { storedText, type FetchRead, type TextClient } from "./text-store";
+import { storedText, type FetchRead } from "./text-store";
 
 export interface MeasuredText {
   url: string;
@@ -44,24 +44,9 @@ export interface MeasuredText {
   rendered?: true;
 }
 
-// `fetches` is outside the generated `Database` type (the same schema gap
-// `src/lib/costs/ledger.ts` names and works around); the narrow builder
-// below is the cast boundary — nothing else in this file bypasses the
-// generated client.
 interface QueryResult<T> {
   data: T[] | null;
   error: { message: string } | null;
-}
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  eq(column: string, value: string | number): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-  order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-  range(from: number, to: number): MinimalQueryBuilder<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
 }
 
 /** Fixed, locale-free ordering: by read date, then by URL as code units.
@@ -130,11 +115,11 @@ const NEWEST_ROWS = 2, ROUNDS = 3;
 async function newestText(siteId: string, url?: string): Promise<MeasuredText[]> {
   const { scanIds } = await horizon({ siteId });
   if (scanIds.length === 0) return [];
-  const client = dbAdmin() as unknown as MinimalClient;
+  const client = dbAdmin();
   type Listed = FetchRead & { cache_key: string };
   const byPage = new Map<string, Listed[]>();
   for (let from = 0, more = true; more; from += PAGE) {
-    const listing = client.from<Listed>("fetches").select("id, scan_id, source, cache_key").in("source", [OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE]).in("scan_id", scanIds);
+    const listing = client.from("fetches").select("id, scan_id, source, cache_key").in("source", [OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE]).in("scan_id", scanIds);
     const rows = fetchRows(await (url === undefined ? listing : listing.in("cache_key", [url, url.endsWith("/") ? url.slice(0, -1) : `${url}/`])).order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, from + PAGE - 1));
     for (const row of rows) {
       const page = row.cache_key.replace(/\/+$/, "");
@@ -146,7 +131,7 @@ async function newestText(siteId: string, url?: string): Promise<MeasuredText[]>
   let open = [...byPage.values()];
   for (let round = 0; round < ROUNDS && open.length > 0; round++) {
     const take = (reads: readonly Listed[]) => reads.slice(round * NEWEST_ROWS, (round + 1) * NEWEST_ROWS);
-    const stored = await storedText(client as unknown as TextClient, open.flatMap(take));
+    const stored = await storedText(client, open.flatMap(take));
     out.push(...[...stored.values()].filter((text) => text !== null));
     open = open.filter((reads) => take(reads).every((row) => !stored.get(row.id)?.text));
   }
@@ -193,14 +178,11 @@ export async function readDomainText(domain: string, read?: TextRead): Promise<M
 }
 
 async function textOfScans(scanIds: readonly string[], cap?: number): Promise<MeasuredText[]> {
-  const client = dbAdmin() as unknown as MinimalClient;
-  const list = <T>(columns: string) => {
-    const query = client.from<T>("fetches").select(columns).in("source", [OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE]).in("scan_id", scanIds);
-    return cap === undefined ? query : query.order("created_at", { ascending: false }).limit(cap);
-  };
+  const client = dbAdmin();
+  const query = client.from("fetches").select("id, scan_id, source").in("source", [OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE]).in("scan_id", scanIds);
   // Payload-free: the listing walks `idx_fetches_scan_id` and the text is the kept row (`text-store.ts`).
-  const reads = fetchRows(await list<FetchRead>("id, scan_id, source"));
-  const stored = await storedText(client as unknown as TextClient, reads);
+  const reads = fetchRows(await (cap === undefined ? query : query.order("created_at", { ascending: false }).limit(cap)));
+  const stored = await storedText(client, reads);
   return [...stored.values()].filter((text) => text !== null).sort(compareMeasuredText);
 }
 

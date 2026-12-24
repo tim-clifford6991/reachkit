@@ -359,6 +359,9 @@ export const DRAFT_EDIT_MAX_CHARS = 200_000;
 /** The share of its maximum a new page aims at: below the stop line, as the old midpoint was. */
 export const WRITE_AIM_SHARE = 0.8;
 
+/** SPEC §7: the words of page each outside claim supports, and the fewest a page built from them is given. */
+export const CLAIM_WORDS = Object.freeze({ each: 100, least: 500 });
+
 /** The links to a new page one run adds to older pages, so a backlog never fills the run's step. */
 export const LINK_BACKS_A_RUN = 10;
 
@@ -401,9 +404,6 @@ export const REGISTER_FLOOR = 10;
 
 /** The results a buyer's asking shows as, where no volume is measured: one "People also ask", or this many results. */
 export const ASKED_DEMAND_RESULTS = 3;
-
-/** The first organic results read for vendors' own pages: at least half of them make a results page a vendor one. */
-export const VENDOR_PAGE_TOP = 5;
 
 /** When a draft's row is taken back from a dead run: longer than a run's `write` → `review` gap, its step retries and its queue included, so a live run's row is not taken. */
 export const DRAFT_RUN_FLOOR_MS = 2 * 60 * 60_000;

@@ -36,18 +36,6 @@ export function promptWindowWeeks(weekStart: string): string[] {
   return weeks;
 }
 
-interface DeepRow {
-  id?: string;
-  created_at: string;
-  prompts: unknown;
-}
-
-interface DeepQuery extends PromiseLike<{ data: DeepRow[] | null; error: { message: string } | null }> {
-  select(columns: string): DeepQuery;
-  eq(column: string, value: string): DeepQuery;
-  gte(column: string, value: string): DeepQuery;
-}
-
 function isSection(value: unknown): value is PromptsSection {
   if (typeof value !== "object" || value === null) return false;
   const section = value as Record<string, unknown>;
@@ -61,7 +49,7 @@ async function readRemeasures(a: {
   weekStarts: readonly string[];
 }): Promise<{ scanId: string | null; weekStart: string; at: number; section: PromptsSection }[]> {
   const since = new Date(Date.parse(`${a.weekStarts[0]}T00:00:00.000Z`) - DAY_MS).toISOString();
-  const client = dbAdmin() as unknown as { from(table: string): DeepQuery };
+  const client = dbAdmin();
   const { data, error } = await client
     .from("scans")
     .select("id, created_at, prompts:report->prompts")

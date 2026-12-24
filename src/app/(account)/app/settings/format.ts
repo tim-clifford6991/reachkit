@@ -16,7 +16,7 @@
 // copy; one that asks the owner is not.
 //
 // The owner is `@/lib/publish/settings/veto` and not `settings.ts`, which
-// re-exports it: `settings.ts` imports `publishDb`, so evaluating it parses
+// re-exports it: `settings.ts` imports `dbAdmin`, so evaluating it parses
 // every deployment binding, and three of this screen's own tests import
 // this formatter with no database anywhere (#374).
 //

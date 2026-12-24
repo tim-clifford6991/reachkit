@@ -4,7 +4,7 @@
 // No read falls back to the server's zone: REQ-073 c1's one source is the browser at first sign-in, so none is `null`
 // and every caller holds a page against it. No function here returns a rate (REQ-070 c3).
 import { VETO } from "@/lib/config/constants";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { governingVetoHours, isWholeDays, vetoHoursFromDays } from "./veto";
 
 export interface PublishingSettings {
@@ -93,8 +93,8 @@ export function toPublishingSettings(row: SiteSettingsRow): PublishingSettings {
 /** The site's three values with REQ-073 c1's defaults; the zone is the browser's, never the server's. An unreadable row
  *  throws rather than returning settings nobody chose. */
 export async function readPublishingSettings(siteId: string): Promise<PublishingSettings> {
-  const { data, error } = await publishDb()
-    .from<SiteSettingsRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("veto_hours, publish_time, timezone")
     .eq("id", siteId)
     .single();
@@ -129,8 +129,8 @@ export async function adoptBrowserTimezone(
   siteId: string,
   reported: string | null
 ): Promise<AdoptResult> {
-  const { data, error } = await publishDb()
-    .from<{ timezone: string | null; country: string | null }>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("timezone, country")
     .eq("id", siteId)
     .single();
@@ -138,7 +138,7 @@ export async function adoptBrowserTimezone(
   if (data.timezone !== null) return { zone: data.timezone, adopted: false, reason: "already_set" };
 
   const zone = isResolvableZone(reported) ? reported : zoneOfCountry(data.country);
-  const written = await publishDb().from<never>("sites").update({ timezone: zone }).eq("id", siteId);
+  const written = await dbAdmin().from("sites").update({ timezone: zone }).eq("id", siteId);
   if (written.error !== null) return { zone, adopted: false, reason: "invalid" };
   return { zone, adopted: true };
 }

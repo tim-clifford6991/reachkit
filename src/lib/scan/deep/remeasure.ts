@@ -24,37 +24,13 @@ interface PassRow {
   created_at: string;
 }
 
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string; code?: string } | null;
-}
-
 /** Postgres's unique violation, as PostgREST hands it back. */
 const UNIQUE_VIOLATION = "23505";
 
-interface MinimalQuery<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  update(values: Record<string, unknown>): MinimalQuery<T>;
-  insert(values: Record<string, unknown>): MinimalQuery<T>;
-  eq(column: string, value: string): MinimalQuery<T>;
-  gt(column: string, value: string): MinimalQuery<T>;
-  order(column: string, options: { ascending: boolean }): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-/** `scans.status` and `sites.setup_stage` are outside the generated `Database` type; the same narrow cast as `release.ts`. */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 /** The site's deep passes claimed after `since`, newest window first. */
 async function passesSince(siteId: string, since: Date): Promise<PassRow[]> {
-  const { data, error } = await untyped()
-    .from<PassRow>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("id, status, created_at")
     .eq("site_id", siteId)
     .eq("tier", "deep")
@@ -66,8 +42,8 @@ async function passesSince(siteId: string, since: Date): Promise<PassRow[]> {
 
 /** The site's newest deep pass, the address it was for and its status; `null` where it has had none. */
 export async function latestPass(siteId: string): Promise<{ id: string; domain: string; status: string } | null> {
-  const { data, error } = await untyped()
-    .from<{ id: string; domain: string; status: string }>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("id, domain, status")
     .eq("site_id", siteId)
     .eq("tier", "deep")
@@ -116,8 +92,8 @@ async function claimFreshPass(a: {
   const parsed = parseDomain(a.domain);
   if (!parsed.ok) throw new Error(`remeasure: ${parsed.problem}`);
   const scanId = crypto.randomUUID();
-  const { error } = await untyped()
-    .from<{ id: string }>("scans")
+  const { error } = await dbAdmin()
+    .from("scans")
     .insert({
       id: scanId,
       domain: parsed.domain,
@@ -148,7 +124,7 @@ export async function startRemeasure(a: {
   if (refused !== null) return refused;
 
   if (a.category !== undefined) {
-    const { error } = await untyped().from<{ id: string }>("sites").update({ category: a.category }).eq("id", a.siteId);
+    const { error } = await dbAdmin().from("sites").update({ category: a.category }).eq("id", a.siteId);
     if (error) throw new Error(`remeasure: could not save the category: ${error.message}`);
   }
 
@@ -157,8 +133,8 @@ export async function startRemeasure(a: {
   if (scanId === null) return { started: false, because: "running" };
 
   if (a.at === undefined) {
-    await untyped()
-      .from<{ id: string }>("sites")
+    await dbAdmin()
+      .from("sites")
       .update({ setup_stage: STAGES[0], setup_stage_times: {} })
       .eq("id", a.siteId);
   }
@@ -168,7 +144,7 @@ export async function startRemeasure(a: {
     await sendAgain({ scanId, siteId: a.siteId, domain: a.domain, ...(a.at === undefined ? {} : { at: a.at }) });
   } catch (error) {
     await finishScanLeftRunning(scanId).catch(() => undefined);
-    await untyped().from<{ id: string }>("sites").update({ setup_stage: null }).eq("id", a.siteId);
+    await dbAdmin().from("sites").update({ setup_stage: null }).eq("id", a.siteId);
     throw error;
   }
   return { started: true, scanId };
@@ -180,7 +156,7 @@ const CEILINGS: ReadonlySet<string> = new Set(["time_ceiling", "spend_ceiling"])
  *  delivery starts none, and sent after the UTC day rolls over where spend stopped it, since what is left of the site's day may not pay for a pass. */
 export async function remeasureCutShort(a: { siteId: string; domain: string; scanId: string; now?: Date }): Promise<RemeasureStart | null> {
   const now = a.now ?? new Date();
-  const { data, error } = await untyped().from<{ status: string; stopped_reason: string | null }>("scans").select("status, stopped_reason").eq("id", a.scanId).limit(1);
+  const { data, error } = await dbAdmin().from("scans").select("status, stopped_reason").eq("id", a.scanId).limit(1);
   if (error) throw new Error(`remeasure: could not read ${a.scanId}: ${error.message}`);
   const row = data?.[0];
   if (row === undefined || (row.status !== "failed" && !CEILINGS.has(row.stopped_reason ?? ""))) return null;

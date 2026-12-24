@@ -4,7 +4,6 @@ import { takeLimits } from "@/lib/limits";
 import type { NetworkKey } from "../admission";
 import { parseDomain, type CanonicalDomain } from "../domain";
 import type { Tier } from "../report";
-import { untyped } from "./sections";
 
 interface RunningScanRow {
   id: string;
@@ -23,8 +22,8 @@ export async function adoptClaimedRow(a: {
 }): Promise<RunningScanRow | null> {
   const [column, held] = a.siteId === undefined ? ["id", a.scanId] : ["site_id", a.siteId];
   if (held === undefined) return null;
-  const { data, error } = await untyped(dbAdmin())
-    .from<RunningScanRow>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("id, fromIncompleteRescan:from_incomplete_rescan, costCents:cost_cents")
     .eq("tier", a.tier)
     .eq("status", "running")
@@ -46,8 +45,8 @@ export async function claimPassRow(a: {
   /** The visitor's network, so the row counts against their free bounds. */
   network?: string;
 }): Promise<{ claimed: boolean }> {
-  const { error } = await untyped(dbAdmin())
-    .from<{ id: string }>("scans")
+  const { error } = await dbAdmin()
+    .from("scans")
     .insert({
       id: a.scanId,
       domain: a.domain,
@@ -80,8 +79,8 @@ export async function claimOnboardingPass(a: { siteId: string; domain: string })
     siteId: a.siteId,
   });
   if (!claimed) {
-    const { error } = await untyped(dbAdmin())
-      .from<{ id: string }>("scans")
+    const { error } = await dbAdmin()
+      .from("scans")
       .update({ domain: parsed.domain, created_at: new Date().toISOString() })
       .eq("id", scanId)
       .eq("status", "running");
@@ -92,7 +91,7 @@ export async function claimOnboardingPass(a: { siteId: string; domain: string })
 
 /** Whether this one row is still `running`. */
 export async function passRunning(scanId: string): Promise<boolean> {
-  const { data, error } = await untyped(dbAdmin()).from<{ id: string }>("scans").select("id").eq("id", scanId).eq("status", "running").limit(1);
+  const { data, error } = await dbAdmin().from("scans").select("id").eq("id", scanId).eq("status", "running").limit(1);
   if (error) throw new Error(`passRunning: could not read ${scanId}: ${error.message}`);
   return (data ?? []).length > 0;
 }

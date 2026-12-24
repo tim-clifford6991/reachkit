@@ -153,32 +153,9 @@ export function costWeek(a: {
   };
 }
 
-// `scans.smoke` and the money columns are not in the generated `Database` type; the same narrow cast as `./market-digest`.
 interface QueryResult<T> {
   data: T[] | null;
   error: { message: string } | null;
-  count?: number | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string, options?: { count: "exact"; head: boolean }): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-  gte(column: string, value: string): MinimalQueryBuilder<T>;
-  lte(column: string, value: string): MinimalQueryBuilder<T>;
-  lt(column: string, value: string): MinimalQueryBuilder<T>;
-  not(column: string, operator: string, value: null): MinimalQueryBuilder<T>;
-  order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
-  range(from: number, to: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-  rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
 }
 
 function rowsOf<T>(result: QueryResult<T>, what: string): T[] {
@@ -188,7 +165,7 @@ function rowsOf<T>(result: QueryResult<T>, what: string): T[] {
 
 /** What the ledger holds since `since`, or `null` where it cannot say. */
 async function spentSince(since: string): Promise<number | null> {
-  const { data, error } = await untyped().rpc("fetches_spend_since", { p_since: since });
+  const { data, error } = await dbAdmin().rpc("fetches_spend_since", { p_since: since });
   const cents = Number(data);
   return error || data === null || !Number.isFinite(cents) ? null : cents;
 }
@@ -200,13 +177,9 @@ async function spentSince(since: string): Promise<number | null> {
  */
 async function serpWeek(start: string, end: string): Promise<SerpWeek | null> {
   try {
-    const inWeek = <T>(query: MinimalQueryBuilder<T>) => query.in("source", SERP_SOURCES).gte("created_at", start).lt("created_at", end);
     const [all, timedOut] = await Promise.all([
-      inWeek(untyped().from<{ id: string }>("fetches").select("id", { count: "exact", head: true })),
-      inWeek(untyped().from<{ cost_cents: number | string | null }>("fetches").select("cost_cents", { count: "exact", head: false })).eq(
-        FAILURE_KIND,
-        "timeout"
-      ),
+      dbAdmin().from("fetches").select("id", { count: "exact", head: true }).in("source", SERP_SOURCES).gte("created_at", start).lt("created_at", end),
+      dbAdmin().from("fetches").select("cost_cents", { count: "exact", head: false }).in("source", SERP_SOURCES).gte("created_at", start).lt("created_at", end).eq(FAILURE_KIND, "timeout"),
     ]);
     if (all.error || timedOut.error || timedOut.data === null) return null;
     const reads = all.count ?? all.data?.length;
@@ -230,8 +203,8 @@ async function billedRows(start: string, end: string): Promise<CostFetchRow[] | 
   try {
     const rows: CostFetchRow[] = [];
     for (let from = 0; ; from += PAGE) {
-      const { data, error } = await untyped()
-        .from<CostFetchRow>("fetches")
+      const { data, error } = await dbAdmin()
+        .from("fetches")
         .select("source, cost_cents, billed_cents")
         .not("billed_cents", "is", null)
         .gte("created_at", start)
@@ -255,8 +228,8 @@ export async function readCostWeek(from: string): Promise<CostWeek | null> {
   const lastDate = addDays(from, 6);
 
   const [scans, drafts, sinceStart, sinceEnd, serp, billed] = await Promise.all([
-    untyped().from<CostScanRow>("scans").select("domain, tier, smoke, cost_cents").gte("created_at", start).lt("created_at", end),
-    untyped().from<CostDraftRow>("drafts").select("site_id, cost_cents").gte("scheduled_for", from).lte("scheduled_for", lastDate),
+    dbAdmin().from("scans").select("domain, tier, smoke, cost_cents").gte("created_at", start).lt("created_at", end),
+    dbAdmin().from("drafts").select("site_id, cost_cents").gte("scheduled_for", from).lte("scheduled_for", lastDate),
     spentSince(start),
     spentSince(end),
     serpWeek(start, end),
@@ -264,13 +237,13 @@ export async function readCostWeek(from: string): Promise<CostWeek | null> {
   ]);
   const draftRows = rowsOf(drafts, "the week's pages");
   const siteIds = [...new Set(draftRows.map((draft) => draft.site_id))];
-  const sites = siteIds.length === 0 ? [] : rowsOf(await untyped().from<{ id: string; domain: string }>("sites").select("id, domain").in("id", siteIds), "the sites");
+  const sites = siteIds.length === 0 ? [] : rowsOf(await dbAdmin().from("sites").select("id, domain").in("id", siteIds), "the sites");
 
   return costWeek({
     weekStart: from,
     scans: rowsOf(scans, "the week's scans"),
     drafts: draftRows,
-    domains: new Map(sites.map((site) => [site.id, site.domain])),
+    domains: new Map(sites.map((site) => [site.id, site.domain!])),
     totalCents: sinceStart === null || sinceEnd === null ? null : Math.max(0, sinceStart - sinceEnd),
     serp,
     billed,

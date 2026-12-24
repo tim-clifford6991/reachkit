@@ -138,7 +138,6 @@ export const OFFER_COPY = Object.freeze({
   // The landing's price band and the scan wait's teaser (board OfferPhone); the teaser's clock is named for the offer, never the scan.
   "offer.locked.never": "Locked while you stay. Never again after {endsOn}.",
   "offer.teaser": "{price} a Month, Locked. Offer Ends {endsOn}",
-  "offer.teaser.standing": "{price} a Month, Locked While You Stay",
   "offer.teaser.ends": "Up to {weekPages} New Pages a Week. Ends in:",
   "offer.teaser.timer": "Offer ends {endsOn}, 23:59 UTC",
   "offer.save": "Save {yearSaving} a Year. Every Year.",

@@ -10,8 +10,8 @@ is the ceiling when there is more time.
 
 ## Owner to do
 
-- [ ] Start on any Monday. Suggested: Mon 7 Dec 2026. Run the week again each week until 15 Jan
-      2027, starting each week from Day 1 with the next names on the list.
+- [ ] Start on any Monday. Suggested: Mon 7 Dec 2026. Run the week again each week until 31 Dec
+      2026, starting each week from Day 1 with the next names on the list.
 - [ ] You send and post everything. Nothing here is sent by an agent.
 - [ ] Keep names, numbers and replies in the private tracker (`leads.csv` columns), never in the repo.
 - [ ] Never scan anyone's site for them: every scan is a public card on `/scans` (README rule 2).
@@ -35,10 +35,10 @@ writing to them.
 
 - One ask per message: the free scan. The price and the date are the reason, never the ask.
 - Say the launch words only (`offer.md` › *Words*): €537 of work every month, for €49, locked for as
-  long as you stay if they start by 23:59 UTC on 15 Jan 2027; €79 for new customers from 16 Jan; the
+  long as you stay if they start by 23:59 UTC on 31 Dec 2026; €79 for new customers from 1 Jan; the
   founder's extras for the first 20. No guessed count, no "was", no "%".
 - Anyone who says no: `opted_out_on` in the tracker, and never write again.
-- From 16 Jan 2027 the founder note's last paragraph and the launch post are false: stop them.
+- From 1 Jan 2027 the founder note's last paragraph and the launch post are false: stop them.
 
 ## What to measure (0¢)
 
