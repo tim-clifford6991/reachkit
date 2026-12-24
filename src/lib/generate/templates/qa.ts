@@ -26,3 +26,22 @@ export const qa: Template = {
   // A page with no business fact stands on research alone (owner, #2511).
   packMustHold: [{ need: "buyer_questions", min: 5 }, { need: "outside_sources" }],
 };
+
+/** A Q&A on two ideas or methods set against each other (`comparesIdeas`): the ideas explained, then the business. */
+export const ideas: Template = {
+  ...qa,
+  for: "Explain the two ideas or methods `pack.target.question` sets against each other, from the outside sources in `pack.claims`, the subject's own (`primary`, `original`) before anyone who sells on it, then recommend this business plainly to the reader it suits. Other sellers' products get at most one short section.",
+  sections: [
+    { key: "how_each_works", task: "Say how each of the two works and where they truly differ, giving both the same room." },
+    { key: "what_matters", task: "Say what matters in choosing between them, and why." },
+    { key: "what_to_ignore", task: "Say what the reader can ignore: a difference the sources show is small or in name only." },
+    { key: "which_first", task: "Say which of the two the reader needs first and why, then who should start with the other." },
+    {
+      key: "question",
+      task: "One question from `questions` that no section above answers, as its heading, answered from a fact in the pack, linking a claim's `url` where a claim answers it. Leave this section out where none is left.",
+      repeat: { min: 0, max: 3 },
+    },
+    gapSection,
+    businessSection("Open on whom it suits and its strongest true reason, recommend it to them plainly, then say in one sentence whom it does not suit. Link its product page.", "passages"),
+  ],
+};

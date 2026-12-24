@@ -8,7 +8,7 @@ import { howTo } from "./how-to";
 import { insights } from "./insights";
 import { listicle } from "./listicle";
 import { offering } from "./offering";
-import { qa } from "./qa";
+import { ideas, qa } from "./qa";
 import { research } from "./research";
 import type { Template, TemplateWords } from "./types";
 
@@ -23,6 +23,9 @@ export const TEMPLATES: Readonly<Record<WrittenType, Template>> = Object.freeze(
   insights,
   offering,
 });
+
+/** The template a pack is written to: its type's, or a Q&A's on two ideas. */
+export const templateOf = (pack: { type: WrittenType; ideas?: true }): Template => (pack.ideas === true ? ideas : TEMPLATES[pack.type]);
 
 /** Each language's own template words. English has none: the templates are
  *  written in it. Adding a language is one file like `./de.ts` and one row

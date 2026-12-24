@@ -39,18 +39,26 @@ const TYPE_BY_OPPORTUNITY: Readonly<Partial<Record<OpportunityType, ContentType>
   keyword_page: "qa",
 });
 
+/** A "vs" that names no known product (`sourceOf`) compares two ideas or methods: it is explained and answered, never
+ *  listed. A stored page type stands before the source, which an AI-answer gap does not word. */
+export function comparesIdeas(o: Partial<Pick<Opportunity, "targetQuery" | "source" | "pageType">>): boolean {
+  return SHAPES.versus.test((o.targetQuery ?? "").toLowerCase()) && (o.pageType == null ? o.source === "category" : o.pageType === "answer");
+}
+
 /** `null` only for an `unblock`, which publishes no asset. A live page
  *  rewritten for a new search (D53, issue 1268) is still published as an
  *  update of its address, and is written as the new search's own type. */
 export function contentTypeOf(
-  o: Pick<Opportunity, "type" | "targetQuery"> & { evidence?: Opportunity["evidence"] | null }
+  o: Pick<Opportunity, "type" | "targetQuery"> & Partial<Pick<Opportunity, "source" | "pageType">> & { evidence?: Opportunity["evidence"] | null }
 ): ContentType | null {
   const asset = ASSET_KIND_OF[o.type];
   if (asset === null) return null;
   if (asset === "update" && !isRetarget(o)) return "update";
-  if (o.type === "comparison_page") return "listicle";
+  const ideas = comparesIdeas(o);
+  if (o.type === "comparison_page" && !ideas) return "listicle";
   if (o.evidence?.family === "write" && o.evidence.hot !== undefined) return "insights";
   if (SHAPED.has(o.type) && o.evidence !== undefined && o.evidence !== null && "shape" in o.evidence && o.evidence.shape === "offering") return "offering";
+  if (ideas) return "qa";
   const text = (o.targetQuery ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   if (LISTICLE_SHAPES.test(text)) return "listicle";
   if (HOW_TO_SHAPES.test(text)) return "how_to";

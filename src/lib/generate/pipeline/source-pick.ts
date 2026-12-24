@@ -13,7 +13,7 @@ const SCHEMA = z.strictObject({ read: z.array(z.number().int()) });
 
 const TASK =
   "Each of `results` is a search result for a page that answers `search`. Give `read`: the numbers of at most three results to read for the page's sources, best first, judged from each one's title, site and snippet. " +
-  "Pick the results most likely to state first-hand a fact the page needs on what `search` asks, whoever publishes them; where several would, prefer the most trusted. Prefer different sites.";
+  "Pick the results most likely to state first-hand a fact the page needs on what `search` asks, whoever publishes them; where several would, prefer the subject's own source (its official guide, the original study, its maker's documentation) to a page that sells on it. Prefer different sites.";
 
 /** Up to `RESEARCH.looks` results to read, by the picking call; where it fails or picks none, the first in today's order, each site's first before its second. */
 export async function pickSources<T extends SerpOrganicRow>(c: CostContext, a: { locale: Locale; search: string; results: readonly T[] }): Promise<T[]> {

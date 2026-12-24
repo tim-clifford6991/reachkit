@@ -310,9 +310,9 @@ export function namesAnyBrand(query: string, brands: readonly string[]): boolean
 export function composedSearches(
   market: Pick<MarketConclusion, "category" | "synonyms" | "buyer" | "job" | "notOurMarket">,
   language: Language
-): { query: string; source: "product" | "problem" }[] {
+): { query: string; source: "product" | "problem" | "category" }[] {
   const pack = languagePack(language);
-  const out: { query: string; source: "product" | "problem" }[] = [];
+  const out: { query: string; source: "product" | "problem" | "category" }[] = [];
   const category = phrase(market.category, 6);
   const namesOfMarket = [category, ...market.synonyms.map((synonym) => phrase(synonym, 6))].filter(
     (name): name is string => name !== null
@@ -326,7 +326,7 @@ export function composedSearches(
   if (category !== null) {
     for (const contrast of market.notOurMarket) {
       const other = phrase(contrast, 5);
-      if (other !== null) out.push({ query: pack.versusSearch(category, other), source: "product" });
+      if (other !== null) out.push({ query: pack.versusSearch(category, other), source: "category" });
     }
   }
   if (job !== null) out.push({ query: pack.jobSearch(job), source: "problem" });
