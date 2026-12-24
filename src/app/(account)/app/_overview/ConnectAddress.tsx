@@ -134,7 +134,8 @@ export function ConnectAddress(p: {
           <CheckNow checkedAt={p.connect.checkedAt?.toISOString() ?? null} standing={standingLine(p.connect)} timeZone={p.timeZone} words={words} />
 
           <details className="collapse group min-w-0 rounded-none" data-testid="connect-other">
-            <summary className="collapse-title link link-primary link-hover inline-flex min-h-11 items-center gap-2 p-0 text-sm font-semibold no-underline">
+            {/* daisyUI darkens a hovered link, which is under 4.5:1 on this tinted card in dark. */}
+            <summary className="collapse-title link link-primary link-hover hover:text-primary inline-flex min-h-11 items-center gap-2 p-0 text-sm font-semibold no-underline">
               <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" strokeWidth={1.75} aria-hidden />
               {copy("overview.connect.other")}
             </summary>

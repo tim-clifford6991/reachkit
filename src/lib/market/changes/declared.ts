@@ -107,9 +107,9 @@ export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> 
     .limit(1);
   if (error !== null) throw new Error(`declaredAnswers: ${error.message}`);
   const row = data?.[0];
-  if (row === undefined) throw new NoSuchSiteError(siteId);
+  if (row === undefined || row.domain === null) throw new NoSuchSiteError(siteId);
   return {
-    domain: row.domain!,
+    domain: row.domain,
     // A cleared market is none, not a market with an empty name.
     category: sameName(row.category, "") ? null : row.category,
     rivals: storedDomains(row.competitors),

@@ -68,8 +68,8 @@ async function fromSession(check: SessionCheck): Promise<AppAccountResult> {
   if (session === null) return { ok: false, because: "no_session" };
 
   const row = session.site;
-  // A site the account does not own is not this account's site.
-  if (row === null || row.user_id !== session.userId) {
+  // A site the account does not own is not this account's site, and one with no address yet belongs at setup.
+  if (row === null || row.domain === null || row.user_id !== session.userId) {
     return { ok: false, because: "no_site" };
   }
 
