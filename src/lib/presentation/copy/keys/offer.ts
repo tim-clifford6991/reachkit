@@ -175,8 +175,8 @@ export const OFFER_COPY = Object.freeze({
   // Pricing's questions, drawn in the launch only.
   "pricing.faq.rise.q": "Why does the price go up?",
   "pricing.faq.rise.a.launch": "{standardPrice} is the standard price. We’re new, so early customers pay less and keep it.",
-  "pricing.faq.return.q": "How long can I get {price}?",
-  "pricing.faq.return.a": "Until {endsOn}.\nStart by then and keep {price} while you stay.",
+  "pricing.faq.return.q": "When does the {price} offer end?",
+  "pricing.faq.return.a": "On {endsOn}.\nStart by then and keep {price} while you stay.",
   "pricing.faq.places.q": "What do founding places get?",
   "pricing.faq.places.a": "Four founder bonuses: a setup call, your report on video, two check-ins, his direct email.\nOnly {places}. He does each one himself.",
   // FAQ entry on Pricing: one website.
