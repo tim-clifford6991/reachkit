@@ -22,7 +22,7 @@ nothing. No step here needs SQL that writes.
    window, sign in as the tester would: `/app` must no longer serve the dashboard.
 5. **If the subscription is still active**, read the webhook delivery in Stripe (Developers →
    Webhooks → the `charge.refunded` event) and press *Resend*.
-6. **Reply with the export.** The guarantee is "Full refund. Keep every page we wrote." The owner's
+6. **Reply with the export.** The guarantee is "Full refund. Keep a copy of every page we wrote." The owner's
    reply to the refund request points to Settings › *Export Everything*, which still downloads
    every page after access ends (`/api/export` has no access gate). The reply does not say a
    refund was made (`docs/SPEC.md` §3).
