@@ -121,8 +121,8 @@ describe.each(PANEL)("rival claims for $kind", (c) => {
     expect(read.find((fact) => fact.url === c.review.url)).toMatchObject({ about: c.rival.domain });
     // Its own page was read, so the review's claim about it is not kept.
     expect(ownPagesFirst(read).some((fact) => fact.url === c.review.url)).toBe(false);
-    // Where its own page yielded nothing, the review stays, cited to itself.
-    expect(ownPagesFirst(read.filter((fact) => fact.product === undefined)).map((fact) => fact.url)).toEqual([c.review.url]);
+    // Where its own page yielded nothing, its price is left out too.
+    expect(ownPagesFirst(read.filter((fact) => fact.product === undefined))).toEqual([]);
     // Beyond its price and plans, what the review says of it stays beside its own claims.
     const said = (passage: string) => ({ ...read.find((fact) => fact.url === c.review.url)!, passage });
     expect(ownPagesFirst([...read, said(`${c.rival.name} was the easiest of the options to set up.`)])).toHaveLength(read.length);
