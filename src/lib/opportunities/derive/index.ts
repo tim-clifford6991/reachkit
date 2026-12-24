@@ -1,5 +1,6 @@
 // The derivation, end to end: derive deterministically, label through the model, persist; nothing after deriving adds a candidate.
 // An empty `created` is a success with counts, never a throw: the counters tell "supply ran out" from "unreadable".
+import { SHAPES } from "@/lib/locale/language";
 import type { Locale } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import type { KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
@@ -435,7 +436,12 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     pairs.push({ page: search, into: queryKey(sameAs) });
   }
   console.log(JSON.stringify({ event: "live_same_question", siteId: a.siteId, asked: ask.searches.length, backfill: ask.backfill, pairs }));
-  const { created, duplicates } = await persist({ candidates: plan.insert });
+  // A "vs" is typed by its own words, which an AI-answer gap's source does not say.
+  const worded = plan.insert.map((row) => {
+    const source = SHAPES.versus.test((row.targetQuery ?? "").toLowerCase()) ? sourceFor({ targetQuery: row.targetQuery }) : null;
+    return source === "category" || source === "product" ? { ...row, pageType: source === "product" ? ("product" as const) : ("answer" as const) } : row;
+  });
+  const { created, duplicates } = await persist({ candidates: worded });
   const lost: Dismissal[] = [...[...gone].map(([id, by]) => ({ id, query: held.find((row) => row.id === id)?.targetQuery ?? null, into: null, by })), ...plan.dismiss];
   for (const { id } of lost) await store.markDismissed(id);
   const topFit = (index: number) => (fits.get(index)?.fit ?? 0) >= TOPIC_FIT.top;

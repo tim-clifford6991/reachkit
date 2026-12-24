@@ -183,6 +183,7 @@ describe("explainChoice reads back what was stored, and recomputes nothing", () 
     expect(choice).toEqual({
       opportunityId: created.id,
       type: created.type,
+      pageType: created.pageType,
       family: created.family,
       fitBand: created.fitBand,
       businessFit: created.businessFit ?? null,

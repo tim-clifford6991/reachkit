@@ -25,6 +25,9 @@ import { changedPages, factChanges, lastTwoReads, type Answer } from "@/lib/fact
 import { mentionsOn } from "@/lib/fact-changes/match";
 import { dueApprovals, enterReview, publishDueAt } from "@/lib/publish/attempt/window";
 import { textRowOf } from "@/lib/measure/text-store";
+import { listHash } from "@/lib/generate/claims/hash";
+import { payingStore } from "../../account/billing/memory-store";
+import { setBillingStore } from "../../stores";
 
 const ZONE = "America/New_York";
 
@@ -108,6 +111,19 @@ describe("the day ceiling", () => {
     ]);
     expect(await ceilingRoom("s1", MONDAY)).toEqual({ room: true });
   });
+});
+
+it("a due approved page is its site's one for the pass, unless it cannot go out itself", async () => {
+  const at = new Date("2026-09-15T14:00:00.000Z"), claim_check = { state: "passed", listHash: listHash([]), at: at.toISOString() };
+  setBillingStore(payingStore());
+  installTransitionRpc(db);
+  db.seed("sites", [site({ user_id: "u1", domain: "a.com", publish_time: "09:00", do_not_claim: [] })]);
+  db.seed("destinations", [{ id: "dest", site_id: "s1", kind: "hosted", health: "ok", deleted_at: null }]);
+  for (const [passed, held, left] of [[true, [undefined, "ceiling_day"], "in_review"], [false, ["hard_rules_not_passed", undefined], "approved"]] as const) {
+    db.seed("drafts", ["approved", "in_review"].map((state, i) => ({ id: `d${i}`, site_id: "s1", state, scheduled_for: `2026-09-1${4 + i}`, veto_deadline: `2026-09-1${4 + i}T13:00:00.000Z`, told: { pair: {} }, transitions: [], meta: {}, claim_check, hard_rules_passed: i === 1 || passed })));
+    expect([(await dueApprovals(at)).map((page) => page.held), db.rows("drafts")[1]!.state]).toEqual([held, left]);
+  }
+  setBillingStore(null);
 });
 
 describe("no settings value raises either ceiling", () => {

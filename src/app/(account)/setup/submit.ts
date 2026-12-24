@@ -139,7 +139,7 @@ export type SetupProgressState =
  *                      without a network stub
  *   readProgress     → `sites.setup_completed_at`
  *   commitSetup      → the destination plus `setup_completed_at`; the step saves wrote the rest
- *   enqueueDeepPass  → `weekly/refresh`'s first pass, keyed `first:{site}` (§5, §11)
+ *   enqueueDeepPass  → `weekly/refresh`'s first pass, keyed `first:{site}:{address}` (§5, §11)
  *   enqueueFirstDraft → `draft/generate`'s per-site event (§5)
  *
  * It stays an interface the caller passes in: `completeSetup` is a
@@ -237,7 +237,7 @@ export async function completeSetup(
   //
   // Leaving Check has usually sent it already.
   // Sending it again is free and deliberate: `sendFirstPass` keys the
-  // delivery on the site, so a second send starts no second pass, and a
+  // delivery on the site and its address, so a second send starts no second pass, and a
   // founder whose Check step was saved by a build that could not reach the
   // queue still gets one from the finish.
   await startPass(store, progress.siteId);

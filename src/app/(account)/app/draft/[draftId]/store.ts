@@ -490,8 +490,8 @@ export async function readDraftRow(a: {
     groundedFact: readRecordedFact(row.grounded_fact),
     claim: claimStateOf(row.claim_check),
     // §9's veto window, and only where one is running: a page that is not
-    // awaiting review has no time at which doing nothing publishes it.
-    autoApprovesAt: row.state === "in_review" && row.veto_deadline !== null ? new Date(row.veto_deadline) : null,
+    // awaiting review, or is held past its time, has none at which doing nothing publishes it.
+    autoApprovesAt: row.state === "in_review" && row.veto_deadline !== null && new Date(row.veto_deadline) > at ? new Date(row.veto_deadline) : null,
     held: cause === undefined ? undefined : HELD_KEY[cause],
     lastSavedAt: lastSaved === null ? null : new Date(lastSaved),
     record,

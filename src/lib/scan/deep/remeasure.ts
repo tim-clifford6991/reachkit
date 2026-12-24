@@ -40,6 +40,19 @@ async function passesSince(siteId: string, since: Date): Promise<PassRow[]> {
   return data ?? [];
 }
 
+/** The site's newest deep pass, the address it was for and its status; `null` where it has had none. */
+export async function latestPass(siteId: string): Promise<{ id: string; domain: string; status: string } | null> {
+  const { data, error } = await dbAdmin()
+    .from("scans")
+    .select("id, domain, status")
+    .eq("site_id", siteId)
+    .eq("tier", "deep")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(`remeasure: could not read the site's newest pass: ${error.message}`);
+  return data?.[0] ?? null;
+}
+
 /** A pass claimed inside the hold that has not ended. */
 function underWay(rows: readonly PassRow[], now: Date): boolean {
   const since = now.getTime() - REMEASURE.runningHoldMin * MS_PER_MINUTE;

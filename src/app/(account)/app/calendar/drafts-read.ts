@@ -148,7 +148,9 @@ export async function readPublishingFacts(a: {
   }
 
   // Two rows on one date is `month.ts`'s own error to raise; this read hands the first through.
-  const { byDay: pagesByDay, heldDays } = placedByDay(pages, new Set(held.draftIds), a.today);
+  // A page still in review keeps its past day: that is where its Stop and Edit are.
+  const inReview = new Set(pages.filter((page) => page.state === "in_review").map((page) => page.draftId));
+  const { byDay: pagesByDay, heldDays } = placedByDay(pages, new Set(held.draftIds.filter((id) => !inReview.has(id))), a.today);
 
   const publishAt = new Map<string, Date>();
   for (const [date, page] of pagesByDay) {

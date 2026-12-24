@@ -21,7 +21,9 @@ scripts/box.mjs` (`npm run box`) reports worktrees and leftovers by hand; `--cle
 worktree.
 
 **Deploys.** `rk-deployer` (`/root/ops/reachkit/bin/deployer.sh`) takes main's head to production
-once per UTC day when `main` moved since the last production deploy. There is no standing dev build and no dev check in front of production (owner 2026-11-25).
+once per UTC day when `main` moved since the last production deploy, never starting 07:30–08:30 UTC. A commit whose build
+ends without a Ready twice, by the deployer or by hand (`state/deploy-prod.tries.<sha>`), is held until `main` moves, and the
+owner's digest has one line for it (`{"kind":"build_failed","sha":"<sha>"}` on the box's trigger, §4). There is no standing dev build and no dev check in front of production (owner 2026-11-25).
 Once production is Ready it `PUT`s `https://reachkit.app/api/jobs` to sync Inngest, starts `scan/rescore` with
 `{"kind":"rescore","sha":"<shipped sha>"}` on the box's trigger (§4; retried for a minute, and a check that would pass
 is red at `rescore` without a 202), and runs `scripts/smoke.sh --free` against production (`state/prod-check.last`).
@@ -29,12 +31,12 @@ is red at `rescore` without a 202), and runs `scripts/smoke.sh --free` against p
 `[deploy] production check red` issue. `docs/ops/deployer.sh` and
 `docs/ops/redeploy.sh` are exact copies of the box's two scripts, which the box runs from `/root/ops/reachkit/bin/`. To
 recreate one, copy it there with mode 755; a change to one on the box is committed here in the same step.
-`bash docs/ops/redeploy-dry.sh docs/ops/redeploy.sh` runs its dry cases.
+`bash docs/ops/deployer-dry.sh docs/ops/deployer.sh` and `bash docs/ops/redeploy-dry.sh docs/ops/redeploy.sh` run their dry cases.
 
 | Command | Does |
 |---|---|
 | `bash /root/ops/reachkit/bin/deploy-dev-once.sh` | deploys the tip of `main` to dev, when dev has not moved after a merge |
-| `bash /root/ops/reachkit/bin/redeploy.sh --reason "<why>"` | deploys main's head to production by hand, after a reviewed merge; a night's merges go in one deploy. Refuses (exit 3) while `state/deploy-prod.inflight` is under 30 min old, and (exit 4) while the Vercel budget pauses at the cap and under $1.50 of it is left (`state/vercel-budget-next.json`); `--urgent` overrides the budget refusal |
+| `bash /root/ops/reachkit/bin/redeploy.sh --reason "<why>"` | deploys main's head to production by hand, after a reviewed merge; a night's merges go in one deploy. Refuses (exit 3) while `state/deploy-prod.inflight` is under 30 min old, and (exit 4) while the Vercel budget pauses at the cap and under $1.50 of it is left (`state/vercel-budget-next.json`); also (exit 5) 07:30–08:30 UTC, and (exit 6) a commit built twice without a Ready; `--urgent` overrides the budget and the two-build refusal, never the hour |
 
 Every production deploy is one line in `/root/ops/reachkit/state/prod-redeploy.log`: UTC time,
 target, SHA, deployment id, trigger and reason. `state/deploy-prod.sha` is the last Ready production
@@ -536,13 +538,15 @@ finished and the Inngest app registered (above).
 
 **What starts it: leaving setup's Details step (`PASS_STARTS_AFTER`, `submit.ts`), and the finish
 sends it again.** `enqueueDeepPass` (`src/app/(account)/setup/_setup/store.ts`) sends `weekly/refresh/subject` with
-`first: true`, keyed `first:{site}`. Payment provisioning queues no pass.
+`first: true`, keyed `first:{site}:{address}:{newest pass}`. Payment provisioning queues no pass.
 
-**It runs once per site.** The key `first:{site}` is the event's id, so the finish's send, or any
-second send for the same site, is deduplicated, and one after the window finds the pass ended; the pass adopts the site's onboarding row (`onboardingPassId`), whichever of setup's rivals
+**It runs once per site and address.** The key is the event's id, so the finish's send, or any
+second send for the same address, is deduplicated, and one after the window finds the pass ended; the pass adopts the site's onboarding row (`onboardingPassId`), whichever of setup's rivals
 route or the pass claimed it first. A second pass
 against a site that has had one is *Measure again*: the same event with `again: true`, keyed
-`again:{site}:{scan}` on the row its request claimed, at most `REMEASURE.perDay` a day.
+`again:{site}:{scan}` on the row its request claimed, at most `REMEASURE.perDay` a day. A pass for an address the
+site has since left stops between steps. When the site's newest pass was for another address, the pass for the address now given
+ends that pass's row if it is still claimed and starts a re-measure; when it was for this address, it starts nothing.
 
 **What it may spend:** `CAPS.DEEP_C` = 150¢, re-checked between stages. The report ceiling does not
 apply to this tier (`TIER_PARAMETERS.weekly.deadlineApplies` is `false`) and the founder is released

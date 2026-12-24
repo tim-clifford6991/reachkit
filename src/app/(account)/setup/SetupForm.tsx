@@ -2,37 +2,19 @@
 // steps: Site, Check, Connect. Each step saves as it is left so a reload
 // resumes; finishing reaches the app at once.
 //
-// This file is the whole of the wizard and holds no rule of its own:
+// This file is the whole of the wizard and holds no rule of its own: the step on screen is the URL's (`?step=`, `nuqs`),
+// with `model.openAt` where a founder who closed the tab comes back to; what a step may hold is `@/lib/market/setup/*`;
+// what leaving one writes is `POST /api/setup` with that step's own body, and the finish with the whole submission.
 //
-//   which step is on screen   the URL (`?step=`, held by `nuqs` —
-//                             `docs/DESIGN.md`'s library list). A reload, a
-//                             browser Back and a shared address all resume
-//                             on it; `model.openAt` is where a founder who
-//                             closed the tab comes back to.
-//   what a step may hold      `@/lib/market/setup/*`, unchanged: which
-//                             market card renders, what a domain change
-//                             clears, what a rival refusal is called.
-//   what leaving one writes   `POST /api/setup` with that step's own body
-//                             (`SetupStepSave`), and the finish with the
-//                             whole submission.
+// **Every refusal is one line, and the step keeps it**, in the words the finish would use for the same refusal.
 //
-// **Every refusal is one line, and the step keeps it.** A step that is
-// refused does not advance; the line sits under the question, in the same
-// words the finish would use for the same refusal.
+// **Nothing on any step waits on the pass.** It is sent when Check is saved, so Connect overlaps the wait.
 //
-// **Nothing on any step waits on the pass.** The deep pass is sent when
-// Check is saved, so Connect overlaps the wait — the founder is never held
-// at a control.
+// **One network round-trip decides a domain**: whether it resolves (REQ-021 c9) and its canonical eTLD+1 are both
+// `POST /api/setup/domain`'s, because the parser imports `node:net` and cannot be bundled for a browser.
 //
-// **One network round-trip decides a domain.** Unchanged from the one-screen
-// setup: whether an address resolves in DNS (REQ-021 c9) and its canonical
-// eTLD+1 are both `POST /api/setup/domain`'s, because the parser imports
-// `node:net` and cannot be bundled for a browser at all.
-//
-// **Rivals are sought again whenever the address or the market changes**
-// (issue 750): `POST /api/setup/rivals` answers for the address and market
-// on screen, an answer for an address the founder has since replaced is
-// dropped, and a request that fails settles the card as none found.
+// **Rivals are sought again whenever the address or the market changes** (issue 750): an answer for an address since
+// replaced is dropped, and a request that fails settles the card as none found.
 "use client";
 
 import type React from "react";
@@ -54,6 +36,7 @@ import {
 } from "@/lib/market/setup/state";
 import { DEFAULT_HOSTED_LABEL } from "@/lib/publish/destinations/hosted/label";
 import { businessFrom, jobFrom, type BusinessDraft } from "./_setup/business";
+import { Settlers, settleAll, useFreshReading, useShowRefused, type Answers, type Settle } from "./_setup/settle";
 import { CheckStep } from "./CheckStep";
 import { SiteCard } from "./MarketCard";
 import { PublishingCard } from "./PublishingCard";
@@ -128,6 +111,8 @@ async function resolveDomain(host: string): Promise<ResolveDomainResponse> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ host }),
   });
+  // A server that could not answer is not an address that does not resolve.
+  if (!response.ok) throw new Error(`POST /api/setup/domain: ${response.status}`);
   return (await response.json()) as ResolveDomainResponse;
 }
 
@@ -162,6 +147,19 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   // SPEC.md §5 (2026-09-12): the voice as the founder will leave it — what
   // the scan read, or what they already saved over it.
   const [voiceDraft, setVoiceDraft] = useState(p.model.voiceText);
+  // The description is of one address: once a changed one is saved, the server's reading of it replaces the old site's.
+  const [describedFor, setDescribedFor] = useState(p.model.state.siteDomain);
+  if (describedFor !== p.model.state.siteDomain) {
+    setDescribedFor(p.model.state.siteDomain);
+    setBusiness(businessFrom(p.model.business));
+    setJob(jobFrom(p.model.business));
+    setAnswers(p.model.answers);
+    setVoiceDraft(p.model.voiceText);
+  }
+  // Each field still being typed, settled by the step's own press; a refusal is brought into view.
+  const [settlers] = useState(() => new Set<Settle>());
+  const showRefused = useShowRefused();
+  const { waiting, awaitReading } = useFreshReading(p.model.state.siteDomain);
   // D66: the site's country and language, opened on what was read of it;
   // the founder's answer is what is saved.
   const [locale, setLocale] = useState(p.model.locale);
@@ -247,7 +245,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
 
   /** What leaving this step writes. `null` for a step whose answer the
    *  finish carries — publishing, which is the last. */
-  function stepBody(): Record<string, unknown> | null {
+  function stepBody({ state, business }: Answers): Record<string, unknown> | null {
     switch (step) {
       case "site": {
         if (state.siteDomain === null) return null;
@@ -324,11 +322,14 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       return;
     }
 
-    const body = stepBody();
+    const settled = await settleAll(settlers, { state, business });
+    setState(settled.now.state);
+    setBusiness(settled.now.business);
+    if (settled.refused) return showRefused();
+    const body = stepBody(settled.now);
     if (body === null) {
-      // Site with no address, or Check with no market: the same refusals the
-      // finish gives, said before the founder is carried past them.
-      setRefusal(state.siteDomain === null ? "address_missing" : "market_missing");
+      // No address or no market: the finish's own refusals, said before the founder is carried past them.
+      setRefusal(settled.now.state.siteDomain === null ? "address_missing" : "market_missing");
       return;
     }
 
@@ -347,6 +348,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       return;
     }
     setRefusal(null);
+    if (body.domain !== undefined && body.domain !== p.model.state.siteDomain) awaitReading();
     void setStep(after);
   }
 
@@ -391,7 +393,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   );
   const backButton =
     at === 0 ? undefined : (
-      <button type="button" className="btn btn-ghost h-11 text-(length:--t-body) text-primary" disabled={saving} onClick={back}>
+      <button type="button" className="btn btn-ghost h-11 text-(length:--t-body) text-primary" disabled={saving || waiting} onClick={back}>
         {w["setup.back"]}
       </button>
     );
@@ -418,6 +420,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       <Surface arms={connecting ? CONNECT_ARMS : SETUP_ARMS}>
         <main className={BODY} data-testid="setup-form" data-step={step}>
           {/* The step is keyed, so each step mounts fresh and rises in once; reduced motion draws it in place. */}
+          <Settlers value={settlers}>
           <div key={step} className={`${QUESTION} motion-safe:animate-rise`} data-frame={REGION.columns}>
             {connecting ? null : head}
 
@@ -434,7 +437,9 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
               />
             ) : null}
 
-            {step === "check" ? (
+            {/* The old site's description is never drawn beside the new address. */}
+            {step === "check" && waiting ? <div className="skeleton h-80 w-full" aria-hidden /> : null}
+            {step === "check" && !waiting ? (
               <CheckStep
                 state={state}
                 setState={setState}
@@ -469,6 +474,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
               />
             ) : null}
           </div>
+          </Settlers>
 
           {refusal === null ? null : (
             <div
@@ -508,12 +514,13 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
             <button
               type="button"
               className={`${PRIMARY} ms-auto`}
-              disabled={saving}
-              aria-busy={saving}
+              // Busy, too, while the saved address's own description is read.
+              disabled={saving || waiting}
+              aria-busy={saving || waiting}
               data-testid={ONWARDS_TEST_ID}
               onClick={() => startSaving(onwards)}
             >
-              {saving ? <span className="loading loading-spinner loading-sm" aria-hidden /> : null}
+              {saving || waiting ? <span className="loading loading-spinner loading-sm" aria-hidden /> : null}
               {w["setup.continue"]}
             </button>
           </div>
