@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { checkPageLinks, type AskAddress } from "@/lib/publish/links/live";
 import { pack } from "../../generate/fixtures";
-import { LIVE_DRAFT, LOCAL_SITE as SITE, liveBody, seedWorld } from "../../generate/live-edit-world";
+import { LIVE_DESCRIPTION, LIVE_DRAFT, LIVE_TITLE, LOCAL_SITE as SITE, SAAS_HOSTED, USER_ID, liveBody, seedWorld } from "../../generate/live-edit-world";
 import { fakeDb, type Row } from "../harness";
 
 const db = fakeDb();
@@ -105,5 +105,20 @@ describe("a live page's gone link, unwrapped by the weekly pass", () => {
     const run = () => unlinkGonePages({ siteId: SITE.siteId, domain: SITE.domain, since, now, ask: async (url) => ({ status: url === gone ? 404 : 200 }) });
     const [first, second] = [await run(), await run()], versions = db.rows("drafts").filter((row) => row.id !== LIVE_DRAFT);
     expect([first.length, second, versions.map((row) => [row.state, String(row.body_md).endsWith("Our old price list has the rest.")])]).toEqual([1, [], [["in_review", true]]]);
+  }, 60_000);
+});
+
+describe("an emptied title in the editor", () => {
+  it.each([SITE, SAAS_HOSTED])("leaves the stored title as it was and keeps the other words: $kind", async (site) => {
+    seedWorld(db, site);
+    const { startLiveEdit } = await import("@/lib/generate/edit-live");
+    const { saveDraftEdit } = await import("@/lib/generate/edit");
+    const words = { siteId: site.siteId, title: "  ", bodyMd: liveBody(site), description: LIVE_DESCRIPTION };
+    const live = { ...words, userId: USER_ID, liveDraftId: LIVE_DRAFT };
+    expect(await startLiveEdit(live)).toEqual({ ok: true, changed: false });
+    const made = await startLiveEdit({ ...live, bodyMd: `${words.bodyMd}\n\nOne more line.` });
+    if (!made.ok || !made.changed) throw new Error(JSON.stringify(made));
+    await saveDraftEdit({ ...words, title: "", draftId: made.draftId, bodyMd: "My own words." });
+    expect(db.rows("drafts").map((row) => [row.title, row.body_md])).toEqual([[LIVE_TITLE, words.bodyMd], [LIVE_TITLE, "My own words."]]);
   }, 60_000);
 });

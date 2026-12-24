@@ -16,7 +16,8 @@ export interface LivePage {
 /** One paying site as read, with the raw facts its figures are counted from. */
 export interface SiteRead {
   id: string;
-  domain: string;
+  /** `null` until its customer gives an address in setup. */
+  domain: string | null;
   week: ReviewWeek;
   pages: LivePage[];
   links: LinkMap;

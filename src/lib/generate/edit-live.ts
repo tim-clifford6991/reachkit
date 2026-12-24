@@ -16,7 +16,7 @@
 // way to the customer's words.
 import { DRAFT_EDIT_MAX_CHARS } from "@/lib/config/constants";
 import type { Actor, State } from "@/lib/publish/types";
-import { saveDraftEdit } from "./edit";
+import { keptTitle, saveDraftEdit } from "./edit";
 import { generateStore } from "./store";
 
 export interface LiveEdit {
@@ -56,8 +56,9 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
   if (served === null) return { ok: false, refused: "not_live" };
 
   const meta: Meta = typeof live.meta === "object" && live.meta !== null ? { ...(live.meta as Meta) } : {};
+  const title = keptTitle(a.title, live.title);
   const unchanged =
-    a.title === (live.title ?? "") &&
+    title === (live.title ?? "") &&
     a.bodyMd === (live.body_md ?? "") &&
     a.description === (typeof meta.description === "string" ? meta.description : "");
   if (unchanged) return { ok: true, changed: false };
@@ -105,7 +106,7 @@ export async function startLiveEdit(a: LiveEdit): Promise<LiveEditOutcome> {
   });
   await transition(draftId, "needs_attention", by, { at, reason: "live_edit" });
 
-  const saved = await saveDraftEdit({ siteId: a.siteId, draftId, title: a.title, bodyMd: a.bodyMd, description: a.description, at });
+  const saved = await saveDraftEdit({ siteId: a.siteId, draftId, title, bodyMd: a.bodyMd, description: a.description, at });
   const passed = saved.ok && saved.passed;
   if (!passed) return { ok: true, changed: true, draftId, state: "needs_attention", passed, told: false };
   const { enterReview } = await import("@/lib/publish/attempt/window");

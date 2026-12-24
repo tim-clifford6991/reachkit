@@ -32,7 +32,7 @@ function rulesStops(transitions: unknown): string[] {
   return moves.flatMap((m) => (isWritingStop(m) && (m.reason ?? "").startsWith("rules:") && typeof m.at === "string" ? [m.at] : []));
 }
 
-type Site = { id: string; domain: string; timezone: string | null };
+type Site = { id: string; domain: string | null; timezone: string | null };
 
 async function readSite({ timezone, ...site }: Site, now: Date, week: string): Promise<SiteRead> {
   const back = new Date(Date.parse(`${week}T00:00:00.000Z`) - LOOK_BACK_DAYS * DAY_MS).toISOString();
