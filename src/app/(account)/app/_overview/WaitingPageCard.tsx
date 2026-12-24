@@ -48,7 +48,8 @@ export function WaitingPageCard(p: {
           <Clock4 className="size-5" strokeWidth={1.75} />
         </span>
         <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-0.5">
-          {page.held !== null ? (
+          {/* The screen's own notices already say a pause and our own stop. */}
+          {page.held === "publishing_paused" || page.held === "reachkit_stopped" ? null : page.held !== null ? (
             <p className="text-sm text-base-content/70" data-testid="overview-waiting-held">
               {copy(HELD_COPY_KEY[page.held])}
             </p>

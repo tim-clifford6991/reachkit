@@ -44,7 +44,8 @@ export function WaitingCard(p: {
       <span className="w-full min-w-0 font-semibold break-words" data-testid="shell-waiting-title">
         {review.title}
       </span>
-      {review.held !== null ? (
+      {/* What holds every page is the publishing card's line; only what holds this one is said here. */}
+      {review.held === "checks" ? (
         <span className="w-full text-xs text-base-content/70" data-testid="shell-waiting-held">
           {copy(HELD_COPY_KEY[review.held])}
         </span>

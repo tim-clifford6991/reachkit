@@ -73,7 +73,7 @@ function typed(form: FormData, field: string): string {
  *  a client-side belief about it. The shell is revalidated too: the side
  *  panel names the autopilot state, and the publishing switch is what that
  *  sentence is about. */
-function saved(effect: "now" | "next-page"): SettingAnswer {
+function saved(effect: "now" | "window" | "next-page"): SettingAnswer {
   revalidatePath(DESTINATION_HREF.settings);
   revalidatePath("/app", "layout");
   return { answer: "saved", effect };
