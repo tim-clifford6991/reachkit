@@ -19,7 +19,7 @@ import { inlineText, parseMarkdown } from "@/lib/publish/render/markdown";
 import { pickTitle } from "@/lib/generate/rules/title";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { runHardRules } from "@/lib/generate/rules";
-import { contentTypeOf, type WrittenType } from "@/lib/opportunities/content-type";
+import { contentTypeOf, explainsTopic, type WrittenType } from "@/lib/opportunities/content-type";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { readDomainText, type MeasuredText } from "@/lib/measure/text";
 import { freePageOf, freePageOpportunity, freePagePicks } from "@/lib/opportunities/free-page";
@@ -80,7 +80,8 @@ export async function offeredPage(report: StoredReport) {
   // §8 hard rule 1: with no fact to stand on, no page can pass.
   for (const pick of facts.length === 0 ? [] : picks) {
     const opportunity = freePageOpportunity(report, pick);
-    const decided = contentTypeOf(opportunity) as WrittenType | null;
+    // A free page buys no research, so a topic that needs it is written from the site's own facts.
+    const decided = explainsTopic(opportunity) ? "documentation" : (contentTypeOf(opportunity) as WrittenType | null);
     for (const type of decided === null ? [] : new Set([decided, "offering", "documentation"] as const)) {
       // No confirmed profile: a lead has nobody who could confirm, and the crawl's reading would put words in their mouth.
       const pack = buildPack({ type, opportunity, site, category: profile.category, byline: site.businessName, voice: null, profile: null, facts, research: storedAsk(report, targetSearches(opportunity)), report, sitePages: [], links: [], now: new Date() });

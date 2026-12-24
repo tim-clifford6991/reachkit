@@ -3,7 +3,7 @@
 //      unwrapped, one elsewhere is named by its host.
 //   2. An on-site link that is no chosen target, live page or fact source, or shares no word with its page, is unwrapped;
 //      a relative one is made absolute, and a mention of a chosen or live page ("our … page") is linked.
-//   3. Below `CROSS_LINKS.SITE_MIN` site links, the best of the rest and any unreached cluster page are listed by name.
+//   3. Below `CROSS_LINKS.SITE_MIN` site links, the best of the rest and the nearest unreached pages are listed by name, at most `LISTED_MAX`.
 // Links elsewhere are the hard rules' business. The result is the stored body, so every surface reads one string.
 import { CROSS_LINKS } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
@@ -31,7 +31,7 @@ export function applyLinks(
     appendUnder?: string;
     /** The page's fixed words over the unreached pages; absent, they are listed bare. */
     appendLead?: string;
-    /** The site's other live pages: one the body names ("our … page") is linked there, within `CROSS_LINKS.SITE_MAX`. */
+    /** The site's other live pages: one the body names ("our … page") is linked there. */
     live?: readonly { url: string; label: string }[];
     /** The older time-sensitive sources: a link to one is followed by its date, in the page's language, where its sentence says none. */
     dated?: Required<Pick<ProseRuleInputs, "dated" | "language">>;
@@ -80,7 +80,7 @@ export function applyLinks(
       return label;
     });
   });
-  linkMentions(lines, [...chosen.values(), ...live.values()], linked, (key) => chosen.has(key) || linked.size < CROSS_LINKS.SITE_MAX);
+  linkMentions(lines, [...chosen.values(), ...live.values()], linked);
 
   // The site's own pages the body reached, and how many more it is owed.
   const reached = a.targets.filter((target) => {
@@ -88,14 +88,16 @@ export function applyLinks(
     return target.source === "site" && key !== null && linked.has(key);
   }).length;
   let owed = Math.max(0, CROSS_LINKS.SITE_MIN - reached);
+  let listed = 0;
   const missing = a.targets.filter((target) => {
     const key = urlKey(target.url);
-    if (key === null || linked.has(key)) return false;
+    if (key === null || linked.has(key) || listed === CROSS_LINKS.LISTED_MAX) return false;
     if (target.source === "site") {
       if (owed === 0) return false;
       owed--;
     }
     linked.add(key);
+    listed++;
     return true;
   });
   if (missing.length === 0 || a.appendMissing === false) return dedupeLinks(lines.join("\n"));
@@ -138,9 +140,9 @@ function liftLead(lines: string[], lead: string): string[] {
 /** "our Acme alternatives page": a mention of one of the site's own pages, outside a code span or a link. */
 const MENTION_RE = /(`[^`]+`|\[[^\]\n]*\]\([^)\s]+\))|(?<![\p{L}\p{N}])(?:our|unsere[nmrs]?)\s+(?:[\p{L}\p{N}'’&-]+\s+){1,5}?(?:page|guide|Seite|Ratgeber)(?![\p{L}\p{N}])/giu;
 
-/** Each line with an unlinked mention of a page linked to it, where every word of the mention names that page and
- *  `room` allows; a heading keeps its words. */
-function linkMentions(lines: string[], pages: readonly LinkTarget[], linked: Set<string>, room: (key: string) => boolean): void {
+/** Each line with an unlinked mention of a page linked to it, where every word of the mention names that page;
+ *  a heading keeps its words. */
+function linkMentions(lines: string[], pages: readonly LinkTarget[], linked: Set<string>): void {
   let inFence = false;
   lines.forEach((line, index) => {
     if (FENCE_RE.test(line)) inFence = !inFence;
@@ -150,7 +152,7 @@ function linkMentions(lines: string[], pages: readonly LinkTarget[], linked: Set
       const words = linkWords(token).slice(1, -1);
       const page = pages.find((each) => {
         const key = urlKey(each.url);
-        return key !== null && !linked.has(key) && words.length > 0 && words.every((word) => namesTarget(word, each)) && room(key);
+        return key !== null && !linked.has(key) && words.length > 0 && words.every((word) => namesTarget(word, each));
       });
       if (page === undefined) return token;
       linked.add(urlKey(page.url)!);

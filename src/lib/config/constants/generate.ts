@@ -87,6 +87,8 @@ export const PROFILE_PROMPT_CAPS = Object.freeze({
  *  crawled inventory; a page the writer linked fewer than `SITE_MIN` of
  *  has the best of the rest listed until it holds that many.
  *
+ *  `LISTED_MAX` — the most pages the *See also* list names, of those no sentence reached.
+ *
  *  `CLUSTER_PAGES_MAX` bounds the same list for the cluster's earlier
  *  pages, newest first. At one page a day a cluster rarely reaches it; the
  *  bound is there so a long-lived cluster does not turn every new page
@@ -103,6 +105,7 @@ export const PROFILE_PROMPT_CAPS = Object.freeze({
 export const CROSS_LINKS = Object.freeze({
   SITE_MIN: 3,
   SITE_MAX: 6,
+  LISTED_MAX: 5,
   CLUSTER_PAGES_MAX: 5,
   BACK_PAGES_MAX: 3,
   CHECK_TIMEOUT_MS: 5_000,

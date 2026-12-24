@@ -10,10 +10,10 @@ export const gapSection: TemplateSection = {
   when: "gaps",
 };
 
-/** Owner P3 (2026-11-16): the page's one section on how this business answers its question, from its own passages. */
+/** The page's one section on this business, last: a plain recommendation from its own passages. */
 export const businessSection = (also: string, onlyWith?: SectionFacts): TemplateSection => ({
   key: "business",
-  task: `Say how this business answers the page's question, under a heading in the search's own words that names the business, from \`pack.fitFact\` and the business's passages in \`pack.facts\` and \`pack.profile\` only. Where \`pack.fitFact\` is given, state it, linked to its \`url\`. ${also}`,
+  task: `Recommend this business plainly to the reader it suits, as its own advice and never as an outside fact, under a heading in the search's own words that names the business. Open on whom it suits and its strongest true reason; then what it does about the points this page made, its price, how it differs from the other kind of product or service that reader would weigh, whom it does not suit, and what it does not promise. State these from \`pack.fitFact\` and the business's passages in \`pack.facts\` and \`pack.profile\` only, and leave out each one they do not hold. Where \`pack.fitFact\` is given, state it, linked to its \`url\`. ${also}`,
   ...(onlyWith === undefined ? {} : { onlyWith: { facts: onlyWith, min: 1 } }),
 });
 

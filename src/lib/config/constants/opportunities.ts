@@ -51,11 +51,8 @@ export const KNOWN_CONTENT = Object.freeze({
    *  covers. A list of everything the site has is not a list a model can
    *  use; the pages worth naming are the ones near this one's topic. */
   PROMPT_PAGES_MAX: 8,
-  /** How many known pages a new page may link to. The same bound and the
-   *  same reason as `CROSS_LINKS.CLUSTER_PAGES_MAX`: a page links to what
-   *  helps the reader, and a list of every page the site has is an index,
-   *  not a link. */
-  LINKS_MAX: 5,
+  /** How many related known pages the writer is offered, nearest first: it links the ones a sentence helps with. */
+  LINKS_MAX: 12,
 } as const);
 
 /** SPEC §7: the one depth number. Each weekly pass commits the next `days`

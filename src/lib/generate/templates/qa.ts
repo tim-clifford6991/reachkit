@@ -27,21 +27,25 @@ export const qa: Template = {
   packMustHold: [{ need: "buyer_questions", min: 5 }, { need: "outside_sources" }],
 };
 
-/** A Q&A on two ideas or methods set against each other (`comparesIdeas`): the ideas explained, then the business. */
+/** A Q&A on ideas or a method (`explainsTopic`): the topic explained in depth from the sources that own its facts, then the business. */
 export const ideas: Template = {
   ...qa,
-  for: "Explain the two ideas or methods `pack.target.question` sets against each other, from the outside sources in `pack.claims`, the subject's own (`primary`, `original`) before anyone who sells on it, then recommend this business plainly to the reader it suits. Other sellers' products get at most one short section.",
+  for: "Explain the topic `pack.target.question` asks about in depth, from the outside sources in `pack.claims`: the ones that own the fact (`primary`, `original`: the platform's own guide, the original study, the maker's documentation) before anyone who sells on it. Then recommend this business plainly to the reader it suits. A point no source supports is left out, and a topic with few sources gets a shorter page. Other sellers' products get at most one short section.",
   sections: [
-    { key: "how_each_works", task: "Say how each of the two works and where they truly differ, giving both the same room." },
-    { key: "what_matters", task: "Say what matters in choosing between them, and why." },
-    { key: "what_to_ignore", task: "Say what the reader can ignore: a difference the sources show is small or in name only." },
-    { key: "which_first", task: "Say which of the two the reader needs first and why, then who should start with the other." },
+    { key: "how_it_works", task: "Say what the topic is and how it works, step by step where the sources describe steps. Where the question sets two ideas against each other, say how each works and where they truly differ, giving both the same room." },
+    {
+      key: "pillars",
+      task: "The core pillars: the two to six things that decide the result, in order of importance, each under its own numbered H3 (`### 1. …`) that names it in a few words. For each, in plain paragraphs and with no label: what it is, what the source shows it changes, and what the reader does about it. Say in the opening paragraph which comes first and why. This is the page's longest section: about 80 words a pillar, over the share asked of the others.",
+    },
+    { key: "what_matters", task: "Say what is worth the reader's time and what to ignore. Where the sources support both sides, set them in a GFM table after the opening paragraph, one column for each side, every cell that states a source's fact linked to it; where they support one side only, say it in sentences." },
+    { key: "where_to_start", task: "Say where to start by the reader's own situation: a list of two to four situations a reader would recognise as theirs, each with the first step for it, and how to tell whether it is working." },
     {
       key: "asked",
       task: "One question from `questions` that no section above answers, as its heading, answered from a fact in the pack, linking a claim's `url` where a claim answers it. Leave this section out where none is left.",
       repeat: { min: 0, max: 3 },
     },
     gapSection,
-    businessSection("Open on whom it suits and its strongest true reason, recommend it to them plainly, then say in one sentence whom it does not suit. Link its product page.", "passages"),
+    businessSection("Link its product page.", "passages"),
   ],
+  packMustHold: [{ need: "outside_sources" }],
 };

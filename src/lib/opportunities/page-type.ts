@@ -21,7 +21,7 @@
 //
 // A leaf: the draft editor asks it in the browser, so it imports nothing that reaches the database.
 import { SHAPES } from "@/lib/locale/language";
-import { comparesIdeas, contentTypeOf } from "./content-type";
+import { contentTypeOf, explainsTopic } from "./content-type";
 import { FAMILY_OF, isRetarget, type Opportunity, type PageType } from "./types";
 
 export type { PageType };
@@ -41,10 +41,10 @@ export function pageTypeOf(
   if (family !== "write" && family !== "earn" && !isRetarget(o)) return null;
   // An offering page's subject is the business's own service or product.
   if (contentTypeOf(o) === "offering") return "product";
+  if (explainsTopic(o)) return "answer";
   if (o.pageType !== undefined && o.pageType !== null) return o.pageType;
   const source = o.source ?? null;
   if (source === "best_x") return "market_comparison";
-  if (comparesIdeas(o)) return "answer";
   // A question buyers were seen asking is answered, unless its own words anchor it on a product.
   if (o.evidence?.family === "write" && o.evidence.askedBeside !== undefined) {
     return ANCHORED_SHAPES.test((o.targetQuery ?? "").toLowerCase()) ? "product" : "answer";

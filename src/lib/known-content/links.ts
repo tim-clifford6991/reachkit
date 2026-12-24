@@ -2,7 +2,7 @@
 // helps the reader", and "the existing page is linked from related pages".
 //
 // Which of the pages the site already has a new page may link to. Pure, and
-// four conditions, each of which is a way a link can be wrong rather than a
+// five conditions, each of which is a way a link can be wrong rather than a
 // preference:
 //
 //   **Live.** A draft of ours in review is a topic the site holds and is
@@ -21,12 +21,17 @@
 //   **Not a legal page.** A privacy notice answers no reader's question. Our
 //   own pages are never one, whatever their subject.
 //
+//   **Related.** Its title or a heading shares a subject word with the page
+//   being written; an unrelated page is never offered to fill the list.
+//
 // Ranked by how much the candidate's words share with the page being
 // written, then newest first — a link earns its place by being about
 // something near, and between two equally near pages the newer one is the
 // better read.
 import { KNOWN_CONTENT } from "@/lib/config/constants";
 import { onSite, urlKey } from "@/lib/generate/links/select";
+import { sameWord } from "@/lib/generate/links/text";
+import { topicWords } from "@/lib/generate/rules/gaps";
 import { derivePurpose } from "@/lib/site-profile/purpose";
 import { topicSimilarity } from "./similarity";
 import type { KnownPage } from "./types";
@@ -68,8 +73,11 @@ function vetted(page: KnownPage, q: LinkQuery, self: string | null): page is Kno
 export function knownLinkTargets(pages: readonly KnownPage[], q: LinkQuery): KnownLink[] {
   const self = q.selfUrl == null ? null : urlKey(q.selfUrl);
   const seen = new Set<string>();
+  const subject = [...topicWords(q.about)];
+  const related = (page: KnownPage): boolean => [page.title, ...page.headings.slice(0, KNOWN_CONTENT.HEADINGS_COMPARED)].some((text) => [...topicWords(text)].some((held) => subject.some((word) => sameWord(word, held))));
   return pages
     .filter((page) => vetted(page, q, self))
+    .filter(related)
     .map((page) => ({
       page,
       score: Math.max(

@@ -34,6 +34,8 @@ export interface ShapeWords {
   guideStart: string;
   /** How-to as a page: steps, set up, install, tutorial. */
   guide: string;
+  /** What a search asks for is a method, not a product: strategies, tips, ways to. */
+  methods: string;
   insights: string;
   research: string;
   /** Documentation as a page, at the start: what is, how does. */

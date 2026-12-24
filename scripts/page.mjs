@@ -7,6 +7,7 @@
 //
 //   npm run page -- --site reachkit.app --type listicle
 //   npm run page -- --site reachkit.app --type how_to --topic "how to get cited by chatgpt"
+//   npm run page -- --site reachkit.app --type qa --look "a search|another"   # the source searches the title call stores
 //   npm run page -- --site reachkit.app --type qa --fresh           # rebuild the pack
 //   npm run page -- --site reachkit.app --type qa --pack-only       # stage 2 only, no write call
 //   npm run page -- --site reachkit.app --type qa --out .review/page
@@ -30,8 +31,8 @@
 // # Why a loader
 //
 // This box's Node has no type stripping, so the repo's own Vite loads the
-// TypeScript, with one module aliased for the run only — `@/lib/measure/text`,
-// so the pipeline reads the snapshot's pages.
+// TypeScript, with two modules aliased for the run only — `@/lib/measure/text`
+// and the locale's row store, so the pipeline reads the snapshot.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -81,6 +82,7 @@ async function main() {
     resolve: {
       alias: [
         { find: "@/lib/measure/text", replacement: path.join(ROOT, "scripts/page/measured-text.ts") },
+        { find: /^\.\/site-store$/, replacement: path.join(ROOT, "scripts/page/measured-text.ts") },
         { find: /^@\//, replacement: `${path.join(ROOT, "src")}/` },
       ],
     },
@@ -92,6 +94,7 @@ async function main() {
       site,
       type,
       topic: flag("--topic", null),
+      look: flag("--look", "").split("|").map((search) => search.trim()).filter(Boolean),
       fresh: argv.includes("--fresh"),
       packOnly: argv.includes("--pack-only"),
       outDir: path.resolve(ROOT, flag("--out", ".review/page")),

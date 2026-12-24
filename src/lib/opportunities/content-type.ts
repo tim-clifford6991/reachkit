@@ -45,6 +45,20 @@ export function comparesIdeas(o: Partial<Pick<Opportunity, "targetQuery" | "sour
   return SHAPES.versus.test((o.targetQuery ?? "").toLowerCase()) && (o.pageType == null ? o.source === "category" : o.pageType === "answer");
 }
 
+const wordsOf = (query: string | null | undefined): string => (query ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+const OTHER_SHAPES = [LISTICLE_SHAPES, HOW_TO_SHAPES, INSIGHTS_SHAPES, RESEARCH_SHAPES];
+
+/** A search about ideas, not products: two set against each other, a method by name ("strategies for", "ways to"), or what
+ *  a thing of the market is. Its topic is explained from the sources that own the facts, whatever type its row stores;
+ *  documentation is left for a search that names the site's or a rival's own product (`sourceOf`). */
+export function explainsTopic(o: Parameters<typeof comparesIdeas>[0]): boolean {
+  const text = wordsOf(o.targetQuery);
+  if (comparesIdeas(o) || (SHAPES.methods.test(text) && !SHAPES.comparison.test(text) && !SHAPES.howTo.test(text))) return true;
+  // A price alone makes a row's source `product`: what a thing costs is the market's, not the site's documentation.
+  return DOCUMENTATION_SHAPES.test(text) && !OTHER_SHAPES.some((shape) => shape.test(text)) && (o.source !== "product" || SHAPES.price.test(text));
+}
+
 /** `null` only for an `unblock`, which publishes no asset. A live page
  *  rewritten for a new search (D53, issue 1268) is still published as an
  *  update of its address, and is written as the new search's own type. */
@@ -54,12 +68,12 @@ export function contentTypeOf(
   const asset = ASSET_KIND_OF[o.type];
   if (asset === null) return null;
   if (asset === "update" && !isRetarget(o)) return "update";
-  const ideas = comparesIdeas(o);
+  const ideas = explainsTopic(o);
   if (o.type === "comparison_page" && !ideas) return "listicle";
   if (o.evidence?.family === "write" && o.evidence.hot !== undefined) return "insights";
   if (SHAPED.has(o.type) && o.evidence !== undefined && o.evidence !== null && "shape" in o.evidence && o.evidence.shape === "offering") return "offering";
   if (ideas) return "qa";
-  const text = (o.targetQuery ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const text = wordsOf(o.targetQuery);
   if (LISTICLE_SHAPES.test(text)) return "listicle";
   if (HOW_TO_SHAPES.test(text)) return "how_to";
   if (INSIGHTS_SHAPES.test(text) || isRising(o.evidence)) return "insights";

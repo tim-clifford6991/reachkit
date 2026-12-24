@@ -786,6 +786,7 @@ product's own stages (SPEC §7, D41, D43) and prints its path, each check's resu
 | Flag | Does |
 |---|---|
 | `--topic "<q>"` | the question the page is for; without it, the type's own default for the site's market, or the site's first live page for an update |
+| `--look "<q>\|<q>"` | the source searches the title call would have stored for the page, at most three |
 | `--fresh` | rebuilds the context pack; without it a rerun reuses the one cached under `.review/page/packs/` and spends nothing on research |
 | `--out <dir>` | where the page (`<type>.md`), its pack (`<type>.pack.json`) and the run's record are written; `.review/page` by default |
 | `--cap-cents <n>` | the run's ceiling: a call that could pass it is refused. 120 by default, what one page with its retry and fix can reserve; `CAPS.DRAFT_C` bounds the page too |
