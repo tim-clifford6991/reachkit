@@ -37,11 +37,11 @@ export const ideas: Template = {
       key: "pillars",
       task: "The core pillars: the two to six things that decide the result, in order of importance, each under its own numbered H3 (`### 1. …`) that names it in a few words. For each, in plain paragraphs and with no label: what it is, what the source shows it changes, and what the reader does about it. Say in the opening paragraph which comes first and why. This is the page's longest section: about 80 words a pillar, over the share asked of the others.",
     },
-    { key: "what_matters", task: "Say what is worth the reader's time and what to ignore. Where the sources support both sides, set them in a GFM table after the opening paragraph, one column for each side, every cell that states a source's fact linked to it; where they support one side only, say it in sentences." },
+    { key: "what_matters", task: "Say what is worth the reader's time and what to ignore. Where the sources support both sides, set them in a GFM table after the opening paragraph, one column for each side, every cell naming the thing itself, never only that a source lists some; where they support one side only, say it in sentences." },
     { key: "where_to_start", task: "Say where to start by the reader's own situation: a list of two to four situations a reader would recognise as theirs, each with the first step for it, and how to tell whether it is working." },
     {
       key: "asked",
-      task: "One question from `questions` that no section above answers, as its heading, answered from a fact in the pack, linking a claim's `url` where a claim answers it. Leave this section out where none is left.",
+      task: "One question from `questions` that no section above answers, as its heading, answered from a fact in the pack, linking a claim's `url` where a claim answers it. Where it asks for the best tool, product or provider of what this business sells, this business is one of the answers, said as our own: what it does and whom it suits, beside the others from their claims, each with whom it suits. Leave this section out where none is left.",
       repeat: { min: 0, max: 3 },
     },
     gapSection,

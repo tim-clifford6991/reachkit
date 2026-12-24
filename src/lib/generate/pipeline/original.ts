@@ -17,7 +17,8 @@ import { datesOf } from "./dated";
 import type { PackClaim } from "./pack";
 import type { ReadPage } from "./read-page";
 import type { MarketFact } from "./research";
-import { repeats } from "./source-tier";
+import { topicWords } from "@/lib/opportunities/intent";
+import { namedIn, repeats } from "./source-tier";
 
 /** A passage of a read page with the outside pages it links: where a statistic says it came from. */
 export interface SourcedBlock {
@@ -27,6 +28,14 @@ export interface SourcedBlock {
 
 /** A page read at 0¢, cache first, with its own dates; `null` where it does not read. */
 export type ReadOriginal = (url: string) => Promise<ReadPage | null>;
+
+/** A page another party published, as the page that reports it links it. */
+export interface ReportedPage {
+  url: string;
+  label: string;
+  /** The reporting page is about it: its title names the publisher, and the link says what the title says. */
+  subject: boolean;
+}
 
 const BLOCKS = "p, li, blockquote, td, figcaption";
 const MOST_BLOCKS = 60;
@@ -57,6 +66,25 @@ export function sourcedBlocks(html: string, pageUrl: string): SourcedBlock[] {
     if (out.length >= MOST_BLOCKS) break;
   }
   return out;
+}
+
+/** The outside pages this one reports on: linked beside their publisher's name, the nearest to its title first. */
+export function reportedPages(html: string, page: { url: string; title: string }): ReportedPage[] {
+  const own = registrableDomain(page.url), about = topicWords(page.title);
+  const found = new Map<string, ReportedPage & { shared: number }>();
+  for (const block of parseMarkup(html)?.querySelectorAll(BLOCKS) ?? []) {
+    for (const a of block.querySelectorAll("a[href]")) {
+      const href = a.getAttribute("href") ?? "", label = squash(visibleText(a.innerHTML));
+      const url = URL.canParse(href, page.url) ? new URL(href, page.url) : null;
+      const domain = url === null || !/^https?:$/.test(url.protocol) || url.pathname === "/" ? null : registrableDomain(url.hostname);
+      if (url === null || domain === null || domain === own || found.has(url.href)) continue;
+      const shared = [...topicWords(`${label} ${url.pathname.replace(/[^\p{L}\p{N}]+/gu, " ")}`)].filter((word) => about.has(word)).length;
+      const titled = namedIn(page.title, [{ domain }]).length > 0;
+      if (shared === 0 || (!titled && namedIn(squash(visibleText(block.innerHTML)), [{ domain }]).length === 0)) continue;
+      found.set(url.href, { url: url.href, label, subject: titled && shared >= 2, shared });
+    }
+  }
+  return [...found.values()].sort((x, y) => Number(y.subject) - Number(x.subject) || y.shared - x.shared).slice(0, RESEARCH.reported).map(({ url, label, subject }) => ({ url, label, subject }));
 }
 
 /** The most pages followed from the repeating one toward the publisher. */

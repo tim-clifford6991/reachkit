@@ -205,14 +205,16 @@ export function stepsInOrder(markdown: string): boolean {
   return stepNumbers(markdown).every((step) => step.written === step.due);
 }
 
-/** The page with each numbered list counted again from 1. A step a repair
- *  dropped leaves no gap; the words are untouched. */
+/** The page with each numbered list, and each section's numbered H3s, counted again from 1. A step or a point a
+ *  repair dropped leaves no gap; the words are untouched. */
 export function renumberSteps(markdown: string): string {
   const wrong = new Map(stepNumbers(markdown).filter((step) => step.written !== step.due).map((step) => [step.index, step.due]));
-  if (wrong.size === 0) return markdown;
+  let point = 0;
   return markdown
     .split("\n")
     .map((line, index) => {
+      if (/^##?\s/.test(line)) point = 0;
+      if (/^###\s+\d{1,2}\.\s/.test(line)) return line.replace(/\d+/, String(++point));
       const due = wrong.get(index);
       return due === undefined ? line : line.replace(STEP_RE, (_, __, marker: string) => `${due}${marker}`);
     })

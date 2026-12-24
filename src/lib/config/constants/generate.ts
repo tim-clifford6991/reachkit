@@ -270,8 +270,13 @@ export const RESEARCH = Object.freeze({
   sitemapUrls: 2000,
   /** The searches the title call writes for a page's sources, and the results of them the picking call reads. */
   looks: 3,
+  /** The pages of other publishers a read page is kept as reporting on. */
+  reported: 5,
   /** A page is read for claims up to this many words. */
   readWords: 1500,
+  /** Where a call reads at most `fewPages` pages, up to this many words of each. */
+  readWordsFew: 2000,
+  fewPages: 3,
   /** A page with fewer readable words than this states nothing to cite. */
   minWords: 80,
   /** SPEC §7 (D41): a page's research is at most two model calls, so the
