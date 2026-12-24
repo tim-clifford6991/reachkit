@@ -57,6 +57,8 @@ export interface OpportunityStore {
   draftedOpportunityIds(siteId: string): Promise<ReadonlySet<string>>;
   /** When each row behind the site's live pages first went live, whatever its status: a published page's row may still read `queued`. */
   liveOpportunityIds?(siteId: string): Promise<ReadonlyMap<string, Date>>;
+  /** Forgets every open topic's fit, so the pass's fit call scores it for the market now in force. */
+  rejudgeOpen?(siteId: string): Promise<void>;
   /** The site's drafted pages, newest date first, at most `limit`: what a brief is told is covered, and where the week starts. */
   draftedPages(siteId: string, limit: number): Promise<readonly DraftedPage[]>;
   /** The zone the site's days are read in. */

@@ -4,6 +4,7 @@
 import type { AccessCause } from "@/lib/account/billing";
 import { REMEASURE } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import type { SiteMarket } from "@/lib/market/infer/stored";
 import { parseDomain } from "../domain";
 import { STAGES } from "../stages";
 import { finishScanLeftRunning } from "../stuck";
@@ -169,4 +170,16 @@ export async function remeasureCutShort(a: { siteId: string; domain: string; sca
   const { secondsUntilDayRollsOver } = await import("@/lib/costs/daily");
   const at = row.stopped_reason === "spend_ceiling" ? new Date(now.getTime() + secondsUntilDayRollsOver(now) * 1000) : undefined;
   return startRemeasure({ siteId: a.siteId, domain: a.domain, remeasureOf: a.scanId, now, ...(at === undefined ? {} : { at }) });
+}
+
+/** A change the customer saved while this pass ran was refused a check of its own and left nothing concluded, so one starts now for the site
+ *  as it stands: once a pass (`scans_one_remeasure_per_pass`), inside the day's bounds. `before` is the site as the pass found it. */
+export async function remeasureChanged(a: { siteId: string; scanId: string; before: SiteMarket | null }): Promise<RemeasureStart | null> {
+  const { measuredAlike, readSiteMarket } = await import("@/lib/market/infer/stored");
+  const now = await readSiteMarket(a.siteId);
+  if (a.before === null || now === null || now.stored.current !== null) return null;
+  // A pass stores the country it read for a site that had none; that is no change of the customer's.
+  const before = a.before.country === null ? { ...a.before, country: now.country, language: now.language } : a.before;
+  if (measuredAlike(now, before)) return null;
+  return startRemeasure({ siteId: a.siteId, domain: now.domain, remeasureOf: a.scanId });
 }
