@@ -107,23 +107,37 @@ export function boundTopFit(
 /** Each search's fit by its index, and for every search without one, why in a closed word. */
 export interface FitRead { fits: ReadonlyMap<number, FitJudgement>; unscored: ReadonlyMap<number, string> }
 
-/** Fit for each of `searches`, by its index; a search is in `fits` or in `unscored`, never in neither. */
-export async function judgeFit(
-  c: CostContext,
-  a: {
-    searches: readonly FitSearch[];
-    market: MarketConclusion | null;
-    /** The site's country and language (D66): the searches are in it. */
-    locale?: Locale;
-    profile: Profile | null;
-    domain: string;
-    knowledge?: KnowledgeDigest | null;
+interface FitAsk {
+  searches: readonly FitSearch[];
+  market: MarketConclusion | null;
+  /** The site's country and language (D66): the searches are in it. */
+  locale?: Locale;
+  profile: Profile | null;
+  domain: string;
+  knowledge?: KnowledgeDigest | null;
+  /** The most searches judged; absent, one call's worth. */
+  max?: number;
+}
+
+/** Fit for each of `searches`, by its index; a search is in `fits` or in `unscored`, never in neither.
+ *  One call holds `TOPIC_FIT.maxCandidates`, and only a larger `max` buys another. */
+export async function judgeFit(c: CostContext, a: FitAsk): Promise<FitRead> {
+  const fits = new Map<number, FitJudgement>(), unscored = new Map<number, string>();
+  const end = Math.min(a.searches.length, a.max ?? TOPIC_FIT.maxCandidates);
+  for (let at = 0; at < end; at += TOPIC_FIT.maxCandidates) {
+    const read = await judgeBatch(c, { ...a, searches: a.searches.slice(at, Math.min(end, at + TOPIC_FIT.maxCandidates)) });
+    read.fits.forEach((judged, i) => fits.set(at + i, judged));
+    read.unscored.forEach((why, i) => unscored.set(at + i, why));
   }
-): Promise<FitRead> {
-  const searches = a.searches.slice(0, TOPIC_FIT.maxCandidates);
+  for (let i = end; i < a.searches.length; i += 1) unscored.set(i, "over_limit");
+  return { fits, unscored };
+}
+
+async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
+  const { searches } = a;
   const read = (fits: ReadonlyMap<number, FitJudgement>, why: string): FitRead => ({
     fits,
-    unscored: new Map(a.searches.flatMap((_, i) => (fits.has(i) ? [] : [[i, i < searches.length ? why : "over_limit"] as const]))),
+    unscored: new Map(searches.flatMap((_, i) => (fits.has(i) ? [] : [[i, why] as const]))),
   });
   if (searches.length === 0 || (a.market === null && a.profile === null)) return read(new Map(), "no_market");
 

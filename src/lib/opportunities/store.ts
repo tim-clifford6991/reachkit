@@ -199,6 +199,11 @@ export function supabaseOpportunityStore(): OpportunityStore {
 
     setEvidence: (opportunityId, evidence, title) => updateRow("setEvidence", opportunityId, { evidence: asJson(evidence), ...(title === undefined ? {} : { title }) }),
 
+    async rejudgeOpen(siteId) {
+      const { error } = await dbAdmin().from("opportunities").update({ business_fit: null }).eq("site_id", siteId).eq("status", "open").neq("family", "fix");
+      if (error) throw new Error(`opportunities.rejudgeOpen: ${error.message}`);
+    },
+
     setBusinessFit: (opportunityId, fit, source, pageType) => updateRow("setBusinessFit", opportunityId, { business_fit: fit, source, page_type: pageType }),
 
     async marketFor(siteId, a) {

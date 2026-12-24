@@ -7,12 +7,9 @@
 // live beside the Server Functions that produce them. Both this file's
 // importers — `./change-actions.ts` and the two panels — need all of them.
 //
-// **One state for all four forms.** Domain, category, add-a-rival and
-// remove-a-rival answer the same three things: nothing yet, saved with a
-// date, or refused with a line and the value kept. REQ-071 gives all of
-// them the same clock and the same consequence (`MarketPanel` says why the
-// card states it once), so a separate state per control would be four
-// copies of one answer.
+// **One state for all four forms.** Website, market, add-a-rival and
+// remove-a-rival answer the same three things: nothing yet, saved, or
+// refused with a line and the value kept.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { RivalRefusal } from "@/lib/market/setup/rivals";
 
@@ -27,21 +24,12 @@ export const MARKET_LOCALE_FIELD = "market_locale";
 export type MarketChangeState =
   /** Nothing submitted yet in this render. */
   | { answer: "idle" }
-  /** Written. `effectiveOn` is the ISO instant the seam answered with —
-   *  the date is written on the screen, in the customer's own zone, by the
-   *  one formatter the rest of the screen uses. */
+  /** Written, or already the stored answer. */
   | {
       answer: "saved";
-      effectiveOn: string;
-      /**
-       * Issue 837, as issue 866 words it: a **changed** category is measured
-       * again at once, so the card says what happened to that measurement
-       * and never a Monday. Absent on a domain save, which does land at the
-       * weekly pass and keeps REQ-071 c6's dated line.
-       */
+      /** A changed website, market or country is measured again at once: what became of that start. */
       remeasure?: RemeasureAnswer;
-      /** Issue 866: a category save that started no measurement, and why —
-       *  it is the category already being measured, or it was cleared. */
+      /** Why nothing had to be measured: it is the answer already in force, or the field was cleared where the market is ReachKit's own. */
       note?: "unchanged" | "cleared";
     }
   /** Refused, and nothing was written. `value` is what they typed, kept
@@ -66,14 +54,6 @@ export type MarketRemeasureState =
 
 export const MARKET_REMEASURE_INITIAL: MarketRemeasureState = { answer: "idle" };
 
-/** What a country and language save answered (D66): measured again, the
- *  pair already measured, or a pair off the list, which writes nothing. */
-export type LocaleChangeState =
-  | { answer: "idle" }
-  | { answer: "saved"; remeasure: RemeasureAnswer }
-  | { answer: "unchanged" }
-  | { answer: "refused" };
-
 /** `saveDomain`'s one refusal (REQ-071 c9). A single member and still a
  *  map, for the reason the five below are one: the union is the engine's,
  *  so a second refusal there is a compile error here rather than a
@@ -92,4 +72,4 @@ export const RIVAL_REFUSAL_KEY = {
   already_present: "settings.competitors.refused.already-present",
   set_full: "settings.competitors.refused.set-full",
 } as const satisfies Record<RivalRefusal, CopyKey>;
-type MarketRefusalKey = (typeof DOMAIN_REFUSAL_KEY)[keyof typeof DOMAIN_REFUSAL_KEY] | (typeof RIVAL_REFUSAL_KEY)[RivalRefusal];
+type MarketRefusalKey = "settings.locale.refused" | (typeof DOMAIN_REFUSAL_KEY)[keyof typeof DOMAIN_REFUSAL_KEY] | (typeof RIVAL_REFUSAL_KEY)[RivalRefusal];

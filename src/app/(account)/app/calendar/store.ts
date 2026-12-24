@@ -49,13 +49,6 @@ import { writtenLine } from "../_shell/written";
 import { whyLineOf, whySentenceOf } from "./card-lines";
 import { pageTargetOf } from "../_shell/page-target";
 import { dayKeyOf, daysOfMonth, planHorizonEnd, type DayKey, type MonthKey } from "./dates";
-import {
-  declaredAnswers,
-  declaredTimezone,
-  generationHold,
-  measuredAnswers,
-  pendingChanges,
-} from "@/lib/market/changes";
 import { readStop } from "../_shell/stop";
 import { plannedByDay } from "@/lib/opportunities/days";
 import { plannedStopPath } from "@/lib/opportunities/stop";
@@ -390,34 +383,16 @@ async function readStandings(a: {
   return byId;
 }
 
-/**
- * REQ-071 c11's hold, for one site.
- *
- * The change engine's three answers (as declared, as last measured, and the
- * zone the effective date is computed in), read by `siteFacts`, and one call. Nothing about *which* answer holds generation or *when* it
- * resumes is decided here — `generationHold` owns both, and a site with
- * nothing measured yet has nothing pending (ADR-030's own rule, and the
- * reason a site between setup and its first pass is not held).
- */
-function marketHold(answers: Awaited<ReturnType<typeof siteFacts>>[2] | null, now: Date): { because: "domain" | "category"; resumesOn: Date } | null {
-  if (answers === null || answers[2] === null) return null;
-  const [declared, measured, timezone] = answers;
-  const hold = generationHold(pendingChanges({ declared, measured, now, timezone }));
-  return hold.held ? { because: hold.because, resumesOn: hold.resumesOn } : null;
-}
-
 /** What puts a page on a date, read once per request: the committed week and the language its titles are cased in. */
 const pageFacts = cache((siteId: string) => Promise.all([committedWeek(siteId), siteLocale(siteId)]));
 
-/** The site's facts every month of a week shares, read once per request; only the hold weighs `now`, after the read. */
+/** The site's facts every month of a week shares, read once per request. */
 const siteFacts = cache((siteId: string) =>
   Promise.all([
     // The week never waits on the ranking: no ready row left is the one zero it can prove cheaply, and anything else states no supply.
     opportunityStore().countUnused(siteId).then((n) => (n === 0 ? 0 : null), spare(null)),
     // §11's stop, read where the shell reads it. A read that throws claims neither way: the day falls to `unattributed`.
     readStop().catch(spare(null)),
-    // A hold that could not be read holds nothing; the day's account falls through to the arms read from their own rows.
-    Promise.all([declaredAnswers(siteId), measuredAnswers(siteId), declaredTimezone(siteId)]).catch(spare(null)),
   ])
 );
 
@@ -481,17 +456,16 @@ export async function readCalendarFacts(a: {
   now: Date;
   /** The last date the commit reaches, past the six days after today. */
   planEnd?: DayKey;
-  /** Only what decides each date's page and stage: no supply, stop, hold or standing is read. */
+  /** Only what decides each date's page and stage: no supply, stop or standing is read. */
   stagesOnly?: boolean;
 }): Promise<CalendarFacts> {
   const today = dayKeyOf(a.now, a.site.timeZone);
   // §9's facts are this month's; the rest are the site's.
-  const [[week, locale], [depth, stop, answers], publishing] = await Promise.all([
+  const [[week, locale], [depth, stop], publishing] = await Promise.all([
     pageFacts(a.site.siteId),
-    a.stagesOnly === true ? ([null, null, null] as const) : siteFacts(a.site.siteId),
+    a.stagesOnly === true ? ([null, null] as const) : siteFacts(a.site.siteId),
     readPublishingFacts({ siteId: a.site.siteId, month: a.month, today }),
   ]);
-  const changeHold = marketHold(answers, a.now);
 
   // This week's place for every live page on this month, read once for the site; the opportunities read alongside it.
   const pages = [...publishing.pagesByDay.values()];
@@ -573,7 +547,6 @@ export async function readCalendarFacts(a: {
     // works, which decides the control a page waiting on it earns.
     destination: publishing.destination,
     customerChangeHoldsPages: publishing.customerChangeHoldsPages,
-    changeHoldsGeneration: changeHold,
     // A month whose §9 facts are unreadable states no supply either: the
     // exhausted arm is a proven claim (ADR-061 point 1) and a depth read
     // beside pages nobody could see is not one.

@@ -1,11 +1,8 @@
 // BUILD §4.7 — the Server Functions behind the three answers with teeth.
 //
 // REQ-071's market and competitors cards change what the site is measured
-// as. Every rule about what such a change *is* — that a save writes the
-// declared answer and nothing else, that its effect falls at the first
-// weekly re-measurement that begins after it, that the effective date is
-// recomputed after the write, and which values are refused — belongs to
-// `@/lib/market/changes` and `@/lib/market/setup/rivals` and is not
+// as. Every rule about what such a change *is*, and which values are
+// refused, belongs to `@/lib/market/changes` and `@/lib/market/setup/rivals` and is not
 // restated here. This file reads a form field, names the account, calls
 // the seam, and hands back what the seam answered (`ARCHITECTURE.md`
 // rule 1).
@@ -15,8 +12,7 @@
 // maps live in `./market-state`, where the panels can name them too.
 //
 // **One argument, and it is the form.** Not `useActionState`'s
-// `(previous, form)` pair, which `../account-actions.ts` takes: these four
-// answer with a date the card states the moment it comes back, and the
+// `(previous, form)` pair, which `../account-actions.ts` takes: the
 // panel holds that answer itself so that pressing Edit again is a fresh
 // question rather than a form still showing the last one. One argument is
 // also the site-id guarantee stated as a signature — there is one
@@ -64,10 +60,8 @@ import {
   MARKET_LOCALE_FIELD,
   RIVAL_FIELD,
   RIVAL_REFUSAL_KEY,
-  type LocaleChangeState,
   type MarketChangeState,
   type MarketRemeasureState,
-  type RemeasureAnswer,
 } from "./market-state";
 
 async function siteId(): Promise<string> {
@@ -112,91 +106,40 @@ function typed(form: FormData, field: string): string {
   return typeof raw === "string" ? raw : "";
 }
 
-/** What a save answers with. The date is written after the write (the
- *  engine's rule), so the screen states the date this press earned. The
- *  screen is revalidated so the card re-reads the declared answers rather
- *  than believing a client-side guess at them. */
-function saved(effectiveOn: Date): Extract<MarketChangeState, { answer: "saved" }> {
-  revalidatePath(DESTINATION_HREF.settings);
-  // An ISO instant rather than a `Date`: a Server Function's return
-  // crosses to the browser, and the screen states the day in the
-  // customer's own zone with the one formatter the rest of it uses.
-  return { answer: "saved", effectiveOn: effectiveOn.toISOString() };
-}
-
-/** REQ-071 c6 and c9 — the domain the site is measured and published under.
- *  Refused where the product cannot reach it, and then nothing is written. */
-export async function saveDomainAction(form: FormData): Promise<MarketChangeState> {
-  const value = typed(form, MARKET_DOMAIN_FIELD);
-  const { saveDomain } = await import("@/lib/market/changes");
-  const result = await saveDomain({ siteId: await siteId(), domain: value });
-  return result.ok
-    ? saved(result.effectiveOn)
-    : { answer: "refused", lineKey: DOMAIN_REFUSAL_KEY[result.because], value };
-}
-
-/** REQ-071 c1 and c7 — the market the site is measured in.
- *
- *  No refusal, and none is invented: any word a customer uses for their
- *  market is a market somebody is searched for in, and `saveCategory`
- *  answers `SaveOk` alone. A validator here would be this screen deciding
- *  something the engine deliberately does not. */
-export async function saveCategoryAction(form: FormData): Promise<MarketChangeState> {
-  const { declaredAnswers, saveCategory } = await import("@/lib/market/changes");
-  const account = await site();
-  const category = typed(form, MARKET_CATEGORY_FIELD);
-  const before = await declaredAnswers(account.siteId);
-  const result = await saveCategory({ siteId: account.siteId, category });
-  const stated = saved(result.effectiveOn);
-
-  // Owner ruling 2026-09-17 (issue 837), worded by issue 866: a changed
-  // category measures the market again right away, inside the same daily
-  // bound as the thin-market choice — and the card says what became of that
-  // measurement. It never states a Monday for a category: the category is
-  // not what the weekly pass is waiting for.
-  if (category === before.category) return { ...stated, note: "unchanged" };
-  if (category.trim() === "") return { ...stated, note: "cleared" };
-
-  const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
-  const started = await startRemeasure({ siteId: account.siteId, domain: before.domain });
-  const remeasure: RemeasureAnswer = started.started
-    ? { started: true }
-    : { started: false, line: refusalLine(started, account.timeZone) };
-  // The whole app re-reads on a start: the shell's panel now names the
-  // pass's step, which is the founder's loader.
-  if (started.started) revalidatePath("/app", "layout");
-  return { ...stated, remeasure };
-}
-
-/**
- * SPEC §6 (D66) — the country and language the site is measured and written
- * in, changed after setup. A pair off the list writes nothing; a changed
- * pair is measured again at once, under the category's daily bound.
- */
-export async function saveLocaleAction(form: FormData): Promise<LocaleChangeState> {
-  const { localeFromKey, localeKey } = await import("@/lib/locale/locales");
-  const { readStoredLocale, writeSiteLocale } = await import("@/lib/locale/site");
-  const account = await site();
-  const chosen = localeFromKey(typed(form, MARKET_LOCALE_FIELD));
-  if (chosen === null) return { answer: "refused" };
-  const stored = await readStoredLocale(account.siteId);
-  if (stored !== null && localeKey(stored) === localeKey(chosen)) return { answer: "unchanged" };
-
-  await writeSiteLocale(account.siteId, chosen);
-  // The town (D67) was decided in the old country: the pass that follows decides it again in this one.
-  const { readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
-  const market = await readSiteMarket(account.siteId);
-  if (market !== null && market.stored.area !== undefined) {
-    const stored = { ...market.stored };
-    delete stored.area;
-    await writeSiteMarket(account.siteId, { stored });
-  }
+/** A changed answer is measured at once, under the daily bound; a refused start says why. The screen re-reads the stored answers either way. */
+async function measureNow(account: { siteId: string; domain: string; timeZone: string | null }): Promise<MarketChangeState> {
   revalidatePath(DESTINATION_HREF.settings);
   const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
   const started = await startRemeasure({ siteId: account.siteId, domain: account.domain });
-  if (!started.started) return { answer: "saved", remeasure: { started: false, line: refusalLine(started, account.timeZone) } };
-  revalidatePath("/app", "layout");
-  return { answer: "saved", remeasure: { started: true } };
+  // The whole app re-reads on a start: the shell's panel names the pass's step.
+  if (started.started) revalidatePath("/app", "layout");
+  return { answer: "saved", remeasure: started.started ? { started: true } : { started: false, line: refusalLine(started, account.timeZone) } };
+}
+
+/** The website the site is measured and published under. Refused where the product cannot reach it, and then nothing is written. */
+export async function saveDomainAction(form: FormData): Promise<MarketChangeState> {
+  const value = typed(form, MARKET_DOMAIN_FIELD);
+  const { declaredAnswers, saveDomain } = await import("@/lib/market/changes");
+  const account = await site();
+  const result = await saveDomain({ siteId: account.siteId, domain: value });
+  if (!result.ok) return { answer: "refused", lineKey: DOMAIN_REFUSAL_KEY[result.because], value };
+  if (!result.changed) return { answer: "saved", note: "unchanged" };
+  return measureNow({ ...account, domain: (await declaredAnswers(account.siteId)).domain });
+}
+
+/** The market, the country and the language, saved together and measured once, so the pass never starts between two of them.
+ *  A pair off the list writes nothing; any word a customer uses for their market is one. */
+export async function saveMarketAction(form: FormData): Promise<MarketChangeState> {
+  const { localeFromKey } = await import("@/lib/locale/locales");
+  const { saveCategory, saveLocale } = await import("@/lib/market/changes");
+  const account = await site();
+  const [category, pair] = [typed(form, MARKET_CATEGORY_FIELD), typed(form, MARKET_LOCALE_FIELD)];
+  const locale = localeFromKey(pair);
+  if (locale === null) return { answer: "refused", lineKey: "settings.locale.refused", value: pair };
+  const moved = await saveLocale({ siteId: account.siteId, locale });
+  const renamed = await saveCategory({ siteId: account.siteId, category });
+  if (!moved.changed && !renamed.changed) return { answer: "saved", note: category.trim() === "" ? "cleared" : "unchanged" };
+  return measureNow(account);
 }
 
 /**
@@ -230,7 +173,7 @@ export async function remeasureNowAction(): Promise<MarketRemeasureState> {
  * **No refusal, and none is invented**: any words a customer uses for how
  * their own pages should sound are words they may use. It answers nothing
  * for the card to state beyond the revalidated read — the same posture
- * `saveCategoryAction` takes towards a market nobody may refuse.
+ * `saveMarketAction` takes towards a market nobody may refuse.
  *
  * The leaf is imported at the call, like every engine this module
  * reaches: it touches `@/lib/db`, and merely rendering Settings must not
@@ -295,8 +238,9 @@ export async function addRivalAction(form: FormData): Promise<MarketChangeState>
   });
   if (!added.ok) return { answer: "refused", lineKey: RIVAL_REFUSAL_KEY[added.because], value };
 
-  const result = await saveRivals({ siteId: site, rivals: added.set });
-  return saved(result.effectiveOn);
+  await saveRivals({ siteId: site, rivals: added.set });
+  revalidatePath(DESTINATION_HREF.settings);
+  return { answer: "saved" };
 }
 
 /**
@@ -313,9 +257,10 @@ export async function removeRivalAction(form: FormData): Promise<MarketChangeSta
   const { removeRival } = await import("@/lib/market/setup/rivals");
 
   const answers = await declaredAnswers(site);
-  const result = await saveRivals({
+  await saveRivals({
     siteId: site,
     rivals: removeRival(editable(answers.rivals), typed(form, RIVAL_FIELD)),
   });
-  return saved(result.effectiveOn);
+  revalidatePath(DESTINATION_HREF.settings);
+  return { answer: "saved" };
 }

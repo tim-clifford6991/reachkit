@@ -87,9 +87,9 @@ const MARKET_REFUSALS = [...Object.values(DOMAIN_REFUSAL_KEY), ...Object.values(
 export const marketWords = () =>
   wordsOf([
     ...DIALOG, ...MARKET_REFUSALS,
-    "settings.answer.could-not-ask", "settings.locale.note", "settings.locale.refused", "settings.market.category.starts-now",
+    "settings.answer.could-not-ask", "settings.locale.note", "settings.locale.refused", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
     "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.overridden", "settings.market.consequence.market",
-    "settings.market.effectiveOn", "settings.market.remeasure.action", "settings.market.remeasure.started", "settings.market.remeasuring",
+    "settings.market.remeasure.action", "settings.market.remeasure.started", "settings.market.remeasuring",
     "settings.market.title", "setup.locale.label", "setup.locale.option", "app.locale.also-serves.one", "app.locale.also-serves",
   ]);
 export type MarketWords = ReturnType<typeof marketWords>;

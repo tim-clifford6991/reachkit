@@ -132,15 +132,22 @@ function changeOf(value: unknown): MarketChange | null {
   };
 }
 
+/** One market's name, whatever its case or outer spaces. */
+export const sameName = (a: string | null | undefined, b: string | null | undefined): boolean => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+
 /** The stored value, read defensively: anything the column should not hold
- *  reads as "nothing concluded yet", never as a guess. */
-export function parseStoredMarket(value: unknown): StoredMarketWithChange {
+ *  reads as "nothing concluded yet", never as a guess. `named` is the site's
+ *  own category: a conclusion made under another name than the customer's
+ *  reads as none, so the next pass concludes once under theirs. */
+export function parseStoredMarket(value: unknown, named?: string | null): StoredMarketWithChange {
   if (!isRecord(value)) return { ...EMPTY_STORED_MARKET, lastChange: null };
+  const categoryOverridden = value.categoryOverridden === true && (named === undefined || !sameName(named, ""));
+  const current = conclusionOf(value.current);
   return {
-    current: conclusionOf(value.current),
+    current: categoryOverridden && named !== undefined && !sameName(named, current?.category) ? null : current,
     adoptedAt: str(value.adoptedAt),
     pending: conclusionOf(value.pending),
-    categoryOverridden: value.categoryOverridden === true,
+    categoryOverridden,
     rivalsOverridden: value.rivalsOverridden === true,
     // D65: what the last pass left out and held back.
     ...(Array.isArray(value.rivalsLeftOut) ? { rivalsLeftOut: strings(value.rivalsLeftOut) } : {}),
@@ -155,7 +162,7 @@ export function parseStoredMarket(value: unknown): StoredMarketWithChange {
 
 export interface SiteMarket {
   domain: string;
-  /** What passes measure today. */
+  /** What passes measure today; `null` where none is named, a cleared one included. */
   category: string | null;
   competitors: readonly string[];
   stored: StoredMarketWithChange;
@@ -175,41 +182,36 @@ export async function readSiteMarket(siteId: string): Promise<SiteMarket | null>
     const domain = registrableDomain(entry);
     if (domain !== null && !competitors.includes(domain)) competitors.push(domain);
   }
-  return { domain: row.domain!, category: row.category, competitors, stored: parseStoredMarket(row.market) };
+  return { domain: row.domain!, category: sameName(row.category, "") ? null : row.category, competitors, stored: parseStoredMarket(row.market, row.category) };
 }
 
-/** One write of the conclusion and, where they follow it, the two columns
- *  every pass measures. */
+/** One write of the conclusion and, where they follow it, the columns every
+ *  pass measures. */
 export async function writeSiteMarket(
   siteId: string,
-  a: { stored: StoredMarketWithChange; category?: string; competitors?: readonly string[] }
+  a: { stored: StoredMarketWithChange; domain?: string; category?: string | null; competitors?: readonly string[] }
 ): Promise<void> {
   const values: TablesUpdate<"sites"> = { market: a.stored as unknown as Json };
+  if (a.domain !== undefined) values.domain = a.domain;
   if (a.category !== undefined) values.category = a.category;
   if (a.competitors !== undefined) values.competitors = [...a.competitors];
   const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
   if (error !== null) throw new Error(`writeSiteMarket: ${error.message}`);
 }
 
-/** The founder set a field themselves (D28): from now on no conclusion
- *  replaces it. A category the founder clears hands the market back to
- *  ReachKit. Never throws: the founder's own answer is already saved, and a
- *  flag that could not be written must not refuse it. */
-export async function markOverride(siteId: string, field: "category" | "rivals", overridden: boolean): Promise<void> {
+/** The founder set the rivals themselves (D28): from now on no conclusion
+ *  replaces them. Never throws: the founder's own answer is already saved, and
+ *  a flag that could not be written must not refuse it. */
+export async function markRivalsOverridden(siteId: string): Promise<void> {
   try {
     const site = await readSiteMarket(siteId);
     if (site === null) return;
-    const stored: StoredMarketWithChange =
-      field === "category"
-        ? { ...site.stored, categoryOverridden: overridden }
-        : { ...site.stored, rivalsOverridden: overridden };
-    await writeSiteMarket(siteId, { stored });
+    await writeSiteMarket(siteId, { stored: { ...site.stored, rivalsOverridden: true } });
   } catch (error) {
     console.log(
       JSON.stringify({
         event: "market_override_unmarked",
         siteId,
-        field,
         because: error instanceof Error ? error.message : String(error),
       })
     );

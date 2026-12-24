@@ -163,23 +163,16 @@ export const SETTINGS_COPY = Object.freeze({
   // What a pass reads for this market, from the same stored rows the Competitors tab reads.
   // Issue 837 (owner ruling 2026-09-17): a category change measures again right away.
   "settings.market.consequence.market": "Read from your site. Change it and we check it again at once.",
-  // REQ-071's two dated statements about the market (issue #204). Both take
-  // their date from `effectiveOn()` and neither computes one: c1 states the
-  // date a change being typed *would* take effect, before it is saved; c6
-  // states the date a saved change takes effect, until the pass adopts it.
-  "settings.market.pending": "Your new {change} starts on {date}. No new page is written until then.",
   // Issue 837 (owner ruling 2026-09-17): a saved category measures the
   // market again right away. Drafted under issue 759's ruling.
   "settings.market.remeasuring": "Saved. We’re checking your market again now.",
-  // Issue 866 (owner decision 2026-09-17): a category is measured again at
-  // once, so the category's own statements never name a Monday. Four lines,
-  // drafted under issue 759's ruling — what saving one will do (before the
-  // press, in place of REQ-071 c1's dated line, which stays the domain's),
-  // what an unchanged save did, and a saved category no pass has adopted yet.
+  // A changed website, market or country is measured at once, so none of these names a day.
   "settings.market.category.starts-now": "Saving a new market starts a new check right away.",
   "settings.market.category.unchanged": "Saved. That’s your current market, so nothing changed.",
   "settings.market.category.cleared": "Saved. We’ll use the market we read from your site.",
-  "settings.market.category.not-measured-yet": "Saved, not checked yet. Press Check my market now, or wait for {date}.",
+  "settings.market.domain.starts-now": "Saving a new website starts a new check right away.",
+  "settings.market.domain.unchanged": "Saved. That’s your current website, so nothing changed.",
+  "settings.market.not-measured-yet": "Saved. The results you see are from before this change.",
   // The standalone control (issue 866, fault 3): the only plain way to start
   // a pass early. What it does is said before it spends; a refused press
   // reads the same two sentences the thin-market choice is refused with
@@ -190,13 +183,6 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.checked": "Checked every {day}: {searches} searches, {questions} questions to AI, {competitors} competitors",
   "settings.market.next": "Next check {date}",
   "settings.market.remeasure.started": "We’re checking your market again. Your pages follow when it’s done.",
-  "settings.market.effectiveOn": "Saved. Takes effect with the check on {date}.",
-  // The word each change kind is named by. One key per kind, because
-  // `{change}` is a **sentence fragment the owner writes** and never the
-  // engine's own `ChangeKind` handle: "domain" and "category" are internal
-  // names, and REQ-071's line reads them out to a customer.
-  "settings.market.change.domain": "website",
-  "settings.market.change.category": "market",
   // The one way a market save is refused (issue #231). `saveDomain` answers
   // `unreachable` for a value that is not a registrable domain and for one
   // that does not resolve — one refusal, because the customer's remedy is

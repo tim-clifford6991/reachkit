@@ -106,6 +106,8 @@ export interface LanguagePack {
   /** Where a noun keeps its capital mid-sentence, which the English sentence-case repair would lower: the polite
    *  forms, whose capital is right too. Absent, only names keep one. */
   nounCapitals?: { polite: RegExp };
+  /** Where one word can name a whole market ("Buchhaltungssoftware"), as nouns are joined. */
+  joinsWords?: true;
   /** The habits a reader knows a generated page by (SPEC §7). */
   machine: {
     /** What the prose check counts. */

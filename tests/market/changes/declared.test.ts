@@ -13,13 +13,12 @@ import { fakeDb, scan, site } from "./harness";
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-const { declaredAnswers, declaredTimezone, measuredAnswers, NoSuchSiteError, storedDomains } =
+const { declaredAnswers, measuredAnswers, NoSuchSiteError, storedDomains } =
   await import("@/lib/market/changes/declared");
-// Issue 866: the comparison and the hold that could not fire until a pass
+// Issue 866: the comparison that could not fire until a pass
 // recorded the category it measured under. Real, not doubled — the question
 // is whether the two reads now differ when the founder changes a category.
-const { generationHold, pendingChanges } = await import("@/lib/market/changes/pending");
-const NOW = new Date("2026-09-17T10:00:00.000Z");
+const { pendingChanges } = await import("@/lib/market/changes/pending");
 
 beforeEach(() => {
   db.reset();
@@ -37,8 +36,10 @@ describe("the declared answers — what the site is measured against from now on
   });
 
   it("a site with no category reads `null`, never an empty category", async () => {
-    db.seed("sites", [site({ category: null })]);
-    await expect(declaredAnswers("site-1")).resolves.toMatchObject({ category: null });
+    for (const category of [null, ""]) {
+      db.seed("sites", [site({ category })]);
+      await expect(declaredAnswers("site-1")).resolves.toMatchObject({ category: null });
+    }
   });
 
   it("an empty rival set is an answer, not a missing one (REQ-071 c16)", async () => {
@@ -57,12 +58,6 @@ describe("the declared answers — what the site is measured against from now on
     ]);
     expect(storedDomains("not a list")).toEqual([]);
     expect(storedDomains(null)).toEqual([]);
-  });
-
-  it("the stated zone is read as stated, and `null` where none is (REQ-073 c1)", async () => {
-    await expect(declaredTimezone("site-1")).resolves.toBe("America/New_York");
-    db.seed("sites", [site({ timezone: null })]);
-    await expect(declaredTimezone("site-1")).resolves.toBeNull();
   });
 });
 
@@ -136,18 +131,15 @@ describe("issue 866 — the category a pass measured under is the pass's own rec
     await expect(measuredAnswers("site-1")).resolves.toMatchObject({ category: "bookkeeping software" });
   });
 
-  it("a changed category is pending until a pass has adopted it, and holds pages while it is", async () => {
+  it("a changed category is pending until a pass has adopted it", async () => {
     // The whole of fault 2 in one row: the founder's new category against
     // the category the current scan measured under.
     db.rows("sites")[0]!.category = "bookkeeping software";
     const pending = pendingChanges({
       declared: await declaredAnswers("site-1"),
       measured: await measuredAnswers("site-1"),
-      now: NOW,
-      timezone: "America/New_York",
     });
     expect(pending.map((change) => change.kind)).toEqual(["category"]);
-    expect(generationHold(pending)).toMatchObject({ held: true, because: "category" });
   });
 
   it("and nothing is pending once a pass has measured under it", async () => {
@@ -156,11 +148,8 @@ describe("issue 866 — the category a pass measured under is the pass's own rec
     const pending = pendingChanges({
       declared: await declaredAnswers("site-1"),
       measured: await measuredAnswers("site-1"),
-      now: NOW,
-      timezone: "America/New_York",
     });
     expect(pending).toEqual([]);
-    expect(generationHold(pending)).toEqual({ held: false });
   });
 });
 

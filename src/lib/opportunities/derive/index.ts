@@ -284,6 +284,8 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     domain: a.report.domain,
     knowledge: a.knowledge ?? null,
     locale,
+    // A changed market leaves every open topic to score again: those past the room kept for held rows never take a new topic's place.
+    max: TOPIC_FIT.maxCandidates + Math.max(0, unjudged.length - HELD_ROWS_JUDGED),
   });
 
   const fits = new Map([...judgement.fits].map(([at, judged]) => [sent[at]!, judged]));

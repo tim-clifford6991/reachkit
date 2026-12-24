@@ -62,6 +62,6 @@ export function rederiveQuestions(
   // while short — never the bare 50/mo cut.
   return selectWidened({ profile, suggestions: a.market, pool: a.pool ?? [], ownRanked: a.ownRanked, proven: a.proven }).map((search) => ({
     search: search.keyword,
-    wording: templateQuestion(search.keyword),
+    wording: templateQuestion(search.keyword, a.profile.language),
   }));
 }
