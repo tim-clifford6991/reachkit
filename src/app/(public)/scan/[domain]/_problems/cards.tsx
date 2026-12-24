@@ -97,7 +97,7 @@ function identityLine(card: CheckCard): string | null {
 
 type Row = { key: string; title: string; count: Measured<number> | null; severity: Measured<Severity> | null; doer: CopyKey; note: string | null; lines: readonly string[] };
 
-function FixRow(p: { row: Row; open: boolean }): React.JSX.Element {
+function FixRow(p: { row: Row }): React.JSX.Element {
   const { row } = p;
   const severity = row.severity === null || row.severity.kind === "unmeasured" ? null : row.severity.value;
   const line = (
@@ -123,7 +123,7 @@ function FixRow(p: { row: Row; open: boolean }): React.JSX.Element {
       {row.lines.length === 0 ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">{line}</div>
       ) : (
-        <details open={p.open} className="collapse collapse-arrow rounded-none">
+        <details className="collapse collapse-arrow rounded-none">
           <summary className="collapse-title flex flex-wrap items-center gap-x-3 gap-y-1 py-2">{line}</summary>
           <div className="collapse-content flex min-w-0 flex-col gap-2">
             <PasteBlock lines={row.lines} />
@@ -133,9 +133,6 @@ function FixRow(p: { row: Row; open: boolean }): React.JSX.Element {
     </li>
   );
 }
-
-/** How many rows with lines to paste stand open: the first one or two (DESIGN *Report order*). */
-const OPEN_ROWS = 2;
 
 /** The found problems first, then the checks that found something, with the not-run line and the method's link under them. */
 export function FixRows(p: { cards: readonly ProblemCard[]; checks: readonly CheckCard[]; notRun: string | null }): React.JSX.Element {
@@ -164,7 +161,7 @@ export function FixRows(p: { cards: readonly ProblemCard[]; checks: readonly Che
       {rows.length === 0 ? null : (
         <ol role="list" className="list-none">
           {rows.map((row) => (
-            <FixRow key={row.key} row={row} open={row.lines.length > 0 && rows.filter((r) => r.lines.length > 0).indexOf(row) < OPEN_ROWS} />
+            <FixRow key={row.key} row={row} />
           ))}
         </ol>
       )}
