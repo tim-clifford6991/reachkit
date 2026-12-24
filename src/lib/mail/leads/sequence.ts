@@ -14,7 +14,7 @@ import { sendEmail } from "../send";
 import { noteUnsent } from "../unsent";
 import { sendCheckoutMails } from "./checkout";
 import { hoursAfter } from "./clock";
-import { heldForLastDay, lastSellingAt, sendDeadlineMails, skipMark } from "./deadline";
+import { heldForLastDay, lastSellingAt, owesRetry, sendDeadlineMails, skipMark } from "./deadline";
 import { accountStore } from "@/lib/account/store";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { noteFacts } from "./report";
@@ -191,7 +191,7 @@ async function sendDueTouches(now: Date): Promise<number> {
     if (new Date(lead.next_touch_at).getTime() > now.getTime()) continue;
     // One selling mail a day per address: a touch waits, still due, while another of the address's leads was mailed.
     const address = await store.leadsForAddress(lead.email);
-    if (!address.ok || Math.max(...address.leads.map(lastSellingAt)) > now.getTime() - DAY_MS) continue;
+    if (!address.ok || Math.max(...address.leads.map(lastSellingAt)) > now.getTime() - DAY_MS || owesRetry(address.leads, now)) continue;
     const outcome = await advanceLead(lead, now);
     if (outcome.advanced) sent += 1;
   }

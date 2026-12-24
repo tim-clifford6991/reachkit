@@ -196,3 +196,22 @@ it("the live demo's settings make no read keyed on its user, so neither notify n
   expect((await settings.readMonthGot()).got).not.toBeNull();
   vi.doUnmock("@/lib/account/identity/session");
 });
+
+// A `_` in an address was a wildcard: a payer's stamp stopped another person's mails, and a sign-in could find their account.
+it("a purchase stamps its own report's leads and its payer's, and no `_` or `%` reaches another person's lead, account or address", async () => {
+  const [{ supabaseAccountStore }, { supabaseIdentityStore }] = await Promise.all([import("@/lib/account/store"), import("@/lib/account/identity/store")]);
+  const scan = (n: number) => `00000000-0000-4000-8000-0000000000c${n}`;
+  run(`insert into scans (id, domain, tier, status) select ('00000000-0000-4000-8000-0000000000c' || n)::uuid, 'x.example', 'free', 'done' from generate_series(1, 5) n;
+    insert into leads (scan_id, email, domain) values ('${scan(1)}', 'Same@cafe.example', 'x.example'), ('${scan(2)}', 'scanner@plumber.example', 'x.example'), ('${scan(3)}', 'SCANNER@plumber.example', 'x.example'), ('${scan(4)}', 'a_b@bakery.example', 'x.example'), ('${scan(5)}', 'axb@bakery.example', 'x.example');
+    insert into users (email, plan_status) values ('axb@bakery.example', 'active');`);
+  const store = supabaseAccountStore();
+  const at = new Date();
+  expect(await store.stampLeadConverted({ email: "same@cafe.example", scanId: scan(1) }, at)).toEqual({ ok: true, stamped: 1 });
+  expect(await store.stampLeadConverted({ email: "payer@saas.example", scanId: scan(2) }, at)).toEqual({ ok: true, stamped: 2 });
+  expect(await store.stampLeadConverted({ email: "a_b@bakery.example", scanId: null }, at)).toEqual({ ok: true, stamped: 1 });
+  expect(psqlRows("select email from leads where converted_at is null;")).toEqual([["axb@bakery.example"]]);
+  for (const [address, found] of [["a_b@bakery.example", false], ["a%b@bakery.example", false], ["AxB@bakery.example", true]] as const) {
+    expect(((await store.accountByEmail(address)) as { account: unknown }).account !== null).toBe(found);
+    expect(await supabaseIdentityStore().addressTaken(address)).toEqual({ ok: true, taken: found });
+  }
+});
