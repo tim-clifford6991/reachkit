@@ -11,18 +11,20 @@ import { errorWords } from "./words";
 
 export function LeavingFrame({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <Surface arms={CONNECT_ARMS}>
-      <div className="flex min-w-0 flex-col gap-4" data-testid="leaving-frame">
-        <header className="flex min-h-11 min-w-0 items-center justify-between gap-2">
-          <Brand href={SETUP_PATH} name={copy("chrome.wordmark")} />
-          <a href={SETUP_PATH} className="btn btn-ghost min-h-11 shrink-0">
-            {copy("mail.setupReminder.action")}
-          </a>
-        </header>
-        <main className="min-w-0">
-          <ErrorWordsProvider words={errorWords()}>{children}</ErrorWordsProvider>
-        </main>
-      </div>
-    </Surface>
+    <div className="min-h-svh">
+      <Surface arms={CONNECT_ARMS}>
+        <div className="flex min-w-0 flex-col gap-4" data-testid="leaving-frame">
+          <header className="flex min-h-11 min-w-0 items-center justify-between gap-2">
+            <Brand href={SETUP_PATH} name={copy("chrome.wordmark")} />
+            <a href={SETUP_PATH} className="btn btn-ghost min-h-11 shrink-0">
+              {copy("mail.setupReminder.action")}
+            </a>
+          </header>
+          <main className="min-w-0">
+            <ErrorWordsProvider words={errorWords()}>{children}</ErrorWordsProvider>
+          </main>
+        </div>
+      </Surface>
+    </div>
   );
 }

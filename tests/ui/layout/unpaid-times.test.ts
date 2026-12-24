@@ -58,6 +58,8 @@ describe("a site that is not paid for states no publish time", () => {
   it("paid with nothing saved in setup: Account opens to cancel, export and delete, and the rest of Settings goes to setup", async () => {
     sql(`update users set plan_status = 'active', paid_through = '2027-01-01', cancelled_at = null where id = '${UNPAID_ACCOUNT.userId}';`);
     sql(`update sites set domain = null, timezone = null, setup_completed_at = null where id = '${UNPAID_ACCOUNT.siteId}';`);
+    // Supabase grants this by default; the gate's own Postgres does not.
+    sql("grant all on danger_tickets to service_role;");
     const headers = { extraHTTPHeaders: { Cookie: getUnpaidAccountCookie() } };
     for (const width of [390, 768, 1280]) for (const theme of ["light", "dark"] as const) {
       const seen = await withPage(width, async (page) => {
@@ -72,11 +74,14 @@ describe("a site that is not paid for states no publish time", () => {
       expect(seen, `${width}px ${theme}`).toEqual({ path: "/app/settings/account", drawn: [1, 1, 1, 1, 0, 0, 0], offenders: [] });
     }
     const [settings, archives] = await withPage(1280, async (page) => {
+      // The first answer, unfollowed, and before the delete export stores a cookie: either would drop the injected one.
+      const first = page.waitForResponse((r) => new URL(r.url()).pathname === "/app/settings");
       await page.goto(`${getBaseURL()}/app/settings`, { timeout: 15_000 });
-      const got = await Promise.all(["/api/export", "/api/danger/delete_account"].map((path) => page.request.get(`${getBaseURL()}${path}`, { headers: headers.extraHTTPHeaders })));
-      return [new URL(page.url()).pathname, got.map((r) => [r.status(), r.headers()["content-type"]])] as const;
+      const location = (await first).headers()["location"];
+      await page.goto(`${getBaseURL()}/app/settings/account`, { timeout: 15_000 });
+      return [location, await page.evaluate(() => Promise.all(["/api/export", "/api/danger/delete_account"].map((path) => fetch(path).then((r) => [r.status, r.headers.get("content-type")]))))] as const;
     }, headers);
-    expect(settings).toBe("/setup");
     expect(archives).toEqual([[200, "application/zip"], [200, "application/zip"]]);
+    expect(settings).toBe("/setup");
   }, 600_000);
 });

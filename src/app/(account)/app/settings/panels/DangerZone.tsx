@@ -68,6 +68,7 @@ export function DangerZone(p: { words: DangerWords; site: boolean }): React.JSX.
   const w = p.words;
   const action = useAction(w);
   if (!useWritable()) return null;
+  const rows = p.site ? DANGER : DANGER.flatMap((row) => (row.action === "delete_account" ? [{ ...row, consequence: "danger.delete-account.consequence.no-site" as const }] : []));
 
   return (
     <section className={CARD} data-testid="settings-danger">
@@ -82,8 +83,8 @@ export function DangerZone(p: { words: DangerWords; site: boolean }): React.JSX.
           </p>
         ) : null}
         <div className="flex min-w-0 flex-wrap gap-2 pt-1">
-          {DANGER.filter((row) => p.site || row.action === "delete_account").map((row) => (
-            <DangerStep key={row.action} row={row} action={action} words={w} />
+          {rows.map((row) => (
+            <DangerStep key={row.action} row={row} action={action} words={w} site={p.site} />
           ))}
         </div>
         {action.line === null ? null : <p className={CARD_LEAD}>{action.line}</p>}
@@ -100,6 +101,7 @@ function DangerStep(p: {
   row: (typeof DANGER)[number];
   action: ReturnType<typeof useAction>;
   words: DangerWords;
+  site: boolean;
 }): React.JSX.Element {
   const w = p.words;
   const [running, startRunning] = useTransition();
@@ -158,7 +160,7 @@ function DangerStep(p: {
           <div className={DIALOG_BOX} data-testid="danger-sure">
             <h3 id={`${id}-title`} className="font-semibold">{w["danger.delete-account.sure.title"]}</h3>
             <ul id={`${id}-sure`} className="flex list-disc flex-col gap-1 ps-5 text-sm wrap-anywhere">
-              {SURE_LINES.map((key) => <li key={key}>{fill(w[key], DAYS)}</li>)}
+              {SURE_LINES.filter((key) => p.site || key !== "danger.delete-account.sure.hosted").map((key) => <li key={key}>{fill(w[key], DAYS)}</li>)}
             </ul>
             <div className="modal-action mt-0 flex-wrap">
               <button ref={keep} type="button" className="btn btn-soft min-h-11" disabled={running} onClick={() => dialog.current?.close()}>
