@@ -14,8 +14,7 @@
 // The brand and the theme control on the first row; the site's mark, the domain and whether
 // publishing is on under them, as board Plan draws the bar. The domain can be
 // any length and is a value, so it is mono and clamped to one line. While
-// publishing is not on, the line says why in the panel's own sentence,
-// clamped to one line with its whole text in `title`.
+// publishing is not on, the panel's own sentence says why under the bar.
 import type React from "react";
 import { copy } from "@/lib/presentation/copy";
 import { Brand } from "@/app/_brand/Brand";
@@ -28,8 +27,8 @@ import type { ShellModel } from "./model";
 
 export function TopBar(p: { shell: ShellModel }): React.JSX.Element {
   const on = publishingOn(p.shell);
-  const line = on ? copy("shell.publishing.state.autopilot") : publishingStatement(p.shell).line;
   return (
+    <>
     <header
       className={`border-base-300 bg-base-100 flex min-w-0 flex-col justify-center gap-2 border-b px-4 ${TOP_BAR}`}
       data-testid="shell-top"
@@ -49,13 +48,21 @@ export function TopBar(p: { shell: ShellModel }): React.JSX.Element {
             {p.shell.domain}
           </span>
         </span>
-        <span className="flex min-w-0 items-center gap-1.5 font-semibold" data-testid="shell-top-publishing">
-          <span className={`status shrink-0 ${on ? "status-success" : "status-warning"}`} aria-hidden />
-          <span className="min-w-0 truncate" title={line}>
-            {line}
+        {on ? (
+          <span className="flex shrink-0 items-center gap-1.5 font-semibold" data-testid="shell-top-publishing">
+            <span className="status status-success shrink-0" aria-hidden />
+            {copy("shell.publishing.state.autopilot")}
           </span>
-        </span>
+        ) : null}
       </p>
     </header>
+    {/* The bar's height is fixed, so the sentence that says why wraps on a line of its own under it. */}
+    {on ? null : (
+      <p className="border-base-300 bg-base-100 flex min-w-0 items-baseline gap-2 border-b px-4 py-2 text-xs font-semibold lg:hidden" data-testid="shell-top-publishing">
+        <span className="status status-warning shrink-0" aria-hidden />
+        <span className="min-w-0">{publishingStatement(p.shell).line}</span>
+      </p>
+    )}
+    </>
   );
 }

@@ -1117,9 +1117,10 @@ export function seedSite(
       draft.bodyMd ??
       "A paragraph of body copy, so the draft view renders a page rather than an empty one";
     sql(
-      `insert into drafts (id, opportunity_id, site_id, state, title, body_md, meta, grounded_fact, scheduled_for) values ` +
+      `insert into drafts (id, opportunity_id, site_id, state, title, body_md, meta, grounded_fact, hard_rules_passed, claim_check, scheduled_for) values ` +
         `('${draft.id}', '${opportunityId}', '${siteId}', '${draft.state}', '${draft.title}', ` +
-        `'${quote(bodyMd)}', ${jsonbOrNull(draft.meta)}, ${jsonbOrNull(draft.groundedFact)}, ` +
+        `'${quote(bodyMd)}', ${jsonbOrNull(draft.meta)}, ${jsonbOrNull(draft.groundedFact)}, ${draft.state === "in_review"}, ` +
+        `${draft.state === "in_review" ? `'{"state":"passed","listHash":"seed","at":"2026-09-07T06:00:00.000Z"}'::jsonb` : "null"}, ` +
         `${draft.scheduledIn === undefined ? "null" : `'${scheduledFor(draft.scheduledIn)}'`});`
     );
   }
