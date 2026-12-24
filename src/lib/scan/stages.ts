@@ -3,7 +3,7 @@
 // Producers (`enterStage`, `exitStage`, `emitEnding`) record transitions on the scan's own row (`scans.stage_events`), and `progress()` reads them back:
 // the pass and the progress route run in different invocations, so an in-process bus would leave the visitor on the first stage forever.
 // One read of `scans` is the transport and also answers whether the `scanId` exists, so an unknown id yields nothing (a 404) instead of hanging.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import { BATTERY, TIMING } from "@/lib/config/constants";
 import { sleep } from "@/lib/config/sleep";
 import { isBusinessKind, type BusinessKind } from "@/lib/market/kinds";
@@ -115,21 +115,6 @@ export type StageEvent =
  *  and costs one primary-key read a second. */
 const POLL_INTERVAL_MS = 1000;
 
-/** The generated `Database` type carries neither `scans.stage_events` nor `append_scan_stage_event`: one narrow cast boundary. */
-interface MinimalClient {
-  from(table: string): {
-    select(columns: string): {
-      eq(
-        column: string,
-        value: unknown
-      ): {
-        limit(count: number): PromiseLike<{ data: ScanProgressRow[] | null; error: { message: string } | null }>;
-      };
-    };
-  };
-  rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ error: { message: string } | null }>;
-}
-
 /** Exactly the columns `progress()` reads: the recorded log, the two the row states its own end in, and the
  *  report's `version`, which every stored report carries, in place of the whole blob on every poll. */
 interface ScanProgressRow {
@@ -137,10 +122,6 @@ interface ScanProgressRow {
   status: string | null;
   stopped_reason: string | null;
   reportVersion: number | null;
-}
-
-function client(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
 }
 
 // ── The producers ────────────────────────────────────────────────────────
@@ -163,9 +144,9 @@ function logStageTransition(scanId: string, stage: StageName, done: boolean): vo
  *  own progress stream, which degrades to what the row says. "No event after the ending" is `append_scan_stage_event`'s `where`, so it cannot be raced. */
 async function publish(scanId: string, event: StageEvent): Promise<void> {
   try {
-    const { error } = await client().rpc("append_scan_stage_event", {
+    const { error } = await dbAdmin().rpc("append_scan_stage_event", {
       p_scan_id: scanId,
-      p_event: event,
+      p_event: event as unknown as Json,
     });
     if (error !== null) throw new Error(error.message);
   } catch (error) {
@@ -242,7 +223,7 @@ function endingOf(row: ScanProgressRow): Ending | null {
 /** What one read of the scan's row says: every event so far and the row's own ending, if any. `null` is "no such scan" (a 404),
  *  and a read error fails closed the same way. */
 async function readLog(scanId: string): Promise<{ events: StageEvent[]; ending: Ending | null } | null> {
-  const { data, error } = await client()
+  const { data, error } = await dbAdmin()
     .from("scans")
     .select("stage_events, status, stopped_reason, reportVersion:report->version")
     .eq("id", scanId)
@@ -256,7 +237,7 @@ async function readLog(scanId: string): Promise<{ events: StageEvent[]; ending: 
     const event = asStageEvent(element);
     if (event !== null) events.push(event);
   }
-  return { events, ending: endingOf(row) };
+  return { events, ending: endingOf(row as ScanProgressRow) };
 }
 
 /** Replays what this scan has recorded, so a subscriber who joins late (or in another process) still sees earlier stages, then re-reads

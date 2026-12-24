@@ -2,7 +2,6 @@
 import { AI_READER_AGENTS } from "@/lib/config/constants";
 import { understandBusiness } from "@/lib/business/understanding";
 import type { CostContext } from "@/lib/costs";
-import { dbAdmin } from "@/lib/db";
 import type { CoherenceVerdict } from "@/lib/market/coherence/check";
 import { EMPTY_STORED_MARKET, type MarketConclusion } from "@/lib/market/infer/types";
 import type { BatteryAnswers } from "@/lib/market/questions/matrix";
@@ -205,32 +204,6 @@ export async function attempt<T>(stage: string, work: () => Promise<T>): Promise
     );
     return STAGE_FAILED;
   }
-}
-
-// ── The row a pass writes to ─────────────────────────────────────────────
-// `scans.stopped_reason` and `scans.finished_at` are not in the generated `Database` type; nothing else here bypasses the generated client.
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string; code?: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  insert(values: Record<string, unknown>): MinimalQueryBuilder<T>;
-  update(values: Record<string, unknown>): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  gte(column: string, value: string): MinimalQueryBuilder<T>;
-  order(column: string, opts: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(n: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-export function untyped(client: ReturnType<typeof dbAdmin>): MinimalClient {
-  return client as unknown as MinimalClient;
 }
 
 // ── The six stages ──────────────────────────────────────────────────────

@@ -18,39 +18,11 @@ import type { PromiseWeek } from "./promise-week";
 import type { VisitsWeek } from "./visits-week";
 import { addDays, DAY_MS, localDay, mondayOf } from "./week";
 
-// `scans.week_start` and `scans.market_digest_at` are not in the generated `Database` type; the same narrow cast as `./store`.
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  update(values: Record<string, unknown>): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-  is(column: string, value: null): MinimalQueryBuilder<T>;
-  limit(n: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 interface DigestRow {
   id: string;
   report: unknown;
   site_id: string | null;
   digest_sent_at: string | null;
-}
-
-interface SiteRow {
-  id: string;
-  domain: string;
 }
 
 /** Each paying site's promise line (`./promise-week`), or `null` where none pays or it could not be read. */
@@ -84,8 +56,8 @@ async function untoldBefore(weekStart: string): Promise<UntoldWeek | null> {
     const { untoldMisses } = await import("@/lib/publish/daily");
     const days = await untoldMisses({ from: addDays(weekStart, -7), to: addDays(weekStart, -1) });
     if (days.length === 0) return null;
-    const sites = await untyped()
-      .from<SiteRow>("sites")
+    const sites = await dbAdmin()
+      .from("sites")
       .select("id, domain")
       .in("id", [...new Set(days.map((day) => day.siteId))]);
     if (sites.error) throw new Error(sites.error.message);
@@ -182,8 +154,8 @@ type UncrawledWeek = NonNullable<MarketWeek["uncrawled"]>;
 async function uncrawledAt(now: Date): Promise<UncrawledWeek | null> {
   try {
     const { readingOf, uncrawled } = await import("@/lib/measure/page-reading");
-    const live = await untyped()
-      .from<{ site_id: string; live_url: string | null; published_at: string | null; search_reading: unknown }>("publications")
+    const live = await dbAdmin()
+      .from("publications")
       .select("site_id, live_url, published_at, search_reading")
       .eq("destination", "hosted")
       .is("unpublished_at", null);
@@ -194,7 +166,7 @@ async function uncrawledAt(now: Date): Promise<UncrawledWeek | null> {
       return row.live_url !== null && due && uncrawled(google) ? [{ siteId: row.site_id, url: row.live_url, state: google!.coverageState!, published: row.published_at!.slice(0, 10) }] : [];
     });
     if (pages.length === 0) return null;
-    const sites = await untyped().from<SiteRow>("sites").select("id, domain").in("id", [...new Set(pages.map((page) => page.siteId))]);
+    const sites = await dbAdmin().from("sites").select("id, domain").in("id", [...new Set(pages.map((page) => page.siteId))]);
     if (sites.error) throw new Error(sites.error.message);
     const domains = new Map((sites.data ?? []).map((site) => [site.id, site.domain]));
     return pages
@@ -217,17 +189,6 @@ export function lastEndedMonday(now: Date): string {
 /** A `failed` row is not a measured pass, and a later retry retakes it. */
 const FINISHED = ["done", "degraded"] as const;
 
-/** Unread, finished weekly rows of one week. */
-function unread(columns: string, weekStart: string): MinimalQueryBuilder<DigestRow> {
-  return untyped()
-    .from<DigestRow>("scans")
-    .select(columns)
-    .eq("tier", "weekly")
-    .eq("week_start", weekStart)
-    .in("status", FINISHED)
-    .is("market_digest_at", null);
-}
-
 /** One page of rows per digest: a larger week is finished by the next digests. */
 const ROWS_PER_DIGEST = 500;
 
@@ -237,7 +198,14 @@ const ROWS_PER_DIGEST = 500;
  */
 export async function marketWeekSection(now: Date): Promise<WeekSection> {
   const weekStart = lastEndedMonday(now);
-  const { data, error } = await unread("id, report, site_id, digest_sent_at", weekStart).limit(ROWS_PER_DIGEST);
+  const { data, error } = await dbAdmin()
+    .from("scans")
+    .select("id, report, site_id, digest_sent_at")
+    .eq("tier", "weekly")
+    .eq("week_start", weekStart)
+    .in("status", FINISHED)
+    .is("market_digest_at", null)
+    .limit(ROWS_PER_DIGEST);
   if (error) throw new Error(`marketWeekSection: could not read the week's passes: ${error.message}`);
   const rows = data ?? [];
   if (rows.length === 0) return null;
@@ -280,8 +248,8 @@ export async function marketWeekSection(now: Date): Promise<WeekSection> {
   return {
     week: told ? week : null,
     async settle() {
-      const stamped = await untyped()
-        .from<DigestRow>("scans")
+      const stamped = await dbAdmin()
+        .from("scans")
         .update({ market_digest_at: now.toISOString() })
         .in("id", ids)
         .is("market_digest_at", null);

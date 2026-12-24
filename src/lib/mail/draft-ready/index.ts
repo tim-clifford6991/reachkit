@@ -51,24 +51,6 @@ export type DraftReadyOutcome =
         | Extract<SendResult, { sent: false }>["reason"];
     };
 
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-/** The narrow cast `src/lib/publish/db.ts` documents: some columns read here are missing from the generated `Database` type. */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 /** The stop link's absolute address (`GET /veto/{token}`): a mail has no host, so the origin comes from the binding; `vetoLinkPath` owns the path. */
 function stopHref(token: string): string {
   return new URL(vetoLinkPath(token), env.NEXT_PUBLIC_APP_URL).toString();
@@ -167,14 +149,8 @@ export async function sendDraftReadyMail(a: {
 async function readPage(
   draftId: string
 ): Promise<{ page: DraftReadyPage | null; why: DraftReadyWhy | null }> {
-  const { data, error } = await untyped()
-    .from<{
-      title: string | null;
-      body_md: string | null;
-      opportunity_id: string | null;
-      grounded_fact: unknown;
-      sites?: { language: string | null } | null;
-    }>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("title, body_md, opportunity_id, grounded_fact, sites(language)")
     .eq("id", draftId)
     .limit(1);
@@ -241,8 +217,8 @@ async function recipient(
   siteId: string,
   draftId: string
 ): Promise<{ email: string; userId: string; timeZone: string } | null> {
-  const { data: sites, error: siteError } = await untyped()
-    .from<{ id: string; user_id: string; timezone: string | null }>("sites")
+  const { data: sites, error: siteError } = await dbAdmin()
+    .from("sites")
     .select("id, user_id, timezone")
     .eq("id", siteId)
     .limit(1);
@@ -252,8 +228,8 @@ async function recipient(
   const site = sites?.[0];
   if (site === undefined) return null;
 
-  const { data: users, error: userError } = await untyped()
-    .from<{ email: string }>("users")
+  const { data: users, error: userError } = await dbAdmin()
+    .from("users")
     .select("email")
     .eq("id", site.user_id)
     .limit(1);

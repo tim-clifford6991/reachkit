@@ -1,6 +1,6 @@
 // BUILD §9 — `unpublish()`, available as long as the page is published.
 // No publication row is ever deleted (ADR-080 decision 2): the row proves a page was published, `unpublished_at` that it no longer is.
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { adapterFor as defaultAdapterFor } from "../destinations";
 import type { GuardDeps } from "../machine";
 import { transition } from "../machine";
@@ -39,11 +39,9 @@ export interface PublicationRow {
   verify_due_at: string | null;
 }
 
-/** Exactly the row's fields, so its jsonb columns stay in the database: a field added to the row and not here does not compile. */
-export const PUBLICATION_COLUMNS = Object.keys({
-  id: 1, draft_id: 1, site_id: 1, destination: 1, delivery_state: 1, attempt_no: 1, claimed_at: 1, published_at: 1,
-  unpublished_at: 1, live_url: 1, unpublish_outcome: 1, verify_due_at: 1,
-} satisfies Record<keyof PublicationRow, 1>).join(", ");
+/** Exactly the row's fields, so its jsonb columns stay in the database. */
+export const PUBLICATION_COLUMNS =
+  "id, draft_id, site_id, destination, delivery_state, attempt_no, claimed_at, published_at, unpublished_at, live_url, unpublish_outcome, verify_due_at";
 
 export async function unpublish(a: UnpublishArgs): Promise<UnpublishResult> {
   const at = a.at ?? new Date();
@@ -59,8 +57,8 @@ export async function unpublish(a: UnpublishArgs): Promise<UnpublishResult> {
   const result = await adapter.unpublish({ id: row.id, siteId: row.site_id });
   if (!result.ok) return result;
 
-  const written = await publishDb()
-    .from<{ id: string }>("publications")
+  const written = await dbAdmin()
+    .from("publications")
     .update({
       unpublished_at: at.toISOString(),
       unpublish_outcome: result.outcome,
@@ -85,7 +83,7 @@ export async function unpublish(a: UnpublishArgs): Promise<UnpublishResult> {
 }
 
 async function readPublication(draftId: string, publicationId?: string): Promise<PublicationRow | null> {
-  const query = publishDb().from<PublicationRow>("publications").select(PUBLICATION_COLUMNS).eq("draft_id", draftId);
+  const query = dbAdmin().from("publications").select(PUBLICATION_COLUMNS).eq("draft_id", draftId);
   // A draft can hold a failed row beside its live one, so an unnamed read takes the live one.
   const { data, error } = await (publicationId === undefined
     ? query.not("published_at", "is", null).is("unpublished_at", null)

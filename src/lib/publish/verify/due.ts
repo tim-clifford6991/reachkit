@@ -2,7 +2,7 @@
 // Decided from the publication row: `no_live_address` is `live_url is null`.
 // A first-try miss is not recorded: `verifyLive` moves `verify_due_at` instead, so the row falls due once more. A recorded
 // outcome is never due again; `dueNow` selects on `verify is null` alone.
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import type { VerifyDisposition } from "../types";
 import { readStoredCheck } from "./stored";
 
@@ -63,8 +63,8 @@ export type { DispositionRow };
 /** Publications whose check is due, oldest first, over the partial index `idx_publications_verify_due`: a recorded row is
  *  gone for ever, a crashed run leaves its row due, and a page taken down is never checked. */
 export async function dueNow(now: Date = new Date()): Promise<string[]> {
-  const { data, error } = await publishDb()
-    .from<{ id: string }>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select("id")
     .is("verify", null)
     .is("unpublished_at", null)

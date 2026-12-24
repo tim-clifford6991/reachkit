@@ -12,7 +12,7 @@ so no copy key types one. Say them exactly as the card does. Owner ruling 1 of 2
 keeps each euro value and the total, and removes the exchange-rate line, the footnotes and the
 source titles from the card: the sources sit in the card's closed fold-out "How we value the work".
 
-€79, the price new customers pay from 16 Jan 2027, is not an anchor. The saving is said once, on
+€79, the price new customers pay from 1 Jan 2027, is not an anchor. The saving is said once, on
 the card ("Save €360 Every Year You Stay"), and never as "was", a strike or a percentage.
 
 ## Owner to do
@@ -45,8 +45,8 @@ live" are card rows with no figure.
 > AI-written page costs about €117 elsewhere, so even at one a week that's €508 a month. ChatGPT
 > and Google checked every Monday, for you and up to 5 competitors: a tracker alone is €29 a month.
 > That's €537 of work every month, for €49. Your whole site checked is on top, and a check like that
-> starts at about €90. Start by 15 Jan and it's €49 a month while you stay. New customers pay €79
-> from 16 Jan."
+> starts at about €90. Start by 31 Dec and it's €49 a month while you stay. New customers pay €79
+> from 1 Jan."
 
 Name the sources when asked; the card holds them in its closed fold-out "How we value the work". Never say ReachKit equals or
 replaces a writer, an agency or a tracker: it does that work, for €49.

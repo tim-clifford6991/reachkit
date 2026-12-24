@@ -29,20 +29,6 @@ import { dbAdmin } from "@/lib/db";
 import { withDraftCost } from "../cost";
 import { sweepOutstandingRechecks, type SweepOutcome } from "./sweep";
 
-interface MinimalResult {
-  data: unknown;
-  error: { message: string } | null;
-}
-
-interface MinimalQuery extends PromiseLike<MinimalResult> {
-  update(values: Record<string, unknown>): MinimalQuery;
-  eq(column: string, value: string): MinimalQuery;
-}
-
-interface MinimalClient {
-  from(table: string): MinimalQuery;
-}
-
 /** The list, as it is stored: entries trimmed, blanks dropped, order the
  *  customer's own, duplicates removed. Normalising on the way in is what
  *  makes the hash stable — two lists that filter identically must not read
@@ -94,7 +80,7 @@ export async function saveDoNotClaim(a: {
 }): Promise<SaveClaimListResult> {
   const doNotClaim = normaliseClaimList(a.entries);
 
-  const client = dbAdmin() as unknown as MinimalClient;
+  const client = dbAdmin();
   const { error } = await client
     .from("sites")
     .update({ do_not_claim: doNotClaim })

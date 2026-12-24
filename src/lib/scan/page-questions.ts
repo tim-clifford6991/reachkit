@@ -14,39 +14,6 @@ import { lastAskedByPage, missesByPage } from "@/lib/market/questions/tracked";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import { readStoredReport, type PageQuestionsSection, type StoredReport } from "./report";
 
-/** `scans.week_start` and the join shapes below are not in the generated `Database` type, so these two reads go through a narrow cast. Nothing else here bypasses the type. */
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  eq(column: string, value: unknown): MinimalQueryBuilder<T>;
-  not(column: string, operator: string, value: unknown): MinimalQueryBuilder<T>;
-  order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(n: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
-interface LivePageRow {
-  id: string;
-  live_url: string | null;
-  published_at: string | null;
-  unpublished_at: string | null;
-  search_reading: unknown;
-  drafts: {
-    opportunities: { target_query: string | null; acceptance: unknown } | null;
-  } | null;
-}
-
 /** Every live page that could carry a tracked question, each with the place its target search holds.
  *  One question per page, its own: the opportunity's asked-as form, else `templateQuestion` of its search, as `askedAs` states it elsewhere.
  *  The place is the page's stored reading, else this pass's ranked rows, so it costs nothing; `null` where neither holds it, which keeps the page.
@@ -55,8 +22,8 @@ export async function pageQuestionCandidates(a: {
   siteId: string;
   ownRankedRows: readonly RankedRow[];
 }): Promise<readonly PageQuestionCandidate[]> {
-  const { data, error } = await untyped()
-    .from<LivePageRow>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select("id, live_url, published_at, unpublished_at, search_reading, drafts(opportunities(target_query, acceptance))")
     .eq("site_id", a.siteId)
     .not("published_at", "is", null);
@@ -119,17 +86,12 @@ function askedAsOf(acceptance: unknown, search: string): string {
   return templateQuestion(search);
 }
 
-interface WeekReportRow {
-  week_start: string;
-  report: unknown;
-}
-
 /** How many weekly passes running asked each page's question and heard nothing, and how long ago each was last answered, over the last `PAGE_QUESTION_RETIRE_WEEKS` weekly reports.
  *  A week counts only where it answered: an all-`unmeasured` row is the pass's failure, not a miss.
  *  Empty maps on any failure retire nothing: a question kept a week longer costs 0.3¢, a wrongly retired one loses its slot for good. */
 export async function pageQuestionHistory(siteId: string): Promise<{ misses: MissesByPage; lastAsked: LastAskedByPage }> {
-  const { data, error } = await untyped()
-    .from<WeekReportRow>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("week_start, report")
     .eq("site_id", siteId)
     .eq("tier", "weekly")

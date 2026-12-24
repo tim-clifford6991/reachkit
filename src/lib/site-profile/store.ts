@@ -20,51 +20,13 @@
 // through). Seeding that one field is therefore the whole of what "the
 // stored text is what drafting reads" requires — no new path into a
 // prompt, and the promise stays checkable by reading that type.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json, type TablesInsert } from "@/lib/db";
 import type { InventoryRow, SiteProfile, VoiceSummary } from "./types";
 import { LOGO_TYPES, type LogoType, type SiteLogo } from "./logo";
 import type { FullLogo } from "./full-logo";
 import { storedSiteName } from "./site-name";
 import { mainSiteOf, type MainSite } from "./main-site-row";
 import { invalidateReport } from "@/lib/scan/report-cache";
-
-/** The generated `Database` type carries neither `site_profiles` nor
- *  `sites.voice_edited_at` — the same narrow cast
- *  `src/app/(account)/setup/_setup/store.ts` documents for the setup
- *  columns, kept to the smallest surface these four functions use. */
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  insert(values: Record<string, unknown>): MinimalQuery<T>;
-  upsert(values: Record<string, unknown>, options: { onConflict: string }): MinimalQuery<T>;
-  update(values: Record<string, unknown>): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  is(column: string, value: unknown): MinimalQuery<T>;
-  not(column: string, operator: "is", value: null): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
-interface ProfileRow {
-  domain: string;
-  site_name: string | null;
-  products: unknown;
-  claims: unknown;
-  voice: unknown;
-  inventory: unknown;
-  pages_read: number;
-  refreshed_at: string;
-  logo_type?: string | null;
-}
 
 // `logo_type` stands for the kept logo: the table holds it null exactly when `logo_image` is null.
 const COLUMNS = "domain, site_name, products, claims, voice, inventory, pages_read, refreshed_at, logo_type";
@@ -106,8 +68,8 @@ function voiceOf(value: unknown): VoiceSummary | null {
 
 /** The profile for one domain, or `null` where no pass has built one. */
 export async function readSiteProfile(domain: string): Promise<SiteProfile | null> {
-  const { data, error } = await untyped()
-    .from<ProfileRow>("site_profiles")
+  const { data, error } = await dbAdmin()
+    .from("site_profiles")
     .select(COLUMNS)
     .eq("domain", domain)
     .limit(1);
@@ -160,7 +122,7 @@ export async function writeSiteProfile(p: SiteProfile): Promise<void> {
   const inferred =
     p.voice !== null || p.products.length > 0 || p.claims.length > 0;
 
-  const values: Record<string, unknown> = {
+  const values: TablesInsert<"site_profiles"> = {
     domain: p.domain,
     site_name: p.siteName,
     inventory: p.inventory.map((row) => ({ ...row })),
@@ -181,8 +143,8 @@ export async function writeSiteProfile(p: SiteProfile): Promise<void> {
           };
   }
 
-  const { error } = await untyped()
-    .from<ProfileRow>("site_profiles")
+  const { error } = await dbAdmin()
+    .from("site_profiles")
     .upsert(values, { onConflict: "domain" });
   if (error) throw new Error(`site profile: could not write ${p.domain}: ${error.message}`);
   invalidateReport(p.domain);
@@ -203,8 +165,8 @@ export async function adoptVoiceText(a: { siteId: string; domain: string }): Pro
   const text = profile?.voice?.text;
   if (text === undefined || text === "") return false;
 
-  const { data, error } = await untyped()
-    .from<{ id: string }>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .update({ voice_text: text })
     .eq("id", a.siteId)
     .is("voice_edited_at", null)
@@ -218,8 +180,8 @@ export async function adoptVoiceText(a: { siteId: string; domain: string }): Pro
  *  statement that stores the text: a text saved without its stamp would be
  *  overwritten by the next Monday's pass. */
 export async function saveVoiceText(a: { siteId: string; text: string }): Promise<void> {
-  const { error } = await untyped()
-    .from<{ id: string }>("sites")
+  const { error } = await dbAdmin()
+    .from("sites")
     .update({ voice_text: a.text, voice_edited_at: new Date().toISOString() })
     .eq("id", a.siteId);
   if (error) throw new Error(`site profile: could not save the voice for ${a.siteId}: ${error.message}`);
@@ -228,7 +190,7 @@ export async function saveVoiceText(a: { siteId: string; text: string }): Promis
 /** The voice the customer fixed for their pages in Settings (SPEC §7, issue
  *  1390): `null` hands the choice back to ReachKit. */
 export async function saveWritingVoice(a: { siteId: string; voice: "ours" | "guide" | "short" | null }): Promise<void> {
-  const { error } = await untyped().from<{ id: string }>("sites").update({ writing_voice: a.voice }).eq("id", a.siteId);
+  const { error } = await dbAdmin().from("sites").update({ writing_voice: a.voice }).eq("id", a.siteId);
   if (error) throw new Error(`site profile: could not save the writing voice for ${a.siteId}: ${error.message}`);
 }
 
@@ -239,8 +201,8 @@ export async function saveWritingVoice(a: { siteId: string; voice: "ours" | "gui
  * The row exists — `writeSiteProfile` has just upserted it.
  */
 export async function writeSiteLogo(domain: string, logo: SiteLogo): Promise<void> {
-  const { error } = await untyped()
-    .from<ProfileRow>("site_profiles")
+  const { error } = await dbAdmin()
+    .from("site_profiles")
     .update({
       // PostgREST takes a `bytea` as Postgres's own hex spelling.
       logo_image: `\\x${logo.bytes.toString("hex")}`,
@@ -258,8 +220,8 @@ export async function writeSiteLogo(domain: string, logo: SiteLogo): Promise<voi
  * comes here.
  */
 export async function writeFullLogo(domain: string, logo: FullLogo | null): Promise<void> {
-  const { error } = await untyped()
-    .from<ProfileRow>("site_profiles")
+  const { error } = await dbAdmin()
+    .from("site_profiles")
     .update({
       logo_full_image: logo === null ? null : `\\x${logo.bytes.toString("hex")}`,
       logo_full_type: logo?.type ?? null,
@@ -273,23 +235,24 @@ export async function writeFullLogo(domain: string, logo: FullLogo | null): Prom
 
 /** The stored logo of one domain, the square mark or with `full` the full logo, or `null` where no pass kept one. */
 export async function readSiteLogo(domain: string, full = false): Promise<{ bytes: Buffer; type: LogoType } | null> {
-  const [image, kind] = full ? ["logo_full_image", "logo_full_type"] : ["logo_image", "logo_type"];
-  const { data, error } = await untyped()
-    .from<Record<string, string | null>>("site_profiles")
-    .select(`${image}, ${kind}`)
+  const { data, error } = await dbAdmin()
+    .from("site_profiles")
+    .select(full ? "logo_full_image, logo_full_type" : "logo_image, logo_type")
     .eq("domain", domain)
     .limit(1);
   if (error) throw new Error(`site profile: could not read the logo of ${domain}: ${error.message}`);
-  const bytes = data?.[0]?.[image];
-  const type = LOGO_TYPES.find((t) => t === data?.[0]?.[kind]);
+  const row = data?.[0] as Partial<Record<"logo_image" | "logo_type" | "logo_full_image" | "logo_full_type", string | null>> | undefined;
+  if (row === undefined) return null;
+  const [bytes, kind] = "logo_full_image" in row ? [row.logo_full_image, row.logo_full_type] : [row.logo_image, row.logo_type];
+  const type = LOGO_TYPES.find((t) => t === kind);
   if (bytes == null || type === undefined || !bytes.startsWith("\\x")) return null;
   return { bytes: Buffer.from(bytes.slice(2), "hex"), type };
 }
 
 /** Whether a logo is stored for the domain, read without its bytes. */
 export async function hasSiteLogo(domain: string): Promise<boolean> {
-  const { data, error } = await untyped()
-    .from<{ domain: string }>("site_profiles")
+  const { data, error } = await dbAdmin()
+    .from("site_profiles")
     .select("domain")
     .eq("domain", domain)
     .not("logo_image", "is", null)
@@ -302,9 +265,9 @@ export async function hasSiteLogo(domain: string): Promise<boolean> {
  *  profile it was read with. Its own statement, as the logo is: a pass whose
  *  write of it fails still keeps the profile. */
 export async function writeMainSite(domain: string, mainSite: MainSite): Promise<void> {
-  const { error } = await untyped()
-    .from<ProfileRow>("site_profiles")
-    .update({ main_site: mainSite })
+  const { error } = await dbAdmin()
+    .from("site_profiles")
+    .update({ main_site: mainSite as unknown as Json })
     .eq("domain", domain);
   if (error) throw new Error(`site profile: could not write the main site of ${domain}: ${error.message}`);
 }
@@ -314,8 +277,8 @@ export async function writeMainSite(domain: string, mainSite: MainSite): Promise
  *  draw without it. */
 export async function readMainSite(domain: string): Promise<MainSite | null> {
   try {
-    const { data, error } = await untyped()
-      .from<{ main_site: unknown }>("site_profiles")
+    const { data, error } = await dbAdmin()
+      .from("site_profiles")
       .select("main_site")
       .eq("domain", domain)
       .limit(1);

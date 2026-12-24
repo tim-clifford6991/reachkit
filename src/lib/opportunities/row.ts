@@ -43,6 +43,9 @@ export interface OpportunityRow {
   created_at: string;
 }
 
+/** A selected row as the engine types it: a check constraint keeps `plan_write_as`, and only the commit writes `plan_reason`. */
+export const storedRow = (row: Omit<OpportunityRow, "plan_write_as" | "plan_reason"> & { plan_write_as?: string | null; plan_reason?: unknown }): OpportunityRow => row as OpportunityRow;
+
 /** What `persist` writes. Not `Opportunity`: `id`, `status` and
  *  `createdAt` are the database's to assign, and `status_changed_at` is
  *  its default. */
@@ -68,9 +71,7 @@ export interface OpportunityInsert {
 }
 
 export const COLUMNS =
-  "id, site_id, scan_id, type, family, target_query, target_ref, proposed_slug, " +
-  "title, volume, evidence, acceptance, fit_band, business_fit, source, page_type, status, cluster_key, " +
-  "absorbed_queries, ready, unready_reason, rest_until, plan_place, planned_for, plan_write_as, plan_reason, created_at";
+  "id, site_id, scan_id, type, family, target_query, target_ref, proposed_slug, title, volume, evidence, acceptance, fit_band, business_fit, source, page_type, status, cluster_key, absorbed_queries, ready, unready_reason, rest_until, plan_place, planned_for, plan_write_as, plan_reason, created_at";
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 

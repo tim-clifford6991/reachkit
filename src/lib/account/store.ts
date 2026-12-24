@@ -88,47 +88,8 @@ export interface AccountStore {
   stampLeadConverted(email: string, at: Date): Promise<{ ok: true; stamped: number } | { ok: false }>;
 }
 
-// ── The Supabase implementation
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string; code?: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  insert(rows: object): MinimalQueryBuilder<T>;
-  update(patch: object): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  ilike(column: string, value: string): MinimalQueryBuilder<T>;
-  is(column: string, value: null): MinimalQueryBuilder<T>;
-  lte(column: string, value: string): MinimalQueryBuilder<T>;
-  not(column: string, operator: string, value: null): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** The one cast boundary in this module.
- *
- *  `Database` in `src/lib/db/types.generated.ts` is generated against the
- *  baseline and the RLS policies alone — `tests/db/clients.test.ts`'s
- *  staleness row applies exactly those two files and diffs the result — so
- *  no column added by a later migration appears in it, this module's five
- *  included. The narrow builder below is what every other feature store
- *  does about that (`src/lib/mail/leads/store.ts`, `src/lib/scan/report.ts`),
- *  and the columns are held to the schema by
- *  `tests/account/columns.test.ts` instead. Widening the generated file to
- *  cover them fails that staleness row; it is not a fix. */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 const ACCOUNT_COLUMNS =
-  "id, email, checkout_session_id, first_signed_in_at, sign_in_chased_at, " +
-  "stripe_customer_id, created_at";
+  "id, email, checkout_session_id, first_signed_in_at, sign_in_chased_at, stripe_customer_id, created_at";
 
 /** Postgres' unique-violation class. */
 const UNIQUE_VIOLATION = "23505";
@@ -151,18 +112,18 @@ function conflictOf(error: { message: string; code?: string }): AccountConflict 
 export function supabaseAccountStore(): AccountStore {
   return {
     async scan(scanId) {
-      const { data, error } = await untyped()
-        .from<{ status: ScanStatus; domain: string }>("scans")
+      const { data, error } = await dbAdmin()
+        .from("scans")
         .select("status, domain")
         .eq("id", scanId)
         .limit(1);
       if (error) return { ok: false };
-      return { ok: true, scan: data?.[0] ?? null };
+      return { ok: true, scan: (data?.[0] ?? null) as { status: ScanStatus; domain: string } | null };
     },
 
     async accountByCheckoutSession(sessionId) {
-      const { data, error } = await untyped()
-        .from<AccountRow>("users")
+      const { data, error } = await dbAdmin()
+        .from("users")
         .select(ACCOUNT_COLUMNS)
         .eq("checkout_session_id", sessionId)
         .limit(1);
@@ -174,8 +135,8 @@ export function supabaseAccountStore(): AccountStore {
       // `ilike` with no wildcard is an exact, case-insensitive match — the
       // read half of `users_email_lower_key`. A `%` would make an address
       // a prefix of another address's account.
-      const { data, error } = await untyped()
-        .from<AccountRow>("users")
+      const { data, error } = await dbAdmin()
+        .from("users")
         .select(ACCOUNT_COLUMNS)
         .ilike("email", email)
         .limit(1);
@@ -192,8 +153,8 @@ export function supabaseAccountStore(): AccountStore {
       // has, whether this is a replay or a second purchase.
       const user = await identityAuth().ensureUser(a.email);
       if (!user.ok) return { ok: false };
-      const { data, error } = await untyped()
-        .from<{ id: string }>("users")
+      const { data, error } = await dbAdmin()
+        .from("users")
         .insert({
           id: user.userId,
           email: a.email,
@@ -219,8 +180,8 @@ export function supabaseAccountStore(): AccountStore {
     },
 
     async insertSite(a) {
-      const { data, error } = await untyped()
-        .from<{ id: string }>("sites")
+      const { data, error } = await dbAdmin()
+        .from("sites")
         .insert({
           user_id: a.userId,
           domain: a.domain,
@@ -235,8 +196,8 @@ export function supabaseAccountStore(): AccountStore {
     },
 
     async siteForAccount(userId) {
-      const { data, error } = await untyped()
-        .from<{ id: string }>("sites")
+      const { data, error } = await dbAdmin()
+        .from("sites")
         .select("id")
         .eq("user_id", userId)
         .limit(1);
@@ -245,8 +206,8 @@ export function supabaseAccountStore(): AccountStore {
     },
 
     async accountsAwaitingSignIn(before) {
-      const { data, error } = await untyped()
-        .from<AccountRow>("users")
+      const { data, error } = await dbAdmin()
+        .from("users")
         .select(ACCOUNT_COLUMNS)
         .not("checkout_session_id", "is", null)
         .is("first_signed_in_at", null)
@@ -257,16 +218,16 @@ export function supabaseAccountStore(): AccountStore {
     },
 
     async stampSignInChased(userId, at) {
-      const { error } = await untyped()
-        .from<AccountRow>("users")
+      const { error } = await dbAdmin()
+        .from("users")
         .update({ sign_in_chased_at: at.toISOString() })
         .eq("id", userId);
       return error ? { ok: false } : { ok: true };
     },
 
     async stampLeadConverted(email, at) {
-      const { data, error } = await untyped()
-        .from<{ id: string }>("leads")
+      const { data, error } = await dbAdmin()
+        .from("leads")
         .update({ converted_at: at.toISOString() })
         .ilike("email", email)
         .is("converted_at", null)

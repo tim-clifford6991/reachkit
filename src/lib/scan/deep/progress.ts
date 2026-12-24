@@ -25,20 +25,6 @@ interface StageRow {
   setup_stage_times: Record<string, string> | null;
 }
 
-/** `sites.setup_stage` is outside the generated `Database` type; the same narrow cast as `release.ts`. */
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
 function isStage(value: string | null): value is OnboardingStage {
   return value === FIRST_DRAFT_STAGE || (value !== null && (STAGES as readonly string[]).includes(value));
 }
@@ -63,13 +49,13 @@ export async function passProgressFor(
 }
 
 async function readStage(siteId: string): Promise<StageRow> {
-  const { data, error } = await (dbAdmin() as unknown as MinimalClient)
-    .from<StageRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("setup_stage, setup_stage_times")
     .eq("id", siteId)
     .limit(1);
   if (error) throw new Error(`passProgressFor: ${error.message}`);
-  return data?.[0] ?? { setup_stage: null, setup_stage_times: null };
+  return (data?.[0] ?? { setup_stage: null, setup_stage_times: null }) as StageRow;
 }
 
 function running(row: StageRow): Extract<DeepPassProgress, { running: true }> {
