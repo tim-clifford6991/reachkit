@@ -1,5 +1,5 @@
 // The landing (docs/DESIGN.md *Landing order*, board PubLanding): the hero's scan and Start, one week of the work,
-// the score, the four chapters, the guarantee, the road, the three bills, the to-do list and the offer card it ends on. Every Start goes to the card's `#offer`, which opens the checkout.
+// the score, the four chapters, the guarantee, the three bills, the to-do list and the offer card it ends on. Every Start goes to the card's `#offer`, which opens the checkout.
 //
 // A Server Component, served static (owner R-B, 2026-11-07): it reads no session, no cookie and no query. A refusal's
 // `?problem=&value=` is read in the browser; `/scan/refused` serves the same page per request without JavaScript.
@@ -20,7 +20,6 @@ import { Receipts } from "./_landing/Receipts";
 import { WorkLog } from "./_landing/WorkLog";
 import { FIELD_SECTION_ID, HOW_SECTION_ID, PRICE_SECTION_ID, SECTION_HEADING } from "./_landing/sections";
 import { CHAPTERS, JOBS, Points, See, shortLines, type JobName } from "./_how/jobs";
-import { Road } from "./_how/visuals";
 import { PUBLIC_ROUTE_SEO } from "./_seo/routes";
 import { staticMetadata } from "./_seo/metadata";
 import { JsonLd, homeSchemas } from "./_seo/structured";
@@ -105,7 +104,7 @@ export default function LandingPage(props: {
       arms={{
         compact: {
           kind: "declared",
-          note: "full-width bands: the hero, the week of work, the score, the four chapters, the guarantee, the road, the receipts, the to-do list and the offer card; each capped at max-w-6xl",
+          note: "full-width bands: the hero, the week of work, the score, the four chapters, the guarantee, the receipts, the to-do list and the offer card; each capped at max-w-6xl",
         },
         medium: { kind: "same-as-below" },
         wide: { kind: "same-as-below" },
@@ -203,13 +202,6 @@ export default function LandingPage(props: {
         </section>
 
         <section className={`${SECTION} bg-base-100`}>
-          <div className={`${INNER} flex flex-col gap-10`}>
-            <h2 className={`text-center ${SECTION_HEADING}`}>{copy("landing.road.heading")}</h2>
-            <Road />
-          </div>
-        </section>
-
-        <section className={SECTION}>
           <div className={`${INNER} flex flex-col gap-6`}>
             <div className="flex flex-col items-center gap-3 text-center">
               {/* The catch word's box is taller than its line; the padding holds it inside the heading. */}
@@ -220,7 +212,7 @@ export default function LandingPage(props: {
           </div>
         </section>
 
-        <section className={`${SECTION} bg-base-100`}>
+        <section className={SECTION}>
           <div className={`${INNER} flex flex-col gap-8`}>
             <h2 className={`text-center ${SECTION_HEADING}`}>{copy("landing.todo.heading")}</h2>
             <ul className="flex flex-wrap justify-center gap-4">
@@ -235,7 +227,7 @@ export default function LandingPage(props: {
           </div>
         </section>
 
-        <section id={PRICE_SECTION_ID} className={SECTION}>
+        <section id={PRICE_SECTION_ID} className={`${SECTION} bg-base-100`}>
           <div className={`${INNER} flex flex-col gap-8`}>
             <h2 className={SECTION_HEADING}>
               <PriceHeading />

@@ -12,7 +12,6 @@ export const JOBS_COPY = Object.freeze({
   "chapter.3.line": "Planned on Monday. Checked, then live on your own web address.",
   "chapter.3.short": "Up to {weekPages} new pages a week. Edit or stop any of them.",
   "chapter.4.name": "We Keep It Current",
-  "chapter.4.line": "Your prices change. Your pages follow.",
   "chapter.4.short": "Every Monday we check how each page is doing. Change a price on your site, and our pages follow.",
   "job.detail": "In detail",
 
@@ -69,7 +68,7 @@ export const JOBS_COPY = Object.freeze({
   "job.true.title": "No Invented Prices or Reviews",
   "job.true.1": "Every number is traced to its source.",
   "job.true.2": "Pages use facts from your site, your answers and linked public sources.",
-  "job.true.3": "A page that fails on facts, honesty or spam never goes live.",
+  "job.true.3": "If it fails on facts, honesty or spam, it never goes live.",
   "job.true.more.1": "Each page draws on up to {siteFacts} facts about your business.",
   "job.true.more.2": "It can add up to {marketFacts} facts from public sources.",
   "job.true.more.3": "Every page is checked before it goes live.",

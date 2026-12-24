@@ -97,9 +97,6 @@ function Bonuses(p: { taken?: number | null }): React.JSX.Element {
 export function SalePrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   return (
     <div className="rounded-box flex flex-col gap-2 bg-(--brand) p-5 text-white">
-      <span aria-hidden className="text-xs font-semibold tracking-wider uppercase">
-        {copy("offer.price.standard")}
-      </span>
       <p className="flex flex-wrap items-baseline gap-x-3">
         <span className="sr-only">
           {copy("offer.banner.standard", p.s)} {p.s.price} {copy("price.interval")}

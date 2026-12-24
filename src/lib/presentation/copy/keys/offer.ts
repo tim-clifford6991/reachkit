@@ -121,7 +121,6 @@ export const OFFER_COPY = Object.freeze({
   "offer.bonus.checkins.line": "The founder reviews your pages.",
   "offer.bonus.direct": "The Founder’s Direct Line",
   "offer.bonus.direct.line": "He answers you himself.",
-  "offer.price.standard": "Standard price",
   "offer.price.off.said": "{percentOff}% off",
   // The landing's price band and the scan wait's teaser (board OfferPhone); the teaser's clock is named for the offer, never the scan.
   "offer.locked.ends": "Ends {endsOn}. Locked while you stay.",

@@ -27,9 +27,9 @@ export const JOBS = {
   searches: { id: "questions", icon: Search, more: 2, short: ["1", "3"], Picture: SearchList },
   ai: { id: "ai", icon: MessageSquare, more: 2, short: ["1", "3"], Picture: AskedToAi },
   plan: { id: "plan", icon: Calendar, more: 3, short: ["1"], Picture: WeekPlan },
-  true: { id: "true", icon: ShieldCheck, more: 4, short: ["1"], Picture: PageWithSources },
+  true: { id: "true", icon: ShieldCheck, more: 4, short: ["1", "3"], Picture: PageWithSources },
   live: { id: "pages", icon: FileText, more: 4, short: ["more.4", "more.3"], Picture: BeforeLive },
-  current: { id: "current", icon: RefreshCw, more: 3, short: ["more.1"], Picture: MondayLabels },
+  current: { id: "current", icon: RefreshCw, more: 3, short: ["1"], Picture: MondayLabels },
 } as const satisfies Record<string, JobShape>;
 
 export type JobName = keyof typeof JOBS;
@@ -39,7 +39,7 @@ export const CHAPTERS = [
   { n: 1, jobs: ["know"], pictures: ["know"], line: "chapter.1.line" },
   { n: 2, jobs: ["competitors", "searches", "ai"], pictures: ["competitors", "ai"], line: null },
   { n: 3, jobs: ["plan", "true", "live"], pictures: ["true", "live"], line: "chapter.3.line" },
-  { n: 4, jobs: ["current"], pictures: ["current"], line: "chapter.4.line" },
+  { n: 4, jobs: ["current"], pictures: ["current"], line: null },
 ] as const satisfies readonly { n: number; jobs: readonly JobName[]; pictures: readonly JobName[]; line: CopyKey | null }[];
 
 /** `job.{name}.{prefix}1` to `{count}`. */
