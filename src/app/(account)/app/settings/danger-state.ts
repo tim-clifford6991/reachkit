@@ -32,28 +32,8 @@ export const CONFIRM_WORD_KEY = Object.freeze({
  *  the registry value both callers read, passed in rather than looked up
  *  here so this module reaches no registry of its own and the two sides
  *  cannot come to compare against different values. */
-export function matchesConfirmWord(
-  _action: DangerActionKey,
-  typed: string,
-  word: string
-): boolean {
+export function matchesConfirmWord(typed: string, word: string): boolean {
   return typed.trim().toLowerCase() === word.trim().toLowerCase();
-}
-
-/** REQ-079 c3's first gate. `taken` is the ticket's own stamp, never a
- *  client's memory of having pressed the control. */
-export type HandoverState = { taken: boolean };
-
-/** The red button waits for both gates: this step's own download, then the word. */
-export function canConfirm(handover: HandoverState, armed: boolean): boolean {
-  return handover.taken && armed;
-}
-
-/** Only a store failure is an export that did not finish; every other refusal
- *  (no ticket, the other step's, spent, expired, never taken) is fixed by
- *  downloading this step's pages again. */
-export function refusalLineKey(reason: string): "danger.export-failed" | "danger.export-again" {
-  return reason === "store" ? "danger.export-failed" : "danger.export-again";
 }
 
 /** A destination whose pages this run could not take down (c4). */
@@ -65,7 +45,7 @@ export interface StillLive {
 /** What a confirmed action did, as the panel renders it. Every arm carries
  *  the key that says it; none carries a sentence. */
 export type DangerOutcome =
-  | { ran: false; lineKey: "danger.export-failed" | "danger.export-again" | "danger.type-to-confirm" }
+  | { ran: false; lineKey: "danger.not-finished" }
   | {
       ran: true;
       action: "unpublish_all";
@@ -73,6 +53,5 @@ export type DangerOutcome =
       takenDown: number;
       stillLive: readonly StillLive[];
     }
-  /** The account is gone and the session with it: there is no line to
-   *  render, because there is no screen left to render it on. */
-  | { ran: true; action: "delete_account"; href: string };
+  /** Nobody is signed in any more, because the account is gone: the browser leaves for `href`. */
+  | { ran: true; action: "signed_out"; href: string };

@@ -18,7 +18,7 @@ export interface GscAccount {
 /** The HTTP door; injected by tests, so no suite calls Google. */
 export type GscSend = (url: string, opts: SafeFetchOpts) => Promise<FetchOutcome>;
 
-export type GscStep = "token" | "verify" | "add" | "sitemap" | "analytics" | "inspect";
+export type GscStep = "token" | "verify" | "add" | "sitemap" | "analytics" | "inspect" | "remove";
 export interface GscRefusal {
   step: GscStep;
   status: number | null;
@@ -113,7 +113,7 @@ export function gscClient(account: GscAccount, send: GscSend = safeFetch, onRefu
     return token.value;
   }
 
-  async function call(step: GscStep, url: string, method: "GET" | "POST" | "PUT", body?: unknown): Promise<FetchOutcome | null> {
+  async function call(step: GscStep, url: string, method: "GET" | "POST" | "PUT" | "DELETE", body?: unknown): Promise<FetchOutcome | null> {
     const auth = await bearer();
     if (auth === null) return null;
     const outcome = await send(url, {
@@ -150,6 +150,11 @@ export function gscClient(account: GscAccount, send: GscSend = safeFetch, onRefu
       if (added === null || !success(added)) return false;
       const submitted = await call("sitemap", `${property(siteUrl)}/sitemaps/${encodeURIComponent(sitemapUrl)}`, "PUT");
       return submitted !== null && success(submitted);
+    },
+    /** Takes the property out of Search Console; one this account no longer holds is the same done. */
+    async remove(siteUrl: string): Promise<boolean> {
+      const outcome = await call("remove", property(siteUrl), "DELETE");
+      return outcome !== null && (success(outcome) || outcome.status === 404 || outcome.status === 403);
     },
     /** URL Inspection: indexed (`verdict` PASS), when Google last crawled the page, and the coverage line and canonicals
      *  Google states; a field Google leaves out is absent. */

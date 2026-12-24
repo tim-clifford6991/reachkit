@@ -6,47 +6,47 @@
 // "nothing is destroyed before it is handed back" a test rather than a
 // claim.
 import type {
-  DangerTicketRow,
   DestinationIdRow,
   LifecycleAccountRow,
   LifecycleSiteRow,
   LifecycleStore,
   LivePublicationRow,
-} from "@/lib/account/lifecycle";
+} from "@/lib/account/lifecycle/store";
 
 export interface MemoryLifecycle {
   sites: LifecycleSiteRow[];
   accounts: LifecycleAccountRow[];
   /** The accounts `endSessions` ended every session of (#468). */
   signedOutEverywhere: string[];
+  failEndSessions: boolean;
   churned: { email: string; name: string | null }[];
-  tickets: DangerTicketRow[];
   publications: LivePublicationRow[];
   destinations: DestinationIdRow[];
   /** Every table a purge asked to delete from, in the order it asked. */
   deleted: { table: string; column: string; values: readonly string[] }[];
-  /** Every write this store was asked to make, by name. A begin that
-   *  changes anything but the ticket shows up here. */
+  /** Every write this store was asked to make, by name. */
   writes: string[];
   unreadable: boolean;
   refuseDelete: string | null;
   hostedHosts: string[];
+  freeReport: boolean;
 }
 
 export function newMemoryLifecycle(): MemoryLifecycle {
   return {
     sites: [],
     accounts: [],
-    tickets: [],
     publications: [],
     destinations: [],
     deleted: [],
     writes: [],
     signedOutEverywhere: [],
+    failEndSessions: false,
     churned: [],
     unreadable: false,
     refuseDelete: null,
     hostedHosts: [],
+    freeReport: false,
   };
 }
 
@@ -63,51 +63,18 @@ export function memoryLifecycleStore(state: MemoryLifecycle): LifecycleStore {
         account: state.accounts.find((row) => row.id === userId) ?? null,
       });
     },
-    async insertTicket(row) {
-      state.writes.push("insertTicket");
-      state.tickets.push({
-        ticket: row.ticket,
-        site_id: row.siteId,
-        action: row.action,
-        taken_at: null,
-        spent_at: null,
-        expires_at: row.expiresAt.toISOString(),
-      });
-      return { ok: true };
-    },
-    async ticket(ticket) {
-      return refuse({
-        ok: true as const,
-        ticket: state.tickets.find((row) => row.ticket === ticket) ?? null,
-      });
-    },
-    async stampTicketTaken(ticket, at) {
-      state.writes.push("stampTicketTaken");
-      const row = state.tickets.find((entry) => entry.ticket === ticket);
-      if (row !== undefined && row.taken_at === null) {
-        state.tickets = state.tickets.map((entry) =>
-          entry.ticket === ticket ? { ...entry, taken_at: at.toISOString() } : entry
-        );
-      }
-      return { ok: true };
-    },
-    async stampTicketSpent(ticket, at) {
-      state.writes.push("stampTicketSpent");
-      state.tickets = state.tickets.map((entry) =>
-        entry.ticket === ticket && entry.spent_at === null
-          ? { ...entry, spent_at: at.toISOString() }
-          : entry
-      );
-      return { ok: true };
-    },
     async livePublications() {
       return refuse({ ok: true as const, publications: [...state.publications] });
     },
     async destinations() {
       return refuse({ ok: true as const, destinations: [...state.destinations] });
     },
+    async freeReportStays() {
+      return state.freeReport;
+    },
     async stampTombstone(userId, a) {
       state.writes.push("stampTombstone");
+      const stamped = state.accounts.some((row) => row.id === userId && row.deleted_at === null);
       state.accounts = state.accounts.map((row) =>
         row.id === userId && row.deleted_at === null
           ? {
@@ -117,9 +84,10 @@ export function memoryLifecycleStore(state: MemoryLifecycle): LifecycleStore {
             }
           : row
       );
-      return { ok: true };
+      return { ok: true, stamped };
     },
     async endSessions(userId) {
+      if (state.failEndSessions) return { ok: false };
       // #468: Supabase Auth's `admin.signOut(token, "global")` — recorded
       // as the call it is, since no `users` column carries it any more.
       state.writes.push("endSessions");
@@ -167,6 +135,8 @@ export function memoryLifecycleStore(state: MemoryLifecycle): LifecycleStore {
           scanIds: siteIds.length === 0 ? [] : ["scan-1"],
           domains: siteIds.length === 0 ? [] : ["example.com"],
           hostedHosts: siteIds.length === 0 ? [] : state.hostedHosts,
+          ownDomains: siteIds.length === 0 ? [] : ["example.com"],
+          freeReadIds: siteIds.length === 0 ? [] : ["free-read-1"],
         },
       };
     },

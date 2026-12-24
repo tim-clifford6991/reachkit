@@ -29,15 +29,16 @@ function fileSlug(title: string): string {
  * The slugs for a list of titles, in order, with collisions suffixed.
  *
  * Returned as a list rather than resolved per call because a suffix is a
- * fact about the whole set: `-2` means "the second page whose title
- * slugified to this", and that cannot be known one title at a time.
+ * fact about the whole set, which cannot be known one title at a time.
  */
 export function slugsFor(titles: readonly string[]): string[] {
-  const seen = new Map<string, number>();
+  const used = new Set<string>();
   return titles.map((title) => {
     const base = fileSlug(title);
-    const count = (seen.get(base) ?? 0) + 1;
-    seen.set(base, count);
-    return count === 1 ? base : `${base}-${count}`;
+    let name = base;
+    // Raised until unused: a title may itself slug to another's suffixed name.
+    for (let n = 2; used.has(name); n += 1) name = `${base}-${n}`;
+    used.add(name);
+    return name;
   });
 }

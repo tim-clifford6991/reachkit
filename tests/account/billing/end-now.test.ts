@@ -101,6 +101,13 @@ describe("REQ-079 c6 — the vendor first, so no customer is left paying with no
     expect(await hasActiveAccess("site-1")).toBe(true);
   });
 
+  it("a subscription Stripe has already ended counts as ended, so the deletion goes on", async () => {
+    given();
+    vendor.cancelError = Object.assign(new Error("No such subscription"), { code: "resource_missing", statusCode: 404 });
+    expect(await endSubscriptionNow("u-1", NOW)).toEqual({ ok: true, endedAt: NOW });
+    expect(await hasActiveAccess("site-1")).toBe(false);
+  });
+
   it("an account that cannot be read is refused rather than half-ended", async () => {
     expect(await endSubscriptionNow("u-1", NOW)).toEqual({ ok: false, reason: "store" });
     expect(vendor.cancelled).toEqual([]);

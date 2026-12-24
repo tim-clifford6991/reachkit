@@ -8,8 +8,6 @@ export const ACTIONS = [
   "resume",
   "sign_out",
   "export",
-  "unpublish_all",
-  "delete_account",
 ] as const;
 
 export type ActionKey = (typeof ACTIONS)[number];

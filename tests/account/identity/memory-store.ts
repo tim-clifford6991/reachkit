@@ -83,15 +83,16 @@ export function memoryIdentityStore(state: MemoryIdentity): IdentityStore {
       };
     },
 
-    async addressTaken(addressValue) {
+    async addressTaken(addressValue, a) {
       if (state.failAccountRead) return { ok: false };
       const wanted = lower(addressValue);
-      const taken = state.users.some(
-        (u) =>
-          lower(u.email) === wanted ||
-          (u.pending_email !== null && lower(u.pending_email) === wanted)
-      );
-      return { ok: true, taken };
+      const waiting = state.users.filter((u) => u.id !== a.userId && u.pending_email !== null && lower(u.pending_email) === wanted);
+      const inTime = (sentAt: string | null) => sentAt !== null && new Date(sentAt) > a.lapsedAt;
+      return {
+        ok: true,
+        taken: state.users.some((u) => lower(u.email) === wanted) || waiting.some((u) => inTime(u.pending_email_sent_at)),
+        lapsedHolders: waiting.filter((u) => !inTime(u.pending_email_sent_at)).map((u) => u.id),
+      };
     },
 
     async stampFirstSignedIn(userId, at) {

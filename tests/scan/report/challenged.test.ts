@@ -45,7 +45,7 @@ function builder(table: "scans" | "fetches") {
 vi.mock("@/lib/db", () => ({ dbAdmin: () => ({ from: builder }), db: () => ({ from: builder }) }));
 
 const { readCurrentReport } = await import("../../../src/lib/scan/report");
-const { challengedHomes } = await import("../../../src/lib/scan/challenged");
+const { challengedHomeReads, challengedHomes } = await import("../../../src/lib/scan/challenged");
 const { assembleReport } = await import("../../../src/lib/scan/store");
 const { fullSections, AT, DOMAIN } = await import("./fixtures");
 
@@ -126,5 +126,7 @@ describe("a stored report measured off a bot-protection page (issue 1383)", () =
     tables.fetches = [plainRead(BLOCK_PAGE, 403)];
     expect([...(await challengedHomes([{ domain: DOMAIN, at: new Date(AT.getTime() + 60_000) }]))]).toEqual([DOMAIN]);
     expect([...(await challengedHomes([{ domain: DOMAIN, at: new Date(AT.getTime() - 60_000) }]))]).toEqual([]);
+    // The account purge keeps this read, or the public report would come back scored.
+    expect([...(await challengedHomeReads([{ domain: DOMAIN, at: AT }])).values()]).toEqual(["plain"]);
   });
 });

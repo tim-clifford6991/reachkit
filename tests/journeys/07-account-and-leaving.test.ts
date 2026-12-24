@@ -6,7 +6,7 @@
 //
 // End to end, at the seams and no further in. Everything the product owns
 // is real: Start Again (`startAgain`, `restartFromCheckout`), `exportEverything` and the archive it builds, the
-// danger zone's ticket and its confirmation, `deleteAccount` in its own
+// `deleteAccount` in its own
 // order, the hosted edge's
 // two answers, and the thirty-day purge. Three things outside the process
 // are doubled, each at the last line of our own code:
@@ -24,10 +24,7 @@
 // against the real registry and asserts their state rather than papering
 // it over. The deletion mail's were owner-owed until issue #458 filled
 // them on the owner's 2026-09-10 approval, so that mail now composes and
-// goes; the export's failure line and the danger zone's handshake still
-// carry the marker. `deleteAccount` reports `mailSent: false` in the
-// erasure below only because that erasure leaves nothing behind to tell
-// of — criterion 6 sends the mail only where something is left.
+// goes.
 //
 // **`hasActiveAccess` is the whole of the gate** (ADR-050), so every
 // "still theirs" and "no longer theirs" assertion below reads that one
@@ -62,7 +59,6 @@ const { ERASURE_DAYS, HOSTED_GONE_STATUS } = await import(
 );
 const billingApi = await import("../../src/lib/account/billing");
 const exportApi = await import("../../src/lib/account/export");
-const lifecycle = await import("../../src/lib/account/lifecycle");
 const { deleteAccount } = await import("../../src/lib/account/lifecycle/delete-account");
 const { resolveHost, normaliseHost } = await import("../../src/app/(hosted)/resolve-host");
 const articleRoute = await import("../../src/app/(hosted)/hosted-live/[host]/[hour]/[slug]/route");
@@ -115,13 +111,11 @@ const MAIL_KEYS = ["mail.account.deleted.subject"] as const;
  *  visible on a preview rather than absent from it. */
 const MARKED_KEYS = [
   "export.failed",
-  "danger.export-failed",
+  "danger.not-finished",
   "danger.unpublish-all.consequence",
   "danger.delete-account.consequence",
   "danger.export-take",
-  "danger.export-taken",
   "danger.type-to-confirm",
-  "danger.nothing-changed",
   "danger.taken-down-count",
 ] as const;
 
@@ -220,62 +214,12 @@ describe("settings → cancel → export → erasure, and the pages stop being s
     expect(exportApi.exportEverything).toHaveLength(1);
   });
 
-  it("and the screen's own three controls reach that seam rather than answering `not-yet` (#259)", async () => {
+  it("and the screen's own export control reaches that seam rather than answering `not-yet` (#259)", async () => {
     // The journey below drives the engine directly; this step proves the screen reaches it.
     const { SETTINGS_ACTIONS } = await import("@/app/(account)/app/settings/actions");
 
     expect(await SETTINGS_ACTIONS.export()).toEqual({ done: "elsewhere", href: "/api/export" });
-    // REQ-079 c3: what the danger controls reach is the archive, before
-    // anything is destroyed — never the run, which waits on the typed word.
-    expect(await SETTINGS_ACTIONS.unpublish_all()).toEqual({
-      done: "elsewhere",
-      href: "/api/danger/unpublish_all",
-    });
-    expect(await SETTINGS_ACTIONS.delete_account()).toEqual({
-      done: "elsewhere",
-      href: "/api/danger/delete_account",
-    });
-
     // The other four need a request, which this journey has none of.
-  });
-
-  it("the danger zone hands the archive over before it will take a confirmation", async () => {
-    exported.pages = [exportDoubles.page({ title: "A page" })];
-
-    // Both actions state their consequence in the owner's words, and one
-    // of them leaves the account standing.
-    expect(lifecycle.DANGER_ZONE.map((row) => row.action)).toEqual([
-      "unpublish_all",
-      "delete_account",
-    ]);
-    expect(lifecycle.DANGER_ZONE.find((row) => row.action === "delete_account")?.accountSurvives).toBe(
-      false
-    );
-
-    const begun = await lifecycle.beginDangerAction({ siteId: SITE_ID, action: "delete_account" });
-    expect(begun.ok).toBe(true);
-    if (!begun.ok) throw new Error("unreachable");
-
-    // The archive first, always: until the customer has actually been
-    // handed it, no confirmation is taken — a ticket written before the
-    // archive exists is the shape in which an action runs against a
-    // customer who was handed nothing.
-    await expect(
-      lifecycle.confirmDangerAction({ ticket: begun.ticket, typedConfirmation: "delete_account", siteId: SITE_ID })
-    ).resolves.toEqual({ ok: false, reason: "export_not_taken" });
-
-    await lifecycle.markExportTaken(begun.ticket);
-
-    // And then a confirmation that is not the action's own word is still
-    // refused.
-    expect(lifecycle.confirmationFor("delete_account")).toBe("delete_account");
-    await expect(
-      lifecycle.confirmDangerAction({ ticket: begun.ticket, typedConfirmation: "yes", siteId: SITE_ID })
-    ).resolves.toEqual({ ok: false, reason: "not_confirmed" });
-    // A ticket nobody issued is refused too, and says nothing about which.
-    await expect(
-      lifecycle.confirmDangerAction({ ticket: "not-a-ticket", typedConfirmation: "delete_account", siteId: SITE_ID })
-    ).resolves.toEqual({ ok: false, reason: "no_ticket" });
   });
 
   it(
@@ -317,6 +261,20 @@ describe("settings → cancel → export → erasure, and the pages stop being s
     vendor.cancelError = null;
     expect((await deleteAccount({ siteId: SITE_ID, now: new Date() })).ok).toBe(true);
     expect(takeDowns).toBe(1);
+  });
+
+  it("a sign-out that fails after the account is gone still finishes the deletion, and a second confirmation sends nothing more", async () => {
+    lifecycleState.failEndSessions = true;
+    lifecycleState.freeReport = true;
+    lifecycleState.destinations = [{ id: "dest-1", kind: "hosted", hostname: `content.${DOMAIN}` }];
+    let sent = "";
+    __setVendorTransportForTesting(async (payload) => ((mails += 1), (sent = payload), { status: 200, headers: {}, body: JSON.stringify({ id: "bye" }) }));
+    expect(await deleteAccount({ siteId: SITE_ID, now: new Date() })).toMatchObject({ ok: true, result: { mailSent: true } });
+    expect(lifecycleState.churned.map((row) => row.email)).toEqual([EMAIL]);
+    expect(sent).toContain(copy("mail.account.deleted.dns_record", { host: `content.${DOMAIN}` }));
+    expect(sent).toContain(copy("mail.account.deleted.free_report"));
+    expect(await deleteAccount({ siteId: SITE_ID, now: new Date() })).toEqual({ ok: false, reason: "already_deleted" });
+    expect(mails).toBe(1);
   });
 
   it("a Goodbye the vendor refused is stored with its reason, and the maintenance tick sends it", async () => {

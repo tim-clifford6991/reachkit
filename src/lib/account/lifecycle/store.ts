@@ -21,7 +21,11 @@
 // key in this schema carries a cascade that could do it by accident, and
 // `tests/account/lifecycle/schema.test.ts` holds that true.
 import { dbAdmin, type Database, type TablesUpdate } from "@/lib/db";
+import { OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE } from "@/lib/measure/own-fetch";
+import type { SearchVerification } from "@/lib/publish/destinations/hosted/search-engines";
+import { hasPublicReport } from "@/lib/scan/removal";
 import { siteZone } from "@/lib/scan/weekly/week";
+import { gscClient, gscPool } from "@/lib/vendors/gsc";
 import { isOwnHost } from "@/lib/publish/destinations/hosted/label";
 import { removeProjectDomain } from "@/lib/vendors/vercel/domains";
 import { identityAuth } from "../identity/auth";
@@ -50,15 +54,6 @@ export interface LifecycleAccountRow {
   readonly purge_due_at: string | null;
 }
 
-export interface DangerTicketRow {
-  readonly ticket: string;
-  readonly site_id: string;
-  readonly action: string;
-  readonly taken_at: string | null;
-  readonly spent_at: string | null;
-  readonly expires_at: string;
-}
-
 /** One page still live at a destination, as the take-down loop reads it. */
 export interface LivePublicationRow {
   readonly draft_id: string;
@@ -69,6 +64,7 @@ export interface LivePublicationRow {
 export interface DestinationIdRow {
   readonly id: string;
   readonly kind: string;
+  readonly hostname: string | null;
 }
 
 export type Ok = { ok: true } | { ok: false };
@@ -80,21 +76,15 @@ export interface PurgeScope {
   readonly domains: readonly string[];
   /** Hostnames the account's hosted destinations hold that no other account's live one does. */
   readonly hostedHosts: readonly string[];
+  /** The account's domains that no other account's site holds, whose paid readings go. */
+  readonly ownDomains: readonly string[];
+  /** The page reads of the free scans of those domains; the free report itself stays public. */
+  readonly freeReadIds: readonly string[];
 }
 
 export interface LifecycleStore {
   site(siteId: string): Promise<{ ok: true; site: LifecycleSiteRow | null } | { ok: false }>;
   account(userId: string): Promise<{ ok: true; account: LifecycleAccountRow | null } | { ok: false }>;
-
-  insertTicket(row: {
-    ticket: string;
-    siteId: string;
-    action: string;
-    expiresAt: Date;
-  }): Promise<Ok>;
-  ticket(ticket: string): Promise<{ ok: true; ticket: DangerTicketRow | null } | { ok: false }>;
-  stampTicketTaken(ticket: string, at: Date): Promise<Ok>;
-  stampTicketSpent(ticket: string, at: Date): Promise<Ok>;
 
   /** Every page of a site that is live at a destination right now:
    *  published, and not since taken down. */
@@ -108,9 +98,13 @@ export interface LifecycleStore {
     siteId: string
   ): Promise<{ ok: true; destinations: readonly DestinationIdRow[] } | { ok: false }>;
 
+  /** Whether the website's free report stays public once the account is gone. A read that fails answers yes, so it is said and not hidden. */
+  freeReportStays(siteId: string): Promise<boolean>;
+
   /** The tombstone and the promised date, written together. ADR-051: this
-   *  writes two columns and issues no `DELETE` of any kind. */
-  stampTombstone(userId: string, a: { deletedAt: Date; purgeDueAt: Date }): Promise<Ok>;
+   *  writes two columns and issues no `DELETE` of any kind. `stamped` is
+   *  false where the account was already deleted. */
+  stampTombstone(userId: string, a: { deletedAt: Date; purgeDueAt: Date }): Promise<{ ok: true; stamped: boolean } | { ok: false }>;
 
   /** Ends every session the account holds — Supabase Auth's
    *  `admin.signOut(token, "global")` with the asking session's own token
@@ -142,6 +136,9 @@ export interface LifecycleStore {
 const PAGE = 1000;
 const IDS_PER_DELETE = 100;
 
+/** What only a paid pass reads off a customer's pages. The row stays: its name and logo stand on the domain's free report. */
+const PAID_READINGS_EMPTY = { knowledge: {}, products: [], claims: [], voice: null } satisfies TablesUpdate<"site_profiles">;
+
 export function supabaseLifecycleStore(): LifecycleStore {
   return {
     async site(siteId) {
@@ -165,49 +162,6 @@ export function supabaseLifecycleStore(): LifecycleStore {
       return { ok: true, account: data[0] ?? null };
     },
 
-    async insertTicket(row) {
-      const { error } = await dbAdmin()
-        .from("danger_tickets")
-        .insert({
-          ticket: row.ticket,
-          site_id: row.siteId,
-          action: row.action,
-          expires_at: row.expiresAt.toISOString(),
-        });
-      return error === null ? { ok: true } : { ok: false };
-    },
-
-    async ticket(ticket) {
-      const { data, error } = await dbAdmin()
-        .from("danger_tickets")
-        .select("ticket, site_id, action, taken_at, spent_at, expires_at")
-        .eq("ticket", ticket)
-        .limit(1);
-      if (error !== null || data === null) return { ok: false };
-      return { ok: true, ticket: data[0] ?? null };
-    },
-
-    async stampTicketTaken(ticket, at) {
-      const { error } = await dbAdmin()
-        .from("danger_tickets")
-        .update({ taken_at: at.toISOString() })
-        .eq("ticket", ticket)
-        // Idempotent: a second call after a complete response finds no row
-        // with a null stamp and changes nothing, so the moment recorded is
-        // the first one.
-        .is("taken_at", null);
-      return error === null ? { ok: true } : { ok: false };
-    },
-
-    async stampTicketSpent(ticket, at) {
-      const { error } = await dbAdmin()
-        .from("danger_tickets")
-        .update({ spent_at: at.toISOString() })
-        .eq("ticket", ticket)
-        .is("spent_at", null);
-      return error === null ? { ok: true } : { ok: false };
-    },
-
     async livePublications(siteId) {
       const { data, error } = await everyRow(() =>
         dbAdmin().from("publications").select("draft_id, destination, live_url, published_at, unpublished_at").eq("site_id", siteId).not("published_at", "is", null).is("unpublished_at", null).order("id")
@@ -219,14 +173,21 @@ export function supabaseLifecycleStore(): LifecycleStore {
     async destinations(siteId) {
       const { data, error } = await dbAdmin()
         .from("destinations")
-        .select("id, kind")
+        .select("id, kind, hostname")
         .eq("site_id", siteId);
       if (error !== null || data === null) return { ok: false };
       return { ok: true, destinations: data };
     },
 
+    async freeReportStays(siteId) {
+      const { data, error } = await dbAdmin().from("sites").select("domain").eq("id", siteId).limit(1);
+      if (error !== null || data === null) return true;
+      const domain = data[0]?.domain ?? null;
+      return domain !== null && (await hasPublicReport(domain).catch(() => true));
+    },
+
     async stampTombstone(userId, a) {
-      const { error } = await dbAdmin()
+      const { data, error } = await dbAdmin()
         .from("users")
         .update({
           deleted_at: a.deletedAt.toISOString(),
@@ -235,8 +196,9 @@ export function supabaseLifecycleStore(): LifecycleStore {
         .eq("id", userId)
         // Stamped once. A second deletion of the same account does not move
         // a date already promised.
-        .is("deleted_at", null);
-      return error === null ? { ok: true } : { ok: false };
+        .is("deleted_at", null)
+        .select("id");
+      return error === null ? { ok: true, stamped: (data?.length ?? 0) > 0 } : { ok: false };
     },
 
     async endSessions(userId) {
@@ -284,10 +246,15 @@ export function supabaseLifecycleStore(): LifecycleStore {
       }
       if (a.table === HOSTED_HOSTS_TABLE) {
         for (const hostname of a.values) {
+          if (!(await leaveSearchConsole(hostname))) return { ok: false, message: "a Search Console property could not be removed" };
           const gone = await removeProjectDomain(hostname);
           if (!gone.ok) return { ok: false, message: "a hosted address could not be released" };
         }
         return { ok: true };
+      }
+      if (a.table === "site_profiles") {
+        const { error } = await dbAdmin().from(a.table).update(PAID_READINGS_EMPTY).in("domain", [...a.values]);
+        return error === null ? { ok: true } : { ok: false, message: error.message };
       }
       for (let i = 0; i < a.values.length; i += IDS_PER_DELETE) {
         const { error } = await dbAdmin()
@@ -316,12 +283,12 @@ export function supabaseLifecycleStore(): LifecycleStore {
     async purgeScope(userId) {
       const sites = await dbAdmin()
         .from("sites")
-        .select("id")
+        .select("id, domain")
         .eq("user_id", userId);
       if (sites.error !== null || sites.data === null) return { ok: false };
       const siteIds = sites.data.map((row) => row.id);
       const scanIds: string[] = [];
-      const domains = new Set<string>();
+      const domains = new Set(sites.data.flatMap((row) => row.domain ?? []));
       for (let from = 0; siteIds.length > 0; from += PAGE) {
         const page = await dbAdmin()
           .from("scans")
@@ -335,8 +302,10 @@ export function supabaseLifecycleStore(): LifecycleStore {
         if (page.data.length < PAGE) break;
       }
       const hostedHosts = await hostedHostsOf(siteIds);
-      if (hostedHosts === null) return { ok: false };
-      return { ok: true, scope: { siteIds, scanIds, domains: [...domains], hostedHosts } };
+      const ownDomains = await unsharedDomains([...domains], userId);
+      const freeReadIds = ownDomains === null ? null : await freeReadsOf(ownDomains);
+      if (hostedHosts === null || ownDomains === null || freeReadIds === null) return { ok: false };
+      return { ok: true, scope: { siteIds, scanIds, domains: [...domains], hostedHosts, ownDomains, freeReadIds } };
     },
   };
 }
@@ -361,6 +330,77 @@ async function hostedHostsOf(siteIds: readonly string[]): Promise<readonly strin
   if (live.error !== null || live.data === null) return null;
   const elsewhere = new Set(live.data.filter((row) => !siteIds.includes(row.site_id)).map((row) => row.hostname));
   return hosts.filter((host) => !elsewhere.has(host));
+}
+
+/** Another account's site on the same domain reads the same profile and began with the same free scans, so both stay for it. */
+async function unsharedDomains(domains: readonly string[], userId: string): Promise<readonly string[] | null> {
+  if (domains.length === 0) return [];
+  const { data, error } = await dbAdmin().from("sites").select("domain").in("domain", domains).neq("user_id", userId);
+  if (error !== null || data === null) return null;
+  const shared = new Set(data.map((row) => row.domain));
+  return domains.filter((domain) => !shared.has(domain));
+}
+
+/** All but the read that shows an old free report as unread behind bot protection: without it the public report would change. */
+async function freeReadsOf(domains: readonly string[]): Promise<readonly string[] | null> {
+  if (domains.length === 0) return [];
+  const scans = await dbAdmin().from("scans").select("id").in("domain", domains).is("site_id", null);
+  if (scans.error !== null || scans.data === null) return null;
+  const kept = await readsPublicReportsRestOn(domains);
+  if (kept === null) return null;
+  const ids: string[] = [];
+  for (const scan of scans.data) {
+    for (let from = 0; ; from += PAGE) {
+      const reads = await dbAdmin()
+        .from("fetches")
+        .select("id")
+        .eq("scan_id", scan.id)
+        .in("source", [OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE])
+        .order("id")
+        .range(from, from + PAGE - 1);
+      if (reads.error !== null || reads.data === null) return null;
+      ids.push(...reads.data.map((row) => row.id).filter((id) => !kept.has(id)));
+      if (reads.data.length < PAGE) break;
+    }
+  }
+  return ids;
+}
+
+/** The public report is the domain's newest finished free scan: a read an older one rests on would change it if kept. */
+async function readsPublicReportsRestOn(domains: readonly string[]): Promise<ReadonlySet<string> | null> {
+  const [{ challengedHomeReads }, { onPageAtOf }] = await Promise.all([import("@/lib/scan/challenged"), import("@/lib/scan/rescore-row")]);
+  const kept = new Set<string>();
+  for (const domain of domains) {
+    const { data, error } = await dbAdmin()
+      .from("scans")
+      .select("finished_at, report")
+      .eq("domain", domain)
+      .is("site_id", null)
+      .in("status", ["done", "degraded"])
+      .not("report", "is", null)
+      .order("finished_at", { ascending: false, nullsFirst: false })
+      .limit(1);
+    if (error !== null || data === null) return null;
+    // The report page asks as of the home read, the listing as of the scan's finish.
+    for (const at of data.flatMap((scan) => [onPageAtOf(scan.report), scan.finished_at])) {
+      if (at === null) continue;
+      const reads = await challengedHomeReads([{ domain, at: new Date(at) }]).catch(() => null);
+      if (reads === null) return null;
+      for (const id of reads.values()) kept.add(id);
+    }
+  }
+  return kept;
+}
+
+/** Takes a hosted address out of the Google account its destination row names; an account no longer in the pool has none to give back. */
+async function leaveSearchConsole(hostname: string): Promise<boolean> {
+  const { data, error } = await dbAdmin().from("destinations").select("search_verification").eq("hostname", hostname).not("search_verification", "is", null);
+  if (error !== null || data === null) return false;
+  const held = new Set(data.map((row) => (row.search_verification as SearchVerification | null)?.google?.account));
+  for (const account of gscPool().accounts.filter((each) => held.has(each.client_email))) {
+    if (!(await gscClient(account).remove(`https://${hostname.trim().toLowerCase()}/`))) return false;
+  }
+  return true;
 }
 
 let store: LifecycleStore | null = null;

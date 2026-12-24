@@ -212,6 +212,6 @@ it("a purchase stamps its own report's leads and its payer's, and no `_` or `%` 
   expect(psqlRows("select email from leads where converted_at is null;")).toEqual([["axb@bakery.example"]]);
   for (const [address, found] of [["a_b@bakery.example", false], ["a%b@bakery.example", false], ["AxB@bakery.example", true]] as const) {
     expect(((await store.accountByEmail(address)) as { account: unknown }).account !== null).toBe(found);
-    expect(await supabaseIdentityStore().addressTaken(address)).toEqual({ ok: true, taken: found });
+    expect(await supabaseIdentityStore().addressTaken(address, { userId: "asking", lapsedAt: at })).toMatchObject({ ok: true, taken: found });
   }
 });

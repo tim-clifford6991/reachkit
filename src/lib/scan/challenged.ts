@@ -75,54 +75,8 @@ async function judged(db: Awaited<ReturnType<typeof database>>, ids: readonly st
  * document's `readAt`), and the scan's finish for a gallery card.
  */
 export async function challengedHomes(asked: readonly { domain: string; at: Date }[]): Promise<ReadonlySet<string>> {
-  const challenged = new Set<string>();
-  if (asked.length === 0) return challenged;
   try {
-    const db = await database();
-    const light = await rowsOf(
-      db
-        .from("fetches")
-        .select(
-          "id, cache_key, created_at, status:payload->status, bytes:payload->bytes, headers:payload->headers, readAt:payload->>readAt"
-        )
-        .eq("source", OWN_FETCH_SOURCE)
-        .in("cache_key", asked.map((a) => homeUrl(a.domain)))
-    );
-
-    // Each domain's home document as of its date, where it could be a
-    // protection's page.
-    const candidates = new Map<string, { domain: string; ledgeredAt: number }>();
-    for (const a of asked) {
-      let home: LightRow | null = null;
-      let homeReadAt = Number.NEGATIVE_INFINITY;
-      for (const row of light) {
-        if (row.cache_key !== homeUrl(a.domain) || typeof row.readAt !== "string") continue;
-        const readAt = new Date(row.readAt).getTime();
-        if (Number.isNaN(readAt) || readAt > a.at.getTime() || readAt <= homeReadAt) continue;
-        home = row;
-        homeReadAt = readAt;
-      }
-      if (home === null || typeof home.status !== "number") continue;
-      const bytes = typeof home.bytes === "number" ? home.bytes : 0;
-      if (!couldBeChallenge({ status: home.status, bytes, headers: headersOf(home.headers) })) continue;
-      candidates.set(home.id, { domain: a.domain, ledgeredAt: new Date(home.created_at).getTime() });
-    }
-    if (candidates.size === 0) return challenged;
-
-    const protection = await judged(db, [...candidates.keys()], "protection", protectionPage);
-    const protectedHomes = new Map<string, { domain: string; ledgeredAt: number }>();
-    for (const [id, candidate] of candidates) if (protection.get(id) === true) protectedHomes.set(homeUrl(candidate.domain), candidate);
-    if (protectedHomes.size === 0) return challenged;
-
-    const rendered = await rowsOf(
-      db.from("fetches").select("id, cache_key, created_at").eq("source", RENDERED_FETCH_SOURCE).in("cache_key", [...protectedHomes.keys()])
-    );
-    const drawn = await judged(db, rendered.map((row) => row.id), "drawn", (payload) => renderedDocumentOf(payload) !== null);
-    for (const [url, home] of protectedHomes) {
-      const since = rendered.filter((row) => row.cache_key === url && new Date(row.created_at).getTime() >= home.ledgeredAt);
-      if (!since.some((row) => drawn.get(row.id) === true)) challenged.add(home.domain);
-    }
-    return challenged;
+    return new Set((await challengedHomeReads(asked)).keys());
   } catch (error: unknown) {
     console.log(
       JSON.stringify({
@@ -132,6 +86,57 @@ export async function challengedHomes(asked: readonly { domain: string; at: Date
     );
     return new Set();
   }
+}
+
+/** Each such domain with the `fetches` row that says so, which the account purge keeps. Throws where the reads cannot be read. */
+export async function challengedHomeReads(asked: readonly { domain: string; at: Date }[]): Promise<ReadonlyMap<string, string>> {
+  const reads = new Map<string, string>();
+  if (asked.length === 0) return reads;
+  const db = await database();
+  const light = await rowsOf(
+    db
+      .from("fetches")
+      .select(
+        "id, cache_key, created_at, status:payload->status, bytes:payload->bytes, headers:payload->headers, readAt:payload->>readAt"
+      )
+      .eq("source", OWN_FETCH_SOURCE)
+      .in("cache_key", asked.map((a) => homeUrl(a.domain)))
+  );
+
+  // Each domain's home document as of its date, where it could be a
+  // protection's page.
+  const candidates = new Map<string, { domain: string; ledgeredAt: number }>();
+  for (const a of asked) {
+    let home: LightRow | null = null;
+    let homeReadAt = Number.NEGATIVE_INFINITY;
+    for (const row of light) {
+      if (row.cache_key !== homeUrl(a.domain) || typeof row.readAt !== "string") continue;
+      const readAt = new Date(row.readAt).getTime();
+      if (Number.isNaN(readAt) || readAt > a.at.getTime() || readAt <= homeReadAt) continue;
+      home = row;
+      homeReadAt = readAt;
+    }
+    if (home === null || typeof home.status !== "number") continue;
+    const bytes = typeof home.bytes === "number" ? home.bytes : 0;
+    if (!couldBeChallenge({ status: home.status, bytes, headers: headersOf(home.headers) })) continue;
+    candidates.set(home.id, { domain: a.domain, ledgeredAt: new Date(home.created_at).getTime() });
+  }
+  if (candidates.size === 0) return reads;
+
+  const protection = await judged(db, [...candidates.keys()], "protection", protectionPage);
+  const protectedHomes = new Map<string, { id: string; domain: string; ledgeredAt: number }>();
+  for (const [id, candidate] of candidates) if (protection.get(id) === true) protectedHomes.set(homeUrl(candidate.domain), { id, ...candidate });
+  if (protectedHomes.size === 0) return reads;
+
+  const rendered = await rowsOf(
+    db.from("fetches").select("id, cache_key, created_at").eq("source", RENDERED_FETCH_SOURCE).in("cache_key", [...protectedHomes.keys()])
+  );
+  const drawn = await judged(db, rendered.map((row) => row.id), "drawn", (payload) => renderedDocumentOf(payload) !== null);
+  for (const [url, home] of protectedHomes) {
+    const since = rendered.filter((row) => row.cache_key === url && new Date(row.created_at).getTime() >= home.ledgeredAt);
+    if (!since.some((row) => drawn.get(row.id) === true)) reads.set(home.domain, home.id);
+  }
+  return reads;
 }
 
 /** Whether a stored plain read was a protection's page, as `challengedHomes`
