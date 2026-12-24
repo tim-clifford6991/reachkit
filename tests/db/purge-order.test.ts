@@ -1,16 +1,13 @@
 // The account purge cannot stop half way: every table referring to a table it empties is emptied first. The access gate's query runs on the same full schema.
-import { readdirSync } from "node:fs";
-import path from "node:path";
 import { beforeAll, expect, it, vi } from "vitest";
 import { stubEnv } from "../jobs/env-fixture";
 import { applyEnvFixture } from "../mail/env-fixture";
-import { loopbackFetch, psql, psqlRows, REST_URL, SERVICE_ROLE_KEY } from "./substrate";
+import { applyMigrations, loopbackFetch, psql, psqlRows, resetSchema, REST_URL, SERVICE_ROLE_KEY } from "./substrate";
 applyEnvFixture();
 const { PURGE_ORDER } = await import("@/lib/account/lifecycle/purge");
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
 beforeAll(() => {
-  psql(["-c", "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;"]);
-  for (const file of readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort()) psql(["-v", "ON_ERROR_STOP=1", "-f", path.join(MIGRATIONS, file)]);
+  resetSchema();
+  applyMigrations();
 });
 it("every table referring to a purged table is purged before it", () => {
   const at = (table = ""): number => PURGE_ORDER.findIndex((step) => step.table === table);

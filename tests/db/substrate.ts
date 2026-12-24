@@ -23,16 +23,12 @@
 // `tests/db/no-local-substrate.test.ts` is the sweep that keeps it one
 // home.
 //
-// **Repo paths are deliberately not here.** Where each suite finds
-// `supabase/migrations` is the same in every checkout and does not vary by
-// run; it was never the duplication that could send a run to the wrong
-// database, and the suites spell it four different ways. This module holds
-// the facts that change with the run, and nothing else.
-//
 // Not a live-schema suite itself: this file is imported by them, runs no
 // test and touches no database at import.
 import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
+import { readdirSync } from "node:fs";
+import path from "node:path";
 
 /** Where the substrate listens. `RK_DB_PORT` lets two engineers each run
  *  their own server; unset, it is the shared one CI uses. */
@@ -74,6 +70,19 @@ export function psqlRows(sql: string): string[][] {
     .split("\n")
     .filter((line) => line.length > 0)
     .map((line) => line.split("|"));
+}
+
+const MIGRATIONS_DIR = path.resolve(import.meta.dirname, "../../supabase/migrations");
+/** Every migration's file name, in the order they apply. */
+export const MIGRATIONS: readonly string[] = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort();
+
+export function resetSchema(): void {
+  psql(["-v", "ON_ERROR_STOP=1", "-c", "drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;"]);
+}
+
+/** One `psql` process for the whole replay: one per file grows past the hook timeout as migrations are added. */
+export function applyMigrations(files: readonly string[] = MIGRATIONS): void {
+  psql(["-v", "ON_ERROR_STOP=1", ...files.flatMap((file) => ["-f", path.join(MIGRATIONS_DIR, file)])]);
 }
 
 // ── The keys PostgREST accepts ───────────────────────────────────────────

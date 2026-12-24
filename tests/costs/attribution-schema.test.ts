@@ -5,17 +5,13 @@
 // process that spent wrote; a free scan's spend is the site's it became;
 // and a billed figure that is missing stays missing. The rows already in the
 // ledger get the same at 0¢ when the migration is applied.
-import { readdirSync } from "node:fs";
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { psql, psqlRows } from "../db/substrate";
+import { MIGRATIONS, applyMigrations, psql, psqlRows, resetSchema } from "../db/substrate";
 import { acceptanceFor, seededVolume, writeEvidence } from "../ui/layout/seed-rows";
 
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../supabase/migrations");
 const THIS = "20261017130000_fetches_attribution.sql";
-const ALL = readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort();
-const BEFORE = ALL.filter((name) => name < THIS);
-const AFTER = ALL.filter((name) => name >= THIS);
+const BEFORE = MIGRATIONS.filter((name) => name < THIS);
+const AFTER = MIGRATIONS.filter((name) => name >= THIS);
 
 function run(sql: string): void {
   psql(["-v", "ON_ERROR_STOP=1", "-c", sql]);
@@ -23,14 +19,6 @@ function run(sql: string): void {
 
 function value(sql: string): string | undefined {
   return psqlRows(sql)[0]?.[0];
-}
-
-function apply(files: readonly string[]): void {
-  for (const file of files) psql(["-v", "ON_ERROR_STOP=1", "-q", "-f", path.join(MIGRATIONS, file)]);
-}
-
-function resetSchema(): void {
-  run("drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role;");
 }
 
 let n = 0;
@@ -81,7 +69,7 @@ describe("the rows already in the ledger are attributed when the migration is ap
 
   beforeAll(() => {
     resetSchema();
-    apply(BEFORE);
+    applyMigrations(BEFORE);
     // Rows as the product wrote them before 2026-10-17: a scan and nothing else.
     const siteId = site("old-site-fixture.com");
     ids.site = siteId;
@@ -104,7 +92,7 @@ describe("the rows already in the ledger are attributed when the migration is ap
     ids.smoke = call({ scanId: smoke, cents: 0.2 });
     // The roll-up a pass wrote with a call still in flight.
     run(`update scans set cost_cents = 3.4 where id = '${deep}';`);
-    apply(AFTER);
+    applyMigrations(AFTER);
   });
 
   it("a pass's call names its site and why it was made", () => {
@@ -134,7 +122,7 @@ describe("the rows already in the ledger are attributed when the migration is ap
 describe("every new call is attributed, and every roll-up is the ledger's", () => {
   beforeAll(() => {
     resetSchema();
-    apply(ALL);
+    applyMigrations();
   });
 
   afterAll(() => {
