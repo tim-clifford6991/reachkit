@@ -5,7 +5,7 @@
 "use client";
 
 import type React from "react";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Clock, RefreshCw } from "lucide-react";
 import { fill } from "@/lib/presentation/copy/fill";
 import { checkConnection } from "../../_destination/check-actions";
@@ -23,14 +23,13 @@ export function CheckNow(p: {
   words: CheckWords;
 }): React.JSX.Element {
   const w = p.words;
-  const [running, setRunning] = useState(false);
+  const [running, startRunning] = useTransition();
   const [checkedAt, setCheckedAt] = useState(p.checkedAt);
   const [lines, setLines] = useState<readonly PressLine[] | null>(null);
   const [tooSoon, setTooSoon] = useState<string | null>(null);
   const writable = useWritable();
 
   async function press(): Promise<void> {
-    setRunning(true);
     let answer = NO_ANSWER;
     try {
       answer = await checkConnection({ draft: null });
@@ -45,7 +44,6 @@ export function CheckNow(p: {
         : null
     );
     setLines((shown) => pressLines(answer, w, "settings.destination.check.live", shown ?? []));
-    setRunning(false);
   }
 
   const checked = checkedAt === null ? w["overview.connect.unchecked"] : fill(w["overview.connect.checked"], { time: formatTime(new Date(checkedAt), p.timeZone) });
@@ -57,12 +55,10 @@ export function CheckNow(p: {
           type="button"
           className="btn btn-primary self-start"
           disabled={running}
-          onClick={() => {
-            void press();
-          }}
+          onClick={() => startRunning(press)}
           data-testid="connect-check"
         >
-          <RefreshCw aria-hidden size={16} strokeWidth={1.75} />
+          {running ? <span className="loading loading-spinner loading-xs" aria-hidden /> : <RefreshCw aria-hidden size={16} strokeWidth={1.75} />}
           {w["overview.connect.check"]}
         </button>
       ) : null}

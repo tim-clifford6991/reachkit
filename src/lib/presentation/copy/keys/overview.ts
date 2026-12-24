@@ -164,6 +164,8 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.first": "First page on",
   "overview.rivals.first.you": "{n} of {m}",
   "overview.rivals.started": "You started at {k}",
+  "overview.rivals.moved": "{n} searches changed",
+  "overview.rivals.moved.one": "1 search changed",
   "overview.rivals.col.search": "Search",
   "overview.rivals.col.volume": "Searches a Month",
   "overview.rivals.col.you": "You",
@@ -201,7 +203,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.status.in-review": "Page scheduled",
   "overview.rivals.status.up-next": "Up next",
   "overview.rivals.status.needs-page": "Needs a page on your main site",
-  "overview.rivals.status.too-big": "Later, after easier wins",
+  "overview.rivals.status.none": "No page scheduled",
 
   // SPEC §5 (2026-09-20): Overview while the address waits for its DNS
   // record, as board OverviewDNS draws it. No line names a go-live time:

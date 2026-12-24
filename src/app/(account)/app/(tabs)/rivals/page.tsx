@@ -9,11 +9,11 @@ import type { Metadata } from "next";
 import { ANSWER_RATE_WEEKS } from "@/lib/config/constants";
 import { copy } from "@/lib/presentation/copy";
 import { formatShortDay } from "../../_shell/format";
-import { readLastPass, readZone } from "../../_shell/provider";
+import { readLastPass, readNextDueOn, readZone } from "../../_shell/provider";
 import { readRivals } from "../../_overview/rivals-provider";
 import { readPlanned } from "../../_overview/google-pages";
 import { formatCount } from "../../_overview/present";
-import { namedOf, type RivalsModel } from "../../_overview/rivals-model";
+import { namedOf, type RivalsModel, type RivalsStart } from "../../_overview/rivals-model";
 import type { AiAnswers } from "@/lib/measure/results";
 import { RivalTable } from "../../_overview/RivalTable";
 import { loadShowAll, OVERVIEW } from "../../_overview/frame";
@@ -33,13 +33,22 @@ function aiLine(model: RivalsModel, answers: AiAnswers | null): string | null {
   return copy("overview.rivals.ai", { w: formatCount(ANSWER_RATE_WEEKS), list, m: formatCount(named.of) });
 }
 
+/** Where the customer began, saying so where the searches have moved since. */
+function startedLine({ k, changed }: RivalsStart): string {
+  const started = copy("overview.rivals.started", { k: formatCount(k) });
+  if (changed === 0) return started;
+  return `${started} · ${changed === 1 ? copy("overview.rivals.moved.one") : copy("overview.rivals.moved", { n: formatCount(changed) })}`;
+}
+
 export default async function RivalsTabPage(p: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<React.JSX.Element> {
-  const [timeZone, pass, model, planned, tiles, { all }] = await Promise.all([readZone(), readLastPass(), readRivals(), readPlanned(), readTiles(), p.searchParams.then(loadShowAll)]);
-  const { firstPage, measuredAt } = model;
+  const [timeZone, nextDueOn, pass, model, planned, tiles, { all }] = await Promise.all([readZone(), readNextDueOn(), readLastPass(), readRivals(), readPlanned(), readTiles(), p.searchParams.then(loadShowAll)]);
+  // Unread rows are an error, never a missing row of tiles.
+  if (tiles === null) throw new Error("rivals: tiles unreadable");
+  const { firstPage, measuredAt, start: began } = model;
   const shown = model.rows.length > 0;
 
   // Before the first Monday the tile's own reading is the deep pass's; a newer failed pass keeps the last places.
-  const start = tiles !== null && tiles.search.readAt === null;
+  const start = tiles.search.readAt === null;
   const failed = measuredAt !== null && pass?.kind === "ended" && pass.end.outcome === "failed" && Date.parse(pass.end.at) > measuredAt.getTime();
   const measured =
     measuredAt === null
@@ -73,9 +82,10 @@ export default async function RivalsTabPage(p: { searchParams: Promise<Record<st
           columns={columns}
           planned={planned}
           all={all}
-          started={model.firstPageAtStart === null ? null : copy("overview.rivals.started", { k: formatCount(model.firstPageAtStart) })}
+          started={began === null ? null : startedLine(began)}
+          pending={model.pending.length === 0 ? null : `${model.pending.join(", ")} · ${copy("settings.competitors.measured-from", { date: formatShortDay(nextDueOn, timeZone) })}`}
           holders={firstPage.noRival ? (holders === "" ? copy("overview.rivals.first-page.none") : copy("overview.rivals.first-page.none.holders", { holders })) : null}
-          ai={aiLine(model, tiles?.answers ?? null)}
+          ai={aiLine(model, tiles.answers)}
         />
       ) : (
         <p className="max-w-prose text-base-content/70" data-testid="rivals-none">

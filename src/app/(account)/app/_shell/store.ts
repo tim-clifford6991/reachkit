@@ -113,7 +113,8 @@ async function waiting(siteId: string): Promise<{ count: number; review: Waiting
     .select("id, state, scheduled_for, title, veto_deadline, told, transitions, meta, sites(language)")
     .eq("site_id", siteId)
     .in("state", WAITING_STATES);
-  if (error !== null || data === null) return { count: 0, review: null };
+  // Unread is the error screen: an empty answer would say nothing needs the customer.
+  if (error !== null) throw new Error(`shell: waiting pages — ${error.message}`);
 
   // The count is the pages that wait on the customer (SPEC §4 2026-10-17, #1477); the card is the page in review,
   // never a stuck page or one version of a fact or link change, which has its own notice.
@@ -163,14 +164,15 @@ async function blogAddress(siteId: string): Promise<string | null> {
   return row === undefined || row.hostname === null ? null : `https://${row.hostname}`;
 }
 
-/** The pages on their way, or `null` where the read fails. */
-async function pagesOnTheirWay(siteId: string): Promise<ScheduledDraftRow[] | null> {
+/** The pages on their way. */
+async function pagesOnTheirWay(siteId: string): Promise<ScheduledDraftRow[]> {
   const { data, error } = await dbAdmin()
     .from("drafts")
     .select("id, state, scheduled_for, veto_deadline, told, title, sites(language)")
     .eq("site_id", siteId)
     .in("state", COMING_STATES);
-  return error === null ? (data as ScheduledDraftRow[]) : null;
+  if (error !== null) throw new Error(`shell: pages on their way — ${error.message}`);
+  return data as ScheduledDraftRow[];
 }
 
 /**
@@ -297,8 +299,8 @@ export const readPublish = cache(async function readPublish(site: ShellSite) {
   const held = addressWaiting || access !== "active";
   return {
     held,
-    pages: pages ?? [],
-    next: nextScheduled(pages ?? [], publishingOn && !held),
+    pages,
+    next: nextScheduled(pages, publishingOn && !held),
     stopped,
     // Each cause read as its own fact. `resolveNoPublish` picks between them
     // by ADR-011's precedence — never by whichever this file tested first.

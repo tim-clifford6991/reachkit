@@ -20,13 +20,15 @@ export interface PresenceCard {
   noRival: boolean;
 }
 
-/** What ReachKit is doing about a search; `live` is the site already on its first page with nothing planned. */
-export type RivalSearchStatus = "in_review" | "up_next" | "needs_page" | "too_big" | "live";
+/** What ReachKit is doing about a search; `live` is a page of ours live on it, or the site already on its first page with
+ *  nothing planned, and `none` a topic held for it with no page on its way. */
+export type RivalSearchStatus = "in_review" | "up_next" | "needs_page" | "live" | "none";
 
 /** One of the twelve the pass read. */
 export interface RivalSearchRow {
   search: string;
-  volume: number;
+  /** `null` where never measured, which is not 0. */
+  volume: number | null;
   /** The site's place, 1–100, or "map" for Google's map listings alone; `null` where it is not on page 1 and no place further down is held. */
   you: number | "map" | null;
   /** Each tracked competitor's place, 1–10 or "map", by domain; absent is not on page 1. */
@@ -36,48 +38,59 @@ export interface RivalSearchRow {
 
 export interface RivalsModel {
   firstPage: PresenceCard;
-  /** The customer's first-page count in the first week the window measured; `null` with no earlier week. */
-  firstPageAtStart: number | null;
+  /** Where the customer began; `null` with no earlier week, or none of whose searches is still asked. */
+  start: RivalsStart | null;
   /** The other sites holding the most first-page places, named where no tracked competitor holds one. */
   firstPageHolders: readonly string[];
   rows: readonly RivalSearchRow[];
-  /** The tracked competitors, in the customer's own order. */
+  /** The tracked competitors the last check measured, in the customer's own order. */
   rivals: readonly string[];
+  /** Those added since, which the next check measures first. */
+  pending: readonly string[];
   measuredAt: Date | null;
+}
+
+/** The customer's first-page count in its first measured week, over the searches both that week and the latest check
+ *  read, and how many of the latest check's searches that week did not read. */
+export interface RivalsStart {
+  k: number;
+  changed: number;
 }
 
 export interface RivalsFacts {
   rivals: readonly string[];
+  pending: readonly string[];
   ownDomain: string;
   /** First-page counts over the measured twelve, by domain, the customer's own included. */
   firstPage: ReadonlyMap<string, number>;
   firstPageOf: number;
-  firstPageAtStart: number | null;
+  start: RivalsStart | null;
   firstPageHolders: readonly string[];
   rows: readonly RivalSearchRow[];
   measuredAt: Date | null;
 }
 
-/** The order the plan reaches them in, then the bigger search. */
-const STATUS_ORDER: Readonly<Record<RivalSearchStatus, number>> = Object.freeze({
+/** The order the plan reaches them in, then the bigger search; of two rows for one search the smaller is stated. */
+export const STATUS_ORDER: Readonly<Record<RivalSearchStatus, number>> = Object.freeze({
   in_review: 0,
   up_next: 1,
   needs_page: 2,
-  too_big: 3,
-  live: 4,
+  live: 3,
+  none: 4,
 });
 
 export function assembleRivals(facts: RivalsFacts): RivalsModel {
   const rows = [...facts.rows].sort(
-    (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.volume - a.volume || a.search.localeCompare(b.search)
+    (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || (b.volume ?? 0) - (a.volume ?? 0) || a.search.localeCompare(b.search)
   );
   const firstPage = cardOf(facts.rivals, facts.ownDomain, facts.firstPage, facts.firstPageOf);
   return {
     firstPage,
-    firstPageAtStart: facts.firstPageAtStart,
+    start: facts.start,
     firstPageHolders: firstPage.noRival ? facts.firstPageHolders : [],
     rows,
     rivals: facts.rivals,
+    pending: facts.pending,
     measuredAt: facts.measuredAt,
   };
 }
@@ -92,10 +105,10 @@ function cardOf(rivals: readonly string[], ownDomain: string, counts: ReadonlyMa
   };
 }
 
-/** Who the tracked questions' answers mention: the customer, and each tracked competitor, on one N.
+/** Who the tracked questions' answers mention: the customer, and each tracked competitor, over the answers read for both.
  *  Read by the Competitors tab and by Settings › Market, so both state one figure. */
 export function namedOf(answers: AiAnswers | null, rivals: readonly string[]): PresenceCard {
   if (answers === null) return { rivals: [], you: { domain: "", count: 0 }, of: 0, noRival: false };
   const rows = rivals.map((domain) => ({ domain, count: namedCount(answers, domain) }));
-  return { rivals: rows, you: { domain: "", count: answers.k }, of: answers.n, noRival: rows.every((row) => row.count === 0) };
+  return { rivals: rows, you: { domain: "", count: answers.compared.k }, of: answers.compared.named.length, noRival: rows.every((row) => row.count === 0) };
 }

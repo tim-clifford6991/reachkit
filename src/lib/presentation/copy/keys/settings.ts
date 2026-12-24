@@ -245,6 +245,8 @@ export const SETTINGS_COPY = Object.freeze({
   // would put setup's voice on Settings. The map over them is total, so a
   // sixth refusal in the engine is a compile error rather than a refusal
   // that says nothing.
+  // A save that stopped part way: said alone, or after the line that says why.
+  "settings.competitors.part-saved": "Part of your change is saved. Check the list, then try again.",
   "settings.competitors.refused.not-a-domain": "Enter a web address, like competitor.com.",
   "settings.competitors.refused.does-not-resolve": "We can’t find a website at that address. Check the spelling.",
   "settings.competitors.refused.own-domain": "That’s your own website.",

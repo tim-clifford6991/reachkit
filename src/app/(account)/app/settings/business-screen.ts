@@ -223,7 +223,8 @@ function marketCards(input: BusinessScreenInput, nextAt: Date, nextDay: string):
           ai,
           pending,
           detail: pending ?? copy("settings.competitors.row", { google: google!, ai: ai! }),
-          addedByYou: concluded === null || concluded.reasons[domain] === undefined,
+          // With no stored conclusion nobody can say who added it.
+          addedByYou: concluded !== null && concluded.reasons[domain] === undefined,
         };
       }),
       you: you(market.figures),
