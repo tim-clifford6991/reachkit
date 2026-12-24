@@ -49,7 +49,7 @@ export interface InventoryRow {
   h1: string;
   purpose: PagePurpose;
   /** The opening hours its structured data gives; absent where it gives none. */
-  hours?: readonly string[];
+  hours?: string[];
 }
 
 /** §2's brand-voice summary, five members and no sixth, plus the one
