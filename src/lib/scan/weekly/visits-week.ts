@@ -56,8 +56,8 @@ export async function readVisitsWeek(from: string): Promise<VisitsWeek | null> {
     db.from("publications").select("site_id, search_reading").eq("destination", "hosted").in("site_id", ids).not("published_at", "is", null).is("unpublished_at", null),
   ]);
   const [readRows, pageRows] = [rowsOf(reads, "the week's visits"), rowsOf(pages, "the live pages")];
-  const lines = rowsOf(sites, "the sites").map((site) =>
-    visitsSite({ domain: site.domain!, reads: readRows.filter((row) => row.site_id === site.id), pages: pageRows.filter((row) => row.site_id === site.id) })
+  const lines = rowsOf(sites, "the sites").flatMap((site) =>
+    site.domain === null ? [] : visitsSite({ domain: site.domain, reads: readRows.filter((row) => row.site_id === site.id), pages: pageRows.filter((row) => row.site_id === site.id) })
   );
   return { weekStart: from, sites: lines.sort((x, y) => x.domain.localeCompare(y.domain)) };
 }

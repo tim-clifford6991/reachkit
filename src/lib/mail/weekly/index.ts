@@ -407,7 +407,7 @@ async function readRecipient(
     .limit(1);
   if (siteError !== null) throw new Error(`sendWeeklyDigest(${siteId}): ${siteError.message}`);
   const site = sites?.[0];
-  if (site === undefined) return null;
+  if (site === undefined || site.domain === null) return null;
 
   const { data: users, error: userError } = await dbAdmin()
     .from("users")
@@ -422,7 +422,7 @@ async function readRecipient(
     email: user.email,
     userId: site.user_id,
     name: user.name ?? null,
-    domain: site.domain!,
+    domain: site.domain,
     paused: site.publishing_enabled === false,
     createdAt: Number.isNaN(created) ? null : new Date(created),
   };

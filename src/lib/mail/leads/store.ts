@@ -303,7 +303,7 @@ export function supabaseLeadStore(): LeadStore {
       return {
         ok: true,
         leads: rows.map(({ scans, ...lead }) => ({ ...lead, scanned_at: scans.created_at }) as DeadlineLead),
-        testDomains: (sites.data ?? []).map((site) => site.domain!.toLowerCase()),
+        testDomains: (sites.data ?? []).flatMap((site) => site.domain?.toLowerCase() ?? []),
       };
     },
 
