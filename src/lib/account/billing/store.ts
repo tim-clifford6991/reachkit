@@ -306,35 +306,37 @@ export function supabaseBillingStore(): BillingStore {
 
     async period(siteId, from, to) {
       const [pages, passes] = await Promise.all([
-        dbAdmin()
+        everyRow(() => dbAdmin()
           .from("publications")
-          .select("published_at, drafts!inner(title, rule_failures, meta, opportunities!inner(type))")
+          .select("id, published_at, drafts!inner(title, rule_failures, meta, opportunities!inner(type))")
           .eq("site_id", siteId)
           .eq("delivery_state", "delivered")
           .is("unpublished_at", null)
           .gte("published_at", from.toISOString())
-          .lt("published_at", to.toISOString()),
-        dbAdmin()
+          .lt("published_at", to.toISOString())
+          .order("id")),
+        everyRow(() => dbAdmin()
           .from("scans")
-          .select("report")
+          .select("id, report")
           .eq("site_id", siteId)
           .in("tier", SITE_PASS_TIERS)
           .in("status", ["done", "degraded"])
           .not("report", "is", null)
           .gte("created_at", from.toISOString())
-          .lt("created_at", to.toISOString()),
+          .lt("created_at", to.toISOString())
+          .order("id")),
       ]);
       if (pages.error || passes.error) return { ok: false };
       return {
         ok: true,
-        pages: (pages.data ?? []).map(({ published_at, drafts }) => ({
+        pages: pages.data.map(({ published_at, drafts }) => ({
           published_at: published_at!,
           title: drafts.title ?? "",
           refresh: drafts.opportunities.type === "refresh_page",
           rule_failures: drafts.rule_failures,
           meta: drafts.meta,
         })),
-        reports: (passes.data ?? []).map((row) => row.report),
+        reports: passes.data.map((row) => row.report),
       };
     },
   };
