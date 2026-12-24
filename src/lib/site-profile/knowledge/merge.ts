@@ -119,6 +119,7 @@ export function knowledgeBase(a: { stored: StoredKnowledge; answers: FounderAnsw
   return {
     offerings: [...offerings.values()].slice(0, KNOWLEDGE_BASE.OFFERINGS),
     differentiators,
+    hours: unique((a.stored.hours ?? []).filter((row) => !isNeverRead(row.url)).map(({ text, url }) => ({ text, source: { kind: "page" as const, url } })), (item) => item.text, KNOWLEDGE_BASE.ITEMS),
     ...(Object.fromEntries(KNOWLEDGE_LISTS.map((name) => [name, list(name)])) as Record<
       KnowledgeList,
       KnowledgeItem[]
@@ -134,6 +135,7 @@ export function knowledgeIsEmpty(base: KnowledgeBase): boolean {
   return (
     base.offerings.length === 0 &&
     base.differentiators.length === 0 &&
+    base.hours.length === 0 &&
     base.byline === null &&
     KNOWLEDGE_LISTS.every((name) => base[name].length === 0)
   );

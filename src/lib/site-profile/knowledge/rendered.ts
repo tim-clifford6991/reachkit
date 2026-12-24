@@ -18,11 +18,13 @@ import { readRobots, robotsAllows } from "@/lib/egress/robots";
 import { robotsTokensFor } from "@/lib/egress/safe-fetch";
 import type { RobotsPolicy } from "@/lib/egress/types";
 import { OWN_FETCH_OPTS } from "@/lib/measure/own-fetch";
+import { parseMarkup } from "@/lib/markup";
 import { prose } from "@/lib/measure/prose";
 import { renderedPage } from "@/lib/vendors/dataforseo";
 import { dedupeKey } from "../crawl-address";
 import { ownLinks } from "../crawl-page";
 import type { KnowledgePage } from "./extract";
+import { hoursInMarkup } from "./hours";
 import { isReadForFacts } from "./priority";
 
 const ROBOTS_TOKENS = robotsTokensFor(OWN_FETCH_OPTS.userAgent);
@@ -90,8 +92,9 @@ export async function readRenderedPages(
     const document = read.kind === "measured" ? read.value[0] : undefined;
     if (document === undefined) continue;
     const said = prose(document.html);
-    if (said === null) continue;
-    out.push({ url, text: said.text, examples: said.examples, questions: said.questions });
+    const root = parseMarkup(document.html);
+    if (said === null || root === null) continue;
+    out.push({ url, text: said.text, examples: said.examples, questions: said.questions, hours: hoursInMarkup(root) });
     for (const link of ownLinks(url, document.html, a.domain)) enqueue(link);
   }
   return out;

@@ -54,7 +54,7 @@ import type { Opportunity, OpportunityType } from "@/lib/opportunities/types";
 import { readStoredReport } from "@/lib/scan/report";
 import { confirmedProfile } from "@/lib/site-profile/business/confirm";
 import { NO_EDITS } from "@/lib/site-profile/business/types";
-import { knowledgeBase } from "@/lib/site-profile/knowledge/merge";
+import { knowledgeBase, knowledgeIsEmpty } from "@/lib/site-profile/knowledge/merge";
 import type { FounderAnswers, StoredKnowledge } from "@/lib/site-profile/knowledge/types";
 import { inventoryOf, type Snapshot } from "../eval-content/snapshot";
 import { cents } from "../lib/money.mjs";
@@ -199,6 +199,10 @@ export async function main(opts: Options): Promise<number> {
   const snapshot = JSON.parse(readFileSync(file, "utf8")) as PageSnapshot;
   const report = readStoredReport(snapshot.report);
   if (report.market.kind === "unmeasured") throw new Error(`${opts.site}: its report holds no market reading.`);
+
+  if (snapshot.knowledge === undefined || knowledgeIsEmpty(knowledgeBase(snapshot.knowledge))) {
+    console.warn(`${opts.site} has no stored knowledge: this page is written without the offerings, prices and opening hours a customer's page would hold. Do not judge it on what it leaves out.`);
+  }
 
   const template = TEMPLATES[type];
   const profile = report.market.value.profile;

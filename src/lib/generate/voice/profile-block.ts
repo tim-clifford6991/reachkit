@@ -79,6 +79,8 @@ export interface PromptKnowledge extends Readonly<Record<KnowledgeList, readonly
     readonly from: string;
   }[];
   readonly differentiators: readonly (PromptKnowledgeItem & { readonly rival: string | null })[];
+  /** When the business is open. Absent where no page says. */
+  readonly hours?: readonly PromptKnowledgeItem[];
   readonly byline: string | null;
 }
 
@@ -127,7 +129,7 @@ function weight(p: PromptProfile): number {
       : [
           ...k.offerings.flatMap((o) => [o.name, o.from, ...o.features, ...o.prices, ...o.uses]),
           ...k.differentiators.flatMap((d) => [d.text, d.from, d.rival ?? ""]),
-          ...KNOWLEDGE_LISTS.flatMap((name) => k[name].flatMap((item) => [item.text, item.from])),
+          ...[...KNOWLEDGE_LISTS.flatMap((name) => k[name]), ...(k.hours ?? [])].flatMap((item) => [item.text, item.from]),
           k.byline ?? "",
         ];
   return (
@@ -167,12 +169,14 @@ function promptKnowledge(base: KnowledgeBase | null): PromptKnowledge | undefine
         base[name].slice(0, max).map((item) => ({ text: text(item.text), from: fromOf(item.source) })),
       ])
     ) as Record<KnowledgeList, PromptKnowledgeItem[]>),
+    ...(base.hours.length === 0 ? {} : { hours: base.hours.slice(0, max).map((item) => ({ text: text(item.text), from: fromOf(item.source) })) }),
     byline: base.byline === null ? null : text(base.byline),
   };
   const empty =
     built.offerings.length === 0 &&
     built.differentiators.length === 0 &&
     built.byline === null &&
+    built.hours === undefined &&
     KNOWLEDGE_LISTS.every((name) => built[name].length === 0);
   return empty ? undefined : built;
 }
@@ -251,9 +255,10 @@ const KNOWLEDGE_TRIM_ORDER = [
   "questions",
   "problems",
   "audience",
+  "hours",
   "proof",
   "differentiators",
-] as const satisfies readonly (KnowledgeList | "differentiators")[];
+] as const satisfies readonly (KnowledgeList | "hours" | "differentiators")[];
 
 /** The whole-block ceiling: the knowledge base's own lists first, then the
  *  order named above, then the offerings. */
@@ -262,8 +267,8 @@ function fitBlock(p: PromptProfile): PromptProfile {
   let out: PromptProfile = p;
 
   for (const key of KNOWLEDGE_TRIM_ORDER) {
-    while (over(out) && out.knowledge !== undefined && out.knowledge[key].length > 0) {
-      out = { ...out, knowledge: { ...out.knowledge, [key]: out.knowledge[key].slice(0, -1) } };
+    while (over(out) && out.knowledge !== undefined && (out.knowledge[key]?.length ?? 0) > 0) {
+      out = { ...out, knowledge: { ...out.knowledge, [key]: out.knowledge[key]?.slice(0, -1) } };
     }
     if (!over(out)) return out;
   }

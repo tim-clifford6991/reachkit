@@ -8,6 +8,7 @@ import { unreadPageOf } from "@/lib/measure/blank-page";
 import { prose } from "@/lib/measure/prose";
 import { readPageFacts, type PageIssueFacts } from "@/lib/site-issues/facts";
 import { absoluteUrl, dedupeKey, inScopeUrl, sameAddress, withoutQuery } from "./crawl-address";
+import { hoursInMarkup } from "./knowledge/hours";
 import { profilesOn } from "./profiles";
 import { derivePurpose } from "./purpose";
 
@@ -42,6 +43,8 @@ export interface CrawledPage {
    *  `SITE_ISSUES.SLOW_PAGE_MS` — `null` where it did not come back. Absent
    *  on every page whose first read was quick or untimed. */
   againMs?: number | null;
+  /** The opening hours its structured data gives; absent where it gives none. */
+  hours?: readonly string[];
   /** Kept out of search on purpose, in no sitemap: a row, and no fault. */
   unlisted?: true;
 }
@@ -110,6 +113,7 @@ export function pageOf(
   const text = read.text;
   const about = derivePurpose({ url, title, h1 }) === "about";
   const unread = unreadPageOf(html);
+  const hours = hoursInMarkup(root);
   return {
     url,
     title,
@@ -118,6 +122,7 @@ export function pageOf(
     ...(unread === null ? {} : { unread }),
     facts,
     links,
+    ...(hours.length === 0 ? {} : { hours }),
     ...(unfollowed.length === 0 ? {} : { unfollowed }),
     ...(about ? { about: { text: text.slice(0, SITE_PROFILE.ABOUT_TEXT_CHARS), profiles: profilesOn(html, url) } } : {}),
     fetchMs,

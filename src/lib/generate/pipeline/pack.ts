@@ -190,7 +190,7 @@ export function packStatements(pack: ContextPack): string[] {
           ...knowledge.proof.map((item) => item.text),
           ...knowledge.audience.map((item) => item.text),
           ...knowledge.problems.map((item) => item.text),
-          ...knowledge.questions.map((item) => item.text),
+          ...[...knowledge.questions, ...(knowledge.hours ?? [])].map((item) => item.text),
         ]),
     ...(measured === null
       ? []
@@ -224,7 +224,7 @@ export function knowledgeTexts(knowledge: PromptKnowledge | undefined): string[]
     ...knowledge.problems.map((item) => item.text),
     ...knowledge.proof.map((item) => item.text),
     ...knowledge.questions.map((item) => item.text),
-    ...knowledge.integrations.map((item) => item.text),
+    ...[...knowledge.integrations, ...(knowledge.hours ?? [])].map((item) => item.text),
   ];
 }
 
