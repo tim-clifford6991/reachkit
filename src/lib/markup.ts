@@ -7,7 +7,7 @@
 // root, which repair never lengthens. The nodes are every node of the tree.
 import { HTMLElement, parse, type Node, type Options } from "node-html-parser";
 
-// Each fifty to a hundred times the sloppiest ordinary page measured.
+// Against the heaviest ordinary pages measured: over thirty times for the first two, 1.35 times for the nodes.
 const OPEN_BUDGET = 5_000_000;
 const DEPTH_BUDGET = 100_000_000;
 const NODE_BUDGET = 150_000;
