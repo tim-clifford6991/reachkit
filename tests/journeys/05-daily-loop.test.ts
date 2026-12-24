@@ -1050,7 +1050,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   it("a write saved too late in its step owes its one fix call to the next step, made once however often that step runs", async () => {
     const real = Date.now.bind(Date), clock = { ahead: 0 }, late = vi.spyOn(Date, "now").mockImplementation(() => real() + clock.ahead);
     // Write 1 is refused at 78 s; write 2, saved at 170 s, claims a test nobody ran; the fix call answers clean.
-    asText.push({ titles: () => { throw new Error(String((clock.ahead += 78_000))); } }, { sections: (list) => ((clock.ahead += 92_000), list.map((s, i) => (i === 0 ? { ...(s as object), body: `${(s as { body: string }).body} Clients say it saved them a month of admin.` } : s))) });
+    asText.push({ titles: () => { throw new Error(String((clock.ahead += 78_000))); } }, { sections: (list) => ((clock.ahead += 92_000), list.map((s, i) => (i === 0 ? { ...(s as object), body: `${(s as { body: string }).body} Our clients say it saved them a month of admin.` } : s))) });
     const owed = (await seedOneOpportunity(), await generateDayPage({ siteId: SITE_ID, publishDate: nextPublishDate(EVENING, SITE_CLOCK) }));
     const draftId = theDraftRow().id as string, step = async () => (await import("../../src/lib/generate/fix-step")).fixOwedPage({ draftId, now: EVENING });
     // The next step makes it and re-checks the page; a replay buys nothing, and one cut off before the page passed is the day's to stop.
@@ -1065,7 +1065,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     expect([ended, theDraftRow().state, movesOf(theDraftRow())]).toEqual([{ degraded: "review:no_destination" }, "skipped", [["generating", "skipped", "review:no_destination"]]]);
   }, JOURNEY_TIMEOUT_MS);
   // A section that reports a testimonial nobody gave, which its fix call leaves standing.
-  const invented = { sections: (list: unknown[]) => list.map((s, i) => ({ ...(s as object), heading: `Agency step ${i}`, body: `Agencies log client hours weekly and bill monthly, step ${i}. Clients say it saved them a month of admin.` })) };
+  const invented = { sections: (list: unknown[]) => list.map((s, i) => ({ ...(s as object), heading: `Agency step ${i}`, body: `Agencies log client hours weekly and bill monthly, step ${i}. Our clients say it saved them a month of admin.` })) };
   /** The committed week: the first topic on the date, then its spares by place; what is left after them is off the week. */
   async function committed(date: string, searches: readonly string[], spares: number): Promise<{ ids: string[]; row: (id: string) => (typeof opportunities.rows)[number] }> {
     const ids: string[] = [], row = (id: string) => opportunities.rows.find((each) => each.id === id)!;
@@ -1084,7 +1084,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     for (const other of others) { db.rows("drafts").push({ ...other, site_id: SITE_ID, transitions: [] }); db.rows("fetches").push({ id: `spend-${other.id}`, scan_id: SCAN_ID, site_id: SITE_ID, draft_id: other.id, activity: "draft", source: "generate.write", cost_cents: CAPS.DRAFT_C, created_at: new Date(EVENING.getTime() + 60_000).toISOString() }); }
     asText.push(invented, invented);
     const ended = await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING }), drafts = db.rows("drafts").filter((d) => d.opportunity_id !== undefined), gone = drafts.find((d) => d.opportunity_id === first)!;
-    expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.length, [gone.state, gone.scheduled_for, String(gone.body_md).includes("Clients say it saved"), movesOf(gone)], row(first!).unready_reason])
+    expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.length, [gone.state, gone.scheduled_for, String(gone.body_md).includes("Our clients say it saved"), movesOf(gone)], row(first!).unready_reason])
       .toEqual([{ done: true, instead: `next:tried:${first}=rules:grounding;draft:${gone.id},${rest.map((id) => `${id}=step_failed:pack:rival_evidence`).join(",")}` }, [[last, "in_review"]], 2, ["skipped", null, true, [["generating", "skipped", "rules:grounding"]]], "resting"]);
     // The day has its page, so nothing asks for it again.
     await engine.recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at: EVENING });

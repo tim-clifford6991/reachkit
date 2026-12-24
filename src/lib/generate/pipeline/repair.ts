@@ -17,7 +17,7 @@ import { pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurement
 import { ownMeasurementIn } from "../rules/figures";
 import { hostOf } from "@/lib/host";
 import { renumberSteps } from "../rules/blocks";
-import { brandTokens, namesBrand } from "../rules/brand";
+import { namesBrand } from "../rules/brand";
 import { checkUnsourcedTestimonial } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
 import { checkRivalSource, factPageKeys, unsourcedRivalFigure } from "../rules/rivals";
@@ -326,9 +326,9 @@ function withoutRows(markdown: string, drops: (row: string, raw: string) => bool
 
 /** The page with nothing said of the business: each table row and each sentence outside a table that names it. */
 export function withoutBusiness(markdown: string, site: SiteNames, tabled?: string): { markdown: string; dropped: string[] } {
-  const tokens = brandTokens(site);
-  const rows = withoutRows(markdown, (row) => namesBrand(row, tokens));
-  const prose = withoutSentences(rows.markdown, (words) => namesBrand(words, tokens), tabled, true);
+  const named = (words: string): boolean => namesBrand(words, site);
+  const rows = withoutRows(markdown, named);
+  const prose = withoutSentences(rows.markdown, named, tabled, true);
   return { markdown: prose.markdown, dropped: [...rows.dropped, ...prose.dropped] };
 }
 

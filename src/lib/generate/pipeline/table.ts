@@ -15,6 +15,7 @@ import { pagePathAlternation } from "@/lib/locale/language";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { PRICE_RE } from "../price";
+import { literalClaimMatch } from "../claims/literal";
 import { isPlaceholderCell } from "../rules/cells";
 import { topicWords } from "../rules/gaps";
 import { splitSentences } from "../rules/text";
@@ -60,7 +61,7 @@ export interface ComparisonTable {
   baseline: string | null;
 }
 
-type TablePack = Pick<ContextPack, "business" | "profile" | "facts" | "claims" | "products" | "builtAt" | "target"> & Pick<Partial<ContextPack>, "locale" | "baseline">;
+type TablePack = Pick<ContextPack, "business" | "profile" | "facts" | "claims" | "products" | "builtAt" | "target"> & Pick<Partial<ContextPack>, "locale" | "baseline" | "neverClaim">;
 
 /** The table's own labels, in the page's language (D66). */
 function say(pack: TablePack, key: CopyKey, vars?: Record<string, string | number>): string {
@@ -263,6 +264,10 @@ export function comparisonTable(pack: TablePack, minRivals: number): ComparisonT
     ...(baseline === undefined ? [] : [{ ...rivalOption(pack, baseline.domain), baseline: true }]),
     ...pack.products.filter((product) => product !== baseline).map((product) => rivalOption(pack, product.domain)),
   ];
+  // A cell in the customer's never-claim words is left empty: no repair or rewrite reaches a table laid in code.
+  for (const { cells } of options) {
+    for (const criterion of CRITERIA) if (cells[criterion] !== undefined && literalClaimMatch(written(cells[criterion]), pack.neverClaim ?? []) !== null) delete cells[criterion];
+  }
   let criteria = [...CRITERIA];
   // A criterion most options lack goes; then an option left with nothing to
   // say goes; until neither changes.

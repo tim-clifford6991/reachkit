@@ -41,6 +41,7 @@ import { isReadForFacts, listedPages } from "@/lib/site-profile/knowledge/priori
 import { readReportPage } from "./report-facts";
 import type { GroundedFact } from "../rules/types";
 import { checkGrounding } from "../rules/grounding";
+import { splitSentences } from "../rules/text";
 import { urlKey } from "../links/select";
 
 /** A sentence carrying a numeral says something a reader can check against
@@ -48,8 +49,6 @@ import { urlKey } from "../links/select";
  *  grounds a draft on its longest ordinary statement rather than failing,
  *  because §8 asks for a verifiable fact, not for a number. */
 const NUMERAL_RE = /\d/;
-
-const SENTENCE_SPLIT_RE = /(?<=[.!?])\s+/;
 
 /** Ends as a sentence ends, allowing a closing quote or bracket. */
 const SENTENCE_END_RE = /[.!?]["'”’)\]]?$/;
@@ -75,7 +74,7 @@ function readsAsProse(sentence: string, language: Language = "en"): boolean {
 function candidateSentences(text: string, prose = readsAsProse): string[] {
   return text
     .split("\n")
-    .flatMap((block) => block.split(SENTENCE_SPLIT_RE))
+    .flatMap((block) => splitSentences(block))
     .map((sentence) => sentence.replace(/\s+/g, " ").trim().replace(CHROME_LEAD_RE, ""))
     .filter(
       (sentence) =>
@@ -100,7 +99,7 @@ export function orderedPassages(text: string, prose = readsAsProse): string[] {
  *  the whole line, so a caption is matched however the page breaks it. */
 export function examplePhrases(line: string): string[] {
   const whole = line.replace(/\s+/g, " ").trim();
-  return [whole, ...whole.split(SENTENCE_SPLIT_RE).map((sentence) => sentence.trim())];
+  return [whole, ...splitSentences(whole).map((sentence) => sentence.trim())];
 }
 
 /**
