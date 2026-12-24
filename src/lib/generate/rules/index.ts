@@ -158,8 +158,7 @@ export interface DeterministicInputs extends PageWords {
 
 /**
  * The deterministic arms, keyed by the rule they answer for. No
- * model and no I/O, so the same call re-measures a stored draft
- * (`scripts/eval-content/rules.ts`, issue 1187).
+ * model and no I/O, so the same call re-measures a stored draft.
  *
  * **Total, not partial** (issue #424). A rule with no arm here would be
  * read as one that failed nothing — by the battery's loop, which is how

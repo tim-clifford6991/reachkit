@@ -75,7 +75,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | A score always says how sure | warn | Where the pages were read there is always a score with a 95% range, and the report says whether it is rough or close. Where AI answered none of at least 4 searches, Presence is Google's alone and the card says so. | owner, 2026-10-15 |
 | Google bar counts what Google card counts | warn | The Google half of Presence is the first-page share of the measured searches the card shows, a local-pack place counting as first page. | owner R10, 2026-10-23 |
 | One reading of the business | warn | One reading of what the business offers, its kind and its reach serves every surface: the customer's own words first, then the paid market, then the scan's profile. A business that serves one town is measured there only on the site's own evidence that it serves it. | owner, 2026-10-15 |
-| Re-score every stored scan | warn | After a deploy that changes scoring, competitors or markets, every stored scan is re-scored from its stored rows at 0¢, with no vendor or model call; the original is kept. A scan whose page html was pruned is scored from the facts it kept, never as unreadable (owner ruling 50, 2026-11-20). An automatic re-score holds where a score would move over 15 points or a scored scan would lose its number. | owner, 2026-10-26 |
+| Re-score every stored scan | warn | After a deploy that changes scoring, competitors or markets, every stored scan is re-scored from its stored rows at 0¢, with no vendor or model call; the original is kept. A scan whose page html was pruned is scored from the facts it kept, never as unreadable (owner ruling 50, 2026-11-20). An automatic re-score holds where a score would move over 15 points a scored scan lose its number, or 3+ rivals all go. | owner, 2026-10-26 |
 | Channel tag | warn | A free scan started with an allow-listed `?ref=` stores the tag on the scan, and a payment counts under it. No cookie, no browser storage, never shown, never sent to PostHog. | owner D7, 2026-11-15 |
 | Who's first names a source | warn | Where the first result of a search is a directory or publication, the report names it and marks it as a source, not a competitor. The title claims only whom buyers see. | owner rulings 103.4, 79, 2026-11-24 |
 
@@ -253,7 +253,7 @@ Pinned numbers live in `src/lib/config/constants/`. Each section states the outc
 | Severity and who does it | warn | Severity is Critical, Worth fixing or Nothing to fix: a site-wide fault is always Critical; a per-page count is Worth fixing from one page, Critical at 25%. Who does it is "Free fix · 10 min" (titles and meta descriptions among them) or "ReachKit writes". | owner, 2026-12-21 |
 | A check that could not run | warn | Absent with one why-line, never "no issues found", and not paywalled. | SPEC, 2026-09-12 |
 | Delivery is re-attempted for seven days | warn | A page out of delivery retries is re-attempted daily for `DELIVERY_REATTEMPT_DAYS` (7), then is critical. | owner O7, 2026-10-31 |
-| Analytics | warn | Five server events, no person. `web_vitals`: sampled LCP, INP, TTFB, route pattern, country, device, nav. | owner, 2026-12-09 |
+| Analytics | warn | Five server events, no person. `web_vitals`: LCP, INP, TTFB, route, country, device, nav. | owner, 2026-12-09 |
 
 **Done when** A `noindex` home, no sitemap and a blocked answer reader show as three named issues. A pasteable fix is on the free report. Fixing one drops it next Monday.
 

@@ -20,7 +20,7 @@ function weekOf(date: string): string {
 export async function main(a: { site: string; now: Date; send?: GscSend; out?: (line: string) => void }): Promise<number> {
   const out = a.out ?? console.log;
   const db = dbAdmin();
-  const { data: sites } = await db.from("sites").select("id").eq("domain", a.site).limit(1);
+  const { data: sites } = await db.from("sites").select("id").eq("domain", a.site).limit(1).throwOnError();
   const siteId = sites?.[0]?.id;
   if (siteId === undefined) return (out(`No site ${a.site}.`), 1);
   const { data: destinations } = await db
@@ -29,7 +29,8 @@ export async function main(a: { site: string; now: Date; send?: GscSend; out?: (
     .eq("site_id", siteId)
     .eq("kind", "hosted")
     .is("deleted_at", null)
-    .limit(1);
+    .limit(1)
+    .throwOnError();
   const destination = destinations?.[0];
   const held = (destination?.search_verification as SearchVerification | null | undefined)?.google;
   const account = gscPool().accounts.find((candidate) => candidate.client_email === held?.account);
@@ -44,7 +45,8 @@ export async function main(a: { site: string; now: Date; send?: GscSend; out?: (
     .select("live_url, acceptance, drafts(opportunities(acceptance, target_query))")
     .eq("site_id", siteId)
     .not("published_at", "is", null)
-    .is("unpublished_at", null);
+    .is("unpublished_at", null)
+    .throwOnError();
   const client = gscClient(account, a.send);
   const start = day(new Date(a.now.getTime() - HISTORY_DAYS * DAY_MS));
   out(`${siteUrl} · ${start} to ${day(a.now)} · Search Console, each page on its own search. URL Inspection keeps no history.`);

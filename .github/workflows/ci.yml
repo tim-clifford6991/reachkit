@@ -34,7 +34,7 @@ jobs:
   # `CLAUDE.md`) outside `src/`, `tests/`, `supabase/`, `.github/` and
   # `scripts/`, needs only `audit` (drift-audit.yml), which is the job that
   # reads the documents. The three jobs below then report *skipped*, which
-  # the merge reads as passed, rather than holding the one runner for about
+  # the merge reads as passed, rather than running for about
   # 25 minutes. Any other file — code, tests, migrations, workflows,
   # scripts, `package.json`, `package-lock.json`, config — runs all four.
   #

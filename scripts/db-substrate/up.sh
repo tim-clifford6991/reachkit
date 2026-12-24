@@ -33,8 +33,7 @@
 # layout is the worktree — so each worktree gets one database and reuses
 # it, rather than accumulating one per invocation.
 #
-# **CI passes `--run` too** (#1013): its jobs run on the shared box, beside
-# the worktrees, so each job takes an id of its own
+# **CI passes `--run` too** (#1013): each job takes an id of its own
 # (`.github/actions/db-substrate`) and drops its database when it ends.
 #
 # Writes the generated keys to `$GITHUB_ENV` when running under Actions, and

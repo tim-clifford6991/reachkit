@@ -103,7 +103,7 @@ none, so a run with no `--run` behaves exactly as it did before.
 
 Without `--run` it uses the shared `reachkit_scratch` on `:3001`/`:3002`/
 `:8090` (postgres-meta's admin app takes `:8091` with it). CI does not use
-it: its jobs run on the shared box beside the worktrees (#1013), so each
+it: each job
 passes `--run ci_<run>_<attempt>_<job>` and `.github/actions/db-substrate-down`
 stops the stack and drops the database when the job ends.
 

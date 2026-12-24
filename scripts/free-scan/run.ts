@@ -459,8 +459,11 @@ function factsOfStored(domain: string, reads: readonly (StoredRead | (Omit<Store
  *  through the production re-score's own path. No database, no vendor, 0¢. */
 export function recheck(o: Options): number {
   const dir = path.join(o.root, ".review/walk/free");
-  const file = path.join(dir, `${o.date}.json`);
-  if (!existsSync(file)) throw new Error(`No stored run at ${file}.`);
+  // This checkout's own run first, else the one kept in the repository.
+  const kept = path.join(o.root, "tests/fixtures/walk/free");
+  const file = [dir, kept].map((from) => path.join(from, `${o.date}.json`)).find((at) => existsSync(at));
+  if (file === undefined) throw new Error(`No stored run of ${o.date} in ${dir} or ${kept}.`);
+  mkdirSync(dir, { recursive: true });
   const run = JSON.parse(readFileSync(file, "utf8")) as StoredRun;
   const sites = run.sites.filter((site) => o.sites.length === 0 || o.sites.includes(site.domain));
   const commit = commitOf(o.root);

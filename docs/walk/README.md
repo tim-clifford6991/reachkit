@@ -1,8 +1,7 @@
 # The stranger walk — the pack
 
 What #2916 needs ready before the owner runs the walk on production: one person the owner picks, a
-real site, unaided, refunded afterwards (owner ruling 2026-09-23). The walk is the last open item on
-the owner's list (#2299). This folder holds no rules and no launch status of its own.
+real site, unaided, refunded afterwards (owner ruling 2026-09-23). This folder holds no rules and no launch status of its own.
 Where it quotes RUNBOOK and they disagree, RUNBOOK is right and this one is stale.
 
 | File | Who reads it | When |
@@ -16,11 +15,10 @@ Where it quotes RUNBOOK and they disagree, RUNBOOK is right and this one is stal
 
 ## Readiness — what must be true before the walk starts
 
-Read on 2026-11-09 from the issues and `curl` against production. #2299 is the status; where it
+Read on 2026-11-09 from the issues and `curl` against production. #2916 is the status; where it
 disagrees with this list, this list is stale. Stripe live (#1042), a hosted page reachable (#1045),
-the legal bodies (#335), the sign-in split (#1025) and DMARC (#1043) are closed. There are no
-backups on the Free plan (owner R18, #334), so the walk writes the first live customer's rows with
-none behind them. The demo video (#1030) is optional.
+the legal bodies (#335), the sign-in split (#1025) and DMARC (#1043) are closed. The
+database has 7 daily backups (`docs/RUNBOOK.md` §9). The demo video (#1030) is optional.
 
 | # | Must be true | Blocks the walk? | Whose |
 |---|---|---|---|

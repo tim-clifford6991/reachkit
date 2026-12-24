@@ -7,39 +7,27 @@ on a first payment (`docs/SPEC.md` §1 *30-day money back and founder places*). 
 them, because each one is an act in a vendor dashboard. Do them after the walk has ended, including
 step 7 (the stopped page), so the refund does not cut the walk short.
 
-Such a refund takes three acts, and **no event does any of them for you**. No refund event is among
-the subscribed webhook events, and `users.paid_through` never moves backwards from a vendor event.
+**A full refund ends access by itself.** Stripe's `charge.refunded` reaches ReachKit's webhook, which
+cancels the subscription at once and sets `users.paid_through` to that moment (`docs/SPEC.md` §3,
+`src/lib/account/billing/end-now.ts`). An opened dispute does the same. A partial refund changes
+nothing. No step here needs SQL that writes.
 
 ## The steps
 
-1. **Find the tester's rows.** In the Supabase SQL editor (project `kleepxxddbcnfsfwudoe`):
-
-   ```sql
-   select id, email, stripe_customer_id, checkout_session_id, paid_through
-     from users where lower(email) = lower('<the tester''s address>');
-   ```
-
-   Write down `id`, `stripe_customer_id` and `paid_through` (the "before" values).
-2. **Refund the charge** in the Stripe dashboard, in **live** mode. Customers → that
-   `stripe_customer_id` → the payment → *Refund*, full amount. Write down the refund id
-   (`re_…`).
-3. **Cancel the subscription** in the Stripe dashboard, **immediately** and not at the end of the
-   period. Do not cancel through ReachKit's own billing portal. That sets `cancel_at_period_end` and
-   keeps access for the month, which is not what a refund means.
-4. **Close access** in the Supabase SQL editor. Nothing else does this:
-
-   ```sql
-   update users set paid_through = now() where id = '<id from step 1>' returning paid_through;
-   ```
-
-5. **Check it.** In a private window, sign in as the tester would. `/app` must no longer serve the
-   dashboard. In Stripe, the payment must read *Refunded* and the subscription *Canceled*.
+1. **Find the tester's customer** in the Stripe dashboard, in **live** mode: Customers → search their
+   address → the first payment.
+2. If the tester wants the published page off their site, do that first (below).
+3. **Refund it**, the full amount. Write down the refund id (`re_…`).
+4. **Check it.** Within a few minutes the subscription reads *Canceled* in Stripe. In a private
+   window, sign in as the tester would: `/app` must no longer serve the dashboard.
+5. **If the subscription is still active**, read the webhook delivery in Stripe (Developers →
+   Webhooks → the `charge.refunded` event) and press *Resend*.
 6. **Reply with the export.** The guarantee is "Full refund. Keep every page we wrote." The owner's
    reply to the refund request points to Settings › *Export Everything*, which still downloads
    every page after access ends (`/api/export` has no access gate). The reply does not say a
    refund was made (`docs/SPEC.md` §3).
 
-Do **not** delete the account instead. Deleting does all three steps properly, but it also purges
+Do **not** delete the account instead. Deleting ends access too, but it also purges
 the tester's data. That includes the published page and the findings the issues will point at. If
 the tester asks for deletion, do it after the findings are filed.
 
@@ -47,7 +35,7 @@ the tester asks for deletion, do it after the findings are filed.
 
 The refund does not take the tester's page down. If the tester wants it off their site, they do it
 themselves by removing the DNS record. The owner can also do it with
-Settings → Danger zone → *unpublish all*, signed in as the tester, before step 4. Record which one
+Settings → Danger zone → *unpublish all*, signed in as the tester, before the refund. Record which one
 was done.
 
 ## Where to record it
@@ -56,9 +44,8 @@ Record it as **one comment on #2916**, with these fields:
 
 ```
 Refund — <date, UTC>
-Stripe refund: re_… (live) · €49.00 · <time>
-Subscription: sub_… canceled immediately · <time>
-paid_through: <before> → <after, from step 4's returning>
+Stripe refund: re_… (live) · <amount> · <time>
+Subscription: sub_… canceled by the webhook · <time>
 Access check: /app refused in a private window · <time>
 Published page: left live / unpublished by <who, how>
 ```

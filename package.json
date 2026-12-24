@@ -15,7 +15,6 @@
     "test:layout": "vitest run --project layout",
     "test:layout:full": "RK_LAYOUT_FULL=1 vitest run --project layout",
     "unused": "knip",
-    "spike:llm-mentions": "node scripts/llm-mentions-pilot.mjs",
     "mail:samples": "node scripts/mail-samples.mjs",
     "mail:preview": "email dev",
     "smoke": "bash scripts/smoke.sh",
