@@ -416,6 +416,9 @@ export function selectTwelve(a: {
   const coldStart = ceiling === WINNABILITY.demandFloor;
   const named = [a.category ?? "", ...(a.synonyms ?? [])].filter((n) => n.trim() !== "");
   const marketWords = named.length === 0 ? undefined : named.join(" ");
+  // D67: the place is where the search is asked, not part of what is sold.
+  const place = a.measured?.place ?? a.place;
+  const where: PlacedBusiness = { kind: profile.kind, serves: place, marketWords };
 
   const survivors: Candidate[] = [];
   // D65: the market's own searched terms, each at its volume. On the market
@@ -423,7 +426,7 @@ export function selectTwelve(a: {
   for (const term of a.measured?.terms ?? []) {
     const keyword = term.term.toLowerCase().replace(/\s+/g, " ").trim();
     if (term.volume < LOWEST_FLOOR || keyword === "" || malformedSearch(keyword, a.measured?.rivals) !== null) continue;
-    const intent = classifyIntent(keyword, profile);
+    const intent = classifyIntent(keyword, profile, where);
     if (intent === "own_brand") continue;
     survivors.push({
       keyword,
@@ -444,11 +447,9 @@ export function selectTwelve(a: {
     if (a.measured !== undefined && neverMeasured(row.keyword, a.measured) !== null) continue;
     const difficulty = row.difficulty ?? null;
     if (difficulty !== null && difficulty > hardest) continue;
-    const intent = classifyIntent(row.keyword, profile);
+    const intent = classifyIntent(row.keyword, profile, where);
     if (intent === "own_brand") continue;
     const rivals = row.rivals ?? [];
-    // D67: the place is where the search is asked, not part of what is sold.
-    const place = a.measured?.place ?? a.place;
     const subject = place === undefined ? row.keyword : withoutPlace(row.keyword, place);
     if (!passesRelevanceGuard(subject, profile, marketWords, rivals)) continue;
     // Issue 1449: a business measured in its town is searched for by what

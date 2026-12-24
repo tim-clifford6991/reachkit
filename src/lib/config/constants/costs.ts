@@ -243,12 +243,12 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  labels, and a label a page. A full batch's answer can pass this figure;
    *  one cut off is asked again as two halves (`readClaims`). */
   "generate.research": 2560,
-  /** `{ results: { result, about }[] }` over at most
-   *  `RESEARCH.recentJudged` news results: ~12 a result. */
+  /** `{ results: { result, about, event, sensitive, names }[] }` over at most
+   *  `RESEARCH.recentJudged` news results: ~35 a result. */
   "generate.news_fit": 400,
   /** `{ read: number[] }`, at most `RESEARCH.looks` result numbers: ~15 needed. */
   "generate.source_pick": 128,
-  /** `{ changes, sensitive, angles: string[] }`, at most three searches of under fifteen words. */
+  /** `{ changes, angles: string[] }`, at most three searches of under fifteen words. */
   "generate.hot_angle": 300,
   "generate.fit_check": 1536,
   /** The site profile's one call (SPEC §2): the site name, its products and
