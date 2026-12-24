@@ -164,6 +164,7 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
         pages: sections.pagesRead,
         ...("search" in reading ? { listing: reading.search } : {}),
         at: a.startedAt,
+        measuredIn: measurement.locale,
         ...(measurement.stated === undefined ? {} : { stated: measurement.stated }),
       });
       if (abandoned()) return;

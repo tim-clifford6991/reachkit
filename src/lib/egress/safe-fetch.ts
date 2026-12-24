@@ -19,6 +19,7 @@ import http from "node:http";
 import https from "node:https";
 import dns from "node:dns";
 import { isIP } from "node:net";
+import { decodeBody } from "./charset";
 import { checkAddress, checkSchemeAndPort } from "./policy";
 import { readRobots, robotsAllows } from "./robots";
 import type { FetchOutcome, RobotsPolicy } from "./types";
@@ -454,7 +455,7 @@ export async function safeFetch(url: string, opts?: SafeFetchOpts): Promise<Fetc
     // A NUL is no character of a document (issue 1414): a browser drops it,
     // and Postgres stores no text that holds one, so one such page of
     // wesbos.com cost the pass its whole site profile.
-    const html = result.body.toString("utf8").replaceAll("\u0000", "");
+    const html = decodeBody(result.body, result.headers["content-type"]).replaceAll("\u0000", "");
     // Node lowercases header names and joins a repeated header itself; an
     // array-valued header (`set-cookie`) is joined here rather than
     // dropped, so the map is total over what the server actually sent.

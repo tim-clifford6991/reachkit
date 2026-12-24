@@ -15,6 +15,7 @@
 import { dbAdmin } from "@/lib/db";
 import { hostOf } from "@/lib/host";
 import { hostFor } from "@/lib/publish/destinations/hosted/label";
+import { bareAddress } from "@/lib/site-profile/crawl-address";
 
 export interface OurPages {
   /** Addresses as `addressKey` spells them. */
@@ -25,25 +26,17 @@ export interface OurPages {
 
 export const NO_PAGES_OF_OURS: OurPages = Object.freeze({ addresses: new Set<string>(), hosts: new Set<string>() });
 
-/** An address in the form every spelling of one page shares: no scheme, no
- *  `www.`, no query or fragment, no trailing slash, no case. `null` where it
- *  is not an address. */
+/** An address in the form every spelling of one page shares. Its query stays: a page delivered at `/?p=12` is
+ *  not the one at `/?p=13`, nor the home page. `null` where it is not an address. */
 export function addressKey(url: string): string | null {
-  let parsed: URL;
-  try {
-    parsed = new URL(url.trim());
-  } catch {
-    return null;
-  }
-  return `${hostOf(parsed.hostname)}${parsed.pathname.replace(/\/+$/, "")}`.toLowerCase();
+  return bareAddress(url.trim())?.toLowerCase() ?? null;
 }
 
-/** Whether ReachKit wrote the page at `url`. */
+/** Whether ReachKit wrote the page at `url`, whatever query was added to the address it was delivered at. */
 export function isOurPage(ours: OurPages, url: string): boolean {
   const key = addressKey(url);
   if (key === null) return false;
-  const host = key.split("/")[0] ?? "";
-  return ours.addresses.has(key) || ours.hosts.has(host);
+  return ours.addresses.has(key) || ours.addresses.has(key.split("?")[0] ?? key) || ours.hosts.has(hostOf(url));
 }
 
 interface QueryResult<T> {

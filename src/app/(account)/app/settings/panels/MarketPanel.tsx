@@ -1,6 +1,6 @@
 // SPEC §4 *A changed market is measured now*: the website, the market and the country
-// each change in a dialog through `../change-actions.ts`, the only writers of a declared answer. A changed market
-// starts a pass at once and says so; a website change lands at the weekly pass, dated before the Save.
+// each change in a dialog through `../change-actions.ts`, the only writers of a declared answer. A changed one
+// starts a pass at once and says so.
 "use client";
 
 import type React from "react";
@@ -10,9 +10,8 @@ import { say } from "@/app/_toast/say";
 import { AlsoServesNote } from "@/app/_business/WhatWeRead";
 import { COUNTRIES, LANGUAGES, localeFromKey } from "@/lib/locale/locales";
 import { fill } from "@/lib/presentation/copy/fill";
-import { formatShortDay } from "../../_shell/format";
 import type { BusinessScreen, Line } from "../business-screen";
-import { remeasureNowAction, saveCategoryAction, saveDomainAction, saveLocaleAction } from "../change-actions";
+import { remeasureNowAction, saveDomainAction, saveMarketAction } from "../change-actions";
 import { EditDialog, TextField, type DialogAnswer } from "../EditDialog";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_LEAD, CARD_TITLE, SOFT } from "../frame";
 import {
@@ -28,31 +27,13 @@ import { SettingLine } from "./SettingRow";
 import { useWritable } from "../../_shell/writable";
 import type { MarketWords } from "../words";
 
-const REFUSED = (w: MarketWords): DialogAnswer => ({ ok: false, line: w["settings.answer.refused"] });
-
 /** What a website or market save answered, as the dialog states it. */
-function answered(state: MarketChangeState, timeZone: string, w: MarketWords): DialogAnswer {
-  if (state.answer === "refused") return { ok: false, line: w[state.lineKey] };
-  if (state.answer !== "saved") return REFUSED(w);
-  if (state.remeasure !== undefined) {
-    return { ok: true, said: state.remeasure.started ? w["settings.market.remeasuring"] : state.remeasure.line };
-  }
-  if (state.note !== undefined) {
-    return { ok: true, said: w[state.note === "unchanged" ? "settings.market.category.unchanged" : "settings.market.category.cleared"] };
-  }
-  return { ok: true, said: fill(w["settings.market.effectiveOn"], { date: formatShortDay(new Date(state.effectiveOn), timeZone) }) };
-}
-
-/** The market, then the country and language: a refusal of either keeps the dialog open; a changed country speaks
- *  for itself, else the market's own answer is the one said. */
-async function saveMarket(form: FormData, timeZone: string, w: MarketWords): Promise<DialogAnswer> {
-  const market = answered(await saveCategoryAction(form).catch(() => ({ answer: "idle" }) as const), timeZone, w);
-  if (!market.ok) return market;
-  const state = await saveLocaleAction(form).catch(() => null);
-  if (state === null || state.answer === "idle") return REFUSED(w);
-  if (state.answer === "refused") return { ok: false, line: w["settings.locale.refused"] };
-  if (state.answer === "unchanged") return market;
-  return { ok: true, said: state.remeasure.started ? w["settings.market.remeasuring"] : market.said ?? state.remeasure.line };
+async function answered(save: Promise<MarketChangeState>, unchanged: string, w: MarketWords): Promise<DialogAnswer> {
+  const state = await save.catch(() => null);
+  if (state?.answer === "refused") return { ok: false, line: w[state.lineKey] };
+  if (state?.answer !== "saved") return { ok: false, line: w["settings.answer.refused"] };
+  if (state.remeasure !== undefined) return { ok: true, said: state.remeasure.started ? w["settings.market.remeasuring"] : state.remeasure.line };
+  return { ok: true, said: state.note === "cleared" ? w["settings.market.category.cleared"] : unchanged };
 }
 
 /** *Check My Market Now*: the same pass and bound as a changed market; a refusal says why beside the button. */
@@ -99,7 +80,6 @@ export function MarketPanel(p: {
   alsoServes: number | undefined;
   /** The site's own market, not one the founder set: its dialog says it is read from the site. */
   overridden: boolean;
-  timeZone: string;
   words: MarketWords;
 }): React.JSX.Element {
   const w = p.words;
@@ -109,9 +89,9 @@ export function MarketPanel(p: {
         return (
           <EditDialog
             label={line.label}
-            lead={p.market.domainLead}
+            lead={w["settings.market.domain.starts-now"]}
             testId="setting-domain-dialog"
-            save={async (form) => answered(await saveDomainAction(form).catch(() => ({ answer: "idle" }) as const), p.timeZone, w)}
+            save={(form) => answered(saveDomainAction(form), w["settings.market.domain.unchanged"], w)}
             words={w}
           >
             <div data-testid="edit-domain">
@@ -120,13 +100,13 @@ export function MarketPanel(p: {
           </EditDialog>
         );
       case "category":
-        // Where your buyers are is this dialog's second field; each save keeps its own answer.
+        // Where your buyers are is this dialog's second field, saved with the market.
         return (
           <EditDialog
             label={line.label}
             lead={w["settings.market.category.starts-now"]}
             testId="setting-category-dialog"
-            save={(form) => saveMarket(form, p.timeZone, w)}
+            save={(form) => answered(saveMarketAction(form), w["settings.market.category.unchanged"], w)}
             words={w}
           >
             <TextField name={MARKET_CATEGORY_FIELD} label={line.label} value={p.category} />

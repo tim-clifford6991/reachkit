@@ -227,11 +227,6 @@ export interface CalendarFacts extends Pick<MonthModel, "unread"> {
   /** How each date a due hour left with no page ended (SPEC §7); absent where unread, so no past day claims one. */
   endings?: ReadonlyMap<DayKey, DayEnding>;
   customerChangeHoldsPages: HeldBySetting | null;
-  /** REQ-071 c11: the market answer being replaced and the date pages
-   *  resume, or `null`. `generationHold()`'s own `held: true` arm — the
-   *  engine has already chosen one reason where two answers changed, so
-   *  this screen never picks between them (issue #204). */
-  changeHoldsGeneration: { because: "domain" | "category"; resumesOn: Date } | null;
   /** What the site publishes to, and whether it is working (issue 880). */
   destination: { kind: DestinationKind; healthy: boolean } | null;
   /** `0` where no ready row is left, **read** — else `null`, which states
@@ -254,13 +249,12 @@ export class TwoPagesOnOneDateError extends Error {
 
 /** A past date's account is what happened on it (issue 857): an
  *  instruction, a stop, a page stopped or held. What the site is doing now —
- *  its settings, a market change, its supply — is not history, and a past
+ *  its settings, its supply — is not history, and a past
  *  date nothing is recorded against says nothing. */
 function pastAccount(facts: EmptyFacts): EmptyAccount | null {
   const account = accountFor({
     ...facts,
     customerChangeHoldsPages: null,
-    changeHoldsGeneration: null,
     unusedSupply: null,
     supplyMeasured: null,
   });
@@ -278,9 +272,6 @@ function emptyFactsFor(day: DayKey, facts: CalendarFacts, draft: DraftOnDay | un
     // names this file would have to keep in step.
     pageCannotGoLive: cannotGoLive === "skipped" || cannotGoLive === "unpublished" ? cannotGoLive : null,
     customerChangeHoldsPages: facts.customerChangeHoldsPages,
-    // Site-wide and not per-date: a market answer under replacement holds
-    // every date until the pass adopts it.
-    changeHoldsGeneration: facts.changeHoldsGeneration,
     pageHeld: facts.heldDays.includes(day),
     unusedSupply: facts.unusedSupply,
     supplyMeasured: facts.supplyMeasured,

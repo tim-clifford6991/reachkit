@@ -4,11 +4,15 @@
 // on 2026-10-10 (gusto.com and freshworks.com: their stored `fetches` rows),
 // with the reader's address replaced. The long ones are cut to the part the
 // detector reads.
+import "../../generate/env.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { saysNothing } from "@/lib/measure/blank-page";
 import { challengeOf, isProtectionName, notTheSiteOf } from "@/lib/measure/challenge";
+import type { CostContext } from "@/lib/costs";
+import { measureDomain, withMeasuredPages, type MeasurePorts } from "@/lib/measure";
+import { measuredPagesOf, storedFactsOf } from "@/lib/measure/pages";
 
 const page = (name: string): string => readFileSync(join(__dirname, "fixtures/challenge", name), "utf8");
 
@@ -108,6 +112,42 @@ describe("notTheSiteOf", () => {
     expect(notTheSiteOf({ status: 200, headers: { server: "cloudflare" }, html: page("site.crunchbase.com.html") })).toBeNull();
     const app = `<html><body><h1>Design together</h1><script>${'{"modal_error_rate_limit_exceeded":"Signup attempt rate limit exceeded"}'.repeat(2000)}</script></body></html>`;
     expect(notTheSiteOf({ status: 200, html: app })).toBeNull();
+  });
+});
+
+describe("a café's pages", () => {
+  const AT = new Date("2026-12-24T08:00:00.000Z");
+  const cost = {
+    recordFetch: async (call: { run: () => Promise<unknown> }) => ({ payload: await call.run(), fresh: true, costCents: 0 }),
+    capHit: () => true,
+  } as unknown as CostContext;
+  const measuredAt = async (status: number) => {
+    const good = "<h1>What do we serve?</h1><p>We serve 12 coffees from 3 roasters, open since 2019.</p>";
+    const ports = {
+      fetchDocument: async (url: string) => {
+        const home = url === "https://cafe.example/";
+        const html = home ? `${good}<a href="https://www.cafe.example/prices/">Prices</a>` : status === 200 ? good : "<h1>Oops</h1><h2>Lost</h2><p>Nothing here, sorry.</p>";
+        return { ok: true, status: home ? 200 : status, url, html, bytes: html.length, readAt: AT, headers: {} };
+      },
+      readRobots: async () => ({ ok: false, reason: "timeout" }),
+    } as unknown as MeasurePorts;
+    const measurement = await measureDomain(cost, { domain: "cafe.example", at: AT, tier: "deep" }, ports);
+    return withMeasuredPages(cost, { measurement, domain: "cafe.example", tier: "deep", at: AT, pages: ["https://cafe.example/menu"] }, ports);
+  };
+
+  it("finds the price page behind a `www` link, and scores neither it nor another page where it answers an error", async () => {
+    const read = await measuredAt(200);
+    expect(read.pricing?.url).toBe("https://www.cafe.example/prices/");
+    expect(read.text.pricing).toContain("12 coffees");
+    for (const status of [404, 429, 500]) {
+      const failed = await measuredAt(status);
+      expect(failed.drivers.answerability).toEqual(read.drivers.answerability);
+      expect(failed.pricing?.facts.kind).toBe("unmeasured");
+      expect(failed.text.pricing).toBeNull();
+    }
+    const stored = { url: "https://cafe.example/menu", status: 404, html: "<h1>Oops</h1>", bytes: 13, readAt: AT.toISOString() };
+    expect(storedFactsOf(stored, AT)).toEqual({ kind: "unmeasured", reason: "undeterminable", at: AT });
+    expect(measuredPagesOf({ tier: "deep", domain: "cafe.example", pricingUrl: null, pages: ["https://www.cafe.example/"] })).toEqual([]);
   });
 });
 

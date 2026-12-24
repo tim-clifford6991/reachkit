@@ -86,25 +86,43 @@ export function derivePurpose(a: { url: string; title: string; h1: string }): Pa
   if (segments.length === 0) return "other";
 
   for (const rule of PATH_RULES) {
-    if (segments.some((segment) => rule.tokens.includes(segment) || (rule.purpose === "legal" && legalInside(segment, rule.tokens)))) return rule.purpose;
+    if (rule.purpose === "legal" ? isLegal(segments, rule.tokens) : segments.some((segment) => rule.tokens.includes(segment))) return rule.purpose;
   }
 
   const headings = `${a.title} ${a.h1}`.toLowerCase();
+  const field = segments.some((segment) => FIELDS.has(segment));
   for (const rule of HEADING_RULES) {
-    if (rule.phrases.some((phrase) => containsPhrase(headings, phrase))) return rule.purpose;
+    // A page whose address already read as a field of law is not made legal by that field's name in its title.
+    if (rule.phrases.some((phrase) => !(field && FIELDS.has(phrase)) && containsPhrase(headings, phrase))) return rule.purpose;
   }
 
   return "other";
 }
 
 /** Legal words that also name a field of law a firm sells (`/data-protection-law`, `/legal-services`) or a bakery's
- *  cookies: legal only as the whole segment. */
+ *  cookies: legal only as the whole segment, and only where `isLegal` finds nothing sold above it. */
 const FIELDS = new Set(["legal", "privacy", "data-protection", "gdpr", "dpa", "license", "licence", "cookies", "datenschutz", "rechtliches"]);
 
 /** A document's own name among a segment's words: `agb-wertgutschein`, `affiliate-terms`, `privacy-policy`. */
 function legalInside(segment: string, tokens: readonly string[]): boolean {
   const words = `-${segment.replace(/[_.]/g, "-")}-`;
   return tokens.some((token) => !FIELDS.has(token) && words.includes(`-${token}-`));
+}
+
+/** Sections a site files its legal pages under, beside its legal, about and contact ones. */
+const LEGAL_SECTIONS = new Set(["pages", "page", "policies", "policy", "info", "information", "site", "website", "home", "service"]);
+const LANGUAGE_RE = /^[a-z]{2}(?:[-_][a-z]{2,4})?$/;
+
+/** Whether an address is a legal document's. A field of law or a bakery's cookies under any other section
+ *  (`/practice-areas/privacy`, `/collections/cookies`) is what the site sells, and so is a page below `/cookies`. */
+function isLegal(segments: readonly string[], tokens: readonly string[]): boolean {
+  if (segments.some((segment) => legalInside(segment, tokens))) return true;
+  const holdsLegal = (segment: string): boolean =>
+    LANGUAGE_RE.test(segment) || LEGAL_SECTIONS.has(segment) ||
+    PATH_RULES.some((rule) => (rule.purpose === "about" || rule.purpose === "contact") && rule.tokens.includes(segment));
+  const first = segments.findIndex((segment) => !holdsLegal(segment) || FIELDS.has(segment));
+  const word = segments[first];
+  return word !== undefined && FIELDS.has(word) && (word !== "cookies" || first === segments.length - 1);
 }
 
 /** The path's own segments, lower-cased, empties dropped. A URL that does
