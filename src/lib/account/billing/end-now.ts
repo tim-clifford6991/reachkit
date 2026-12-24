@@ -30,9 +30,11 @@ export type EndSubscriptionNow =
   /** `transient`: the vendor failure will pass, so a webhook caller fails for redelivery. */
   | { ok: false; reason: "store" | "vendor"; transient?: true };
 
+/** `which`: the subscription the account holds, or `every` one its Stripe customer has. */
 export async function endSubscriptionNow(
   userId: string,
-  now?: Date
+  now?: Date,
+  which: "held" | "every" = "held"
 ): Promise<EndSubscriptionNow> {
   const at = now ?? new Date();
   const store = billingStore();
@@ -42,16 +44,16 @@ export async function endSubscriptionNow(
   const account = read.account;
 
   // A subscription the vendor already reports cancelled has nothing left to stop.
-  if (account.stripe_subscription_id !== null && account.plan_status !== "canceled") {
-    try {
-      await stripe().subscriptions.cancel(account.stripe_subscription_id);
-    } catch (error) {
-      // Stripe answers a subscription that has already ended as missing, before its webhook has told this row.
-      if ((error as { code?: unknown }).code !== "resource_missing") {
-        console.warn(JSON.stringify({ event: "billing_end_now", outcome: "vendor" }));
-        return isTransient(error) ? { ok: false, reason: "vendor", transient: true } : { ok: false, reason: "vendor" };
-      }
+  const held = account.stripe_subscription_id !== null && account.plan_status !== "canceled" ? [account.stripe_subscription_id] : [];
+  try {
+    // Listed before anything ends, and the held one last, so a failure on the way leaves the account as it was.
+    const others = which === "every" && account.stripe_customer_id !== null ? await liveOn(account.stripe_customer_id) : [];
+    for (const id of [...others.filter((other) => !held.includes(other)), ...held]) {
+      await stripe().subscriptions.cancel(id).catch(unlessMissing);
     }
+  } catch (error) {
+    console.warn(JSON.stringify({ event: "billing_end_now", outcome: "vendor" }));
+    return isTransient(error) ? { ok: false, reason: "vendor", transient: true } : { ok: false, reason: "vendor" };
   }
 
   // An account with no subscription still has its gate closed: there is
@@ -68,6 +70,24 @@ export async function endSubscriptionNow(
   if (!stamped.ok) return { ok: false, reason: "store" };
 
   return { ok: true, endedAt: at };
+}
+
+/** Stripe answers what has already ended, or a customer it no longer holds, as missing: there is nothing left to stop. */
+function unlessMissing(error: unknown): void {
+  if ((error as { code?: unknown }).code !== "resource_missing") throw error;
+}
+
+/** Every subscription on this customer that has not ended; with no status asked, Stripe leaves out the cancelled ones alone. */
+async function liveOn(customer: string): Promise<string[]> {
+  const live: string[] = [];
+  try {
+    for await (const each of stripe().subscriptions.list({ customer, limit: 100 }, { timeout: 10_000 })) {
+      if (each.status !== "incomplete_expired") live.push(each.id);
+    }
+  } catch (error) {
+    unlessMissing(error);
+  }
+  return live;
 }
 
 /** SPEC §3: a full refund or an opened dispute ends access and paid generation at once; a partial refund changes nothing. */

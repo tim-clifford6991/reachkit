@@ -128,7 +128,7 @@ export interface LifecycleStore {
   /** Clears the link from each scan outside these sites to these scans, so a free correction or retry of one does not hold it. */
   unlinkScans(a: { siteIds: readonly string[]; scanIds: readonly string[] }): Promise<{ ok: true } | { ok: false; message: string }>;
 
-  /** The ids a purge needs to reach the rows that hang off them. */
+  /** The ids a purge needs to reach the rows that hang off them. Each domain's public report is stored as it reads now first, since it may rest on one of those rows. */
   purgeScope(userId: string): Promise<{ ok: true; scope: PurgeScope } | { ok: false }>;
 }
 
@@ -320,6 +320,12 @@ export function supabaseLifecycleStore(): LifecycleStore {
         for (const row of page.data) domains.add(row.domain);
         if (page.data.length < PAGE) break;
       }
+      try {
+        const { storePublicReportAsRead } = await import("@/lib/scan/store");
+        for (const domain of domains) await storePublicReportAsRead(domain);
+      } catch {
+        return { ok: false };
+      }
       const hostedHosts = await hostedHostsOf(siteIds);
       const ownDomains = await unsharedDomains([...domains], userId);
       const freeReadIds = ownDomains === null ? null : await freeReadsOf(ownDomains);
@@ -360,13 +366,10 @@ async function unsharedDomains(domains: readonly string[], userId: string): Prom
   return domains.filter((domain) => !shared.has(domain));
 }
 
-/** All but the read that shows an old free report as unread behind bot protection: without it the public report would change. */
 async function freeReadsOf(domains: readonly string[]): Promise<readonly string[] | null> {
   if (domains.length === 0) return [];
   const scans = await dbAdmin().from("scans").select("id").in("domain", domains).is("site_id", null);
   if (scans.error !== null || scans.data === null) return null;
-  const kept = await readsPublicReportsRestOn(domains);
-  if (kept === null) return null;
   const ids: string[] = [];
   for (const scan of scans.data) {
     for (let from = 0; ; from += PAGE) {
@@ -378,37 +381,11 @@ async function freeReadsOf(domains: readonly string[]): Promise<readonly string[
         .order("id")
         .range(from, from + PAGE - 1);
       if (reads.error !== null || reads.data === null) return null;
-      ids.push(...reads.data.map((row) => row.id).filter((id) => !kept.has(id)));
+      ids.push(...reads.data.map((row) => row.id));
       if (reads.data.length < PAGE) break;
     }
   }
   return ids;
-}
-
-/** The public report is the domain's newest finished free scan: a read an older one rests on would change it if kept. */
-async function readsPublicReportsRestOn(domains: readonly string[]): Promise<ReadonlySet<string> | null> {
-  const [{ challengedHomeReads }, { onPageAtOf }] = await Promise.all([import("@/lib/scan/challenged"), import("@/lib/scan/rescore-row")]);
-  const kept = new Set<string>();
-  for (const domain of domains) {
-    const { data, error } = await dbAdmin()
-      .from("scans")
-      .select("finished_at, report")
-      .eq("domain", domain)
-      .is("site_id", null)
-      .in("status", ["done", "degraded"])
-      .not("report", "is", null)
-      .order("finished_at", { ascending: false, nullsFirst: false })
-      .limit(1);
-    if (error !== null || data === null) return null;
-    // The report page asks as of the home read, the listing as of the scan's finish.
-    for (const at of data.flatMap((scan) => [onPageAtOf(scan.report), scan.finished_at])) {
-      if (at === null) continue;
-      const reads = await challengedHomeReads([{ domain, at: new Date(at) }]).catch(() => null);
-      if (reads === null) return null;
-      for (const id of reads.values()) kept.add(id);
-    }
-  }
-  return kept;
 }
 
 /** Takes a hosted address out of the Google account its destination row names; an account no longer in the pool has none to give back. */

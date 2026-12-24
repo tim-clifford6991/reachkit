@@ -4,7 +4,7 @@
 // REQ-079 criterion 6, in the order its clauses fall due, each step a
 // precondition of the next:
 //
-//  1. the subscription ends **at once**, "with no further charge and no
+//  1. every subscription ends **at once**, "with no further charge and no
 //     remaining paid access", through the billing module's own seam; first,
 //     so no failure leaves pages down while billing continues;
 //  2. the take-down loop runs — "pages are taken down at their destinations
@@ -69,8 +69,8 @@ export async function deleteAccount(a: {
   const account = await store.account(userId);
   if (!account.ok || account.account === null) return { ok: false, reason: "store" };
 
-  // 1 — the subscription, at once. `hasActiveAccess` is false from here, and a retry finds it already ended.
-  const ended = await endSubscriptionNow(userId, now);
+  // 1 — every subscription, at once. `hasActiveAccess` is false from here, and a retry finds it already ended.
+  const ended = await endSubscriptionNow(userId, now, "every");
   if (!ended.ok) return { ok: false, reason: "subscription" };
 
   // 2 — the take-down.

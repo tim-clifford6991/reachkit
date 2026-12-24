@@ -592,7 +592,7 @@ describe("three decisions → deep pass → the first page already on the calend
   });
 
   it("step 3 — a changed address saved on Site clears the old site's corrections, answers and voice", async () => {
-    Object.assign(site, { voice_text: "Blunt and short.", voice_edited_at: "2026-09-06T12:00:00.000Z" });
+    Object.assign(site, { voice_text: "Blunt and short.", voice_edited_at: "2026-09-06T12:00:00.000Z", category: "old market", competitors: ["old-rival.com"], market: { current: { category: "old market" }, rivalsOverridden: true } });
     resolving.add("acme-corrected.com");
     const save = (domain: string) => setupRoute(new Request("https://app.example.com/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "site", domain }) }), undefined);
     expect((await save(DOMAIN)).status).toBe(200);
@@ -600,7 +600,7 @@ describe("three decisions → deep pass → the first page already on the calend
     expect((await save("acme-corrected.com")).status).toBe(200);
     const cleared = db.queries.filter((q) => q.table === "site_profile_edits" && q.verb === "upsert").map((q) => [Object.values(q.values?.added as object).flat(), q.values?.job, q.values?.answers]);
     expect(cleared).toEqual([[[], null, {}]]);
-    expect([site.domain, (site as unknown as Record<string, unknown>).voice_text]).toEqual(["acme-corrected.com", null]);
+    expect(site).toMatchObject({ domain: "acme-corrected.com", voice_text: null, category: null, competitors: [], market: { current: null, rivalsOverridden: false } });
   });
 
   it("step 3 — the finish writes the mode-and-destination transaction and the stamp, and queues the pass", async () => {

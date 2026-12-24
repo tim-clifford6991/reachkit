@@ -88,12 +88,15 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
   it("a change saved while a check ran starts one check after it, and a check nothing changed under starts none", async () => {
     const now = { id: "site-1", domain: "founder.com", category: "plumbing", country: "GB", language: "en", competitors: [], market: null };
     const before = { domain: "founder.com", category: "plumbing", country: "GB", language: "en", competitors: [], stored: { ...EMPTY_STORED_MARKET, lastChange: null } };
-    db = fakeDb({ scans: [], sites: [now] });
+    db = fakeDb({ scans: [{ id: "p1", country: "GB" }], sites: [now] });
     for (const same of [before, { ...before, country: null, language: null }]) expect(await remeasureChanged({ siteId: "site-1", scanId: "p1", before: same })).toBeNull();
     const overtaken = { siteId: "site-1", scanId: "p1", before: { ...before, country: "US" } };
     expect(await remeasureChanged(overtaken)).toMatchObject({ started: true });
     expect(await remeasureChanged(overtaken)).toMatchObject({ started: false });
-    expect([db.tables.scans!.length, sent.mock.calls.length]).toEqual([1, 1]);
+    expect([db.tables.scans!.length, sent.mock.calls.length]).toEqual([2, 1]);
+    // The site had no country, this check read US, and the customer saved GB meanwhile.
+    db = fakeDb({ scans: [{ id: "p1", country: "US" }], sites: [now] });
+    expect(await remeasureChanged({ siteId: "site-1", scanId: "p1", before: { ...before, country: null, language: null } })).toMatchObject({ started: true });
   });
 
   it("a first pass spend stopped under a change waits for the next day, and then gets one check, the tick's", async () => {
@@ -161,6 +164,15 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
     setBillingStore(payingStore());
     await seek();
     expect(db.tables.scans).toHaveLength(1);
+    // Queued while it had access, started after: the claimed row and the stage are closed, and nothing is measured or sent.
+    setBillingStore(memoryBillingStore(billing));
+    db.tables.fetches = [];
+    for (const again of [false, true]) {
+      Object.assign(db.tables.scans![0]!, { status: "running" });
+      Object.assign(db.tables.sites![0]!, { setup_stage: "reading_your_site" });
+      await weeklyRefresh.perSubject!({ data: { siteId: "site-1", domain: "founder.com", first: true, again }, now: new Date(), attempt: 0 });
+      expect([db.tables.scans!.map((row) => row.status), db.tables.sites![0]!.setup_stage, db.tables.fetches, sent.mock.calls.length]).toEqual([["failed"], null, [], 0]);
+    }
   });
 
   it.each([

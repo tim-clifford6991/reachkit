@@ -76,7 +76,7 @@ async function judged(db: Awaited<ReturnType<typeof database>>, ids: readonly st
  */
 export async function challengedHomes(asked: readonly { domain: string; at: Date }[]): Promise<ReadonlySet<string>> {
   try {
-    return new Set((await challengedHomeReads(asked)).keys());
+    return await challengedHomesOrThrow(asked);
   } catch (error: unknown) {
     console.log(
       JSON.stringify({
@@ -88,9 +88,9 @@ export async function challengedHomes(asked: readonly { domain: string; at: Date
   }
 }
 
-/** Each such domain with the `fetches` row that says so, which the account purge keeps. Throws where the reads cannot be read. */
-export async function challengedHomeReads(asked: readonly { domain: string; at: Date }[]): Promise<ReadonlyMap<string, string>> {
-  const reads = new Map<string, string>();
+/** The same answer, which throws where the reads cannot be read. */
+export async function challengedHomesOrThrow(asked: readonly { domain: string; at: Date }[]): Promise<ReadonlySet<string>> {
+  const reads = new Set<string>();
   if (asked.length === 0) return reads;
   const db = await database();
   const light = await rowsOf(
@@ -124,8 +124,8 @@ export async function challengedHomeReads(asked: readonly { domain: string; at: 
   if (candidates.size === 0) return reads;
 
   const protection = await judged(db, [...candidates.keys()], "protection", protectionPage);
-  const protectedHomes = new Map<string, { id: string; domain: string; ledgeredAt: number }>();
-  for (const [id, candidate] of candidates) if (protection.get(id) === true) protectedHomes.set(homeUrl(candidate.domain), { id, ...candidate });
+  const protectedHomes = new Map<string, { domain: string; ledgeredAt: number }>();
+  for (const [id, candidate] of candidates) if (protection.get(id) === true) protectedHomes.set(homeUrl(candidate.domain), candidate);
   if (protectedHomes.size === 0) return reads;
 
   const rendered = await rowsOf(
@@ -134,7 +134,7 @@ export async function challengedHomeReads(asked: readonly { domain: string; at: 
   const drawn = await judged(db, rendered.map((row) => row.id), "drawn", (payload) => renderedDocumentOf(payload) !== null);
   for (const [url, home] of protectedHomes) {
     const since = rendered.filter((row) => row.cache_key === url && new Date(row.created_at).getTime() >= home.ledgeredAt);
-    if (!since.some((row) => drawn.get(row.id) === true)) reads.set(home.domain, home.id);
+    if (!since.some((row) => drawn.get(row.id) === true)) reads.add(home.domain);
   }
   return reads;
 }

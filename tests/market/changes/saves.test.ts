@@ -2,6 +2,8 @@
 //
 // What each save writes, and what it leaves concluded.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setSiteLocaleStore } from "../../stores";
+import { writeSiteLocale } from "@/lib/locale/site";
 import { fakeDb, site } from "./harness";
 
 const db = fakeDb();
@@ -113,6 +115,12 @@ describe("an edit saved while a check runs", () => {
     expect(pass?.category ?? null).toBe(concluded);
     expect(await readSiteMarket("site-1")).toMatchObject({ ...locale, stored: { current: concluded === null ? null : { category: concluded } } });
   });
+});
+
+it("the country a check read is stored only where none is saved, and only at the address it read", async () => {
+  setSiteLocaleStore(null);
+  const read = async (over: object) => (db.seed("sites", [site({ country: null, language: null, ...over })]), await writeSiteLocale("site-1", { country: "US", language: "en" }, "acme.test"), db.rows("sites")[0]!.country);
+  expect([await read({}), await read({ country: "GB", language: "en" }), await read({ domain: "newname.com" })]).toEqual(["US", "GB", null]);
 });
 
 describe("REQ-071 c16 — an empty rival set is saved like any other", () => {

@@ -220,6 +220,7 @@ async function measure(a: {
   domain: string;
   remeasure?: boolean;
 }): Promise<{ scanId: string; status: ScanStatus }> {
+  if (!(await stillPaid(a.siteId))) return { scanId: "", status: "failed" };
   // A pass for an address the site has since left buys nothing: the address the customer corrected is the one measured.
   if (await addressMoved(a)) {
     // Setup sends the corrected address a pass of its own; a website changed in Settings while this one was queued has none.
@@ -250,6 +251,20 @@ async function measure(a: {
     ...(a.remeasure === true ? { asksTrackedPrompts: true } : {}),
     onStage: (stage) => recordStage(a.siteId, stage),
   });
+}
+
+/** The one access gate, asked again when a queued pass starts: access may have ended, or the account gone, since it was sent.
+ *  A refused pass closes its row and stage, so nothing reads it as under way. A gate that cannot be read throws, and the job retries. */
+async function stillPaid(siteId: string): Promise<boolean> {
+  const { accessCause } = await import("@/lib/account/billing");
+  const cause = await accessCause(siteId);
+  if (cause === "active") return true;
+  if (cause === "unreadable") throw new Error(`first pass: could not read the access of ${siteId}`);
+  console.log(JSON.stringify({ event: "first_pass_refused", siteId, cause }));
+  const last = await (await import("../deep/remeasure")).latestPass(siteId);
+  if (last?.status === "running") await (await import("../stuck")).finishScanLeftRunning(last.id);
+  await recordStage(siteId, null);
+  return false;
 }
 
 /** Where the site's newest pass was for another address, this one is measured again now, on a fresh row, inside the day's caps. */

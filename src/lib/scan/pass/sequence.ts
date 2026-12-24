@@ -109,7 +109,7 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
   const siteLocale = failed(measurement) || measurement.homeRefusal !== null ? null : readSiteLocale(measurement);
   if (siteLocale !== null && a.siteId !== undefined && a.locale === undefined) {
     // The reading is the site's from here on; a failed write costs nothing this pass, and the next pass reads the site again.
-    await writeSiteLocale(a.siteId, siteLocale).catch((error: unknown) =>
+    await writeSiteLocale(a.siteId, siteLocale, domain).catch((error: unknown) =>
       console.log(
         JSON.stringify({ event: "site_locale_unwritten", because: error instanceof Error ? error.message : String(error) })
       )
