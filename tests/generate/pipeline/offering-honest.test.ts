@@ -32,7 +32,7 @@ function offeringPack(type: WrittenType, stated: string[] = []) {
 }
 
 function laidFor(type: WrittenType, stated: string[] = []) {
-  return layoutPage(PARTS, TEMPLATES[type], { facts: stated, promises: [], queries: [SEARCH], names: ["Portland"], unclaimed: unclaimedSuperlatives(offeringPack(type, stated)) }).body;
+  return layoutPage(PARTS, TEMPLATES[type], { facts: stated, promises: [], names: ["Portland"], unclaimed: unclaimedSuperlatives(offeringPack(type, stated)) }).body;
 }
 
 describe("an offering page claims no superlative its own pages do not state", () => {

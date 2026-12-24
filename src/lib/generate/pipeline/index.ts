@@ -53,7 +53,7 @@ import { renumberSteps, withoutBrokenLinks } from "../rules/blocks";
 import { proseNotes } from "../rules/prose";
 import { linksOf } from "../rules/text";
 import { titleFigures, titleNotes, type TitleCandidate } from "../rules/title";
-import { brandTokens, namesBrand } from "../rules/brand";
+import { namesBrand } from "../rules/brand";
 import { RIVAL_SCOPE_VERSION } from "../live-recheck";
 import type { GroundedFact, HardRule, RuleFailure, SiteRuleInputs } from "../rules/types";
 import { generateStore, type DraftRow } from "../store";
@@ -244,7 +244,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   // 2b. Only an unsupported comparison stops before writing: on a new day with no
   //     row, and the caller rests the topic; a rewrite keeps its row, and the row its pack. Any other shortfall is written.
   const basis = batteryBasis({ pack, opportunity: a.opportunity, site: a.site, facts: a.facts, grounding, ...(a.demoPhrases === undefined ? {} : { demoPhrases: a.demoPhrases }) });
-  const { template, length, pageType, table, searches, names, passages, withList, brief: briefRead } = basis;
+  const { template, length, pageType, table, names, passages, withList, brief: briefRead } = basis;
   const missing = pack.missing.filter((need) => STOPS_BEFORE.has(need));
   if (missing.length > 0) {
     const draftId = existing === null ? null : await writeRow({ title: existing.title ?? a.opportunity.title ?? null, body_md: existing.body_md ?? null, meta: baseMeta });
@@ -276,7 +276,6 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     sources: [...pack.facts, ...pack.claims].map((fact) => ({ passage: fact.passage, url: fact.url })),
     facts: [...passages, ...pack.claims.map((claim) => claim.passage)],
     promises: pack.profile?.promises ?? [],
-    queries: searches,
     language: pack.locale?.language ?? "en",
     names: [...names, ...pack.products.map((product) => product.domain.split(".")[0] ?? "")],
     unclaimed: unclaimedSuperlatives(pack),
@@ -303,8 +302,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       },
     });
     // With no passage of its own, the page names the business nowhere: not in its body, its FAQ or its closing line.
-    const silent = grounding === undefined ? brandTokens(a.site) : [];
-    const quiet = (text: string): boolean => silent.length === 0 || !namesBrand(text, silent);
+    const quiet = (text: string): boolean => grounding !== undefined || !namesBrand(text, a.site);
     // The writer's notes about its pack or brief go before any check reads the page.
     const notes = withoutWriterNotes(shaped.body.bodyMarkdown, shaped.faq, languagePack(pack.locale?.language ?? "en").writerNotes);
     const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: notes.markdown }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
@@ -312,7 +310,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     const glance = laid.sections.find((section) => template.sections.find((slot) => slot.key === section.key)?.block === "table")?.heading;
     // Issue 1507: a stray bracket goes and a numbered list counts from 1, in code, before stage 4 reads the page.
     const tidied = renumberSteps(withoutBrokenLinks(laid.body.bodyMarkdown));
-    const written = completeTables(applyLinks(silent.length === 0 ? tidied : withoutBusiness(tidied, a.site).markdown, { ...linking, appendMissing: false }));
+    const written = completeTables(applyLinks(grounding !== undefined ? tidied : withoutBusiness(tidied, a.site).markdown, { ...linking, appendMissing: false }));
     const closing = applyLinks(laid.closing, { ...linking, appendMissing: false }).trim();
     const writer = [written.trimEnd(), closing].filter(Boolean).join("\n\n");
     const lay = (words: string): string => {

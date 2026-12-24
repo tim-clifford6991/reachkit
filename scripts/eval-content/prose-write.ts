@@ -180,7 +180,6 @@ async function checked(parts: PageParts, pack: ContextPack): Promise<Checked> {
   const laid = layoutPage(parts, TEMPLATES[pack.type], {
     facts: pack.facts.map((fact) => fact.passage),
     promises: [],
-    queries: pack.target.searches,
     names: [pack.business.name ?? "", pack.business.domain.split(".")[0] ?? ""],
     sources: pack.facts.map((fact) => ({ passage: fact.passage, url: fact.url })),
   });

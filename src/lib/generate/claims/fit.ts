@@ -17,7 +17,7 @@ import { hostOf } from "@/lib/host";
 import { llm } from "@/lib/llm";
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
-import { brandTokens, namesBrand } from "../rules/brand";
+import { namesBrand } from "../rules/brand";
 import type { MarketFactRead } from "../rules/brief";
 import { rivalsNamedIn } from "../rules/rivals";
 import { headingsOf, renderOf, sentencesOf } from "../rules/text";
@@ -89,13 +89,13 @@ export function brandSentences(a: FitPage & {
   /** `pack.claims`: a sentence that makes one of their rivals the better pick for a need is an honest concession, not a claim of fit. */
   claims?: readonly MarketFactRead[];
 }): string[] {
-  const tokens = brandTokens(a);
+  const named = (text: string): boolean => namesBrand(text, a);
   const pack = a.language === undefined ? undefined : languagePack(a.language), own = pack?.ownVoice;
   const rivals = (a.claims ?? []).flatMap((claim) => [claim.product, claim.about].flatMap((name) => (name ? [{ domain: URL.canParse(claim.url) && name === claim.product ? hostOf(claim.url) : name.toLowerCase(), name }] : [])));
   // After the concession the business may only be what the rival is compared with; any other claim is still checked.
   const conceded = (text: string, at = pack?.prefersRival.exec(text)?.index ?? 0): boolean =>
-    rivalsNamedIn(text.slice(0, at), rivals).length > 0 && ![text.slice(0, at), text.slice(at).replace(/\b(?:than|over)\s+\S+/gi, "")].some((part) => namesBrand(part, tokens) || own?.test(part) === true);
-  return pageSentences({ ...a, faq: [] }).filter((text) => (namesBrand(text, tokens) || own?.test(text) === true) && !conceded(text));
+    rivalsNamedIn(text.slice(0, at), rivals).length > 0 && ![text.slice(0, at), text.slice(at).replace(/\b(?:than|over)\s+\S+/gi, "")].some((part) => named(part) || own?.test(part) === true);
+  return pageSentences({ ...a, faq: [] }).filter((text) => (named(text) || own?.test(text) === true) && !conceded(text));
 }
 
 export async function fitCheck(
