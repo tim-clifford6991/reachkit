@@ -1,5 +1,4 @@
-// BUILD §4.7 — the declared answers, the measured answers, and the three
-// saves.
+// BUILD §4.7 — the declared answers, the measured answers, and the saves.
 //
 // Three answers decide what every number in this product is a measurement
 // of: the domain, the market category and the rival set (REQ-071). Each is
@@ -19,34 +18,23 @@
 // pending state clears itself: the moment a pass completes, its scan is
 // current, measured equals declared, and there is nothing left to drain.
 //
-// **A save writes the declared answer and nothing else.** No queue, no
-// effective-from column, no second row. A pass reads the declared answers
-// at the moment it begins — which is precisely REQ-071's "the first weekly
-// re-measurement that begins after the moment of the save", with no
-// scheduling arithmetic anywhere.
-//
-// **A save during a running pass is resolved by the database.** The pass
-// reads the row; whichever write lands first wins. The effective date is
-// therefore recomputed *after* the write and never before it, so a customer
-// is never shown one date and given another.
+// **A changed market, website or country leaves nothing concluded.** The
+// caller starts a pass at once, and that pass concludes the market again.
 //
 // **This module never imports `src/lib/scan/`'s barrel.** `src/lib/scan/**`
-// imports `@/lib/market`, so the reverse at node level would close a cycle.
-// The one exception is by file: `@/lib/scan/weekly/week` imports nothing but
-// `constants.ts`, and it owns the weekly clock — re-deriving "the next
-// Monday in the customer's zone" here would be a second copy of the one
-// date the shell, Overview and the weekly mail all state. ADR-092's idiom:
-// the cycle is broken at file granularity, never by deleting a true
-// dependency.
+// imports `@/lib/market`, so the reverse at node level would close a cycle;
+// the one read it needs comes from `@/lib/scan/report` by file.
 //
 // The archived plans are WO-089 and WO-090.
-import { dbAdmin, type TablesUpdate } from "@/lib/db";
+import { dbAdmin } from "@/lib/db";
 import { siteScan } from "@/lib/scan/report";
 import { resolvesInDns } from "@/lib/egress";
 import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
-import { markOverride } from "../infer/stored";
-import { effectiveOn } from "./pending";
+import { DEFAULT_LOCALE, localeKey, type Locale } from "@/lib/locale/locales";
+import type { ServingArea } from "@/lib/locale/place";
+import { readStoredLocale } from "@/lib/locale/site";
+import { markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
 
 /** The three answers, and no fourth. Each is a thing every number is a
  *  measurement *of*; the publishing settings are not — they decide when a
@@ -114,29 +102,18 @@ export class NoSuchSiteError extends Error {
 export async function declaredAnswers(siteId: string): Promise<DeclaredAnswers> {
   const { data, error } = await dbAdmin()
     .from("sites")
-    .select("domain, category, competitors, timezone")
+    .select("domain, category, competitors")
     .eq("id", siteId)
     .limit(1);
   if (error !== null) throw new Error(`declaredAnswers: ${error.message}`);
   const row = data?.[0];
-  if (row === undefined) throw new NoSuchSiteError(siteId);
+  if (row === undefined || row.domain === null) throw new NoSuchSiteError(siteId);
   return {
-    domain: row.domain!,
-    category: row.category,
+    domain: row.domain,
+    // A cleared market is none, not a market with an empty name.
+    category: sameName(row.category, "") ? null : row.category,
     rivals: storedDomains(row.competitors),
   };
-}
-
-/** REQ-073 c1's stated zone, or `null`. Every date this module names is
- *  site-local, and no read path falls back to the server's. */
-export async function declaredTimezone(siteId: string): Promise<string | null> {
-  const { data, error } = await dbAdmin()
-    .from("sites")
-    .select("domain, category, competitors, timezone")
-    .eq("id", siteId)
-    .limit(1);
-  if (error !== null) throw new Error(`declaredTimezone: ${error.message}`);
-  return data?.[0]?.timezone ?? null;
 }
 
 /** The site's newest finished pass with only the three report paths read here, not the whole report. */
@@ -200,81 +177,71 @@ export async function measuredAnswers(siteId: string): Promise<MeasuredAnswers |
   };
 }
 
-// ── The three saves ─────────────────────────────────────────────────────
+// ── The saves ───────────────────────────────────────────────────────────
 
-export type SaveOk = { ok: true; effectiveOn: Date };
+/** Whether a save changed what the site is measured as: an unchanged answer writes nothing and marks nothing. */
+export type Saved = { ok: true; changed: boolean };
 
-/** The one refusal a save can carry. REQ-071 c6: a new address is not
- *  accepted unless the product can reach it — the same reachability check
- *  setup applies, and the only proof of control the product asks for
- *  (REQ-071's own non-goal). */
-export type SaveDomainResult = SaveOk | { ok: false; because: "unreachable" };
+/** The one refusal a save can carry: a new address is not accepted unless
+ *  the product can reach it, the same check setup applies. */
+export type SaveDomainResult = Saved | { ok: false; because: "unreachable" };
 
-/** Written after the write, never before it: a save landing beside a
- *  running pass is resolved by the database, and the date the customer is
- *  given has to be the one their own write earned. */
-async function effectiveAfterWrite(siteId: string): Promise<Date> {
-  const timezone = await declaredTimezone(siteId);
-  if (timezone === null) {
-    // REQ-073 c1: no read path falls back to the server's zone. A site with
-    // no stated zone cannot be told when its change lands, and the setup
-    // gate is what keeps a customer from reaching Settings in that state.
-    throw new Error(`src/lib/market/changes: site ${siteId} has stated no time zone (REQ-073 c1)`);
-  }
-  return effectiveOn({ savedAt: new Date(), timezone });
+async function siteMarketOf(siteId: string): Promise<SiteMarket> {
+  const site = await readSiteMarket(siteId);
+  if (site === null) throw new NoSuchSiteError(siteId);
+  return site;
 }
 
-async function writeSite(siteId: string, values: TablesUpdate<"sites">): Promise<void> {
-  const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
-  if (error !== null) throw new Error(`src/lib/market/changes: could not save: ${error.message}`);
+/** The site with nothing concluded, which the next pass concludes once, under the customer's own name for the market where they gave one. */
+function unconcluded(site: SiteMarket, area: ServingArea | undefined): SiteMarket["stored"] {
+  const stored = { ...site.stored, current: null, pending: null };
+  delete stored.area;
+  return area === undefined ? stored : { ...stored, area };
 }
 
-/**
- * REQ-071 c6 and c9 — the domain the site is measured and published under.
- *
- * Reachability first, and the write only after it: a refused address
- * changes nothing, so a customer who mistypes does not find their site
- * measured against a name that answers nobody.
- */
-export async function saveDomain(a: {
-  siteId: string;
-  domain: string;
-}): Promise<SaveDomainResult> {
+/** The website the site is measured and published under. A refused address changes nothing; the market was read off the old one. */
+export async function saveDomain(a: { siteId: string; domain: string }): Promise<SaveDomainResult> {
   const domain = registrableDomain(a.domain);
   if (domain === null) return { ok: false, because: "unreachable" };
+  const site = await siteMarketOf(a.siteId);
+  if (domain === registrableDomain(site.domain)) return { ok: true, changed: false };
   if (!(await resolvesInDns(domain))) return { ok: false, because: "unreachable" };
-
-  await writeSite(a.siteId, { domain });
-  return { ok: true, effectiveOn: await effectiveAfterWrite(a.siteId) };
+  const { area } = site.stored;
+  await writeSiteMarket(a.siteId, { stored: unconcluded(site, area?.by === "founder" ? area : undefined), domain });
+  return { ok: true, changed: true };
 }
 
-/** REQ-071 c1 and c7 — the market the site is measured in. */
-export async function saveCategory(a: {
-  siteId: string;
-  category: string;
-}): Promise<SaveOk> {
-  await writeSite(a.siteId, { category: a.category });
-  // D28 (#1185): the founder's category stands until they change it; a
-  // category cleared hands the market back to ReachKit's conclusion.
-  await markOverride(a.siteId, "category", a.category.trim() !== "");
-  return { ok: true, effectiveOn: await effectiveAfterWrite(a.siteId) };
+/** The market the site is measured in. The customer's name for it stands until they change it; clearing theirs hands the market back to ReachKit,
+ *  and clearing ReachKit's own changes nothing. */
+export async function saveCategory(a: { siteId: string; category: string }): Promise<Saved> {
+  const category = a.category.trim();
+  const site = await siteMarketOf(a.siteId);
+  if (sameName(category, site.category) || (category === "" && !site.stored.categoryOverridden)) return { ok: true, changed: false };
+  await writeSiteMarket(
+    a.siteId,
+    category === ""
+      ? { stored: { ...unconcluded(site, site.stored.area), categoryOverridden: false }, category: null }
+      : { stored: { ...site.stored, pending: null, categoryOverridden: true }, category }
+  );
+  return { ok: true, changed: true };
+}
+
+/** The country and language the site is measured and written in. Its market, terms and town were read in the old pair. */
+export async function saveLocale(a: { siteId: string; locale: Locale }): Promise<Saved> {
+  if (localeKey((await readStoredLocale(a.siteId)) ?? DEFAULT_LOCALE) === localeKey(a.locale)) return { ok: true, changed: false };
+  const site = await siteMarketOf(a.siteId);
+  await writeSiteMarket(a.siteId, { stored: unconcluded(site, undefined), locale: a.locale });
+  return { ok: true, changed: true };
 }
 
 /**
- * REQ-071 c2, c3, c8 and c16 — the set the site is compared against.
- *
- * Adding and removing are `setup/rivals.ts`'s `addRival` / `removeRival`,
- * which are the same rules REQ-071 c4 says they are; this persists the
- * result. **An empty set is saved like any other** (c16): the account goes
- * on running with none, and the screen says no comparison will be shown
- * until one is added.
+ * The set the site is compared against. Adding and removing are
+ * `setup/rivals.ts`'s `addRival` / `removeRival`; this persists the result.
+ * An empty set is saved like any other: the account goes on running with none.
  */
-export async function saveRivals(a: {
-  siteId: string;
-  rivals: RivalSet;
-}): Promise<SaveOk> {
-  await writeSite(a.siteId, { competitors: a.rivals.map((rival) => rival.domain) });
+export async function saveRivals(a: { siteId: string; rivals: RivalSet }): Promise<void> {
+  const { error } = await dbAdmin().from("sites").update({ competitors: a.rivals.map((rival) => rival.domain) }).eq("id", a.siteId);
+  if (error !== null) throw new Error(`src/lib/market/changes: could not save: ${error.message}`);
   // D28 (#1185): a set the founder edited is theirs; no pass replaces it.
-  await markOverride(a.siteId, "rivals", true);
-  return { ok: true, effectiveOn: await effectiveAfterWrite(a.siteId) };
+  await markRivalsOverridden(a.siteId);
 }

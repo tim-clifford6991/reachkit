@@ -98,10 +98,10 @@ async function waitingItems(siteId: string): Promise<readonly WaitingItem[]> {
     // A fact's change is told once, in the Monday mail, never as one alert a page.
     .in("state", ["in_review", "needs_attention"]).is("meta->correction", null)
     .order("created_at", { ascending: true });
-  if (error !== null || data === null) return [];
+  if (error !== null) throw new Error(`overview: waiting pages — ${error.message}`);
   return data.map((row) => ({
     kind: row.state === "needs_attention" ? ("needs_you" as const) : ("pending_veto" as const),
-    title: row.title!,
+    title: row.title ?? "",
     since: new Date(row.created_at),
     vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline),
     // Issue 880: the page's own cause, so the alert states it and offers the act that matches.
@@ -126,7 +126,7 @@ export async function readOverviewFacts(site: OverviewSite, review: ShellWaiting
   const now = clock();
   const { supplyDepth, supplyState } = await import("@/lib/opportunities");
   const [depth, waiting, { report }, waitingPage, connect, lastLive] = await Promise.all([
-    supplyDepth(site.siteId, !inDemo()),
+    supplyDepth(site.siteId, !inDemo()).catch(spare(null)),
     waitingItems(site.siteId),
     standingReport(site),
     review === null ? null : waitingPageFacts(site.siteId, review),
@@ -135,13 +135,13 @@ export async function readOverviewFacts(site: OverviewSite, review: ShellWaiting
     lastLiveOf(site.siteId),
   ]);
   // A zero is a market used up, one never measured, or one still being measured; only a read that answered may say which.
-  const state = depth.unused === 0 ? await supplyState(site.siteId).catch(spare(null)) : null;
+  const state = depth?.unused === 0 ? await supplyState(site.siteId).catch(spare(null)) : null;
 
   return {
     today: now,
     waitingPage,
     lastLive,
-    supply: {
+    supply: depth === null || (depth.unused === 0 && state === null) ? null : {
       exhausted: depth.unused === 0 && state === "measured",
       unmeasured: depth.unused === 0 && state === "unmeasured",
       measuring: depth.unused === 0 && state === "measuring",

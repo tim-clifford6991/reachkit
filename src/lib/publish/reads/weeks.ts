@@ -5,6 +5,7 @@ import { BLOG_WEEKS_KEPT_W, READS_KEPT_D } from "@/lib/config/constants";
 import { googleRead, type PageReading } from "@/lib/measure/page-reading";
 import { addDays, localDay, mondayOf, WEEK_MS } from "@/lib/scan/weekly/week";
 import { dbAdmin, type TablesInsert } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 
 /** The week's own Google reading, compact; only the pass in the week after it takes one. */
 export interface WeekReading {
@@ -69,13 +70,15 @@ export function pageWeeks(a: {
 
 /** Each address's newest stored impressions, by slug: a refresh is a new publication at the same address. Empty where unread. */
 export async function shownBySlug(siteId: string): Promise<Map<string, number>> {
-  const { data } = await dbAdmin()
-    .from("publication_weeks")
-    .select("impressions:reading->impressions, publications!inner(live_url)")
-    .eq("site_id", siteId)
-    .not("reading->impressions", "is", null)
-    // Newest first, so the API's row cap only ever drops old weeks.
-    .order("week_start", { ascending: false });
+  const { data } = await everyRow(() =>
+    dbAdmin()
+      .from("publication_weeks")
+      .select("publication_id, week_start, impressions:reading->impressions, publications!inner(live_url)")
+      .eq("site_id", siteId)
+      .not("reading->impressions", "is", null)
+      .order("week_start", { ascending: false })
+      .order("publication_id")
+  );
   const shown = new Map<string, number>();
   for (const { impressions, publications } of data ?? []) {
     const slug = publications?.live_url?.split("/").pop();

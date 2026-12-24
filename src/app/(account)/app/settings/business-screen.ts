@@ -1,7 +1,7 @@
 // Settings › Your Business, as one pure function: every line, count, label and date the tab draws, from stored reads.
 // The cards render only from this, so a figure stated twice is computed once and cannot disagree with itself.
 import { BATTERY } from "@/lib/config/constants";
-import { effectiveOn } from "@/lib/market/changes/pending";
+import { nextDueAfter } from "@/lib/scan/weekly/week";
 import { copy } from "@/lib/presentation/copy";
 import type { BusinessItem, BusinessList, BusinessProfile } from "@/lib/site-profile/business/types";
 import type { KnowledgeBase } from "@/lib/site-profile/knowledge/types";
@@ -50,7 +50,6 @@ export interface BusinessScreen {
     next: string;
     nextAt: Date;
     /** What a website change does, dated, said before the Save. */
-    domainLead: string;
     /** A saved change no pass has adopted yet, or `null`. */
     standing: string | null;
   } | null;
@@ -179,13 +178,7 @@ function marketCards(input: BusinessScreenInput, nextAt: Date, nextDay: string):
   const { settings } = market;
   const taken = settings.competitors.length;
   const weekday = new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: input.timeZone, weekday: "long" }).format(nextAt);
-  const change = settings.market.change;
-  const standing =
-    change === null || !change.saved
-      ? null
-      : change.kind === "category"
-        ? copy("settings.market.category.not-measured-yet", { date: nextDay })
-        : copy("settings.market.effectiveOn", { date: nextDay });
+  const standing = settings.market.unmeasured ? copy("settings.market.not-measured-yet") : null;
   const lines: Line[] = [
     { id: "domain", label: copy("settings.market.domain"), value: { kind: "address", text: settings.domain }, change: true },
     { id: "category", label: copy("settings.market.your-market"), value: textValue(settings.market.category), change: true },
@@ -205,7 +198,6 @@ function marketCards(input: BusinessScreenInput, nextAt: Date, nextDay: string):
             }),
       next: copy("settings.market.next", { date: nextDay }),
       nextAt,
-      domainLead: copy("settings.market.pending", { date: nextDay, change: copy("settings.market.change.domain") }),
       standing,
     },
     competitors: {
@@ -223,7 +215,8 @@ function marketCards(input: BusinessScreenInput, nextAt: Date, nextDay: string):
           ai,
           pending,
           detail: pending ?? copy("settings.competitors.row", { google: google!, ai: ai! }),
-          addedByYou: concluded === null || concluded.reasons[domain] === undefined,
+          // With no stored conclusion nobody can say who added it.
+          addedByYou: concluded !== null && concluded.reasons[domain] === undefined,
         };
       }),
       you: you(market.figures),
@@ -236,7 +229,7 @@ function marketCards(input: BusinessScreenInput, nextAt: Date, nextDay: string):
 
 export function businessScreen(input: BusinessScreenInput): BusinessScreen {
   // The one next check every dated line on the tab names: the product's own weekly pass, in the site's zone.
-  const nextAt = effectiveOn({ savedAt: input.now, timezone: input.timeZone });
+  const nextAt = nextDueAfter({ at: input.now, zone: input.timeZone });
   const nextDay = formatShortDay(nextAt, input.timeZone);
   return { read: readCard(input), voice: voiceCard(input), ...marketCards(input, nextAt, nextDay) };
 }

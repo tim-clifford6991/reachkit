@@ -78,19 +78,6 @@ export const readWeek = cache(async function readWeek(today: DayKey): Promise<We
   return weekOf(await Promise.all(months.map((month) => readMonth(month))), { today, weekStart, setupDay });
 });
 
-/** The days of Plan's week that hold a page not yet live: Plan's own month and week assembly, without the reads only its cards draw. */
-export const readWeekToGo = cache(async function readWeekToGo(today: DayKey): Promise<readonly DayKey[]> {
-  const site = await currentCalendarSite();
-  const toGo = (week: WeekModel) => week.cells.flatMap((cell) => (cell.page !== null && cell.page.stage !== "live" ? [cell.day] : []));
-  const now = clock();
-  const { weekStart, setupDay } = await weekHead(site, now);
-  const { readCalendarFacts } = await import("./store");
-  // The drawn days run from Monday to Sunday at most, so the commit's reach and next Monday do not change them.
-  const months = [...new Set([weekStart, addDays(weekStart, 6)].map(monthOf))];
-  const models = await Promise.all(months.map(async (month) => assembleMonth(await readCalendarFacts({ site, month, now, stagesOnly: true }), month)));
-  return toGo(weekOf(models, { today, weekStart, setupDay }));
-});
-
 /**
  * §7's one statement of supply, for the footnote that carries it.
  *
@@ -104,7 +91,8 @@ export const readWeekToGo = cache(async function readWeekToGo(today: DayKey): Pr
 export const readSupplyNotice = cache(async function readSupplyNotice(): Promise<CalendarSupplyNotice | null> {
   const site = await currentCalendarSite();
   const [{ weekSupply }, { siteDepth }] = await Promise.all([import("@/lib/opportunities"), import("./store")]);
-  return weekSupply(site.siteId, await siteDepth(site.siteId), spare(null));
+  const depth = await siteDepth(site.siteId).catch(spare(null));
+  return depth === null ? null : weekSupply(site.siteId, depth, spare(null));
 });
 
 /**

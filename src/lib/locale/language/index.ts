@@ -5,7 +5,7 @@
 // own words; `SHAPES` is every language's shape words as one pattern each,
 // for the code that reads a search without knowing whose it is.
 import { escapeRegExp } from "@/lib/regexp";
-import { COUNTRIES, DEFAULT_LOCALE, LANGUAGES, type Language, type Locale } from "../locales";
+import { COUNTRIES, DEFAULT_LOCALE, LANGUAGES, listedRegion, type Language, type Locale } from "../locales";
 import { DE } from "./de";
 import { EN } from "./en";
 import type { LanguagePack, PageKind, ShapeWords } from "./types";
@@ -94,7 +94,7 @@ export function modelInstruction(locale: Locale): string | null {
   const local =
     locale.place === undefined
       ? null
-      : `This business serves ${locale.place.name}${locale.place.region === undefined ? "" : `, ${locale.place.region}`} and nowhere else: its buyers, its searches and its competitors are the ones in ${locale.place.name}.`;
+      : `This business serves ${locale.place.name}${listedRegion(locale.place) === undefined ? "" : `, ${listedRegion(locale.place)}`} and nowhere else: its buyers, its searches and its competitors are the ones in ${locale.place.name}.`;
   if (usual) return local;
   const country = COUNTRIES[locale.country].location;
   const language = LANGUAGES[locale.language].name;

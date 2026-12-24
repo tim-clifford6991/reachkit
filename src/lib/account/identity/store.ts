@@ -46,7 +46,8 @@ export interface IdentityAccountRow {
 export interface SessionSite {
   readonly id: string;
   readonly user_id: string;
-  readonly domain: string;
+  /** `null` until setup names it, for a purchase with no report. */
+  readonly domain: string | null;
   readonly timezone: string | null;
   readonly created_at: string;
   readonly setup_completed_at: string | null;
@@ -236,7 +237,7 @@ export function supabaseIdentityStore(): IdentityStore {
       if (row === undefined) return { ok: true, account: null };
       // PostgREST embeds an array unless it reads `sites_one_per_user` as one-to-one.
       const site = Array.isArray(row.sites) ? (row.sites[0] ?? null) : row.sites;
-      return { ok: true, account: { deleted_at: row.deleted_at, site: site && { ...site, domain: site.domain! } } };
+      return { ok: true, account: { deleted_at: row.deleted_at, site } };
     },
 
     async signInLink(userId) {

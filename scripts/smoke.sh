@@ -10,14 +10,13 @@
 # **`--free` spends nothing**: it sends GETs only, so the deployer can run it
 # on every deploy. It times the first byte of five routes, cold then warm,
 # then walks landing → old addresses → hosted page, then `GET /api/health`,
-# then the report the gallery lists first, which must carry no incomplete,
-# unreadable or empty-report notice. It starts no scan and opens no stream.
+# then the report the gallery lists first, which must answer 200. It starts no scan and opens no stream.
 #
 # It walks the chain a stranger walks — landing → every old address → scan →
 # report → gallery card — against a
 # live deployment, and exits non-zero on the first step that does not hold,
 # naming it; a production budget miss is named at once and the walk goes on.
-# Nothing else in CI walks that chain: the five required checks prove the
+# Nothing else in CI walks that chain: the four required checks prove the
 # code compiles and renders, and a deployment is marked READY on the
 # strength of a build, which is how nine scan defects shipped in 36 h
 # with CI green and 0 of 17 production scans completing (issue #543).

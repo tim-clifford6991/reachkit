@@ -5,6 +5,7 @@
 // readers treat `failed` as no week. A `done` or `degraded` row is never retried.
 import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { readStoredReport, type StoredReport } from "../report";
 import { setScanStatus } from "../store";
 
@@ -16,18 +17,15 @@ export interface SiteRow {
   readonly zone: string;
 }
 
-/** Every site that carries a zone, with its domain. Not filtered by access, which is billing's one gate; a site with a null `timezone` has not
+/** Every site that carries a zone and a domain. Not filtered by access, which is billing's one gate; a site with a null `timezone` has not
  *  finished first sign-in and has no Monday, so it is not selected and no fallback zone is chosen. */
 export async function sitesWithAZone(): Promise<readonly SiteRow[]> {
-  const { data, error } = await dbAdmin()
-    .from("sites")
-    .select("id, domain, timezone")
-    .not("timezone", "is", null);
+  const { data, error } = await everyRow(() => dbAdmin().from("sites").select("id, domain, timezone").not("timezone", "is", null).order("id"));
   if (error) throw new Error(`weekly: could not read the sites: ${error.message}`);
   const rows: SiteRow[] = [];
   for (const row of data ?? []) {
-    if (row.timezone === null) continue;
-    rows.push({ siteId: row.id, domain: row.domain!, zone: row.timezone });
+    if (row.timezone === null || row.domain === null) continue;
+    rows.push({ siteId: row.id, domain: row.domain, zone: row.timezone });
   }
   return rows;
 }
@@ -40,12 +38,9 @@ export async function weeksAlreadyStamped(
   weekStarts: readonly string[]
 ): Promise<ReadonlySet<string>> {
   if (siteIds.length === 0) return new Set();
-  const { data, error } = await dbAdmin()
-    .from("scans")
-    .select("site_id, week_start, status")
-    .eq("tier", "weekly")
-    .in("site_id", siteIds)
-    .in("week_start", weekStarts);
+  const { data, error } = await everyRow(() =>
+    dbAdmin().from("scans").select("site_id, week_start, status").eq("tier", "weekly").in("site_id", siteIds).in("week_start", weekStarts).order("id")
+  );
   if (error) throw new Error(`weekly: could not read the measured weeks: ${error.message}`);
   return new Set((data ?? []).filter(isAWeek).map((row) => `${row.site_id}:${row.week_start}`));
 }
@@ -54,11 +49,7 @@ export async function weeksAlreadyStamped(
  *  it, with its status. One read for the whole tick, bounded by the weeks
  *  rather than by a list of sites. */
 export async function weekStatuses(weekStarts: readonly string[]): Promise<ReadonlyMap<string, string>> {
-  const { data, error } = await dbAdmin()
-    .from("scans")
-    .select("site_id, week_start, status")
-    .eq("tier", "weekly")
-    .in("week_start", weekStarts);
+  const { data, error } = await everyRow(() => dbAdmin().from("scans").select("site_id, week_start, status").eq("tier", "weekly").in("week_start", weekStarts).order("id"));
   if (error) throw new Error(`weekly: could not read the measured weeks: ${error.message}`);
   return new Map((data ?? []).map((row) => [`${row.site_id}:${row.week_start}`, row.status]));
 }
@@ -206,6 +197,22 @@ export async function readWeekScans(a: { siteId: string; weekStarts: readonly st
   return a.weekStarts.length === 0 ? new Map() : readWindow(a.siteId, a.weekStarts.join(","));
 }
 
+/** The site's first measured week, however long ago; `null` before one. */
+export async function readFirstWeek(siteId: string): Promise<{ readonly scanId: string; readonly report: WeekReport } | null> {
+  const { data, error } = await dbAdmin()
+    .from("scans")
+    .select("id, tile_reads")
+    .eq("site_id", siteId)
+    .eq("tier", "weekly")
+    .in("status", ["done", "degraded"])
+    .not("tile_reads->version", "is", null)
+    .order("week_start", { ascending: true })
+    .limit(1);
+  if (error) throw new Error(`weekly: could not read the first week: ${error.message}`);
+  const report = weekReportOf(data?.[0]?.tile_reads);
+  return report === null ? null : { scanId: data![0]!.id, report };
+}
+
 /** The zone one site's Monday is decided in, or `null` where the customer
  *  has stated none yet. */
 export async function readSiteZone(siteId: string): Promise<string | null> {
@@ -233,10 +240,12 @@ export async function storeMarketChanges(a: { siteId: string; weekStart: string;
 
 /** The stored market weeks from `from` through `to`, of `siteIds` where named; a week whose pass stored nothing is left out. */
 export async function readMarketChanges(a: { siteIds?: readonly string[]; from: string; to?: string }): Promise<{ siteId: string; weekStart: string; changes: unknown[] }[]> {
-  let query = dbAdmin().from("market_changes").select("site_id, week_start, changes").gte("week_start", a.from).not("changes", "is", null);
-  if (a.to !== undefined) query = query.lte("week_start", a.to);
-  if (a.siteIds !== undefined) query = query.in("site_id", [...a.siteIds]);
-  const { data, error } = await query;
+  const { data, error } = await everyRow(() => {
+    let query = dbAdmin().from("market_changes").select("site_id, week_start, changes").gte("week_start", a.from).not("changes", "is", null);
+    if (a.to !== undefined) query = query.lte("week_start", a.to);
+    if (a.siteIds !== undefined) query = query.in("site_id", [...a.siteIds]);
+    return query.order("site_id").order("week_start");
+  });
   if (error) throw new Error(`weekly: could not read the market changes: ${error.message}`);
   return (data ?? []).map((row) => ({ siteId: row.site_id, weekStart: row.week_start, changes: Array.isArray(row.changes) ? row.changes : [] }));
 }

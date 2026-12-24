@@ -62,5 +62,5 @@ async function LinkMap(): Promise<React.JSX.Element> {
 }
 
 async function Mail(): Promise<React.JSX.Element> {
-  return <NotificationsPanel settings={readsLanded(await recorded(readSettings(), "settings"), "notify", "card", "publishing")} words={notificationsWords()} />;
+  return <NotificationsPanel settings={readsLanded(await recorded(readSettings(), "settings"), "notify", "card")} words={notificationsWords()} />;
 }

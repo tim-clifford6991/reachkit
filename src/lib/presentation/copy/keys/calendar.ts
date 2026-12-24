@@ -144,8 +144,6 @@ export const CALENDAR_COPY = Object.freeze({
   // They are stated as facts about the page and never as progress
   // ("saving…"): the panel speaks only after the machine has answered, so
   // there is no moment at which one of these is a guess.
-  "calendar.answer.veto": "Stopped. We won’t write this one.",
-  "calendar.answer.skip": "Stopped. We won’t write this one.",
   // One refusal sentence for every write. What a refused write has in common
   // is the only thing the customer needs: nothing moved. The machine's own
   // word for why (`not_a_transition`, a guard name) is a developer's
@@ -172,9 +170,6 @@ export const CALENDAR_COPY = Object.freeze({
   // app knows which it is. Split into one line per setting — and a host
   // waiting for its CNAME points at the record Settings shows. Drafted and
   // shipped under the owner ruling of 2026-09-16 (#759).
-  "calendar.empty.customer-change-holds-pages.publishing-off": "Publishing is paused, so this page is waiting. It goes live once you turn publishing on in Settings.",
-  "calendar.empty.customer-change-holds-pages.destination-pending-dns": "This page is ready. It goes live once your website is connected.",
-  "calendar.empty.customer-change-holds-pages.destination-disconnected": "This page is ready. It goes live once you reconnect your website in Settings.",
   "calendar.empty.page-held": "We stopped our own work, so this page waited. It goes live, in turn, once we start again.",
   // The day panel's whole account of an exhausted supply — S15's `empty`
   // arm, verbatim (ruling 11a, issue #354). Its cell states the first line
@@ -187,16 +182,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.empty.supply-unmeasured": "We haven’t found enough searches for your market yet. Name a broader one in Settings and we’ll check again.",
   // S15's `empty` arm leads with a chip carrying this word, so a date with
   // no page is named rather than left as a bare numeral. Approved (11a).
-  // REQ-071 c11 (issue #204). A market change holds generation until the
-  // pass that adopts it, so the day names which change is holding pages and
-  // the date they resume — both read from `generationHold()`, which has
-  // already chosen one reason where two answers changed.
-  "calendar.empty.change-holds-pages": "No new page until the change to {change} takes effect. Pages resume on {date}.",
-  // Issue 866: a category being replaced is measured again at once, so the
-  // held day names the measurement it waits on rather than a Monday. A
-  // domain change keeps the dated line above — that one does land at the
-  // weekly pass. Drafted under issue 759's ruling.
-  "calendar.empty.change-holds-pages.category": "No new page until we’ve checked your new market. Pages resume right after.",
   // REQ-043 c10's one line. Every one of S15's five arms ends on the same
   // measured tail — "measured Mon 8 Sep" — so that half is approved copy
   // and is filled here (11a). The per-arm prefixes the set draws beside it
@@ -263,7 +248,6 @@ export const CALENDAR_COPY = Object.freeze({
   // in half. Drafted under issue 759's ruling; the owner corrects them.
   "calendar.empty.short.instruction": "Your fix",
   "calendar.empty.short.page-cannot-go-live": "Stopped",
-  "calendar.empty.short.change-holds-pages": "On hold",
   "calendar.empty.short.customer-change-holds-pages": "Held back",
   "calendar.empty.short.page-held": "Held back",
   // The two supply causes never reach a card — §7 (issue 857) states supply
@@ -282,18 +266,6 @@ export const CALENDAR_COPY = Object.freeze({
   // Issue 857's quiet marker, in the room a card has for it. The full line
   // (`calendar.horizon.marker`) is the panel's.
   "calendar.horizon.short": "Planned later",
-
-  // The card's whole label, for a reader who never sees it. Three shapes,
-  // because a card has three: a page, a date that says why it has none, and
-  // a date with nothing to say at all. Composed from a key rather than
-  // joined in the renderer, so the punctuation a screen reader pauses on is
-  // the owner's.
-  "calendar.card.aria.page": "{date}. {stage}. {kind}. {title}",
-  "calendar.card.aria.written": "{date}. {stage}. {kind}. {title}. {label}",
-  "calendar.card.aria.page.why": "{date}. {stage}. {kind}. {title}. {why}",
-  "calendar.card.aria.written.why": "{date}. {stage}. {kind}. {title}. {label}. {why}",
-  "calendar.card.aria.empty": "{date}. {reason}",
-  "calendar.card.aria.date": "{date}",
 
   // What the page is: a new page, or an update of one the site already has
   // (SPEC §7, 2026-09-20 — "a mark for an update"). The card carries the
@@ -358,6 +330,7 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.day.reason.not-connected": "No new page this day. We write more once your website is connected.",
   "calendar.day.reason.none-left": "No page this day: nothing worth publishing was left. The Monday check looks for more.",
   "calendar.day.reason.fault": "No page this day: a fault on our side stopped it, not anything you did.",
+  "calendar.day.reason.unread": "No page went live this day. We have no record of why.",
   "calendar.day.reason.stopped": "You stopped this day’s page. Other days are not affected.",
   "calendar.day.written.past.line": "Written, but did not go live on its day.",
   "calendar.card.day.today": "Today, {day}",
@@ -365,7 +338,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.pages.link": "See All Live Pages",
   "calendar.head.line": "Chosen {date} · each goes live at {time} unless you stop it · next check {next}",
   "calendar.head.line.held": "Chosen {date} · next check {next}",
-  "calendar.head.paused": "Publishing is paused, so nothing goes live. Turn it on in Settings › Pages.",
   "calendar.day.writing": "Being written",
   "calendar.day.writing.line": "Being written now, started {time}",
   "calendar.day.merged.line": "We moved this page into “{title}”, and its old link leads there. Nothing is needed from you.",
@@ -435,8 +407,6 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.chosen.body": "Every Monday we check where you stand on Google and in AI answers. Then we pick the {n} pages most likely to bring you buyers.",
   "calendar.chosen.stored": "Each reason is the one saved when the page was chosen.",
   "calendar.pane.body.unread": "We couldn’t load the page here. Read the Full Page to see it.",
-  "calendar.sources.summary": "In its paragraphs: {n} sentences. {a} from your site · {b} from {m} public pages · {c} with no source linked",
-  "calendar.sources.summary.one-page": "In its paragraphs: {n} sentences. {a} from your site · {b} from 1 public page · {c} with no source linked",
   "calendar.sources.toggle": "Sources ({n})",
   "calendar.sources.heading": "Sources",
   "calendar.sources.filter.label": "Show sources from",

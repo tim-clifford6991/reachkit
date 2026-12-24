@@ -14,6 +14,7 @@ import { copy } from "@/lib/presentation/copy";
 import { formatShortDay } from "../../_shell/format";
 import { readNextDueOn, readZone } from "../../_shell/provider";
 import { aiLead, AiNone, AiQuestionsCard } from "../../_overview/AiTab";
+import { inDemo } from "../../_session/demo";
 import { loadShowAll, OVERVIEW } from "../../_overview/frame";
 import { TabHead } from "../../_overview/TabHead";
 import { DetailTiles } from "../../_overview/Tiles";
@@ -45,7 +46,7 @@ export default async function AiAnswersTabPage(p: { searchParams: Promise<Record
           )
         }
       />
-      {shown === null ? <AiNone due={nextDueOn} timeZone={timeZone} /> : <AiQuestionsCard model={shown} all={all} due={nextDueOn} fresh={fresh} timeZone={timeZone} />}
+      {shown === null ? <AiNone due={nextDueOn} timeZone={timeZone} /> : <AiQuestionsCard model={shown} all={all || inDemo()} due={nextDueOn} fresh={fresh} timeZone={timeZone} />}
     </div>
   );
 }

@@ -25,6 +25,7 @@ import { VENDOR_LOW } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { berlinDay } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { addDays } from "@/lib/scan/weekly/week";
 
 export const FIXED_VENDORS = ["vercel", "supabase", "jobs", "resend", "stripe"] as const;
@@ -122,12 +123,9 @@ export function runwayOf(balanceCents: number, weekSpendCents: number | null): {
  *  `null` where it could not be read. */
 async function weekSpendCents(day: string): Promise<number | null> {
   const from = addDays(day, -SPEND_DAYS);
-  const { data, error } = await dbAdmin()
-    .from("cost_site_day")
-    .select("estimated_cents")
-    .eq("vendor", "dataforseo")
-    .gte("day", from)
-    .lt("day", day);
+  const { data, error } = await everyRow(() =>
+    dbAdmin().from("cost_site_day").select("day, site_id, segment, activity, estimated_cents").eq("vendor", "dataforseo").gte("day", from).lt("day", day).order("day").order("site_id").order("segment").order("activity")
+  );
   if (error) return null;
   const sum = (data ?? []).reduce((total, row) => total + Number(row.estimated_cents ?? 0), 0);
   return Number.isFinite(sum) ? sum : null;

@@ -145,9 +145,7 @@ export function noOverflowCasesFor(
  * mechanical fix asked for there — hold a child to the nearest ancestor
  * that *generates* a box, which is also the box CSS laid it out in — is in
  * that function since #976, so a `display: contents` row needs no selector
- * anywhere. `.overflow-y-auto` stays: check 2 reads the holder's own axes
- * and no longer needs it, but check 3 takes this same list through
- * `closest()` and that reading is this pass's to change, not #976's.
+ * anywhere.
  *
  * Nothing else is added, and each row names a component that is on screen
  * today — including the editor's own panes (#932), which are drawn since
@@ -172,6 +170,9 @@ export const NO_OVERFLOW_SCROLL_CONTAINERS: readonly string[] = [
   // keyboard, which is a separate rule axe holds it to on the same pass.
   ".cm-scroller",
 ];
+
+/** Check 3's own list: a panel that scrolls up and down does not make text cut off sideways inside it reachable. */
+export const NO_OVERFLOW_TEXT_SCROLLERS: readonly string[] = [...SCROLL_CONTAINER_ALLOWLIST, ".cm-scroller"];
 
 /**
  * The deliberately clamped text.
@@ -487,95 +488,6 @@ export async function axeOffenders(page: Page): Promise<Offender[]> {
 }
 
 /**
- * One defect this gate found on `main` on the day it was written, and the
- * issue that owns the fix.
- *
- * **Why a list like this exists at all.** This gate went up against a
- * product that had never been measured at 390, in dark, hydrated, or by axe,
- * and it found twenty findings across five defects. A gate that is red on
- * `main` blocks nothing, because everything is already failing; a gate that
- * launches when the last of five unrelated fixes lands is a gate that
- * launches in a month. Naming what is already broken is what lets it block
- * the *next* defect from today, which is the promise issue #910 makes.
- *
- * **What keeps it from rotting.** Two things, and they are the reason this
- * is not a skip list:
- *
- *   1. Every row names an open issue. There is no row whose fix is nobody's.
- *   2. **The pass fails when a row stops matching.** A defect that gets
- *      fixed takes its row with it — `no-overflow.test.ts`'s last test
- *      asserts that every row here was still found during the run, and says
- *      which to delete when one was not. So the list can only ever shrink,
- *      and it cannot quietly outlive what it excuses.
- *
- * `match` is a substring of the offender's `element`, kept to the part that
- * is stable across widths and themes — an axe rule's id, or the element's
- * selector without the geometry after the dash.
- */
-export interface KnownDefect {
-  /** The route path, exactly as `noOverflowRoutes` spells it. */
-  readonly route: string;
-  /** The offender's `check`, exactly. */
-  readonly check: string;
-  /** A substring of the offender's `element`. */
-  readonly match: string;
-  /** The issue that owns the fix. */
-  readonly issue: number;
-}
-
-/** Found 2026-09-21 by this pass against `main` at 06b33bb, after #938,
- *  #939, #940 and #942. */
-export const KNOWN_ON_MAIN: readonly KnownDefect[] = [
-  // **Empty, since #946 (owner ruling, 2026-09-22).**
-  //
-  // Every row this list held was `color-contrast` — the theme's muted arms,
-  // under the floor on ten screens and then on the tabs cut out of them.
-  // The owner ruled the palette instead of excusing it: seven token values
-  // moved in `src/ui/theme.css`, and the handful of places that thinned ink
-  // with an opacity — which no token value can save, since `--color-base-content` at 50%
-  // over white is 3.5:1 even at pure black — stopped doing it. The rows
-  // went with the defect.
-  //
-  // An empty list is the state this file was always aiming at, and it is
-  // not a reason to relax: a defect a pull request *introduces* has never
-  // belonged here (the note above says so), and now nothing at all is
-  // excused. The next row added is a defect found on main with an issue
-  // number, and it is expected to be deleted the same way.
-];
-
-/**
- * Whether this run is allowed to conclude that a `KNOWN_ON_MAIN` row has
- * been fixed.
- *
- * **CI is the environment of record, and it has to be.** Two of these rows
- * depend on how wide a string renders: a pane is only *scrollable*, and so
- * only reported by axe's `scrollable-region-focusable`, when its content is
- * wider than its box. `/app/search`'s table crosses that line at 390 and 768
- * under the fonts GitHub's runner installs and does not cross it on this
- * build box. The defect is identical on both — a pane that scrolls with no
- * way into it from a keyboard — but only one of them can be asked "is it
- * still there?" and be believed.
- *
- * So the last test in `no-overflow.test.ts` **asserts** in CI and **reports**
- * anywhere else. The gate itself is unaffected: a new offender fails the run
- * on any machine, which is what the gate is for. What is CI-only is the
- * narrower claim that a row has stopped matching *because someone fixed it*
- * rather than because this machine draws text differently.
- */
-export const ENVIRONMENT_OF_RECORD = process.env.CI === "true" || process.env.CI === "1";
-
-/** The row that excuses this offender on this route, or `undefined` — in
- *  which case it fails the gate. */
-export function knownDefectFor(route: string, offender: Offender): KnownDefect | undefined {
-  return KNOWN_ON_MAIN.find(
-    (known) =>
-      known.route === route &&
-      known.check === offender.check &&
-      offender.element.includes(known.match),
-  );
-}
-
-/**
  * Every `(public)` and `(account)` route, through the door it is actually
  * reachable in.
  *
@@ -629,8 +541,7 @@ export function knownDefectFor(route: string, offender: Offender): KnownDefect |
  *     request arrived on — `content.example.com`, the visitor's own
  *     address, which is not copy, not a name of ours and not in any
  *     language. One `generateMetadata` on `(hosted)/document.tsx`, which a
- *     published page's own title still overrides. The finding is gone, and
- *     it was never excused with a `KNOWN_ON_MAIN` row.
+ *     published page's own title still overrides.
  *
  *     No cookie, and that is the surface's own promise: the hosted edge
  *     answers a stranger on a stranger's domain with no session

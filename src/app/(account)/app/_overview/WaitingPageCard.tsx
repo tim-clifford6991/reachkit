@@ -5,19 +5,20 @@ import type React from "react";
 import Link from "next/link";
 import { Clock4, Eye } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
+import { HELD_COPY_KEY } from "@/lib/presentation/stopped";
 import { formatDateTime, formatShortDay, formatTime } from "../_shell/format";
 import { writtenLine } from "../_shell/written";
 import { addDays, dayKeyOf } from "../calendar/dates";
 import { KindChip } from "../calendar/DayCard";
 import { StopThisPage } from "./StopThisPage";
+import { inDemo } from "../_session/demo";
 import { stopWords } from "./words";
 import type { WaitingPage } from "./waiting";
 
 const TEST_ID = "overview-waiting";
 const READ_ACTION = "overview.alert.pending-veto.action" satisfies CopyKey;
 
-function When(p: { goesLiveAt: Date | null; timeZone: string; now: Date }): React.JSX.Element | null {
-  if (p.goesLiveAt === null) return <>{writtenLine("overview.waiting.waits")}</>;
+function When(p: { goesLiveAt: Date; timeZone: string; now: Date }): React.JSX.Element {
   const time = formatTime(p.goesLiveAt, p.timeZone);
   const day = dayKeyOf(p.goesLiveAt, p.timeZone);
   const today = dayKeyOf(p.now, p.timeZone);
@@ -36,18 +37,10 @@ function When(p: { goesLiveAt: Date | null; timeZone: string; now: Date }): Reac
 
 export function WaitingPageCard(p: {
   page: WaitingPage;
-  /** Whether a publish is scheduled at all — the shell's own answer. */
-  scheduled: boolean;
-  /** The site is not paid for: the line names why in place of a time. */
-  unpaid: "unpaid" | "ended" | null;
   timeZone: string;
   now: Date;
 }): React.JSX.Element {
   const { page } = p;
-  // Publishing is off, or ReachKit stopped: the head says so, and a time
-  // beside it would say the page is on its way.
-  const held = page.goesLiveAt !== null && !p.scheduled;
-
   return (
     <section className="card card-border min-w-0 bg-base-100" data-testid={TEST_ID}>
       <div className="card-body min-w-0 flex-row flex-wrap items-center gap-x-5 gap-y-3.5 p-4 sm:p-5">
@@ -55,11 +48,12 @@ export function WaitingPageCard(p: {
           <Clock4 className="size-5" strokeWidth={1.75} />
         </span>
         <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-0.5">
-          {p.unpaid !== null ? (
-            <p className="text-sm text-base-content/70" data-testid="overview-waiting-unpaid">
-              {copy(`next-publish.${p.unpaid}`)}
+          {/* The screen's own notices already say a pause and our own stop; *do nothing* answers a control the demo has not. */}
+          {page.held === "publishing_paused" || page.held === "reachkit_stopped" || (inDemo() && page.held === null && page.goesLiveAt === null) ? null : page.held !== null || page.goesLiveAt === null ? (
+            <p className="text-sm text-base-content/70" data-testid="overview-waiting-held">
+              {copy(page.held === null ? "publish.veto.ask.do-nothing" : HELD_COPY_KEY[page.held])}
             </p>
-          ) : held ? null : (
+          ) : (
             <p className="text-xs font-bold uppercase tracking-[0.1em] text-primary" data-testid="overview-waiting-when">
               <When goesLiveAt={page.goesLiveAt} timeZone={p.timeZone} now={p.now} />
             </p>
@@ -72,13 +66,15 @@ export function WaitingPageCard(p: {
         <div className="flex min-w-0 flex-wrap items-start gap-2.5">
           <Link className="btn btn-soft btn-primary min-h-11" href={page.href} data-testid="overview-waiting-read">
             <Eye size={20} strokeWidth={1.75} aria-hidden />
-            {copy(READ_ACTION)}
+            {copy(inDemo() ? "calendar.action.read-full-page" : READ_ACTION)}
           </Link>
           <StopThisPage draftId={page.draftId} words={stopWords()} />
         </div>
-        <p className="basis-full text-xs text-base-content/70" data-testid="overview-stop-note">
-          {copy(page.update ? "overview.today.stop-note.update" : "overview.today.stop-note")}
-        </p>
+        {inDemo() ? null : (
+          <p className="basis-full text-xs text-base-content/70" data-testid="overview-stop-note">
+            {copy(page.update ? "overview.today.stop-note.update" : "overview.today.stop-note")}
+          </p>
+        )}
       </div>
     </section>
   );

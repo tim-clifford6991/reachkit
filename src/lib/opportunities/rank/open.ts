@@ -64,18 +64,19 @@ function actionOf(entry: Scored): PlaceRule | null {
   return entry.opportunity.family === "write" && entry.parts.some((part) => part.part === "linked_by_ai") ? "linked by AI: one more in its cluster" : null;
 }
 
-/** The first date the week plans: the day after the latest drafted date, never before `at`'s own. */
-export function firstOpenDay(drafted: readonly DraftedPage[], at: Date): string {
-  return [localDay(at, "UTC"), ...drafted.map((page) => addDays(page.date, 1))].sort().at(-1)!;
+/** The first date the week plans: the day after the latest drafted date, never before `at`'s own in the site's `zone`. */
+export function firstOpenDay(drafted: readonly DraftedPage[], at: Date, zone: string): string {
+  return [localDay(at, zone), ...drafted.map((page) => addDays(page.date, 1))].sort().at(-1)!;
 }
 
 /** How many of the next `days` days the week's commit fills ("pages left", the low-supply finding), read from the
- *  rows, profile and top tens alone: an unready row is not counted, a topic another row covers (`sameTopic`) counts
- *  once. */
-export async function writableDays(siteId: string, days: number = PLAN_DEPTH): Promise<number> {
-  const [rows, profile] = await Promise.all([opportunityStore().openRankable(siteId), opportunityStore().profileForSite(siteId)]);
+ *  rows, profile and top tens alone: an unready row is not counted, nor one a live page `covers` (`liveTwinIds`), and a
+ *  topic another row covers (`sameTopic`) counts once. */
+export async function writableDays(siteId: string, covered: ReadonlySet<string>): Promise<number> {
+  const [open, profile] = await Promise.all([opportunityStore().openRankable(siteId), opportunityStore().profileForSite(siteId)]);
+  const rows = open.filter((row) => !covered.has(row.id));
   const { scored, rotation } = rankingOf({ rows, profile, topTens: await topTensFor(rows) });
-  return countWritable(scored, rotation, days);
+  return countWritable(scored, rotation, PLAN_DEPTH);
 }
 
 /** `writableDays` over rows already read. Pure. */

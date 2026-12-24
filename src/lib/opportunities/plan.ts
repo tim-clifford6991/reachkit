@@ -18,7 +18,7 @@ import { addDays, daysToNextMonday } from "@/lib/scan/weekly/week";
  *  ready row, and `best` is the `WEEK_RESEARCH.rowsMax` rows whose research the commit reads. */
 async function ranked(siteId: string, a: { now: Date; from?: string; record?: boolean; keepLater?: boolean; keepDates?: boolean; days?: number }) {
   // On demand, the week starts at the date being written; on Monday, at the first date with no page.
-  const store = opportunityStore(), from = a.from ?? firstOpenDay(await store.draftedPages(siteId, 1), a.now);
+  const store = opportunityStore(), from = a.from ?? firstOpenDay(await store.draftedPages(siteId, 1), a.now, await store.siteZone(siteId));
   const committed = a.keepDates ? await store.plannedRows(siteId) : [], held = new Set(committed.map((r) => r.id));
   // A re-plan leaves the committed week's readiness as the pass read it: only rows outside it are checked again.
   const only = a.keepDates ? new Set((await store.openRankable(siteId)).flatMap((r) => (held.has(r.id) ? [] : [r.id]))) : undefined;
@@ -71,9 +71,9 @@ export async function rankWeek(siteId: string, now: Date): Promise<{ rows: Oppor
 /** `rankWeek`'s ranking once the research is read, minutes later: a row stopped or drafted since is left out, and a date drafted since is not planned again.
  *  Live pages that cannot be read fail the step, which is retried, so no live page's twin is planned. */
 async function rankedEarlier(siteId: string, ranking: string, now: Date): Promise<RankedWeek> {
-  const store = opportunityStore(), week = unpacked(ranking), [rows, drafted, live] = await Promise.all([store.openRankable(siteId), store.draftedPages(siteId, 1), store.refreshPages(siteId)]);
+  const store = opportunityStore(), week = unpacked(ranking), [rows, drafted, live, zone] = await Promise.all([store.openRankable(siteId), store.draftedPages(siteId, 1), store.refreshPages(siteId), store.siteZone(siteId)]);
   const topTens = await topTensFor(week.input.rows, undefined, live.map((page) => page.row.scanId));
-  const ids = new Set(rows.map((r) => r.id)), open = (r: OpportunityRow) => ids.has(r.id), from = firstOpenDay(drafted, now);
+  const ids = new Set(rows.map((r) => r.id)), open = (r: OpportunityRow) => ids.has(r.id), from = firstOpenDay(drafted, now, zone);
   return { ...week, from, best: week.best.filter(open), input: { ...week.input, live, topTens, from, rows: week.input.rows.filter(open) } };
 }
 
@@ -162,7 +162,7 @@ export async function supplyDepth(siteId: string, held = true): Promise<Depth> {
 
 async function readDepth(siteId: string): Promise<Depth> {
   const store = opportunityStore();
-  if ((await store.countUnused(siteId)) > 0) return { unused: await writableDays(siteId), exhaustedSince: null };
+  if ((await store.countUnused(siteId)) > 0) return { unused: await writableDays(siteId, await liveTwinIds(siteId, new Date())), exhaustedSince: null };
   // Since the last non-Fix status change, else the scan that last looked and found nothing, else no date.
   return { unused: 0, exhaustedSince: (await store.lastStatusChangeAt(siteId)) ?? (await store.latestCompletedScanAt(siteId)) };
 }

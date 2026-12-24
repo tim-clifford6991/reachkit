@@ -4,6 +4,7 @@
 import type { CopyKey } from "@/lib/presentation/copy";
 import { marketTooSmall, stoppedOnCeiling } from "../market-floor";
 import { homeWasProtection } from "../challenged";
+import { lastPass } from "./pass-end";
 import { oneScan, readSiteReport, REPORT_VERSION, siteScan } from "../report";
 import type { StoredReport } from "../report";
 
@@ -80,8 +81,9 @@ export async function releaseNotice(a: { siteId: string; domain: string }): Prom
     return { key: "setup.release.incomplete", vars: {}, parts: [] };
   }
 
-  // A ceiling stopped the pass before it finished reading the market: it is being measured again, never blamed on the category.
+  // A ceiling stopped the pass before it finished reading the market: never blamed on the category, and "still checking" only while another pass is claimed.
   if (stoppedOnCeiling(report.stoppedReason)) {
+    if ((await lastPass(a.siteId))?.kind !== "running") return { key: "setup.release.incomplete", vars: {}, parts: [] };
     return { key: "setup.release.measuring", vars: {}, parts: unmeasuredParts(report) };
   }
 

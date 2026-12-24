@@ -31,8 +31,7 @@
 // than like contention. Locally, start the substrate with
 // `eval "$(scripts/db-substrate/up.sh --run)"` — it gives this worktree its
 // own database and its own ports, and the constants below read them out of
-// the environment. No lock is needed. CI passes `--run` as well: its jobs
-// run on the same box, each with an id of its own (#1013).
+// the environment. No lock is needed. CI passes `--run` as well.
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { LIVE_ACCOUNT, WEEK_ZERO_ACCOUNT } from "../../app/accounts";
@@ -44,7 +43,8 @@ import { measured } from "@/lib/measure/measured";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { MainSite } from "@/lib/site-profile/main-site-row";
 import { assembleReport } from "@/lib/scan/store";
-import { previousWeekStart, weekStartFor } from "@/lib/scan/weekly";
+import { weekStartFor } from "@/lib/scan/weekly";
+import { previousWeekStart } from "@/lib/scan/weekly/movement";
 import { DEFAULT_HOSTED_LABEL } from "@/lib/publish/destinations/hosted/label";
 import { HOSTED_SITE_EDGE_FROM } from "@/lib/config/constants/publish";
 import { windowStartDay } from "@/lib/publish/reads/model";
@@ -1117,9 +1117,9 @@ export function seedSite(
       draft.bodyMd ??
       "A paragraph of body copy, so the draft view renders a page rather than an empty one";
     sql(
-      `insert into drafts (id, opportunity_id, site_id, state, title, body_md, meta, grounded_fact, scheduled_for) values ` +
+      `insert into drafts (id, opportunity_id, site_id, state, title, body_md, meta, grounded_fact, hard_rules_passed, claim_check, scheduled_for) values ` +
         `('${draft.id}', '${opportunityId}', '${siteId}', '${draft.state}', '${draft.title}', ` +
-        `'${quote(bodyMd)}', ${jsonbOrNull(draft.meta)}, ${jsonbOrNull(draft.groundedFact)}, ` +
+        `'${quote(bodyMd)}', ${jsonbOrNull(draft.meta)}, ${jsonbOrNull(draft.groundedFact)}, ${draft.state === "in_review"}, ${draft.state === "in_review" ? `'{"state":"passed","listHash":"seed","at":"2026-09-07T06:00:00.000Z"}'::jsonb` : "null"}, ` +
         `${draft.scheduledIn === undefined ? "null" : `'${scheduledFor(draft.scheduledIn)}'`});`
     );
   }

@@ -139,9 +139,8 @@ export const DRAFT_COPY = Object.freeze({
   "draft.copy.title": "Copy it out",
   "draft.copy.markdown": "Markdown",
   "draft.copy.html": "HTML",
-
-  // §4.6's info box: the phone bar has one line, so it states the time.
-  "draft.do-nothing.autopilot": "It goes live on its own at {at}. Edit or stop it until then.",
+  "draft.copy.done": "Copied.",
+  "draft.copy.failed": "Nothing was copied. Your browser didn’t allow it, so select the text and copy it.",
 
   // §4.6's two editor panes.
   "draft.editor.tab.markdown": "Markdown",
@@ -178,6 +177,9 @@ export const DRAFT_COPY = Object.freeze({
   // one written line an unknown draft id resolves to.
   "draft.back": "Back to This Week",
   "draft.unsaved": "Not saved. Your text is kept here; check your connection, then make any change to save it.",
+  "draft.unsaved.too-long": "Not saved: this text is too long for one page. Shorten it and it saves again.",
+  "draft.unsaved.closed": "Not saved: this page can’t be edited any more. Your text is kept here, so copy it before you leave.",
+  "draft.unsaved.version": "Not saved: another version of this page is already waiting. Your text is kept here, so copy it before you leave.",
   "draft.not-found": "This page isn’t here. It may have been stopped or replaced.",
 
   // S16's provenance line, under the title: roughly how long the page is.
@@ -238,8 +240,9 @@ export const DRAFT_COPY = Object.freeze({
   // body, and is told when a saved edit breaks a page rule. Drafted (#759);
   // the owner corrects the wording.
   "draft.edit.title-label": "Title",
+  "draft.edit.title-kept": "A page always needs a title. Left empty, this goes back to the last one saved.",
   "draft.edit.description-label": "Description in search results",
-  "draft.edit.rules-held": "This edit breaks a page rule, so the page won’t go live until it passes. Your words are saved.",
+  "draft.edit.rules-held": "This edit breaks a page rule, so the page won’t go live until it passes.",
   // #1180: a page the rules stopped, fixed by the founder, enters review
   // on a passing save. Drafted (#759); the owner corrects the wording.
   "draft.edit.entered-review": "Your edit passes every rule. This page now goes live on its own, on schedule.",
@@ -393,9 +396,9 @@ export const DRAFT_COPY = Object.freeze({
   "draft.ladder.unmeasured": "not checked yet",
   "draft.ladder.not-yet": "not yet",
   "draft.next.title": "Next:",
-  "draft.next.working": "working, so we leave it alone. What works shapes next week’s topics.",
-  "draft.next.climbing": "still climbing, so we leave it alone. We check it again every Monday.",
-  "draft.next.not_moving": "it has stopped gaining, and that steers what we write next. The page itself stays as it is.",
+  "draft.next.working": "it’s working, and that shapes next week’s topics.",
+  "draft.next.climbing": "it’s still climbing. We check it again every Monday.",
+  "draft.next.not_moving": "it has stopped gaining, and that steers what we write next.",
   "draft.next.too_early": "it’s too early to tell. We check it again every Monday.",
   "draft.next.unmeasured": "we check it on Google every Monday. We ask AI about your pages in turn.",
   "draft.live.stop-note.hosted": "Stop takes this page off your site and drops its topic. You can put it back for {putBackDays} days.",
@@ -404,11 +407,12 @@ export const DRAFT_COPY = Object.freeze({
   "draft.stop.done": "Stopped. This page is off your site.",
   "draft.stop.refused": "That didn’t work, so the page is still live. Try again.",
   "draft.stopped.badge": "Stopped",
-  "draft.stopped.line": "Tomorrow’s page goes live as planned.",
+  "draft.stopped.line": "Your other pages are not affected.",
   "draft.action.put-back": "Put It Back Live",
   "draft.put-back.until": "You can put it back until {date}.",
   "draft.put-back.done": "It’s back on your site.",
   "draft.put-back.refused": "That didn’t work, so the page is still off your site. Try again.",
+  "draft.put-back.claimed": "This page stays off your site: “{entry}” is on your Never say list. To put it back, remove that in Settings › Your Business.",
   // The draft screen as board AppDraft draws it (canvas V22, issue 1748).
   // Drafted under issue 759's ruling; the owner corrects the wording.
   "draft.preview.caption": "Preview on your site",
@@ -423,7 +427,6 @@ export const DRAFT_COPY = Object.freeze({
   "draft.tabs.label": "About this page",
   "draft.tab.page": "Page",
   "draft.tab.checks": "Checks {passed}/{asked}",
-  "draft.tab.checks.name": "Checks, {passed} of {asked} passed",
   "draft.tab.search": "In Search",
   "draft.tab.sources": "Sources",
   "draft.tab.adds": "What It Adds",

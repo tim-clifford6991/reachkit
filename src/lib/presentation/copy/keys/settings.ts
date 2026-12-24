@@ -66,7 +66,8 @@ export const SETTINGS_COPY = Object.freeze({
   // the screen compose the difference; two written lines let the owner
   // word each of them.
   "settings.answer.saved": "Saved. It takes effect straight away.",
-  "settings.answer.saved-next-page": "Saved. Your next page goes live at the new time.",
+  "settings.answer.saved-window": "Saved. Pages already waiting still go live at their planned time.",
+  "settings.answer.saved-next-page": "Saved. Pages we write from now on go live at the new time.",
   "settings.answer.saved-facts": "Saved. New pages follow it, and our next Monday check looks for live pages to correct.",
   "settings.answer.refused": "That didn’t save, so nothing changed. Try again.",
   /** Issue 1196: a press whose request never came back — the network or the
@@ -163,23 +164,18 @@ export const SETTINGS_COPY = Object.freeze({
   // What a pass reads for this market, from the same stored rows the Competitors tab reads.
   // Issue 837 (owner ruling 2026-09-17): a category change measures again right away.
   "settings.market.consequence.market": "Read from your site. Change it and we check it again at once.",
-  // REQ-071's two dated statements about the market (issue #204). Both take
-  // their date from `effectiveOn()` and neither computes one: c1 states the
-  // date a change being typed *would* take effect, before it is saved; c6
-  // states the date a saved change takes effect, until the pass adopts it.
-  "settings.market.pending": "Your new {change} starts on {date}. No new page is written until then.",
   // Issue 837 (owner ruling 2026-09-17): a saved category measures the
   // market again right away. Drafted under issue 759's ruling.
   "settings.market.remeasuring": "Saved. We’re checking your market again now.",
-  // Issue 866 (owner decision 2026-09-17): a category is measured again at
-  // once, so the category's own statements never name a Monday. Four lines,
-  // drafted under issue 759's ruling — what saving one will do (before the
-  // press, in place of REQ-071 c1's dated line, which stays the domain's),
-  // what an unchanged save did, and a saved category no pass has adopted yet.
+  // A changed website, market or country is measured at once, so none of these names a day.
   "settings.market.category.starts-now": "Saving a new market starts a new check right away.",
   "settings.market.category.unchanged": "Saved. That’s your current market, so nothing changed.",
   "settings.market.category.cleared": "Saved. We’ll use the market we read from your site.",
-  "settings.market.category.not-measured-yet": "Saved, not checked yet. Press Check my market now, or wait for {date}.",
+  "settings.market.domain.starts-now": "Saving a new website starts a new check right away.",
+  "settings.market.domain.unchanged": "Saved. That’s your current website, so nothing changed.",
+  "settings.market.not-measured-yet": "Saved. The results you see are from before this change.",
+  "settings.market.saved.running": "Saved, but a check already running may miss this change. When it’s done, press Check My Market Now.",
+  "settings.market.saved.daily-limit": "Saved. You can check it after {time}, or wait for the next check.",
   // The standalone control (issue 866, fault 3): the only plain way to start
   // a pass early. What it does is said before it spends; a refused press
   // reads the same two sentences the thin-market choice is refused with
@@ -190,13 +186,6 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.checked": "Checked every {day}: {searches} searches, {questions} questions to AI, {competitors} competitors",
   "settings.market.next": "Next check {date}",
   "settings.market.remeasure.started": "We’re checking your market again. Your pages follow when it’s done.",
-  "settings.market.effectiveOn": "Saved. Takes effect with the check on {date}.",
-  // The word each change kind is named by. One key per kind, because
-  // `{change}` is a **sentence fragment the owner writes** and never the
-  // engine's own `ChangeKind` handle: "domain" and "category" are internal
-  // names, and REQ-071's line reads them out to a customer.
-  "settings.market.change.domain": "website",
-  "settings.market.change.category": "market",
   // The one way a market save is refused (issue #231). `saveDomain` answers
   // `unreachable` for a value that is not a registrable domain and for one
   // that does not resolve — one refusal, because the customer's remedy is
@@ -232,11 +221,10 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.competitors.not-measured": "not checked yet",
   "settings.competitors.measured-from": "First check {date}",
   "settings.competitors.you": "You",
-  // Issue 858: a far larger competitor stays named apart from the comparison.
   "settings.competitors.full": "You can follow up to {max} competitors. Remove one to add another.",
   "settings.competitors.row": "On Google’s first page {google} · In AI answers to your market’s questions {ai}",
   "settings.competitors.you.line": "You, for comparison: on Google’s first page {google} · AI answers to your market’s questions {ai}",
-  "settings.competitors.leaders": "For now we don’t compare you with {names}. They’re far larger.",
+  "settings.competitors.leaders": "Market leaders, far larger than you: {names}.",
   "settings.competitors.none-yet": "No competitors yet. Comparison begins when you add one.",
   // `addRival`'s own five refusals, one sentence each (issue #231). The
   // rules are `setup/rivals.ts`'s — REQ-071 c4 says they are the same rules
@@ -245,6 +233,8 @@ export const SETTINGS_COPY = Object.freeze({
   // would put setup's voice on Settings. The map over them is total, so a
   // sixth refusal in the engine is a compile error rather than a refusal
   // that says nothing.
+  // A save that stopped part way: said alone, or after the line that says why.
+  "settings.competitors.part-saved": "Only part of your change is saved. Press Save again to finish.",
   "settings.competitors.refused.not-a-domain": "Enter a web address, like competitor.com.",
   "settings.competitors.refused.does-not-resolve": "We can’t find a website at that address. Check the spelling.",
   "settings.competitors.refused.own-domain": "That’s your own website.",
@@ -276,15 +266,15 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.publishing.time-zone": "Time zone",
   "settings.publishing.destinations": "Where pages go live",
   "settings.publishing.saving": "Saving…",
-  "settings.publishing.time.note": "Your next page goes live at the new time.",
-  "settings.publishing.veto.note": "Each page is written and emailed this long before it goes live.",
-  "settings.publishing.flow.none": "Each page is written and emailed {window} before it goes live at {time}.",
+  "settings.publishing.time.note": "Pages we write from now on go live at the new time.",
+  "settings.publishing.veto.note": "Each page is usually written this long before it goes live.",
+  "settings.publishing.flow.none": "Each page is usually written {window} before it goes live at {time}.",
   "settings.publishing.on.lead": "On. A page goes live on each planned day.",
   "settings.publishing.off.lead": "Paused: no page goes live until you turn publishing on. Your pages are kept.",
   "settings.publishing.flow.title": "How each page goes out",
-  "settings.publishing.flow.written": "Written and emailed",
-  "settings.publishing.flow.window": "{window} to edit or stop it",
-  "settings.publishing.flow.window.note": "From the mail or This Week",
+  "settings.publishing.flow.written": "Written",
+  "settings.publishing.flow.window": "Up to {window} to edit or stop it",
+  "settings.publishing.flow.window.note": "From This Week",
   "settings.publishing.flow.live": "Goes live",
   "settings.publishing.where.same": "Your website stays as it is.",
   // 2026-09-06, issue #46 (REQ-073 c2). One written line per selected pair,
@@ -365,7 +355,7 @@ export const SETTINGS_COPY = Object.freeze({
   // The card's lead and each row's line (issue 1751; Q10 for the page-ready row). No send time: owner R29, 2026-10-23.
   "settings.notifications.to": "Sent to {email}",
   "settings.notifications.weekly.note": "Mondays. What went live, how your pages are doing, and the next {days} pages.",
-  "settings.notifications.draft-ready.note": "One mail per page, {window} before it goes live, until your first Monday mail. Turn on to keep getting them.",
+  "settings.notifications.draft-ready.note": "One mail per page, once it’s written, until your first Monday mail. Turn on to keep getting them.",
   "settings.notifications.none": "You get no ReachKit mail except sign-in and account mail. Pages still go live on their day.",
 
   // ── Billing ────────────────────────────────────────────────────────────
@@ -426,11 +416,9 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.month.title": "This Month",
   "settings.month.period": "{from} to {to}.",
   "settings.month.live": "pages went live",
-  "settings.month.reports": "Monday mails",
-  "settings.month.asked": "searches and AI questions checked",
+  "settings.month.asked": "checks on Google and in AI answers",
   // Only where the AI questions were not checked, so the tile's figure is never read as including them.
-  "settings.month.asked.split.unmeasured": "{searches} searches, checked each week. AI questions weren’t checked this time.",
-  "settings.month.planned": "pages planned this week",
+  "settings.month.asked.split.unmeasured": "AI answers weren’t checked this month.",
   "settings.month.not-measured": "not checked",
   "settings.month.first": "Your first page goes live {when}.",
   "settings.month.unread": "This month didn’t load. Your subscription is unaffected.",

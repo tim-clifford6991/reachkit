@@ -1,6 +1,7 @@
 // SPEC §7 — the pages of a window of dates, counted by `./stalled`, in one read for one site or every site.
 // The window is `drafts.scheduled_for`, a site-local date, so a week is the same seven dates in every zone.
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { stalledCount, type StalledCount } from "./stalled";
 
 interface StalledRow {
@@ -16,13 +17,10 @@ export async function stalledBySite(a: {
   to: string;
   siteId?: string;
 }): Promise<ReadonlyMap<string, StalledCount>> {
-  let query = dbAdmin()
-    .from("drafts")
-    .select("site_id, state, transitions")
-    .gte("scheduled_for", a.from)
-    .lte("scheduled_for", a.to);
-  if (a.siteId !== undefined) query = query.eq("site_id", a.siteId);
-  const { data, error } = await query;
+  const { data, error } = await everyRow(() => {
+    const pages = dbAdmin().from("drafts").select("id, site_id, state, transitions").gte("scheduled_for", a.from).lte("scheduled_for", a.to);
+    return (a.siteId === undefined ? pages : pages.eq("site_id", a.siteId)).order("id");
+  });
   if (error !== null || data === null) throw new Error("stalledBySite: could not read the window's pages");
 
   const bySite = new Map<string, StalledRow[]>();

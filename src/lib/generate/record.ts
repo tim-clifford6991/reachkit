@@ -28,7 +28,7 @@
 //
 // **The do-not-claim rule is not in that record, and must not be.** The
 // do-not-claim check has its own column because it is re-run after
-// generation — the customer edits their list, the sweep re-checks, and the
+// generation — the customer edits their list, the page is matched again, and the
 // verdict that matters is the current one. Reading it out of a battery
 // record frozen at generation would state a check that has since been
 // overtaken.
@@ -40,10 +40,10 @@ import { HARD_RULES, HIDDEN_RULES, NO_CHECKS, SWITCHED_RULES, WARNING_RULES, typ
 // ── Hard rule 4: the claim check's verdict ──────────────────────────────
 
 /**
- * What the pipeline and the sweep store in `drafts.claim_check`.
+ * What a check stores in `drafts.claim_check`.
  *
- * `jsonb` has no `Date`. One projection, used by both writers, so a verdict
- * written by either reads back the same way — and the optional members are
+ * `jsonb` has no `Date`. One projection, used by every writer, so a verdict
+ * written by any reads back the same way — and the optional members are
  * written only where the verdict carries them, so a passing check stores no
  * empty `matchedEntry` for a reader to mistake for one.
  */
@@ -173,6 +173,8 @@ function kindOf(failure: RuleFailure): [HardRule, string][] {
 export interface RecordedRun {
   asked: HardRule[];
   fixed: HardRule[];
+  /** Owed to the page and never answered (`FitVerdict.notRun`): neither a pass nor a fail. Absent reads as none. */
+  notRun?: HardRule[];
   /** Asked, and never drawn: a new site's shortfall (`HIDDEN_RULES`). Absent reads as none. */
   hidden?: HardRule[];
 }
@@ -185,15 +187,15 @@ const rulesIn = (value: unknown): HardRule[] =>
  *  longer fails are the ones it fixed. */
 export function recordedRunValue(outcome: BatteryOutcome, broken: Iterable<HardRule> = [], young?: true): RecordedRun {
   const failing = new Set(outcome.failed.map((failure) => failure.rule));
-  return { asked: rulesIn(outcome.asked), fixed: rulesIn([...broken]).filter((rule) => !failing.has(rule)), ...(young ? { hidden: [...HIDDEN_RULES] } : {}) };
+  return { asked: rulesIn(outcome.asked), fixed: rulesIn([...broken]).filter((rule) => !failing.has(rule)), ...(outcome.fit.state !== "unrun" && outcome.fit.notRun === true ? { notRun: rulesIn(["fit_claim"]) } : {}), ...(young ? { hidden: [...HIDDEN_RULES] } : {}) };
 }
 
 /** `drafts.meta.checks`, read back, or `null` on a row written before it
  *  was recorded. */
 export function readRecordedRun(meta: unknown): RecordedRun | null {
-  const value = (meta as { checks?: { asked?: unknown; fixed?: unknown; hidden?: unknown } | null } | null)?.checks;
+  const value = (meta as { checks?: { asked?: unknown; fixed?: unknown; notRun?: unknown; hidden?: unknown } | null } | null)?.checks;
   if (value === null || typeof value !== "object" || !Array.isArray(value.asked)) return null;
-  return { asked: rulesIn(value.asked), fixed: rulesIn(value.fixed), ...(Array.isArray(value.hidden) ? { hidden: rulesIn(value.hidden) } : {}) };
+  return { asked: rulesIn(value.asked), fixed: rulesIn(value.fixed), ...(Array.isArray(value.notRun) ? { notRun: rulesIn(value.notRun) } : {}), ...(Array.isArray(value.hidden) ? { hidden: rulesIn(value.hidden) } : {}) };
 }
 
 /**
@@ -206,17 +208,18 @@ export function readRecordedRun(meta: unknown): RecordedRun | null {
 export function recordedChecks(ruleFailures: unknown, run: RecordedRun | null): RecordedChecks {
   const failures = readRecordedRules(ruleFailures);
   if (failures === null) return NO_CHECKS;
-  const hidden = run?.hidden ?? [];
+  const hidden = run?.hidden ?? [], notRun = run?.notRun ?? [];
   const shown = (rules: readonly HardRule[]) => rules.filter((rule) => !hidden.includes(rule));
-  const failed = shown(rulesIn(failures.map((failure) => failure.rule)));
+  const failed = shown(rulesIn(failures.map((failure) => failure.rule))).filter((rule) => !notRun.includes(rule));
   const asked = run === null ? HARD_RULES.filter((rule) => !SWITCHED_RULES.includes(rule)) : shown(run.asked);
   const passed = asked.filter((rule) => !failed.includes(rule));
   const kinds = Object.fromEntries(failures.flatMap((failure) => kindOf(failure)).reverse());
   return {
     passed,
     failed,
-    skipped: run === null ? null : shown(HARD_RULES.filter((rule) => !run.asked.includes(rule) && !failed.includes(rule))),
+    skipped: run === null ? null : shown(HARD_RULES.filter((rule) => ![...run.asked, ...failed, ...notRun].includes(rule))),
     fixed: run === null ? 0 : run.fixed.filter((rule) => passed.includes(rule)).length,
+    ...(notRun.length === 0 ? {} : { notRun }),
     ...(hidden.length === 0 ? {} : { hidden }),
     ...(Object.keys(kinds).length === 0 ? {} : { kinds }),
   };

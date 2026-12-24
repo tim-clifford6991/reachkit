@@ -29,7 +29,7 @@ export default async function ReviewPage(p: { searchParams: Promise<{ site?: str
       : await readSiteAnswers(site.id)
           .then(async (read) => ({
             read,
-            opened: read === null || answer === null || !/^\d+$/.test(answer) ? null : await openAnswer(read, Number(answer), site),
+            opened: read === null || answer === null || !/^\d+$/.test(answer) ? null : await openAnswer(read, Number(answer), { id: site.id, domain: site.domain ?? "" }),
             asked: answer !== null,
           }))
           .catch(() => ({ read: null, opened: null, asked: answer !== null }));

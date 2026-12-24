@@ -17,6 +17,7 @@
 // serving its pages — a question a policy that hid the row would answer
 // wrong by hiding it.
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { SITE_PASS_TIERS } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { accessEndedAt, type AccessAccount } from "./status";
@@ -143,14 +144,13 @@ export interface BillingStore {
     stopsOn: Date
   ): Promise<{ ok: true } | { ok: false }>;
 
-  /** The pages delivered to a site in `[from, to)` that are still up, when
-   *  each Monday mail went in that span, and the newest finished weekly or deep pass's report. */
+  /** The pages delivered to a site in `[from, to)` that are still up, and the report of every weekly or deep pass finished in that span. */
   period(
     siteId: string,
     from: Date,
     to: Date
   ): Promise<
-    | { ok: true; pages: readonly PeriodPageRow[]; reports: readonly string[]; newestReport: unknown }
+    | { ok: true; pages: readonly PeriodPageRow[]; reports: readonly unknown[] }
     | { ok: false }
   >;
 }
@@ -198,9 +198,6 @@ const NOTICE_COLUMN = {
   seven_days: "hosting_end_reminder_at",
 } as const satisfies Record<HostingNotice, string>;
 
-/** PostgREST answers at most this many rows, so the day's count is read page by page. */
-const PAGE = 1000;
-
 export function supabaseBillingStore(): BillingStore {
   async function oneAccount(
     column: string,
@@ -218,18 +215,12 @@ export function supabaseBillingStore(): BillingStore {
   return {
     async payingSiteCount(at, siteId) {
       // A site with no account is excluded by the inner join, so the gate fails closed.
-      let count = 0;
-      for (let from = 0; ; from += PAGE) {
-        const sites = dbAdmin()
-          .from("sites")
-          .select("id, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
-        const { data, error } = await (siteId === undefined ? sites : sites.eq("id", siteId))
-          .order("id", { ascending: true })
-          .range(from, from + PAGE - 1);
-        if (error || data === null) return { ok: false };
-        count += data.filter((site) => accessEndedAt(site.users, at) === null).length;
-        if (data.length < PAGE) return { ok: true, count };
-      }
+      const { data, error } = await everyRow(() => {
+        const sites = dbAdmin().from("sites").select("id, users!inner(email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at)");
+        return (siteId === undefined ? sites : sites.eq("id", siteId)).order("id");
+      });
+      if (error) return { ok: false };
+      return { ok: true, count: data.filter((site) => accessEndedAt(site.users, at) === null).length };
     },
 
     account: (userId) => oneAccount("id", userId),
@@ -278,21 +269,23 @@ export function supabaseBillingStore(): BillingStore {
     },
 
     async sitesPastPaidThrough(now) {
-      const { data, error } = await dbAdmin()
+      const { data, error } = await everyRow(() => dbAdmin()
         .from("sites")
         .select(HOSTING_COLUMNS)
         .is("hosting_end_notice_at", null)
-        .lte("users.paid_through", now.toISOString());
+        .lte("users.paid_through", now.toISOString())
+        .order("id"));
       if (error) return { ok: false };
       return { ok: true, sites: (data ?? []).map(toHostingRow) };
     },
 
     async sitesServingEndingBy(before) {
-      const { data, error } = await dbAdmin()
+      const { data, error } = await everyRow(() => dbAdmin()
         .from("sites")
         .select(HOSTING_COLUMNS)
         .not("hosted_serving_ends_at", "is", null)
-        .lte("hosted_serving_ends_at", before.toISOString());
+        .lte("hosted_serving_ends_at", before.toISOString())
+        .order("id"));
       if (error) return { ok: false };
       return { ok: true, sites: (data ?? []).map(toHostingRow) };
     },
@@ -312,45 +305,38 @@ export function supabaseBillingStore(): BillingStore {
     },
 
     async period(siteId, from, to) {
-      const [pages, digests, newest] = await Promise.all([
-        dbAdmin()
+      const [pages, passes] = await Promise.all([
+        everyRow(() => dbAdmin()
           .from("publications")
-          .select("published_at, drafts!inner(title, rule_failures, meta, opportunities!inner(type))")
+          .select("id, published_at, drafts!inner(title, rule_failures, meta, opportunities!inner(type))")
           .eq("site_id", siteId)
           .eq("delivery_state", "delivered")
           .is("unpublished_at", null)
           .gte("published_at", from.toISOString())
-          .lt("published_at", to.toISOString()),
-        dbAdmin()
+          .lt("published_at", to.toISOString())
+          .order("id")),
+        everyRow(() => dbAdmin()
           .from("scans")
-          .select("digest_sent_at")
-          .eq("site_id", siteId)
-          .gte("digest_sent_at", from.toISOString())
-          .lt("digest_sent_at", to.toISOString()),
-        dbAdmin()
-          .from("scans")
-          .select("report")
+          .select("id, report")
           .eq("site_id", siteId)
           .in("tier", SITE_PASS_TIERS)
           .in("status", ["done", "degraded"])
           .not("report", "is", null)
           .gte("created_at", from.toISOString())
           .lt("created_at", to.toISOString())
-          .order("created_at", { ascending: false })
-          .limit(1),
+          .order("id")),
       ]);
-      if (pages.error || digests.error || newest.error) return { ok: false };
+      if (pages.error || passes.error) return { ok: false };
       return {
         ok: true,
-        pages: (pages.data ?? []).map(({ published_at, drafts }) => ({
+        pages: pages.data.map(({ published_at, drafts }) => ({
           published_at: published_at!,
-          title: drafts.title!,
+          title: drafts.title ?? "",
           refresh: drafts.opportunities.type === "refresh_page",
           rule_failures: drafts.rule_failures,
           meta: drafts.meta,
         })),
-        reports: (digests.data ?? []).map((row) => row.digest_sent_at!).sort(),
-        newestReport: newest.data?.[0]?.report ?? null,
+        reports: passes.data.map((row) => row.report),
       };
     },
   };

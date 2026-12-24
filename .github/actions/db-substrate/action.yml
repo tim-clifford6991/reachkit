@@ -7,12 +7,9 @@
 # which is how the two come to disagree about what "the substrate" is.
 #
 # **Where it runs.** Whatever answers on 127.0.0.1:5432 as `reachkit`: the
-# job's own `postgres:18` service on a GitHub-hosted runner (#1113), or the
-# box's own PostgreSQL 18 on either box runner (#1013), where there is no
-# Docker. The worktree agents use the box's cluster too, so
-# this action always takes a run of its own (`up.sh --run`): its own database
-# and its own PostgREST, proxy and postgres-meta, never another run's. On the
-# box, `../db-substrate-down` stops them and drops the database, called with
+# job's own `postgres:18` service on a GitHub-hosted runner (#1113). This action always takes a run of its own (`up.sh --run`): its own database
+# and its own PostgREST, proxy and postgres-meta, never another run's.
+# `../db-substrate-down` stops them and drops the database, called with
 # `if: always()` — a composite action has no post step to do it here.
 name: Bring up the db substrate
 description: >-
@@ -28,7 +25,7 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        # The box has it; a hosted runner ships an older client.
+        # A hosted runner ships an older client.
         if psql --version 2>/dev/null | grep -q ' 18\.'; then
           psql --version
           exit 0

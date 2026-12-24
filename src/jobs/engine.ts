@@ -70,6 +70,8 @@ export async function generateDraft(a: {
   readonly now: Date; readonly clock?: Date; // `now` is the date's due hour on every delivery; review is entered at `clock`, the run's own time
   /** The per-site run's durable steps, a topic's named by its turn. */
   readonly step?: StepRunner;
+  /** False for the first draft: a founder is waiting, so research still on the queue is left to the next tick. */
+  readonly waits?: boolean;
 }): Promise<EngineResult> {
   const step: StepRunner = a.step ?? ((_name, body) => body());
   const [{ decideDayPage, generateDayPage, stopPage }, { roomForTopic }, { askDayResearch }, { startDay }] = await Promise.all([import("@/lib/generate"), import("@/lib/generate/cost"), import("@/lib/generate/research-queue"), import("@/lib/publish/daily")]);
@@ -87,10 +89,10 @@ export async function generateDraft(a: {
     const decided = await step(named("select"), () => decideDayPage({ ...day, tried }));
     trail.push(...(decided.rested ?? []).map((id) => `${id}=step_failed:pack:rival_evidence`));
     if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
-    // Research SERPs are queued before the write, which reads them at 0¢; run inline (the first draft), no step waits.
+    // Research SERPs are queued before the write, which reads them at 0¢.
     const topic = { ...day, opportunityId: decided.opportunityId };
     let left = await step(named("research-post"), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.askMs }));
-    for (let round = 1; a.step !== undefined && left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.stepMs }));
+    for (let round = 1; a.waits !== false && left > 0 && round <= RESEARCH_COLLECT.rounds; round++) left = await step(named(`research-collect-${round}`), () => askDayResearch({ ...topic, waitMs: RESEARCH_COLLECT.stepMs }));
     // The write never waits on the queue: research still out is no page today and no rest, and the next tick asks again.
     if (left > 0) return ended("generate:research_pending", `;topic:${topic.opportunityId}`);
     const outcome = await step(named("write"), () => generateDayPage(topic));

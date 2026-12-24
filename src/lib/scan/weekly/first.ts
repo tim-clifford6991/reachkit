@@ -6,6 +6,7 @@ import { FIRST_DRAFT_STAGE, type OnboardingStage } from "../deep/progress";
 import { WEEK_RESEARCH } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { sendOnboardingMails } from "@/lib/mail/onboarding";
+import type { SiteMarket } from "@/lib/market/infer/stored";
 import { cachedRivalRows, deriveForPass, planFirstWeek } from "@/lib/opportunities";
 import { claimOnboardingPass, reportSupplyFailed, runScan, spendOnStoredReport } from "../run";
 import { passRunning } from "../pass/row";
@@ -54,26 +55,28 @@ export type PassStep = <T>(name: string, body: () => Promise<T>) => Promise<T>;
 
 const inline: PassStep = (_name, body) => body();
 
-/** Runs one founder's onboarding pass and releases them, in three job steps (the pass, its opportunities, the first draft and release),
+/** Runs one founder's onboarding pass and releases them, in job steps (the pass, its opportunities, each part of the first draft, the release),
  *  so none must fit the whole onboarding and a later retry does not re-buy the pass.
  *  The release is written whatever the pass ended as; if the deadline latched first, the first writer wins. */
 export async function runFirstPass(a: {
   siteId: string;
   domain: string;
-  /** Onboarding work after the scan and before the release (the first draft): the release clears the side panel, so it waits for the first page. A throw never holds the release. */
-  beforeRelease?: () => Promise<void>;
+  /** Onboarding work after the scan and before the release (the first draft), in the pass's own steps, with how it ended for the log: the release clears the side panel, so it waits for the first page. A throw never holds the release. */
+  beforeRelease?: (step: PassStep) => Promise<unknown>;
   step?: PassStep;
   /** A pass measured again now: its row is already running, so the onboarding row is not claimed again and the request's stage stands until the pipeline's first. */
   remeasure?: boolean;
 }): Promise<{ scanId: string; status: ScanStatus; reason: ReleaseReason }> {
   const step = a.step ?? inline;
 
+  const before = await step("site-before", async () => (await import("@/lib/market/infer/stored")).readSiteMarket(a.siteId).catch(() => null));
   const result = await step("deep-pass", () => measure(a));
   // Nothing was measured, so no research is bought and no release or mail goes twice.
   if (result.scanId === "") return { scanId: "", status: result.status, reason: reasonFor(result.status) };
   // The address was corrected while this pass measured the old one: the corrected address's pass describes, plans and releases the site.
   const stopped = { scanId: result.scanId, status: result.status, reason: reasonFor(result.status) };
-  if (await step("address-moved", () => addressMoved(a))) return stopped;
+  const again = () => step("re-measure", () => measureAgain({ ...a, scanId: result.scanId, before }));
+  if (await step("address-moved", () => addressMoved(a))) return again().then(() => stopped);
 
   // The pages the pass read become the knowledge base, one small call a page, on the pass's money; a failed read costs the base, never the pass.
   await step("knowledge-base", async () => {
@@ -123,16 +126,14 @@ export async function runFirstPass(a: {
   const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
   for (let n = 0; n * WEEK_RESEARCH.batch < rows.length; n++) checks.push(...(await step(`first-week-check-${n}`, () => held(() => checkWeekResearch({ ...week, rows: rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch), now: new Date() })))));
 
-  if (await step("address-moved-before-draft", () => addressMoved(a))) return stopped;
-  const reason = await step("first-draft", async () => {
-    if (a.beforeRelease !== undefined) {
-      await recordStage(a.siteId, FIRST_DRAFT_STAGE);
-      try {
-        await a.beforeRelease();
-      } catch (error) {
-        console.warn(JSON.stringify({ event: "before_release_failed", siteId: a.siteId, detail: String(error) }));
-      }
-    }
+  if (await step("address-moved-before-draft", () => addressMoved(a))) return again().then(() => stopped);
+  let first: unknown = null;
+  if (a.beforeRelease !== undefined) {
+    await step("first-draft-stage", async () => (await recordStage(a.siteId, FIRST_DRAFT_STAGE), null));
+    first = await a.beforeRelease(step).catch((error: unknown) => String(error));
+  }
+  const reason = await step("release", async () => {
+    console.log(JSON.stringify({ event: "first_draft", siteId: a.siteId, outcome: first }));
     // After the first draft, which commits from its own date where it ran, reading the same checks from the cache,
     // so Plan has a week before the first evening either way. Never holds the release.
     try {
@@ -158,17 +159,20 @@ export async function runFirstPass(a: {
     return null;
   });
 
-  // A first pass a ceiling stopped or that failed is measured again once, so its plan does not wait for Monday; a failure here never fails the pass.
-  if (a.remeasure !== true) {
-    await step("re-measure", async () => {
-      const { remeasureCutShort } = await import("../deep/remeasure");
-      const start = await remeasureCutShort({ siteId: a.siteId, domain: a.domain, scanId: result.scanId }).catch((error: unknown) => String(error));
-      if (start !== null) console.log(JSON.stringify({ event: "first_pass_remeasured", siteId: a.siteId, start }));
-      return null;
-    });
-  }
+  await again();
 
   return { scanId: result.scanId, status: result.status, reason };
+}
+
+/** A pass the customer's change overtook, and a first pass a ceiling stopped or that failed, is measured again once, so neither waits for Monday.
+ *  A first pass spend stopped, or that never reached this step, is the maintenance tick's (`passesOwed`). A failure here never fails the pass. */
+async function measureAgain(a: { siteId: string; domain: string; scanId: string; remeasure?: boolean; before: SiteMarket | null }): Promise<null> {
+  const { remeasureChanged, remeasureCutShort } = await import("../deep/remeasure");
+  const start = await remeasureChanged(a)
+    .then((changed) => changed ?? (a.remeasure === true ? null : remeasureCutShort(a)))
+    .catch((error: unknown) => String(error));
+  if (start !== null) console.log(JSON.stringify({ event: "first_pass_remeasured", siteId: a.siteId, start }));
+  return null;
 }
 
 /** What a first pass does with its stored report, on its own money: rivals re-checked, topics derived and pruned, health recorded last.
@@ -217,19 +221,16 @@ async function measure(a: {
   remeasure?: boolean;
 }): Promise<{ scanId: string; status: ScanStatus }> {
   // A pass for an address the site has since left buys nothing: the address the customer corrected is the one measured.
-  if (await addressMoved(a)) return { scanId: "", status: "failed" };
+  if (await addressMoved(a)) {
+    // Setup sends the corrected address a pass of its own; a website changed in Settings while this one was queued has none.
+    if (a.remeasure === true) await measureAddress({ siteId: a.siteId, domain: (await siteAddress(a.siteId))! });
+    return { scanId: "", status: "failed" };
+  }
   if (a.remeasure !== true) {
     // The row setup claimed, or claimed now at the address setup committed; the pass adopts it and inserts no second. A throw is the job's to retry.
     // A second send after the pass ended finds its own row ended, whatever re-measure runs beside it: it resets no stage and buys nothing.
     if (!(await passRunning(await claimOnboardingPass({ siteId: a.siteId, domain: a.domain })))) {
-      // The site's newest pass was for another address, so this one is measured again now, on a fresh row, inside the day's caps.
-      const { latestPass, startRemeasure } = await import("../deep/remeasure");
-      const last = await latestPass(a.siteId);
-      if (last?.domain !== a.domain) {
-        // A pass still claimed for the address left has not begun measuring and stops at its own check; its row would hold this one.
-        if (last?.status === "running") await (await import("../stuck")).finishScanLeftRunning(last.id);
-        console.log(JSON.stringify({ event: "first_pass_address_corrected", siteId: a.siteId, start: await startRemeasure({ siteId: a.siteId, domain: a.domain }) }));
-      }
+      await measureAddress(a);
       return { scanId: "", status: "failed" };
     }
     // Cleared here, not on the first stage, so this file need not name the pipeline's stage order. A re-measure's request already cleared them and wrote its stage.
@@ -251,11 +252,26 @@ async function measure(a: {
   });
 }
 
-/** Whether the site now stands at another address than the one this pass was sent for. A failed read throws: the job retries rather than measure a stale address. */
-async function addressMoved(a: { siteId: string; domain: string }): Promise<boolean> {
-  const { data, error } = await dbAdmin().from("sites").select("domain").eq("id", a.siteId).limit(1);
+/** Where the site's newest pass was for another address, this one is measured again now, on a fresh row, inside the day's caps. */
+async function measureAddress(a: { siteId: string; domain: string }): Promise<void> {
+  const { latestPass, startRemeasure } = await import("../deep/remeasure");
+  const last = await latestPass(a.siteId);
+  if (last?.domain === a.domain) return;
+  // A pass still claimed for the address left has not begun measuring and stops at its own check; its row would hold this one.
+  if (last?.status === "running") await (await import("../stuck")).finishScanLeftRunning(last.id);
+  console.log(JSON.stringify({ event: "first_pass_address_corrected", siteId: a.siteId, start: await startRemeasure({ siteId: a.siteId, domain: a.domain }) }));
+}
+
+/** The site's address now. A failed read throws: the job retries rather than measure a stale address. */
+async function siteAddress(siteId: string): Promise<string | null | undefined> {
+  const { data, error } = await dbAdmin().from("sites").select("domain").eq("id", siteId).limit(1);
   if (error) throw new Error(`first pass: could not read the site's address: ${error.message}`);
-  const domain = data?.[0]?.domain;
+  return data?.[0]?.domain;
+}
+
+/** Whether the site now stands at another address than the one this pass was sent for. */
+async function addressMoved(a: { siteId: string; domain: string }): Promise<boolean> {
+  const domain = await siteAddress(a.siteId);
   return domain !== undefined && domain !== a.domain;
 }
 

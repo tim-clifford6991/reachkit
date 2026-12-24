@@ -18,6 +18,8 @@ import { readTiles } from "../../_overview/tiles-provider";
 import { Tiles } from "../../_overview/Tiles";
 import { overviewNotice, readOnboarding, readReleaseNotice } from "../../_shell/onboarding";
 import { FirstPageNotice, ReleaseNoticeLine } from "../../_shell/OnboardingStatus";
+import { Failed, Part } from "../../_shell/Part";
+import { partWords } from "../../_shell/words";
 import { writtenLine } from "../../_shell/written";
 import { formatDate, formatDay, formatShortDay, formatTime, SHELL_LOCALE } from "../../_shell/format";
 import { copy } from "@/lib/presentation/copy";
@@ -51,7 +53,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   const onboardingRead = readOnboarding();
   // Plan's own week and day cards, reached at the call: Plan's modules reach the
   // market's, and this screen's graph holds no vendor client. Where it cannot be
-  // read the week is not drawn and the rest stands.
+  // read its slot says so and the rest stands.
   const thisWeekRead = import("../../_overview/this-week")
     .then(async (m) => ({ week: await m.readThisWeek(), ThisWeek: m.ThisWeek }))
     .catch(spare(null));
@@ -89,7 +91,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
 
   // The head. A page that cannot go out without the customer outranks "nothing needs you".
   const today = formatDay(overview.today, timeZone);
-  const eyebrow = weeks.kind === "counted" ? copy("overview.head.eyebrow", { n: String(weeks.weeks), day: today }) : today;
+  const eyebrow = weeks.kind === "counted" ? copy("overview.head.eyebrow", { n: String(weeks.week), day: today }) : today;
   const needs = overview.alerts.find((alert) => alert.kind === "needs_you") ?? null;
   // The lead names no Google figure: the tiles below are the one place for them. Before the first Monday check it names that check.
   const n = String(weekPages);
@@ -106,7 +108,9 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   const firstLive = week?.checked === null ? ((await tilesRead)?.firstLive ?? null) : null;
 
   // The week's supply line: under an empty week, or as today's line when supply left today empty.
-  const supplyLine = overview.supply === undefined ? null : writtenLine(overview.supply.key, overview.supply.vars);
+  // A first check that did not finish is why nothing is planned, never the market; the panel that says it is not drawn on a phone or when collapsed.
+  const unfinished = onboarding.kind === "notice" && onboarding.key === "setup.release.incomplete" ? copy(onboarding.key, { due: formatDate(nextDueOn, timeZone) }) : null;
+  const supplyLine = unfinished ?? (overview.supply == null ? null : writtenLine(overview.supply.key, overview.supply.vars));
   // In place of the today card: paused, or one quiet line about today.
   const paused = publishing.next === null && publishing.because === "publishing_paused";
   const liveToday =
@@ -121,6 +125,8 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   const fixes =
     overview.alerts.filter((alert) => alert.kind === "site_issue").length + (overview.issuesOverflow?.remaining ?? 0) + (blog === null ? 0 : 1);
   const supply = weekPages === 0 ? supplyLine : null;
+  // An unread week or supply count is never "every page is planned".
+  const weekUnread = unfinished === null && (week === null || (weekPages === 0 && overview.supply === null));
 
   return (
     <div className={OVERVIEW} data-testid="overview">
@@ -143,7 +149,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
       {paused ? (
         <section className="card card-border min-w-0 bg-base-100" data-testid="overview-paused">
           <div className="card-body min-w-0 gap-3 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
-            <p className="min-w-0">{copy("overview.paused.line")}</p>
+            <p className="min-w-0">{copy("next-publish.paused")}</p>
             <Link className="btn btn-soft btn-sm min-h-11 shrink-0" href={PUBLISHING_SETTINGS}>
               {copy("overview.paused.action")}
             </Link>
@@ -152,8 +158,6 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
       ) : overview.waitingPage !== null ? (
         <WaitingPageCard
           page={overview.waitingPage}
-          scheduled={publishing.next !== null}
-          unpaid={publishing.next === null && (publishing.because === "unpaid" || publishing.because === "ended") ? publishing.because : null}
           timeZone={timeZone}
           now={overview.today}
         />
@@ -165,9 +169,11 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
 
       {facts === null ? null : <FactsCard {...facts} held={publishing.next === null} />}
 
-      <Suspense fallback={<TilesSkeleton />}>
-        <TilesRow read={tilesRead} dates={{ due: nextDueOn, goLive: publishing.next, timeZone: timeZone }} />
-      </Suspense>
+      <Part testId="overview-tiles-failed" words={partWords()}>
+        <Suspense fallback={<TilesSkeleton />}>
+          <TilesRow read={tilesRead} dates={{ due: nextDueOn, goLive: publishing.next, timeZone: timeZone }} />
+        </Suspense>
+      </Part>
 
       {running ? (
         <div className="min-w-0" data-frame={REGION.week}>
@@ -177,6 +183,8 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
         <div className="min-w-0" data-frame={REGION.week}>
           <thisWeek.ThisWeek week={week} />
         </div>
+      ) : weekUnread ? (
+        <Failed testId="overview-week-failed" words={partWords()} />
       ) : supply === null ? null : (
         <p className="min-w-0 text-sm text-base-content/70" data-testid="overview-supply">
           {supply}
@@ -201,8 +209,9 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   );
 }
 
-/** The tiles stream in when their rows land; rows that could not be read leave no row, never zeros. */
-async function TilesRow(p: { read: ReturnType<typeof readTiles>; dates: React.ComponentProps<typeof Tiles>["dates"] }): Promise<React.JSX.Element | null> {
+/** The tiles stream in when their rows land; rows that could not be read say so in the row's place, never zeros. */
+async function TilesRow(p: { read: ReturnType<typeof readTiles>; dates: React.ComponentProps<typeof Tiles>["dates"] }): Promise<React.JSX.Element> {
   const tiles = await p.read;
-  return tiles === null ? null : <Tiles model={tiles} dates={p.dates} />;
+  if (tiles === null) throw new Error("overview: tiles unreadable");
+  return <Tiles model={tiles} dates={p.dates} />;
 }

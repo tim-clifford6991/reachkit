@@ -1,6 +1,7 @@
 // BUILD §4.2 — the one place this feature reaches Postgres. Suites drive `tests/mail/leads/memory-store.ts`, which mirrors the partial
 // unique index on `(lower(email), domain)`, criterion 13's whole enforcement (ADR-041); `patchLead` reports it as `conflict: true`.
 import { dbAdmin, type Json } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { isDomainRemoved } from "@/lib/scan/removal";
 import { oneScan } from "@/lib/scan/report";
 import { invalidateReport } from "@/lib/scan/report-cache";
@@ -140,11 +141,6 @@ export interface LeadStore {
   ): Promise<{ ok: true } | { ok: false }>;
 }
 
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string; code?: string } | null;
-}
-
 /** SPEC §5: the search the free page of the scan a site was bought from was written for, or `null`. A failed read is no
  *  page, because the search only orders the first week and never holds it up. */
 export async function freePageSearch(siteId: string): Promise<string | null> {
@@ -165,18 +161,6 @@ const LEAD_COLUMNS =
 
 /** A report exists to buy from (`src/lib/account/checkout/origin.ts`). */
 const FINISHED_SCANS = ["done", "degraded"] as const;
-const PAGE_ROWS = 1000;
-
-/** PostgREST answers at most 1,000 rows a request, so a read pages, in id order, until a short page; `null` where one failed. */
-async function everyPage<T>(page: (from: number, to: number) => PromiseLike<QueryResult<T>>): Promise<T[] | null> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += PAGE_ROWS) {
-    const { data, error } = await page(from, from + PAGE_ROWS - 1);
-    if (error) return null;
-    rows.push(...(data ?? []));
-    if ((data ?? []).length < PAGE_ROWS) return rows;
-  }
-}
 
 /** Postgres' unique-violation class: criterion 13's index, reported as an outcome, not a failure. */
 const UNIQUE_VIOLATION = "23505";
@@ -261,15 +245,15 @@ export function supabaseLeadStore(): LeadStore {
     async leadsInSequenceState(states) {
       const named = states.filter((state): state is SequenceState => state !== null);
       const wantsNull = states.some((state) => state === null);
-      const leads = await everyPage((from, to) => {
+      const { data: leads } = await everyRow(() => {
         const query = dbAdmin().from("leads").select(LEAD_COLUMNS);
-        return (wantsNull && named.length === 0 ? query.is("sequence_state", null) : query.in("sequence_state", named)).order("id", { ascending: true }).range(from, to);
+        return (wantsNull && named.length === 0 ? query.is("sequence_state", null) : query.in("sequence_state", named)).order("id");
       });
       return leads === null ? { ok: false } : { ok: true, leads: leads as LeadRow[] };
     },
 
     async leadsInFirstPageState(states) {
-      const leads = await everyPage((from, to) => dbAdmin().from("leads").select(LEAD_COLUMNS).in("first_page_state", states).order("id", { ascending: true }).range(from, to));
+      const { data: leads } = await everyRow(() => dbAdmin().from("leads").select(LEAD_COLUMNS).in("first_page_state", states).order("id"));
       return leads === null ? { ok: false } : { ok: true, leads: leads as LeadRow[] };
     },
 
@@ -289,13 +273,12 @@ export function supabaseLeadStore(): LeadStore {
 
     async deadlineAudience() {
       // Narrow on purpose: no page body, and the scan's status and age through its foreign key, never its report.
-      const rows = await everyPage((from, to) =>
+      const { data: rows } = await everyRow(() =>
         dbAdmin()
           .from("leads")
           .select("id, email, domain, converted_at, sequence_state, sequence_started_at, touch_count, deadline_mails, scans!inner(created_at)")
           .in("scans.status", FINISHED_SCANS)
-          .order("id", { ascending: true })
-          .range(from, to)
+          .order("id")
       );
       if (rows === null) return { ok: false };
       const sites = await dbAdmin().from("sites").select("domain").eq("is_test", true);
@@ -303,7 +286,7 @@ export function supabaseLeadStore(): LeadStore {
       return {
         ok: true,
         leads: rows.map(({ scans, ...lead }) => ({ ...lead, scanned_at: scans.created_at }) as DeadlineLead),
-        testDomains: (sites.data ?? []).map((site) => site.domain!.toLowerCase()),
+        testDomains: (sites.data ?? []).flatMap((site) => site.domain?.toLowerCase() ?? []),
       };
     },
 

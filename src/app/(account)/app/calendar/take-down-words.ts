@@ -4,7 +4,7 @@ import type { Words } from "@/lib/presentation/copy/fill";
 import type { ControlWords } from "./TakeDown";
 
 const STOP = { action: "draft.action.veto", done: "draft.stop.done", refused: "draft.stop.refused" } as const;
-const PUT_BACK = { action: "draft.action.put-back", done: "draft.put-back.done", refused: "draft.put-back.refused" } as const;
+const PUT_BACK = { action: "draft.action.put-back", done: "draft.put-back.done", refused: "draft.put-back.refused", claimed: "draft.put-back.claimed" } as const;
 export const STOP_KEYS = Object.values(STOP);
 export const PUT_BACK_KEYS = Object.values(PUT_BACK);
 
@@ -13,5 +13,5 @@ export function stopWords(words: Words<(typeof STOP_KEYS)[number]>): ControlWord
 }
 
 export function putBackWords(words: Words<(typeof PUT_BACK_KEYS)[number]>): ControlWords {
-  return { action: words[PUT_BACK.action], done: words[PUT_BACK.done], refused: words[PUT_BACK.refused] };
+  return { action: words[PUT_BACK.action], done: words[PUT_BACK.done], refused: words[PUT_BACK.refused], claimed: words[PUT_BACK.claimed] };
 }

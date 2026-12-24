@@ -3,7 +3,7 @@
 // No path falls back to the server's zone: no zone throws (REQ-073 c1), since the wrong zone is the wrong day.
 import { TZDate, tzOffset } from "@date-fns/tz";
 import { format } from "date-fns";
-import { DAY_MS, inZone, siteZone } from "@/lib/scan/weekly/week";
+import { addDays, inZone, siteZone } from "@/lib/scan/weekly/week";
 import type { PublishingSettings } from "./settings";
 
 const MS_PER_MINUTE = 60_000;
@@ -12,13 +12,20 @@ const MAX_DAYS_FORWARD = 3;
 /** How far either side of a spring-forward gap the search reaches; no IANA gap exceeds a couple of hours. */
 const GAP_SEARCH_MS = 6 * 60 * MS_PER_MINUTE;
 
-/** The instant `hh:mm` occurs on a local day. A time that occurs twice is the first; a time a spring-forward skips is
- *  the first instant the clock has passed it, found by halving since the wall clock only moves forward near a gap. */
-function instantOfWallTime(zone: string, day: TZDate, hh: number, mm: number): Date {
-  const at = new TZDate(day.getFullYear(), day.getMonth(), day.getDate(), hh, mm, zone);
+/** The instant the publish time occurs on the local calendar date `date`, `YYYY-MM-DD`. A time that occurs twice is
+ *  whichever the zone library resolves (in Berlin the second); one a spring-forward skips is the first instant the clock has passed it, found by halving since the wall clock
+ *  only moves forward near a gap. Throws on an unresolvable zone; there is no server-zone fallback. */
+export function publishTimeOn(date: string, s: PublishingSettings): Date {
+  const zone = siteZone(s.timezone);
+  const [hh = NaN, mm = NaN] = s.publishTime.split(":").map(Number);
+  if (!Number.isInteger(hh) || !Number.isInteger(mm)) {
+    throw new Error(`publishTimeOn: publishTime "${s.publishTime}" is not HH:mm.`);
+  }
+  const [year, month, day] = date.split("-").map(Number) as [number, number, number];
+  const at = new TZDate(year, month - 1, day, hh, mm, zone);
   if (at.getHours() === hh && at.getMinutes() === mm) return new Date(+at);
 
-  const naive = Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), hh, mm);
+  const naive = Date.UTC(year, month - 1, day, hh, mm);
   const wallAt = (t: number): number => t + tzOffset(zone, new Date(t)) * MS_PER_MINUTE;
   let before = +at - GAP_SEARCH_MS;
   let after = +at + GAP_SEARCH_MS;
@@ -30,31 +37,21 @@ function instantOfWallTime(zone: string, day: TZDate, hh: number, mm: number): D
   return new Date(after);
 }
 
-/** The first publish time at or after `instant` in the customer's zone, else UTC, inclusive at the boundary.
- *  - Spring forward: a time that does not exist resolves to just after the gap, never the next day's.
- *  - Autumn back: a time that occurs twice resolves to the first.
- *  Throws on an unresolvable zone; there is no server-zone fallback. */
+/** The first publish time at or after `instant` in the customer's zone, else UTC, inclusive at the boundary. The days
+ *  are walked as calendar dates, since the day the clocks go forward is 23 hours long. */
 export function nextPublishTimeAtOrAfter(instant: Date, s: PublishingSettings): Date {
-  const zone = siteZone(s.timezone);
-  if (!resolvable(zone)) {
+  if (!resolvable(siteZone(s.timezone))) {
     throw new Error("nextPublishTimeAtOrAfter: the site's time zone is not resolvable.");
   }
-
-  const [hhText = "", mmText = ""] = s.publishTime.split(":");
-  const hh = Number(hhText);
-  const mm = Number(mmText);
-  if (!Number.isInteger(hh) || !Number.isInteger(mm)) {
-    throw new Error(`nextPublishTimeAtOrAfter: publishTime "${s.publishTime}" is not HH:mm.`);
-  }
-
-  for (let dayOffset = 0; dayOffset <= MAX_DAYS_FORWARD; dayOffset++) {
-    const candidate = instantOfWallTime(zone, inZone(instant.getTime() + dayOffset * DAY_MS, zone), hh, mm);
+  const today = localDateOf(instant, s);
+  for (let day = 0; day <= MAX_DAYS_FORWARD; day++) {
+    const candidate = publishTimeOn(addDays(today, day), s);
     if (candidate.getTime() >= instant.getTime()) return candidate;
   }
 
   // Unreachable for any zone the runtime carries; thrown rather than a wrong instant.
   throw new Error(
-    `nextPublishTimeAtOrAfter: no publish time found within ${MAX_DAYS_FORWARD} days in zone "${zone}".`
+    `nextPublishTimeAtOrAfter: no publish time found within ${MAX_DAYS_FORWARD} days in zone "${siteZone(s.timezone)}".`
   );
 }
 
@@ -66,13 +63,6 @@ export function publishDateAtOrAfter(instant: Date, s: PublishingSettings): stri
 
 /** The site-local date `instant` falls on. */
 export const localDateOf = (instant: Date, s: PublishingSettings): string => format(inZone(instant.getTime(), siteZone(s.timezone)), "yyyy-MM-dd");
-
-/** The publish time of one site-local date, passed or ahead. */
-export function publishTimeOn(date: string, s: PublishingSettings): Date {
-  let at = nextPublishTimeAtOrAfter(new Date(Date.parse(`${date}T00:00:00.000Z`) - DAY_MS), s);
-  while (publishDateAtOrAfter(at, s) < date) at = nextPublishTimeAtOrAfter(new Date(at.getTime() + MS_PER_MINUTE), s);
-  return at;
-}
 
 /** Whether the row's date is today or later in the site's zone, so entering review leaves it. */
 export const keepsDate = (at: Date, date: string | null, s: PublishingSettings): date is string => date !== null && date >= localDateOf(at, s);

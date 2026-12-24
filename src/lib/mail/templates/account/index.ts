@@ -40,10 +40,12 @@ export function buildGoodbye(a: { stillLive?: number; host?: string; erasedBy: s
     subject: DELETED_SUBJECT,
     blocks: [
       { block: "paragraph", text: DELETED_GOODBYE },
-      a.stillLive === undefined
-        ? { block: "paragraph", text: DELETED_TAKEN_DOWN }
-        : { block: "paragraph", text: DELETED_STILL_LIVE, vars: { count: String(a.stillLive) } },
-      ...(a.host === undefined ? [] : [{ block: "paragraph", text: DELETED_DNS_RECORD, vars: { host: a.host } } as const]),
+      ...(a.stillLive === undefined ? [] : [{ block: "paragraph", text: DELETED_STILL_LIVE, vars: { count: String(a.stillLive) } } as const]),
+      // No address means nothing was ever hosted, so the mail says nothing about pages.
+      ...(a.host === undefined ? [] : [
+        ...(a.stillLive === undefined ? [{ block: "paragraph", text: DELETED_TAKEN_DOWN } as const] : []),
+        { block: "paragraph", text: DELETED_DNS_RECORD, vars: { host: a.host } } as const,
+      ]),
       { block: "paragraph", text: DELETED_ERASED_BY, vars: { date: a.erasedBy } },
       { block: "paragraph", text: DELETED_KEPT_REMOVED },
       { block: "notice", text: REACH_A_PERSON },

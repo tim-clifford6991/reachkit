@@ -12,9 +12,11 @@ import { PageSkeleton } from "../../_shell/skeletons";
 import { TONE_BADGE } from "../../calendar/stages";
 import { CLAIM_COPY_KEY, CLAIM_TONE } from "./claim";
 import type { EditorPane, PreviewFrame } from "./Editor";
+import { WARNING_RULES } from "@/lib/generate/rules/types";
 import { HeldAlert } from "./HeldAlert";
 import { liveBreaks, type MarkInputs } from "./marks";
 import type { DraftView } from "./model";
+import { REFUSED_COPY_KEY } from "./save";
 import type { DraftBuffer } from "./useDraftText";
 import type { DraftWords } from "./words";
 // CodeMirror loads only when the edit arm opens; the read view never fetches it.
@@ -22,6 +24,7 @@ const Editor = dynamic(() => import("./Editor").then((m) => m.Editor), { loading
 
 const TITLE_FIELD_ID = "draft-edit-title";
 const DESCRIPTION_FIELD_ID = "draft-edit-description";
+const TITLE_NOTE_ID = "draft-edit-title-note";
 
 /** `fieldset-legend` for its row layout, at the page's own label weight. */
 const KEY_LABEL = "fieldset-legend text-sm font-normal text-base-content/70";
@@ -35,8 +38,7 @@ export function DraftEditor(p: {
   onPane: (pane: EditorPane) => void;
   frame: PreviewFrame;
   onFrame: (frame: PreviewFrame) => void;
-  onBack: () => void;
-  onDone: () => void;
+  onLeave: () => void;
   words: DraftWords;
 }): React.JSX.Element {
   const { view, draft } = p;
@@ -46,7 +48,7 @@ export function DraftEditor(p: {
   /** The title is read too: a page renamed after its business is a break the moment it is typed. */
   const markInputs = useMemo<MarkInputs>(
     () => ({
-      title: text.title,
+      title: draft.title,
       // The domain's own tokens, never a measured brand (`marks.ts`).
       businessName: null,
       domain: view.domain,
@@ -59,17 +61,17 @@ export function DraftEditor(p: {
         ...(view.writtenFrom.marketFacts === undefined ? {} : { marketFacts: view.writtenFrom.marketFacts }),
       },
     }),
-    [text.title, view.domain, view.ruleFacts, view.writtenFrom]
+    [draft.title, view.domain, view.ruleFacts, view.writtenFrom]
   );
 
   /** The banner's alone: whether the page publishes is the saved battery's answer. */
   const breaks = useMemo(() => liveBreaks(bodyMd, markInputs), [bodyMd, markInputs]);
 
-  /** A live break or a recorded one holds the page alike. */
+  /** A live break or a recorded one holds the page alike; a warning holds nothing, and unchecked text says neither. */
   const rulesLive =
-    breaks.length > 0 || draft.rulesFailed ? (
+    breaks.some((each) => !WARNING_RULES.has(each.rule)) || draft.rulesFailed ? (
       <HeldAlert words={p.words} />
-    ) : (
+    ) : !draft.passed ? null : (
       // Nothing broken is a zero state, so it is quiet (`docs/DESIGN.md`).
       <p
         className="rounded-box bg-base-200 flex items-start gap-2 px-4 py-3 text-sm"
@@ -104,7 +106,7 @@ export function DraftEditor(p: {
           {view.domain}
         </span>
         <p className="text-primary min-w-0 text-lg wrap-anywhere" data-testid="draft-search-title">
-          {text.title}
+          {draft.title}
         </p>
         <p className="min-w-0 text-sm opacity-70 wrap-anywhere" data-testid="draft-search-description">
           {text.description}
@@ -113,7 +115,7 @@ export function DraftEditor(p: {
     </section>
   );
 
-  const stateBadge = refused ? (
+  const stateBadge = refused !== null ? (
     <span className="badge badge-error" data-testid="draft-edit-state-unsaved">
       {p.words["draft.edit.state.unsaved"]}
     </span>
@@ -124,8 +126,8 @@ export function DraftEditor(p: {
   ) : (
     claimBadge
   );
-  const saveLine = refused
-    ? p.words["draft.unsaved"]
+  const saveLine = refused !== null
+    ? p.words[REFUSED_COPY_KEY[refused]]
     : unsaved
       ? p.words["draft.edit.saving"]
       : savedAt === null
@@ -137,14 +139,14 @@ export function DraftEditor(p: {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" className="btn btn-sm btn-ghost" onClick={p.onBack} data-testid="draft-edit-back">
+        <button type="button" className="btn btn-sm btn-ghost" onClick={p.onLeave} data-testid="draft-edit-back">
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden />
           {p.words["draft.edit.back"]}
         </button>
         {stateBadge}
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-xl font-semibold break-words">{text.title}</h2>
+        <h2 className="text-xl font-semibold break-words">{draft.title}</h2>
         {saveLine === null ? null : (
           <span
             className="text-xs text-base-content/70"
@@ -167,8 +169,13 @@ export function DraftEditor(p: {
           value={text.title}
           onChange={(e) => edit({ title: e.target.value })}
           onBlur={flush}
+          aria-describedby={draft.titleKept ? TITLE_NOTE_ID : undefined}
           data-testid="draft-editor-title"
         />
+        {/* Always mounted: a screen reader speaks a live region only when its words change. */}
+        <p id={TITLE_NOTE_ID} role="status" className="text-xs text-base-content/70 empty:hidden" data-testid="draft-title-kept">
+          {draft.titleKept ? p.words["draft.edit.title-kept"] : null}
+        </p>
         <label className={KEY_LABEL} htmlFor={DESCRIPTION_FIELD_ID}>
           {p.words["draft.edit.description-label"]}
           {/* A count and not a verdict: no rule bounds a description's length. */}
@@ -210,7 +217,7 @@ export function DraftEditor(p: {
           type="button"
           className="btn btn-sm btn-primary"
           data-testid="draft-edit-done"
-          onClick={p.onDone}
+          onClick={p.onLeave}
         >
           {p.words["draft.edit.done"]}
         </button>

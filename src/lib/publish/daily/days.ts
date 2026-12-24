@@ -9,6 +9,7 @@ import { AUTOPILOT_STALL } from "@/lib/config/constants";
 import { addDays, DAY_MS, localDay } from "@/lib/scan/weekly/week";
 import { nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "../settings/clock";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { destinationWaitingToConnect } from "../destinations";
 import type { DailySite } from "./sites";
 
@@ -109,9 +110,9 @@ export async function recordDraftDay(a: {
   await draftDays().record(a);
 }
 
-/** Clears the day's recorded ending, so the next tick offers it again as a day no due hour recorded. Throws when the write fails. */
+/** Marks a cut-off write's day failed, keeping when it was decided, so the next tick re-sends it only if it was not re-sent before. Throws when the write fails. */
 export async function reopenDraftDay(siteId: string, publishDate: string): Promise<void> {
-  const { error } = await dbAdmin().from("draft_days").update({ outcome: null, reason: null, decided_at: null }).eq("site_id", siteId).eq("publish_date", publishDate);
+  const { error } = await dbAdmin().from("draft_days").update({ outcome: "failed", reason: "cut_off" }).eq("site_id", siteId).eq("publish_date", publishDate);
   if (error !== null) throw new Error(error.message);
 }
 
@@ -148,7 +149,7 @@ export async function startedBetween(siteId: string, from: string, to: string): 
 /** The owed days no due hour recorded (a missed tick, or a run killed first) or one left with research still queued;
  *  a first day was not owed. And, `again`, a day the generator left with no page, a harm stop's too, before a newer
  *  commit (a weekly pass's or a re-plan's that changed the week), decided once more against that week, or else
- *  re-sent once under `retry`. Throws when unreadable. */
+ *  re-sent once under `retry`; a day whose run failed is the same, once no row of its is still being written. Throws when unreadable. */
 export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(days: readonly T[]): Promise<readonly (T & { again?: true; rewrite?: string; pending?: true })[]> {
   if (days.length === 0) return [];
   const store = draftDays();
@@ -161,11 +162,13 @@ export async function missedDays<T extends DraftDay & { readonly hour?: Date }>(
     } else if (kept.ended?.startsWith("no_page:generate:research_pending") === true) {
       // Research still on the queue measured nothing, so the open day is asked again and the next ask reads it at 0¢.
       missed.push({ ...day, pending: true });
-    } else if (kept.ended?.startsWith("no_page:generate:") && kept.decidedAt !== undefined) {
-      const committed = (await store.committedAt?.(day.siteId)) ?? null;
+    } else if (kept.ended?.startsWith("no_page:generate:") === true || kept.ended?.startsWith("failed") === true) {
+      // A re-send beside a half-written row would find the date taken and record it drafted; the row's own sweep ends it first.
+      if (kept.ended.startsWith("failed") && (await store.statesOn(day.siteId, day.publishDate)).some((page) => page.state === "generating")) continue;
+      const committed = (await store.committedAt?.(day.siteId)) ?? null, decidedAt = kept.decidedAt === undefined ? null : Date.parse(kept.decidedAt);
       // Once, while the publish time is ahead: a newer commit, else the due hour's own run; a harm stop rests its topic, never the day.
-      if (committed !== null && Date.parse(committed) > Date.parse(kept.decidedAt)) missed.push({ ...day, again: true });
-      else if (Date.parse(kept.decidedAt) === day.hour?.getTime()) missed.push({ ...day, again: true, rewrite: "retry" });
+      if (committed !== null && decidedAt !== null && Date.parse(committed) > decidedAt) missed.push({ ...day, again: true });
+      else if (decidedAt === null || decidedAt === day.hour?.getTime()) missed.push({ ...day, again: true, rewrite: "retry" });
     }
   }
   return missed;
@@ -279,9 +282,9 @@ function databaseDraftDayStore(): DraftDayStore {
       return data ?? [];
     },
     async setUpSince(siteIds, since) {
-      const { data, error } = await dbAdmin().from("sites").select("id").in("id", [...siteIds]).gte("setup_completed_at", since.toISOString());
+      const { data, error } = await everyRow(() => dbAdmin().from("sites").select("id").gte("setup_completed_at", since.toISOString()).order("id"));
       if (error !== null) throw new Error(error.message);
-      return (data ?? []).map((row) => row.id);
+      return data.map((row) => row.id).filter((id) => siteIds.includes(id));
     },
     async goingOutFrom(siteId, publishDate) {
       const { data, error } = await dbAdmin()
@@ -295,26 +298,20 @@ function databaseDraftDayStore(): DraftDayStore {
       return (data ?? []).length > 0;
     },
     async untoldBetween(from, to) {
-      const { data, error } = await dbAdmin()
-        .from("draft_days")
-        .select("site_id, publish_date, outcome, reason")
-        .gte("publish_date", from)
-        .lte("publish_date", to)
-        .not("outcome", "is", null)
-        .is("missing_alerted_at", null);
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("draft_days").select("site_id, publish_date, outcome, reason").gte("publish_date", from).lte("publish_date", to).not("outcome", "is", null).is("missing_alerted_at", null).order("site_id").order("publish_date")
+      );
       if (error !== null) throw new Error(error.message);
       return (data ?? []).map((row) => ({
         siteId: row.site_id,
         publishDate: row.publish_date,
-        reason: row.reason === null ? row.outcome : `${row.outcome}:${row.reason}`,
+        reason: row.reason === null ? row.outcome! : `${row.outcome}:${row.reason}`,
       }));
     },
     async pagesBetween(from, to) {
-      const { data, error } = await dbAdmin()
-        .from("drafts")
-        .select("site_id, scheduled_for, state, transitions")
-        .gte("scheduled_for", from)
-        .lte("scheduled_for", to);
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("drafts").select("id, site_id, scheduled_for, state, transitions").gte("scheduled_for", from).lte("scheduled_for", to).order("id")
+      );
       if (error !== null) throw new Error(error.message);
       return (data ?? []).map((row) => ({ siteId: row.site_id, publishDate: row.scheduled_for!, state: row.state, transitions: row.transitions }));
     },
@@ -351,17 +348,15 @@ function databaseDraftDayStore(): DraftDayStore {
       return row.reason === null ? row.outcome : `${row.outcome}:${row.reason}`;
     },
     async decidedOn(days) {
-      const { data, error } = await dbAdmin()
-        .from("draft_days")
-        .select("site_id, publish_date, outcome, reason, decided_at")
-        .in("site_id", [...new Set(days.map((day) => day.siteId))])
-        .in("publish_date", [...new Set(days.map((day) => day.publishDate))])
-        .not("outcome", "is", null);
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("draft_days").select("site_id, publish_date, outcome, reason, decided_at").in("publish_date", [...new Set(days.map((day) => day.publishDate))]).not("outcome", "is", null).order("site_id").order("publish_date")
+      );
       if (error !== null) throw new Error(error.message);
-      return (data ?? []).map((row) => ({
+      const asked = new Set(days.map((day) => day.siteId));
+      return data.filter((row) => asked.has(row.site_id)).map((row) => ({
         siteId: row.site_id,
         publishDate: row.publish_date,
-        ended: row.reason === null ? row.outcome : `${row.outcome}:${row.reason}`,
+        ended: row.reason === null ? row.outcome! : `${row.outcome}:${row.reason}`,
         ...(row.decided_at === null ? {} : { decidedAt: row.decided_at }),
       }));
     },

@@ -1,9 +1,6 @@
 // SPEC §7 (2026-09-20, #908, issue 930) — "a day with no page says why in
-// at most two words; the day panel carries the full reason", and "every
-// card has a full aria-label".
-//
-// Both are decisions about words, so both are made here rather than in the
-// card's JSX: the card renders what it is handed and composes nothing.
+// at most two words; the day panel carries the full reason": a decision
+// about words, so it is made here rather than in the card's JSX.
 //
 // **The short form is not a truncated long form.** `empty.ts` already
 // decides *which* cause a date has (`accountFor`, one fixed precedence,
@@ -12,13 +9,6 @@
 // words cannot be a sentence cut in half, so they are two keys, and the map
 // below is total over the cause union: a cause added to `EmptyAccount`
 // fails to compile here rather than drawing a blank word on a card.
-//
-// **A card's label is the card's facts, in the owner's punctuation.** A
-// screen reader meets the date as a bare numeral, the stage as a word next
-// to a coloured dot and the title as a clamped line; read out in document
-// order that is three fragments. The label states the same three as one
-// sentence, from a registry key with slots — never joined with literals
-// here, because the full stops a reader pauses on are copy.
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { SITE_CHECK_TITLE } from "@/lib/presentation/site-issues";
 import { pageTypeWord } from "@/lib/presentation/page-type";
@@ -26,7 +16,7 @@ import type { ContentType } from "@/lib/opportunities/content-type";
 import type { PlanReason } from "@/lib/opportunities/types";
 import { whyOf } from "@/lib/opportunities/why";
 import { writtenLine } from "../_shell/written";
-import { cardDate, dayNumber, weekdayShort, type DayKey } from "./dates";
+import { dayNumber, weekdayShort, type DayKey } from "./dates";
 import type { EmptyCause } from "./empty";
 import type { DayCell, PageOnDay } from "./month";
 import type { StageFilter } from "./stages";
@@ -47,7 +37,6 @@ export const EMPTY_SHORT_COPY_KEY: Readonly<Record<EmptyCause, CopyKey>> = Objec
   reachkit_stopped: "calendar.empty.short.reachkit-stopped",
   page_cannot_go_live: "calendar.empty.short.page-cannot-go-live",
   customer_change_holds_pages: "calendar.empty.short.customer-change-holds-pages",
-  change_holds_generation: "calendar.empty.short.change-holds-pages",
   page_held: "calendar.empty.short.page-held",
   supply_unmeasured: "calendar.empty.short.supply-unmeasured",
   supply_exhausted: "calendar.empty.short.supply-exhausted",
@@ -74,24 +63,6 @@ export function shortCauseFor(cell: DayCell): string | null {
  *  the horizon that holds no page. The panel states the full line. */
 export function horizonShortFor(cell: DayCell): string | null {
   return cell.horizonMarker ? writtenLine("calendar.horizon.short") : null;
-}
-
-/**
- * The whole label of a card with no page; a page's card labels itself with its stage and kind (`week-screen.ts`).
- * A date the screen has nothing to say about still gets its date read out — a button with no accessible name is a
- * button nobody can reach.
- */
-export function cardLabel(a: {
-  cell: DayCell;
-  /** The line the card is actually drawing, where it draws one — so the
-   *  label says what is on the card and never a reason the card withheld. */
-  line: string | null;
-  /** The date as the card names it, where that is not the bare date (today's). */
-  date?: string;
-}): string {
-  const date = a.date ?? cardDate(a.cell.day);
-  if (a.line !== null) return copy("calendar.card.aria.empty", { date, reason: a.line });
-  return copy("calendar.card.aria.date", { date });
 }
 
 /** A page's one why label, from the reason the week stored for it, or
@@ -128,7 +99,7 @@ export const chipOf = (page: PageOnDay): string => (typeOf(page) === "new" ? cop
 export const LED_TO = { merged: "calendar.day.merged.line", moved: "calendar.day.moved-address.line" } as const;
 
 /** "Mon 23", a day as a state line names it. */
-const named = (day: DayKey): string => `${weekdayShort(day)} ${dayNumber(day)}`;
+export const named = (day: DayKey): string => `${weekdayShort(day)} ${dayNumber(day)}`;
 
 /** A day's state line: where a page moved, merged or rolled back lives now; who took a
  *  page off its day and when; why a past day has no page. A coming day's reason is the week's supply line. */
@@ -144,5 +115,7 @@ export function stateLineOf(cell: DayCell): string | null {
   if (cause === "page_cannot_go_live" && ended !== undefined) return copy(ended.kind === "stopped" ? "calendar.day.stopped.line" : "calendar.day.withdrawn.line", { day: named(ended.on) });
   if (cell.when === "past" && cause === "page_held") return copy("calendar.day.held.line");
   if (cell.when === "past" && cell.ending !== undefined) return copy(`calendar.day.reason.${cell.ending}`);
-  return cause === "page_cannot_go_live" ? copy("calendar.empty.page-cannot-go-live") : null;
+  if (cause === "page_cannot_go_live") return copy("calendar.empty.page-cannot-go-live");
+  // A past day is never "Skipped" with nothing beside it.
+  return cause === undefined && cell.when === "past" && cell.inMonth ? copy("calendar.day.reason.unread") : null;
 }

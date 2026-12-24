@@ -17,7 +17,6 @@ import { fill } from "@/lib/presentation/copy/fill";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { setNotificationAction } from "../panel-actions";
 import { NOTIFY_KIND_FIELD, NOTIFY_ON_FIELD, OFF, ON } from "../panel-state";
-import { vetoWindowLabel } from "./PublishingPanel";
 import { useSetting } from "./useSetting";
 import { useWritable } from "../../_shell/writable";
 import { CARD, CARD_BODY, CARD_LEAD, CARD_TITLE } from "../frame";
@@ -30,7 +29,7 @@ import type { NotificationsWords } from "../words";
 const INK = "text-base-content/70";
 
 /** What a row says under its name. */
-function RowLine(p: { row: NotificationRow; vetoHours: number; words: NotificationsWords }): React.JSX.Element | null {
+function RowLine(p: { row: NotificationRow; words: NotificationsWords }): React.JSX.Element | null {
   const w = p.words;
   if (p.row.kind === "weekly") {
     return <p className={`text-sm wrap-anywhere ${INK}`}>{fill(w["settings.notifications.weekly.note"], { days: String(WEEK_PLAN.days) })}</p>;
@@ -46,7 +45,7 @@ function RowLine(p: { row: NotificationRow; vetoHours: number; words: Notificati
       </p>
     );
   }
-  return <p className={`text-sm wrap-anywhere ${INK}`}>{fill(w["settings.notifications.draft-ready.note"], { window: vetoWindowLabel(p.vetoHours, w) })}</p>;
+  return <p className={`text-sm wrap-anywhere ${INK}`}>{w["settings.notifications.draft-ready.note"]}</p>;
 }
 
 export function NotificationsPanel(p: { settings: SettingsModel; words: NotificationsWords }): React.JSX.Element {
@@ -93,7 +92,7 @@ export function NotificationsPanel(p: { settings: SettingsModel; words: Notifica
             >
               <div className="flex min-w-0 flex-col gap-1">
                 <label htmlFor={`notify-${row.kind}`} className="text-sm font-semibold wrap-anywhere">{w[row.copyKey]}</label>
-                <RowLine row={row} vetoHours={p.settings.publishing.vetoHours} words={w} />
+                <RowLine row={row} words={w} />
               </div>
               {writable ? <label className="flex min-h-11 shrink-0 cursor-pointer items-start lg:-mt-0.5 lg:min-h-8">
                 <input

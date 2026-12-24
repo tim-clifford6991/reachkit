@@ -46,7 +46,7 @@ deployed. Vercel's own status on a commit is not a check: Git deployments are of
 
 ### Rolling back a deploy: we do not
 
-**Roll forward only** (SPEC §2 Roll forward only). A bad production build is fixed by a revert commit on `main`,
+**Roll forward only** (SPEC §12 *Recovery*, `docs/PROCESS.md` rule 4). A bad production build is fixed by a revert commit on `main`,
 deployed like any other change. A stored report lifts forward only (`src/lib/scan/report.ts`), so an
 older build put back on `reachkit.app` fails on every report a newer build wrote.
 
@@ -80,7 +80,7 @@ Never register a self-hosted runner on this repository while it is public.
 | Vercel | team `timclifford` (`team_lFEcKlyuKD5risdEnak7iRIm`), **Pro plan** since 2026-11-07 (#2477); project **`reachkit`** (`prj_QJUivDYYshplvV0enuc2oZNIjcnd`), production branch `main`, Node 24, Next.js preset, no root directory. Spend Management (team, Settings, Billing) is the owner's: an $80 on-demand budget with pause on (owner, 2026-12-05). A pause is an outage: every request answers 503 [`DEPLOYMENT_PAUSED`](https://vercel.com/docs/errors/DEPLOYMENT_PAUSED) (#3686). The hourly `rk-vercel-budget` read (`/root/ops/reachkit/bin/vercel-budget-next.mjs`) opens one `[ops] Vercel on-demand budget at 90%` issue per billing cycle at 90% of the budget and changes no Vercel setting. Hobby's soft-block of 2026-11-07 answered 402 |
 | Production | `reachkit.app` (and `www.`) |
 | Development host | `dev.reachkit.app` — the same project, bound to `main`, and the same database. It is where the owner steers; it is not a separate environment |
-| Demo host | `demo.` before the app host: `demo.reachkit.app`, `demo.dev.reachkit.app` (bound as `dev.`), `demo.localhost` locally. Every `/app` address there is the live demo from the CDN, a copy rendered once a day and by each production deploy, framed only by the app host; `scripts/warm-demo.sh` renders the addresses one after another, from the deploy's `scripts/smoke.sh --free` and from `rk-demo-warm.timer` every 15 minutes, which reads the copy and renders only what has expired; every other path 308s to the app host |
+| Demo host | `demo.` before the app host: `demo.reachkit.app`, `demo.dev.reachkit.app` (bound as `dev.`), `demo.localhost` locally. Every `/app` address there is the live demo from the CDN, a copy rendered once a day, by each production deploy and after one of our own pages goes live, framed only by the app host; `scripts/warm-demo.sh` renders the addresses one after another, from the deploy's `scripts/smoke.sh --free` and from `rk-demo-warm.timer` every 15 minutes, which reads the copy and renders only what has expired; every other path 308s to the app host |
 | Preview | none; Git deployments are off |
 | Database | one Supabase project, `reachkit` (`kleepxxddbcnfsfwudoe`), Postgres 17, us-east-1, **Pro plan** since 2026-11-29 (ruling 108, #2722): 8 GB disk included, 250 GB uncached egress a month, 7 daily backups. The Spend Cap is on by default; whether it stays on is the owner's open choice. The org is Vercel-Marketplace-managed: uninstalling that integration would delete the org and the database; the exit path is a transfer to a Supabase-managed org |
 | Jobs | Inngest app `reachkit`, registered at `https://reachkit.app/api/jobs` |
@@ -99,7 +99,7 @@ Each setting is the owner's, in live and in test mode separately unless it says 
 - **API version `2026-05-27.dahlia`**, the live endpoint's (read 2026-10-02); `src/lib/account/stripe/client.ts`
   pins the same, so reads and events share one shape. To change it: create a new endpoint on the new
   version, move `STRIPE_WEBHOOK_SECRET` to it and the pin in one deploy, then delete the old endpoint.
-- **The price:** `unit_amount 4900` · `eur` · `month` · `tax_behavior inclusive`, the four fields
+- **The prices:** `unit_amount` 4900 for `STRIPE_PRICE_ID` and 7900 for `STRIPE_LIST_PRICE_ID` · `eur` · `month` · `tax_behavior inclusive`, the four fields
   `scripts/check-price.mjs` compares on every build. They are immutable on a Stripe price: a wrong
   one is fixed with a new price, never an edit.
 - **The four Stripe bindings move together.** `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`,
@@ -156,7 +156,7 @@ Sensitive rows are write-only. Agents never see a value.
 
 | Where it lives | Names |
 |---|---|
-| Vercel, both targets | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_LIST_PRICE_ID`, `RESEND_API_KEY`, `MAIL_FROM`, `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `ANTHROPIC_API_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`, `IP_HASH_SALT`, `KILL_SWITCH`, `OWNER_EMAILS`, `NEXT_PUBLIC_APP_URL`, `HOSTED_EDGE_CNAME_TARGET`, `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `ANTHROPIC_ADMIN_KEY` (optional), `RESEND_WEBHOOK_SECRET` (optional; unset refuses every mail webhook), `BOX_TRIGGER_SECRET` (optional; unset refuses every `/api/ops/trigger` call; set it or leave it absent, never blank, which fails the boot) |
+| Vercel, both targets | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_LIST_PRICE_ID`, `RESEND_API_KEY`, `MAIL_FROM`, `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `ANTHROPIC_API_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`, `IP_HASH_SALT`, `KILL_SWITCH`, `OWNER_EMAILS`, `NEXT_PUBLIC_APP_URL`, `HOSTED_EDGE_CNAME_TARGET`, `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `ANTHROPIC_ADMIN_KEY` (optional), `RESEND_WEBHOOK_SECRET` (optional; unset refuses every mail webhook), `GOOGLE_SEARCH_CONSOLE_KEYS` (optional; unset reads no engine), `IP_HASH_SALT_PREVIOUS` (only while the salt is rotated, below), `BOX_TRIGGER_SECRET` (optional; unset refuses every `/api/ops/trigger` call; set it or leave it absent, never blank, which fails the boot) |
 | Vercel, dev and preview only | `HOSTED_TEST_HOST` (ignored on production) |
 | Vercel, both targets | `DEMO_DOMAIN` (ReachKit's own domain, the site the live demo draws; unset or naming no site, every demo address answers an error page; never blank, which fails the boot) |
 | The owner's shell only, never Vercel | `DATABASE_URL` (Supabase → Project Settings → Database) |
@@ -532,8 +532,7 @@ its reason (`step_failed:pack:…` names what its pack lacked).
 
 ### The deep pass, for real
 
-`docs/SPEC.md` §6's supply and §7's calendar are built and have never run against a real domain. This is the one
-walk that runs a pass, and where to read each thing it did. It needs a paid account whose setup is
+This is the one walk that runs a first pass on a real domain (`docs/SPEC.md` §6's supply, §7's calendar), and where to read each thing it did. It needs a paid account whose setup is
 finished and the Inngest app registered (above).
 
 **What starts it: leaving setup's Details step (`PASS_STARTS_AFTER`, `submit.ts`), and the finish
@@ -579,7 +578,7 @@ Per-stage *timing* is `sites.setup_stage_times`, one instant per stage, written 
    `{ tier, added, derived, sources, have, short, dry, unworded, topUp }`. `have` is the writable
    days out of `PLAN_DEPTH` (a week of seven and three spares); below it, the evidence and the
    stored questions ran out first, and `sources` and `topUp` say which ran dry. The week
-   itself is committed by the first evening run (`{"event":"week_planned",…}`) and, after that,
+   itself is committed at the end of that pass (`{"event":"week_planned",…}`) and, after that,
    every Monday;
 3. `sites.setup_released_reason` — `completed`, `degraded`, `failed` or `deadline`;
 4. `scans.stopped_reason` — `complete`, `time_ceiling`, `spend_ceiling`, `site_unreadable` or
@@ -615,7 +614,7 @@ One account per date, first match over `EMPTY_PRECEDENCE`
 (`src/app/(account)/app/calendar/empty.ts`), total — so every empty date carries exactly one
 written line and none is padded. What a real run can produce today is narrower than the union: the
 calendar's own read supplies no instruction and no stopped day (`readCalendarFacts` leaves both
-empty until #42 and #39 are built), so those two arms cannot fire from this screen yet.
+empty), so those two arms cannot fire from this screen.
 
 | Cause | Fires when | Read it from |
 |---|---|---|
@@ -623,8 +622,8 @@ empty until #42 and #39 are built), so those two arms cannot fire from this scre
 | `reachkit_stopped` | ReachKit's own stopped-work record says so — not read yet | — |
 | `page_cannot_go_live` | the date's draft is `skipped` or `unpublished` | the draft's state |
 | `customer_change_holds_pages` | publishing is off, or the destination is disconnected | the site's publishing settings |
-| `change_holds_generation` | a domain or category answer is being replaced | `generationHold()` |
 | `page_held` | a page was planned for the date and did not go out | the publishing machine's held days |
+| `supply_unmeasured` | the scan derived no questions, or the site never held a topic | `scans.report`, `opportunities` |
 | `supply_exhausted` | `supplyDepth().unused` was read **and** is zero | the `supply_pass` `ops_events` row, `{"event":"week_planned"}` |
 | `unattributed` | nothing above is established, or the publishing facts were unreadable | the last arm, never a widened one |
 
@@ -686,10 +685,10 @@ except for a read whose html was pruned after 30 days (§8), which keeps the fac
 from those, never counted as unreadable (owner ruling 50, 2026-11-20); `fetch_text` keeps such a read's
 text the same way. Old public reports keep working and stop following extractor changes. The account purge deletes a scan's facts by `scan_id` before its `fetches` rows (no cascade, ADR-051), and dropping every row costs one refresh. The run the
 deployer starts finds no run at the deployed derivation and asks one apply itself
-(`auto = true`; `docs/SPEC.md` §2 Re-score follows each scoring deploy). That run scores every stored
+(`auto = true`; `docs/SPEC.md` §2 *Re-score every stored scan*). That run scores every stored
 scan in memory and decides the guard before it writes anything (`RESCORE_GUARD` in
 `src/lib/config/constants.ts`: no score moves more than 15 points, no scored scan loses its
-number, no more unreadable scans than the run before). Where the guard stops it, it writes
+number, no more unreadable scans than the run before, no report with 3 or more measured rivals left with none). Where the guard stops it, it writes
 nothing. Where the guard passes, it writes, and `rescore_scan` raises on a change that did not
 land, so no check run follows. Only when a scan was written by someone else between the read and
 the write does the run read the stored scans again. Any finished run settles the derivation: one
@@ -775,9 +774,8 @@ nothing; `--cached` reads no page again. The thresholds are `PROSE` in
 
 `npm run eval:content -- --prose --write [--sites a,b] [--cap-cents 75]` writes one page for each
 site of `scripts/eval-content/prose/proof-sites.json` through the write call, the prose check and
-its fix call, and keeps them under `.review/walk/prose-gate/`. `--prose --judge` writes reachkit.app's
-how-to, Q&A and documentation again from their stored packs and has them read blind against the
-stored pages. Both spend on the writer tier and are in the spend log.
+its fix call, and keeps them under `.review/walk/prose-gate/`. It spends on the writer tier and is in
+the spend log.
 
 ### Testing one page
 
@@ -790,7 +788,7 @@ product's own stages (SPEC §7, D41, D43) and prints its path, each check's resu
 | `--topic "<q>"` | the question the page is for; without it, the type's own default for the site's market, or the site's first live page for an update |
 | `--fresh` | rebuilds the context pack; without it a rerun reuses the one cached under `.review/page/packs/` and spends nothing on research |
 | `--out <dir>` | where the page (`<type>.md`), its pack (`<type>.pack.json`) and the run's record are written; `.review/page` by default |
-| `--cap-cents <n>` | what the page's spend is reported against — 25 by default; the calls themselves are bounded by `CAPS.DRAFT_C` |
+| `--cap-cents <n>` | the run's ceiling: a call that could pass it is refused. 120 by default, what one page with its retry and fix can reserve; `CAPS.DRAFT_C` bounds the page too |
 | `--env-file <path>` | the bindings; `.env.local` by default. A worktree has none: pass the main checkout's |
 
 The box holds no database key, so the site's production rows are read from
@@ -798,7 +796,7 @@ The box holds no database key, so the site's production rows are read from
 market, the knowledge base with the founder's answers, and the pages ReachKit has live.
 `scripts/page/run.ts` names each member, and `scripts/eval-content/snapshot.ts` gives the queries the
 export is taken with through the Supabase connector. The research reads, the one search and the
-model calls are live and count towards the day's €2 (`docs/PROCESS.md`, *Testing budget*). Nothing
+model calls are live and count towards the test sites' 1,000¢ day (SPEC §0 *Test site*, `CAPS.TEST_DAY_C`). Nothing
 is written to a database or published. A page the checks stop exits 2 and still writes its text, so
 the failure can be read.
 
@@ -845,7 +843,8 @@ cannot judge, listed for a person to read. It exits 0 only when every site ran a
 
 A first pass costs about 30¢ a site, about 20¢ of it the search vendor's reads. Those reads are
 kept in `scripts/panel/evidence/<domain>.json` and loaded by the next run, which buys only what the
-changed code asks differently and the model's own calls, inside the vendor's 30-day windows. Commit
+changed code asks differently and the model's own calls, inside the vendor's 30-day windows. The
+stored reads are from October 2026, so the next run buys them again at the full price. Commit
 the evidence with the run. One database per worktree: do not run it beside `vitest --project db`,
 the layout sweep or `npm run pass`.
 
@@ -856,7 +855,7 @@ checks hold a pass to, so they are facts about the business, never a pass's own 
 A site with a `place` is held to it (SPEC §6, D67, #1318): the pass stored that place, every
 searched term and measured search names it or says "near me", Google's results were read from the
 city where the vendor lists it, and a national chain is a rival only where one of the pass's own
-results shows it. A site with no `place` fails where the pass stored one. The 25 tracked prompts
+results shows it. A site with no `place` fails where the pass stored one. The tracked prompts (at most 24)
 the concluded market yields are generated at 0¢ and checked too: the kind recorded is one the
 panel allows, a business that is not software is asked nothing in software's words, and a local
 site's prompts name its place.
@@ -901,7 +900,8 @@ sign-in, billing, hosted pages and the webhook keep working.
 3. Confirm: a stopped job logs `"outcome":"stopped","by":"kill-switch"`, and the account shell shows
    the stopped notice.
 
-To release it, the same three steps with `false`. The flip writes no row; the log line is the only
+To release it, the same three steps with `false`. A first pass the switch stopped is started by the
+maintenance tick once it is off and three hours old. The flip writes no row; the log line is the only
 record.
 
 ---
@@ -953,7 +953,7 @@ the error after it names the binding, never a value.
    or `STRIPE_LIST_PRICE_ID`). `PriceObjectUnknown` names the binding whose price is not in the key's
    Stripe mode (§2). A Stripe outage logs `"outcome":"unchecked"` and
    the build goes on.
-5. **Nothing in the log is a boot check:** has the Supabase project paused (§2)?
+5. **Nothing in the log is a boot check:** is the Supabase project up (§2)?
 
 ---
 
@@ -1234,7 +1234,7 @@ Everything after the dump is lost.
 | Situation | Go to |
 |---|---|
 | the site is 500ing | §7 — the runtime log's last `boot_invariants` line |
-| every page 500s and nothing changed | §2 — the Supabase project may have paused |
+| every page 500s and nothing changed | §2 — is the Supabase project up? |
 | nothing has published for days | §4 — is the Inngest app registered? |
 | spend looks wrong | §8 — `fetches` is the truth |
 | stop the spend now | §5 — `KILL_SWITCH=true` on every target, **then redeploy** |

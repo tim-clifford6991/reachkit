@@ -87,7 +87,9 @@ async function settle(draft: StaleDraft, row: Row, now: Date): Promise<boolean> 
     if (moved.ok && row.destination === "hosted") invalidateHosted({ siteId: draft.site_id });
     return moved.ok;
   }
-  await dbAdmin().from("publications").update({ delivery_state: "failed" }).eq("id", row.id).neq("delivery_state", "delivered");
+  const failed = await dbAdmin().from("publications").update({ delivery_state: "failed" }).eq("id", row.id).neq("delivery_state", "delivered").select("id");
+  // The retries read the row, so a page whose row was not written waits for the next tick.
+  if (failed.error !== null || (failed.data ?? []).length === 0) return false;
   const moved = await transition(draft.id, "failed", BY, { at: now, reason: "timeout" });
   if (!moved.ok) return false;
   await scheduleRetry({ draftId: draft.id, siteId: draft.site_id, reason: "timeout", attemptNo: row.attempt_no, by: BY, at: now });

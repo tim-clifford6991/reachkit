@@ -129,14 +129,14 @@ function Ladder(p: { title: (typeof LADDER)[keyof typeof LADDER]["title"]; steps
 }
 
 /** The page's 28-day visits by source, and its clicks through while the switch is on and it has visits; never a 0 for unread. */
-function visitsRows(live: LiveFacts, timeZone: string, w: DraftWords): string[] {
+function visitsRows(live: LiveFacts, w: DraftWords): string[] {
   const { visits } = live;
   if (visits === null) return [w["draft.live.visits.unread"]];
   const counts = { n: formatCount(visits.n), a: formatCount(visits.bySource.google), b: formatCount(visits.bySource.ai), c: formatCount(visits.bySource.other) };
   const record =
     visits.since === null
       ? fill(w["draft.live.visits.record"], counts)
-      : fill(w["draft.live.visits.record.since"], { ...counts, date: formatDate(new Date(`${visits.since}T12:00:00Z`), timeZone) });
+      : fill(w["draft.live.visits.record.since"], { ...counts, date: formatDate(new Date(`${visits.since}T12:00:00Z`), "UTC") });
   return visits.clicks === null || visits.n === 0 ? [record] : [record, fill(w["draft.live.clicks"], { c: formatCount(visits.clicks) })];
 }
 
@@ -185,7 +185,7 @@ function ThisWeek(p: { live: LiveFacts; google: React.ReactNode; stopped: boolea
         {/* A stopped page is off the site, and its Stopped line already says so. */}
         {p.stopped
           ? null
-          : visitsRows(live, timeZone, p.words).map((row) => (
+          : visitsRows(live, p.words).map((row) => (
               <p key={row} className="text-sm text-base-content/70" data-testid="live-visits">
                 {row}
               </p>
@@ -274,7 +274,7 @@ export function LiveRail(p: { view: DraftView; live: LiveFacts; onEdit: () => vo
         {standing?.kind === "stopped" ? (
           <div className="flex min-w-0 flex-col items-start gap-3 text-sm" data-testid="live-stopped-state">
             <p>{p.words["draft.stopped.line"]}</p>
-            {standing.putBackUntil === null ? null : (
+            {standing.putBackUntil === null || !writable ? null : (
               <>
                 <p data-testid="live-put-back-until">
                   {fill(p.words["draft.put-back.until"], { date: formatDate(standing.putBackUntil, view.timeZone) })}
@@ -288,13 +288,11 @@ export function LiveRail(p: { view: DraftView; live: LiveFacts; onEdit: () => vo
             <p className="text-lg font-bold" data-testid="live-since">
               {fill(p.words["draft.live.since"], { date: formatShortDay(live.since, view.timeZone).split(" ").slice(1).join(" ") })}
             </p>
-            <div className={SHAPE.foot} role="group" aria-label={p.words["draft.decide.title"]} data-testid="live-controls">
-              {writable ? (
-                <div className="grid grid-cols-1 gap-2 max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:grid-cols-none">
-                  <EditControl edit={live.edit} onEdit={p.onEdit} words={p.words} />
-                  <TakeDownControl draftId={view.draftId} mode="stop" words={stopWords(p.words)} describedBy={STOP_NOTE_ID} />
-                </div>
-              ) : null}
+            {!writable ? null : <div className={SHAPE.foot} role="group" aria-label={p.words["draft.decide.title"]} data-testid="live-controls">
+              <div className="grid grid-cols-1 gap-2 max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:grid-cols-none">
+                <EditControl edit={live.edit} onEdit={p.onEdit} words={p.words} />
+                <TakeDownControl draftId={view.draftId} mode="stop" words={stopWords(p.words)} describedBy={STOP_NOTE_ID} />
+              </div>
               <p id={STOP_NOTE_ID} className="text-xs text-base-content/70 max-md:order-first" data-testid="live-stop-note">
                 {fill(p.words["draft.live.stop-note.hosted"], { putBackDays: String(TAKE_DOWN.PUT_BACK_DAYS) })} {p.words["draft.live.pause-lead"]}
                 {/* Underlined because it sits in a sentence: colour alone does not mark a link (WCAG 1.4.1, axe link-in-text-block). */}
@@ -302,7 +300,7 @@ export function LiveRail(p: { view: DraftView; live: LiveFacts; onEdit: () => vo
                   {p.words["draft.live.pause-link"]}
                 </Link>
               </p>
-            </div>
+            </div>}
           </>
         )}
       </div>

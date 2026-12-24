@@ -129,7 +129,7 @@ export function writerAsked(a: BriefLineInputs): HardRule[] {
       prose: true,
       ...(sourcesNeed(pack.type, pack.own) > 0 ? { cites: true } : {}),
     },
-    { fit: { state: "passed" }, fitAsked: pack.type === "listicle" }
+    pack.type === "listicle"
   );
 }
 

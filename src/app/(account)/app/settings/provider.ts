@@ -30,8 +30,8 @@ import type { MonthGot } from "@/lib/account/billing";
 import { cache } from "react";
 import { accountCardOf, assembleSettings, billingSummaryOf, type AccountCardView, type SettingsModel } from "./model";
 import type { BillingSummary } from "./billing";
-import { isDemoAccount, requireSetUpAccount } from "../_session/account";
-import { readPublished } from "../_overview/content-provider";
+import { isDemoAccount, requireLeavingAccount, requireSetUpAccount } from "../_session/account";
+import { readPublishedFor } from "../_overview/content-provider";
 import { contentOf } from "@/lib/measure/published";
 import { recorded } from "@/lib/ops/events";
 import { now as clock } from "@/lib/config/now";
@@ -46,7 +46,7 @@ export const readSettings = cache(async function readSettings(): Promise<Setting
 /** The billing card alone: cancelling and fixing a card never wait on another settings read. Back from a paid
  *  restart, a subscription already paid on the account's own customer is applied first, so the card reads Active. */
 export const readBillingSummary = cache(async function readBillingSummary(restarted = false): Promise<BillingSummary> {
-  const account = await requireSetUpAccount();
+  const account = await requireLeavingAccount();
   if (isDemoAccount(account)) throw new Error("the live demo holds no billing");
   if (restarted) await import("@/lib/account/billing").then(({ applyPaidRestart }) => applyPaidRestart(account.userId)).catch(() => undefined);
   const { readBilling } = await import("./store");
@@ -54,18 +54,18 @@ export const readBillingSummary = cache(async function readBillingSummary(restar
 });
 
 /** Pages Live's own count. A count that could not be taken throws: it is never 0. */
-async function livePages(): Promise<number> {
-  const live = contentOf(await readPublished());
+async function livePages(siteId: string): Promise<number> {
+  const live = contentOf(await readPublishedFor(siteId));
   if (live === null) throw new Error("settings: could not count the live pages");
   return live.pages.length;
 }
 
 /** The account card and the live page count alone: the account tab draws nothing else of `readSettings`. */
 export const readAccountCard = cache(async function readAccountCard(): Promise<{ account: AccountCardView; pages: number }> {
-  const account = await requireSetUpAccount();
+  const account = await requireLeavingAccount();
   if (isDemoAccount(account)) throw new Error("the live demo holds no account card");
   const { readAccountFacts } = await import("./store");
-  const [card, pages] = await Promise.all([readAccountFacts(account.userId), recorded(livePages(), "pages", account.siteId)]);
+  const [card, pages] = await Promise.all([readAccountFacts(account.userId), recorded(livePages(account.siteId), "pages", account.siteId)]);
   return { account: accountCardOf(card, account.timeZone), pages };
 });
 

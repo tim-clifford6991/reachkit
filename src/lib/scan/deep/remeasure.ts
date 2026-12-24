@@ -2,8 +2,9 @@
 // No second pipeline: a re-measure is the site's first weekly pass again on a fresh claimed row; this file decides, claims and sends.
 // The rate is read from `scans` rows, not a counter that could drift from the passes it started.
 import type { AccessCause } from "@/lib/account/billing";
-import { REMEASURE } from "@/lib/config/constants";
-import { dbAdmin } from "@/lib/db";
+import { REMEASURE, TIMING } from "@/lib/config/constants";
+import { dbAdmin, type Database } from "@/lib/db";
+import type { SiteMarket } from "@/lib/market/infer/stored";
 import { parseDomain } from "../domain";
 import { STAGES } from "../stages";
 import { finishScanLeftRunning } from "../stuck";
@@ -113,6 +114,12 @@ async function claimFreshPass(a: {
   return scanId;
 }
 
+/** The stage the loader shows. A failed write is logged: the pass matters more, and its own first stage overwrites it. */
+async function writeStage(siteId: string, values: { setup_stage: string | null; setup_stage_times?: Record<string, string> }): Promise<void> {
+  const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
+  if (error) console.warn(JSON.stringify({ event: "setup_stage_not_recorded", siteId, stage: values.setup_stage, detail: error.message }));
+}
+
 /** Starts one paid pass now, or says why not. `category` is saved as confirmed only once the pass may start, so a refused press changes nothing.
  *  The stage is written before the event is sent so the next render shows the loader; a failed send closes the row it claimed. */
 export async function startRemeasure(a: {
@@ -121,8 +128,6 @@ export async function startRemeasure(a: {
   category?: string;
   /** The cut-short first pass this one measures again; absent for a founder's press. */
   remeasureOf?: string;
-  /** When the pass is sent, where spend stopped the one it re-measures; its own stages are written when it runs. */
-  at?: Date;
   now?: Date;
 }): Promise<RemeasureStart> {
   const now = a.now ?? new Date();
@@ -138,19 +143,14 @@ export async function startRemeasure(a: {
   // Another delivery of the same tick claimed this pass's one re-measure first, so one is under way.
   if (scanId === null) return { started: false, because: "running" };
 
-  if (a.at === undefined) {
-    await dbAdmin()
-      .from("sites")
-      .update({ setup_stage: STAGES[0], setup_stage_times: {} })
-      .eq("id", a.siteId);
-  }
+  await writeStage(a.siteId, { setup_stage: STAGES[0] ?? null, setup_stage_times: {} });
 
   try {
     const { sendAgain } = await import("@/jobs/weekly-refresh");
-    await sendAgain({ scanId, siteId: a.siteId, domain: a.domain, ...(a.at === undefined ? {} : { at: a.at }) });
+    await sendAgain({ scanId, siteId: a.siteId, domain: a.domain });
   } catch (error) {
     await finishScanLeftRunning(scanId).catch(() => undefined);
-    await dbAdmin().from("sites").update({ setup_stage: null }).eq("id", a.siteId);
+    await writeStage(a.siteId, { setup_stage: null });
     throw error;
   }
   return { started: true, scanId };
@@ -158,15 +158,91 @@ export async function startRemeasure(a: {
 
 const CEILINGS: ReadonlySet<string> = new Set(["time_ceiling", "spend_ceiling"]);
 
+type EndedPass = Pick<Database["public"]["Tables"]["scans"]["Row"], "id" | "site_id" | "domain" | "tier" | "status" | "stopped_reason" | "created_at" | "finished_at" | "remeasure_of">;
+
+const ENDED_COLUMNS = "id, site_id, domain, tier, status, stopped_reason, created_at, finished_at, remeasure_of";
+
+const cutShort = (row: EndedPass): boolean => row.status === "failed" || CEILINGS.has(row.stopped_reason ?? "");
+
+/** The pass that measures a new site first: the onboarding one, or, where the address was corrected since, the first pass made for the address given now,
+ *  a re-measure counted, since one that measured it leaves a later press nothing to be owed. */
+function firstPassOf(passes: readonly EndedPass[], onboarding: string, domain: string): EndedPass | undefined {
+  const first = passes.find((row) => row.id === onboarding);
+  const corrected = passes.filter((row) => row.tier === "deep" && row.domain === domain && row.domain !== first?.domain);
+  return corrected.sort((x, y) => Date.parse(x.created_at) - Date.parse(y.created_at))[0] ?? first;
+}
+
+/** Whether `pass` is still owed its one re-measure among its site's passes: it is no re-measure itself, it fell short, none was started for it, none begun since
+ *  measured the site or is running, and, where spend stopped it, the UTC day has rolled over, since what was left may not pay for one. */
+function owed(pass: EndedPass, passes: readonly EndedPass[], now: Date): boolean {
+  if (pass.remeasure_of != null || !cutShort(pass) || passes.some((row) => row.remeasure_of === pass.id || (!cutShort(row) && Date.parse(row.created_at) > Date.parse(pass.created_at)))) return false;
+  return pass.stopped_reason !== "spend_ceiling" || pass.finished_at === null || Math.floor(Date.parse(pass.finished_at) / DAY_MS) < Math.floor(now.getTime() / DAY_MS);
+}
+
 /** A first pass a ceiling stopped, or that failed, measured again once: keyed on it (`scans_one_remeasure_per_pass`), so a second
- *  delivery starts none, and sent after the UTC day rolls over where spend stopped it, since what is left of the site's day may not pay for a pass. */
+ *  delivery starts none. `null` where it is owed none, or none yet. */
 export async function remeasureCutShort(a: { siteId: string; domain: string; scanId: string; now?: Date }): Promise<RemeasureStart | null> {
   const now = a.now ?? new Date();
-  const { data, error } = await dbAdmin().from("scans").select("status, stopped_reason").eq("id", a.scanId).limit(1);
+  const { data, error } = await dbAdmin().from("scans").select(ENDED_COLUMNS).eq("site_id", a.siteId);
   if (error) throw new Error(`remeasure: could not read ${a.scanId}: ${error.message}`);
-  const row = data?.[0];
-  if (row === undefined || (row.status !== "failed" && !CEILINGS.has(row.stopped_reason ?? ""))) return null;
-  const { secondsUntilDayRollsOver } = await import("@/lib/costs/daily");
-  const at = row.stopped_reason === "spend_ceiling" ? new Date(now.getTime() + secondsUntilDayRollsOver(now) * 1000) : undefined;
-  return startRemeasure({ siteId: a.siteId, domain: a.domain, remeasureOf: a.scanId, now, ...(at === undefined ? {} : { at }) });
+  const { onboardingPassId } = await import("../pass/row");
+  const pass = firstPassOf(data ?? [], await onboardingPassId(a.siteId), a.domain);
+  if (pass?.id !== a.scanId || !owed(pass, data ?? [], now)) return null;
+  return startRemeasure({ siteId: a.siteId, domain: a.domain, remeasureOf: a.scanId, now });
+}
+
+/** The deep passes of sites set up inside the last week (past it, their Monday measures them) that no run will finish or measure
+ *  again: one left `running` past the bound a pass ends within, as a dead run or the kill switch leaves it, and a first pass owed
+ *  its re-measure that long after it ended. */
+export async function passesOwed(now: Date): Promise<readonly string[]> {
+  const bound = now.getTime() - TIMING.weeklyPassEndsWithinS * 1000;
+  const sites = await dbAdmin()
+    .from("sites")
+    .select("id, domain")
+    .gt("setup_completed_at", new Date(now.getTime() - 7 * DAY_MS).toISOString())
+    .lt("setup_completed_at", new Date(bound).toISOString());
+  if (sites.error) throw new Error(`remeasure: could not read the new sites: ${sites.error.message}`);
+  const siteIds = (sites.data ?? []).map((site) => site.id);
+  if (siteIds.length === 0) return [];
+  const passes = await dbAdmin().from("scans").select(ENDED_COLUMNS).in("site_id", siteIds);
+  if (passes.error) throw new Error(`remeasure: could not read the new sites' passes: ${passes.error.message}`);
+  const { onboardingPassId } = await import("../pass/row");
+  const due: string[] = [];
+  for (const { id: siteId, domain } of sites.data ?? []) {
+    const held = (passes.data ?? []).filter((row) => row.site_id === siteId), first = firstPassOf(held, await onboardingPassId(siteId), domain ?? "");
+    due.push(...held.filter((row) => row.tier === "deep" && (row.status === "running" ? Date.parse(row.created_at) < bound : row.id === first?.id && Date.parse(row.finished_at ?? row.created_at) < bound && owed(row, held, now))).map((row) => row.id));
+  }
+  return due;
+}
+
+/** Ends one of them where it is still `running`, and measures a first pass again, once. */
+export async function pickUpPass(scanId: string, now: Date = new Date()): Promise<void> {
+  const { data, error } = await dbAdmin().from("scans").select("site_id, status").eq("id", scanId).limit(1);
+  if (error) throw new Error(`remeasure: could not read ${scanId}: ${error.message}`);
+  const row = data?.[0], siteId = row?.site_id;
+  // A pass that ended itself since it was read keeps its report, and the next tick judges it as ended.
+  if (siteId == null || (row?.status === "running" && !(await finishScanLeftRunning(scanId)).finished)) return;
+  const site = await dbAdmin().from("sites").select("domain").eq("id", siteId).limit(1);
+  if (site.error) throw new Error(`remeasure: could not read the site of ${scanId}: ${site.error.message}`);
+  const domain = site.data?.[0]?.domain;
+  // An address no public suffix lists has nothing to measure, now or on a retry.
+  if (domain == null || !parseDomain(domain).ok) return;
+  const start = await remeasureCutShort({ siteId, domain, scanId, now });
+  if (start?.started === true) console.log(JSON.stringify({ event: "first_pass_remeasured", siteId, start }));
+}
+
+/** A change the customer saved while this pass ran was refused a check of its own and left nothing concluded, so one starts now for the site
+ *  as it stands: once a pass (`scans_one_remeasure_per_pass`), inside the day's bounds. One spend stopped starts none here:
+ *  the maintenance tick (`passesOwed`) measures it on a later day. `before` is the site as the pass found it. */
+export async function remeasureChanged(a: { siteId: string; scanId: string; before: SiteMarket | null }): Promise<RemeasureStart | null> {
+  const { measuredAlike, readSiteMarket } = await import("@/lib/market/infer/stored");
+  const now = await readSiteMarket(a.siteId);
+  if (a.before === null || now === null || now.stored.current !== null) return null;
+  // A pass stores the country it read for a site that had none; that is no change of the customer's.
+  const before = a.before.country === null ? { ...a.before, country: now.country, language: now.language } : a.before;
+  if (measuredAlike(now, before)) return null;
+  const pass = await dbAdmin().from("scans").select("stopped_reason").eq("id", a.scanId).limit(1);
+  if (pass.error) throw new Error(`remeasure: could not read ${a.scanId}: ${pass.error.message}`);
+  if (pass.data?.[0]?.stopped_reason === "spend_ceiling") return null;
+  return startRemeasure({ siteId: a.siteId, domain: now.domain, remeasureOf: a.scanId });
 }

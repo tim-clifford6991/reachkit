@@ -3,8 +3,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { canonicalUrl } from "@/lib/measure/page-reading";
 import { readStoredReport, REPORT_VERSION, siteScan, type StoredReport } from "@/lib/scan/report";
 import { linkBackOf, type Evidence, type Opportunity, type OpportunityType, type PlanReason } from "./types";
-import { DAY_MS } from "@/lib/scan/weekly/week";
+import { DAY_MS, siteZone } from "@/lib/scan/weekly/week";
 import { dbAdmin, type Json, type TablesInsert, type TablesUpdate } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { moveRow, supplyChanged, updateRow } from "./client";
 import { topTenRowsOf, topTensOf } from "./cluster";
 import type { OpportunityStore } from "./port";
@@ -72,6 +73,11 @@ export function supabaseOpportunityStore(): OpportunityStore {
         .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: false });
       if (error) throw new Error(`opportunities.liveOpportunityIds: ${error.message}`);
       return new Map((data ?? []).flatMap((page) => (page.drafts?.opportunity_id == null ? [] : [[page.drafts.opportunity_id, new Date(page.published_at)] as const])));
+    },
+
+    async siteZone(siteId) {
+      const { readSiteZone } = await import("@/lib/scan/weekly/store");
+      return siteZone(await readSiteZone(siteId));
     },
 
     async draftedPages(siteId, limit) {
@@ -157,10 +163,9 @@ export function supabaseOpportunityStore(): OpportunityStore {
     },
 
     async dismissedSearches(siteId) {
-      const { data, error } = await dbAdmin()
-        .from("opportunities")
-        .select("target_query, volume, stopped, absorbed_queries")
-        .eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix");
+      const { data, error } = await everyRow(() =>
+        dbAdmin().from("opportunities").select("id, target_query, volume, stopped, absorbed_queries").eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix").order("id")
+      );
       if (error) throw new Error(`opportunities.dismissedSearches: ${error.message}`);
       return (data ?? []).flatMap(dismissedSearchesOf);
     },
@@ -198,6 +203,11 @@ export function supabaseOpportunityStore(): OpportunityStore {
     setVolume: (opportunityId, volume, evidence) => updateRow("setVolume", opportunityId, { volume, evidence: asJson(evidence) }),
 
     setEvidence: (opportunityId, evidence, title) => updateRow("setEvidence", opportunityId, { evidence: asJson(evidence), ...(title === undefined ? {} : { title }) }),
+
+    async rejudgeOpen(siteId) {
+      const { error } = await dbAdmin().from("opportunities").update({ business_fit: null }).eq("site_id", siteId).eq("status", "open").neq("family", "fix");
+      if (error) throw new Error(`opportunities.rejudgeOpen: ${error.message}`);
+    },
 
     setBusinessFit: (opportunityId, fit, source, pageType) => updateRow("setBusinessFit", opportunityId, { business_fit: fit, source, page_type: pageType }),
 
@@ -268,8 +278,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
         dbAdmin().from("publications")
           .select("id, live_url, drafts(opportunities(type, target_query, evidence))")
           .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
-        dbAdmin().from("page_verdicts")
-          .select("publication_id, week_start, verdict").eq("site_id", siteId).order("week_start", { ascending: false }),
+        everyRow(() => dbAdmin().from("page_verdicts").select("id, publication_id, week_start, verdict").eq("site_id", siteId).order("week_start", { ascending: false }).order("id")),
       ]);
       const error = live.error ?? judged.error;
       if (error) throw new Error(`opportunities.judgedVersions: ${error.message}`);

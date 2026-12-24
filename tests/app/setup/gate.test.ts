@@ -31,11 +31,10 @@ const INCOMPLETE: SetupProgressState = { complete: false, siteId: "site-1", paid
 const COMPLETE: SetupProgressState = { complete: true, siteId: "site-1", completedAt: PAID_AT };
 
 /** Every app path this product has on disk that is **not** a way out. */
-const GATED_PATHS = ["/app", "/app/calendar", "/app/draft/abc", "/api/report/x"] as const;
+const GATED_PATHS = ["/app", "/app/settings", "/app/settings/pages", "/app/calendar", "/app/draft/abc", "/api/report/x"] as const;
 
 /** REQ-025 c5's exception, as concrete paths. */
 const WAY_OUT = [
-  "/app/settings",
   "/app/settings/account",
   "/api/settings",
   "/api/export",
@@ -77,15 +76,6 @@ describe('REQ-025 c5 — "no customer who has paid is ever required to complete 
       setupRedirectFor({ setup: COMPLETE, path })
     );
     expect(setupRedirectFor({ setup: COMPLETE, path })).toBeNull();
-  });
-
-  it("mutation check — dropping /app/settings from the allow-list gates Settings", () => {
-    const without = SETUP_INCOMPLETE_ALLOWLIST.filter((entry) => entry !== "/app/settings");
-    const stillAllowed = without.some(
-      (entry) => entry === "/app/settings" || (entry.endsWith("/*") && "/app/settings".startsWith(entry.slice(0, -1)))
-    );
-    expect(stillAllowed).toBe(false);
-    expect(isAllowedWhileIncomplete("/app/settings")).toBe(true);
   });
 });
 
@@ -153,9 +143,9 @@ describe("src/middleware.ts forwards the path the layout cannot ask for", () => 
 
   it("a client's own claim about the path is overwritten, never trusted", async () => {
     // Without the overwrite this would be the whole gate: send
-    // `x-rk-path: /app/settings` with a request for `/app` and the
+    // `x-rk-path: /app/settings/account` with a request for `/app` and the
     // allow-list would wave it through.
-    const res = await middleware(requestTo("/app", { [GATE_PATH_HEADER]: "/app/settings" }));
+    const res = await middleware(requestTo("/app", { [GATE_PATH_HEADER]: "/app/settings/account" }));
     expect(forwardedPath(res)).toBe("/app");
   });
 

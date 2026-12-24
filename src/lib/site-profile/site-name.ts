@@ -45,7 +45,7 @@
 // Deterministic and total: any string answers, and a document that names
 // itself nowhere answers `null` rather than a guess.
 import { domainToUnicode } from "node:url";
-import { parse } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 import { parse as pslParse } from "psl";
 import { isProtectionName } from "@/lib/measure/challenge";
 import { isPlaceholder } from "@/lib/measure/placeholder";
@@ -263,8 +263,7 @@ function schemaNames(node: unknown, found: string[]): void {
  *  brand. Mentions for `brandName`, never names. */
 export function imageAlts(html: string): string[] {
   if (html.trim() === "") return [];
-  return parse(html, { comment: false })
-    .querySelectorAll("img[alt]")
+  return (parseMarkup(html, { comment: false })?.querySelectorAll("img[alt]") ?? [])
     .map((image) => image.getAttribute("alt") ?? "")
     .filter((alt) => alt.trim() !== "");
 }
@@ -272,7 +271,8 @@ export function imageAlts(html: string): string[] {
 /** Every name a home document gives its site, in the order above. */
 export function publishedNames(html: string): string[] {
   if (html.trim() === "") return [];
-  const root = parse(html, { comment: false });
+  const root = parseMarkup(html, { comment: false });
+  if (root === null) return [];
   const meta = (selector: string) => root.querySelectorAll(selector).map((element) => element.getAttribute("content") ?? "");
   const schema: string[] = [];
   for (const script of root.querySelectorAll('script[type="application/ld+json"]')) {

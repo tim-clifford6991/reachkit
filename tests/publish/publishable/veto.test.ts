@@ -15,7 +15,6 @@ applyEnvFixture();
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
-import { VETO_TOKEN_BYTES } from "@/lib/config/constants";
 import {
   hashToken,
   issueVetoLink,
@@ -39,6 +38,7 @@ function seed(over: Row = {}): void {
   db.seed("sites", [
     { id: "s1", user_id: "u1", veto_hours: 24, publishing_enabled: true },
   ]);
+  db.seed("users", [{ id: "u1", plan_status: "active", paid_through: "2099-01-01T00:00:00.000Z" }]);
   db.seed("drafts", [
     {
       id: "d1",
@@ -89,18 +89,17 @@ describe('REQ-057 c1 — "is given a single action to stop it"', () => {
     expect(stored).toBe(createHash("sha256").update(link.token, "utf8").digest("hex"));
   });
 
-  it("the token carries the pinned entropy and is URL-safe", async () => {
-    const link = await issueVetoLink("d1", AT);
-    expect(link.token).toMatch(/^[A-Za-z0-9_-]+$/);
-    // base64url of N bytes is ceil(4N/3) characters, unpadded.
-    expect(link.token.length).toBe(Math.ceil((VETO_TOKEN_BYTES * 4) / 3));
+  it("issued again after a setting is changed and changed back, the link already mailed still stops the page", async () => {
+    const mailed = await issueVetoLink("d1", AT);
+    expect(mailed.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    await issueVetoLink("d1", AT);
+    expect(await redeemVetoLink(mailed.token, AT)).toEqual({ ok: true, draftId: "d1" });
   });
 
   it("two drafts never share a token", async () => {
     const first = await issueVetoLink("d1", AT);
-    seed();
-    const second = await issueVetoLink("d1", AT);
-    expect(first.token).not.toBe(second.token);
+    seed({ id: "d2" });
+    expect((await issueVetoLink("d2", AT)).token).not.toBe(first.token);
   });
 });
 
@@ -304,7 +303,7 @@ describe("the stop page's read: why it was chosen, when the mail left, and the w
   });
 
   it("a hosted address still waiting for its record names no go-live moment; once live it names one", async () => {
-    seed({ ...PAGE, hard_rules_passed: true, publishable_since: null });
+    seed({ ...PAGE, hard_rules_passed: true, claim_check: { state: "passed", listHash: "x", at: AT.toISOString() }, publishable_since: null });
     Object.assign(db.rows("sites")[0]!, { timezone: "Europe/Berlin", publish_time: "09:00" });
     db.seed("destinations", [
       { id: "dest-1", site_id: "s1", kind: "hosted", hostname: "pages.example.com", hostname_state: "pending_dns", deleted_at: null },
@@ -312,29 +311,27 @@ describe("the stop page's read: why it was chosen, when the mail left, and the w
     const token = (await issueVetoLink("d1", AT)).token;
     const waiting = await previewVetoLink(token, AT);
     if (!waiting.ok) throw new Error(`expected an open link, got ${waiting.reason}`);
-    expect(waiting.preview.unconnected).toBe(true);
+    expect(waiting.preview.held).toBe("address_waiting");
     expect(waiting.preview.publishes).toBeNull();
 
     Object.assign(db.rows("destinations")[0]!, { hostname_state: "live", health: "ok" });
     const live = await previewVetoLink(token, AT);
     if (!live.ok) throw new Error(`expected an open link, got ${live.reason}`);
-    expect(live.preview.unconnected).toBe(false);
+    expect(live.preview.held).toBeNull();
     expect(live.preview.publishes?.timeZone).toBe("Europe/Berlin");
   });
 
-  it("while the page is held — ReachKit stopped or at its ceiling, publishing off, a broken destination or an unread ledger — it names no go-live moment", async () => {
+  it("while the page is held — ReachKit stopped, publishing off or a broken destination — it names no go-live moment", async () => {
     const holds: { name: string; hold: () => void }[] = [
       { name: "kill switch", hold: () => { process.env.KILL_SWITCH = "true"; } },
       { name: "publishing off", hold: () => { db.rows("sites")[0]!.publishing_enabled = false; } },
       { name: "destination unhealthy", hold: () => { db.rows("destinations")[0]!.health = "failing"; } },
-      { name: "day ceiling reached", hold: () => { db.rpcs.set("fetches_spend_since", () => 1e9); } },
-      { name: "ledger unread", hold: () => { db.rpcs.delete("fetches_spend_since"); } },
     ];
     try {
       for (const { name, hold } of [{ name: "none", hold: () => {} }, ...holds]) {
-        seed({ ...PAGE, hard_rules_passed: true, publishable_since: null });
+        seed({ ...PAGE, hard_rules_passed: true, claim_check: { state: "passed", listHash: "x", at: AT.toISOString() }, publishable_since: null });
         Object.assign(db.rows("sites")[0]!, { timezone: "Europe/Berlin", publish_time: "09:00" });
-        db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", hostname_state: "live", health: "ok", deleted_at: null }]);
+        db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", hostname: "pages.example.com", hostname_state: "live", health: "ok", deleted_at: null }]);
         const token = (await issueVetoLink("d1", AT)).token;
         applyEnvFixture();
         hold();

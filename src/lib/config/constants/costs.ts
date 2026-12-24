@@ -484,7 +484,7 @@ export const INFERENCE_DEFAULT_ATTEMPTS = 2;
 /** The most one box-triggered run may spend: a test site's first pass and its one measuring again, and a test write. */
 export const RUN_MAX_C = Object.freeze({ first: 2 * CAPS.DEEP_C, write: CAPS.DRAFT_C } as const);
 
-/** A source billed more than this many times its estimate is named in the digest. The caps still decide on estimates. */
+/** A source billed more than this many times its estimate is named in the digest. The caps count the bill. */
 export const BILLED_DRIFT = 1.1;
 
 /** The most test sites the box may hold at once. */

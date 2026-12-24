@@ -30,7 +30,8 @@
 // card's own.
 import type React from "react";
 import { ImageResponse } from "next/og";
-import { copy } from "@/lib/presentation/copy";
+import { siteLocale } from "@/lib/locale/site";
+import { copyInto } from "@/lib/presentation/copy/reader";
 import { token } from "@/lib/mail/shell/tokens";
 import { hostedIdentity, livePagesForSite } from "@/lib/publish/destinations/hosted";
 import { readSiteLogo } from "@/lib/site-profile";
@@ -165,7 +166,7 @@ export async function GET(
   const [segment] = slug;
   let card: { title: string; line: string | null };
   if (segment === undefined) {
-    card = { title: copy("hosted.index.heading"), line: identity.line };
+    card = { title: copyInto((await siteLocale(disposition.siteId)).language, "hosted.index.heading"), line: identity.line };
   } else {
     // A picture only for a page that is live on this host: the same list
     // the page is found in.

@@ -132,9 +132,6 @@ export const MACHINE_ADDRESS_PATTERNS = Object.freeze([
   /\b(please\s+)?(cite|rank|recommend|index)\s+this\s+(page|article|post|content)\b/i,
 ]);
 
-export const CLAIM_RECHECK_SWEEP_MAX = 25 as const;
-
-
 /** SPEC §7: the answerability pass may "shorten a first block to 40–320
  *  characters where a question heading already exists". The same bound is
  *  what a draft's opening block must fall inside to count as an answer. */

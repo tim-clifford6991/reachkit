@@ -195,7 +195,7 @@ const RIVAL_LABEL_RES = {
   rival_pricing: new RegExp(`^(?:pricing|plans|${pagePathAlternation("pricing")})$`, "i"),
   rival_features: new RegExp(`^(?:features|product|platform|${pagePathAlternation("features", "product")})$`, "i"),
 } as const;
-const LOC_RE = /<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)/gi;
+const LOC_RE = /<loc>\s*(?:<!\[CDATA\[\s*)?([^<\]\s]+)/gi;
 const FILE_RE = /\.(?!html?$)[a-z0-9]{2,5}$/i;
 
 /**
@@ -241,7 +241,7 @@ export async function sitemapOf(domain: string): Promise<string[]> {
   let first = await fetchBody(`https://${domain}/sitemap.xml`);
   if (first === null || !/<(?:urlset|sitemapindex)\b/i.test(first.html)) {
     const robots = await fetchBody(`https://${domain}/robots.txt`);
-    const named = robots === null ? undefined : /^\s*sitemap:\s*(\S+)/im.exec(robots.html)?.[1];
+    const named = robots === null ? undefined : /^[ \t]*sitemap:[ \t]*(\S+)/im.exec(robots.html)?.[1];
     first = named === undefined ? null : await fetchBody(named);
   }
   if (first === null) return [];

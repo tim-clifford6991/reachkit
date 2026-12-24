@@ -7,7 +7,7 @@ import { withCostContext, type CostContext } from "@/lib/costs";
 import { setsHeld } from "@/lib/fact-changes/store";
 import { llm } from "@/lib/llm";
 import type { Locale } from "@/lib/locale/locales";
-import { siteLocale } from "@/lib/locale/site";
+import { writingLocale } from "@/lib/locale/site";
 import { opportunityById } from "@/lib/opportunities";
 import { readOpportunity } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
@@ -75,7 +75,6 @@ export async function askSentence(cost: CostContext, a: { markdown: string; link
     site: "generate.link_back",
     tier: "haiku",
     schema: z.strictObject({ heading: z.string(), sentence: z.string() }),
-    instructions: ["task"],
     locale: a.locale,
     input: {
       task: "`page` is a live page's sections, each by its heading and how it opens. Write one sentence to stand at the end of the one section that speaks most to `newer`, pointing its reader to that newer page of the same site. `heading` is that section's heading exactly as given. `sentence` is one new sentence of at most 25 words, in the page's language, that repeats nothing the section says, with one full stop, its last character. `link` stands once inside the sentence, as part of its grammar and never after it: WORDS becomes the sentence's own words for what the newer page covers, and the rest of `link` stays as given. Say only what the newer page covers, as its title gives it, and who would want it. State no figure, no digit and nothing about what any business or product offers, and never write \"here\" or \"read more\" as the link's text.",
@@ -94,7 +93,7 @@ export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<st
   const rows = (await opportunityStore().clusterable(a.siteId)).filter((row) => row.status === "open" || row.status === "queued").map(readOpportunity).filter((row) => linkBackOf(row) !== null);
   if (rows.length === 0) return [];
   const store = generateStore();
-  const [site, report, locale, holdAt] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId), siteLocale(a.siteId), holdsOf(a.siteId)]);
+  const [site, report, locale, holdAt] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId), writingLocale(a.siteId), holdsOf(a.siteId)]);
   if (site === null || report === null) return [];
   const sets = await siteSets(a.siteId, site, report);
   const entered: string[] = [];

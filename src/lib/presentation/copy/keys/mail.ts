@@ -97,13 +97,15 @@ export const MAIL_COPY = Object.freeze({
   "mail.webPerson.heading": "Add One DNS Record for {domain}",
   "mail.webPerson.preheader": "One record, about 5 minutes. Reply to reach the person who asked.",
   "mail.webPerson.intro": "Someone at {domain} asked us to send you these steps. Replying reaches them, not us.",
-  "mail.reason.webPerson": "Someone at {domain} typed your address to send you this. We keep no copy of it.",
+  "mail.reason.webPerson": "Someone at {domain} typed your address to send you this. We use it for nothing else.",
 
   // What `POST /api/lead` answers with. The adapter maps each arm of
   // `captureLead()` to one of these keys and never to a sentence of its
   // own or a vendor payload (REQ-003 c10, REQ-010 c1).
-  "lead.accepted": "Your report is on its way, and your page follows within minutes. Start now and we put it live.",
+  "lead.accepted": "Check your inbox or spam: your report comes first, then your page. Start now and we put it live.",
   "lead.invalid_address": "That isn’t an email address. Try one like you@example.com.",
+  // Past a limit nothing is stored or sent, so the line promises nothing.
+  "lead.limited": "Too many requests today, so we sent nothing. Your report stays here; try again tomorrow.",
   "lead.unavailable": "We couldn’t save your email. Try again in a few minutes.",
 
   // The third arm of the opt-out page: the link is good and our store is
@@ -437,7 +439,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.reason.magicLink": "If you didn't ask for this, ignore it. Nothing changes.",
   "mail.reason.report": "Own this site and want the report taken down? Write to {address}.",
   "mail.reason.firstPage": "Sent once, because you asked for it.",
-  "mail.reason.draftReady": "Sent for new pages in your first week. Turn it off in Settings › Pages.",
+  "mail.reason.draftReady": "Sent for each new page until your first Monday mail, unless you keep it on. Turn it off in Settings › Pages.",
   "mail.reason.published": "Sent once, when your first page goes live. Turn it off in Settings › Pages.",
   "mail.reason.weekly": "You get this one mail each Monday.",
   // #640: SPEC §8 gives every mail a "why it arrived" line; the setup
@@ -451,14 +453,14 @@ export const MAIL_COPY = Object.freeze({
   "mail.report.subject.scored": "{domain}: Visibility Score {score}, {band}",
   "mail.report.subject.unmeasured": "{domain}: your free report",
   "mail.report.preheader": "You’re on Google’s first page for {top10} of {searches} searches.",
-  "mail.report.preheader.page": "You’re on Google’s first page for {top10} of {searches} searches. Your free page follows in minutes.",
+  "mail.report.preheader.page": "You’re on Google’s first page for {top10} of {searches} searches. Your free page comes next.",
   "mail.report.google": "We checked {searches} searches your buyers make. You are on Google’s first page for {top10} of them.",
   "mail.report.links": "Google’s AI answers link {competitor} {links} times, and you {ownLinks} times.",
   "mail.report.links.once": "Google’s AI answers link {competitor} {links} times, and you once.",
   "mail.report.missing": "No page of yours answers these:",
   "mail.report.missing.one": "No page of yours answers this:",
   "mail.report.missing.row": "{search} · {volume} searches a month",
-  "mail.report.page": "Your free page for “{search}” follows in a few minutes.",
+  "mail.report.page": "Next: your free page for “{search}”, in its own mail.",
   "mail.report.action": "Open My Report",
 
   // The headings S20 gives these kinds; a page's own title travels in its frame.

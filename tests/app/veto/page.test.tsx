@@ -45,7 +45,7 @@ const LIVE_PREVIEW: VetoPreview = {
   excerpt: "Choosing onboarding software comes down to three questions, and the first one is who has to use it…",
   publishes: { at: new Date("2026-09-15T05:00:00.000Z"), timeZone: "Europe/Berlin" },
   reason: { points: 5, parts: [{ part: "fit", n: 3 }, { part: "ai_gap", n: 2 }], rule: null },
-  unconnected: false,
+  held: null,
   // 06:00 in Berlin, the morning it goes live.
   mailedAt: new Date("2026-09-15T04:00:00.000Z"),
 };

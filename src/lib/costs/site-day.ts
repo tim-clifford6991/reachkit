@@ -12,6 +12,7 @@
 import { priceCentsAt } from "@/lib/account/offer/launch";
 import { TEST_DAY_EUR, USD_PER_EUR } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { addDays } from "@/lib/scan/weekly/week";
 import { FIXED_VENDORS, previousMonth, utcDay } from "./vendor-days";
 
@@ -171,6 +172,8 @@ export function costPage(a: {
   rows: readonly SiteDayRow[];
   vendorDays: readonly VendorDay[];
   domains: ReadonlyMap<string, string>;
+  /** The test sites, which alone share the capped day. */
+  testSites?: ReadonlySet<string>;
   /** When each paying site's checkout started; any other site is priced at `now`. */
   started?: ReadonlyMap<string, Date>;
 }): CostPage {
@@ -194,7 +197,7 @@ export function costPage(a: {
     byWho.set(key, { who, cell: add(byWho.get(key)?.cell ?? EMPTY, cell) });
     const dayKey = `${day}|${key}`;
     byWhoDay.set(dayKey, { day, who, cell: add(byWhoDay.get(dayKey)?.cell ?? EMPTY, cell) });
-    judgedByDay.set(day, round((judgedByDay.get(day) ?? 0) + cell.judgedCents));
+    if (who.kind === "site" && a.testSites?.has(who.siteId)) judgedByDay.set(day, round((judgedByDay.get(day) ?? 0) + cell.judgedCents));
   };
   for (const row of rows) {
     const cell = cellOf(row);
@@ -267,20 +270,21 @@ export async function readCostPage(now: Date = new Date()): Promise<CostPage> {
   const days = costDays(now);
   const from = days[days.length - 1] ?? utcDay(now);
   const [ledger, vendorDays] = await Promise.all([
-    dbAdmin()
-      .from("cost_site_day")
-      .select("day, site_id, segment, vendor, activity, calls, estimated_cents, billed_cents, billed_calls, judged_cents, failed_calls, timeout_calls")
-      .gte("day", from),
+    everyRow(() =>
+      dbAdmin()
+        .from("cost_site_day")
+        .select("day, site_id, segment, vendor, activity, calls, estimated_cents, billed_cents, billed_calls, judged_cents, failed_calls, timeout_calls")
+        .gte("day", from)
+        .order("day").order("site_id").order("segment").order("vendor").order("activity")
+    ),
     dbAdmin()
       .from("vendor_days")
       .select("vendor, day, kind, billed_cents, currency")
       .or(`day.gte.${from},day.eq.${previousMonth(now)}`),
   ]);
   const rows = rowsOf(ledger, "the ledger");
-  const siteIds = [...new Set(rows.flatMap((row) => (row.site_id === null ? [] : [row.site_id])))];
-  const sites = siteIds.length === 0 ? [] : rowsOf(await dbAdmin().from("sites").select("id, domain, is_test, user_id").in("id", siteIds), "the sites");
-  const userIds = [...new Set(sites.filter((site) => !site.is_test).map((site) => site.user_id))];
-  const users = userIds.length === 0 ? [] : rowsOf(await dbAdmin().from("users").select("id, created_at, stripe_subscription_id").in("id", userIds), "the accounts");
+  const sites = rowsOf(await everyRow(() => dbAdmin().from("sites").select("id, domain, is_test, user_id").order("id")), "the sites");
+  const users = rowsOf(await everyRow(() => dbAdmin().from("users").select("id, created_at, stripe_subscription_id").order("id")), "the accounts");
   // No stored column holds a site's price; the account's start stands in for its checkout's.
   const paidSince = new Map(users.flatMap((user) => (user.stripe_subscription_id === null ? [] : [[user.id, new Date(user.created_at)] as const])));
   return costPage({
@@ -289,6 +293,7 @@ export async function readCostPage(now: Date = new Date()): Promise<CostPage> {
     rows: rows as SiteDayRow[],
     vendorDays: rowsOf(vendorDays, "what the vendors billed") as VendorDay[],
     domains: new Map(sites.flatMap((site) => (site.domain === null ? [] : [[site.id, site.domain] as const]))),
+    testSites: new Set(sites.flatMap((site) => (site.is_test ? [site.id] : []))),
     started: new Map(sites.flatMap((site) => (site.is_test || !paidSince.has(site.user_id) ? [] : [[site.id, paidSince.get(site.user_id) as Date] as const]))),
   });
 }

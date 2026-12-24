@@ -10,6 +10,7 @@ import { isOwnerSite } from "@/lib/account/owner";
 import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import { outsideOf } from "../ceilings";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { keepsDate, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
 import { settingsOf } from "../settings/pair";
 import { failedGuard, machineDraftFor, transition } from "../machine";
@@ -151,11 +152,9 @@ const WAITING_COLUMNS = "id, site_id, state, veto_deadline, told, scheduled_for,
 /** Pages due now: in review with the window run out (approved here where it can publish, else `held`) or approved. One
  *  day's page a site is approved a pass, so the pages a pause kept back go out one a day, each stoppable until its own. */
 export async function dueApprovals(now: Date): Promise<readonly DueApproval[]> {
-  const waiting = await dbAdmin()
-    .from("drafts")
-    .select(WAITING_COLUMNS)
-    .in("state", ["in_review", "approved"])
-    .order("scheduled_for", { ascending: true });
+  const waiting = await everyRow(() =>
+    dbAdmin().from("drafts").select(WAITING_COLUMNS).in("state", ["in_review", "approved"]).order("scheduled_for", { ascending: true }).order("id")
+  );
   if (waiting.error !== null) {
     throw new Error(`publish/window: could not read the pages in review: ${waiting.error.message}`);
   }

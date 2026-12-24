@@ -42,7 +42,7 @@ export function StopThisPage(p: { draftId: string; words: StopWords }): React.JS
     // comes back no longer holds this card. Nothing is set optimistically:
     // the line below is whatever the machine answered.
     startTransition(async () => {
-      setAnswer((await stopPage(p.draftId)) ? "stopped" : "refused");
+      setAnswer((await stopPage(p.draftId).catch(() => false)) ? "stopped" : "refused");
     });
   };
 
@@ -50,13 +50,13 @@ export function StopThisPage(p: { draftId: string; words: StopWords }): React.JS
     <div className="flex min-w-0 flex-col gap-2" data-testid="overview-stop">
       <button
         type="button"
-        className="btn btn-outline btn-warning min-h-11"
+        className="btn btn-ghost text-warning min-h-11"
         onClick={stop}
         disabled={pending || answer === "stopped"}
         data-testid="overview-stop-action"
       >
         {pending ? (
-          <span className="loading loading-spinner loading-sm" aria-hidden />
+          <span className="loading loading-spinner loading-xs" aria-hidden />
         ) : (
           <CircleStop size={20} strokeWidth={1.75} aria-hidden />
         )}

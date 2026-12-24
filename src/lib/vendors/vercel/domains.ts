@@ -138,8 +138,8 @@ export async function projectDomainState(hostname: string): Promise<DomainState>
   if (outcome.status >= 200 && outcome.status < 300) {
     return stateIn(parseJson(outcome.html));
   }
-  // Not ours. After a conflict that means another project holds it, the one refusal a customer can act on.
-  return { ok: false, because: "elsewhere" };
+  // Only "not on our list" means another project holds it; any other error says nothing about who does.
+  return { ok: false, because: outcome.status === NOT_FOUND ? "elsewhere" : "no_answer" };
 }
 
 /** Takes the hostname off this project's list, so it no longer serves here; a hostname already off it is the same done. */

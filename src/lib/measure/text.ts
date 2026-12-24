@@ -26,6 +26,7 @@
 // and a paid site grounds no fact and starts no draft.
 import { SITE_PROFILE } from "@/lib/config/constants/scan";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE } from "./own-fetch";
 import { storedText, type FetchRead } from "./text-store";
 
@@ -104,8 +105,6 @@ async function horizon(a: { siteId: string; recent?: number }): Promise<{ scanId
   return { scanIds: [...new Set([...own.map((row) => row.id), ...(free.data ?? []).map((row) => row.id)])] };
 }
 
-/** The rows one response holds at most (PostgREST's `max_rows`): a longer listing is read page by page. */
-const PAGE = 1000;
 /** Reads of a page whose text is fetched at a time, and the rounds tried: the newest can be a refusal or an empty shell. */
 const NEWEST_ROWS = 2, ROUNDS = 3;
 
@@ -118,14 +117,13 @@ async function newestText(siteId: string, url?: string): Promise<MeasuredText[]>
   const client = dbAdmin();
   type Listed = FetchRead & { cache_key: string };
   const byPage = new Map<string, Listed[]>();
-  for (let from = 0, more = true; more; from += PAGE) {
+  const rows = fetchRows(await everyRow(() => {
     const listing = client.from("fetches").select("id, scan_id, source, cache_key").in("source", [OWN_FETCH_SOURCE, RENDERED_FETCH_SOURCE]).in("scan_id", scanIds);
-    const rows = fetchRows(await (url === undefined ? listing : listing.in("cache_key", [url, url.endsWith("/") ? url.slice(0, -1) : `${url}/`])).order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, from + PAGE - 1));
-    for (const row of rows) {
-      const page = row.cache_key.replace(/\/+$/, "");
-      byPage.set(page, [...(byPage.get(page) ?? []), row]);
-    }
-    more = rows.length === PAGE;
+    return (url === undefined ? listing : listing.in("cache_key", [url, url.endsWith("/") ? url.slice(0, -1) : `${url}/`])).order("created_at", { ascending: false }).order("id", { ascending: true });
+  }));
+  for (const row of rows) {
+    const page = row.cache_key.replace(/\/+$/, "");
+    byPage.set(page, [...(byPage.get(page) ?? []), row]);
   }
   const out: MeasuredText[] = [];
   let open = [...byPage.values()];

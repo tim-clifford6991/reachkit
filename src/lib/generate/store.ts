@@ -12,6 +12,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DRAFT_RUN_FLOOR_MS } from "@/lib/config/constants";
 import { dbAdmin, type TablesInsert, type TablesUpdate } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import type { KnownPage } from "@/lib/known-content/types";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { siteZone } from "@/lib/scan/weekly/week";
@@ -120,17 +121,14 @@ export interface GenerateStore {
    *  has none, which stops generation rather than guessing one. */
   latestReport(siteId: string): Promise<StoredReport | null>;
   insertDraft(row: DraftInsert): Promise<string>;
-  patchDraft(draftId: string, patch: DraftPatch): Promise<void>;
+  /** With `savedAt`, only while the row still holds the text that edit saved: `false` where a later save replaced it. */
+  patchDraft(draftId: string, patch: DraftPatch, savedAt?: string): Promise<boolean | void>;
   draftById(draftId: string): Promise<DraftRow | null>;
   /** SPEC §7 (issue 1507): the version live at an address — its row, and
    *  when it went live, and its stored search reading — or `null` where none is. */
   liveVersionAt(siteId: string, url: string): Promise<{ draft: DraftRow; publishedAt: Date; reading?: unknown } | null>;
   /** Issue 1509: each address of this site live now, with the Markdown of the version it serves. */
   livePages(siteId: string): Promise<{ url: string; markdown: string }[]>;
-  /** Drafts short of hand-off, for the claim sweep — never one already handed to a destination or already live. */
-  draftsShortOfHandOff(siteId: string, limit: number): Promise<DraftRow[]>;
-  /** How many of them there are, so a truncated sweep can report the rest as deferred rather than as finished. */
-  countShortOfHandOff(siteId: string): Promise<number>;
   /** The site profile's page inventory for the domain — every page the last crawl read, with its purpose. Empty where no pass has built one. */
   siteInventory(domain: string): Promise<readonly InventoryRow[]>;
   /** SPEC §7 (2026-09-20, #928): every page this site already has — ours
@@ -247,7 +245,7 @@ export function supabaseGenerateStore(): GenerateStore {
         voiceText: row.voice_text,
         doNotClaim: stringsOf(row.do_not_claim),
         rivals: stringsOf(row.competitors),
-        market: parseStoredMarket(row.market),
+        market: parseStoredMarket(row.market, row.category),
         prompts: parsePromptSet(row.tracked_prompts ?? null).prompts,
         timeZone: siteZone(row.timezone),
       };
@@ -295,9 +293,11 @@ export function supabaseGenerateStore(): GenerateStore {
       }
     },
 
-    async patchDraft(draftId, patch) {
-      const result = await dbAdmin().from("drafts").update(patch as TablesUpdate<"drafts">).eq("id", draftId);
+    async patchDraft(draftId, patch, savedAt) {
+      const update = dbAdmin().from("drafts").update(patch as TablesUpdate<"drafts">).eq("id", draftId);
+      const result = await (savedAt === undefined ? update : update.eq("meta->>last_saved_at", savedAt)).select("id");
       if (result.error) throw new Error(`generate/store: update of drafts failed: ${result.error.message}`);
+      return (result.data ?? []).length > 0;
     },
 
     async draftById(draftId) {
@@ -344,28 +344,6 @@ export function supabaseGenerateStore(): GenerateStore {
       return [...served].map(([url, markdown]) => ({ url, markdown })).filter((page) => page.markdown !== "");
     },
 
-    async draftsShortOfHandOff(siteId, limit) {
-      const result = await dbAdmin()
-        .from("drafts")
-        .select(DRAFT_COLUMNS)
-        .eq("site_id", siteId)
-        .in("state", [...SHORT_OF_HAND_OFF])
-        .order("created_at", { ascending: true })
-        .limit(limit);
-      if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return result.data ?? [];
-    },
-
-    async countShortOfHandOff(siteId) {
-      const result = await dbAdmin()
-        .from("drafts")
-        .select("id")
-        .eq("site_id", siteId)
-        .in("state", [...SHORT_OF_HAND_OFF]);
-      if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return (result.data ?? []).length;
-    },
-
     async siteInventory(domain) {
       return (await readSiteProfile(domain))?.inventory ?? [];
     },
@@ -402,16 +380,15 @@ export function supabaseGenerateStore(): GenerateStore {
 
     async leftPages(siteIds, now) {
       if (siteIds.length === 0) return [];
-      const result = await dbAdmin()
-        .from("drafts")
-        .select("id, site_id, state, scheduled_for, transitions, created_at, meta")
-        .in("site_id", siteIds)
-        .in("state", ["generating", "needs_attention"]);
+      const result = await everyRow(() =>
+        dbAdmin().from("drafts").select("id, site_id, state, scheduled_for, transitions, created_at, correction:meta->correction, first_edited_at:meta->first_edited_at").in("state", ["generating", "needs_attention"]).order("id")
+      );
       if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return (result.data ?? []).flatMap((row) => {
+      const asked = new Set(siteIds);
+      return result.data.filter((row) => asked.has(row.site_id)).flatMap((row) => {
         const interrupted = row.state === "generating";
-        // A stopped version of a live page is its correction's to try again, and an edited page is the customer's.
-        const left = interrupted ? now.getTime() - Date.parse(row.created_at) > DRAFT_RUN_FLOOR_MS : (row.meta as { correction?: unknown } | null)?.correction == null && stoppedByWriting({ ...row, state: row.state as State });
+        // A stopped version of a live page is its correction's to try again, and an edited page is the customer's: the row carries that mark of `meta`.
+        const left = interrupted ? now.getTime() - Date.parse(row.created_at) > DRAFT_RUN_FLOOR_MS : row.correction == null && stoppedByWriting({ state: row.state as State, transitions: row.transitions, meta: row });
         return left ? [{ draftId: row.id, siteId: row.site_id, scheduledFor: row.scheduled_for, interrupted, why: interrupted ? "step_failed:interrupted" : stopReasonOf(row.transitions)! }] : [];
       });
     },
@@ -472,7 +449,7 @@ export function generateStore(): GenerateStore {
   const marked = <R extends { meta?: unknown }>(row: R): R => (inTest() && row.meta !== undefined ? { ...row, meta: { ...(row.meta as object | null), test: true } } : row);
   return Object.assign(Object.create(store) as GenerateStore, {
     insertDraft: (row: DraftInsert) => store.insertDraft(withCitations(inTest() ? marked({ ...row, scheduled_for: null, meta: row.meta ?? {} }) : row)),
-    patchDraft: (id: string, patch: DraftPatch) => store.patchDraft(id, withCitations(marked(patch))),
+    patchDraft: (id: string, patch: DraftPatch, savedAt?: string) => store.patchDraft(id, withCitations(marked(patch)), savedAt),
     draftOnDate: (siteId: string, date: string) => (inTest() ? Promise.resolve(false) : store.draftOnDate(siteId, date)),
   });
 }

@@ -1,5 +1,6 @@
 // The re-score's store and queue in the database.
 import { AI_OVERVIEW_TEXT_MAX_CHARS } from "@/lib/config/constants";
+import { everyRow } from "@/lib/db/rows";
 import { OWN_FETCH_SOURCE } from "@/lib/measure/own-fetch";
 import { AI_ANSWER_SOURCES } from "@/lib/vendors/dataforseo/types";
 import { deployedFactsVersion, type RunRecord } from "./derivation";
@@ -95,27 +96,27 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
       return onPageAt === undefined ? load(rows.map((r) => r.id)) : homeReadsFor(rows, onPageAt, load);
     },
     async sites() {
-      const rows = got(await (await client()).from("sites").select("id, domain, category, competitors, market"));
-      return (rows ?? []).map((s) => ({ ...s, competitors: s.competitors ?? [] }) as StoredSiteRow);
+      const db = await client();
+      const rows = got(await everyRow(() => db.from("sites").select("id, domain, category, competitors, market").order("id")));
+      return rows.flatMap((s) => (s.domain === null ? [] : [{ ...s, competitors: s.competitors ?? [] } as StoredSiteRow]));
     },
     async profiles() {
-      const rows = got(
-        await (await client()).from("site_profiles").select("domain, site_name, home_title:inventory->0->>title")
-      );
-      return rows ?? [];
+      const db = await client();
+      return got(await everyRow(() => db.from("site_profiles").select("domain, site_name, home_title:inventory->0->>title").order("domain")));
     },
     async ownReads(scan) {
-      const own = got(await ownFetches(await client()).eq("scan_id", scan.id).order("created_at", { ascending: true })) ?? [];
+      const db = await client();
+      const own = got(await ownFetches(db).eq("scan_id", scan.id).order("created_at", { ascending: true })) ?? [];
       if (scan.siteId === null || own.length === 0) return { own: [], ours: [], oursReads: [] };
       const publications = got(
-        await (await client())
+        await db
           .from("publications")
           .select("live_url, published_at, unpublished_at")
           .eq("site_id", scan.siteId)
           .not("live_url", "is", null)
       );
       const ours = livePagesAt(publications ?? [], scan.createdAt);
-      const rows = ours.length === 0 ? [] : (got(await ownFetches(await client()).in("cache_key", ours)) ?? []);
+      const rows = ours.length === 0 ? [] : got(await everyRow(() => ownFetches(db).in("cache_key", ours).order("id")));
       const picked = new Set(oursPicked(rows, own));
       const found = await factsById([...own.map((r) => r.id), ...picked]);
       const asRead = (r: OwnReadRow) => {
@@ -177,11 +178,9 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
       return (claimed?.[0] ?? null) as RescoreRequest | null;
     },
     async runs() {
+      const db = await client();
       const rows = checked(
-        await (await client())
-          .from("rescore_runs")
-          .select("mode, derivation, requested_at, finished_at, error, held, scans_unreadable")
-          .order("requested_at", { ascending: true })
+        await everyRow(() => db.from("rescore_runs").select("id, mode, derivation, requested_at, finished_at, error, held, scans_unreadable").order("requested_at", { ascending: true }).order("id"))
       );
       return (rows ?? []).map((r) => ({
         mode: r.mode as RunRecord["mode"],

@@ -2,7 +2,7 @@
 // and a site's run asks the week's titles while the day's own row is still open, before the write's first step.
 import { expect, it, vi } from "vitest";
 import { applyEnvFixture } from "../mail/env-fixture";
-import { fakeDb } from "../scan/run/harness";
+import { fakeDb } from "../publish/harness";
 
 const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
@@ -10,6 +10,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 applyEnvFixture();
 const { client, sendSubjectEvents, subjectEvents } = await import("../../src/jobs/client");
 const { dayEvent, draftGenerate } = await import("../../src/jobs/draft-generate");
+const { missedDays, recordDraftDay, reopenDraftDay } = await import("../../src/lib/publish/daily");
 const { weekEvent } = await import("../../src/jobs/weekly-refresh");
 
 it("a repeated first-draft delivery is one event, the tick's own", async () => {
@@ -43,4 +44,18 @@ it("a released week is sent again on the next hour's tick, and once within an ho
   const ids = ["05:41", "05:58", "06:41"].map((at) => subjectEvents("weekly/refresh", [weekEvent(site, new Date(`2026-12-14T${at}:00Z`))])[0]!.id);
   expect(ids[1]).toBe(ids[0]);
   expect(ids[2]).not.toBe(ids[0]);
+});
+
+it("a day whose run failed, or whose write was cut off, is sent once more and never a third time", async () => {
+  const hour = new Date("2026-12-14T08:00:00Z"), day = { siteId: "site-9", publishDate: "2026-12-15", hour };
+  const ended = (at: Date) => recordDraftDay({ siteId: day.siteId, publishDate: day.publishDate, outcome: "failed", reason: "Error", at });
+  const again = [{ ...day, again: true, rewrite: "retry" }];
+  await ended(hour);
+  expect(await missedDays([day])).toEqual(again);
+  await reopenDraftDay(day.siteId, day.publishDate);
+  expect(await missedDays([day])).toEqual(again);
+  await ended(new Date("2026-12-14T09:07:31Z"));
+  expect(await missedDays([day])).toEqual([]);
+  await reopenDraftDay(day.siteId, day.publishDate);
+  expect(await missedDays([day])).toEqual([]);
 });

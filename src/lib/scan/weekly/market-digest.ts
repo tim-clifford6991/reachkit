@@ -8,6 +8,7 @@
 // live hosted pages Google has not crawled `UNCRAWLED_AFTER_D` days after going live; and each site's market changes and how many pages used.
 import { UNCRAWLED_AFTER_D } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { marketTooSmall, stoppedOnCeiling } from "../market-floor";
 import { readStoredReport } from "../report";
 import type { MarketWeek } from "@/lib/mail/templates/ops";
@@ -81,22 +82,18 @@ async function changesBefore(weekStart: string): Promise<ChangesWeek | null> {
     const { readMarketChanges } = await import("./store");
     const weeks = await readMarketChanges({ from, to: from });
     if (weeks.length === 0) return null;
-    const ids = weeks.map((week) => week.siteId);
     const [sites, drafts] = await Promise.all([
-      dbAdmin().from("sites").select("id, domain").in("id", ids),
-      dbAdmin().from("drafts").select("site_id, meta").in("site_id", ids).gte("created_at", `${from}T00:00:00Z`).lt("created_at", `${weekStart}T00:00:00Z`),
+      everyRow(() => dbAdmin().from("sites").select("id, domain").order("id")),
+      everyRow(() => dbAdmin().from("drafts").select("id, site_id, facts:meta->marketFacts").gte("created_at", `${from}T00:00:00Z`).lt("created_at", `${weekStart}T00:00:00Z`).order("id")),
     ]);
     if (sites.error || drafts.error) throw new Error((sites.error ?? drafts.error)!.message);
     const domains = new Map((sites.data ?? []).map((site) => [site.id, site.domain]));
-    const urlsOf = (meta: unknown): unknown[] => {
-      const facts = (meta as { marketFacts?: unknown } | null)?.marketFacts;
-      return Array.isArray(facts) ? facts.map((fact) => (fact as { url?: unknown } | null)?.url) : [];
-    };
+    const urlsOf = (facts: unknown): unknown[] => (Array.isArray(facts) ? facts.map((fact) => (fact as { url?: unknown } | null)?.url) : []);
     return {
       weekStart: from,
       sites: weeks
         .map((week) => {
-          const cited = new Set((drafts.data ?? []).filter((draft) => draft.site_id === week.siteId).flatMap((draft) => urlsOf(draft.meta)));
+          const cited = new Set((drafts.data ?? []).filter((draft) => draft.site_id === week.siteId).flatMap((draft) => urlsOf(draft.facts)));
           const changes = week.changes as { claims?: { url?: unknown }[] }[];
           return { domain: domains.get(week.siteId) ?? "unknown", recorded: changes.length, used: changes.filter((change) => (change.claims ?? []).some((claim) => cited.has(claim.url))).length };
         })
@@ -154,11 +151,7 @@ type UncrawledWeek = NonNullable<MarketWeek["uncrawled"]>;
 async function uncrawledAt(now: Date): Promise<UncrawledWeek | null> {
   try {
     const { readingOf, uncrawled } = await import("@/lib/measure/page-reading");
-    const live = await dbAdmin()
-      .from("publications")
-      .select("site_id, live_url, published_at, search_reading")
-      .eq("destination", "hosted")
-      .is("unpublished_at", null);
+    const live = await everyRow(() => dbAdmin().from("publications").select("id, site_id, live_url, published_at, search_reading").eq("destination", "hosted").is("unpublished_at", null).order("id"));
     if (live.error) throw new Error(live.error.message);
     const pages = (live.data ?? []).flatMap((row) => {
       const google = readingOf(row.search_reading)?.google;

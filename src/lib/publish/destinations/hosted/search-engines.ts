@@ -22,6 +22,7 @@ import { assembleReading, engineReadingOf, pageSearchOf, readingOf, statedOf, un
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { dbAdmin, type Json } from "@/lib/db";
+import { readCells } from "../../reads/store";
 import { keepWeeks, pageWeeks, type WeekRow } from "../../reads/weeks";
 import { announceHosted, announceUnannounced, type AnnounceSend } from "./announce";
 
@@ -178,12 +179,9 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
       report = null;
     }
 
-    const { data: reads, error: readsError } = await db
-      .from("publication_reads")
-      .select("publication_id, day, engine, kind, hits")
-      .eq("site_id", a.siteId)
-      // Bing's crawls are counted for the owner alone; Google's Found steps read only Google.
-      .neq("engine", "bing");
+    const { data: cells, error: readsError } = await readCells(a.siteId);
+    // Bing's crawls are counted for the owner alone; Google's Found steps read only Google.
+    const reads = cells?.filter((row) => row.engine !== "bing");
     const hitsOf = (id: string, kinds: readonly string[], engines?: readonly string[]): number =>
       (reads ?? []).filter((row) => row.publication_id === id && kinds.includes(row.kind) && (engines === undefined || engines.includes(row.engine))).reduce((sum, row) => sum + row.hits, 0);
 
@@ -214,7 +212,10 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
         now: a.now,
       });
       const stamped = reannounced && due.includes(page.live_url) ? { ...reading, reannounced: a.now.toISOString() } : reading;
-      await db.from("publications").update({ search_reading: stamped as unknown as Json }).eq("id", page.id);
+      const store = () => db.from("publications").update({ search_reading: stamped as unknown as Json }).eq("id", page.id);
+      // Tried twice here, since the verdicts judge this week from the stored reading and nothing reads it again before Monday.
+      const unstored = (await store()).error === null ? null : (await store()).error;
+      if (unstored !== null) log("search_reading_unwritten", { publicationId: page.id, message: unstored.message });
       if (counted) weeks.push(...pageWeeks({ siteId: a.siteId, page, reads: reads ?? [], reading, now: a.now }));
     }
     await keepWeeks({ siteId: a.siteId, rows: weeks, now: a.now });

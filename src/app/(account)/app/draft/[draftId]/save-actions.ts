@@ -57,9 +57,12 @@ export async function saveDraft(input: SaveBody): Promise<SaveResult> {
     if (entered) {
       const { schedulePublish } = await import("@/jobs/engine");
       await schedulePublish({ draftId: body.draftId });
-      revalidatePath(DESTINATION_HREF.calendar);
-      revalidatePath(`/app/draft/${body.draftId}`);
     }
+  }
+  // The go-live line on both screens turns on whether the text passed.
+  if (entered || outcome.moved) {
+    revalidatePath(DESTINATION_HREF.calendar);
+    revalidatePath(`/app/draft/${body.draftId}`);
   }
 
   const { claimStateOf } = await import("./store");
@@ -70,6 +73,7 @@ export async function saveDraft(input: SaveBody): Promise<SaveResult> {
     claim: claimStateOf(outcome.claim === null ? null : recordedVerdictValue(outcome.claim)),
     recordedChecks: recordedChecks(outcome.failed, outcome.run),
     rulesFailed: outcome.failed !== null && outcome.failed.some((failure) => stops(failure)),
+    passed: outcome.passed,
     entered,
   };
 }

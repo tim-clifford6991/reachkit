@@ -1,7 +1,7 @@
 // SPEC §7 *This week and a page's screen* — the text the customer is editing: the buffer, its autosave, and what the store last said of it.
 //
-// A save that does not land loses nothing: only the customer's own discard replaces the buffer, with the text the
-// store last confirmed. "Saved" is said only after the store answered.
+// A save that does not land loses nothing: only the customer's own discard replaces the buffer, with the text as they
+// opened it. "Saved" is said only after the store answered.
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -12,7 +12,7 @@ import { say } from "../../../../_toast/say";
 import { formatTime } from "../../_shell/format";
 import { claimAfterSave } from "./claim";
 import type { ClaimState, DraftView } from "./model";
-import { draftStore, type SaveBody } from "./save";
+import { draftStore, REFUSED_COPY_KEY, type SaveBody, type SaveRefusal } from "./save";
 import { useDebounced } from "./useDebounced";
 import type { DraftWords } from "./words";
 
@@ -27,31 +27,48 @@ function sameText(a: DraftText, b: DraftText): boolean {
   );
 }
 
+/** The words a save sends: an emptied title is the last saved one, as the store keeps it. */
+function titled(text: DraftText, saved: DraftText): DraftText {
+  return text.title.trim() === "" ? { ...text, title: saved.title } : text;
+}
+
 /** What the last check found, and the text it found it on. */
 interface Checked {
   text: DraftText;
   claim: ClaimState;
   recordedChecks: RecordedChecks;
   rulesFailed: boolean;
+  passed: boolean;
 }
+
+/** Text that left the screen before a save of it landed, with the stored text it was typed over. */
+const left = new Map<string, { text: DraftText; over: DraftText }>();
 
 export interface DraftBuffer {
   text: DraftText;
   /** The buffer differs from the text the store last confirmed. */
   unsaved: boolean;
-  /** The last save was refused, and nothing has been typed since. */
-  refused: boolean;
+  /** Why the last save was refused, until something is typed. */
+  refused: SaveRefusal | null;
   savedAt: Date | null;
+  /** The title a save stores, which every line but the field itself shows. */
+  title: string;
+  /** The title field is empty, or went back to the last saved title. */
+  titleKept: boolean;
   claim: ClaimState;
   recordedChecks: RecordedChecks;
-  /** The saved text breaks a page rule and is held until a save passes. */
+  /** The last checked text breaks a page rule, so the page is held until a save passes. */
   rulesFailed: boolean;
-  /** The version a live page's edit wrote, once nothing is unsaved. */
+  /** This very text was checked and may publish. */
+  passed: boolean;
+  /** The version a live page's edit wrote, once the customer is done and nothing is unsaved. */
   openVersion: string | null;
   edit: (change: Partial<DraftText>) => void;
   flush: () => void;
+  /** The editor opens on this text. */
+  open: () => void;
   discard: () => void;
-  /** Answers *Done editing* with the product's one toast. */
+  /** The customer left the editor: answers with the product's one toast. */
   finish: () => void;
 }
 
@@ -61,7 +78,12 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
     bodyMd: view.bodyMd,
     description: view.description,
   };
-  const [text, setText] = useState<DraftText>(read);
+  const [text, setText] = useState<DraftText>(() => {
+    const kept = left.get(view.draftId);
+    return kept !== undefined && sameText(kept.over, read) ? kept.text : read;
+  });
+  /** What *Discard Changes* goes back to: the text the store held as the editor opened, whatever was saved since. */
+  const [opened, setOpened] = useState<DraftText>(read);
   /** The text the store last confirmed: only a successful save moves it. */
   const [savedText, setSavedText] = useState<DraftText>(read);
   /** The re-check the store last reported, starting from what was read. */
@@ -70,16 +92,22 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
     claim: view.claim,
     recordedChecks: view.recordedChecks,
     rulesFailed: view.rulesFailed,
+    passed: view.passed,
   });
   /** Both are set only from what the store answered; a save in flight is derived, so the line never claims a call that
    *  did not go out. */
   const [savedAt, setSavedAt] = useState<Date | null>(view.lastSavedAt);
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState<SaveRefusal | null>(null);
   /** A live page's edit saves as a new version, whose screen this one then becomes. */
   const liveEdit = view.live?.edit?.kind === "editor";
   const [newVersion, setNewVersion] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  /** The live edit's first save took its version into review. */
+  const enteredRef = useRef(false);
 
-  const unsaved = !sameText(text, savedText);
+  const [titleKept, setTitleKept] = useState(false);
+  const kept = titled(text, savedText);
+  const unsaved = !sameText(kept, savedText);
   const settled = useDebounced(text, AUTOSAVE_DEBOUNCE_MS);
 
   /** *Done editing* was pressed with a save on its way: the save's answer answers the press. */
@@ -106,18 +134,23 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
           const held = heldRef.current;
           heldRef.current = null;
           if (result.ok && held !== null && leftRef.current && !sameText(held, next)) {
-            void (result.changed
-              ? draftStore.save({ draftId: result.draftId, ...held })
-              : draftStore.saveLive({ draftId: view.draftId, ...held })
-            ).catch(() => undefined);
+            // The words typed after the first save belong to the version it wrote.
+            const target = result.changed ? result.draftId : view.draftId;
+            left.delete(view.draftId);
+            left.set(target, { text: held, over: next });
+            void (result.changed ? draftStore.save({ draftId: target, ...held }) : draftStore.saveLive({ draftId: target, ...held })).then((late) => {
+              if (late.ok) left.delete(target);
+              else refusal(late.refused);
+            });
           }
           if (result.ok) {
             if (result.changed) {
               versionRef.current = result.draftId;
+              enteredRef.current = result.state === "in_review";
               setNewVersion(result.draftId);
+              setSavedAt(new Date());
             }
-            setSavedText(next);
-            setRefused(false);
+            confirmed(next);
             if (answerSaveRef.current) {
               answerSaveRef.current = false;
               if (result.changed && result.state === "in_review") say(words["draft.edit.entered-review"], "ok");
@@ -125,8 +158,7 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
             }
             return;
           }
-          setRefused(true);
-          answerRefusal();
+          refusal(result.refused);
         });
         return;
       }
@@ -136,15 +168,15 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
           // Last write wins: what came back is the draft, and nothing is
           // merged into the buffer. A refusal moves nothing at all.
           if (result.ok) {
-            setSavedText(next);
+            confirmed(next);
             setSavedAt(result.savedAt);
             setChecked({
               text: next,
               claim: result.claim,
               recordedChecks: result.recordedChecks,
               rulesFailed: result.rulesFailed,
+              passed: result.passed,
             });
-            setRefused(false);
             if (result.entered) {
               // The save revalidated this route, so the stage and the window arrive from the server.
               answerSaveRef.current = false;
@@ -157,17 +189,19 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
             }
             return;
           }
-          setRefused(true);
-          answerRefusal();
+          refusal(result.refused);
         })
-        .catch(() => {
-          setRefused(true);
-          answerRefusal();
-        });
-      function answerRefusal(): void {
-        if (!answerSaveRef.current) return;
+        .catch(() => refusal("store_unavailable"));
+      function confirmed(stored: DraftText): void {
+        for (const id of [view.draftId, versionRef.current ?? view.draftId]) if (sameText(left.get(id)?.text ?? stored, stored)) left.delete(id);
+        setSavedText(stored);
+        setRefused(null);
+      }
+      function refusal(why: SaveRefusal): void {
+        setRefused(why);
+        if (!answerSaveRef.current && !leftRef.current) return;
         answerSaveRef.current = false;
-        say(words["draft.unsaved"], "bad");
+        say(words[REFUSED_COPY_KEY[why]], "bad");
       }
     },
     [view.draftId, view.timeZone, liveEdit, words],
@@ -175,46 +209,70 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
 
   // One save per settled buffer, never one per keystroke.
   useEffect(() => {
-    if (sameText(settled, savedText)) return;
-    save(settled);
+    const next = titled(settled, savedText);
+    if (sameText(next, savedText)) return;
+    save(next);
   }, [settled, savedText, save]);
 
   // Leaving flushes the last buffer past the debounce; refs, because the cleanup must see the text as it stood then.
-  const textRef = useRef(text);
+  const textRef = useRef(kept);
   const savedRef = useRef(savedText);
   useEffect(() => {
-    textRef.current = text;
+    textRef.current = titled(text, savedText);
     savedRef.current = savedText;
   }, [text, savedText]);
   useEffect(() => {
     leftRef.current = false;
     return () => {
       leftRef.current = true;
-      if (!sameText(textRef.current, savedRef.current)) save(textRef.current);
+      const id = versionRef.current ?? view.draftId;
+      // Nothing unsaved: words kept from an earlier visit were saved or discarded, and never come back.
+      if (sameText(textRef.current, savedRef.current)) return void left.delete(id);
+      left.set(id, { text: textRef.current, over: savedRef.current });
+      save(textRef.current);
     };
-  }, [save]);
+  }, [save, view.draftId]);
+
+  // Closing the tab cannot wait for a save, so the browser asks first.
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (event: BeforeUnloadEvent): void => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unsaved]);
 
   // A check's outcome stands only while the text is the text it ran against.
-  const current = sameText(text, checked.text);
+  const current = sameText(kept, checked.text);
 
   /** A keystroke is a new attempt, so a refusal of the previous text comes down. */
   const edit = (change: Partial<DraftText>): void => {
     setText((prev) => ({ ...prev, ...change }));
-    setRefused(false);
+    if (change.title !== undefined) setTitleKept(false);
+    setRefused(null);
+    setDone(false);
   };
   /** Reads this render's state, not the refs: a blur can follow a keystroke before the effect that updates them. */
   const flush = (): void => {
-    if (!sameText(text, savedText)) save(text);
+    if (kept !== text) {
+      setText(kept);
+      setTitleKept(true);
+    }
+    if (unsaved) save(kept);
   };
   /** A save still on its way answers when it lands; a refused one says so at once; a session with nothing saved
    *  says nothing. */
   const finish = (): void => {
-    if (refused) {
-      say(words["draft.unsaved"], "bad");
+    setDone(true);
+    if (refused !== null) {
+      say(words[REFUSED_COPY_KEY[refused]], "bad");
       return;
     }
     if (unsaved) {
       answerSaveRef.current = true;
+      return;
+    }
+    if (enteredRef.current) {
+      say(words["draft.edit.entered-review"], "ok");
       return;
     }
     if (savedAt !== null && savedAt !== view.lastSavedAt) {
@@ -227,13 +285,20 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
     unsaved,
     refused,
     savedAt,
+    title: kept.title,
+    titleKept: titleKept || kept !== text,
     claim: current ? checked.claim : claimAfterSave(),
     recordedChecks: current ? checked.recordedChecks : NO_CHECKS,
-    rulesFailed: current && checked.rulesFailed,
-    openVersion: unsaved ? null : newVersion,
+    rulesFailed: checked.rulesFailed,
+    passed: current && checked.passed,
+    openVersion: unsaved || !done ? null : newVersion,
     edit,
     flush,
-    discard: () => setText(savedText),
+    open: () => {
+      setOpened(savedText);
+      setTitleKept(false);
+    },
+    discard: () => edit(opened),
     finish,
   };
 }

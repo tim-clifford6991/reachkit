@@ -105,13 +105,14 @@ export function withoutGoneLinks(
       return label;
     });
 
-  const edits: { from: number; to: number; text: string }[] = [];
-  for (const block of sourceBlocksOf(markdown)) {
+  const blocks = sourceBlocksOf(markdown);
+  const edits = new Map<number, { from: number; to: number; text: string }>();
+  for (const block of blocks) {
     if (!linksOf(block.raw).some(isGone)) continue;
     const lines = block.raw.split("\n");
 
     if (HEADING_RE.test(block.raw)) {
-      edits.push({ from: block.from, to: block.to, text: unwrapped(block.raw) });
+      edits.set(block.from, { from: block.from, to: block.to, text: unwrapped(block.raw) });
       continue;
     }
     if (lines.some((line) => ROW_RE.test(line))) {
@@ -125,7 +126,7 @@ export function withoutGoneLinks(
         }
         return [unwrapped(line)];
       });
-      edits.push({ from: block.from, to: block.to, text: kept.join("\n") });
+      edits.set(block.from, { from: block.from, to: block.to, text: kept.join("\n") });
       continue;
     }
 
@@ -135,7 +136,7 @@ export function withoutGoneLinks(
     const only = /^\[([^\]\n]*)\]\(([^)\s]+)\)[.]?$/.exec(rest.trim());
     if (LIST_RE.test(block.raw) && only !== null && isGone(only[2] ?? "")) {
       removed.push({ url: only[2] ?? "", kind: onSite(only[2] ?? "", a.domain) ? "site" : "source", text: renderOf(only[1] ?? "").trim() });
-      edits.push({ from: block.from, to: block.to, text: "" });
+      edits.set(block.from, { from: block.from, to: block.to, text: "" });
       continue;
     }
     const kept = splitSentences(rest).flatMap((piece) => {
@@ -146,17 +147,28 @@ export function withoutGoneLinks(
       }
       return [unwrapped(piece)];
     });
-    edits.push({ from: block.from, to: block.to, text: kept.join(" ").trim() === "" ? "" : marker + kept.join(" ") });
+    edits.set(block.from, { from: block.from, to: block.to, text: kept.join(" ").trim() === "" ? "" : marker + kept.join(" ") });
+  }
+
+  // A heading whose whole section went goes too, the deepest first; one the writer left empty stays as written.
+  const levelOf = (raw: string): number => (HEADING_RE.exec(raw)?.[0].trim().length ?? 0);
+  for (const [at, block] of [...blocks.entries()].reverse()) {
+    const level = levelOf(block.raw);
+    if (level === 0) continue;
+    const next = blocks.findIndex((each, n) => n > at && levelOf(each.raw) > 0 && levelOf(each.raw) <= level);
+    const section = blocks.slice(at + 1, next === -1 ? undefined : next);
+    if (section.length > 0 && section.every((each) => edits.get(each.from)?.text === "")) edits.set(block.from, { from: block.from, to: block.to, text: "" });
   }
 
   let out = markdown;
   // A block that goes takes its own line break, and a blank line only where it stood, so no other byte of the page moves.
-  for (const edit of edits.sort((x, y) => y.from - x.from)) {
-    const before = out.slice(0, edit.from), after = out.slice(edit.to);
+  for (const edit of [...edits.values()].sort((x, y) => y.from - x.from)) {
+    let before = out.slice(0, edit.from), after = out.slice(edit.to);
+    // The box it was alone in goes with it.
+    const box = edit.text === "" ? /(?:^|\n)([ \t]*:::[ \t]*[\w-]+[ \t]*\n\s*)$/.exec(before) : null, shut = /^\s*\n[ \t]*:::[ \t]*(?=\n|$)/.exec(after);
+    if (box !== null && shut !== null) [before, after] = [before.slice(0, before.length - box[1]!.length), after.slice(shut[0].length)];
     out = before + edit.text + (edit.text !== "" ? after : after.replace(before.endsWith("\n\n") ? /^\n+/ : /^\n/, ""));
   }
-  // An emptied sources list at the end of the page takes its heading too.
-  out = out.replace(/(?:\n|^)[ \t]*#{1,6}[ \t]+[^\n]*\s*$/, (tail) => (edits.some((edit) => edit.text === "") ? "\n" : tail));
   return { markdown: out, removed };
 }
 

@@ -41,7 +41,7 @@ import {
   supplyMeasured,
   type Choice,
 } from "@/lib/opportunities";
-import { fromStored, generatedLabel, renderGenerated } from "@/lib/presentation/generated";
+import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { siteLocale } from "@/lib/locale/site";
 import type { Language } from "@/lib/locale/locales";
@@ -49,13 +49,6 @@ import { writtenLine } from "../_shell/written";
 import { whyLineOf, whySentenceOf } from "./card-lines";
 import { pageTargetOf } from "../_shell/page-target";
 import { dayKeyOf, daysOfMonth, planHorizonEnd, type DayKey, type MonthKey } from "./dates";
-import {
-  declaredAnswers,
-  declaredTimezone,
-  generationHold,
-  measuredAnswers,
-  pendingChanges,
-} from "@/lib/market/changes";
 import { readStop } from "../_shell/stop";
 import { plannedByDay } from "@/lib/opportunities/days";
 import { plannedStopPath } from "@/lib/opportunities/stop";
@@ -65,6 +58,7 @@ import { readPublishingFacts, type ScheduledPage } from "./drafts-read";
 import { dbAdmin } from "@/lib/db";
 import { urlKey } from "@/lib/generate/links/select";
 import { weekStartFor } from "@/lib/scan/weekly/week";
+import type { GoesLive } from "@/lib/publish/publishable/goes-live";
 import type { PageStanding } from "./day-number";
 import type { BestRival } from "./target";
 import type { CalendarFacts, DayEnd, DraftOnDay, WhyThisPage } from "./month";
@@ -202,7 +196,7 @@ function whyOf(choice: Choice, at: Date): WhyThisPage {
 function pageOn(a: {
   page: ScheduledPage;
   choice: Choice;
-  publishAt: Date | null;
+  goes: GoesLive | undefined;
   /** Where the site stands for this page's search this week, as §9's
    *  weekly judgement recorded it — or `null` where this week measured
    *  none (issue 930). Read once for the site and handed in. */
@@ -232,7 +226,8 @@ function pageOn(a: {
     measuredAt: at,
     liveUrl: a.page.liveUrl,
     vetoDeadline: a.page.vetoDeadline,
-    publishAt: a.publishAt,
+    publishAt: a.goes?.at ?? null,
+    held: a.goes?.held ?? null,
     verification: a.page.verification,
     unpublishOutcome: a.page.unpublishOutcome,
     // Issue 880: why the page needs them, as §9's record derived it.
@@ -263,14 +258,14 @@ function plannedOn(day: DayKey, row: Opportunity, language: Language, now: Date)
   const choice = choiceOf(row);
   const at = measuredAtOf(choice, now);
   const search = choice.evidence.family === "fix" ? "" : choice.evidence.query;
-  // Model-written, so it reaches the card only through `renderGenerated`, labelled with the search it goes after.
+  // Model-written, so it reaches the card only through `renderGenerated`, with its label.
   const stored = row.title === null || search === "" ? "" : pageTitle(row.title.trim(), language);
   const title = fromStored("opportunities.proposed_title", stored);
   const proposed = stored === "" ? null : renderGenerated(title, { state: "proposed", opportunityId: row.id, title, slug: fromStored("opportunities.proposed_slug", row.targetRef) });
   return {
     draftId: null,
     title: pageTitle(search, language),
-    ...(proposed === null ? {} : { proposed: { title: proposed.text, label: generatedLabel({ pageTitle: search, written: false }).label } }),
+    ...(proposed === null ? {} : { proposed: { title: proposed.text, label: proposed.label } }),
     state: "planned",
     scheduledFor: day,
     why: whyOf(choice, at),
@@ -390,34 +385,16 @@ async function readStandings(a: {
   return byId;
 }
 
-/**
- * REQ-071 c11's hold, for one site.
- *
- * The change engine's three answers (as declared, as last measured, and the
- * zone the effective date is computed in), read by `siteFacts`, and one call. Nothing about *which* answer holds generation or *when* it
- * resumes is decided here — `generationHold` owns both, and a site with
- * nothing measured yet has nothing pending (ADR-030's own rule, and the
- * reason a site between setup and its first pass is not held).
- */
-function marketHold(answers: Awaited<ReturnType<typeof siteFacts>>[2] | null, now: Date): { because: "domain" | "category"; resumesOn: Date } | null {
-  if (answers === null || answers[2] === null) return null;
-  const [declared, measured, timezone] = answers;
-  const hold = generationHold(pendingChanges({ declared, measured, now, timezone }));
-  return hold.held ? { because: hold.because, resumesOn: hold.resumesOn } : null;
-}
-
 /** What puts a page on a date, read once per request: the committed week and the language its titles are cased in. */
 const pageFacts = cache((siteId: string) => Promise.all([committedWeek(siteId), siteLocale(siteId)]));
 
-/** The site's facts every month of a week shares, read once per request; only the hold weighs `now`, after the read. */
+/** The site's facts every month of a week shares, read once per request. */
 const siteFacts = cache((siteId: string) =>
   Promise.all([
     // The week never waits on the ranking: no ready row left is the one zero it can prove cheaply, and anything else states no supply.
     opportunityStore().countUnused(siteId).then((n) => (n === 0 ? 0 : null), spare(null)),
     // §11's stop, read where the shell reads it. A read that throws claims neither way: the day falls to `unattributed`.
     readStop().catch(spare(null)),
-    // A hold that could not be read holds nothing; the day's account falls through to the arms read from their own rows.
-    Promise.all([declaredAnswers(siteId), measuredAnswers(siteId), declaredTimezone(siteId)]).catch(spare(null)),
   ])
 );
 
@@ -481,17 +458,14 @@ export async function readCalendarFacts(a: {
   now: Date;
   /** The last date the commit reaches, past the six days after today. */
   planEnd?: DayKey;
-  /** Only what decides each date's page and stage: no supply, stop, hold or standing is read. */
-  stagesOnly?: boolean;
 }): Promise<CalendarFacts> {
   const today = dayKeyOf(a.now, a.site.timeZone);
   // §9's facts are this month's; the rest are the site's.
-  const [[week, locale], [depth, stop, answers], publishing] = await Promise.all([
+  const [[week, locale], [depth, stop], publishing] = await Promise.all([
     pageFacts(a.site.siteId),
-    a.stagesOnly === true ? ([null, null, null] as const) : siteFacts(a.site.siteId),
+    siteFacts(a.site.siteId),
     readPublishingFacts({ siteId: a.site.siteId, month: a.month, today }),
   ]);
-  const changeHold = marketHold(answers, a.now);
 
   // This week's place for every live page on this month, read once for the site; the opportunities read alongside it.
   const pages = [...publishing.pagesByDay.values()];
@@ -500,7 +474,7 @@ export async function readCalendarFacts(a: {
       siteId: a.site.siteId,
       now: a.now,
       timeZone: a.site.timeZone,
-      publicationIds: a.stagesOnly === true ? [] : pages.flatMap((page) => (page.liveUrl === null || page.publicationId === null ? [] : [page.publicationId])),
+      publicationIds: pages.flatMap((page) => (page.liveUrl === null || page.publicationId === null ? [] : [page.publicationId])),
     }),
     pages.length === 0 ? [] : opportunityStore().byIds(pages.map((page) => page.opportunityId)),
   ]);
@@ -530,7 +504,7 @@ export async function readCalendarFacts(a: {
       pageOn({
         page,
         choice,
-        publishAt: publishing.publishAt.get(page.draftId) ?? null,
+        goes: publishing.goes.get(page.draftId),
         standing: page.publicationId === null ? null : (standings.get(page.publicationId) ?? null),
         language: locale.language,
         timeZone: a.site.timeZone,
@@ -572,11 +546,12 @@ export async function readCalendarFacts(a: {
     // §9's, read (issue 880): what the site publishes to and whether it
     // works, which decides the control a page waiting on it earns.
     destination: publishing.destination,
-    customerChangeHoldsPages: publishing.customerChangeHoldsPages,
-    changeHoldsGeneration: changeHold,
+    customerChangeHoldsPages: publishing.held,
     // A month whose §9 facts are unreadable states no supply either: the
     // exhausted arm is a proven claim (ADR-061 point 1) and a depth read
     // beside pages nobody could see is not one.
+    unread: !publishing.readable,
+    behind: publishing.behind,
     unusedSupply: publishing.readable ? depth : null,
     supplyMeasured: publishing.readable ? measured : null,
   };

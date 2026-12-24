@@ -20,7 +20,7 @@
 //
 // Read from the parsed document before `prose.ts` removes its chrome: an
 // accordion's question is usually a `button`, and the schema is a `script`.
-import type { HTMLElement } from "node-html-parser";
+import { HTMLElement } from "node-html-parser";
 import { KNOWLEDGE_BASE, PAGE_QUESTION_MAX_CHARS, PAGE_QUESTION_MIN_WORDS } from "@/lib/config/constants";
 
 /** The marks a question ends with: Latin, full-width, Arabic. */
@@ -63,6 +63,20 @@ function asked(text: string): string | null {
   const line = oneLine(text).replace(ENUMERATOR, "");
   if (line.length > PAGE_QUESTION_MAX_CHARS || !ENDS_AS_QUESTION.test(line) || line.split(" ").length < PAGE_QUESTION_MIN_WORDS) return null;
   return line;
+}
+
+/** A block holding one of these wraps a question and its answer, and is not a line. */
+const LEAF_BREAKERS = new Set(["p", "li", "div", "h1", "h2", "h3", "h4", "h5", "h6", "summary", "dt"]);
+
+/** Whether an element below `element` has one of `tags`, read by walking down rather than by a selector. */
+function holdsAny(element: HTMLElement, tags: ReadonlySet<string>): boolean {
+  const pending = [...element.childNodes];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (!(next instanceof HTMLElement)) continue;
+    if (tags.has(next.rawTagName?.toLowerCase() ?? "")) return true;
+    for (const child of next.childNodes) pending.push(child);
+  }
+  return false;
 }
 
 function inside(element: HTMLElement, tags: ReadonlySet<string>): boolean {
@@ -120,7 +134,7 @@ export function pageQuestions(root: HTMLElement): string[] {
     if (!FAQ_TOKEN_RE.test(marks)) continue;
     for (const block of section.querySelectorAll("p, li, div, span, strong, b, a, button, h1, h2, h3, h4, h5, h6")) {
       // A leaf: the line itself, never the block that wraps a question and its answer.
-      if (block.querySelector("p, li, div, h1, h2, h3, h4, h5, h6, summary, dt") === null) found.push(block.text);
+      if (!holdsAny(block, LEAF_BREAKERS)) found.push(block.text);
     }
   }
   const seen = new Set<string>();

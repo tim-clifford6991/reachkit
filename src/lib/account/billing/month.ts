@@ -10,9 +10,7 @@ export interface MonthGot {
   /** New pages delivered in the period and still up, and when each went live. */
   readonly live: number;
   readonly liveAt: readonly Date[];
-  /** When each Monday mail went out in the period. */
-  readonly reports: readonly Date[];
-  /** What the newest finished pass in the period checked; `null` where none finished. */
+  /** What every finished pass in the period checked, added up; `null` where none finished, and `questions` where none asked AI. */
   readonly asked: { readonly searches: number; readonly questions: number | null } | null;
 }
 
@@ -28,14 +26,21 @@ export function periodEnding(paidThrough: Date): { from: Date; to: Date } {
   return { from, to: new Date(paidThrough) };
 }
 
-/** The newest pass's counts; `null` where no pass finished or it cannot be read. */
-function newestAsked(report: unknown): MonthGot["asked"] {
-  if (report === null) return null;
-  try {
-    return askedOf(readStoredReport(report));
-  } catch {
-    return null;
-  }
+/** The passes' counts added up, a report that cannot be read left out; `null` where none is left. */
+function askedIn(reports: readonly unknown[]): MonthGot["asked"] {
+  const passes = reports.flatMap((report) => {
+    try {
+      return [askedOf(readStoredReport(report))];
+    } catch {
+      return [];
+    }
+  });
+  if (passes.length === 0) return null;
+  const questions = passes.flatMap((pass) => pass.questions ?? []);
+  return {
+    searches: passes.reduce((sum, pass) => sum + pass.searches, 0),
+    questions: questions.length === 0 ? null : questions.reduce((sum, n) => sum + n, 0),
+  };
 }
 
 /** The account's current period, counted. `null` where it could not be read. */
@@ -56,7 +61,6 @@ export async function monthEnding(siteId: string, end: Date): Promise<MonthGot |
     to,
     live: pages.length,
     liveAt: pages.map((row) => new Date(row.published_at)),
-    reports: read.reports.map((at) => new Date(at)),
-    asked: newestAsked(read.newestReport),
+    asked: askedIn(read.reports),
   };
 }

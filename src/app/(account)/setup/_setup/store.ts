@@ -30,7 +30,8 @@ import type { BusinessList } from "@/lib/site-profile/business/types";
 
 interface SiteSetupRow {
   id: string;
-  domain: string;
+  /** `null` until setup names it, for a purchase with no report. */
+  domain: string | null;
   created_at: string;
   setup_completed_at: string | null;
 }
@@ -47,8 +48,7 @@ async function findSite(userId: string): Promise<SiteSetupRow | null> {
     .eq("user_id", userId)
     .limit(1);
   if (error) throw new Error(`setup store: could not read the site for ${userId}: ${error.message}`);
-  const row = data?.[0];
-  return row === undefined ? null : { ...row, domain: row.domain! };
+  return data?.[0] ?? null;
 }
 
 async function siteFor(userId: string): Promise<SiteSetupRow> {
@@ -75,7 +75,14 @@ async function siteById(siteId: string): Promise<SiteSetupRow> {
   if (error) throw new Error(`setup store: could not read site ${siteId}: ${error.message}`);
   const row = data?.[0];
   if (row === undefined) throw new Error(`setup store: no site ${siteId}`);
-  return { ...row, domain: row.domain! };
+  return row;
+}
+
+/** The address setup's first step stored; everything after that step needs one. */
+async function addressOf(siteId: string): Promise<string> {
+  const { domain } = await siteById(siteId);
+  if (domain === null) throw new Error(`setup store: no address for site ${siteId}`);
+  return domain;
 }
 
 /** One `sites` update, with the one error message every caller here uses. */
@@ -183,14 +190,14 @@ async function writeDestination(a: {
  * rather than making the provider read `sites` a second time with its own
  * spelling of the query (issue #169).
  *
- * `null` where provisioning has not run — the screen then opens with an
- * empty address field, which is REQ-021 c7's arm.
+ * `null` where provisioning has not run, and an empty address where the
+ * purchase named none: both open on an empty field, REQ-021 c7's arm.
  */
 export async function siteAddressFor(
   userId: string
 ): Promise<{ siteId: string; domain: string } | null> {
   const site = await findSite(userId);
-  return site === null ? null : { siteId: site.id, domain: site.domain };
+  return site === null ? null : { siteId: site.id, domain: site.domain ?? "" };
 }
 
 /** The columns a half-finished setup has already written, for the screen
@@ -230,9 +237,9 @@ export async function savedSetupFor(userId: string): Promise<SavedSetup | null> 
   };
 }
 
-/** The one setup predicate: the gate maps the session's site row through it, as `readProgress` does. */
-export function progressOf(site: Pick<SiteSetupRow, "id" | "created_at" | "setup_completed_at">): SetupProgressState {
-  return site.setup_completed_at === null
+/** The one setup predicate, never complete without an address: the gate maps the session's site row through it, as `readProgress` does. */
+export function progressOf(site: Pick<SiteSetupRow, "id" | "domain" | "created_at" | "setup_completed_at">): SetupProgressState {
+  return site.setup_completed_at === null || site.domain === null
     ? { complete: false, siteId: site.id, paidAt: new Date(site.created_at) }
     : { complete: true, siteId: site.id, completedAt: new Date(site.setup_completed_at) };
 }
@@ -306,16 +313,16 @@ export function liveSetupStore(): SetupStore {
       } else {
         // Check: each section to the row its own step wrote before.
         await writeMarket(a.siteId, { category: a.save.category, competitors: a.save.competitors });
-        const site = await siteById(a.siteId);
+        const domain = await addressOf(a.siteId);
         const { saveChosenLists } = await import("@/lib/site-profile/business/confirmed");
         await saveChosenLists({
           siteId: a.siteId,
-          domain: site.domain,
+          domain,
           chosen: a.save.lists,
           ...(a.save.job === undefined ? {} : { job: a.save.job }),
           ...(a.save.answers === undefined ? {} : { answers: a.save.answers }),
         });
-        await writeVoice({ siteId: a.siteId, domain: site.domain, voiceText: a.save.voiceText });
+        await writeVoice({ siteId: a.siteId, domain, voiceText: a.save.voiceText });
         await writeTimezone(a.siteId, a.save.timezone);
       }
 
@@ -326,16 +333,7 @@ export function liveSetupStore(): SetupStore {
 
     /** Queues the site's first weekly pass, keyed on the site and its address, so a second send starts no second pass. */
     async enqueueDeepPass(siteId: string): Promise<void> {
-      const site = await dbAdmin()
-        .from("sites")
-        .select(SITE_COLUMNS)
-        .eq("id", siteId)
-        .limit(1);
-      if (site.error) throw new Error(`enqueueDeepPass: ${site.error.message}`);
-      const row = site.data?.[0];
-      if (row === undefined) throw new Error(`enqueueDeepPass: no site ${siteId}`);
-
-      await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId, domain: row.domain! });
+      await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId, domain: await addressOf(siteId) });
     },
     enqueueFirstDraft: async (siteId) => (await import("@/jobs/draft-generate")).sendFirstDraft({ siteId }),
     sendOnboardingMails: (siteId) => sendOnboardingMails(siteId),

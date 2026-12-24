@@ -84,9 +84,9 @@ const FIRST_SITE_CENTS = 30;
  *  where no stored run holds it. A site that has run before loads its
  *  stored reads, so its own last cost is the better guess (#1421). */
 function lastCostOf(dir: string, domain: string): number | null {
-  const files = readdirSync(dir).filter((name) => /^\d{4}-\d{2}-\d{2}(-\d+)?\.json$/.test(name)).sort().reverse();
+  const files = readdirSync(dir).filter((name) => /^\d{4}-\d{2}-\d{2}(-\d+)?\.json$/.test(name)).map((name) => name.slice(0, -5)).sort().reverse();
   for (const name of files) {
-    const stored = JSON.parse(readFileSync(path.join(dir, name), "utf8")) as { sites?: { site?: { domain?: string }; cents?: number }[] };
+    const stored = JSON.parse(readFileSync(path.join(dir, `${name}.json`), "utf8")) as { sites?: { site?: { domain?: string }; cents?: number }[] };
     const held = (stored.sites ?? []).find((entry) => entry.site?.domain === domain && typeof entry.cents === "number" && entry.cents > 0);
     if (held?.cents !== undefined) return held.cents;
   }
@@ -191,7 +191,7 @@ function watchNetwork(o: Options, spent: () => number): Watch {
 export const panelStep =
   (siteId: string, plan: typeof planFirstWeek = planFirstWeek): PassStep =>
   async (name, body) => {
-    if (name !== "first-draft") return body();
+    if (name !== "release") return name.startsWith("first-draft-") ? (null as never) : body();
     await plan(siteId, new Date());
     return "completed" as never;
   };

@@ -143,7 +143,7 @@ export async function readLiveSettingsFacts(
       settle("measured", logged("measured", () => import("@/lib/market/changes"), (m) => m.measuredAnswers(siteId), siteId)),
       settle("publishing", logged("publishing", () => import("@/lib/publish/settings"), (m) => m.readPublishingSettings(siteId), siteId)),
       settle("publishingOn", logged("publishingOn", () => import("@/lib/publish/switch"), (m) => m.isPublishingOn(siteId), siteId)),
-      settle("site", logged("site", () => import("@/lib/generate/store"), (m) => m.generateStore().siteFacts(siteId), siteId)),
+      settle("site", logged("site", () => import("../_shell/stop"), (m) => m.readSiteFacts(siteId), siteId)),
       settle("notify", demo ? Promise.resolve({ "draft-ready": false }) : logged("notify", () => import("@/lib/mail/notifications"), (m) => m.readNotifyPrefs(userId), siteId)),
       settle("destinations", logged("destinations", () => import("@/lib/publish/destinations"), (m) => m.listDestinations(siteId), siteId)),
       settle("card", demo ? Promise.resolve(undefined) : readAccountFacts(userId)),
@@ -155,35 +155,12 @@ export async function readLiveSettingsFacts(
       import("@/lib/publish/destinations/hosted/hostname").then((m) => m.siteEdgeOf(siteId)),
     ]);
 
-  // REQ-071's pending change is a *computation*, never a record (ADR-030):
-  // the difference between what the customer has declared and what the
-  // current scan measured. `pendingChanges` is the one place that
-  // difference is drawn, and this screen reads its first entry — §4.7 gives
-  // the market card one written line, and two dated sentences on it would
-  // be the same fact pretending to be two.
+  // A pending change is a computation, never a record: `pendingChanges` is the one place the difference is drawn.
   const { pendingChanges } = await import("@/lib/market/changes");
-  // Only the two kinds this card writes a line for. `pendingChanges` also
-  // reports a rivals change, and #204 gave the market card two copy keys
-  // (`CHANGE_COPY_KEY`) — a third kind here would be a line with no
-  // sentence, which is a key this issue may not invent.
-  // One clock read for the whole screen (issue #304). The market card's two
-  // dates — the change already saved and the one a change saved now would
-  // take — are answers about the same moment, and reading the clock twice
-  // is what would let them disagree.
-  //
-  // Through the seam since #305, so this screen's dates hold still under the
-  // sweep's frozen instant like every other surface's — the card states a
-  // date in words, and a wall clock here would move a baseline the day the
-  // sentence changed.
+  // Through the seam, so this screen's dates hold still under the sweep's frozen instant like every other surface's.
   const now = clock();
-  const [change] = (answers === undefined || measured === undefined ? [] : pendingChanges({
-    declared: answers,
-    measured,
-    now,
-    timezone: account.timeZone,
-  })).filter((entry): entry is typeof entry & { kind: "domain" | "category" } =>
-    entry.kind === "domain" || entry.kind === "category"
-  );
+  const pendingChange =
+    answers !== undefined && measured !== undefined && pendingChanges({ declared: answers, measured }).some((change) => change.kind !== "rivals");
 
   return {
     now,
@@ -191,14 +168,7 @@ export async function readLiveSettingsFacts(
     // zone come from the session's own row rather than a second read of it.
     domain: account.domain,
 
-    pendingChange: change === undefined ? null : { kind: change.kind, effectiveOn: change.effectiveOn },
-    // Not a read: `editing` is the
-    // kind the customer is part-way through typing, which exists in their
-    // browser and nowhere a server could look. The server render states no
-    // unsaved change (#204's `saved: false` line belongs to the client), so
-    // this is the only value it can honestly carry.
-    editing: null,
-
+    pendingChange,
     // A site whose market has not been named yet reads as the empty
     // category. A blank beside the label is the fact; the card
     // states it and offers the control that names one.

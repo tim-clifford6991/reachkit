@@ -114,13 +114,12 @@ async function Voice(): Promise<React.JSX.Element> {
 }
 
 async function Market(): Promise<React.JSX.Element> {
-  const [all, rivals, leaders, tiles, understanding, account] = await Promise.all([
+  const [all, rivals, leaders, tiles, understanding] = await Promise.all([
     recorded(readSettings(), "settings"),
     recorded(readRivals(), "rivals"),
     recorded(readMarketLeaders(), "market"),
     soft(readTiles(), "tiles"),
     soft(readUnderstanding(), "understanding"),
-    requireSetUpAccount(),
   ]);
   const measured = readsLanded(all, "answers", "measured");
   const screen = await screenOf({
@@ -150,7 +149,6 @@ async function Market(): Promise<React.JSX.Element> {
         locale={measured.locale}
         alsoServes={understanding?.where.alsoServes}
         overridden={measured.concluded?.categoryOverridden === true}
-        timeZone={account.timeZone}
         words={marketWords()}
       />
       <CompetitorsPanel competitors={screen.competitors} words={competitorsWords()} />

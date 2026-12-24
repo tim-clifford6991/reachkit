@@ -119,6 +119,7 @@ export function fakeClient(tables: Record<string, Record_[]>, factsVersion: stri
       in: (c: string, vs: unknown[]) => ((rows = rows.filter((r) => vs.includes(r[c]))), q),
       not: (c: string) => ((rows = rows.filter((r) => r[c] != null)), q),
       order: () => q,
+      range: (from: number, to: number) => ((rows = rows.slice(from, to + 1)), q),
       upsert(values: Record_[], { onConflict }: { onConflict: string }) {
         tables[table] = [...(tables[table] ?? []).filter((r) => !values.some((v) => v[onConflict] === r[onConflict])), ...(JSON.parse(JSON.stringify(values)) as Record_[])];
         return Promise.resolve({ data: null, error: null });

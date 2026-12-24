@@ -37,7 +37,7 @@ const VENDORS: VendorDay[] = [
   { vendor: "stripe", day: "2026-09-01", kind: "fixed", billed_cents: "99", currency: "eur" },
 ];
 
-const page = costPage({ now: NOW, rows: ROWS, vendorDays: VENDORS, domains: new Map([["site-a", "plumber-fixture.com"]]) });
+const page = costPage({ now: NOW, rows: ROWS, vendorDays: VENDORS, domains: new Map([["site-a", "plumber-fixture.com"]]), testSites: new Set(["site-a"]) });
 
 describe("the week", () => {
   it("is seven UTC days, and its total is the sum of their rows", () => {
@@ -81,8 +81,12 @@ describe("the test sites' day", () => {
   it("judges each day on billed spend where it is known", () => {
     const today = page.capDays[0];
     expect(today).toMatchObject({ day: "2026-10-17", judgedCents: 27, state: "ok" });
-    const over = costPage({ now: NOW, rows: [line({ day: "2026-10-17", estimated_cents: "1100.0000" })], vendorDays: [], domains: new Map() });
+    const spent = [line({ day: "2026-10-17", site_id: "site-a", segment: null, estimated_cents: "1100.0000" })];
+    const over = costPage({ now: NOW, rows: spent, vendorDays: [], domains: new Map(), testSites: new Set(["site-a"]) });
     expect(over.capDays[0]?.state).toBe("over");
+    // A customer's spend and a free scan's are not the test sites'.
+    const customers = costPage({ now: NOW, rows: [...spent, line({ day: "2026-10-17", estimated_cents: "1100.0000" })], vendorDays: [], domains: new Map(), testSites: new Set() });
+    expect(customers.capDays[0]).toMatchObject({ judgedCents: 0, state: "ok" });
   });
 });
 

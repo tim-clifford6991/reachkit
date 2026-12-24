@@ -15,26 +15,12 @@
 //
 // ADR-011 is the shape: one arbiter, a closed cause union, a fixed
 // precedence, first match. The precedence is data, not the order of a chain
-// of `if`s that a later editor can re-sort without noticing. It is the same
-// shape as the shell's `NO_PUBLISH_PRECEDENCE` (`../_shell/nopublish.ts`),
-// and ADR-061 point 4 requires the two orders to agree: ReachKit's own stop
-// outranks every cause that is also true.
+// of `if`s that a later editor can re-sort without noticing. ADR-061 point 4
+// requires it to agree with `SITE_HOLDS`: ReachKit's own stop outranks every
+// cause that is also true.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { SiteCheck } from "@/lib/site-issues/types";
-import type { WorkStop } from "@/lib/presentation/stopped";
-
-/** The saved setting holding pages back (REQ-043 c4). A hosted host still
- *  waiting for its CNAME is
- *  its own member, apart from a destination that broke, because each has
- *  its own remedy (#754). */
-export type HeldBySetting =
-  /** The site is not paid for (SPEC §3): an invoice outstanding, a term ended, or a billing store that cannot say. */
-  | "unpaid"
-  | "ended"
-  | "billing_unreadable"
-  | "publishing_off"
-  | "destination_pending_dns"
-  | "destination_disconnected";
+import type { SiteHold, WorkStop } from "@/lib/presentation/stopped";
 
 /** REQ-043 criteria 3, 4 and 5. One account per date, resolved in one fixed
  *  order, total. */
@@ -42,12 +28,7 @@ export type EmptyAccount =
   | { cause: "instruction"; check: SiteCheck }
   | { cause: "reachkit_stopped" }
   | { cause: "page_cannot_go_live"; state: "skipped" | "unpublished" }
-  | { cause: "customer_change_holds_pages"; setting: HeldBySetting }
-  /** REQ-071 c11 (issue #204): a market answer the customer replaced is
-   *  holding generation until the pass that adopts it. It carries the one
-   *  held answer and the date pages resume — `generationHold()`'s own two
-   *  values, and never a third derived here. */
-  | { cause: "change_holds_generation"; because: "domain" | "category"; resumesOn: Date }
+  | { cause: "customer_change_holds_pages"; setting: SiteHold }
   | { cause: "page_held" }
   /** #765: supply is zero because there was never a market to use up —
    *  the current scan derived no questions, or the site has never held an
@@ -62,15 +43,6 @@ export type EmptyCause = EmptyAccount["cause"];
  *  (REQ-043 c5); `reachkit_stopped` outranks the customer's own causes
  *  (REQ-092 c7); `supply_exhausted` is second to last and proven only; and
  *  `unattributed` is the last arm, never a widened one.
- *
- *  **`change_holds_generation` (#204) sits between the customer's saved
- *  settings and `page_held`.** Below `customer_change_holds_pages` because
- *  that one the customer can undo with a click and this one resolves on a
- *  date they have already been given; above `page_held` because it says
- *  *why* no page exists for the date at all, where `page_held` says only
- *  that a page which does exist did not go out. REQ-071 c11 names the
- *  change and the resumption date, so it is the more actionable fact of
- *  the two and the date's one account.
  *
  *  **`page_held` (#116) is directly above `supply_exhausted` and nowhere
  *  else.** Below the three attributed causes, because each of them says
@@ -87,7 +59,6 @@ export const EMPTY_PRECEDENCE: readonly EmptyCause[] = Object.freeze([
   "reachkit_stopped",
   "page_cannot_go_live",
   "customer_change_holds_pages",
-  "change_holds_generation",
   "page_held",
   "supply_unmeasured",
   "supply_exhausted",
@@ -109,11 +80,7 @@ export interface EmptyFacts {
    *  both to `null`), or `null` where there is no such draft. */
   pageCannotGoLive: "skipped" | "unpublished" | null;
   /** A change the customer saved that holds pages back, or `null`. */
-  customerChangeHoldsPages: HeldBySetting | null;
-  /** REQ-071 c11: the market answer being replaced, and the date pages
-   *  resume — `generationHold()`'s `held: true` arm, or `null` where
-   *  nothing is being replaced. Read, never derived here. */
-  changeHoldsGeneration: { because: "domain" | "category"; resumesOn: Date } | null;
+  customerChangeHoldsPages: SiteHold | null;
   /**
    * REQ-092 c5: a page was planned for this date and did not go live on it,
    * because it was held — the publishing machine refused every route into
@@ -169,25 +136,10 @@ export function isLawCause(cause: EmptyCause): cause is "reachkit_stopped" {
 export const EMPTY_COPY_KEY: Record<OneLineCause, CopyKey> = {
   instruction: "calendar.empty.instruction",
   page_cannot_go_live: "calendar.empty.page-cannot-go-live",
-  change_holds_generation: "calendar.empty.change-holds-pages",
   page_held: "calendar.empty.page-held",
   supply_unmeasured: "calendar.empty.supply-unmeasured",
   supply_exhausted: "cause.supply-exhausted",
   unattributed: "calendar.empty.unexplained",
-};
-
-/** REQ-043 c4's held date, one line per setting (#754). The app knows which
- *  setting it is, so the date says that one — and a host waiting for its
- *  CNAME points the customer at the record — rather than one sentence
- *  offering every cause. The same line in the cell and the panel. */
-export const HELD_BY_SETTING_COPY_KEY: Record<HeldBySetting, CopyKey> = {
-  unpaid: "next-publish.unpaid",
-  ended: "next-publish.ended",
-  // It is ReachKit's failure, not the customer's, so it says what ReachKit's own stop says and asks for nothing.
-  billing_unreadable: "calendar.empty.page-held",
-  publishing_off: "calendar.empty.customer-change-holds-pages.publishing-off",
-  destination_pending_dns: "calendar.empty.customer-change-holds-pages.destination-pending-dns",
-  destination_disconnected: "calendar.empty.customer-change-holds-pages.destination-disconnected",
 };
 
 /**
@@ -273,15 +225,6 @@ export function accountFor(facts: EmptyFacts): EmptyAccount {
           return {
             cause: "customer_change_holds_pages",
             setting: facts.customerChangeHoldsPages,
-          };
-        }
-        break;
-      case "change_holds_generation":
-        if (facts.changeHoldsGeneration !== null) {
-          return {
-            cause: "change_holds_generation",
-            because: facts.changeHoldsGeneration.because,
-            resumesOn: facts.changeHoldsGeneration.resumesOn,
           };
         }
         break;

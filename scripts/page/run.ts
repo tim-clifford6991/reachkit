@@ -33,7 +33,7 @@ import { DEFAULT_LOCALE, localeOf, type Language } from "@/lib/locale/locales";
 import { slugify } from "@/lib/opportunities/derive/candidate";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { CAPS, RESEARCH } from "@/lib/config/constants";
+import { RESEARCH } from "@/lib/config/constants";
 import { bodyWords } from "@/lib/generate/length";
 import { clusterLinkTargets, siteLinkTargets } from "@/lib/generate/links/select";
 import { generateDraft, targetSearches, type GenerateOutcome } from "@/lib/generate/pipeline";
@@ -149,12 +149,6 @@ export function memoryStore(snapshot: PageSnapshot, report: ReturnType<typeof re
     async draftById(draftId: string) {
       return rows.get(draftId) ?? null;
     },
-    async draftsShortOfHandOff() {
-      return [];
-    },
-    async countShortOfHandOff() {
-      return 0;
-    },
     async siteInventory() {
       return inventoryOf(snapshot);
     },
@@ -262,9 +256,8 @@ export async function main(opts: Options): Promise<number> {
   storeScope.enterWith(store);
   servePages({ siteId: SITE_ID, domain: opts.site, pages });
 
-  // The product's own ceiling bounds the calls; `--cap-cents` is what the
-  // page's actual spend is held against when the run reports.
-  const ledger = proofLedger(CAPS.DRAFT_C, 0, "page");
+  // The run is refused past `--cap-cents`; the product's own `CAPS.DRAFT_C` still bounds the page.
+  const ledger = proofLedger(opts.capCents, 0, "page");
   const cost = ledger.contextFor(1);
   const started = Date.now();
   try {
@@ -432,7 +425,7 @@ export async function main(opts: Options): Promise<number> {
     }
     if ((meta.repairs ?? []).length > 0) console.log(`\nrepairs ${JSON.stringify(meta.repairs)}`);
     const whole = spent + (ledger.rows.some((call) => call.source === "generate.research") ? 0 : cached.researchCents);
-    console.log(`\ncost    ${cents(spent)} this run; ${cents(whole)} with its pack's research — ${whole <= opts.capCents ? "inside" : "OVER"} the ${cents(opts.capCents)} a page (CAPS.DRAFT_C ${cents(CAPS.DRAFT_C)})`);
+    console.log(`\ncost    ${cents(spent)} this run; ${cents(whole)} with its pack's research; the run's cap is ${cents(opts.capCents)}`);
     console.log(`calls   ${calls === "" ? "none" : calls}`);
     console.log(`time    ${Math.round((Date.now() - started) / 1000)}s`);
     const state = { type, topic, outcome: describe(outcome), cents: spent, words: row?.body_md == null ? 0 : bodyWords(row.body_md), calls: ledger.rows.length, at: new Date().toISOString() };

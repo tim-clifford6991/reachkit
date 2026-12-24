@@ -13,7 +13,7 @@
 // each domain by the job it does. Only what survives `concludeRivals()` is
 // a rival.
 import { BATTERY } from "@/lib/config/constants";
-import type { Locale, Place } from "@/lib/locale/locales";
+import { listedRegion, type Locale, type Place } from "@/lib/locale/locales";
 import { z } from "zod";
 import type { CostContext } from "@/lib/costs";
 import { llm } from "@/lib/llm";
@@ -133,7 +133,8 @@ export const RIVALS_TASK = [
 /** What the rivals call is told beside its task where the business serves
  *  one place (SPEC §6, owner D67, issue 1318). */
 export function localRivalsInstruction(place: Place): string {
-  const where = place.region === undefined ? place.name : `${place.name}, ${place.region}`;
+  const region = listedRegion(place);
+  const where = region === undefined ? place.name : `${place.name}, ${region}`;
   return `This business serves ${where} and nowhere else. Its competitors are the businesses a buyer in ${place.name} would choose instead: take them from the measured top tens and AI answers, which were read for ${place.name}. A national chain or franchise is a candidate only where one of those measured results shows it, and never from your knowledge alone.`;
 }
 

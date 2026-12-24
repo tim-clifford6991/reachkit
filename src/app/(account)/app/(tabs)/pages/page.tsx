@@ -7,6 +7,7 @@ import Link from "next/link";
 import { copy } from "@/lib/presentation/copy";
 import { formatCount, formatShortDay, formatTime } from "../../_shell/format";
 import { readNextDueOn, readPublishNext, readZone } from "../../_shell/provider";
+import { inDemo } from "../../_session/demo";
 import { loadFrom, loadShowAll, OVERVIEW } from "../../_overview/frame";
 import { askedOf, checkedOf, liveRowsOf, LivePages } from "../../_overview/LivePages";
 import { TabHead } from "../../_overview/TabHead";
@@ -28,6 +29,9 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
   // The status line dates the places, so no newer "Checked" stands beside it.
   const checked = unread ? null : checkedOf(tiles);
   const asked = askedOf(tiles, rows.length);
+  // The tile keeps the visits to a page since taken down, which the list no longer holds.
+  const visits = tiles.visits?.n ?? 0;
+  const gone = rows.length === 0 ? 0 : visits - rows.reduce((sum, row) => sum + (row.visits ?? 0), 0);
   const next = publishing.next;
   const paused = next === null && publishing.because === "publishing_paused";
 
@@ -43,7 +47,7 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
       {from === "visits" ? <Sources visits={tiles.visits} clicks={clicksWords(tiles.tiles.find((tile) => tile.key === "visits"), { count: formatCount })} /> : null}
       {paused ? (
         <Link className={`link w-fit ${INK}`} href="/app/settings/pages" data-testid="pages-paused">
-          {copy("overview.pages.paused")}
+          {copy("next-publish.paused")}
         </Link>
       ) : null}
       {unread && rows.length > 0 ? (
@@ -58,8 +62,13 @@ export default async function PagesLivePage(p: { searchParams: Promise<Record<st
           {copy("overview.pages.asked", { date: formatShortDay(asked.at, tz), n: formatCount(asked.n), m: formatCount(rows.length) })}
         </p>
       )}
+      {gone <= 0 ? null : (
+        <p className={INK} data-testid="pages-visits-gone">
+          {copy(gone === 1 ? "pages.visits.gone.one" : "pages.visits.gone", { k: formatCount(gone), n: formatCount(visits) })}
+        </p>
+      )}
       {rows.length > 0 ? (
-        <LivePages rows={rows} all={all} due={nextDueOn} timeZone={tz} />
+        <LivePages rows={rows} all={all || inDemo()} due={nextDueOn} timeZone={tz} />
       ) : paused ? null : (
         <p className={INK} data-testid="pages-none">
           {next === null ? copy("overview.tile.pages.none.of") : copy("overview.pages.none", { day: formatShortDay(next, tz), time: formatTime(next, tz) })}

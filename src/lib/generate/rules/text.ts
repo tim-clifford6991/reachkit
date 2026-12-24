@@ -21,7 +21,7 @@
 // it out of the renderer's business (the draft screen's renderer is
 // `src/app/(account)/app/draft/[draftId]/markdown.ts`, and `src/lib` may
 // never import from `src/app`).
-import { parse } from "node-html-parser";
+import { parseMarkup } from "@/lib/markup";
 
 /** `[label](href)` — the label is what a reader meets, the href is what
  *  makes the statement sourced. */
@@ -37,7 +37,7 @@ export function hasLink(markdownFragment: string): boolean {
   return (
     MD_LINK_RE.test(markdownFragment) ||
     BARE_URL_RE.test(markdownFragment) ||
-    (markdownFragment.includes("<") && parse(markdownFragment).querySelector("a[href]") !== null)
+    (markdownFragment.includes("<") && (parseMarkup(markdownFragment)?.querySelector("a[href]") ?? null) !== null)
   );
 }
 

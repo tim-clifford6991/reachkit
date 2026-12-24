@@ -159,7 +159,9 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
   }
   // The home page is row one whatever it says about itself: a `noindex`
   // home is the site-wide fault §9 names, never a page skipped.
-  pages.push(pageOf(home.url, home.html, site, home.fetchMs, home.headers));
+  const homePage = pageOf(home.url, home.html, site, home.fetchMs, home.headers);
+  if (homePage === null) return { pages: [], discovered: 0, stoppedBy: "complete", fetched: [], broken: [], sitemap: "unreadable", homeHtml: null };
+  pages.push(homePage);
 
   // The frontier, in discovery order: the pages the business put on its
   // home page come first in any language, and those no fact is read from wait in `last`.
@@ -301,11 +303,12 @@ async function crawl(c: CostContext, a: CrawlArgs, reader: BoundedReader): Promi
       // bytes, so this fetch's time is not its time.
       const timed = outcome.ok && outcome.readAt.toISOString() === stored.readAt ? fetchMs : null;
       const page = pageOf(stored.url, stored.html, site, timed, stored.headers);
+      if (page === null) continue;
       // Kept out of search on purpose: not the customer's content, and not
       // a page a check may count — unless the sitemap asks for it indexed.
       if (page.facts.noindex && !listed.has(finalKey)) {
         // The score's Content reads these rows, so only the form its own parser reads drops one.
-        if (parseOnPage({ url: stored.url, html: stored.html }).noindexAppliesToEveryReader) continue;
+        if (parseOnPage({ url: stored.url, html: stored.html })?.noindexAppliesToEveryReader) continue;
         page.unlisted = true;
       }
       pages.push(page);

@@ -31,6 +31,7 @@ import { readFaq } from "@/lib/publish/render/faq";
 import type { State } from "@/lib/publish/types";
 import { withDraftCost } from "./cost";
 import { claimCheck, type ClaimVerdict } from "./claims/check";
+import { claimNow } from "./claims/outstanding";
 import type { WrittenType } from "@/lib/opportunities/content-type";
 import { batteryInputs } from "./pipeline/battery";
 import type { LaidSection } from "./pipeline/compose";
@@ -40,7 +41,6 @@ import { siteSets, storedBasis } from "./recheck";
 import {
   readRecordedRules,
   readRecordedRun,
-  readRecordedVerdict,
   recordedRulesValue,
   recordedRunValue,
   type RecordedRun,
@@ -76,12 +76,17 @@ export type DraftEditOutcome =
       run: RecordedRun | null;
       /** Whether the saved text may publish — every rule and the claim check passed. */
       passed: boolean;
+      /** Whether that answer differs from the one the page had before the save. */
+      moved: boolean;
       /** The page's state when the text was saved. */
       state: State;
     }
   | { ok: false; refused: "not_editable" | "too_large" };
 
 type Meta = Record<string, unknown>;
+
+/** The title a save stores: an emptied one keeps the stored one, so no page goes live without a title. */
+export const keptTitle = (typed: string, stored: string | null): string => (typed.trim() === "" ? (stored ?? "") : typed);
 
 function metaOf(row: DraftRow): Meta {
   return typeof row.meta === "object" && row.meta !== null ? { ...(row.meta as Meta) } : {};
@@ -117,16 +122,17 @@ function logEdit(detail: Record<string, string | number | boolean | null>): void
   console.log(JSON.stringify({ event: "draft_edit_saved", ...detail }));
 }
 
-export async function saveDraftEdit(a: DraftEdit): Promise<DraftEditOutcome> {
-  const at = a.at ?? new Date();
+export async function saveDraftEdit(typed: DraftEdit): Promise<DraftEditOutcome> {
+  const at = typed.at ?? new Date();
   const store = generateStore();
-  const row = await store.draftById(a.draftId);
+  const row = await store.draftById(typed.draftId);
   // Ownership and editability together: another site's draft reads exactly
   // like one that has left review.
-  if (row === null || row.site_id !== a.siteId || !isEditableDraft(row.state as State, enteredReview(row))) {
+  if (row === null || row.site_id !== typed.siteId || !isEditableDraft(row.state as State, enteredReview(row))) {
     return { ok: false, refused: "not_editable" };
   }
   const state = row.state as State;
+  const a = { ...typed, title: keptTitle(typed.title, row.title) };
   if (a.bodyMd.length + a.title.length + a.description.length > DRAFT_EDIT_MAX_CHARS) {
     return { ok: false, refused: "too_large" };
   }
@@ -141,7 +147,8 @@ export async function saveDraftEdit(a: DraftEdit): Promise<DraftEditOutcome> {
     // Nothing to write and nothing to spend: the recorded verdict already
     // speaks for this text. A text whose last re-check could not run is
     // checked again.
-    return { ok: true, savedAt: at, state, ...recorded(row) };
+    const site = await store.siteFacts(a.siteId);
+    return { ok: true, savedAt: at, state, moved: false, ...recorded(row, site === null ? null : claimNow(row, site.doNotClaim)) };
   }
 
   const nextMeta: Meta = {
@@ -179,17 +186,18 @@ export async function saveDraftEdit(a: DraftEdit): Promise<DraftEditOutcome> {
     logEdit({ siteId: a.siteId, draftId: a.draftId, recheck: "threw", detail: String(error) });
     return null;
   });
-  if (checked === null) {
-    return { ok: true, savedAt: at, state, claim: null, failed: null, run: null, passed: false };
-  }
+  const held = { ok: true, savedAt: at, state, claim: null, failed: null, run: null, passed: false, moved: row.hard_rules_passed === true } as const;
+  if (checked === null) return held;
 
   const passed = !checked.failed.some((failure) => stops(failure)) && checked.claim.state === "passed";
-  await store.patchDraft(a.draftId, {
+  // Another tab may have saved other words while this check ran, and a verdict speaks only for the text it read.
+  const landed = await store.patchDraft(a.draftId, {
     claim_check: recordedVerdictValue(checked.claim),
     rule_failures: checked.failed,
     ...(checked.run === null ? {} : { meta: { ...nextMeta, checks: checked.run } }),
     hard_rules_passed: passed,
-  });
+  }, at.toISOString());
+  if (landed === false) return held;
   logEdit({
     siteId: a.siteId,
     draftId: a.draftId,
@@ -197,7 +205,7 @@ export async function saveDraftEdit(a: DraftEdit): Promise<DraftEditOutcome> {
     failed: checked.failed.map((failure) => failure.rule).join(","),
     passed,
   });
-  return { ok: true, savedAt: at, state, claim: checked.claim, failed: checked.failed, run: checked.run, passed };
+  return { ok: true, savedAt: at, state, claim: checked.claim, failed: checked.failed, run: checked.run, passed, moved: passed !== (row.hard_rules_passed === true) };
 }
 
 /** Whether the page ever entered review — the fact §9's
@@ -206,9 +214,8 @@ function enteredReview(row: DraftRow): boolean {
   return Array.isArray(row.transitions) && row.transitions.some((move: { to?: unknown } | null) => move?.to === "in_review");
 }
 
-/** An unchanged save answers with what the row already records. */
-function recorded(row: DraftRow): { claim: ClaimVerdict | null; failed: readonly RuleFailure[] | null; run: RecordedRun | null; passed: boolean } {
-  const claim = readRecordedVerdict(row.claim_check);
+/** An unchanged save answers with what the row already records, its claims against the list as it stands. */
+function recorded(row: DraftRow, claim: ClaimVerdict | null): { claim: ClaimVerdict | null; failed: readonly RuleFailure[] | null; run: RecordedRun | null; passed: boolean } {
   const failed = readRecordedRules(row.rule_failures);
   const passed = claim !== null && claim.state === "passed" && failed !== null && !failed.some((failure) => stops(failure));
   return { claim, failed, run: readRecordedRun(row.meta), passed };

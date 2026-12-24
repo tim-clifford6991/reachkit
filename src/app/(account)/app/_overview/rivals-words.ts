@@ -6,6 +6,6 @@ export const RIVAL_STATUS_COPY_KEY: Readonly<Record<RivalSearchStatus, CopyKey>>
   in_review: "overview.rivals.status.in-review",
   up_next: "overview.rivals.status.up-next",
   needs_page: "overview.rivals.status.needs-page",
-  too_big: "overview.rivals.status.too-big",
   live: "overview.search.status.live",
+  none: "overview.rivals.status.none",
 });

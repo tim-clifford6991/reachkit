@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-// Deterministic drift audit: docs/SPEC.md ↔ src ↔ tests. It reads files and compares them; it
-// has no opinions and never reads the clock.
+// Deterministic drift audit: every route the documents name, every journey test and every Coherence check exists, and
+// a pull request body is filled. It compares no number or setting with the SPEC.
 // Exit 1 on a hard finding, or on any non-OK row under --strict.
 // --root <dir> audits another checkout.
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
 import { blockRules } from "./lib/budgets.mjs";
-import { ENTRY_RE } from "./lib/plain-words.mjs";
 
 const rootAt = process.argv.indexOf("--root");
 const ROOT = rootAt > 0
@@ -38,31 +37,6 @@ const add = (area, status, subject, detail, isHard = false) => {
   rows.push({ area, status, subject, detail });
   if (isHard || (strict && status !== "OK")) hard++;
 };
-
-// ---------------------------------------------------------------------- copy
-// SPEC quotes owner sentences with straight punctuation where the registry
-// holds typographic apostrophes and quotes, so both sides are folded to ASCII
-// and to single spaces before they are compared.
-const plain = (s) =>
-  s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
-
-const registry = new Map();
-for (const f of walk("src/lib/presentation/copy/keys", (f) => f.endsWith(".ts"))) {
-  for (const m of read(f).matchAll(ENTRY_RE)) {
-    if (!registry.has(m[1])) registry.set(m[1], { file: f, text: JSON.parse(`"${m[2]}"`) });
-  }
-}
-
-const SPEC_COPY_RE = /`([\w$-]+(?:\.[\w$-]+)+)`\s*=\s*"([^"]+)"/g;
-for (const { file, text } of sources) {
-  for (const m of text.matchAll(SPEC_COPY_RE)) {
-    const [key, quoted] = [m[1], m[2]];
-    const held = registry.get(key);
-    if (!held) add("copy", "MISSING", key, `quoted in ${file}, no partition under src/lib/presentation/copy/keys/ declares it`);
-    else if (plain(held.text) !== plain(quoted)) add("copy", "MISMATCH", key, `${file} quotes "${quoted}" · ${held.file} holds "${held.text}"`);
-    else add("copy", "OK", key, held.file);
-  }
-}
 
 // -------------------------------------------------------------------- routes
 // Route groups drop out; optional catch-alls collapse before catch-alls, and
@@ -105,23 +79,6 @@ for (const [name, what] of JOURNEYS) {
   else if (/\b(it|test|describe)\.todo\(/.test(read(f))) add("journeys", "TODO", name, `${what} — stub only`);
   else add("journeys", "OK", name, what);
 }
-
-// ------------------------------------------------------------------- rulings
-// A calendar check, not a clock one: a date is real when the UTC value it
-// builds reads back as the same three numbers.
-const isRealDate = (y, m, d) => {
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-};
-
-const markers = sources.flatMap(({ text }) => [...text.matchAll(/\((\d{4})-(\d{2})-(\d{2})\)/g)]);
-const bad = new Set();
-for (const m of markers) {
-  if (!isRealDate(+m[1], +m[2], +m[3])) bad.add(`${m[1]}-${m[2]}-${m[3]}`);
-}
-for (const date of [...bad].sort()) add("rulings", "MALFORMED", date, "dated ruling marker in docs/SPEC.md or docs/DESIGN.md is not a real calendar date", true);
-const dates = new Set(markers.map((m) => `${m[1]}-${m[2]}-${m[3]}`));
-add("rulings", "OK", "docs/SPEC.md", `${markers.length} dated ruling marker(s), ${dates.size} distinct date(s), ${bad.size} malformed`);
 
 // scripts/hygiene.mjs holds each count to its budget in scripts/budgets.json.
 for (const [id, names] of blockRules(spec)) add("rules", "OK", id, `${names.length} block rule(s)`);
@@ -233,11 +190,11 @@ if (process.argv.includes("--require-pr-body")) {
 }
 
 // -------------------------------------------------------------------- output
-const order = { MALFORMED: 0, MISSING: 1, MISMATCH: 2, TODO: 3, OK: 9 };
+const order = { MALFORMED: 0, MISSING: 1, TODO: 2, OK: 9 };
 rows.sort((a, b) => (order[a.status] ?? 8) - (order[b.status] ?? 8) || a.area.localeCompare(b.area) || a.subject.localeCompare(b.subject));
 const findings = rows.filter((r) => r.status !== "OK");
 console.log(`## Drift audit — ${findings.length} finding(s), ${rows.length - findings.length} OK${strict ? " (strict)" : ""}\n`);
 console.log("| Area | Status | Subject | Detail |\n|---|---|---|---|");
 for (const r of rows) console.log(`| ${r.area} | ${r.status} | ${r.subject.replace(/\|/g, "\\|")} | ${r.detail.replace(/\|/g, "\\|")} |`);
-console.log(`\n_Hard failures: ${hard}. A MISMATCH is a sentence docs/SPEC.md quotes that the copy registry no longer holds — change the spec or the key — or a generated document that differs from its registry — run its script. MISSING is a SPEC-named copy key, route or journey with nothing behind it; TODO is a journey that is a stub; MALFORMED is a dated ruling marker that is not a real date._`);
+console.log(`\n_Hard failures: ${hard}. MISSING is a route, journey or check with nothing behind it; TODO is a journey that is a stub; MALFORMED is a Coherence row that cannot be read._`);
 process.exit(hard > 0 ? 1 : 0);

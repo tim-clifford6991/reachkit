@@ -7,6 +7,7 @@ import { readRecordedFact, type RecordedFact } from "@/lib/generate/fact";
 import { madeCounts, type MadeCounts } from "../../render/made-counts";
 import { readFaq, type FaqEntry } from "../../render/faq";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { hostedHostIn, readLiveDestinations } from "../store";
 import { liveUrlOnHost } from "./address";
 import { addressOf, REPLACED, slugOf as addressSlug, type AddressRow } from "./moved";
@@ -15,7 +16,7 @@ import type { HostedOwnPages } from "./own-page";
 import { storedSiteName } from "@/lib/site-profile/site-name";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { siteZone } from "@/lib/scan/weekly/week";
-import { datedAt, emptyToNull, readDescription, readHeading, readSectionHeading } from "./page-fields";
+import { datedAt, emptyToNull, readDescription, readHeading, readSectionHeading, speaksAsBusiness } from "./page-fields";
 import { mainSiteOf, type MainSite } from "@/lib/site-profile/main-site-row";
 
 export { readFaq, type FaqEntry } from "../../render/faq";
@@ -274,9 +275,6 @@ export async function hostedIdentity(a: { siteId: string; domain: string }): Pro
   }
 }
 
-/** A whole sentence with the business as its subject: a slogan, or a line about the buyer, does not say who published the page. */
-const speaksAsBusiness = (claim: string, name: string): boolean => /[.!]$/.test(claim) && (/^(?:we|wir)\b/i.test(claim) || claim.startsWith(`${name} `));
-
 /** The identity off its stored rows, pure, so the scorecard (`scripts/panel/score.ts`) draws the page the host does. */
 export function identityOfRows({ domain, profile: row, market: stored, removedClaims, mainSite }: { domain: string; profile: IdentityRow | undefined; market: unknown; removedClaims: readonly string[] | null; mainSite: MainSite | null }): HostedIdentity {
   // The main site's own Organization name where given, so page and markup never contradict it; else the stored brand.
@@ -296,9 +294,6 @@ export function identityOfRows({ domain, profile: row, market: stored, removedCl
   };
 }
 
-/** PostgREST answers at most this many rows a request, and drops the rest without an error. */
-const PAGE = 1000;
-
 /** Every live hosted page, newest first, on `host`: the sitemap is exactly this list and the render finds its page in
  *  it. `host` is an argument (SPEC §7), so a page states the address it answers at by construction. One page per
  *  address: the live row at a slug; the versions it replaced give only its first date. Bodies only for a search, or for `only` ids.
@@ -306,8 +301,7 @@ const PAGE = 1000;
 export async function livePagesForSite(siteId: string, host: string): Promise<HostedListing[]>;
 export async function livePagesForSite(siteId: string, host: string, a: { withBody: true; only?: readonly string[] }): Promise<(HostedListing & { bodyMd: string })[]>;
 export async function livePagesForSite(siteId: string, host: string, a?: { withBody?: true; only?: readonly string[] }): Promise<HostedListing[]> {
-  const data: PublicationRow[] = [];
-  for (let from = 0, more = true; more; from += PAGE) {
+  const read = await everyRow(() => {
     const rows = dbAdmin()
       .from("publications")
       .select(a?.withBody === true ? LIST_COLUMNS_WITH_BODY : LIST_COLUMNS)
@@ -315,14 +309,10 @@ export async function livePagesForSite(siteId: string, host: string, a?: { withB
       .eq("destination", "hosted")
       .not("published_at", "is", null)
       .or(`unpublished_at.is.null,unpublish_outcome.eq.${REPLACED}`);
-    const read = await (a?.only === undefined ? rows : rows.in("id", [...a.only]))
-      .order("published_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(from, from + PAGE - 1);
-    if (read.error !== null || read.data === null) throw new Error("hosted pages read failed");
-    data.push(...(read.data as PublicationRow[]));
-    more = read.data.length === PAGE;
-  }
+    return (a?.only === undefined ? rows : rows.in("id", [...a.only])).order("published_at", { ascending: false }).order("id", { ascending: false });
+  });
+  if (read.error !== null) throw new Error("hosted pages read failed");
+  const data = read.data as PublicationRow[];
   // The live row at a slug is the page, newest first so it leads; the versions it replaced give its first date.
   const bySlug = new Map<string, HostedListing>();
   const live = (row: PublicationRow): boolean => (row.unpublished_at ?? null) === null;

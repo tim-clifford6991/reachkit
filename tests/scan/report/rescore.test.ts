@@ -329,7 +329,7 @@ describe("issue 1539: what a tracked-prompt answer states of the business is rea
     const report = structuredClone(scan.report) as Record<string, unknown>;
     report.prompts = {
       siteName: "Zapier",
-      asked: [{ id: "p1", kind: "branded", text: "How much does Zapier cost?" }],
+      asked: [{ id: "p1", kind: "branded", text: "zapier pricing", question: "How much does Zapier cost?" }],
       asks: 2,
       answers: [{ promptId: "p1", engine: "chatgpt", run: 2, named: true, linked: false, ownUrls: [], rivals: [] }],
     };
@@ -337,8 +337,8 @@ describe("issue 1539: what a tracked-prompt answer states of the business is rea
     const row = { ...[...db.rows.values()][0]!, siteId: "site", isCurrent: true };
     const text = "Zapier plans start at $19.99 a month.";
     const answers = [
-      { source: "ai_optimization/chat_gpt/llm_scraper", key: "How much does Zapier cost?|United States|en|site:x", text: "Make costs $9.", citedUrls: [] },
-      { source: "ai_optimization/chat_gpt/llm_scraper", key: "How much does Zapier cost?|United States|en|site:x|run:2", text: text.slice(0, 10), whole: text, citedUrls: [] },
+      { source: "ai_optimization/chat_gpt/llm_scraper", key: "How much does Zapier cost?|United States|en|site:x|asof:2026-10-05", text: "Make costs $9.", citedUrls: [] },
+      { source: "ai_optimization/chat_gpt/llm_scraper", key: "How much does Zapier cost?|United States|en|site:x|asof:2026-10-05|run:2", text: text.slice(0, 10), whole: text, citedUrls: [] },
     ];
     const again = rescoreRow(row, [], { siteName: "Zapier", answers });
     const change = "result" in again ? again.result.changes.find((c) => c.path[0] === "prompts") : undefined;
@@ -362,7 +362,7 @@ describe("a stored tracked-prompt answer gains the pages it cited on other sites
     const db = storeOf([{ ...scan, report }]);
     const row = { ...[...db.rows.values()][0]!, siteId: "site", isCurrent: true };
     const citedUrls = ["https://make.com/en/integrations/slack?utm_source=chatgpt.com", "https://make.com/", "https://zapier.com/blog/best-automation/"];
-    const answers = [{ source: "ai_optimization/chat_gpt/llm_scraper", key: "Best automation tool?|United States|en|site:x", text: "Make leads.", citedUrls }];
+    const answers = [{ source: "ai_optimization/chat_gpt/llm_scraper", key: "Best automation tool?|United States|en|site:x|asof:2026-10-05", text: "Make leads.", citedUrls }];
     const again = rescoreRow(row, [], { siteName: "Zapier", answers });
     const change = "result" in again ? again.result.changes.find((c) => c.path[0] === "prompts") : undefined;
     expect(change).toEqual({ path: ["prompts", "answers", 0, "cited"], value: ["https://make.com/en/integrations/slack"] });

@@ -6,7 +6,8 @@
 // No cost figure is ever rendered to a customer: this is for the owner's mail only.
 import { BILLED_DRIFT } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
-import { FAILURE_KIND, SERP_SOURCES } from "../health-record";
+import { everyRow } from "@/lib/db/rows";
+import { SERP_SOURCES } from "../health-record";
 import { addDays, DAY_MS } from "./week";
 
 export interface CostLine {
@@ -49,7 +50,7 @@ export interface DriftLine {
 
 export interface CostFetchRow {
   source: string;
-  cost_cents: number | string | null;
+  reserved_cents: number | string | null;
   billed_cents: number | string | null;
 }
 
@@ -85,8 +86,8 @@ function unitsOf(value: number | string | null): number | null {
   return Number.isFinite(n) ? Math.round(n * UNIT) : null;
 }
 
-/** Sources whose billed total is over `BILLED_DRIFT` times the estimate of
- *  the same rows. A row the vendor did not price is not read, so a source it
+/** Sources whose billed total is over `BILLED_DRIFT` times what the same rows
+ *  reserved: `cost_cents` is the bill itself once the vendor states one. A row the vendor did not price is not read, so a source it
  *  never prices is never named. Largest overspend first. */
 function driftOf(rows: readonly CostFetchRow[]): DriftLine[] {
   const sums = new Map<string, { billed: number; estimated: number }>();
@@ -94,7 +95,7 @@ function driftOf(rows: readonly CostFetchRow[]): DriftLine[] {
     const billed = unitsOf(row.billed_cents);
     if (billed === null) continue;
     const sum = sums.get(row.source) ?? { billed: 0, estimated: 0 };
-    sums.set(row.source, { billed: sum.billed + billed, estimated: sum.estimated + (unitsOf(row.cost_cents) ?? 0) });
+    sums.set(row.source, { billed: sum.billed + billed, estimated: sum.estimated + (unitsOf(row.reserved_cents) ?? 0) });
   }
   return [...sums]
     .filter(([, sum]) => sum.billed > sum.estimated * BILLED_DRIFT)
@@ -179,14 +180,14 @@ async function serpWeek(start: string, end: string): Promise<SerpWeek | null> {
   try {
     const [all, timedOut] = await Promise.all([
       dbAdmin().from("fetches").select("id", { count: "exact", head: true }).in("source", SERP_SOURCES).gte("created_at", start).lt("created_at", end),
-      dbAdmin().from("fetches").select("cost_cents", { count: "exact", head: false }).in("source", SERP_SOURCES).gte("created_at", start).lt("created_at", end).eq(FAILURE_KIND, "timeout"),
+      everyRow(() => dbAdmin().from("fetches").select("id, cost_cents").in("source", SERP_SOURCES).gte("created_at", start).lt("created_at", end).eq("outcome", "timeout").order("id")),
     ]);
-    if (all.error || timedOut.error || timedOut.data === null) return null;
+    if (all.error || timedOut.error) return null;
     const reads = all.count ?? all.data?.length;
     if (reads === undefined) return null;
     return {
       reads,
-      timeouts: timedOut.count ?? timedOut.data.length,
+      timeouts: timedOut.data.length,
       wastedCents: timedOut.data.reduce((total, row) => total + centsOf(row.cost_cents), 0),
     };
   } catch {
@@ -194,27 +195,11 @@ async function serpWeek(start: string, end: string): Promise<SerpWeek | null> {
   }
 }
 
-/** PostgREST's row cap: a week's priced rows are read a page at a time. */
-const PAGE = 1000;
-
 /** The rows of `[start, end)` the vendor priced, or `null` where they could
  *  not all be read. Never throws: the drift lines are then left out. */
 async function billedRows(start: string, end: string): Promise<CostFetchRow[] | null> {
   try {
-    const rows: CostFetchRow[] = [];
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await dbAdmin()
-        .from("fetches")
-        .select("source, cost_cents, billed_cents")
-        .not("billed_cents", "is", null)
-        .gte("created_at", start)
-        .lt("created_at", end)
-        .order("id", { ascending: true })
-        .range(from, from + PAGE - 1);
-      if (error || data === null) return null;
-      rows.push(...data);
-      if (data.length < PAGE) return rows;
-    }
+    return (await everyRow(() => dbAdmin().from("fetches").select("id, source, reserved_cents, billed_cents").not("billed_cents", "is", null).gte("created_at", start).lt("created_at", end).order("id"))).data;
   } catch {
     return null;
   }
@@ -228,22 +213,21 @@ export async function readCostWeek(from: string): Promise<CostWeek | null> {
   const lastDate = addDays(from, 6);
 
   const [scans, drafts, sinceStart, sinceEnd, serp, billed] = await Promise.all([
-    dbAdmin().from("scans").select("domain, tier, smoke, cost_cents").gte("created_at", start).lt("created_at", end),
-    dbAdmin().from("drafts").select("site_id, cost_cents").gte("scheduled_for", from).lte("scheduled_for", lastDate),
+    everyRow(() => dbAdmin().from("scans").select("id, domain, tier, smoke, cost_cents").gte("created_at", start).lt("created_at", end).order("id")),
+    everyRow(() => dbAdmin().from("drafts").select("id, site_id, cost_cents").gte("scheduled_for", from).lte("scheduled_for", lastDate).order("id")),
     spentSince(start),
     spentSince(end),
     serpWeek(start, end),
     billedRows(start, end),
   ]);
   const draftRows = rowsOf(drafts, "the week's pages");
-  const siteIds = [...new Set(draftRows.map((draft) => draft.site_id))];
-  const sites = siteIds.length === 0 ? [] : rowsOf(await dbAdmin().from("sites").select("id, domain").in("id", siteIds), "the sites");
+  const sites = rowsOf(await everyRow(() => dbAdmin().from("sites").select("id, domain").order("id")), "the sites");
 
   return costWeek({
     weekStart: from,
     scans: rowsOf(scans, "the week's scans"),
     drafts: draftRows,
-    domains: new Map(sites.map((site) => [site.id, site.domain!])),
+    domains: new Map(sites.flatMap((site) => (site.domain === null ? [] : [[site.id, site.domain] as const]))),
     totalCents: sinceStart === null || sinceEnd === null ? null : Math.max(0, sinceStart - sinceEnd),
     serp,
     billed,

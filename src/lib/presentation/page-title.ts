@@ -24,6 +24,12 @@ export function ownCasings(texts: readonly string[]): string[] {
 // The engines the product measures, as it names them: their casing outranks any a title or a source carries.
 const ENGINES = ownCasings(Object.values(ENGINE_LABEL).map((key) => copy(key)));
 
+/** `text` with each name in the casing `sources` write it in, so a search typed in lower case reads "AI" and "ChatGPT". */
+export function ownCased(text: string, sources: readonly string[]): string {
+  const named = new Map([...ownCasings(sources), ...ENGINES, "Google"].map((name) => [name.toLowerCase(), name]));
+  return text.replace(/(?<![\p{L}\p{N}.])[\p{L}\p{N}]+/gu, (word) => named.get(word.toLowerCase()) ?? word);
+}
+
 /** A title that opens as a yes-or-no question closes its first clause with the mark, which a colon after it gives way to. */
 function questionMarked(text: string, language: Language): string {
   if (text.includes("?") || !new RegExp(`^(?:${languagePack(language).title.asksYesNo})(?![\\p{L}\\p{N}])`, "iu").test(text.trim())) return text;
@@ -35,9 +41,9 @@ function questionMarked(text: string, language: Language): string {
 /** Title Case in English: each of `names` in its own casing, a small word after the first lowered, and the casing a word
  *  already carries kept (ChatGPT, iPhone, SEO); German capitalises nouns, not every word, so it stands as written.
  *  `language` is the site's stored one; none reads as the default, English. */
-export function pageTitle(title: string, language: unknown, names: readonly string[] = []): string {
+export function pageTitle(title: string | null, language: unknown, names: readonly string[] = []): string {
   const read = isLanguage(language) ? language : DEFAULT_LOCALE.language;
-  const text = questionMarked(title, read);
+  const text = questionMarked(title ?? "", read);
   if (read !== "en") return text;
   const named = new Map([...names, ...ENGINES].map((name) => [name.toLowerCase(), name]));
   const recased = text.replace(WORD, (word, at: number) => named.get(word.toLowerCase()) ?? (at > 0 && SMALL_WORDS.has(word.toLowerCase()) && /^\p{Lu}\p{Ll}*$/u.test(word) ? word.toLowerCase() : word));

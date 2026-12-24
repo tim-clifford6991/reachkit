@@ -22,6 +22,8 @@ import {
 } from "../danger-state";
 import type { DangerWords } from "../words";
 
+/** The lines about pages, which a buyer without a website never reads. */
+const PAGE_LINES: readonly (keyof DangerWords)[] = ["danger.delete-account.sure.hosted", "danger.delete-account.sure.download"];
 /** What deleting does, said in the "Are you sure?" step before anything runs. */
 const SURE_LINES = [
   "danger.delete-account.sure.hosted",
@@ -46,24 +48,28 @@ const DANGER: readonly { action: DangerActionKey; label: keyof DangerWords; cons
   },
 ];
 
-export function DangerZone(p: { words: DangerWords }): React.JSX.Element | null {
+/** `site` is false before setup is finished: nothing can be paused or taken down yet, so only deleting is offered. */
+export function DangerZone(p: { words: DangerWords; site: boolean }): React.JSX.Element | null {
   const w = p.words;
   const action = useAction(w);
   if (!useWritable()) return null;
+  const rows = p.site ? DANGER : DANGER.flatMap((row) => (row.action === "delete_account" ? [{ ...row, consequence: "danger.delete-account.consequence.no-site" as const }] : []));
 
   return (
     <section className={CARD} data-testid="settings-danger">
       <div className={CARD_BODY}>
         <div className="flex min-w-0 flex-col">
           <h2 className={CARD_TITLE}>{w["danger.zone.title"]}</h2>
-          <p className={CARD_LEAD}>{w["danger.zone.lead"]}</p>
+          {p.site ? <p className={CARD_LEAD}>{w["danger.zone.lead"]}</p> : null}
         </div>
-        <p className="min-w-0 text-sm wrap-anywhere" data-testid="danger-pause-line">
-          <Linked sentence={w["danger.pause.line"]} word={w["danger.pause.link"]} href={SETTINGS_TAB_HREF.pages} />
-        </p>
+        {p.site ? (
+          <p className="min-w-0 text-sm wrap-anywhere" data-testid="danger-pause-line">
+            <Linked sentence={w["danger.pause.line"]} word={w["danger.pause.link"]} href={SETTINGS_TAB_HREF.pages} />
+          </p>
+        ) : null}
         <div className="flex min-w-0 flex-wrap gap-2 pt-1">
-          {DANGER.map((row) => (
-            <DangerStep key={row.action} row={row} action={action} words={w} />
+          {rows.map((row) => (
+            <DangerStep key={row.action} row={row} action={action} words={w} site={p.site} />
           ))}
         </div>
         {action.line === null ? null : <p className={CARD_LEAD}>{action.line}</p>}
@@ -79,6 +85,7 @@ function DangerStep(p: {
   row: (typeof DANGER)[number];
   action: ReturnType<typeof useAction>;
   words: DangerWords;
+  site: boolean;
 }): React.JSX.Element {
   const w = p.words;
   const [running, startRunning] = useTransition();
@@ -135,7 +142,7 @@ function DangerStep(p: {
           <div className={DIALOG_BOX} data-testid="danger-sure">
             <h3 id={`${id}-title`} className="font-semibold">{w["danger.delete-account.sure.title"]}</h3>
             <ul id={`${id}-sure`} className="flex list-disc flex-col gap-1 ps-5 text-sm wrap-anywhere">
-              {SURE_LINES.map((key) => <li key={key}>{fill(w[key], DAYS)}</li>)}
+              {SURE_LINES.filter((key) => p.site || !PAGE_LINES.includes(key)).map((key) => <li key={key}>{fill(w[key], DAYS)}</li>)}
             </ul>
             <div className="modal-action mt-0 flex-wrap">
               <button ref={keep} type="button" className="btn btn-soft min-h-11" disabled={running} onClick={() => dialog.current?.close()}>
@@ -157,13 +164,15 @@ function DangerStep(p: {
             </div>
             <p className="text-sm wrap-anywhere" data-testid={`consequence-${p.row.action}`}>{consequence}</p>
 
-            {/* Offered, never required: the typed words alone unlock the button. */}
-            <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid={`export-${p.row.action}`}>
-              <span className={CARD_LEAD}>{w["danger.export-take"]}</span>
-              <button type="button" className="btn btn-soft btn-primary min-h-11" onClick={() => p.action.run("export")}>
-                {w["settings.content.export"]}
-              </button>
-            </div>
+            {/* Offered, never required: the typed words alone unlock the button. Before there is a website there are no pages to keep. */}
+            {p.site ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid={`export-${p.row.action}`}>
+                <span className={CARD_LEAD}>{w["danger.export-take"]}</span>
+                <button type="button" className="btn btn-soft btn-primary min-h-11" onClick={() => p.action.run("export")}>
+                  {w["settings.content.export"]}
+                </button>
+              </div>
+            ) : null}
 
             <div className="flex min-w-0 flex-col gap-2" data-testid={`confirm-word-${p.row.action}`}>
               <label htmlFor={`confirm-field-${p.row.action}`} className="text-sm font-semibold">

@@ -17,14 +17,14 @@ export const tabWords = () => wordsOf(["settings.tabs.label", ...Object.values(S
 export type TabWords = ReturnType<typeof tabWords>;
 
 const DIALOG = [
-  "settings.answer.refused", "settings.answer.saved", "settings.answer.saved-next-page", "settings.answer.saved-facts", "settings.close", "settings.save", "settings.cancel-edit",
+  "settings.answer.refused", "settings.answer.saved", "settings.answer.saved-next-page", "settings.answer.saved-window", "settings.answer.saved-facts", "settings.close", "settings.save", "settings.cancel-edit",
   "settings.business.remove", "settings.dialog.add.placeholder", "settings.business.add", "settings.show", "settings.show.name", "settings.change",
   "settings.change.name",
 ] as const;
 export const dialogWords = () => wordsOf(DIALOG);
 export type DialogWords = ReturnType<typeof dialogWords>;
 
-const ACTION = ["settings.answer.could-not-ask", "settings.billing.resumed", ...UNREACHABLE_BILLING_KEYS] as const;
+const ACTION = ["export.failed", "settings.answer.could-not-ask", "settings.billing.resumed", ...UNREACHABLE_BILLING_KEYS] as const;
 export type ActionWords = Words<(typeof ACTION)[number]>;
 
 export const accountWords = () =>
@@ -52,7 +52,7 @@ export type BillingWords = ReturnType<typeof billingWords>;
 
 export const dangerWords = () =>
   wordsOf([
-    ...ACTION, ...Object.values(CONFIRM_WORD_KEY),
+    ...ACTION, ...Object.values(CONFIRM_WORD_KEY), "danger.delete-account.consequence.no-site",
     "danger.delete-account.sure.hosted", "danger.delete-account.sure.plan", "danger.delete-account.sure.closed",
     "danger.delete-account.sure.kept", "danger.delete-account.sure.erased", "danger.delete-account.sure.download", "danger.unpublish-all", "danger.unpublish-all.consequence",
     "danger.delete-account", "danger.delete-account.consequence", "danger.not-finished", "danger.some-still-live",
@@ -82,14 +82,14 @@ export const voiceWords = () =>
 export type VoiceWords = ReturnType<typeof voiceWords>;
 
 /** A market or a rival save answers in one state, so either card can be handed either refusal. */
-const MARKET_REFUSALS = [...Object.values(DOMAIN_REFUSAL_KEY), ...Object.values(RIVAL_REFUSAL_KEY)];
+const MARKET_REFUSALS = ["settings.locale.refused" as const, ...Object.values(DOMAIN_REFUSAL_KEY), ...Object.values(RIVAL_REFUSAL_KEY)];
 
 export const marketWords = () =>
   wordsOf([
     ...DIALOG, ...MARKET_REFUSALS,
-    "settings.answer.could-not-ask", "settings.locale.note", "settings.locale.refused", "settings.market.category.starts-now",
+    "settings.answer.could-not-ask", "settings.locale.note", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
     "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.overridden", "settings.market.consequence.market",
-    "settings.market.effectiveOn", "settings.market.remeasure.action", "settings.market.remeasure.started", "settings.market.remeasuring",
+    "settings.market.remeasure.action", "settings.market.remeasure.started", "settings.market.remeasuring",
     "settings.market.title", "setup.locale.label", "setup.locale.option", "app.locale.also-serves.one", "app.locale.also-serves",
   ]);
 export type MarketWords = ReturnType<typeof marketWords>;
@@ -98,7 +98,7 @@ export const competitorsWords = () =>
   wordsOf([
     ...DIALOG, ...MARKET_REFUSALS,
     "settings.competitors.added", "settings.competitors.add-label", "settings.competitors.ai", "settings.competitors.full",
-    "settings.competitors.google", "settings.competitors.placeholder", "settings.competitors.title", "settings.competitors.you",
+    "settings.competitors.google", "settings.competitors.part-saved", "settings.competitors.placeholder", "settings.competitors.title", "settings.competitors.you",
   ]);
 export type CompetitorsWords = ReturnType<typeof competitorsWords>;
 
@@ -107,7 +107,7 @@ export type VetoWords = Words<(typeof VETO)[number]>;
 
 export const notificationsWords = () =>
   wordsOf([
-    ...SETTING_KEYS, ...VETO, ...Object.values(NOTIFICATION_COPY_KEY),
+    ...SETTING_KEYS, ...Object.values(NOTIFICATION_COPY_KEY),
     "settings.notifications.always-on", "settings.notifications.draft-ready.note", "settings.notifications.draft-ready.off",
     "settings.notifications.none", "settings.notifications.title", "settings.notifications.to", "settings.notifications.weekly.note", "shell.nav.week",
   ]);

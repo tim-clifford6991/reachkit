@@ -38,12 +38,6 @@ import type { CalendarWords } from "./words";
 const ALL = "all" as const;
 import type { State } from "@/lib/publish/types";
 
-/** What each write says when it lands; a refusal says the one thing every refusal has in common. */
-export const ANSWER_COPY_KEY = Object.freeze({
-  skip: "calendar.answer.skip",
-  veto: "calendar.answer.veto",
-} as const satisfies Record<DayCommand, string>);
-
 /** The writes the pane can ask for. Both are §9 edges and go to the state machine through the seam. */
 export function ask(command: DayCommand, draftId: string): ReturnType<typeof publishing.skip> {
   return publishing[command]({ draftId });
@@ -192,6 +186,8 @@ export function DayPanelView(p: {
   const { card } = p;
   const frame = { card, hiddenOnPhone: p.hiddenOnPhone ?? false, takesFocus: p.takesFocus ?? false, onClose: p.onClose, words: p.words };
   const pane = card.pane;
+  // A line that offers an edit or a stop is drawn only where one can be made.
+  const writable = useWritable();
   const page = card.cell.page;
   if (pane.kind === "page" && page !== null) {
     return <PageDayPanel {...frame} pane={pane} state={page.state} body={p.body} />;
@@ -200,7 +196,7 @@ export function DayPanelView(p: {
     return (
       <Panel {...frame} cell={card.cell} date={pane.date}>
         <DayTitle title={pane.title} label={pane.titleLabel} />
-        {pane.next === null ? null : <p className="grow-0 text-sm" data-testid="day-next">{pane.next}</p>}
+        {pane.next === null || !writable ? null : <p className="grow-0 text-sm" data-testid="day-next">{pane.next}</p>}
         {pane.moved === null ? null : <p className="grow-0 text-sm">{pane.moved}</p>}
         <PlannedStop cell={card.cell} words={p.words} />
         <ChosenAndRead facts={pane.facts} brief={pane.brief} words={p.words} />
@@ -270,7 +266,7 @@ function PlannedStop(p: { cell: DayCell; words: CalendarWords }): React.JSX.Elem
     setPressed(asked);
     startTransition(async () => {
       const outcome = await ask(asked, draftId);
-      say(p.words[outcome.ok ? ANSWER_COPY_KEY[asked] : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
+      say(p.words[outcome.ok ? "draft.answer.veto" : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
     });
   }
   return <DayActions cell={p.cell} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={null} commandsOnly words={p.words} />;
@@ -289,6 +285,7 @@ function PageDayPanel(p: {
 }): React.JSX.Element {
   const { card, pane } = p;
   const page = card.cell.page!;
+  const writable = useWritable();
   const [state, expect] = useOptimistic<State>(p.state);
   const [busy, startTransition] = useTransition();
   const [pressed, setPressed] = useState<DayCommand | null>(null);
@@ -298,7 +295,7 @@ function PageDayPanel(p: {
     startTransition(async () => {
       expect(COMMAND_TARGET[asked]);
       const outcome = await ask(asked, draftId);
-      say(p.words[outcome.ok ? ANSWER_COPY_KEY[asked] : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
+      say(p.words[outcome.ok ? "draft.answer.veto" : "calendar.answer.refused"], outcome.ok ? "ok" : "bad");
     });
   }
 
@@ -321,7 +318,7 @@ function PageDayPanel(p: {
           {note}
         </p>
       ))}
-      {pane.next === null ? null : <p className="grow-0 text-sm" data-testid="day-next">{pane.next}</p>}
+      {pane.next === null || !writable ? null : <p className="grow-0 text-sm" data-testid="day-next">{pane.next}</p>}
       <DayActions cell={shown} onCommand={command} busy={busy} pressed={busy ? pressed : null} takeDown={stage === null ? null : takeDown} words={p.words} />
       {pane.why === null ? null : <p className="grow-0 text-sm">{pane.why}</p>}
       {pane.adds === null ? null : <p className="grow-0 text-sm" data-testid="day-adds">{pane.adds}</p>}
@@ -416,10 +413,11 @@ function WhyWeChose(p: { brief: Brief; words: CalendarWords }): React.JSX.Elemen
 /** What has been read for the search, only where the week stored its research: the counts, then each page's host. */
 function WhatWeRead(p: { brief: Brief; words: CalendarWords }): React.JSX.Element | null {
   const research = p.brief.research;
+  const writable = useWritable();
   if (research === null) return null;
   return (
     <Section heading={p.words["calendar.pane.research.heading"]}>
-      {research.line === null ? null : <p className="grow-0 text-sm">{research.line}</p>}
+      {research.line === null || !writable ? null : <p className="grow-0 text-sm">{research.line}</p>}
       {research.counts.length === 0 ? null : <Facts facts={research.counts} />}
       {research.pages.length === 0 ? null : (
         <ul className="list min-w-0" aria-label={research.label} data-testid="day-read">

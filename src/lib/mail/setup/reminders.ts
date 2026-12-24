@@ -6,6 +6,7 @@
 import { CONNECT_LANDING_PATH, SETUP_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { MAILED_LINK_REUSE_MIN, SETUP_REMINDER_OFFSETS_H } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
+import { everyRow } from "@/lib/db/rows";
 import { sendEmail } from "../send";
 import { buildSetupReminder } from "../templates/setup-reminder";
 import { mailWaits, noteUnsent } from "../unsent";
@@ -51,14 +52,15 @@ const ROW_COLUMNS = "id, domain, created_at, setup_completed_at, setup_reminders
 export async function sitesDueSetupReminder(now: Date = new Date()): Promise<readonly string[]> {
   const hoursAgo = (h: number) => new Date(now.getTime() - h * MS_PER_HOUR).toISOString();
   const [unstamped, stamped] = await Promise.all([
-    dbAdmin().from("sites").select(ROW_COLUMNS).is("setup_completed_at", null).lt("created_at", hoursAgo(REMINDER_OFFSETS_H[0]!)),
-    dbAdmin()
+    everyRow(() => dbAdmin().from("sites").select(ROW_COLUMNS).is("setup_completed_at", null).lt("created_at", hoursAgo(REMINDER_OFFSETS_H[0]!)).order("id")),
+    everyRow(() => dbAdmin()
       .from("sites")
       .select(ROW_COLUMNS)
       .not("setup_completed_at", "is", null)
       .lt("setup_reminders_sent", REMINDER_OFFSETS_H.length)
       .lt("created_at", hoursAgo(REMINDER_OFFSETS_H[0]!))
-      .gt("created_at", hoursAgo(STAMPED_WINDOW_H)),
+      .gt("created_at", hoursAgo(STAMPED_WINDOW_H))
+      .order("id")),
   ]);
   const error = unstamped.error ?? stamped.error;
   if (error) throw new Error(`sitesDueSetupReminder: ${error.message}`);
@@ -150,7 +152,9 @@ export async function sendSetupReminder(
   const to = await addressFor(row.user_id);
   if (to === "cancelled") return { sent: false, reason: "cancelled" };
   const past = async () => {
-    await dbAdmin().from("sites").update({ setup_reminders_sent: index + 1 }).eq("id", siteId);
+    const { error } = await dbAdmin().from("sites").update({ setup_reminders_sent: index + 1 }).eq("id", siteId);
+    // Thrown, so the tick is retried; the mail's own key keeps a second send from leaving.
+    if (error) throw new Error(`sendSetupReminder: could not count the reminder of ${siteId}: ${error.message}`);
   };
   const failed = async (reason: "no-link" | "mail", why: string): Promise<ReminderOutcome> => {
     if (await noteUnsent(`setup-reminder/${siteId}/${index}`, why)) await past();
@@ -172,7 +176,7 @@ export async function sendSetupReminder(
   const connect =
     standing === null
       ? undefined
-      : { written: standing.written, provider: standing.hosted ? await providerFor(row.domain!).catch(() => null) : null };
+      : { written: standing.written, provider: standing.hosted && row.domain !== null ? await providerFor(row.domain).catch(() => null) : null };
   // A failed read is no place, so the mail offers no call it cannot keep.
   const held = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(row.user_id, null)).catch(() => null);
   const mail = buildSetupReminder({ signInHref: href, connect, at: now, place: held?.place != null });

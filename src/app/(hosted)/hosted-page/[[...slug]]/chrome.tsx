@@ -231,12 +231,12 @@ function Serves({ place }: { place: string }): React.JSX.Element {
   );
 }
 
-/** The business's one line, then the place it serves: each only where stored. */
-export function BusinessLine({ business, className }: { business: HostedBusiness; className: string }): React.JSX.Element {
+/** The business's one line, or the `line` given for it, then the place it serves: each only where stored. */
+export function BusinessLine({ business, line = business.line, className }: { business: HostedBusiness; line?: string | null; className: string }): React.JSX.Element {
   const place = servesOf(business);
   return (
     <>
-      {business.line === null ? null : <p className={className}>{business.line}</p>}
+      {line === null ? null : <p className={className}>{line}</p>}
       {place === null ? null : (
         <p className={className}>
           <Serves place={place} />

@@ -8,6 +8,7 @@
 import { dbAdmin } from "@/lib/db";
 import type { Actor, GoverningPair, State, ToldRecord } from "../types";
 import { STATES } from "../machine/table";
+import { outsideOf } from "../ceilings";
 import { isNotYetPublished, newVetoDeadline } from "./apply";
 import { pairOf, samePair } from "./pair";
 import {
@@ -34,6 +35,8 @@ interface DraftSettingsRow {
   veto_deadline: string | null;
   transitions: unknown;
   told: unknown;
+  scheduled_for: string | null;
+  correction?: unknown;
   created_at: string | null;
 }
 
@@ -90,7 +93,8 @@ export async function savePublishingSettings(
         state: stateOf(row.state),
         enteredReviewAt: enteredReviewAt(row.transitions, row.created_at),
         currentDeadline,
-        previous,
+        date: row.scheduled_for,
+        correction: outsideOf(row) === "correction",
         next,
         changedAt: at,
       });
@@ -127,9 +131,10 @@ export async function savePublishingSettings(
 async function readDrafts(siteId: string): Promise<DraftSettingsRow[]> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("id, state, veto_deadline, transitions, told, created_at")
+    .select("id, state, veto_deadline, transitions, told, created_at, scheduled_for, correction:meta->correction")
     .eq("site_id", siteId);
-  if (error !== null || data === null) return [];
+  // Unread is not "no pages": the save would then answer done with no waiting page moved.
+  if (error !== null) throw new Error(`src/lib/publish/settings: could not read the waiting pages: ${error.message}`);
   return data;
 }
 

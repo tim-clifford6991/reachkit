@@ -1,19 +1,25 @@
 // BUILD §9 — the veto link: one hashed, single-use, draft-bound token that expires at the veto deadline and performs
 // exactly one transition, REQ-057 c1's "single action to stop it"; a second use stops nothing further.
-// The token: 32 CSPRNG bytes for a URL, stored only as its SHA-256 hash, bound to one draft until its `veto_deadline`.
+// The token: the draft's MAC under the server's own key, stored only as its SHA-256 hash, open until its `veto_deadline`.
+// One draft has one token, so a link issued again leaves every link already mailed for the page working.
 // The stop is the only record of its use: nothing leaves `skipped`, and `publish_transition` moves a page once, so a
 // double click cannot stop twice and a stop that failed has spent nothing.
 // No token at a zero window (REQ-057 c7); the customer is offered a take-down instead, which is `unpublish()`'s.
 // Refusals disclose nothing: `unknown` and `expired` name no draft, and `not_in_review` lets the surface offer the take-down.
 // No log line here carries a token or its hash.
-import { createHash, randomBytes } from "node:crypto";
-import { VETO_TOKEN_BYTES } from "@/lib/config/constants";
+import { createHash } from "node:crypto";
+import { macFor } from "@/lib/crypto/keys";
 import { addDays, mondayOf } from "@/lib/scan/weekly/week";
 import type { PlanReason } from "@/lib/opportunities/types";
 import { dbAdmin } from "@/lib/db";
-import { machineDraftFor, transition } from "../machine";
-import { becomesPublishable } from "./predicate";
+import type { PageHold } from "@/lib/presentation/stopped";
+import { transition } from "../machine";
+import { readPublishingSettings } from "../settings";
+import type { DraftRow } from "@/lib/generate/store";
+import { checksPassed, goesLive, neverClaimOf, overdueDay, siteHold } from "./goes-live";
 import type { Actor, ToldRecord, TransitionRecord, VetoLink } from "../types";
+
+const HKDF_INFO = "reachkit/veto-token/v1";
 
 /** `failed` is a read or a stop that did not go through: it says nothing about the link, which can be tried again. */
 export type VetoRefusal = "unknown" | "expired" | "used" | "not_in_review" | "failed";
@@ -35,7 +41,7 @@ export async function issueVetoLink(draftId: string, at: Date = new Date()): Pro
     return { token: "", expiresAt: null };
   }
 
-  const token = randomBytes(VETO_TOKEN_BYTES).toString("base64url");
+  const token = macFor(HKDF_INFO, draftId).toString("base64url");
   const { error } = await dbAdmin()
     .from("drafts")
     .update({
@@ -127,10 +133,10 @@ export interface VetoPreview {
   /** The page's opening as plain text, cut at a word and ellipsed, so a reader sees what it says; `null` with no body. */
   readonly excerpt: string | null;
   /** When it publishes unless the reader acts, with its zone as one fact (REQ-073 c1 forbids picking one). `null` with
-   *  no moment ahead or while held (address unconnected, ReachKit stopped, publishing off, destination down); never substituted. */
+   *  no moment ahead or while held; never substituted. */
   readonly publishes: { readonly at: Date; readonly timeZone: string } | null;
-  /** The hosted address waits for its record, so no moment can be promised. */
-  readonly unconnected: boolean;
+  /** What holds the page, stated in place of its moment. */
+  readonly held: PageHold | null;
   /** Why the week chose the page (`opportunities.plan_reason`); `null` states no reason. */
   readonly reason: PlanReason | null;
   /** When the mail carrying this link left (`drafts.told.sentAt`), or `null`. */
@@ -162,9 +168,13 @@ interface PreviewRow extends LinkRow {
   id: string;
   site_id: string;
   scheduled_for: string | null;
+  veto_deadline: string | null;
+  hard_rules_passed: boolean | null;
+  claim_check: unknown;
   told: ToldRecord | null;
   title: string | null;
   body_md: string | null;
+  meta: DraftRow["meta"];
   opportunities?: { target_query?: string | null; volume?: number | null; plan_reason?: PlanReason | null } | null;
   sites?: { domain?: string | null; timezone?: string | null } | null;
 }
@@ -178,7 +188,7 @@ export async function previewVetoLink(
   const { data, error } = await dbAdmin()
     .from("drafts")
     .select(
-      "id, site_id, state, scheduled_for, told, title, body_md, transitions, veto_token_expires_at, opportunities(target_query, volume, plan_reason), sites(domain, timezone)"
+      "id, site_id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check, told, title, body_md, meta, transitions, veto_token_expires_at, opportunities(target_query, volume, plan_reason), sites(domain, timezone)"
     )
     .eq("veto_token_hash", hashToken(token))
     .limit(1);
@@ -199,12 +209,16 @@ export async function previewVetoLink(
   }
   if (refused !== null) return { ok: false, reason: refused };
 
-  // The moment from REQ-057 c2's predicate, never recomputed; unreadable, the card still offers the stop. The zone
-  // travels with it, as `UTC` would be a zone we picked (REQ-073 c1).
-  const view = await machineDraftFor(row.id);
-  const answer = view === null ? null : becomesPublishable(view);
+  // The moment every screen reads; unreadable, the card still offers the stop. The zone travels with it, as `UTC` would
+  // be a zone we picked (REQ-073 c1).
   const zone = row.sites?.timezone ?? null;
-  const [unconnected, held] = await Promise.all([addressUnconnected(row.site_id), heldNow(row.site_id, at)]);
+  const [hold, settings, neverClaim] = await Promise.all([
+    siteHold(row.site_id).catch(() => "unread" as const),
+    readPublishingSettings(row.site_id).catch(() => null),
+    neverClaimOf(row.site_id),
+  ]);
+  const page = { state: row.state, vetoDeadline: row.veto_deadline === null ? null : new Date(row.veto_deadline), scheduledFor: row.scheduled_for, passed: checksPassed(row, neverClaim) };
+  const goes = settings === null ? { at: null, held: "unread" as const } : goesLive(page, settings, hold, at, await overdueDay(row.site_id, settings, neverClaim, at));
 
   return {
     ok: true,
@@ -215,50 +229,12 @@ export async function previewVetoLink(
       volume: row.opportunities?.volume ?? null,
       domain: row.sites?.domain ?? null,
       excerpt: excerptOf(row.body_md),
-      publishes:
-        answer !== null && answer.publishable && answer.at > at && zone !== null && !unconnected && !held
-          ? { at: answer.at, timeZone: zone }
-          : null,
-      unconnected,
+      publishes: goes.at === null || zone === null ? null : { at: goes.at, timeZone: zone },
+      held: goes.held,
       reason: row.opportunities?.plan_reason ?? null,
       mailedAt: mailedAtOf(row.told),
     },
   };
-}
-
-/** Whether the hosted address is attached but not live, as the draft-ready mail reads it; a failed read claims nothing. */
-async function addressUnconnected(siteId: string): Promise<boolean> {
-  try {
-    const { hostedHostFor } = await import("../destinations/hosted/hostname");
-    const host = await hostedHostFor(siteId);
-    return host !== null && host.state !== "live";
-  } catch {
-    return false;
-  }
-}
-
-/** Whether the page would not go live at its moment: ReachKit's kill switch
- *  or day ceiling, the site's publishing switch, or a destination that is
- *  not working. A read that fails is held, since no hour can be promised on it. */
-async function heldNow(siteId: string, at: Date): Promise<boolean> {
-  try {
-    const [{ isPublishingOn }, { killSwitchEngaged }, { destinationWorking }, daily] = await Promise.all([
-      import("../switch"),
-      import("@/jobs/kill-switch"),
-      import("../destinations"),
-      import("@/lib/costs/daily"),
-    ]);
-    const [stopped, on, working, spent, ceiling] = await Promise.all([
-      killSwitchEngaged(),
-      isPublishingOn(siteId),
-      destinationWorking(siteId),
-      daily.readDaySpendCents(at),
-      daily.readDayCeilingCents(at),
-    ]);
-    return stopped || !on || !working || spent === null || daily.ceilingReached(spent, ceiling);
-  } catch {
-    return true;
-  }
 }
 
 /** The told record's send time, where a mail left with it and the time reads. */

@@ -88,16 +88,13 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.tab.rivals": "Competitors",
 
   // ── The page waiting for review.
-  // A page in review with no window running: nothing publishes it on a
-  // clock, so the line states no time.
-  "overview.waiting.waits": "Its go-live time isn’t set yet.",
   // The screen's second control. "Stop this page" is the product's word on
   // every screen and in every mail (SPEC §4 · §7, 2026-09-20); "veto" stays
   // internal.
   "overview.waiting.stop": "Stop This Page",
   // Every action answers (SPEC §4, 2026-09-20): the two words the control
   // says back, on the screen, in place of silence.
-  "overview.waiting.stopped": "Stopped. We won’t write this one.",
+  "overview.waiting.stopped": "Stopped. This page won’t go live.",
   "overview.waiting.stop-refused": "Not stopped: this page may already be going live. You can still stop it in This Week.",
 
   // ── The search words Competitors and On Google share: what is done this week.
@@ -164,6 +161,8 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.first": "First page on",
   "overview.rivals.first.you": "{n} of {m}",
   "overview.rivals.started": "You started at {k}",
+  "overview.rivals.moved": "{n} searches changed",
+  "overview.rivals.moved.one": "1 search changed",
   "overview.rivals.col.search": "Search",
   "overview.rivals.col.volume": "Searches a Month",
   "overview.rivals.col.you": "You",
@@ -171,7 +170,8 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.off-page.sr": "Not on page 1",
   "overview.rivals.map": "Map",
   "overview.rivals.caption.map": "Map means Google’s map listings at the top of the page.",
-  "overview.rivals.caption": "A dash means not on page 1. Where we have your place further down, we show it.",
+  "overview.rivals.caption.volume": "A dash under Searches a Month means not measured.",
+  "overview.rivals.caption": "A dash for a place means not on page 1. Where we have your place further down, we show it.",
   // Questions with the business's own name are answered about it, so they are not counted.
   "overview.rivals.ai": "AI answers to your market’s questions that mentioned each, last {w} weeks: {list}, of {m}. Questions with your business name are left out.",
   // The hosted pages' readers, on a live page's screen.
@@ -201,7 +201,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.status.in-review": "Page scheduled",
   "overview.rivals.status.up-next": "Up next",
   "overview.rivals.status.needs-page": "Needs a page on your main site",
-  "overview.rivals.status.too-big": "Later, after easier wins",
+  "overview.rivals.status.none": "No page scheduled",
 
   // SPEC §5 (2026-09-20): Overview while the address waits for its DNS
   // record, as board OverviewDNS draws it. No line names a go-live time:
@@ -338,8 +338,8 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.today.eyebrow": "Goes live today at {time}",
   "overview.today.eyebrow.tomorrow": "Goes live tomorrow at {time}",
   "overview.today.eyebrow.on": "Goes live {day} at {time}",
-  "overview.today.stop-note": "Stop: it won’t go live, and we won’t write this topic again. Tomorrow’s page is not affected.",
-  "overview.today.stop-note.update": "Stop: your live page stays as it is, and we won’t write this topic again. Tomorrow’s page is not affected.",
+  "overview.today.stop-note": "Stop: it won’t go live, and we won’t write this topic again. Your other pages are not affected.",
+  "overview.today.stop-note.update": "Stop: your live page stays as it is, and we won’t write this topic again. Your other pages are not affected.",
   // ── The head, this week's pages, the site-fix line and the states without
   // a today card (board Main). Drafted (#759), the owner corrects them.
   "overview.head.eyebrow": "Week {n} · {day}",
@@ -356,7 +356,6 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.fixes.optional": "Optional.",
   "overview.fixes.see": "See the Fixes →",
   "overview.today.live": "Today’s page went live at {time}.",
-  "overview.paused.line": "Publishing is paused. Your pages are kept.",
   "overview.paused.action": "Turn Publishing On",
 
   // ── Overview's four tiles (owner, 2026-11-20, #2982). A week down is information, never an alarm.

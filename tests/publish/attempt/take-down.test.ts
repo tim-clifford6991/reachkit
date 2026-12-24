@@ -9,6 +9,7 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 import { putBack, takeDown } from "@/lib/publish/attempt/take-down";
 import { pageRecordFor } from "@/lib/publish/record";
+import { listHash } from "@/lib/generate/claims/hash";
 import type { DestinationAdapter, RestoreResult, TransitionRecord, UnpublishResult } from "@/lib/publish/types";
 
 const AT = new Date("2026-10-18T12:00:00.000Z");
@@ -52,7 +53,7 @@ function publication(id: string, draftId: string, over: Row = {}): Row {
 }
 
 function draft(id: string, over: Row = {}): Row {
-  return { id, site_id: "s1", state: "published", transitions: [], hard_rules_passed: true, opportunity_id: null, ...over };
+  return { id, site_id: "s1", state: "published", transitions: [], hard_rules_passed: true, opportunity_id: null, claim_check: { state: "passed", listHash: listHash([]), at: REPLACED_AT }, ...over };
 }
 
 function seed(): void {
@@ -112,6 +113,16 @@ describe("take down: the live version at the address, through unpublish() as the
     expect(sent.filter((url) => url.includes("pubsubhubbub"))).toHaveLength(1);
   });
 
+  it("two versions left live at the address both go down, and put back brings back only the newest", async () => {
+    Object.assign(pub("p-old"), { unpublished_at: null, unpublish_outcome: null });
+    const deps = { ...adapter({ ok: true, outcome: "removed" }), announce: async () => ({ ok: true, status: 200 }) as never };
+    const liveAtA = () => db.rows("publications").filter((row) => row.live_url === URL_A && row.unpublished_at === null).map((row) => row.id);
+    expect(await takeDown({ draftId: "d-new", userId: "u1", at: AT, deps })).toEqual({ ok: true });
+    expect([liveAtA(), draftRow("d-new").state, draftRow("d-old").state]).toEqual([[], "unpublished", "unpublished"]);
+    expect(await putBack({ draftId: "d-new", userId: "u1", at: AT, deps })).toEqual({ ok: true });
+    expect(liveAtA()).toEqual(["p-new"]);
+  });
+
   it("afterwards: its topic is dropped for good, and a refresh of it that has not gone out is stopped", async () => {
     await takeDown({ draftId: "d-new", userId: "u1", at: AT, deps: { ...adapter({ ok: true, outcome: "removed" }), announce: async () => ({ ok: true, status: 200 }) as never } });
     for (const id of ["o-write", "o-refresh-done"]) {
@@ -147,6 +158,14 @@ describe("put back: the same version at the same address, through the state mach
       expect(moves(d).map((move) => move.reason)).toEqual(["take_down", "put_back"]);
     }
     expect(opportunity("o-write")).toMatchObject({ status: "dismissed", stopped: true });
+  });
+
+  it("a claim put on the never-claim list since: the destination is never asked, the page stays down, and the entry is named", async () => {
+    const hosted = await takenDownAt(new Date(AT.getTime() - DAY));
+    Object.assign(db.rows("sites")[0]!, { do_not_claim: ["HIPAA compliant"] });
+    draftRow("d-new").body_md = "We are HIPAA compliant.";
+    expect(await putBack({ draftId: "d-new", userId: "u1", at: AT, deps: { adapterFor: hosted.adapterFor } })).toEqual({ ok: false, refused: "claim_recheck", matchedEntry: "HIPAA compliant" });
+    expect([hosted.calls.restore, pub("p-new").unpublished_at === null, draftRow("d-new").state]).toEqual([[], false, "unpublished"]);
   });
 
   it("eight days later it is refused, and the page stays down", async () => {

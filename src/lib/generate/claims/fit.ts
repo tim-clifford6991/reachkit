@@ -23,10 +23,11 @@ import { rivalsNamedIn } from "../rules/rivals";
 import { headingsOf, renderOf, sentencesOf } from "../rules/text";
 import type { PromptProfile } from "../voice/profile-block";
 
+/** `notRun`: the judgement never answered, and code's reading of the business's own sentences stands in for it. */
 export type FitVerdict =
-  | { state: "passed" }
+  | { state: "passed"; notRun?: true }
   /** The page's own sentences, as written. */
-  | { state: "failed"; sentences: string[] }
+  | { state: "failed"; sentences: string[]; notRun?: true }
   | { state: "unrun"; reason: "llm_unavailable" | "cap_hit" };
 
 /** The one call site this module reaches the model at. */
@@ -124,7 +125,6 @@ export async function fitCheck(
     site: FIT_CHECK_CALL_SITE,
     tier: "haiku",
     schema: FIT_CHECK_SCHEMA,
-    instructions: ["task"],
     input: {
       task:
         "`sentences` are taken from a page written for the business in `business`, in any language. What is known: " +
@@ -169,5 +169,6 @@ export async function fitCheck(
 export function stillAsked(verdict: FitVerdict, page: FitPage): FitVerdict {
   if (verdict.state !== "failed") return verdict;
   const asked = new Set(pageSentences(page)), still = verdict.sentences.filter((s) => asked.has(s));
-  return still.length === 0 ? { state: "passed" } : { state: "failed", sentences: still };
+  const notRun = verdict.notRun === true ? { notRun: true as const } : {};
+  return still.length === 0 ? { state: "passed", ...notRun } : { state: "failed", sentences: still, ...notRun };
 }

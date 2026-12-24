@@ -15,7 +15,7 @@ export const FIRST_PAGE_COPY = Object.freeze({
   "first-page.caption": "Written with AI from your own site. Only you have this link.",
   "first-page.list.here": "This Page",
   "first-page.writing.title": "We’re Writing Your Page",
-  "first-page.writing.line": "It takes a few minutes. We email you the moment it’s written.",
+  "first-page.writing.line": "It usually takes a few minutes. We email you when it’s ready.",
   "first-page.failed.title": "Your Pages Start When You Do",
   "first-page.failed.no-page-to-write": "We had too little to write your free page from. Start, and we research your market in depth.",
   "first-page.failed.writing-failed": "We couldn't write your free page this time. Start, and we plan your first week from a deeper look.",
