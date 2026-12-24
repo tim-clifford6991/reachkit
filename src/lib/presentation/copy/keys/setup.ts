@@ -42,7 +42,7 @@ export const SETUP_COPY = Object.freeze({
   /** Issue 1196: a step whose request never came back. Drafted; the owner
    *  may correct it. */
   "setup.refused.could-not-ask": "This step wasn’t saved. Check your connection and press again.",
-  "setup.refused.signed-out": "You’ve been signed out. Your answers are still here. Sign in from a new tab, then come back and press again.",
+  "setup.refused.signed-out": "You’ve been signed out, but your answers are still here. Sign in from a new tab, then press again.",
   "setup.refused.no-access": "We found no subscription on this account, so setup can’t start. You can still cancel or export in Settings.",
   // ── The two arms' own lines (UI-SPEC S10, issue #356) ───────────────
   "setup.address.assurance": "We check this site and put your pages live on it.",
