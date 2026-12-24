@@ -127,7 +127,7 @@ export interface VetoPreview {
   /** The page's opening as plain text, cut at a word and ellipsed, so a reader sees what it says; `null` with no body. */
   readonly excerpt: string | null;
   /** When it publishes unless the reader acts, with its zone as one fact (REQ-073 c1 forbids picking one). `null` with
-   *  no moment or while held (address unconnected, ReachKit stopped, publishing off, destination down); never substituted. */
+   *  no moment ahead or while held (address unconnected, ReachKit stopped, publishing off, destination down); never substituted. */
   readonly publishes: { readonly at: Date; readonly timeZone: string } | null;
   /** The hosted address waits for its record, so no moment can be promised. */
   readonly unconnected: boolean;
@@ -216,7 +216,7 @@ export async function previewVetoLink(
       domain: row.sites?.domain ?? null,
       excerpt: excerptOf(row.body_md),
       publishes:
-        answer !== null && answer.publishable && zone !== null && !unconnected && !held
+        answer !== null && answer.publishable && answer.at > at && zone !== null && !unconnected && !held
           ? { at: answer.at, timeZone: zone }
           : null,
       unconnected,

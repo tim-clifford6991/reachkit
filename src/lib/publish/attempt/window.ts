@@ -2,26 +2,29 @@
 // their domain." Each move is one call into the module that owns the rule.
 // Opening (`enterReview`) is the draft tick's after a passing generation: stamp the deadline before the move, since the
 // telling reads it, then enter review and tell the customer through `sendDraftReadyMail`.
-// Closing (`dueApprovals`) is the hourly tick's: a publishable, due page is approved by the system and handed on;
-// the claim re-asks every guard, so a held page is offered again next hour, as a due retry is (`./due.ts`).
+// Closing (`dueApprovals`) is the hourly tick's: a due page that can publish is approved by the system and handed on;
+// one that cannot stays in review, still stoppable and editable, and is asked again next hour.
 // `publishDueAt` names the moment for one `publish/execute`, which re-enters through `dueApproval`; the tick is the backstop.
 import { VETO } from "@/lib/config/constants";
 import { isOwnerSite } from "@/lib/account/owner";
-import { addDays } from "@/lib/scan/weekly/week";
+import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import { outsideOf } from "../ceilings";
 import { dbAdmin } from "@/lib/db";
 import { keepsDate, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
 import { settingsOf } from "../settings/pair";
-import { machineDraftFor, transition } from "../machine";
+import { failedGuard, machineDraftFor, transition } from "../machine";
 import { becomesPublishable } from "../publishable/predicate";
 import { publishableAndDue } from "../publishable/rule";
 import { HELD_STATES } from "../switch";
 import type { Actor, DestinationKind } from "../types";
+import { heldWord, type HeldBy } from "./claim";
 
 /** One page ready for its attempt, shaped as a due retry is. */
 export interface DueApproval {
   readonly draftId: string;
   readonly destinationId: string;
+  /** Why it cannot publish now: the page keeps its state and no attempt is made. */
+  readonly held?: HeldBy;
 }
 
 export type ReviewEntry =
@@ -145,7 +148,8 @@ interface WaitingRow {
 
 const WAITING_COLUMNS = "id, site_id, state, veto_deadline, told, scheduled_for, transitions, correction:meta->correction";
 
-/** Pages due now: in review with the window run out (approved here) or approved, each told and publishable and due. */
+/** Pages due now: in review with the window run out (approved here where it can publish, else `held`) or approved. One
+ *  day's page a site is approved a pass, so the pages a pause kept back go out one a day, each stoppable until its own. */
 export async function dueApprovals(now: Date): Promise<readonly DueApproval[]> {
   const waiting = await dbAdmin()
     .from("drafts")
@@ -158,23 +162,32 @@ export async function dueApprovals(now: Date): Promise<readonly DueApproval[]> {
 
   const due: DueApproval[] = [];
   const rows = waiting.data ?? [];
-  for (const row of rows) {
-    const page = await approveIfDue(row as WaitingRow, now);
-    if (page !== null) due.push(page);
+  // A page approved earlier and still able to go out is the day's; one that cannot never blocks the pages behind it.
+  const approvedToday = new Set<string>();
+  for (const row of rows as WaitingRow[]) {
+    const daysPage = outsideOf(row) === undefined;
+    const page = await approveIfDue(row, now, daysPage && approvedToday.has(row.site_id));
+    if (page === null) continue;
+    due.push(page);
+    if (daysPage && page.held === undefined) approvedToday.add(row.site_id);
   }
 
   console.log(JSON.stringify({ event: "publish_window_sweep", waiting: rows.length, due: due.length }));
   return due;
 }
 
-/** One waiting page, approved if its window ran out and handed back when due; otherwise `null`. */
-async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | null> {
+/** One waiting page, approved if its window ran out and it can publish, and handed back when due; otherwise `null`. */
+async function approveIfDue(row: WaitingRow, now: Date, dayTaken = false): Promise<DueApproval | null> {
+  const windowOpen = row.state === "in_review" && (row.veto_deadline === null || new Date(row.veto_deadline) > now);
   const destination = await liveDestination(row.site_id);
   // Disconnected since it entered review: it returns once the customer reconnects.
-  if (destination === null) return null;
+  if (destination === null) {
+    if (row.state === "in_review" && !windowOpen) await keepStopLink(row.id, now);
+    return null;
+  }
 
   // Window still open: the one moment a missed mail is worth retrying; a version outside the day's pages is never mailed.
-  if (row.state === "in_review" && (row.veto_deadline === null || new Date(row.veto_deadline) > now)) {
+  if (windowOpen) {
     if (isMailed(outsideOf(row))) await tell(row.id, now);
     return null;
   }
@@ -184,16 +197,34 @@ async function approveIfDue(row: WaitingRow, now: Date): Promise<DueApproval | n
   if (!publishableAndDue(draft, now)) return null;
 
   if (draft.state === "in_review") {
-    const approved = await transition(row.id, "approved", CLOSED_BY, { at: now });
-    if (!approved.ok) return null;
+    const approved = dayTaken ? null : await transition(row.id, "approved", CLOSED_BY, { at: now });
+    if (approved === null || !approved.ok) {
+      if (approved !== null && approved.failedGuard === undefined) return null;
+      await keepStopLink(row.id, now);
+      const held = approved === null ? "ceiling_day" : await heldWord(approved.failedGuard, row.site_id, now);
+      return { draftId: row.id, destinationId: destination.id, held };
+    }
     // After the approval, which one run wins, so the owner is told once.
     if (draft.told === null && isMailed(draft.outside)) {
       const reason = row.told?.unsent ?? "not-tried";
       await keepUnsent(row.id, reason, now);
       await (await import("@/lib/mail/ops/incident")).reportIncident({ occasion: "mail-unsent", draftId: row.id, reason });
     }
+  } else {
+    const guard = await failedGuard(draft, "publishing", CLOSED_BY, now);
+    if (guard !== undefined) return { draftId: row.id, destinationId: destination.id, held: await heldWord(guard, row.site_id, now) };
   }
   return { draftId: row.id, destinationId: destination.id };
+}
+
+/** The mailed stop link expires with the window, so a held page's is kept open past the next hourly ask. */
+async function keepStopLink(draftId: string, now: Date): Promise<void> {
+  const { error } = await dbAdmin()
+    .from("drafts")
+    .update({ veto_token_expires_at: new Date(now.getTime() + DAY_MS).toISOString() })
+    .eq("id", draftId)
+    .not("veto_token_hash", "is", null);
+  if (error !== null) console.warn(JSON.stringify({ event: "stop_link_not_kept", draftId }));
 }
 
 /** The sweep's read for one page, asked by a scheduled `publish/execute`, with the same conditions and approval. */

@@ -160,7 +160,7 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
 }
 
 /** The refusing guard as a word a surface can act on. */
-async function heldWord(
+export async function heldWord(
   failedGuard: string | undefined,
   siteId: string,
   at: Date
