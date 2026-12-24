@@ -21,7 +21,7 @@
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import type { BrandDemand, MarketConclusion, RivalConclusion } from "@/lib/market/infer/types";
-import { lettersOf } from "@/lib/market/questions/well-formed";
+import { letters, spelledAlike } from "@/lib/spelling";
 
 /** What of a market says what it is called. */
 export type MarketNames = Pick<MarketConclusion, "category" | "synonyms" | "searchTerm">;
@@ -47,8 +47,7 @@ function wordsOf(text: string, language: Language): string[] {
  */
 export function isCategoryName(name: string, market: MarketNames, language: Language = "en"): boolean {
   const phrases = phrasesOf(market);
-  const closed = lettersOf(name);
-  if (!/[.]\p{L}/u.test(name.trim()) && closed.length >= 3 && phrases.some((phrase) => lettersOf(phrase) === closed)) return true;
+  if (!/[.]\p{L}/u.test(name.trim()) && letters(name).length >= 3 && phrases.some((phrase) => spelledAlike(phrase, name))) return true;
   const generic = languagePack(language).genericTokens;
   const own = new Set(phrases.flatMap((phrase) => wordsOf(phrase, language)));
   let held = 0;

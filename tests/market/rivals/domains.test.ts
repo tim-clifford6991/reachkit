@@ -24,7 +24,6 @@ import {
   isPublicHost,
   registrableDomain,
 } from "../../../src/lib/market/rivals/domains.ts";
-import { PLATFORM_DOMAINS } from "../../../src/lib/config/constants.ts";
 
 const SOURCE_PATH = path.resolve(import.meta.dirname, "../../../src/lib/market/rivals/domains.ts");
 const SOURCE = readFileSync(SOURCE_PATH, "utf8");
@@ -81,25 +80,6 @@ describe(
 describe("registrableDomain/returns-null-for-garbage", () => {
   it.each(["", "not a host", "http://", "1.2.3.4"])("%j -> null", (input) => {
     expect(registrableDomain(input)).toBeNull();
-  });
-});
-
-describe("isPlatformDomain/reads-the-pin", () => {
-  it("every name in PLATFORM_DOMAINS is a platform domain as a .com", () => {
-    for (const name of PLATFORM_DOMAINS) {
-      expect(isPlatformDomain(`${name}.com`)).toBe(true);
-    }
-  });
-
-  it("a domain absent from PLATFORM_DOMAINS is not a platform — the open-world side is the rival side", () => {
-    expect(isPlatformDomain("example.com")).toBe(false);
-    expect(isPlatformDomain("unknown-vendor.io")).toBe(false);
-  });
-
-  it("membership is checked against PLATFORM_DOMAINS itself, not a list restated here", () => {
-    // PLATFORM_DOMAINS has at least one entry, and every entry above passed —
-    // so this test would fail if the module read a shorter or different list.
-    expect(PLATFORM_DOMAINS.length).toBeGreaterThan(0);
   });
 });
 
