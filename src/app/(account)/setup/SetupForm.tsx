@@ -53,6 +53,7 @@ import {
   REGION,
   SETUP_ARMS,
 } from "./frame";
+import { Refused, signedOut } from "./Refused";
 import { SetupHeader } from "./SetupHeader";
 import {
   nextStep,
@@ -106,12 +107,13 @@ const APP_PATH = "/app";
 
 const ICON = { strokeWidth: 1.75, "aria-hidden": true } as const;
 
-async function resolveDomain(host: string): Promise<ResolveDomainResponse> {
+async function resolveDomain(host: string): Promise<ResolveDomainResponse | "signed_out"> {
   const response = await fetch("/api/setup/domain", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ host }),
   });
+  if (signedOut(response)) return "signed_out";
   // A server that could not answer is not an address that does not resolve.
   if (!response.ok) throw new Error(`POST /api/setup/domain: ${response.status}`);
   return (await response.json()) as ResolveDomainResponse;
@@ -281,8 +283,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    // The middleware answers a request with no session by sending it to sign-in.
-    if (response.status === 401 || response.redirected) return { ok: false, refused: "signed_out" };
+    if (signedOut(response)) return { ok: false, refused: "signed_out" };
     if (!response.ok && response.status !== 422) throw new Error(`POST /api/setup: ${response.status}`);
     return (await response.json()) as T;
   }
@@ -488,13 +489,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
               className="alert alert-error alert-soft text-sm"
               data-testid="setup-submit-refusal"
             >
-              <span>
-                {w[REFUSAL_COPY[refusal]]}
-                {/* Its own tab: what was typed is in this one. */}
-                {refusal !== "signed_out" ? null : (
-                  <a className="link ms-1" href="/signin" target="_blank" rel="noopener">{w["chrome.nav.signin"]} <span className="sr-only">{w["draft.live.new-tab"]}</span></a>
-                )}
-              </span>
+              <Refused line={REFUSAL_COPY[refusal]} words={w} />
             </div>
           )}
         </main>
