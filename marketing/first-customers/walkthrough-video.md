@@ -37,7 +37,7 @@ report. One video per prospect, sent with script 3 in `scripts.md` within 24 hou
 | 2:40–3:40 | *Pages you're missing* (`report.missing.title`, `report.ts:846`) | "This is the part I'd care about. These are questions your buyers ask that no page of yours answers. The top one: '{topic}', searched {volume} times a month, answered today by {holder}. Each is a page we'd write and put on your site." |
 | 3:40–4:05 | The free first page, opened from "Get your first page free" (`report.offer.free-path`, `report.ts:837`) | "You can read the first one free, right here. It's written from facts on your own site." Scroll a few lines. Skip this row if their report has no first page. |
 | 4:05–4:25 | The top one or two site fixes | "Two things on your site worth fixing anyway: {fix 1}, {fix 2}. That's free advice, whatever you decide." |
-| 4:25–5:00 | The offer at the foot of the report (the Get Found Launch card: the five rows with their values, "€537 of work every month, for €49.", the founder's extras line, the price); then your face full screen | "Here's what I'd suggest. ReachKit writes up to 7 pages a week and puts them live on your site. It checks ChatGPT and Google every Monday, for you and up to 5 competitors, and checks your whole site. That's €537 of work every month, for €49. Your part: one line in your domain settings. Start by 23:59 UTC on 15 Jan 2027 and it's €49 a month while you stay; new customers pay €79 from 16 Jan. The first 20 customers also get me: a setup call, a video like this one, check-ins and a direct line. And the 30-Day Worth-It Guarantee covers your first month. Press Start Now for €49 a Month, right here." |
+| 4:25–5:00 | The offer at the foot of the report (the Get Found Launch card: the five rows with their values, "€537 of work every month, for €49.", the founder's extras line, the price); then your face full screen | "Here's what I'd suggest. ReachKit writes up to 7 pages a week and puts them live on your site. It checks ChatGPT and Google every Monday, for you and up to 5 competitors, and checks your whole site. That's €537 of work every month, for €49. Your part: one line in your domain settings. Start by 23:59 UTC on 31 Dec 2026 and it's €49 a month while you stay; new customers pay €79 from 1 Jan. The first 20 customers also get me: a setup call, a video like this one, check-ins and a direct line. And the 30-Day Worth-It Guarantee covers your first month. Press Start Now for €49 a Month, right here." |
 
 **On-screen text** (optional, as captions in the recorder):
 
@@ -71,7 +71,7 @@ and `offer.card.until` (`offer.ts:62-73`) and Terms §4; the founder's extras ar
 `offer.start.priced` (`offer.ts:40`).
 
 **Once all 20 founder places are taken** (`/pricing` says "All 20 founder places are taken"), drop
-the founder sentence. **After 23:59 UTC on 15 Jan 2027** drop the launch sentences too and say
+the founder sentence. **After 23:59 UTC on 31 Dec 2026** drop the launch sentences too and say
 "€537 of work every month, for €79, and the 30-Day Worth-It Guarantee." The report video after
 payment ("Your Report, Explained", `offer.extras.video.*`) is a founder's extra for the 20 place
 holders; this pre-sale walkthrough is the owner's choice for any prospect.

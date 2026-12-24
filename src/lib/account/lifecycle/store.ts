@@ -20,7 +20,7 @@
 // this product that issues a `DELETE` against a customer's rows; no foreign
 // key in this schema carries a cascade that could do it by accident, and
 // `tests/account/lifecycle/schema.test.ts` holds that true.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Database, type TablesUpdate } from "@/lib/db";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { removeProjectDomain } from "@/lib/vendors/vercel/domains";
 import { identityAuth } from "../identity/auth";
@@ -31,6 +31,8 @@ export const AUTH_USERS_TABLE = "auth.users";
 
 /** The account's hosted addresses on the hosting project, named as a table for the same reason. */
 export const HOSTED_HOSTS_TABLE = "vercel.project_domains";
+
+export type PurgeTable = keyof Database["public"]["Tables"] | typeof AUTH_USERS_TABLE | typeof HOSTED_HOSTS_TABLE;
 
 export interface LifecycleSiteRow {
   readonly id: string;
@@ -122,7 +124,7 @@ export interface LifecycleStore {
   /** One delete, by one foreign key. `message` names what refused, so a
    *  purge that cannot remove a row is a fact rather than a silence. */
   purgeStep(a: {
-    table: string;
+    table: PurgeTable;
     column: string;
     values: readonly string[];
   }): Promise<{ ok: true } | { ok: false; message: string }>;
@@ -134,52 +136,15 @@ export interface LifecycleStore {
   purgeScope(userId: string): Promise<{ ok: true; scope: PurgeScope } | { ok: false }>;
 }
 
-// ── The Supabase implementation
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  insert(rows: object): MinimalQueryBuilder<T>;
-  update(patch: object): MinimalQueryBuilder<T>;
-  delete(): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-  upsert(rows: object, options: { onConflict: string }): MinimalQueryBuilder<T>;
-  is(column: string, value: null): MinimalQueryBuilder<T>;
-  not(column: string, operator: string, value: null): MinimalQueryBuilder<T>;
-  lte(column: string, value: string): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-  or(filters: string): MinimalQueryBuilder<T>;
-  order(column: string): MinimalQueryBuilder<T>;
-  range(from: number, to: number): MinimalQueryBuilder<T>;
-}
-
 /** PostgREST returns at most this many rows a read, and a long `in` list overruns the URL. */
 const PAGE = 1000;
 const IDS_PER_DELETE = 100;
 
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** The one cast boundary in this module, for the reason
- *  `src/lib/publish/db.ts` and `billing/store.ts` record at theirs: no
- *  column a later migration added appears in the generated `Database` type.
- *  The schema holds these columns to their shape instead
- *  (`tests/account/lifecycle/schema.test.ts`). */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 export function supabaseLifecycleStore(): LifecycleStore {
   return {
     async site(siteId) {
-      const { data, error } = await untyped()
-        .from<{ id: string; user_id: string; timezone: string | null }>("sites")
+      const { data, error } = await dbAdmin()
+        .from("sites")
         .select("id, user_id, timezone")
         .eq("id", siteId)
         .limit(1);
@@ -189,8 +154,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async account(userId) {
-      const { data, error } = await untyped()
-        .from<LifecycleAccountRow>("users")
+      const { data, error } = await dbAdmin()
+        .from("users")
         .select("id, email, name, deleted_at, purge_due_at")
         .eq("id", userId)
         .limit(1);
@@ -199,8 +164,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async insertTicket(row) {
-      const { error } = await untyped()
-        .from<DangerTicketRow>("danger_tickets")
+      const { error } = await dbAdmin()
+        .from("danger_tickets")
         .insert({
           ticket: row.ticket,
           site_id: row.siteId,
@@ -211,8 +176,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async ticket(ticket) {
-      const { data, error } = await untyped()
-        .from<DangerTicketRow>("danger_tickets")
+      const { data, error } = await dbAdmin()
+        .from("danger_tickets")
         .select("ticket, site_id, action, taken_at, spent_at, expires_at")
         .eq("ticket", ticket)
         .limit(1);
@@ -221,8 +186,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async stampTicketTaken(ticket, at) {
-      const { error } = await untyped()
-        .from<DangerTicketRow>("danger_tickets")
+      const { error } = await dbAdmin()
+        .from("danger_tickets")
         .update({ taken_at: at.toISOString() })
         .eq("ticket", ticket)
         // Idempotent: a second call after a complete response finds no row
@@ -233,8 +198,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async stampTicketSpent(ticket, at) {
-      const { error } = await untyped()
-        .from<DangerTicketRow>("danger_tickets")
+      const { error } = await dbAdmin()
+        .from("danger_tickets")
         .update({ spent_at: at.toISOString() })
         .eq("ticket", ticket)
         .is("spent_at", null);
@@ -242,8 +207,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async livePublications(siteId) {
-      const { data, error } = await untyped()
-        .from<LivePublicationRow>("publications")
+      const { data, error } = await dbAdmin()
+        .from("publications")
         .select("draft_id, destination, live_url, published_at, unpublished_at")
         .eq("site_id", siteId)
         .not("published_at", "is", null)
@@ -253,8 +218,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async destinations(siteId) {
-      const { data, error } = await untyped()
-        .from<DestinationIdRow>("destinations")
+      const { data, error } = await dbAdmin()
+        .from("destinations")
         .select("id, kind")
         .eq("site_id", siteId);
       if (error !== null || data === null) return { ok: false };
@@ -262,8 +227,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async stampTombstone(userId, a) {
-      const { error } = await untyped()
-        .from<LifecycleAccountRow>("users")
+      const { error } = await dbAdmin()
+        .from("users")
         .update({
           deleted_at: a.deletedAt.toISOString(),
           purge_due_at: a.purgeDueAt.toISOString(),
@@ -284,8 +249,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async keepChurnedContact(a) {
-      const { error } = await untyped()
-        .from<{ email: string }>("churned_contacts")
+      const { error } = await dbAdmin()
+        .from("churned_contacts")
         .upsert(
           {
             email: a.email.toLowerCase(),
@@ -299,8 +264,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async accountsDueForPurge(now) {
-      const { data, error } = await untyped()
-        .from<{ id: string }>("users")
+      const { data, error } = await dbAdmin()
+        .from("users")
         .select("id, deleted_at, purge_due_at")
         .not("deleted_at", "is", null)
         .not("purge_due_at", "is", null)
@@ -329,8 +294,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
         return { ok: true };
       }
       for (let i = 0; i < a.values.length; i += IDS_PER_DELETE) {
-        const { error } = await untyped()
-          .from<{ id: string }>(a.table)
+        const { error } = await dbAdmin()
+          .from(a.table)
           .delete()
           .in(a.column, a.values.slice(i, i + IDS_PER_DELETE));
         if (error !== null) return { ok: false, message: error.message };
@@ -341,9 +306,9 @@ export function supabaseLifecycleStore(): LifecycleStore {
     async unlinkScans(a) {
       for (const column of ["supersedes_scan_id", "remeasure_of"]) {
         for (let i = 0; i < a.scanIds.length; i += IDS_PER_DELETE) {
-          const { error } = await untyped()
-            .from<{ id: string }>("scans")
-            .update({ [column]: null })
+          const { error } = await dbAdmin()
+            .from("scans")
+            .update({ [column]: null } as TablesUpdate<"scans">)
             .in(column, a.scanIds.slice(i, i + IDS_PER_DELETE))
             .or(`site_id.is.null,site_id.not.in.(${a.siteIds.join(",")})`);
           if (error !== null) return { ok: false, message: error.message };
@@ -353,8 +318,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
     },
 
     async purgeScope(userId) {
-      const sites = await untyped()
-        .from<{ id: string }>("sites")
+      const sites = await dbAdmin()
+        .from("sites")
         .select("id")
         .eq("user_id", userId);
       if (sites.error !== null || sites.data === null) return { ok: false };
@@ -362,8 +327,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
       const scanIds: string[] = [];
       const domains = new Set<string>();
       for (let from = 0; siteIds.length > 0; from += PAGE) {
-        const page = await untyped()
-          .from<{ id: string; domain: string }>("scans")
+        const page = await dbAdmin()
+          .from("scans")
           .select("id, domain")
           .in("site_id", siteIds)
           .order("id")
@@ -383,8 +348,8 @@ export function supabaseLifecycleStore(): LifecycleStore {
 /** A hostname another account's live destination now holds is theirs to serve, so it is never released. */
 async function hostedHostsOf(siteIds: readonly string[]): Promise<readonly string[] | null> {
   if (siteIds.length === 0) return [];
-  const own = await untyped()
-    .from<{ hostname: string }>("destinations")
+  const own = await dbAdmin()
+    .from("destinations")
     .select("hostname")
     .in("site_id", siteIds)
     .eq("kind", "hosted")
@@ -392,8 +357,8 @@ async function hostedHostsOf(siteIds: readonly string[]): Promise<readonly strin
   if (own.error !== null || own.data === null) return null;
   const hosts = [...new Set(own.data.map((row) => row.hostname))];
   if (hosts.length === 0) return [];
-  const live = await untyped()
-    .from<{ hostname: string; site_id: string }>("destinations")
+  const live = await dbAdmin()
+    .from("destinations")
     .select("hostname, site_id")
     .in("hostname", hosts)
     .is("deleted_at", null);

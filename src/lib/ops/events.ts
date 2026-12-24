@@ -174,14 +174,8 @@ interface Query extends Answer<Stored[]> {
   limit(count: number): Query;
   single(): Answer<Stored>;
 }
-interface Table {
-  select(columns: string): Query;
-  insert(values: object): Query;
-  update(values: object): Query;
-  delete(): Query;
-}
 
-const events = () => (dbAdmin() as unknown as { from(table: string): Table }).from("ops_events");
+const events = () => dbAdmin().from("ops_events");
 
 interface Where<K extends OpsKind> {
   siteId?: string | readonly string[];

@@ -17,40 +17,14 @@ export type PublishedTellingOutcome =
   | { sent: true; id: string }
   | { sent: false; reason: "no-check-recorded" | "not-first-page" | "no-account" | "mail" };
 
-interface SiteRow {
-  id: string;
-  user_id: string;
-  timezone: string | null;
-}
-
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  not(column: string, operator: string, value: unknown): MinimalQuery<T>;
-  order(column: string, options: { ascending: boolean }): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-/** The narrow cast `src/lib/publish/db.ts` documents: `sites.timezone` is missing from the generated `Database` type. */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 /** Sends the `published` mail for one publication, from the hourly publish tick right after the check, in every arm. */
 export async function sendPublishedMail(publicationId: string): Promise<PublishedTellingOutcome> {
   const telling = await tellingFor(publicationId);
   if (telling === null) return { sent: false, reason: "no-check-recorded" };
   if (!(await isFirstLivePage(publicationId, telling.siteId))) return { sent: false, reason: "not-first-page" };
 
-  const { data: sites, error: siteError } = await untyped()
-    .from<SiteRow>("sites")
+  const { data: sites, error: siteError } = await dbAdmin()
+    .from("sites")
     .select("id, user_id, timezone")
     .eq("id", telling.siteId)
     .limit(1);
@@ -60,8 +34,8 @@ export async function sendPublishedMail(publicationId: string): Promise<Publishe
   const site = sites?.[0];
   if (site === undefined) return { sent: false, reason: "no-account" };
 
-  const { data: users, error: userError } = await untyped()
-    .from<{ email: string }>("users")
+  const { data: users, error: userError } = await dbAdmin()
+    .from("users")
     .select("email")
     .eq("id", site.user_id)
     .limit(1);
@@ -93,8 +67,8 @@ export async function sendPublishedMail(publicationId: string): Promise<Publishe
 /** Whether no other publication of the site went live before this one. A
  *  page taken down later still counts: the customer was told about page 1. */
 async function isFirstLivePage(publicationId: string, siteId: string): Promise<boolean> {
-  const { data, error } = await untyped()
-    .from<{ id: string }>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select("id")
     .eq("site_id", siteId)
     .not("published_at", "is", null)
@@ -107,11 +81,11 @@ async function isFirstLivePage(publicationId: string, siteId: string): Promise<b
 
 /** The live page's title and first lines, as the page-ready mail draws them; `null` where unread, so the address row stands in. */
 async function pageOf(publicationId: string): Promise<PublishedPage | null> {
-  const { data } = await untyped().from<{ draft_id: string }>("publications").select("draft_id").eq("id", publicationId).limit(1);
+  const { data } = await dbAdmin().from("publications").select("draft_id").eq("id", publicationId).limit(1);
   const draftId = data?.[0]?.draft_id;
   if (draftId === undefined) return null;
-  const read = await untyped()
-    .from<{ title: string | null; body_md: string | null; sites?: { language: string | null } | null }>("drafts")
+  const read = await dbAdmin()
+    .from("drafts")
     .select("title, body_md, sites(language)")
     .eq("id", draftId)
     .limit(1);

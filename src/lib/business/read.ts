@@ -11,23 +11,10 @@ import { DEFAULT_LOCALE } from "@/lib/locale/locales";
 import { localeOfReport, readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { profileOfReport, understandBusiness, type BusinessUnderstanding } from "./understanding";
 
-interface Result<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface Query<T> extends PromiseLike<Result<T>> {
-  select(columns: string): Query<T>;
-  eq(column: string, value: unknown): Query<T>;
-  not(column: string, operator: string, value: unknown): Query<T>;
-  order(column: string, opts: { ascending: boolean }): Query<T>;
-  limit(count: number): Query<T>;
-}
-
 /** The site's newest pass that stored a report, or `null`. */
 async function newestPass(siteId: string): Promise<StoredReport | null> {
-  const { data, error } = await (dbAdmin() as unknown as { from<R>(table: string): Query<R> })
-    .from<{ report: unknown }>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("report")
     .eq("site_id", siteId)
     .not("report", "is", null)

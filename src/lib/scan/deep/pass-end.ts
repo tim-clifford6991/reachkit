@@ -4,20 +4,6 @@ import { cache } from "react";
 import { REMEASURE } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  order(column: string, options: { ascending: boolean }): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
 /** How a finished pass ended, as the side panel states it. */
 export type PassEnd = {
   outcome: "done" | "degraded" | "failed" | "stopped";
@@ -51,8 +37,8 @@ export type LastPass = { kind: "running" } | { kind: "ended"; end: PassEnd };
 
 /** The newest deep pass of any age, read once per request, or `null` where the site has none. */
 export const lastPass = cache(async (siteId: string): Promise<LastPass | null> => {
-  const { data, error } = await (dbAdmin() as unknown as MinimalClient)
-    .from<EndRow>("scans")
+  const { data, error } = await dbAdmin()
+    .from("scans")
     .select("status, stopped_reason, finished_at")
     .eq("site_id", siteId)
     .eq("tier", "deep")

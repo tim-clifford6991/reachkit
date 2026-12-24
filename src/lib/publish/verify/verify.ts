@@ -14,7 +14,7 @@ import { readRobots, safeFetch } from "@/lib/egress";
 import type { RobotsPolicy } from "@/lib/egress/types";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { parseOnPage } from "@/lib/measure/parse";
-import { publishDb } from "../db";
+import { dbAdmin, type Json } from "@/lib/db";
 import type { SiteCondition, VerifyChecks, VerifyOutcome } from "../types";
 import { classify } from "./answer";
 import { bodyCoverage } from "./coverage";
@@ -32,7 +32,7 @@ interface VerifyRow extends DispositionRow {
 }
 
 interface DraftRow {
-  title: string;
+  title: string | null;
   body_md: string | null;
 }
 
@@ -42,8 +42,8 @@ const TIMEOUT_MS = 10_000;
 const CONVENTIONAL_SITEMAPS = ["/sitemap_index.xml", "/sitemap.xml"] as const;
 
 async function readPublication(publicationId: string): Promise<VerifyRow> {
-  const { data, error } = await publishDb()
-    .from<VerifyRow>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select(`${DISPOSITION_COLUMNS}, draft_id`)
     .eq("id", publicationId)
     .limit(1);
@@ -54,8 +54,8 @@ async function readPublication(publicationId: string): Promise<VerifyRow> {
 }
 
 async function readDraft(draftId: string): Promise<DraftRow | null> {
-  const { data, error } = await publishDb()
-    .from<DraftRow>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("title, body_md")
     .eq("id", draftId)
     .limit(1);
@@ -266,8 +266,8 @@ async function settle(row: VerifyRow, recorded: Parameters<typeof record>[1]): P
     await record(row.id, recorded);
     return { recorded: true, ...recorded };
   }
-  const { error } = await publishDb()
-    .from<{ id: string }>("publications")
+  const { error } = await dbAdmin()
+    .from("publications")
     .update({ verify_due_at: new Date(result.checkedAt.getTime() + delayMs).toISOString() })
     .eq("id", row.id).is("verify", null).eq("verify_due_at", row.verify_due_at!);
   if (error !== null) throw new Error(`verifyLive(${row.id}): could not re-arm: ${error.message}`);
@@ -299,9 +299,9 @@ async function record(
   publicationId: string,
   recorded: { result: VerifyOutcome; siteCondition: SiteCondition | null }
 ): Promise<void> {
-  const { error } = await publishDb()
-    .from<{ id: string }>("publications")
-    .update({ verify: toStoredCheck(recorded) })
+  const { error } = await dbAdmin()
+    .from("publications")
+    .update({ verify: toStoredCheck(recorded) as Json })
     .eq("id", publicationId);
   if (error !== null) throw new Error(`verifyLive(${publicationId}): could not record: ${error.message}`);
 }

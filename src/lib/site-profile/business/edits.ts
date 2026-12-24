@@ -23,38 +23,7 @@ import { dbAdmin } from "@/lib/db";
 import { founderAnswers } from "../knowledge/types";
 import { BUSINESS_LISTS, NO_EDITS, type BusinessEdits, type BusinessList } from "./types";
 
-interface EditsRow {
-  site_id: string;
-  removed: unknown;
-  added: unknown;
-  job: string | null;
-  seen: unknown;
-  facts_off: unknown;
-  answers: unknown;
-}
-
 const COLUMNS = "site_id, removed, added, job, seen, facts_off, answers";
-
-/** The generated `Database` type does not carry `site_profile_edits` — the
- *  same narrow cast `../store.ts` documents for `site_profiles`, kept to the
- *  smallest surface these two functions use. */
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  upsert(values: Record<string, unknown>, options: { onConflict: string }): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
 
 /** A JSON array of strings, or nothing. A column that holds anything else is
  *  a bug in a writer, and reading it as "no decisions" would silently
@@ -88,8 +57,8 @@ function listRecord(value: unknown): Readonly<Partial<Record<BusinessList, reado
  * are in the same state, and no caller should have to tell them apart.
  */
 export async function readBusinessEdits(siteId: string): Promise<BusinessEdits> {
-  const { data, error } = await untyped()
-    .from<EditsRow>("site_profile_edits")
+  const { data, error } = await dbAdmin()
+    .from("site_profile_edits")
     .select(COLUMNS)
     .eq("site_id", siteId)
     .limit(1);
@@ -121,8 +90,8 @@ export async function writeBusinessEdits(a: {
   edits: BusinessEdits;
   seen: Readonly<Record<BusinessList, readonly string[]>>;
 }): Promise<void> {
-  const { error } = await untyped()
-    .from<EditsRow>("site_profile_edits")
+  const { error } = await dbAdmin()
+    .from("site_profile_edits")
     .upsert(
       {
         site_id: a.siteId,

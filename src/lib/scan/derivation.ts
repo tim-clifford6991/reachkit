@@ -107,23 +107,7 @@ export async function readsDifferently(scanId: string, derivation = deployedDeri
   if (derivation === null) return false;
   try {
     const { dbAdmin } = await import("@/lib/db");
-    // `rescore_runs` is not in the generated `Database` type — the same
-    // narrow cast `rescore-db.ts` makes.
-    const client = dbAdmin() as unknown as {
-      from(table: string): {
-        select(columns: string): {
-          eq(column: string, value: string): {
-            is(column: string, value: null): {
-              not(column: string, operator: string, value: null): {
-                order(column: string, options: { ascending: boolean }): {
-                  limit(n: number): PromiseLike<{ data: { stale_scans: string[] | null }[] | null; error: unknown }>;
-                };
-              };
-            };
-          };
-        };
-      };
-    };
+    const client = dbAdmin();
     const { data, error } = await client
       .from("rescore_runs")
       .select("stale_scans")

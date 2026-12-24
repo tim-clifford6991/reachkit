@@ -25,10 +25,6 @@ export interface LimitKeys {
   readonly domain?: string;
 }
 
-interface RpcClient {
-  rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }>;
-}
-
 /** Its own HKDF label, so a count key is never a key any other feature derives. */
 const HKDF_INFO = "rate-limit-v1";
 
@@ -75,7 +71,7 @@ export async function readAllowances(rule: LimitRule, keys: LimitKeys): Promise<
 export async function takeLimits<D = true>(rule: LimitRule, keys: LimitKeys, whenDown: D = true as D): Promise<boolean | D> {
   const limits = limitsFor(rule, keys);
   try {
-    const { data, error } = await (dbAdmin() as unknown as RpcClient).rpc("take_rate_limits", {
+    const { data, error } = await dbAdmin().rpc("take_rate_limits", {
       p_scopes: limits.map((l) => l.scope),
       p_keys: limits.map((l) => l.hash),
       p_window_s: limits.map((l) => l.windowS),
@@ -89,20 +85,11 @@ export async function takeLimits<D = true>(rule: LimitRule, keys: LimitKeys, whe
   return whenDown;
 }
 
-interface Prune {
-  from(table: string): {
-    delete(): { lt(column: string, value: string): PromiseLike<{ error: { message: string } | null }> };
-    update(row: Record<string, null>): {
-      not(column: string, op: "is", value: null): { lt(column: string, value: string): PromiseLike<{ error: { message: string } | null }> };
-    };
-  };
-}
-
 /** Forgets every hash that would pass the window before tomorrow's run; no limit counts further back than a day. A second
  *  run writes nothing. A failure throws, so the caller's step tries again. */
 export async function forgetOldHashes(now: Date = new Date()): Promise<void> {
   const cutoff = new Date(now.getTime() - (HASHES_KEPT_DAYS - 1) * 86_400_000).toISOString();
-  const db = dbAdmin() as unknown as Prune;
+  const db = dbAdmin();
   const scans = await db.from("scans").update({ network_hash: null }).not("network_hash", "is", null).lt("created_at", cutoff);
   const counts = await db.from("rate_limits").delete().lt("window_start", cutoff);
   const error = scans.error ?? counts.error;
