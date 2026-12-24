@@ -157,7 +157,6 @@ export const EN: LanguagePack = {
   },
   backReferences: ["this", "these", "it", "as mentioned", "also", "the same"],
   prefersRival: /\b(?:is|are|would be|remains?) (?:the |a )?(?:better|best|right|stronger|cheaper|simpler) (?:pick|choice|fit|option|bet)\b/i,
-  refersBack: /^(?:it|its|they|their|them|this|these|those|that|such|both|also|as mentioned)\b|\b(?:those|that much|as well|the same)\b/i,
   ownVoice: /\b(?:[Ww]e|[Oo]urs?|us)\b/,
   writerNotes:
     /\bthe (?:pack|brief)\b|\bthe sources (?:held|given|provided)\b|\bthe facts (?:held|available|given)\b|\bthis page (?:cannot|can[’']t|does not|doesn[’']t|will not|won[’']t) (?:state|say|show|list)\b|\b(?:not|no) (?:in|among) the (?:facts|sources|pack)\b|(?:\s[—–-]|,)\s*(?:wait|actually|scratch that|i mean|correction)\s*[,:—–]/i,

@@ -62,7 +62,7 @@ import { profileItemsUsed } from "../voice/profile-block";
 import { layoutPage, withClosing, type LaidPage } from "./compose";
 import { recordedRead, type SourcedFact } from "./grounding";
 import { packStatements, type ContextPack } from "./pack";
-import { batteryBasis, checkPage, storedClaim } from "./battery";
+import { batteryBasis, checkPage, storedClaim, tabledHeading } from "./battery";
 import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
 import { fixNotes, offPage, onTopicFacts, withFitFact, withoutBusiness, withoutWriterNotes, type FixNote, type RepairRecord } from "./repair";
 import { languagePack } from "@/lib/locale/language";
@@ -305,14 +305,14 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     // With no passage of its own, the page names the business nowhere: not in its body, its FAQ or its closing line.
     const silent = grounding === undefined ? brandTokens(a.site) : [];
     const quiet = (text: string): boolean => silent.length === 0 || !namesBrand(text, silent);
+    const glance = tabledHeading(template, shaped.sections);
     // The writer's notes about its pack or brief go before any check reads the page.
-    const notes = withoutWriterNotes(shaped.body.bodyMarkdown, shaped.faq, languagePack(pack.locale?.language ?? "en").writerNotes);
+    const notes = withoutWriterNotes(shaped.body.bodyMarkdown, shaped.faq, languagePack(pack.locale?.language ?? "en").writerNotes, glance);
     const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: notes.markdown }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
     const own = laid.sections.find((section) => ["business", "next_step"].includes(section.key))?.heading;
-    const glance = laid.sections.find((section) => template.sections.find((slot) => slot.key === section.key)?.block === "table")?.heading;
     // Issue 1507: a stray bracket goes and a numbered list counts from 1, in code, before stage 4 reads the page.
     const tidied = renumberSteps(withoutBrokenLinks(laid.body.bodyMarkdown));
-    const written = completeTables(applyLinks(silent.length === 0 ? tidied : withoutBusiness(tidied, a.site).markdown, { ...linking, appendMissing: false }));
+    const written = completeTables(applyLinks(silent.length === 0 ? tidied : withoutBusiness(tidied, a.site, glance).markdown, { ...linking, appendMissing: false }));
     const closing = applyLinks(laid.closing, { ...linking, appendMissing: false }).trim();
     const writer = [written.trimEnd(), closing].filter(Boolean).join("\n\n");
     const lay = (words: string): string => {
