@@ -433,7 +433,7 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.approve.q": "Do I have to approve each page?",
   "landing.faq.approve.a": "No, every page goes live by itself. You can edit or stop it first.",
   "landing.faq.results.q": "How long until I see results?",
-  "landing.faq.results.a": "First pages go live in week 1, once your site is connected. Each Monday email shows what went live and how your pages are doing.",
+  "landing.faq.results.a": "First pages go live in week 1, once your site is connected.\nGoogle finds them in days to weeks. Showing up in searches takes weeks.",
   "landing.faq.stop.q": "What if I want to stop?",
   "landing.faq.stop.a": "Cancel any time in Settings, and you’re not charged again. You keep a download of every page.",
   "landing.faq.any.q": "Will it work for my business?",
@@ -443,8 +443,6 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.german.q": "Does it work in German?",
   "landing.faq.trial.q": "Can I see the work before I pay?",
   "landing.faq.trial.a": "Yes, your scan is free, with no account. If it finds a missing page, we email you one free.",
-  /** Pricing's short answer on stopping, and the one answer on German. */
-  "landing.faq.stop.short": "Cancel any time in Settings; you’re not charged again. Your export of every page stays available.",
   "landing.faq.german.short": "Yes, sites in {germanCountries} are checked and written in German. Everywhere else gets English.",
 
   /* ── The quiet pages (#936) ───────────────────────────────────────────

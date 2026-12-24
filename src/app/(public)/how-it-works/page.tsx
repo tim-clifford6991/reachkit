@@ -1,5 +1,5 @@
 // How the product works, in public (board *How it works*, docs/DESIGN.md *How it works page*): the eight jobs in
-// four chapters, each with its example picture, and the asks between them.
+// four steps, each with its example picture, one score ask and the price card.
 //
 // No figure is typed: every number is a slot filled from `_how/facts.ts`, and the example's own numbers come from
 // `_how/specimen.ts`. It says once that pages are written with an AI model.
@@ -10,22 +10,19 @@ import type { Metadata } from "next";
 import { Sparkles } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { CARD_LIFT } from "@/ui/lift";
-import { offerSlots } from "@/lib/account/offer/launch";
-import { now } from "@/lib/config/now";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { measuredCountryLists } from "@/lib/locale/locales";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "../pricing/actions";
 import { OWN_PAGES_URL } from "../_how/facts";
-import { CHAPTERS, Job, jobLines, JOBS, Numbers, Points, SLOTS, type JobName } from "../_how/jobs";
-import { EXAMPLES } from "../_how/specimen";
-import { CARD, ReportGlance, Road, WhatToExpect, YourPart } from "../_how/visuals";
+import { CHAPTERS, Job, JOBS, SLOTS, type JobName } from "../_how/jobs";
+import { CARD, WhatToExpect, YourPart } from "../_how/visuals";
 import { FieldCta } from "../_landing/FieldCta";
 import { SCAN_LOOK, SECTION_HEADING } from "../_landing/sections";
 import { Head } from "../_library/head";
 import { START_ID } from "../_library/parts";
-import { GuaranteeCard, OfferStrip, PurpleBand, ScoreTeaser, Start, TwoDoors } from "../_offer/asks";
+import { ScoreTeaser, Start } from "../_offer/asks";
 import { PriceHeading, PricingCard } from "../scan/[domain]/_modules/pricing";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.how);
@@ -37,19 +34,16 @@ const DISCLOSURE_TEST_ID = "how-disclosure";
 const CHECKOUT_TEST_ID = "how-checkout";
 /** Every Start here goes to the price panel on this page. */
 const OFFER = "#offer";
-const SCORE_ID = "score";
 
 const INNER = "rise mx-auto w-full max-w-6xl px-4";
 const LABEL = "text-xs font-semibold uppercase tracking-wide text-primary";
 const BODY = "text-base-content/70";
-const FIRST_WEEK = { week: 1 };
 
 const bandClass = (band: boolean | undefined, pad = "py-12 lg:py-20"): string =>
   `border-base-300 border-t ${pad} ${band === true ? "bg-base-100" : ""}`;
 
 function Section(p: {
   id: string;
-  eyebrow?: string;
   title: React.ReactNode;
   body?: string;
   /** What it shows under the text, full width, rather than beside it. */
@@ -62,12 +56,7 @@ function Section(p: {
     <section id={p.id} aria-labelledby={heading} className={bandClass(p.band)}>
       <div className={`${INNER} grid grid-cols-1 items-start gap-8 ${p.wide === true ? "" : "lg:grid-cols-[5fr_7fr] lg:gap-12"}`}>
         <div className="flex min-w-0 flex-col gap-4">
-          <div>
-            {p.eyebrow === undefined ? null : <p className={LABEL}>{p.eyebrow}</p>}
-            <h2 id={heading} className="mt-2">
-              {p.title}
-            </h2>
-          </div>
+          <h2 id={heading}>{p.title}</h2>
           {p.body === undefined ? null : <p className={`${BODY} max-w-2xl`}>{p.body}</p>}
         </div>
         <div className="flex min-w-0 flex-col items-stretch gap-4">{p.children}</div>
@@ -76,36 +65,21 @@ function Section(p: {
   );
 }
 
-/** An ask between two sections. */
-const Ask = (p: { band?: boolean; children: React.ReactNode }): React.JSX.Element => (
-  <div className={bandClass(p.band, "py-12 lg:py-16")}>
-    <div className={INNER}>{p.children}</div>
-  </div>
-);
-
 const ScanCta = (): React.JSX.Element => <FieldCta section={START_ID} label={copy("landing.submit.label")} className={`${SCAN_LOOK} btn-lg`} />;
 
-/** The four chapters, each card a link to its first job. */
-function Chapters(): React.JSX.Element {
-  return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <h2 className="text-lg">{copy("how.steps.jump")}</h2>
-      <ol className="grid grid-cols-1 gap-3">
-        {CHAPTERS.map(({ n, jobs }) => (
-          <li key={n} className="min-w-0">
-            <a href={`#${JOBS[jobs[0]].id}`} className={`${CARD} ${CARD_LIFT} flex-row items-center gap-4 p-5`}>
-              <span className="text-primary text-5xl font-extrabold tracking-tight">{n}</span>
-              <span className="flex min-w-0 flex-col">
-                <span className="text-lg font-bold">{copy(`chapter.${n}.name`)}</span>
-                <span className={`${BODY} text-sm`}>{copy(`chapter.${n}.short`, SLOTS)}</span>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
+/** The four steps, each card a link to its first job. */
+const Steps = (): React.JSX.Element => (
+  <ol className="grid grid-cols-1 gap-3">
+    {CHAPTERS.map(({ n, jobs }) => (
+      <li key={n} className="min-w-0">
+        <a href={`#${JOBS[jobs[0]].id}`} className={`${CARD} ${CARD_LIFT} flex-row items-center gap-4 p-5`}>
+          <span className="text-primary text-5xl font-extrabold tracking-tight">{n}</span>
+          <span className="min-w-0 text-lg font-bold">{copy(`chapter.${n}.name`)}</span>
+        </a>
+      </li>
+    ))}
+  </ol>
+);
 
 function Top(): React.JSX.Element {
   return (
@@ -126,16 +100,16 @@ function Top(): React.JSX.Element {
               <p className={`${BODY} font-mono text-xs`}>{copy("landing.hero.assurance")}</p>
             </>
           }
-          aside={<Chapters />}
+          aside={<Steps />}
         />
       </div>
     </section>
   );
 }
 
-/** One job's band: its chapter's head where it opens one, the job, and its detail with any `note` under it. */
+/** One job's band: its chapter's head where it opens one, then the job with any `note` under it. */
 function job(name: JobName, p: { band?: boolean; note?: React.ReactNode } = {}): React.JSX.Element {
-  const { id, more } = JOBS[name];
+  const { id } = JOBS[name];
   const heading = `${id}-h`;
   const chapter = CHAPTERS.find(({ jobs }) => jobs[0] === name);
   return (
@@ -149,11 +123,7 @@ function job(name: JobName, p: { band?: boolean; note?: React.ReactNode } = {}):
           </div>
         )}
         <Job name={name} headingId={heading}>
-          <div className="rounded-box bg-base-200 flex w-full flex-col gap-3 p-4">
-            <p className="text-sm font-semibold">{copy("job.detail")}</p>
-            <Points lines={jobLines(name, "more.", more)} />
-            {p.note}
-          </div>
+          {p.note}
         </Job>
       </div>
     </section>
@@ -164,16 +134,11 @@ type Question = { q: CopyKey; a: CopyKey; vars?: Record<string, string | number>
 
 /** The questions, in the landing's and pricing's words. */
 const questions = (): readonly Question[] => [
-  { q: "landing.faq.results.q", a: "landing.faq.results.a" },
-  { q: "landing.faq.approve.q", a: "landing.faq.approve.a" },
-  { q: "landing.faq.true.q", a: "landing.faq.true.short" },
-  { q: "landing.faq.apps.q", a: "landing.faq.apps.a" },
   { q: "landing.faq.any.q", a: "landing.faq.any.a" },
   { q: "landing.faq.start.q", a: "landing.faq.start.a" },
   { q: "landing.faq.german.q", a: "landing.faq.german.short", vars: measuredCountryLists() },
   { q: "pricing.faq.sites.q", a: "pricing.faq.sites.a", vars: SLOTS },
   { q: "landing.faq.stop.q", a: "landing.faq.stop.a" },
-  { q: "pricing.faq.refund.q", a: "pricing.faq.refund.a", vars: offerSlots(now()) },
 ];
 
 export default function HowItWorksPage(): React.JSX.Element {
@@ -182,7 +147,7 @@ export default function HowItWorksPage(): React.JSX.Element {
       arms={{
         compact: {
           kind: "declared",
-          note: "full-width bands: the head and its four chapters, then one band per job, ask and section, each one column of text then its picture",
+          note: "full-width bands: the head and its four steps, then one band per job and section, the score ask and the price card, each one column of text then its picture",
         },
         medium: { kind: "same-as-below" },
         wide: { kind: "same-as-below" },
@@ -191,30 +156,20 @@ export default function HowItWorksPage(): React.JSX.Element {
       <main className="flex flex-col" data-testid={PAGE_TEST_ID}>
         <Top />
 
-        <Section id="report" band eyebrow={copy("how.report.eyebrow")} title={copy("how.report.heading")} body={copy("how.report.line")}>
-          {ReportGlance(EXAMPLES.plumber)}
-          <div>
-            <ScanCta />
-          </div>
-        </Section>
-        <div className={bandClass(false, "py-12")}>
-          <div className={INNER}>
-            <Numbers />
-          </div>
-        </div>
-
         {job("know", { band: true })}
-
         {job("competitors")}
         {job("searches", { band: true })}
         {job("ai")}
 
-        <Ask>
-          <ScoreTeaser id={SCORE_ID} offer={OFFER} />
-        </Ask>
+        <div className={bandClass(true, "py-12 lg:py-16")}>
+          <div className={INNER}>
+            <ScoreTeaser offer={OFFER} />
+          </div>
+        </div>
 
-        {job("plan", { band: true })}
+        {job("plan")}
         {job("true", {
+          band: true,
           note: (
             <p className="flex items-start gap-2.5" data-testid={DISCLOSURE_TEST_ID}>
               <Sparkles size={18} strokeWidth={1.75} aria-hidden className="text-primary mt-1 shrink-0" />
@@ -222,37 +177,15 @@ export default function HowItWorksPage(): React.JSX.Element {
             </p>
           ),
         })}
-        {job("live", { band: true })}
+        {job("live")}
+        {job("current", { band: true })}
 
-        <Ask>
-          <GuaranteeCard />
-        </Ask>
-
-        {job("current")}
-        <Section id="found" band title={copy("how.found.title", FIRST_WEEK)} body={copy("how.found.body")}>
+        <Section id="found" title={copy("how.found.title")} body={copy("how.found.body")}>
           <WhatToExpect />
         </Section>
-
-        <Ask>
-          <OfferStrip offer={OFFER} />
-        </Ask>
-
-        <Section id="you-do" title={copy("how.part.title")} body={copy("how.part.body")}>
+        <Section id="you-do" band title={copy("how.part.title")}>
           <YourPart />
         </Section>
-
-        <Ask band>
-          <TwoDoors offer={OFFER} />
-        </Ask>
-
-        <section aria-labelledby="road-h" className={bandClass(true)}>
-          <div className={`${INNER} flex flex-col gap-10`}>
-            <h2 id="road-h" className={`text-center ${SECTION_HEADING}`}>
-              {copy("landing.road.heading")}
-            </h2>
-            <Road />
-          </div>
-        </section>
 
         {/* Links to the old price section still land here; `#offer` is the price panel inside the card. */}
         <section id="value" aria-labelledby="value-h" className={bandClass(false)}>
@@ -264,10 +197,10 @@ export default function HowItWorksPage(): React.JSX.Element {
           </div>
         </section>
 
-        <Section id="faq" title={copy("landing.faq.heading")} wide>
+        <Section id="faq" band title={copy("landing.faq.heading")} wide>
           <div className="grid min-w-0 grid-cols-1 items-start gap-2 lg:grid-cols-2">
             {questions().map((item) => (
-              <details key={item.q} className="collapse collapse-arrow card-border bg-base-100 min-w-0">
+              <details key={item.q} className="collapse collapse-arrow card-border bg-base-100 min-w-0 lg:odd:last:col-span-2">
                 <summary className="collapse-title font-semibold">{copy(item.q)}</summary>
                 <div className="collapse-content text-sm text-base-content/70">
                   <p>{copy(item.a, item.vars)}</p>
@@ -281,9 +214,6 @@ export default function HowItWorksPage(): React.JSX.Element {
           </a>
         </Section>
 
-        <div className={`${INNER} pb-16 lg:pb-24`}>
-          <PurpleBand variant="close" offer={OFFER} />
-        </div>
       </main>
     </Surface>
   );

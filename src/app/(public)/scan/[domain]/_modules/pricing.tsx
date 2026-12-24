@@ -94,7 +94,7 @@ function Bonuses(p: { taken?: number | null }): React.JSX.Element {
 }
 
 /** The solid purple price block of a sale: the struck standard price, the sale's price; read aloud as one line. */
-export function SalePrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
+function SalePrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   return (
     <div className="rounded-box flex flex-col gap-2 bg-(--brand) p-5 text-white">
       <p className="flex flex-wrap items-baseline gap-x-3">
@@ -133,7 +133,7 @@ function linked(text: string, link: string): React.ReactNode {
 }
 
 /** The plain standing price. */
-export function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
+function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Element {
   return (
     <p className="flex flex-wrap items-baseline gap-2">
       <span className="text-6xl leading-none font-bold">{p.s.price}</span>
@@ -143,12 +143,12 @@ export function PlainPrice(p: { s: ReturnType<typeof slotsOf> }): React.JSX.Elem
 }
 
 /** A sale's clock under its line. */
-export function SaleClock(p: { ends: number; s: ReturnType<typeof slotsOf>; line: string; timer?: string; chip?: string }): React.JSX.Element {
+function SaleClock(p: { ends: number; s: ReturnType<typeof slotsOf>; line: string; timer?: string; chip?: string }): React.JSX.Element {
   return <Deadline builtAt={now().getTime()} ends={p.ends} chip={p.chip} words={{ ends: p.line, timer: p.timer ?? copy("offer.banner.timer", p.s), units: units() }} />;
 }
 
 /** The launch places left; its height, two lines on a phone, is held from first paint, so what follows never moves when the count arrives. */
-export function Places(p: { s: ReturnType<typeof slotsOf>; taken?: number | null; badge?: string }): React.JSX.Element {
+function Places(p: { s: ReturnType<typeof slotsOf>; taken?: number | null; badge?: string }): React.JSX.Element {
   return (
     <div className={`flex items-center justify-center ${p.badge === undefined ? "min-h-9 max-sm:min-h-15" : "min-h-8"}`}>
       <ByPlaces
@@ -161,7 +161,7 @@ export function Places(p: { s: ReturnType<typeof slotsOf>; taken?: number | null
 }
 
 /** The money back, said under a Start. */
-export function Guarantee(): React.JSX.Element {
+function Guarantee(): React.JSX.Element {
   return (
     <p className="flex items-start gap-2 text-sm">
       <ShieldCheck size={18} strokeWidth={1.75} aria-hidden className="text-success mt-0.5 shrink-0" />
@@ -231,8 +231,6 @@ function Panel(p: { arm: (typeof ARMS)[number]; start: React.ReactNode; refused?
       ) : null}
       {p.start}
       <Guarantee />
-      <p className="text-base-content/70 text-sm">{copy("offer.next")}</p>
-      <p className="text-base-content/70 text-sm">{copy("landing.plan.terms")}</p>
       <ScanFirst href={p.scanFirst} />
       {p.firstPage !== false && <p className="text-base-content/70 text-center text-sm">{p.firstPage ? linked(copy("offer.free"), copy("offer.free.link")) : copy("offer.free")}</p>}
     </div>
@@ -253,7 +251,7 @@ const darkRefused = (refusal: CheckoutRefusal): React.JSX.Element => (
  *  tiles beside it say what we do. The surface is the page's ink, so it stays dark-on-light in both themes. */
 export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refused; taken?: number | null }): React.JSX.Element {
   return (
-    <section aria-labelledby="price-card" className="card bg-base-content text-base-100 h-full">
+    <section aria-labelledby="price-card" className="card bg-base-content text-base-100">
       <div className="card-body gap-3 p-5">
         {phased((arm) => (
           <span className="badge h-auto border-0 bg-(--brand) py-1 font-semibold whitespace-normal text-white">{copy(NAME[arm.phase], slotsOf(arm))}</span>
@@ -296,7 +294,7 @@ export function PriceCard(p: { startAction: () => Promise<void>; refused?: Refus
   );
 }
 
-/** One card: the name, then what we do and the price panel; from `lg` side by side, one DOM order at every width. */
+/** One card: the name, what we do, the price panel, then what follows payment; from `lg` side by side, one DOM order at every width. */
 export function PricingCard(
   p: {
     startAction?: () => Promise<void>;
@@ -323,16 +321,21 @@ export function PricingCard(
           {phased((arm) => copy(NAME[arm.phase], slotsOf(arm)))}
         </h2>
       </div>
-      <div className="card-body gap-8 p-5 md:p-10 lg:flex-row lg:items-start lg:gap-12">
-        <div className="flex min-w-0 flex-1 flex-col gap-5">
+      <div className="card-body grid grid-cols-1 gap-8 p-5 md:p-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-12 lg:gap-y-5">
+        <div className="flex min-w-0 flex-col gap-5">
           <p className="text-2xl font-bold text-balance">{copy("offer.week")}</p>
           {p.tiles === false ? null : <Work />}
           <p className="font-semibold">{copy("offer.say")}</p>
           {phased((arm) => (arm.phase === "launch" ? <Bonuses taken={p.taken} /> : null))}
         </div>
         {/* Start Now lands here, so the price and the paying button show together. */}
-        <div id="offer" className="min-w-0 shrink-0 lg:w-96">
+        <div id="offer" className="min-w-0 lg:row-span-2">
           {phased((arm) => <Panel arm={arm} start={start(copy("offer.start.priced", slotsOf(arm)))} refused={p.refused} taken={p.taken} firstPage={p.firstPage} scanFirst={p.scanFirst} />)}
+        </div>
+        {/* Under the bonuses from `lg`, after Start on a phone. */}
+        <div className="text-base-content/70 flex min-w-0 flex-col gap-2 text-sm lg:col-start-1">
+          <p>{copy("offer.next")}</p>
+          <p>{copy("landing.plan.terms")}</p>
         </div>
       </div>
     </section>

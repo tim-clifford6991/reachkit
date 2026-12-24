@@ -12,8 +12,9 @@ import { staticMetadata } from "../_seo/metadata";
 import { ScanForm } from "../_landing/ScanForm";
 import { scanFormWords } from "../_landing/scan-form-words";
 import { EXAMPLES } from "../_how/specimen";
+import { ExampleTag } from "../_how/visuals";
 import { BAND, LibraryPage, Tile, Compare } from "../_library/parts";
-import { OfferStrip, PurpleBand, ScoreTeaser } from "../_offer/asks";
+import { ShortGuarantee, Start } from "../_offer/asks";
 import { onPageChecks } from "./_check/checks";
 import { EXAMPLE_META, EXAMPLE_ON_PAGE } from "./_check/example";
 import { GoogleResult, Status } from "./_check/parts";
@@ -33,7 +34,8 @@ function CardHead(p: { icon: typeof Search; name: CopyKey; solid?: boolean }): R
   return (
     <div className="flex items-center gap-3">
       <Tile Icon={p.icon} tone={p.solid ? "solid" : "primary"} />
-      <h2 className="card-title text-lg">{copy(p.name)}</h2>
+      <h2 className="card-title min-w-0 flex-1 text-lg">{copy(p.name)}</h2>
+      <ExampleTag />
     </div>
   );
 }
@@ -157,10 +159,11 @@ export default function ToolsPage(): React.JSX.Element {
         </ul>
       </section>
       <div className="flex min-w-0 flex-col gap-10 pt-6">
-        <ScoreTeaser />
         <Compare variant="tools" />
-        <OfferStrip />
-        <PurpleBand variant="tools" />
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Start />
+          <ShortGuarantee />
+        </div>
       </div>
     </LibraryPage>
   );

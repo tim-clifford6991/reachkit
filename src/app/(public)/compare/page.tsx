@@ -10,7 +10,7 @@ import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { cardLines, COMPARISONS, COMPARISON_GROUPS, type Comparison } from "../_library";
 import { BAND, CompareCard, GROUP_ICON, LibraryPage, ScanJump, Tile, Trademarks } from "../_library/parts";
-import { OfferStrip, TwoDoors } from "../_offer/asks";
+import { ScoreTeaser } from "../_offer/asks";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.compare);
 
@@ -109,9 +109,8 @@ export default function ComparePage(): React.JSX.Element {
           </ul>
         </section>
       ))}
-      <div className="flex min-w-0 flex-col gap-10 pt-6">
-        <OfferStrip />
-        <TwoDoors />
+      <div className="pt-6">
+        <ScoreTeaser />
       </div>
       <Trademarks />
     </LibraryPage>

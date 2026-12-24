@@ -1,9 +1,9 @@
 // SPEC §2 Gallery lists every report — the free-scans
-// gallery: the heading with the count → the Score Teaser → the reports,
-// filtered by kind of business, searched and sorted → the closing asks.
+// gallery: the heading with the count → the reports, filtered by kind of
+// business, searched and sorted → the compare rows → the Score Teaser.
 //
 // **On a phone the first card is on screen on load** (SPEC §2 Gallery board):
-// the sticky toolbar is two rows and the Score Teaser follows the reports below `lg`.
+// the sticky toolbar is two rows and the Score Teaser follows the reports.
 //
 // **Server-rendered and paged, with no client state.** Every control is a
 // link or a GET form over this page's own address — `q`, `kind`, `sort`,
@@ -44,7 +44,7 @@ import {
 import { SCAN_LOOK } from "../_landing/sections";
 import { Head } from "../_library/head";
 import { Compare } from "../_library/parts";
-import { OfferStrip, PurpleBand, ScoreTeaser } from "../_offer/asks";
+import { ScoreTeaser } from "../_offer/asks";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { SiteMark } from "@/ui/SiteMark";
@@ -205,9 +205,6 @@ function SortMenu(p: { view: View }): React.JSX.Element {
   );
 }
 
-/** The Score Teaser's name below `lg`; the wide one holds `#start`. */
-const BELOW_LIST_ID = "start-below-list";
-
 export default async function ScansPage(props: {
   searchParams: Promise<Params>;
 }): Promise<React.JSX.Element> {
@@ -252,11 +249,6 @@ export default async function ScansPage(props: {
             lead={<p className="text-base-content/70 max-w-2xl text-lg">{copy("gallery.subline", { count: String(sites) })}</p>}
           />
         </section>
-
-        {/* Drawn twice, one per width, so focus follows the screen in every browser. */}
-        <div className="mx-auto w-full max-w-6xl px-4 pb-8 max-lg:hidden">
-          <ScoreTeaser />
-        </div>
 
         <section aria-labelledby="list" className="flex flex-col">
           <h2 id="list" className="mx-auto w-full max-w-6xl px-4 pb-3 text-2xl">
@@ -376,15 +368,9 @@ export default async function ScansPage(props: {
           </div>
         </section>
 
-        {/* Below `lg` it follows the reports, so a phone opens on them (SPEC §2 *Gallery board*). */}
-        <div className="mx-auto w-full max-w-6xl px-4 pt-8 pb-8 lg:hidden">
-          <ScoreTeaser id={BELOW_LIST_ID} />
-        </div>
-
-        <div className="rise mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 pb-12">
+        <div className="rise mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 pt-8 pb-12">
           <Compare variant="scans" />
-          <OfferStrip />
-          <PurpleBand variant="scans" otherField={BELOW_LIST_ID} />
+          <ScoreTeaser />
         </div>
       </main>
     </Surface>

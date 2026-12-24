@@ -137,22 +137,21 @@ type Row = readonly [CopyKey, CopyKey];
 /** The two-column section above the loop: what this page gives, beside what ReachKit gives your site. */
 interface Weekly {
   readonly title: CopyKey;
-  readonly lead?: CopyKey;
   readonly them: CopyKey;
   readonly us: CopyKey;
   readonly rows: readonly Row[];
 }
 
-/** Compare's head card: what a tool leaves you beside what ReachKit does. */
-export function CompareCard(): React.JSX.Element {
-  const w = wordsOf({
-    title: "library.close.compare.title",
-    them: "library.close.compare.them",
-    us: "library.close.compare.us",
-    rows: ([1, 2, 3, 4, 5] as const).map((n): Row => [`library.close.compare.${n}.them`, `library.close.compare.${n}.us`]),
-  });
-  return <WeeklyCard w={w} titled />;
-}
+/** Compare's head card: what a tool leaves you beside what ReachKit does; the page's lead is its title. */
+export const CompareCard = (): React.JSX.Element => (
+  <WeeklyCard
+    w={{
+      them: copy("library.close.compare.them"),
+      us: copy("library.close.compare.us"),
+      rows: ([1, 2, 3, 4, 5] as const).map((n) => [copy(`library.close.compare.${n}.them`), copy(`library.close.compare.${n}.us`, FIGURES)] as const),
+    }}
+  />
+);
 
 /** Every figure a closing sentence states, read from the constants that run the product. */
 export const FIGURES = {
@@ -193,13 +192,12 @@ function Side(p: { text: string; className: string; Icon: LucideIcon }): React.J
   );
 }
 
-/** The them-and-us rows in one card; titled where it stands alone as a head's card. */
-function WeeklyCard(p: { w: WeeklyWords; titled?: true }): React.JSX.Element {
+/** The them-and-us rows in one card. */
+function WeeklyCard(p: { w: Omit<WeeklyWords, "title" | "lead"> }): React.JSX.Element {
   const w = p.w;
   return (
     <div className={CARD}>
       <div className={BODY}>
-        {p.titled ? <h2 className="card-title">{w.title}</h2> : null}
         <div aria-hidden className="text-base-content/70 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-3 text-xs font-semibold tracking-wide uppercase">
           <span>{w.them}</span>
           <ArrowRight size={14} strokeWidth={1.75} className="mt-0.5" />
@@ -237,7 +235,6 @@ export function WeeklyLoop(p: { w: WeeklyWords; children?: React.ReactNode }): R
 function wordsOf(w: Weekly): WeeklyWords {
   return {
     title: copy(w.title),
-    ...(w.lead === undefined ? {} : { lead: copy(w.lead, FIGURES) }),
     them: copy(w.them),
     us: copy(w.us),
     rows: w.rows.map(([them, us]) => [copy(them, FIGURES), copy(us, FIGURES)] as const),
@@ -250,10 +247,7 @@ export function checkedDomain(value: string): string | undefined {
   return parsed.ok ? parsed.domain : undefined;
 }
 
-const TEARDOWN_ROW_1: Row = ["library.close.teardown.1.them", "library.close.teardown.1.us"];
-const TEARDOWN_ROW_3: Row = ["library.close.teardown.3.them", "library.close.teardown.3.us"];
 const TOOL = { title: "library.close.tools.title", them: "library.close.tool.them", us: "library.close.weekly" } as const;
-const TEARDOWN = { them: "library.close.teardown.them", us: "library.close.teardown.us" } as const;
 
 /** Each page's rows: what it leaves you beside what ReachKit does. */
 const COMPARES = {
@@ -284,7 +278,6 @@ const COMPARES = {
   },
   scans: {
     title: "library.close.scans.title",
-    lead: "library.close.scans.lead",
     them: "library.close.scans.them",
     us: "library.close.weekly",
     rows: [
@@ -293,15 +286,15 @@ const COMPARES = {
       ["library.close.scans.3.them", "library.close.scans.3.us"],
     ],
   },
-  teardowns: {
-    ...TEARDOWN,
-    title: "library.close.teardowns.title",
-    rows: [TEARDOWN_ROW_1, ["library.close.teardowns.2.them", "library.close.teardown.2.us"], TEARDOWN_ROW_3],
-  },
   teardown: {
-    ...TEARDOWN,
     title: "library.close.teardown.title",
-    rows: [TEARDOWN_ROW_1, ["library.close.teardown.2.them", "library.close.teardown.2.us"], TEARDOWN_ROW_3],
+    them: "library.close.teardown.them",
+    us: "library.close.teardown.us",
+    rows: [
+      ["library.close.teardown.1.them", "library.close.teardown.1.us"],
+      ["library.close.teardown.2.them", "library.close.teardown.2.us"],
+      ["library.close.teardown.3.them", "library.close.teardown.3.us"],
+    ],
   },
 } as const satisfies Record<string, Weekly>;
 

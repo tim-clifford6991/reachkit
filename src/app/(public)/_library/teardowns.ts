@@ -208,7 +208,7 @@ export const TEARDOWNS: readonly Teardown[] = [
       {
         heading: "Why this page changed",
         paragraphs: [
-          "A teardown is a read of a page on one day, and pages change. That is why each teardown here carries the date it was last read.",
+          "A review is a read of a page on one day, and pages change. That is why each review here carries the date it was last read.",
         ],
       },
     ],

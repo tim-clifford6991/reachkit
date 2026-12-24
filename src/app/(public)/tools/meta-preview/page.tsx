@@ -11,7 +11,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { staticMetadata } from "../../_seo/metadata";
 import { BAND, BODY, CARD, checkedDomain, LibraryPage, Compare, Trail } from "../../_library/parts";
-import { OfferStrip, PurpleBand, TwoDoors } from "../../_offer/asks";
+import { ScoreTeaser } from "../../_offer/asks";
 import { PREVIEW_TAGS, tagName, tagValue, tagWords } from "../_check/checks";
 import { EXAMPLE_META } from "../_check/example";
 import { Callout, GoogleResult, pagePlace, ResultHead, RESULT_ID, Status } from "../_check/parts";
@@ -209,10 +209,8 @@ export default async function MetaPreviewPage({ searchParams }: Props): Promise<
     >
       {value === "" ? <Preview tags={EXAMPLE_META} /> : <Result raw={value} />}
       <div className="flex min-w-0 flex-col gap-10 pt-6">
-        <PurpleBand variant="result" />
         <Compare variant="meta" />
-        <OfferStrip />
-        <TwoDoors domain={checkedDomain(value)} />
+        <ScoreTeaser domain={checkedDomain(value)} />
       </div>
     </LibraryPage>
   );
