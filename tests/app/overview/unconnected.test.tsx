@@ -18,7 +18,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { fakeDb, type FakeDb } from "../../publish/harness";
 
 const db: FakeDb = fakeDb();
-vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
+// Under `@/lib/db`, not in its place: vitest hands the real module to one of two overlapping imports of a mocked one, and the page's reads overlap.
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => db.client }));
 vi.mock(import("@/lib/account/identity/session"), async (original) => {
   const signedIn = async () => ({ userId: ACCOUNT.userId, site: { id: SITE_ID, user_id: ACCOUNT.userId, domain: ACCOUNT.domain, timezone: ZONE, created_at: ACCOUNT.createdAt.toISOString(), setup_completed_at: null } });
   return { ...(await original()), pageAccount: signedIn, currentAccount: signedIn };
