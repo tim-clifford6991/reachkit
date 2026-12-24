@@ -138,7 +138,7 @@ export async function saveCategoryAction(form: FormData): Promise<MarketChangeSt
   const started = await startRemeasure({ siteId: account.siteId, domain: before.domain });
   const remeasure: RemeasureAnswer = started.started
     ? { started: true }
-    : { started: false, line: remeasureRefusal(started, account.timeZone) };
+    : { started: false, line: remeasureRefusal(started, account.timeZone, "save") };
   // The whole app re-reads on a start: the shell's panel now names the
   // pass's step, which is the founder's loader.
   if (started.started) revalidatePath("/app", "layout");
@@ -171,7 +171,7 @@ export async function saveLocaleAction(form: FormData): Promise<LocaleChangeStat
   revalidatePath(DESTINATION_HREF.settings);
   const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
   const started = await startRemeasure({ siteId: account.siteId, domain: account.domain });
-  if (!started.started) return { answer: "saved", remeasure: { started: false, line: remeasureRefusal(started, account.timeZone) } };
+  if (!started.started) return { answer: "saved", remeasure: { started: false, line: remeasureRefusal(started, account.timeZone, "save") } };
   revalidatePath("/app", "layout");
   return { answer: "saved", remeasure: { started: true } };
 }

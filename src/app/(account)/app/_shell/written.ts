@@ -38,13 +38,21 @@ export function writtenLine(
 
 const NO_ACCESS_KEY = {
   past_due: "next-publish.unpaid",
-  ended: "next-publish.ended",
-  unreadable: "settings.billing.unreachable",
+  ended: "setup.remeasure.refused.ended",
+  unreadable: "settings.destination.check.could-not-ask",
 } as const satisfies Record<Extract<RemeasureStart, { because: "no_access" }>["cause"], CopyKey>;
 
+/** A refusal that follows a stored change says the change was saved first; every such line takes its "Saved." here. */
+function savedLine(line: string): string {
+  return writtenLine("setup.remeasure.saved", { line }) ?? line;
+}
+
 /** What a refused measurement says, on every screen that starts one; the daily bound names its time in the site's own zone. */
-export function remeasureRefusal(refused: Exclude<RemeasureStart, { started: true }>, timeZone: string | null): string {
-  if (refused.because === "no_access") return writtenLine(NO_ACCESS_KEY[refused.cause]) ?? "";
+export function remeasureRefusal(refused: Exclude<RemeasureStart, { started: true }>, timeZone: string | null, after: "press" | "save" = "press"): string {
+  if (refused.because === "no_access") {
+    const line = writtenLine(NO_ACCESS_KEY[refused.cause]) ?? "";
+    return after === "save" ? savedLine(line) : line;
+  }
   if (refused.because === "running") return writtenLine("setup.remeasure.refused.running") ?? "";
   return writtenLine("setup.remeasure.refused.daily-limit", { time: timeZone === null ? "" : formatDateTime(refused.nextAt, timeZone) }) ?? "";
 }

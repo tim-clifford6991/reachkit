@@ -278,6 +278,9 @@ export const SETUP_COPY = Object.freeze({
   "setup.remeasure.refused.empty": "Type a market, or pick one of the suggestions.",
   "setup.remeasure.refused.running": "We’re already checking your market. Your pages follow when it’s done.",
   "setup.remeasure.refused.daily-limit": "You can check again after {time}.",
+  "setup.remeasure.refused.ended": "Your access has ended, so we can’t check your market. Press Start Again in Settings › Account.",
+  /** A refusal after a stored change: `{line}` is the refusal's own sentence. */
+  "setup.remeasure.saved": "Saved. {line}",
 
   // ── The five steps (SPEC §5, 2026-09-20, #908) ──────────────────────
   //
