@@ -146,18 +146,6 @@ export function crossingOf(
   return null;
 }
 
-interface MinimalRpcClient {
-  rpc(
-    fn: string,
-    args: Record<string, unknown>
-  ): PromiseLike<{ data: unknown; error: { message: string } | null }>;
-}
-
-/** The one cast this module needs, for spend functions the generated types do not hold. */
-function untypedRpc(client: ReturnType<typeof dbAdmin>): MinimalRpcClient {
-  return client as unknown as MinimalRpcClient;
-}
-
 /**
  * What the whole product has spent since midnight UTC, in cents.
  *
@@ -167,7 +155,7 @@ function untypedRpc(client: ReturnType<typeof dbAdmin>): MinimalRpcClient {
  */
 export async function readDaySpendCents(now: Date): Promise<number | null> {
   try {
-    const { data, error } = await untypedRpc(dbAdmin()).rpc("fetches_spend_since", {
+    const { data, error } = await dbAdmin().rpc("fetches_spend_since", {
       p_since: dayStartedAt(now).toISOString(),
     });
     if (error) {
@@ -255,6 +243,22 @@ export async function openDayLedger(now: Date): Promise<DayLedger> {
   };
 }
 
+/** What free work (calls on a scan with no site) has spent since midnight UTC, in cents; `null` where unreadable. */
+export async function readFreeDaySpendCents(now: Date): Promise<number | null> {
+  try {
+    const { data, error } = await dbAdmin().rpc("fetches_free_spend_since", { p_since: dayStartedAt(now).toISOString() });
+    if (error) {
+      logUnreadable(error.message, "read-failed", now);
+      return null;
+    }
+    const spent = Number(data);
+    return Number.isFinite(spent) ? spent : null;
+  } catch (error) {
+    logUnreadable(String(error), "threw", now);
+    return null;
+  }
+}
+
 // ── The per-site ceiling ───────────────────────────────────────────────
 
 /** Whether a site's day, standing at `spentCents`, has reached its own
@@ -280,7 +284,7 @@ export function siteCrossingOf(beforeCents: number, afterCents: number): SpendCr
  */
 export async function readSiteDaySpendCents(siteId: string, now: Date): Promise<number | null> {
   try {
-    const { data, error } = await untypedRpc(dbAdmin()).rpc("fetches_site_spend_since", {
+    const { data, error } = await dbAdmin().rpc("fetches_site_spend_since", {
       p_site_id: siteId,
       p_since: dayStartedAt(now).toISOString(),
     });

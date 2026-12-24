@@ -6,26 +6,10 @@ import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { windowWeeks } from "../weekly/movement";
 import { readWeekScans, type WeekReport } from "../weekly/store";
 
-interface MinimalClient {
-  from(table: string): {
-    select(columns: string): {
-      eq(column: string, value: string): {
-        eq(column: string, value: string): {
-          not(column: string, operator: string, value: null): {
-            order(column: string, options: { ascending: boolean }): {
-              limit(n: number): PromiseLike<{ data: { report: unknown }[] | null; error: { message: string } | null }>;
-            };
-          };
-        };
-      };
-    };
-  };
-}
-
 /** The newest, not the first: a market re-measured by a second deep pass is
  *  shown the reading that stands. `null` where none is stored or the read fails. */
 async function readDeepReport(siteId: string): Promise<StoredReport | null> {
-  const { data, error } = await (dbAdmin() as unknown as MinimalClient)
+  const { data, error } = await dbAdmin()
     .from("scans")
     .select("report")
     .eq("site_id", siteId)

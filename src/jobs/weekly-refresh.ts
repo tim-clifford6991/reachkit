@@ -88,10 +88,12 @@ async function firstPass(input: JobInput): Promise<Outcome> {
   return "degraded" in result ? { outcome: "degraded", subjectId: siteId, step: result.degraded } : { outcome: "ran", subjectId: siteId };
 }
 
-/** Setup's send of a site's first pass, keyed on the site: a second send inside the platform's window is dropped, and one after it finds the pass ended. */
+/** Setup's send of a site's first pass, keyed on the site, its address and its newest pass: a second send is dropped or finds the pass ended,
+ *  and an address given after another address's pass, even one given before, is sent anew. */
 export async function sendFirstPass(a: { siteId: string; domain: string }): Promise<void> {
-  const { sendSubjectEvents } = await import("./client");
-  await sendSubjectEvents("weekly/refresh", [{ key: `first:${a.siteId}`, data: { siteId: a.siteId, domain: a.domain, first: true } }]);
+  const [{ sendSubjectEvents }, { latestPass }] = await Promise.all([import("./client"), import("@/lib/scan/deep/remeasure")]);
+  const after = (await latestPass(a.siteId))?.id ?? "none";
+  await sendSubjectEvents("weekly/refresh", [{ key: `first:${a.siteId}:${a.domain}:${after}`, data: { siteId: a.siteId, domain: a.domain, first: true } }]);
 }
 
 /** *Measure again*: the first pass once more, on the row its request claimed, under that row's key, so each allowed press starts exactly one pass. */

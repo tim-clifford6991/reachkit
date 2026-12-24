@@ -16,7 +16,7 @@ import { readSiteCategory } from "../site-category";
 import { affordsSeed, questionsAffordable } from "../budgets";
 import type { Bounds } from "../ceilings";
 import { searchFootprintOf, type ThinFootprint } from "../search-footprint";
-import { attempt, failed, localeOfPass, poolOf, type StageArgs, type StageFailure, untyped } from "./sections";
+import { attempt, failed, localeOfPass, poolOf, type StageArgs, type StageFailure } from "./sections";
 import { holdsTown, inPlace, outOfPlace, townFromPage } from "./place";
 import { sizeTrackedRivals } from "./rivals";
 import { provenBeforeBuying } from "@/lib/market/footprint";
@@ -325,8 +325,8 @@ export async function readMarket(a: StageArgs, abandoned: () => boolean): Promis
 async function recentSearches(siteId: string, at: Date): Promise<string[]> {
   try {
     const since = new Date(at.getTime() - SELECTION.freshWeeks * 7 * DAY_MS).toISOString();
-    const { data, error } = await untyped(dbAdmin())
-      .from<{ questions: unknown }>("scans")
+    const { data, error } = await dbAdmin()
+      .from("scans")
       .select("questions:report->questions")
       .eq("site_id", siteId)
       .gte("created_at", since);

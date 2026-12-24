@@ -62,7 +62,7 @@ import { plannedStopPath } from "@/lib/opportunities/stop";
 import { readOpportunity } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { readPublishingFacts, type ScheduledPage } from "./drafts-read";
-import { publishDb } from "@/lib/publish/db";
+import { dbAdmin } from "@/lib/db";
 import { urlKey } from "@/lib/generate/links/select";
 import { weekStartFor } from "@/lib/scan/weekly/week";
 import type { PageStanding } from "./day-number";
@@ -111,7 +111,7 @@ function isUpdate(choice: Choice): boolean {
 
 /** The type a page is written as: the week's stored one, else its row's own. */
 function typeOf(choice: Choice, writeAs: PlanWriteAs | undefined): ContentType | null {
-  return writeAs ?? contentTypeOf({ type: choice.type, targetQuery: choice.evidence.family === "fix" ? null : choice.evidence.query, evidence: choice.evidence });
+  return writeAs ?? contentTypeOf({ type: choice.type, targetQuery: choice.evidence.family === "fix" ? null : choice.evidence.query, evidence: choice.evidence, pageType: choice.pageType });
 }
 
 /** The live page an update rewrites, by the address its row stored — never by title. */
@@ -444,9 +444,8 @@ export interface StoredBody {
 /** The stored body of each of these drafts of the site that has one. An update's earlier versions are the drafts
  *  published at the address its row targets. */
 export async function bodiesOf(siteId: string, draftIds: readonly string[]): Promise<ReadonlyMap<string, StoredBody>> {
-  type Row = { id: string; body_md: string | null; meta: unknown; grounded_fact: unknown; created_at: string; opportunities: { target_ref: string | null } | null };
-  const { data, error } = await publishDb()
-    .from<Row>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("id, body_md, meta, grounded_fact, created_at, opportunities(target_ref)")
     .eq("site_id", siteId)
     .in("id", [...draftIds]);
@@ -458,8 +457,8 @@ export async function bodiesOf(siteId: string, draftIds: readonly string[]): Pro
     targets.size === 0
       ? []
       : ((
-          await publishDb()
-            .from<{ live_url: string | null; published_at: string | null; drafts: { id: string; meta: unknown } | null }>("publications")
+          await dbAdmin()
+            .from("publications")
             .select("live_url, published_at, drafts(id, meta)")
             .eq("site_id", siteId)
             .not("published_at", "is", null)

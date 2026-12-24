@@ -1,10 +1,10 @@
-# R16: Lead mail "Launch price ends 15 Jan" (draft copy only)
+# R16: Lead mail "Launch price ends 31 Dec" (draft copy only)
 
 **Audience:** people who asked for the free page for their domain, gave an email address, and have
 not bought. A free scan on its own takes no email (SPEC §1 *One field*), so a person who only ran a
 scan cannot be mailed; they see the launch line on their report instead (`offer.launch.days`).
-**Single message:** start by 23:59 UTC on 15 Jan 2027 and it's €49 a month while you stay; new
-customers pay €79 from 16 Jan. (The saving is said once, on the card the button opens: #3695 ruling 3.) **Call to action:** one button, "Start Now for €49 a Month", to their own report.
+**Single message:** start by 23:59 UTC on 31 Dec 2026 and it's €49 a month while you stay; new
+customers pay €79 from 1 Jan. (The saving is said once, on the card the button opens: #3695 ruling 3.) **Call to action:** one button, "Start Now for €49 a Month", to their own report.
 
 **This file is copy only.** growth-marketing drafts the words. Nothing is built or sent from here.
 
@@ -48,8 +48,8 @@ Every row must hold, read at send time:
 
 ## When
 
-**Once, on Monday 11 Jan 2027 at 09:00 UTC.** That falls in the last week (from 23:59 UTC on 8 Jan),
-when the site itself counts down, and leaves four working days. Never sent on or after 16 Jan; a
+**Once, on Monday 28 Dec 2026 at 09:00 UTC.** That falls in the last week (from 23:59 UTC on 24 Dec),
+when the site itself counts down, and leaves three more working days. Never sent on or after 1 Jan; a
 send job that starts late sends nothing.
 
 ## The strings (suggested copy keys, `src/lib/presentation/copy/keys/mail.ts`)
@@ -69,17 +69,17 @@ Every figure and date is a slot (`LAUNCH_SLOTS`, `priceAt`); none is typed.
 | `mail.launchEnds.action` | reuse `mail.nurture.action` (`mail.ts:536`): "Start Now for {price} a Month" |
 | `mail.reason.launchEnds` | Sent once, because you asked for a free page for {domain}. Opt out of all follow-up: one link, every domain, for good. |
 
-Rendered on 11 Jan, it reads:
+Rendered on 28 Dec, it reads:
 
-> Subject: **Lock in €49 a month by 15 Jan**
+> Subject: **Lock in €49 a month by 31 Dec**
 >
-> **Lock In €49 a Month by 15 Jan**
+> **Lock In €49 a Month by 31 Dec**
 >
 > You asked for a free page for example.com. ReachKit can publish up to 7 pages a week there, new
 > or updated.
 >
-> Start by 23:59 UTC on 15 Jan 2027: €49 a month while you stay. New customers pay €79 a month
-> from 16 Jan 2027.
+> Start by 23:59 UTC on 31 Dec 2026: €49 a month while you stay. New customers pay €79 a month
+> from 1 Jan 2027.
 >
 > Your report and first page stay yours either way. This is our only mail about the date.
 >
@@ -97,12 +97,12 @@ reader's own pages are.)
 | Touch 2, 72 h, "What changes once the pages ship" (`mail.nurture.body.2`, `mail.ts:88`) | Each page targets a search competitors answer; the Monday scan | Nothing about how it works |
 | Touch 3, 168 h, "One last note about your report" (`mail.nurture.body.3`, `mail.ts:89`) | Report stays yours; ReachKit can publish the rest; the price | Says it is the one mail about the date. Its "stay yours" line is the reassurance it closes on |
 
-The new fact is the time and zone of the end. A nurture mail sent before 16 Jan says "€49 a month,
-not €79, if you start by 15 Jan" (`mail.offer.price`, `offer.ts:124`), but none names the time, and a lead whose touches ended before 4 Dec has never seen
+The new fact is the time and zone of the end. A nurture mail sent before 1 Jan says "€49 a month,
+not €79, if you start by 31 Dec" (`mail.offer.price`, `offer.ts:124`), but none names the time, and a lead whose touches ended before 4 Dec has never seen
 the date at all.
 
 The founder's extras are left out on purpose: a mail never mentions places (#3656 `Selling copy,
-final` §9), and by 11 Jan some or all of the 20 may be taken. The report the button opens shows the
+final` §9), and by 28 Dec some or all of the 20 may be taken. The report the button opens shows the
 places as they stand.
 
 ## Never in this mail
@@ -115,6 +115,6 @@ places as they stand.
 
 ## What to measure
 
-Payments from the eligible list between the send and 23:59 UTC on 15 Jan: `paid` events, matched by
-`leads.converted_at` in that window, at 0¢. Compare with the same list's payments from 4 to 8 Jan.
+Payments from the eligible list between the send and 23:59 UTC on 31 Dec: `paid` events, matched by
+`leads.converted_at` in that window, at 0¢. Compare with the same list's payments from 21 to 24 Dec.
 Opt-outs from this mail, from the suppression store. No fourth analytics event is asked for.

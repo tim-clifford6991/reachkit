@@ -152,7 +152,8 @@ async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Da
 //
 // Imported at the call, for the same reason as `activeSites()` above.
 
-export async function publishApproved(a: { readonly draftId: string; readonly destinationId: string; readonly by?: Actor }): Promise<EngineResult> {
+export async function publishApproved(a: { readonly draftId: string; readonly destinationId: string; readonly by?: Actor; readonly held?: string }): Promise<EngineResult> {
+  if (a.held !== undefined) return { degraded: `held:${a.held}` };
   const { deliverApproved } = await import("@/lib/publish/attempt/deliver");
   const outcome = await deliverApproved({ draftId: a.draftId, destinationId: a.destinationId, ...(a.by === undefined ? {} : { by: a.by }) });
 
@@ -251,6 +252,12 @@ export async function duePublishRetries(now: Date): Promise<readonly { readonly 
   return dueRetries(now);
 }
 
+/** The due pages as one list a site, oldest date first. */
+export async function duePagesBySite<T extends { readonly draftId: string }>(pages: readonly T[]): Promise<readonly (readonly T[])[]> {
+  const { inDateOrder } = await import("@/lib/publish/attempt/due");
+  return inDateOrder(pages);
+}
+
 // ── The windows that have run out — SPEC §7, issue 709. Built.
 //
 // One call into `src/lib/publish/attempt/window.ts`, which owns the rule:
@@ -261,7 +268,7 @@ export async function duePublishRetries(now: Date): Promise<readonly { readonly 
 // it beside the retries; it writes (the approval), so it is only ever
 // called from inside the kill switch's scope.
 
-export async function duePublishApprovals(now: Date): Promise<readonly { readonly draftId: string; readonly destinationId: string }[]> {
+export async function duePublishApprovals(now: Date): Promise<readonly { readonly draftId: string; readonly destinationId: string; readonly held?: string }[]> {
   const { dueApprovals } = await import("@/lib/publish/attempt/window");
   return dueApprovals(now);
 }

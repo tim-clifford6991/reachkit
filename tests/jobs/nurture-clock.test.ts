@@ -32,6 +32,7 @@ const { lastSellingAt } = await import("@/lib/mail/leads/deadline");
 const { LAST_HOURS_MS, NURTURE_H, NURTURE_MAX_TOUCHES } = await import("@/lib/config/constants");
 
 const MS_PER_HOUR = 3_600_000;
+const DAY_MS = 24 * MS_PER_HOUR;
 const STARTED = new Date("2026-09-07T09:00:00.000Z");
 
 function definition(): JobDefinition {
@@ -134,28 +135,57 @@ describe("a re-run sends nothing — the property that made the clock the safer 
     expect(lead().sequence_state).toBe("finished");
   });
 
-  it("a deadline mail run twice in the same minute goes once, as one of the lead's three notes", async () => {
-    const [{ memoryAccountStore, newMemoryAccounts }, { SALES }] = await Promise.all([
-      import("../account/memory-store"),
-      import("@/lib/account/offer/launch"),
-    ]);
+  /** The moment the 3-days mail is due, on production, with one lead owed it. */
+  async function threeDaysLeft(): Promise<number> {
+    const [{ memoryAccountStore, newMemoryAccounts }, { SALES }] = await Promise.all([import("../account/memory-store"), import("@/lib/account/offer/launch")]);
     vi.stubEnv("VERCEL_ENV", "production");
     setAccountStore(memoryAccountStore(newMemoryAccounts()));
     setOfferStore({ heldPlaces: async () => [], insert: async () => "failed", heldBy: async () => null });
     state.reports.set("scan-1", {});
     state.leads = [blankLead({ id: "lead-1", email: "anna@example.com", domain: "acme.com" })];
+    return SALES[0].ends - LAST_HOURS_MS;
+  }
+  afterEach(() => {
+    setAccountStore(null);
+    setOfferStore(null);
+    vi.unstubAllEnvs();
+  });
 
-    const threeDaysLeft = new Date(SALES[0].ends - LAST_HOURS_MS);
-    await tick(threeDaysLeft);
-    await tick(threeDaysLeft);
+  it("a deadline mail run twice in the same minute goes once, as one of the lead's three notes", async () => {
+    const due = await threeDaysLeft();
+    await tick(new Date(due));
+    await tick(new Date(due));
 
     expect(sendCalls).toHaveLength(1);
     expect(sendCalls[0]?.subject).toBe("mail.deadline.three.subject");
     expect(lead().touch_count).toBe(1);
     expect(Object.keys(lead().deadline_mails as object)).toEqual(["three"]);
-    setAccountStore(null);
-    setOfferStore(null);
-    vi.unstubAllEnvs();
+  });
+  it("a deadline mail that failed is tried once more later that day, and never a third time", async () => {
+    const due = await threeDaysLeft();
+    sendOutcome.next = { sent: false, reason: "vendor" };
+    for (const hours of [0, 0, 1, 2, 3]) await tick(new Date(due + hours * MS_PER_HOUR));
+    expect(sendCalls).toHaveLength(2);
+    expect(lead().touch_count).toBe(0);
+
+    state.leads = [blankLead({ id: "lead-1", email: "anna@example.com", domain: "acme.com" })];
+    sendCalls.length = 0;
+    await tick(new Date(due));
+    sendOutcome.next = { sent: true, id: "vendor-1" };
+    for (const hours of [1, 2]) await tick(new Date(due + hours * MS_PER_HOUR));
+    expect(sendCalls).toHaveLength(2);
+    expect(lead().touch_count).toBe(1);
+
+    // Note 3 due as the last-day mail first fails: the note waits, and the retry is the day's one mail and the third note.
+    const lastDay = due + LAST_HOURS_MS - DAY_MS;
+    running({ touch_count: 2, sequence_started_at: new Date(lastDay - NURTURE_H[2]! * MS_PER_HOUR).toISOString(), next_touch_at: new Date(lastDay).toISOString() });
+    sendCalls.length = 0;
+    sendOutcome.next = { sent: false, reason: "vendor" };
+    await tick(new Date(lastDay + 0.5 * MS_PER_HOUR));
+    sendOutcome.next = { sent: true, id: "vendor-1" };
+    for (const hours of [1.5, 2.5]) await tick(new Date(lastDay + hours * MS_PER_HOUR));
+    expect(sendCalls.map((call) => call.subject)).toEqual(["mail.deadline.last.subject", "mail.deadline.last.subject"]);
+    expect(lead().touch_count).toBe(3);
   });
 
   it("an unpaid checkout is answered once, on the first tick an hour after it, and the next note keeps its time", async () => {

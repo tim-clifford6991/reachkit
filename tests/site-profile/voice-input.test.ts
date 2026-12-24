@@ -30,7 +30,7 @@ async function servedBakery() {
     degraded: () => false,
   };
   const crawl = await crawlSite(cost as never, { domain: "baeckerei-hinkel.de", homeUrl: BAKERY.homeUrl, homeHtml: BAKERY.servedHome, sitemaps: [] }, {
-    fetchDocument: async (url) => ({ ok: false, reason: "status", status: 404, url, readAt: READ_AT }),
+    fetchDocument: async (url) => ({ ok: true, status: 404, url, html: "Not found", bytes: 9, readAt: READ_AT, headers: {} }),
     readRobots: async (origin) => ({ ok: true, origin, readAt: READ_AT, absent: true, ...parseRobotsTxt("") }),
   });
   return crawl.pages;

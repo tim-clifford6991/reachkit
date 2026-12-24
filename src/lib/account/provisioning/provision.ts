@@ -153,8 +153,8 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   const domain = await domainOfPurchase(facts.origin);
   const site = await insertSiteOf(userId, facts, domain);
 
-  // 4. The lead converted, so the nurture sequence stops at its next touch.
-  await convertLead(facts.email, new Date());
+  // 4. The lead converted, so the nurture sequence stops at its next touch; the report's own leads too, whatever address paid.
+  await convertLead({ email: facts.email, scanId: facts.origin.kind === "report" ? facts.origin.scanId : null }, new Date());
 
   // 5. The sign-in link, inside REQ-024 c1's minute.
   const signIn = await sendSignInLink({ userId, email: facts.email, afterPayment: { place, subscriptionId: facts.subscriptionId } });

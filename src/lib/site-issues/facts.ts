@@ -1,10 +1,9 @@
 // SPEC §9 — what one crawled page tells the technical-issue checks.
 //
 // Read off the document the crawl already fetched: no second fetch, no
-// script execution. The `noindex` and structured-data readings are
-// `parseOnPage`'s, so a page is judged by the same parser the score reads;
-// the meta description and the viewport are the two tags that parser has no
-// reason to read.
+// script execution. The structured-data reading is `parseOnPage`'s. The
+// `noindex` reading is this file's and wider than the score's, which reads
+// the meta tag's `noindex` alone, so a form added here moves no score.
 import { parse } from "node-html-parser";
 import { AI_READER_AGENTS, NOSNIPPET_MAIN_CONTENT_SHARE } from "@/lib/config/constants";
 import { asciiLowerCase, MARKUP_OPTIONS, parseOnPage, withoutComments as uncommented } from "@/lib/measure/parse";
@@ -13,8 +12,8 @@ import { identityOf, type Identity } from "@/lib/business/identity";
 export interface PageIssueFacts {
   /** The `<meta name="description">` content, trimmed; empty where absent. */
   metaDescription: string;
-  /** The page tells *every* reader not to index it. A `noindex` that names
-   *  one reader is that reader's business, not a page kept out of search. */
+  /** The page tells Google not to list it: `noindex` or `none`, in a meta
+   *  tag or the `X-Robots-Tag` header, for every reader or for Googlebot. */
   noindex: boolean;
   /** A `<meta name="viewport">` that sizes the page to the device. Without
    *  one a phone draws the desktop layout shrunk to fit. */
@@ -37,6 +36,24 @@ const SNIPPET_META_NAMES: ReadonlySet<string> = new Set([
   "robots",
   ...AI_READER_AGENTS.map((agent) => asciiLowerCase(agent)),
 ]);
+
+/** The readers whose robots rules decide whether Google lists a page. */
+const INDEX_READERS: ReadonlySet<string> = new Set(["robots", "googlebot"]);
+
+const forbidsIndex = (rule: string): boolean => /^\s*(?:noindex|none)\s*$/i.test(rule);
+
+/** `X-Robots-Tag`, where a rule may name its reader (`googlebot: noindex`) and
+ *  the rules after it are that reader's. `max-snippet: 0` names a limit. */
+function headerForbidsIndex(header: string): boolean {
+  let reader = "robots";
+  return asciiLowerCase(header).split(",").some((part) => {
+    const colon = part.indexOf(":");
+    const name = part.slice(0, Math.max(colon, 0)).trim();
+    const named = /^[a-z][a-z0-9_-]*$/.test(name) && !/^(?:max-|unavailable_after$)/.test(name);
+    if (named) reader = name;
+    return INDEX_READERS.has(reader) && forbidsIndex(named ? part.slice(colon + 1) : part);
+  });
+}
 
 /** The elements Google reads `data-nosnippet` on. */
 const NOSNIPPET_SELECTOR = "div[data-nosnippet], span[data-nosnippet], section[data-nosnippet]";
@@ -77,13 +94,14 @@ function decode(value: string): string {
     .trim();
 }
 
-export function readPageFacts(url: string, html: string): PageIssueFacts {
+export function readPageFacts(url: string, html: string, robotsHeader = ""): PageIssueFacts {
   const onPage = parseOnPage({ url, html });
   const withoutComments = uncommented(html);
 
   let metaDescription = "";
   let phoneViewport = false;
   let snippetBlocked = false;
+  let noindex = headerForbidsIndex(robotsHeader);
   for (const tag of parse(withoutComments, MARKUP_OPTIONS).querySelectorAll("meta")) {
     const name = asciiLowerCase(tag.getAttribute("name") ?? "");
     // As written, so a stored page reads the facts it read before the parser (issue 2293).
@@ -91,6 +109,7 @@ export function readPageFacts(url: string, html: string): PageIssueFacts {
     if (SNIPPET_META_NAMES.has(name) && forbidsSnippet(value)) {
       snippetBlocked = true;
     }
+    if (INDEX_READERS.has(name) && value.split(",").some(forbidsIndex)) noindex = true;
     if (name === "description" && metaDescription === "") {
       metaDescription = decode(value);
     } else if (name === "viewport") {
@@ -101,7 +120,7 @@ export function readPageFacts(url: string, html: string): PageIssueFacts {
 
   return {
     metaDescription,
-    noindex: onPage.noindex && onPage.noindexAppliesToEveryReader,
+    noindex,
     phoneViewport,
     schemaTypes: onPage.schemaTypes.length,
     snippetBlocked: snippetBlocked || mainContentHidden(withoutComments),

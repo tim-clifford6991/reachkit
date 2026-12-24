@@ -10,7 +10,7 @@ import { brandOf } from "@/lib/market/questions/select";
 import { briefLinesOf } from "../rules/brief-lines";
 import { topicWords } from "../rules/gaps";
 import { namedRivals } from "../rules/rivals";
-import { numeralsOf } from "../rules/figures";
+import { figuresOf as figuresIn } from "../rules/figures";
 import { addedNames, asksQuestion, carriesYear, closestTitle, countedIn, names, pickTitle, undated, withoutSerials, type TitleRuleInputs } from "../rules/title";
 import { undatedTimely } from "./claims";
 import { ownCapitals, recased } from "./compose";
@@ -166,7 +166,7 @@ function figuresOf(pack: ContextPack): string[] {
   const language = pack.locale?.language ?? "en";
   const target = topicWords([pack.target.question, ...pack.target.searches].join(" "));
   const shared = (passage: string): number => [...topicWords(passage)].filter((word) => target.has(word)).length;
-  const stating = evidenceOf(pack).filter((passage) => numeralsOf(withoutSerials(passage, language)).some((each) => !/^(?:19|20)\d\d$/.test(each.normalised)));
+  const stating = evidenceOf(pack).filter((passage) => figuresIn(withoutSerials(passage, language), language).some((each) => !/^(?:19|20)\d\d$/.test(each.raw)));
   return [...new Set(stating)].sort((left, right) => shared(right) - shared(left)).slice(0, TITLE.figuresTold);
 }
 
@@ -180,8 +180,9 @@ export function promiseFigures(title: string, pack: ContextPack): string[] {
     ...(knowledge?.offerings ?? []).flatMap((offering) => [offering.name, ...offering.features, ...offering.prices]),
     ...(knowledge?.differentiators ?? []).map((item) => item.text),
   ];
+  const language = pack.locale?.language ?? "en";
   const figures = (line: string): string[] =>
-    numeralsOf(withoutSerials(line, pack.locale?.language ?? "en")).map((numeral) => numeral.normalised).filter((figure) => !/^(?:19|20)\d\d$/.test(figure));
+    figuresIn(withoutSerials(line, language), language).flatMap((figure) => (/^(?:19|20)\d\d$/.test(figure.raw) ? [] : figure.values));
   const promised = new Set(own.flatMap(figures));
   return [...new Set(figures(title))].filter((figure) => promised.has(figure));
 }

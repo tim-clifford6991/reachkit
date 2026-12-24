@@ -9,7 +9,7 @@ import { formatMailDayMonth } from "@/lib/mail/blocks/format";
 import { copy } from "@/lib/presentation/copy";
 import { vetoLinkPath } from "@/lib/publish/publishable";
 import { localDay } from "@/lib/scan/weekly/week";
-import { CHIP, Told, refusal, split, type Read } from "./arms";
+import { CHIP, Told, refusal, retryPath, split, type Read } from "./arms";
 import { StopButton } from "./StopButton";
 
 /** The pages written out; the rest are counted. */
@@ -21,7 +21,8 @@ const day = (at: Date, zone: string): string => formatMailDayMonth(localDay(at, 
 
 /** The set's state as the page's own refusals read it: stopped is used, published is past its time. */
 function asRead(read: FactStopRead | null): Exclude<Read, { ok: true }>["reason"] | null {
-  if (read === null || (!read.ok && (read.reason === "unknown" || (read.reason === "closed" && read.at === null)))) return "unknown";
+  if (read === null) return "failed";
+  if (!read.ok && (read.reason === "unknown" || (read.reason === "closed" && read.at === null))) return "unknown";
   return read.ok ? null : read.reason === "closed" ? "expired" : "used";
 }
 
@@ -39,7 +40,7 @@ export function FactChange(p: { token: string; read: FactStopRead | null; presse
     const { head, line, icon } = refusal(reason ?? "unknown");
     if (read?.ok === false && read.reason === "used" && p.pressed) return <Told confirmed head={copy("publish.veto.done.head")} line={null} message={copy("publish.veto.fact.done")} page={null} signIn={SIGN_IN()} />;
     const message = read?.ok === false && read.reason === "used" ? copy("publish.veto.fact.used") : read?.ok === false && read.reason === "closed" && read.at !== null ? copy("publish.veto.fact.closed", { date: day(read.at, read.zone) }) : line;
-    return <Told head={head} message={message} icon={icon} page={null} signIn={SIGN_IN()} />;
+    return <Told head={head} message={message} icon={icon} page={null} signIn={SIGN_IN()} retry={read === null ? retryPath(token, p.pressed) : undefined} />;
   }
 
   // A paused site's time will not hold, so the read gives none and none is said.

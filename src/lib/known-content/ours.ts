@@ -46,23 +46,12 @@ export function isOurPage(ours: OurPages, url: string): boolean {
   return ours.addresses.has(key) || ours.hosts.has(host);
 }
 
-/** The same narrow cast `./store.ts` documents. */
-interface MinimalResult<T> {
+interface QueryResult<T> {
   data: T[] | null;
   error: { message: string } | null;
 }
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  in(column: string, values: readonly unknown[]): MinimalQuery<T>;
-  is(column: string, value: unknown): MinimalQuery<T>;
-  not(column: string, operator: string, value: unknown): MinimalQuery<T>;
-}
-function table<T>(name: string): MinimalQuery<T> {
-  return (dbAdmin() as unknown as { from(table: string): MinimalQuery<T> }).from(name);
-}
 
-function rowsOf<T>(result: MinimalResult<T>, what: string): T[] {
+function rowsOf<T>(result: QueryResult<T>, what: string): T[] {
   if (result.error) throw new Error(`our pages: could not read ${what}: ${result.error.message}`);
   return result.data ?? [];
 }
@@ -75,8 +64,8 @@ function rowsOf<T>(result: MinimalResult<T>, what: string): T[] {
 export async function readOurPages(a: { siteId: string } | { domain: string }): Promise<OurPages> {
   const sites = rowsOf(
     await ("siteId" in a
-      ? table<{ id: string; domain: string | null }>("sites").select("id, domain").eq("id", a.siteId)
-      : table<{ id: string; domain: string | null }>("sites").select("id, domain").eq("domain", a.domain)),
+      ? dbAdmin().from("sites").select("id, domain").eq("id", a.siteId)
+      : dbAdmin().from("sites").select("id, domain").eq("domain", a.domain)),
     "sites"
   );
   if (sites.length === 0) return NO_PAGES_OF_OURS;
@@ -84,8 +73,8 @@ export async function readOurPages(a: { siteId: string } | { domain: string }): 
   const domainOf = new Map(sites.map((site) => [site.id, site.domain]));
 
   const [publications, destinations] = await Promise.all([
-    table<{ live_url: string | null }>("publications").select("live_url").in("site_id", ids).not("live_url", "is", null),
-    table<{ site_id: string; hostname: string | null }>("destinations")
+    dbAdmin().from("publications").select("live_url").in("site_id", ids).not("live_url", "is", null),
+    dbAdmin().from("destinations")
       .select("site_id, hostname")
       .in("site_id", ids)
       .eq("kind", "hosted")
@@ -118,7 +107,7 @@ export function withoutOurPages<P extends { url: string }>(pages: readonly P[], 
  *  (issue 1551): what the score's Content reads beside the site's own. */
 export async function readLivePages(siteId: string): Promise<string[]> {
   const rows = rowsOf(
-    await table<{ live_url: string | null; published_at: string | null }>("publications")
+    await dbAdmin().from("publications")
       .select("live_url, published_at")
       .eq("site_id", siteId)
       .not("live_url", "is", null)

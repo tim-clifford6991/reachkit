@@ -17,7 +17,7 @@ import { sourcingUrls } from "./pipeline/original";
 import { comparisonTable } from "./pipeline/table";
 import { citedSources } from "./rules/cites";
 import type { RuleFailure } from "./rules/types";
-import { sectionBounds, sourcesNeed, TEMPLATES, type PackNeed, type PackRequirement, type SectionFacts, type Template } from "./templates";
+import { sectionBounds, sourcesNeed, templateOf, TEMPLATES, type PackNeed, type PackRequirement, type SectionFacts, type Template } from "./templates";
 import { differenceHeld, ownPriceHeld } from "./templates/listicle";
 
 export type Part = "sections" | "sources" | "words" | "figures" | "title" | "links" | "demand" | "style" | "rival_evidence";
@@ -266,12 +266,12 @@ function factsHeld(facts: SectionFacts, pack: ContextPack): number {
  * sections and maximum (owner Q9/D, 2026-11-16).
  */
 export function fittedTemplate(pack: ContextPack, kept = false): Template {
-  const template = pack.own === undefined ? TEMPLATES[pack.type] : { ...TEMPLATES[pack.type], packMustHold: packNeeds(pack.type, pack.own) };
+  const template = pack.own === undefined ? templateOf(pack) : { ...templateOf(pack), packMustHold: packNeeds(pack.type, pack.own) };
   const sections = template.sections.filter(
     (slot) => (slot.onlyWith === undefined || factsHeld(slot.onlyWith.facts, pack) >= slot.onlyWith.min) && !(kept && slot.when === "gaps")
   );
   const held = template.blocks.faq;
-  const faq = held === null ? null : { min: Math.min(held.min, pack.questions.length), max: Math.min(held.max, pack.questions.length) };
+  const faq = held === null ? null : { max: Math.min(held.max, pack.questions.length) };
   const asked = held === null || faq?.max === held.max;
   const length = template.length;
   const max = "ceiling" in length ? (kept ? (length.kept ?? length.ceiling) : length.ceiling) : null;

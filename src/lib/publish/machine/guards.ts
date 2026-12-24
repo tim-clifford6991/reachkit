@@ -15,8 +15,8 @@ export interface MachineDraft extends DraftView {
   hardRulesPassed: boolean;
   /** `drafts.transitions`, append-only, read here only for whether the page ever entered review. */
   transitions: readonly TransitionRecord[];
-  /** An undated version of a live page (SPEC §7), correcting a fact or adding a link: no day's page, so no day ceiling holds it. */
-  outside?: "correction" | "link";
+  /** An undated version of a live page (SPEC §7), the customer's edit, a fact's correction or an added link: no day's page, so no day ceiling holds it. */
+  outside?: "correction" | "link" | "edit";
   /** The customer's hold this system move crosses, resolved once by `transition()` where `page_not_customers` runs. */
   hold?: Hold | null;
 }

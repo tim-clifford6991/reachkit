@@ -1,13 +1,13 @@
 // Free-scan admission: `admitFreeScan` only checks (a report address asks only where it offers a scan), `claimFreeScanSlot` consumes; both run `evaluateAdmission`, so the order exists once.
 // Order: removed → current (claim only) → cooldown → switched off / daily ceiling → in-flight → hourly → network's day → domain's day. The last two live here, not in the route, because `POST /api/scan` calls `claimFreeScanSlot` directly.
 // PostgREST cannot hold a serialisable transaction, so two concurrent claims are settled by the partial unique index of one `running` scan per network; the loser is an `in_flight` refusal.
-// The removal table and `scans.network_hash`/`from_incomplete_rescan` are missing from the generated `Database` type, so those calls go through `untyped` below.
 import { isIP } from "node:net";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { rootMac } from "@/lib/crypto/keys";
 import {
   FAILURE_COOLDOWN_H,
   FREE_BOUNDS,
+  FREE_DAY_C,
 } from "@/lib/config/constants";
 import { now } from "@/lib/config/now";
 // By file, not through `@/lib/costs`: the barrel is the spending seam and
@@ -18,7 +18,7 @@ import {
   publishFreeScanBoundReached,
   readDayCeilingCents,
   readDaySpendCents,
-  secondsUntilDayRollsOver,
+  readFreeDaySpendCents,
   type FreeScanBound,
 } from "@/lib/costs/daily";
 import { dbAdmin } from "@/lib/db";
@@ -110,6 +110,8 @@ export type Admission =
   | { refuse: "in_flight"; sameDomain: boolean; runningScanId?: string; runningSince?: Date }
   | { refuse: "daily"; retryAfterSeconds: number }
   | { refuse: "switched_off" }
+  /** The product's day, or free work's share of it, is spent: our own stop, so it names no network and no wait. */
+  | { refuse: "spent" }
   | { refuse: "cooldown"; retryAfterSeconds: number }
   | { refuse: "removed" }
   /** The domain's current report earns no new free scan (`offersFreeScan`), or a site holds the domain: the press opens that report. */
@@ -117,47 +119,10 @@ export type Admission =
   /** A bound could not be read: no scan starts on a count nobody has, and the visitor did not cause it. */
   | { refuse: "unreadable" };
 
-// ── Cast escape hatch for the two schema gaps ─────────────────────────────
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
 /** PostgREST's error carries the SQLSTATE `code`, which `isUniqueViolation` reads. */
 interface MutationError {
   message: string;
   code?: string;
-}
-
-interface SingleResult<T> {
-  data: T | null;
-  error: MutationError | null;
-}
-
-/** The filter-builder chain this file calls, typed against a local row shape instead of the generated `Database`. */
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  order(column: string, opts: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-  insert<R extends object>(row: R): MinimalQueryBuilder<T>;
-  single(): PromiseLike<SingleResult<T>>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** Cast boundary for the two schema gaps; nothing else here bypasses the generated `Database` type. */
-function untyped(client: ReturnType<typeof dbAdmin>): MinimalClient {
-  return client as unknown as MinimalClient;
-}
-
-interface ScanNetworkRow {
-  id: string;
-  domain: string;
-  created_at: string;
 }
 
 /** The `scans` row `claimFreeScanSlot` inserts. */
@@ -171,10 +136,6 @@ interface FreeScanInsert {
   smoke?: true;
   /** `scans.ref`: the landing link's allow-listed channel tag, only where there was one. */
   ref?: RefTag;
-}
-
-interface InsertedScanRow {
-  id: string;
 }
 
 // ── The admission order ──────────────────────────────────────────────────
@@ -206,14 +167,18 @@ async function checkCooldown(client: Client, domain: CanonicalDomain): Promise<A
   return { refuse: "cooldown", retryAfterSeconds: Math.ceil((windowMs - elapsedMs) / 1000) };
 }
 
-/** The day's spend ceiling (BUILD §6.5) as a refusal under the existing `daily` arm: free scans refuse first, paid passes hold (they degrade, having been paid for).
+/** The day's spend ceiling (BUILD §6.5), or free work's share of it, as `spent`: free scans refuse first, paid passes hold (they degrade, having been paid for).
  *  An unreadable ledger refuses, since nothing is spent on a figure nobody has. */
 async function checkDailySpend(): Promise<Admission | null> {
   const at = now();
   const [spentCents, ceilingCents] = await Promise.all([readDaySpendCents(at), readDayCeilingCents(at)]);
   if (spentCents === null) throw new Error("daily spend unreadable");
-  if (!ceilingReached(spentCents, ceilingCents)) return null;
-  return { refuse: "daily", retryAfterSeconds: secondsUntilDayRollsOver(at) };
+  if (ceilingReached(spentCents, ceilingCents)) return { refuse: "spent" };
+  // Free work is part of the day, so its own share is read only once the day has reached it, as `reserve()` does.
+  if (spentCents < FREE_DAY_C) return null;
+  const freeCents = await readFreeDaySpendCents(at);
+  if (freeCents === null) throw new Error("free spend unreadable");
+  return freeCents >= FREE_DAY_C ? { refuse: "spent" } : null;
 }
 
 /** Each rate bound's scope in `src/lib/limits`, by the refusal it answers with. */
@@ -258,8 +223,8 @@ async function checkInFlight(
     const joined = await runningOnDomain(domain);
     if (joined) return joined;
   }
-  const { data, error } = await untyped(client)
-    .from<ScanNetworkRow>("scans")
+  const { data, error } = await client
+    .from("scans")
     .select("id, domain, created_at")
     .eq("network_hash", network)
     .eq("status", "running")
@@ -391,8 +356,8 @@ async function insertRunningScan(
   client: Client,
   row: FreeScanInsert
 ): Promise<{ id: string } | { conflict: true }> {
-  const { data, error } = await untyped(client)
-    .from<InsertedScanRow>("scans")
+  const { data, error } = await client
+    .from("scans")
     .insert(row)
     .select("id")
     .single();

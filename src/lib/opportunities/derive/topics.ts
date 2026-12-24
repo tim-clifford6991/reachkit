@@ -9,6 +9,7 @@ import type { MarketConclusion } from "@/lib/market/infer/types";
 import { placeOf } from "@/lib/locale/place";
 import { placelessSeeds } from "@/lib/market/questions/offerings";
 import { brandOf, classifyIntent, ownBrandTokens, passesRelevanceGuard } from "@/lib/market/questions/select";
+import { isCategoryName } from "@/lib/market/rivals/category-name";
 import { malformedSearch } from "@/lib/market/questions/well-formed";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { StoredReport } from "@/lib/scan/report";
@@ -195,8 +196,12 @@ export function brandsOf(a: {
   report: StoredReport;
   market: MarketConclusion | null;
 }): { own: string[]; rivals: string[] } {
-  const own = a.report.market.kind === "unmeasured" ? [] : [...ownBrandTokens(a.report.market.value.profile)];
-  own.push(brandOf(a.report.domain));
+  const profile = a.report.market.kind === "unmeasured" ? null : a.report.market.value.profile;
+  const own = profile === null ? [] : [...ownBrandTokens(profile)];
+  const label = brandOf(a.report.domain);
+  // A domain named for its trade (treppenlift.de) does not make every search for the trade one for the business.
+  const trade = profile !== null && isCategoryName(label, { category: profile.category, synonyms: [...profile.vocabulary, profile.offeringType] }, profile.language ?? "en");
+  if (!trade) own.push(label);
   const rivals = rivalNamesOf(a).map((rival) => rival.name);
   const clean = (list: string[]) => [...new Set(list.map(normalise).filter((b) => b.length > 2))];
   return { own: clean(own), rivals: clean(rivals) };
@@ -305,9 +310,9 @@ export function namesAnyBrand(query: string, brands: readonly string[]): boolean
 export function composedSearches(
   market: Pick<MarketConclusion, "category" | "synonyms" | "buyer" | "job" | "notOurMarket">,
   language: Language
-): { query: string; source: "product" | "problem" }[] {
+): { query: string; source: "product" | "problem" | "category" }[] {
   const pack = languagePack(language);
-  const out: { query: string; source: "product" | "problem" }[] = [];
+  const out: { query: string; source: "product" | "problem" | "category" }[] = [];
   const category = phrase(market.category, 6);
   const namesOfMarket = [category, ...market.synonyms.map((synonym) => phrase(synonym, 6))].filter(
     (name): name is string => name !== null
@@ -321,7 +326,7 @@ export function composedSearches(
   if (category !== null) {
     for (const contrast of market.notOurMarket) {
       const other = phrase(contrast, 5);
-      if (other !== null) out.push({ query: pack.versusSearch(category, other), source: "product" });
+      if (other !== null) out.push({ query: pack.versusSearch(category, other), source: "category" });
     }
   }
   if (job !== null) out.push({ query: pack.jobSearch(job), source: "problem" });

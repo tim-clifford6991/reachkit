@@ -7,8 +7,8 @@
 // Neither the switch nor the paid check is asked here: the claim's guards read them at the attempt, so a held page is offered again next tick.
 // One statement for the failed rows and one for their destinations, never one per page.
 import { PUBLISH_RETRY_BACKOFF_MIN } from "@/lib/config/constants";
-import { publishDb } from "../db";
-import type { Actor, DestinationKind } from "../types";
+import { dbAdmin } from "@/lib/db";
+import type { Actor } from "../types";
 import { MAX_RETRIES, REATTEMPT_BY, reattemptDue } from "./retry";
 
 /** One page whose retry has come round, addressed as `publishApproved()` takes it. */
@@ -24,16 +24,10 @@ const MS_PER_MINUTE = 60_000;
 interface FailedRow {
   id: string;
   draft_id: string;
-  destination: DestinationKind;
+  destination: string;
   attempt_no: number;
   claimed_at: string;
   drafts?: { state?: string | null; site_id?: string | null; transitions?: unknown } | null;
-}
-
-interface DestinationRow {
-  id: string;
-  site_id: string;
-  kind: DestinationKind;
 }
 
 /** The moment `decideRetry` would name after `attemptNo` attempts, or `null` where no retry is left. */
@@ -45,8 +39,8 @@ export function retryDueAt(claimedAt: Date, attemptNo: number): Date | null {
 }
 
 export async function dueRetries(now: Date): Promise<readonly DueRetry[]> {
-  const failed = await publishDb()
-    .from<FailedRow>("publications")
+  const failed = await dbAdmin()
+    .from("publications")
     .select("id, draft_id, destination, attempt_no, claimed_at, drafts(state, site_id, transitions)")
     .eq("delivery_state", "failed");
   if (failed.error !== null) {
@@ -73,8 +67,8 @@ export async function dueRetries(now: Date): Promise<readonly DueRetry[]> {
       due.map((row) => row.drafts?.site_id).filter((id): id is string => typeof id === "string")
     ),
   ];
-  const destinations = await publishDb()
-    .from<DestinationRow>("destinations")
+  const destinations = await dbAdmin()
+    .from("destinations")
     .select("id, site_id, kind")
     .in("site_id", siteIds)
     .is("deleted_at", null);
@@ -98,6 +92,21 @@ export async function dueRetries(now: Date): Promise<readonly DueRetry[]> {
 
   logSweep({ failed: rows.length, due: retries.length });
   return retries;
+}
+
+/** The due pages as one list a site, oldest date first and undated last, so a site's pages are attempted in turn. */
+export async function inDateOrder<T extends { readonly draftId: string }>(pages: readonly T[]): Promise<readonly (readonly T[])[]> {
+  if (pages.length === 0) return [];
+  const byId = new Map(pages.map((page) => [page.draftId, page]));
+  const { data, error } = await dbAdmin()
+    .from("drafts")
+    .select("id, site_id")
+    .in("id", [...byId.keys()])
+    .order("scheduled_for", { ascending: true });
+  if (error !== null) throw new Error(`publish/due: could not order the due pages: ${error.message}`);
+  const sites = new Map<string, T[]>();
+  for (const row of data ?? []) sites.set(row.site_id, [...(sites.get(row.site_id) ?? []), byId.get(row.id)!]);
+  return [...sites.values()];
 }
 
 /** One line per tick, carrying the counts and nothing about a customer. */

@@ -19,7 +19,7 @@
 // reads and writes that founder's own rows. The two are one switch —
 // `provider.ts` says why.
 import type { FounderAnswers } from "@/lib/site-profile/knowledge/types";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { sendOnboardingMails } from "@/lib/mail/onboarding";
 import { resolvesInDns } from "@/lib/egress/dns";
 import { applySetupChoice } from "@/lib/publish/setup/apply";
@@ -29,9 +29,6 @@ import type { SetupProgressState, SetupStepSave, SetupStore, SetupSubmission } f
 import type { SetupStepId } from "../steps";
 import type { BusinessList } from "@/lib/site-profile/business/types";
 
-/** The generated `Database` type carries none of the `sites.setup_*`
- *  columns this issue's own migration adds — the same narrow cast
- *  `src/lib/scan/deep/release.ts` documents. */
 interface SiteSetupRow {
   id: string;
   domain: string;
@@ -43,27 +40,9 @@ interface SiteSetupRow {
  *  against a site the session already resolved. */
 const SITE_COLUMNS = "id, domain, created_at, setup_completed_at";
 
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  update(values: Record<string, unknown>): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 async function siteFor(userId: string): Promise<SiteSetupRow> {
-  const { data, error } = await untyped()
-    .from<SiteSetupRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select(SITE_COLUMNS)
     .eq("user_id", userId)
     .limit(1);
@@ -77,21 +56,21 @@ async function siteFor(userId: string): Promise<SiteSetupRow> {
     // behind it.
     throw new Error(`setup store: no site for ${userId} — provisioning has not run`);
   }
-  return row;
+  return { ...row, domain: row.domain! };
 }
 
 /** The same row, read by its own id — what a step save writes against, once
  *  `readProgress` has resolved the site from the session. */
 async function siteById(siteId: string): Promise<SiteSetupRow> {
-  const { data, error } = await untyped()
-    .from<SiteSetupRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select(SITE_COLUMNS)
     .eq("id", siteId)
     .limit(1);
   if (error) throw new Error(`setup store: could not read site ${siteId}: ${error.message}`);
   const row = data?.[0];
   if (row === undefined) throw new Error(`setup store: no site ${siteId}`);
-  return row;
+  return { ...row, domain: row.domain! };
 }
 
 /** One `sites` update, with the one error message every caller here uses. */
@@ -114,8 +93,8 @@ async function writeLocale(siteId: string, key: string | undefined): Promise<voi
   }
 }
 
-async function updateSite(siteId: string, values: Record<string, unknown>): Promise<void> {
-  const { error } = await untyped().from<SiteSetupRow>("sites").update(values).eq("id", siteId);
+async function updateSite(siteId: string, values: TablesUpdate<"sites">): Promise<void> {
+  const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
   if (error) throw new Error(`setup store: writing site ${siteId}: ${error.message}`);
 }
 
@@ -177,6 +156,23 @@ async function writeBusinessLists(a: {
     console.log(
       JSON.stringify({ event: "setup_business_not_saved", siteId: a.siteId, detail: String(error) })
     );
+  }
+}
+
+/** A new address is another business to describe: the old one's corrections, answers and voice are not carried onto it.
+ *  Swallowed for `writeVoice`'s reason, and logged so a deployment keeping them can be seen keeping them. */
+async function forgetDescription(siteId: string): Promise<void> {
+  try {
+    const [{ writeBusinessEdits }, { BUSINESS_LISTS, NO_EDITS }] = await Promise.all([
+      import("@/lib/site-profile/business/edits"),
+      import("@/lib/site-profile/business/types"),
+    ]);
+    const seen = {} as Record<BusinessList, readonly string[]>;
+    for (const list of BUSINESS_LISTS) seen[list] = [];
+    await writeBusinessEdits({ siteId, edits: NO_EDITS, seen });
+    await updateSite(siteId, { voice_text: null, voice_edited_at: null });
+  } catch (error) {
+    console.log(JSON.stringify({ event: "setup_description_kept", siteId, detail: String(error) }));
   }
 }
 
@@ -258,26 +254,19 @@ export interface SavedSetup {
   step: string | null;
 }
 
-interface SavedSetupRow {
-  category: string | null;
-  competitors: string[] | null;
-  voice_text: string | null;
-  setup_step: string | null;
-}
-
 /**
  * What this founder has already answered, read off their own `sites` row.
  *
  * `null` where nothing could be read — a founder with no site row, or a
- * deployment whose `sites` table predates the `setup_step` column. The
+ * read that failed. The
  * screen then opens on its first step with nothing pre-filled, which is
  * where a founder who has answered nothing belongs, so the failure costs a
  * re-answer rather than a broken screen.
  */
 export async function savedSetupFor(userId: string): Promise<SavedSetup | null> {
   try {
-    const { data, error } = await untyped()
-      .from<SavedSetupRow>("sites")
+    const { data, error } = await dbAdmin()
+      .from("sites")
       .select("category, competitors, voice_text, setup_step")
       .eq("user_id", userId)
       .limit(1);
@@ -286,7 +275,7 @@ export async function savedSetupFor(userId: string): Promise<SavedSetup | null> 
     if (row === undefined) return null;
     return {
       category: row.category,
-      competitors: Object.freeze([...(row.competitors ?? [])]),
+      competitors: Object.freeze([...((row.competitors as string[] | null) ?? [])]),
       voiceText: row.voice_text,
       step: row.setup_step,
     };
@@ -359,7 +348,9 @@ export function liveSetupStore(): SetupStore {
       resumeAt: SetupStepId | null;
     }): Promise<void> {
       if (a.save.step === "site") {
+        const was = (await siteById(a.siteId)).domain;
         await updateSite(a.siteId, { domain: a.save.domain });
+        if (was !== a.save.domain) await forgetDescription(a.siteId);
         if (a.save.category !== undefined) {
           const before = await heldBefore(a.siteId);
           await updateSite(a.siteId, { category: a.save.category });
@@ -389,10 +380,10 @@ export function liveSetupStore(): SetupStore {
       await updateSite(a.siteId, { setup_step: a.resumeAt });
     },
 
-    /** Queues the site's first weekly pass, keyed on the site, so a second send starts no second pass. */
+    /** Queues the site's first weekly pass, keyed on the site and its address, so a second send starts no second pass. */
     async enqueueDeepPass(siteId: string): Promise<void> {
-      const site = await untyped()
-        .from<SiteSetupRow>("sites")
+      const site = await dbAdmin()
+        .from("sites")
         .select(SITE_COLUMNS)
         .eq("id", siteId)
         .limit(1);
@@ -400,7 +391,7 @@ export function liveSetupStore(): SetupStore {
       const row = site.data?.[0];
       if (row === undefined) throw new Error(`enqueueDeepPass: no site ${siteId}`);
 
-      await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId, domain: row.domain });
+      await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId, domain: row.domain! });
     },
     enqueueFirstDraft: async (siteId) => (await import("@/jobs/draft-generate")).sendFirstDraft({ siteId }),
     sendOnboardingMails: (siteId) => sendOnboardingMails(siteId),

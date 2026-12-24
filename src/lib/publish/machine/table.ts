@@ -103,6 +103,18 @@ export function isTransition(from: State, to: State): boolean {
   return TRANSITIONS.some(([f, t]) => f === from && t === to);
 }
 
+/** What a publish attempt needs. An approval asks the same, since only a page in review can be stopped or edited. */
+const ATTEMPT_GUARDS: readonly GuardId[] = Object.freeze([
+  "reachkit_not_stopped",
+  "no_outstanding_claim_recheck",
+  "draft_passed_hard_rules",
+  "publishable_and_due",
+  "site_paid",
+  "publishing_switch_on",
+  "within_ceilings",
+  "destination_working",
+] as const);
+
 /**
  * The guards each edge carries, keyed `'from→to'`; an absent key means the move is open. Every route into an attempt
  * carries the same ambient guards, since "no publish attempt begins" holds on every route, and the order is the decision,
@@ -110,26 +122,9 @@ export function isTransition(from: State, to: State): boolean {
  * the customer forbade, above the account's circumstances, then the hard rules a founder's edit re-runs.
  */
 export const GUARDS: Readonly<Record<string, readonly GuardId[]>> = Object.freeze({
-  [edgeKey("approved", "publishing")]: Object.freeze([
-    "reachkit_not_stopped",
-    "no_outstanding_claim_recheck",
-    "draft_passed_hard_rules",
-    "publishable_and_due",
-    "site_paid",
-    "publishing_switch_on",
-    "within_ceilings",
-    "destination_working",
-  ] as const),
-  [edgeKey("failed", "publishing")]: Object.freeze([
-    "reachkit_not_stopped",
-    "no_outstanding_claim_recheck",
-    "draft_passed_hard_rules",
-    "publishable_and_due",
-    "site_paid",
-    "publishing_switch_on",
-    "within_ceilings",
-    "destination_working",
-  ] as const),
+  [edgeKey("in_review", "approved")]: ATTEMPT_GUARDS,
+  [edgeKey("approved", "publishing")]: ATTEMPT_GUARDS,
+  [edgeKey("failed", "publishing")]: ATTEMPT_GUARDS,
   [edgeKey("needs_attention", "publishing")]: Object.freeze([
     "reachkit_not_stopped",
     "no_outstanding_claim_recheck",

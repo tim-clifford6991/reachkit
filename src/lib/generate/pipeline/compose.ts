@@ -26,7 +26,7 @@ import { hostOf } from "@/lib/host";
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { FACT_LABEL_RE } from "../rules/blocks";
-import { numeralsOf } from "../rules/figures";
+import { figuresOf } from "../rules/figures";
 import { SENTENCE_END_RE, isQuestionShaped, renderOf, sourceBlocksOf } from "../rules/text";
 import { countedIn } from "../rules/title";
 import type { Template } from "../templates";
@@ -304,7 +304,7 @@ function sectionBody(body: string, heading: string): string {
     .trim();
 }
 
-/** The buyer questions as stored: whole pairs, tidied, the first six. Fewer than three is the structure rule's to refuse. */
+/** The buyer questions as stored: whole pairs, tidied, the first six. */
 export function faqOf(entries: readonly FaqEntry[]): FaqEntry[] {
   return entries
     .map((entry) => ({ question: tidyText(collapse(entry.question)), answer: tidyText(collapse(entry.answer)) }))
@@ -439,8 +439,8 @@ export function linkedPassage(passage: string, url: string): string {
 
 /** The title's figure, its count aside, stands with its claim linked in the short answer, the takeaways or the first
  *  section: where the writer left it out, the claim is the last takeaway, word for word and linked, at 0¢. */
-function withTitleFigure(takeaways: string[], title: string, near: string, sources: readonly { passage: string; url: string }[]): string[] {
-  const values = (line: string): Set<string> => new Set(numeralsOf(line.replace(/\b(?:19|20)\d\d\b/g, "")).map((each) => each.normalised));
+function withTitleFigure(takeaways: string[], title: string, near: string, sources: readonly { passage: string; url: string }[], language: Language): string[] {
+  const values = (line: string): Set<string> => new Set(figuresOf(line.replace(/\b(?:19|20)\d\d\b/g, ""), language).flatMap((each) => each.values));
   const stated = values(near);
   for (const figure of values(title)) {
     const holders = sources.filter((source) => values(source.passage).has(figure));
@@ -498,7 +498,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
   const picked = a.pickTitle?.(proposed, { description, sections: laid }) ?? proposed[0] ?? "";
   // A planned title was never cleaned above.
   const title = nounCapitals !== undefined ? capitals(picked) : picked;
-  const takeaways = withTitleFigure(listed, title, [box, ...listed, text[0] ?? ""].join("\n"), a.sources ?? []);
+  const takeaways = withTitleFigure(listed, title, [box, ...listed, text[0] ?? ""].join("\n"), a.sources ?? [], a.language ?? "en");
   const lead = [box, `:::takeaways\n${takeaways.map((item) => `- ${item}`).join("\n")}\n:::`];
   return {
     body: {
@@ -516,7 +516,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
     faq:
       template.blocks.faq === null
         ? sections
-            .filter((section) => section.key === "question")
+            .filter((section) => section.key === "question" || section.key === "asked")
             .map((section) => ({ question: section.heading, answer: openingOf(section.body) }))
             .filter((entry) => entry.answer !== "")
         : faqOf(parts.faq).slice(0, template.blocks.faq.max),

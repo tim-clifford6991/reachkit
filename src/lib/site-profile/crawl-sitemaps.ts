@@ -2,10 +2,11 @@
 import type { CostContext } from "@/lib/costs";
 import { elementsOf } from "@/lib/measure/parse";
 import { absoluteUrl } from "./crawl-address";
-import { ledger, type BoundedReader } from "./crawl-reader";
+import { isGone, ledger, type BoundedReader } from "./crawl-reader";
 
 /** `absent` is a read with nothing in it (a 404, or a document with no
- *  `<loc>`); `unreadable` is a read that did not come back. */
+ *  `<loc>`); `unreadable` is a read that did not come back, or a sitemap
+ *  robots.txt declares in a form not read here (gzip, plain text, a feed). */
 export type SitemapState = "found" | "absent" | "unreadable";
 
 /** How many sitemap documents one crawl will read: the site's own
@@ -60,12 +61,12 @@ export async function sitemapUrls(
       // A 404 or 410 is a plain "no sitemap here". Anything else — a
       // timeout, a refusal, a server error — is a read that did not come
       // back, and says nothing about whether one exists.
-      const gone = !outcome.ok && outcome.reason === "status" && (outcome.status === 404 || outcome.status === 410);
-      if (!gone) unreadable = true;
+      if (!isGone(outcome)) unreadable = true;
       continue;
     }
 
     const locs = locElements(stored.html);
+    if (locs.length === 0 && a.sitemaps.includes(url)) unreadable = true;
     if (SITEMAP_INDEX_RE.test(stored.html)) {
       if (locs.length > 0) declaresOne = true;
       for (const child of locs) push(child);

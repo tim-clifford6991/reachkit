@@ -1,16 +1,13 @@
 // `/veto/{token}`'s shared arms: the split, the refusals and the done arm, drawn alike for a page and for a changed fact.
 import type React from "react";
 import Link from "next/link";
-import { Check, CircleQuestionMark, CircleStop, Clock, Lock, type LucideIcon } from "lucide-react";
+import { Check, CircleQuestionMark, CircleStop, Clock, Lock, MessageCircleWarning, type LucideIcon } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
-import type { PreviewResult, VetoPreview } from "@/lib/publish/publishable";
+import { vetoLinkPath, type PreviewResult, type VetoPreview } from "@/lib/publish/publishable";
 
 /**
  * What the token is bound to, or why it cannot be shown.
- *
- * The unknown arm is the honest one for a read that failed or hung: its line
- * says this is not a link ReachKit can act on, and a link it could not act on
- * is exactly what the reader is holding.
+ * A read that failed or hung is `failed`: it says nothing about the link.
  */
 /** A veto link, or the Monday mail's link to a page not written yet. */
 export type Read =
@@ -42,7 +39,7 @@ export const DOT = "";
 /**
  * The heading and line for a link that cannot be spent; only a spent link
  * says "Stopped", because only there was something stopped. Total over `VetoRefusal` — a
- * refusal that grows a fifth member fails to compile here rather than
+ * refusal that grows another member fails to compile here rather than
  * falling through to a blank page.
  *
  * `expired` and `not_in_review` share a line. To the person holding the link
@@ -61,6 +58,8 @@ export function refusal(reason: Exclude<Read, { ok: true }>["reason"]): { head: 
       return { head: copy("publish.veto.closed.head"), line: copy("publish.veto.written"), icon: Clock };
     case "unknown":
       return { head: copy("publish.veto.unknown.head"), line: copy("publish.veto.unknown"), icon: CircleQuestionMark };
+    case "failed":
+      return { head: copy("publish.veto.unread.head"), line: copy("publish.veto.unread"), icon: MessageCircleWarning };
   }
 }
 
@@ -126,6 +125,9 @@ export function pagePanel(p: { domain: string | null; title: string | null; exce
   );
 }
 
+/** The same link again; after a press it keeps the marker, so a stop that landed still reads as one. */
+export const retryPath = (token: string, pressed: boolean): string => `${vetoLinkPath(token)}${pressed ? "?done=1" : ""}`;
+
 /** The quiet way into the plan: a signed-out reader reaches it through `/signin`. */
 export function signInLink(label?: string): React.JSX.Element {
   return (
@@ -161,6 +163,8 @@ export function Told(p: {
   line?: string | null;
   /** The sign-in control's words, where the arm's subject never shows on This Week. */
   signIn?: string;
+  /** Where a failed read is tried again. */
+  retry?: string;
 }): React.JSX.Element {
   const Icon = p.icon ?? null;
   return split(
@@ -190,7 +194,17 @@ export function Told(p: {
         {p.message}
       </p>
       {/* `/signin`, not the plan (#937): this page takes no session, so a link into the app hit a wall. */}
-      {signInLink(p.signIn)}
+      {p.retry === undefined ? (
+        signInLink(p.signIn)
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          {/* A plain link: the page is asked for again, never served from the router's cache. */}
+          <a href={p.retry} className="btn btn-primary min-h-11">
+            {copy("chrome.error.app.retry")}
+          </a>
+          {signInLink(p.signIn)}
+        </div>
+      )}
     </>,
     p.page === null ? null : pagePanel({ stopped: p.confirmed === true, ...p.page })
   );

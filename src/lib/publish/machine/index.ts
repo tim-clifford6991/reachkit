@@ -6,7 +6,7 @@
 import type { StopReason } from "../record/needs-you";
 import { governingVetoHours } from "../settings/veto";
 import { outsideOf } from "../ceilings";
-import { publishDb } from "../db";
+import { dbAdmin, type Json } from "@/lib/db";
 import type { Actor, DraftView, State, ToldRecord, TransitionRecord } from "../types";
 import {
   DEFAULT_GUARD_DEPS,
@@ -47,6 +47,19 @@ export interface TransitionOptions<To extends State = State> {
   at?: Date;
 }
 
+/** The first of the edge's guards that refuses the move now, or `undefined`; a read, so nothing moves. */
+export async function failedGuard(draft: MachineDraft, to: State, by: Actor, at: Date, deps: GuardDeps = DEFAULT_GUARD_DEPS): Promise<GuardId | undefined> {
+  // The claim re-check and the customer's hold are each read once, so every guard and the publishable rule see one value.
+  const guards = guardsOf(draft.state, to, by);
+  const gated: MachineDraft = {
+    ...draft,
+    ...(guards.includes("no_outstanding_claim_recheck") ? { claimRecheckOutstanding: await deps.claimRecheckOutstanding(draft.id) } : {}),
+    ...(guards.includes("page_not_customers") ? { hold: (await deps.customersHold?.(draft.id)) ?? null } : {}),
+  };
+  for (const guard of guards) if (!(await GUARD_FNS[guard]({ draft: gated, by, at, deps }))) return guard;
+  return undefined;
+}
+
 export async function transition<To extends State>(
   draftId: string,
   to: To,
@@ -69,37 +82,27 @@ export async function transition<To extends State>(
 
   const deps = options.deps ?? DEFAULT_GUARD_DEPS;
 
-  // The claim re-check and the customer's hold are each read once, so every guard and the publishable rule see one value.
-  const guards = guardsOf(from, to, by);
-  const gated: MachineDraft = {
-    ...draft,
-    ...(to === "publishing" ? { claimRecheckOutstanding: await deps.claimRecheckOutstanding(draftId) } : {}),
-    ...(guards.includes("page_not_customers") ? { hold: (await deps.customersHold?.(draftId)) ?? null } : {}),
-  };
-
-  for (const guard of guards) {
-    const passed = await GUARD_FNS[guard]({ draft: gated, by, at, deps });
-    if (!passed) {
-      // The customer's own words travel in the refusal, never into the log line.
-      const held =
-        guard === "no_outstanding_claim_recheck" ? await deps.outstandingMatch(draftId) : null;
-      log({
-        draftId,
-        from,
-        to,
-        actor: by.kind,
-        outcome: "refused",
-        refused: "guard",
-        failedGuard: guard,
-      });
-      return {
-        ok: false,
-        refused: "guard",
-        failedGuard: guard,
-        state: from,
-        ...(held === null ? {} : { matchedEntry: held.matchedEntry }),
-      };
-    }
+  const guard = await failedGuard(draft, to, by, at, deps);
+  if (guard !== undefined) {
+    // The customer's own words travel in the refusal, never into the log line.
+    const held =
+      guard === "no_outstanding_claim_recheck" ? await deps.outstandingMatch(draftId) : null;
+    log({
+      draftId,
+      from,
+      to,
+      actor: by.kind,
+      outcome: "refused",
+      refused: "guard",
+      failedGuard: guard,
+    });
+    return {
+      ok: false,
+      refused: "guard",
+      failedGuard: guard,
+      state: from,
+      ...(held === null ? {} : { matchedEntry: held.matchedEntry }),
+    };
   }
 
   const record: TransitionRecord = {
@@ -110,14 +113,14 @@ export async function transition<To extends State>(
     at: at.toISOString(),
   };
 
-  const { data, error } = await publishDb().rpc<boolean>("publish_transition", {
+  const { data, error } = await dbAdmin().rpc("publish_transition", {
     p_draft_id: draftId,
     p_from: from,
     p_to: to,
-    p_record: record as unknown as Record<string, unknown>,
+    p_record: record as unknown as Json,
   });
 
-  if (error !== null || data !== true) {
+  if (error !== null || !data) {
     // Another mover won the optimistic lock: nothing was written, and nothing is claimed about where the page is.
     log({ draftId, from, to, actor: by.kind, outcome: "refused", refused: "not_a_transition" });
     return { ok: false, refused: "not_a_transition", state: from };
@@ -137,8 +140,8 @@ export async function transition<To extends State>(
  *  Here, the one place every move is made. After the move, never undoing it; imported at the call, as in `guards.ts`. */
 async function settleOpportunityOf(draftId: string, from: State, to: State, at: Date): Promise<void> {
   try {
-    const { data } = await publishDb()
-      .from<{ opportunity_id: string | null; transitions: unknown }>("drafts")
+    const { data } = await dbAdmin()
+      .from("drafts")
       .select("opportunity_id, transitions")
       .eq("id", draftId)
       .limit(1);
@@ -204,8 +207,8 @@ type DraftRow = Parameters<typeof outsideOf>[0] & {
 /** The draft as the machine reads it, exported so the `draft-ready` mail reads the pair and told record through the same
  *  select and mapping, never a second answer to "what was this customer told?". */
 export async function machineDraftFor(draftId: string): Promise<MachineDraft | null> {
-  const { data, error } = await publishDb()
-    .from<DraftRow>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select(
       "id, site_id, state, veto_deadline, told, transitions, hard_rules_passed, publishable_since, scheduled_for, correction:meta->correction, sites(veto_hours, publish_time, timezone)"
     )

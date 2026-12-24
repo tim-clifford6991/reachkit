@@ -23,7 +23,7 @@ export interface MemoryAccounts {
   users: AccountRow[];
   sites: { id: string; user_id: string; domain: string | null; provisioned_from_scan_id: string | null }[];
   scans: Map<string, { status: ScanStatus; domain: string }>;
-  leads: { email: string; converted_at: string | null }[];
+  leads: { email: string; scan_id?: string; converted_at: string | null }[];
   failScanRead: boolean;
   failAccountRead: boolean;
   failInsert: boolean;
@@ -129,10 +129,11 @@ export function memoryAccountStore(state: MemoryAccounts): AccountStore {
       return { ok: true };
     },
 
-    async stampLeadConverted(email, at) {
+    async stampLeadConverted(a, at) {
+      const addresses = [a.email, ...state.leads.filter((lead) => a.scanId !== null && lead.scan_id === a.scanId).map((lead) => lead.email)].map(lower);
       let stamped = 0;
       for (const lead of state.leads) {
-        if (lower(lead.email) !== lower(email) || lead.converted_at !== null) continue;
+        if (!addresses.includes(lower(lead.email)) || lead.converted_at !== null) continue;
         lead.converted_at = at.toISOString();
         stamped += 1;
       }

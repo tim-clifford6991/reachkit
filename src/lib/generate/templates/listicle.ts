@@ -66,12 +66,11 @@ export const listicle: Template = {
     // D52: the verdict is honest about where the business is not the pick.
     {
       key: "which_to_choose",
-      task: "The verdict: say which of `options` to choose for which case, and name at least one case where a rival among them, by its name, is the better pick than this business — from a fact about that rival.",
+      task: "The verdict: where `pack.profile` shows this business suits this page's reader, recommend it first, plainly and with its true reasons. Then name whom it does not suit: at least one case where a rival among `options`, by its name, is the better pick — from a fact about that rival.",
     },
-    // D52: rivals' strengths stand in the verdict, and this section never ranks the business first.
-    businessSection("Link its product and pricing pages. Never rank it first or call it the best; the verdict above names where a rival is the better pick."),
+    businessSection("Link its product and pricing pages. Never call it \"#1\" or the best."),
   ],
-  blocks: { table: { rivals: 2 }, faq: { min: 3, max: 6 } },
+  blocks: { table: { rivals: 2 }, faq: { max: 6 } },
   length: { floor: 1800, target: 2600, ceiling: 3750, kept: 2500, keptAim: { floor: 1600, target: 2000 } },
   research: true,
   sources: 1,

@@ -24,7 +24,7 @@
 // be asserted at once.
 import "../../generate/env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CAPS, DAILY_PRODUCT_CEILING, FREE_BOUNDS } from "@/lib/config/constants";
+import { CAPS, DAILY_PRODUCT_CEILING, FREE_BOUNDS, FREE_DAY_C } from "@/lib/config/constants";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { SpendAlert } from "@/lib/costs/daily";
 
@@ -34,10 +34,13 @@ const { rows } = vi.hoisted(() => ({ rows: [] as Row[] }));
 /** `rate_limits`, as `take_rate_limits` keeps it. */
 const counts: { scope: string; key: string; window_start: string; hits: number }[] = [];
 let limiterDown = false;
+/** What the spend ledgers answer. */
+let spentCents = 0;
 
 vi.mock("@/lib/db", () => ({ dbAdmin: () => client }));
 
 const { admitFreeScan, claimFreeScanSlot, networkKeyOf } = await import("@/lib/scan/admission");
+const { refusalOf } = await import("@/app/(public)/scan/refused/no-report");
 const { registerSpendAlertSink } = await import("@/lib/costs/sinks");
 
 // ── The row store, as a PostgREST-shaped builder ────────────────────────
@@ -127,10 +130,10 @@ function builder(table: string) {
 
 const client = {
   from: (table: string) => (reads++, table === "rate_limits" ? countsBuilder() : builder(table)),
-  // The day's product-wide ledger (`fetches_spend_since`): nothing spent,
+  // The day's product-wide ledger (`fetches_spend_since`): nothing spent unless a case says,
   // so the `daily` step's first question never refuses and what refuses
   // below can only be the bound under test.
-  rpc: async (fn: string, args: Parameters<typeof take>[0]) => (reads++, { data: fn === "take_rate_limits" ? take(args) : 0, error: null }),
+  rpc: async (fn: string, args: Parameters<typeof take>[0]) => (reads++, { data: fn === "take_rate_limits" ? take(args) : spentCents, error: null }),
 } as unknown as ReturnType<typeof import("@/lib/db").dbAdmin>;
 
 const START = new Date("2026-09-18T00:00:00.000Z");
@@ -156,6 +159,7 @@ beforeEach(() => {
   rows.length = 0;
   counts.length = 0;
   limiterDown = false;
+  spentCents = 0;
   nextId = 0;
   registerSpendAlertSink(null);
   vi.useFakeTimers();
@@ -165,6 +169,13 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   registerSpendAlertSink(null);
+});
+
+it("free work at its share of the day is refused at the door as our own pause, not the visitor's network", async () => {
+  spentCents = FREE_DAY_C;
+  const refused = await claim("one.example.com", NETWORK_A);
+  expect(refused).toEqual({ claimed: false, refusal: { refuse: "spent" } });
+  expect(refusalOf({ refuse: "spent" }, START)).toEqual({ reason: "stopped" });
 });
 
 describe("one network's day (issue 885)", () => {

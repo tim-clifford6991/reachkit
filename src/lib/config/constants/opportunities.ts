@@ -172,8 +172,6 @@ export const REFRESH_MIN_AGE_DAYS = 30 as const;               // §6
 /** What a brief and the supply checks read of the site's own pages. The week
  *  itself keeps no mix: it takes the highest-value topics (owner 2026-11-08). */
 export const CONTENT_MIX = Object.freeze({
-  /** How many of the next ranked topics a brief names as planned. */
-  WINDOW_DAYS: 7,
   /** The types that answer rather than sell: a Q&A, a how-to or documentation. */
   NON_COMMERCIAL_TYPES: Object.freeze(["qa", "how_to", "documentation"] as const),
   /** How many of the site's own published and planned pages a brief is
