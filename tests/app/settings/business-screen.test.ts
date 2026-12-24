@@ -15,7 +15,7 @@ const ZONE = "America/New_York";
 const RIVALS = ["bigcompetitor.com", "secondplace.io"];
 const readAt = new Date("2026-09-14T06:00:00Z");
 const FACTS: SettingsFacts = {
-  now: readAt, domain: "example.com", category: "bike repair", pendingChange: null, editing: null, competitors: RIVALS, measuredRivals: RIVALS,
+  now: readAt, domain: "example.com", category: "bike repair", pendingChange: false, competitors: RIVALS, measuredRivals: RIVALS,
   concluded: null, vetoHours: 24, publishTime: "09:00", timeZone: ZONE, publishingEnabled: true, voiceText: "Plain.", doNotClaim: [],
   cnameTarget: "content.dev.reachkit.app", destinations: [], name: null, email: "dana@example.com", pendingEmail: null, noteKeys: ACCOUNT_NOTE_KEYS, notifyPrefs: {},
 };
@@ -85,7 +85,6 @@ describe("Your Business: one figure, one week", () => {
         expect(due.getTime()).toBeGreaterThan(now.getTime());
         expect(due.getTime() - now.getTime()).toBeLessThanOrEqual(7 * 24 * 3600 * 1000);
         const day = market.next.replace("Next check ", "");
-        expect(market.domainLead).toContain(day);
         for (const row of rivals.rows) if (row.pending !== null) expect(row.pending).toContain(day);
         const weekday = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, weekday: "long" }).format(due);
         expect(market.checked).toContain(`every ${weekday}`);

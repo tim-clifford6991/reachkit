@@ -58,6 +58,7 @@ function withStems(words: readonly string[]): Set<string> {
 
 export const DE: LanguagePack = {
   language: "de",
+  joinsWords: true,
   nounCapitals: { polite: /^(?:sie|ihnen|ihr(?:e[mnrs]?)?)$/ },
   // Drafted (issue 759); the owner may correct the lists.
   machine: {

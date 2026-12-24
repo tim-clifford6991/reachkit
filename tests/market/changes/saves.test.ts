@@ -1,13 +1,6 @@
 // tests/market/changes/saves.test.ts — BUILD §4.7, REQ-071 c3/c4/c6/c16
 //
-// The save is immediate; its effect is not.
-//
-// Two mutations these rows kill. First, a save that writes anything besides
-// the declared answer — a `pending_*` column, a queue row — which ADR-030
-// forbids and which `writes` below asserts against by naming every column
-// each save touches. Second, an effective date computed *before* the write:
-// a save landing beside a running pass is resolved by the database, so a
-// date read first is a date the customer was shown and not given.
+// What each save writes, and what it leaves concluded.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, site } from "./harness";
 
@@ -17,7 +10,16 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 const resolves = vi.fn(async (host: string) => host !== "unreachable.com");
 vi.mock("@/lib/egress", () => ({ resolvesInDns: (host: string) => resolves(host) }));
 
-const { saveCategory, saveDomain, saveRivals } = await import("@/lib/market/changes/declared");
+// What the check's model read of the site, at no cost.
+vi.mock("@/lib/scan/market-evidence", () => ({ marketEvidence: () => ({ headline: "" }) }));
+const READ = { category: "found by the check", buyer: "agencies", job: "", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", serves: null };
+vi.mock("@/lib/market/infer/infer", () => ({ inferMarketFields: async () => ({ kind: "measured", value: READ }) }));
+vi.mock("@/lib/market/infer/read-terms", () => ({ readMarketTerms: async () => ({ kind: "unmeasured", reason: "undeterminable" }) }));
+vi.mock("@/lib/site-profile", () => ({ readSiteProfile: async () => null }));
+
+const { saveCategory, saveDomain, saveLocale, saveRivals } = await import("@/lib/market/changes/declared");
+const { concludeMarketForPass } = await import("@/lib/scan/market-conclusion");
+const { readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
 
 beforeEach(() => {
   db.reset();
@@ -51,80 +53,71 @@ describe("REQ-071 c6 — a new domain is not accepted unless the product can rea
   });
 });
 
-describe("a save writes the declared answer and nothing else (ADR-030)", () => {
-  it("saveDomain writes `domain` alone", async () => {
+describe("a changed answer leaves the old market's conclusion behind", () => {
+  const MARKET = { current: { category: "project management software", buyer: "agencies" }, categoryOverridden: false, area: { place: { name: "Leeds" }, by: "read" } };
+  const stored = async () => (await readSiteMarket("site-1"))!;
+  beforeEach(() => db.seed("sites", [site({ market: MARKET, country: "US", language: "en" })]));
+
+  it("a new market reads as not concluded until a pass concludes it", async () => {
+    await saveCategory({ siteId: "site-1", category: "bookkeeping software" });
+    expect(await stored()).toMatchObject({ category: "bookkeeping software", stored: { current: null, categoryOverridden: true } });
+  });
+
+  it("the market already in force writes nothing, so it stays ReachKit's to keep current", async () => {
+    for (const category of ["project management software ", ""]) expect(await saveCategory({ siteId: "site-1", category })).toEqual({ ok: true, changed: false });
+    expect(await saveLocale({ siteId: "site-1", locale: { country: "US", language: "en" } })).toEqual({ ok: true, changed: false });
+    expect(db.writes).toEqual([]);
+  });
+
+  it("clearing the customer's own market stores none, and hands it back to ReachKit", async () => {
+    db.seed("sites", [site({ market: { ...MARKET, categoryOverridden: true } })]);
+    await saveCategory({ siteId: "site-1", category: " " });
+    expect(await stored()).toMatchObject({ category: null, stored: { current: null, categoryOverridden: false } });
+  });
+
+  it("a new country or website drops what was read in the old one", async () => {
+    await saveLocale({ siteId: "site-1", locale: { country: "GB", language: "en" } });
+    expect((await stored()).stored).toMatchObject({ current: null });
+    expect((await stored()).stored.area).toBeUndefined();
+    db.seed("sites", [site({ market: MARKET })]);
     await saveDomain({ siteId: "site-1", domain: "newname.com" });
-    const write = db.writes.find((w) => w.table === "sites");
-    expect(Object.keys(write!.values)).toEqual(["domain"]);
+    expect(await stored()).toMatchObject({ domain: "newname.com", stored: { current: null } });
+  });
+});
+
+describe("an edit saved while a check runs", () => {
+  const EDITS = {
+    website: { save: () => saveDomain({ siteId: "site-1", domain: "newname.com" }), stands: { domain: "newname.com", stored: { current: null } } },
+    market: { save: () => saveCategory({ siteId: "site-1", category: "bookkeeping software" }), stands: { category: "bookkeeping software", stored: { current: null, categoryOverridden: true } } },
+    country: { save: () => saveLocale({ siteId: "site-1", locale: { country: "GB", language: "en" } }), stands: { country: "GB", stored: { current: null } } },
+    language: { save: () => saveLocale({ siteId: "site-1", locale: { country: "US", language: "de" } }), stands: { language: "de", stored: { current: null } } },
+    competitors: { save: () => saveRivals({ siteId: "site-1", rivals: [{ domain: "theirs.com", origin: "typed" }] }), stands: { competitors: ["theirs.com"], stored: { rivalsOverridden: true } } },
+  };
+
+  it.each(Object.entries(EDITS))("a new %s stands, and what the check read before it is not written", async (_what, { save, stands }) => {
+    db.seed("sites", [site({ market: { current: { category: "project management software" } }, country: "US", language: "en" })]);
+    const read = (await readSiteMarket("site-1"))!;
+    await save();
+    expect(await writeSiteMarket("site-1", { stored: read.stored, category: "found by the check", competitors: ["found.com"] }, read)).toBe(false);
+    expect(await readSiteMarket("site-1")).toMatchObject(stands);
   });
 
-  it("saveCategory writes `category` alone", async () => {
-    await saveCategory({ siteId: "site-1", category: "agency project management" });
-    expect(Object.keys(db.writes[0]!.values)).toEqual(["category"]);
-    expect(db.rows("sites")[0]!.category).toBe("agency project management");
-  });
-
-  it("saveRivals writes `competitors` alone, as the domains the customer chose", async () => {
-    await saveRivals({
-      siteId: "site-1",
-      rivals: [
-        { domain: "asana.com", origin: "typed" },
-        { domain: "clickup.com", origin: "suggested" },
-      ],
-    });
-    expect(Object.keys(db.writes[0]!.values)).toEqual(["competitors"]);
-    expect(db.rows("sites")[0]!.competitors).toEqual(["asana.com", "clickup.com"]);
-  });
-
-  it("no save writes a pending column, an effective date or a queue row", async () => {
-    // The landmine, asserted: every column any save touches, across all
-    // three, is one of the three declared answers.
-    await saveDomain({ siteId: "site-1", domain: "newname.com" });
-    await saveCategory({ siteId: "site-1", category: "x" });
-    await saveRivals({ siteId: "site-1", rivals: [] });
-    // D28 (#1185): a category or rival save also marks the founder's
-    // override on `sites.market` — a flag, never a pending change.
-    const columns = db.writes.flatMap((w) => Object.keys(w.values));
-    expect([...new Set(columns)].sort()).toEqual(["category", "competitors", "domain", "market"]);
-    expect(new Set(db.writes.map((w) => w.table))).toEqual(new Set(["sites"]));
-  });
-
-  it("the write is addressed to the one site, never to a set of them", async () => {
-    await saveCategory({ siteId: "site-1", category: "x" });
-    expect(db.writes[0]!.where).toEqual({ id: "site-1" });
+  it.each([
+    ["a new country", { country: "GB", language: "en" }, null],
+    ["a new country and language", { country: "DE", language: "de" }, null],
+    ["the same pair", { country: "US", language: "en" }, "found by the check"],
+  ] as const)("a check that crawled in US English, then finds %s, concludes only where it still holds", async (_what, locale, concluded) => {
+    db.seed("sites", [site({ country: "US", language: "en" })]);
+    await saveLocale({ siteId: "site-1", locale });
+    const pass = await concludeMarketForPass({ siteId: "site-1", domain: "acme.test", scanId: "s1", cost: {} as never, pages: [{ url: "https://acme.test/", title: "Acme", text: "Acme" }], at: new Date(), measuredIn: { country: "US", language: "en" } });
+    expect(pass?.category ?? null).toBe(concluded);
+    expect(await readSiteMarket("site-1")).toMatchObject({ ...locale, stored: { current: concluded === null ? null : { category: concluded } } });
   });
 });
 
 describe("REQ-071 c16 — an empty rival set is saved like any other", () => {
   it("the last rival can be removed and the account goes on running", async () => {
-    const result = await saveRivals({ siteId: "site-1", rivals: [] });
-    expect(result.ok).toBe(true);
+    await saveRivals({ siteId: "site-1", rivals: [] });
     expect(db.rows("sites")[0]!.competitors).toEqual([]);
-  });
-});
-
-describe("the effective date is recomputed after the write, never before it", () => {
-  it("every save answers with the next weekly re-measurement in the site's own zone", async () => {
-    const result = await saveCategory({ siteId: "site-1", category: "x" });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    // REQ-065 c1's Monday, in `America/New_York` — never the server's zone.
-    expect(result.effectiveOn.getUTCDay()).toBe(1);
-    expect(result.effectiveOn.getTime()).toBeGreaterThan(Date.now());
-  });
-
-  it("the zone is read after the write, so a save beside a running pass earns its own date", async () => {
-    // Ordering, asserted where it is decidable: the zone read that feeds
-    // the date happens after the update reached the row.
-    await saveCategory({ siteId: "site-1", category: "x" });
-    expect(db.rows("sites")[0]!.category).toBe("x");
-    // The answer, then the override flag (D28, #1185).
-    expect(db.writes).toHaveLength(2);
-    expect(db.rows("sites")[0]!.market).toMatchObject({ categoryOverridden: true });
-  });
-
-  it("a site that has stated no zone is a throw, never a date in the server's (REQ-073 c1)", async () => {
-    db.seed("sites", [site({ timezone: null })]);
-    await expect(saveCategory({ siteId: "site-1", category: "x" })).rejects.toThrow(/time zone/);
   });
 });

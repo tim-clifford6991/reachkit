@@ -3,7 +3,7 @@
 // 2. The rivals, once this pass's answers are in: who the AI answers name and who holds the top tens of the market just measured.
 // A founder's override stands. Every failure leaves what is stored alone: a pass never loses its market because a model call did not come back.
 import { RIVAL_CANDIDATES } from "@/lib/config/constants";
-import type { Locale, Place } from "@/lib/locale/locales";
+import { localeOf, type Locale, type Place } from "@/lib/locale/locales";
 import type { PlaceSignals, ServingArea, ServingEvidence } from "@/lib/locale/place";
 import { siteLocale } from "@/lib/locale/site";
 import type { CostContext } from "@/lib/costs";
@@ -107,10 +107,17 @@ function sameArea(a: ServingArea | undefined, b: ServingArea | undefined): boole
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
+/** A market concluded where none stood asks its own questions and scores the open topics again: the ones held were chosen for the market before it. */
+async function startOver(siteId: string, at: Date): Promise<void> {
+  const [{ restartPromptSet }, { opportunityStore }] = await Promise.all([import("@/lib/market/prompts/store"), import("@/lib/opportunities/store")]);
+  await restartPromptSet(siteId, at);
+  await opportunityStore().rejudgeOpen?.(siteId);
+}
+
 /**
  * The first moment: the market this pass measures, or `null` to measure
- * the category already stored (`sites.category`) — where the founder set
- * it, no page was read, or no market was ever concluded.
+ * the category already stored (`sites.category`) — where no page was read
+ * or no market was ever concluded.
  */
 export async function concludeMarketForPass(a: {
   siteId: string;
@@ -123,30 +130,42 @@ export async function concludeMarketForPass(a: {
   at: Date;
   /** What the home page's structured data states of its address. */
   stated?: PlaceSignals;
+  /** The country and language the pass measures in. */
+  measuredIn: Locale;
 }): Promise<PassMarket | null> {
   const [{ readSiteMarket, writeSiteMarket }, { inferMarketFields }, { settleMarket }, { readSiteReport }] = await Promise.all([
     import("@/lib/market/infer/stored"), import("@/lib/market/infer/infer"), import("@/lib/market/infer/stability"), import("./report"),
   ]);
   const site = await readSiteMarket(a.siteId);
   if (site === null) return null;
+  // The pages and searches in hand are of the address, country and language this pass measures, whatever the site's are by now; a site with no pair stored is compared as it stands.
+  const { country, language } = localeOf(site.country, site.language) === null ? site : a.measuredIn;
+  const read = { ...site, domain: a.domain, country, language };
   const stored = await siteLocale(a.siteId);
   // A page with none of the site's words is no evidence of its market; its
   // listing seeds a market the site lacks and never displaces one standing.
   const own = a.pages.filter((p) => p.unread === undefined);
   const pages = own.length > 0 || site.stored.current !== null || a.listing === undefined ? own : [{ url: `https://${a.domain}/`, title: "", text: a.listing }];
-  // A market the founder stated before any was concluded is concluded once, under their name for it: its buyer, words and rivals hang on it.
-  const founders = site.stored.categoryOverridden && site.stored.current === null ? (site.category ?? "").trim() : "";
-  if ((site.stored.categoryOverridden && founders === "") || pages.length === 0) {
-    if (a.pages.length > 0 && !site.stored.categoryOverridden) log("market_conclusion_unmeasured", { siteId: a.siteId, because: a.pages[0]!.unread });
+  // A market the founder named is concluded once under that name: its buyer, words and rivals hang on it. After that it stands, and only its terms are kept fresh.
+  const founders = site.stored.categoryOverridden ? (site.category ?? "").trim() : "";
+  const stands = founders !== "" && site.stored.current !== null;
+  const text = await siteText(a.domain);
+  if (stands || pages.length === 0) {
+    if (a.pages.length > 0 && !stands) log("market_conclusion_unmeasured", { siteId: a.siteId, because: a.pages[0]!.unread });
     // No market is concluded here. A founder's place is still looked up,
     // and the next pass, which reads it stored, is made from that city.
     const area = await settleArea({ siteId: a.siteId, area: site.stored.area, read: undefined, locale: stored });
-    if (!sameArea(area, site.stored.area) && area !== undefined) await writeSiteMarket(a.siteId, { stored: { ...site.stored, area } }, site);
-    return null;
+    const place = area?.place ?? null;
+    const terms = { siteId: a.siteId, domain: a.domain, siteName: text.siteName, cost: a.cost, at: a.at, was: site.stored.area?.place ?? null };
+    const locale: Locale = { country: stored.country, language: stored.language, ...(place === null ? {} : { place }) };
+    const current = stands ? await withSearchTerms({ ...terms, market: site.stored.current, locale }) : site.stored.current;
+    if (current !== site.stored.current || !sameArea(area, site.stored.area)) {
+      if (!(await writeSiteMarket(a.siteId, { stored: { ...site.stored, current, ...(area === undefined ? {} : { area }) } }, read))) return null;
+    }
+    return stands ? passMarket(current, site.stored.rivalsOverridden, await founderBuyer(a.siteId), place) : null;
   }
 
   const before = await readSiteReport(a).catch(() => null);
-  const text = await siteText(a.domain);
   const evidence = marketEvidence({
     domain: a.domain,
     siteName: text.siteName,
@@ -196,10 +215,14 @@ export async function concludeMarketForPass(a: {
     cost: a.cost,
     at: a.at,
   });
-  await writeSiteMarket(a.siteId, {
+  // Before the market is stored, so a pass that dies between them starts over on its retry.
+  if (site.stored.current === null) await startOver(a.siteId, a.at);
+  const written = await writeSiteMarket(a.siteId, {
     stored: { ...settled.next, current, ...(area === undefined ? {} : { area }) },
-    ...(settled.adopted && current !== null ? { category: current.category } : {}),
-  }, site);
+    // A cleared name is filled in again by the market that stands.
+    ...((settled.adopted || site.category === null) && current !== null ? { category: current.category } : {}),
+  }, read);
+  if (!written) return null;
   log("market_conclusion", {
     siteId: a.siteId,
     adopted: settled.adopted,

@@ -76,7 +76,7 @@ export function parsePromptSet(value: unknown): PromptSet {
 export function nextPromptSet(before: PromptSet, generated: readonly GeneratedPrompt[], now: Date, same: SameQuestion): PromptSet {
   const at = now.toISOString();
   const entry = (p: GeneratedPrompt): TrackedPrompt => ({ id: promptId(p.text), kind: p.kind, text: p.text, ...(p.question === undefined ? {} : { question: p.question }), addedAt: at });
-  if (before.prompts.length === 0) return { prompts: generated.map(entry), rotations: [] };
+  if (before.prompts.length === 0) return { ...before, prompts: generated.map(entry), rotations: [] };
   if (before.prompts.some((p) => p.kind !== "search")) return generated.length === 0 ? before : { prompts: generated.map(entry), rotations: [], rebuiltAt: at };
 
   const asks = (held: TrackedPrompt, p: GeneratedPrompt): boolean => held.id === promptId(p.text) || same(held.text, p.text);

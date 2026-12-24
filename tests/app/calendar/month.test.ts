@@ -64,7 +64,6 @@ const BARE: CalendarFacts = {
   // Issue 880: a hosted host that works.
   destination: { kind: "hosted", healthy: true },
   customerChangeHoldsPages: null,
-  changeHoldsGeneration: null,
   unusedSupply: null,
   supplyMeasured: true,
 };

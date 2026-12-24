@@ -5,7 +5,7 @@ import "../../generate/env.ts";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { byDemand } from "@/lib/market/infer/demand";
-import type { MarketEvidence } from "@/lib/market/infer/evidence";
+import { boundEvidence, type MarketEvidence } from "@/lib/market/infer/evidence";
 import { concludeRivals, RIVALS_SCHEMA } from "@/lib/market/infer/infer";
 import { chooseRivals, seenByDomain, seenIn, type Seen } from "@/lib/market/infer/presence";
 import { settleRivals } from "@/lib/market/infer/stability";
@@ -22,6 +22,18 @@ const seen = (rows: Record<string, [firstPage: number, named: number]>): Map<str
   new Map(Object.entries(rows).map(([name, [firstPage, named]]) => [`${name.toLowerCase()}.com`, { firstPage, named }]));
 
 const names = (rivals: readonly RivalConclusion[]): string[] => rivals.map((r) => r.name);
+
+describe("the pages a market is read from", () => {
+  it("puts a German plumber's services and prices before the rest, and leaves out legal and vacancy pages", () => {
+    const paths = ["impressum", "datenschutz", "agb", "karriere", "aktuelles", "rohrreinigung", "leistungen", "preise", "ueber-uns", ""];
+    const pages = paths.map((path) => ({ url: `https://klempner.example/${path}`, title: path, text: path }));
+    const bounded = boundEvidence({
+      domain: "klempner.example", siteName: null, headline: null, measuredUnder: null, pages,
+      products: [], claims: [], answers: [], ownSearches: [], topTens: [],
+    });
+    expect(bounded.pages.map((page) => page.title)).toEqual(["", "preise", "leistungen", "ueber-uns", "rohrreinigung", "aktuelles"]);
+  });
+});
 
 describe("what a pass wants", () => {
   // In D50's order, as `byDemand` hands them over.

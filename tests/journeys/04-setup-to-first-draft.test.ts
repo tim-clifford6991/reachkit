@@ -790,7 +790,7 @@ describe("three decisions → deep pass → the first page already on the calend
       // Issue 798: the derivation is a step of its own, after the pass's,
       // and the typing it paid for is ledgered against the pass's row, which
       // is what the database sums into the row's cost.
-      expect(steps.filter((name) => !name.startsWith("first-week-"))).toEqual(["deep-pass", "address-moved", "knowledge-base", "opportunities", "voice", "address-moved-before-draft", "first-draft", "onboarding-mail", "re-measure"]);
+      expect(steps.filter((name) => !name.startsWith("first-week-"))).toEqual(["site-before", "deep-pass", "address-moved", "knowledge-base", "opportunities", "voice", "address-moved-before-draft", "first-draft", "onboarding-mail", "re-measure"]);
       const typed = db.queries.filter((q) => q.table === "fetches" && q.verb === "insert" && q.values?.source === "opportunity-typing");
       expect(typed.reduce((total, q) => total + Number(q.values?.cost_cents), 0)).toBeGreaterThan(0);
       expect(new Set(typed.map((q) => q.values?.scan_id))).toEqual(new Set([scanRows[0]!.id]));
@@ -806,7 +806,7 @@ describe("three decisions → deep pass → the first page already on the calend
       expect(Object.keys(times as object).length).toBeGreaterThan(0);
       steps.length = 0;
       expect(await runTheQueuedPass()).toEqual({ outcome: "ran", subjectId: SITE_ID });
-      expect([steps, scanRows.filter((row) => row.tier === "deep").length, ledger().length]).toEqual([["deep-pass"], 1, spent]);
+      expect([steps, scanRows.filter((row) => row.tier === "deep").length, ledger().length]).toEqual([["site-before", "deep-pass"], 1, spent]);
       expect((site as unknown as Record<string, unknown>).setup_stage_times).toBe(times);
     },
     JOURNEY_TIMEOUT_MS
@@ -818,7 +818,7 @@ describe("three decisions → deep pass → the first page already on the calend
     site.domain = "acme-corrected.com";
     steps.length = 0;
     await runTheQueuedPass();
-    expect([steps, ledger().length]).toEqual([["deep-pass"], spent]);
+    expect([steps, ledger().length]).toEqual([["site-before", "deep-pass"], spent]);
     jobEvents.length = 0;
     await (await import("@/jobs/weekly-refresh")).sendFirstPass({ siteId: SITE_ID, domain: site.domain });
     await runTheQueuedPass();

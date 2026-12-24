@@ -82,9 +82,10 @@ export function writingMarket(a: {
   founderJob?: string | null;
 }): WritingMarket {
   const current = a.site?.stored.current ?? null;
-  if (a.site === null || current === null) return { category: a.reportCategory, from: "report", synonyms: [], unsearched: [], concluded: [], market: null };
+  const own = a.site?.stored.categoryOverridden === true ? (a.site.category ?? "").trim() : "";
+  // A market the founder has just changed is written under their name for it until a pass concludes it.
+  if (a.site === null || current === null) return { category: own || a.reportCategory, from: "report", synonyms: [], unsearched: [], concluded: [], market: null };
 
-  const own = a.site.stored.categoryOverridden ? (a.site.category ?? "").trim() : "";
   const words = spoken(current);
   const category = own === "" ? words.category.trim() : own;
   const named = new Map(current.rivals.map((rival) => [rival.domain, rival.name]));

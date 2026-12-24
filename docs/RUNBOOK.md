@@ -623,7 +623,6 @@ empty until #42 and #39 are built), so those two arms cannot fire from this scre
 | `reachkit_stopped` | ReachKit's own stopped-work record says so — not read yet | — |
 | `page_cannot_go_live` | the date's draft is `skipped` or `unpublished` | the draft's state |
 | `customer_change_holds_pages` | publishing is off, or the destination is disconnected | the site's publishing settings |
-| `change_holds_generation` | a domain or category answer is being replaced | `generationHold()` |
 | `page_held` | a page was planned for the date and did not go out | the publishing machine's held days |
 | `supply_exhausted` | `supplyDepth().unused` was read **and** is zero | the `supply_pass` `ops_events` row, `{"event":"week_planned"}` |
 | `unattributed` | nothing above is established, or the publishing facts were unreadable | the last arm, never a widened one |

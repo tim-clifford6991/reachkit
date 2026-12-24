@@ -42,7 +42,7 @@ const NO_ACCESS_KEY = {
   unreadable: "settings.destination.check.could-not-ask",
 } as const satisfies Record<Extract<RemeasureStart, { because: "no_access" }>["cause"], CopyKey>;
 
-/** A refusal that follows a stored change says the change was saved first; every such line takes its "Saved." here. */
+/** A no-access refusal that follows a stored change says the change was saved first. */
 function savedLine(line: string): string {
   return writtenLine("setup.remeasure.saved", { line }) ?? line;
 }
@@ -53,6 +53,7 @@ export function remeasureRefusal(refused: Exclude<RemeasureStart, { started: tru
     const line = writtenLine(NO_ACCESS_KEY[refused.cause]) ?? "";
     return after === "save" ? savedLine(line) : line;
   }
-  if (refused.because === "running") return writtenLine("setup.remeasure.refused.running") ?? "";
-  return writtenLine("setup.remeasure.refused.daily-limit", { time: timeZone === null ? "" : formatDateTime(refused.nextAt, timeZone) }) ?? "";
+  // These two say what a stored change waits for, so after a save each has its own sentence, "Saved" included.
+  if (refused.because === "running") return writtenLine(after === "save" ? "settings.market.saved.running" : "setup.remeasure.refused.running") ?? "";
+  return writtenLine(after === "save" ? "settings.market.saved.daily-limit" : "setup.remeasure.refused.daily-limit", { time: timeZone === null ? "" : formatDateTime(refused.nextAt, timeZone) }) ?? "";
 }

@@ -96,7 +96,9 @@ function locElements(xml: string): readonly string[] {
 /** The five named entities a sitemap's `<loc>` realistically carries, plus
  *  numeric references. The HTML a page carries is read by `node-html-parser`. */
 function decodeEntities(value: string): string {
-  return value
+  // A CDATA wrapper is XML's quoting and no part of the address.
+  const bare = value.startsWith("<![CDATA[") && value.endsWith("]]>") ? value.slice(9, -3).trim() : value;
+  return bare
     .replace(/&(?:amp|AMP);/g, "&")
     .replace(/&(?:lt|LT);/g, "<")
     .replace(/&(?:gt|GT);/g, ">")
