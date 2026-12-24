@@ -17,13 +17,13 @@ function deadline(next: Partial<PublishingSettings>, over: Partial<Parameters<ty
 }
 
 describe("a dated page keeps its own day whatever is saved", () => {
-  it.each([
+  it.each<[string, Partial<PublishingSettings>, string, { currentDeadline?: Date }?]>([
     ["a longer window", { vetoHours: 168 }, "2027-01-12T08:00:00.000Z"],
     ["a later publish time", { publishTime: "10:00" }, "2027-01-12T09:00:00.000Z"],
     ["an earlier publish time never shortens the window", { publishTime: "06:00" }, "2027-01-12T08:00:00.000Z"],
     ["a zone to the west", { timezone: "America/New_York" }, "2027-01-12T14:00:00.000Z"],
     ["a zone whose day ends first", { timezone: "Pacific/Auckland", publishTime: "17:00" }, "2027-01-12T10:59:00.000Z", { currentDeadline: new Date("2027-01-12T16:00:00Z") }],
-  ] as const)("%s", (_name, change, goesLive, over = {}) => {
+  ])("%s", (_name, change, goesLive, over = {}) => {
     const next = { ...BERLIN, ...change };
     expect(publishMoment(deadline(change, over), DATE, next).toISOString()).toBe(goesLive);
   });
