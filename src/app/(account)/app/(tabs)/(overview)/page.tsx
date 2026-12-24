@@ -125,6 +125,8 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
   const fixes =
     overview.alerts.filter((alert) => alert.kind === "site_issue").length + (overview.issuesOverflow?.remaining ?? 0) + (blog === null ? 0 : 1);
   const supply = weekPages === 0 ? supplyLine : null;
+  // An unread week or supply count is never "every page is planned".
+  const weekUnread = unfinished === null && (week === null || (weekPages === 0 && overview.supply === null));
 
   return (
     <div className={OVERVIEW} data-testid="overview">
@@ -183,7 +185,7 @@ export default async function OverviewPage(): Promise<React.JSX.Element> {
         <div className="min-w-0" data-frame={REGION.week}>
           <thisWeek.ThisWeek week={week} />
         </div>
-      ) : supply === null && (thisWeek === null || (weekPages === 0 && overview.supply === null)) ? (
+      ) : weekUnread ? (
         <Failed testId="overview-week-failed" words={partWords()} />
       ) : supply === null ? null : (
         <p className="min-w-0 text-sm text-base-content/70" data-testid="overview-supply">
