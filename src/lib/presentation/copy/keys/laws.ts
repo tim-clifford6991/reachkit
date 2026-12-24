@@ -56,7 +56,7 @@ export const LAWS_COPY = Object.freeze({
   "next-publish.stopped": "We stopped our own work, so no page goes live yet. Nothing is needed from you.",
   "next-publish.scheduled": "Next page goes live {at}",
   // The hosted address is not connected yet, so no page can go live. Drafted; the owner corrects it.
-  "next-publish.address-waiting": "Your website isn’t connected yet. Pages go live once it is.",
+  "next-publish.address-waiting": "Your website isn’t connected yet, so no page goes live. See what’s left to do in Settings › Pages.",
   // `docs/DESIGN.md`'s one sentence for a paused site, on every screen and in every mail.
   "next-publish.paused": "Publishing is paused. Nothing goes live until you turn it on in Settings › Pages.",
   "next-publish.destination-broken": "The address your pages go live at isn’t working, so no page goes live. Check it in Settings › Pages.",

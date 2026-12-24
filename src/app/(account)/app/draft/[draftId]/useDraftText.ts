@@ -56,6 +56,8 @@ export interface DraftBuffer {
   openVersion: string | null;
   edit: (change: Partial<DraftText>) => void;
   flush: () => void;
+  /** The editor opens on this text. */
+  open: () => void;
   discard: () => void;
   /** The customer left the editor: answers with the product's one toast. */
   finish: () => void;
@@ -71,7 +73,7 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
     const kept = left.get(view.draftId);
     return kept !== undefined && sameText(kept.over, read) ? kept.text : read;
   });
-  /** What *Discard Changes* goes back to: the text as this edit opened, whatever was saved since. */
+  /** What *Discard Changes* goes back to: the text the store held as the editor opened, whatever was saved since. */
   const [opened, setOpened] = useState<DraftText>(read);
   /** The text the store last confirmed: only a successful save moves it. */
   const [savedText, setSavedText] = useState<DraftText>(read);
@@ -211,8 +213,10 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
     leftRef.current = false;
     return () => {
       leftRef.current = true;
-      if (sameText(textRef.current, savedRef.current)) return;
-      left.set(versionRef.current ?? view.draftId, { text: textRef.current, over: savedRef.current });
+      const id = versionRef.current ?? view.draftId;
+      // Nothing unsaved: words kept from an earlier visit were saved or discarded, and never come back.
+      if (sameText(textRef.current, savedRef.current)) return void left.delete(id);
+      left.set(id, { text: textRef.current, over: savedRef.current });
       save(textRef.current);
     };
   }, [save, view.draftId]);
@@ -242,7 +246,6 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
    *  says nothing. */
   const finish = (): void => {
     setDone(true);
-    setOpened(text);
     if (refused !== null) {
       say(words[REFUSED_COPY_KEY[refused]], "bad");
       return;
@@ -272,6 +275,7 @@ export function useDraftText(view: DraftView, words: DraftWords): DraftBuffer {
     openVersion: unsaved || !done ? null : newVersion,
     edit,
     flush,
+    open: () => setOpened(savedText),
     discard: () => edit(opened),
     finish,
   };

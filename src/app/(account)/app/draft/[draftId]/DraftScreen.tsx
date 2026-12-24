@@ -61,6 +61,7 @@ export function DraftScreen(p: {
   /** The editor lives in the Page tab, so Edit opens it from whichever tab is showing. */
   const openEditor = (): void => {
     if (!writable) return;
+    draft.open();
     setEditing(true);
     void setTab(null);
   };
