@@ -6,6 +6,7 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 import { publish } from "@/lib/publish/attempt";
+import { settleStaleClaims } from "@/lib/publish/attempt/stale";
 import { unpublish } from "@/lib/publish/attempt/unpublish";
 import type { GuardDeps } from "@/lib/publish/machine";
 import type { Actor, DestinationAdapter } from "@/lib/publish/types";
@@ -49,6 +50,8 @@ describe("an outcome that could not be recorded is never reported as done", () =
     expect(live()?.delivery_state ?? null).not.toBe(published ? "failed" : "delivered");
 
     db.unwritable.clear();
+    // A publish whose failure went unwritten too stays `publishing`, which only the hourly stale sweep picks up.
+    if (!published) expect([await settleStaleClaims(new Date(AT.getTime() + 3_600_000)), db.rows("drafts")[0]?.state]).toEqual([1, "failed"]);
     expect((await run()).ok).toBe(true);
     expect(db.rows("drafts")[0]?.state).toBe(done);
     for (const row of db.rows("publications").filter((each) => each.published_at !== null)) expect(row).toMatchObject(recorded);

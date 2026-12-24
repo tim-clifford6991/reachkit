@@ -84,6 +84,10 @@ export function fakeDb(tables: Record<string, Row[]> = {}): FakeDb {
             filters.push((row) => row[column] !== value);
             return self;
           },
+          in(column: string, values: readonly unknown[]) {
+            filters.push((row) => values.includes(row[column]));
+            return self;
+          },
           is(column: string, value: unknown) {
             filters.push((row) => (row[column] ?? null) === value);
             return self;

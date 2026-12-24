@@ -1,7 +1,7 @@
 // SPEC §7 *Every day has a new page* — what a day's write reads once for the day, before any topic's pack is built.
 import { undatedPrice } from "@/lib/fact-changes/match";
 import { endingPrices } from "@/lib/fact-changes/store";
-import { siteLocale } from "@/lib/locale/site";
+import { writingLocale } from "@/lib/locale/site";
 import { sitePagesFor, type Opportunity } from "@/lib/opportunities";
 import type { StoredReport } from "@/lib/scan/report";
 import { newSite } from "./day-refresh";
@@ -27,7 +27,7 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   // The confirmed business profile, the customer's corrections over the crawl, as both screens read it, once for the day.
   const said = await confirmedForWriting({ siteId: a.siteId, domain: site.domain, market: site.market?.current ?? null });
   // D66: the page is researched and written in the site's own country and language.
-  const locale = await siteLocale(a.siteId);
+  const locale = await writingLocale(a.siteId);
   // A price that ends this week is given to no new page: it would be wrong within days.
   const ending = await endingPrices(a.siteId, new Date());
   const lasting = (text: string) => !ending.some((change) => undatedPrice(text, change, locale.language));

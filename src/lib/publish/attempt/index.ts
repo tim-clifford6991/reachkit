@@ -209,10 +209,14 @@ async function failWith(
   reason: FailureReason,
   at: Date
 ): Promise<PublishResult> {
-  await dbAdmin()
+  const { data, error } = await dbAdmin()
     .from("publications")
     .update({ delivery_state: "failed" })
-    .eq("id", publicationId);
+    .eq("id", publicationId)
+    .neq("delivery_state", "delivered")
+    .select("id");
+  // Unwritten, or delivered after all: the page stays `publishing`, where the stale sweep settles it as its row says.
+  if (error !== null || (data ?? []).length === 0) return { ok: false, reason: "taken" };
 
   await transition(a.draftId, "failed", a.by, {
     at,

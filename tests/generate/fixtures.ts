@@ -222,12 +222,6 @@ export function memoryStore(over: Partial<MemoryStore> = {}): MemoryStore {
     async draftById(draftId) {
       return rows.get(draftId) ?? null;
     },
-    async draftsShortOfHandOff(_siteId, limit) {
-      return [...rows.values()].slice(0, limit);
-    },
-    async countShortOfHandOff() {
-      return rows.size;
-    },
     async draftOnDate(siteId, date) {
       return [...rows.values()].some((row) => row.site_id === siteId && row.scheduled_for === date);
     },

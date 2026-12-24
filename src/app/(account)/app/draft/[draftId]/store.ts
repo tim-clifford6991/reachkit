@@ -52,8 +52,11 @@ import {
   readRecordedRun,
   readRecordedVerdict,
   recordedChecks,
+  recordedVerdictValue,
   stops,
 } from "@/lib/generate/record";
+import { claimNow } from "@/lib/generate/claims/outstanding";
+import { SHORT_OF_HAND_OFF } from "@/lib/generate/store";
 import type { State } from "../../calendar/stages";
 import { pageRecordFor } from "@/lib/publish/record";
 import { standingAtRead } from "./stage";
@@ -257,10 +260,9 @@ function factsUsedAt(
 
 /**
  * The claim check's last verdict, as §8 recorded it in `drafts.claim_check`
- * — the column the pipeline writes at generation and the re-check sweep
- * rewrites whenever the customer changes their list. The badge therefore
- * states the check the product last actually ran, not the one it ran the
- * day the page was written.
+ * — the column the pipeline and an edit write. A page still to go out is
+ * matched again first where the list has changed since (`claimNow`), so the
+ * badge states what publishing will answer.
  *
  * `outstanding` where no verdict has been recorded and where one records
  * that the check could not run: a badge the screen leaves without an
@@ -450,6 +452,8 @@ export async function readDraftRow(a: {
     ruleFactsOf(a.site.siteId, opportunity),
   ]);
   const { pack } = packAt(row.meta, at);
+  // A page still to go out answers against the list as it stands, as publishing will; with the list unread, the check on record.
+  const claimed = ruleFacts === NO_RULE_FACTS || !(SHORT_OF_HAND_OFF as readonly string[]).includes(row.state) ? null : claimNow(row, ruleFacts.doNotClaim);
 
   return {
     draftId: row.id,
@@ -488,7 +492,7 @@ export async function readDraftRow(a: {
     // §8's recorded fact through the one reader (`@/lib/generate/fact`); `null` where generation recorded no
     // grounding, so `assembleDraft` draws no highlight and no source line rather than an empty address.
     groundedFact: readRecordedFact(row.grounded_fact),
-    claim: claimStateOf(row.claim_check),
+    claim: claimStateOf(claimed === null ? row.claim_check : recordedVerdictValue(claimed)),
     // §9's veto window, and only where one is running: a page that is not
     // awaiting review, or is held past its time, has none at which doing nothing publishes it.
     autoApprovesAt: row.state === "in_review" && row.veto_deadline !== null && new Date(row.veto_deadline) > at ? new Date(row.veto_deadline) : null,

@@ -790,7 +790,7 @@ describe("three decisions → deep pass → the first page already on the calend
       // Issue 798: the derivation is a step of its own, after the pass's,
       // and the typing it paid for is ledgered against the pass's row, which
       // is what the database sums into the row's cost.
-      expect(steps.filter((name) => !name.startsWith("first-week-"))).toEqual(["deep-pass", "address-moved", "knowledge-base", "opportunities", "voice", "address-moved-before-draft", "first-draft", "onboarding-mail", "re-measure"]);
+      expect(steps.filter((name) => !/^first-(?:week|draft)-/.test(name))).toEqual(["deep-pass", "address-moved", "knowledge-base", "opportunities", "voice", "address-moved-before-draft", "release", "onboarding-mail", "re-measure"]);
       const typed = db.queries.filter((q) => q.table === "fetches" && q.verb === "insert" && q.values?.source === "opportunity-typing");
       expect(typed.reduce((total, q) => total + Number(q.values?.cost_cents), 0)).toBeGreaterThan(0);
       expect(new Set(typed.map((q) => q.values?.scan_id))).toEqual(new Set([scanRows[0]!.id]));

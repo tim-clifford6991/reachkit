@@ -18,7 +18,8 @@ vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 
 const { claimOnboardingPass } = await import("../../../src/lib/scan/run");
 const { weeklyRefresh } = await import("@/jobs/weekly-refresh");
-const { startRemeasure } = await import("@/lib/scan/deep/remeasure");
+const { passesOwed, pickUpPass, startRemeasure } = await import("@/lib/scan/deep/remeasure");
+const { client } = await import("@/jobs/client");
 const { seekRivals } = await import("@/app/(account)/setup/_setup/rivals");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -96,5 +97,28 @@ describe("claimOnboardingPass — one onboarding row per site", () => {
     setBillingStore(payingStore());
     await seek();
     expect(db.tables.scans).toHaveLength(1);
+  });
+
+  it.each([
+    ["died or was stopped by the kill switch", { status: "running" }, 0],
+    ["was stopped by the day's spend", { status: "degraded", stopped_reason: "spend_ceiling", finished_at: "2026-11-24T05:10:00Z" }, 24],
+  ])("a first pass that %s is measured again once, however often the tick asks", async (_how, ended, laterH) => {
+    const send = vi.spyOn(client, "send").mockResolvedValue({ ids: [] } as never), at = (h: number) => new Date(Date.parse("2026-11-24T00:00:00Z") + h * 3_600_000);
+    const id = await claimOnboardingPass({ siteId: "site-1", domain: "founder.com" });
+    Object.assign(db.tables.scans![0]!, { created_at: at(5).toISOString(), ...ended });
+    db.tables.sites = [{ id: "site-1", domain: "founder.com", setup_completed_at: at(5).toISOString() }];
+    expect(await passesOwed(at(7))).toEqual([]);
+    const due = at(9 + laterH);
+    expect([await passesOwed(at(7 + laterH)), await passesOwed(due)]).toEqual([laterH === 0 ? [] : [id], [id]]);
+    await Promise.all([pickUpPass(id, due), pickUpPass(id, due)]);
+    await pickUpPass(id, due);
+    const second = db.tables.scans![1]!;
+    expect([db.tables.scans!.map((row) => [row.status, row.remeasure_of]), send.mock.calls.length]).toEqual([[[ended.status === "running" ? "failed" : "degraded", undefined], ["running", id]], 1]);
+    // The second dies too: it is ended, and starts nothing.
+    Object.assign(second, { created_at: due.toISOString() });
+    expect(await passesOwed(new Date(due.getTime() + 4 * 3_600_000))).toEqual([second.id]);
+    await pickUpPass(second.id as string, new Date(due.getTime() + 4 * 3_600_000));
+    expect([db.tables.scans!.map((row) => row.status).at(-1), await passesOwed(new Date(due.getTime() + 5 * 3_600_000)), send.mock.calls.length]).toEqual(["failed", [], 1]);
+    send.mockRestore();
   });
 });

@@ -214,7 +214,10 @@ export async function readSearchEngines(a: { siteId: string; scanId?: string; no
         now: a.now,
       });
       const stamped = reannounced && due.includes(page.live_url) ? { ...reading, reannounced: a.now.toISOString() } : reading;
-      await db.from("publications").update({ search_reading: stamped as unknown as Json }).eq("id", page.id);
+      const store = () => db.from("publications").update({ search_reading: stamped as unknown as Json }).eq("id", page.id);
+      // Tried twice here, since the verdicts judge this week from the stored reading and nothing reads it again before Monday.
+      const unstored = (await store()).error === null ? null : (await store()).error;
+      if (unstored !== null) log("search_reading_unwritten", { publicationId: page.id, message: unstored.message });
       if (counted) weeks.push(...pageWeeks({ siteId: a.siteId, page, reads: reads ?? [], reading, now: a.now }));
     }
     await keepWeeks({ siteId: a.siteId, rows: weeks, now: a.now });

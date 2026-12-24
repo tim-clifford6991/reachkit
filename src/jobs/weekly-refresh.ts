@@ -97,9 +97,9 @@ export async function sendFirstPass(a: { siteId: string; domain: string }): Prom
 }
 
 /** *Measure again*: the first pass once more, on the row its request claimed, under that row's key, so each allowed press starts exactly one pass. */
-export async function sendAgain(a: { scanId: string; siteId: string; domain: string; at?: Date }): Promise<void> {
+export async function sendAgain(a: { scanId: string; siteId: string; domain: string }): Promise<void> {
   const { sendSubjectEvents } = await import("./client");
-  await sendSubjectEvents("weekly/refresh", [{ key: `again:${a.siteId}:${a.scanId}`, data: { siteId: a.siteId, domain: a.domain, first: true, again: true }, ...(a.at === undefined ? {} : { at: a.at }) }]);
+  await sendSubjectEvents("weekly/refresh", [{ key: `again:${a.siteId}:${a.scanId}`, data: { siteId: a.siteId, domain: a.domain, first: true, again: true } }]);
 }
 
 /** A due site's event: the tick's hour is in the key, so a week released by a failed pass is taken again on the next tick
@@ -209,10 +209,7 @@ async function startFirstPass(a: {
   const pass = await runFirstPass({
     ...a,
     // SPEC §5: setup reaches `/app` with a first draft, started before the release; its outcome is logged, since a site not yet draftable is no degraded pass.
-    beforeRelease: async () => {
-      const first = await kickOffFirstDraft({ siteId, now: new Date() });
-      console.log(JSON.stringify({ event: "first_draft", siteId, outcome: first }));
-    },
+    beforeRelease: (step) => kickOffFirstDraft({ siteId, step }),
   });
   return pass.status === "degraded" ? { degraded: "deep-pass" } : { done: true };
 }
@@ -227,24 +224,31 @@ async function startFirstPass(a: {
  * the veto window away, and `generateDayPage` refuses a date
  * that already has one, so this and a later tick never write two.
  *
+ * Each topic takes the pass's own durable steps, as the daily run's do, so
+ * a slow write is one step's time and never the whole draft's.
+ *
  * Never a throw: the onboarding pass already ran and released its founder,
  * and a job that re-ran it because a first page could not be written would
  * spend a second paid pass.
  */
-async function kickOffFirstDraft(a: { readonly siteId: string; readonly now: Date }): Promise<EngineResult> {
+async function kickOffFirstDraft(a: { readonly siteId: string; readonly step: StepRunner }): Promise<EngineResult> {
   try {
-    const selection = await activeSites();
-    const site = selection.sites.find((row) => row.siteId === a.siteId);
-    if (site === undefined) return { degraded: "first-draft:not-selected" };
+    // Held in a step: every step after it is an invocation with a clock of its own.
+    const day = await a.step("first-draft-day", async () => {
+      const now = new Date(), site = (await activeSites()).sites.find((row) => row.siteId === a.siteId);
+      return site === undefined ? null : { publishDate: nextPublishDate(now, site), now: now.toISOString() };
+    });
+    if (day === null) return { degraded: "first-draft:not-selected" };
     const outcome = await generateDraft({
       siteId: a.siteId,
-      publishDate: nextPublishDate(a.now, site),
-      now: a.now,
+      publishDate: day.publishDate,
+      now: new Date(day.now),
+      waits: false,
+      step: (name, body) => a.step(`first-draft-${name}`, body),
     });
     return "degraded" in outcome ? { degraded: `first-draft:${outcome.degraded}` } : outcome;
   } catch (error) {
-    console.log(JSON.stringify({ event: "first_draft_not_started", siteId: a.siteId, detail: String(error) }));
-    return { degraded: "first-draft:error" };
+    return { degraded: `first-draft:error:${String(error)}` };
   }
 }
 

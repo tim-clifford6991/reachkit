@@ -54,14 +54,14 @@ export type PassStep = <T>(name: string, body: () => Promise<T>) => Promise<T>;
 
 const inline: PassStep = (_name, body) => body();
 
-/** Runs one founder's onboarding pass and releases them, in three job steps (the pass, its opportunities, the first draft and release),
+/** Runs one founder's onboarding pass and releases them, in job steps (the pass, its opportunities, each part of the first draft, the release),
  *  so none must fit the whole onboarding and a later retry does not re-buy the pass.
  *  The release is written whatever the pass ended as; if the deadline latched first, the first writer wins. */
 export async function runFirstPass(a: {
   siteId: string;
   domain: string;
-  /** Onboarding work after the scan and before the release (the first draft): the release clears the side panel, so it waits for the first page. A throw never holds the release. */
-  beforeRelease?: () => Promise<void>;
+  /** Onboarding work after the scan and before the release (the first draft), in the pass's own steps, with how it ended for the log: the release clears the side panel, so it waits for the first page. A throw never holds the release. */
+  beforeRelease?: (step: PassStep) => Promise<unknown>;
   step?: PassStep;
   /** A pass measured again now: its row is already running, so the onboarding row is not claimed again and the request's stage stands until the pipeline's first. */
   remeasure?: boolean;
@@ -124,15 +124,13 @@ export async function runFirstPass(a: {
   for (let n = 0; n * WEEK_RESEARCH.batch < rows.length; n++) checks.push(...(await step(`first-week-check-${n}`, () => held(() => checkWeekResearch({ ...week, rows: rows.slice(n * WEEK_RESEARCH.batch, (n + 1) * WEEK_RESEARCH.batch), now: new Date() })))));
 
   if (await step("address-moved-before-draft", () => addressMoved(a))) return stopped;
-  const reason = await step("first-draft", async () => {
-    if (a.beforeRelease !== undefined) {
-      await recordStage(a.siteId, FIRST_DRAFT_STAGE);
-      try {
-        await a.beforeRelease();
-      } catch (error) {
-        console.warn(JSON.stringify({ event: "before_release_failed", siteId: a.siteId, detail: String(error) }));
-      }
-    }
+  let first: unknown = null;
+  if (a.beforeRelease !== undefined) {
+    await step("first-draft-stage", async () => (await recordStage(a.siteId, FIRST_DRAFT_STAGE), null));
+    first = await a.beforeRelease(step).catch((error: unknown) => String(error));
+  }
+  const reason = await step("release", async () => {
+    console.log(JSON.stringify({ event: "first_draft", siteId: a.siteId, outcome: first }));
     // After the first draft, which commits from its own date where it ran, reading the same checks from the cache,
     // so Plan has a week before the first evening either way. Never holds the release.
     try {
@@ -158,7 +156,8 @@ export async function runFirstPass(a: {
     return null;
   });
 
-  // A first pass a ceiling stopped or that failed is measured again once, so its plan does not wait for Monday; a failure here never fails the pass.
+  // A first pass a ceiling stopped or that failed is measured again once, so its plan does not wait for Monday; one spend stopped, or
+  // that this step did not reach, is the maintenance tick's (`passesOwed`). A failure here never fails the pass.
   if (a.remeasure !== true) {
     await step("re-measure", async () => {
       const { remeasureCutShort } = await import("../deep/remeasure");

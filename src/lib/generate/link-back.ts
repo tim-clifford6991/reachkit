@@ -7,7 +7,7 @@ import { withCostContext, type CostContext } from "@/lib/costs";
 import { setsHeld } from "@/lib/fact-changes/store";
 import { llm } from "@/lib/llm";
 import type { Locale } from "@/lib/locale/locales";
-import { siteLocale } from "@/lib/locale/site";
+import { writingLocale } from "@/lib/locale/site";
 import { opportunityById } from "@/lib/opportunities";
 import { readOpportunity } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
@@ -94,7 +94,7 @@ export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<st
   const rows = (await opportunityStore().clusterable(a.siteId)).filter((row) => row.status === "open" || row.status === "queued").map(readOpportunity).filter((row) => linkBackOf(row) !== null);
   if (rows.length === 0) return [];
   const store = generateStore();
-  const [site, report, locale, holdAt] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId), siteLocale(a.siteId), holdsOf(a.siteId)]);
+  const [site, report, locale, holdAt] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId), writingLocale(a.siteId), holdsOf(a.siteId)]);
   if (site === null || report === null) return [];
   const sets = await siteSets(a.siteId, site, report);
   const entered: string[] = [];

@@ -127,10 +127,6 @@ export interface GenerateStore {
   liveVersionAt(siteId: string, url: string): Promise<{ draft: DraftRow; publishedAt: Date; reading?: unknown } | null>;
   /** Issue 1509: each address of this site live now, with the Markdown of the version it serves. */
   livePages(siteId: string): Promise<{ url: string; markdown: string }[]>;
-  /** Drafts short of hand-off, for the claim sweep — never one already handed to a destination or already live. */
-  draftsShortOfHandOff(siteId: string, limit: number): Promise<DraftRow[]>;
-  /** How many of them there are, so a truncated sweep can report the rest as deferred rather than as finished. */
-  countShortOfHandOff(siteId: string): Promise<number>;
   /** The site profile's page inventory for the domain — every page the last crawl read, with its purpose. Empty where no pass has built one. */
   siteInventory(domain: string): Promise<readonly InventoryRow[]>;
   /** SPEC §7 (2026-09-20, #928): every page this site already has — ours
@@ -342,28 +338,6 @@ export function supabaseGenerateStore(): GenerateStore {
         served.set(row.live_url, row.drafts?.body_md ?? "");
       }
       return [...served].map(([url, markdown]) => ({ url, markdown })).filter((page) => page.markdown !== "");
-    },
-
-    async draftsShortOfHandOff(siteId, limit) {
-      const result = await dbAdmin()
-        .from("drafts")
-        .select(DRAFT_COLUMNS)
-        .eq("site_id", siteId)
-        .in("state", [...SHORT_OF_HAND_OFF])
-        .order("created_at", { ascending: true })
-        .limit(limit);
-      if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return result.data ?? [];
-    },
-
-    async countShortOfHandOff(siteId) {
-      const result = await dbAdmin()
-        .from("drafts")
-        .select("id")
-        .eq("site_id", siteId)
-        .in("state", [...SHORT_OF_HAND_OFF]);
-      if (result.error) throw new Error(`generate/store: read from drafts failed: ${result.error.message}`);
-      return (result.data ?? []).length;
     },
 
     async siteInventory(domain) {
