@@ -22,8 +22,6 @@ const EYEBROW = "text-primary grow-0 text-sm font-semibold tracking-wide upperca
 const SMALL = "text-base-content/70 text-sm";
 /** The solid edge of the block that holds the price. */
 const PRICED = `card bg-base-100 ring-primary ring-2 ${FLOAT}`;
-/** The quiet way beside a big Start; it wraps, because its label is wider than a phone. */
-export const BESIDE_START = "btn btn-lg btn-ghost h-auto min-h-12 max-w-full py-2 whitespace-normal";
 const UNKNOWN = "?";
 
 const BANDS = [
@@ -103,11 +101,10 @@ export function TwoDoors(p: Offer & { domain?: string }): React.JSX.Element {
   );
 }
 
-/** Each band's words: the closing band's, About's, the one after the landing's eight jobs, the tools index's, the scan library's, and those under a tool's result. */
+/** Each band's words: the closing band's, About's, the tools index's, the scan library's, and those under a tool's result. */
 const BAND = {
   close: ["ask.band.heading", "ask.band.line"],
   about: ["about.close.heading", "ask.band.line"],
-  jobs: ["landing.jobs.band", "offer.week"],
   tools: ["tools.ask.heading", "ask.band.line"],
   scans: ["scans.ask.heading", "ask.band.line"],
   result: ["tools.ask.page.heading", "tools.ask.page.line"],
@@ -186,9 +183,9 @@ export function ScoreTeaser(p: Offer & { id?: string }): React.JSX.Element {
           <span aria-hidden data-score className="radial-progress text-primary text-4xl font-bold after:hidden" style={{ "--value": 100, "--size": "6rem", "--thickness": "8px" } as React.CSSProperties}>
             {UNKNOWN}
           </span>
-          <p className={EYEBROW}>{copy("landing.glance.free")}</p>
           <h2 className={SECTION_HEADING}>{copy("ask.score.heading")}</h2>
           <p className="text-base-content/70 text-xl">{copy("ask.score.line")}</p>
+          <p className="text-base-content/70 text-xl">{copy("ask.score.more")}</p>
           <ul className="flex flex-wrap gap-2">
             {BANDS.map(([band, tone]) => (
               <li key={band} className={`badge badge-soft badge-lg font-semibold ${tone}`}>
@@ -197,40 +194,27 @@ export function ScoreTeaser(p: Offer & { id?: string }): React.JSX.Element {
             ))}
           </ul>
         </div>
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
           <Scan />
-          <div className="flex min-w-0 flex-col items-start gap-2">
-            <p className="font-semibold">{copy("ask.score.start")}</p>
-            <Start offer={p.offer} />
-            <ShortGuarantee />
-          </div>
+          <Link href={p.offer ?? OFFER_HREF} prefetch={false} className="link link-primary inline-flex min-h-11 items-center self-start font-semibold">
+            {copy("ask.score.start")}
+          </Link>
         </div>
       </div>
     </section>
   );
 }
 
-/** Leads with the refund. `scanFirst` is where the free report starts; left out where the page already links it. */
-export function GuaranteeCard(p: Offer & { scanFirst?: string }): React.JSX.Element {
-  const s = offerSlots(now());
+/** The refund, and how to ask for it. */
+export function GuaranteeCard(): React.JSX.Element {
   return (
     <section className="card card-border bg-base-100">
       <div className="card-body items-center gap-4 text-center lg:p-10">
         <span className="bg-success/10 text-success grid size-14 place-items-center rounded-full">
           <ShieldCheck size={28} strokeWidth={1.75} aria-hidden />
         </span>
-        <p className={EYEBROW}>{copy("offer.guarantee.title", s)}</p>
         <h2 className={SECTION_HEADING}>{copy("ask.guarantee.heading")}</h2>
-        <p className="text-base-content/70 max-w-2xl text-xl">{copy("offer.guarantee.how")}</p>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <Start offer={p.offer} />
-          {p.scanFirst === undefined ? null : (
-            <Link href={p.scanFirst} className={BESIDE_START}>
-              {copy("pricing.scan.first")}
-            </Link>
-          )}
-        </div>
-        <p className={SMALL}>{copy("pricing.plan.cancel")}</p>
+        <p className="text-base-content/70 max-w-2xl text-xl">{copy("ask.guarantee.line", offerSlots(now()))}</p>
       </div>
     </section>
   );

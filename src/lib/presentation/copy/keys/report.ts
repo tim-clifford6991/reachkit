@@ -404,7 +404,7 @@ export const REPORT_COPY = Object.freeze({
   //
   // L7–L10 were the demo video block. Issue 1396 replaced the frame with
   // *What happens every day* (`landing.day.*` in `chrome.ts`).
-  "landing.subline": "We write your pages. We put them live. Every week.",
+  "landing.subline": "We write your pages and put them live. Every week.",
   "landing.start.cta": "Scan My Site",
 
   // ── S1, the owner-approved screen set (2026-09-08) ────────────────────
@@ -426,7 +426,7 @@ export const REPORT_COPY = Object.freeze({
   /** The line under the field. Approved (11a). */
   "landing.hero.assurance": "free · no account · under a minute",
 
-  "landing.price.heading": "What’s Included for {price}/month?",
+  "landing.price.heading": "What’s Included for {price} a Month",
   "landing.price.month": "a month",
   /** The questions owners ask, each a question and its answer. */
   "landing.faq.heading": "Questions Owners Ask",

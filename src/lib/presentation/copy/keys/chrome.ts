@@ -63,7 +63,6 @@ export const CHROME_COPY = Object.freeze({
   /* ── The pricing page (board Pricing) ─────────────────────────────── */
   "pricing.title": "One Plan, Everything Included",
   "pricing.subline": "Up to {weekPages} new pages a week, live on your site. Cancel any time.",
-  "pricing.plan.cancel": "Cancel any time. Setup: one line in your domain settings.",
   "pricing.compare.eyebrow": "How it compares",
   "pricing.compare.title": "{price} Against the Other Ways",
   "pricing.faq.title": "Questions Before You Pay",
@@ -179,7 +178,7 @@ export const CHROME_COPY = Object.freeze({
   // The head, and the four steps About still tells
   "how.eyebrow": "How It Works",
   "how.headline": "You Run Your Business, ReachKit Gets You Found",
-  "how.lead": "Eight jobs in four chapters. See how we do each one for {business}, our example business.",
+  "how.lead": "Four steps. You paste one line.",
   "how.steps.jump": "The Four Chapters",
   "how.numbers.upto": "Up to",
   "how.numbers.pages": "pages of your site read",
@@ -191,6 +190,7 @@ export const CHROME_COPY = Object.freeze({
   "how.report.line": "Your Visibility Score, who buyers find instead of you, and your first page. Free.",
 
   // research
+  "how.example": "Example",
   "how.read.title": "Your business, as we read it",
   "how.read.sell": "What you sell",
   "how.read.work": "How you work",
@@ -204,7 +204,7 @@ export const CHROME_COPY = Object.freeze({
   // competitors
   "how.rivals.google": "On Google",
   "how.rivals.answer": "AI answer",
-  "how.rivals.absent": "{business}: not mentioned",
+  "how.rivals.absent": "Your business: not mentioned",
   "how.rivals.who": "Who {buyers} find instead",
   "how.rivals.who.ai": "Mentioned by AI for “{search}”",
   "how.rivals.who.google": "On Google’s first page for “{search}”",
@@ -222,7 +222,7 @@ export const CHROME_COPY = Object.freeze({
   "how.reason.off": "Not a buyer",
 
   // pages
-  "how.week.name": "{business}’s week",
+  "how.week.name": "Your week",
   "how.week.waiting": "Goes live tomorrow, {time}.",
   "how.week.edit": "Edit",
   "how.week.stop": "Stop",
@@ -299,7 +299,6 @@ export const CHROME_COPY = Object.freeze({
   "how.start.score.name": "Visibility Score: one number for how easy you are to find",
   "how.start.ai": "{n} of {total} AI answers mention you",
   "how.start.missing": "{n} pages your site is missing",
-  "how.start.caption": "{business}’s report",
 
   "about.title": "About ReachKit",
   "about.lead": "Every week we write pages from your site and put them live.",

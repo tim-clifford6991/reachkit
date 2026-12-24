@@ -1,5 +1,5 @@
 // How the product works, in public (board *How it works*, docs/DESIGN.md *How it works page*): the eight jobs in
-// four chapters, each with its picture of one example business, Harbor Plumbing, and the asks between them.
+// four chapters, each with its example picture, and the asks between them.
 //
 // No figure is typed: every number is a slot filled from `_how/facts.ts`, and the example's own numbers come from
 // `_how/specimen.ts`. It says once that pages are written with an AI model.
@@ -118,7 +118,7 @@ function Top(): React.JSX.Element {
           mark={copy("how.headline.mark")}
           lead={
             <>
-              <p className={`${BODY} max-w-2xl text-lg`}>{copy("how.lead", { business: EXAMPLES.plumber.business })}</p>
+              <p className={`${BODY} max-w-2xl text-lg`}>{copy("how.lead")}</p>
               <div className="flex flex-wrap items-center gap-2">
                 <Start offer={OFFER} />
                 <ScanCta />
@@ -137,15 +137,15 @@ function Top(): React.JSX.Element {
 function job(name: JobName, p: { band?: boolean; note?: React.ReactNode } = {}): React.JSX.Element {
   const { id, more } = JOBS[name];
   const heading = `${id}-h`;
-  const chapter = CHAPTERS.find(({ jobs }) => jobs[0] === name)?.n;
+  const chapter = CHAPTERS.find(({ jobs }) => jobs[0] === name);
   return (
     <section id={id} aria-labelledby={heading} className={bandClass(p.band)}>
       <div className={`${INNER} flex flex-col gap-10`}>
         {chapter === undefined ? null : (
           <div className="flex flex-col gap-3">
-            <p className={LABEL}>{copy("chapter.eyebrow", { n: chapter, name: copy(`chapter.${chapter}.name`) })}</p>
-            <h2 className={SECTION_HEADING}>{copy(`chapter.${chapter}.heading`)}</h2>
-            <p className={`${BODY} text-lg`}>{copy(`chapter.${chapter}.line`)}</p>
+            <p className={LABEL}>{copy("chapter.eyebrow", { n: chapter.n })}</p>
+            <h2 className={SECTION_HEADING}>{copy(`chapter.${chapter.n}.name`)}</h2>
+            {chapter.line === null ? null : <p className={`${BODY} text-lg`}>{copy(chapter.line)}</p>}
           </div>
         )}
         <Job name={name} headingId={heading}>
@@ -225,7 +225,7 @@ export default function HowItWorksPage(): React.JSX.Element {
         {job("live", { band: true })}
 
         <Ask>
-          <GuaranteeCard offer={OFFER} scanFirst={`#${START_ID}`} />
+          <GuaranteeCard />
         </Ask>
 
         {job("current")}

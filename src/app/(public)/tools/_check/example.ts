@@ -1,6 +1,5 @@
-// What each tool draws before anyone types an address: the example business's
-// service page, read as the tools read a page. Sample data on the reserved
-// `.example` name, so no real site is ever shown as measured.
+// What each tool draws before anyone types an address: the example's service page,
+// read as the tools read a page. Nothing here is fetched or measured.
 import { EXAMPLES } from "../../_how/specimen";
 import type { PageTags } from "./read";
 
