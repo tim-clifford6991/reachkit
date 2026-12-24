@@ -11,7 +11,7 @@ const resolves = vi.fn(async (host: string) => host !== "unreachable.com");
 vi.mock("@/lib/egress", () => ({ resolvesInDns: (host: string) => resolves(host) }));
 
 const { saveCategory, saveDomain, saveLocale, saveRivals } = await import("@/lib/market/changes/declared");
-const { readSiteMarket } = await import("@/lib/market/infer/stored");
+const { readSiteMarket, writeSiteMarket } = await import("@/lib/market/infer/stored");
 
 beforeEach(() => {
   db.reset();
@@ -74,6 +74,24 @@ describe("a changed answer leaves the old market's conclusion behind", () => {
     db.seed("sites", [site({ market: MARKET })]);
     await saveDomain({ siteId: "site-1", domain: "newname.com" });
     expect(await stored()).toMatchObject({ domain: "newname.com", stored: { current: null } });
+  });
+});
+
+describe("an edit saved while a check runs", () => {
+  const EDITS = {
+    website: { save: () => saveDomain({ siteId: "site-1", domain: "newname.com" }), stands: { domain: "newname.com", stored: { current: null } } },
+    market: { save: () => saveCategory({ siteId: "site-1", category: "bookkeeping software" }), stands: { category: "bookkeeping software", stored: { current: null, categoryOverridden: true } } },
+    country: { save: () => saveLocale({ siteId: "site-1", locale: { country: "GB", language: "en" } }), stands: { country: "GB", stored: { current: null } } },
+    language: { save: () => saveLocale({ siteId: "site-1", locale: { country: "US", language: "es" } }), stands: { language: "es", stored: { current: null } } },
+    competitors: { save: () => saveRivals({ siteId: "site-1", rivals: [{ domain: "theirs.com", origin: "typed" }] }), stands: { competitors: ["theirs.com"], stored: { rivalsOverridden: true } } },
+  };
+
+  it.each(Object.entries(EDITS))("a new %s stands, and what the check read before it is not written", async (_what, { save, stands }) => {
+    db.seed("sites", [site({ market: { current: { category: "project management software" } }, country: "US", language: "en" })]);
+    const read = (await readSiteMarket("site-1"))!;
+    await save();
+    expect(await writeSiteMarket("site-1", { stored: read.stored, category: "found by the check", competitors: ["found.com"] }, read)).toBe(false);
+    expect(await readSiteMarket("site-1")).toMatchObject(stands);
   });
 });
 

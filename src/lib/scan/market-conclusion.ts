@@ -136,6 +136,8 @@ export async function concludeMarketForPass(a: {
   ]);
   const site = await readSiteMarket(a.siteId);
   if (site === null) return null;
+  // The pages in hand are the address this pass was started on, whatever the site's is by now.
+  const read = { ...site, domain: a.domain };
   const stored = await siteLocale(a.siteId);
   // A page with none of the site's words is no evidence of its market; its
   // listing seeds a market the site lacks and never displaces one standing.
@@ -155,7 +157,7 @@ export async function concludeMarketForPass(a: {
     const locale: Locale = { country: stored.country, language: stored.language, ...(place === null ? {} : { place }) };
     const current = stands ? await withSearchTerms({ ...terms, market: site.stored.current, locale }) : site.stored.current;
     if (current !== site.stored.current || !sameArea(area, site.stored.area)) {
-      await writeSiteMarket(a.siteId, { stored: { ...site.stored, current, ...(area === undefined ? {} : { area }) } });
+      if (!(await writeSiteMarket(a.siteId, { stored: { ...site.stored, current, ...(area === undefined ? {} : { area }) } }, read))) return null;
     }
     return stands ? passMarket(current, site.stored.rivalsOverridden, await founderBuyer(a.siteId), place) : null;
   }
@@ -212,11 +214,12 @@ export async function concludeMarketForPass(a: {
   });
   // Before the market is stored, so a pass that dies between them starts over on its retry.
   if (site.stored.current === null) await startOver(a.siteId, a.at);
-  await writeSiteMarket(a.siteId, {
+  const written = await writeSiteMarket(a.siteId, {
     stored: { ...settled.next, current, ...(area === undefined ? {} : { area }) },
     // A cleared name is filled in again by the market that stands.
     ...((settled.adopted || site.category === null) && current !== null ? { category: current.category } : {}),
-  });
+  }, read);
+  if (!written) return null;
   log("market_conclusion", {
     siteId: a.siteId,
     adopted: settled.adopted,
@@ -293,7 +296,7 @@ export async function judgeSearchesForPass(a: {
     const judged = withJudged(a.market.judged, read.value);
     const site = await readSiteMarket(a.siteId);
     if (site !== null && site.stored.current !== null) {
-      await writeSiteMarket(a.siteId, { stored: { ...site.stored, current: { ...site.stored.current, judged } } });
+      await writeSiteMarket(a.siteId, { stored: { ...site.stored, current: { ...site.stored.current, judged } } }, site);
     }
     log("market_searches", {
       siteId: a.siteId,
@@ -369,13 +372,13 @@ export async function recheckRivals(a: {
       const rivals = market.rivals.map((r) => ({ ...r, volume: volume.get(r.domain) ?? 0 }));
       current = { ...market, rivals, demand: weighed.demand };
     }
-    await writeSiteMarket(a.siteId, { stored: { ...site.stored, current, rivalsCheckedAt: checkedAt } });
+    await writeSiteMarket(a.siteId, { stored: { ...site.stored, current, rivalsCheckedAt: checkedAt } }, site);
     return none;
   }
   // The report's own derived rivals are the ones in force: the model has nothing to change, once it has named them.
   if (market.rivals.length > 0 && a.report.rivals.kind === "measured" && sameDomains(a.report.rivals.value.map((r) => r.domain), site.competitors)) {
     log("rival_conclusion_skipped", { siteId: a.siteId, because: "unchanged" });
-    await writeSiteMarket(a.siteId, { stored: { ...site.stored, rivalsCheckedAt: checkedAt } });
+    await writeSiteMarket(a.siteId, { stored: { ...site.stored, rivalsCheckedAt: checkedAt } }, site);
     return none;
   }
   const evidence = marketEvidence({
@@ -411,7 +414,7 @@ export async function recheckRivals(a: {
     scanId: a.report.scanId,
     at: a.at,
   });
-  await writeSiteMarket(a.siteId, {
+  const written = await writeSiteMarket(a.siteId, {
     // A first set is no change for the weekly mail to announce.
     stored: {
       ...settled.next,
@@ -420,7 +423,8 @@ export async function recheckRivals(a: {
       ...((settled.next.current?.rivals.length ?? 0) > 0 ? { rivalsCheckedAt: checkedAt } : {}),
     },
     ...(settled.changed ? { competitors: settled.rivals } : {}),
-  });
+  }, site);
+  if (!written) return none;
   const change = settled.next.lastChange;
   log("rival_conclusion", {
     siteId: a.siteId,

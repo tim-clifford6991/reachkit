@@ -25,6 +25,7 @@
 // Pure: no context, no clock, no I/O, and no import — the setup screen
 // reaches the selection that reads this, in the browser.
 import { hostOf } from "@/lib/host";
+import { spelledAlike, spellings } from "@/lib/spelling";
 
 export type Malformed = "repeated_phrase" | "empty_comparison" | "web_address" | "domain_for_name" | "padded_name" | "dangling_near";
 
@@ -38,11 +39,6 @@ export interface NamedRival {
 /** Lower case, accents kept, punctuation to spaces. */
 function wordsOf(text: string): string[] {
   return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-}
-
-/** A name as its letters alone, accents folded: what a domain spells. */
-export function lettersOf(text: string): string {
-  return text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/ß/g, "ss").replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
 const DANGLING = /^(?:vs|versus)\b|\b(?:vs|versus|or|and|than|compared to|alternatives? to|instead of)$/;
@@ -101,11 +97,11 @@ function holdsAnAddress(search: string): boolean {
  * ("tryprofound"), is the address and not the name.
  */
 export function labelSaysName(rival: NamedRival): boolean {
-  const label = lettersOf(hostOf(rival.domain).split(".")[0] ?? "");
+  const label = hostOf(rival.domain).split(".")[0] ?? "";
   if (label === "") return true;
   // An address is not a name: "boot" is a cut of "Boot.dev", not a word of it.
   const names = [rival.name, ...(rival.searchNames ?? [])].filter((name) => !holdsAnAddress(name));
-  return names.some((name) => wordsOf(name).map(lettersOf).includes(label));
+  return names.some((name) => wordsOf(name).some((word) => spelledAlike(word, label)));
 }
 
 /** Why a search is not one, or `null` where it is. */
@@ -116,10 +112,10 @@ export function malformedSearch(search: string, rivals: readonly NamedRival[] = 
   if (paddedName(words)) return "padded_name";
   if (DANGLING_NEAR.test(words.join(" "))) return "dangling_near";
   if (holdsAnAddress(search)) return "web_address";
-  const said = new Set(words.map(lettersOf));
+  const said = new Set(words.flatMap(spellings));
   for (const rival of rivals) {
-    const label = lettersOf(hostOf(rival.domain).split(".")[0] ?? "");
-    if (label.length >= 4 && said.has(label) && !labelSaysName(rival)) return "domain_for_name";
+    const label = spellings(hostOf(rival.domain).split(".")[0] ?? "");
+    if (label.some((spelling) => spelling.length >= 4 && said.has(spelling)) && !labelSaysName(rival)) return "domain_for_name";
   }
   return null;
 }

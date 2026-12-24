@@ -31,7 +31,7 @@ import type { RivalSet } from "../setup/rivals";
 import { registrableDomain } from "../rivals/domains";
 import { DEFAULT_LOCALE, localeKey, type Locale } from "@/lib/locale/locales";
 import type { ServingArea } from "@/lib/locale/place";
-import { readStoredLocale, writeSiteLocale } from "@/lib/locale/site";
+import { readStoredLocale } from "@/lib/locale/site";
 import { markRivalsOverridden, readSiteMarket, sameName, writeSiteMarket, type SiteMarket } from "../infer/stored";
 
 /** The three answers, and no fourth. Each is a thing every number is a
@@ -222,8 +222,7 @@ export async function saveCategory(a: { siteId: string; category: string }): Pro
 export async function saveLocale(a: { siteId: string; locale: Locale }): Promise<Saved> {
   if (localeKey((await readStoredLocale(a.siteId)) ?? DEFAULT_LOCALE) === localeKey(a.locale)) return { ok: true, changed: false };
   const site = await siteMarketOf(a.siteId);
-  await writeSiteMarket(a.siteId, { stored: unconcluded(site, undefined) });
-  await writeSiteLocale(a.siteId, a.locale);
+  await writeSiteMarket(a.siteId, { stored: unconcluded(site, undefined), locale: a.locale });
   return { ok: true, changed: true };
 }
 

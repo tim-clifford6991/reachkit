@@ -59,7 +59,8 @@ export function fakeDb(): FakeDb {
     function matched(): Row[] {
       return db.rows(table).filter((row) => {
         for (const [column, value] of Object.entries(eq)) {
-          if (row[column] !== value) return false;
+          // A jsonb column is matched by its text, as PostgREST matches it.
+          if ((Array.isArray(row[column]) ? JSON.stringify(row[column]) : row[column]) !== value) return false;
         }
         for (const [column, value] of Object.entries(is)) {
           if (value === null ? row[column] != null : row[column] !== value) return false;

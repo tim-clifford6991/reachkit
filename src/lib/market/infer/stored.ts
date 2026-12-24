@@ -2,7 +2,8 @@
 // (#1185). The one module that touches the column: the passes and setup
 // write conclusions through it, and the founder's saves set the overrides
 // through it.
-import { dbAdmin, type Json, type TablesUpdate } from "@/lib/db";
+import { dbAdmin, type Database, type Json, type TablesUpdate } from "@/lib/db";
+import type { Locale } from "@/lib/locale/locales";
 import { areaOf, placeOf } from "@/lib/locale/place";
 import { isBusinessKind } from "@/lib/market/kinds";
 import { registrableDomain } from "../rivals/domains";
@@ -164,6 +165,9 @@ export interface SiteMarket {
   domain: string;
   /** What passes measure today; `null` where none is named, a cleared one included. */
   category: string | null;
+  /** The country and language columns as stored. */
+  country: string | null;
+  language: string | null;
   competitors: readonly string[];
   stored: StoredMarketWithChange;
 }
@@ -171,32 +175,72 @@ export interface SiteMarket {
 export async function readSiteMarket(siteId: string): Promise<SiteMarket | null> {
   const { data, error } = await dbAdmin()
     .from("sites")
-    .select("domain, category, competitors, market")
+    .select("domain, category, country, language, competitors, market")
     .eq("id", siteId)
     .limit(1);
   if (error !== null) throw new Error(`readSiteMarket: ${error.message}`);
   const row = data?.[0];
   if (row === undefined) return null;
-  const competitors: string[] = [];
-  for (const entry of strings(row.competitors)) {
-    const domain = registrableDomain(entry);
-    if (domain !== null && !competitors.includes(domain)) competitors.push(domain);
-  }
-  return { domain: row.domain!, category: sameName(row.category, "") ? null : row.category, competitors, stored: parseStoredMarket(row.market, row.category) };
+  return siteMarketOf(row);
 }
 
+function siteMarketOf(row: Pick<Database["public"]["Tables"]["sites"]["Row"], "domain" | "category" | "country" | "language" | "competitors" | "market">): SiteMarket {
+  const { country, language } = row;
+  return { domain: row.domain!, category: sameName(row.category, "") ? null : row.category, country, language, competitors: domainsOf(row.competitors), stored: parseStoredMarket(row.market, row.category) };
+}
+
+function domainsOf(competitors: unknown): string[] {
+  return [...new Set(strings(competitors).flatMap((entry) => registrableDomain(entry) ?? []))];
+}
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
 /** One write of the conclusion and, where they follow it, the columns every
- *  pass measures. */
+ *  pass measures. `read` is what a pass read before it concluded: the
+ *  customer's own changes saved since then stand. Where the website, country,
+ *  language or market, or the competitors this would write, are no longer what
+ *  it read, nothing is written and the answer is false; their marks and place
+ *  are always kept. */
 export async function writeSiteMarket(
   siteId: string,
-  a: { stored: StoredMarketWithChange; domain?: string; category?: string | null; competitors?: readonly string[] }
-): Promise<void> {
+  a: { stored: StoredMarketWithChange; domain?: string; category?: string | null; locale?: Locale; competitors?: readonly string[] },
+  read?: SiteMarket
+): Promise<boolean> {
   const values: TablesUpdate<"sites"> = { market: a.stored as unknown as Json };
   if (a.domain !== undefined) values.domain = a.domain;
   if (a.category !== undefined) values.category = a.category;
+  if (a.locale !== undefined) Object.assign(values, { country: a.locale.country, language: a.locale.language });
   if (a.competitors !== undefined) values.competitors = [...a.competitors];
-  const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
+  if (read === undefined) {
+    const { error } = await dbAdmin().from("sites").update(values).eq("id", siteId);
+    if (error !== null) throw new Error(`writeSiteMarket: ${error.message}`);
+    return true;
+  }
+  const { data, error } = await dbAdmin().from("sites").select("domain, category, country, language, competitors, market").eq("id", siteId).limit(1);
   if (error !== null) throw new Error(`writeSiteMarket: ${error.message}`);
+  const row = data[0];
+  if (row === undefined) return false;
+  const now = siteMarketOf(row);
+  const measuredAs = (one: SiteMarket) => [registrableDomain(one.domain), one.country, one.language, one.category, one.stored.categoryOverridden];
+  const rivalsMoved = !same(now.competitors, read.competitors) || now.stored.rivalsOverridden !== read.stored.rivalsOverridden;
+  let written = false;
+  if (same(measuredAs(now), measuredAs(read)) && !(a.competitors !== undefined && rivalsMoved)) {
+    const { categoryOverridden, rivalsOverridden, accepted } = now.stored;
+    const area = same(now.stored.area, read.stored.area) ? a.stored.area : now.stored.area;
+    // An undefined member is left out of the stored value.
+    values.market = { ...a.stored, categoryOverridden, rivalsOverridden, accepted, area } as unknown as Json;
+    // Matched on the columns just read, so a save landing between the two calls stands as well.
+    let update = dbAdmin().from("sites").update(values).eq("id", siteId).eq("competitors", JSON.stringify(row.competitors));
+    for (const column of ["domain", "category", "country", "language"] as const) {
+      const held = row[column];
+      update = held === null ? update.is(column, null) : update.eq(column, held);
+    }
+    const done = await update.select("id");
+    if (done.error !== null) throw new Error(`writeSiteMarket: ${done.error.message}`);
+    written = done.data.length > 0;
+  }
+  if (!written) console.log(JSON.stringify({ event: "site_market_changed_since_read", siteId }));
+  return written;
 }
 
 /** The founder set the rivals themselves (D28): from now on no conclusion
