@@ -7,7 +7,7 @@
 // The kind is read from the row, never the payload: the claim re-reads the site's live destination at the attempt.
 // A due retry is never re-sent from here, since `publish/execute`'s key `(draftId, destinationId)` would dedupe it;
 // `./due.ts` finds it on the tick.
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { capture } from "@/lib/analytics";
 import { readDestination } from "../destinations/store";
 import type { GuardDeps } from "../machine";
@@ -27,8 +27,8 @@ const BY: Actor = { kind: "system", job: "publish/execute" };
 
 /** The page's site, for the switch the retry policy reads. */
 async function siteOf(draftId: string): Promise<string | null> {
-  const { data, error } = await publishDb()
-    .from<{ site_id: string }>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("site_id")
     .eq("id", draftId)
     .limit(1);

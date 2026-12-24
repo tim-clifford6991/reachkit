@@ -6,7 +6,7 @@ const { dbAdminMock } = vi.hoisted(() => ({ dbAdminMock: vi.fn() }));
 vi.mock("@/lib/db", () => ({ dbAdmin: dbAdminMock }));
 
 import { OWN_FETCH_SOURCE, toStoredDocument } from "../../../src/lib/measure/own-fetch.ts";
-import { keepText, type TextClient } from "../../../src/lib/measure/text-store.ts";
+import { keepText } from "../../../src/lib/measure/text-store.ts";
 import { readDomainText } from "../../../src/lib/measure/text.ts";
 
 type Row = Record<string, unknown>;
@@ -35,7 +35,7 @@ it("serves the text kept as each read was written, leaves out a read with none k
   };
   dbAdminMock.mockReturnValue(client);
   for (const [id, url] of [["f-kept", "https://plumb.example/"], ["f-old", "https://plumb.example/old"]] as const) tables.fetches!.push({ id, scan_id: "s1", source: OWN_FETCH_SOURCE, payload: doc(url) });
-  await keepText(client as unknown as TextClient, { id: "f-kept", scan_id: "s1", source: OWN_FETCH_SOURCE }, doc("https://plumb.example/"), "v1");
+  await keepText(client as never, { id: "f-kept", scan_id: "s1", source: OWN_FETCH_SOURCE }, doc("https://plumb.example/"), "v1");
   vi.spyOn(console, "warn").mockImplementation(() => {});
 
   const pages = await readDomainText("plumb.example");

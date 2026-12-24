@@ -9,7 +9,7 @@ import { VETO } from "@/lib/config/constants";
 import { isOwnerSite } from "@/lib/account/owner";
 import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import { outsideOf } from "../ceilings";
-import { publishDb, type PublishQuery } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { keepsDate, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
 import { settingsOf } from "../settings/pair";
 import { machineDraftFor, transition } from "../machine";
@@ -42,14 +42,14 @@ interface DestinationRow {
 
 /** The site's live destination — at most one, by the partial unique index. */
 async function liveDestination(siteId: string): Promise<DestinationRow | null> {
-  const { data, error } = await publishDb()
-    .from<DestinationRow>("destinations")
+  const { data, error } = await dbAdmin()
+    .from("destinations")
     .select("id, site_id, kind")
     .eq("site_id", siteId)
     .is("deleted_at", null)
     .limit(1);
   if (error !== null || data === null) return null;
-  return data[0] ?? null;
+  return (data[0] ?? null) as DestinationRow | null;
 }
 
 /** `generating → in_review`, with its window and its telling; any other state is left. With a customer
@@ -71,8 +71,8 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
   // A fact's correction is no day's page: it takes no date, and at 0 h or windowless goes at the next publish time.
   const correction = draft.outside === "correction";
   const deadline = correction && (hours === 0 || a.windowless === true) ? a.at : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settingsOf(draft.governing));
-  const stamped = await publishDb()
-    .from<{ id: string }>("drafts")
+  const stamped = await dbAdmin()
+    .from("drafts")
     .update({ veto_deadline: deadline.toISOString() })
     .eq("id", a.draftId)
     .eq("state", from);
@@ -106,7 +106,7 @@ async function tell(draftId: string, at: Date): Promise<boolean> {
 /** Why the mail has not left. It carries no `pair`, so the page still reads as untold; it never replaces a record of a mail that left. */
 async function keepUnsent(draftId: string, unsent: string, at: Date): Promise<void> {
   const told = { mailed: false, unsent, at: at.toISOString() };
-  const { error } = await publishDb().from<never>("drafts").update({ told }).eq("id", draftId).is("told", null);
+  const { error } = await dbAdmin().from("drafts").update({ told }).eq("id", draftId).is("told", null);
   if (error !== null) console.warn(JSON.stringify({ event: "draft_ready_unsent", draftId, reason: unsent }));
 }
 
@@ -116,16 +116,11 @@ const UNIQUE_VIOLATION = "23505";
  *  went to a replacement, SPEC §7 D26) or one whose date has gone by. A row at `from` or later keeps its date. */
 async function takeDate(draftId: string, from: string): Promise<void> {
   const dayBefore = addDays(from, -1);
-  const undatedOrTooEarly = [
-    (rows: PublishQuery<{ id: string }>) => rows.is("scheduled_for", null),
-    (rows: PublishQuery<{ id: string }>) => rows.lte("scheduled_for", dayBefore),
-  ];
   dates: for (let day = 0; day < 31; day++) {
     const date = addDays(from, day);
-    for (const only of undatedOrTooEarly) {
-      const taken = await only(
-        publishDb().from<{ id: string }>("drafts").update({ scheduled_for: date }).eq("id", draftId)
-      );
+    for (const undated of [true, false]) {
+      const row = dbAdmin().from("drafts").update({ scheduled_for: date }).eq("id", draftId);
+      const taken = await (undated ? row.is("scheduled_for", null) : row.lte("scheduled_for", dayBefore));
       if (taken.error === null) continue;
       if (taken.error.code !== UNIQUE_VIOLATION) {
         throw new Error(`publish/window: could not date the page: ${taken.error.message}`);
@@ -148,8 +143,8 @@ interface WaitingRow {
 /** Pages due now: in review with the window run out (approved here where it can publish, else `held`) or approved. One
  *  day's page a site is approved a pass, so the pages a pause kept back go out one a day, each stoppable until its own. */
 export async function dueApprovals(now: Date): Promise<readonly DueApproval[]> {
-  const waiting = await publishDb()
-    .from<WaitingRow>("drafts")
+  const waiting = await dbAdmin()
+    .from("drafts")
     .select("id, site_id, state, veto_deadline, told, correction:meta->correction")
     .in("state", ["in_review", "approved"]);
   if (waiting.error !== null) {
@@ -159,7 +154,7 @@ export async function dueApprovals(now: Date): Promise<readonly DueApproval[]> {
   const due: DueApproval[] = [];
   const rows = waiting.data ?? [];
   const approvedToday = new Set<string>();
-  for (const row of rows) {
+  for (const row of rows as WaitingRow[]) {
     const daysPage = row.state === "in_review" && outsideOf(row) === undefined;
     const page = await approveIfDue(row, now, daysPage && approvedToday.has(row.site_id));
     if (page === null) continue;
@@ -211,8 +206,8 @@ async function approveIfDue(row: WaitingRow, now: Date, dayTaken = false): Promi
 
 /** The mailed stop link expires with the window, so a held page's is kept open past the next hourly ask. */
 async function keepStopLink(draftId: string, now: Date): Promise<void> {
-  const { error } = await publishDb()
-    .from<never>("drafts")
+  const { error } = await dbAdmin()
+    .from("drafts")
     .update({ veto_token_expires_at: new Date(now.getTime() + DAY_MS).toISOString() })
     .eq("id", draftId)
     .not("veto_token_hash", "is", null);
@@ -221,8 +216,8 @@ async function keepStopLink(draftId: string, now: Date): Promise<void> {
 
 /** The sweep's read for one page, asked by a scheduled `publish/execute`, with the same conditions and approval. */
 export async function dueApproval(draftId: string, now: Date): Promise<DueApproval | null> {
-  const { data, error } = await publishDb()
-    .from<WaitingRow>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("id, site_id, state, veto_deadline, told, correction:meta->correction")
     .eq("id", draftId)
     .in("state", ["in_review", "approved"])
@@ -231,7 +226,7 @@ export async function dueApproval(draftId: string, now: Date): Promise<DueApprov
     throw new Error(`publish/window: could not read the page in review: ${error.message}`);
   }
   const row = data?.[0];
-  return row === undefined ? null : approveIfDue(row, now);
+  return row === undefined ? null : approveIfDue(row as WaitingRow, now);
 }
 
 /** The moment a page's attempt falls due, and where it goes. */

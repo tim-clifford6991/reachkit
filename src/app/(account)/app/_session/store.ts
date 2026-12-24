@@ -1,39 +1,21 @@
 // BUILD §4.4 — the `/app` session's own reads beside the account: the
 // demo's site and the day panel's draft-ownership check. The account and its
 // site arrive with the session (`@/lib/account/identity`).
-//
-// The generated `Database` type lags the migrations, so this module reaches
-// Postgres through one narrow, explicitly cast builder, as
-// `src/app/(account)/setup/_setup/store.ts` and `src/lib/publish/db.ts` do.
 import { dbAdmin } from "@/lib/db";
-
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
 
 /** The live demo's site, by its bound domain; `null` where none is held. A failed read throws: the demo's copy is cached. */
 export async function demoSite(
   domain: string
 ): Promise<{ id: string; domain: string; timezone: string | null; created_at: string } | null> {
-  const client = dbAdmin() as unknown as MinimalClient;
+  const client = dbAdmin();
   const { data, error } = await client
-    .from<{ id: string; domain: string; timezone: string | null; created_at: string }>("sites")
+    .from("sites")
     .select("id, domain, timezone, created_at")
     .eq("domain", domain)
     .limit(1);
   if (error !== null) throw new Error(`demoSite: ${error.message}`);
-  return data?.[0] ?? null;
+  const row = data?.[0];
+  return row === undefined ? null : { ...row, domain };
 }
 
 /**
@@ -49,9 +31,9 @@ export async function demoSite(
  * moves another account's page.
  */
 export async function siteOwnsDraft(siteId: string, draftId: string): Promise<boolean> {
-  const client = dbAdmin() as unknown as MinimalClient;
+  const client = dbAdmin();
   const { data, error } = await client
-    .from<{ id: string }>("drafts")
+    .from("drafts")
     .select("id")
     .eq("id", draftId)
     .eq("site_id", siteId)

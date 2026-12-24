@@ -59,7 +59,7 @@ function Receipt(p: { name: CopyKey; items: readonly Item[]; total: React.ReactN
         <span className="min-w-0">{copy("landing.cost.total")}</span>
         <span className="text-end text-2xl">{p.total}</span>
       </p>
-      <p className="text-base-content/70 text-xs">{p.children}</p>
+      <p className="text-base-content/70 text-xs empty:hidden">{p.children}</p>
       {p.ours ? (
         <p className="badge badge-outline badge-success badge-lg bg-base-100 absolute -top-4 -right-3 h-auto rotate-6 rounded-md border-4 px-3 py-1 font-mono text-sm font-bold tracking-widest uppercase">
           {copy("landing.cost.ours.refund", offerSlots(now()))}
@@ -72,8 +72,8 @@ function Receipt(p: { name: CopyKey; items: readonly Item[]; total: React.ReactN
 export function Receipts(): React.JSX.Element {
   const { fee, providers, year, url } = AGENCY_BENCHMARK;
   return (
-    // The side padding holds the tilted bills' corners inside the list.
-    <ul className="mt-6 flex w-full flex-col items-stretch gap-8 lg:flex-row lg:items-start lg:px-2">
+    // The side and bottom padding hold the tilted bills' corners inside the list.
+    <ul className="mt-6 flex w-full flex-col items-stretch gap-8 lg:flex-row lg:items-start lg:px-2 lg:pb-1">
       <Receipt name="how.value.agency" items={AGENCY} total={<span className="whitespace-nowrap">{fee}</span>}>
         <a href={url} className="link" target="_blank" rel="noopener">
           {copy("landing.cost.agency.source", { providers, year })}
@@ -101,7 +101,7 @@ export function Receipts(): React.JSX.Element {
           );
         })}
       >
-        {phased((arm) => (arm.ends === null ? copy("offer.locked") : copy("landing.cost.ours.line", slotsOf(arm))))}
+        {phased((arm) => (arm.ends === null ? null : copy("landing.cost.ours.line", slotsOf(arm))))}
       </Receipt>
     </ul>
   );

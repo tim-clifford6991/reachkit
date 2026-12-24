@@ -1,7 +1,7 @@
 // SPEC §8, Retention — the rows the sequence reads and the stamps it writes.
 // Due reads narrow by cheap indexed conditions; the rest of each rule is `rules.ts`'s, re-asked against a fresh read.
 import { servingStateOf, type AccessAccount } from "@/lib/account/billing";
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { pageTitle } from "@/lib/presentation/page-title";
 import { firstLines } from "../draft-ready";
 import type { WinbackPage } from "../templates/win-back";
@@ -32,25 +32,6 @@ interface Result<T> {
   data: T[] | null;
   error: { message: string } | null;
 }
-interface Query<T> extends PromiseLike<Result<T>> {
-  select(columns: string): Query<T>;
-  update(values: Record<string, unknown>): Query<T>;
-  eq(column: string, value: unknown): Query<T>;
-  gte(column: string, value: unknown): Query<T>;
-  is(column: string, value: null): Query<T>;
-  not(column: string, operator: string, value: unknown): Query<T>;
-  or(filters: string): Query<T>;
-  order(column: string, options: { ascending: boolean }): Query<T>;
-  limit(n: number): Query<T>;
-}
-interface Client {
-  from<T>(table: string): Query<T>;
-}
-
-function untyped(): Client {
-  return dbAdmin() as unknown as Client;
-}
-
 interface UserRow extends AccessAccount {
   id: string;
   cancellation_mailed_at: string | null;
@@ -58,8 +39,7 @@ interface UserRow extends AccessAccount {
 }
 
 const USER_COLUMNS =
-  "id, email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at, " +
-  "cancellation_mailed_at, winback_sent_at";
+  "id, email, plan_status, paid_through, cancelled_at, stripe_subscription_id, deleted_at, cancellation_mailed_at, winback_sent_at";
 
 function date(value: string | null): Date | null {
   return value === null ? null : new Date(value);
@@ -78,14 +58,14 @@ function toAccount(row: UserRow): RetentionAccount {
   };
 }
 
-async function rows<T>(query: Query<T>, what: string): Promise<T[]> {
+async function rows<T>(query: PromiseLike<Result<T>>, what: string): Promise<T[]> {
   const { data, error } = await query;
   if (error) throw new Error(`retention store: ${what}: ${error.message}`);
   return data ?? [];
 }
 
 export function supabaseRetentionStore(): RetentionStore {
-  const users = () => untyped().from<UserRow>("users");
+  const users = () => dbAdmin().from("users");
   return {
     async cancelledAccounts() {
       const found = await rows(
@@ -102,7 +82,7 @@ export function supabaseRetentionStore(): RetentionStore {
 
     async siteOf(userId) {
       const found = await rows(
-        untyped().from<{ id: string; timezone: string | null }>("sites").select("id, timezone").eq("user_id", userId).limit(1),
+        dbAdmin().from("sites").select("id, timezone").eq("user_id", userId).limit(1),
         "site"
       );
       return found[0] === undefined ? null : { siteId: found[0].id, timezone: found[0].timezone };
@@ -110,13 +90,13 @@ export function supabaseRetentionStore(): RetentionStore {
 
     async lastPage(userId, now) {
       const [site] = await rows(
-        untyped().from<{ id: string; language: string | null; hosted_serving_ends_at: string | null }>("sites").select("id, language, hosted_serving_ends_at").eq("user_id", userId).limit(1),
+        dbAdmin().from("sites").select("id, language, hosted_serving_ends_at").eq("user_id", userId).limit(1),
         "page site"
       );
       if (site === undefined) return null;
       const [live] = await rows(
-        untyped()
-          .from<{ draft_id: string; destination: string; live_url: string; unpublished_at: string | null }>("publications")
+        dbAdmin()
+          .from("publications")
           .select("draft_id, destination, live_url, unpublished_at")
           .eq("site_id", site.id)
           .not("published_at", "is", null)
@@ -126,26 +106,26 @@ export function supabaseRetentionStore(): RetentionStore {
         "last page"
       );
       if (live === undefined) return null;
-      const [draft] = await rows(untyped().from<{ title: string | null; body_md: string | null }>("drafts").select("title, body_md").eq("id", live.draft_id).limit(1), "page draft");
+      const [draft] = await rows(dbAdmin().from("drafts").select("title, body_md").eq("id", live.draft_id).limit(1), "page draft");
       if (draft?.title == null || draft.title === "") return null;
       const stopped = live.destination === "hosted" && !servingStateOf({ owner_deleted_at: null, hosted_serving_ends_at: site.hosted_serving_ends_at }, now).serve;
       return {
         draftId: live.draft_id,
         title: pageTitle(draft.title, site.language),
         markdown: firstLines(draft.body_md ?? ""),
-        liveUrl: live.live_url,
+        liveUrl: live.live_url!,
         offline: live.unpublished_at !== null || stopped,
       };
     },
 
     async claimAccount(userId, column, at, before) {
-      const claim = users().update({ [column]: at.toISOString() }).eq("id", userId);
+      const claim = users().update({ [column]: at.toISOString() } as TablesUpdate<"users">).eq("id", userId);
       const guarded = before === undefined ? claim.is(column, null) : claim.or(`${column}.is.null,${column}.lt."${before.toISOString()}"`);
       return (await rows(guarded.select("id"), `claim ${column}`)).length > 0;
     },
 
     async releaseAccount(userId, column, at) {
-      await rows(users().update({ [column]: null }).eq("id", userId).eq(column, at.toISOString()), `release ${column}`);
+      await rows(users().update({ [column]: null } as TablesUpdate<"users">).eq("id", userId).eq(column, at.toISOString()), `release ${column}`);
     },
   };
 }

@@ -5,7 +5,7 @@
 // The recorded outcome goes in place of the four checks, never beside them, so no template reads "none failed".
 // No sentence is written here, and neither line may name a cause.
 import type { CopyKey } from "@/lib/presentation/copy";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { fromMail } from "../reads/count";
 import type { SiteCondition, VerifyOutcome } from "../types";
 import { CHECK_IDS, type CheckId } from "./checks";
@@ -35,14 +35,6 @@ export interface PublishedTelling {
   siteId: string;
 }
 
-interface TellingRow {
-  id: string;
-  site_id: string;
-  destination: string;
-  live_url: string | null;
-  verify: unknown;
-}
-
 /** The checks measured `false`, in `CHECK_IDS` order. An `unmeasured` check is not a failure (criterion 6). */
 function failedChecks(result: VerifyOutcome): readonly CheckId[] {
   if (result.outcome !== "found") return [];
@@ -54,8 +46,8 @@ function failedChecks(result: VerifyOutcome): readonly CheckId[] {
 
 /** The telling for one publication, or `null` with no address or no check yet: no occasion, never a suppression. */
 export async function tellingFor(publicationId: string): Promise<PublishedTelling | null> {
-  const { data, error } = await publishDb()
-    .from<TellingRow>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select("id, site_id, destination, live_url, verify")
     .eq("id", publicationId)
     .limit(1);

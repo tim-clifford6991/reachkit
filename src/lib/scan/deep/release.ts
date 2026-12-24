@@ -12,33 +12,11 @@ export type Released = { released: true; at: Date; reason: ReleaseReason };
 
 export type ReleaseState = { released: false; deadlineAt: Date } | Released;
 
-/** The generated `Database` type carries none of the `sites.setup_*` columns: one narrow cast boundary. */
 interface SetupRow {
   id: string;
   setup_completed_at: string | null;
   setup_released_at: string | null;
   setup_released_reason: ReleaseReason | null;
-}
-
-interface MinimalResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQuery<T> extends PromiseLike<MinimalResult<T>> {
-  select(columns: string): MinimalQuery<T>;
-  update(values: Record<string, unknown>): MinimalQuery<T>;
-  eq(column: string, value: unknown): MinimalQuery<T>;
-  is(column: string, value: null): MinimalQuery<T>;
-  limit(n: number): MinimalQuery<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQuery<T>;
-}
-
-function untyped(client: ReturnType<typeof dbAdmin>): MinimalClient {
-  return client as unknown as MinimalClient;
 }
 
 const MS_PER_MINUTE = 60_000;
@@ -49,13 +27,13 @@ export function deadlineFrom(completedAt: Date): Date {
 }
 
 async function readSetupRow(siteId: string): Promise<SetupRow | null> {
-  const { data, error } = await untyped(dbAdmin())
-    .from<SetupRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("id, setup_completed_at, setup_released_at, setup_released_reason")
     .eq("id", siteId)
     .limit(1);
   if (error) throw new Error(`release: could not read site ${siteId}: ${error.message}`);
-  return data?.[0] ?? null;
+  return (data?.[0] ?? null) as SetupRow | null;
 }
 
 function latched(row: SetupRow): Released | null {
@@ -76,8 +54,8 @@ export async function releaseToApp(a: {
 }): Promise<{ releasedAt: Date; reason: ReleaseReason }> {
   const now = a.now ?? new Date();
 
-  const { data, error } = await untyped(dbAdmin())
-    .from<SetupRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .update({ setup_released_at: now.toISOString(), setup_released_reason: a.reason })
     .eq("id", a.siteId)
     .is("setup_released_at", null)

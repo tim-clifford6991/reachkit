@@ -20,37 +20,14 @@ interface LightRow {
   headers: unknown;
   readAt: unknown;
 }
-interface PayloadRow {
-  id: string;
-  payload: unknown;
-}
-interface FactRow {
-  fetch_id: string;
-  facts_version: string;
-  fact: unknown;
-}
-interface RenderedRow {
-  id: string;
-  cache_key: string;
-  created_at: string;
-}
 interface QueryResult<T> {
   data: T[] | null;
   error: { message: string } | null;
 }
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly string[]): MinimalQueryBuilder<T>;
-}
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** `fetches` is outside the generated `Database` type; imported on demand so the pure halves below load without the database. */
-async function untyped(): Promise<MinimalClient> {
+/** Imported on demand so the pure halves below load without the database. */
+async function database() {
   const { dbAdmin } = await import("@/lib/db");
-  return dbAdmin() as unknown as MinimalClient;
+  return dbAdmin();
 }
 
 function homeUrl(domain: string): string {
@@ -64,7 +41,7 @@ function headersOf(value: unknown): Record<string, string> {
   return headers;
 }
 
-async function rowsOf<T>(query: MinimalQueryBuilder<T>): Promise<T[]> {
+async function rowsOf<T>(query: PromiseLike<QueryResult<T>>): Promise<T[]> {
   const { data, error } = await query;
   if (error) throw new Error(`challenged.ts: read from fetches failed: ${error.message}`);
   return data ?? [];
@@ -73,17 +50,17 @@ async function rowsOf<T>(query: MinimalQueryBuilder<T>): Promise<T[]> {
 /** Each read's `fact`, as the re-score derived it at the deployed facts
  *  version, else as `judge` reads it off the payload, else, where the
  *  payload's html was pruned, as it was derived at any version. */
-async function judged(db: MinimalClient, ids: readonly string[], fact: "protection" | "drawn", judge: (payload: unknown) => boolean): Promise<Map<string, boolean>> {
+async function judged(db: Awaited<ReturnType<typeof database>>, ids: readonly string[], fact: "protection" | "drawn", judge: (payload: unknown) => boolean): Promise<Map<string, boolean>> {
   const out = new Map<string, boolean>();
   const older = new Map<string, boolean>();
   const version = deployedFactsVersion();
   if (version !== null && ids.length > 0) {
-    const kept = await rowsOf(db.from<FactRow>("fetch_facts").select(`fetch_id, facts_version, fact:facts->${fact}`).in("fetch_id", ids));
+    const kept = await rowsOf(db.from("fetch_facts").select(`fetch_id, facts_version, fact:facts->${fact}`).in("fetch_id", ids));
     for (const row of kept) if (typeof row.fact === "boolean") (row.facts_version === version ? out : older).set(row.fetch_id, row.fact);
   }
   const missing = ids.filter((id) => !out.has(id));
   if (missing.length === 0) return out;
-  for (const row of await rowsOf(db.from<PayloadRow>("fetches").select("id, payload").in("id", missing))) {
+  for (const row of await rowsOf(db.from("fetches").select("id, payload").in("id", missing))) {
     const had = older.get(row.id);
     out.set(row.id, had !== undefined && !holdsHtml(row.payload) ? had : judge(row.payload));
   }
@@ -101,10 +78,10 @@ export async function challengedHomes(asked: readonly { domain: string; at: Date
   const challenged = new Set<string>();
   if (asked.length === 0) return challenged;
   try {
-    const db = await untyped();
+    const db = await database();
     const light = await rowsOf(
       db
-        .from<LightRow>("fetches")
+        .from("fetches")
         .select(
           "id, cache_key, created_at, status:payload->status, bytes:payload->bytes, headers:payload->headers, readAt:payload->>readAt"
         )
@@ -138,7 +115,7 @@ export async function challengedHomes(asked: readonly { domain: string; at: Date
     if (protectedHomes.size === 0) return challenged;
 
     const rendered = await rowsOf(
-      db.from<RenderedRow>("fetches").select("id, cache_key, created_at").eq("source", RENDERED_FETCH_SOURCE).in("cache_key", [...protectedHomes.keys()])
+      db.from("fetches").select("id, cache_key, created_at").eq("source", RENDERED_FETCH_SOURCE).in("cache_key", [...protectedHomes.keys()])
     );
     const drawn = await judged(db, rendered.map((row) => row.id), "drawn", (payload) => renderedDocumentOf(payload) !== null);
     for (const [url, home] of protectedHomes) {

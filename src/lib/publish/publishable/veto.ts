@@ -9,10 +9,10 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { VETO_TOKEN_BYTES } from "@/lib/config/constants";
 import { addDays, mondayOf } from "@/lib/scan/weekly/week";
 import type { PlanReason } from "@/lib/opportunities/types";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 import { machineDraftFor, transition } from "../machine";
 import { becomesPublishable } from "./predicate";
-import type { Actor, State, ToldRecord, VetoLink } from "../types";
+import type { Actor, ToldRecord, VetoLink } from "../types";
 
 export type VetoRefusal = "unknown" | "expired" | "used" | "not_in_review";
 
@@ -42,8 +42,8 @@ export async function issueVetoLink(draftId: string, at: Date = new Date()): Pro
   }
 
   const token = randomBytes(VETO_TOKEN_BYTES).toString("base64url");
-  const { error } = await publishDb()
-    .from<never>("drafts")
+  const { error } = await dbAdmin()
+    .from("drafts")
     .update({
       veto_token_hash: hashToken(token),
       veto_token_expires_at: deadline.toISOString(),
@@ -67,7 +67,7 @@ export async function redeemVeto(
   if (token.length === 0) return { ok: false, reason: "unknown" };
 
   const hash = hashToken(token);
-  const { data, error } = await publishDb().rpc<{ draft_id: string; state: string }[]>(
+  const { data, error } = await dbAdmin().rpc(
     "redeem_veto_token",
     { p_token_hash: hash, p_now: at.toISOString() }
   );
@@ -103,8 +103,8 @@ export async function redeemVetoLink(token: string, at: Date = new Date()): Prom
 
 /** The draft's site's owner, or `null` where no draft carries the hash or it cannot be read. */
 async function holderOf(hash: string): Promise<Actor | null> {
-  const { data, error } = await publishDb()
-    .from<{ sites: { user_id: string } | null }>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("sites(user_id)")
     .eq("veto_token_hash", hash)
     .limit(1);
@@ -117,26 +117,22 @@ async function holderOf(hash: string): Promise<Actor | null> {
 /** Which of the three an unusable token was, by hash, naming no draft. `used` is no disclosure: only the link's holder
  *  can ask, and they learn they already stopped the page. Used and expired reports `used`, which is what happened. */
 async function whyUnusable(hash: string, at: Date): Promise<"unknown" | "expired" | "used"> {
-  const { data, error } = await publishDb()
-    .from<{
-      veto_token_expires_at: string | null;
-      veto_token_used_at: string | null;
-      veto_token_hash: string;
-    }>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("veto_token_expires_at, veto_token_used_at, veto_token_hash")
     .eq("veto_token_hash", hash)
     .limit(1);
   if (error !== null || data === null) return "unknown";
   const [row] = data;
-  if (row === undefined || !sameHash(row.veto_token_hash, hash)) return "unknown";
+  if (row === undefined || !sameHash(row.veto_token_hash!, hash)) return "unknown";
   if (row.veto_token_used_at !== null) return "used";
   if (row.veto_token_expires_at === null) return "unknown";
   return new Date(row.veto_token_expires_at).getTime() <= at.getTime() ? "expired" : "unknown";
 }
 
 async function readDeadline(draftId: string): Promise<Date | null> {
-  const { data, error } = await publishDb()
-    .from<{ veto_deadline: string | null }>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("veto_deadline")
     .eq("id", draftId)
     .single();
@@ -212,8 +208,8 @@ export async function previewVetoLink(
 ): Promise<PreviewResult> {
   if (token.length === 0) return { ok: false, reason: "unknown" };
 
-  const { data, error } = await publishDb()
-    .from<PreviewRow>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select(
       "id, site_id, state, scheduled_for, told, title, body_md, transitions, veto_token_used_at, veto_token_expires_at, opportunities(target_query, volume, plan_reason), sites(domain, timezone)"
     )
@@ -221,7 +217,7 @@ export async function previewVetoLink(
     .limit(1);
   if (error !== null) return { ok: false, reason: "unknown" };
 
-  const row = data?.[0];
+  const row = data?.[0] as PreviewRow | undefined;
   if (row === undefined) return { ok: false, reason: "unknown" };
   if (row.veto_token_used_at !== null) {
     return {
@@ -317,14 +313,14 @@ async function weekOf(siteId: string, day: string): Promise<readonly WeekDay[] |
   const start = mondayOf(day);
   const dates = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const [drafts, planned] = await Promise.all([
-    publishDb()
-      .from<{ scheduled_for: string; state: State }>("drafts")
+    dbAdmin()
+      .from("drafts")
       .select("scheduled_for, state")
       .eq("site_id", siteId)
       .gte("scheduled_for", dates[0]!)
       .lte("scheduled_for", dates[6]!),
-    publishDb()
-      .from<{ planned_for: string }>("opportunities")
+    dbAdmin()
+      .from("opportunities")
       .select("planned_for")
       .eq("site_id", siteId)
       .eq("status", "open")

@@ -1,7 +1,6 @@
 // Free-scan admission: `admitFreeScan` only checks (a report address asks only where it offers a scan), `claimFreeScanSlot` consumes; both run `evaluateAdmission`, so the order exists once.
 // Order: removed → current (claim only) → cooldown → switched off / daily ceiling → in-flight → hourly → network's day → domain's day. The last two live here, not in the route, because `POST /api/scan` calls `claimFreeScanSlot` directly.
 // PostgREST cannot hold a serialisable transaction, so two concurrent claims are settled by the partial unique index of one `running` scan per network; the loser is an `in_flight` refusal.
-// The removal table and `scans.network_hash`/`from_incomplete_rescan` are missing from the generated `Database` type, so those calls go through `untyped` below.
 import { isIP } from "node:net";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { rootMac } from "@/lib/crypto/keys";
@@ -117,47 +116,10 @@ export type Admission =
   /** A bound could not be read: no scan starts on a count nobody has, and the visitor did not cause it. */
   | { refuse: "unreadable" };
 
-// ── Cast escape hatch for the two schema gaps ─────────────────────────────
-
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
 /** PostgREST's error carries the SQLSTATE `code`, which `isUniqueViolation` reads. */
 interface MutationError {
   message: string;
   code?: string;
-}
-
-interface SingleResult<T> {
-  data: T | null;
-  error: MutationError | null;
-}
-
-/** The filter-builder chain this file calls, typed against a local row shape instead of the generated `Database`. */
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  order(column: string, opts: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-  insert<R extends object>(row: R): MinimalQueryBuilder<T>;
-  single(): PromiseLike<SingleResult<T>>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** Cast boundary for the two schema gaps; nothing else here bypasses the generated `Database` type. */
-function untyped(client: ReturnType<typeof dbAdmin>): MinimalClient {
-  return client as unknown as MinimalClient;
-}
-
-interface ScanNetworkRow {
-  id: string;
-  domain: string;
-  created_at: string;
 }
 
 /** The `scans` row `claimFreeScanSlot` inserts. */
@@ -171,10 +133,6 @@ interface FreeScanInsert {
   smoke?: true;
   /** `scans.ref`: the landing link's allow-listed channel tag, only where there was one. */
   ref?: RefTag;
-}
-
-interface InsertedScanRow {
-  id: string;
 }
 
 // ── The admission order ──────────────────────────────────────────────────
@@ -258,8 +216,8 @@ async function checkInFlight(
     const joined = await runningOnDomain(domain);
     if (joined) return joined;
   }
-  const { data, error } = await untyped(client)
-    .from<ScanNetworkRow>("scans")
+  const { data, error } = await client
+    .from("scans")
     .select("id, domain, created_at")
     .eq("network_hash", network)
     .eq("status", "running")
@@ -391,8 +349,8 @@ async function insertRunningScan(
   client: Client,
   row: FreeScanInsert
 ): Promise<{ id: string } | { conflict: true }> {
-  const { data, error } = await untyped(client)
-    .from<InsertedScanRow>("scans")
+  const { data, error } = await client
+    .from("scans")
     .insert(row)
     .select("id")
     .single();

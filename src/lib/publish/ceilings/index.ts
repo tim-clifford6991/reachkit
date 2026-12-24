@@ -5,7 +5,7 @@
 import { addDays, startOfDay } from "date-fns";
 import { RATE_LIMITS } from "@/lib/config/constants";
 import { inZone, siteZone } from "@/lib/scan/weekly/week";
-import { publishDb } from "../db";
+import { dbAdmin } from "@/lib/db";
 
 /** The instant the customer's calendar day containing `at` begins; a skipped midnight is the day's first instant. */
 export function startOfLocalDay(at: Date, timeZone: string): Date {
@@ -52,8 +52,8 @@ function unreadable(siteId: string, table: string): CeilingRoom {
 
 /** A read that errored is `UNREADABLE`. */
 async function siteTimeZone(siteId: string): Promise<string | typeof UNREADABLE> {
-  const { data, error } = await publishDb()
-    .from<{ timezone: string | null }>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("timezone")
     .eq("id", siteId)
     .limit(1);
@@ -62,8 +62,8 @@ async function siteTimeZone(siteId: string): Promise<string | typeof UNREADABLE>
 }
 
 async function publishedSince(siteId: string, from: Date): Promise<Date[] | typeof UNREADABLE> {
-  const { data, error } = await publishDb()
-    .from<{ published_at: string | null; drafts?: Parameters<typeof outsideOf>[0] | null }>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select("published_at, drafts(scheduled_for, correction:meta->correction)")
     .eq("site_id", siteId)
     .gte("published_at", from.toISOString());

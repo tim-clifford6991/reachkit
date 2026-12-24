@@ -5,8 +5,8 @@ import { siteLinkMap } from "@/lib/known-content/link-map";
 import { readingOf } from "@/lib/measure/page-reading";
 import { pageLabel, reviewWeek, storedChoice } from "@/lib/opportunities/review/week";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { untyped } from "@/lib/opportunities/client";
-import { COLUMNS, readOpportunity, type OpportunityRow } from "@/lib/opportunities/row";
+import { dbAdmin } from "@/lib/db";
+import { COLUMNS, readOpportunity, storedRow, type OpportunityRow } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
 import { isWritingStop } from "@/lib/publish/record/needs-you";
 import { weekStartFor } from "@/lib/scan/weekly/week";
@@ -37,37 +37,37 @@ type Site = { id: string; domain: string; timezone: string | null };
 async function readSite({ timezone, ...site }: Site, now: Date, week: string): Promise<SiteRead> {
   const back = new Date(Date.parse(`${week}T00:00:00.000Z`) - LOOK_BACK_DAYS * DAY_MS).toISOString();
   const [planned, held, live, drafts, verdicts, links, weeklyCommit] = await Promise.all([
-    untyped().from<OpportunityRow>("opportunities").select(COLUMNS).eq("site_id", site.id).not("plan_place", "is", null),
-    untyped()
-      .from<OpportunityRow>("opportunities")
+    dbAdmin().from("opportunities").select(COLUMNS).eq("site_id", site.id).not("plan_place", "is", null),
+    dbAdmin()
+      .from("opportunities")
       .select(COLUMNS)
       .eq("site_id", site.id)
       .eq("status", "open")
       .eq("ready", false)
       .is("plan_place", null)
       .order("created_at", { ascending: true }),
-    untyped()
-      .from<{ id: string; live_url: string; search_reading: unknown }>("publications")
+    dbAdmin()
+      .from("publications")
       .select("id, live_url, search_reading")
       .eq("site_id", site.id)
       .not("published_at", "is", null)
       .not("live_url", "is", null)
       .is("unpublished_at", null)
       .order("published_at", { ascending: false }),
-    untyped().from<{ transitions: unknown }>("drafts").select("transitions").eq("site_id", site.id).gte("created_at", back),
-    untyped()
-      .from<{ publication_id: string; week_start: string; verdict: string }>("page_verdicts")
+    dbAdmin().from("drafts").select("transitions").eq("site_id", site.id).gte("created_at", back),
+    dbAdmin()
+      .from("page_verdicts")
       .select("publication_id, week_start, verdict")
       .eq("site_id", site.id)
       .gte("week_start", back.slice(0, 10)),
     siteLinkMap(site.id),
     opportunityStore().weeklyCommit(site.id),
   ]);
-  const rows = [...rowsOrThrow("planned", planned), ...rowsOrThrow("held", held)];
+  const rows = [...rowsOrThrow("planned", planned), ...rowsOrThrow("held", held)].map(storedRow);
   return {
     ...site,
     week: reviewWeek(rows, storedChoice(rows)),
-    pages: rowsOrThrow("pages", live).map((page) => ({ id: page.id, url: page.live_url, label: pageLabel(readingOf(page.search_reading), now) })),
+    pages: rowsOrThrow("pages", live).map((page) => ({ id: page.id, url: page.live_url!, label: pageLabel(readingOf(page.search_reading), now) })),
     links,
     difficulty: new Map(rows.map((row) => [row.id, difficultyOf(row)])),
     stops: rowsOrThrow("drafts", drafts).flatMap((draft) => rulesStops(draft.transitions)),
@@ -81,7 +81,7 @@ async function readSite({ timezone, ...site }: Site, now: Date, week: string): P
 export async function readReview(now: Date): Promise<Review> {
   const sites = rowsOrThrow(
     "sites",
-    await untyped().from<Site>("sites").select("id, domain, timezone").order("domain", { ascending: true })
+    await dbAdmin().from("sites").select("id, domain, timezone").order("domain", { ascending: true })
   );
   const paying = (await Promise.all(sites.map(async (site) => ((await hasActiveAccess(site.id)) ? site : null)))).filter(
     (site): site is Site => site !== null

@@ -12,7 +12,7 @@
 //     landing between read and write still wins.
 // Two tidy-looking edits break ADR-080: `do nothing` on conflict, which refuses §9's three retries; and adding
 // `live_url` to the update's `set` list, which would lose a delivered address on a retry.
-import { publishDb } from "../db";
+import { dbAdmin, type Json } from "@/lib/db";
 import type { GuardDeps } from "../machine";
 import { transition } from "../machine";
 import type { Actor, DestinationKind } from "../types";
@@ -136,8 +136,8 @@ export async function claim(a: ClaimArgs): Promise<ClaimResult> {
 
   // The conflict clause on the write: only an undelivered row is re-claimed; `live_url` is in no `set` list.
   const attemptNo = row.attempt_no + 1;
-  const { error } = await publishDb()
-    .from<PublicationRow>("publications")
+  const { error } = await dbAdmin()
+    .from("publications")
     .update({
       delivery_state: "claimed",
       attempt_no: attemptNo,
@@ -186,8 +186,8 @@ export async function heldWord(
 }
 
 async function loadDraft(draftId: string): Promise<DraftRow | null> {
-  const { data, error } = await publishDb()
-    .from<DraftRow>("drafts")
+  const { data, error } = await dbAdmin()
+    .from("drafts")
     .select("id, site_id, state, opportunity_id")
     .eq("id", draftId)
     .single();
@@ -199,8 +199,8 @@ async function readPublication(
   draftId: string,
   destination: DestinationKind
 ): Promise<PublicationRow | null> {
-  const { data, error } = await publishDb()
-    .from<PublicationRow>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .select("id, draft_id, destination, delivery_state, attempt_no, site_id")
     .eq("draft_id", draftId)
     .eq("destination", destination)
@@ -214,8 +214,8 @@ async function readPublication(
  *  opportunity back: its own test, else "top 20 for" its search, `null` with neither. */
 async function acceptanceAtPublish(opportunityId: string | null): Promise<unknown> {
   if (opportunityId === null) return null;
-  const { data, error } = await publishDb()
-    .from<{ acceptance: unknown; target_query: string | null }>("opportunities")
+  const { data, error } = await dbAdmin()
+    .from("opportunities")
     .select("acceptance, target_query")
     .eq("id", opportunityId)
     .limit(1);
@@ -237,13 +237,13 @@ async function insertPublication(a: {
   claimedAt: Date;
   acceptance: unknown;
 }): Promise<{ id: string } | null> {
-  const { data, error } = await publishDb()
-    .from<{ id: string }>("publications")
+  const { data, error } = await dbAdmin()
+    .from("publications")
     .insert({
       draft_id: a.draftId,
       site_id: a.siteId,
       destination: a.destination,
-      acceptance: a.acceptance,
+      acceptance: a.acceptance as Json,
       delivery_state: "claimed",
       attempt_no: 1,
       claimed_at: a.claimedAt.toISOString(),

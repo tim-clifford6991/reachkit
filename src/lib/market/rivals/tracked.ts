@@ -25,32 +25,6 @@
 import { dbAdmin } from "@/lib/db";
 import { registrableDomain } from "./domains";
 
-/** The generated `Database` type predates several of this node's columns;
- *  the same narrow, explicitly cast boundary `src/lib/scan/run.ts` and
- *  `report.ts` already carry. */
-interface QueryResult<T> {
-  data: T[] | null;
-  error: { message: string } | null;
-}
-
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  eq(column: string, value: string): MinimalQueryBuilder<T>;
-  limit(n: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
-interface SiteRivalsRow {
-  competitors: unknown;
-}
-
 /**
  * The domains one site tracks, in the order the customer chose them, or
  * `null` where there is no such site.
@@ -62,8 +36,8 @@ interface SiteRivalsRow {
  * A query that failed throws, for the same reason.
  */
 export async function trackedRivals(siteId: string): Promise<readonly string[] | null> {
-  const { data, error } = await untyped()
-    .from<SiteRivalsRow>("sites")
+  const { data, error } = await dbAdmin()
+    .from("sites")
     .select("competitors")
     .eq("id", siteId)
     .limit(1);

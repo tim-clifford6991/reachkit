@@ -1,7 +1,6 @@
 // BUILD §4.2 — the one place this feature reaches Postgres. Suites drive `tests/mail/leads/memory-store.ts`, which mirrors the partial
 // unique index on `(lower(email), domain)`, criterion 13's whole enforcement (ADR-041); `patchLead` reports it as `conflict: true`.
-// The leads columns are missing from the stale `src/lib/db/types.generated.ts`, so the table is reached through one narrow cast.
-import { dbAdmin } from "@/lib/db";
+import { dbAdmin, type Json } from "@/lib/db";
 import { invalidateReport } from "@/lib/scan/report-cache";
 
 /** Criterion 12's four lifetimes plus a stop. Set when a sequence is created; every later value is terminal. */
@@ -137,48 +136,23 @@ interface QueryResult<T> {
   error: { message: string; code?: string } | null;
 }
 
-interface MinimalQueryBuilder<T> extends PromiseLike<QueryResult<T>> {
-  select(columns: string): MinimalQueryBuilder<T>;
-  insert(rows: object): MinimalQueryBuilder<T>;
-  update(patch: object): MinimalQueryBuilder<T>;
-  upsert(rows: object, options: object): MinimalQueryBuilder<T>;
-  eq(column: string, value: string | boolean): MinimalQueryBuilder<T>;
-  in(column: string, values: readonly unknown[]): MinimalQueryBuilder<T>;
-  is(column: string, value: null): MinimalQueryBuilder<T>;
-  lt(column: string, value: string): MinimalQueryBuilder<T>;
-  order(column: string, options: { ascending: boolean }): MinimalQueryBuilder<T>;
-  limit(count: number): MinimalQueryBuilder<T>;
-  range(from: number, to: number): MinimalQueryBuilder<T>;
-}
-
-interface MinimalClient {
-  from<T>(table: string): MinimalQueryBuilder<T>;
-}
-
-/** The one cast boundary in this module. */
-function untyped(): MinimalClient {
-  return dbAdmin() as unknown as MinimalClient;
-}
-
 /** SPEC §5: the search the free page of the scan a site was bought from was written for, or `null`. A failed read is no
  *  page, because the search only orders the first week and never holds it up. */
 export async function freePageSearch(siteId: string): Promise<string | null> {
-  const { data, error } = await untyped().from<{ scans: { free_page_state: string | null; target: { keyword?: string } | null } | null }>("sites").select("scans!sites_provisioned_from_scan_id_fkey(free_page_state, target:report->freePage->target)").eq("id", siteId).limit(1);
+  const { data, error } = await dbAdmin().from("sites").select("scans!sites_provisioned_from_scan_id_fkey(free_page_state, target:report->freePage->target)").eq("id", siteId).limit(1);
   const scan = error ? null : data?.[0]?.scans;
-  return scan?.free_page_state === "written" ? (scan.target?.keyword ?? null) : null;
+  return scan?.free_page_state === "written" ? ((scan.target as { keyword?: string } | null)?.keyword ?? null) : null;
 }
 
 /** The site bought from a scan's report, or `null`; a failed read throws, because it is not "not bought". */
 export async function siteBoughtFrom(scanId: string): Promise<string | null> {
-  const { data, error } = await untyped().from<{ id: string }>("sites").select("id").eq("provisioned_from_scan_id", scanId).limit(1);
+  const { data, error } = await dbAdmin().from("sites").select("id").eq("provisioned_from_scan_id", scanId).limit(1);
   if (error) throw new Error(`leads.siteBoughtFrom: ${error.message}`);
   return data?.[0]?.id ?? null;
 }
 
 const LEAD_COLUMNS =
-  "id, scan_id, email, domain, converted_at, sequence_state, sequence_started_at, " +
-  "next_touch_at, touch_count, dropped_at, page_delivered_at, first_page_state, " +
-  "first_page_first_attempt_at, first_page_attempts, first_page_failure, deadline_mails";
+  "id, scan_id, email, domain, converted_at, sequence_state, sequence_started_at, next_touch_at, touch_count, dropped_at, page_delivered_at, first_page_state, first_page_first_attempt_at, first_page_attempts, first_page_failure, deadline_mails";
 
 /** A report exists to buy from (`src/lib/account/checkout/origin.ts`). */
 const FINISHED_SCANS = ["done", "degraded"] as const;
@@ -224,8 +198,8 @@ function firstPageOf(row: ScanFirstPageRow): ScanFirstPage | null {
 export function supabaseLeadStore(): LeadStore {
   return {
     async insertLead(a) {
-      const { data, error } = await untyped()
-        .from<{ id: string }>("leads")
+      const { data, error } = await dbAdmin()
+        .from("leads")
         .insert({
           scan_id: a.scanId,
           email: a.email,
@@ -239,24 +213,24 @@ export function supabaseLeadStore(): LeadStore {
     },
 
     async readLead(id) {
-      const { data, error } = await untyped()
-        .from<LeadRow>("leads")
+      const { data, error } = await dbAdmin()
+        .from("leads")
         .select(LEAD_COLUMNS)
         .eq("id", id)
         .limit(1);
       if (error) return { ok: false };
-      return { ok: true, lead: data?.[0] ?? null };
+      return { ok: true, lead: (data?.[0] ?? null) as LeadRow | null };
     },
 
     async patchLead(id, patch) {
-      const { error } = await untyped().from<LeadRow>("leads").update(patch).eq("id", id);
+      const { error } = await dbAdmin().from("leads").update(patch).eq("id", id);
       if (!error) return { ok: true };
       return { ok: false, conflict: error.code === UNIQUE_VIOLATION };
     },
 
     async claimDeadlineMail(lead, mail, at) {
-      const { data, error } = await untyped()
-        .from<{ id: string }>("leads")
+      const { data, error } = await dbAdmin()
+        .from("leads")
         .update({ deadline_mails: { ...lead.deadline_mails, [mail]: at } })
         .eq("id", lead.id)
         .is(`deadline_mails->>${mail}`, null)
@@ -265,7 +239,7 @@ export function supabaseLeadStore(): LeadStore {
     },
 
     async releaseDeadlineMail(lead, mail, at) {
-      const { error } = await untyped().from<LeadRow>("leads").update({ deadline_mails: lead.deadline_mails }).eq("id", lead.id).eq(`deadline_mails->>${mail}`, at);
+      const { error } = await dbAdmin().from("leads").update({ deadline_mails: lead.deadline_mails }).eq("id", lead.id).eq(`deadline_mails->>${mail}`, at);
       return { ok: !error };
     },
 
@@ -273,54 +247,54 @@ export function supabaseLeadStore(): LeadStore {
       const named = states.filter((state): state is SequenceState => state !== null);
       const wantsNull = states.some((state) => state === null);
       const leads = await everyPage((from, to) => {
-        const query = untyped().from<LeadRow>("leads").select(LEAD_COLUMNS);
+        const query = dbAdmin().from("leads").select(LEAD_COLUMNS);
         return (wantsNull && named.length === 0 ? query.is("sequence_state", null) : query.in("sequence_state", named)).order("id", { ascending: true }).range(from, to);
       });
-      return leads === null ? { ok: false } : { ok: true, leads };
+      return leads === null ? { ok: false } : { ok: true, leads: leads as LeadRow[] };
     },
 
     async leadsInFirstPageState(states) {
-      const leads = await everyPage((from, to) => untyped().from<LeadRow>("leads").select(LEAD_COLUMNS).in("first_page_state", states).order("id", { ascending: true }).range(from, to));
-      return leads === null ? { ok: false } : { ok: true, leads };
+      const leads = await everyPage((from, to) => dbAdmin().from("leads").select(LEAD_COLUMNS).in("first_page_state", states).order("id", { ascending: true }).range(from, to));
+      return leads === null ? { ok: false } : { ok: true, leads: leads as LeadRow[] };
     },
 
     async leadsOfScans(scanIds) {
-      const { data, error } = await untyped().from<LeadRow>("leads").select(LEAD_COLUMNS).in("scan_id", scanIds);
-      return error ? { ok: false } : { ok: true, leads: data ?? [] };
+      const { data, error } = await dbAdmin().from("leads").select(LEAD_COLUMNS).in("scan_id", scanIds);
+      return error ? { ok: false } : { ok: true, leads: (data ?? []) as LeadRow[] };
     },
 
     async leadsForAddress(email) {
-      const { data, error } = await untyped()
-        .from<LeadRow>("leads")
+      const { data, error } = await dbAdmin()
+        .from("leads")
         .select(LEAD_COLUMNS)
         .eq("email", email);
       if (error) return { ok: false };
-      return { ok: true, leads: data ?? [] };
+      return { ok: true, leads: (data ?? []) as LeadRow[] };
     },
 
     async deadlineAudience() {
       // Narrow on purpose: no page body, and the scan's status and age through its foreign key, never its report.
       const rows = await everyPage((from, to) =>
-        untyped()
-          .from<Omit<DeadlineLead, "scanned_at"> & { scans: { created_at: string } }>("leads")
+        dbAdmin()
+          .from("leads")
           .select("id, email, domain, converted_at, sequence_state, sequence_started_at, touch_count, deadline_mails, scans!inner(created_at)")
           .in("scans.status", FINISHED_SCANS)
           .order("id", { ascending: true })
           .range(from, to)
       );
       if (rows === null) return { ok: false };
-      const sites = await untyped().from<{ domain: string }>("sites").select("domain").eq("is_test", true);
+      const sites = await dbAdmin().from("sites").select("domain").eq("is_test", true);
       if (sites.error) return { ok: false };
       return {
         ok: true,
-        leads: rows.map(({ scans, ...lead }) => ({ ...lead, scanned_at: scans.created_at })),
-        testDomains: (sites.data ?? []).map((site) => site.domain.toLowerCase()),
+        leads: rows.map(({ scans, ...lead }) => ({ ...lead, scanned_at: scans.created_at }) as DeadlineLead),
+        testDomains: (sites.data ?? []).map((site) => site.domain!.toLowerCase()),
       };
     },
 
     async isSuppressed(email) {
-      const { data, error } = await untyped()
-        .from<{ email: string }>("email_suppressions")
+      const { data, error } = await dbAdmin()
+        .from("email_suppressions")
         .select("email")
         .eq("email", email)
         .eq("cause", OPT_OUT)
@@ -331,15 +305,15 @@ export function supabaseLeadStore(): LeadStore {
 
     async addSuppression(email) {
       // An upsert on the primary key, so an old opt-out link is safe to press twice and an older cause never outranks the opt-out.
-      const { error } = await untyped()
-        .from<{ email: string }>("email_suppressions")
+      const { error } = await dbAdmin()
+        .from("email_suppressions")
         .upsert({ email, cause: OPT_OUT }, { onConflict: "email" });
       return error ? { ok: false } : { ok: true };
     },
 
     async scanDomain(scanId) {
-      const { data, error } = await untyped()
-        .from<{ domain: string }>("scans")
+      const { data, error } = await dbAdmin()
+        .from("scans")
         .select("domain")
         .eq("id", scanId)
         .limit(1);
@@ -348,8 +322,8 @@ export function supabaseLeadStore(): LeadStore {
     },
 
     async scanReport(scanId) {
-      const { data, error } = await untyped()
-        .from<{ report: unknown }>("scans")
+      const { data, error } = await dbAdmin()
+        .from("scans")
         .select("report")
         .eq("id", scanId)
         .limit(1);
@@ -358,28 +332,28 @@ export function supabaseLeadStore(): LeadStore {
     },
 
     async scanFirstPage(scanId) {
-      const { data, error } = await untyped()
-        .from<ScanFirstPageRow>("scans")
+      const { data, error } = await dbAdmin()
+        .from("scans")
         .select("free_page_state, free_page_claimed_at, free_page_title, free_page_markdown")
         .eq("id", scanId)
         .limit(1);
       if (error) return { ok: false };
       const row = data?.[0];
-      return { ok: true, page: row === undefined ? null : firstPageOf(row) };
+      return { ok: true, page: row === undefined ? null : firstPageOf(row as ScanFirstPageRow) };
     },
 
     async claimScanFirstPage(scanId, now, staleBefore) {
       const claim = { free_page_state: "writing", free_page_claimed_at: now.toISOString() };
-      const fresh = await untyped()
-        .from<{ id: string }>("scans")
+      const fresh = await dbAdmin()
+        .from("scans")
         .update(claim)
         .eq("id", scanId)
         .is("free_page_state", null)
         .select("id");
       if (fresh.error) return { ok: false };
       if ((fresh.data?.length ?? 0) > 0) return { ok: true, claimed: true };
-      const stale = await untyped()
-        .from<{ id: string }>("scans")
+      const stale = await dbAdmin()
+        .from("scans")
         .update(claim)
         .eq("id", scanId)
         .eq("free_page_state", "writing")
@@ -391,16 +365,16 @@ export function supabaseLeadStore(): LeadStore {
 
     async settleScanFirstPage(scanId, settlement) {
       // A page is stored with the card it was written for, in one update, so the report and a later mail name its search.
-      const read = settlement.state === "written" && settlement.card != null ? await untyped().from<{ report: object | null }>("scans").select("report").eq("id", scanId).limit(1) : null;
+      const read = settlement.state === "written" && settlement.card != null ? await dbAdmin().from("scans").select("report").eq("id", scanId).limit(1) : null;
       if (read?.error) return { ok: false };
       const report = read?.data?.[0]?.report;
       const patch =
         settlement.state === "written"
-          ? { free_page_state: "written", free_page_title: settlement.title, free_page_markdown: settlement.markdown, ...(report == null ? {} : { report: { ...report, freePage: settlement.card } }) }
+          ? { free_page_state: "written", free_page_title: settlement.title, free_page_markdown: settlement.markdown, ...(report == null ? {} : { report: { ...(report as Record<string, Json>), freePage: settlement.card as Json } }) }
           : settlement.state === "refused"
             ? { free_page_state: "refused" }
             : { free_page_state: null, free_page_claimed_at: null };
-      const { data, error } = await untyped().from<{ domain: string }>("scans").update(patch).eq("id", scanId).select("domain");
+      const { data, error } = await dbAdmin().from("scans").update(patch).eq("id", scanId).select("domain");
       if (error) return { ok: false };
       if (data?.[0] !== undefined) invalidateReport(data[0].domain);
       return { ok: true };
