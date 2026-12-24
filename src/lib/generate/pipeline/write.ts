@@ -382,9 +382,6 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
   };
 }
 
-/** The writer's own instructions; `pack`, the title brief built from it, the voice and the page travel apart as quoted material. */
-const INSTRUCTIONS = ["task", "template", "honesty", "avoid", "rules", "locale"] as const;
-
 /** The closing up to where the writer corrects itself (`writerNotes`): the words before carry its link; with none, it goes. */
 export function closingWithoutNote(closing: string, notes: RegExp | undefined): string {
   const at = notes === undefined ? -1 : closing.search(notes);
@@ -404,7 +401,6 @@ export async function writePage(c: CostContext, a: WriteInputs): Promise<Measure
       tier: a.tier ?? "writer",
       schema: a.free === true ? FREE_SCHEMA : ANSWER_SCHEMA,
       input: inputFor(a),
-      instructions: INSTRUCTIONS,
       ...(a.pack.locale === undefined ? {} : { locale: a.pack.locale }),
     }),
     a.free
@@ -421,7 +417,6 @@ export async function fixPage(
     site: "generate.fix",
     tier: a.tier ?? "writer",
     schema: ANSWER_SCHEMA,
-    instructions: INSTRUCTIONS,
     ...(a.pack.locale === undefined ? {} : { locale: a.pack.locale }),
     input: inputFor(a, {
       task:

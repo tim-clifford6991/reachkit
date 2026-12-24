@@ -52,7 +52,6 @@ export function DraftTabs(p: {
             : {
                 id: "checks",
                 label: fill(p.words["draft.tab.checks"], { passed: checks.counts.passed, asked: checks.counts.total }),
-                name: fill(p.words["draft.tab.checks.name"], { passed: checks.counts.passed, asked: checks.counts.total }),
                 panel: <ChecksCard list={checks} words={p.words} />,
               },
         ]),

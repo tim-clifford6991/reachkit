@@ -49,7 +49,7 @@ export const JOBS_COPY = Object.freeze({
   "job.searches.title": "We Track the Searches That Count",
   "job.searches.1": "Up to {searches} buyer searches, checked on Google every week.",
   "job.searches.2": "We also read up to {shownSearches} searches your site already shows up for.",
-  "job.searches.3": "A search that doesn’t fit your business is dropped, however big it is.",
+  "job.searches.3": "A search unrelated to your business is dropped, however big it is.",
   "job.searches.more.1": "Fit to your business comes first. Size comes second.",
   "job.searches.more.2": "We never need your Google login.",
 
@@ -92,7 +92,7 @@ export const JOBS_COPY = Object.freeze({
   "job.live.title": "You Keep Control of Every Page",
   "job.live.1": "Read every page in your account. Edit it or stop it before it goes live.",
   "job.live.2": "Do nothing, and it goes live on your own web address, under your name.",
-  "job.live.3": "We tell Google every time.",
+  "job.live.3": "We tell Google about each page.",
   "job.live.more.1": "Pages usually wait {hours} hours. You can set {minDays} to {maxDays} days.",
   "job.live.more.2": "You choose the time pages go live.",
   "job.live.more.3": "Pages carry your name, not ours.",
@@ -105,7 +105,7 @@ export const JOBS_COPY = Object.freeze({
   "job.current.1": "Change a price on your site, and we change our pages to match.",
   "job.current.2": "Every Monday we check how each live page is doing.",
   "job.current.3": "Then we plan that week’s pages, from what buyers search and ask AI now.",
-  "job.current.more.1": "We never rewrite a page you edited.",
+  "job.current.more.1": "A page you edited keeps your words.",
   "job.current.more.2": "We also check which of your pages Google’s AI and ChatGPT link to.",
   "job.current.more.3": "Keep a download of every page, even after you cancel.",
 }) satisfies CopyPartition;

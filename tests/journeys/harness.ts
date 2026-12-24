@@ -157,8 +157,8 @@ export function pageOutcome(url: string, status: number, body: string): FetchOut
 export function anthropicForScan(a: { profile: object; calls: string[] }) {
   class FakeAnthropic {
     messages = {
-      create: async (request: { messages: { content: string }[] }) => {
-        const input = request.messages[0]?.content ?? "";
+      create: async (request: { system?: string; messages: { content: string }[] }) => {
+        const input = (await import("../llm/fixtures")).askedOf(request);
         a.calls.push(input);
         if (input.includes("Label an already-derived")) {
           const asked = JSON.parse(input) as { derivedType: string; derivedSlug: string; targetQuery: string };

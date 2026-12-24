@@ -17,6 +17,7 @@
 // Both halves are asserted here: the over-full answer is now kept and the
 // pass buys its market, and an answer that really is unusable still fails —
 // with the cause named, rather than an empty report that reads as finished.
+import { APIUserAbortError } from "@anthropic-ai/sdk/error";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type DbQuery } from "../run/harness";
 import { asQueue, pollTheQueueAtOnce } from "../../vendors/harness";
@@ -111,7 +112,7 @@ vi.mock("@anthropic-ai/sdk", () => {
           if (delay > 0) {
             await new Promise((resolve, reject) => {
               setTimeout(resolve, delay);
-              options?.signal?.addEventListener("abort", () => reject(Object.assign(new Error("Request was aborted."), { name: "APIUserAbortError" })));
+              options?.signal?.addEventListener("abort", () => reject(new APIUserAbortError()));
             });
           }
           return {

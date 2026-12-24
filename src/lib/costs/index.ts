@@ -1,5 +1,6 @@
 // The cost seam. A cache hit is free and skips the caps; a miss reserves `costCents` against every ceiling before
-// `run()`, and settles the ledgered figure afterwards, never above the reservation. Reservations in flight
+// `run()`, and settles the ledgered figure afterwards: at the vendor's own charge where it reports one, else at an
+// estimate never above the reservation. Reservations in flight
 // accumulate, so concurrent calls are checked against the cap together.
 //
 // Three ceilings stand over a call: this pass's cap bounds one measurement, the product's day bounds the company's
@@ -86,7 +87,7 @@ export interface CostContext {
     settleCents?: (payload: P) => number;
     /** What the vendor says it charged for this call, in cents, asked once
      *  `run` has answered. Stored as `fetches.billed_cents`, and the call
-     *  settles at it where it is below the settlement. `undefined` where the
+     *  settles at it, above the reservation too. `undefined` where the
      *  response carried no charge, which is stored as null and never as a guess. */
     billedCents?: () => number | undefined;
     /** A stored answer this caller must not be served: read past, so the call is bought again. */
@@ -133,6 +134,9 @@ export interface CostContext {
    *  stand-in context may leave it out. */
   forDraft?(draftId: string | null): Promise<void>;
 }
+
+/** A hundred-thousandth of a cent: under any price a vendor lists, over what turning its dollars into cents leaves behind. */
+const COST_TOLERANCE_C = 1e-5;
 
 /** The log line for a settlement the seam clamped rather than trusted. */
 function logClampedSettlement(source: string, reservedCents: number, proposedCents: number): void {
@@ -333,8 +337,11 @@ export async function withCostContext<T>(
         }
 
         const billedCents = call.billedCents?.();
-        // The vendor's own charge is what was spent, so the cap is never held by an estimate above it.
-        if (billedCents !== undefined && billedCents < settledCents) settledCents = billedCents;
+        // The vendor's own charge is what was spent, so every cap counts it, over or under the estimate.
+        if (billedCents !== undefined) {
+          if (billedCents - settledCents > COST_TOLERANCE_C) console.warn(JSON.stringify({ event: "vendor_cost_mismatch", source: call.source, ledgeredCents: settledCents, vendorCents: billedCents }));
+          settledCents = billedCents;
+        }
         const rowId = crypto.randomUUID();
         const namedDraft = draftId;
         await writeFetchRow({

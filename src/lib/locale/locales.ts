@@ -61,6 +61,11 @@ export interface Place {
   location?: string;
 }
 
+/** The place's region as the search vendor lists it: the only one a model is told, since `region` can be the site's own words. */
+export function listedRegion(place: Place): string | undefined {
+  return place.location?.split(",").slice(1, -1)[0];
+}
+
 /** Where a site's buyers are and what they search in: one row of the list,
  *  and the place where the business serves one (D67). */
 export interface Locale {

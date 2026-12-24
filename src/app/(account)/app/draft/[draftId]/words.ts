@@ -54,7 +54,7 @@ export const draftWords = () =>
     "draft.next.title", "draft.next.too_early", "draft.next.unmeasured", "draft.next.working", "draft.preview.caption", "draft.put-back.until",
     "draft.rail.day", "draft.rail.today", "draft.search-result.caption", "draft.search.query", "draft.search.rival",
     "draft.search.volume", "draft.stopped.badge", "draft.stopped.line", "draft.tab.adds",
-    "draft.tab.checks", "draft.tab.checks.name", "draft.tab.doing", "draft.tab.links", "draft.tab.page", "draft.tab.search", "draft.tab.sources",
+    "draft.tab.checks", "draft.tab.doing", "draft.tab.links", "draft.tab.page", "draft.tab.search", "draft.tab.sources",
     "draft.tabs.label", "draft.target.fix", "draft.unsaved", "draft.why.fit.answer", "draft.why.fit.helps", "draft.why.title", "draft.words",
   ]);
 export type DraftWords = ReturnType<typeof draftWords>;

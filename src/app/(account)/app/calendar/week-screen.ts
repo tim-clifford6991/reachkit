@@ -17,12 +17,12 @@ import { formatCount, formatDate, formatDateTime, formatShortDay, formatTime } f
 import { writtenLine } from "../_shell/written";
 import { ENGINE_LABEL, ENGINE_STANDING } from "../_shell/page-target-words";
 import { briefOf, type Brief, type ReasonRow } from "./brief";
-import { cardLabel, cardLineFor, chipOf, LED_TO, stateLineOf, typeOf } from "./card-lines";
-import { addDays, cardDate, dayNumber, fullDate, weekdayShort, type DayKey } from "./dates";
+import { cardLineFor, chipOf, LED_TO, stateLineOf, typeOf } from "./card-lines";
+import { addDays, dayNumber, fullDate, weekdayShort, type DayKey } from "./dates";
 import { EMPTY_ACCOUNT_COPY_KEY, HELD_BY_SETTING_COPY_KEY, isLawCause, isSupplyCause, stopForEmptyDay, type OneLineCause } from "./empty";
 import { dayStateOf, pagesThisWeek, type DayCell, type DayEnd, type PageOnDay, type WeekModel } from "./month";
 import type { PlanHeadFacts } from "./provider";
-import { DAY_STATE_COPY_KEY, type DayState } from "./stages";
+import { type DayState } from "./stages";
 import { weekGoesLive } from "./WeekCard";
 
 export interface ScreenHead {
@@ -91,7 +91,6 @@ export interface SourceEntryModel {
 
 /** A written page's sources, every word said: no component counts or dates one. */
 export interface SourcesModel {
-  summary: string | null;
   /** The swap to the list; `null` where no sentence carries a number. */
   toggle: string | null;
   /** The list's heading; `null` where the pack could not be read and the note alone is said. */
@@ -125,7 +124,6 @@ export interface CardModel {
   afterCheck: string | null;
   /** On the next check's own day: what the weekly check does. */
   check: string | null;
-  ariaLabel: string;
   pane: PaneModel;
 }
 
@@ -288,19 +286,13 @@ function entryOf(entry: CitationEntry, timeZone: string): SourceEntryModel {
   };
 }
 
-/** The summary, the list and the foot for a written or live page; `goesLive` is whether the pane promises its time. */
+/** The list and the foot for a written or live page; `goesLive` is whether the pane promises its time. */
 export function sourcesOf(read: PageCitations, stage: { live: boolean; goesLive: boolean }, timeZone: string): SourcesModel {
-  if (read.kind === "unread") return { summary: null, toggle: null, heading: null, note: copy("calendar.sources.unread"), entries: [], foot: null };
-  const { sentences, entries } = read.citations;
-  const kindOf = new Map(entries.flatMap((e) => (e.n === null ? [] : [[e.n, e.kind] as const])));
-  const site = sentences.filter((n) => n !== null && kindOf.get(n) === "site").length;
-  const pub = sentences.filter((n) => n !== null && kindOf.get(n) === "public").length;
-  const pages = entries.filter((e) => e.n !== null && e.kind === "public" && e.used > 0).length;
-  const vars = { n: formatCount(sentences.length), a: formatCount(site), b: formatCount(pub), m: formatCount(pages), c: formatCount(sentences.length - site - pub) };
+  if (read.kind === "unread") return { toggle: null, heading: null, note: copy("calendar.sources.unread"), entries: [], foot: null };
+  const { entries } = read.citations;
   const numbered = entries.filter((e) => e.n !== null).length;
   const old = read.old === null ? null : dayMonth(read.old, timeZone);
   return {
-    summary: copy(pages === 1 ? "calendar.sources.summary.one-page" : "calendar.sources.summary", vars),
     toggle: numbered === 0 && entries.length === 0 ? null : copy("calendar.sources.toggle", { n: formatCount(entries.length) }),
     note: old !== null ? copy("calendar.sources.old", { date: old }) : numbered === 0 ? copy("calendar.sources.none") : null,
     heading: copy("calendar.sources.heading"),
@@ -329,7 +321,6 @@ function cardOf(
   const date = fullDate(cell.day);
   const goesOn = `${weekdayShort(cell.day)} ${dayNumber(cell.day)}`;
   const dayLabel = cell.today ? copy("calendar.card.day.today", { day: goesOn }) : goesOn;
-  const spoken = cell.today ? dayLabel : cardDate(cell.day);
   const stateLine = stateLineOf(cell);
   // A stopped or skipped day's own sentence says it; its two words would repeat the badge.
   const emptyLine = stateLine !== null && (state === "stopped" || state === "skipped") ? null : cardLineFor(cell, "all");
@@ -346,14 +337,8 @@ function cardOf(
     chip,
     afterCheck: state === "planned" && cell.day > a.check ? copy("calendar.card.after-check", { day: checkDay }) : null,
     check: cell.day === a.check ? copy("calendar.card.check", { n: formatCount(WEEK_PLAN.days) }) : null,
-    ariaLabel: cardLabel({ cell, line: emptyLine ?? stateLine, date: spoken }),
     sources: null,
   };
-  // A page's label names the stage its badge shows, the kind its chip says, and the reason line the card shows.
-  const labelled = (title: string, label?: string, why?: string | null): string =>
-    state === null
-      ? base.ariaLabel
-      : copy(label === undefined ? (why == null ? "calendar.card.aria.page" : "calendar.card.aria.page.why") : why == null ? "calendar.card.aria.written" : "calendar.card.aria.written.why", { date: spoken, stage: copy(DAY_STATE_COPY_KEY[state]), kind: chip ?? "", title, label: label ?? "", why: why ?? "" });
 
   if (page === null) {
     const lines =
@@ -369,7 +354,7 @@ function cardOf(
   const label = page.titleLabel === undefined ? {} : { titleLabel: page.titleLabel };
   if (page.ended !== undefined && "into" in page.ended) {
     const pane = { title: page.title, ...label, line: endedRow(page.ended, stateLine) };
-    return { ...base, ariaLabel: labelled(page.title, page.titleLabel, stateLine), kind, title: page.title, ...label, lines: [], pane: { kind: "lines", date, lines: [], ended: pane } };
+    return { ...base, kind, title: page.title, ...label, lines: [], pane: { kind: "lines", date, lines: [], ended: pane } };
   }
   if (state === "writing") {
     const started = page.startedAt == null ? null : formatTime(page.startedAt, week.timeZone);
@@ -386,7 +371,7 @@ function cardOf(
       brief: briefOf(page.plan, search, true),
     };
     const title = proposed?.title ?? page.title;
-    return { ...base, ariaLabel: labelled(title, proposed?.label), kind, title, ...(proposed === undefined ? {} : { titleLabel: proposed.label }), lines, pane: { kind: "lines", date, lines: [pane], writing } };
+    return { ...base, kind, title, ...(proposed === undefined ? {} : { titleLabel: proposed.label }), lines, pane: { kind: "lines", date, lines: [pane], writing } };
   }
 
   if (page.stage === "planned" && page.state === "planned") {
@@ -397,7 +382,6 @@ function cardOf(
     const label = proposed === undefined ? {} : { titleLabel: proposed.label };
     return {
       ...base,
-      ariaLabel: labelled(proposed?.title ?? page.title, proposed?.label, page.hotLine),
       kind,
       title: proposed?.title ?? page.title,
       ...label,
@@ -446,7 +430,6 @@ function cardOf(
   return {
     ...base,
     sources: count === 0 ? null : count === 1 ? copy("calendar.card.sources.one") : copy("calendar.card.sources", { n: formatCount(count) }),
-    ariaLabel: labelled(page.title, page.titleLabel, page.stage === "live" ? null : page.hotLine),
     kind,
     title: page.title,
     ...(page.titleLabel === undefined ? {} : { titleLabel: page.titleLabel }),

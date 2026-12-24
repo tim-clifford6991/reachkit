@@ -42,7 +42,7 @@ function Entry(p: { entry: SourceEntryModel; id: string; picked: boolean; onShow
   );
 }
 
-/** The summary, the filter, the entries and the foot: the pane's list and the page screen's Sources tab alike. */
+/** The filter, the entries and the foot: the pane's list and the page screen's Sources tab alike. */
 export function PageSources(p: {
   sources: SourcesModel;
   draftId: string;
@@ -149,18 +149,13 @@ export function SourcedBody(p: { sources: SourcesModel; draftId: string; label: 
 
   const entry = sheet === null ? undefined : p.sources.entries.find((e) => e.n === sheet);
   return (
-    // No box of its own: the summary and the scroller sit in the pane's card body, which scrolls on a short screen.
+    // No box of its own: the toggle and the scroller sit in the pane's card body, which scrolls on a short screen.
     <div className="contents" onKeyDown={clear}>
-      {p.sources.summary === null && p.sources.toggle === null ? null : (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {p.sources.summary === null ? null : <p className="min-w-0 flex-1 text-sm text-base-content/70" data-testid="sources-summary">{p.sources.summary}</p>}
-          {p.sources.toggle === null ? null : (
-            <button type="button" className="btn btn-soft btn-sm max-sm:hidden" aria-pressed={list} onClick={() => setList(!list)} data-testid="sources-toggle">
-              <Quote aria-hidden className="size-4" />
-              {p.sources.toggle}
-            </button>
-          )}
-        </div>
+      {p.sources.toggle === null ? null : (
+        <button type="button" className="btn btn-soft btn-sm self-start max-sm:hidden" aria-pressed={list} onClick={() => setList(!list)} data-testid="sources-toggle">
+          <Quote aria-hidden className="size-4" />
+          {p.sources.toggle}
+        </button>
       )}
       <div className="flex min-w-0 flex-col gap-4 border-t border-base-300 pt-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto" tabIndex={0} aria-label={p.label} data-testid="day-body">
         <div ref={article} className={`prose min-w-0 max-w-none ${list ? "hidden" : ""}`} onClick={pick}>

@@ -30,11 +30,13 @@ export type LeadResponse =
 const ACCEPTED = 202;
 const MALFORMED = 400;
 const INVALID_ADDRESS = 422;
+const LIMITED = 429;
 const STORE_UNAVAILABLE = 503;
 
 const RESPONSES = Object.freeze({
   accepted: "lead.accepted",
   invalid: "lead.invalid_address",
+  limited: "lead.limited",
   unavailable: "lead.unavailable",
 } as const satisfies Record<string, CopyKey>);
 
@@ -89,10 +91,9 @@ export async function POST(request: Request): Promise<Response> {
   // The visitor's address never appears in the log line.
   console.log(JSON.stringify({ event: "api_lead", outcome, scanId: body.scanId }));
 
-  // A limited lead gets the accepted answer byte for byte, so the response says nothing about the limit.
-  if (outcome === "accepted" || outcome === "limited") {
-    return json(ACCEPTED, { ok: true, message: RESPONSES.accepted });
-  }
+  if (outcome === "accepted") return json(ACCEPTED, { ok: true, message: RESPONSES.accepted });
+  // One line for every limit, so it never says which one was reached.
+  if (outcome === "limited") return json(LIMITED, { ok: false, message: RESPONSES.limited });
   return outcome === "invalid-address"
     ? json(INVALID_ADDRESS, { ok: false, message: RESPONSES.invalid })
     : json(STORE_UNAVAILABLE, { ok: false, message: RESPONSES.unavailable });

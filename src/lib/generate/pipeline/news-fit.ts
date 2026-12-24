@@ -24,7 +24,7 @@ export async function newsFit(
     site: "generate.news_fit",
     tier: "haiku",
     locale: a.locale,
-    schema: NEWS_FIT_SCHEMA, instructions: ["task", "locale"],
+    schema: NEWS_FIT_SCHEMA,
     input: {
       task:
         "Each of `results` is a news story a search returned for `market.category` or for something that moves it. Say for each whether it " +

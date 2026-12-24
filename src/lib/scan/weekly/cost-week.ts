@@ -49,7 +49,7 @@ export interface DriftLine {
 
 export interface CostFetchRow {
   source: string;
-  cost_cents: number | string | null;
+  reserved_cents: number | string | null;
   billed_cents: number | string | null;
 }
 
@@ -85,8 +85,8 @@ function unitsOf(value: number | string | null): number | null {
   return Number.isFinite(n) ? Math.round(n * UNIT) : null;
 }
 
-/** Sources whose billed total is over `BILLED_DRIFT` times the estimate of
- *  the same rows. A row the vendor did not price is not read, so a source it
+/** Sources whose billed total is over `BILLED_DRIFT` times what the same rows
+ *  reserved: `cost_cents` is the bill itself once the vendor states one. A row the vendor did not price is not read, so a source it
  *  never prices is never named. Largest overspend first. */
 function driftOf(rows: readonly CostFetchRow[]): DriftLine[] {
   const sums = new Map<string, { billed: number; estimated: number }>();
@@ -94,7 +94,7 @@ function driftOf(rows: readonly CostFetchRow[]): DriftLine[] {
     const billed = unitsOf(row.billed_cents);
     if (billed === null) continue;
     const sum = sums.get(row.source) ?? { billed: 0, estimated: 0 };
-    sums.set(row.source, { billed: sum.billed + billed, estimated: sum.estimated + (unitsOf(row.cost_cents) ?? 0) });
+    sums.set(row.source, { billed: sum.billed + billed, estimated: sum.estimated + (unitsOf(row.reserved_cents) ?? 0) });
   }
   return [...sums]
     .filter(([, sum]) => sum.billed > sum.estimated * BILLED_DRIFT)
@@ -205,7 +205,7 @@ async function billedRows(start: string, end: string): Promise<CostFetchRow[] | 
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await dbAdmin()
         .from("fetches")
-        .select("source, cost_cents, billed_cents")
+        .select("source, reserved_cents, billed_cents")
         .not("billed_cents", "is", null)
         .gte("created_at", start)
         .lt("created_at", end)
