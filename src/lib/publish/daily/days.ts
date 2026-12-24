@@ -6,6 +6,7 @@
 // The runs are sent for `sitesForDailyTick`'s sites, so a stopped or lapsed site is never checked.
 // The day's record and the reads that find owed days throw, so the job retries them; an alert still never throws.
 import { AUTOPILOT_STALL } from "@/lib/config/constants";
+import { lastPageLive, readPublications } from "@/lib/measure/publications";
 import { addDays, DAY_MS, localDay } from "@/lib/scan/weekly/week";
 import { nextPublishTimeAtOrAfter, publishDateAtOrAfter } from "../settings/clock";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
@@ -72,7 +73,7 @@ interface DraftDayStore {
   claimStarted?(siteId: string, publishDate: string, at: Date): Promise<boolean>;
   /** Marks the date told about once; true only for the caller that made the claim and sends the mail. */
   claimMissingAlert(siteId: string, publishDate: string, at: Date): Promise<boolean>;
-  /** When the site's latest page was delivered, or `null`; absent, no stall is checked. */
+  /** When the site's latest page was delivered, a link, a correction or an edit being none, or `null`; absent, no stall is checked. */
   lastDeliveredAt?(siteId: string): Promise<Date | null>;
   /** Marks the stall since `lastDelivered` told once; true only for the caller that made the claim and sends the mail. */
   claimStallAlert?(siteId: string, lastDelivered: string, at: Date): Promise<boolean>;
@@ -385,16 +386,11 @@ function databaseDraftDayStore(): DraftDayStore {
       return data?.[0]?.domain ?? null;
     },
     async lastDeliveredAt(siteId) {
-      const { data, error } = await dbAdmin()
-        .from("publications")
-        .select("published_at")
-        .eq("site_id", siteId)
-        .not("published_at", "is", null)
-        .order("published_at", { ascending: false })
-        .limit(1);
+      const { data, error } = await readPublications(siteId);
       if (error !== null) throw new Error(error.message);
-      const at = data?.[0]?.published_at;
-      return at === undefined ? null : new Date(at);
+      // A page taken down since still went out, so taking one down is never a stall.
+      const page = lastPageLive((data ?? []).map((row) => ({ ...row, unpublished_at: null })));
+      return page === undefined ? null : new Date(page.published_at);
     },
     claimStarted: (siteId, publishDate, at) => claimOnce(siteId, publishDate, "started_at", at),
     claimMissingAlert: (siteId, publishDate, at) => claimOnce(siteId, publishDate, "missing_alerted_at", at),
