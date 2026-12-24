@@ -227,7 +227,7 @@ export const OFFER_COPY = Object.freeze({
   "mail.nurture.preheader.3": "One line in your domain settings. We do the rest, every week.",
   "mail.cancellation.launchPrice": "Your {price} launch price ends with this subscription on {accessEndsOn}. After {endsOn}, it never comes back.",
   "mail.cancellation.launchPrice.standing": "Your {price} launch price ends with this subscription on {accessEndsOn}. It never comes back.",
-  "mail.cancellation.resume.keep": "To keep it, press Resume My Subscription in Settings › Account before {accessEndsOn}.",
+  "mail.cancellation.resume.keep": "To keep it, resume before {accessEndsOn}.",
   "mail.reason.deadline": "Sent because you scanned {domain}. One of up to {touches} short notes.",
   "library.checked.sites": "Checked on {date}: {sites}.",
   "library.checked.at": "Checked on {date}.",

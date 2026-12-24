@@ -563,7 +563,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.cancellation.subject": "Your subscription is cancelled",
   "mail.cancellation.heading": "Your Subscription Is Cancelled",
   "mail.cancellation.preheader": "Nothing more is charged.",
-  "mail.cancellation.resume": "Changed your mind? Press Resume My Subscription in Settings › Account before {accessEndsOn}.",
+  "mail.cancellation.resume": "Changed your mind? Resume before {accessEndsOn}.",
   "mail.cancellation.line": "You keep full access until {accessEndsOn}, and nothing more is charged.",
   "mail.cancellation.pages": "Your pages stay live until {pagesOfflineOn}, then go offline. Come back before then to keep them.",
   "mail.winback.subject": "Pick up where you stopped",
