@@ -108,10 +108,10 @@ describe("the table is laid out from the pack", () => {
       claim("otterly.ai", "rival_pricing", "Lite €29 per month for 15 prompts."),
       claim("otterly.ai", "rival_features", "Otterly tracks brand mentions in AI search."),
     ]), 2)!.markdown;
-    expect(markdown).not.toContain("$95");
+    expect(markdown).toContain("[Starter, $95 a month](https://peec.ai/pricing)");
     expect(markdown).toContain("[Analyze AI tracks your brand across ChatGPT, Perplexity, Gemini, Claude…](https://tryanalyze.ai/features)");
     expect(markdown).toContain("[Enterprise, price on request](https://tryprofound.com/pricing)");
-    expect(markdown).not.toContain("€29");
+    expect(markdown).toContain("[Lite, €29 a month for 15 prompts](https://otterly.ai/pricing)");
     expect(markdown).not.toContain("$29");
   });
 
