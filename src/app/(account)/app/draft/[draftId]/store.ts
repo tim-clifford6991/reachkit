@@ -66,6 +66,7 @@ import { readPublishingSettings } from "@/lib/publish/settings";
 import { readHold, readOverdue, readSiteFacts } from "../../_shell/stop";
 import { standingAtRead } from "./stage";
 import { readingOf } from "@/lib/measure/page-reading";
+import { readPublications, wentLiveAt } from "@/lib/measure/publications";
 import { readVisits } from "@/lib/publish/reads/visits";
 import { verdict } from "@/lib/opportunities/verdicts/verdict";
 import { takeDownStanding } from "@/lib/publish/take-down/standing";
@@ -526,18 +527,19 @@ export async function readDraftRow(a: {
 async function liveOfDraft(siteId: string, draftId: string, url: string, at: Date): Promise<LiveFacts | null> {
   const { data, error } = await dbAdmin()
     .from("publications")
-    .select("id, published_at, search_reading")
+    .select("id, live_url, published_at, search_reading")
     .eq("draft_id", draftId).eq("site_id", siteId);
   if (error !== null || data === null) return null;
   const row = data.filter((each) => each.published_at !== null).sort((x, y) => y.published_at!.localeCompare(x.published_at!))[0];
   if (row === undefined) return null;
   const reading = readingOf(row.search_reading);
-  const since = new Date(row.published_at!);
   const label = reading === null ? null : verdict(reading, at);
-  const [visits, edit] = await Promise.all([
+  const [{ data: versions }, visits, edit] = await Promise.all([
+    readPublications(siteId),
     readVisits({ siteId, now: at, publicationId: row.id }).catch(spare(null)),
     liveEditOf(siteId, draftId),
   ]);
+  const since = new Date(wentLiveAt(versions ?? [])({ ...row, published_at: row.published_at! }));
   return { since, url, reading, label, visits, edit };
 }
 

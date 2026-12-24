@@ -32,6 +32,7 @@ import { now as clock } from "@/lib/config/now";
 import { critical, needsYouOf } from "@/lib/publish/record/needs-you";
 import type { State } from "@/lib/publish/types";
 import { serviceWeek } from "@/lib/opportunities/days";
+import { outsideOf } from "@/lib/publish/ceilings";
 import { goesLive, waitsItsTurn, withChecks, type GoesLive } from "@/lib/publish/publishable/goes-live";
 import { readPublishingSettings } from "@/lib/publish/settings";
 import { readHold, readNeverClaim, readOverdue, readStop } from "./stop";
@@ -144,15 +145,15 @@ async function blogAddress(siteId: string): Promise<string | null> {
   return row === undefined || row.hostname === null ? null : `https://${row.hostname}`;
 }
 
-/** The pages on their way. */
+/** The pages on their way; a version that corrects, links or edits a live page is no page of a day. */
 async function pagesOnTheirWay(siteId: string): Promise<ScheduledDraftRow[]> {
   const { data, error } = await dbAdmin()
     .from("drafts")
-    .select("id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check, title, sites(language)")
+    .select("id, state, scheduled_for, veto_deadline, hard_rules_passed, claim_check, title, transitions, correction:meta->correction, sites(language)")
     .eq("site_id", siteId)
     .in("state", COMING_STATES);
   if (error !== null) throw new Error(`shell: pages on their way — ${error.message}`);
-  return (await withChecks(data, await readNeverClaim(siteId))) as ScheduledDraftRow[];
+  return (await withChecks(data.filter((row) => outsideOf(row) === undefined), await readNeverClaim(siteId))) as ScheduledDraftRow[];
 }
 
 /** The soonest page that goes live on its own, or `null`: a held page is no next publish. */

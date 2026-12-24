@@ -4,7 +4,7 @@
 // `content-provider.ts` at the call, and the Monday mail reads it the same way.
 import { fromStored, renderGenerated } from "@/lib/presentation/generated";
 import { pageTitle } from "@/lib/presentation/page-title";
-import { readPublications, type PublicationRow } from "@/lib/measure/publications";
+import { readPublications, wentLiveAt, type PublicationRow } from "@/lib/measure/publications";
 import { readLadders } from "@/lib/publish/reads/store";
 import { listedName, standingAt, type PublishedPage } from "./published";
 
@@ -22,9 +22,10 @@ export async function readPublishedPages(siteId: string, at: Date = new Date()):
   // are listed without one.
   const ladders = new Map((await readLadders(siteId).catch(() => null))?.map((row) => [row.publicationId, row]) ?? []);
   const pages: PublishedPage[] = [];
+  const wentLive = wentLiveAt(read.data);
   for (const row of read.data) {
     if (row.published_at === null || !standingAt({ publishedAt: row.published_at, unpublishedAt: row.unpublished_at }, at)) continue;
-    const publishedAt = new Date(row.published_at);
+    const publishedAt = new Date(wentLive(row));
     // A page with no stored title is named by its address; one with
     // neither cannot be listed, so it is counted nowhere.
     const stored = pageTitle(row.drafts?.title?.trim() ?? "", row.sites?.language);
