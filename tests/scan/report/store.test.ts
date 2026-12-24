@@ -87,6 +87,11 @@ describe("a failed pass changes nothing a reader can see", () => {
 });
 
 describe("the row the pass writes", () => {
+  it("a paid pass never takes the public pointer", async () => {
+    await storeCurrentReport({ report: { ...assembleReport(fullSections()), tier: "weekly" }, drivers: DRIVERS, degraded: false, costCents: 6 });
+    expect(argsOfLastCall().p_make_current).toBe(false);
+  });
+
   it("keeps `score` and the blob's verdict in step — the check constraint's own rule", async () => {
     await storeCurrentReport({ report: assembleReport(fullSections()), drivers: DRIVERS, degraded: false, costCents: 6 });
     expect(argsOfLastCall().p_score).toBe(31);
