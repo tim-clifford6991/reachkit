@@ -82,12 +82,12 @@ export const voiceWords = () =>
 export type VoiceWords = ReturnType<typeof voiceWords>;
 
 /** A market or a rival save answers in one state, so either card can be handed either refusal. */
-const MARKET_REFUSALS = [...Object.values(DOMAIN_REFUSAL_KEY), ...Object.values(RIVAL_REFUSAL_KEY)];
+const MARKET_REFUSALS = ["settings.locale.refused" as const, ...Object.values(DOMAIN_REFUSAL_KEY), ...Object.values(RIVAL_REFUSAL_KEY)];
 
 export const marketWords = () =>
   wordsOf([
     ...DIALOG, ...MARKET_REFUSALS,
-    "settings.answer.could-not-ask", "settings.locale.note", "settings.locale.refused", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
+    "settings.answer.could-not-ask", "settings.locale.note", "settings.market.category.starts-now", "settings.market.domain.starts-now", "settings.market.domain.unchanged",
     "settings.market.category.unchanged", "settings.market.category.cleared", "settings.market.overridden", "settings.market.consequence.market",
     "settings.market.remeasure.action", "settings.market.remeasure.started", "settings.market.remeasuring",
     "settings.market.title", "setup.locale.label", "setup.locale.option", "app.locale.also-serves.one", "app.locale.also-serves",
