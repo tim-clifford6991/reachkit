@@ -15,7 +15,7 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
-          exclude: ["tests/ui/**", "node_modules/**", ...LIVE_SCHEMA_TESTS],
+          exclude: ["tests/ui/**", "node_modules/**", ".wt/**", ...LIVE_SCHEMA_TESTS],
         },
       },
       {
