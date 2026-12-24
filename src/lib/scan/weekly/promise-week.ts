@@ -99,9 +99,9 @@ export async function readPromiseWeek(from: string, weekStart: string): Promise<
     opsEvents("week_research", { code: weekStart }),
   ]);
   const [draftRows, dayRows] = [rowsOf(drafts, "the week's pages"), rowsOf(days, "the week's days")];
-  const lines = rowsOf(sites, "the sites").filter((site) => ids.has(site.id)).map((site) =>
-    promiseSite({
-      domain: site.domain!,
+  const lines = rowsOf(sites, "the sites").flatMap((site) =>
+    site.domain === null || !ids.has(site.id) ? [] : promiseSite({
+      domain: site.domain,
       dates,
       drafts: (draftRows as PromiseDraft[]).filter((row) => row.site_id === site.id),
       days: (dayRows as PromiseDay[]).filter((row) => row.site_id === site.id),

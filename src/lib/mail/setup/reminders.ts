@@ -176,7 +176,7 @@ export async function sendSetupReminder(
   const connect =
     standing === null
       ? undefined
-      : { written: standing.written, provider: standing.hosted ? await providerFor(row.domain!).catch(() => null) : null };
+      : { written: standing.written, provider: standing.hosted && row.domain !== null ? await providerFor(row.domain).catch(() => null) : null };
   // A failed read is no place, so the mail offers no call it cannot keep.
   const held = await import("@/lib/account/offer/places").then(({ founderPlaceOf }) => founderPlaceOf(row.user_id, null)).catch(() => null);
   const mail = buildSetupReminder({ signInHref: href, connect, at: now, place: held?.place != null });

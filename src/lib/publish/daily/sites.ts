@@ -1,6 +1,6 @@
 // BUILD §11, §9 — `draft/generate`'s site list (BP-014). The hour is not decided here: ADR-060's `isDraftDue` in
 // `src/jobs/site-clock.ts` gates every row this returns, so one clock rule has one home. A candidate has:
-//   1. a zone, since inventing UTC would publish at the wrong time of day;
+//   1. a zone, since inventing UTC would publish at the wrong time of day, and a domain, since there is no site to write for without one;
 //   2. `publishing_enabled`, since a page for a customer who pressed stop is spend they did not want; held pages stay put;
 //   3. a live destination row, whatever its health (SPEC §5): the page waits in review, and `destination_working` decides at publish;
 //   4. active access, from the gate the weekly tick asks (ADR-050, one rule, one reader); grace is `hasActiveAccess()`'s alone.
@@ -25,12 +25,12 @@ export interface DailySelection {
 }
 
 export async function sitesForDailyTick(): Promise<DailySelection> {
-  const allSites = await everyRow(() => dbAdmin().from("sites").select("id, timezone, veto_hours, publish_time").eq("publishing_enabled", true).not("timezone", "is", null).order("id"));
+  const allSites = await everyRow(() => dbAdmin().from("sites").select("id, domain, timezone, veto_hours, publish_time").eq("publishing_enabled", true).not("timezone", "is", null).order("id"));
   if (allSites.error !== null) {
     throw new Error(`publish/daily: could not read the sites: ${allSites.error.message}`);
   }
 
-  const withAZone = (allSites.data ?? []).flatMap(({ timezone, ...row }) => (timezone ? [{ ...row, timezone }] : []));
+  const withAZone = (allSites.data ?? []).flatMap(({ timezone, ...row }) => (timezone && row.domain !== null ? [{ ...row, timezone }] : []));
   if (withAZone.length === 0) {
     logSelection({ sites: 0, withDestination: 0, paying: 0 });
     return { sites: [] };

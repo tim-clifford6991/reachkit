@@ -17,15 +17,15 @@ export interface SiteRow {
   readonly zone: string;
 }
 
-/** Every site that carries a zone, with its domain. Not filtered by access, which is billing's one gate; a site with a null `timezone` has not
+/** Every site that carries a zone and a domain. Not filtered by access, which is billing's one gate; a site with a null `timezone` has not
  *  finished first sign-in and has no Monday, so it is not selected and no fallback zone is chosen. */
 export async function sitesWithAZone(): Promise<readonly SiteRow[]> {
   const { data, error } = await everyRow(() => dbAdmin().from("sites").select("id, domain, timezone").not("timezone", "is", null).order("id"));
   if (error) throw new Error(`weekly: could not read the sites: ${error.message}`);
   const rows: SiteRow[] = [];
   for (const row of data ?? []) {
-    if (row.timezone === null) continue;
-    rows.push({ siteId: row.id, domain: row.domain!, zone: row.timezone });
+    if (row.timezone === null || row.domain === null) continue;
+    rows.push({ siteId: row.id, domain: row.domain, zone: row.timezone });
   }
   return rows;
 }

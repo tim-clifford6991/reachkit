@@ -98,7 +98,7 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
     async sites() {
       const db = await client();
       const rows = got(await everyRow(() => db.from("sites").select("id, domain, category, competitors, market").order("id")));
-      return (rows ?? []).map((s) => ({ ...s, competitors: s.competitors ?? [] }) as StoredSiteRow);
+      return rows.flatMap((s) => (s.domain === null ? [] : [{ ...s, competitors: s.competitors ?? [] } as StoredSiteRow]));
     },
     async profiles() {
       const db = await client();

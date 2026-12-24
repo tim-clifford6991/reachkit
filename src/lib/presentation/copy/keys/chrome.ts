@@ -320,7 +320,7 @@ export const CHROME_COPY = Object.freeze({
   "about.rules.never": "We never",
   "about.never.filler": "Put filler live.",
   "about.rules.always": "We always",
-  "about.rules.source": "Every figure on a page matches a source.",
+  "about.rules.source": "Match every figure on a page to a source",
   "about.rules.checks": "Stop a page that fails on facts, honesty or spam",
   "about.rules.unmeasured": "Say so when we couldn’t measure something.",
   "about.proof.title": "See It on a Real Site",

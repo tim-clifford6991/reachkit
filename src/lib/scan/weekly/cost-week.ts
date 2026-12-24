@@ -227,7 +227,7 @@ export async function readCostWeek(from: string): Promise<CostWeek | null> {
     weekStart: from,
     scans: rowsOf(scans, "the week's scans"),
     drafts: draftRows,
-    domains: new Map(sites.map((site) => [site.id, site.domain!])),
+    domains: new Map(sites.flatMap((site) => (site.domain === null ? [] : [[site.id, site.domain] as const]))),
     totalCents: sinceStart === null || sinceEnd === null ? null : Math.max(0, sinceStart - sinceEnd),
     serp,
     billed,

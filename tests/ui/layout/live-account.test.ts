@@ -1,8 +1,9 @@
 // tests/ui/layout/live-account.test.ts — BUILD §2, §4.4–§4.7 (issue #206)
 //
 // The `/app` addresses each answer with their own screen, Settings states the
-// account's own choices, and the accounts whose `/app` differs (week 0, an
-// unconnected host) are held to the layout law. The signed-in
+// account's own choices, and the accounts whose `/app` differs (week 0, a
+// market too small, an unconnected or broken host) are held to the same
+// checks and axe as every other screen. The signed-in
 // account's own screens are measured by `no-overflow.test.ts`.
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -10,19 +11,13 @@ import type { Page } from "playwright";
 import {
   getAccountCookie,
   getBaseURL,
+  getThinMarketAccountCookie,
   getUnconnectedAccountCookie,
   getWeekZeroAccountCookie,
   withPage,
 } from "./browser";
-import {
-  checkContainment,
-  checkNoClippingOrTruncation,
-  checkNoHorizontalScroll,
-  checkTypeFloor,
-  MONO_FONT_FAMILY,
-  SCROLL_CONTAINER_ALLOWLIST,
-  TRUNCATION_ALLOWLIST,
-} from "./checks";
+import { noOverflowCasesFor } from "./no-overflow";
+import { reportOn } from "./report";
 import { enumerateRoutes, headersFor, urlFor as routeUrl } from "./routes";
 import {
   LIVE_ACCOUNT,
@@ -36,7 +31,6 @@ import {
 } from "./seed";
 import { THIN_MARKET_ACCOUNT } from "./seed-thin-market";
 import { widths } from "./widths";
-import { sweepWidths } from "./matrix";
 
 const APP_ROOT = path.resolve(__dirname, "../../../src/app");
 
@@ -46,19 +40,51 @@ const routes = enumerateRoutes(APP_ROOT, {
   accountCookie: getAccountCookie(),
 }).filter((route) => route.path === "/app" || route.path.startsWith("/app/"));
 
-/** UI-SPEC S13's `/app` (issue #353) — the same live branch, read for a
- *  customer whose deep pass has run and whose first weekly pass has not.
- *  Overview alone: every other address this account can reach is the screen
- *  the live routes above already sweep. */
-const weekZeroRoutes = enumerateRoutes(APP_ROOT, {
-  accountCookie: getWeekZeroAccountCookie(),
-}).filter((route) => route.path === "/app");
+const byTestId = (id: string): string => `[data-testid="${id}"]`;
 
-/** `/app` for a customer whose hosted address waits for its record: the
- *  connect state in place of the tiles. */
-const unconnectedRoutes = enumerateRoutes(APP_ROOT, {
-  accountCookie: getUnconnectedAccountCookie(),
-}).filter((route) => route.path === "/app");
+/** The `/app` states the signed-in account never shows, each with what it must draw, so a sweep of the wrong screen fails. */
+const STATES: readonly {
+  name: string;
+  cookie: () => string;
+  draws: Readonly<Record<string, number>>;
+  /** Moves the account's row into the state; the states run in order. */
+  before?: () => void;
+  open?: (page: Page) => Promise<void>;
+}[] = [
+  {
+    name: "week 0",
+    cookie: getWeekZeroAccountCookie,
+    draws: { [byTestId("overview-tiles")]: 1, [byTestId("overview-connect")]: 0 },
+  },
+  {
+    name: "market too small",
+    cookie: getThinMarketAccountCookie,
+    draws: { [byTestId("shell-onboarding-notice")]: 1, [byTestId("category-choice")]: 1 },
+  },
+  {
+    name: "address not connected",
+    cookie: getUnconnectedAccountCookie,
+    // Two records: the card's own, and the provider guide's under "Help with this step".
+    draws: {
+      [byTestId("overview-connect")]: 1,
+      [`${byTestId("dns-record")}[data-host="${UNCONNECTED_HOST}"]`]: 2,
+      [byTestId("overview-tiles")]: 0,
+      [byTestId("shell-waiting-when")]: 0,
+    },
+  },
+  {
+    name: "address once live and broken now",
+    cookie: getUnconnectedAccountCookie,
+    before: () => sql(`update destinations set hostname_state = 'live', health_reason = 'unreachable' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`),
+    open: (page) => page.locator(`${byTestId("connect-other")} > summary`).click(),
+    draws: {
+      [byTestId("overview-connect")]: 1,
+      [byTestId("connect-steps")]: 0,
+      [byTestId("dns-state")]: 0,
+      [byTestId("overview-progress-later")]: 0,
+    },
+  },
+];
 
 /**
  * How long a live `/app` screen may take to answer before this suite calls
@@ -75,20 +101,6 @@ const LIVE_NAVIGATION_MS = 15_000;
 /** The whole `it`, including a Chromium launch. `layout.test.ts` states
  *  why this is far wider than the navigation bound above. */
 const PER_ROUTE_BROWSER_MS = 60_000;
-
-/** Checks 1-4 on the page as it rests, one list per check. */
-async function checksOn(page: Page) {
-  return [
-    await page.evaluate(checkNoHorizontalScroll),
-    await page.evaluate(checkContainment, { scrollContainerAllowlist: SCROLL_CONTAINER_ALLOWLIST }),
-    await page.evaluate(checkNoClippingOrTruncation, {
-      scrollContainerAllowlist: SCROLL_CONTAINER_ALLOWLIST,
-      truncationAllowlist: TRUNCATION_ALLOWLIST,
-      monoFontFamily: MONO_FONT_FAMILY,
-    }),
-    await page.evaluate(checkTypeFloor),
-  ];
-}
 
 function urlFor(route: { path: string; host?: string }): string {
   const baseURL = getBaseURL();
@@ -202,112 +214,40 @@ describe(`the signed-in account — ${routes.length} route(s)`, () => {
   );
 });
 
-describe(`week-0 sweep — S13, ${weekZeroRoutes.length} route(s) × ${sweepWidths().length} width(s)`, () => {
-  it("Overview is what is swept, and it is enumerated not listed", () => {
-    expect(weekZeroRoutes.map((route) => route.path)).toEqual(["/app"]);
-  });
-
+describe("a customer's first week, and a market too small", () => {
   it("the seeded accounts are distinct users, sites and domains", () => {
-    // Not pedantry: the week-0 account first shipped carrying `SETUP_ACCOUNT`'s
-    // own user id, site id *and* domain, and the way that surfaced was a
-    // duplicate-key error from inside `seedSite` at global setup — a
-    // failure that names Postgres rather than the mistake. Three sets of
-    // four say which field collided, before any suite runs.
     const accounts = [LIVE_ACCOUNT, SETUP_ACCOUNT, WEEK_ZERO_ACCOUNT, UNCONNECTED_ACCOUNT, THIN_MARKET_ACCOUNT];
     expect(new Set(accounts.map((a) => a.userId)).size).toBe(accounts.length);
     expect(new Set(accounts.map((a) => a.siteId)).size).toBe(accounts.length);
     expect(new Set(accounts.map((a) => a.domain)).size).toBe(accounts.length);
   });
 
-  for (const route of weekZeroRoutes) {
-    for (const width of sweepWidths()) {
-      it(
-        `${route.path} @ ${width}px reports no offender on checks 1-4, in week 0`,
-        async () => {
-          // The arm this exercises is the one nothing else can: a chart of
-          // a single point, three tiles carrying a dash and a sentence
-          // instead of a number, and a rivals card with one line and no
-          // rows. Each is a different shape in the same box, and ADR-093's
-          // law is that the content fits the box or the box changes.
-          const offenders = await withPage(
-            width,
-            async (page) => {
-              await page.goto(urlFor(route), { timeout: LIVE_NAVIGATION_MS });
-              const results = await checksOn(page);
-              return results.flat();
-            },
-            headersFor(route)
-          );
-          expect(offenders).toEqual([]);
-        },
-        PER_ROUTE_BROWSER_MS
-      );
-    }
-  }
-});
+  for (const state of STATES) {
+    describe(state.name, () => {
+      if (state.before) beforeAll(state.before);
 
-describe(`connect state — ${unconnectedRoutes.length} route(s) × ${sweepWidths().length} width(s)`, () => {
-  it("Overview is what is swept, and it is enumerated not listed", () => {
-    expect(unconnectedRoutes.map((route) => route.path)).toEqual(["/app"]);
-  });
-
-  for (const route of unconnectedRoutes) {
-    for (const width of sweepWidths()) {
-      it(
-        `${route.path} @ ${width}px draws the connect state and reports no offender on checks 1-4`,
-        async () => {
-          const { drawn, offenders } = await withPage(
-            width,
-            async (page) => {
-              await page.goto(urlFor(route), { timeout: LIVE_NAVIGATION_MS });
-              const drawn = {
-                connect: await page.locator('[data-testid="overview-connect"]').count(),
-                record: await page.locator(`[data-testid="dns-record"][data-host="${UNCONNECTED_HOST}"]`).count(),
-                tiles: await page.locator('[data-testid="overview-tiles"]').count(),
-                when: await page.locator('[data-testid="shell-waiting-when"]').count(),
-              };
-              const results = await checksOn(page);
-              return { drawn, offenders: results.flat() };
-            },
-            headersFor(route)
-          );
-          // The card's own record, and the provider guide's under "Help with this step".
-          expect(drawn).toEqual({ connect: 1, record: 2, tiles: 0, when: 0 });
-          expect(offenders).toEqual([]);
-        },
-        PER_ROUTE_BROWSER_MS
-      );
-    }
-  }
-});
-
-/** The phone width the connect arms are proven at on every run, beside the sweep's own. */
-const CONNECT_WIDTHS = [...new Set([390, ...sweepWidths()])];
-
-describe("a host once live and broken now", () => {
-  // The sweeps above are done with this account's row.
-  beforeAll(() => sql(`update destinations set hostname_state = 'live', health_reason = 'unreachable' where site_id = '${UNCONNECTED_ACCOUNT.siteId}';`));
-
-  for (const width of CONNECT_WIDTHS) {
-    it(
-      `/app @ ${width}px draws the broken card with its help open, and reports no offender on checks 1-4`,
-      async () => {
-        const route = unconnectedRoutes[0]!;
-        const { drawn, offenders } = await withPage(
-          width,
-          async (page) => {
-            await page.goto(urlFor(route), { timeout: LIVE_NAVIGATION_MS });
-            await page.locator('[data-testid="connect-other"] > summary').click();
-            const count = (id: string) => page.locator(`[data-testid="${id}"]`).count();
-            const drawn = { connect: await count("overview-connect"), steps: await count("connect-steps"), word: await count("dns-state"), later: await count("overview-progress-later") };
-            return { drawn, offenders: (await checksOn(page)).flat() };
+      // The main sweep's own widths, themes, checks and axe.
+      for (const { width, themes } of noOverflowCasesFor("/app")) {
+        it(
+          `/app, ${state.name} @ ${width}px, ${themes.join(" and ")}`,
+          async () => {
+            const route = { path: "/app", cookie: state.cookie() };
+            const seen = await withPage(
+              width,
+              async (page) => {
+                const offenders: string[] = [];
+                for (const theme of themes) offenders.push(...(await reportOn(page, urlFor(route), theme, state.open)));
+                const drawn: Record<string, number> = {};
+                for (const selector of Object.keys(state.draws)) drawn[selector] = await page.locator(selector).count();
+                return { drawn, offenders };
+              },
+              headersFor(route)
+            );
+            expect(seen).toEqual({ drawn: state.draws, offenders: [] });
           },
-          headersFor(route)
+          PER_ROUTE_BROWSER_MS * themes.length
         );
-        expect(drawn).toEqual({ connect: 1, steps: 0, word: 0, later: 0 });
-        expect(offenders).toEqual([]);
-      },
-      PER_ROUTE_BROWSER_MS
-    );
+      }
+    });
   }
 });

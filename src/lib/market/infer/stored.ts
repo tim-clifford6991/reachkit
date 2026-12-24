@@ -180,13 +180,14 @@ export async function readSiteMarket(siteId: string): Promise<SiteMarket | null>
     .limit(1);
   if (error !== null) throw new Error(`readSiteMarket: ${error.message}`);
   const row = data?.[0];
-  if (row === undefined) return null;
-  return siteMarketOf(row);
+  return row === undefined ? null : siteMarketOf(row);
 }
 
-function siteMarketOf(row: Pick<Database["public"]["Tables"]["sites"]["Row"], "domain" | "category" | "country" | "language" | "competitors" | "market">): SiteMarket {
-  const { country, language } = row;
-  return { domain: row.domain!, category: sameName(row.category, "") ? null : row.category, country, language, competitors: domainsOf(row.competitors), stored: parseStoredMarket(row.market, row.category) };
+/** `null` for a site with no address yet: there is nothing it could be measured as. */
+function siteMarketOf(row: Pick<Database["public"]["Tables"]["sites"]["Row"], "domain" | "category" | "country" | "language" | "competitors" | "market">): SiteMarket | null {
+  const { domain, country, language } = row;
+  if (domain === null) return null;
+  return { domain, category: sameName(row.category, "") ? null : row.category, country, language, competitors: domainsOf(row.competitors), stored: parseStoredMarket(row.market, row.category) };
 }
 
 function domainsOf(competitors: unknown): string[] {
@@ -225,8 +226,8 @@ export async function writeSiteMarket(
   const { data, error } = await dbAdmin().from("sites").select("domain, category, country, language, competitors, market").eq("id", siteId).limit(1);
   if (error !== null) throw new Error(`writeSiteMarket: ${error.message}`);
   const row = data[0];
-  if (row === undefined) return false;
-  const now = siteMarketOf(row);
+  const now = row === undefined ? null : siteMarketOf(row);
+  if (row === undefined || now === null) return false;
   const rivalsMoved = !same(now.competitors, read.competitors) || now.stored.rivalsOverridden !== read.stored.rivalsOverridden;
   let written = false;
   if (measuredAlike(now, read) && !(a.competitors !== undefined && rivalsMoved)) {

@@ -32,7 +32,6 @@ function DayRow(p: { card: CardModel; selected: boolean; onSelect: (day: DayKey)
         type="button"
         className="flex min-w-0 flex-col items-start gap-1.5 text-left"
         aria-current={p.selected ? "true" : undefined}
-        aria-label={card.ariaLabel}
         onClick={() => p.onSelect(card.day)}
       >
         <span className="flex w-full min-w-0 flex-wrap items-center gap-2">

@@ -9,6 +9,7 @@ import { publish } from "@/lib/publish/attempt";
 import { settleStaleClaims } from "@/lib/publish/attempt/stale";
 import { putBack, takeDown } from "@/lib/publish/attempt/take-down";
 import { unpublish } from "@/lib/publish/attempt/unpublish";
+import { listHash } from "@/lib/generate/claims/hash";
 import type { GuardDeps } from "@/lib/publish/machine";
 import type { Actor, DestinationAdapter } from "@/lib/publish/types";
 
@@ -29,7 +30,7 @@ function seed(state: string, published: boolean): void {
   db.seed("sites", [{ id: "s1", veto_hours: 24, publishing_enabled: true }]);
   db.seed("destinations", [{ id: "dest-1", site_id: "s1", kind: "hosted", health: "ok", deleted_at: null }]);
   db.seed("opportunities", [{ id: "o1", family: "write", type: "keyword_page", proposed_slug: "p" }]);
-  db.seed("drafts", [{ id: "d1", site_id: "s1", opportunity_id: "o1", state, title: "P", body_md: "", meta: {}, transitions: [], hard_rules_passed: true, publishable_since: null, veto_deadline: null }]);
+  db.seed("drafts", [{ id: "d1", site_id: "s1", opportunity_id: "o1", state, title: "P", body_md: "", meta: {}, transitions: [], hard_rules_passed: true, publishable_since: null, veto_deadline: null, claim_check: { state: "passed", listHash: listHash([]), at: AT.toISOString() } }]);
   // A failed row on another destination sits first, so a take-down that reads "the first one" acts on the wrong page.
   db.seed("publications", [
     { id: "pub-old", draft_id: "d1", site_id: "s1", destination: "retired", delivery_state: "failed", attempt_no: 3, published_at: null, unpublished_at: null, live_url: null },
