@@ -109,7 +109,7 @@ async function waiting(siteId: string, when: When): Promise<{ count: number; rev
     row.state !== "in_review" && critical(needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta }), clock());
   const inReview = (row: WaitingDraftRow): boolean =>
     row.state === "in_review" && (row.meta as { correction?: unknown } | null | undefined)?.correction == null;
-  const rows: WaitingDraftRow[] = await withChecks(data, await readNeverClaim(siteId));
+  const rows = (await withChecks(data, await readNeverClaim(siteId))) as WaitingDraftRow[];
   const pages = rows.filter(inReview).map((row): WaitingPage => {
     const { at, held } = when(row);
     return { draftId: row.id, title: pageTitle(row.title, row.sites?.language), goesLiveAt: at, held };
@@ -151,7 +151,7 @@ async function pagesOnTheirWay(siteId: string): Promise<ScheduledDraftRow[]> {
     .eq("site_id", siteId)
     .in("state", COMING_STATES);
   if (error !== null) throw new Error(`shell: pages on their way — ${error.message}`);
-  return withChecks(data, await readNeverClaim(siteId));
+  return (await withChecks(data, await readNeverClaim(siteId))) as ScheduledDraftRow[];
 }
 
 /** The soonest page that goes live on its own, or `null`: a held page is no next publish. */
