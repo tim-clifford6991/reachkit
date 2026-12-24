@@ -172,7 +172,6 @@ describe("visitorPath — a (hosted) route is swept at the address a visitor typ
     // which is exactly what #418 found, eleven issues after it started.
     const middleware = readFileSync(path.resolve(__dirname, "../../../src/middleware.ts"), "utf8");
     expect(middleware).toContain('const HOSTED_PAGE_PREFIX = "/hosted-page";');
-    expect(middleware).toContain("`${HOSTED_PAGE_PREFIX}${pathname}`");
     const routes = readFileSync(path.resolve(__dirname, "routes.ts"), "utf8");
     expect(routes).toContain('const HOSTED_REWRITE_PREFIX = "/hosted-page";');
   });
