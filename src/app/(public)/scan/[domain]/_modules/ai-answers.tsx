@@ -57,15 +57,14 @@ function Quoted(p: { sentence: string; text: string; bold: readonly string[] }):
 function QuestionRow(p: { row: { question: StoredQuestion; cell: AnswerCell } }): React.JSX.Element {
   const { question, cell } = p.row;
   const namesCustomer = cell.kind === "answered" && namesOrLinks(cell);
-  // The brands the AI answer named, from the cell that measured them
-  // (#103). A question whose answer named nobody names none.
-  const namedBrands = cell.kind === "answered" ? cell.citedDomains : [];
+  // The sites the answer linked, sources included; a link is not a mention.
+  const sites = cell.kind === "answered" ? cell.citedDomains.join(", ") : "";
   const [wording, provenance] = renderQuestion({
     wording: question.wording,
-    provenance: copy("ai-answers.question.provenance", {
-      search: question.search,
-      brands: namedBrands.join(", "),
-    }),
+    provenance:
+      sites === ""
+        ? copy("ai-answers.question.provenance.unlinked", { search: question.search })
+        : copy("ai-answers.question.provenance", { search: question.search, sites }),
   });
 
   return (
@@ -156,12 +155,12 @@ export function AiAnswersDetail(p: {
 }
 
 /** REQ-004 c10/c11: a part that could not be produced is one written line, and the rest of the report stays usable. */
-export function AiAnswersAbsent(p: { cutOff?: boolean; domain?: CanonicalDomain } = {}): React.JSX.Element {
+export function AiAnswersAbsent(p: { retry?: CanonicalDomain }): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col items-start gap-3">
       <p className="text-sm">{copy("ai-answers.absent")}</p>
       {/* Only a part the pass's ceiling cut off is offered again here; any other re-scan is the report's one control (SPEC §1). */}
-      {p.cutOff === true && p.domain !== undefined ? <RetryPartControl domain={p.domain} part={AI_ANSWERS_PART} words={retryPartWords()} /> : null}
+      {p.retry !== undefined ? <RetryPartControl domain={p.retry} part={AI_ANSWERS_PART} words={retryPartWords()} /> : null}
     </div>
   );
 }

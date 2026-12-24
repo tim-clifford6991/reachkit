@@ -1,7 +1,7 @@
 // The press's own answer for a domain with no report to show: admission's refusal as a line, and the no-report arm.
 // Apart from `refusal.ts` because it reads the database, which the report's rendering modules must not load.
 import { MAINTENANCE_TICK_MINUTES } from "@/lib/config/constants";
-import { admitFreeScan, type Admission, type NetworkKey } from "@/lib/scan/admission";
+import { admitFreeScan, networkAdmits, type Admission, type NetworkKey } from "@/lib/scan/admission";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import { RUNNING_ROW_BOUND_S } from "@/lib/scan/stuck";
 import type { PressRefusal } from "../[domain]/_address/refusal";
@@ -11,11 +11,12 @@ const SECONDS_PER_MINUTE = 60;
 
 /** The refusing half of `Admission`, as the sentence the press answers; `null` where nothing should be said.
  *  `in_flight` names "your network" only for another domain's scan: this domain's is joined. The counters name the network or this
- *  address; ReachKit's own stop says so in its own line (ADR-011). `cooldown` and `current` are no notice: the report's control already says it. */
+ *  address; ReachKit's own day and its own stop each say so in their own line (ADR-011). `cooldown` and `current` are no notice: the report's control already says it. */
 export function refusalOf(admission: Exclude<Admission, { admit: true }>, now: Date): AddressRefusal | null {
   switch (admission.refuse) {
-    case "hourly":
     case "daily":
+      return { reason: "day-limit", retryAfterSeconds: admission.retryAfterSeconds };
+    case "hourly":
       return { reason: "network-limit", retryAfterSeconds: admission.retryAfterSeconds };
     // Issue 885's two bounds, each with its own sentence: one names the
     // network's day, the other names this address's day and no network at
@@ -29,7 +30,6 @@ export function refusalOf(admission: Exclude<Admission, { admit: true }>, now: D
     case "in_flight":
       return admission.sameDomain ? null : { reason: "scan-running", retryAfterSeconds: inFlightWaitSeconds(admission.runningSince, now) };
     case "switched_off":
-    case "spent":
       return { reason: "stopped" };
     // Admission fails closed on a read it cannot answer; row 2 already asked the removal table directly, so here it is an unread database, never a removal or a pause.
     case "removed":
@@ -47,6 +47,12 @@ export function pressRefusalOf(admission: Admission, now: Date): PressRefusal | 
   if ("admit" in admission || admission.refuse === "removed") return null;
   if (admission.refuse === "cooldown") return { reason: "cooldown", retryAfterSeconds: admission.retryAfterSeconds };
   return refusalOf(admission, now);
+}
+
+/** Why a correction or a part retry may not start, as the press says it; `null` where it may. */
+export async function rerunRefusalOf(network: NetworkKey): Promise<PressRefusal | null> {
+  const admission = await networkAdmits(network);
+  return "refuse" in admission ? (refusalOf(admission, new Date()) ?? { reason: "unavailable" }) : null;
 }
 
 /** How long until the network holding a scan in flight is certainly free

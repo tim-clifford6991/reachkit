@@ -13,6 +13,7 @@ import { readStoredLocale } from "@/lib/locale/site";
 import { withScanBounds, withStoredPassSpend } from "./ceilings";
 import { advanceCorrectionState, readCorrectionFacts, registerCorrectionRunner } from "./correction";
 import { parseDomain } from "./domain";
+import { stoppedOnCeiling } from "./market-floor";
 import { carrySpentCents, readSpentCents, registerRetryRunner, type RetryPart } from "./retry";
 import { readScanReport, type StoppedReason, type StoredReport, type Tier } from "./report";
 import { emitEnding, type StageName } from "./stages";
@@ -180,7 +181,9 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
   );
   // 5. Assemble from whatever the stages reached, and store.
   const stoppedReason: StoppedReason = ending.stoppedReason;
-  const correctionState = correctionStateAfter(correctionBefore, stoppedReason);
+  // A correction a ceiling stopped before its market was asked anything corrected nothing: its report never replaces the one it was to correct.
+  const uncorrected = a.correctionOf !== undefined && stoppedOnCeiling(stoppedReason) && sections.questions.kind === "unmeasured";
+  const correctionState = correctionStateAfter(correctionBefore, stoppedReason !== "failed" && !uncorrected);
   // From here the report is being composed, so a stage still in flight writes nothing more; set after the bounds settle so late answers are in.
   // The card and the score's AI input are one read: a SERP read that nothing scored is counted here, since scoring buys nothing.
   if (sections.aiAnswers === null && sections.serps.some((serp) => serp.kind !== "unmeasured")) {
@@ -223,11 +226,11 @@ export async function runScan(a: RunScanArgs): Promise<{ scanId: string; status:
       ...(a.retryOf === undefined ? {} : { supersedesScanId: a.retryOf.scanId }),
       drivers: composed.drivers,
       degraded: spend.degraded || composed.sectionMissing,
-      ...(a.failsWhenFundsRefused === true && spend.fundsRefused ? { failed: true } : {}),
+      ...(uncorrected || (a.failsWhenFundsRefused === true && spend.fundsRefused) ? { failed: true } : {}),
       costCents: spend.cents,
     });
   } finally {
-    await emitEnding(scanId, stored === undefined ? { kind: "no_report", stoppedReason: "failed" } : ending);
+    await emitEnding(scanId, stored === undefined || stored.status === "failed" ? { kind: "no_report", stoppedReason: "failed" } : ending);
   }
 
   // 6. A correction that produced no report leaves the previous report
@@ -308,11 +311,11 @@ export async function spendOnStoredReport(
 /** The state machine's own answer, never a second table: a pass that
  *  produced a report moves the correction to `used`, one that produced
  *  none spends an attempt. */
-function correctionStateAfter(before: CorrectionState | null, stoppedReason: StoppedReason): CorrectionState {
+function correctionStateAfter(before: CorrectionState | null, ran: boolean): CorrectionState {
   if (before === null) return "none";
   const advanced = nextCorrectionState({
     current: before,
-    event: stoppedReason === "failed" ? "produced_no_report" : "produced_report",
+    event: ran ? "produced_report" : "produced_no_report",
   });
   return "refused" in advanced ? before : advanced.next;
 }

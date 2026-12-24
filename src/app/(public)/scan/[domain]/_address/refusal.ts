@@ -17,6 +17,7 @@ export type PressRefusal = AddressRefusal | { reason: "cooldown"; retryAfterSeco
  *  `AddressRefusal` fails this file's build until it has a word. */
 export const REFUSAL_KEY = {
   "network-limit": "notice.refused.network-limit",
+  "day-limit": "notice.refused.day-limit",
   "network-day-limit": "notice.refused.network-day-limit",
   "domain-day-limit": "notice.refused.domain-day-limit",
   "scan-running": "notice.refused.scan-running",
@@ -30,6 +31,7 @@ export const REFUSAL_KEY = {
  *  file's build until it has a heading as well as a line. */
 const REFUSAL_HEAD = {
   "network-limit": "quiet.refused.head.network-limit",
+  "day-limit": "quiet.refused.head.network-day-limit",
   "network-day-limit": "quiet.refused.head.network-day-limit",
   "domain-day-limit": "quiet.refused.head.domain-day-limit",
   "scan-running": "quiet.refused.head.scan-running",

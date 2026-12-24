@@ -3,7 +3,7 @@ import { stripe } from "@/lib/account/stripe/client";
 import { env } from "@/lib/config/env";
 import { copy } from "@/lib/presentation/copy";
 import { SCORE_BANDS } from "@/lib/presentation/bands";
-import { freeFirst, linkedMost, missingPagesOf } from "@/lib/scan/buyers";
+import { freeFirst, linkedMost, missingPagesOf, ownLinks } from "@/lib/scan/buyers";
 import { readStoredReport, type StoredReport } from "@/lib/scan/report";
 import { sendEmail } from "../send";
 import { NO_FACTS, type NoteFacts } from "../templates/nurture";
@@ -23,8 +23,7 @@ export function reportFacts(report: StoredReport): ReportFacts {
     score: reading.kind === "unmeasured" ? reading : { ...reading, value: reading.value.score },
     band: reading.kind === "unmeasured" ? null : SCORE_BANDS[reading.value.band],
     google,
-    // `customerCitations` also counts answers that only name the site, so its links are counted from the answers.
-    rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, ownLinks: ai.rows.filter(({ cell }) => cell.kind === "answered" && cell.namesCustomer).length, siteUnseen: google?.n === 0 && ai.customerCitations === 0 },
+    rival: ai === null || rival === null ? null : { domain: rival.domain, links: rival.count, ownLinks: ownLinks(ai), siteUnseen: google?.n === 0 && ai.customerCitations === 0 },
     missing: freeFirst(missingPagesOf(report) ?? [], freeSearch).pages,
     freeSearch,
   };

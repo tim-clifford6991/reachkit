@@ -179,12 +179,12 @@ export function GooglePresenceDetail(p: { section: PresenceSection }): React.JSX
 }
 
 /** REQ-004 c10/c11: named as absent in one written line; the rest of the report stays usable. */
-export function GooglePresenceAbsent(p: { cutOff?: boolean; domain?: CanonicalDomain } = {}): React.JSX.Element {
+export function GooglePresenceAbsent(p: { retry?: CanonicalDomain }): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col items-start gap-3">
       <p className="text-sm">{copy("presence.absent")}</p>
       {/* Issue 715: the same control the AI part draws; both are counted over the same SERPs, so the missing part is that stage's. */}
-      {p.cutOff === true && p.domain !== undefined ? <RetryPartControl domain={p.domain} part={PRESENCE_PART} words={retryPartWords()} /> : null}
+      {p.retry !== undefined ? <RetryPartControl domain={p.retry} part={PRESENCE_PART} words={retryPartWords()} /> : null}
     </div>
   );
 }

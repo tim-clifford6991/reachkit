@@ -6,7 +6,11 @@ import type { GeneratedText } from "@/lib/presentation/generated";
 import type { AiAnswersSection, AnswerCell, StoredReport } from "./report";
 import { marketStands } from "./sections";
 
-const linked = (cells: readonly AnswerCell[]): number => cells.filter((c) => c.kind === "answered" && c.citedDomains.length > 0).length;
+/** The answers that link a competitor, from its own cells. */
+export const linked = (cells: readonly AnswerCell[]): number => cells.filter((c) => c.kind === "answered" && c.citedDomains.length > 0).length;
+
+/** The answers that link the site, the count a competitor's is set beside; `customerCitations` also counts answers that only name it. */
+export const ownLinks = (ai: AiAnswersSection): number => ai.rows.filter(({ cell }) => cell.kind === "answered" && cell.namesCustomer).length;
 
 /** The competitor Google's AI answers link most, where that is at least `HOLDER_MIN_SEARCHES` and more than the site; a source is never one. */
 export function linkedMost(ai: AiAnswersSection): { domain: string; count: number } | null {

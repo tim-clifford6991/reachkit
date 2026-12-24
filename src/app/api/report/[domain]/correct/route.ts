@@ -33,6 +33,8 @@
 import { adapter } from "../../../_adapter";
 import { startPipeline } from "../../../_start-pipeline";
 import { killSwitchEngaged } from "@/jobs/kill-switch";
+import type { PressRefusal } from "@/app/(public)/scan/[domain]/_address/refusal";
+import { rerunRefusalOf } from "@/app/(public)/scan/refused/no-report";
 import { correctionOffer } from "@/lib/market/coherence/offer";
 import { nextCorrectionState } from "@/lib/market/coherence/state";
 import { advanceCorrectionState, correctionRunner, freeCorrectionLeftRunning, readCorrectionFacts } from "@/lib/scan/correction";
@@ -43,7 +45,7 @@ import { advanceCorrectionState, correctionRunner, freeCorrectionLeftRunning, re
 // `scanning_unavailable` — a refusal that would be untrue.
 import "@/lib/scan/run";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
-import { networkAdmits, networkKeyOf } from "@/lib/scan/admission";
+import { networkKeyOf } from "@/lib/scan/admission";
 import { runningFreeScanOf } from "@/lib/scan/stuck";
 import { CATEGORY_MAX } from "@/lib/scan/stages";
 
@@ -64,13 +66,14 @@ export type CorrectionRefusal =
   | "scan_running"
   | "already_used"
   | "no_current_report"
-  | "scanning_unavailable"
-  | "limited";
+  | "scanning_unavailable";
 
 export type CorrectReportResponse =
   | { ok: true; scanId: string }
   | { ok: false; problem: DomainProblem }
-  | { ok: false; refused: CorrectionRefusal };
+  | { ok: false; refused: CorrectionRefusal }
+  /** One of the visitor's free bounds holds, or the day's: which one, and how long. */
+  | { ok: false; refused: "limited"; limit: PressRefusal };
 
 const REFUSAL_STATUS: Readonly<Record<CorrectionRefusal, number>> = {
   used: 409,
@@ -83,7 +86,6 @@ const REFUSAL_STATUS: Readonly<Record<CorrectionRefusal, number>> = {
   already_used: 409,
   no_current_report: 404,
   scanning_unavailable: 503,
-  limited: 429,
 };
 
 function refuse(refused: CorrectionRefusal): Response {
@@ -151,7 +153,11 @@ async function handle(
     return refuse("scanning_unavailable");
   }
   const network = networkKeyOf(request.headers);
-  if ("refuse" in (await networkAdmits(network))) return refuse("limited");
+  const limit = await rerunRefusalOf(network);
+  if (limit !== null) {
+    log({ outcome: "refused", refused: "limited", limit: limit.reason });
+    return Response.json({ ok: false, refused: "limited", limit } satisfies CorrectReportResponse, { status: 429 });
+  }
 
   // A free scan of this domain is measuring it now: refused before the state advances, so neither attempt is used.
   if (await runningFreeScanOf(parsed.domain)) return refuse("scan_running");
