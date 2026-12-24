@@ -14,7 +14,8 @@
 import { literalClaimMatch } from "../claims/literal";
 import { widenNumberLinks } from "../links/text";
 import { pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
-import { ownMeasurementIn } from "../rules/figures";
+import { figuresOf, ownMeasurementIn } from "../rules/figures";
+import { urlKey } from "../links/select";
 import { hostOf } from "@/lib/host";
 import { renumberSteps } from "../rules/blocks";
 import { namesBrand } from "../rules/brand";
@@ -151,7 +152,10 @@ function mapSentences(markdown: string, fn: (piece: string, heading: boolean) =>
     const next = blocks.findIndex((each, n) => n > at && each.level > 0 && each.level <= (heading?.level ?? 0));
     const end = next === -1 ? blocks.length : next;
     const opens = block.text === "" && block.paragraph && heading !== undefined && heading.level > 0;
-    const stands = leans !== undefined && at + 1 < end && !leans(blocks[at + 1]!.raw);
+    // What is left of the section: never the list a lost line led into, a heading alone or the page's closing line.
+    const led = block.raw.endsWith(":") ? blocks.findIndex((each, n) => n > at && (each.paragraph || each.table || each.level > 0)) : at + 1;
+    const left = leans === undefined || led === -1 ? undefined : blocks.slice(led, end).find((each, n) => each.text !== "" && each.level === 0 && led + n !== closing);
+    const stands = left !== undefined && !leans!(left.text);
     if (opens && !stands && wordsOf(heading.raw) !== tabled && !blocks.slice(at, end).some((each) => each.table)) {
       const last = closing > at && closing < end ? closing : end;
       edits.push({ from: heading.from, to: blocks[last - 1]!.to, text: "" });
@@ -194,6 +198,15 @@ function sourceOf(raw: string, words: string, sources: RepairInputs["sources"]):
   return null;
 }
 
+/** The cited claim in its source's own sentence, for one the writer gave a figure its source does not state: it shares
+ *  another figure with it, and the page does not carry it yet. `null` where none does. */
+function ownSentence(piece: string, markdown: string, brief: BriefRuleInputs): string | null {
+  const language = brief.language ?? "en", cited = new Set(linksOf(piece).map(urlKey));
+  const said = new Set(figuresOf(wordsOf(piece), language).flatMap((figure) => figure.values));
+  const claim = brief.marketFacts?.find((fact) => cited.has(urlKey(fact.url)) && !markdown.includes(fact.passage) && figuresOf(fact.passage, language).some((figure) => figure.values.some((value) => said.has(value))));
+  return claim === undefined ? null : linkedPassage(claim.passage, claim.url);
+}
+
 function repairNumerals(markdown: string, inputs: RepairInputs): string {
   const traceable = pageTraceableNumerals(markdown, inputs.brief);
   const withheld = withheldMeasurements(inputs.brief);
@@ -208,7 +221,7 @@ function repairNumerals(markdown: string, inputs: RepairInputs): string {
     for (const figure of figures) {
       const url = sourceOf(figure.raw, words, inputs.sources);
       // A figure no page of theirs states is dropped with its sentence, as is one beside a link that does not state it.
-      if (url === null || hasLink(piece)) return null;
+      if (url === null || hasLink(piece)) return ownSentence(piece, markdown, inputs.brief);
       out = out.replace(numeralRe(figure.raw), `[${figure.raw}](${url})`);
     }
     // Issue 1391: a link's text is never a bare figure — it takes in the

@@ -162,7 +162,7 @@ export const EN: LanguagePack = {
     answersSource: (date) => `Our own measurements of AI answers, ${date}`,
     rankedSource: (date) => `Our own measurements of Google's results, ${date}`,
   },
-  backReferences: ["this", "these", "it", "as mentioned", "also", "the same"],
+  backReferences: ["this", "these", "that", "those", "they", "it", "as mentioned", "also", "the same"],
   prefersRival: /\b(?:is|are|would be|remains?) (?:the |a )?(?:better|best|right|stronger|cheaper|simpler) (?:pick|choice|fit|option|bet)\b/i,
   ownVoice: /\b(?:[Ww]e|[Oo]urs?|us)\b/,
   writerNotes:

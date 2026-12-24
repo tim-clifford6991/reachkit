@@ -1,7 +1,7 @@
 // SPEC §7 *Two pools of facts* — the one reader of outside pages: the ledger first, then the network, at 0¢. What it
 // reads is kept whole, so a page read once is used until `RESEARCH.freshnessDays` pass, whether or not it still answers.
 import { parseMarkup } from "@/lib/markup";
-import { HEADING_GAPS, RESEARCH } from "@/lib/config/constants";
+import { HEADING_GAPS, RESEARCH, RESEARCH_READ } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { safeFetch } from "@/lib/egress";
 import { hostOf } from "@/lib/host";
@@ -53,9 +53,10 @@ export async function fetchBody(url: string): Promise<{ url: string; html: strin
 const isHtml = (body: { html: string; type: string }): boolean => (body.type === "" ? /<(?:!doctype html|html|body)\b/i.test(body.html) : /html/i.test(body.type));
 
 
-/** A page's own content: its `<main>` or `<article>` where it has one, without navigation, header, footer or sidebar. */
+/** A page's own content: its `<main>`, else every `<article>`, where it has one, without navigation, header, footer or sidebar. */
 function contentOf(html: string): string {
-  const scoped = elementsOf(html, ["main"])[0]?.inner ?? elementsOf(html, ["article"])[0]?.inner ?? html;
+  const articles = elementsOf(html, ["article"]).map((each) => each.inner);
+  const scoped = elementsOf(html, ["main"])[0]?.inner ?? (articles.length > 0 ? articles.join("\n") : html);
   return withoutElements(scoped, ["nav", "header", "footer", "aside"]);
 }
 
@@ -120,8 +121,8 @@ export async function fetchPage(url: string): Promise<ReadPage | null> {
   const body = await fetchBody(url);
   if (body === null || !isHtml(body)) return null;
   const split = (html: string): string[] => visibleText(html).split(/\s+/).filter(Boolean);
-  // A menu is no text to cite: a guide's own words are what the limit counts, unless its markup marks none.
-  const own = split(contentOf(body.html)), words = own.length < RESEARCH.minWords ? split(body.html) : own;
+  // A menu is no text to cite: a guide's own words are what the limit counts, unless its markup marks too few to be the page.
+  const own = split(contentOf(body.html)), whole = own.length < RESEARCH_READ.words, words = whole ? split(body.html) : own;
   if (words.length < RESEARCH.minWords) return null;
   const root = parseMarkup(body.html);
   if (root === null) return null;
@@ -134,7 +135,7 @@ export async function fetchPage(url: string): Promise<ReadPage | null> {
     readAt: body.readAt.toISOString(),
     headings: headingsOf(body.html),
     sourced: sourcedBlocks(body.html, body.url),
-    reports: reportedPages(contentOf(body.html), { url: body.url, title }),
+    reports: reportedPages(whole ? body.html : contentOf(body.html), { url: body.url, title }),
     links: productLinks(body.html, body.url),
     ...datesOf(datedOf(body.html, { url: body.url, readAt: body.readAt })),
   };

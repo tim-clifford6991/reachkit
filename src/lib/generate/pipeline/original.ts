@@ -72,16 +72,25 @@ export function sourcedBlocks(html: string, pageUrl: string): SourcedBlock[] {
 export function reportedPages(html: string, page: { url: string; title: string }): ReportedPage[] {
   const own = registrableDomain(page.url), about = topicWords(page.title);
   const found = new Map<string, ReportedPage & { shared: number }>();
+  let read = 0;
   for (const block of parseMarkup(html)?.querySelectorAll(BLOCKS) ?? []) {
-    for (const a of block.querySelectorAll("a[href]")) {
-      const href = a.getAttribute("href") ?? "", label = squash(visibleText(a.innerHTML));
-      const url = URL.canParse(href, page.url) ? new URL(href, page.url) : null;
+    const inner = block.innerHTML;
+    read += inner.length;
+    if (read > MOST_READ * html.length) break;
+    const links = block.querySelectorAll("a[href]").flatMap((a) => {
+      const href = a.getAttribute("href") ?? "", url = URL.canParse(href, page.url) ? new URL(href, page.url) : null;
       const domain = url === null || !/^https?:$/.test(url.protocol) || url.pathname === "/" ? null : registrableDomain(url.hostname);
-      if (url === null || domain === null || domain === own || found.has(url.href)) continue;
+      return url === null || domain === null || domain === own || found.has(url.href) ? [] : [{ url, domain, a }];
+    });
+    if (links.length === 0) continue;
+    // Once a block, for all its links: a name is looked for in the whole of the block's words.
+    const domains = [...new Set(links.map((link) => link.domain))].map((domain) => ({ domain }));
+    const titled = new Set(namedIn(page.title, domains)), said = new Set(namedIn(squash(visibleText(inner)), domains));
+    for (const { url, domain, a } of links) {
+      if (found.has(url.href) || (!titled.has(domain) && !said.has(domain))) continue;
+      const label = squash(visibleText(a.innerHTML));
       const shared = [...topicWords(`${label} ${url.pathname.replace(/[^\p{L}\p{N}]+/gu, " ")}`)].filter((word) => about.has(word)).length;
-      const titled = namedIn(page.title, [{ domain }]).length > 0;
-      if (shared === 0 || (!titled && namedIn(squash(visibleText(block.innerHTML)), [{ domain }]).length === 0)) continue;
-      found.set(url.href, { url: url.href, label, subject: titled && shared >= 2, shared });
+      if (shared > 0) found.set(url.href, { url: url.href, label, subject: titled.has(domain) && shared >= 2, shared });
     }
   }
   return [...found.values()].sort((x, y) => Number(y.subject) - Number(x.subject) || y.shared - x.shared).slice(0, RESEARCH.reported).map(({ url, label, subject }) => ({ url, label, subject }));

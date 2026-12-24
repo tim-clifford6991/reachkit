@@ -105,6 +105,8 @@ export const PROFILE_PROMPT_CAPS = Object.freeze({
 export const CROSS_LINKS = Object.freeze({
   SITE_MIN: 3,
   SITE_MAX: 6,
+  /** A live page holding fewer links than this to our other pages may be given one more: past the 17 a new page is offered. */
+  PAGE_MAX: 18,
   LISTED_MAX: 5,
   CLUSTER_PAGES_MAX: 5,
   BACK_PAGES_MAX: 3,

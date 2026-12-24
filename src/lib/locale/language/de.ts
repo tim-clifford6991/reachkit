@@ -243,7 +243,7 @@ export const DE: LanguagePack = {
     rankedSource: (date) => `Unsere eigenen Messungen der Google-Ergebnisse, ${date}`,
   },
   ownVoice: /\b(?:[Ww]ir|[Uu]ns(?:er|ere|erem|eren|erer|eres)?)\b/,
-  backReferences: ["dies", "diese", "es", "wie erwähnt", "auch", "derselbe", "dieselbe", "dasselbe"],
+  backReferences: ["dies", "diese", "dieser", "dieses", "das ist", "das heißt", "das bedeutet", "das macht", "damit", "dadurch", "es", "wie erwähnt", "auch", "derselbe", "dieselbe", "dasselbe"],
   prefersRival: /(?<![\p{L}])(?:ist|sind|wäre|bleibt) (?:die |das |eine )?(?:bessere|beste|richtige|günstigere|einfachere) (?:Wahl|Option|Lösung)(?![\p{L}])/iu,
 
   question(keyword) {
