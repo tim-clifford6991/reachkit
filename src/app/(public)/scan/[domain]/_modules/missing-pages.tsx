@@ -17,9 +17,7 @@ function Row(p: { page: MissingPage; n: number; free: boolean; here?: string }):
     <li className={`border-base-300 flex min-w-0 items-center gap-3 border-t px-4 py-2 ${p.free ? "bg-(--ok-bg)" : ""}`}>
       <span className="num text-base-content/70 w-5 shrink-0 text-xs">{p.n}</span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-semibold" title={p.page.search}>
-          {p.page.search}
-        </span>
+        <span className="font-semibold wrap-anywhere">{p.page.search}</span>
         {p.page.volume === null ? null : (
           <span className="text-base-content/70 text-xs">
             <Num>{copy("report.missing.volume", { volume: p.page.volume.toLocaleString("en-US") })}</Num>

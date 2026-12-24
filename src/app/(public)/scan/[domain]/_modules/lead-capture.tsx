@@ -72,8 +72,8 @@ export function LeadCapture(p: { scanId: string; heading: string; consent: strin
           placeholder={w.placeholder}
         />
       </label>
-      <button type="submit" className="btn btn-soft btn-primary" disabled={!ready || step.kind === "sending"}>
-        <Mail size={16} strokeWidth={1.75} aria-hidden />
+      <button type="submit" className="btn btn-soft btn-primary" disabled={!ready || step.kind === "sending"} aria-busy={step.kind === "sending" || undefined}>
+        {step.kind === "sending" ? <span className="loading loading-spinner loading-xs" aria-hidden /> : <Mail size={16} strokeWidth={1.75} aria-hidden />}
         {w.submit}
       </button>
       {/* The answer sits beside the button that asked, never below the consent line. */}

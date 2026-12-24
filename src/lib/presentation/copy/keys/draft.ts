@@ -122,7 +122,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.links.why.main": "One of your site’s main pages.",
   "draft.links.why.cluster": "An earlier page of yours on the same subject.",
   "draft.links.why.known": "A page you already have on a close topic.",
-  "draft.links.why.newer": "A newer page of yours. We updated this page to link it.",
+  "draft.links.why.newer": "A related page of yours. We updated this page to link it.",
   "draft.links.why.fact": "A fact on this page was read there.",
   "draft.links.why.source": "Linked for a figure or claim on this page.",
   "draft.links.why.written": "Linked in the text.",

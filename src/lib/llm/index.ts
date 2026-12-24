@@ -358,7 +358,7 @@ async function runAttempts<T>(
         tokensIn,
         tokensOut,
         durationMs: Date.now() - startedAt,
-        failure: failureClassOf(error),
+        failure: failureClassOf(error, signal?.aborted),
         ...(!givenUp && mayHaveReached(error) ? { lost: true as const } : {}),
       };
     }

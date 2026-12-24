@@ -87,6 +87,8 @@ export type AddressNotice =
    *  reason `site_unreadable` does: the factors that line would name are
    *  the consequence, and this is the cause. */
   | { kind: "market_unread" }
+  /** The site read, and neither its pages nor its Google listing say what it sells: no market is guessed. */
+  | { kind: "market_not_named" }
   | { kind: "measurement_failed"; failedAt: Date }
   | { kind: "correction_failed" };
 

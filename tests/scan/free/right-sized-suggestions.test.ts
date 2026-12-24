@@ -312,9 +312,9 @@ describe("an established category buys its right-sized market, not its head (iss
 describe("a free pass whose market stage runs out before the profile answers", () => {
   it("is stored cut short with its site checks and score, so the visitor is offered a full re-scan at once", async () => {
     profileHangs = true;
-    // The market stage's 14 s clock, run at once: the profile call it waits on never answers either way.
+    // The market stage's clock, run at once: the profile call it waits on never answers either way.
     const real = globalThis.setTimeout;
-    vi.stubGlobal("setTimeout", ((fn: () => void, ms?: number) => real(fn, ms === 14_000 ? 0 : ms)) as unknown as typeof setTimeout);
+    vi.stubGlobal("setTimeout", ((fn: () => void, ms?: number) => real(fn, ms !== undefined && ms > 30_000 && ms <= 33_000 ? 0 : ms)) as unknown as typeof setTimeout);
     const { offersFreeScan } = await import("../../../src/lib/scan/free-scan-offer");
     const report = (await scan()).p_report as StoredReport;
 

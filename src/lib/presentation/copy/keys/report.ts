@@ -59,6 +59,7 @@ export const REPORT_COPY = Object.freeze({
   // and shipped under the owner ruling of 2026-09-16 (#759); the owner
   // corrects the wording.
   "notice.market-unread": "We didn’t reach the searches buyers use to find this site.",
+  "notice.market-not-named": "We couldn’t tell what this site sells, so we had no searches to check.",
   "control.rescan-age": "Scan Again",
   "control.rescan-incomplete": "Scan What’s Missing",
   "control.retry": "Scan Again",

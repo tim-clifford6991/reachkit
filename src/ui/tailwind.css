@@ -18,8 +18,8 @@
  * candidates (a "vc" domain suffix emits daisyUI's whole calendar). */
 @source "../app/**/*.{ts,tsx}";
 @source "../ui/**/*.{ts,tsx}";
-/* Words that appear here only in code comments, so no screen draws them. */
-@source not inline("{backdrop-filter,transform,container,shadow,blur,ordinal,overflow-x-hidden,end-1,top-1,align-bottom}");
+/* Words that appear here only in code comments and names, so no screen draws them. */
+@source not inline("{backdrop-filter,transform,container,shadow,blur,ordinal,overflow-x-hidden,end-1,top-1,align-bottom,outline,ring}");
 
 /* daisyUI's base reset, components and utilities, with none of its bundled
  * themes: `themes: false` emits no palette, so no second copy of any value
@@ -108,12 +108,55 @@
  * And room between words (the calm layer, `docs/DESIGN.md` 2026-09-24,
  * #1062): Plus Jakarta Sans ships a 0.17em space where Arial's is 0.28em,
  * so *Sign in* and *Scan my site* read as one word. `.06em` more brings it
- * to about 0.23em. It inherits, so every label and button takes it;
- * headings take their own `.04em` in `type.css`. */
+ * to about 0.23em; headings take `.04em` in `type.css`. On `body` an `em`
+ * would inherit as pixels, so each element works it out at its own size. */
+@layer base {
+  * {
+    word-spacing: 0.06em;
+  }
+}
 body {
   background: var(--bg);
   color: var(--color-base-content);
-  word-spacing: 0.06em;
+}
+
+/* An article is read, not scanned: a space as wide as Arial's, full ink, and
+ * a German compound longer than a line breaks instead of widening the page.
+ * From four columns a table keeps 36rem, the widest that fits the reading
+ * column at 768, and its box scrolls: a shadow at the right edge, covered by
+ * the page's own ground where the table ends. On a phone a narrower one has equal columns. */
+:is(.prose, article:has(.prose)) * {
+  word-spacing: 0.12em;
+  overflow-wrap: break-word;
+  hyphenate-limit-chars: 10 4 4;
+}
+.prose {
+  --tw-prose-body: var(--color-base-content);
+}
+.prose a {
+  font-weight: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+.prose table:has(tr > :nth-child(4)) {
+  min-width: 36rem;
+}
+.prose div:has(> table) {
+  background:
+    linear-gradient(to left, var(--color-base-100) 50%, transparent) right / 3rem no-repeat local,
+    linear-gradient(to left, var(--ink-3), transparent) right / 0.5rem no-repeat;
+}
+.prose .not-prose ul > li + li {
+  margin-top: 0.75rem;
+}
+@media (width < 40rem) {
+  .prose table:not(:has(tr > :nth-child(4))) {
+    table-layout: fixed;
+    hyphens: auto;
+  }
+  article:has(.prose):lang(de) {
+    hyphens: auto;
+  }
 }
 
 /* The hairline, named (#243): 1px, the width of every rule, card edge, cell

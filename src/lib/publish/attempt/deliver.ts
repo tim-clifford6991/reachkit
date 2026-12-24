@@ -68,11 +68,6 @@ export async function deliverApproved(a: {
     if (!result.alreadyPublished) {
       const siteId = await siteOf(a.draftId);
       await capture("draft_published", { subject: siteId ?? a.draftId });
-      // SPEC §7, links both ways: the nearest older live pages are planned an update linking this one; it never fails delivery.
-      if (siteId !== null && result.liveUrl !== undefined) {
-        const { planLinkBacks } = await import("@/lib/opportunities");
-        await planLinkBacks({ siteId, url: result.liveUrl, at });
-      }
     }
     return {
       kind: "delivered",

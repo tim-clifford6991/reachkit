@@ -465,15 +465,19 @@ export const OWN_DOCUMENT_MAX_BYTES = 6_000_000 as const;     // BUILD §6.4
  *  brings it back. */
 export const REPORT_REMOVED_STATUS = 410 as const;
 
-/** The free pass's seconds and cents per stage. Rows run in `STAGES` order: deadlines sum them in this order. */
+/** The free pass's seconds and cents per stage. Rows run in `STAGES` order: deadlines sum them in this order.
+ *  The market's row holds two profile calls and a keyword read asked twice; the twelve go out at once and are waited for past their row. */
 export const STAGE_BUDGETS = Object.freeze({
   reading_your_site: Object.freeze({ seconds: 10, cents: 2.0 }),
   reading_access_rules: Object.freeze({ seconds: 1, cents: 0 }),
-  reading_your_market: Object.freeze({ seconds: 14, cents: 5.0 }),
+  reading_your_market: Object.freeze({ seconds: 22, cents: 5.0 }),
   checking_your_presence: Object.freeze({ seconds: 1, cents: 0 }),
-  asking_the_twelve: Object.freeze({ seconds: 13, cents: 5.0 }),
+  asking_the_twelve: Object.freeze({ seconds: 5, cents: 5.0 }),
   scoring: Object.freeze({ seconds: 1, cents: 0 }),
 });
+
+/** How long a profile call waits alone before a second is sent beside it, and the least time a further reading needs left. */
+export const PROFILE_HEDGE_MS = 7_000;
 
 /** What one of the free path's two Haiku calls is budgeted at — the half of
  *  `reading_your_market`'s row the table above gives the phrasing. */
