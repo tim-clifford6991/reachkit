@@ -17,7 +17,7 @@ export function formatMoment(at: Date, timeZone: string): string {
 }
 
 /** The page waiting on the customer, else the next scheduled publish. It is
- *  written and mailed one stop window before it goes live. */
+ *  usually written one stop window before it goes live. */
 export function nextPageOf(
   shell: { review: WaitingPage | null; publishing: { next: Date | null }; timeZone: string },
   vetoHours: number
