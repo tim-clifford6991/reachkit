@@ -22,15 +22,13 @@ const FACE = "Plus Jakarta Sans";
 const FACE_EXT = `${FACE} Ext`;
 
 /** `.woff`, because the renderer reads no `.woff2`. Each path is written out so the build traces the file. */
-const readFaces = () => {
-  const files = join(process.cwd(), "node_modules/@fontsource/plus-jakarta-sans/files");
-  return Promise.all([
-    readFile(join(files, "plus-jakarta-sans-latin-600-normal.woff")).then((data) => ({ name: FACE, weight: 600 as const, data })),
-    readFile(join(files, "plus-jakarta-sans-latin-800-normal.woff")).then((data) => ({ name: FACE, weight: 800 as const, data })),
-    readFile(join(files, "plus-jakarta-sans-latin-ext-600-normal.woff")).then((data) => ({ name: FACE_EXT, weight: 600 as const, data })),
-    readFile(join(files, "plus-jakarta-sans-latin-ext-800-normal.woff")).then((data) => ({ name: FACE_EXT, weight: 800 as const, data })),
+const readFaces = () =>
+  Promise.all([
+    readFile(join(process.cwd(), "node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff")).then((data) => ({ name: FACE, weight: 600 as const, data })),
+    readFile(join(process.cwd(), "node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-800-normal.woff")).then((data) => ({ name: FACE, weight: 800 as const, data })),
+    readFile(join(process.cwd(), "node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-ext-600-normal.woff")).then((data) => ({ name: FACE_EXT, weight: 600 as const, data })),
+    readFile(join(process.cwd(), "node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-ext-800-normal.woff")).then((data) => ({ name: FACE_EXT, weight: 800 as const, data })),
   ]);
-};
 let faces: ReturnType<typeof readFaces> | undefined;
 
 /** The picture as a PNG. Without the faces it is drawn in the renderer's own: a link is never left with no picture. */
