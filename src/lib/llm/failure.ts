@@ -1,9 +1,10 @@
 // Why a model call failed, and whether the vendor may bill it: read off the error's shape, never its text.
 
 /** Why a call came back without a conforming answer, in one closed word: the vendor's HTTP status, `funds`, `timeout`,
- *  `parse` (answers came back and none conformed) or `vendor`. Read off the error's shape, never its text, which
+ *  `stopped` (we cancelled it: our own clock ran out, or another call had answered), `parse` (answers came back and
+ *  none conformed) or `vendor`. Read off the error's shape, never its text, which
  *  can echo the request and its credentials. */
-export type FailureClass = "funds" | "timeout" | "parse" | "vendor" | `http_${number}`;
+export type FailureClass = "funds" | "timeout" | "stopped" | "parse" | "vendor" | `http_${number}`;
 
 /** Every error shape whose *name* says the request ran out of time —
  *  `@anthropic-ai/sdk`'s own class, the two undici raises under it, and
@@ -20,7 +21,7 @@ const TIMEOUT_ERROR_NAMES: ReadonlySet<string> = new Set([
 /** Classified by the error's shape, not `instanceof`, since suites replace `@anthropic-ai/sdk` with their own mock.
  *  The status is read first; the SDK's timeout carries none and is known by its name or its one sentence. Out of
  *  credit is a 402 or a 400 naming the credit balance. A message is read and discarded: only the class is logged. */
-export function failureClassOf(error: unknown): FailureClass {
+export function failureClassOf(error: unknown, weStopped = false): FailureClass {
   const shape = error as
     | { status?: unknown; name?: unknown; message?: unknown; constructor?: { name?: unknown } }
     | null
@@ -31,6 +32,8 @@ export function failureClassOf(error: unknown): FailureClass {
     const credit = status === 400 && typeof shape?.message === "string" && /credit balance/i.test(shape.message);
     return status === 402 || credit ? "funds" : `http_${status}`;
   }
+
+  if (weStopped) return "stopped";
 
   for (const candidate of [shape?.name, shape?.constructor?.name]) {
     if (typeof candidate === "string" && TIMEOUT_ERROR_NAMES.has(candidate)) return "timeout";

@@ -95,6 +95,13 @@ export function phraseTask(locale: Locale): string {
   );
 }
 
+const idOf = (search: SelectedSearch): string => `q${search.rank}`;
+
+/** The selected searches in the template's words, at no cost. */
+export function templateQuestions(selected: readonly SelectedSearch[], locale?: Locale): Question[] {
+  return selected.map((search) => ({ id: idOf(search), text: templateQuestion(search.keyword, locale?.language ?? "en"), search, phrasing: "template" }));
+}
+
 /**
  * One question per selected search, in the selection's own order, each
  * carrying the search it stands for.
@@ -107,24 +114,23 @@ export function phraseTask(locale: Locale): string {
  */
 export async function phraseQuestions(
   c: CostContext,
-  a: { selected: SelectedSearch[]; locale?: Locale }
+  a: { selected: SelectedSearch[]; locale?: Locale; signal?: AbortSignal }
 ): Promise<Measured<Question[]>> {
-  const language = a.locale?.language ?? "en";
   if (a.selected.length === 0) {
     logPhrasing(0, 0);
     return measuredZero<Question[]>([], new Date());
   }
 
-  const ids = a.selected.map((search) => `q${search.rank}`);
   const worded = await llm(c, {
     site: "question-phrasing",
     input: {
       task: phraseTask(a.locale ?? DEFAULT_LOCALE),
-      keywords: a.selected.map((search, index) => ({ id: ids[index], keyword: search.keyword })),
+      keywords: a.selected.map((search) => ({ id: idOf(search), keyword: search.keyword })),
     },
     schema: PHRASING_SCHEMA,
     tier: "haiku",
     ...(a.locale === undefined ? {} : { locale: a.locale }),
+    signal: a.signal,
   });
 
   const wordings = new Map<string, string>();
@@ -134,12 +140,9 @@ export async function phraseQuestions(
     }
   }
 
-  const questions: Question[] = a.selected.map((search, index) => {
-    const id = ids[index]!;
-    const text = wordings.get(id)?.trim();
-    return text !== undefined && text !== ""
-      ? { id, text, search, phrasing: "model" }
-      : { id, text: templateQuestion(search.keyword, language), search, phrasing: "template" };
+  const questions = templateQuestions(a.selected, a.locale).map((question): Question => {
+    const text = wordings.get(question.id)?.trim();
+    return text !== undefined && text !== "" ? { ...question, text, phrasing: "model" } : question;
   });
 
   logPhrasing(questions.length, questions.filter((q) => q.phrasing === "template").length);

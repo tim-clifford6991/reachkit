@@ -1,23 +1,16 @@
-// SPEC §7 *A live page changes four ways only*: ReachKit's own live pages, and the one refresh planned of them. A page
-// is ReachKit's own where a publication's row planned a new page; its refresh is a `refresh_page` at the same address
-// for the same search, carrying that row's volume, band, fit and acceptance test. Causes:
-//   link    a newer live page is near and not linked: the one or two nearest older pages add one sentence linking it;
+// SPEC §7 *A live page changes four ways only*: ReachKit's own live pages, and the refresh of one. A page is ReachKit's
+// own where a publication's row planned a new page; its refresh is a `refresh_page` at the same address for the same
+// search, carrying that row's volume, band, fit and acceptance test. Causes:
+//   link    another live page is near and not linked (`generate/link-plan.ts`);
 //   edited  the customer saved changed words for it (`generate/edit-live.ts`).
-// §6's floor (`pastRefreshFloor`) stands for a link. A page the customer holds (`held`) is theirs: no row is written for
-// it (`unheld`). Nothing is bought and no model is asked; the partial unique index keeps one open or queued refresh a page.
-import { CROSS_LINKS } from "@/lib/config/constants";
-import { linkWords, sameWord } from "@/lib/generate/links/text";
 import { addressKey, holdsOf, type Hold } from "@/lib/publish/take-down/standing";
 import { measured } from "@/lib/measure/measured";
 import { googleRead, readingOf, type PageReading } from "@/lib/measure/page-reading";
 import type { Candidate } from "./derive/candidate";
-import { pastRefreshFloor } from "./derive/known";
-import { persist } from "./derive/persist";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { COLUMNS, readOpportunity, type OpportunityRow } from "./row";
-import { opportunityStore } from "./store";
-import { FAMILY_OF, isOwnRefresh, isRetarget, type Evidence, type Opportunity, type RefreshCause } from "./types";
+import { FAMILY_OF, isRetarget, type Evidence, type Opportunity, type RefreshCause } from "./types";
 export { addressKey };
 
 /** One live page ReachKit wrote, as its current version stands. */
@@ -28,7 +21,7 @@ export interface OwnLivePage {
   publishedAt: Date;
   /** The row the page was written for. */
   row: Opportunity;
-  /** What a link back is chosen from: the title and the live body. Absent reads as an untitled, empty page. */
+  /** What a link is chosen from: the title and the live body. Absent reads as an untitled, empty page. */
   title?: string;
   markdown?: string;
   /** The customer's hold on this page, the one answer every planner and readiness read; absent reads as none. */
@@ -37,46 +30,6 @@ export interface OwnLivePage {
   reading?: Pick<PageReading, "first" | "best"> & Partial<Pick<PageReading, "place" | "unindexedWeeks" | "variants" | "prev" | "google">>;
   /** On a hosted page, Search Console's 28 days. */
   shown?: { impressions: number; clicks: number; indexed?: boolean | null };
-}
-
-/** The older live pages that gain a link to the page at `freshUrl`, nearest first, at most `CROSS_LINKS.BACK_PAGES_MAX`.
- *  Nearest weighs each shared title or search word by how few pages carry it, so the common subject counts most and
- *  "best" little; the same cluster comes first, and no shared word of four letters is not near. Pure. */
-export function linkBackCandidates(pages: readonly OwnLivePage[], freshUrl: string, at: Date): Candidate[] {
-  const fresh = pages.find((page) => addressKey(page.url) === addressKey(freshUrl));
-  // A page going live for the first time: a refresh of an old page is not news its neighbours owe a link to.
-  if (fresh === undefined || (fresh.row.family !== "write" && fresh.row.family !== "earn")) return [];
-  const freshTitle = (fresh.title ?? "").trim() || (fresh.row.targetQuery ?? "");
-  if (freshTitle === "") return [];
-  const wordsOf = (page: OwnLivePage): string[] => [...new Set(linkWords(`${page.title ?? ""} ${page.row.targetQuery ?? ""}`))];
-  const held = new Map(pages.map((page) => [page, wordsOf(page)]));
-  const carriers = (word: string): number =>
-    pages.filter((page) => (held.get(page) ?? []).some((other) => sameWord(other, word))).length;
-  const wanted = wordsOf(fresh)
-    .filter((word) => word.length >= 4)
-    .map((word) => ({ word, weight: Math.log((pages.length + 1) / Math.max(1, carriers(word))) }));
-  const near = (page: OwnLivePage): number => {
-    const shared = wanted.filter((want) => (held.get(page) ?? []).some((word) => sameWord(word, want.word)));
-    if (shared.length === 0) return 0;
-    const cluster = fresh.row.clusterKey !== null && fresh.row.clusterKey !== undefined && fresh.row.clusterKey === page.row.clusterKey;
-    return shared.reduce((sum, want) => sum + want.weight, 0) + (cluster ? 1_000 : 0);
-  };
-
-  return pages
-    .filter(
-      (page) =>
-        page !== fresh &&
-        page.row.targetQuery !== null &&
-        page.publishedAt.getTime() < fresh.publishedAt.getTime() &&
-        pastRefreshFloor(page.publishedAt, at) &&
-        page.held == null &&
-        !(page.markdown ?? "").toLowerCase().includes(addressKey(fresh.url))
-    )
-    .map((page) => ({ page, score: near(page) }))
-    .filter((each) => each.score > 0)
-    .sort((x, y) => y.score - x.score || y.page.publishedAt.getTime() - x.page.publishedAt.getTime())
-    .slice(0, CROSS_LINKS.BACK_PAGES_MAX)
-    .map(({ page }) => refreshOfPage(page, "link", at, { url: fresh.url, title: freshTitle }));
 }
 
 /** The refresh of one page, for one cause. */
@@ -181,26 +134,4 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
     });
   }
   return [...pages.values()].filter((page) => ours.has(page.url));
-}
-
-/** The candidates of pages ReachKit may change: none of a page the customer holds, whatever its cause (SPEC §7). Pure. */
-export function unheld(pages: readonly OwnLivePage[], candidates: readonly Candidate[]): Candidate[] {
-  const theirs = new Set(pages.flatMap((page) => (page.held == null ? [] : [addressKey(page.url)])));
-  return candidates.filter((candidate) => !theirs.has(addressKey(candidate.targetRef ?? "")));
-}
-
-/** When the page at `url` goes live, the nearest older live pages are each planned a refresh linking it; returns the
- *  rows added. It never throws: a page that went live is live whether or not its neighbours could be read. */
-export async function planLinkBacks(a: { siteId: string; url: string; at: Date }): Promise<number> {
-  try {
-    const store = opportunityStore();
-    const pages = await store.refreshPages(a.siteId);
-    // A refresh whose version is live is finished; a queued one would hold the page's one open place forever.
-    for (const { row } of pages) if (row.status === "queued" && isOwnRefresh(row)) await store.markDone(row.id);
-    if (pages.length < 2) return 0;
-    return (await persist({ candidates: unheld(pages, linkBackCandidates(pages, a.url, a.at)) })).created.length;
-  } catch (error) {
-    console.error(JSON.stringify({ event: "link_back_plan_failed", siteId: a.siteId, message: String(error) }));
-    return 0;
-  }
 }

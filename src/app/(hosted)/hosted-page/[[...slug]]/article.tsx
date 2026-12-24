@@ -495,7 +495,7 @@ export function HostedArticle({ resolved }: { resolved: Resolved }): React.JSX.E
           {/* Below `lg` the table of contents is a block that opens: a
               `<details>`, so it works with no script. */}
           {contents.length === 0 ? null : (
-            <details className="collapse-arrow bg-base-200 collapse mb-6 lg:hidden">
+            <details className="collapse-arrow border-base-300 collapse mb-6 border lg:hidden">
               <summary className="collapse-title font-semibold">{tocLabel}</summary>
               <nav className="collapse-content" aria-label={tocLabel}>
                 <Contents headings={contents} />

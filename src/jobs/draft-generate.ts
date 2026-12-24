@@ -76,7 +76,7 @@ export function dayEvent(site: Site, day: { publishDate: string; hour: Date; aga
   };
 }
 
-/** SPEC §7: each newer page linked from its older neighbours; a failure here never costs the site its day. */
+/** SPEC §7: live pages short of links in are linked from their neighbours; a failure here never costs the site its day. */
 async function addLinks(a: { siteId: string; now: Date }): Promise<void> {
   try {
     const { addLinkBacks } = await import("@/lib/generate/link-back");

@@ -42,7 +42,7 @@ export async function ceilingRoom(siteId: string, at: Date): Promise<CeilingRoom
 }
 
 /** A version that is no day's page (SPEC §7): undated, and the customer's edit of a live page, a changed fact's
- *  correction or a link to a newer page. */
+ *  correction or a link to another page. */
 export function outsideOf(row: { scheduled_for?: string | null; correction?: unknown; transitions?: unknown }): "correction" | "link" | "edit" | undefined {
   if (row.scheduled_for != null) return undefined;
   if (row.correction != null) return (row.correction as { link?: unknown }).link === undefined ? "correction" : "link";

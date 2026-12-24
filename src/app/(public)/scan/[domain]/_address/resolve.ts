@@ -39,6 +39,7 @@ import { readsDifferently } from "@/lib/scan/derivation";
 import { correctionOffer, type CorrectionOffer } from "@/lib/market/coherence/offer";
 import type { AddressControl, AddressNotice, AddressState, WrittenPage } from "./state";
 import { categoryOf } from "@/lib/scan/sections";
+import { isThinFootprint } from "@/lib/scan/search-footprint";
 
 /** REQ-001 c16: exactly one control that starts a new measurement, or
  *  none — never a second one beside it. The order is the precedence:
@@ -81,7 +82,7 @@ function noticeFor(a: { report: StoredReport; correctionFailed: boolean }): Addr
   // it — the consequence, never the cause — which is how a `figma.com`
   // scan came to show an empty report and say only that AI answers were
   // not measured.
-  if (a.report.market.kind === "unmeasured") return { kind: "market_unread" };
+  if (a.report.market.kind === "unmeasured") return { kind: isThinFootprint(a.report.market.because) ? "market_not_named" : "market_unread" };
   if (!a.report.complete) {
     // The head is destructured rather than asserted, so the notice's
     // non-empty tuple is *proved* here and the empty case cannot reach the

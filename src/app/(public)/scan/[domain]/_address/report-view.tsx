@@ -116,6 +116,8 @@ function noticeOf(notice: AddressNotice): string {
     // Issue 898: the site read and its market did not.
     case "market_unread":
       return copy("notice.market-unread");
+    case "market_not_named":
+      return copy("notice.market-not-named");
     case "measurement_failed":
       return copy("notice.measurement-failed");
     case "correction_failed":

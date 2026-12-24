@@ -8,7 +8,7 @@ import { RETRY_STAGE } from "../retry";
 import { enterStage, exitStage, type StageName } from "../stages";
 import { attempt, failed, resumeMarket, resumeSerps, SKIPPED_STAGE, type StageArgs, stillCollecting, summaryAt } from "./sections";
 import { inPlace, readSiteLocale, statedPlaceOfPass } from "./place";
-import { readMarket } from "./market";
+import { askAsChosen, readMarket } from "./market";
 import { sizeSerpRivals, sizeTrackedRivals } from "./rivals";
 import { askTheTwelve } from "./serps";
 import { askTheMarketPrompts, askThePageQuestions, askTheTrackedPrompts } from "./prompts";
@@ -181,10 +181,10 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
   if (bounds.stopNow() !== null) return;
   await enter("reading_your_market");
   // A retry reads the market it already has: the stage is entered and exited so the list reads through, and buys nothing.
-  // `resumeMarket` restores the profile, suggestions, twelve and wording; re-deriving them would cost two Haiku calls and could change the questions.
+  // One that chose no question has none to ask again, so its market is read. `resumeMarket` restores the profile, suggestions, twelve and wording; re-deriving them would cost two Haiku calls and could change the questions.
   const marketFromCents = cost.spentCents();
   let market: StageOutcome<void> = SKIPPED_STAGE;
-  if (retry === undefined) {
+  if (retry === undefined || retry.report.questions.kind === "unmeasured") {
     // The market spends from the purse it shares with the twelve, and the twelve get what it left.
     market = await inBudget(
       "reading_your_market",
@@ -199,8 +199,9 @@ async function stagesOf(a: StageArgs, crawl: SiteCrawl): Promise<void> {
   // emits no `done: true` (`stages.ts`), and the ending is already out.
   if (bounds.abandoned()) return;
   if (!market.spent) await exit("reading_your_market");
-  // A market stage that ran out before the profile leaves nothing to ask, so the pass ends bounded; it does not return, since the crawl's checks and the score still stand.
-  if (market.spent && sections.profile.kind === "unmeasured") bounds.stageExhausted(market.reason);
+  // A market stage that ran out asks what it had chosen. One that had chosen nothing ends the pass bounded; it does not return, since the crawl's checks and the score still stand.
+  if (market.spent) askAsChosen(a, twelveCents);
+  if (market.spent && sections.questions.kind === "unmeasured") bounds.stageExhausted(market.reason);
 
   // No stage-abandonment guard is owed: `sizesRivals` is false on the free path and stage budgets apply on no other, so where this can be abandoned
   // it returns before awaiting anything. Its one write still reads the pass's `abandoned()`.
