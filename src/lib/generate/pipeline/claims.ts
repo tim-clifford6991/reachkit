@@ -78,14 +78,13 @@ export function admittedClaims(
 
 /** The rival a claim read off someone else's page is about: the one the
  *  call named, where it is one of `rivals`, else one the passage names by
- *  its domain or its domain's label. */
+ *  its domain or, with its capital, its domain's label: "later" and "square" are also words. */
 function aboutRival(passage: string, named: string | null, rivals: readonly string[]): string | undefined {
   const domain = hostOf(named ?? "");
   if (rivals.includes(domain)) return domain;
-  const text = passage.toLowerCase();
   return rivals.find((rival) => {
     const label = rival.split(".")[0] ?? "";
-    return text.includes(rival) || (label.length > 2 && new RegExp(`(?<![a-z0-9])${label}(?![a-z0-9])`).test(text));
+    return passage.toLowerCase().includes(rival) || (label.length > 2 && [...passage.matchAll(new RegExp(`(?<![a-z0-9])${label}(?![a-z0-9])`, "gi"))].some(([name]) => name[0] === name[0]!.toUpperCase()));
   });
 }
 
