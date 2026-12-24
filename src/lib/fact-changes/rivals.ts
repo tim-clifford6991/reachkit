@@ -112,7 +112,6 @@ export function rivalChanges(siteId: string, claims: readonly CitedClaim[], read
       add({ kind: figure.kind, unit: figure.key, old: figure.values, now: now ?? "" }, exact !== null);
     }
   }
-  // Keyed on what stopped being true and the newest read that held it, so a price that comes back and goes again is a new change.
   // Figures one reworded sentence changed together are one change.
   for (const [id, { change, since }] of [...found]) {
     const first = change.now === "" ? undefined : [...found].find(([other, held]) => other < id && held.change.now === change.now && held.change.url === change.url && held.change.kind === change.kind && held.change.unit === change.unit);
@@ -120,6 +119,7 @@ export function rivalChanges(siteId: string, claims: readonly CitedClaim[], read
     Object.assign(first[1], { since: since > first[1].since ? since : first[1].since, change: { ...first[1].change, old: [...new Set([...first[1].change.old, ...change.old])].sort() } });
     found.delete(id);
   }
+  // Keyed on what stopped being true and the newest read that held it, so a price that comes back and goes again is a new change.
   return [...found].map(([id, { change, since }]) => ({ ...change, key: hash([siteId, id, since]) }));
 }
 
