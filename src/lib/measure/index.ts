@@ -200,11 +200,17 @@ async function readDocument(
   // A bot-protection page or an error answer is not the site's: nothing on
   // it is a fact of the site, so it is read as a page that could not be read.
   const not = notTheSiteOf(stored);
-  if (not === null) return { url, facts: factsOf(stored, at), html: stored.html, at, refusal: null, protection: null, error: null };
+  if (not === null) return { url, ...readOf(stored, at), at, refusal: null, protection: null, error: null };
   const unread = { url, html: null, at, refusal: null };
   return not.kind === "protection"
     ? { ...unread, facts: unmeasured("undeterminable", at, BOT_PROTECTION), protection: not.vendor, error: null }
     : { ...unread, facts: unmeasured("undeterminable", at), protection: null, error: { status: not.status, retryAfterMs: not.retryAfterMs, fresh: result.fresh } };
+}
+
+/** A document's facts and its markup; a document too large to read is read as one that could not be read. */
+function readOf(document: StoredDocument, at: Date): { facts: Measured<OnPageFacts>; html: string | null } {
+  const facts = factsOf(document, at);
+  return { facts, html: facts.kind === "unmeasured" ? null : document.html };
 }
 
 /**
@@ -387,7 +393,7 @@ export async function measureDomain(
   const drawing = slow ? renderedHome(c, ports, homeUrl, windowDays, SLOW_HOME.RENDER_MS) : Promise.resolve(null);
   let home: DocumentRead =
     drawn !== null
-      ? { ...plain, facts: factsOf(drawn, plain.at), html: drawn.html }
+      ? { ...plain, ...readOf(drawn, plain.at) }
       : slow
         ? { ...plain, facts: unmeasured("undeterminable", plain.at, HOME_TIMEOUT), refusal: null }
         : plain;
@@ -549,7 +555,7 @@ export async function measureDomain(
     logDriver("home_timeout", { domain: a.domain, rendered: late !== null });
     if (late === null) guarded = { ...guarded, homeTimedOut: true };
     else {
-      home = { ...home, facts: factsOf(late, plain.at), html: late.html };
+      home = { ...home, ...readOf(late, plain.at) };
       onPage = home.facts;
       guarded = { ...guarded, renderedHome: late.html };
     }
