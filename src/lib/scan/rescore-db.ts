@@ -68,11 +68,15 @@ export function databaseRescore(client: typeof adminClient = adminClient, facts:
             md5: s.report_md5,
             report: s.report,
             siteId: s.site_id,
-            isCurrent: s.is_current === true,
+            isCurrent: s.site_id === null && s.is_current === true,
             freePageState: written.has(s.id) ? "written" : null,
           });
         }
-        if (page.length < PAGE) return out;
+        if (page.length < PAGE) {
+          // Oldest first, so the last finished pass kept for each site is its newest.
+          const newest = new Map(out.flatMap((s) => (s.siteId === null || s.status === "failed" ? [] : [[s.siteId, s.id] as const])));
+          return out.map((s) => (s.siteId === null ? s : { ...s, isCurrent: newest.get(s.siteId) === s.id }));
+        }
         after = page.at(-1);
       }
     },

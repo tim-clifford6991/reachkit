@@ -21,13 +21,13 @@ export const readCategoryChoice = cache(async function readCategoryChoice(): Pro
   const account = await requireSetUpAccount();
 
   // Imported at the call: each reaches `@/lib/db`.
-  const [{ readCurrentReport }, { readSiteCategory }, { broaderCategories }] = await Promise.all([
+  const [{ readSiteReport }, { readSiteCategory }, { broaderCategories }] = await Promise.all([
     import("@/lib/scan/report"),
     import("@/lib/scan/site-category"),
     import("@/lib/market/questions/broader"),
   ]);
   const [report, confirmed] = await Promise.all([
-    readCurrentReport(account.domain),
+    readSiteReport({ siteId: account.siteId, domain: account.domain }),
     readSiteCategory(account.siteId),
   ]);
   type Profile = NonNullable<Parameters<typeof broaderCategories>[0]["profile"]>;

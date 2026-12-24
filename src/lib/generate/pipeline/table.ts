@@ -96,8 +96,15 @@ const FROM_BEFORE_RE = /(?<![\p{L}])(?:(?:starts?|starting)\s+(?:at|from)|from|a
 const UNIT = "hour|hr|day|night|week|month|mon|mo|year|yr|user|seat|person|visit|site|page|bag|item|lesson|call-?out|kg|loaf|stunde|std|tag|nacht|woche|monat|jahr|nutzer|platz|besuch|seite|stück|behandlung";
 const BY = "per|pro|je|im|an?|und", EVERY = "monthly|yearly|annually|monatlich|jährlich";
 const PER_RE = new RegExp(String.raw`^(?:(?:\s*\/\s*|\s*,?\s+(?:${BY})\s+)(?:${UNIT})(?![\p{L}])|\s+(?:${EVERY})(?![\p{L}]))*`, "iu");
-const END_RE = /^\s*(?:$|[.;:!?)]|[,–—]?\s*(?:but|aber|while|während|whereas)\s)/iu;
+// A dot or colon ends a clause only at the end of the text or before a capital, so "1.000", "1.5" and "approx. 5" stay inside it.
+const STOP = String.raw`[;!?)]|[.:](?=\s+\p{Lu}|\s*$)`;
+const END_RE = new RegExp(String.raw`^\s*(?:$|${STOP}|[,–—]?\s*(?:but|aber|while|während|whereas)\s)`, "u");
 const MONTH_RE = /^(?:mo|mon|month|monthly|monat|monatlich)$/i, YEAR_RE = /^(?:yr|year|yearly|annually|jahr|jährlich)$/i;
+// After a period, a clause on what the price buys, whom it is for or for how long, printed word for word.
+const FOR_RE = new RegExp(String.raw`^\s+[Ff](?:or|ür)\s(?:(?!${STOP}).)*`, "u");
+const FOR_WORDS = 12;
+/** A billing term in the next sentence belongs to the price before it. */
+const BILLED_NEXT_RE = new RegExp(String.raw`^\s*[.;:!?)]\s*(?:\p{L}+\s+){0,2}(?:${EVERY})(?![\p{L}])`, "iu");
 /** The capitalised word a price follows, the plan's name unless it is a word for prices or the product's own name. */
 const PLAN_BEFORE_RE = /(?<![\p{L}])(\p{Lu}[\p{L}+]*)\s*[:–-]?\s*$/u;
 const NOT_PLAN_RE = /^(?:pricing|prices?|plans?|from|starting|starts?|only|just|costs?|preise?|ab|nur)$/i;
@@ -112,13 +119,19 @@ function priceOf(pack: TablePack, passage: string, product: string, plan?: strin
   const head = passage.slice(0, at.index), rest = passage.slice(at.index + at[0].length);
   if (RANGE_BEFORE_RE.test(head)) return undefined;
   const per = PER_RE.exec(rest)?.[0] ?? "";
-  if (!END_RE.test(rest.slice(per.length))) return undefined;
   // A period alone is said in the table's own words.
   const said = (per.match(/\p{L}+/gu) ?? []).filter((word) => !new RegExp(`^(?:${BY})$`, "iu").test(word));
   const period = said.length === 0 ? undefined : said.every((word) => MONTH_RE.test(word)) ? "body.table.monthly" : said.every((word) => YEAR_RE.test(word)) ? "body.table.yearly" : undefined;
+  const after = rest.slice(per.length);
+  const run = period === undefined ? "" : (FOR_RE.exec(after)?.[0] ?? "");
+  const clause = run.replace(/\s+/g, " ").trim();
+  if (clause.split(" ").length > FOR_WORDS) return undefined;
+  const tail = after.slice(run.length);
+  if (!END_RE.test(tail) || BILLED_NEXT_RE.test(tail)) return undefined;
   const amount = at[0].replace(/\s+/g, " ").replace(/[.,]$/, "");
   const unit = per.trim().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
-  const paid = period !== undefined ? say(pack, period, { price: amount }) : unit === "" || unit.startsWith("/") ? `${amount}${unit}` : `${amount} ${unit}`;
+  const priced = period !== undefined ? say(pack, period, { price: amount }) : unit === "" || unit.startsWith("/") ? `${amount}${unit}` : `${amount} ${unit}`;
+  const paid = clause === "" ? priced : `${priced} ${clause[0]!.toLowerCase()}${clause.slice(1)}`;
   const value = FROM_BEFORE_RE.test(head) ? say(pack, "body.table.from", { price: paid }) : paid;
   const before = PLAN_BEFORE_RE.exec(head)?.[1];
   const named = plan?.trim() || (before === undefined || NOT_PLAN_RE.test(before) || product.toLowerCase().includes(before.toLowerCase()) ? undefined : before);
