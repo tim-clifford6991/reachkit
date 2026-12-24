@@ -5,7 +5,7 @@ import { DESTINATION_KEYS } from "../_destination/words";
 import { QUESTION_COPY } from "./_setup/business";
 import { ROW_COPY_KEY } from "./_setup/stages";
 
-const HEADER = ["chrome.wordmark", "settings.account.title", "setup.step.site", "setup.step.check", "setup.step.publishing"] as const;
+const HEADER = ["chrome.wordmark", "draft.live.new-tab", "settings.account.title", "setup.step.site", "setup.step.check", "setup.step.publishing"] as const;
 export const headerWords = () => wordsOf(HEADER);
 
 /** `/setup/connect`, and the record, the bar and the week that `/setup`'s last step draws too. */
@@ -24,7 +24,7 @@ export const setupWords = () =>
   wordsOf([
     ...CONNECT, ...Object.values(QUESTION_COPY), "setup.pass.started", ...Object.values(ROW_COPY_KEY),
     "setup.destination.dnsPending",
-    "ai-answers.questions.title", "chrome.footer.contact.address", "draft.live.new-tab", "offer.setup.book", "offer.setup.help.all",
+    "ai-answers.questions.title", "chrome.footer.contact.address", "offer.setup.book", "offer.setup.help.all",
     "offer.setup.late", "offer.setup.lock", "offer.setup.lock.line", "offer.setup.place", "offer.setup.place.call", "offer.setup.place.line",
     "offer.setup.place.reply", "setup.address.assurance", "setup.address.change", "setup.address.label",
     "setup.address.missing", "setup.address.placeholder", "setup.address.refused.not-a-domain", "setup.address.refused.unreachable", "setup.back",

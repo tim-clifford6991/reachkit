@@ -18,7 +18,7 @@ const LABEL = {
 } as const;
 
 /** `step` is `null` while the step is not known yet: every bar is drawn, none is current. */
-export type HeaderWords = Words<"chrome.wordmark" | typeof SETTINGS_TAB_COPY_KEY.account | (typeof LABEL)[SetupStepId]>;
+export type HeaderWords = Words<"chrome.wordmark" | "draft.live.new-tab" | typeof SETTINGS_TAB_COPY_KEY.account | (typeof LABEL)[SetupStepId]>;
 
 export function SetupHeader(p: { step: SetupStepId | null; words: HeaderWords; children?: React.ReactNode }): React.JSX.Element {
   const at = p.step === null ? -1 : stepIndex(p.step);
@@ -27,8 +27,9 @@ export function SetupHeader(p: { step: SetupStepId | null; words: HeaderWords; c
       <div className={HEADER_INNER}>
         <div className={BRAND_ROW}>
           <Brand href="/app" name={p.words["chrome.wordmark"]} />
-          <a href={SETTINGS_TAB_HREF.account} className={`link link-hover inline-flex min-h-11 shrink-0 items-center ${QUIET}`} data-testid="setup-account">
-            {p.words[SETTINGS_TAB_COPY_KEY.account]}
+          {/* Its own tab: what was typed is in this one. */}
+          <a href={SETTINGS_TAB_HREF.account} target="_blank" rel="noopener" className={`link link-hover inline-flex min-h-11 shrink-0 items-center ${QUIET}`} data-testid="setup-account">
+            {p.words[SETTINGS_TAB_COPY_KEY.account]} <span className="sr-only">{p.words["draft.live.new-tab"]}</span>
           </a>
         </div>
         <ol className={STEPS} data-testid="setup-steps" data-current={p.step ?? undefined} data-frame={REGION.steps}>
