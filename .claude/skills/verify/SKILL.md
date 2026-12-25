@@ -9,7 +9,7 @@ Look at the thing itself, not only its code. The rules are in `docs/PROCESS.md` 
 
 ## A screen
 
-The `no overflow · axe` job keeps pictures of every screen it sweeps, top to bottom, with seeded data, at 390 and 1280, light and dark. They are kept 7 days and are there even when the sweep is red.
+The `sweep` parts behind `no overflow · axe` keep pictures of every screen it sweeps, top to bottom, with seeded data, at 390 and 1280, light and dark. They are kept 7 days and are there even when the sweep is red.
 
 1. Find the run: `gh pr checks <n>`; its id is the number after `/runs/` in that job's link.
 2. `gh run download <run id> -p 'screens-*' -D <scratch dir>`

@@ -5,9 +5,8 @@ import { contentSecurityPolicy, demoOrigins, STATIC_PAGES_SOURCE } from "./src/a
 
 // BP-001's own file (`code:` glob `next.config.ts`). WO-001 step 3 and the
 // file plan: typed config; `serverExternalPackages` for the Supabase admin
-// client; no `ignoreBuildErrors` and no `ignoreDuringBuilds` — a build that
-// hides a type error defeats the pins-first CI order BP-005's NFR budget
-// states, so neither key is set (their default is `false`).
+// client; a build that hides a type error defeats the pins-first CI order
+// BP-005's NFR budget states, so only CI's sweep leaves the check out.
 // ADR-002 / REQ-001 c8 (issue #13): "Every response from /scan/{domain} —
 // report, removal line, malformed line, refusal, cooldown, progress —
 // carries `noindex` as both a meta tag and an `X-Robots-Tag` header, and
@@ -104,6 +103,8 @@ const ON_DEMO = DEMO === null ? [] : [{ type: "host" as const, value: new URL(DE
 const DEMO_LEAVES = "/:path((?!app(?:/|$)|_next/|brand/|icon\\.|apple-icon\\.|manifest\\.webmanifest$).*)";
 
 const nextConfig: NextConfig = {
+  // The same run's `typecheck · lint` job checks the same files, once instead of in every part of the sweep.
+  typescript: { ignoreBuildErrors: process.env.RK_LAYOUT_PART !== undefined },
   // The Tailwind compiler and its native addons are required as they ship, never bundled: the
   // hosted `/style.css` route runs them once, during `next build`.
   serverExternalPackages: ["@supabase/supabase-js", "@tailwindcss/postcss", "@tailwindcss/oxide", "lightningcss"],

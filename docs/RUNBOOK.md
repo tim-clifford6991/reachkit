@@ -67,6 +67,10 @@ request from a fork waits for approval, and the default token is read-only. `Nig
 (`.github/workflows/layout-nightly.yml`) runs every job on `main` at 02:41 UTC and opens or comments
 on one `[nightly] full run on main is red` issue.
 
+Two required checks each gather parts that run side by side: `typecheck · lint · unit` (`static`,
+`unit n/m`) and `no overflow · axe` (`sweep n/m`, `sweep rest`). A red one is explained in the log of
+its part. To add a part, extend that job's `matrix.part` in `ci.yml`; the cases are dealt out by it.
+
 Never register a self-hosted runner on this repository while it is public.
 `gh api repos/tim-clifford6991/reachkit/actions/runners` must read `total_count: 0`.
 

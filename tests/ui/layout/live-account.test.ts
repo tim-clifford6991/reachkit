@@ -226,7 +226,7 @@ describe("a customer's first week, and a market too small", () => {
 
       // The main sweep's own widths, themes, checks and axe.
       for (const { width, themes } of noOverflowCasesFor("/app")) {
-        it(
+        it.concurrent(
           `/app, ${state.name} @ ${width}px, ${themes.join(" and ")}`,
           async () => {
             const route = { path: "/app", cookie: state.cookie() };

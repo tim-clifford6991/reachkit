@@ -1,0 +1,19 @@
+name: Node and the dependencies
+description: >-
+  Node 22 and `node_modules`, restored as installed for this manifest and lockfile;
+  `npm ci` runs when either is new, and fails where they disagree.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - id: modules
+      uses: actions/cache@v4
+      with:
+        path: node_modules
+        key: modules-${{ runner.os }}-22-${{ hashFiles('package.json', 'package-lock.json') }}
+    - if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci

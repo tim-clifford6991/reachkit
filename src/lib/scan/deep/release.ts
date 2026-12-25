@@ -36,7 +36,7 @@ async function readSetupRow(siteId: string): Promise<SetupRow | null> {
   return (data?.[0] ?? null) as SetupRow | null;
 }
 
-function latched(row: SetupRow): Released | null {
+function latched(row: Pick<SetupRow, "setup_released_at" | "setup_released_reason">): Released | null {
   if (row.setup_released_at === null || row.setup_released_reason === null) return null;
   return {
     released: true,
@@ -67,9 +67,12 @@ export async function releaseToApp(a: {
 
   // Zero rows: somebody latched first, or there is no such site. Read
   // back rather than assume — the caller is owed the reason that actually
-  // stands, not the one it offered.
-  const row = await readSetupRow(a.siteId);
-  const already = row === null ? null : latched(row);
+  // stands, not the one it offered. Its own columns make it its own request:
+  // a render answers a GET it has already made with the row as it was then.
+  const stands = await dbAdmin().from("sites").select("setup_released_at, setup_released_reason").eq("id", a.siteId).limit(1);
+  if (stands.error) throw new Error(`releaseToApp: ${stands.error.message}`);
+  const row = stands.data?.[0];
+  const already = row === undefined ? null : latched(row as Pick<SetupRow, "setup_released_at" | "setup_released_reason">);
   if (already === null) {
     throw new Error(`releaseToApp: no site ${a.siteId} to release`);
   }

@@ -1,16 +1,11 @@
 # Required on main: typecheck · lint · unit, audit, schema · RLS, and — since
 # the owner's ruling of 2026-09-21 closing #910 — no overflow · axe.
-# Every job here reports on every pull request. Since the owner's ruling of
-# 2026-10-18 (#1525) a report may be success with a reason: `no overflow ·
-# axe` runs the sweep only where a screen can change, and otherwise passes
-# with one line that says why. Nothing that can change a screen merges
-# unswept: a check whose findings arrive after the merge is a check nobody
-# can act on, which is how the two browser jobs this one absorbed came to be
-# red for days without anybody seeing it (#976). The nightly sweep of `main`
-# (`layout-nightly.yml`) is a net under the skip, not a gate. No pixel baseline blocks a merge, and none
-# is kept (docs/DESIGN.md, docs/PROCESS.md). Nor does anything run again on
-# the push to `main` a merge makes: those jobs already ran on the pull request,
-# and a result that arrives after the merge cannot stop it (2026-09-24, #1052).
+# Two of those checks gather parts that run side by side; the parts are not
+# required by name. `no overflow · axe` sweeps only where a screen can change
+# (owner, 2026-10-18), and otherwise passes with one line that says why. The
+# nightly run of `main` (`layout-nightly.yml`) is a net under the skip, not a
+# gate. No pixel baseline is kept (docs/DESIGN.md, docs/PROCESS.md), and
+# nothing runs again on the push to `main` a merge makes.
 #
 # **Where each job runs** (owner, 2026-10-22). The repository is public, so
 # every job runs on `ubuntu-latest`: a self-hosted runner would run a fork's
@@ -33,9 +28,8 @@ jobs:
   # request whose files are all under `docs/`, or are markdown (`*.md`,
   # `CLAUDE.md`) outside `src/`, `tests/`, `supabase/`, `.github/` and
   # `scripts/`, needs only `audit` (drift-audit.yml), which is the job that
-  # reads the documents. The three jobs below then report *skipped*, which
-  # the merge reads as passed, rather than running for about
-  # 25 minutes. Any other file — code, tests, migrations, workflows,
+  # reads the documents. The other jobs are then skipped, and their checks
+  # pass. Any other file — code, tests, migrations, workflows,
   # scripts, `package.json`, `package-lock.json`, config — runs all four.
   #
   # The list is of what may skip, so a file nobody thought of runs
@@ -78,27 +72,19 @@ jobs:
           fi
           git diff --name-only HEAD^1 HEAD | node scripts/ci-changes.mjs
 
-  check:
-    name: typecheck · lint · unit
+  static:
+    name: typecheck · lint
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # **Caches and four workers**. tsc is `incremental` in
-      # tsconfig.json and eslint runs with `--cache`; both files are kept
-      # between runs of a pull request. A checkout resets every mtime, so
-      # eslint compares content, not metadata. The key carries the lockfile,
-      # so a plugin upgrade starts cold. vitest runs one worker per runner vCPU
-      # (4), which pushes the whole-tree scans past vitest's 5 s default.
+      - uses: ./.github/actions/deps
+      # tsc is `incremental` in tsconfig.json and eslint runs with `--cache`;
+      # both files are kept between runs of a pull request. A checkout resets
+      # every mtime, so eslint compares content, not metadata. The key carries
+      # the lockfile, so a plugin upgrade starts cold.
       - uses: actions/cache@v4
         with:
           path: |
@@ -106,10 +92,28 @@ jobs:
             .eslintcache
           key: check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.run_id }}
           restore-keys: check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      # The route types `next build` would check, which the sweep's build leaves to this job.
+      - run: npx next typegen
       - run: npm run typecheck
       - run: npm run lint -- --cache --cache-strategy content
       - run: node scripts/daisy-include.mjs
       - run: npm run unused
+
+  unit:
+    name: unit ${{ matrix.part }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/2, 2/2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/deps
       # `affected` hands `vitest related` the merge commit's surviving paths
       # plus every suite that reads the tree from disk, which no import links
       # to the diff; `full` (or a failed filter) runs them all. `test:unit` and
@@ -122,23 +126,43 @@ jobs:
             echo "unit=affected: the test files the diff reaches through an import run, and every test that walks files from disk; 'what changed' lists each path."
             list=$(git diff --name-only --diff-filter=d HEAD^1 HEAD | node scripts/ci-changes.mjs --related)
             mapfile -t files <<< "$list"
-            npm run test:unit:related -- "${files[@]}"
+            npm run test:unit:related -- --shard=${{ matrix.part }} "${files[@]}"
           else
             echo "unit=full: a path in the diff reaches tests through no import, or this is not a pull request; 'what changed' tags it 'full'."
-            npm run test:unit
+            npm run test:unit -- --shard=${{ matrix.part }}
           fi
 
-  no-overflow:
-    name: no overflow · axe (390 / 768 / 1280, light and dark)
+  # The one check a merge waits for, over the parts above. A document-only pull request skips both.
+  check:
+    name: typecheck · lint · unit
+    needs: [changes, static, unit]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          CODE: ${{ needs.changes.outputs.code }}
+          PARTS: ${{ needs.static.result }} ${{ needs.unit.result }}
+        run: |
+          echo "typecheck · lint and unit: $PARTS"
+          [ "$PARTS" = "success success" ] || { [ "$CODE" = false ] && [ "$PARTS" = "skipped skipped" ]; }
+
+  # Each part builds the app and seeds a database of its own, so no two share
+  # a row; `no-overflow` below is the one check a merge waits for.
+  sweep:
+    name: sweep ${{ matrix.part }}
     needs: changes
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.changes.outputs.ui != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # The sweep's PostgreSQL 18 is this service, as in `db`; where no screen
-    # can change the image is empty and no container starts.
+    strategy:
+      fail-fast: false
+      matrix:
+        # `n/m` is that share of `no-overflow.test.ts`'s cases; `rest` is every other file.
+        part: [1/3, 2/3, 3/3, rest]
     services:
       postgres:
-        image: ${{ needs.changes.outputs.ui != 'false' && 'postgres:18' || '' }}
+        image: postgres:18
         env:
           POSTGRES_USER: reachkit
           POSTGRES_PASSWORD: reachkit
@@ -150,20 +174,9 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
-    # **The fourth merge gate** (owner's ruling of 2026-09-21, closing #910;
-    # `docs/PROCESS.md`'s Gates table is where it is written down), and the
-    # one browser job there is. It runs the whole `layout` project: the
-    # route sweep, the eyebrow rung, the heading scale, the live and week-0
-    # accounts, Settings with a field open, the current Settings tab on
-    # screen, the security headers, the theme slots and the values, and the
-    # landing's script budget (#988). Its pictures are for reading only. The owner
-    # looks at `dev.reachkit.app` for taste, not as a second pass over this gate.
-    #
-    # Every failure it can produce is a sentence naming an element on a
-    # named screen at a named width in a named theme, which is what makes
-    # it fit to block a merge. Strategy that is not a layout measure
-    # (titles, retired names) is tests/ui/design/strategy.test.ts in the
-    # unit job, as docs/DESIGN.md states. The owner looks for taste.
+    # The whole `layout` project; its pictures are for reading only. Every failure it can
+    # produce is a sentence naming an element on a named screen at a named
+    # width in a named theme, which is what makes it fit to block a merge.
     #
     # **Where the data comes from.**
     # `scripts/db-substrate/up.sh --run` against the `postgres:18` service,
@@ -171,49 +184,60 @@ jobs:
     # applying the migrations and seeding the four accounts, and
     # `tests/ui/layout/auth-stub.ts` answering `getUser()` — the substrate
     # has no GoTrue. Nothing reaches a vendor.
-    #
-    # **Where no screen can change** (owner, 2026-10-18, #1525, amending
-    # #910's "every job reports on every pull request"). It still reports on
-    # every pull request: where `ui` is false it succeeds with one reason
-    # line and runs nothing. Any path that can change a screen runs the
-    # whole sweep, as before. `layout-nightly.yml` sweeps `main` every night
-    # and opens an issue when it is red.
     steps:
-      - name: no screen can change — the sweep is not needed
-        if: ${{ needs.changes.outputs.ui == 'false' }}
-        run: |
-          line="No path in this pull request can change a screen (scripts/ci-changes.mjs, owner 2026-10-18, #1525). The sweep did not run; the nightly run on main sweeps every screen."
-          echo "$line"
-          echo "$line" >> "$GITHUB_STEP_SUMMARY"
-      - if: ${{ needs.changes.outputs.ui != 'false' }}
-        uses: actions/checkout@v4
-      - if: ${{ needs.changes.outputs.ui != 'false' }}
-        uses: ./.github/actions/layout-suite
-      # The sweep runs `next build`; its compiler cache is kept so a rerun rebuilds only what changed.
-      - if: ${{ needs.changes.outputs.ui != 'false' }}
-        uses: actions/cache@v4
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/layout-suite
+      # `next build`'s compiler cache. Only `main` saves it: at 1.5 GB, one per
+      # pull request pushes every other cache out of the repository's 10 GB.
+      - id: next
+        uses: actions/cache/restore@v4
         with:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'public/**', 'next.config.*') }}
           restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-      # The whole `layout` project, the landing's script budget included
-      # (#988).
       # A pull request sweeps each width in one theme (`noOverflowCasesFor`).
       - name: every screen, hydrated — no overflow, axe, the five checks
-        if: ${{ needs.changes.outputs.ui != 'false' }}
         env:
           RK_LAYOUT_PR: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          RK_LAYOUT_PART: ${{ matrix.part }}
         run: npm run test:layout
       # Pictures to read (.claude/skills/verify), seeded data only; keeping them never fails the job.
-      - if: ${{ !cancelled() && needs.changes.outputs.ui != 'false' }}
+      - if: ${{ !cancelled() }}
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: screens-${{ strategy.job-index }}
           path: zz-shots/
           retention-days: 7
-      - if: ${{ always() && needs.changes.outputs.ui != 'false' }}
+      - if: ${{ github.ref == 'refs/heads/main' && matrix.part == 'rest' && steps.next.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .next/cache
+          key: ${{ steps.next.outputs.cache-primary-key }}
+      - if: always()
         uses: ./.github/actions/db-substrate-down
+
+  # **Where no screen can change** (owner, 2026-10-18, #1525) it succeeds with
+  # one reason line. `layout-nightly.yml` sweeps `main` every night and opens
+  # an issue when it is red.
+  no-overflow:
+    name: no overflow · axe (390 / 768 / 1280, light and dark)
+    needs: [changes, sweep]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          UI: ${{ needs.changes.outputs.ui }}
+          SWEEP: ${{ needs.sweep.result }}
+        run: |
+          if [ "$UI" = false ] && [ "$SWEEP" = skipped ]; then
+            line="No path in this pull request can change a screen (scripts/ci-changes.mjs, owner 2026-10-18, #1525). The sweep did not run; the nightly run on main sweeps every screen."
+          else
+            line="Every part of the sweep: $SWEEP."
+          fi
+          echo "$line" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$SWEEP" = success ] || { [ "$UI" = false ] && [ "$SWEEP" = skipped ]; }
 
   db:
     name: schema · RLS (live Postgres)
@@ -243,11 +267,7 @@ jobs:
           --health-retries 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/deps
       - uses: ./.github/actions/db-substrate
       - run: npx vitest run --project db
       - if: always()

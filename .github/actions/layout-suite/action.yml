@@ -1,11 +1,10 @@
 # .github/actions/layout-suite/action.yml — everything the browser sweep needs
 #
 # `layout` in `ci.yml` runs the suite (issue #404). This action is the shared
-# setup: Node, `npm ci`, Chromium and the twelve fixture bindings, so the job
-# does not carry that list itself.
+# setup: Node, the dependencies, Chromium and the twelve fixture bindings, so
+# the job does not carry that list itself.
 #
-# On a GitHub-hosted runner Chromium comes with its system libraries
-# (`--with-deps`).
+# The runner image ships Chrome, so Chromium's system libraries are there.
 name: Set up the layout suite
 description: >-
   Node, dependencies, Chromium, the db substrate and the fixture
@@ -15,14 +14,9 @@ description: >-
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
-      with:
-        node-version: 22
-        cache: npm
+    - uses: ./.github/actions/deps
     - shell: bash
-      run: npm ci
-    - shell: bash
-      run: npx playwright install --with-deps chromium
+      run: npx playwright install chromium
     - uses: ./.github/actions/db-substrate
     - name: environment (src/lib/config/env.ts parses at build; the Supabase bindings are the substrate's, the rest are fixtures no vendor is reached with)
       shell: bash

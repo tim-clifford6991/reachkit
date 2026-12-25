@@ -9,7 +9,8 @@ import https from "node:https";
 /** Refuses the network until the returned function puts it back. */
 export function refuseNetwork(who: string, advice: string): () => void {
   const refuse = (via: string): never => {
-    throw new Error(`${who}: a real network call was attempted via ${via}. ${advice}`);
+    // The code Supabase's client reads as final: without it a refused read is tried again after 1, 2 and 4 seconds.
+    throw Object.assign(new Error(`${who}: a real network call was attempted via ${via}. ${advice}`), { code: "ABORT_ERR" });
   };
   const saved = {
     fetch: globalThis.fetch,
