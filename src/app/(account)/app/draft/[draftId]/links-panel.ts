@@ -1,4 +1,4 @@
-// SPEC §7 (2026-10-10, issue 1391) — *Links on this page*.
+// SPEC §7 — *Links on this page*.
 //
 // Every link the body in front of the customer carries, in three groups:
 // their own site's pages, their own articles, and the public pages a claim

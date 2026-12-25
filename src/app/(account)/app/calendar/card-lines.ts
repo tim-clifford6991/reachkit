@@ -1,6 +1,5 @@
-// SPEC §7 (2026-09-20, #908, issue 930) — "a day with no page says why in
-// at most two words; the day panel carries the full reason": a decision
-// about words, so it is made here rather than in the card's JSX.
+// SPEC §7 — "a day with no page says why in at most two words; the day panel carries the full
+// reason": a decision about words, so it is made here rather than in the card's JSX.
 //
 // **The short form is not a truncated long form.** `empty.ts` already
 // decides *which* cause a date has (`accountFor`, one fixed precedence,
@@ -23,8 +22,8 @@ import type { DayCell, PageOnDay } from "./month";
 /**
  * The ≤2-word form of every cause, total over the union.
  *
- * `unattributed` has its own key (SPEC §7, 2026-10-07, issue 1321): a day
- * says ReachKit stopped only where a stop is recorded for it.
+ * `unattributed` has its own key (SPEC §7): a day says ReachKit stopped only where a stop is
+ * recorded for it.
  *
  * The three held-by-setting arms share one too. The long forms differ
  * because each names the setting and where to change it; at two words they
@@ -46,18 +45,18 @@ export const EMPTY_SHORT_COPY_KEY: Readonly<Record<EmptyCause, CopyKey>> = Objec
  * The two words a card states for a date with no page, or `null` where it
  * states none.
  *
- * It states none in two cases, and each is a rule from somewhere else:
- * the cell was not given the line at all (`statesLine`, issue 857 — supply
- * is stated once at the top of the screen and a law cause on the first
- * empty date in the plan only); or the date is past the plan horizon and carries the quiet marker instead.
+ * It states none in two cases, and each is a rule from somewhere else: the cell was not given the
+ * line at all (`statesLine`, supply is stated once at the top of the screen and a law cause on the
+ * first empty date in the plan only); or the date is past the plan horizon and carries the quiet
+ * marker instead.
  */
 export function shortCauseFor(cell: DayCell): string | null {
   if (cell.page !== null || cell.empty === null || !cell.statesLine) return null;
   return writtenLine(EMPTY_SHORT_COPY_KEY[cell.empty.cause]);
 }
 
-/** Issue 857's quiet marker, in the room a card has: the first date past
- *  the horizon that holds no page. The panel states the full line. */
+/** The quiet marker, in the room a card has: the first date past the horizon that holds no page.
+ * The panel states the full line. */
 export function horizonShortFor(cell: DayCell): string | null {
   return cell.horizonMarker ? writtenLine("calendar.horizon.short") : null;
 }

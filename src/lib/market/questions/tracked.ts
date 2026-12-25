@@ -1,6 +1,4 @@
-// SPEC §6 (2026-09-20, #908; its two numbers confirmed as written by the
-// owner on 2026-09-21, §12 · #985) — which questions a weekly pass tracks,
-// and how the set stays the size it promised to be.
+// SPEC §6 — which questions a weekly pass tracks, and how the set stays the size it promised to be.
 //
 // "Each published page's own question may join the tracked set: **at most
 // 24 tracked questions in all** (the twelve plus twelve) … and a page's

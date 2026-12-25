@@ -1,6 +1,5 @@
-// SPEC §6 (owner ruling 2026-09-17, issue 837) — the Server Function behind
-// the thin-market choice: the founder's category in, a pass measured again
-// now, or the one line saying why not.
+// SPEC §6 — the Server Function behind the thin-market choice: the founder's category in, a pass
+// measured again now, or the one line saying why not.
 //
 // Whether a pass may start, the saved category and the send are
 // `@/lib/scan/deep/remeasure`'s; this reads one field, names the account from

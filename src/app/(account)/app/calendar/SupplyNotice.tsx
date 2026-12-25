@@ -1,5 +1,5 @@
-// SPEC §7 (2026-09-24, #1059): the calendar's one statement of supply. It
-// carries no market chooser, because the product picks a broader market (owner R17).
+// SPEC §7: the calendar's one statement of supply. It carries no market chooser, because the
+// product picks a broader market.
 import type React from "react";
 import { Info } from "lucide-react";
 

@@ -2,8 +2,7 @@
 // Split out of `phrase.ts` (which buys a model call beside them) so a
 // caller that only words a search reaches no model seam at all.
 //
-// The forms are each language's own (SPEC §6, owner D66, issue 1311):
-// `src/lib/locale/language/` holds them.
+// The forms are each language's own (SPEC §6): `src/lib/locale/language/` holds them.
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 

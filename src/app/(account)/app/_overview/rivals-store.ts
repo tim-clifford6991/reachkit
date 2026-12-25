@@ -75,11 +75,9 @@ export async function readRivalFacts(site: RivalsSite): Promise<RivalsFacts> {
 }
 
 /**
- * The sites that hold the most of the measured first pages and are neither
- * the customer's nor a tracked rival's (SPEC §4, 2026-10-09, issue 1365):
- * who the card names where no rival is there. A forum or a social network
- * is not a business and is never named. Most places first, then the better
- * place.
+ * The sites that hold the most of the measured first pages and are neither the customer's nor a
+ * tracked rival's (SPEC §4): who the card names where no rival is there. A forum or a social
+ * network is not a business and is never named. Most places first, then the better place.
  */
 export function holdersOf(
   serps: NonNullable<StoredReport["serps"]>,

@@ -21,7 +21,7 @@ export type InsertOutcome =
    *  weekly top-up re-deriving the same target must add nothing. */
   | { outcome: "duplicate" };
 
-/** One row of a committed week (issue 1559). */
+/** One row of a committed week. */
 export interface PlanEntry {
   opportunityId: string;
   place: number;
@@ -39,8 +39,7 @@ export interface DraftedPage {
   state: string;
   title: string | null;
   row: OpportunityRow;
-  /** The type the page was written as (`drafts.meta.contentType`), where
-   *  the draft records one (issue 1455). */
+  /** The type the page was written as (`drafts.meta.contentType`), where the draft records one. */
   writtenAs?: string | null;
 }
 
@@ -71,7 +70,7 @@ export interface OpportunityStore {
   clustersAt(siteId: string, urls: readonly string[]): Promise<readonly string[]>;
   /** The top tens the given scans bought, by `queryKey`, a later scan's over an earlier one's; never the whole report. */
   topTens(scanIds: readonly string[]): Promise<ReadonlyMap<string, readonly string[]>>;
-  /** The same top tens with each result's domain, address and title, and when the scan bought them (issue 1506). */
+  /** The same top tens with each result's domain, address and title, and when the scan bought them. */
   topTenRows(scanIds: readonly string[]): Promise<ReadonlyMap<string, TopTenRead>>;
   /** The "People also ask" and related searches of this site's research SERPs, each with its search, bought in the last `days`. */
   askedBeside(siteId: string, days: number): Promise<readonly AskedBeside[]>;
@@ -111,18 +110,17 @@ export interface OpportunityStore {
   /** Records whether a row passes readiness, with its reason when it does
    *  not. The two are written together, as the schema's biconditional asks. */
   setReadiness(opportunityId: string, reason: UnreadyReason | null): Promise<void>;
-  /** The band a row carries, brought up to today's right-sizing law from
-   *  the evidence already on it (issue 884). Written only where it changed,
-   *  and never from a new measurement — `rebandFor` is arithmetic over
-   *  stored numbers. */
+  /** The band a row carries, brought up to today's right-sizing law from the evidence already on
+   * it. Written only where it changed, and never from a new measurement — `rebandFor` is
+   * arithmetic over stored numbers. */
   setFitBand(opportunityId: string, band: Winnability): Promise<void>;
-  /** The volume a pass read for a row it already held unmeasured (SPEC §6,
-   *  D64, issue 1301): the column, and the same figure in its evidence. */
+  /** The volume a pass read for a row it already held unmeasured (SPEC §6): the column, and the
+   * same figure in its evidence. */
   setVolume(opportunityId: string, volume: number, evidence: Evidence): Promise<void>;
   /** The row's evidence with the shape its stored results page gives it (`readiness.ts`), and its title where one is given. */
   setEvidence(opportunityId: string, evidence: Evidence, title?: string): Promise<void>;
-  /** Stores the pass's business-fit judgement on a row it already held
-   *  (issue 1134): judged once, read by readiness and the ranking. */
+  /** Stores the pass's business-fit judgement on a row it already held: judged once, read by
+   * readiness and the ranking. */
   setBusinessFit(opportunityId: string, fit: BusinessFit, source: TopicSource, pageType: PageType | null): Promise<void>;
   /** The site's structured market in force (`null` where none has been
    *  concluded) — what the fit is judged against — and the rivals it is
@@ -130,58 +128,53 @@ export interface OpportunityStore {
   marketFor(siteId: string, a?: { quoted: true }): Promise<{
     market: MarketConclusion | null;
     competitors: readonly string[];
-    /** The site's tracked buyer prompts, the branded ones left out (issue 1208). Absent reads as none. */
+    /** The site's tracked buyer prompts, the branded ones left out. Absent reads as none. */
     prompts?: readonly string[];
-    /** The site's knowledge base as fit is shown it (issue 1133). Absent or `null` reads as none. */
+    /** The site's knowledge base as fit is shown it. Absent or `null` reads as none. */
     knowledge?: KnowledgeDigest | null;
-    /** Where the business serves (`sites.market.area`, D67). Absent or `null` reads as nowhere named. */
+    /** Where the business serves (`sites.market.area`). Absent or `null` reads as nowhere named. */
     area?: MarketConclusion["serves"];
   }>;
   /** SPEC §6: each live version of the site's pages, oldest first, with its row and its own latest Monday verdict. */
   judgedVersions(siteId: string): Promise<readonly JudgedVersion[]>;
   /** A row whose acceptance test passed: its status moves to `done`. */
   markDone(opportunityId: string): Promise<void>;
-  /** A row a draft was written from: `open` moves to `queued`, and no other
-   *  status moves (SPEC §7, 2026-09-15 — issue 712). `true` says it moved. */
+  /** A row a draft was written from: `open` moves to `queued`, and no other status moves (SPEC §7).
+   * `true` says it moved. */
   markQueued(opportunityId: string): Promise<boolean>;
   /** A claim whose draft was never saved is given back: `queued` moves to `open` in one conditional update, and no other status moves. */
   reopenIfQueued(opportunityId: string): Promise<void>;
-  /** A row whose draft the customer stopped: `open` or `queued` moves to
-   *  `dismissed`, and `done` stays done (SPEC §7, 2026-09-15 — issue 712). */
+  /** A row whose draft the customer stopped: `open` or `queued` moves to `dismissed`, and `done`
+   * stays done (SPEC §7). */
   markDismissed(opportunityId: string, a?: { stopped: true }): Promise<void>;
   /** A planned page the customer stopped: `open` moves to `dismissed` in one
    *  conditional update, and `true` says it moved. */
   dismissIfOpen(opportunityId: string): Promise<boolean>;
-  /** A row whose draft the generator stopped for the last time, or whose
-   *  stopped draft the founder skipped (SPEC §7, D26, issue 1179): it is
-   *  `open` and not ready (`resting`) until `until`. `open` and `queued`
-   *  move; `done` and `dismissed` stay. */
+  /** A row whose draft the generator stopped for the last time, or whose stopped draft the founder
+   * skipped (SPEC §7): it is `open` and not ready (`resting`) until `until`. `open` and `queued`
+   * move; `done` and `dismissed` stay. */
   rest(opportunityId: string, until: Date): Promise<void>;
   /** The host the site's live hosted destination serves at, or `null`. */
   hostedHostFor(siteId: string): Promise<string | null>;
-  /** The pages the site's hosted destination could update — its host and
-   *  the slugs of ReachKit's live publications there (issue 781) — or `null`
-   *  where the site's destination is not hosted. A read that fails updates
-   *  nothing: an update is never made ready on a guess. */
+  /** The pages the site's hosted destination could update — its host and the slugs of ReachKit's
+   * live publications there — or `null` where the site's destination is not hosted. A read that
+   * fails updates nothing: an update is never made ready on a guess. */
   hostedOwnPages(siteId: string): Promise<HostedOwnPages | null>;
-  /** The pages the crawl read of this domain (`site_profiles.inventory`) —
-   *  the update candidates the Improve family matches to the market's
-   *  questions (SPEC §7, 2026-09-16). Empty where no profile could be read:
-   *  Improve then reads only the ranked urls, never a guessed page. */
+  /** The pages the crawl read of this domain (`site_profiles.inventory`) — the update candidates
+   * the Improve family matches to the market's questions (SPEC §7). Empty where no profile could
+   * be read: Improve then reads only the ranked urls, never a guessed page. */
   inventoryFor(domain: string): Promise<readonly InventoryRow[]>;
   /** The profile the ranking's intent term is classified against — §6.7's
    *  own, read out of the current report's `market` alone. `null` where it
    *  has none, which makes the ranking empty rather than guessed. */
   profileForSite(siteId: string): Promise<Profile | null>;
-  /** SPEC §7 (2026-09-20, #928): the pages this site already has that are
-   *  worth scoring against one planned topic — the database's own narrowing
-   *  (full text, then trigram) over `known_content`. Empty where the index
-   *  could not be read, which reads as "nothing is covered": an index that
-   *  did not answer must never refuse a topic. */
+  /** SPEC §7: the pages this site already has that are worth scoring against one planned topic —
+   * the database's own narrowing (full text, then trigram) over `known_content`. Empty where the
+   * index could not be read, which reads as "nothing is covered": an index that did not answer
+   * must never refuse a topic. */
   knownContentNear(a: { siteId: string; query: string }): Promise<readonly KnownPage[]>;
-  /** SPEC §7 (2026-09-20, #928): re-reads both sources of known content
-   *  and writes what they say, before a pass derives. Never throws — a
-   *  source that could not be read leaves its own rows as they were. */
+  /** SPEC §7: re-reads both sources of known content and writes what they say, before a pass
+   * derives. Never throws — a source that could not be read leaves its own rows as they were. */
   refreshKnownContent(a: { siteId: string; inventory: readonly InventoryRow[] }): Promise<void>;
   /** The live pages ReachKit wrote for this site, each at its current version and marked with the customer's hold on it. */
   refreshPages(siteId: string): Promise<readonly OwnLivePage[]>;

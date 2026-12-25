@@ -1,20 +1,14 @@
 // BUILD §6.4 — the one way a byte leaves toward a customer- or dataset-supplied URL.
-// src/lib/egress/safe-fetch.ts — WO-018, BP-006 `## Public interface` /
-// `## Error & edge behavior`.
+// src/lib/egress/safe-fetch.ts.
 //
-// resolve → check → connect, in that order, and never the other way round:
-// `dns.lookup` resolves the hostname to exactly one address, `policy.ts`
-// checks that address, and only then does this module open a socket — to
-// that same, already-checked address (`options.host` below), never back to
-// the hostname. A hostname passed to the transport layer instead of the
-// pinned address would let the name be re-resolved between check and
-// connect (DNS rebinding / TOCTOU), which is the one hole BP-006 exists to
-// close (`tests/egress/safe-fetch.test.ts`'s pinning case fails first
-// against exactly that mistake — constitution §8).
+// resolve → check → connect, in that order, and never the other way round: `dns.lookup` resolves
+// the hostname to exactly one address, `policy.ts` checks that address, and only then does this
+// module open a socket — to that same, already-checked address (`options.host` below), never back
+// to the hostname. A hostname passed to the transport layer instead of the pinned address would let
+// the name be re-resolved between check and connect (DNS rebinding / TOCTOU).
 //
-// Never throws: every failure is a typed `FetchOutcome` with `ok: false`
-// (BP-006 decision 1) so a caller can tell "could not determine" apart from
-// "read it and it was empty" (REQ-004 criteria 6 and 7).
+// Never throws: every failure is a typed `FetchOutcome` with `ok: false` so a caller can tell
+// "could not determine" apart from "read it and it was empty".
 import http from "node:http";
 import https from "node:https";
 import dns from "node:dns";
@@ -25,36 +19,20 @@ import { readRobots, robotsAllows } from "./robots";
 import type { FetchOutcome, RobotsPolicy } from "./types";
 import { VERIFY } from "@/lib/config/constants";
 
-// ── Parameters chosen here, not stated by BP-006 (rule 1.1) ────────────────
+// ── Parameters chosen here ────────────────
 //
-// `MAX_REDIRECTS = 5`: BP-006 requires "redirects that leave the policy
-// (each hop re-checked)" but names no hop count. 5 is the common
-// server-side default (curl's own default is 50, most SSRF-guard libraries
-// use single digits); chosen narrow because every extra hop is another
-// opportunity to leave the policy, and this module's whole job is refusing
-// early. Reversal cost: one constant, no customer-visible consequence.
+// `MAX_REDIRECTS = 5`: narrow because every extra hop is another opportunity to leave the policy,
+// and this module's whole job is refusing early.
 const MAX_REDIRECTS = 5;
 
-// `MEASURE_USER_AGENT`: BP-005's `constants.ts` (WO-006, out of this WO's
-// file plan) declares `VERIFY.userAgent` for the `'reachkit-verify'` token
-// but no `MEASURE` group for `'reachkit-measure'` — WO-018's own `opts`
-// type names both tokens without either being declared for the second.
-// Chosen here as a parameter, same convention as `VERIFY.userAgent`: our
-// own machine token, never one of BP-005's six named AI reader agents, and
-// never customer copy. Reversal cost: trivial — a string literal used only
-// when `opts.userAgent === 'reachkit-measure'`; a one-line substitution
-// once BP-005 declares its own `MEASURE.userAgent`.
+// `MEASURE_USER_AGENT`: `constants.ts` declares `VERIFY.userAgent` for the `'reachkit-verify'`
+// token and nothing for `'reachkit-measure'`. Our own machine token, never one of the six named AI
+// reader agents, and never customer copy.
 const MEASURE_USER_AGENT = "ReachKitMeasure/1.0 (+https://reachkit.app)";
 
-// Default token when `opts.userAgent` is omitted. BP-006's interface
-// comment states no default for this option (unlike `timeoutMs`/`maxBytes`,
-// which do). Chosen here (rule 1.1): `'reachkit-measure'`, because
-// BP-006's `## Responsibility` names measurement ("Fetch any
-// customer-supplied or dataset-supplied URL exactly once") as the
-// module's primary caller (BP-010's measurement engine); verification
-// callers pass `userAgent: 'reachkit-verify'` explicitly. Reversal cost:
-// one default value, no customer-visible consequence — no caller in this
-// corpus yet omits the option.
+// Default token when `opts.userAgent` is omitted. The default is `'reachkit-measure'`, because
+// measurement is this module's primary caller; verification callers pass `userAgent:
+// 'reachkit-verify'` explicitly.
 const DEFAULT_USER_AGENT_TOKEN: "reachkit-measure" | "reachkit-verify" = "reachkit-measure";
 
 const DEFAULT_TIMEOUT_MS = 8000;
@@ -66,8 +44,8 @@ export type SafeFetchOpts = {
   maxBytes?: number;
   respectRobots?: boolean;
   userAgent?: "reachkit-measure" | "reachkit-verify";
-  /** The verb. Omitted is `GET`, which is every measurement caller — this
-   *  module's original and still principal use (issue #54). */
+  /** The verb. Omitted is `GET`, which is every measurement caller — this module's original and
+   * still principal use. */
   method?: "GET" | "POST" | "PUT" | "DELETE";
   /** Request headers the caller needs the destination to see: an
    *  `Authorization` for an API the site's own administrator authorised, a
@@ -81,24 +59,20 @@ export type SafeFetchOpts = {
   /** The request body, already serialised. Sent with an explicit
    *  `Content-Length`, so nothing is chunked and nothing is guessed. */
   body?: string;
-  /** Ends the fetch where it stands — a lookup, a connection or a body
-   *  half-read — and answers `timeout`. For a caller with a deadline of its
-   *  own wider than one fetch: the site-profile crawl aborts every read
-   *  still in flight when its budget is spent (issue 610). */
+  /** Ends the fetch where it stands — a lookup, a connection or a body half-read — and answers
+   * `timeout`. For a caller with a deadline of its own wider than one fetch: the site-profile
+   * crawl aborts every read still in flight when its budget is spent. */
   signal?: AbortSignal;
-  /** Hands back the undecoded body as `raw` as well as `html`. Only an
-   *  image read asks (the free scan's logo, #1069); every document reader
-   *  leaves it off, so a crawl does not hold each page twice. */
+  /** Hands back the undecoded body as `raw` as well as `html`. Only an image read asks (the free
+   * scan's logo); every document reader leaves it off, so a crawl does not hold each page twice. */
   keepRaw?: boolean;
 };
 
-// ── The robots port (BP-006 `readRobots`) ───────────────────────────────
+// ── The robots port ───────────────────────────────
 //
-// `robots.ts` (issue #22) is the reader behind this narrow port: it fetches
-// the document through this very module with `respectRobots: false`, so the
-// import cycle below is deliberate and terminates. When the reader cannot
-// determine — `{ ok: false }`, REQ-004 criterion 6's undeterminable — this
-// module never fabricates a disallow.
+// `robots.ts` is the reader behind this narrow port: it fetches the document through this very
+// module with `respectRobots: false`, so the import cycle below is deliberate and terminates. When
+// the reader cannot determine — `{ ok: false }` — this module never fabricates a disallow.
 export type RobotsPort = (
   origin: string,
   userAgent: string
@@ -106,22 +80,18 @@ export type RobotsPort = (
 
 const robotsPort: RobotsPort = (origin) => readRobots(origin);
 
-/** RFC 9309 §2.2.1: the group that names our product token decides, and the
- *  wildcard group applies only where no group names us — so a document that
- *  disallows every reader but allows us by name allows us, and one that
- *  allows every reader but disallows us by name refuses us. Decided for the
- *  address's own path, not only the root (issue 610): `Disallow: /cart`
- *  refuses `/cart` and leaves `/` alone. */
+/** RFC 9309 §2.2.1: the group that names our product token decides, and the wildcard group applies
+ * only where no group names us — so a document that disallows every reader but allows us by name
+ * allows us, and one that allows every reader but disallows us by name refuses us. Decided for the
+ * address's own path, not only the root: `Disallow: /cart` refuses `/cart` and leaves `/` alone. */
 function isDisallowed(policy: RobotsPolicy, userAgentToken: string, userAgentValue: string, url: URL): boolean {
   return !robotsAllows(policy, [userAgentValue, userAgentToken], `${url.pathname}${url.search}`);
 }
 
-// ── Observability — BP-006 NFR budget, verbatim field set ──────────────
+// ── Observability ──────────────
 //
-// "host, outcome reason, status, bytes and duration; never a body." Exactly
-// these five keys, every time — `tests/egress/safe-fetch.test.ts` asserts
-// the field set, not a superset (constitution rule 2.4: the WO's log-record
-// row is the one place this shape is stated).
+// "host, outcome reason, status, bytes and duration; never a body." Exactly these five keys, every
+// time.
 function logFetch(host: string, reason: string, status: number | null, bytes: number, durationMs: number): void {
   console.log(JSON.stringify({ host, reason, status, bytes, duration: durationMs }));
 }
@@ -324,7 +294,7 @@ function performRequest(
   });
 }
 
-/** BP-006 `safeFetch`. Never throws — see the module header. */
+/** `safeFetch`. Never throws — see the module header. */
 export async function safeFetch(url: string, opts?: SafeFetchOpts): Promise<FetchOutcome> {
   const readAt = new Date();
   const start = Date.now();
@@ -437,24 +407,21 @@ export async function safeFetch(url: string, opts?: SafeFetchOpts): Promise<Fetc
         logFetch(currentUrl.hostname, "status", result.status, 0, Date.now() - start);
         return fail("status", hopUrlString, readAt, result.status);
       }
-      // A caller that supplied headers or a body named one origin, and a
-      // credential must never travel to a host it did not name (issue #54).
-      // The hop is refused rather than re-issued stripped: a stripped
-      // re-issue would send an unauthenticated request the caller would
-      // read as the destination's own answer, and a create call is not a
-      // thing to half-make.
+      // A caller that supplied headers or a body named one origin, and a credential must never
+      // travel to a host it did not name. The hop is refused rather than re-issued stripped: a
+      // stripped re-issue would send an unauthenticated request the caller would read as the
+      // destination's own answer, and a create call is not a thing to half-make.
       if (carriesCallerState && next.origin !== currentUrl.origin) {
         logFetch(currentUrl.hostname, "blocked_by_policy", result.status, 0, Date.now() - start);
         return fail("blocked_by_policy", hopUrlString, readAt, result.status);
       }
       currentUrl = next;
-      continue; // each hop re-checked from step 1, per BP-006
+      continue; // each hop re-checked from step 1
     }
 
-    // result.kind === "final"
-    // A NUL is no character of a document (issue 1414): a browser drops it,
-    // and Postgres stores no text that holds one, so one such page of
-    // wesbos.com cost the pass its whole site profile.
+    // result.kind === "final" A NUL is no character of a document: a browser drops it, and Postgres
+    // stores no text that holds one, so one such page of wesbos.com cost the pass its whole site
+    // profile.
     const html = decodeBody(result.body, result.headers["content-type"]).replaceAll("\u0000", "");
     // Node lowercases header names and joins a repeated header itself; an
     // array-valued header (`set-cookie`) is joined here rather than

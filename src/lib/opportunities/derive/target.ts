@@ -1,13 +1,11 @@
-// SPEC §6, §7 (issue 867) — what a page is optimising for, copied at creation.
+// SPEC §6, §7 — what a page is optimising for, copied at creation.
 //
-// The founder edits a page without being told what it is for. The facts
-// that answer that are all measured already: the search's own keyword
-// difficulty (issue 858), the difficulty ceiling this site is judged
-// against, and where each of §6.2's three answer engines stood on that
-// question. This module copies them onto the candidate's evidence, in the
-// same way and for the same reason every other member of `Evidence` is
-// copied: the day panel and the draft screen explain why this page was
-// chosen *then*, not what the market looks like now.
+// The founder edits a page without being told what it is for. The facts that answer that are all
+// measured already: the search's own keyword difficulty, the difficulty ceiling this site is judged
+// against, and where each of §6.2's three answer engines stood on that question. This module copies
+// them onto the candidate's evidence, in the same way and for the same reason every other member of
+// `Evidence` is copied: the day panel and the draft screen explain why this page was chosen *then*,
+// not what the market looks like now.
 //
 // **Nothing is measured, bought or re-derived here.** Every value is read
 // off the stored report the derivation is already reading, and the ceiling

@@ -1,5 +1,5 @@
-// What a draft row's transitions say about the page, read once with the screen's clock, so the draft screen names
-// a page exactly as This week does (owner O7).
+// What a draft row's transitions say about the page, read once with the screen's clock, so the
+// draft screen names a page exactly as This week does.
 import { needsYouOf } from "@/lib/publish/record/needs-you";
 import type { Tone } from "@/ui/types";
 import { STAGE_BEACON, STAGE_COPY_KEY, STAGE_TONE, stageOf, type Stage, type State } from "../../calendar/stages";
@@ -8,8 +8,8 @@ import { STAGE_BEACON, STAGE_COPY_KEY, STAGE_TONE, stageOf, type Stage, type Sta
 export type DraftStage = Stage | null;
 
 export interface Standing {
-  /** Whether §9's record shows the page in review at any point (#1180): a stopped page that never did may be
-   *  edited or skipped. */
+  /** Whether §9's record shows the page in review at any point: a stopped page that never did may
+   * be edited or skipped. */
   enteredReview: boolean;
   /** The stage This week names the page at; absent reads `state` through `STAGE_OF`. */
   stage?: DraftStage;

@@ -1,9 +1,7 @@
 // BUILD §9 — "A regression is shown, never hidden."
 //
-// REQ-063 c3, in full: "given a page whose measurement for its target
-// search is worse this week than at the previous re-measurement … that
-// decline is shown beside its verdict rather than hidden, rounded away or
-// replaced by the better earlier figure."
+// A page whose measurement is worse this week than at the previous re-measurement shows that
+// decline beside its verdict, never hidden, rounded away or replaced by the better earlier figure.
 //
 // So nothing here rounds, averages, clamps or substitutes. Both raw
 // `Measured<number>` values are carried through to the stored row and read
@@ -38,12 +36,10 @@ export function weeksBetween(previous: WeekStart, current: WeekStart): number {
 /**
  * Is `to` a worse place than `from`?
  *
- * A search position is better the smaller it is, and holding no place at
- * all (`zero` — measured, and the customer is absent) is worse than
- * holding any place. An `unmeasured` value on either side is not a
- * comparison at all: nothing declined, because nothing was measured to
- * decline. The parameter, chosen once and recorded here (rule 1.1);
- * reversing it is this function and its fixtures.
+ * A search position is better the smaller it is, and holding no place at all (`zero` — measured,
+ * and the customer is absent) is worse than holding any place. An `unmeasured` value on either side
+ * is not a comparison at all: nothing declined, because nothing was measured to decline. The
+ * parameter, chosen once and recorded here; reversing it is this function and its fixtures.
  */
 function isWorse(from: Measured<number>, to: Measured<number>): boolean {
   if (from.kind === "unmeasured" || to.kind === "unmeasured") return false;

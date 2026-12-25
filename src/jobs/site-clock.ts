@@ -1,25 +1,21 @@
 // src/jobs/site-clock.ts — BUILD §11
 //
-// ADR-060, verbatim: "Weekly measurement is triggered hourly and gated on
-// each site's own local Monday; 'Mon 06:00 UTC' is not the trigger." The
-// same shape serves `draft/generate`, and this file is that half: the
+// "Weekly measurement is triggered hourly and gated on each site's own local Monday; 'Mon 06:00
+// UTC' is not the trigger." The same shape serves `draft/generate`, and this file is that half: the
 // daily gate and the date a draft written now is for.
 //
-// **The week itself is not here.** Where each site's Monday starts, what
-// it is keyed by and when the next measurement is due all live in
-// `src/lib/scan/weekly/week.ts` (issue #41) — the engine leaf that also
-// stamps the measurement with it — so the label a scan is stored under and
-// the label a tick decides on are one derivation and not two.
+// **The week itself is not here.** Where each site's Monday starts, what it is keyed by and when
+// the next measurement is due all live in `src/lib/scan/weekly/week.ts` — the engine leaf that also
+// stamps the measurement with it — so the label a scan is stored under and the label a tick decides
+// on are one derivation and not two.
 //
-// **The due hour is each site's own** (SPEC §7, 2026-10-08, issue 1337).
-// A page publishes at the first publish time at or after its veto window
-// ends, so a page written at one fixed hour of the day went out a day
-// after the date it was written for whenever that hour plus the window
-// fell after the morning's publish time — which, at 18:00 and 24 hours,
-// was every day. The page for date D is written in the hour whose own
-// start plus the window is at or before D's publish time, and less than an
-// hour before it. The window is counted from the start of that hour, so it
-// ends at or before the publish time however late the tick is delivered.
+// **The due hour is each site's own** (SPEC §7). A page publishes at the first publish time at or
+// after its veto window ends, so a page written at one fixed hour of the day went out a day after
+// the date it was written for whenever that hour plus the window fell after the morning's publish
+// time — which, at 18:00 and 24 hours, was every day. The page for date D is written in the hour
+// whose own start plus the window is at or before D's publish time, and less than an hour before
+// it. The window is counted from the start of that hour, so it ends at or before the publish time
+// however late the tick is delivered.
 //
 // A tick lands once an hour, so "due" means "this is the site's due hour".
 // A due hour a tick missed is still owed while its window is open

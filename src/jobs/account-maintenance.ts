@@ -155,11 +155,10 @@ const OBLIGATIONS: readonly Obligation[] = Object.freeze([
   { name: "renewal", due: renewalsAwaited, handOff: renewFromStripe },
   { name: "hosting-end", due: sitesDueHostingEndNotice, handOff: noticeHostingEnd },
   { name: "purge", due: accountsDueForPurge, handOff: purgeAccount },
-  // §4.3's setup reminders (REQ-025 c6). The tick asks who is due *now*
-  // rather than scheduling three mails per founder in advance, which is
-  // what makes "stopped at send time" true by construction: a founder who
-  // finishes at hour 71 is simply not returned by the query at hour 72,
-  // and there is no queue entry anywhere to cancel.
+  // §4.3's setup reminders. The tick asks who is due *now* rather than scheduling three mails per
+  // founder in advance, which is what makes "stopped at send time" true by construction: a founder
+  // who finishes at hour 71 is simply not returned by the query at hour 72, and there is no queue
+  // entry anywhere to cancel.
   { name: "setup-reminder", due: () => sitesDueSetupReminder(), handOff: remindSetup },
   // §6.4's in-flight bound, kept honest. A free pass runs
   // inside the request that started it, and an invocation the platform

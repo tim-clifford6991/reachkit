@@ -1,4 +1,4 @@
-// src/app/api/opt-out/[token]/route.ts — SPEC §8, issue 889
+// src/app/api/opt-out/[token]/route.ts — SPEC §8
 //
 // RFC 8058's one-click unsubscribe endpoint: the address a *mail client*
 // reaches when the reader presses the client's own Unsubscribe control,

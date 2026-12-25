@@ -1,7 +1,6 @@
-// SPEC §6 (2026-09-20, #908) — the AI answers tab's grid, in one shape: the
-// latest pass's twelve and the published pages' own questions, each with one
-// mark per engine. "'AI rank position' and sentiment are never shown": neither
-// has a member here.
+// SPEC §6 — the AI answers tab's grid, in one shape: the latest pass's twelve and the published
+// pages' own questions, each with one mark per engine. "'AI rank position' and sentiment are never
+// shown": neither has a member here.
 //
 // **This file is pure.** Facts in, model out. Reading the facts is
 // `answers-store.ts`'s. A mark is the score's own reading of the stored
@@ -15,14 +14,11 @@ import type { AnswerEngine } from "@/lib/opportunities/types";
  * Six marks, closed, and two of them are not misses: an engine that served
  * no answer said something, and an engine nobody reached said nothing.
  *
- * The split the owner's 2026-09-20 ruling asks for is the first two:
- * **linked** is a cited domain that is the site's own, **named** is the
- * answer naming the site (`classifyReferences`). `names_others` is
- * wider than the approved board's "names a rival" on purpose — an answer
- * can cite a directory or a marketplace, and neither is a rival — and the
- * word beside the mark says so. An answer that cites no address and does
- * not name the site is `names_no_one`: an answer, and a miss, that names
- * nobody at all.
+ * The split is the first two: **linked** is a cited domain that is the site's own, **named** is the
+ * answer naming the site (`classifyReferences`). `names_others` is wider than the approved board's
+ * "names a rival" on purpose — an answer can cite a directory or a marketplace, and neither is a
+ * rival — and the word beside the mark says so. An answer that cites no address and does not name
+ * the site is `names_no_one`: an answer, and a miss, that names nobody at all.
  *
  * It is the product's existing four-state reading of a cell
  * (`EngineStanding` in `@/lib/opportunities/types`) with its `names_you`
@@ -74,9 +70,8 @@ export interface AnswerPage {
 export interface AnswerQuestion {
   /** 1-based, the number the pass gave it. */
   n: number;
-  /** Model text. It reaches the screen only through `renderQuestion`,
-   *  which will not yield the wording without the search it came from
-   *  (REQ-093 c3) — which is why `search` is beside it and not optional. */
+  /** Model text. It reaches the screen only through `renderQuestion`, which will not yield the
+   * wording without the search it came from — which is why `search` is beside it and not optional. */
   wording: GeneratedText;
   search: string;
   /** One mark per engine, in `ANSWER_ENGINES` order and always that long,
@@ -96,8 +91,8 @@ export interface AnswersModel {
   /** The latest measured pass's **twelve**, in the pass's own order. Empty
    *  where no pass has stored an AI-answers section yet. */
   questions: readonly AnswerQuestion[];
-  /** SPEC §6 (2026-09-20, #919) — the published pages' own questions from
-   *  that same pass, beside the twelve and never mixed into them. */
+  /** SPEC §6 — the published pages' own questions from that same pass, beside the twelve and never
+   * mixed into them. */
   pageQuestions: readonly AnswerQuestion[];
   engines: readonly AnswerEngine[];
   /** The date the latest pass measured; `null` where no pass has. */
@@ -108,10 +103,9 @@ export interface AnswersModel {
 export interface AnswerWeekFacts {
   weekStart: Date;
   questions: readonly AnswerQuestion[];
-  /** The page questions that pass asked (#919). Optional: a pass that
-   *  asked none, and every pass measured before they existed, has none —
-   *  which is not the same as a pass that asked some and was named in
-   *  none, and the absent member says the first. */
+  /** The page questions that pass asked. Optional: a pass that asked none, and every pass measured
+   * before they existed, has none — which is not the same as a pass that asked some and was named
+   * in none, and the absent member says the first. */
   pageQuestions?: readonly AnswerQuestion[];
 }
 

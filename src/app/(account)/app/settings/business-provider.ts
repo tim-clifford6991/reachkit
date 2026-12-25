@@ -1,4 +1,4 @@
-// Issue #926 — the one read Settings › Your business makes.
+// The one read Settings › Your business makes.
 //
 // The shape `./provider.ts` sets for the rest of Settings: resolve the
 // signed-in account, then read live. The
@@ -31,7 +31,7 @@ export interface BusinessModel {
    *  line differs: a first read is "learned from your site", and after an
    *  edit the same card is partly theirs. */
   readonly edited: boolean;
-  /** SPEC §0 (#1133): the knowledge base, the founder's answers in it. */
+  /** SPEC §0: the knowledge base, the founder's answers in it. */
   readonly knowledge: KnowledgeBase;
   /** The five answers as stored, which the fields open on. */
   readonly answers: FounderAnswers;

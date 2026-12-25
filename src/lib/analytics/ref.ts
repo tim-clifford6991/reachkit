@@ -1,5 +1,5 @@
-// The outreach channel a free scan came from, read off the landing's `?ref=` (owner D7, 2026-11-15).
-// Server code only: an allow-list, so no name, address or free text ever reaches `scans.ref`.
+// The outreach channel a free scan came from, read off the landing's `?ref=`. Server code only: an
+// allow-list, so no name, address or free text ever reaches `scans.ref`.
 
 export const REF_TAGS = [
   "linkedin",

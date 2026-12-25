@@ -1,5 +1,5 @@
-// SPEC §7 (2026-10-18, issue 1511) — `site_profiles.main_site`, the shape
-// the scan stores (`./main-site.ts`) and the hosted pages read.
+// SPEC §7 — `site_profiles.main_site`, the shape the scan stores (`./main-site.ts`) and the hosted
+// pages read.
 //
 // A leaf that imports only the import-free type list: the hosted store reads
 // it, and that store is reached from the middleware's bundle.
@@ -33,9 +33,8 @@ export interface MainSite {
   organization: { id: string | null; name: string | null; logo: string | null; type?: IdentityType };
   /** The profile pages the main site itself links to. */
   sameAs: readonly string[];
-  /** Issue 1509: the main site's own about and team pages, each with its
-   *  visible text and the profile pages it links — where a page's author is
-   *  named, if anywhere. Empty on a reading stored before. */
+  /** The main site's own about and team pages, each with its visible text and the profile pages it
+   * links — where a page's author is named, if anywhere. Empty on a reading stored before. */
   aboutPages: readonly AboutPage[];
   /** Per content host ReachKit serves for this domain (without `www.`):
    *  whether the main site's own pages link it. Empty where the domain has

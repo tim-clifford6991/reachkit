@@ -1,6 +1,5 @@
-// src/lib/market/questions/matrix.ts — BUILD §6.7 — the AI-answers card,
-// assembled from SERPs the twelve questions already bought (§6.2's ruling,
-// §6.6's cold-start law).
+// src/lib/market/questions/matrix.ts — BUILD §6.7 — the AI-answers card, assembled from SERPs the
+// twelve questions already bought (§6.2, §6.6's cold-start law).
 //
 // One cell per question, two counts that can only be read against what was
 // measured, and no field an instruction, a technique or a severity could
@@ -13,23 +12,18 @@
 // field at all, so no surface can read one as `false` and draw it as a
 // miss. Only an `answered` cell can say anything about the customer.
 //
-// **Which answers this card could see** is `coverage`, decided by the
-// caller and carried on the card as a state, never as a sentence
-// (DECISIONS 2026-09-03 / ADR-094). Every pass's question-SERPs are bought
-// with `loadAsyncAiOverview: true` (the paid passes' since issue 1357) and
-// count Google's actual AI answers — `async_included`. A market correction's
-// re-run does not buy them: the free scan's 12¢ cap stands and a
-// correction spends no second allowance, so the corrected card counts only
-// what Google had already cached — `cached_only`, and the report's
-// disclosure line is rendered from that state.
+// **Which answers this card could see** is `coverage`, decided by the caller and carried on the
+// card as a state, never as a sentence. Every pass's question-SERPs are bought with
+// `loadAsyncAiOverview: true` (the paid passes') and count Google's actual AI answers —
+// `async_included`. A market correction's re-run does not buy them: the free scan's 12¢ cap stands
+// and a correction spends no second allowance, so the corrected card counts only what Google had
+// already cached — `cached_only`, and the report's disclosure line is rendered from that state.
 //
-// **Three engine columns, one cell shape** (§6.2, issue #128). §6.2 rules
-// the paid weekly battery as "ChatGPT std + AI Mode std + AI-Overview
-// piggyback … rendered as three answer columns", so every row carries
-// `engines` — one cell per engine in `BATTERY_ENGINES` order, each of them
-// the same three-armed `AnswerCell` the AI-Overview column already uses.
-// The AI-Overview column *is* the row's own `cell`: one measurement, two
-// readings, never a second copy of it.
+// **Three engine columns, one cell shape** (§6.2). §6.2 rules the paid weekly battery as "ChatGPT
+// std + AI Mode std + AI-Overview piggyback … rendered as three answer columns", so every row
+// carries `engines` — one cell per engine in `BATTERY_ENGINES` order, each of them the same
+// three-armed `AnswerCell` the AI-Overview column already uses. The AI-Overview column *is* the
+// row's own `cell`: one measurement, two readings, never a second copy of it.
 //
 // The free path buys no battery (§6.2: "The free path makes **zero** AI
 // Optimization API calls"), and a free card's two battery columns are
@@ -37,13 +31,11 @@
 // is exactly what is true of them, and which lowers no denominator and
 // reads as no miss.
 //
-// **The three counts stay the AI-Overview counts.** `measuredSearches`,
-// `answeredSearches` and `customerCitations` are the figures the card
-// renders today, counted over Google's AI answers alone, and issue #128
-// does not move them: re-counting them across three engines changes every
-// rendered number on an approved screen, which is the design decision the
-// three-column visual is gated behind. The engine cells are data beside
-// them, not a new arithmetic under them.
+// **The three counts stay the AI-Overview counts.** `measuredSearches`, `answeredSearches` and
+// `customerCitations` are the figures the card renders today, counted over Google's AI answers
+// alone: re-counting them across three engines changes every rendered number on an approved screen,
+// which is the design decision the three-column visual is gated behind. The engine cells are data
+// beside them, not a new arithmetic under them.
 //
 // **This module buys nothing.** It reads the `Measured<MarketSerp>[]` and
 // the `Measured<MarketAiAnswer>` pairs the scan already paid for, and
@@ -64,21 +56,18 @@ export type AnswerCell =
       kind: "answered";
       citedDomains: readonly string[];
       namesCustomer: boolean;
-      /** The answer names the site, as `classifyReferences` reads a mention
-       *  (issue 1420): its text or a cited address on another site names
-       *  the brand. Absent where it does not, and on every cell stored
-       *  before this member. */
+      /** The answer names the site, as `classifyReferences` reads a mention: its text or a cited
+       * address on another site names the brand. Absent where it does not, and on every cell
+       * stored before this member. */
       named?: true;
     }
   | { kind: "no_answer" }
   | {
       kind: "unmeasured";
       reason: "undeterminable" | "not_attempted";
-      /** What the engine last said (issue 869), carried from
-       *  `Measured.because` (issue 865): a vendor failure's own kind, never
-       *  a message. Optional and additive — a screen that does not read it
-       *  is unchanged, and one that does can say why a column is blank
-       *  rather than drawing a blank as a miss. */
+      /** What the engine last said, carried from `Measured.because`: a vendor failure's own kind,
+       * never a message. Optional and additive — a screen that does not read it is unchanged, and
+       * one that does can say why a column is blank rather than drawing a blank as a miss. */
       because?: string;
     };
 
@@ -104,13 +93,10 @@ export interface EngineCell {
   rivals?: readonly string[];
 }
 
-/** The row is a **view**, not the `Question` value. It carries the wording
- *  and the search text the provenance line requires and nothing else from
- *  the selected search: there is no field a monthly volume can travel in
- *  (the owner removed per-question `{vol}/mo` on 2026-09-03). The full
- *  selected search, volume included, stays in the report's questions
- *  section, where selection provenance and the opportunity ranking read
- *  it. */
+/** The row is a **view**, not the `Question` value. It carries the wording and the search text the
+ * provenance line requires and nothing else from the selected search: there is no field a monthly
+ * volume can travel in. The full selected search, volume included, stays in the report's questions
+ * section, where selection provenance and the opportunity ranking read it. */
 export interface AnswerRow {
   questionId: string;
   text: string;
@@ -137,9 +123,8 @@ export interface AiAnswersCard {
   /** Which AI answers this card could see. A state, never a sentence. */
   coverage: "async_included" | "cached_only";
   /**
-   * The oldest answer on this card that the pass did not buy (SPEC §2,
-   * issue 715) — an ISO instant, read off the SERP the cache served, or
-   * `null` where every answer counted here was bought by this pass.
+   * The oldest answer on this card that the pass did not buy (SPEC §2) — an ISO instant, read off
+   * the SERP the cache served, or `null` where every answer counted here was bought by this pass.
    *
    * The **oldest**, so the one date a card can show never claims an answer
    * is fresher than it is: every reused answer on this card is that date or
@@ -175,26 +160,24 @@ function citedDomainsOf(hosts: readonly string[]): string[] {
  *    `answered` with `citedDomains: []` — the answer named no brand, which
  *    is a different fact from no answer appearing, and it raises m.
  */
-/** An unmeasured measurement as a cell, keeping what it was told (issue
- *  869): `because` is the vendor's own failure kind, and it is the only
- *  way a screen can say *why* a column is blank instead of drawing a
- *  blank as a miss. */
+/** An unmeasured measurement as a cell, keeping what it was told: `because` is the vendor's own
+ * failure kind, and it is the only way a screen can say *why* a column is blank instead of drawing
+ * a blank as a miss. */
 function unmeasuredCell(m: { reason: "undeterminable" | "not_attempted"; because?: string }): AnswerCell {
   return { kind: "unmeasured", reason: m.reason, ...(m.because === undefined ? {} : { because: m.because }) };
 }
 
-/** Exported for `src/lib/scan/sections.ts` (#919), which reads the same
- *  AI-Overview cell off a page question's own SERP. One implementation, so
- *  a page question's column and a tracked question's column can never come
- *  to mean two different things — the same reason `engineColumns` below is
- *  exported. */
+/** Exported for `src/lib/scan/sections.ts`, which reads the same AI-Overview cell off a page
+ * question's own SERP. One implementation, so a page question's column and a tracked question's
+ * column can never come to mean two different things — the same reason `engineColumns` below is
+ * exported. */
 export function overviewCellFor(measured: Measured<MarketSerp> | undefined, ownDomain: Own, siteName: string | null = null, town?: string): AnswerCell {
   if (measured === undefined) return { kind: "unmeasured", reason: "not_attempted" };
-  // Issue 869: the reason the measurement heard travels with the cell.
+  // The reason the measurement heard travels with the cell.
   if (measured.kind === "unmeasured") return unmeasuredCell(measured);
   if (!measured.value.aiOverview.present) return { kind: "no_answer" };
-  // Issue 1357: an overview whose sources were not loaded says nothing
-  // about whom it names, so it is not an answered cell.
+  // An overview whose sources were not loaded says nothing about whom it names, so it is not an
+  // answered cell.
   if (measured.value.aiOverview.unread === true) {
     return { kind: "unmeasured", reason: "undeterminable", because: "ai_overview_not_loaded" };
   }
@@ -236,7 +219,7 @@ function namedOf(
   return mentioned ? { named: true } : {};
 }
 
-/** The cited addresses that are the site's own (issue 1147), as given. */
+/** The cited addresses that are the site's own, as given. */
 function ownUrlsOf(urls: readonly string[], ownDomain: Own): string[] {
   return urls.filter((url) => {
     try {
@@ -328,10 +311,9 @@ export function engineColumns(a: {
  *   every `row.keyword` is its question's own search keyword, and no row
  *   carries any other field of one.
  *
- * And the sixth, issue #128's: every row carries exactly `BATTERY_ENGINES`
- * columns, in that order, with `engines[0].cell === row.cell` — so the
- * AI-Overview column is the row's own measurement rather than a copy of
- * it, and no engine can go missing from a row without failing the suite.
+ * And the sixth: every row carries exactly `BATTERY_ENGINES` columns, in that order, with
+ * `engines[0].cell === row.cell` — so the AI-Overview column is the row's own measurement rather
+ * than a copy of it, and no engine can go missing from a row without failing the suite.
  */
 export function buildAiAnswersCard(a: {
   questions: readonly QuestionView[];
@@ -383,8 +365,8 @@ export function buildAiAnswersCard(a: {
 }
 
 /**
- * Issue 715: the oldest `reusedFrom` among the SERPs this card was counted
- * over, or `null` where none of them carries one.
+ * The oldest `reusedFrom` among the SERPs this card was counted over, or `null` where none of them
+ * carries one.
  *
  * Only a measured SERP can have been reused — an `unmeasured` cell is an
  * answer nobody has, from any date — and a SERP this pass bought carries no
@@ -403,8 +385,8 @@ function oldestReuse(serps: readonly Measured<MarketSerp>[]): string | null {
   return oldest;
 }
 
-/** BP-025 `## NFR budget`: the per-cell outcome kind. Kinds only — no
- *  question, keyword or cited domain reaches a log line from here. */
+/** The per-cell outcome kind. Kinds only — no question, keyword or cited domain reaches a log line
+ * from here. */
 function logCells(card: AiAnswersCard): void {
   console.log(
     JSON.stringify({

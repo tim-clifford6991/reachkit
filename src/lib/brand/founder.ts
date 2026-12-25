@@ -3,10 +3,9 @@
 import { HOSTED_SUBDOMAIN_LABEL, PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";
 import { hostedSiteForHostname, livePagesForSite } from "@/lib/publish/destinations/hosted/store";
 
-/** What separates a name from its line in a byline: "Tim Clifford ·
- *  Founder, ReachKit" (SPEC §7, 2026-09-29) — or the comma or dash a founder
- *  typed instead: "Tim, Founder based in Berlin" (D53, issue 1268). The
- *  middle dot is the form setup shows, so it is read first. */
+/** What separates a name from its line in a byline: "Tim Clifford · Founder, ReachKit" (SPEC §7) —
+ * or the comma or dash a founder typed instead: "Tim, Founder based in Berlin". The middle dot is
+ * the form setup shows, so it is read first. */
 const BYLINE_SEPARATORS = [/\s+·\s+/, /\s+[–—|-]\s+/, /,\s+/] as const;
 
 /** Where a line says the person is: "… based in Berlin, Germany". */

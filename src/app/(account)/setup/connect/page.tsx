@@ -1,10 +1,7 @@
-// SPEC §5 (2026-09-20, #908, #924) — the DNS record as its own step after
-// setup, at `/setup/connect`.
+// SPEC §5 — the DNS record as its own step after setup, at `/setup/connect`.
 //
-// "The DNS record is its own step after setup, with *Do this later*; it
-// stays reachable from Overview's needs-you and from Settings until the
-// host is live. This supersedes 2026-09-16 (#757) that it be completed on
-// the setup page."
+// "The DNS record is its own step after setup, with *Do this later*; it stays reachable from
+// Overview's needs-you and from Settings until the host is live.
 //
 // A server component that reads once and hands the model down. It sits
 // under `(account)` and outside the `/app` shell, like `/setup` itself:
@@ -26,9 +23,8 @@ import { readConnect } from "../_setup/connect";
 import { ConnectScreen } from "./ConnectScreen";
 import { connectWords } from "../words";
 
-/** /setup/connect's own `<title>` (#945). Every named screen says which
- *  screen it is; the `(account)` layout's fallback is the floor, not a
- *  name. */
+/** /setup/connect's own `<title>`. Every named screen says which screen it is; the `(account)`
+ * layout's fallback is the floor, not a name. */
 export const metadata: Metadata = { title: copy("meta.app.setup.connect.title") };
 
 export default async function ConnectPage(): Promise<React.JSX.Element> {

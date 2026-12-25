@@ -33,9 +33,8 @@ import { NO_AI_ANSWERS } from "./score";
  *  `SCALE_CEILING`). */
 const SCALE = 100;
 
-/** A computed value to its arm: a value of exactly 0 is "read it; it
- *  contained none" (REQ-004's `zero`), anything else is `measured`. The
- *  only place in this file a value is boxed. */
+/** A computed value to its arm: a value of exactly 0 is "read it; it contained none" (`zero`),
+ * anything else is `measured`. The only place in this file a value is boxed. */
 function ofValue(value: number, at: Date): Measured<number> {
   return value === 0 ? measuredZero(0, at) : measured(value, at);
 }
@@ -54,10 +53,9 @@ function unmeasuredReasonOf(parts: readonly Measured<unknown>[]): UnmeasuredReas
 
 // ── Foundations ─────────────────────────────────────────────────────────
 //
-// BUILD §5: "Foundations = access gates + clarity signals, 0–100 (generic
-// noindex on the home document ⇒ 0, and score ⇒ 0)". §5 states the two
-// halves and the one override; the composition below is this module's
-// formula shape (BP-010 decision 2), equal-weighted and recorded once here:
+// BUILD §5: "Foundations = access gates + clarity signals, 0–100 (generic noindex on the home
+// document ⇒ 0, and score ⇒ 0)". §5 states the two halves and the one override; the composition
+// below is this module's formula shape, equal-weighted and recorded once here:
 //
 //   gates   = the share of the closed AI-reader list the robots policy
 //             lets through (`disallowsAll` ⇒ 0; an absent robots.txt ⇒
@@ -197,12 +195,10 @@ export function answerabilityOf(a: { pages: readonly Measured<OnPageFacts>[]; at
 
 // ── SearchPresence ──────────────────────────────────────────────────────
 
-/** How many searches a domain ranks for, read off one `ranked_keywords`
- *  answer: the vendor's own total, which is what the rival bands are
- *  multiples of (#117). `null` means the vendor reported none, and the
- *  fallback is the row count — the capped figure, so the fallback never
- *  reads a domain as bigger than it was measured. A total of 0 is the
- *  total, not an absence. */
+/** How many searches a domain ranks for, read off one `ranked_keywords` answer: the vendor's own
+ * total, which is what the rival bands are multiples of. `null` means the vendor reported none,
+ * and the fallback is the row count — the capped figure, so the fallback never reads a domain as
+ * bigger than it was measured. A total of 0 is the total, not an absence. */
 function rankedCountOf(result: RankedResult): number {
   return result.total ?? result.rows.length;
 }
@@ -217,12 +213,10 @@ function rankedCountOf(result: RankedResult): number {
  * Zero rows is a domain the keyword database does not hold, which arrives
  * `unmeasured` with its reason and keeps it.
  *
- * **Capped by the row limit the pass bought** (`PRICE_BOOK.RANKED_*_ROWS`),
- * so a customer at the limit reads as exactly the limit. Stated rather
- * than corrected here: understating the customer's own count *tightens*
- * both bars, so the error is in the direction of fewer opportunities,
- * never of one they cannot win. Issue #117 is the vendor-side fix, shared
- * with the rival side.
+ * **Capped by the row limit the pass bought** (`PRICE_BOOK.RANKED_*_ROWS`), so a customer at the
+ * limit reads as exactly the limit. Stated rather than corrected here: understating the customer's
+ * own count *tightens* both bars, so the error is in the direction of fewer opportunities, never of
+ * one they cannot win.
  */
 export function ownRankedOf(a: { ranked: Measured<RankedResult>; at: Date }): Measured<number> {
   if (a.ranked.kind === "unmeasured") return unmeasured(a.ranked.reason, a.at, a.ranked.because);
@@ -264,12 +258,10 @@ export function says(text: string, phrase: string): boolean {
   return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(wanted)}(?![\\p{L}\\p{N}])`, "iu").test(text);
 }
 
-/** The text names the site (issue 1420; SPEC §6, D19): its name, else its
- *  domain's first label, or its domain, as a whole word or phrase. `siteName`
- *  is the name a branded prompt asks about (`promptSiteName`), `null` where
- *  none is known. One rule for every AI answer the product reads: an AI
- *  Overview's text and cited addresses, AI Mode's and ChatGPT's answers, and
- *  the tracked prompts. */
+/** The text names the site (SPEC §6): its name, else its domain's first label, or its domain, as a
+ * whole word or phrase. `siteName` is the name a branded prompt asks about (`promptSiteName`),
+ * `null` where none is known. One rule for every AI answer the product reads: an AI Overview's
+ * text and cited addresses, AI Mode's and ChatGPT's answers, and the tracked prompts. */
 export function namesSite(text: string, siteName: string | null, ownDomain: Own): boolean {
   const own = hostOf(domainOf(ownDomain));
   const label = own.split(".")[0] ?? own;
@@ -281,11 +273,10 @@ export function namesSite(text: string, siteName: string | null, ownDomain: Own)
   });
 }
 
-/** English's common words (SCOWL; the notice is `ordinary-words.COPYRIGHT`):
- *  sizes 10 and 20, the commonest (make, front, linear, notion), and size 35
- *  beside them (sage, loom, slack, rippling). A brand that is one of them is
- *  named in a text only where the text uses it as a name (issue 1420): "you
- *  can make a workflow" names nobody. */
+/** English's common words (SCOWL; the notice is `ordinary-words.COPYRIGHT`): sizes 10 and 20, the
+ * commonest (make, front, linear, notion), and size 35 beside them (sage, loom, slack, rippling).
+ * A brand that is one of them is named in a text only where the text uses it as a name: "you can
+ * make a workflow" names nobody. */
 const COMMON = new Set<string>(ORDINARY_WORDS.common);
 const LESS_COMMON = new Set<string>(ORDINARY_WORDS.less);
 
@@ -458,27 +449,24 @@ export type PageAnswerCell =
   | { kind: "no_answer" }
   | { kind: "unmeasured" };
 
-/** What AI presence is read from (issue 1439): how many Google results were
- *  read, how many of them showed an AI answer, and in how many of those the
- *  answer named or linked the site. */
+/** What AI presence is read from: how many Google results were read, how many of them showed an AI
+ * answer, and in how many of those the answer named or linked the site. */
 export interface AiSample {
   read: number;
   answered: number;
   hits: number;
 }
 
-/** The counts AI presence and its range are read from. A SERP we could not
- *  read is not one that named nobody, and a SERP whose AI Overview's sources
- *  were not loaded (`unread`, issue 1357) is not read either: both are in no
- *  count. */
+/** The counts AI presence and its range are read from. A SERP we could not read is not one that
+ * named nobody, and a SERP whose AI Overview's sources were not loaded (`unread`) is not read
+ * either: both are in no count. */
 export function aiSampleOf(a: {
   serps: readonly Measured<AiOverviewRead>[];
   ownDomain: Own;
   /** The site's name, as `namesSite` reads it; `null` where none is known. */
   siteName?: string | null;
   town?: string;
-  /** The page questions' AI Overviews, bought on the same pass (owner,
-   *  2026-10-19, issue 1551): read beside the twelve, as stored. */
+  /** The page questions' AI Overviews, bought on the same pass: read beside the twelve, as stored. */
   pageCells?: readonly PageAnswerCell[];
 }): AiSample {
   const sample: AiSample = { read: 0, answered: 0, hits: 0 };
@@ -511,25 +499,23 @@ function aiPresenceValue(rate: number): number {
   return Math.max(AI_PRESENCE_FLOOR, rate * SCALE);
 }
 
-/** AIPresence, judged on the AI answers that exist (owner, issue 1439). The
- *  rate is over the read SERPs that **showed** an AI answer: a
- *  search Google answers without one is no answer that left the site out,
- *  so it is not in the rate. How often AI answers appear is the AI-answers
- *  card's context line, never a penalty here. The SERPs are the twelve's
- *  and, since issue 1551 (owner, 2026-10-19), the page questions' cells
- *  beside them, so a page cited on its own question moves the score.
+/** AIPresence, judged on the AI answers that exist. The rate is over the read SERPs that **showed**
+ * an AI answer: a search Google answers without one is no answer that left the site out, so it is
+ * not in the rate. How often AI answers appear is the AI-answers card's context line, never a
+ * penalty here. The SERPs are the twelve's and the page questions' cells beside them, so a page
+ * cited on its own question moves the score.
  *
- *  - No SERP read: `unmeasured` with the fold of their reasons
- *    (`undeterminable` where none was handed in).
- *  - At least `SCORE_ESTIMATE.noneMinReads` SERPs read and none showed an AI
- *    answer: `unmeasured`, `undeterminable`, `because` `NO_AI_ANSWERS`.
- *    There is nothing to judge, so Presence is search presence alone
- *    (`presenceOf`). Fewer read and none answered is AI not read.
- *  - Otherwise the rate, however few answers back it: how sure it is, is
- *    the score's range (`aiPresenceRangeOf`), never a refusal to score.
+ * - No SERP read: `unmeasured` with the fold of their reasons
+ *   (`undeterminable` where none was handed in).
+ * - At least `SCORE_ESTIMATE.noneMinReads` SERPs read and none showed an AI
+ *   answer: `unmeasured`, `undeterminable`, `because` `NO_AI_ANSWERS`.
+ *   There is nothing to judge, so Presence is search presence alone
+ *   (`presenceOf`). Fewer read and none answered is AI not read.
+ * - Otherwise the rate, however few answers back it: how sure it is, is
+ *   the score's range (`aiPresenceRangeOf`), never a refusal to score.
  *
- *  A rate naming the customer nowhere is the `zero` arm, carrying the
- *  formula's floor of 1. */
+ * A rate naming the customer nowhere is the `zero` arm, carrying the
+ * formula's floor of 1. */
 export function aiPresenceOf(a: {
   serps: readonly Measured<AiOverviewRead>[];
   ownDomain: Own;
@@ -566,10 +552,9 @@ export function wilsonOf(hits: number, n: number): { low: number; high: number }
   return { low: Math.max(0, (centre - spread) / denominator), high: Math.min(1, (centre + spread) / denominator) };
 }
 
-/** Where AI presence could lie given the answers behind it (issue 1439):
- *  the rate's Wilson interval on the same scale. `null` where
- *  AI answered none of enough searches read — there is no AI term to range
- *  over. Over no answer otherwise it is the whole scale. */
+/** Where AI presence could lie given the answers behind it: the rate's Wilson interval on the same
+ * scale. `null` where AI answered none of enough searches read — there is no AI term to range
+ * over. Over no answer otherwise it is the whole scale. */
 export function aiPresenceRangeOf(sample: AiSample): { low: number; high: number } | null {
   if (sample.answered === 0 && sample.read >= SCORE_ESTIMATE.noneMinReads) return null;
   const share = wilsonOf(sample.hits, sample.answered);

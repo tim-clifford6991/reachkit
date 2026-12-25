@@ -1,5 +1,5 @@
-// SPEC §0 "Knowledge base" (#1133) — the base for one site, read whole: what
-// the pages were read to say, with the founder's answers over it.
+// SPEC §0 "Knowledge base" — the base for one site, read whole: what the pages were read to say,
+// with the founder's answers over it.
 import { knowledgeBase, knowledgeIsEmpty } from "./merge";
 import type { KnowledgeBase, KnowledgeItem, KnowledgeSource } from "./types";
 
@@ -20,9 +20,8 @@ export async function readKnowledgeBase(a: { siteId: string; domain: string }): 
 /** How many items of each list the fit judgement is shown. */
 const DIGEST_ITEMS = 8;
 
-/** What fit is judged against (SPEC §6, 2026-09-29): what the business
- *  sells, to whom, for which problems, and how it differs, one passage each,
- *  with the address it was read from so a judgement can name it. */
+/** What fit is judged against (SPEC §6): what the business sells, to whom, for which problems, and
+ * how it differs, one passage each, with the address it was read from so a judgement can name it. */
 export interface KnowledgePassage {
   readonly about: "offering" | "audience" | "problem" | "differentiator";
   readonly text: string;

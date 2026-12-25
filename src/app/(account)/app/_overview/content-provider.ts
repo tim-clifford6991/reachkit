@@ -1,5 +1,5 @@
-// SPEC §4 (owner, 2026-10-15, issue 1457) — the one read of the pages
-// published, shared by Overview's Content tile and Plan's *Published* list.
+// SPEC §4 — the one read of the pages published, shared by Overview's Content tile and Plan's
+// *Published* list.
 //
 // §9's live pages: published and not taken down — the predicate the hosted
 // sitemap and Settings' count read. A read that fails is `null`, never an

@@ -1,5 +1,4 @@
-// SPEC §4 (2026-09-20, #908) — the one read the Rivals tab makes of its
-// own.
+// SPEC §4 — the one read the Rivals tab makes of its own.
 //
 // The typed seam behind which this screen's counting cards and its table
 // sit, built exactly like `search-provider.ts` and `answers-provider.ts`

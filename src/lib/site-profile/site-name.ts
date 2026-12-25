@@ -1,15 +1,12 @@
-// SPEC.md §2 Rules ("The scan builds the site profile" — "the site name"),
-// §12 ruling 8 (2026-09-12) and §2's line of 2026-10-10 (issue 1380).
+// SPEC.md §2 Rules ("The scan builds the site profile" — "the site name").
 //
 // The company's name: its brand, never its page title's tagline.
 //
-// **Why this is not the model's job on the free path.** Ruling 8 puts the
-// profile in the free scan, and the free pass's inference budget is spent:
-// two Haiku calls already hold half the invocation the platform allows it
-// (`INFERENCE_TIMEOUT_MS`). A site's name is
-// not an inference anyway — it is a value the site publishes about itself.
-// So it is read, not asked for, and a free scan stores a name like every
-// other page fact.
+// **Why this is not the model's job on the free path.** The profile is built in the free scan, and
+// the free pass's inference budget is spent: two Haiku calls already hold half the invocation the
+// platform allows it (`INFERENCE_TIMEOUT_MS`). A site's name is not an inference anyway — it is a
+// value the site publishes about itself. So it is read, not asked for, and a free scan stores a
+// name like every other page fact.
 //
 // **The sources, in the order a site means them.** `og:site_name`, then
 // `application-name`, then the `name` of the Organization or WebSite its
@@ -22,25 +19,23 @@
 // which is how a brand that differs from its domain is still read. Where
 // no source holds a name, the domain's own label is it.
 //
-// **A call to action, a page section or a product category is no name**
-// (issue 1384: hotjar.com was "Sign up for free", deel.com "HRIS"). A source
-// that spells the domain nowhere and is made only of such words is passed
-// over, and the next source is read. A brand unlike its domain ("Alphabet"
-// on abc.xyz) is not made of them and is kept.
+// **A call to action, a page section or a product category is no name** (hotjar.com was "Sign up
+// for free", deel.com "HRIS"). A source that spells the domain nowhere and is made only of such
+// words is passed over, and the next source is read. A brand unlike its domain ("Alphabet" on
+// abc.xyz) is not made of them and is kept.
 //
 // **The domain's label is written as the site writes it.** Where the name
 // falls back to the label, the casing is the site's own wherever it spells
 // it — a title, a declared name, an image's `alt` — so "HubSpot", never
 // "Hubspot".
 //
-// **The same rule reads a stored name** (`storedSiteName`), so a row
-// written before this rule shows its brand without a re-scan. It is the
-// one reader of `site_profiles.site_name` (issue 1479); a raw read anywhere
-// else is a lint error.
+// **The same rule reads a stored name** (`storedSiteName`), so a row written before this rule shows
+// its brand without a re-scan. It is the one reader of `site_profiles.site_name`; a raw read
+// anywhere else is a lint error.
 //
-// **A placeholder or a protection's page is no name, from any source**
-// (issue 1479): `<UNKNOWN>`, "Just a moment...", "Cloudflare" on a site
-// that is not Cloudflare's. It is passed over like a call to action.
+// **A placeholder or a protection's page is no name, from any source**: `<UNKNOWN>`, "Just a
+// moment...", "Cloudflare" on a site that is not Cloudflare's. It is passed over like a call to
+// action.
 //
 // Deterministic and total: any string answers, and a document that names
 // itself nowhere answers `null` rather than a guess.
@@ -233,10 +228,9 @@ export function storedSiteName(row: { domain: string; site_name: string | null }
 }
 
 /**
- * The name the re-score writes over a stored one (issue 1479): the name the
- * row reads as, where the column still holds something else — a whole page
- * title, a call to action, a placeholder or a protection page's name.
- * `null` where the stored name already reads as itself.
+ * The name the re-score writes over a stored one: the name the row reads as, where the column still
+ * holds something else — a whole page title, a call to action, a placeholder or a protection page's
+ * name. `null` where the stored name already reads as itself.
  */
 export function rewrittenSiteName(
   row: { domain: string; site_name: string | null },

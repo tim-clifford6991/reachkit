@@ -1,6 +1,5 @@
-// SPEC §4 (2026-09-20, #908) — "No loading screens in the app: a route
-// paints its shell and daisyUI `skeleton` placeholders at once and fills
-// in."
+// SPEC §4 — "No loading screens in the app: a route paints its shell and daisyUI `skeleton`
+// placeholders at once and fills in."
 //
 // The shapes this product waits in. Every one is a daisyUI `skeleton` box
 // — no spinner, no bar, no written line — sized to the thing that is coming
@@ -36,23 +35,19 @@ export function Box(p: { className: string; style?: React.CSSProperties }): Reac
 /**
  * A region that is waiting.
  *
- * `role="status"` with `aria-busy` is what tells a screen reader that this
- * part of the page is coming, once, rather than eleven times — and
- * `data-waiting` is the layout suite's own hook for "do not measure this
- * yet" (`tests/ui/layout/browser.ts` waits for it to leave the DOM), which
- * issue #327 established and this keeps rather than inventing
- * a second name for the same state.
+ * `role="status"` with `aria-busy` is what tells a screen reader that this part of the page is
+ * coming, once, rather than eleven times — and `data-waiting` is the layout suite's own hook for
+ * "do not measure this yet" (`tests/ui/layout/browser.ts` waits for it to leave the DOM).
  */
 export function Waiting(p: {
   children: React.ReactNode;
   className?: string;
   testId: string;
-  /** The region of the loaded screen this one stands for, which the
-   *  layout gate measures in both (issue 1484). */
+  /** The region of the loaded screen this one stands for, which the layout gate measures in both. */
   frame?: string;
 }): React.JSX.Element {
-  // The Suspense reveal (#1065): when the boundary resolves, this leaves
-  // and the page crossfades to what arrived.
+  // The Suspense reveal: when the boundary resolves, this leaves and the page crossfades to what
+  // arrived.
   return (
     <ViewTransition {...SKELETON_EXIT}>
       <div

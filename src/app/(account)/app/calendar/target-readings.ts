@@ -1,6 +1,5 @@
-// The target's two numbers, rendered once: the page screen's headline tiles
-// (`TargetNumbers`) state its demand and difficulty, dash and written line
-// included, through `renderMeasured` (REQ-004), never a `0`.
+// The target's two numbers, rendered once: the page screen's headline tiles (`TargetNumbers`) state
+// its demand and difficulty, dash and written line included, through `renderMeasured`, never a `0`.
 import { renderMeasured } from "@/lib/presentation/measured";
 import { formatCount } from "../_shell/page-target-words";
 import type { TargetFacts } from "./target";

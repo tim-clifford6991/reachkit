@@ -1,59 +1,46 @@
 // BUILD §4.6 — "when opportunities run out, future days are empty and the
 // empty state says so — the calendar is never padded."
 //
-// **Read ADR-061 before simplifying this file** (DECISIONS 2026-08-31:
-// "'Nothing worth publishing' is a proven arm, never the fallback"). Its
-// second half — "an unattributed empty day is ReachKit's own stop" — is
-// superseded on this screen by SPEC §7, 2026-10-07 (issue 1321): a day says
-// ReachKit stopped only where a stop is recorded for it, and a day nobody
-// can account for has its own words. Collapsing the last two
-// arms into one `else` that says the market offered nothing is the obvious
-// cleanup, and it makes the product tell a customer their market is empty
-// on a day it merely broke. REQ-043 criterion 3's second sentence forbids
-// it in terms: "No date emptied by any other cause, whether or not a
-// requirement names that cause, ever carries that line."
+// **"Nothing worth publishing" is a proven arm, never the fallback.** A day says ReachKit stopped
+// only where a stop is recorded for it (SPEC §7), and a day nobody can account for has its own
+// words. Collapsing the last two arms into one `else` that says the market offered nothing
+// is the obvious cleanup, and it makes the product tell a customer their market is empty on a day
+// it merely broke.
 //
-// ADR-011 is the shape: one arbiter, a closed cause union, a fixed
-// precedence, first match. The precedence is data, not the order of a chain
-// of `if`s that a later editor can re-sort without noticing. ADR-061 point 4
-// requires it to agree with `SITE_HOLDS`: ReachKit's own stop outranks every
-// cause that is also true.
+// One arbiter, a closed cause union, a fixed precedence, first match. The precedence is data, not
+// the order of a chain of `if`s that a later editor can re-sort without noticing. It agrees with
+// `SITE_HOLDS`: ReachKit's own stop outranks every cause that is also true.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { SiteCheck } from "@/lib/site-issues/types";
 import type { SiteHold, WorkStop } from "@/lib/presentation/stopped";
 
-/** REQ-043 criteria 3, 4 and 5. One account per date, resolved in one fixed
- *  order, total. */
+/** One account per date, resolved in one fixed order, total. */
 export type EmptyAccount =
   | { cause: "instruction"; check: SiteCheck }
   | { cause: "reachkit_stopped" }
   | { cause: "page_cannot_go_live"; state: "skipped" | "unpublished" }
   | { cause: "customer_change_holds_pages"; setting: SiteHold }
   | { cause: "page_held" }
-  /** #765: supply is zero because there was never a market to use up —
-   *  the current scan derived no questions, or the site has never held an
-   *  opportunity. Not `supply_exhausted`: "used up" is false here. */
+  /** Supply is zero because there was never a market to use up — the current scan derived no
+   * questions, or the site has never held an opportunity. Not `supply_exhausted`: "used up" is
+   * false here. */
   | { cause: "supply_unmeasured" }
   | { cause: "supply_exhausted" }
   | { cause: "unattributed" };
 
 export type EmptyCause = EmptyAccount["cause"];
 
-/** ADR-061's decision block, transcribed. `instruction` outranks everything
- *  (REQ-043 c5); `reachkit_stopped` outranks the customer's own causes
- *  (REQ-092 c7); `supply_exhausted` is second to last and proven only; and
- *  `unattributed` is the last arm, never a widened one.
+/** `instruction` outranks everything; `reachkit_stopped` outranks the customer's own causes;
+ * `supply_exhausted` is second to last and proven only; and `unattributed` is the last arm, never a
+ * widened one.
  *
- *  **`page_held` (#116) is directly above `supply_exhausted` and nowhere
- *  else.** Below the three attributed causes, because each of them says
- *  *why* the page did not go out and this one says only that it did not:
- *  where ReachKit's own stop, a page that can no longer go live, or a change
- *  the customer saved is true of the date, that is the account, and putting
- *  the weaker fact above any of them would lose the actionable one. Above
- *  `supply_exhausted`, because that is the arm REQ-043 c3 reserves and a
- *  date a page was planned for is exactly the date whose supply was *not*
- *  exhausted — "there was nothing worth publishing" is a false statement
- *  about a market that produced a page. */
+ * **`page_held` is directly above `supply_exhausted` and nowhere else.** Below the three
+ * attributed causes, because each of them says *why* the page did not go out and this one says
+ * only that it did not: where ReachKit's own stop, a page that can no longer go live, or a change
+ * the customer saved is true of the date, that is the account, and putting the weaker fact above
+ * any of them would lose the actionable one. Above `supply_exhausted`, because a date a page was
+ * planned for is exactly the date whose supply was *not* exhausted — "there was nothing worth
+ * publishing" is a false statement about a market that produced a page. */
 export const EMPTY_PRECEDENCE: readonly EmptyCause[] = Object.freeze([
   "instruction",
   "reachkit_stopped",
@@ -71,10 +58,10 @@ export const EMPTY_PRECEDENCE: readonly EmptyCause[] = Object.freeze([
  * never an absent field that reads the same as "no".
  */
 export interface EmptyFacts {
-  /** REQ-047 c5's outstanding instruction against this date, or `null`. */
+  /** The site check's outstanding instruction against this date, or `null`. */
   instruction: { check: SiteCheck } | null;
-  /** REQ-092 c1: the kill switch or the day's spend ceiling (issue 841 —
-   *  a pass that ended degraded or failed is not a stop). */
+  /** The kill switch or the day's spend ceiling (a pass that ended degraded or failed is not a
+   * stop). */
   reachkitStopped: boolean;
   /** A draft on this date in a state that occupies no date (`STAGE_OF` maps
    *  both to `null`), or `null` where there is no such draft. */
@@ -82,10 +69,9 @@ export interface EmptyFacts {
   /** A change the customer saved that holds pages back, or `null`. */
   customerChangeHoldsPages: SiteHold | null;
   /**
-   * REQ-092 c5: a page was planned for this date and did not go live on it,
-   * because it was held — the publishing machine refused every route into
-   * an attempt and took no transition, so the page is still there, in the
-   * state it was in, waiting its turn in the resume order
+   * A page was planned for this date and did not go live on it, because it was held — the
+   * publishing machine refused every route into an attempt and took no transition, so the page is
+   * still there, in the state it was in, waiting its turn in the resume order
    * (`src/lib/publish/switch`'s `resumeOrder`).
    *
    * It is not `pageCannotGoLive`. That arm is for a page that can no longer
@@ -97,25 +83,22 @@ export interface EmptyFacts {
    */
   pageHeld: boolean;
   /**
-   * `0` where no ready row is left — **read** — or `null` where that is
-   * not proven. ADR-061 point 1: the exhausted-supply arm fires only when this is
-   * read *and is zero*. `null` is not zero and must never be treated as it:
-   * a depth nobody could read is exactly the case the fallback exists for.
+   * `0` where no ready row is left — **read** — or `null` where that is not proven. The
+   * exhausted-supply arm fires only when this is read *and is zero*. `null` is not zero and must
+   * never be treated as it: a depth nobody could read is exactly the case the fallback exists for.
    */
   unusedSupply: number | null;
   /**
-   * #765: `supplyMeasured()` — whether the zero above is a market used up
-   * (`true`) or one never measured (`false`), **read**; `null` where it was
-   * not or could not be read. The two supply arms each fire only on their
-   * own proven value, so an unreadable answer states neither and falls to
+   * `supplyMeasured()` — whether the zero above is a market used up (`true`) or one never measured
+   * (`false`), **read**; `null` where it was not or could not be read. The two supply arms each
+   * fire only on their own proven value, so an unreadable answer states neither and falls to
    * `unattributed`, as an unreadable depth does.
    */
   supplyMeasured: boolean | null;
 }
 
-/** Issue 857: the two supply arms are a fact about the site's market, not
- *  about one date. The calendar states supply once, at its top
- *  (`readSupplyNotice`), and no cell or day panel repeats it. */
+/** The two supply arms are a fact about the site's market, not about one date. The calendar states
+ * supply once, at its top (`readSupplyNotice`), and no cell or day panel repeats it. */
 export function isSupplyCause(cause: EmptyCause): cause is "supply_unmeasured" | "supply_exhausted" {
   return cause === "supply_unmeasured" || cause === "supply_exhausted";
 }
@@ -146,13 +129,9 @@ export const EMPTY_COPY_KEY: Record<OneLineCause, CopyKey> = {
  * The same causes as the **day panel** speaks them: the whole account,
  * where the cell states its first line alone.
  *
- * That split is DECISIONS 2026-09-07 (#209) — "the grid cell states the
- * first line alone, the panel all three" — generalised from the law causes
- * to the calendar's own, because the approved screen set draws exactly the
- * same shape for supply (issue #354). S14's cell reads `nothing worth
- * publishing`; S15's `empty` panel reads the whole of it: "Nothing worth
- * publishing on this date — the supply of opportunities in your market is
- * used up until Monday's re-measure finds more."
+ * The grid cell states the first line alone, the panel all three. S14's cell reads `nothing worth
+ * publishing`; S15's `empty` panel reads the whole of it: "Nothing worth publishing on this date —
+ * the supply of opportunities in your market is used up until Monday's re-measure finds more."
  *
  * **Total over the causes, and mostly the same map.** Only
  * `supply_exhausted` has a fuller form drawn for it; every other cause has
@@ -178,8 +157,8 @@ export const EMPTY_ACCOUNT_COPY_KEY: Record<OneLineCause, CopyKey> = {
  * two **true** statements about it: nothing is known to be needed from the
  * customer, and no resumption is promised.
  *
- * `partial` is false: a partial pass is REQ-092 c6's *page produced
- * anyway*, and every day reaching here produced none.
+ * `partial` is false: a partial pass is a *page produced anyway*, and every day reaching here
+ * produced none.
  */
 export function stopForEmptyDay(a: {
   stop: WorkStop | null;
@@ -200,9 +179,8 @@ export function stopForEmptyDay(a: {
  * for every date, whatever the facts say — including facts that say nothing
  * at all, which is `unattributed`.
  *
- * Pure: facts in, account out. Reading the facts is the provider's; keeping
- * the resolution pure is what lets every ADR-061 case be decided by a test
- * with no database.
+ * Pure: facts in, account out. Reading the facts is the provider's; keeping the resolution pure is
+ * what lets every case be decided by a test with no database.
  */
 export function accountFor(facts: EmptyFacts): EmptyAccount {
   for (const cause of EMPTY_PRECEDENCE) {
@@ -232,18 +210,16 @@ export function accountFor(facts: EmptyFacts): EmptyAccount {
         if (facts.pageHeld) return { cause: "page_held" };
         break;
       case "supply_exhausted":
-        // ADR-061 point 1, and the one mutation this file is most likely to
-        // suffer: `=== 0`, never `!facts.unusedSupply` and never a
-        // fall-through. `null` — a depth that could not be read — does not
-        // fire this arm.
+        // The one mutation this file is most likely to suffer: `=== 0`, never `!facts.unusedSupply`
+        // and never a fall-through. `null` — a depth that could not be read — does not fire this
+        // arm.
         if (facts.unusedSupply === 0 && facts.supplyMeasured === true) {
           return { cause: "supply_exhausted" };
         }
         break;
       case "supply_unmeasured":
-        // #765: the same proven zero, over a market that was never there
-        // to use up. Both arms need their own read value; `null` fires
-        // neither.
+        // The same proven zero, over a market that was never there to use up. Both arms need their
+        // own read value; `null` fires neither.
         if (facts.unusedSupply === 0 && facts.supplyMeasured === false) {
           return { cause: "supply_unmeasured" };
         }

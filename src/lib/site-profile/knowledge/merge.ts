@@ -1,5 +1,5 @@
-// SPEC §0 "Knowledge base" · §5 (2026-09-29, #1133) — the base as a reader
-// sees it: every page's reading and the founder's answers, as one shape.
+// SPEC §0 "Knowledge base" · §5 — the base as a reader sees it: every page's reading and the
+// founder's answers, as one shape.
 //
 // Pure. No database, no clock, no model call.
 //
@@ -29,9 +29,8 @@ const ANSWER_LIST = {
   result: "proof",
 } as const satisfies Partial<Record<keyof FounderAnswers, KnowledgeList>>;
 
-/** What a list keeps of a page's reading (D65, `./clean.ts`), applied here
- *  too so a page read before the rule is cleaned without a new read. The
- *  founder's answer is never judged. */
+/** What a list keeps of a page's reading (`./clean.ts`), applied here too so a page read before the
+ * rule is cleaned without a new read. The founder's answer is never judged. */
 const READ_KEEPS: Partial<Record<KnowledgeList, (text: string) => boolean>> = {
   audience: isSpecificAudience,
   questions: (text) => isBuyerQuestion(text),

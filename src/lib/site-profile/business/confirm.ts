@@ -1,14 +1,12 @@
-// SPEC §7 (2026-09-20) · issue #926 — the customer's decisions, applied.
+// SPEC §7 — the customer's decisions, applied.
 //
 // **This file is why nothing in the scan pipeline changed.**
 //
-// #926's done-when is "an item removed on Sunday is still gone after
-// Monday's pass", and the obvious way to get it is to teach the refresh to
-// check before it writes. That way is wrong twice over: `site_profiles` is
-// keyed by *domain* and shared with free scans of the same domain, so one
-// account's corrections would reach a stranger's report; and the refresh
-// upserts the row whole, so every future writer would have to remember the
-// same check.
+// An item removed on Sunday is still gone after Monday's pass, and the obvious way to get that is
+// to teach the refresh to check before it writes. That way is wrong twice over: `site_profiles` is
+// keyed by *domain* and shared with free scans of the same domain, so one account's corrections
+// would reach a stranger's report; and the refresh upserts the row whole, so every future writer
+// would have to remember the same check.
 //
 // So the derived reading is left exactly as it is and the decisions are
 // applied here, at read time. A removed item cannot come back, because
@@ -16,9 +14,8 @@
 // derived list and this function subtracts the same decision from it again.
 // It is a property of the shape rather than a promise about a code path.
 //
-// Pure: it takes the two readings and returns the third. No database, no
-// clock, no vendor — which is what lets the whole of #926's behaviour be
-// asserted without a substrate.
+// Pure: it takes the two readings and returns the third. No database, no clock, no vendor — which
+// is what lets the whole behaviour be asserted without a substrate.
 import type { SiteProfile } from "../types";
 import { purposeCounts } from "../types";
 import {
@@ -32,14 +29,12 @@ import {
 
 /** The market reading this file needs, as its own interface.
  *
- *  **Declared here rather than imported from `@/lib/market/questions/profile`
- *  on purpose.** That module reaches the language-model seam, and a `import
- *  type` from it is still an edge in the module graph that
- *  `tests/app/overview/page.test.tsx`'s guard counts — the Overview's own
- *  screen was broken that way once. Settings has no business reaching the
- *  model either. Four fields, structurally identical to the four #926 names,
- *  and the reader that fills them (`../../../app/(account)/app/settings/
- *  business-store.ts`) takes them off the stored report blob. */
+ * **Declared here rather than imported from `@/lib/market/questions/profile` on purpose.** That
+ * module reaches the language-model seam, and a `import type` from it is still an edge in the
+ * module graph that `tests/app/overview/page.test.tsx`'s guard counts — the Overview's own screen
+ * was broken that way once. Settings has no business reaching the model either. Four fields, and
+ * the reader that fills them (`../../../app/(account)/app/settings/ business-store.ts`) takes them
+ * off the stored report blob. */
 export interface MarketReading {
   readonly job: string;
   readonly offeringType: string;
@@ -106,7 +101,7 @@ function stated(value: string | null | undefined): string | null {
  * The confirmed profile: the derived reading with the customer's decisions
  * over it.
  *
- * Three rules, each one #926 states in as many words:
+ * Three rules:
  *
  *   1. **A removed item stays removed.** It is subtracted from the derived
  *      list every time this runs, so no refresh can restore it.
@@ -179,10 +174,9 @@ export function confirmedProfile(a: {
 
 /** Whether the confirmed profile says anything at all.
  *
- *  A site whose crawl has not run and whose market has not been measured has
- *  every field empty, and the screen states *that* — one written line — in
- *  place of nine empty groups. #926: never a placeholder for a field the
- *  crawl does not have. */
+ * A site whose crawl has not run and whose market has not been measured has every field empty, and
+ * the screen states *that* — one written line — in place of nine empty groups. Never a placeholder
+ * for a field the crawl does not have. */
 export function profileIsEmpty(p: BusinessProfile): boolean {
   return (
     p.job === null &&
@@ -197,11 +191,10 @@ export function profileIsEmpty(p: BusinessProfile): boolean {
 /**
  * The passages ReachKit may quote, with the customer's switches applied.
  *
- * `pages` answers #926's "how many pages used each": the same passage on
- * more than one of the site's pages is one fact the site repeats, and a
- * reader deciding whether to let us quote it wants to know that. Counted
- * over the passages as read, so a passage on one page reads "1 page", which
- * is the ordinary case and is stated rather than hidden.
+ * `pages` is how many pages used each: the same passage on more than one of the site's pages is one
+ * fact the site repeats, and a reader deciding whether to let us quote it wants to know that.
+ * Counted over the passages as read, so a passage on one page reads "1 page", which is the ordinary
+ * case and is stated rather than hidden.
  *
  * The order is grounding's own — the order a brief meets them — so the fact
  * at the top of this list is the fact most likely to be used.
@@ -234,7 +227,7 @@ export function quotableFacts(a: {
 }
 
 /**
- * A screen's final lists, as decisions over the derived reading (#970).
+ * A screen's final lists, as decisions over the derived reading.
  *
  * Setup's step two shows five of the six lists and lets the founder take
  * items out and add their own, then hands back what each list ended up
@@ -284,7 +277,7 @@ export function editsForLists(a: {
 }
 
 /**
- * Records *What you do* as setup's step two left it (#1038).
+ * Records *What you do* as setup's step two left it.
  *
  * The field opens on the confirmed sentence, so a founder who leaves it as
  * they found it has decided nothing: a sentence that is the market

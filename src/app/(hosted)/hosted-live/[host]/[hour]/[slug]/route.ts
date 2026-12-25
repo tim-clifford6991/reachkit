@@ -1,9 +1,10 @@
-// BUILD §9 — every one-segment address on a customer's host, answered once per host and slug and then from the cache, so
-// it ships no script and the middleware asks nothing. Each answer carries its host's, site's and page's tags, and every
-// writer that changes what an address answers clears them (`invalidateHosted`). The middleware puts the hour in the path
-// (`ceilingHour`), so a clear that never landed lasts at most to the hour's end, and the next hour's first read is fresh.
-// 410 is an address that served a page and no longer does, 404 one that never did (SPEC §7 rows 220, 225); a page moved
-// by a retarget answers 301 on the host that resolved, never another (#888, issue 1487).
+// BUILD §9 — every one-segment address on a customer's host, answered once per host and slug and
+// then from the cache, so it ships no script and the middleware asks nothing. Each answer carries
+// its host's, site's and page's tags, and every writer that changes what an address answers clears
+// them (`invalidateHosted`). The middleware puts the hour in the path (`ceilingHour`), so a clear
+// that never landed lasts at most to the hour's end, and the next hour's first read is fresh. 410
+// is an address that served a page and no longer does, 404 one that never did (SPEC §7); a page
+// moved by a retarget answers 301 on the host that resolved, never another.
 import { HOSTED_GONE_STATUS } from "@/lib/config/constants";
 import { readingIn } from "@/lib/presentation/copy/reader";
 import { taggedForHosted } from "@/lib/publish/destinations/hosted";

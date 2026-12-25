@@ -1,5 +1,4 @@
-// SPEC §7 (2026-09-20, #928) — "Known content", as the rest of the product
-// reaches it.
+// SPEC §7 — "Known content", as the rest of the product reaches it.
 //
 // One façade over the four parts: the index's rows (`store.ts`), what the
 // two sources say (`refresh.ts`), how close two topics are

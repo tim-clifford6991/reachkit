@@ -1,6 +1,7 @@
-// SPEC §6 (D67) — the vendor's own name for a city, so a one-place business is measured from there.
-// The vendor takes a location only by a name on its list ("Austin,Texas,United States"); the match is kept in `sites.market.area`.
-// The list is free, so nothing is ledgered, but large (19 MB for the US), so it is read once a site. Never throws.
+// SPEC §6 — the vendor's own name for a city, so a one-place business is measured from there. The
+// vendor takes a location only by a name on its list ("Austin,Texas,United States"); the match is
+// kept in `sites.market.area`. The list is free, so nothing is ledgered, but large (19 MB for the
+// US), so it is read once a site. Never throws.
 import { COUNTRIES, type Country, type Place } from "@/lib/locale/locales";
 import { folded } from "@/lib/locale/place";
 import { sendGet } from "./transport";

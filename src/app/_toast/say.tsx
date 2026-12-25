@@ -1,22 +1,18 @@
-// SPEC §4 and §7 (2026-09-20, #908) — "Every action answers."
+// SPEC §4 and §7 — "Every action answers."
 //
-// One function, and it is the whole of how this product speaks after a
-// write. A control that changed something says so in words; a control the
-// engine refused says that nothing changed. Before issue #913 four
-// surfaces each swallowed their own outcome on purpose, and a customer
-// pressing Stop, Approve or a Settings switch was told nothing at all.
+// One function, and it is the whole of how this product speaks after a write. A control that
+// changed something says so in words; a control the engine refused says that nothing changed. Every
+// surface says its own outcome, so a customer pressing Stop, Approve or a Settings switch is always
+// told something.
 //
-// **The library is `sonner`, drawn with daisyUI `alert` classes**
-// (`docs/DESIGN.md`'s allow-list, owner 2026-09-20). `sonner` owns the
-// hard parts — one stack per document, placement, stacking, timing,
-// swipe-to-dismiss and the `aria-live` region that announces a toast that
-// arrives after the page has settled. What it does not own is how the
-// thing looks: `toast.custom` renders the node this module builds, and a
-// custom toast is `data-styled="false"` in `sonner`'s own stylesheet, so
-// the only visual rules that reach it are the daisyUI ones written here.
-// No wrapper component and no stylesheet: this is a function that returns
-// an `alert`, which is the class `docs/DESIGN.md` rule 1 names for exactly
-// this.
+// **The library is `sonner`, drawn with daisyUI `alert` classes** (`docs/DESIGN.md`'s allow-list).
+// `sonner` owns the hard parts — one stack per document, placement, stacking, timing,
+// swipe-to-dismiss and the `aria-live` region that announces a toast that arrives after the page
+// has settled. What it does not own is how the thing looks: `toast.custom` renders the node this
+// module builds, and a custom toast is `data-styled="false"` in `sonner`'s own stylesheet, so the
+// only visual rules that reach it are the daisyUI ones written here. No wrapper component and no
+// stylesheet: this is a function that returns an `alert`, which is the class `docs/DESIGN.md` rule
+// 1 names for exactly this.
 //
 // **The sentence is never composed here.** Every caller passes a string it
 // read from the registry through `copy()`. This module holds no voice, has

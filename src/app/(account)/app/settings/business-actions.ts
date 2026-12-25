@@ -1,4 +1,4 @@
-// Issue #926 — the five things a customer may do to their business profile.
+// The five things a customer may do to their business profile.
 //
 // Save a list, reword what the business does, switch a quotable
 // fact off, switch it back on. Each is a Server Function, each reads the
@@ -7,19 +7,17 @@
 // for the do-not-claim list, and for the same reason: the list is the unit
 // the database holds, so a change to one member is a write of the list.
 //
-// **Every one of them records what the customer has seen.** That is what
-// makes #926's "the refresh may only add new findings as suggestions" true:
-// they are looking at the screen as they press, so everything on it has been
-// in front of them, and only what a later pass finds is new.
+// **Every one of them records what the customer has seen.** They are looking at the screen as they
+// press, so everything on it has been in front of them, and only what a later pass finds is new.
 // `seenNow` takes that list off the same derived reading the screen drew.
 //
 // **`revalidatePath` on the tab, and nothing wider.** The decision changes
 // this one screen (a fact's, the page detail that draws it); the rest of
 // Settings and the Overview read nothing that moved.
 //
-// SPEC §4 (2026-09-20): "Every action answers." Each returns the same three
-// arms `SettingAnswer` already carries, so the panel says *saved* or *not
-// saved* in words rather than leaving the customer to compare lists.
+// SPEC §4: "Every action answers." Each returns the same three arms `SettingAnswer` already
+// carries, so the panel says *saved* or *not saved* in words rather than leaving the customer to
+// compare lists.
 //
 // **This file exports async functions and nothing else**, which is not a
 // style but the rule: a `"use server"` module may export only those, and a
@@ -167,8 +165,8 @@ export async function rewordBusinessJobAction(form: FormData): Promise<SettingAn
 }
 
 /**
- * Saves the five answers as the form left them (#1133). An emptied field
- * clears its answer; none of them is required.
+ * Saves the five answers as the form left them. An emptied field clears its answer; none of them is
+ * required.
  */
 export async function saveFounderAnswersAction(form: FormData): Promise<SettingAnswer> {
   const answers = founderAnswers(

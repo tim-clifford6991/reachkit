@@ -22,7 +22,7 @@ import { TabHead } from "../../_overview/TabHead";
 import { DetailTiles } from "../../_overview/Tiles";
 import { readTiles } from "../../_overview/tiles-provider";
 
-/** /app/rivals's own `<title>` (#945). */
+/** /app/rivals's own `<title>`. */
 export const metadata: Metadata = { title: copy("meta.app.rivals.title") };
 
 /** "AI answers that mentioned each, last 4 weeks: …", over the tracked competitors and the site, most first, on one N. */
@@ -58,7 +58,7 @@ export default async function RivalsTabPage(p: { searchParams: Promise<Record<st
         ? copy("overview.rivals.failed", { date: formatShortDay(measuredAt, timeZone) })
         : copy(start ? "overview.rivals.start" : "overview.detail.checked", { date: formatShortDay(measuredAt, timeZone) });
 
-  // No tracked competitor counted: the site's column alone, and who holds those first pages (SPEC §4, 2026-10-09).
+  // No tracked competitor counted: the site's column alone, and who holds those first pages (SPEC §4).
   const columns = firstPage.noRival ? [] : [...firstPage.rivals].sort((a, b) => b.count - a.count);
   const holders = model.firstPageHolders.join(", ");
   // One not checked yet may hold a first-page place, so "none of your competitors" waits for its check.

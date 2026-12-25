@@ -1,44 +1,34 @@
 // BUILD §4.6 — the stage-appropriate actions, and the machine behind them.
 //
-// §4.6 gives two stages a control that changes something: review → Veto,
-// planned → Skip. The customer has no Approve
-// (owner 2026-10-08, issue 1337): the veto window ending is what publishes.
-// Both are a write against §9's state machine, which now
-// exists: `src/lib/publish/`, issue #45.
+// §4.6 gives two stages a control that changes something: review → Veto, planned → Skip. The
+// customer has no Approve: the veto window ending is what publishes. Both are a write against §9's
+// state machine, which now exists: `src/lib/publish/`.
 //
 // So this file is the seam and no longer the stub. Both commands are
 // §9 edges and go to `transition()` — the one mover of state — through the
 // Server Functions in `./publishing-actions`.
 //
-// **Move is gone** (SPEC §7, 2026-09-20, #908, issue #913: "*Move* is
-// removed until it can move"). Moving a page to another date is not one of
-// §9's fifteen edges — it rewrites `drafts.scheduled_for` and the veto
-// deadline that hangs off it, which is the re-deadline rule (#46) — so the
-// command had no engine and always refused. A control that cannot act is
-// not drawn, and a command nothing can call is not declared: the union
+// **Move is gone** (SPEC §7: "*Move* is removed until it can move"). Moving a page to another date
+// is not one of §9's fifteen edges — it rewrites `drafts.scheduled_for` and the veto deadline that
+// hangs off it, which is the re-deadline rule — so the command had no engine and always refused. A
+// control that cannot act is not drawn, and a command nothing can call is not declared: the union
 // below has two members and `actionsFor` offers no third.
 //
-// **A refusal is a value, not a rejection** (issue #913). It used to be
-// thrown, on the reasoning that "a click that changed nothing must not
-// settle as though it had" — but the screen then caught the throw and said
-// nothing, so a customer pressing Stop on a page the machine refused saw
-// exactly what a customer pressing Stop on a page it accepted saw. The
-// contract is now the opposite and stronger: every command answers, the
-// screen states which answer it got, and the machine's own word for why is
-// carried on the refusal for the developer who has to read it.
+// **A refusal is a value, not a rejection**. A refusal is returned and not thrown, so a customer
+// pressing Stop on a page the machine refused is told so. The contract is now the opposite and
+// stronger: every command answers, the screen states which answer it got, and the machine's own
+// word for why is carried on the refusal for the developer who has to read it.
 import type { State } from "@/lib/publish/types";
 import { skipDraft, vetoDraft } from "./publishing-actions";
 
-/** The two writes §4.6's day panel offers that end a page's run at its
- *  date. Named for what the customer does, not for the transition
- *  underneath — `veto` is REQ-046's veto and `skip` is BUILD §9's
- *  `skipped`, and they reach the same state by two different promises. */
+/** The two writes §4.6's day panel offers that end a page's run at its date. Named for what the
+ * customer does, not for the transition underneath — `veto` is the customer's stop and `skip` is
+ * BUILD §9's `skipped`, and they reach the same state by two different promises. */
 export type StopCommand = "skip" | "veto";
 
-/** `edit` is not here and never will be: editing is a text write against
- *  the draft's own store (`draft/[draftId]/save.ts`), not a transition of
- *  §9's state machine. `approve` is not here either (owner 2026-10-08,
- *  issue 1337): `in_review → approved` is the system's edge alone. */
+/** `edit` is not here and never will be: editing is a text write against the draft's own store
+ * (`draft/[draftId]/save.ts`), not a transition of §9's state machine. `approve` is not here
+ * either: `in_review → approved` is the system's edge alone. */
 export type PublishingCommand = StopCommand;
 
 /**

@@ -1,29 +1,20 @@
-// BUILD §5 — one fetched document to the counted facts every driver reads.
-// src/lib/measure/parse.ts — WO-251, BP-010
+// BUILD §5 — one fetched document to the counted facts every driver reads. src/lib/measure/parse.ts
 //
-// One fetched HTML document, one pass, to the counted facts every driver in
-// WO-252 is computed from — headings, question-shaped headings, direct-
-// answer blocks, evidence tokens, structured data, Open Graph tags and the
-// document's own access gates. Deterministic and total: no fetch, no clock,
-// no JavaScript execution, no headless browser, and no locale-dependent
-// collation (BP-010 `## Error & edge behavior`). `OnPageFacts` is derived
-// here, not copied from a blueprint — see this WO's `rests-on` row 2 and
-// its `## Interfaces` section, flagged for the architect to fold into
-// BP-010's `## Public interface`.
+// One fetched HTML document, one pass, to the counted facts every driver is computed from —
+// headings, question-shaped headings, direct- answer blocks, evidence tokens, structured data, Open
+// Graph tags and the document's own access gates. Deterministic and total: no fetch, no clock, no
+// JavaScript execution, no headless browser, and no locale-dependent collation. `OnPageFacts` is
+// derived here.
 //
-// **Counts only.** No score, no ratio, no floor and no coefficient appears
-// in this file; those are WO-252's (`## Out of scope`). The one pin this
-// file reads is the direct-answer character window and the (unused-here)
-// answerability floor, both transcribed to `SCORING` by WO-251's own first
-// file-plan row — never written as a literal here (`structure.md` rule 5).
+// **Counts only.** No score, no ratio, no floor and no coefficient appears in this file. The one
+// pin this file reads is the direct-answer character window and the (unused-here) answerability
+// floor, both in `SCORING` — never written as a literal here (`structure.md` rule 5).
 import { parseMarkup } from "@/lib/markup";
 import { SCORING } from "@/lib/config/constants";
 
-/** The counted facts of one fetched document. Named by BP-010's
- *  `measureDomain` return type and by BP-012's `StoredReport`
- *  (`onPage: OnPageFacts // BP-010`); declared here for the first time.
- *  Counts only: nothing in this type is a score, a ratio, a floor or a
- *  band. Empty denominators read 0, never null. */
+/** The counted facts of one fetched document. Named by the `measureDomain` return type and by the
+ * `StoredReport`; declared here. Counts only: nothing in this type is a score, a ratio, a floor or
+ * a band. Empty denominators read 0, never null. */
 export interface OnPageFacts {
   url: string;
   /** `BUILD.md` §5: "question-shaped headings ÷ all headings". */
@@ -31,35 +22,29 @@ export interface OnPageFacts {
   /** §5: "question-shaped = ends `?` or opens with how/what/why/when/
    *  where/which/who/can/do/does/is/are". */
   questionShapedHeadings: number;
-  /** §5: "question headings whose first block is 40–320 visible chars".
-   *  The window is BP-005's pin; this field is the count that passed it. */
+  /** §5: "question headings whose first block is 40–320 visible chars". The window is the pin; this
+   * field is the count that passed it. */
   directAnswerHeadings: number;
-  /** §5's evidence density inputs, counted raw. The saturating log curve
-   *  over them is WO-252's, not this file's. */
+  /** §5's evidence density inputs, counted raw. The saturating log curve over them is the drivers',
+   * not this file's. */
   numerals: number;
   dates: number;
   outboundCitations: number;
   visibleChars: number;
-  /** BP-010 `## Module / boundary`: "the parsers (headings, answer blocks,
-   *  evidence density, schema, OG)". Types and property names as written
-   *  in the document, lowercased; no interpretation. */
+  /** Types and property names as written in the document, lowercased; no interpretation. */
   schemaTypes: readonly string[];
   openGraphProperties: readonly string[];
-  /** The document's own access gates. REQ-004 c7's case — "a home document
-   *  the scan read that tells every reader not to index it" — is
-   *  `noindex && noindexAppliesToEveryReader`. What that *means* for the
-   *  score is WO-252's; what it means for the blocked-readers count is
-   *  BP-024's. */
+  /** The document's own access gates. The case — "a home document the scan read that tells every
+   * reader not to index it" — is `noindex && noindexAppliesToEveryReader`. What that *means* for
+   * the score or for the blocked-readers count is its reader's. */
   noindex: boolean;
   noindexAppliesToEveryReader: boolean;
 }
 
 // ── Internal parsing surface ────────────────────────────────────────────
 //
-// A hand-rolled, regex-and-scan parser — not a DOM library. WO-251's own
-// file plan bounds this order to six files and adds no dependency; a real
-// DOM (jsdom or otherwise) is also how "no headless browser is used"
-// (BP-010) is read literally, not just for script execution.
+// A hand-rolled, regex-and-scan parser — not a DOM library. A real DOM (jsdom or otherwise) would
+// be a new dependency.
 
 const NOISE_BLOCKS = ["script", "style", "template"];
 
@@ -129,11 +114,10 @@ export function throughLastTag(html: string): string {
   return html.slice(0, html.lastIndexOf(">") + 1);
 }
 
-/** ASCII-only case fold — never the runtime's `toLowerCase`/
- *  `toLocaleLowerCase`, so a document's or process's locale can never
- *  change which characters map to which (BP-010: "no locale-dependent
- *  collation"). Only `A`–`Z` move; every other code unit, including any
- *  non-ASCII letter, passes through untouched. */
+/** ASCII-only case fold — never the runtime's `toLowerCase`/ `toLocaleLowerCase`, so a document's
+ * or process's locale can never change which characters map to which ("no locale-dependent
+ * collation"). Only `A`–`Z` move; every other code unit, including any non-ASCII letter, passes
+ * through untouched. */
 export function asciiLowerCase(input: string): string {
   let out = "";
   for (let i = 0; i < input.length; i++) {
@@ -238,11 +222,10 @@ function renderedText(fragment: string): string {
   return collapseWhitespace(decodeEntities(stripTags(fragment)));
 }
 
-// Block-level tags a direct-answer block can be. A heading is deliberately
-// excluded and instead treated as a terminator below — a question-shaped
-// heading immediately followed by another heading, with nothing in
-// between, has given no answer (rule 1.1 — an internal parsing boundary,
-// not a customer promise).
+// Block-level tags a direct-answer block can be. A heading is deliberately excluded and instead
+// treated as a terminator below — a question-shaped heading immediately followed by another
+// heading, with nothing in between, has given no answer (an internal parsing boundary, not a
+// customer promise).
 const BLOCK_TAGS = new Set([
   "p",
   "div",
@@ -350,7 +333,7 @@ const MONTH_NAMES =
   "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 const DATE_RE = new RegExp(
   [
-    `\\b\\d{4}-\\d{1,2}-\\d{1,2}\\b`, // ISO: 2026-09-04
+    `\\b\\d{4}-\\d{1,2}-\\d{1,2}\\b`, // ISO
     `\\b\\d{1,2}\\/\\d{1,2}\\/\\d{2,4}\\b`, // US slash: 9/4/2026
     `\\b(?:${MONTH_NAMES})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?\\b`, // September 4, 2026
     `\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:${MONTH_NAMES})\\.?(?:,?\\s+\\d{4})?\\b`, // 4 September 2026
@@ -480,9 +463,8 @@ function scanMetaTags(withoutComments: string): MetaGates | null {
   };
 }
 
-/** Strips `<script>`, `<style>`, `<template>` and comment nodes, then
- *  takes the document's text content. No JavaScript is executed and no
- *  headless browser is used (BP-010 `## Error & edge behavior`). */
+/** Strips `<script>`, `<style>`, `<template>` and comment nodes, then takes the document's text
+ * content. No JavaScript is executed and no headless browser is used. */
 export function visibleText(html: string): string {
   return renderedText(withoutElements(withoutComments(html), NOISE_BLOCKS));
 }
@@ -547,10 +529,8 @@ export function parseOnPage(a: { url: string; html: string }): OnPageFacts | nul
       noindexAppliesToEveryReader,
     };
   } catch {
-    // Total: a parse of a malformed, truncated or non-HTML document never
-    // throws — every count reads 0, never an exception (BP-006 already
-    // turned every failure into a typed outcome; this file does not
-    // reintroduce the exception path node removed).
+    // Total: a parse of a malformed, truncated or non-HTML document never throws — every count
+    // reads 0, never an exception.
     return {
       url: a.url,
       headings: 0,

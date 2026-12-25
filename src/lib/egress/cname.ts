@@ -1,5 +1,5 @@
-// src/lib/egress/cname.ts — `publicRecordOf`, the public DNS answer for the
-// founder's hosted host (SPEC §5, issue 856), beside `nameserversOf`.
+// src/lib/egress/cname.ts — `publicRecordOf`, the public DNS answer for the founder's hosted host
+// (SPEC §5), beside `nameserversOf`.
 //
 // "Did I add the record right?" is one DNS question away, and needs no
 // vendor credential: what does `<host>` answer in public DNS? This lookup

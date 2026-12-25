@@ -1,9 +1,7 @@
-// SPEC §5 (2026-09-20) — Overview while the customer's address waits for its
-// DNS record, as board OverviewDNS draws it: the head, the one setting in
-// three steps with its values and the check, help with the step, and the
-// first page waiting to go live. No line names a go-live time (Q11). A host
-// live once and now broken draws the same card under the one broken sentence,
-// without the first-time steps.
+// SPEC §5 — Overview while the customer's address waits for its DNS record, as board OverviewDNS
+// draws it: the head, the one setting in three steps with its values and the check, help with the
+// step, and the first page waiting to go live. No line names a go-live time (Q11). A host live once
+// and now broken draws the same card under the one broken sentence, without the first-time steps.
 import type React from "react";
 import Link from "next/link";
 import { Check, ChevronDown } from "lucide-react";

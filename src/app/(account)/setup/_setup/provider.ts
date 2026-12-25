@@ -1,10 +1,7 @@
 // BUILD §4.3 — the reads the setup screens make.
 //
-// The typed seam every `/setup` surface calls, and nothing else. What it
-// reads behind the type is the signed-in founder's own rows (issue #169);
-// #133 had already made the *writes* live, and a screen drawn from a
-// fixture in front of a store that writes real rows is the half-wired
-// state this finishes.
+// The typed seam every `/setup` surface calls, and nothing else. What it reads behind the type is
+// the signed-in founder's own rows.
 //
 // **Which account, and why not `requireAppAccount()`.** The session's own
 // user id, through `currentSession()` directly. The `/app` surfaces use
@@ -27,11 +24,10 @@ import type { SetupStore } from "../submit";
 import type { ReportFacts } from "@/lib/market/setup/state";
 import type { OnboardingStage } from "@/lib/scan/deep/progress";
 
-/** The signed-in founder, or §4.3's refusal. `src/middleware.ts` has
- *  already refused a request carrying no cookie at all, so the `null` arm
- *  is the forged, expired or ended one — answered the way every other
- *  account surface answers it, with no sentence about whether an account
- *  or a payment exists (REQ-020 c5). */
+/** The signed-in founder, or §4.3's refusal. `src/middleware.ts` has already refused a request
+ * carrying no cookie at all, so the `null` arm is the forged, expired or ended one — answered the
+ * way every other account surface answers it, with no sentence about whether an account or a
+ * payment exists. */
 const currentFounder = cache(async function currentFounder(): Promise<{
   userId: string;
   siteId: string;
@@ -42,10 +38,9 @@ const currentFounder = cache(async function currentFounder(): Promise<{
   if (session === null) redirect("/signin");
 
   const address = await siteAddressFor(session.userId);
-  // Provisioning creates the site row from the payment (§13), so a founder
-  // who reached `/setup` has one. Where it is somehow absent the screen
-  // opens on REQ-021 c7's arm — an empty address field — rather than
-  // throwing them off their own setup page.
+  // Provisioning creates the site row from the payment (§13), so a founder who reached `/setup` has
+  // one. Where it is somehow absent the screen opens on an empty address field rather than throwing
+  // them off their own setup page.
   return {
     userId: session.userId,
     siteId: address?.siteId ?? "",
@@ -56,15 +51,13 @@ const currentFounder = cache(async function currentFounder(): Promise<{
 /**
  * §4.3's screen, for the founder who is signed in.
  *
- * `measured` is REQ-021 c6 versus c7: the completed report for the address
- * this account will use, or `null` for a purchase with no report behind it
- * — in which case the address field is empty and nothing is pre-filled.
+ * `measured`: the completed report for the address this account will use, or `null` for a purchase
+ * with no report behind it — in which case the address field is empty and nothing is pre-filled.
  *
- * **`concluded` is what ReachKit already concluded for the site** (D28,
- * #1185), read from `sites.market` — no vendor call, no model call, nothing
- * written while a page renders. Where nothing is concluded yet the rivals
- * card opens seeking and `POST /api/setup/rivals` answers with the free
- * report's own, once the founder has given an address.
+ * **`concluded` is what ReachKit already concluded for the site**, read from `sites.market` — no
+ * vendor call, no model call, nothing written while a page renders. Where nothing is concluded yet
+ * the rivals card opens seeking and `POST /api/setup/rivals` answers with the free report's own,
+ * once the founder has given an address.
  */
 /** The offer lines on setup: the buyer's launch price, their founder place, and whether they started just after the last went. */
 export type SetupOffer = { launchPrice: string | null; founderPlace: number | null; late: boolean };
@@ -73,22 +66,19 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
   const founder = await currentFounder();
   // Started first and never awaited alone, so the price read adds no wait; a failed read draws no launch line.
   const holding = import("@/lib/account/billing").then(({ planOfUser }) => planOfUser(founder.userId)).catch(() => null);
-  // The site row's own address is held even where no report is: it came
-  // from provisioning, never from the payment (REQ-021 c7).
+  // The site row's own address is held even where no report is: it came from provisioning, never
+  // from the payment.
   const measured = founder.domain === "" ? null : { domain: founder.domain, report: await readReportFor(founder.domain) };
   const questions = measured === null ? null : await readQuestionsFor(founder.domain);
-  // D28 (#1185): what ReachKit already concluded for this site, with its
-  // reasons — read, never bought on a reload. Where it has concluded nothing
-  // yet the card opens seeking, and the route answers.
+  // What ReachKit already concluded for this site, with its reasons — read, never bought on a
+  // reload. Where it has concluded nothing yet the card opens seeking, and the route answers.
   const concluded = await concludedFor(founder.siteId);
 
-  // SPEC §5 and §7 (2026-09-20, #970): the three readings step two's lists
-  // are made of, through the one reader Settings › Your business goes
-  // through. What the scan read is keyed by the domain — the free scan that
-  // built it had no account behind it — and the customer's own decisions
-  // are keyed by the site, which is what keeps one account's corrections
-  // out of a stranger's report. A read that fails throws: a screen drawn
-  // without one would save its blanks as the customer's answers.
+  // SPEC §5 and §7: the three readings step two's lists are made of, through the one reader
+  // Settings › Your business goes through. What the scan read is keyed by the domain — the free
+  // scan that built it had no account behind it — and the customer's own decisions are keyed by the
+  // site, which is what keeps one account's corrections out of a stranger's report. A read that
+  // fails throws: a screen drawn without one would save its blanks as the customer's answers.
   const { readConfirmedBusiness, strict } = await import("@/lib/site-profile/business/confirmed");
   const business = await readConfirmedBusiness(founder, strict);
 
@@ -101,8 +91,8 @@ export const readSetupScreen = cache(async function readSetupScreen(): Promise<S
     edits: business.edits,
     // The record's value: this site's own under the deployment's edge, never a fixture value in production.
     cnameTarget: await (await import("@/lib/publish/destinations/hosted/hostname")).siteEdgeOf(founder.siteId),
-    // SPEC §5 (2026-09-20, #922): the answers this founder already gave and
-    // the step they left, so `/setup` reopens where they stopped.
+    // SPEC §5: the answers this founder already gave and the step they left, so `/setup` reopens
+    // where they stopped.
     saved: await savedSetupFor(founder.userId),
     locale: await localeFor(founder),
     place: await placeFor(founder),
@@ -153,8 +143,8 @@ async function passFor(
 }
 
 /**
- * The site the signed-in founder is setting up, or `""` where provisioning
- * has not written the row yet (#923).
+ * The site the signed-in founder is setting up, or `""` where provisioning has not written the row
+ * yet.
  *
  * Exported for the Connect step's checks, which take no site id from the
  * request. It is the same
@@ -170,11 +160,9 @@ export const readSetupSiteId = cache(async function readSetupSiteId(): Promise<s
  * the other carries that it ended, degraded or not. Neither carries a
  * time.
  *
- * The engine behind this is `passProgressFor(siteId)` (issue #36): it
- * reads the founder's recorded stage and the release latch, and the read
- * itself is what latches the ten-minute deadline — there is no scheduled
- * job in that path. It takes a `siteId`, which the session now supplies
- * (issue #169).
+ * The engine behind this is `passProgressFor(siteId)`: it reads the founder's recorded stage and
+ * the release latch, and the read itself is what latches the ten-minute deadline — there is no
+ * scheduled job in that path. It takes a `siteId`, which the session now supplies.
  *
  * **The read is what latches the deadline, so it is made once per request**
  * — `cache` is load-bearing here and not only an optimisation: the waiting
@@ -195,51 +183,40 @@ export const readPassProgress = cache(async function readPassProgress(): Promise
  * The writes completing setup makes. The route handler holds no knowledge
  * of which implementation it got.
  *
- * **This is the live store, since #133.** `liveSetupStore()` (issue #36)
- * writes the rows: the three answers, `applySetupChoice()`'s
- * destination transaction, the `setup_completed_at` stamp and the
- * `scan/run` event at tier `deep`. It reads and writes **one account's**
- * rows, which is why it waited on issue #35 — and `currentSession()` has
- * landed, so `POST /api/setup` now hands it the session's own user id
- * rather than a fixture one. The two halves are one switch: a live store
- * behind a fixture account would read rows for an account that does not
- * exist and throw on the first submit, and a session behind a fixture
- * store would record a real founder's three answers nowhere. Nothing in
- * `submit.ts` changed for either.
+ * **This is the live store.** `liveSetupStore()` writes the rows: the three answers,
+ * `applySetupChoice()`'s destination transaction, the `setup_completed_at` stamp and the `scan/run`
+ * event at tier `deep`. It reads and writes **one account's** rows: `POST /api/setup` hands it the
+ * session's own user id. The two halves are one switch: a live store behind a fixture account would
+ * read rows for an account that does not exist and throw on the first submit, and a session behind
+ * a fixture store would record a real founder's three answers nowhere. Nothing in `submit.ts`
+ * changed for either.
  */
 export function setupStore(): SetupStore {
   return liveSetupStore();
 }
 
 /**
- * The completed report the product holds for one address, projected to the
- * facts the market and rivals cards need (REQ-026 c1 versus c3).
+ * The completed report the product holds for one address, projected to the facts the market and
+ * rivals cards need.
  *
- * **Live since #169.** `readCurrentReport(domain)` landed with #25 and
- * `StoredReport` carries `scanId` and `category` directly; the rival names
- * come off the presence card, which is where `deriveRivals` put them in
- * score order.
+ * **Live.** `StoredReport` carries `scanId` and `category` directly; the rival names come off the
+ * presence card, which is where `deriveRivals` put them in score order.
  *
- * The projection is deliberate and stays one — `ReportFacts` is not
- * `StoredReport`, for the cycle reason `src/lib/market/setup/state.ts`'s
- * header gives. The rivals the site's own pages name ride along from the
- * market's profile, as free suggestions (issue 838).
+ * The projection is deliberate and stays one — `ReportFacts` is not `StoredReport`, for the cycle
+ * reason `src/lib/market/setup/state.ts`'s header gives. The rivals the site's own pages name ride
+ * along from the market's profile, as free suggestions.
  *
- * **A report with no category is still the report**, with `category:
- * null`: the address it measured is shown as measured, and the market card
- * opens empty for the founder to fill (REQ-026 c1 versus c3).
+ * **A report with no category is still the report**, with `category: null`: the address it measured
+ * is shown as measured, and the market card opens empty for the founder to fill.
  *
- * It reads on every render of the address the founder is typing against,
- * and that is what makes REQ-026 c6 true rather than only tested: change
- * the address away from a measured one and the market card goes empty,
- * change it back and the inferred card returns. A read that fails is
- * `null` — the empty card — never a screen the founder cannot get past.
+ * It reads on every render of the address the founder is typing against: change the address away
+ * from a measured one and the market card goes empty, change it back and the inferred card returns.
+ * A read that fails is `null` — the empty card — never a screen the founder cannot get past.
  */
 /**
- * The country and language setup's one question opens on for `domain`
- * (SPEC §6, owner D66, issue 1311), as the key the form carries: what the
- * site's own scan measured it in, else what its address alone says. No
- * fetch and no vendor call; a read that fails is the address's own reading.
+ * The country and language setup's one question opens on for `domain` (SPEC §6), as the key the
+ * form carries: what the site's own scan measured it in, else what its address alone says. No fetch
+ * and no vendor call; a read that fails is the address's own reading.
  */
 export async function readLocaleFor(domain: string): Promise<string> {
   const { localeKey } = await import("@/lib/locale/locales");
@@ -264,10 +241,9 @@ async function localeFor(founder: { siteId: string; domain: string }): Promise<s
 }
 
 /**
- * The city or area setup's second question opens on for `domain` (SPEC §6,
- * owner D67, issue 1318): what its home page states of itself as a local
- * business, as its own scan read it. Empty where the scan read none, which
- * says nothing either way. No fetch and no vendor call.
+ * The city or area setup's second question opens on for `domain` (SPEC §6): what its home page
+ * states of itself as a local business, as its own scan read it. Empty where the scan read none,
+ * which says nothing either way. No fetch and no vendor call.
  */
 export async function readPlaceFor(domain: string): Promise<string> {
   if (domain === "") return "";
@@ -290,8 +266,8 @@ async function placeFor(founder: { siteId: string; domain: string }): Promise<st
 export async function readReportFor(domain: string): Promise<ReportFacts | null> {
   const report = await storedReportFor(domain);
   if (report === null) return null;
-  // #103: the category has one home — the market the profile inferred —
-  // and `categoryOf` is its one derivation.
+  // The category has one home — the market the profile inferred — and `categoryOf` is its one
+  // derivation.
   const { categoryOf } = await import("@/lib/scan/sections");
   return {
     scanId: report.scanId,

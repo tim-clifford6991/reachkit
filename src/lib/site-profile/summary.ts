@@ -1,7 +1,6 @@
-// SPEC.md §2 Rules, verbatim: the scan "stores the page inventory …, the
-// site name, its products and claims, and a brand-voice summary (tone,
-// person, vocabulary, claims to keep, claims to avoid)". §12 ruling 8
-// (2026-09-12) is the ruling behind it.
+// SPEC.md §2 Rules, verbatim: the scan "stores the page inventory …, the site name, its products
+// and claims, and a brand-voice summary (tone, person, vocabulary, claims to keep, claims to
+// avoid)".
 //
 // **Risk: money, and the customer's own text leaving the system.** This is
 // the one module that turns what the crawl read into a billable call, so
@@ -75,9 +74,8 @@ export const SITE_READING_SCHEMA = z.strictObject({
   }),
 });
 
-/** One key per schema field, in the schema's own order — the profile
- *  module's lesson (issue #462): a model that is not told the fields its
- *  answer must carry parses by luck. */
+/** One key per schema field, in the schema's own order — the profile module's lesson: a model that
+ * is not told the fields its answer must carry parses by luck. */
 export const SITE_READING_FIELDS: Readonly<Record<string, string>> = Object.freeze({
   siteName: "one string: the name the business calls itself on its own pages, or null if the pages never name it",
   products: `at most ${VOICE_LIST_MAX.products} short strings: what this business sells, as its own pages name it`,

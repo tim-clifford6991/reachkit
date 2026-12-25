@@ -1,5 +1,5 @@
-// SPEC §4 (2026-10-07, issue 1324) — the head of Search, AI answers and
-// Rivals: the screen's name, and the day its numbers were measured.
+// SPEC §4 — the head of Search, AI answers and Rivals: the screen's name, and the day its numbers
+// were measured.
 //
 // One row, and nothing under it: the numbers are the first region of each
 // of the three screens, so the head carries no sentence. The route and its

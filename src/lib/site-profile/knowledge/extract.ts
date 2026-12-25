@@ -1,5 +1,5 @@
-// SPEC §5 (2026-09-29, #1133) — "One small-tier call per page produces the
-// structure in §0 … Every item keeps the address it was read from."
+// SPEC §5 — "One small-tier call per page produces the structure in §0 … Every item keeps the
+// address it was read from."
 //
 // **What a call reads.** One page's prose, already cleaned by §5's rules
 // (`@/lib/measure/prose`: navigation, buttons, footers and example widgets
@@ -92,19 +92,17 @@ function oneLine(line: string): string {
   return line.replace(/\s+/g, " ").trim();
 }
 
-/** The site's demo phrases (§5, 2026-10-04, issue 1249): what any page held
- *  now shows inside an example, then what earlier reads stored — a legal or
- *  gallery page's examples count, though the page is not read. Newest
- *  first, bounded. */
+/** The site's demo phrases (§5): what any page held now shows inside an example, then what earlier
+ * reads stored — a legal or gallery page's examples count, though the page is not read. Newest
+ * first, bounded. */
 export function demoPhrasesOf(pages: readonly KnowledgePage[], stored: readonly string[] = []): string[] {
   const seen = pages.flatMap((page) => (page.examples ?? []).map(oneLine));
   return [...new Set([...seen, ...stored])].filter((line) => line !== "").slice(0, KNOWLEDGE_BASE.DEMO_PHRASES);
 }
 
-/** Each page's text without the lines the site repeats or shows as a demo,
- *  cut to what one call carries. A legal page is never read for facts (§5,
- *  2026-10-03), nor a gallery page (2026-10-04),
- *  and a page left with too little to read is not returned. */
+/** Each page's text without the lines the site repeats or shows as a demo, cut to what one call
+ * carries. A legal page is never read for facts (§5), nor a gallery page, and a page left with too
+ * little to read is not returned. */
 export function readablePages(
   all: readonly KnowledgePage[],
   demoPhrases: readonly string[] = demoPhrasesOf(all)
@@ -167,7 +165,7 @@ export function checkedReading(answer: PageReading, pageText: string, language: 
         uses: keptStrings(offering.uses),
       }))
       .filter((offering) => offering.name !== ""),
-    // D65: an audience names a kind of customer, and a question is one.
+    // An audience names a kind of customer, and a question is one.
     audience: keptStrings(answer.audience).filter(isSpecificAudience),
     problems: keptStrings(answer.problems),
     differentiators: kept(
@@ -184,9 +182,8 @@ export function checkedReading(answer: PageReading, pageText: string, language: 
 }
 
 /**
- * A page's reading with the questions its own markup asks (SPEC §5,
- * 2026-10-07, issue 1314). They are the page's, so they come first and need
- * no model to find them; what the model read follows, once each. A demo
+ * A page's reading with the questions its own markup asks (SPEC §5). They are the page's, so they
+ * come first and need no model to find them; what the model read follows, once each. A demo
  * widget's question is not the business's.
  */
 export function withPageQuestions(reading: PageReading, page: KnowledgePage, demoPhrases: readonly string[] = []): PageReading {
@@ -246,15 +243,15 @@ export async function readKnowledge(
     const stored = before.get(page.url);
     if (stored?.hash !== hashOf(page.text)) queue.push(i);
     else {
-      // A page read before issue 1314 gains its own questions without a call.
+      // An older page read gains its own questions without a call.
       read[i] = { ...stored, reading: withPageQuestions(stored.reading, page, demoPhrases) };
       reused++;
     }
   });
 
   let spent = 0;
-  // What the calls in flight may still cost (issue 1314): the budget is
-  // checked against it, so six calls at once cannot run past the bound.
+  // What the calls in flight may still cost: the budget is checked against it, so six calls at once
+  // cannot run past the bound.
   let reserved = 0;
   let asked = 0;
   let stoppedBy: KnowledgeRead["stoppedBy"] = "complete";

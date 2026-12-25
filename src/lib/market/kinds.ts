@@ -1,5 +1,4 @@
-// src/lib/market/kinds.ts — the kinds of business a market conclusion
-// records (SPEC §6, owner D69 of 2026-10-07, issue 1318).
+// src/lib/market/kinds.ts — the kinds of business a market conclusion records (SPEC §6).
 //
 // Data, not code: a kind is one row. The market call chooses one by its
 // `is` line, the tracked buyer prompts are worded per kind and language
@@ -43,14 +42,12 @@ export const BUSINESS_KINDS = Object.freeze({
 interface KindRow {
   /** What the market call is told this kind is. */
   is: string;
-  /** Whether a business of this kind can be one that serves one place, so
-   *  its prompts name the place (D67). Software and teaching are bought
-   *  from anywhere. */
+  /** Whether a business of this kind can be one that serves one place, so its prompts name the
+   * place. Software and teaching are bought from anywhere. */
   placed: boolean;
-  /** Whether the customer and the business meet in person, so it serves
-   *  where it is and its address is evidence of that (issue 1370). A shop
-   *  may sell online and a firm may have clients anywhere: for those the
-   *  site has to say it serves the place. */
+  /** Whether the customer and the business meet in person, so it serves where it is and its address
+   * is evidence of that. A shop may sell online and a firm may have clients anywhere: for those
+   * the site has to say it serves the place. */
   inPerson: boolean;
 }
 
@@ -58,8 +55,7 @@ export type BusinessKind = keyof typeof BUSINESS_KINDS;
 
 export const BUSINESS_KIND_NAMES = Object.freeze(Object.keys(BUSINESS_KINDS) as BusinessKind[]);
 
-/** The kind every site was read as before D69: its prompts are the ones
- *  written for a software product. */
+/** The default kind: its prompts are the ones written for a software product. */
 export const DEFAULT_KIND: BusinessKind = "software";
 
 export function isBusinessKind(value: unknown): value is BusinessKind {

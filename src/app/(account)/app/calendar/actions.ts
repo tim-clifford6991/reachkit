@@ -2,24 +2,18 @@
 // Move/Veto; live → *View live page*; needs-you → where to fix it; planned →
 // Move/Skip)".
 //
-// **Move is not among them any more** (SPEC §7, 2026-09-20, #908, issue
-// #913): it is not one of §9's edges, it never had an engine, and every
-// press of it was refused. See the projection at the foot of this file.
+// **Move is not among them any more** (SPEC §7): it is not one of §9's edges, it never had an
+// engine, and every press of it was refused. See the projection at the foot of this file.
 //
-// REQ-043 criterion 9: "every action it offers can be carried out in that
-// page's current stage, and no action is offered that would be refused
-// because of that stage." The way to keep that promise is to **project the
-// actions from the transition table** rather than hand-listing them per
-// stage — a hand-list is a second copy of the state machine, and the two
-// drift the first time an edge changes.
+// "every action it offers can be carried out in that page's current stage, and no action is offered
+// that would be refused because of that stage." The way to keep that promise is to **project the
+// actions from the transition table** rather than hand-listing them per stage — a hand-list is a
+// second copy of the state machine, and the two drift the first time an edge changes.
 //
-// **The table is no longer on loan.** It was transcribed here while §9's
-// machine did not exist (issue #45); #45 landed it at
-// `src/lib/publish/machine/table.ts`, and this file now reads that one and
-// declares none of its own. The projection below is unchanged — it reads
-// the table and never the state names — but three of the fifteen edges
-// were not in the transcription, and reconciling them changes what the
-// panel offers (issue #130):
+// **The table is no longer on loan.** The transitions are read from
+// `src/lib/publish/machine/table.ts`; this file declares none of its own. The projection below is
+// unchanged — it reads the table and never the state names — but three of the fifteen edges were
+// not in the transcription, and reconciling them changes what the panel offers:
 //
 //  - `generating → skipped` is the system's: a page the writing cannot
 //    finish ends in one move. It opens no control, since a page being
@@ -96,7 +90,7 @@ export type DayAction =
   | { key: ActionKey; kind: "link"; href: string }
   | { key: ActionKey; kind: "command"; command: DayCommand; draftId: string };
 
-/** Issue #17's draft view — ARCHITECTURE's `/app/draft/{id}`. */
+/** The draft view, `/app/draft/{id}`. */
 export function draftHref(draftId: string): string {
   return `/app/draft/${draftId}`;
 }
@@ -104,9 +98,9 @@ export function draftHref(draftId: string): string {
 /**
  * The actions a day earns, projected from its page's state.
  *
- * An empty day's projection is empty **by construction** — there is no page
- * to read a state from, so there is no filter to forget (REQ-043 c11: an
- * empty day "offers no action that would publish or approve a page").
+ * An empty day's projection is empty **by construction** — there is no page to read a state from,
+ * so there is no filter to forget (an empty day "offers no action that would publish or approve a
+ * page").
  */
 export function actionsFor(cell: DayCell): readonly DayAction[] {
   const page = cell.page;
@@ -114,9 +108,8 @@ export function actionsFor(cell: DayCell): readonly DayAction[] {
 
   const actions: DayAction[] = [];
 
-  // **A page that has been written can always be read** (issue 882, owner
-  // 2026-09-18: "there is no way to view the content before it is
-  // published; this must always be possible").
+  // **A page that has been written can always be read** ("there is no way to view the content
+  // before it is published; this must always be possible").
   //
   // §4.6 gave the way in to `your_review` alone, and that was read as a
   // property of the stage rather than of the draft: a page resting in
@@ -146,9 +139,8 @@ export function actionsFor(cell: DayCell): readonly DayAction[] {
     actions.push({ key: "calendar.action.view-live-page", kind: "link", href: page.liveUrl });
   }
 
-  // needs-you → the act that matches the cause (issue 880). A page waiting on
-  // delivery points at where the destination is fixed. A page the rules or a
-  // step stopped does not: the panel states the cause.
+  // needs-you → the act that matches the cause. A page waiting on delivery points at where the
+  // destination is fixed. A page the rules or a step stopped does not: the panel states the cause.
   if (waitsOnDestination(page.needsYou)) {
     actions.push({ key: "calendar.action.check-destination", kind: "link", href: "/app/settings/pages#publishing" });
   }
@@ -157,15 +149,11 @@ export function actionsFor(cell: DayCell): readonly DayAction[] {
   // that edge is open — a page that can still be stopped is a page that
   // has not gone out — read off the table instead of restated.
   //
-  // **Move is no longer offered beside it** (SPEC §7, 2026-09-20, #908,
-  // issue #913). §4.6 drew Move at both of these tails, but moving a page
-  // to another date is not one of §9's edges: it rewrites the schedule and
-  // the veto deadline that hangs off it (#46's re-deadline rule), and no
-  // engine does that, so every press of it was refused. DECISIONS
-  // 2026-09-05 (#99) — "a control never appears to work before its engine
-  // exists" — is the rule it was always held to, and the redesign spends
-  // it: a control that cannot act is not drawn. It returns with its
-  // engine, not before.
+  // **Move is not offered beside it** (SPEC §7): moving a page to another date is not one of §9's
+  // edges — it rewrites the schedule and the veto deadline that hangs off it, and no engine does
+  // that. "a control never appears to work before its engine exists" — is the rule it was always
+  // held to, and the redesign spends it: a control that cannot act is not drawn. It returns with
+  // its engine, not before.
   //
   // A page with no draft yet offers no stop: the command writes against a
   // draft's own row, and a planned date has no draft until §8 generates

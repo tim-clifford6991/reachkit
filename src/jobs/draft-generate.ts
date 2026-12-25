@@ -1,12 +1,10 @@
 // src/jobs/draft-generate.ts — BUILD §11
 //
-// "`draft/generate` · daily · Next opportunity → pipeline → `in_review`,
-// veto clock starts, daily email." An hourly tick, gated on each site's
-// own due hour, on the same grounds ADR-060 states for the weekly one — a
-// single UTC hour is a different time of day in every zone. The due hour
-// is the one whose veto window ends at the site's publish time on the date
-// the page is for (issue 1337, `site-clock.ts`), so a page nobody touches
-// publishes on its calendar day.
+// "`draft/generate` · daily · Next opportunity → pipeline → `in_review`, veto clock starts, daily
+// email." An hourly tick, gated on each site's own due hour: a single UTC hour is a different time
+// of day in every zone. The due hour is the one whose veto window ends at the site's publish time
+// on the date the page is for (`site-clock.ts`), so a page nobody touches publishes on its calendar
+// day.
 //
 // In the kill switch's scope: `runJob()` stops it before this body's first
 // spend and first write, and again before each site's own run.
@@ -22,9 +20,8 @@
 // Every tick also ends, at 0¢, a row no run will finish: a write that was
 // cut off, whose day is then offered again. No page is ever written twice.
 //
-// **What makes a second delivery of one tick harmless** (issue 886). The
-// key: a second delivery of one is refused by the per-site run's
-// idempotency. And behind it, two things in the engine:
+// **What makes a second delivery of one tick harmless**. The key: a second delivery of one is
+// refused by the per-site run's idempotency. And behind it, two things in the engine:
 //
 //   * **The day's page.** `generateDayPage()` asks first whether the site
 //     already holds a draft for the date, before the cost context is opened

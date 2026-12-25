@@ -1,11 +1,10 @@
-// SPEC §7 (2026-09-20, #908) — "A sentence that breaks a hard rule or
-// matches the never-claim list is marked where it stands as it is typed."
+// SPEC §7 — "A sentence that breaks a hard rule or matches the never-claim list is marked where it
+// stands as it is typed."
 //
-// This module answers one question, for the buffer as it now stands: which
-// rules does this text break, and where in it. It is the editor's lint
-// source (issue 932) and the preview's mark comes from the same answer, so
-// the underline in the text and the mark on the page cannot point at
-// different sentences.
+// This module answers one question, for the buffer as it now stands: which rules does this text
+// break, and where in it. It is the editor's lint source and the preview's mark comes from the same
+// answer, so the underline in the text and the mark on the page cannot point at different
+// sentences.
 //
 // **It implements no rule.** Every verdict below is `@/lib/generate/rules`'
 // own function, called with the same arguments the battery calls it with —
@@ -29,14 +28,13 @@
 //                        page. A founder's own edit is the founder's word.
 //
 //   `required_blocks`    binds what ReachKit generates and asks nothing of
-//                        a founder's own edit (issue 1137): a page they
-//                        rewrote into five sections has broken no rule.
+//                        a founder's own edit: a page they rewrote into five sections has broken no
+//                        rule.
 //
-//   `title`              holds the `<title>` ReachKit writes to D51's search
-//                        form (issue 1266) and, like `required_blocks`,
-//                        asks nothing of a founder's own title.
+//   `title`              holds the `<title>` ReachKit writes to the search
+//                        form and, like `required_blocks`, asks nothing of a founder's own title.
 //
-//   The site's demo phrases and menu lines (issue 1249), which
+//   The site's demo phrases and menu lines, which
 //                        `do_not_claim` reads beside the customer's list,
 //                        are the save's: this screen does not hold them.
 //
@@ -91,7 +89,7 @@ export interface MarkInputs {
   /** The customer's own never-claim list, word for word as they recorded it. */
   doNotClaim: readonly string[];
   rivals: readonly string[];
-  /** The page's type (SPEC §7, issue 1136); `null` where it has none. */
+  /** The page's type (SPEC §7); `null` where it has none. */
   pageType: PageType | null;
   /** What the brief handed the writer — rules 8–12 read nothing else. */
   brief: BriefRuleInputs;
@@ -248,8 +246,8 @@ function askWithInputs(
  * with no DOM, and the answer is the same in both.
  */
 export function liveBreaks(source: string, inputs: MarkInputs): Break[] {
-  // The sources list is not the page's own words (issue 1135): blanked,
-  // with every offset kept, exactly as the battery reads the page.
+  // The sources list is not the page's own words: blanked, with every offset kept, exactly as the
+  // battery reads the page.
   const body = withoutReferenceLists(source);
   const rendered = renderOf(body);
 

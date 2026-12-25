@@ -1,4 +1,4 @@
-// SPEC §4 (2026-09-20, #908) — "Menu: **Overview · Plan · Settings**".
+// SPEC §4 — "Menu: **Overview · Plan · Settings**".
 //
 // One component, two arms, one tuple. The side panel draws it as a daisyUI
 // `menu` with the words; the collapsed icon rail draws the same three links
@@ -17,9 +17,8 @@
 // The shell stays mounted. It is a client component to read the pathname that
 // marks the current destination.
 //
-// SPEC §4 (2026-09-20) moves the waiting count from Plan to Overview
-// (`WAITING_ON`). The rule under it is REQ-040 c2's and is unchanged: when
-// none are waiting it shows no count — not a `0`, not an empty badge.
+// SPEC §4 moves the waiting count from Plan to Overview (`WAITING_ON`). When none are waiting it
+// shows no count — not a `0`, not an empty badge.
 "use client";
 
 import type React from "react";
@@ -58,14 +57,12 @@ const HERE = "bg-primary/10 text-primary font-semibold";
 
 /** The count, once it is known.
  *
- *  **`use()` rather than a prop, since issue 912.** The three menu items
- *  are the shell and have no read behind them: they are in the first
- *  server response, and only this badge waits. Reading the promise here
- *  suspends this element alone at the boundary below it — one nav, one
- *  DOM, and the number lands on the item that is already on screen.
+ * **`use()` rather than a prop.** The three menu items are the shell and have no read behind them:
+ * they are in the first server response, and only this badge waits. Reading the promise here
+ * suspends this element alone at the boundary below it — one nav, one DOM, and the number lands on
+ * the item that is already on screen.
  *
- *  A `0` and a count nobody could read both draw nothing, which is REQ-040
- *  c2's rule either way: no `0`, no empty badge. */
+ * A `0` and a count nobody could read both draw nothing: no `0`, no empty badge. */
 function WaitingBadge(p: { waiting: Promise<number | null>; className: string }): React.JSX.Element | null {
   const waiting = use(p.waiting);
   if (waiting === null || waiting <= 0) return null;
@@ -77,7 +74,7 @@ function WaitingBadge(p: { waiting: Promise<number | null>; className: string })
 }
 
 export function SidebarNav(p: {
-  /** The count, as a promise: the nav does not wait for it (issue 912). */
+  /** The count, as a promise: the nav does not wait for it. */
   waiting: Promise<number | null>;
   /** The collapsed icon rail's arm: the same three links, icon only. */
   rail?: boolean;

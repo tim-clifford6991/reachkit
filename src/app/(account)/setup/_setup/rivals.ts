@@ -1,15 +1,12 @@
 // §5 — the rivals setup offers, sought on the server.
 //
-// `POST /api/setup/rivals` asks here whenever the founder gives an address
-// or states a market. The report is read from the domain, never taken from
-// the browser. Setup buys no conclusion of its own: on the market the free
-// report inferred, that report's rivals arrive already chosen, and the first
-// pass is the one conclusion (owner, 2026-12-20). Any other card is offered
-// the rivals the site names and `competitors_domain`, spent under the `DEEP`
-// cap against the deep pass's own `scans` row, which this claims when setup
-// accepts the address (owner ruling, 2026-09-16), and counted in its
-// `cost_cents`. The pass adopts that row later. The kill switch refuses the
-// call.
+// `POST /api/setup/rivals` asks here whenever the founder gives an address or states a market. The
+// report is read from the domain, never taken from the browser. Setup buys no conclusion of its
+// own: on the market the free report inferred, that report's rivals arrive already chosen, and the
+// first pass is the one conclusion. Any other card is offered the rivals the site names and
+// `competitors_domain`, spent under the `DEEP` cap against the deep pass's own `scans` row, which
+// this claims when setup accepts the address, and counted in its `cost_cents`. The pass adopts that
+// row later. The kill switch refuses the call.
 //
 // **Every missing fact settles to a written state.** No site, a finished
 // setup, an address that is not a domain, a claim that could not be
@@ -21,9 +18,8 @@ import type { Measured } from "@/lib/measure/measured";
 import type { Spend } from "@/lib/market/rivals/suggest";
 import type { ReportFacts, SetupState } from "@/lib/market/setup/state";
 
-/** What the card settles on: candidates (possibly none), or `null` where
- *  nothing was sought — no market is known (REQ-026 c10), or the screen
- *  read would have needed a paid call it cannot make. */
+/** What the card settles on: candidates (possibly none), or `null` where nothing was sought — no
+ * market is known, or the screen read would have needed a paid call it cannot make. */
 export type SettledRivals = readonly string[] | null;
 
 /** `suggestRivals`'s three arms, as the card reads them. `not_attempted`
@@ -62,9 +58,8 @@ export async function rivalsFor(a: {
 /**
  * The suggestions for the address and market the founder has on screen.
  *
- * `category` is the market they stated, or `null` for the one the report
- * behind `domain` infers — which this reads, so an inferred card is only
- * ever settled from the report for that address (REQ-021 c12).
+ * `category` is the market they stated, or `null` for the one the report behind `domain` infers —
+ * which this reads, so an inferred card is only ever settled from the report for that address.
  */
 export async function seekRivals(a: {
   userId: string;

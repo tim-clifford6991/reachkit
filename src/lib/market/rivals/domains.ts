@@ -1,25 +1,19 @@
-// src/lib/market/rivals/domains.ts — BP-026
+// src/lib/market/rivals/domains.ts
 //
-// WO-077. The product's one answer to "what domain is this", "is it a
-// platform" and "is it the customer's own", so a customer's own hosted page
-// can never become their own rival (BP-026 `## Error & edge behavior`).
-// Three pure, total functions — no network, no DNS, no clock, no throw.
+// The product's one answer to "what domain is this", "is it a platform" and "is it the customer's
+// own", so a customer's own hosted page can never become their own rival. Three pure, total
+// functions — no network, no DNS, no clock, no throw.
 //
-// Rule 7.2 reuse: `registrableDomain` calls `parseDomain` (WO-051,
-// `src/lib/scan/domain.ts`) for every step that function already owns —
-// lower-casing, scheme/userinfo/port/path/query stripping, trailing-dot
-// stripping, IP-literal rejection, IDN-to-punycode, and the listed-public-
-// suffix check. `parseDomain`'s `CanonicalDomain` deliberately keeps
-// subdomains other than `www.` (WO-051's own contract: `content.` stays
-// `content.` there), so it is not by itself this file's eTLD+1. The one
-// step this file adds is the eTLD+1 reduction `parseDomain` does not do:
-// a second `psl.parse` call on the already-validated, already-normalised
-// host, reading its `domain` field (`psl`'s eTLD+1, e.g.
-// `content.example.co.uk` -> `example.co.uk`, never `co.uk` — verified
-// against `psl`'s own behaviour, not hand-rolled). This is not a second
-// implementation of `parseDomain` (rule 7.1): `psl` is already `domain.ts`'s
-// own dependency and this file calls it for exactly the one field
-// `domain.ts` does not expose.
+// `registrableDomain` calls `parseDomain` (`src/lib/scan/domain.ts`) for every step that function
+// already owns — lower-casing, scheme/userinfo/port/path/query stripping, trailing-dot stripping,
+// IP-literal rejection, IDN-to-punycode, and the listed-public- suffix check. `parseDomain`'s
+// `CanonicalDomain` deliberately keeps subdomains other than `www.` (`content.` stays `content.`
+// there), so it is not by itself this file's eTLD+1. The one step this file adds is the eTLD+1
+// reduction `parseDomain` does not do: a second `psl.parse` call on the already-validated,
+// already-normalised host, reading its `domain` field (`psl`'s eTLD+1, e.g. `content.example.co.uk`
+// -> `example.co.uk`, never `co.uk` — verified against `psl`'s own behaviour, not hand-rolled).
+// This is not a second implementation of `parseDomain`: `psl` is already `domain.ts`'s own
+// dependency and this file calls it for exactly the one field `domain.ts` does not expose.
 import { parse as pslParse } from "psl";
 import { parseDomain } from "@/lib/scan/domain";
 import { addressesOf, hostOf, type Own } from "@/lib/host";
@@ -64,8 +58,8 @@ export const LISTING_HOSTS: ReadonlySet<string> = new Set(
     "apps.apple.com play.google.com forbes.com nytimes.com theguardian.com techcrunch.com nerdwallet.com " +
     "legal500.com chambers.com lawsociety.org.uk icaew.com unbiased.co.uk " +
     "apps.microsoft.com apps.shopify.com marketplace.atlassian.com alternativeto.net saasworthy.com f-droid.org " +
-    // Issue 1465: reference, review, news and job sites, catalogues of
-    // films, and hosts of personal blogs, as the stored scans held them.
+    // Reference, review, news and job sites, catalogues of films, and hosts of personal blogs, as
+    // the stored scans held them.
     "imdb.com rottentomatoes.com letterboxd.com netflix.com tv.apple.com merriam-webster.com collinsdictionary.com " +
     "dictionary.cambridge.org dictionary.com stackexchange.com study.com investopedia.com pcmag.com cnet.com " +
     "indeed.com ziprecruiter.com glassdoor.com huffpost.com mapquest.com livejournal.com github.io " +
@@ -75,11 +69,9 @@ export const LISTING_HOSTS: ReadonlySet<string> = new Set(
 );
 
 /**
- * Marketplaces: they list other businesses, and they are also a real rival
- * of some customers — Udemy of a course creator, Substack of a newsletter
- * tool, Booking.com of a hotel (master review of #1421). Only a page of
- * another business on one is a listing (`isListingAddress`); the
- * marketplace itself may be a rival.
+ * Marketplaces: they list other businesses, and they are also a real rival of some customers —
+ * Udemy of a course creator, Substack of a newsletter tool, Booking.com of a hotel. Only a page of
+ * another business on one is a listing (`isListingAddress`); the marketplace itself may be a rival.
  */
 export const MARKETPLACE_HOSTS: ReadonlySet<string> = new Set(
   (
@@ -109,11 +101,10 @@ export function isPlatformDomain(hostOrUrl: string): boolean {
 }
 
 /**
- * Whether an address is another business's listing (issue 1417): on a
- * listing host anywhere, and on a marketplace a page of one business or
- * product — `/course/<x>`, `/dp/<x>`, `/biz/<x>`, `/@<x>`, or a
- * publication's own subdomain (`<x>.substack.com`). A marketplace's own
- * home or product pages are not, so the marketplace stays a candidate rival.
+ * Whether an address is another business's listing: on a listing host anywhere, and on a
+ * marketplace a page of one business or product — `/course/<x>`, `/dp/<x>`, `/biz/<x>`, `/@<x>`, or
+ * a publication's own subdomain (`<x>.substack.com`). A marketplace's own home or product pages are
+ * not, so the marketplace stays a candidate rival.
  */
 export function isListingAddress(hostOrUrl: string): boolean {
   if (isPlatformDomain(hostOrUrl)) return true;
@@ -133,8 +124,8 @@ export function isListingAddress(hostOrUrl: string): boolean {
   const [first, second] = path.split("/").filter(Boolean).map((segment) => segment.toLowerCase());
   if (first === undefined) return false;
   if (first.startsWith("@")) return first.length > 1;
-  // Amazon names a product page `/<its name>/dp/<id>` and a page of search
-  // results `/s` or `/<a word>/s` (issue 1465).
+  // Amazon names a product page `/<its name>/dp/<id>` and a page of search results `/s` or `/<a
+  // word>/s`.
   if (first === "s" || second === "s") return true;
   return second !== undefined && (LISTING_SECTION.test(first) || second === "dp");
 }
@@ -149,15 +140,13 @@ const ARTICLE_WORD = /(^|[-_])(best|top-?\d+|alternatives?|vs|versus|reviews?|co
  *  in Austin" is not one. */
 const LIST_TITLE =
   /(^|\s)(top\s*\d+|\d+\s+(best|top|great|favourite|favorite))\b|\b(best|top)\b.*\b20\d\d\b|\breviews?\s*(&|and)\s*comparisons?\b|^\s*\d+\s+(?:[\w-]+\s+){0,5}(tools|apps|software|platforms|services|solutions|options|companies|providers|builders|alternatives)\b/i;
-/** An address segment that ranks or weighs others: "best-crm-app",
- *  "top-10-…", "…-alternatives", "x-vs-y", "…-reviews" (issue 1476). */
+/** An address segment that ranks or weighs others: "best-crm-app", "top-10-…", "…-alternatives",
+ * "x-vs-y", "…-reviews". */
 const ROUNDUP_WORD = /(^|[-_])(best|top-?\d+|alternatives?|vs|versus|compared|comparison|reviews?)($|[-_.])/;
 
-/** Whether an address is an article page (issue 1417): a domain cited for
- *  one is cited as a publisher of a list, not recommended as a product. A
- *  directory's page of one category of software (`/software/email-clients/`)
- *  is one too (issue 1468). Anything that does not parse as an address is
- *  not one. */
+/** Whether an address is an article page: a domain cited for one is cited as a publisher of a list,
+ * not recommended as a product. A directory's page of one category of software
+ * (`/software/email-clients/`) is one too. Anything that does not parse as an address is not one. */
 export function isArticleUrl(url: string): boolean {
   let path: string;
   try {
@@ -172,11 +161,10 @@ export function isArticleUrl(url: string): boolean {
   );
 }
 
-/** Whether a page ranks or weighs other businesses (issue 1476): its title
- *  is a list of others, or its address's last segment a "best", "top ten",
- *  "alternatives", "vs" or "reviews" page. A guide or an explainer is not
- *  one: a business explains its own market (issue 1468). A row whose read
- *  carried neither is not known to be one. */
+/** Whether a page ranks or weighs other businesses: its title is a list of others, or its address's
+ * last segment a "best", "top ten", "alternatives", "vs" or "reviews" page. A guide or an
+ * explainer is not one: a business explains its own market. A row whose read carried neither is
+ * not known to be one. */
 export function isRoundupPage(page: { url?: string; title?: string }): boolean {
   if (page.title !== undefined && LIST_TITLE.test(page.title)) return true;
   if (page.url === undefined) return false;
@@ -201,14 +189,13 @@ export function pageKey(url: string): string | null {
   }
 }
 
-/** A title that explains a subject rather than offers something: "What is
- *  a PEO?", "11 types of web pages", "How to write a newsletter", "CRM
- *  explained", "Newsletter examples", "Best practices" (issue 1468). */
+/** A title that explains a subject rather than offers something: "What is a PEO?", "11 types of web
+ * pages", "How to write a newsletter", "CRM explained", "Newsletter examples", "Best practices". */
 const EXPLAINER_TITLE =
   /^(what|why|how)\b|\b(what (is|are)|how to|definition|defining|meaning|explained|types of|examples?|best practices|ultimate guide|guide to|beginner'?s guide)\b|\b\w+ types\b|^(was ist|qu'est-ce|qué es|que es)\b/i;
 
-/** Whether a top-ten title explains a subject (issue 1468): a search whose
- *  top ten is mostly these asks what something is, not whom to buy from. */
+/** Whether a top-ten title explains a subject: a search whose top ten is mostly these asks what
+ * something is, not whom to buy from. */
 export function isExplainerTitle(title: string): boolean {
   return EXPLAINER_TITLE.test(title);
 }
@@ -223,9 +210,8 @@ const PLACE_TITLE = new RegExp(
   ].join("|")
 );
 
-/** Whether a top-ten title names one place (issue 1468): a national
- *  market's search whose top ten is mostly these is a search for another
- *  town's businesses, not this business's rivals. */
+/** Whether a top-ten title names one place: a national market's search whose top ten is mostly
+ * these is a search for another town's businesses, not this business's rivals. */
 export function isPlaceTitle(title: string): boolean {
   return PLACE_TITLE.test(title);
 }
@@ -248,10 +234,9 @@ export function isHomeUrl(url: string): boolean {
 const OWN_CONTENT_SECTION = /^(blogs?|articles?|posts?|resources?|resource-hub|learn|learning-center|insights|guides?|academy|library|glossary)$/;
 const LOCALE_SEGMENT = /^[a-z]{2}(?:[-_][a-z]{2})?$/;
 
-/** Whether an article sits in its own domain's blog, resources or guides
- *  (issue 1465): a business writing about its market, as a software maker
- *  writes "The 10 best email tools" in its own blog, rather than a review
- *  site whose roundups are the whole site. */
+/** Whether an article sits in its own domain's blog, resources or guides: a business writing about
+ * its market, as a software maker writes "The 10 best email tools" in its own blog, rather than a
+ * review site whose roundups are the whole site. */
 export function isOwnContentUrl(url: string): boolean {
   let segments: string[];
   try {
@@ -264,18 +249,15 @@ export function isOwnContentUrl(url: string): boolean {
   return OWN_CONTENT_SECTION.test(first) || (LOCALE_SEGMENT.test(first) && second !== undefined && OWN_CONTENT_SECTION.test(second));
 }
 
-/** Whether a top-ten row is an article about others (issue 1449): its
- *  address is an article page, or its title a numbered list. A row whose
- *  read carried neither is not known to be one. */
+/** Whether a top-ten row is an article about others: its address is an article page, or its title a
+ * numbered list. A row whose read carried neither is not known to be one. */
 export function isArticleRow(row: { url?: string; title?: string }): boolean {
   return (row.url !== undefined && isArticleUrl(row.url)) || (row.title !== undefined && LIST_TITLE.test(row.title));
 }
 
-/** A government's, an army's or a public service's host (`.gov`, `.gov.au`,
- *  `.gouv.fr`, `.gob.mx`, `nhs.uk`), or a university's or a school's
- *  (`.edu`, `.ac.uk`, `.edu.au`): it informs or teaches, and is no
- *  business's rival (issue 1449). Suffixes only, so a national agency on a
- *  plain `.de` is not one. */
+/** A government's, an army's or a public service's host (`.gov`, `.gov.au`, `.gouv.fr`, `.gob.mx`,
+ * `nhs.uk`), or a university's or a school's (`.edu`, `.ac.uk`, `.edu.au`): it informs or teaches,
+ * and is no business's rival. Suffixes only, so a national agency on a plain `.de` is not one. */
 const PUBLIC_HOST = /(^|\.)(gov|mil)(\.[a-z]{2})?$|(^|\.)(govt|gouv|gob)\.[a-z]{2}$|(^|\.)(gc\.ca|nhs\.uk|police\.uk|bund\.de|gv\.at|admin\.ch|europa\.eu)$/;
 export function isPublicHost(hostOrUrl: string): boolean {
   const parsed = parseDomain(hostOrUrl);
@@ -456,14 +438,12 @@ export function isMarketplaceHost(hostOrUrl: string): boolean {
   return parsed.ok && under(parsed.domain, MARKETPLACE_HOSTS) !== null;
 }
 
-/** True when `host` and one of the site's addresses reduce to the same eTLD+1. That single
- *  rule already covers a `www.` prefix and the `content.` publishing
- *  subdomain — both reduce to the same registrable domain — so neither is
- *  special-cased here (BP-026 `## Error & edge behavior`: "matching on
- *  `www.` and on the `content.` publishing subdomain, so a customer's own
- *  hosted page never becomes their own rival"). A malformed `host` or
- *  `ownDomain` reduces to `null`, and `null === null` would be a false
- *  match, so both sides are required to parse. */
+/** True when `host` and one of the site's addresses reduce to the same eTLD+1. That single rule
+ * already covers a `www.` prefix and the `content.` publishing subdomain — both reduce to the same
+ * registrable domain — so neither is special-cased here ("matching on `www.` and on the `content.`
+ * publishing subdomain, so a customer's own hosted page never becomes their own rival"). A
+ * malformed `host` or `ownDomain` reduces to `null`, and `null === null` would be a false match,
+ * so both sides are required to parse. */
 export function isOwnDomain(host: string, ownDomain: Own): boolean {
   const a = registrableDomain(host);
   return a !== null && addressesOf(ownDomain).some((address) => registrableDomain(address) === a);

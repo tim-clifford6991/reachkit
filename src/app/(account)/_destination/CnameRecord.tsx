@@ -1,18 +1,15 @@
-// SPEC §5 — the one CNAME a founder creates for the hosted blog, and the
-// steps to create it, as both screens that show it render it: `/setup`,
-// under the label the founder chooses, and Settings, where a destination
-// still waiting for DNS shows it again (issue 754).
+// SPEC §5 — the one CNAME a founder creates for the hosted blog, and the steps to create it, as
+// both screens that show it render it: `/setup`, under the label the founder chooses, and Settings,
+// where a destination still waiting for DNS shows it again.
 //
 // One block, so the two screens cannot drift: the record is `dnsRecordFor()`'s
 // and the words are the registry's.
 //
-// **A guide the founder can follow** (issue 856; owner 2026-09-17). Where
-// the record is added is looked up from the domain's nameservers (issue
-// 760), and that answer chooses the steps: numbered steps in that
-// provider's words, the record as rows in that provider's field labels
-// with a copy button per value, a link to the provider's DNS page where it
-// has one, and — on Cloudflare only — the one proxy instruction. The Name
-// row says exactly what goes in the name field: the host less its zone.
+// **A guide the founder can follow**. Where the record is added is looked up from the domain's
+// nameservers, and that answer chooses the steps: numbered steps in that provider's words, the
+// record as rows in that provider's field labels with a copy button per value, a link to the
+// provider's DNS page where it has one, and — on Cloudflare only — the one proxy instruction. The
+// Name row says exactly what goes in the name field: the host less its zone.
 //
 // **The record never waits for the lookup.** The block renders with the
 // generic steps and the static line, and the answer replaces them when it
@@ -47,10 +44,9 @@ function addressOf(name: string): string {
 
 export function CnameRecord(p: {
   record: DnsRecord;
-  /** The domain list's word for the host, where a "check connection" press
-   *  on `/setup` has just asked it (#757). Absent is "waiting for DNS" — the
-   *  word a record nobody has checked is shown under; `null` draws no word,
-   *  for a host once live that is broken now. */
+  /** The domain list's word for the host, where a "check connection" press on `/setup` has just
+   * asked it. Absent is "waiting for DNS" — the word a record nobody has checked is shown under;
+   * `null` draws no word, for a host once live that is broken now. */
   state?: HostnameState | null;
   words: DestinationWords;
 }): React.JSX.Element {

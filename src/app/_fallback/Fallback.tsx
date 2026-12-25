@@ -24,13 +24,11 @@
 // `(public)/_chrome` for a screen shape would put the app's 404 inside the
 // public shell's tree.
 //
-// **The screen root is a `Surface`** (ADR-093 decision 6; the sweep asserts
-// exactly one `[data-surface]` per document). One column at every band: the
-// screen is an eyebrow, a heading, a line and one control, and there is
-// nothing to put beside them. It is the root on every mount — `(public)`'s
-// group layout renders chrome and no surface, `(account)`'s is the setup
-// gate and renders neither, and `global-error` replaces the root layout
-// altogether.
+// **The screen root is a `Surface`** (the sweep asserts exactly one `[data-surface]` per document).
+// One column at every band: the screen is an eyebrow, a heading, a line and one control, and there
+// is nothing to put beside them. It is the root on every mount — `(public)`'s group layout renders
+// chrome and no surface, `(account)`'s is the setup gate and renders neither, and `global-error`
+// replaces the root layout altogether.
 import type React from "react";
 import { Search, TriangleAlert, type LucideIcon } from "lucide-react";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -98,10 +96,9 @@ function Fallback(p: FallbackProps & { kind: FallbackKind }): React.JSX.Element 
   return (
     <Surface arms={ARMS}>
       <main className={`${MAIN} ${p.wide ? "max-w-(--w-read)" : "max-w-2xl px-4"}`} data-testid={p.testId}>
-        {/* The icon tile every quiet page carries (#936, the 2026-09-20
-            `R6-6` board). `plain` and never a tone: a mistyped address is
-            not an alarm, and the error page's own eyebrow already says
-            which of the two screens this is. */}
+        {/* The icon tile every quiet page carries. `plain` and never a tone: a mistyped address is
+            not an alarm, and the error page's own eyebrow already says which of the two screens this
+            is. */}
         <span
           className="bg-base-200 text-base-content/70 rounded-box grid size-10 shrink-0 place-items-center"
           aria-hidden

@@ -1,5 +1,5 @@
-// SPEC §4 (2026-09-20, #908), issue 912 — the page, while its read is in flight: the shape `shape.ts` places for
-// this file and for `DraftScreen` alike — the head, the rail, then the tabs with the page in its frame.
+// SPEC §4 — the page, while its read is in flight: the shape `shape.ts` places for this file and
+// for `DraftScreen` alike — the head, the rail, then the tabs with the page in its frame.
 import type React from "react";
 import { Box, CardSkeleton, PageSkeleton, Waiting } from "../../_shell/skeletons";
 import { SHAPE } from "./shape";

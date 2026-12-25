@@ -1,25 +1,22 @@
 // BUILD §4.4, §4.5, §4.6, §13 — the one place a `/app` surface learns whose
 // account it is.
 //
-// `currentSession()` (§13, `src/lib/account/identity/session.ts`) has
-// existed since #137; the shell, Overview, the calendar and the draft view
-// were all written before it and each carried its own stand-in. This
-// module is the one seam that replaces all four, so the four surfaces
-// cannot come to disagree about which customer they are drawing — and so
-// there is one place to read to know how the answer is reached.
+// `currentSession()` (§13, `src/lib/account/identity/session.ts`) has existed; the shell, Overview,
+// the calendar and the draft view were all written before it and each carried its own stand-in.
+// This module is the one seam that replaces all four, so the four surfaces cannot come to disagree
+// about which customer they are drawing — and so there is one place to read to know how the answer
+// is reached.
 //
 // **One read per request.** `React.cache` memoises the whole resolution:
 // the layout and the screen each ask, and one signed-token check, one
 // `users` read with its site embedded serves all of them. A Server Function
 // that writes asks with `"write"`, which has Supabase check the user afresh.
 //
-// **Two refusals, and they are different facts.** No session at all is
-// §4.3's refusal: back to `/signin`, saying nothing about whether an
-// account or a payment exists (REQ-020 c5). A session whose account has no
-// site row yet is not signed out — it is a customer who has paid and not
-// finished setup — and it belongs at `/setup`, which is where
-// `src/middleware.ts`'s setup gate already sends it. Answering `/signin`
-// for that would sign a paying customer out of their own account.
+// **Two refusals, and they are different facts.** No session at all is §4.3's refusal: back to
+// `/signin`, saying nothing about whether an account or a payment exists. A session whose account
+// has no site row yet is not signed out — it is a customer who has paid and not finished setup —
+// and it belongs at `/setup`, which is where `src/middleware.ts`'s setup gate already sends it.
+// Answering `/signin` for that would sign a paying customer out of their own account.
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { siteZone } from "@/lib/scan/weekly/week";
@@ -37,8 +34,8 @@ export interface AppAccount {
   domain: string;
   /** When the site was created. §4.4 counts "Week n" from here. */
   createdAt: Date;
-  /** REQ-073 c1's stated zone, or `null` where the customer has not stated
-   *  one. Nullable by design — no read path falls back to the server's. */
+  /** The customer's stated zone, or `null` where the customer has not stated one. Nullable by design
+   * — no read path falls back to the server's. */
   timeZone: string | null;
 }
 
@@ -144,9 +141,9 @@ export async function requireAppAccount(check: SessionCheck = "page"): Promise<A
 /**
  * The account, with its site's zone.
  *
- * REQ-073 c1 forbids drawing a date in the server's zone, so every date the
- * shell, the calendar and Overview state is site-local and all three ask
- * this one. A site still without a zone gets SPEC §7's fallback here.
+ * No date is drawn in the server's zone, so every date the shell, the calendar and Overview state
+ * is site-local and all three ask this one. A site still without a zone gets SPEC §7's fallback
+ * here.
  */
 export async function requireSetUpAccount(check: SessionCheck = "page"): Promise<AppAccount & { timeZone: string }> {
   const account = await requireAppAccount(check);

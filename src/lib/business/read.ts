@@ -1,7 +1,6 @@
-// src/lib/business/read.ts — the stored rows `understandBusiness` reads for
-// a paying site (issue 1454): its own newest pass, its crawl's name, its
-// market and the customer's own edits. Each read that fails is read as
-// nothing, so the understanding says less rather than the screen failing.
+// src/lib/business/read.ts — the stored rows `understandBusiness` reads for a paying site: its own
+// newest pass, its crawl's name, its market and the customer's own edits. Each read that fails is
+// read as nothing, so the understanding says less rather than the screen failing.
 //
 // The pass is read by the site's id, as Overview's other stores read
 // theirs: one select through the client imported here, never the domain's

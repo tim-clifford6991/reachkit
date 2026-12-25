@@ -1,5 +1,4 @@
-// SPEC §7 (2026-09-20, #928) — "Known content": is this topic already
-// covered, and by which page?
+// SPEC §7 — "Known content": is this topic already covered, and by which page?
 //
 // Pure. The shortlist is read out of Postgres (`store.ts`), the score is
 // `topicSimilarity`'s, and the decision is here — which is what lets the
@@ -29,7 +28,7 @@ export interface PlannedTopic {
   title?: string | null;
   /** The title is still to come: only a match that holds whatever it will be counts. */
   untitledYet?: boolean;
-  /** The searches the collapse ruled the same question as this one. */
+  /** The searches the collapse judged the same question as this one. */
   absorbed?: readonly string[];
   /** The business and its tracked rivals, whatever the topic's type: the alternatives to one of them are one question. */
   names?: readonly string[];
@@ -97,7 +96,7 @@ function inMarketWords(mine: string, theirs: string, market: MarketWords | null 
   const shared = kinds.some((kind) => others.includes(kind));
   if (!a.joined || !b.joined) return shared && asks ? sameSubject(mine, theirs, market) : 0;
   const score = topicSimilarity(a.tokens.join(" "), b.tokens.join(" "));
-  // The market's price page, its definition, its list or its how-to answers every rewording of that one question (ruling 110).
+  // The market's price page, its definition, its list or its how-to answers every rewording of that one question.
   if (shared) return Math.max(score, KNOWN_CONTENT.COVERED_MIN);
   // A list is not a price or a definition, but may still share their words.
   return kinds.length === 0 || others.length === 0 || kinds.includes("list") || others.includes("list") ? score : 0;

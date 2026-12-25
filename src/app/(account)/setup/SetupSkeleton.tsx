@@ -1,6 +1,5 @@
-// SPEC §5 (2026-10-07, #1327) — setup's waiting state is the step that
-// arrives: the header with its step bar, the question, and the bar at the
-// foot.
+// SPEC §5 — setup's waiting state is the step that arrives: the header with its step bar, the
+// question, and the bar at the foot.
 //
 // Every region is drawn with `frame.ts`'s classes, which are the ones
 // `SetupForm` draws the step with, so nothing moves when the step lands.

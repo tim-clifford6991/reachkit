@@ -1,9 +1,7 @@
-// SPEC §7 (issue 1509) — who a hosted page is by, as the page and its
-// structured data both state it.
+// SPEC §7 — who a hosted page is by, as the page and its structured data both state it.
 //
-// The byline the founder gave is read into a person: the name, what the
-// line says they do and where. Beside that, only what the main site itself
-// shows (`site_profiles.main_site`, issue 1511):
+// The byline the founder gave is read into a person: the name, what the line says they do and
+// where. Beside that, only what the main site itself shows (`site_profiles.main_site`):
 //
 //   · **`url`** — the main site's about or team page whose visible text
 //     names the person. An about page that never names them is not their

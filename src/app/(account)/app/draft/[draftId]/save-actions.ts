@@ -1,4 +1,4 @@
-// SPEC §7 (#789) — the Server Function behind the editor's autosave.
+// SPEC §7 — the Server Function behind the editor's autosave.
 //
 // The transport between the editor's settled buffer and the engine's one
 // writer of an edit (`@/lib/generate/edit`), holding no rule of its own —
@@ -42,9 +42,9 @@ export async function saveDraft(input: SaveBody): Promise<SaveResult> {
   });
   if (!outcome.ok) return outcome;
 
-  // SPEC §7 (#833, #1180): a page the rules stopped, fixed by the founder.
-  // A save that passed every hard rule takes it into review on a fresh
-  // window, told and scheduled exactly as the evening's generation is.
+  // SPEC §7: a page the rules stopped, fixed by the founder. A save that passed every hard rule
+  // takes it into review on a fresh window, told and scheduled exactly as the evening's generation
+  // is.
   let entered = false;
   if (outcome.passed && outcome.state === "needs_attention") {
     const { enterReview } = await import("@/lib/publish/attempt/window");

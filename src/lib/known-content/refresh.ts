@@ -1,5 +1,4 @@
-// SPEC §7 (2026-09-20, #928) — keeping the known-content index true, every
-// Monday before the weekly pass derives.
+// SPEC §7 — keeping the known-content index true, every Monday before the weekly pass derives.
 //
 // **Each source is written on its own.** One source failing must never empty
 // the index, because an empty index answers "nothing is covered" to every
@@ -21,9 +20,8 @@ export interface KnownRefresh {
   site: number | null;
 }
 
-/** The crawl's reading of the main site, as the index holds it. Bounded by
- *  #928's own cap: a hundred pages is what the rule was written against,
- *  and a site with three thousand is a crawl we do not hold in this table. */
+/** The crawl's reading of the main site, as the index holds it. A hundred pages is the bound: a
+ * site with three thousand is a crawl we do not hold in this table. */
 export function inventoryPages(inventory: readonly InventoryRow[]): KnownPage[] {
   const seen = new Set<string>();
   const pages: KnownPage[] = [];
@@ -68,9 +66,8 @@ async function write(
 /** Re-reads what this site already has; `inventory` is the crawl the weekly pass has just read. */
 export async function refreshKnownContent(a: { siteId: string; inventory: readonly InventoryRow[] }): Promise<KnownRefresh> {
   const reachkit = await write(a.siteId, "reachkit", () => readOurPages(a.siteId));
-  // A page ReachKit wrote is a `reachkit` row and never a `site` one (SPEC §5,
-  // 2026-10-15, issue 1456). Where ours cannot be read, `site` is not written
-  // and what it held stands.
+  // A page ReachKit wrote is a `reachkit` row and never a `site` one (SPEC §5). Where ours cannot
+  // be read, `site` is not written and what it held stands.
   const site = await write(a.siteId, "site", async () => {
     const { readOurPages: readOurs, isOurPage } = await import("./ours");
     const ours = await readOurs({ siteId: a.siteId });

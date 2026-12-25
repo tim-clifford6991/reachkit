@@ -1,22 +1,20 @@
 // SPEC §5 — Check's business section: the business profile itself, every
 // item removable and every group with its own Add; and the five questions.
 //
-// daisyUI classes in the route (`docs/DESIGN.md` rule 1): `card`, `list`,
-// `list-row`, `input`, `btn`, `alert`; lucide glyphs at 1.75. No wrapper
-// component and no stylesheet: a group is a `<section>` of daisyUI classes,
-// repeated over `BUSINESS_GROUPS`, under one more for *What you do* — a
-// single sentence, so a text field rather than a list (#1038).
+// daisyUI classes in the route (`docs/DESIGN.md` rule 1): `card`, `list`, `list-row`, `input`,
+// `btn`, `alert`; lucide glyphs at 1.75. No wrapper component and no stylesheet: a group is a
+// `<section>` of daisyUI classes, repeated over `BUSINESS_GROUPS`, under one more for *What you do*
+// — a single sentence, so a text field rather than a list.
 //
 // The rules are `_setup/business.ts`'s — what a group holds, how long it may
 // grow, what removing and adding do. This file holds the text a founder is
 // part-way through typing and which group they are typing it into.
 //
-// **What it edits is stored** (#970). The groups are five of the six lists
-// `site_profile_edits` holds, the items come from the confirmed profile —
-// the scan's reading with the customer's own decisions over it — and
-// leaving the step records what they took out and what they added, and
-// their wording of what the business does. The same lists and the same
-// sentence are in Settings › Your business, because they are the same.
+// **What it edits is stored**. The groups are five of the six lists `site_profile_edits` holds, the
+// items come from the confirmed profile — the scan's reading with the customer's own decisions over
+// it — and leaving the step records what they took out and what they added, and their wording of
+// what the business does. The same lists and the same sentence are in Settings › Your business,
+// because they are the same.
 "use client";
 
 import type React from "react";
@@ -57,8 +55,8 @@ const GROUP_COPY = {
 
 const ICON = { strokeWidth: 1.75, "aria-hidden": true } as const;
 const QUIET = "text-sm text-base-content/70";
-/** A quiet empty (the calm layer, #1059): a flat grey cell and one line —
- *  never a white card or a coloured alert for a thing that is not there. */
+/** A quiet empty (the calm layer): a flat grey cell and one line — never a white card or a coloured
+ * alert for a thing that is not there. */
 const EMPTY = "rounded-box bg-base-200 px-3 py-2 text-sm text-base-content/70";
 
 export function BusinessPanel(p: {
@@ -78,8 +76,8 @@ export function BusinessPanel(p: {
   );
 }
 
-/** SPEC §5 (2026-09-29, #1133): the five optional questions, each one
- *  field. Nothing here is required, and a field left empty stores nothing. */
+/** SPEC §5: the five optional questions, each one field. Nothing here is required, and a field left
+ * empty stores nothing. */
 export function Questions(p: {
   answers: FounderAnswers;
   onAnswers: (next: FounderAnswers) => void;

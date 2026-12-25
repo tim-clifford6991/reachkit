@@ -1,5 +1,5 @@
-// SPEC §5 (2026-09-29, #1133) — the stored half of the knowledge base that
-// a crawl reads: `site_profiles.knowledge`, beside the profile it belongs to.
+// SPEC §5 — the stored half of the knowledge base that a crawl reads: `site_profiles.knowledge`,
+// beside the profile it belongs to.
 //
 // Domain-keyed and derived, as the row is (`../store.ts`): a read replaces
 // it. The founder's answers are not here — they are the site's own, in
@@ -12,7 +12,7 @@ import { NO_KNOWLEDGE, type StoredKnowledge } from "./types";
 const STORED_SCHEMA = z.object({
   pages: z.array(z.object({ url: z.string(), hash: z.string(), reading: PAGE_READING_SCHEMA })),
   readAt: z.string().nullable(),
-  // Absent on a reading stored before issue 1249.
+  // Absent on an older reading.
   demoPhrases: z.array(z.string()).default([]),
   hours: z.array(z.object({ text: z.string(), url: z.string() })).default([]),
 });

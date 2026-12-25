@@ -1,4 +1,4 @@
-// src/middleware.ts — BP-001 `## NFR budget`, WO-003
+// src/middleware.ts
 //
 // "Authorisation: default-deny. `src/app/(account)/**` requires a session;
 // `src/app/(public)/**` explicitly declares itself public in one middleware
@@ -7,34 +7,25 @@
 // unless it matches `PUBLIC_PATHS` or is a transport-only adapter; every
 // other path is public without a row.
 //
-// **A path under no segment this product serves is not denied — it does not
-// exist** (#405). Denying it too meant a stranger who mistyped a ReachKit
-// address was asked to sign in rather than told there is no page there,
-// which is neither UI-SPEC S8 nor ruling 3a. `GUARDED_SEGMENTS` below is
-// where that line is drawn, and why the default-deny property survives it.
+// **A path under no segment this product serves is not denied — it does not exist**. Denying it too
+// would ask a stranger who mistyped a ReachKit address to sign in rather than tell them there is no
+// page there. `GUARDED_SEGMENTS` below is where that line is drawn, and why the default-deny
+// property survives it.
 //
-// The authorisation check reads no database (`## File plan`), nor trusts a
-// cookie's presence: a guarded request that carries a Supabase Auth session
-// cookie is let through only once its token's signature checks out against
-// the project's published key (`sessionOf` below), and a request with no
-// such cookie is denied without any network at all. Session
-// *identity* — which account, and whether it is tombstoned — stays
-// `currentSession()`'s.
+// The authorisation check reads no database, nor trusts a cookie's presence: a guarded request that
+// carries a Supabase Auth session cookie is let through only once its token's signature checks out
+// against the project's published key (`sessionOf` below), and a request with no such cookie is
+// denied without any network at all. Session *identity* — which account, and whether it is
+// tombstoned — stays `currentSession()`'s.
 //
-// **Deprecated file convention, flagged once (constitution rule 4.2).**
-// Next.js 16 deprecates the `middleware.ts` / `export function middleware`
-// convention in favour of `proxy.ts` / `export function proxy`
-// (`node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/
-// proxy.md`, "Migration to Proxy": "the term middleware ... is renamed to
-// proxy"). "All functionality remains the same — only the file and export
-// names have changed" (`middleware.md`), and `next/dist/build/index.js`
-// still resolves `middleware.ts` and calls `middleware()` — it only
-// `warnOnce`s at build time. WO-003's `## Interfaces` and BP-001's `code:`
-// glob both name `src/middleware.ts` and `export function middleware`
-// explicitly, and the glob is the architect's to change, not this
-// file's — so this file follows the WO exactly, on the working half
-// of a deprecated (not removed) convention, and the migration is left for
-// a work order that touches BP-001's own `code:` list.
+// **Deprecated file convention, flagged once.** Next.js 16 deprecates the `middleware.ts` / `export
+// function middleware` convention in favour of `proxy.ts` / `export function proxy`
+// (`node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/ proxy.md`, "Migration
+// to Proxy": "the term middleware ... is renamed to proxy"). "All functionality remains the same —
+// only the file and export names have changed" (`middleware.md`), and `next/dist/build/index.js`
+// still resolves `middleware.ts` and calls `middleware()` — it only `warnOnce`s at build time. This
+// file stays on the working half of a deprecated (not removed) convention, `src/middleware.ts` and
+// `export function middleware`.
 import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
 import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants/publish";
@@ -45,14 +36,13 @@ import { ceilingHour } from "@/lib/scan/report-cache";
 import { GATE_PATH_HEADER } from "@/app/(account)/setup/gate";
 import { movedAnswer } from "@/app/(public)/_seo/moved";
 import { contentSecurityPolicy, nonceRoute, type ScriptRule } from "@/app/_root/csp";
-// Three names, one home (issue #35). `src/lib/account/identity/addresses.ts`
-// imports nothing at all — precisely so this file can share the session
-// cookie's name and the two routes with the module that issues them,
-// instead of holding a second copy of each.
+// Three names, one home. `src/lib/account/identity/addresses.ts` imports nothing at all — precisely
+// so this file can share the session cookie's name and the two routes with the module that issues
+// them, instead of holding a second copy of each.
 import { isAuthCookieName, SIGNIN_PATH } from "@/lib/account/identity/addresses";
 import type { CookieToSet } from "@/lib/account/identity/auth";
 
-// ── Issue #331: the Content-Security-Policy, and the nonce it turns on ──
+// ── The Content-Security-Policy, and the nonce it turns on ──
 //
 // **Why this file and not `next.config.ts`.** A nonce is worth having only
 // if it is unpredictable and fresh per request; `headers()` in
@@ -77,16 +67,15 @@ import type { CookieToSet } from "@/lib/account/identity/auth";
 // without the policy — which is what "present on every route" has to mean
 // if it is to be worth asserting.
 //
-// Every string here is internal (rule 1.1): directive names and the origins
-// they name. None is a sentence anybody reads.
+// Every string here is internal: directive names and the origins they name. None is a sentence
+// anybody reads.
 
 /** The header the browser enforces and the renderer reads the nonce from. */
 const CSP_HEADER = "content-security-policy";
 
-/** The pages that draw an image from the site being checked: the meta tag
- *  preview draws the share image the checked page names (issue 1458), so
- *  only there may an image come from any `https:` origin. An image cannot
- *  run script. */
+/** The pages that draw an image from the site being checked: the meta tag preview draws the share
+ * image the checked page names, so only there may an image come from any `https:` origin. An image
+ * cannot run script. */
 export const SITE_ICON_PATHS: readonly string[] = ["/tools/meta-preview"];
 
 /** 16 CSPRNG bytes, base64 — inside the character class Next's own
@@ -102,7 +91,7 @@ function mintNonce(): string {
 }
 
 /** Where an address that is gone for good is answered, at its own status
- *  (issue 1458, `src/app/(public)/gone/route.ts`). */
+ * (`src/app/(public)/gone/route.ts`). */
 const GONE_PATH = "/gone";
 
 /** The public rows under a guarded segment; a path under no guarded segment is answered without a session anyway.
@@ -136,25 +125,22 @@ export const PUBLIC_PATHS: readonly string[] = [
  *  `content.{their domain}/{slug}`, which is the address the canonical
  *  link, the sitemap entry and `publications.live_url` all name. */
 /** This product's own names, and the only hosts that are **not** a
- *  customer's.
+ * customer's.
  *
- *  **The test is subtraction, not a prefix, since SPEC §5's ruling of
- *  2026-09-12.** The label is the customer's now, so `content.` is one
- *  choice among many and a prefix test would serve `content.example.com`
- *  and 404 `blog.example.com` — the same customer, the same record, one of
- *  them broken. A Host that is not one of ours arrived here because
- *  somebody pointed a record at us, which is exactly what a hosted edge
- *  host is; `resolveHost` then decides for real, and an unclaimed host
- *  falls through to the hosted group's own 404 rather than to a ReachKit
- *  screen.
+ * **The test is subtraction, not a prefix, since SPEC §5.** The label is the customer's now, so
+ * `content.` is one choice among many and a prefix test would serve `content.example.com` and 404
+ * `blog.example.com` — the same customer, the same record, one of them broken. A Host that is not
+ * one of ours arrived here because somebody pointed a record at us, which is exactly what a hosted
+ * edge host is; `resolveHost` then decides for real, and an unclaimed host falls through to the
+ * hosted group's own 404 rather than to a ReachKit screen.
  *
- *  `NEXT_PUBLIC_APP_URL`'s own host is the deployment's address and is
- *  read from the binding rather than assumed. Under the product's domain
- *  only the apex, `www.` and the development host are ours: any other name
- *  there is answered as a customer's host is, so the landing page never
- *  shows under a name that is not live. The platform's preview hosts and
- *  the loopback names a local build and the layout suite answer on
- *  complete the set. */
+ * `NEXT_PUBLIC_APP_URL`'s own host is the deployment's address and is
+ * read from the binding rather than assumed. Under the product's domain
+ * only the apex, `www.` and the development host are ours: any other name
+ * there is answered as a customer's host is, so the landing page never
+ * shows under a name that is not live. The platform's preview hosts and
+ * the loopback names a local build and the layout suite answer on
+ * complete the set. */
 const OWN_NAMES: ReadonlySet<string> = new Set(["", "www.", "dev."].map((label) => `${label}${PREVIEW_HOST_SUFFIX}`));
 const PLATFORM_SUFFIX = ".vercel.app";
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
@@ -174,14 +160,14 @@ function appHost(): string {
 }
 
 /** The Host header as a hostname: lower-cased, port and trailing dot
- *  removed. `@/app/(hosted)/resolve-host` normalises the same way and is
- *  the module that then decides; it is not imported here because this file
- *  runs before routing on every request and that module reaches the
- *  database. The suite pins the pair.
+ * removed. `@/app/(hosted)/resolve-host` normalises the same way and is
+ * the module that then decides; it is not imported here because this file
+ * runs before routing on every request and that module reaches the
+ * database. The suite pins the pair.
  *
- *  A bracketed IPv6 literal keeps its brackets and loses its port (issue
- *  608): `[::1]:3000` is `[::1]`, which is local. Left whole, it matched
- *  nothing of ours and the entire app was rewritten into the hosted group. */
+ * A bracketed IPv6 literal keeps its brackets and loses its port: `[::1]:3000` is `[::1]`, which
+ * is local. Left whole, it matched nothing of ours and the entire app was rewritten into the
+ * hosted group. */
 function hostnameOf(req: NextRequest): string {
   const raw = (req.headers.get("host") ?? "").trim().toLowerCase();
   const withoutPort = raw.startsWith("[")
@@ -199,13 +185,12 @@ const HOSTED_LIVE_SEGMENT = "hosted-live";
  *  therefore served where they stand, not rewritten. */
 const HOSTED_DOCUMENT_PATHS: readonly string[] = ["/robots.txt", "/sitemap.xml"];
 
-/** The one test host named by `HOSTED_TEST_HOST` (issue 762), or the empty
- *  string, which matches nothing. Exact and lower-cased — never a suffix,
- *  never a pattern, never a second host.
+/** The one test host named by `HOSTED_TEST_HOST`, or the empty string, which matches nothing. Exact
+ * and lower-cased — never a suffix, never a pattern, never a second host.
  *
- *  **Refused on production**, so a stray value can never turn a production
- *  host into a customer's blog. **Never the app's own host** either: a typo
- *  there must not stop the app serving its own screens. */
+ * **Refused on production**, so a stray value can never turn a production
+ * host into a customer's blog. **Never the app's own host** either: a typo
+ * there must not stop the app serving its own screens. */
 function hostedTestHost(): string {
   if (isProduction()) return "";
   const named = (env.HOSTED_TEST_HOST ?? "").trim().toLowerCase();
@@ -225,10 +210,11 @@ function isHostedEdgeHost(req: NextRequest): boolean {
 }
 
 /**
- * The hosted edge's own rewrite, on a customer's own host and nowhere else. It reads nothing (owner ruling R2,
- * 2026-12-09): whether an address is live, moved, gone or never was is decided in the cached route it is rewritten to,
- * whose copy every writer of an ending clears. The host is in that route's path, normalised here, so one host's answer
- * is never another's; the route answers 404 for its own path on any host that is not a customer's (below).
+ * The hosted edge's own rewrite, on a customer's own host and nowhere else. It reads nothing:
+ * whether an address is live, moved, gone or never was is decided in the cached route it is
+ * rewritten to, whose copy every writer of an ending clears. The host is in that route's path,
+ * normalised here, so one host's answer is never another's; the route answers 404 for its own path
+ * on any host that is not a customer's (below).
  */
 function hostedRewrite(
   req: NextRequest,
@@ -240,7 +226,7 @@ function hostedRewrite(
   if (isNextInternal(pathname)) return null;
   if (HOSTED_DOCUMENT_PATHS.includes(pathname)) return null;
 
-  // The root is the hosted index, which the optional catch-all serves at the prefix itself (SPEC §7, 2026-09-16).
+  // The root is the hosted index, which the optional catch-all serves at the prefix itself (SPEC §7).
   let area = HOSTED_PAGE_PREFIX;
   if (/^\/[^/.]+$/.test(pathname)) {
     const host = hostnameOf(req);
@@ -256,10 +242,9 @@ function hostedRewrite(
   return NextResponse.rewrite(destination, { request: { headers: forwarded } });
 }
 
-/** The transport-only adapters (`## File plan`): Stripe, the mail vendor and the job
- *  platform hold no session of this product's, so an adapter denying them
- *  would be denying their own caller. `/api/jobs` matches its own
- *  `[[...slug]]` catch-all — the segment is optional. */
+/** The transport-only adapters: Stripe, the mail vendor and the job platform hold no session of
+ * this product's, so an adapter denying them would be denying their own caller. `/api/jobs`
+ * matches its own `[[...slug]]` catch-all — the segment is optional. */
 function isAdapterPath(pathname: string): boolean {
   if (pathname === "/api/stripe/webhook" || pathname === "/api/mail/webhook" || pathname === "/api/ops/trigger") return true;
   return pathname === "/api/jobs" || pathname.startsWith("/api/jobs/");
@@ -283,39 +268,31 @@ function matchesPublicPath(pathname: string): boolean {
 }
 
 /** One row per top-level path segment `src/app/` serves that is **not** a
- *  public route of its own — the account container's two, the hosted edge's
- *  two internal rewrite targets, and the whole API surface.
+ * public route of its own — the account container's two, the hosted edge's
+ * two internal rewrite targets, and the whole API surface.
  *
- *  **This list is what keeps default-deny meaning what it says, now that an
- *  address this product does not have falls through** (#405). Before it,
- *  every unmatched path was denied alongside every guarded one: `/nonsense`
- *  answered `307 /signin`, and the S8 screen issue #372 built was
- *  unreachable. After it, a request is denied when it stands under a
- *  segment this product actually serves and is not public; anything else is
- *  no address at all, and Next answers it from `src/app/global-not-found.tsx` with
- *  the status a missing page carries.
+ * **This list is what keeps default-deny meaning what it says, now that an address this product
+ * does not have falls through**. After it, a request is denied when it stands under a segment this
+ * product actually serves and is not public; anything else is no address at all, and Next answers
+ * it from `src/app/global-not-found.tsx` with the status a missing page carries.
  *
- *  **What the difference discloses, and why it is nothing.** BP-001's
- *  promise (`## Error & edge behavior`, REQ-020 c5) is that a denial "says
- *  nothing about whether an account or a payment exists", and it still says
- *  nothing: every request to a guarded segment gets the same 307 to the
- *  same address with no query string and no distinguishing header, whoever
- *  is asking and whatever they typed. What a stranger can read off a 404
- *  for `/nonsense` beside a 307 for `/app` is that this product has an
- *  address called `/app` — the same fact for every visitor, nobody's
- *  account, and already written on the sign-in screen, the footer and the
- *  pricing page. No response varies with a customer, a domain or a payment.
+ * **What the difference discloses, and why it is nothing.** the promise is that a denial "says
+ * nothing about whether an account or a payment exists", and it still says nothing: every request
+ * to a guarded segment gets the same 307 to the same address with no query string and no
+ * distinguishing header, whoever is asking and whatever they typed. What a stranger can read off a
+ * 404 for `/nonsense` beside a 307 for `/app` is that this product has an address called `/app` —
+ * the same fact for every visitor, nobody's account, and already written on the sign-in screen,
+ * the footer and the pricing page. No response varies with a customer, a domain or a payment.
  *
- *  **`api` is on the list for the opposite reason.** Nothing under it is a
- *  screen, so a 404 there would buy a reader nothing but a map of which
- *  endpoints exist; the API surface answers exactly as it did before this
- *  list, and an unmatched `/api/...` is denied like any other.
+ * **`api` is on the list for the opposite reason.** Nothing under it is a
+ * screen, so a 404 there would buy a reader nothing but a map of which
+ * endpoints exist; the API surface answers exactly as it did before this
+ * list, and an unmatched `/api/...` is denied like any other.
  *
- *  **Nothing may leak by omission.** BP-001's own property — "a new account
- *  route cannot leak by omission" — is now a checked invariant rather than
- *  a side effect of the default: `scripts/hygiene.mjs` fails `audit`,
- *  naming the segment, when a top-level segment under `src/app/(account)`
- *  or `src/app/api` is missing here. It does not ship open. */
+ * **Nothing may leak by omission.** The property — "a new account route cannot leak by omission" —
+ * is now a checked invariant rather than a side effect of the default: `scripts/hygiene.mjs` fails
+ * `audit`, naming the segment, when a top-level segment under `src/app/(account)` or `src/app/api`
+ * is missing here. It does not ship open. */
 export const GUARDED_SEGMENTS: readonly string[] = [
   // `src/app/api/**` — transport-only adapters (`decision 1`).
   "api",
@@ -330,9 +307,8 @@ export const GUARDED_SEGMENTS: readonly string[] = [
   // address on `reachkit.app` that answered a customer's published page
   // would be this product serving someone else's site.
   "hosted-page",
-  // The cached article (issue 1242). `middleware` answers 404 for it by
-  // path before the session is asked, signed in or not: it names its host
-  // in its path, so a session must not be a way to read it here.
+  // The cached article. `middleware` answers 404 for it by path before the session is asked, signed
+  // in or not: it names its host in its path, so a session must not be a way to read it here.
   HOSTED_LIVE_SEGMENT,
 ];
 
@@ -457,16 +433,14 @@ export async function middleware(
     return res;
   };
 
-  // The cached article's own path, asked for on a host that is not a
-  // customer's (issue 1242). It is a rewrite's destination and never an
-  // address: it names its host, so no other host may read it.
+  // The cached article's own path, asked for on a host that is not a customer's. It is a rewrite's
+  // destination and never an address: it names its host, so no other host may read it.
   if (pathname.split("/")[1] === HOSTED_LIVE_SEGMENT) {
     return sealed(new NextResponse(null, { status: 404 }));
   }
 
-  // Issue 1458: an address an earlier ReachKit published. Decided here,
-  // after the hosted edge, so a customer's own page at the same path is
-  // never taken away (`_seo/moved.ts`).
+  // An address an earlier ReachKit published. Decided here, after the hosted edge, so a customer's
+  // own page at the same path is never taken away (`_seo/moved.ts`).
   const moved = movedAnswer(pathname);
   if (moved !== null) {
     if (moved.status === 301) return sealed(NextResponse.redirect(new URL(moved.to, req.url), 301));
@@ -478,14 +452,12 @@ export async function middleware(
   if (respelling !== null && (isPublic(pathname) || !isGuarded(pathname))) return sealed(NextResponse.redirect(respelling, 308));
   if (isPublic(pathname)) return sealed(NextResponse.next({ request: { headers: forwarded } }));
 
-  // An address this product does not have (#405): not public, and under no
-  // segment `src/app/` serves. There is nothing here to guard, so the
-  // request falls through to Next, which matches no route and renders
-  // `src/app/global-not-found.tsx` — S8's screen, inside ruling 3a's header and
-  // footer, with the status a 404 carries. Decided **before** the session
-  // check rather than after it, so a stranger and a signed-in customer are
-  // told the same thing at the same address. Sealed like every other
-  // answer (#331): a 404 is a rendered screen and carries the same policy.
+  // An address this product does not have: not public, and under no segment `src/app/` serves.
+  // There is nothing here to guard, so the request falls through to Next, which matches no route
+  // and renders `src/app/global-not-found.tsx`, with the status a 404 carries. Decided **before**
+  // the session check rather than after it, so a stranger and a signed-in customer are told the
+  // same thing at the same address. Sealed like every other answer: a 404 is a rendered screen and
+  // carries the same policy.
   if (!isGuarded(pathname)) {
     const res = NextResponse.next({ request: { headers: forwarded } });
     if (pathname === SIGNIN_PATH && req.cookies.has(DEMO_COOKIE)) res.cookies.delete(DEMO_COOKIE);
@@ -509,13 +481,12 @@ export async function middleware(
   const session = await sessionOf(req);
   if (session.signedIn) {
     if (respelling !== null) return sealed(NextResponse.redirect(respelling, 308));
-    // BUILD §4.3's incomplete-setup gate is **not decided here** (#133).
-    // Deciding it means naming the asking account, and `currentSession()`
-    // needs `next/headers` and a database read — neither of which this
-    // file reaches for on every request (#133). The gate is enforced in `src/app/(account)/layout.tsx`
-    // instead, on Node, where all three work as written;
-    // `src/app/(account)/setup/gate.ts`'s header records the three
-    // candidate answers and why that is the one.
+    // BUILD §4.3's incomplete-setup gate is **not decided here**. Deciding it means naming the
+    // asking account, and `currentSession()` needs `next/headers` and a database read — neither of
+    // which this file reaches for on every request. The gate is enforced in
+    // `src/app/(account)/layout.tsx` instead, on Node, where all three work as written;
+    // `src/app/(account)/setup/gate.ts`'s header records the three candidate answers and why that
+    // is the one.
     //
     // What this file contributes is the one thing a layout cannot get for
     // itself: the request's own path. It is `set` onto a clone of the
@@ -531,10 +502,8 @@ export async function middleware(
     return sealed(res);
   }
 
-  // "asks for an address and says nothing about whether an account or a
-  // payment exists" (BP-001 `## Error & edge behavior`, REQ-020 c5): one
-  // fixed redirect, no query string, no distinguishing header, for every
-  // denied path alike.
+  // "asks for an address and says nothing about whether an account or a payment exists": one fixed
+  // redirect, no query string, no distinguishing header, for every denied path alike.
   return sealed(NextResponse.redirect(new URL(SIGNIN_PATH, req.url)));
 }
 
@@ -551,9 +520,9 @@ export const config = {
     { source: "/api/(jobs|jobs/.*|stripe/webhook|health)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
     { source: "/((?:pricing|about|how-it-works|privacy|terms|imprint|dpa|compare|teardowns|tools)?|(?:compare|teardowns|answers)/[^/]+|scans/logo/.+)", missing: [{ type: "host", value: "(?:dev\\.)?reachkit\\.app" }] },
   ],
-  // **Node.js, not Edge** (issue #49): `proxy.ts`, this convention's successor, defaults to Node and
-  // refuses the option (`proxy.md`, "Runtime"); setting it here gets there without the rename, which
-  // is BP-001's `code:` list to change, not a feature PR's. What forces it: the hosted visit count,
-  // written after the response, checks a crawler's address with `node:net`, which Edge does not have.
+  // **Node.js, not Edge**: `proxy.ts`, this convention's successor, defaults to Node and refuses
+  // the option (`proxy.md`, "Runtime"); setting it here gets there without the rename. What forces
+  // it: the hosted visit count, written after the response, checks a crawler's address with
+  // `node:net`, which Edge does not have.
   runtime: "nodejs",
 };

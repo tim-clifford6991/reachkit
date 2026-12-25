@@ -1,15 +1,14 @@
 // BUILD §4.7 — the one read Settings makes.
 //
-// The typed seam WO-179 calls `readSettings`. The screen calls it and
-// nothing else: it resolves the signed-in account and assembles the model.
+// The typed seam: `readSettings`. The screen calls it and nothing else: it resolves the signed-in
+// account and assembles the model.
 //
-// **Where the facts come from** (#228): `./store`, which reads every one of
-// them for the account that owns it.
+// **Where the facts come from**: `./store`, which reads every one of them for the account that owns
+// it.
 //
-// **No fallback, on any read.** Two facts have a stated degraded arm because
-// REQ-097 c5/c6 design one for them (billing) and because an unreadable
-// registry is not an empty one (destinations); the rest propagate.
-// `./store`'s header carries the reasoning.
+// **No fallback, on any read.** Two facts have a stated degraded arm: billing, because it is
+// designed for one, and destinations, because an unreadable registry is not an empty one; the rest
+// propagate. `./store`'s header carries the reasoning.
 //
 // `React.cache` is what makes it one read per request even though the
 // screen and any panel that later asks for itself would each ask. It is the
@@ -22,9 +21,8 @@
 // (`actions.ts`), which mints one at the press. `surfaceHref` on the model
 // is the fallback destination for a render with no action available.
 //
-// WO-179 step 2: no measurement, no vendor call and no model call happens
-// here or downstream of here for the site's own facts. `listDestinations`
-// reads the stored check; the maintenance tick makes it.
+// No measurement, no vendor call and no model call happens here or downstream of here for the
+// site's own facts. `listDestinations` reads the stored check; the maintenance tick makes it.
 import type { LinkMap } from "@/lib/known-content/link-map";
 import type { MonthGot } from "@/lib/account/billing";
 import { cache } from "react";
@@ -82,9 +80,8 @@ export const readMarketLeaders = cache(async function readMarketLeaders(): Promi
 });
 
 /**
- * The site link map (SPEC §7, 2026-10-10, issue 1391): which of the
- * customer's pages their live articles link, and which articles stand
- * alone.
+ * The site link map (SPEC §7): which of the customer's pages their live articles link, and which
+ * articles stand alone.
  */
 export const readLinkMap = cache(async function readLinkMap(): Promise<LinkMap> {
   const account = await requireSetUpAccount();

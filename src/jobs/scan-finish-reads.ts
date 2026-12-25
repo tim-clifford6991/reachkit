@@ -1,4 +1,4 @@
-// src/jobs/scan-finish-reads.ts — SPEC §2 (owner, 2026-10-15, issue 1440)
+// src/jobs/scan-finish-reads.ts — SPEC §2
 //
 // A free pass that stored a report with searches it chose and did not read
 // sends this event, keyed by its scan. The job reads only those searches,

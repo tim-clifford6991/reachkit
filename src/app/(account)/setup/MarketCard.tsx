@@ -57,10 +57,10 @@ export function SiteCard(p: {
   resolveDomain: (host: string) => Promise<ResolveDomainResponse | "signed_out">;
   /** Whether the profile read for this address kept the site's own logo. */
   hasLogo: boolean;
-  /** D66: the country and language, as `localeKey` spells it. */
+  /** The country and language, as `localeKey` spells it. */
   locale: string;
   setLocale: (locale: string) => void;
-  /** D67: the city or area served; `by` says whether the founder typed it. */
+  /** The city or area served; `by` says whether the founder typed it. */
   place: string;
   setPlace: (place: string, by: "founder" | "read") => void;
 }): React.JSX.Element {
@@ -73,7 +73,7 @@ export function SiteCard(p: {
   const [addressRefusal, setAddressRefusal] = useState<keyof typeof ADDRESS_REFUSAL_COPY | null>(null);
   const [editingAddress, setEditingAddress] = useState(state.address.state !== "measured");
 
-  // Issue 1196: the address check is a request; its button waits on it.
+  // The address check is a request; its button waits on it.
   const [resolving, startResolving] = useTransition();
 
   function commitAddress(): void {
@@ -102,11 +102,11 @@ export function SiteCard(p: {
     const checked = await checkAddress();
     if (checked === null) return;
     const { domain, answer } = checked;
-    // REQ-026 c6: the market then stands by the address they gave.
+    // The market then stands by the address they gave.
     setState((current) => onDomainChanged(current, { domain, report: answer.report }));
-    // D66: a new address is a new reading of where its buyers are.
+    // A new address is a new reading of where its buyers are.
     if (typeof answer.locale === "string") p.setLocale(answer.locale);
-    // D67: and of where it serves.
+    // And of where it serves.
     if (typeof answer.place === "string") p.setPlace(answer.place, "read");
   }
 
@@ -175,16 +175,14 @@ export function SiteCard(p: {
                 <Refused line={ADDRESS_REFUSAL_COPY[addressRefusal]} words={w} />
               </div>
             )}
-            {/* REQ-021 c7: the address they paid with is not assumed to
-                be the site, said where the field is. */}
+            {/* The address they paid with is not assumed to be the site, said where the field is. */}
             <p className={NOTE} data-testid="setup-address-assurance">
               {w["setup.address.assurance"]}
             </p>
           </>
         )}
-        {/* D66: one question, filled with what was read of the site. The
-            founder's answer wins. The list is the closed one every vendor
-            read is made from. */}
+        {/* One question, filled with what was read of the site. The founder's answer wins. The list
+            is the closed one every vendor read is made from. */}
         <div className={FIELD}>
           <label className={LABEL} htmlFor={localeId}>
             {w["setup.locale.label"]}
@@ -208,8 +206,8 @@ export function SiteCard(p: {
           </select>
           <p className={NOTE}>{w["setup.locale.note"]}</p>
         </div>
-        {/* D67: asked with the question above. A place here is where
-            every search, rival and AI question is then measured. */}
+        {/* Asked with the question above. A place here is where every search, rival and AI question
+            is then measured. */}
         <div className={FIELD}>
           <label className={LABEL} htmlFor={placeId}>
             {w["setup.place.label"]}
@@ -265,11 +263,10 @@ export function MarketCard(p: {
     setEditingMarket(true);
   }
 
-  // SPEC §5: the questions are the measured market's, shown while the
-  // market card is still that scan's. §12 ruling 4: a category the founder
-  // corrects re-derives them over the market that same scan bought — in
-  // the browser, buying nothing. An address this scan did not measure has
-  // no twelve here at all.
+  // SPEC §5: the questions are the measured market's, shown while the market card is still that
+  // scan's. §12: a category the founder corrects re-derives them over the market that same scan
+  // bought — in the browser, buying nothing. An address this scan did not measure has no twelve
+  // here at all.
   const stated = state.market.state === "stated" ? state.market.category : null;
   const questions = useMemo((): SetupQuestions["items"] | null => {
     const q = p.questions;
@@ -291,7 +288,7 @@ export function MarketCard(p: {
 
   const questionList = questions === null ? null : <QuestionList items={questions} words={w} />;
 
-  // The market is named once, on the board's line, with Change beside it (D28: one press to override).
+  // The market is named once, on the board's line, with Change beside it (one press to override).
   const read = state.market.state === "empty" ? null : state.market;
   const reason = read?.state === "inferred" ? (read.reason ?? "") : "";
   const marketLine =
@@ -358,16 +355,16 @@ function onEnter(commit: () => void) {
   };
 }
 
-/** SPEC §5: the twelve, read-only. Each wording reaches the screen only
- *  beside the search it was phrased from (REQ-093 c3). */
+/** SPEC §5: the twelve, read-only. Each wording reaches the screen only beside the search it was
+ * phrased from. */
 function QuestionList(p: { items: SetupQuestions["items"]; words: SetupWords }): React.JSX.Element {
   const w = p.words;
   return (
     <details className="collapse collapse-arrow bg-base-200" data-testid="setup-market-questions">
       <summary className="collapse-title flex items-center gap-2 text-sm font-medium">
         <ListOrdered {...ICON} size={16} />
-        {/* Issue 873: the real count, here as on the report — this list is
-            as long as the pass's own questions, never twelve by assertion. */}
+        {/* The real count, here as on the report — this list is as long as the pass's own questions,
+            never twelve by assertion. */}
         {fill(w["ai-answers.questions.title"], { total: String(p.items.length) })}
       </summary>
       <ol className="collapse-content grid gap-3">
@@ -377,14 +374,12 @@ function QuestionList(p: { items: SetupQuestions["items"]; words: SetupWords }):
             provenance: question.search,
           });
           return (
-            // `min-w-0`: this row is a **grid item** of the `<ol>` above, and
-            // a grid item's `min-width` is `auto`, so it refuses to shrink
-            // below its content however hard the column squeezes. At 320px
-            // that pushed the row ten pixels past the screen — and the
-            // document does not scroll sideways, so those ten pixels were
-            // cut off rather than reachable (WCAG 1.4.10 Reflow, #328). The
-            // band the gate sweeps starts at 390, which is why nothing saw
-            // it.
+            // `min-w-0`: this row is a **grid item** of the `<ol>` above, and a grid item's
+            // `min-width` is `auto`, so it refuses to shrink below its content however hard the
+            // column squeezes. At 320px that pushed the row ten pixels past the screen — and the
+            // document does not scroll sideways, so those ten pixels were cut off rather than
+            // reachable (WCAG 1.4.10 Reflow). The band the gate sweeps starts at 390, which is why
+            // nothing saw it.
             <li key={question.n} className="flex min-w-0 gap-3">
               <span className="num text-sm text-base-content/70">{question.n}</span>
               <span className="flex min-w-0 flex-col">

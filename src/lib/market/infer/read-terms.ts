@@ -1,7 +1,6 @@
-// src/lib/market/infer/read-terms.ts — a market's search terms, bought
-// (SPEC §6, owner D49 of 2026-10-05, issue 1270): one model call proposes
-// the candidates and one keyword-overview call reads their volume. What is
-// done with them is `terms.ts`.
+// src/lib/market/infer/read-terms.ts — a market's search terms, bought (SPEC §6): one model call
+// proposes the candidates and one keyword-overview call reads their volume. What is done with them
+// is `terms.ts`.
 import type { Locale, Place } from "@/lib/locale/locales";
 import { z } from "zod";
 import { JUDGED_SEARCHES_MAX, MARKET_TERMS } from "@/lib/config/constants";
@@ -26,8 +25,7 @@ export const TERMS_TASK = [
   "otherMeaning is true where most people typing that exact phrase want something else — a bare acronym or a word that belongs to another field.",
 ].join(" ");
 
-/** What the terms call is told beside its task where the business serves
- *  one place (SPEC §6, owner D67, issue 1318). */
+/** What the terms call is told beside its task where the business serves one place (SPEC §6). */
 export function localTermsInstruction(place: Place): string {
   return `This business serves ${place.name} and nowhere else, so its buyers search for the service and the place. Write every term as a buyer in ${place.name} types it: the service, then the place ("plumber austin", "emergency plumber austin tx", "bäckerei düsseldorf"). Never a term without the place, and never "near me". List the services this business is hired for, the most searched first; "tool" and "software" belong to no term here.`;
 }
@@ -78,7 +76,7 @@ export async function readMarketTerms(
   return measured({ ...searchedTerms(candidates, volumes.value), termsAt: a.at.toISOString() }, a.at);
 }
 
-// ── D65: the searches a pass is about to measure, judged ───────────────────
+// ── The searches a pass is about to measure, judged ───────────────────
 
 const VERDICTS = ["on_market", "other_meaning", "other_market", "company_name"] as const;
 
@@ -97,9 +95,8 @@ export const SEARCHES_TASK = [
 ].join(" ");
 
 /**
- * The searches judged against the market (SPEC §6, owner D65, issue 1303):
- * the same judgement the terms call makes of a term that mostly means
- * something else, asked of the searches a pass selected. `true` where a
+ * The searches judged against the market (SPEC §6): the same judgement the terms call makes of a
+ * term that mostly means something else, asked of the searches a pass selected. `true` where a
  * search is on the market. A search the answer left out is not judged.
  */
 export async function judgeSearches(

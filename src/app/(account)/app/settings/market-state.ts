@@ -13,9 +13,8 @@
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { RivalRefusal } from "@/lib/market/setup/rivals";
 
-/** The native `name` on each field. Internal (rule 1.1), not sentences:
- *  they are wire names a browser puts in `FormData`, which is why `Input`
- *  takes a `name` prop at all. */
+/** The native `name` on each field. Internal, not sentences: they are wire names a browser puts in
+ * `FormData`, which is why `Input` takes a `name` prop at all. */
 export const MARKET_DOMAIN_FIELD = "market_domain";
 export const MARKET_CATEGORY_FIELD = "market_category";
 export const RIVAL_FIELD = "rival_domain";
@@ -38,15 +37,14 @@ export type MarketChangeState =
    *  retype it. */
   | { answer: "refused"; lineKey: MarketRefusalKey; value: string };
 
-/** What `startRemeasure` answered, as the card states it. A refusal carries
- *  the written line rather than its key: the daily bound's sentence names a
- *  time, and the moment is formatted in the site's own zone on the server
- *  that read it (issue 866). */
+/** What `startRemeasure` answered, as the card states it. A refusal carries the written line rather
+ * than its key: the daily bound's sentence names a time, and the moment is formatted in the site's
+ * own zone on the server that read it. */
 export type RemeasureAnswer = { started: true } | { started: false; line: string };
 
-/** Issue 866's standalone control: the plain way to measure again, with no
- *  answer to change first. Its refusals are the same two the thin-market
- *  choice is refused with, because the bound is the same one. */
+/** The standalone control: the plain way to measure again, with no answer to change first. Its
+ * refusals are the same two the thin-market choice is refused with, because the bound is the same
+ * one. */
 export type MarketRemeasureState =
   | { answer: "idle" }
   | { answer: "started" }
@@ -54,17 +52,15 @@ export type MarketRemeasureState =
 
 export const MARKET_REMEASURE_INITIAL: MarketRemeasureState = { answer: "idle" };
 
-/** `saveDomain`'s one refusal (REQ-071 c9). A single member and still a
- *  map, for the reason the five below are one: the union is the engine's,
- *  so a second refusal there is a compile error here rather than a
- *  refusal that says nothing. */
+/** `saveDomain`'s one refusal. A single member and still a map, for the reason the five below are
+ * one: the union is the engine's, so a second refusal there is a compile error here rather than a
+ * refusal that says nothing. */
 export const DOMAIN_REFUSAL_KEY = {
   unreachable: "settings.market.refused.unreachable",
 } as const satisfies Record<"unreachable", CopyKey>;
 
-/** `addRival`'s own five (REQ-071 c4 — "the same rules"), each with this
- *  screen's own sentence. Total over `RivalRefusal`, so a sixth refusal in
- *  `setup/rivals.ts` does not reach a customer as silence. */
+/** `addRival`'s own five ("the same rules"), each with this screen's own sentence. Total over
+ * `RivalRefusal`, so a sixth refusal in `setup/rivals.ts` does not reach a customer as silence. */
 export const RIVAL_REFUSAL_KEY = {
   not_a_domain: "settings.competitors.refused.not-a-domain",
   does_not_resolve: "settings.competitors.refused.does-not-resolve",

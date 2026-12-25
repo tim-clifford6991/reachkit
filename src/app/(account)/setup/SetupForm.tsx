@@ -10,11 +10,12 @@
 //
 // **Nothing on any step waits on the pass.** It is sent when Check is saved, so Connect overlaps the wait.
 //
-// **One network round-trip decides a domain**: whether it resolves (REQ-021 c9) and its canonical eTLD+1 are both
-// `POST /api/setup/domain`'s, because the parser imports `node:net` and cannot be bundled for a browser.
+// **One network round-trip decides a domain**: whether it resolves and its canonical eTLD+1 are
+// both `POST /api/setup/domain`'s, because the parser imports `node:net` and cannot be bundled for
+// a browser.
 //
-// **Rivals are sought again whenever the address or the market changes** (issue 750): an answer for an address since
-// replaced is dropped, and a request that fails settles the card as none found.
+// **Rivals are sought again whenever the address or the market changes**: an answer for an address
+// since replaced is dropped, and a request that fails settles the card as none found.
 "use client";
 
 import type React from "react";
@@ -70,9 +71,8 @@ import { CheckConnection } from "../_destination/CheckConnection";
 import { CHECK_KEYS, ConnectBar } from "./connect/parts";
 import type { SeekRivalsResponse } from "@/app/api/setup/rivals/route";
 
-/** Every refusal the founder can be shown, as a written line. `SetupResult`'s
- *  `already_complete` is absent on purpose: a founder who has completed
- *  setup is *taken onward* (REQ-025 c4), never shown a refusal. */
+/** Every refusal the founder can be shown, as a written line. `SetupResult`'s `already_complete` is
+ * absent on purpose: a founder who has completed setup is *taken onward*, never shown a refusal. */
 const REFUSAL_COPY = {
   address_missing: "setup.address.missing",
   market_missing: "setup.market.missing",
@@ -102,7 +102,7 @@ const subscribeNever = () => () => {};
 /** The step's one primary, whichever control it is: a test hook, not a sentence. */
 const ONWARDS_TEST_ID = "setup-onwards";
 
-/** Where leaving setup leads: the app, the pass already running (issue #782). An internal route name. */
+/** Where leaving setup leads: the app, the pass already running. An internal route name. */
 const APP_PATH = "/app";
 
 const ICON = { strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -147,8 +147,8 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   const [business, setBusiness] = useState<BusinessDraft>(() => businessFrom(p.model.business));
   const [job, setJob] = useState(() => jobFrom(p.model.business));
   const [answers, setAnswers] = useState(p.model.answers);
-  // SPEC.md §5 (2026-09-12): the voice as the founder will leave it — what
-  // the scan read, or what they already saved over it.
+  // SPEC.md §5: the voice as the founder will leave it — what the scan read, or what they already
+  // saved over it.
   const [voiceDraft, setVoiceDraft] = useState(p.model.voiceText);
   // The description is of one address: once a changed one is saved, the server's reading of it replaces the old site's.
   const [describedFor, setDescribedFor] = useState(p.model.state.siteDomain);
@@ -163,19 +163,18 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
   const [settlers] = useState(() => new Set<Settle>());
   const showRefused = useShowRefused();
   const { waiting, awaitReading } = useFreshReading(p.model.state.siteDomain);
-  // D66: the site's country and language, opened on what was read of it;
-  // the founder's answer is what is saved.
+  // The site's country and language, opened on what was read of it; the founder's answer is what is
+  // saved.
   const [locale, setLocale] = useState(p.model.locale);
-  // D67: the city or area it serves, opened on what was read. It is sent
-  // once it holds something or the founder has touched it: an empty field
-  // nobody touched is no answer.
+  // The city or area it serves, opened on what was read. It is sent once it holds something or the
+  // founder has touched it: an empty field nobody touched is no answer.
   const [place, setPlace] = useState<{ value: string; answered: boolean }>({ value: p.model.place, answered: p.model.place !== "" });
-  // SPEC §5 (2026-09-12): the subdomain label is the customer's, and the
-  // card is drawn with the default until they change it.
+  // SPEC §5: the subdomain label is the customer's, and the card is drawn with the default until
+  // they change it.
   const [label, setLabel] = useState<string>(DEFAULT_HOSTED_LABEL);
   const [refusal, setRefusal] = useState<keyof typeof REFUSAL_COPY | null>(null);
-  // Issue 1196: React's pending state, so the step's button is disabled and
-  // spins from the press until the step answers or the screen moves on.
+  // React's pending state, so the step's button is disabled and spins from the press until the step
+  // answers or the screen moves on.
   const [saving, startSaving] = useTransition();
   // Whether the last step is saved, so a second check does not save it again.
   const [finished, setFinished] = useState(false);
@@ -218,9 +217,8 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     };
   }, [soughtDomain, soughtCategory, unsettled, p.model.competitorsMax]);
 
-  /** The whole of what the finish carries — the three steps' answers as one
-   *  closed shape (REQ-025 c1). `null` where an answer the finish needs is
-   *  still missing, with the refusal that says which. */
+  /** The whole of what the finish carries — the three steps' answers as one closed shape. `null`
+   * where an answer the finish needs is still missing, with the refusal that says which. */
   function submission():
     | { ok: true; submission: SetupSubmission }
     | { ok: false; because: keyof typeof REFUSAL_COPY } {
@@ -238,7 +236,7 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
         competitors: state.rivals.map((rival) => rival.domain),
         destination: { kind: "hosted", label },
         voiceText: voiceDraft,
-        // Issue #783: the site has a zone before its first draft is selected.
+        // The site has a zone before its first draft is selected.
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         locale,
         ...(place.answered ? { place: place.value } : {}),
@@ -257,9 +255,8 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
       case "check": {
         const category = settledCategory(state);
         if (category === null) return null;
-        // #970: the lists as the founder left them. What is *stored* is what
-        // they took out and added, worked out by the server against the same
-        // reading this screen was drawn from.
+        // The lists as the founder left them. What is *stored* is what they took out and added,
+        // worked out by the server against the same reading this screen was drawn from.
         return {
           step,
           category,
@@ -288,8 +285,8 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     return (await response.json()) as T;
   }
 
-  /** The last step's save: the whole submission (REQ-025 c1). `true` once
-   *  setup is complete, or was already (REQ-025 c4); a refusal is said under the step. */
+  /** The last step's save: the whole submission. `true` once setup is complete, or was already; a
+   * refusal is said under the step. */
   async function finish(): Promise<boolean> {
     if (finished) return true;
     const carried = submission();
@@ -406,9 +403,8 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
     );
 
   return (
-    // The page frame (owner's review of #938): at least the viewport tall,
-    // with the action bar as its last row — so the bar lands on the bottom
-    // of a short page and stays pinned over a long one.
+    // The page frame: at least the viewport tall, with the action bar as its last row — so the bar
+    // lands on the bottom of a short page and stays pinned over a long one.
     <div className={FRAME}>
       <SetupHeader step={step} words={w}>
         {step === "site" ? (
@@ -495,9 +491,9 @@ export function SetupForm(p: { model: SetupScreenModel & { launchPrice?: string 
         </main>
       </Surface>
 
-      {/* A `<footer>` (#328): it stands outside the `Surface`'s `<main>`, so
-          as a `<div>` it was content in no landmark at all. Edge to edge and
-          pinned, so the step's action is always on screen (SPEC §5, 2026-09-20). */}
+      {/* A `<footer>`: it stands outside the `Surface`'s `<main>`, so as a `<div>` it was content in
+          no landmark at all. Edge to edge and pinned, so the step's action is always on screen (SPEC
+          §5). */}
       <footer className={BAR}>
         {/* On the last step the check is the one primary, and it saves the step first. */}
         {connecting ? (

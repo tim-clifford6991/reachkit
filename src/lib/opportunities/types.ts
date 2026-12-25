@@ -1,5 +1,6 @@
-// BUILD §7 — the closed opportunity surface: types and one frozen table, so a new kind, family or acceptance form is a
-// compile error at every call site. The words for the winnability handles are `BAND_LABELS.winnability`'s (ADR-001).
+// BUILD §7 — the closed opportunity surface: types and one frozen table, so a new kind, family or
+// acceptance form is a compile error at every call site. The words for the winnability handles are
+// `BAND_LABELS.winnability`'s.
 import type { BATTERY_ENGINES } from "@/lib/config/constants";
 import type { Measured } from "@/lib/measure/measured";
 import type { KnownSource } from "@/lib/known-content/types";
@@ -72,8 +73,8 @@ export const ASSET_KIND_OF: Readonly<Record<OpportunityType, AssetKind | null>> 
   answerable_page: "update",
   refresh_page: "update",
   unblock: null,
-  // SPEC §9 (#690): ReachKit's fix of a page's own metadata publishes as an
-  // update to that page — its title and description, its content untouched.
+  // SPEC §9: ReachKit's fix of a page's own metadata publishes as an update to that page — its
+  // title and description, its content untouched.
   fix_page: "update",
   listed_page: "page",
 });
@@ -85,27 +86,27 @@ export type Shortfall =
   | { kind: "position"; position: Measured<number> }
   | { kind: "thin"; words: Measured<number> }
   | { kind: "stale"; lastSeenChanged: Measured<Date> }
-  /** SPEC §7 (2026-09-20, #928): the site already has a page on this topic, and this row is the update of it rather
-   *  than a second page about the same thing. `similarity` is the number that matched them — the one
-   *  `known-content/similarity.ts` recorded, measured when the pass ran — and `page` is the page it matched, so the
-   *  row carries what it acted on and the draft's checks can name it. */
+  /** SPEC §7: the site already has a page on this topic, and this row is the update of it rather
+   * than a second page about the same thing. `similarity` is the number that matched them — the
+   * one `known-content/similarity.ts` recorded, measured when the pass ran — and `page` is the
+   * page it matched, so the row carries what it acted on and the draft's checks can name it. */
   | {
       kind: "covered";
       page: { url: string; title: string; source: KnownSource };
       similarity: Measured<number>;
     }
-  /** SPEC §7 (2026-09-29, *Pace*; issue 1139): one of ReachKit's own live pages is due a refresh. `since` is the day
-   *  its current version went live, which is what the cause was measured against. */
+  /** SPEC §7 (*Pace*): one of ReachKit's own live pages is due a refresh. `since` is the day its
+   * current version went live, which is what the cause was measured against. */
   | {
       kind: "due";
       cause: RefreshCause;
       since: Measured<Date>;
-      /** SPEC §7 (2026-10-10, issue 1391): the newer live page this refresh links to. Present where `cause` is
-       *  `link`, and only there. `replaces` (issue 1487) is the address that page moved from, which this page links:
-       *  the update points that link at `url`. */
+      /** SPEC §7: the newer live page this refresh links to. Present where `cause` is `link`, and
+       * only there. `replaces` is the address that page moved from, which this page links: the
+       * update points that link at `url`. */
       link?: { url: string; title: string; replaces?: string };
-      /** Issue 1507: what the live page breaks of the consistency rules,
-       *  by handle. Present where `cause` is `structure`, and only there. */
+      /** What the live page breaks of the consistency rules, by handle. Present where `cause` is
+       * `structure`, and only there. */
       defects?: string[];
       /** The page's own place for its search when planned, where one was
        *  read; a growing refresh adds sections only near page one. */
@@ -113,19 +114,19 @@ export type Shortfall =
       /** Google impressions over 28 days, on a `snippet` refresh only. */
       shown?: number;
     }
-  /** SPEC §7 (D53, issue 1268): one of ReachKit's own live pages is rewritten for a new search, at its own address.
-   *  The row's `targetQuery` is the new search, and the page is written as that search's own type, not as a refresh
-   *  of what is live. */
+  /** SPEC §7: one of ReachKit's own live pages is rewritten for a new search, at its own address.
+   * The row's `targetQuery` is the new search, and the page is written as that search's own type,
+   * not as a refresh of what is live. */
   | { kind: "retarget" };
 
-/** Why a live page of ours is due: its version is 90 days old, the Monday verdict found it in a worse place, a pool
- *  holds a fact newer than it, eight weekly verdicts found it neither ranking nor cited (D60, issue 1288), a newer
- *  related page went live that it does not link (issue 1391), it breaks a consistency rule of issue 1507
- *  (`structure`), no stored search result has held it and D13's check finds it close to a page written for another
- *  site (`unseen`, issue 1538), its own address ranks 4–20 for its search (`close`), Google kept it out of the index
- *  four weeks running (`not_indexed`),
- *  Google showed it 100 times in 28 days with no click or visit from it (`snippet`), or its customer saved changed
- *  words for it (`edited`), or a live page of its question merges into it (`merge`). */
+/** Why a live page of ours is due: its version is 90 days old, the Monday verdict found it in a
+ * worse place, a pool holds a fact newer than it, eight weekly verdicts found it neither ranking
+ * nor cited, a newer related page went live that it does not link, it breaks a consistency rule
+ * (`structure`), no stored search result has held it and the closeness check finds it close to a
+ * page written for another site (`unseen`), its own address ranks 4–20 for its search (`close`),
+ * Google kept it out of the index four weeks running (`not_indexed`), Google showed it 100 times
+ * in 28 days with no click or visit from it (`snippet`), or its customer saved changed words for
+ * it (`edited`), or a live page of its question merges into it (`merge`). */
 export type RefreshCause =
   | "aged"
   | "lost_position"
@@ -150,8 +151,8 @@ export type Barrier =
   | "js_only"
   | "blocked_ai_agent";
 
-/** SPEC §9's checks ReachKit fixes on a page itself (owner ruling 2026-09-14): the ones whose who-does-it is
- *  ReachKit's. A `fix_page` opportunity names which of them its page failed. */
+/** SPEC §9's checks ReachKit fixes on a page itself: the ones whose who-does-it is ReachKit's. A
+ * `fix_page` opportunity names which of them its page failed. */
 export type PageFix = Extract<SiteCheck, "page_titles" | "meta_descriptions" | "structured_data">;
 
 export const PAGE_FIXES: readonly PageFix[] = Object.freeze([
@@ -163,10 +164,10 @@ export const PAGE_FIXES: readonly PageFix[] = Object.freeze([
 /** SPEC §6.2's answer columns, taken from the constants so this leaf, which every screen reads, keeps no edge into the market leaf. */
 export type AnswerEngine = (typeof BATTERY_ENGINES)[number];
 
-/** Where one engine stood on this target's question when the pass measured it (issue 867): it named this site, it
- *  answered and named others, it answered and named no one, it served no answer, or nobody asked it. Five states and
- *  no number — the screen states which, and never counts them into a figure. A row stored before `names_no_one`
- *  existed keeps its `names_others`, so readers accept both. */
+/** Where one engine stood on this target's question when the pass measured it: it named this site,
+ * it answered and named others, it answered and named no one, it served no answer, or nobody asked
+ * it. Five states and no number — the screen states which, and never counts them into a figure. A
+ * row stored before `names_no_one` existed keeps its `names_others`, so readers accept both. */
 export type EngineStanding = "names_you" | "names_others" | "names_no_one" | "no_answer" | "unmeasured";
 
 export interface TargetEngine {
@@ -205,14 +206,14 @@ export type Evidence = { unscored?: string; titledFor?: string } & (
       query: string;
       volume: Measured<number>;
       rival: WriteRival | null;
-      /** issue 867. Absent on a row derived before it. */
+      /** Absent on a row derived before it. */
       target?: TargetFacts;
       /** A "People also ask" question or related search the site's stored SERP for `term` showed, bought at `serpAt`:
        *  demand observed, not measured. `newSince` is the earlier week's read of `term` that did not show it. */
       askedBeside?: { term: string; serpAt: Date; newSince?: Date };
       trend?: ReadTrend;
-      /** Issue 1520: a search ReachKit composed from the market's own words, which needs a buyer seen asking it.
-       *  Absent on every other topic, and on a composed one derived before. */
+      /** A search ReachKit composed from the market's own words, which needs a buyer seen asking
+       * it. Absent on every other topic, and on a composed one derived before. */
       composed?: true;
       topUp?: true; // the week's top-up added it, which the commit's record counts
       /** The tracked prompt whose answer gave a competitor and not the site, which this search words (`ai_gap`). */
@@ -235,14 +236,14 @@ export type Evidence = { unscored?: string; titledFor?: string } & (
       volume: Measured<number>;
       pageUrl: string;
       shortfall: Shortfall;
-      /** issue 867. Absent on a row derived before it. */
+      /** Absent on a row derived before it. */
       target?: TargetFacts;
       /** SPEC §6: live addresses of its question merged into this update, each answering 301 once it publishes. */
       merges?: string[];
     }
   | { family: "fix"; barrier: Barrier; foundOnUrl: string }
-  /** SPEC §9 (#690): a crawled page failed checks ReachKit fixes. `pageUrl` is the page the update changes; `issues`
-   *  are the checks it failed in the scan that derived it, copied at creation. */
+  /** SPEC §9: a crawled page failed checks ReachKit fixes. `pageUrl` is the page the update
+   * changes; `issues` are the checks it failed in the scan that derived it, copied at creation. */
   | { family: "fix"; issues: readonly PageFix[]; pageUrl: string }
   | {
       /** SPEC §0's Earn trigger: a source named a rival and not the customer. `source` is the surface that did so,
@@ -274,8 +275,9 @@ export type Acceptance =
 /** §7's three bands. Internal handles; the words are `BAND_LABELS`'. */
 export type Winnability = "winnable" | "reach" | "not-yet";
 
-/** The band a target outsized for this site carries (SPEC §6's right-sizing law). It holds nothing: the ranking
- *  scores it lower (`rank/points.ts`), and the cluster collapse keeps a right-sized candidate over it (issue 881). */
+/** The band a target outsized for this site carries (SPEC §6's right-sizing law). It holds nothing:
+ * the ranking scores it lower (`rank/points.ts`), and the cluster collapse keeps a right-sized
+ * candidate over it. */
 export const OUTSIZED: Winnability = "not-yet";
 
 /** Whether a target is right-sized for the site today. */
@@ -283,32 +285,34 @@ export function qualifiesForADay(fitBand: Winnability | null): boolean {
   return fitBand !== null && fitBand !== OUTSIZED;
 }
 
-/** SPEC §0 *Business fit*: 0–3, how much the business's own offering is the
- *  answer to a search. Judged once by the pass and stored (§6, 2026-09-29). */
+/** SPEC §0 *Business fit*: 0–3, how much the business's own offering is the answer to a search.
+ * Judged once by the pass and stored (§6). */
 export type BusinessFit = 0 | 1 | 2 | 3;
 
-/** Where a topic came from, in the order SPEC §6 offers them (2026-09-29): an AI answer that names a rival and not
- *  the site; a search anchored on the product; a problem it solves; a plain category search; and a category's "best
- *  X", which ranks last. Decided in code from the search and its evidence — never by the model, and never from an
- *  intent kind. */
+/** Where a topic came from, in the order SPEC §6 offers them: an AI answer that names a rival and
+ * not the site; a search anchored on the product; a problem it solves; a plain category search;
+ * and a category's "best X", which ranks last. Decided in code from the search and its evidence —
+ * never by the model, and never from an intent kind. */
 export type TopicSource = "ai_gap" | "product" | "problem" | "category" | "best_x" | "earned";
 
-/** SPEC §7 *honesty by page type* (2026-09-29; D20, 2026-10-02): how the business may appear on a Write or an Earn
- *  page. `./page-type.ts` decides it; the database mirrors the set in a check constraint. */
+/** SPEC §7 *honesty by page type*: how the business may appear on a Write or an Earn page.
+ * `./page-type.ts` decides it; the database mirrors the set in a check constraint. */
 export type PageType = "product" | "market_comparison" | "answer";
 
 export type OpportunityStatus = "open" | "queued" | "done" | "dismissed";
 
-/** Why a row may not fill a day, as handles: the `eligible()` answers (owner ruling C6, 2026-10-19), plus the
- *  state of a row nothing has assessed yet. The database's check constraint still admits the handles merged away,
- *  which only rows not assessed since keep. The words a screen shows are the copy registry's, never these. */
+/** Why a row may not fill a day, as handles: the `eligible()` answers, plus the state of a row
+ * nothing has assessed yet. The database's check constraint still admits the handles merged away,
+ * which only rows not assessed since keep. The words a screen shows are the copy registry's, never
+ * these. */
 export type UnreadyReason =
   | "not_assessed"
-  /** Held back by its own record: its draft was stopped for the last time or skipped (D26), its cluster was judged
-   *  not working, or its URL was retired. Absorbs `cluster_suppressed` and `url_retired`. */
+  /** Held back by its own record: its draft was stopped for the last time or skipped, its cluster
+   * was judged not working, or its URL was retired. Absorbs `cluster_suppressed` and
+   * `url_retired`. */
   | "resting"
-  /** The site's destination cannot publish this page: an update of a page it does not write to, or a topic one of the
-   *  site's own pages already covers (#928). Absorbs `already_covered`. */
+  /** The site's destination cannot publish this page: an update of a page it does not write to, or
+   * a topic one of the site's own pages already covers. Absorbs `already_covered`. */
   | "destination_cannot_address"
   /** The business is not the answer: a stored fit below the gate. */
   | "low_fit";
@@ -332,14 +336,14 @@ export interface Opportunity {
   acceptance: Acceptance;
   /** Null only for `unblock`, which is unranked and unbanded. */
   fitBand: Winnability | null;
-  /** SPEC §0 business fit, as the pass that judged it stored it. Absent or `null` on a row no pass has judged — a Fix
-   *  row, or one from before issue 1134 — which the gates read as they did before. */
+  /** SPEC §0 business fit, as the pass that judged it stored it. Absent or `null` on a row no pass
+   * has judged — a Fix row or an older one. */
   businessFit?: BusinessFit | null;
   /** Where the topic came from. Absent or `null` as above. */
   source?: TopicSource | null;
-  /** SPEC §7 *honesty by page type* (issue 1136): how the business may appear on the page, as stored. Absent or
-   *  `null` on a row that writes no new page, or one from before the column — `pageTypeOf` then reads it off the
-   *  type, the search and the source. */
+  /** SPEC §7 *honesty by page type*: how the business may appear on the page, as stored. Absent or
+   * `null` on a row that writes no new page, or one from before the column — `pageTypeOf` then
+   * reads it off the type, the search and the source. */
   pageType?: PageType | null;
   status: OpportunityStatus;
   /** §6's parent topic: the calendar's unit is one cluster-day, not one
@@ -352,7 +356,7 @@ export interface Opportunity {
    *  survives the pass that decided it; exactly one of these two carries the answer. */
   ready: boolean;
   unreadyReason: UnreadyReason | null;
-  /** SPEC §7 (D26, issue 1179): the moment a rested topic may fill a day again. Absent or past: it is not resting. */
+  /** SPEC §7: the moment a rested topic may fill a day again. Absent or past: it is not resting. */
   restUntil?: Date | null;
   createdAt: Date;
   /** SPEC §7: the type the day's page is written as where it is not the row's own; the commit stores it as `plan_write_as`. */
@@ -403,26 +407,26 @@ export interface PlanReason {
 export interface Ranked {
   opportunityId: string;
   reason: PlanReason;
-  /** Where the day writes the topic as another type (issue 1455). */
+  /** Where the day writes the topic as another type. */
   writeAs?: PlanWriteAs;
 }
 
 export const PLAN_WRITE_AS = ["listicle", "how_to", "qa", "documentation", "offering"] as const; // the five `plan_write_as`'s check allows
 export type PlanWriteAs = (typeof PLAN_WRITE_AS)[number];
 
-/** Whether a rested topic is still inside its rest at `now` (SPEC §7, D26). */
+/** Whether a rested topic is still inside its rest at `now` (SPEC §7). */
 export function isResting(o: Pick<Opportunity, "restUntil">, now: Date): boolean {
   return o.restUntil != null && now.getTime() < o.restUntil.getTime();
 }
 
-/** A refresh of one of ReachKit's own live pages (SPEC §7, *Pace*, issue
- *  1139): the update a day takes first once the week's new pages are in. */
+/** A refresh of one of ReachKit's own live pages (SPEC §7, *Pace*): the update a day takes first
+ * once the week's new pages are in. */
 export function isOwnRefresh(o: Pick<Opportunity, "evidence">): boolean {
   return o.evidence.family === "improve" && (o.evidence.shortfall.kind === "due" || isRetarget(o));
 }
 
-/** A live page of ours rewritten for a new search (D53, issue 1268). The
- *  evidence is stored jsonb, so a row without one is read as not one. */
+/** A live page of ours rewritten for a new search. The evidence is stored jsonb, so a row without
+ * one is read as not one. */
 export function isRetarget(o: { evidence?: Evidence | null }): boolean {
   const evidence = o.evidence as { family?: unknown; shortfall?: { kind?: unknown } } | null | undefined;
   return evidence?.family === "improve" && evidence.shortfall?.kind === "retarget";

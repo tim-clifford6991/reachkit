@@ -1,12 +1,11 @@
-// src/lib/business/types.ts — what ReachKit understands of one business
-// (issue 1454), as a shape alone: a screen names it without reaching the
-// reader's own imports.
+// src/lib/business/types.ts — what ReachKit understands of one business, as a shape alone: a screen
+// names it without reaching the reader's own imports.
 import type { Country, Language, Place } from "@/lib/locale/locales";
 import type { BusinessKind } from "@/lib/market/kinds";
 import type { Offering, Reach } from "@/lib/market/questions/profile-types";
 
 export interface BusinessUnderstanding {
-  /** The business's name, as the name rule reads it (issue 1380). */
+  /** The business's name, as the name rule reads it. */
   name: string | null;
   /** What it does, in one line. */
   job: string | null;

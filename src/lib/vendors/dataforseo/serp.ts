@@ -108,10 +108,10 @@ export function parseSerp(result: unknown): SerpResult[] | undefined {
 
   const organic: SerpOrganicRow[] = [];
   let aiOverview: SerpAiOverview = NO_AI_OVERVIEW;
-  // SPEC §7 (D61): the advanced SERP carries "People also ask" and related searches at no extra charge.
+  // SPEC §7: the advanced SERP carries "People also ask" and related searches at no extra charge.
   const peopleAlsoAsk: string[] = [];
   const relatedSearches: string[] = [];
-  // SPEC §6 (D67): the local pack rides on the same SERP; only businesses with a site are kept.
+  // SPEC §6: the local pack rides on the same SERP; only businesses with a site are kept.
   const localPack: { title: string; domain: string; unresolved?: true }[] = [];
   let topStories = false;
   for (const item of result.items) {
@@ -219,8 +219,7 @@ export async function serpOrganic(
     query: string;
     mode: DataForSeoMode;
     loadAsyncAiOverview: boolean;
-    /** The site's country and language (D66): where the read is made, and
-     *  part of its cache key. */
+    /** The site's country and language: where the read is made, and part of its cache key. */
     locale: Locale;
     /** Whose purchase this is. Required: a default would decide somebody's costs for whoever forgot to pass it. */
     scope: CacheScope;

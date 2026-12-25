@@ -1,12 +1,10 @@
-// SPEC §7 (2026-10-03, D36, issue 1209) — every page the site has published
-// or planned, as a brief is told it.
+// SPEC §7 — every page the site has published or planned, as a brief is told it.
 //
-// "All generated content should have context of all other content published
-// to never publish something too similar" (owner). The pages ReachKit wrote
-// or is writing for the site, newest first, then the pages the committed week
-// still plans — each with its title, the question it answers and its kind. Titles
-// and questions only: a brief is told what the site covers, never what those
-// pages say.
+// "All generated content should have context of all other content published to never publish
+// something too similar". The pages ReachKit wrote or is writing for the site, newest first, then
+// the pages the committed week still plans — each with its title, the question it answers and its
+// kind. Titles and questions only: a brief is told what the site covers, never what those pages
+// say.
 import { CONTENT_MIX } from "@/lib/config/constants";
 import { contentTypeOf, type ContentType } from "./content-type";
 import { readOpportunity } from "./row";

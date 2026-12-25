@@ -1,4 +1,4 @@
-// src/jobs/vendor-days.ts — issue 1478, SPEC §6
+// src/jobs/vendor-days.ts — SPEC §6
 //
 // `account/daily`'s obligation that reads what the vendors billed: a
 // day's DataForSEO balance and Anthropic cost report, and each month's fixed

@@ -1,11 +1,7 @@
-// BUILD §5 — the verdict a score and its drivers add up to.
-// src/lib/measure/verdict.ts — WO-277 (consolidates WO-055), BP-024
+// BUILD §5 — the verdict a score and its drivers add up to. src/lib/measure/verdict.ts
 //
-// What the top of the report is made of. There is no tier field and no
-// `forFree` parameter anywhere in this file: REQ-004 criterion 5's "no
-// part … hidden, blurred, rounded down, locked, or marked as available on
-// payment" is discharged by there being nothing to pass that could hide
-// anything.
+// What the top of the report is made of. There is no tier field and no `forFree` parameter anywhere
+// in this file, so nothing can be hidden, blurred or locked by payment.
 import { AI_READER_AGENTS } from "@/lib/config/constants";
 import type { RobotsPolicy } from "@/lib/egress/types";
 import type { CanonicalDomain } from "@/lib/scan/domain";
@@ -32,42 +28,29 @@ export interface Verdict {
   domain: CanonicalDomain;
   measuredAt: Date; // one date; every figure under it is this scan's
   scoreAndBand: Measured<{ score: number; band: BandHandle }>;
-  /** How sure the score is (owner, issue 1439): the scores Presence's range
-   *  allows and the word for how wide that is. Absent where there is no
-   *  score, and on a report scored before issue 1439 that the re-score has
-   *  not reached. */
+  /** How sure the score is: the scores Presence's range allows and the word for how wide that is.
+   * Absent where there is no score, and on an older report the re-score has not reached. */
   estimate?: ScoreEstimate;
   /** The three factors the score is composed of.
    *
-   *  **They reach exactly one surface, and the owner named it**: ruling 1b
-   *  of 2026-09-08 (`docs/design/approved/full-set/UI-SPEC.md` §1) keeps
-   *  the report header's three driver mini-bars with their `n/10` values,
-   *  and amends REQ-004 c2 and BUILD §4.1 to allow the values "on the
-   *  header strip only". That reverses BP-024 decision 6 and the
-   *  2026-09-03 ruling that removed the bars, and it reverses nothing
-   *  else: no other card, mail or tile may render a factor value, and
-   *  `limiting` is still how the *composition* is spoken about — one
-   *  written line, never a second arithmetic.
+   * **They reach exactly one surface**: the report header's three driver mini-bars, with their
+   * `n/10` values (BUILD §4.1). No other card, mail or tile may render a factor value, and
+   * `limiting` is how the *composition* is spoken about — one written line, never a second arithmetic.
    *
-   *  `factorsOf` computed this already; what changed is that the verdict
-   *  now carries it rather than dropping it on the floor. */
+   * `factorsOf` computed this already; what changed is that the verdict
+   * now carries it rather than dropping it on the floor. */
   factors: ScoreFactors;
-  /** Presence's two halves, shown as their own bars beside Readiness and
-   *  Content (owner, issue 1444; display only — the score is still composed
-   *  of the three `factors`). Absent on a stored report whose halves were
-   *  not kept, where Presence shows whole. */
+  /** Presence's two halves, shown as their own bars beside Readiness and Content (display only, the
+   * score is still composed of the three `factors`). Absent on a stored report whose halves were
+   * not kept, where Presence shows whole. */
   halves?: PresenceHalves;
   limiting: LimitingFactor;
-  /** REQ-004 criterion 3: name every factor with no value and, for each,
-   *  which of the two reasons applies. Empty when the score could be
-   *  computed. */
+  /** Name every factor with no value and, for each, which of the two reasons applies. Empty when
+   * the score could be computed. */
   missing: readonly { factor: ScoreFactorName; reason: UnmeasuredReason }[];
-  /** REQ-004 criterion 6, the "no driver depended on it" case, and
-   *  criterion 10. */
+  /** The "no driver depended on it" case. */
   unmeasuredElsewhere: readonly { input: ScanInput; reason: UnmeasuredReason }[];
-  /** Read here because REQ-009 criteria 1, 3 and 4 are a rendering of a
-   *  measurement this node performs; BP-027 renders it and computes
-   *  nothing. */
+  /** Read here because it is a measurement; the screen renders it and computes nothing. */
   blockedReaders: Measured<number>;
 }
 
@@ -89,15 +72,13 @@ export function shownLimitingOf(v: Pick<Verdict, "limiting" | "halves">): ShownF
   return ai.value < google.value ? "ai" : "google";
 }
 
-// `mapMeasured` alone cannot express the trichotomy REQ-009 c1's test row
-// needs (a `measured` read collapsing to the `zero` arm when the count is
-// itself 0) — that decision belongs here, not inside `mapMeasured`, which
-// must preserve the arm it was given. Written as its own function instead.
+// `mapMeasured` alone cannot express the trichotomy (a `measured` read collapsing to the `zero` arm
+// when the count is itself 0) — that decision belongs here, not inside `mapMeasured`, which must
+// preserve the arm it was given. Written as its own function instead.
 function robotsCount(robots: Measured<RobotsPolicy>): Measured<number> {
   if (robots.kind === "unmeasured") return robots;
   const policy = robots.value;
-  // `policy.absent === true` is a read with nothing in it (REQ-004 c7): a
-  // measured 0, never `unmeasured`.
+  // `policy.absent === true` is a read with nothing in it: a measured 0, never `unmeasured`.
   const count = policy.absent
     ? 0
     : policy.disallowsAll
@@ -124,8 +105,8 @@ export function verdictOf(a: {
   drivers: Drivers;
   inputs: Readonly<Record<ScanInput, InputOutcome>>;
   robots: Measured<RobotsPolicy>;
-  /** A stored report's Presence, where its two sub-measures were not both
-   *  kept and the stored factor stands (the re-score, issue 1426). */
+  /** A stored report's Presence, where its two sub-measures were not both kept and the stored
+   * factor stands (the re-score). */
   presence?: Measured<number>;
   /** Where AI presence could lie given the answers behind it
    *  (`aiPresenceRangeOf`); absent, its value alone. */

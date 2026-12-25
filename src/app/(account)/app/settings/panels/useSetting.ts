@@ -1,5 +1,4 @@
-// SPEC §4 (2026-09-20, #908, issue #913) — the one way a settable control
-// on this screen writes, and the one way it answers.
+// SPEC §4 — the one way a settable control on this screen writes, and the one way it answers.
 //
 // Every card that changes a setting needs the same four lines: keep a
 // write in flight so a second press cannot race it, call the Server

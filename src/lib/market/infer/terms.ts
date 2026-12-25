@@ -1,5 +1,4 @@
-// src/lib/market/infer/terms.ts — a market's words, checked against search
-// volume (SPEC §6, owner D49 of 2026-10-05, issue 1270).
+// src/lib/market/infer/terms.ts — a market's words, checked against search volume (SPEC §6).
 //
 // A concluded category is the model's label, taken from the site's own
 // copy; nobody need search for it. reachkit.app's "AI discovery monitoring
@@ -52,10 +51,9 @@ export function candidateTerms(
 }
 
 /**
- * The candidates as a business that serves one place is measured on them
- * (SPEC §6, owner D67, issue 1318): each is the service plus the place, so
- * "emergency plumber" and "emergency plumber near me" are both "emergency
- * plumber austin", once.
+ * The candidates as a business that serves one place is measured on them (SPEC §6): each is the
+ * service plus the place, so "emergency plumber" and "emergency plumber near me" are both
+ * "emergency plumber austin", once.
  */
 export function localTerms(candidates: readonly TermCandidate[], place: Place): TermCandidate[] {
   const out: TermCandidate[] = [];
@@ -95,10 +93,9 @@ function head(term: string): string {
 }
 
 /**
- * The market's name and other names, as they may be printed. Where its
- * terms were read: the search term, then every other searched, unpolluted
- * term — or, where nothing is searched, the category alone. Where they were
- * never read, the conclusion's own words, as before D49.
+ * The market's name and other names, as they may be printed. Where its terms were read: the search
+ * term, then every other searched, unpolluted term — or, where nothing is searched, the category
+ * alone. Where they were never read, the conclusion's own words.
  */
 export function spoken(market: Pick<MarketConclusion, "category" | "synonyms" | "terms" | "searchTerm" | "termsAt">): {
   category: string;
@@ -119,11 +116,10 @@ export function spoken(market: Pick<MarketConclusion, "category" | "synonyms" | 
 }
 
 /**
- * The market's names that are never printed (D49): its concluded category
- * and synonyms and its proposed terms, less the ones `spoken` prints. Empty
- * where the terms were never read. A tracked prompt built before they were
- * read still carries one until its set is rebuilt on the next pass (D54)
- * — so a page checks its questions against this list.
+ * The market's names that are never printed: its concluded category and synonyms and its proposed
+ * terms, less the ones `spoken` prints. Empty where the terms were never read. A tracked prompt
+ * built before they were read still carries one until its set is rebuilt on the next pass — so a
+ * page checks its questions against this list.
  */
 export function unsearched(market: Pick<MarketConclusion, "category" | "synonyms" | "terms" | "searchTerm" | "termsAt">): string[] {
   if (market.termsAt === undefined) return [];
@@ -150,9 +146,8 @@ function buyerPhrase(answer: string): string {
   return titled ? text.toLowerCase() : text;
 }
 
-/** The market as a prompt, a question or a page names it (D49): its
- *  searched words, and the founder's own answer about who buys where they
- *  gave one — it outranks the inferred buyer. */
+/** The market as a prompt, a question or a page names it: its searched words, and the founder's own
+ * answer about who buys where they gave one — it outranks the inferred buyer. */
 export function spokenMarket<M extends MarketConclusion>(market: M, founderBuyer?: string | null): M {
   const buyer = buyerPhrase(founderBuyer ?? "");
   return { ...market, ...spoken(market), ...(buyer === "" ? {} : { buyer }) };

@@ -72,16 +72,14 @@ async function identity(): Promise<typeof import("@/lib/account/identity")> {
 }
 
 /**
- * REQ-077 criterion 5. Ends **this** session and hands the browser to the
- * sign-in screen.
+ * Ends **this** session and hands the browser to the sign-in screen.
  *
  * The `elsewhere` arm carries the destination because that arm is the one
  * `useAction` navigates on, and a navigation is exactly what has to happen:
  * a client-side route change would leave the deleted cookie unnoticed by
  * every already-rendered piece of the app.
  *
- * Global: every device the account is signed in on is signed out too
- * (SPEC §3, issue 718).
+ * Global: every device the account is signed in on is signed out too (SPEC §3).
  */
 export async function signOutAction(): Promise<ActionOutcome> {
   const { signOut } = await identity();
@@ -90,8 +88,7 @@ export async function signOutAction(): Promise<ActionOutcome> {
 }
 
 /**
- * REQ-077 criterion 2. Hands the typed address to `beginEmailChange` and
- * reports the key it answered with.
+ * Hands the typed address to `beginEmailChange` and reports the key it answered with.
  *
  * The seam is not caught and its answer is not second-guessed. A `try` here
  * that fell back to "sent" would tell a customer a link is in their inbox
@@ -127,9 +124,8 @@ export async function beginEmailChangeAction(
 }
 
 /**
- * REQ-077 criterion 4. Calls the change off: the three pending columns are
- * cleared and the link already in the customer's inbox stops working. The
- * account is unchanged, because it never changed.
+ * Calls the change off: the three pending columns are cleared and the link already in the
+ * customer's inbox stops working. The account is unchanged, because it never changed.
  *
  * Returns nothing. What happened is visible in the card the revalidation
  * re-reads — the pending block is gone — and a line saying so would be a

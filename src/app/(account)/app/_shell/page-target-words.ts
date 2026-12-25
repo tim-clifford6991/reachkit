@@ -1,14 +1,12 @@
-// SPEC §4, §6.2 (issue 867) — the words the two screens put on a target's
-// engines, in one place.
+// SPEC §4, §6.2 — the words the two screens put on a target's engines, in one place.
 //
 // The day panel and the draft screen state the same five engine standings
 // and the same three engine names. Both maps are **total** over their
 // handle types, so a fourth engine or a sixth standing is a compile error
 // here rather than an unlabelled value on a screen.
 //
-// The engine names are the report screen's own keys: §6.2's three columns
-// are already named there, and a second spelling of "Google AI Overview"
-// would be the second place the product speaks (ADR-001).
+// The engine names are the report screen's own keys: §6.2's three columns are already named there,
+// and a second spelling of "Google AI Overview" would be the second place the product speaks.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { EngineStanding } from "@/lib/opportunities/types";
 

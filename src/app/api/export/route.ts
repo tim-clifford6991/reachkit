@@ -2,9 +2,8 @@
 //
 // The signed-in download, never withheld on subscription state.
 //
-// REQ-078 criterion 2: "Given a customer whose subscription is active,
-// cancelled, or past its paid-through date, when they sign in and request an
-// export, then it downloads to them directly and is never withheld on
+// "Given a customer whose subscription is active, cancelled, or past its paid-through date, when
+// they sign in and request an export, then it downloads to them directly and is never withheld on
 // account of subscription state."
 //
 // **This file names no access gate, and cannot reach one.** It imports the

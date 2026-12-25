@@ -1,14 +1,11 @@
-// src/lib/business/understanding.ts — what ReachKit understands of one
-// business, read one way for every surface (issue 1454).
+// src/lib/business/understanding.ts — what ReachKit understands of one business, read one way for
+// every surface.
 //
-// A business was read three times: the free scan's profile
-// (`scans.report` → `market.value.profile`), the paid pass's market
-// (`sites.market`) and the customer's own edits (`site_profile_edits`).
-// Nothing compared them, and the audit of 2026-10-15
-// (`docs/walk/business/2026-10-15.md`) found that, for every site read both
-// ways, they disagreed on what it sells, who buys and where. This function
-// is the one reading: the free report, the app's overview and Settings ask
-// it, so they say the same thing.
+// A business was read three times: the free scan's profile (`scans.report` →
+// `market.value.profile`), the paid pass's market (`sites.market`) and the customer's own edits
+// (`site_profile_edits`). Two readings nothing compares disagree on what a site sells, who buys and
+// where. This function is the one reading: the free report, the app's overview and Settings ask it,
+// so they say the same thing.
 //
 // Precedence, per field. The customer's word first. Then the paid pass's
 // market, which reads the whole site and is re-checked every week. Then the
@@ -31,9 +28,8 @@ import { isPlaceholder, withoutPlaceholders } from "@/lib/measure/placeholder";
 
 export function understandBusiness(a: {
   domain: string;
-  /** `site_profiles.site_name`, where the crawl stored one. The name is
-   *  read from it, then from the profile's first brand token, by the name
-   *  rule of issues 1380 and 1384; else it is the domain's own label. */
+  /** `site_profiles.site_name`, where the crawl stored one. The name is read from it, then from the
+   * profile's first brand token, by the one name rule; else it is the domain's own label. */
   storedName?: string | null;
   /** The profile the latest scan read; `null` where none was read. */
   profile: Profile | null;
@@ -126,17 +122,16 @@ export function profileOfReport(report: unknown): Profile | null {
   const { category, job, audienceTerms, brandTokens } = profile as Record<string, unknown>;
   const strings = (list: unknown): boolean => Array.isArray(list) && list.every((item) => typeof item === "string");
   if (typeof category !== "string" || typeof job !== "string" || !strings(audienceTerms) || !strings(brandTokens)) return null;
-  // A field stored as a placeholder or a protection page's words names
-  // nothing, so it is read as none and never shown (issue 1479).
+  // A field stored as a placeholder or a protection page's words names nothing, so it is read as
+  // none and never shown.
   const domain = (report as { domain?: unknown }).domain;
   return withoutPlaceholders(profile as Profile, (text) => isPlaceholder(text) || (typeof domain === "string" && isProtectionName(text, domain)));
 }
 
 /**
- * The profile a paying site's searches are chosen by: the one the scan read,
- * with the customer's own corrections over it (issue 1454). A buyer term or
- * a word they took out is not a relevance term any more, one they added is,
- * and their wording of what the business does replaces the model's.
+ * The profile a paying site's searches are chosen by: the one the scan read, with the customer's
+ * own corrections over it. A buyer term or a word they took out is not a relevance term any more,
+ * one they added is, and their wording of what the business does replaces the model's.
  */
 export function profileWithEdits(
   profile: Profile,

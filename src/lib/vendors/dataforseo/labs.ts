@@ -162,8 +162,7 @@ export async function rankedKeywords(
   a: {
     domain: string;
     rows: RankedRows;
-    /** The site's country and language (D66): where the read is made, and
-     *  part of its cache key. */
+    /** The site's country and language: where the read is made, and part of its cache key. */
     locale: Locale;
     /** A narrower window than the row count's own, for a pass
      *  that may not be served a read from before its week. Never wider. */
@@ -273,10 +272,9 @@ function parseOverview(result: unknown): KeywordVolumeRow[] | undefined {
 }
 
 /**
- * How often each keyword is searched a month in the site's country (SPEC §6,
- * D49): one request for the whole list. A
- * keyword the vendor holds nothing for has no row, which the caller reads
- * as no searches.
+ * How often each keyword is searched a month in the site's country (SPEC §6): one request for the
+ * whole list. A keyword the vendor holds nothing for has no row, which the caller reads as no
+ * searches.
  */
 export async function keywordOverview(
   c: CostContext,

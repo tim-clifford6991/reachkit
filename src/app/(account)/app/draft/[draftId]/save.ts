@@ -1,4 +1,4 @@
-// SPEC §7 (#789) — "Edits save with no save button", and the seam behind it.
+// SPEC §7 — "Edits save with no save button", and the seam behind it.
 //
 // The editor saves when the founder pauses or leaves, and where two sessions
 // edit one draft the most recently saved version is the draft (last write
@@ -7,12 +7,10 @@
 // the meta description and re-runs the hard rules and the claim check on
 // the edited text (`@/lib/generate/edit`).
 //
-// **A refused or failed save is not a dead end.** Every refusal is
-// retryable and none discards the buffer: the editor keeps the text, shows
-// the unsaved indicator and saves again on the next change — REQ-045
-// criterion 7. A save that threw (the network, the server) answers
-// `store_unavailable` rather than rejecting, so the screen has one shape to
-// read.
+// **A refused or failed save is not a dead end.** Every refusal is retryable and none discards the
+// buffer: the editor keeps the text, shows the unsaved indicator and saves again on the next
+// change. A save that threw (the network, the server) answers `store_unavailable` rather than
+// rejecting, so the screen has one shape to read.
 import type { ClaimState } from "./model";
 import type { RecordedChecks } from "@/lib/generate/rules/types";
 import type { CopyKey } from "@/lib/presentation/copy";
@@ -34,8 +32,8 @@ export interface SaveBody {
  * every one of them is **retryable** — none is a redirect and none
  * discards the buffer:
  *
- *  - `not_editable` — the draft has left review and its text is fixed.
- *    A page the rules stopped before review is still editable (#1180).
+ *  - `not_editable` — the draft has left review and its text is fixed. A page the rules stopped
+ *    before review is still editable.
  *  - `too_large` — the text is past what a draft may hold; refused rather
  *    than truncated, because truncating is losing the customer's words.
  *  - `store_unavailable` — the store could not be reached.
@@ -52,7 +50,7 @@ export type SaveResult =
       rulesFailed: boolean;
       /** Its rules and its claims both passed. */
       passed: boolean;
-      /** The save took a stopped page into review (#1180). */
+      /** The save took a stopped page into review. */
       entered: boolean;
     }
   | { ok: false; refused: "not_editable" | "too_large" | "store_unavailable" };

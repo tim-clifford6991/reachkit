@@ -80,9 +80,8 @@ pre .num {
   color: var(--ink-3);
 }
 
-/* Domains, dates, searches and code: the mono face, tabular, never broken
- * mid-token. A URL is not one of these: it is `font-mono break-all` and
- * wraps (docs/DESIGN.md, 2026-10-15, issue 1456). */
+/* Domains, dates, searches and code: the mono face, tabular, never broken mid-token. A URL is not
+ * one of these: it is `font-mono break-all` and wraps (docs/DESIGN.md). */
 .num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;

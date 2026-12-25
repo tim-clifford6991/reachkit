@@ -6,14 +6,12 @@
 // second read of the customer's own server at draft time, and without a
 // second copy of the text anywhere.
 //
-// **It fetches nothing and writes nothing.** No `safeFetch`, no vendor call,
-// no payload: it reads the text kept in `fetch_text` (`text-store.ts`).
-// A site that serves an empty JavaScript shell has its pages' rendered reads
-// beside the shells (SPEC §6, issue 1374), marked `rendered`. The extractor
-// is `prose.ts`'s `prose`: the document the measurement scored, without its
-// navigation, header, footer, buttons or example widgets (SPEC §5,
-// 2026-09-29, #1130), because what is read back here is what a page quotes
-// as a fact about the business.
+// **It fetches nothing and writes nothing.** No `safeFetch`, no vendor call, no payload: it reads
+// the text kept in `fetch_text` (`text-store.ts`). A site that serves an empty JavaScript shell has
+// its pages' rendered reads beside the shells (SPEC §6), marked `rendered`. The extractor is
+// `prose.ts`'s `prose`: the document the measurement scored, without its navigation, header,
+// footer, buttons or example widgets (SPEC §5), because what is read back here is what a page
+// quotes as a fact about the business.
 //
 // The horizon is the site's own scans, plus the free scans of the same
 // domain: a site with no scans returns `[]` — a legitimate empty, not an
@@ -40,8 +38,8 @@ export interface MeasuredText {
   examples?: readonly string[];
   /** The questions the page itself asks (`questions.ts`). */
   questions?: readonly string[];
-  /** The text is the page as a browser draws it, not as it is served (SPEC
-   *  §6, issue 1374): the site serves an empty JavaScript shell. */
+  /** The text is the page as a browser draws it, not as it is served (SPEC §6): the site serves an
+   * empty JavaScript shell. */
   rendered?: true;
 }
 
@@ -54,10 +52,9 @@ function compareMeasuredText(a: MeasuredText, b: MeasuredText): number {
   return a.url < b.url ? -1 : a.url > b.url ? 1 : 0;
 }
 
-/** Which pages a read is for. `customerOnly` is every reader of facts about
- *  the business: it leaves out the pages ReachKit wrote (SPEC §5,
- *  2026-10-15, issue 1456). A measurement, a comparison or a link reads
- *  them all — our pages are on the site and are measured as its pages. */
+/** Which pages a read is for. `customerOnly` is every reader of facts about the business: it leaves
+ * out the pages ReachKit wrote (SPEC §5). A measurement, a comparison or a link reads them all —
+ * our pages are on the site and are measured as its pages. */
 export interface TextRead {
   customerOnly?: boolean;
 }
@@ -154,8 +151,8 @@ export async function readLatestMeasuredText(siteId: string): Promise<MeasuredTe
   return customerPages(await textOfScans(scanIds, LATEST_TEXT_ROWS), { customerOnly: true }, { siteId });
 }
 
-/** The pages the free scans of `domain` measured (issue 787): a free report's
- *  lead has no site, so its page is grounded on the domain's own reads. */
+/** The pages the free scans of `domain` measured: a free report's lead has no site, so its page is
+ * grounded on the domain's own reads. */
 export async function readDomainText(domain: string, read?: TextRead): Promise<MeasuredText[]> {
   const free = await dbAdmin().from("scans").select("id").eq("tier", "free").eq("domain", domain);
   if (free.error) {

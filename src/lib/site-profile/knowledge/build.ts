@@ -1,11 +1,11 @@
-// SPEC §5 (2026-09-29, #1133) — one read of a site into its knowledge base.
+// SPEC §5 — one read of a site into its knowledge base.
 //
 // The pages are the ones the pass's crawl already read and ledgered: this
 // fetches nothing. It runs as a step of its own in the onboarding pass and
 // in a pass measured again now (`@/lib/scan/weekly/first`), on the pass's money.
 //
-// One exception buys a read (SPEC §6, issue 1374): a site that serves an
-// empty JavaScript shell has its pages drawn by the vendor (`./rendered`).
+// One exception buys a read (SPEC §6): a site that serves an empty JavaScript shell has its pages
+// drawn by the vendor (`./rendered`).
 import { siteLocale } from "@/lib/locale/site";
 import type { CostContext } from "@/lib/costs";
 import { registrableDomain } from "@/lib/market/rivals/domains";
@@ -63,10 +63,9 @@ export async function buildKnowledge(
   const held = ownPages(served, a.domain);
   // A failed read stops here: without the crawl's list, a page the site took down would supply facts again.
   const profile = await readSiteProfile(a.domain);
-  // The base is kept in the profile's row (issue 1414). Where the pass
-  // stored no profile there is nowhere to keep it: on wesbos.com the read
-  // was bought, written to no row, and nothing said so. It is said, and
-  // nothing is bought.
+  // The base is kept in the profile's row. Where the pass stored no profile there is nowhere to
+  // keep it: on wesbos.com the read was bought, written to no row, and nothing said so. It is said,
+  // and nothing is bought.
   if (profile === null) {
     console.log(
       JSON.stringify({
@@ -90,9 +89,8 @@ export async function buildKnowledge(
   const previous = await readStoredKnowledge(a.domain);
   const read = await readKnowledge(c, { domain: a.domain, pages, previous, locale: await siteLocale(a.siteId) });
   if (read.knowledge.pages.length > 0) await writeStoredKnowledge(a.domain, read.knowledge);
-  // SPEC §5 (2026-10-07, issue 1314): a base no page was read into is said,
-  // never silent. Two sites of the customer panel ended a pass with an
-  // empty base and no line in its log.
+  // SPEC §5: a base no page was read into is said, never silent. Two sites of the customer panel
+  // ended a pass with an empty base and no line in its log.
   else {
     console.log(
       JSON.stringify({

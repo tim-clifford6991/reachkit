@@ -110,7 +110,7 @@ export interface FitRead { fits: ReadonlyMap<number, FitJudgement>; unscored: Re
 interface FitAsk {
   searches: readonly FitSearch[];
   market: MarketConclusion | null;
-  /** The site's country and language (D66): the searches are in it. */
+  /** The site's country and language: the searches are in it. */
   locale?: Locale;
   profile: Profile | null;
   domain: string;
@@ -161,7 +161,7 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
       product: {
         domain: a.domain,
         offering: a.profile?.offeringType ?? null,
-        // The knowledge base, where the site has one (SPEC §6, 2026-09-29).
+        // The knowledge base, where the site has one (SPEC §6).
         ...(a.knowledge == null ? {} : { knowledge: a.knowledge.map((passage, i) => ({ i, about: passage.about, text: passage.text })) }),
       },
       market,

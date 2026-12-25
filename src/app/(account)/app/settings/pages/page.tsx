@@ -56,7 +56,7 @@ async function Publishing(): Promise<React.JSX.Element> {
   return <PublishingPanel settings={settings} next={nextPageOf(shell, settings.publishing.vetoHours)} words={publishingWords()} />;
 }
 
-/** Which pages the articles link, and which stand alone (SPEC §7, 2026-10-10, issue 1391). */
+/** Which pages the articles link, and which stand alone (SPEC §7). */
 async function LinkMap(): Promise<React.JSX.Element> {
   return <LinkMapPanel map={await recorded(readLinkMap(), "linkMap")} />;
 }

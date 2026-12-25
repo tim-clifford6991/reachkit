@@ -1,27 +1,22 @@
-// BUILD §6.4 — what `safeFetch` refuses before it connects.
-// src/lib/egress/policy.ts — WO-018, BP-006 `## Error & edge behavior`:
-// "Refuses by policy, before any connection: private, loopback, link-local,
-// multicast and reserved address space; non-http(s) schemes; redirects that
-// leave the policy (each hop re-checked); ports other than 80/443."
+// BUILD §6.4 — what `safeFetch` refuses before it connects. src/lib/egress/policy.ts: "Refuses by
+// policy, before any connection: private, loopback, link-local, multicast and reserved address
+// space; non-http(s) schemes; redirects that leave the policy (each hop re-checked); ports other
+// than 80/443."
 //
 // Every function here is pure and needs no network access: `checkSchemeAndPort`
 // decides from the URL alone (no DNS needed, so it runs before any lookup),
 // and `checkAddress` decides from an already-resolved IP literal. `safe-fetch.ts`
 // calls both, once per hop, and never connects when either refuses.
 //
-// **Address-class boundaries are chosen here as a parameter (rule 1.1).**
-// BP-006 names five classes by name — "private, loopback, link-local,
-// multicast and reserved" — without enumerating CIDR ranges, so the exact
-// numeric edges are an implementation choice, not a customer promise.
-// IPv4 ranges below are IANA's special-purpose address registry (RFC 6890);
-// IPv6 ranges are RFC 4291 (loopback/link-local/multicast), RFC 4193
-// (unique-local, classed here as "private"), RFC 3849 (documentation) and
-// RFC 6052 (NAT64 well-known prefix). Built on `node:net`'s `BlockList`
-// (stable since Node 15) rather than hand-rolled CIDR arithmetic — a
-// narrower, already-audited primitive for exactly this membership question.
-// Reversal cost: low — every range lives in the two tables below, in this
-// file only, with no customer-visible consequence; only the set of
-// addresses refused moves, never a promise this product makes.
+// **Address-class boundaries are chosen here as a parameter.** Private, loopback, link-local,
+// multicast and reserved: the exact numeric edges are an implementation choice, not a customer
+// promise. IPv4 ranges below are IANA's special-purpose address registry (RFC 6890); IPv6 ranges
+// are RFC 4291 (loopback/link-local/multicast), RFC 4193 (unique-local, classed here as "private"),
+// RFC 3849 (documentation) and RFC 6052 (NAT64 well-known prefix). Built on `node:net`'s
+// `BlockList` (stable since Node 15) rather than hand-rolled CIDR arithmetic — a narrower,
+// already-audited primitive for exactly this membership question. Reversal cost: low — every range
+// lives in the two tables below, in this file only, with no customer-visible consequence; only the
+// set of addresses refused moves, never a promise this product makes.
 //
 // An IPv4-mapped IPv6 literal (`::ffff:a.b.c.d`) is still refused when its
 // embedded IPv4 address is blocked — `RANGES` below adds both families'
@@ -113,8 +108,8 @@ const ALLOWED_PORTS = new Set([80, 443]);
 
 export type PolicyVerdict = { ok: true } | { ok: false; reason: string };
 
-/** BP-006: "non-http(s) schemes; ... ports other than 80/443." Decided from
- *  the URL alone, before any DNS lookup or connection. */
+/** "non-http(s) schemes; ... ports other than 80/443." Decided from the URL alone, before any DNS
+ * lookup or connection. */
 export function checkSchemeAndPort(url: URL): PolicyVerdict {
   if (!ALLOWED_SCHEMES.has(url.protocol)) {
     return { ok: false, reason: `scheme '${url.protocol}' is not http: or https:` };
@@ -126,10 +121,9 @@ export function checkSchemeAndPort(url: URL): PolicyVerdict {
   return { ok: true };
 }
 
-/** BP-006: "private, loopback, link-local, multicast and reserved address
- *  space" refused. Decided from an already-resolved IP literal — this is
- *  the check `safe-fetch.ts` runs on the address it is about to pin to and
- *  connect to, never on the hostname. */
+/** "private, loopback, link-local, multicast and reserved address space" refused. Decided from an
+ * already-resolved IP literal — this is the check `safe-fetch.ts` runs on the address it is about
+ * to pin to and connect to, never on the hostname. */
 export function checkAddress(ip: string): PolicyVerdict {
   const cls = classifyAddress(ip);
   if (cls === "public") return { ok: true };

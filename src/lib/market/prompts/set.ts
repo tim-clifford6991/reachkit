@@ -1,5 +1,5 @@
-// src/lib/market/prompts/set.ts — the panel a site tracks, stored with the site (`sites.tracked_prompts`), and how it changes
-// (SPEC §6, owner ruling 73, 2026-11-22).
+// src/lib/market/prompts/set.ts — the panel a site tracks, stored with the site
+// (`sites.tracked_prompts`), and how it changes (SPEC §6).
 //
 // A rate over four weeks means something only while the questions stay the same, so the set is stored and not drawn again each pass.
 // It holds each question once: a stored item that rewords one before it is dropped. It grows freely to as many distinct questions as

@@ -1,27 +1,21 @@
-// SPEC §4, §6, §7 (issue 867) — what one page is optimising for.
+// SPEC §4, §6, §7 — what one page is optimising for.
 //
-// The owner, 2026-09-17: "I don't believe we are currently showing the
-// users the SEO or GEO metrics their content is currently optimizing for."
-// The facts were all measured and none of them reached a screen: the
-// search's monthly volume, its keyword difficulty against the ceiling this
-// site is judged by (§6, issue 858), the winnability band, and where each
-// of §6.2's three answer engines stood on that question.
+// The search's monthly volume, its keyword difficulty against the ceiling this site is judged by
+// (§6), the winnability band, and where each of §6.2's three answer engines stood on that question.
 //
 // **One projection, read by both screens.** The calendar day panel and the
 // draft screen state the same thing about the same page, so they read it
 // from one place: two projections of one row is how they came to disagree.
 //
-// **Nothing is measured or re-derived.** Every value is copied off the
-// opportunity's stored evidence, with the dates it was measured on. A row
-// derived before issue 867 carries no target facts, and its numbers render
-// through their unmeasured arm rather than as zeros.
+// **Nothing is measured or re-derived.** Every value is copied off the opportunity's stored
+// evidence, with the dates it was measured on. An older row can carry no target facts, and its
+// numbers render through their unmeasured arm rather than as zeros.
 //
 // **No sentence.** This module emits values and handles; the words are the
 // copy registry's, and the band words are `BAND_LABELS.winnability`'s.
 import { unmeasured, type Measured } from "@/lib/measure/measured";
-// By file, never through the barrel: a screen that names these types must
-// not pull the engine's store — and an import-graph guard counts a type
-// import (issue #223's lesson, and the overview graph test's).
+// By file, never through the barrel: a screen that names these types must not pull the engine's
+// store — and an import-graph guard counts a type import (and the overview graph test's).
 import type { Choice } from "@/lib/opportunities/derive/explain";
 import type { TargetEngine, Winnability } from "@/lib/opportunities/types";
 

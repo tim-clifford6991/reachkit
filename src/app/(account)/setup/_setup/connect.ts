@@ -1,16 +1,13 @@
-// SPEC §5 (2026-09-20, #908, #924) — "The DNS record is its own step after
-// setup, with *Do this later*; it stays reachable from Overview's needs-you
-// and from Settings until the host is live."
+// SPEC §5 — "The DNS record is its own step after setup, with *Do this later*; it stays reachable
+// from Overview's needs-you and from Settings until the host is live."
 //
 // The one read the connect step makes, and the one question the Overview
 // item asks. Both want the same two facts — which host, and whether it is
 // live yet — and neither may spend a vendor call to decide what to draw, so
 // this reads the row and nothing else (`hostedHostFor`).
 //
-// **This supersedes #757.** The record used to be completed on the setup
-// page itself; the owner reversed that on 2026-09-20. Setup now finishes
-// without it, and this step stands after setup for the founder who wants
-// to do it now.
+// Setup finishes without it, and this step stands after setup for the founder who wants to do it
+// now.
 //
 // `null` in every arm a screen cannot honestly draw: no session, no site,
 // no hosted destination, a host the record would not name exactly, or a

@@ -7,16 +7,13 @@
 // rule for this surface: "0 is shown as a measurement, never an error",
 // and never a ratio.
 //
-// **The honesty bound of this card is the absence of a place to put a
-// violation, not a review.** `PresenceCard` has no field for a rival's
-// ranked count, size, band, revenue, traffic value, funding, headcount or
-// projected return, and no field a severity, warning or problem level
-// could be written into. §6.4's never-pull list forbids the measurement
-// that would make such a claim true on the free path, and this module
-// buys nothing at all: it resolves no import into `src/lib/vendors/`,
-// `src/lib/costs/` or `src/lib/llm/`, takes no cost context and takes no
-// locale — every figure on it comes from calls the pass made in the
-// site's own locale (D66).
+// **The honesty bound of this card is the absence of a place to put a violation, not a review.**
+// `PresenceCard` has no field for a rival's ranked count, size, band, revenue, traffic value,
+// funding, headcount or projected return, and no field a severity, warning or problem level could
+// be written into. §6.4's never-pull list forbids the measurement that would make such a claim true
+// on the free path, and this module buys nothing at all: it resolves no import into
+// `src/lib/vendors/`, `src/lib/costs/` or `src/lib/llm/`, takes no cost context and takes no locale
+// — every figure on it comes from calls the pass made in the site's own locale.
 //
 // No sentence is written here. `framing` is a state; the words that state
 // picks are the copy registry's and the report surface's.
@@ -32,10 +29,9 @@ export interface PresenceCard {
    *  report measured. Every other figure on the card is counted over
    *  exactly that subset. */
   measuredSearches: number;
-  /** The customer's presence, on the card exactly once. There is no second,
-   *  differently measured figure for it, no share, no percentage, no ratio
-   *  — and no card-level total monthly volume for the searches, which the
-   *  owner removed on 2026-09-03, both halves. */
+  /** The customer's presence, on the card exactly once. There is no second, differently measured
+   * figure for it, no share, no percentage, no ratio — and no card-level total monthly volume for
+   * the searches. */
   you: { domain: string; top10Count: number };
   /** At most `BATTERY.COMPETITORS_MAX`, in the score order `deriveRivals`
    *  returned. Each entry carries a name and a count and nothing else. */
@@ -87,9 +83,8 @@ function measuredPairs(
   return pairs;
 }
 
-/** The registrable domains of one SERP's top ten and its local pack, which
- *  counts as the top ten does (D67, issue 1441). A row whose host does not
- *  parse is dropped, not counted as somebody. */
+/** The registrable domains of one SERP's top ten and its local pack, which counts as the top ten
+ * does. A row whose host does not parse is dropped, not counted as somebody. */
 function rowsOf(serp: MarketSerp): { domain: string; url?: string }[] {
   return [...serp.organic, ...(serp.localPack ?? [])];
 }
@@ -119,7 +114,7 @@ export function ownPresenceBySearch(a: {
 }
 
 /**
- * REQ-008's card, assembled from SERPs the scan already bought.
+ * The rivals card, assembled from SERPs the scan already bought.
  *
  * `serps` arrives as `Measured<MarketSerp>[]` and not as bare SERPs
  * deliberately: the card has to know which of the battery's searches were
@@ -193,8 +188,8 @@ export function buildPresenceCard(a: {
   return card;
 }
 
-/** BP-026 `## NFR budget`: the framing state, and nothing else — no
- *  domain, no keyword and no count reaches a log line from here. */
+/** The framing state, and nothing else — no domain, no keyword and no count reaches a log line from
+ * here. */
 function logFraming(framing: PresenceCard["framing"]): void {
   console.log(JSON.stringify({ event: "presence_card", framing }));
 }

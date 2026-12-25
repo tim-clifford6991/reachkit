@@ -19,7 +19,7 @@ export const CONTENT_TYPES: readonly WrittenType[] = Object.freeze([
   "offering",
 ]);
 
-// The shapes, in every supported language at once (D66): `SHAPES` is built from each language's own words.
+// The shapes, in every supported language at once: `SHAPES` is built from each language's own words.
 const LISTICLE_SHAPES = SHAPES.listicle;
 const HOW_TO_SHAPES = SHAPES.guide;
 const INSIGHTS_SHAPES = SHAPES.insights;
@@ -59,9 +59,8 @@ export function explainsTopic(o: Parameters<typeof comparesIdeas>[0]): boolean {
   return DOCUMENTATION_SHAPES.test(text) && !OTHER_SHAPES.some((shape) => shape.test(text)) && (o.source !== "product" || SHAPES.price.test(text));
 }
 
-/** `null` only for an `unblock`, which publishes no asset. A live page
- *  rewritten for a new search (D53, issue 1268) is still published as an
- *  update of its address, and is written as the new search's own type. */
+/** `null` only for an `unblock`, which publishes no asset. A live page rewritten for a new search
+ * is still published as an update of its address, and is written as the new search's own type. */
 export function contentTypeOf(
   o: Pick<Opportunity, "type" | "targetQuery"> & Partial<Pick<Opportunity, "source" | "pageType">> & { evidence?: Opportunity["evidence"] | null }
 ): ContentType | null {

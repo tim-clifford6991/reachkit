@@ -1,9 +1,8 @@
 // BUILD §4.4 — "nav **Overview / Calendar / Settings**" · "No other navigation."
 //
-// WO-155 `## Interfaces`, verbatim: "REQ-040 criterion 1 made structural.
-// Exactly three, one tuple, consumed by both the sidebar and the mobile tab
-// bar — so a fourth cannot appear on one breakpoint only, and cannot appear
-// at all without a type change."
+// "One destination list, made structural. Exactly three, one tuple, consumed by both the sidebar
+// and the mobile tab bar — so a fourth cannot appear on one breakpoint only, and cannot appear at
+// all without a type change."
 //
 // The three maps below are keyed by `Destination`, so each is total by
 // construction: a fourth member is a compile error in three places at once,
@@ -23,12 +22,11 @@ export const DESTINATION_HREF: Record<Destination, string> = {
   settings: "/app/settings",
 };
 
-/** The registry key each destination's name is spoken from. No renderer
- *  writes a destination's word (BP-018 decision 2: "no component has a
- *  default string").
+/** The registry key each destination's name is spoken from. No renderer writes a destination's word
+ * ("no component has a default string").
  *
- *  `calendar` is spoken as This Week; only its member name and address say
- *  calendar. */
+ * `calendar` is spoken as This Week; only its member name and address say
+ * calendar. */
 export const DESTINATION_COPY_KEY = {
   overview: "shell.nav.overview",
   calendar: "shell.nav.week",
@@ -43,10 +41,9 @@ export const DESTINATION_ICON: Record<Destination, LucideIcon> = {
   settings: Settings,
 };
 
-/** Which destination carries the waiting count. SPEC §4 (2026-09-20) moves
- *  it from Plan to Overview: Overview is where the page waiting for review
- *  is acted on. Stated once, here, so the panel, the rail and the dock
- *  cannot put it in three different places. */
+/** Which destination carries the waiting count. SPEC §4 moves it from Plan to Overview: Overview is
+ * where the page waiting for review is acted on. Stated once, here, so the panel, the rail and the
+ * dock cannot put it in three different places. */
 export const WAITING_ON: Destination = "overview";
 
 /** Addresses under `/app` that are on **no** destination: a screen the
@@ -70,9 +67,8 @@ function under(pathname: string, prefix: string): boolean {
 /**
  * Which destination an app pathname is on, or `undefined`.
  *
- * **Overview is the whole of `/app` that nothing else claims** (SPEC §4,
- * 2026-09-20, #908 / #915): `/app`, `/app/pages` and `/app/rivals` are all
- * the Overview destination.
+ * **Overview is the whole of `/app` that nothing else claims** (SPEC §4): `/app`, `/app/pages` and
+ * `/app/rivals` are all the Overview destination.
  *
  * So the two specific destinations are matched first, by their own
  * prefixes; `OFF_MENU_PREFIXES` then takes the routes that are on no

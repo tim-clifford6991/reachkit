@@ -13,9 +13,9 @@ import {
   type Say,
 } from "@/lib/publish/render/markdown";
 
-/** The body without a leading heading that repeats the page's title (SPEC
- *  §7, 2026-09-29): the title is the page's one `<h1>`, printed above the
- *  body, and a writer that also opens the body with it prints it twice. */
+/** The body without a leading heading that repeats the page's title (SPEC §7): the title is the
+ * page's one `<h1>`, printed above the body, and a writer that also opens the body with it prints
+ * it twice. */
 export function withoutRepeatedTitle(blocks: readonly Block[], title: string): Block[] {
   const [first, ...rest] = blocks;
   if (first?.kind === "heading" && titleKey(inlineText(first.children)) === titleKey(title)) {

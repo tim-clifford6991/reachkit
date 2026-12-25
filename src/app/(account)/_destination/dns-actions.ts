@@ -1,6 +1,5 @@
-// SPEC §5 — where the founder's DNS is managed, for the line beside the
-// CNAME record on `/setup` and in Settings (issue 760; owner ruling
-// 2026-09-16).
+// SPEC §5 — where the founder's DNS is managed, for the line beside the CNAME record on `/setup`
+// and in Settings.
 //
 // One Server Function for both screens, as `check-actions.ts` is: the record
 // block asks it once the record is on screen, and draws the static line until
@@ -12,9 +11,8 @@
 // on screen and not yet submitted is not one the server knows as theirs, and
 // is answered `unknown` — the static line — rather than looked up.
 //
-// It answers the zone beside where (issue 856): the guide tells the founder
-// exactly what goes in the Name field, and that is the host less its zone —
-// which only the server's suffix list can find.
+// It answers the zone beside where: the guide tells the founder exactly what goes in the Name
+// field, and that is the host less its zone — which only the server's suffix list can find.
 //
 // Nothing here may fail the block: no session, no site, an unparseable
 // address, a lookup that fails or hangs past its bound — each is `unknown`.

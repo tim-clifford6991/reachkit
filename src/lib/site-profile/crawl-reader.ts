@@ -151,18 +151,17 @@ export class BoundedReader {
 }
 
 /** One own-document row, at zero cents under `OWN_FETCH_SOURCE` — the same
- *  shape `measureDomain` writes, so one reader serves both. A refusal and
- *  a cap-skip are both "no row", never a throw: a page that would not load
- *  is a page the inventory does not claim.
+ * shape `measureDomain` writes, so one reader serves both. A refusal and
+ * a cap-skip are both "no row", never a throw: a page that would not load
+ * is a page the inventory does not claim.
  *
- *  A failure is ledgered as `refusalOf`'s row, which is the shape
- *  `costs/cache.ts` refuses to serve back: this key is the measurement
- *  pass's own, and a crawl-time refusal must not negative-cache it for the
- *  window (BUILD §6.4 — no negative cache).
+ * A failure is ledgered as `refusalOf`'s row, which is the shape
+ * `costs/cache.ts` refuses to serve back: this key is the measurement
+ * pass's own, and a crawl-time refusal must not negative-cache it for the
+ * window (BUILD §6.4 — no negative cache).
  *
- *  A row the ledger could not write is that page's loss and no other's
- *  (owner, 2026-10-12, issue 1414): the page is left out and said, and the
- *  crawl keeps the rest. */
+ * A row the ledger could not write is that page's loss and no other's: the page is left out and
+ * said, and the crawl keeps the rest. */
 export async function ledger(
   c: CostContext,
   url: string,
@@ -237,9 +236,8 @@ export async function readHome(
     if ("skipped" in result) return null;
     payload = result.payload;
   } catch (error) {
-    // Its row could not be written (issue 1414). The home document is the
-    // whole of a site's discovery, so the one in hand is still read: the
-    // rest of the site does not depend on this page saving.
+    // Its row could not be written. The home document is the whole of a site's discovery, so the
+    // one in hand is still read: the rest of the site does not depend on this page saving.
     notStored(homeUrl, error);
     payload = read;
   }

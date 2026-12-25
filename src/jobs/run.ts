@@ -28,9 +28,8 @@ async function reportFlip(): Promise<void> {
   }
 }
 
-/** Issue 330: tells `OWNER_EMAILS`. Imported at the call, like the switch's
- *  report above, and swallowed: an alert never fails the invocation or
- *  changes what it rethrows. */
+/** Tells `OWNER_EMAILS`. Imported at the call, like the switch's report above, and swallowed: an
+ * alert never fails the invocation or changes what it rethrows. */
 async function reportToOwners(
   incident: { occasion: "job-failed"; jobId: string; attempt: number; error: unknown; now: Date } | { occasion: "dead-lettered"; jobId: string; error: unknown }
 ): Promise<void> {
@@ -57,8 +56,8 @@ async function reportToOwners(
 }
 
 /**
- * The platform gave up on a job: every retry failed (issue 330's
- * dead-letter). Called from the platform's failure handler in `client.ts`.
+ * The platform gave up on a job: every retry failed. Called from the platform's failure handler in
+ * `client.ts`.
  */
 export async function reportDeadLettered(jobId: string, error: unknown): Promise<void> {
   await reportToOwners({ occasion: "dead-lettered", jobId, error });
@@ -67,13 +66,11 @@ export async function reportDeadLettered(jobId: string, error: unknown): Promise
 export async function runJob(definition: JobDefinition, input: JobInput): Promise<Outcome> {
   const started = Date.now();
 
-  // The switch, before the guard reads it (issue #329): every invocation
-  // passes here, stopped or not, so a job the switch stops still reports
-  // it — the news is the switch, not the job. At most once per process;
-  // see `observeKillSwitchEngaged` for what that can and cannot see (it
-  // reports an engagement and never a release). The mail module
-  // is imported at the call and only when there is something to say: it
-  // reaches `@/lib/db` behind `sendEmail`, and a static import would put a
+  // The switch, before the guard reads it: every invocation passes here, stopped or not, so a job
+  // the switch stops still reports it — the news is the switch, not the job. At most once per
+  // process; see `observeKillSwitchEngaged` for what that can and cannot see (it reports an
+  // engagement and never a release). The mail module is imported at the call and only when there is
+  // something to say: it reaches `@/lib/db` behind `sendEmail`, and a static import would put a
   // database client on the runner's own module graph.
   await reportFlip();
 
@@ -98,7 +95,7 @@ export async function runJob(definition: JobDefinition, input: JobInput): Promis
       durationMs: Date.now() - started,
       ...(outcome.outcome === "degraded" ? { step: outcome.step } : outcome.outcome === "stopped" && outcome.by !== "kill-switch" ? { step: outcome.by } : {}),
     });
-    // Issue #799: the job's last run and outcome, and the stale-job check.
+    // The job's last run and outcome, and the stale-job check.
     await beat(definition.id, outcome.outcome, input.now);
     return outcome;
   } catch (error) {
@@ -109,9 +106,8 @@ export async function runJob(definition: JobDefinition, input: JobInput): Promis
       durationMs: Date.now() - started,
     });
     await beat(definition.id, "failed", input.now);
-    // Issue 330: the owner hears of a failing job on its first delivery
-    // only — a retry that fails again is the same failure, and one whose
-    // retries run out is told once more, as dead-lettered.
+    // The owner hears of a failing job on its first delivery only — a retry that fails again is the
+    // same failure, and one whose retries run out is told once more, as dead-lettered.
     if ((input.attempt ?? 0) === 0) {
       await reportToOwners({ occasion: "job-failed", jobId: definition.id, attempt: 0, error, now: input.now });
     }

@@ -1,13 +1,12 @@
 // BUILD §4.4 — the whole of what the shell states, in one shape.
 //
-// WO-154 `## Goal`, verbatim: "Assemble `ShellModel` in one request-cached
-// read — the domain, a week count that counts measured weeks only, the
-// waiting count, and either the next publish time or the first-match reason
-// there is none."
+// "Assemble `ShellModel` in one request-cached read — the domain, a week count that counts measured
+// weeks only, the waiting count, and either the next publish time or the first-match reason there
+// is none."
 //
-// `assembleShell` is pure: facts in, model out. The reading of those facts
-// is `provider.ts`'s. Keeping the assembly pure is what lets
-// every REQ-040 criterion be decided by a test with no database at all.
+// `assembleShell` is pure: facts in, model out. The reading of those facts is `provider.ts`'s.
+// Keeping the assembly pure is what lets every rule here be decided by a test with no database at
+// all.
 import type { PageHold, SiteHold, WorkStop } from "@/lib/presentation/stopped";
 import type { LastPass } from "@/lib/scan/deep/pass-end";
 import { localDate } from "./format";
@@ -34,19 +33,18 @@ export function nextEvent(coming: readonly ComingDay[], check: { on: Date; day: 
   return first === undefined || check.day < first.on ? { kind: "monday-check", on: check.on } : first;
 }
 
-/** REQ-040 c3 and c4 as one closed union: the next page, or the reason there
- *  is none, or what happens next (`null` where the pages on their way could not be read). No `next?: Date` — an optional field
- *  would let a renderer read "no time" as "not loaded yet". */
+/** One closed union: the next page, or the reason there is none, or what happens next (`null` where
+ * the pages on their way could not be read). No `next?: Date` — an optional field would let a
+ * renderer read "no time" as "not loaded yet". */
 export type PublishingState =
   | { next: Date; upcoming: Upcoming }
   | { next: null; because: SiteHold }
   | { next: null; because: null; upcoming: Upcoming | null };
 
-/** SPEC §4 (2026-09-20, #908) — the *Waiting for you* card's whole subject:
- *  the page sitting in the customer's review, what it is called, and when it
- *  publishes if they do nothing. `null` for every other state — there is no
- *  "loading" arm and no empty card, because a card with nothing waiting in
- *  it is a control that cannot act (SPEC §4 of the same date). */
+/** SPEC §4 — the *Waiting for you* card's whole subject: the page sitting in the customer's review,
+ * what it is called, and when it publishes if they do nothing. `null` for every other state —
+ * there is no "loading" arm and no empty card, because a card with nothing waiting in it is a
+ * control that cannot act (SPEC §4 of the same date). */
 export interface WaitingPage {
   /** Its address is `/app/draft/{draftId}` — the review screen. */
   draftId: string;
@@ -64,31 +62,28 @@ export interface ShellModel {
   domain: string;
   /** Whether the site's own logo is stored, so its mark is the logo and not its first letter. */
   hasLogo: boolean;
-  /** The zone every date and time the shell states is expressed in
-   *  (REQ-073 c1: captured once, stored as one preference). */
+  /** The zone every date and time the shell states is expressed in (captured once, stored as one
+   * preference). */
   timeZone: string;
   weeks: WeekCount;
   /** The weekly clock's next date, so a pass that ended early says when the next check fills it in. */
   nextDueOn: Date;
   /** The newest deep pass, so a site with no weekly pass yet is told it is being checked or when it was. */
   pass: LastPass | null;
-  /** The pages that need the customer, beside Overview's menu item (SPEC §4,
-   *  2026-10-17, #1477): a page in review is on its way and is not one. `0`
-   *  renders no count at all — the renderer's rule, but the number is stated
-   *  here rather than being an absent field. `null` is unread, never `0`. */
+  /** The pages that need the customer, beside Overview's menu item (SPEC §4): a page in review is
+   * on its way and is not one. `0` renders no count at all — the renderer's rule, but the number
+   * is stated here rather than being an absent field. `null` is unread, never `0`. */
   waiting: number | null;
-  /** SPEC §4 (2026-09-20) — the one page the *Waiting for you* card is
-   *  about, or `null`: the page in review, or one that needs the customer. */
+  /** SPEC §4 — the one page the *Waiting for you* card is about, or `null`: the page in review, or
+   * one that needs the customer. */
   review: WaitingPage | null;
-  /** SPEC §4 (2026-09-20) — where *Visit your blog* goes, or `null` where
-   *  this site has no live blog of ours to visit and the shortcut is
-   *  therefore not drawn. */
+  /** SPEC §4 — where *Visit your blog* goes, or `null` where this site has no live blog of ours to
+   * visit and the shortcut is therefore not drawn. */
   blog: string | null;
   publishing: PublishingState;
-  /** REQ-092 c3: the fact that ReachKit stopped its own work, or `null`.
-   *  Stated on every app screen by `StoppedNotice` and by nothing else.
-   *  `null` is the whole of "it stops stating it once the work resumes" —
-   *  there is no dismissal flag and no cached banner to clear. */
+  /** The fact that ReachKit stopped its own work, or `null`. Stated on every app screen by
+   * `StoppedNotice` and by nothing else. `null` is the whole of "it stops stating it once the work
+   * resumes" — there is no dismissal flag and no cached banner to clear. */
   stopped: WorkStop | null;
 }
 
@@ -100,16 +95,15 @@ export interface ShellFacts {
   weeks: readonly MeasuredWeek[];
   /** The site's week of service (`serviceWeek`). */
   week: number;
-  /** REQ-065's own clock (#41): when this domain's first weekly measurement
-   *  is due. Read, never computed here. */
+  /** The clock: when this domain's first weekly measurement is due. Read, never computed here. */
   firstDueOn: Date;
   /** The newest deep pass (the onboarding pass, or one measured again now), or `null`. */
   pass: LastPass | null;
-  /** The `needs_attention` drafts whose cause is critical for the customer
-   *  (SPEC §4 2026-10-17, #1477; owner O7). A page in review is not counted. `null` where unread. */
+  /** The `needs_attention` drafts whose cause is critical for the customer (SPEC §4). A page in
+   * review is not counted. `null` where unread. */
   waiting: number | null;
-  /** The soonest page in review or needing the customer, for the side
-   *  panel's card (SPEC §4, 2026-09-20). Read, never counted from. */
+  /** The soonest page in review or needing the customer, for the side panel's card (SPEC §4). Read,
+   * never counted from. */
   review: WaitingPage | null;
   /** §9's hosted blog, where it is live, as an address a browser can open;
    *  `null` otherwise. */
@@ -121,11 +115,9 @@ export interface ShellFacts {
   coming: readonly ComingDay[] | null;
   /** What holds every page of the site, or `null`. */
   hold: SiteHold | null;
-  /** BUILD §6.5 / §11's stop, read per account and per day by BP-001's
-   *  adapter (the cap-hit ledger over `fetches`, the kill switch, the last
-   *  run's status) and assembled into the shape REQ-092 c2/c4/c6 fix. It
-   *  carries no cause a renderer could leak — see
-   *  `src/lib/presentation/stopped/stop.ts`. */
+  /** BUILD §6.5 / §11's stop, read per account and per day by one adapter (the cap-hit ledger over
+   * `fetches`, the kill switch, the last run's status) and assembled into one shape. It carries no
+   * cause a renderer could leak — see `src/lib/presentation/stopped/stop.ts`. */
   stopped: WorkStop | null;
 }
 
@@ -155,8 +147,8 @@ export function assembleShell(facts: ShellFacts): ShellModel {
 /** Whether a page goes live next, or the cause that holds it: the part of the publishing state a page draws. */
 export type PublishNext = { next: Date; because: null } | { next: null; because: SiteHold | null };
 
-/** ReachKit's own stop outranks a time still on a row, which would say the work is coming (REQ-092 c7); a scheduled
- *  page outranks every other hold. */
+/** ReachKit's own stop outranks a time still on a row, which would say the work is coming; a
+ * scheduled page outranks every other hold. */
 export function publishNextOf({ next, hold }: Pick<ShellFacts, "next" | "hold">): PublishNext {
   if (hold !== "reachkit_stopped" && next !== null) return { next: next.at, because: null };
   return { next: null, because: hold };

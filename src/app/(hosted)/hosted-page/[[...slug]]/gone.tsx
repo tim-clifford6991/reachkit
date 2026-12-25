@@ -1,6 +1,6 @@
-// Owner R1 (2026-10-22): an address a live site no longer serves names whose
-// site it is and the way on, and nothing of the old page. Only a route handler
-// can answer 410, so that answer renders this through the one React-to-HTML seam.
+// Owner R1: an address a live site no longer serves names whose site it is and the way on, and
+// nothing of the old page. Only a route handler can answer 410, so that answer renders this through
+// the one React-to-HTML seam.
 import type React from "react";
 import { copy, readerTag } from "@/lib/presentation/copy/reader";
 import { Surface } from "@/ui/layout";
@@ -42,7 +42,7 @@ export function HostedGoneBody({ business }: { business: HostedBusiness }): Reac
   );
 }
 
-/** What a host with no site of its own answers: nothing at all (WO-028). */
+/** What a host with no site of its own answers: nothing at all. */
 export function HostedEmpty(): React.JSX.Element {
   return (
     <Surface

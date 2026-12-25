@@ -22,7 +22,7 @@ import type { Evidence, Opportunity, UnreadyReason } from "./types";
 export interface ReadinessContext {
   /** The clock a topic's rest is read against. */
   now: Date;
-  /** Whether the site's destination can deliver an update of the page at this address (issue 781). */
+  /** Whether the site's destination can deliver an update of the page at this address. */
   canUpdate: (url: string) => boolean;
   /** The page this site already has on the row's topic, resolved before the loop so `eligible` stays pure. */
   coveredBy: (o: Opportunity) => KnownMatch | null;
@@ -110,7 +110,7 @@ export async function assessReadiness(
     at: Date;
     /** The clock a topic's rest is read against. `at` is the report's own moment on the evening run, which can be a week old. */
     now?: Date;
-    /** Issue 1559: only these rows — a pass's new ones, or the evening's committed week. Absent: every open row. */
+    /** Only these rows — a pass's new ones, or the evening's committed week. Absent: every open row. */
     only?: ReadonlySet<string>;
   }
 ): Promise<{ ready: number; unready: number }> {
@@ -152,8 +152,9 @@ export async function assessReadiness(
 
   const fresh = (o: Opportunity) => freshRead(readOf(o), now);
 
-  // Issue 884: the row's band is brought up to today's law before its readiness is decided, so a row banded under an
-  // older one is corrected by the next pass rather than competing as if it still qualified.
+  // The row's band is brought up to today's law before its readiness is decided, so a row banded
+  // under an older one is corrected by the next pass rather than competing as if it still
+  // qualified.
   const ownRanked = ownRankedOf(report);
 
   let ready = 0;

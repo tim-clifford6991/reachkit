@@ -1,9 +1,8 @@
 // BUILD §4.7 — the Server Functions behind the Billing card's three controls.
 //
-// REQ-097 criterion 1 puts the card, the invoices, the billing address, the
-// VAT number and cancelling on **one** destination: Stripe's own billing
-// surface. §4.7's three controls therefore all lead to the same place, and
-// what this file does is mint the session that leads there.
+// The card, the invoices, the billing address, the VAT number and cancelling have **one**
+// destination: Stripe's own billing surface. §4.7's three controls therefore all lead to the same
+// place, and what this file does is mint the session that leads there.
 //
 // **Minted at the press, never on the render.** A portal session is
 // short-lived. One made while Settings was being drawn would be a vendor
@@ -17,11 +16,10 @@
 // and the map the panel calls all live in `./actions`, which both this file
 // and the screen import.
 //
-// **Which account is acting is the session's** (#134). `src/middleware.ts`
-// has already refused this request unless it carried a session cookie, so a
-// caller reaching here was signed in when the screen rendered; *which*
-// account it is, is identity's `currentSession()`, which has Supabase verify
-// the session and checks the account's tombstone (#468).
+// **Which account is acting is the session's**. `src/middleware.ts` has already refused this
+// request unless it carried a session cookie, so a caller reaching here was signed in when the
+// screen rendered; *which* account it is, is identity's `currentSession()`, which has Supabase
+// verify the session and checks the account's tombstone.
 //
 // These three mint a portal session **against an account**, so a stand-in id
 // here would open somebody else's billing surface. There is no fallback:
@@ -76,14 +74,12 @@ async function returnToBilling(): Promise<string> {
 }
 
 /**
- * One portal session, or REQ-097 criterion 6's answer.
+ * One portal session, or the unreachable answer.
  *
- * Every one of `portalLink`'s refusals lands on the same arm, because
- * criterion 6 names them together — "Stripe unreachable, or a session
- * refused for any other reason". Which one it was is an operator's fact and
- * tells the customer nothing they can act on; what they are owed is that
- * billing cannot be reached, that they may try again, and one way to reach
- * a person.
+ * Every one of `portalLink`'s refusals lands on the same arm: Stripe unreachable, or a session
+ * refused for any other reason. Which one it was is an operator's fact and tells the customer
+ * nothing they can act on; what they are owed is that billing cannot be reached, that they may try
+ * again, and one way to reach a person.
  */
 async function openPortal(): Promise<ActionOutcome> {
   try {
@@ -93,14 +89,13 @@ async function openPortal(): Promise<ActionOutcome> {
     const link = await portalLink(userId, await returnToBilling());
     return link.ok ? { done: "elsewhere", href: link.url } : { done: "unreachable" };
   } catch {
-    // No environment, or a module that could not be constructed at all.
-    // Still criterion 6's state, and still nothing written anywhere.
+    // No environment, or a module that could not be constructed at all. Still the unreachable
+    // state, and still nothing written anywhere.
     return { done: "unreachable" };
   }
 }
 
-/** §4.7's invoices link, Update card and Cancel plan — REQ-097 c1's "no
- *  separate control per item", so all are the one destination. */
+/** §4.7's invoices link, Update card and Cancel plan all lead to the one destination. */
 export async function openBillingSurface(): Promise<ActionOutcome> {
   return openPortal();
 }
@@ -120,7 +115,7 @@ export async function resumePlan(): Promise<ActionOutcome> {
     if (started.kind === "not_ended") return openPortal();
     if (started.kind === "checkout") return { done: "elsewhere", href: started.url };
     if (started.kind === "failed") return { done: "unreachable" };
-    // Issue 1196: the card that pressed re-reads, so it shows the plan running.
+    // The card that pressed re-reads, so it shows the plan running.
     revalidatePath("/app/settings");
     return { done: "here" };
   } catch {

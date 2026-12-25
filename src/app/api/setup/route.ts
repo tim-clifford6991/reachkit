@@ -1,31 +1,25 @@
 // src/app/api/setup/route.ts — BUILD §4.3
 //
-// The one write path into setup completion (REQ-025 c2: "one action starts
-// the product"). A transport adapter and nothing else (`ARCHITECTURE.md`
-// rule 1): it parses the body to the closed `SetupSubmission` shape, calls
-// `completeSetup()`, and maps `SetupResult` to a response. It holds no
-// engine logic, no SQL and no sentence.
+// The one write path into setup completion ("one action starts the product"). A transport adapter
+// and nothing else (`ARCHITECTURE.md` rule 1): it parses the body to the closed `SetupSubmission`
+// shape, calls `completeSetup()`, and maps `SetupResult` to a response. It holds no engine logic,
+// no SQL and no sentence.
 //
 // **`siteId` is never read from the request body.** It comes from the
 // account behind the session, through the store — a founder cannot name
 // another founder's site by editing a payload.
 //
-// **Five saved steps plus a finish, since 2026-09-20 (#922).** SPEC §5:
-// "Each step saves as it is left so a reload resumes." A body naming a
-// `step` is that step's own save, narrowed to the one arm of
-// `SetupStepSave` it claims and answered with `SetupStepResult`; a body
-// with no `step`, or one naming `finish`, is the finish and goes through
-// `completeSetup` exactly as it always has. Both refuse with the same
-// handles, so the screen has one line per refusal and no second vocabulary
-// for a step.
+// **Five saved steps plus a finish.** SPEC §5: "Each step saves as it is left so a reload resumes."
+// A body naming a `step` is that step's own save, narrowed to the one arm of `SetupStepSave` it
+// claims and answered with `SetupStepResult`; a body with no `step`, or one naming `finish`, is the
+// finish and goes through `completeSetup` exactly as it always has. Both refuse with the same
+// handles, so the screen has one line per refusal and no second vocabulary for a step.
 //
-// **The account is the session's, since #133.** `currentSession()`
-// (BP-061, #35, on Supabase Auth since #468) is the whole of it: Supabase
-// verifies the session and the account's tombstone is checked there, and
-// this file adds no claim of its own. `src/middleware.ts` has already
-// refused a request that carries no cookie at all, so the `null` arm below
-// is the forged, expired or ended one — answered the way every other
-// account endpoint answers it, with a status and no sentence.
+// **The account is the session's.** `currentSession()` is the whole of it: Supabase verifies the
+// session and the account's tombstone is checked there, and this file adds no claim of its own.
+// `src/middleware.ts` has already refused a request that carries no cookie at all, so the `null`
+// arm below is the forged, expired or ended one — answered the way every other account endpoint
+// answers it, with a status and no sentence.
 import { founderAnswers } from "@/lib/site-profile/knowledge/types";
 import { adapter } from "../_adapter";
 import {
@@ -79,15 +73,15 @@ function parseStepSave(body: unknown): SetupStepSave | null | undefined {
       if (!Array.isArray(b.competitors) || b.competitors.some((c) => typeof c !== "string")) {
         return undefined;
       }
-      // #970: a key the six lists do not name is dropped; a value that is not
-      // a list of strings is malformed.
+      // A key the six lists do not name is dropped; a value that is not a list of strings is
+      // malformed.
       const lists = parseBusinessLists(b.lists);
       if (lists === undefined) return undefined;
-      // #1133: absent leaves the stored answers; anything but a record is malformed.
+      // Absent leaves the stored answers; anything but a record is malformed.
       if (b.answers !== undefined && (typeof b.answers !== "object" || b.answers === null || Array.isArray(b.answers))) {
         return undefined;
       }
-      // #1038: absent leaves the stored wording; anything but a string is malformed.
+      // Absent leaves the stored wording; anything but a string is malformed.
       if (b.job !== undefined && typeof b.job !== "string") return undefined;
       if (typeof b.voiceText !== "string") return undefined;
       if (b.timezone !== undefined && b.timezone !== null && typeof b.timezone !== "string") {
@@ -112,8 +106,7 @@ function parseStepSave(body: unknown): SetupStepSave | null | undefined {
 }
 
 /**
- * Check's business lists, narrowed to the six `site_profile_edits`
- * holds (#970).
+ * Check's business lists, narrowed to the six `site_profile_edits` holds.
  *
  * `undefined` is malformed. An absent body member is an empty record — a
  * step left with nothing shown, which touches no list — rather than a
@@ -145,10 +138,8 @@ function parseDestination(value: unknown): SetupSubmission["destination"] | null
   return { kind: "hosted", label: label ?? DEFAULT_HOSTED_LABEL };
 }
 
-/** Narrows an unknown body to `SetupSubmission` without widening it: a
- *  member absent from the type cannot be sent, which is REQ-025 c1's "and
- *  for nothing else" enforced at the wire rather than reviewed. Unknown
- *  members are dropped, never forwarded. */
+/** Narrows an unknown body to `SetupSubmission` without widening it: a member absent from the type
+ * cannot be sent. Unknown members are dropped, never forwarded. */
 function parseSubmission(body: unknown): SetupSubmission | null {
   if (typeof body !== "object" || body === null) return null;
   const b = body as Record<string, unknown>;
@@ -156,15 +147,12 @@ function parseSubmission(body: unknown): SetupSubmission | null {
   if (typeof b.domain !== "string") return null;
   if (typeof b.category !== "string") return null;
   if (!Array.isArray(b.competitors) || b.competitors.some((c) => typeof c !== "string")) return null;
-  // No `mode` (SPEC §7, #476): Autopilot is the only mode, so a `mode` in
-  // the body is dropped like any other unknown member.
-  // SPEC.md §5 (2026-09-12). A body with no voice is a founder whose site
-  // had no profile to confirm: the empty string, never a `null` the store
-  // would have to arm for.
+  // No `mode` (SPEC §7): Autopilot is the only mode, so a `mode` in the body is dropped like any
+  // other unknown member. SPEC.md §5. A body with no voice is a founder whose site had no profile
+  // to confirm: the empty string, never a `null` the store would have to arm for.
   if (b.voiceText !== undefined && typeof b.voiceText !== "string") return null;
-  // Issue #783: the browser's zone. Absent is `null` — the server stores the
-  // fallback — and a value that is not a zone is the store's to ignore,
-  // never a refusal of the founder's three answers.
+  // The browser's zone. Absent is `null` — the server stores the fallback — and a value that is not
+  // a zone is the store's to ignore, never a refusal of the founder's three answers.
   if (b.timezone !== undefined && b.timezone !== null && typeof b.timezone !== "string") return null;
 
   // SPEC §5: it carries the subdomain label the founder chose.
@@ -180,10 +168,10 @@ function parseSubmission(body: unknown): SetupSubmission | null {
     destination,
     voiceText: typeof b.voiceText === "string" ? b.voiceText : "",
     timezone: typeof b.timezone === "string" ? b.timezone : null,
-    // D66: the country and language. A value that is not on the list is the
-    // store's to ignore, never a refusal of the founder's answers.
+    // The country and language. A value that is not on the list is the store's to ignore, never a
+    // refusal of the founder's answers.
     ...(typeof b.locale === "string" ? { locale: b.locale } : {}),
-    // D67: the place the business serves, where the founder answered.
+    // The place the business serves, where the founder answered.
     ...(typeof b.place === "string" ? { place: b.place } : {}),
   };
 }
@@ -201,7 +189,7 @@ export const POST = adapter("POST /api/setup", async (request: Request): Promise
     return Response.json({ error: "malformed_body" }, { status: BAD_REQUEST });
   }
 
-  // SPEC §5 (2026-09-20, #922): one step's own save, before the finish.
+  // SPEC §5: one step's own save, before the finish.
   const save = parseStepSave(body);
   if (save === undefined) {
     return Response.json({ error: "malformed_body" }, { status: BAD_REQUEST });

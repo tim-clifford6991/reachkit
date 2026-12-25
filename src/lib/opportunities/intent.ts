@@ -1,6 +1,5 @@
-// SPEC §6 (owner, D60, issue 1288) — what a page is for, recorded when its
-// topic is decided: the search it should rank for, with its volume, and the
-// tracked prompt it should be cited for.
+// SPEC §6 — what a page is for, recorded when its topic is decided: the search it should rank for,
+// with its volume, and the tracked prompt it should be cited for.
 //
 // A leaf, and pure: readiness, the generator and Monday's verdict read the same answer from it, and none asks a model.
 import { INTENT_MATCH } from "@/lib/config/constants";

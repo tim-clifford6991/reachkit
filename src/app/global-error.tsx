@@ -18,13 +18,11 @@
 // no shell is drawn here. They are stylesheets, so they cost a visitor no
 // script at all.
 //
-// **The document is all this file holds** (#988). An error boundary is a
-// Client Component (Next's requirement), and this one sits above both route
-// groups, so Next loads it with every route in the product — which through
-// `copy()` shipped the whole merged copy registry, 39 kB, to every visitor
-// of every screen, for a screen that draws only when the root layout has
-// failed. What it draws is `_fallback/GlobalErrorBody.tsx`, one dynamic
-// import away.
+// **The document is all this file holds**. An error boundary is a Client Component (Next's
+// requirement), and this one sits above both route groups, so Next loads it with every route in the
+// product — which through `copy()` shipped the whole merged copy registry, 39 kB, to every visitor
+// of every screen, for a screen that draws only when the root layout has failed. What it draws is
+// `_fallback/GlobalErrorBody.tsx`, one dynamic import away.
 //
 // `fallback={null}`: there is nothing above this to hold a box open, the
 // import is one same-origin chunk, and a skeleton of an error screen would

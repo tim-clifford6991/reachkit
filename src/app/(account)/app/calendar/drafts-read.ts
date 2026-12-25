@@ -1,10 +1,8 @@
 // BUILD §4.6 — the pages §9 has actually put on this month's dates, and
 // the set it is holding.
 //
-// `store.ts` used to name four facts it "leaves honestly empty" pending
-// #45: the draft on a date, its state, the held set and the day panel's
-// page. #45 has landed, so this module is the read that fills three of
-// them, and `store.ts` joins what comes back with §7's own supply.
+// This module reads the draft on a date, its state and the held set, and `store.ts` joins them with
+// §7's own supply.
 //
 // **It asks §9's questions through §9's own answers.** The held set is
 // `heldPages` (`src/lib/publish/switch`) — cause-agnostic by design, so a
@@ -12,14 +10,12 @@
 // are the same page in the same set. The rows are `scheduledPagesFor`. Nothing here re-derives a state, a
 // liveness or a due-ness from a column.
 //
-// **A held page vacates a date it has already missed, and only then.**
-// REQ-092 c5's date is "the date whose planned page did not go live on it
-// because it was held" — so a page in the held set whose own date is
-// already past is not drawn on it, and that date is handed to
-// `accountFor`, which says `page_held` (DECISIONS 2026-09-06: fifth in the
-// precedence, above `supply_exhausted` and below the three attributed
-// causes). A held page whose date is today or still to come has missed
-// nothing and is drawn on its date as what it is.
+// **A held page vacates a date it has already missed, and only then.** A held date is one whose
+// planned page did not go live on it because it was held — so a page in the held set whose own date
+// is already past is not drawn on it, and that date is handed to `accountFor`, which says
+// `page_held` (fifth in the precedence, above `supply_exhausted` and below the three attributed
+// causes). A held page whose date is today or still to come has missed nothing and is drawn on its
+// date as what it is.
 //
 // **When a page goes live, or what holds it, is `goesLive`'s**, over the site's
 // own stored settings: never a second clock.
@@ -44,14 +40,12 @@ export interface PublishingFacts {
   /**
    * Whether §9's answers were readable at all.
    *
-   * `false` is **not** "no pages on any date". A read that could not answer
-   * and a month with nothing scheduled look identical in every other
-   * field, and treating the first as the second draws planned dates over
-   * pages that are in review or already live — a calendar that states work
-   * nobody planned and hides work that is under way. So the caller plans
-   * nothing on a `false`, and every date resolves `unattributed`: a date
-   * the product cannot explain, said in that cause's own words (SPEC §7,
-   * 2026-10-07).
+   * `false` is **not** "no pages on any date". A read that could not answer and a month with
+   * nothing scheduled look identical in every other field, and treating the first as the second
+   * draws planned dates over pages that are in review or already live — a calendar that states work
+   * nobody planned and hides work that is under way. So the caller plans nothing on a `false`, and
+   * every date resolves `unattributed`: a date the product cannot explain, said in that cause's own
+   * words (SPEC §7).
    */
   readable: boolean;
   /** The page §9 put on each date of the month, by that date. A date a
@@ -59,11 +53,10 @@ export interface PublishingFacts {
   pagesByDay: ReadonlyMap<DayKey, ScheduledPage>;
   /** When each page goes live, or what holds it, by draft id. */
   goes: ReadonlyMap<string, GoesLive>;
-  /** REQ-092 c5's dates: the ones a held page did not go live on. */
+  /** The dates a held page did not go live on. */
   heldDays: readonly DayKey[];
-  /** What the site publishes to, and whether it is working (issue 880).
-   *  `null` where the
-   *  site has no live destination. */
+  /** What the site publishes to, and whether it is working. `null` where the site has no live
+   * destination. */
   destination: { kind: DestinationKind; healthy: boolean } | null;
   /** What holds every page of the site, or `null`. */
   held: SiteHold | null;
@@ -118,7 +111,7 @@ export async function readPublishingFacts(a: {
       readHold(a.siteId),
       readOverdue(a.siteId),
       readPublishingSettings(a.siteId),
-      // Issue 880: the stored row, not a re-check, so it spends no vendor call.
+      // The stored row, not a re-check, so it spends no vendor call.
       destinationStanding(a.siteId),
     ]);
   } catch (error) {

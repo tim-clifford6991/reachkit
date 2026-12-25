@@ -29,10 +29,9 @@ function segmentsOf(url: string): string[] | null {
   }
 }
 
-/** Whether an address is a sign-in, account, basket or checkout page, on
- *  any site. Such a page is never grounding for a page and never one of its
- *  sources (SPEC §7, 2026-10-10, issue 1393): a published page cited
- *  `/signin` as where a fact was read. */
+/** Whether an address is a sign-in, account, basket or checkout page, on any site. Such a page is
+ * never grounding for a page and never one of its sources (SPEC §7): a published page cited
+ * `/signin` as where a fact was read. */
 export function isAccountPage(url: string): boolean {
   return (segmentsOf(url) ?? []).some((segment) => ACCOUNT.includes(segment));
 }
@@ -65,8 +64,8 @@ export function listedPages<P extends { url: string }>(pages: readonly P[], inve
   return listed.length === 0 ? [...pages] : listed.sort((x, y) => at.get(address(x.url))! - at.get(address(y.url))!);
 }
 
-/** Whether a page is read for facts at all: a legal page never is (§5,
- *  2026-10-03), nor any page `isNeverRead` names (2026-10-04). */
+/** Whether a page is read for facts at all: a legal page never is (§5), nor any page `isNeverRead`
+ * names. */
 export function isReadForFacts(url: string): boolean {
   return derivePurpose({ url, title: "", h1: "" }) !== "legal" && !isNeverRead(url);
 }

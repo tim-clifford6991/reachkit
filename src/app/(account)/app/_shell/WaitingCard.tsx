@@ -1,5 +1,4 @@
-// SPEC §4 (2026-09-20, #908) — "a *Waiting for you* card for the page in
-// review".
+// SPEC §4 — "a *Waiting for you* card for the page in review".
 //
 // One link to `/app/draft/{id}` carrying three things and no more: that
 // something is waiting, what it is called, and when it goes live if the
@@ -51,11 +50,9 @@ export function WaitingCard(p: {
           {copy(HELD_COPY_KEY[review.held])}
         </span>
       ) : review.goesLiveAt === null || inDemo() ? null : (
-        // #946 (and #986's standing rule): no text spends `opacity-` on a
-        // coloured or grey ground. This line takes the quiet *colour* the
-        // rest of the product's secondary text takes — a colour, resolved
-        // at paint, rather than an element opacity that thins the ground
-        // under it as well.
+        // No text spends `opacity-` on a coloured or grey ground. This line takes the quiet
+        // *colour* the rest of the product's secondary text takes — a colour, resolved at paint,
+        // rather than an element opacity that thins the ground under it as well.
         <span className="w-full text-xs text-base-content/70" data-testid="shell-waiting-when">
           {copy("shell.waiting.goes-live", {
             when: formatDateTime(review.goesLiveAt, p.timeZone),

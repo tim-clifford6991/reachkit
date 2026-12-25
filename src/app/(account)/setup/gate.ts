@@ -66,11 +66,10 @@ export const GATE_PATH_HEADER = "x-rk-path";
  * escape the gate by omission the way it cannot escape the session check
  * in `src/middleware.ts`.
  *
- * The four `/api/*` rows name endpoints that do not exist on disk yet
- * (§13, issues #35 and #42). They are declared here rather than added
- * later on purpose: the promise is that leaving never requires finishing
- * setup, and a list that acquires that property one route at a time would
- * have been wrong on the day each route landed.
+ * The four `/api/*` rows name endpoints that do not exist on disk yet (§13). They are declared here
+ * rather than added later on purpose: the promise is that leaving never requires finishing setup,
+ * and a list that acquires that property one route at a time would have been wrong on the day each
+ * route landed.
  */
 export const SETUP_INCOMPLETE_ALLOWLIST: readonly string[] = Object.freeze([
   // Setup itself — the screen, the waiting screen, and the three
@@ -80,8 +79,8 @@ export const SETUP_INCOMPLETE_ALLOWLIST: readonly string[] = Object.freeze([
   "/setup/*",
   "/api/setup",
   "/api/setup/*",
-  // The way out (REQ-070 c2, REQ-076 c3). Settings › Account is where
-  // cancelling, resuming, exporting, invoices, sign-out and deletion all live.
+  // The way out. Settings › Account is where cancelling, resuming, exporting, invoices, sign-out
+  // and deletion all live.
   "/app/settings/account",
   "/api/settings",
   "/api/export",
@@ -120,10 +119,9 @@ export function setupRedirectFor(a: {
   if (a.setup === null) return null;
 
   if (a.setup.complete) {
-    // "when they return to it, then they are not asked the three
-    // decisions again and are taken onward" (REQ-025 c4). Only `/setup`
-    // itself is redirected — `/setup/waiting` now sends everyone to the
-    // app on its own (issue #782).
+    // "when they return to it, then they are not asked the three decisions again and are taken
+    // onward". Only `/setup` itself is redirected — `/setup/waiting` now sends everyone to the app
+    // on its own.
     return a.path === SETUP_PATH ? APP_PATH : null;
   }
 

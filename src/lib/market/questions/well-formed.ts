@@ -1,5 +1,5 @@
-// SPEC §6 (2026-10-07, issue 1314) — a search nobody would type as it
-// stands is never measured and never planned, in any market.
+// SPEC §6 — a search nobody would type as it stands is never measured and never planned, in any
+// market.
 //
 // The customer panel's passes measured and planned searches that are not
 // searches: "best bakery near me near me", "chartered accountant vs",
@@ -15,8 +15,8 @@
 //   * a rival called by its domain's label where that is no word of its
 //     name ("abcplumbingaustin" for ABC Home & Commercial Services).
 //
-// And two from the first free scans of real local businesses (issue 1449),
-// both from the vendor's own keyword lists:
+// And two from the first free scans of real local businesses, both from the vendor's own keyword
+// lists:
 //
 //   * a directory's padded listing name ("a a a plumbing services", "aaa
 //     plumbers"): the letter a said over so a name sorts first;
@@ -57,8 +57,8 @@ function saysAPhraseTwice(words: readonly string[]): boolean {
   return false;
 }
 
-/** A listing name padded to sort first in a directory (issue 1449): "a"
- *  said twice running, or a word that opens with "aaa". */
+/** A listing name padded to sort first in a directory: "a" said twice running, or a word that opens
+ * with "aaa". */
 function paddedName(words: readonly string[]): boolean {
   return words.some((word, i) => (word === "a" && words[i + 1] === "a") || /^a{3,}/.test(word));
 }
@@ -123,9 +123,9 @@ export function malformedSearch(search: string, rivals: readonly NamedRival[] = 
 const NAME_MAX_WORDS = 4;
 
 /**
- * A rival as a search names it (D50): its whole name in lower case, with its
- * accents, else the whole short name buyers search it under, else `null` —
- * never a cut name. A web address is no name ("boot" is not "Boot.dev").
+ * A rival as a search names it: its whole name in lower case, with its accents, else the whole
+ * short name buyers search it under, else `null` — never a cut name. A web address is no name
+ * ("boot" is not "Boot.dev").
  */
 export function comparisonName(rival: NamedRival): string | null {
   const spelt = (text: string): string => text.toLowerCase().replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "");

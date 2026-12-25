@@ -9,15 +9,12 @@ import type { EngineResult, StepRunner } from "./types";
 
 // ── The site list
 //
-// One call into `src/lib/publish/daily/`, which owns the four predicates:
-// a zone, `publishing_enabled`, a live destination that can publish, and
-// active access through the gate the weekly tick asks
-// (ADR-050 — one rule, one reader).
-// It is not the weekly tick's list — `dueSites()` selects on four
-// predicates this one does not carry — and it is not the hour
-// either: ADR-060's gate is `isDraftDue(tick, site)` in
-// `src/jobs/site-clock.ts`, applied by `draft/generate` to every row this
-// returns, where the tick's own `now` lives.
+// One call into `src/lib/publish/daily/`, which owns the four predicates: a zone,
+// `publishing_enabled`, a live destination that can publish, and active access through the gate the
+// weekly tick asks (one rule, one reader). It is not the weekly tick's list — `dueSites()` selects
+// on four predicates this one does not carry — and it is not the hour either: the gate is
+// `isDraftDue(tick, site)` in `src/jobs/site-clock.ts`, applied by `draft/generate` to every row
+// this returns, where the tick's own `now` lives.
 //
 // Imported at the call: the module reaches `@/lib/db`, which parses the
 // environment the moment it is imported, and a static import here would
@@ -132,7 +129,7 @@ export async function stopLeftPage(page: LeftPage, now: Date): Promise<EngineRes
 async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Date | undefined; further?: number | undefined }): Promise<EngineResult> {
   // A page its write step had no room to fix takes its one fix call here, in this step's own time, before review.
   if (!outcome.ok && outcome.because === "fix_owed") return reviewWritten(await (await import("@/lib/generate/fix-step")).fixOwedPage({ draftId: outcome.draftId, now: a.now, further: a.further }), a);
-  // Issue 1536: a step names itself, and a short pack what it lacked, so the day's kept reason says which stage left it without a page.
+  // A step names itself, and a short pack what it lacked, so the day's kept reason says which stage left it without a page.
   if (!outcome.ok) return { degraded: outcome.because === "step_failed" ? `generate:${outcome.because}:${outcome.step}` : `generate:${(outcome.because === "rules" ? outcome.stop : undefined) ?? outcome.because}` };
   const { enterReview } = await import("@/lib/publish/attempt/window");
   const entry = await enterReview({ draftId: outcome.draftId, at: a.clock ?? a.now });
@@ -141,7 +138,7 @@ async function reviewWritten(outcome: DayPageOutcome, a: { now: Date; clock?: Da
   return { done: true };
 }
 
-// ── Publishing — BP-015, built (issue #173)
+// ── Publishing
 //
 // One call into `src/lib/publish/attempt/deliver.ts`, which owns the edge.
 // The delivery writes `verify_due_at`, which `runDueChecks` reads each hour.
@@ -166,10 +163,10 @@ export async function publishApproved(a: { readonly draftId: string; readonly de
   return { done: true };
 }
 
-// ── The attempt, sent for its moment — issue #790.
+// ── The attempt, sent for its moment.
 //
-// An approval (the customer's, or the window's end) used to wait for the
-// hourly publish tick. `schedulePublish` asks the publishing engine when the
+// An approval (the customer's, or the window's end) does not wait for the
+// hourly publish tick: `schedulePublish` asks the publishing engine when the
 // page first becomes publishable and due and sends one `publish/execute`
 // stamped for that moment; `publishDue` is what that event runs — the
 // one-page form of the tick's read (approving at window end) and then
@@ -213,7 +210,7 @@ export async function publishDue(a: {
   return publishApproved(page);
 }
 
-// ── The retries that have come round — BUILD §9, issue #200. Built.
+// ── The retries that have come round — BUILD §9. Built.
 //
 // One call into `src/lib/publish/attempt/due.ts`, which owns the rule. The
 // tick that reads this re-enters every page it returns through
@@ -260,7 +257,7 @@ export async function duePagesBySite<T extends { readonly draftId: string }>(pag
   return inDateOrder(pages);
 }
 
-// ── The windows that have run out — SPEC §7, issue 709. Built.
+// ── The windows that have run out — SPEC §7. Built.
 //
 // One call into `src/lib/publish/attempt/window.ts`, which owns the rule:
 // a page in review whose window has run out, told on the pair in force and
@@ -275,16 +272,14 @@ export async function duePublishApprovals(now: Date): Promise<readonly { readonl
   return dueApprovals(now);
 }
 
-// ── The 24-hour check — BUILD §9, issue #50. Built.
+// ── The 24-hour check — BUILD §9. Built.
 //
-// **Two calls, and the second is the point.** The check records what
-// ReachKit saw and stops; the `published` mail (§12) is a separate
-// obligation of the same tick, and it is sent **on the same occasion in
-// all three arms** — a failed check, an absent page and an unconfirmed
-// check are none of them a reason to send nothing (REQ-062 c5). Putting
-// the send inside `verifyLive` would hide that behind the check and would
-// make the publishing subsystem import the mail seam; keeping it here
-// leaves both obligations visible in the one place the tick is described.
+// **Two calls, and the second is the point.** The check records what ReachKit saw and stops; the
+// `published` mail (§12) is a separate obligation of the same tick, and it is sent **on the same
+// occasion in all three arms** — a failed check, an absent page and an unconfirmed check are none
+// of them a reason to send nothing. Putting the send inside `verifyLive` would hide that behind the
+// check and would make the publishing subsystem import the mail seam; keeping it here leaves both
+// obligations visible in the one place the tick is described.
 //
 // A run that recorded nothing — the check is not due, has already run, or
 // never will — sends nothing and is not a degradation: those are the

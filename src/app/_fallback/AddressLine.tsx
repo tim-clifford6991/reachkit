@@ -42,28 +42,20 @@ export function AddressLine(p: {
 }): React.JSX.Element {
   const [before = "", after = ""] = copy(p.copyKey, { [SLOT]: SENTINEL }).split(SENTINEL);
   return (
-    // **A declared scroll container, and it takes its card's alignment**
-    // (issue #327; alignment corrected 2026-09-21 on the owner's review of
-    // #936).
+    // **A declared scroll container, and it takes its card's alignment.**
     //
-    // `.num` bans every break inside a value — `overflow-wrap`,
-    // `word-break` and `white-space` all say so, and `src/ui/type.css`
-    // states why: "a value that cannot fit now overflows its box instead
-    // of quietly rewriting itself … ADR-093's rule decides what happens
-    // next — the *box* changes, with the `overflow-x-auto` wrap". So the
-    // box changes here, in the same classes the registered `Table` carries
-    // (`min-w-0`, because a scroll container that cannot shrink never
-    // scrolls).
+    // `.num` bans every break inside a value — `overflow-wrap`, `word-break` and `white-space` all
+    // say so, and `src/ui/type.css` states why: "a value that cannot fit now overflows its box
+    // instead of quietly rewriting itself … the *box* changes, with the `overflow-x-auto` wrap". So
+    // the box changes here, in the same classes the registered `Table` carries (`min-w-0`, because
+    // a scroll container that cannot shrink never scrolls).
     //
-    // **It was `text-start`, and that was the wrong half of a real
-    // hazard.** A line centred inside a box it overflows puts half the
-    // overflow to the *left*, where no scroll position in a left-to-right
-    // document can reach it. True — but the sentence around the value
-    // wraps at its spaces, so at the widths the 2026-09-20 ruling names
-    // the paragraph does not overflow at all: at 390 it is 326px holding a
-    // 289px value, 37px to spare, and it simply takes two lines.
-    // `text-start` then left-aligned those two lines under a centred
-    // heading and a centred line, which is what the owner saw.
+    // **It was `text-start`, and that was the wrong half of a real hazard.** A line centred inside
+    // a box it overflows puts half the overflow to the *left*, where no scroll position in a
+    // left-to-right document can reach it. True — but the sentence around the value wraps at its
+    // spaces, so at phone widths the paragraph does not overflow at all: at 390 it is 326px holding
+    // a 289px value, 37px to spare, and it simply takes two lines. `text-start` then left-aligned
+    // those two lines under a centred heading and a centred line, which is what the owner saw.
     //
     // So the sentence centres with the rest of the card, and the hazard is
     // recorded rather than guarded against at a width the product does not

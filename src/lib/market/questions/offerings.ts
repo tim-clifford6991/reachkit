@@ -1,5 +1,5 @@
-// src/lib/market/questions/offerings.ts — a business that sells several
-// lines is measured across all of them (issue 1454).
+// src/lib/market/questions/offerings.ts — a business that sells several lines is measured across
+// all of them.
 //
 // The profile names 1–4 offerings, each with its own category and its share
 // of the site. Before this, one category stood for the whole business, so a

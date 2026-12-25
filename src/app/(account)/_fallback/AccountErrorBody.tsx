@@ -1,25 +1,21 @@
-// The account error screen (issue #372).
-// src/app/(account)/_fallback/AccountErrorBody.tsx, loaded by `(account)/error.tsx` only once a screen has failed.
+// The account error screen. src/app/(account)/_fallback/AccountErrorBody.tsx, loaded by
+// `(account)/error.tsx` only once a screen has failed.
 //
 // "The error page is the same shape with one written line", inside the app.
 // The control is the Overview, for `not-found.tsx`'s reason beside it: a
 // signed-in customer whose screen failed is going back to one place, and it
 // is not a scan field.
 //
-// **This boundary is above the app shell.** `error.js` wraps its own
-// segment's children, so a throw anywhere under `(account)` — including
-// inside `(account)/app/layout.tsx`, which is where the sidebar, the domain
-// block and the publishing card are read — lands here with no shell around
-// it. That is the honest rendering: the shell states the publishing state
-// (REQ-040), and a shell that could not be read must not be drawn from
-// nothing.
+// **This boundary is above the app shell.** `error.js` wraps its own segment's children, so a throw
+// anywhere under `(account)` — including inside `(account)/app/layout.tsx`, which is where the
+// sidebar, the domain block and the publishing card are read — lands here with no shell around it.
+// That is the honest rendering: the shell states the publishing state, and a shell that could not
+// be read must not be drawn from nothing.
 //
-// **The control is a plain `<a>`, not `next/link`** (issue 1341). Every
-// other in-app link is a client transition (SPEC §4,
-// 2026-10-08). This one is the exception because Next's error boundary
-// clears its error only when the pathname changes: a client transition
-// from a failed `/app` to `/app` would leave this screen standing and the
-// control would do nothing. A full load is what tries again.
+// **The control is a plain `<a>`, not `next/link`**. Every other in-app link is a client transition
+// (SPEC §4). This one is the exception because Next's error boundary clears its error only when the
+// pathname changes: a client transition from a failed `/app` to `/app` would leave this screen
+// standing and the control would do nothing. A full load is what tries again.
 //
 // **An error boundary is a Client Component** (Next's requirement). It
 // takes no props: the thrown `error` is not ours to print, and a retry

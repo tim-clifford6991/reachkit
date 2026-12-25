@@ -1,10 +1,8 @@
 // BUILD §4.6 — "Mon–Sun columns … weekends included."
 //
-// Every date this screen states is a **site-local calendar day**, not an
-// instant: REQ-073 c1 stores the customer's zone once, and REQ-043's own
-// `rests-on` row says why it matters — "a calendar day begins and ends in
-// the customer's own local day, not the server's". A customer in UTC+13
-// opening at 01:00 local must see their own today, not the server's
+// Every date this screen states is a **site-local calendar day**, not an instant: the customer's
+// zone is stored once, and "a calendar day begins and ends in the customer's own local day, not the
+// server's". A customer in UTC+13 opening at 01:00 local must see their own today, not the server's
 // yesterday.
 //
 // A day is therefore carried as a `DayKey` — the `YYYY-MM-DD` the site's
@@ -13,12 +11,10 @@
 // hazard at all, and two days are the same day exactly when their strings
 // are equal.
 //
-// **Locale.** `../_shell/format.ts` already chose `en-US`, once, and gave
-// its reason (DECISIONS 2026-08-28: "MVP is US-English only: one
-// `SERP_LOCATION` constant"; `Intl` needs the BCP-47 spelling of that
-// pair). This file reuses that choice rather than minting a second one, and
-// the `DayKey` itself comes from `localDay`, so its shape owes nothing to
-// that choice.
+// **Locale.** `../_shell/format.ts` already chose `en-US`, once, and gave its reason ("MVP is
+// US-English only: one `SERP_LOCATION` constant"; `Intl` needs the BCP-47 spelling of that pair).
+// This file reuses that choice rather than minting a second one, and the `DayKey` itself comes from
+// `localDay`, so its shape owes nothing to that choice.
 import { tz } from "@date-fns/tz";
 import { eachDayOfInterval, endOfISOWeek, endOfMonth, startOfISOWeek, startOfMonth } from "date-fns";
 import { SHELL_LOCALE } from "../_shell/format";
@@ -54,12 +50,9 @@ function keyOfUtc(at: Date): DayKey {
 }
 
 /**
- * The last date the plan reaches (SPEC §7, 2026-10-15, issue 1455): six
- * days after today, so the next seven days always carry their planned page.
- * It replaces issue 857's Sunday before the next weekly pass, which on a
- * Saturday planned two days. A date after that pass is planned from the
- * ranking that stands today, and the pass may plan it again. `today` is
- * already site-local.
+ * The last date the plan reaches (SPEC §7): six days after today, so the next seven days always
+ * carry their planned page. A date after that pass is planned from the ranking that stands today,
+ * and the pass may plan it again. `today` is already site-local.
  */
 export function planHorizonEnd(today: DayKey): DayKey {
   return addDays(today, 6);
@@ -105,9 +98,8 @@ export function fullDate(day: DayKey): string {
   }).format(utcOf(day));
 }
 
-/** The weekday a date falls on, short — the phone list's left column
- *  (issue 930). Read from the date rather than from a list of seven
- *  strings. */
+/** The weekday a date falls on, short — the phone list's left column. Read from the date rather
+ * than from a list of seven strings. */
 export function weekdayShort(day: DayKey): string {
   return new Intl.DateTimeFormat(SHELL_LOCALE, { timeZone: "UTC", weekday: "short" }).format(
     utcOf(day)

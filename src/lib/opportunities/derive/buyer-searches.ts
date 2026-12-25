@@ -1,14 +1,12 @@
-// SPEC §6 *Write targets in the buyer's words* (2026-10-03, issue 1208).
+// SPEC §6 *Write targets in the buyer's words*.
 //
-// A market's category and synonyms are what ReachKit calls the market, not
-// what its buyer types: reachkit.app's pass of 2026-10-03 proposed "buyer
-// discovery tracking pricing" and "search and ai ranking pricing", and the
-// fit judgement — which is told wording says nothing about fit — kept them
-// at 3. Two small-tier calls a pass, both before that judgement:
+// A market's category and synonyms are what ReachKit calls the market, not what its buyer types,
+// and the fit judgement, which is told wording says nothing about fit, cannot catch it. Two
+// small-tier calls a pass, both before that judgement:
 //
 //   `writeBuyerSearches`  the searches a buyer types for the job's problems
-//                         and buying decisions, written from the market's buyer and job
-//                         and the site's tracked buyer prompts (D19).
+//                         and buying decisions, written from the market's buyer and job and the
+//                         site's tracked buyer prompts.
 //   `judgeTyped`          "would a buyer search this?" — over every search
 //                         nothing measured, whoever worded it.
 //

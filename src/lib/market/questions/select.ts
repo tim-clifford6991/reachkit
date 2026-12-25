@@ -1,4 +1,4 @@
-// BUILD §6.7 step 3 — the one intent classifier and the deterministic selection (issue #26; WO-073 and WO-074's plans)
+// BUILD §6.7 step 3 — the one intent classifier and the deterministic selection
 //
 // "**selection is deterministic and auditable end to end — the LLM touches
 // vocabulary, never selection**" (BUILD §6.7). Nothing in this file takes a
@@ -15,13 +15,11 @@
 // invents, repeats or pads a row to reach twelve. Fewer than twelve is a
 // complete result, never a shortfall.
 //
-// **The relevance guard follows BUILD §6.7, not the archived WO-073's
-// paraphrase of it.** The spec's rule is "every non-generic token must be
-// supported by the profile's vocabulary", and its own worked example —
-// "employee onboarding checklist HR" dying for a user-onboarding SaaS —
-// survives only under that reading: the weaker "shares at least one token"
-// rule WO-073 step 4 wrote down would keep it alive on `onboarding` alone.
-// Where the spec rules, the archived plan does not re-open it (CLAUDE.md).
+// **The relevance guard follows BUILD §6.7.** The spec's rule is "every non-generic token must be
+// supported by the profile's vocabulary", and its own worked example — "employee onboarding
+// checklist HR" dying for a user-onboarding SaaS — survives only under that reading: a weaker
+// "shares at least one token" rule would keep it alive on `onboarding` alone. Where the spec rules,
+// the archived plan does not re-open it (CLAUDE.md).
 import { SHAPES, languagePack } from "@/lib/locale/language";
 import type { Language, Place } from "@/lib/locale/locales";
 import { BATTERY, SELECTION, WINNABILITY } from "@/lib/config/constants";
@@ -36,33 +34,30 @@ import type { SuggestionRow } from "./market-set";
 import { malformedSearch } from "./well-formed";
 import { isCategoryName } from "@/lib/market/rivals/category-name";
 
-/** A row selection reads: a suggestion, or a ranked keyword pooled beside
- *  them (SPEC §6 thin markets, #778). `rivals` names the tracked rivals that
- *  rank for it; their brand tokens support it in the relevance guard. */
+/** A row selection reads: a suggestion, or a ranked keyword pooled beside them (SPEC §6 thin
+ * markets). `rivals` names the tracked rivals that rank for it; their brand tokens support it in
+ * the relevance guard. */
 export interface MarketRow extends SuggestionRow {
   rivals?: readonly string[];
 }
 
 export type Intent = "decision" | "solution" | "problem" | "informational";
 
-/** BP-025 `## Public interface`. `rank` is 1…n in the returned order. */
+/** `rank` is 1…n in the returned order. */
 export interface SelectedSearch {
   keyword: string;
   volume: number;
   intent: Intent;
   score: number;
   rank: number;
-  /** The volume step this search was admitted at (SPEC §6 thin markets,
-   *  2026-09-16) — the highest of `SELECTION.volumeSteps` its volume meets,
-   *  and never below the floor the selection ran at. Absent on a report
-   *  stored before #778, which selected at `SELECTION.volumeFloorPerMonth`. */
+  /** The volume step this search was admitted at (SPEC §6 thin markets) — the highest of
+   * `SELECTION.volumeSteps` its volume meets, and never below the floor the selection ran at.
+   * Absent on an older report, which selected at `SELECTION.volumeFloorPerMonth`. */
   floor?: number;
-  /** The vendor's keyword difficulty, 0–100, where it gave one (issue 858)
-   *  — derivation bands the target by it. */
+  /** The vendor's keyword difficulty, 0–100, where it gave one — derivation bands the target by it. */
   difficulty?: number;
-  /** True where the search is one of the market's own searched terms
-   *  (SPEC §6, owner D65, issue 1303): measured at its own volume, whatever
-   *  the site's demand ceiling. */
+  /** True where the search is one of the market's own searched terms (SPEC §6): measured at its own
+   * volume, whatever the site's demand ceiling. */
   term?: true;
   /** The vendor's search trend, where it gave one. */
   trend?: SearchTrend;
@@ -81,12 +76,11 @@ export function measuredFields(row: { difficulty?: number | null; trend?: Search
 //   solution      {category} software|tool|app|platform
 //   problem       how to {job} · {pain phrase}
 //   informational what is X
-// The one place the spec gives a shape rather than a phrase is "{pain
-// phrase}", which has no shape at all — so it is read here as a closed table
-// of pain markers (rule 1.1, chosen: reversal cost is one array in this file,
-// and nothing is stored from it). Anything matching no table is
-// `informational`, the lowest weight — an unrecognised search can never
-// outrank a recognised decision search on its classification alone.
+// The one place the spec gives a shape rather than a phrase is "{pain phrase}", which has no shape
+// at all — so it is read here as a closed table of pain markers (chosen: reversal cost is one array
+// in this file, and nothing is stored from it). Anything matching no table is `informational`, the
+// lowest weight — an unrecognised search can never outrank a recognised decision search on its
+// classification alone.
 
 /** Matched in this order; the first table that matches decides. `problem` is
  *  tried before `solution` so an anchored "how to …" stays a problem search
@@ -148,13 +142,11 @@ export function namesAnyOf(keyword: string, phrases: readonly string[], language
 // ── The four predicates ────────────────────────────────────────────────────
 
 /**
- * The profile's brand tokens that name the business (SPEC §6, 2026-10-14,
- * issue 1423). A product name made only of the market's own words — its
- * category, its vocabulary, its offering type — is also the category's word
- * ("Payments", "Billing" for a payment processing platform), and dropping
- * every search that says it drops the market. The same test issue 1369
- * applies to a rival's name; a token with one word of its own ("Radar",
- * "Marketing Hub") still names the business.
+ * The profile's brand tokens that name the business (SPEC §6). A product name made only of the
+ * market's own words — its category, its vocabulary, its offering type — is also the category's
+ * word ("Payments", "Billing" for a payment processing platform), and dropping every search that
+ * says it drops the market. The same test a rival's name gets; a token with one word of its own
+ * ("Radar", "Marketing Hub") still names the business.
  *
  * The first token is the business's own name (the mail and the writer read
  * it so) and always stands, and a vocabulary phrase that says it
@@ -180,16 +172,15 @@ export function classifyIntent(keyword: string, p: Profile, where?: PlacedBusine
   const local = where != null && asksForService(keyword, p, where);
   for (const [intent, patterns] of INTENT_PATTERNS) {
     if (!patterns.some((pattern) => pattern.test(text))) continue;
-    // Issue 1561: only a "best" or "vs", or an anchored "how to", outranks
-    // a local service asked for where it is sold.
+    // Only a "best" or "vs", or an anchored "how to", outranks a local service asked for where it
+    // is sold.
     return local && intent !== "decision" && !HOW_TO.test(text) ? "solution" : intent;
   }
   return local ? "solution" : "informational";
 }
 
-/** The business a search is read against where it can serve one place
- *  (issue 1561): its kind, the place it serves, `null` where it serves
- *  none, and the market's own words for what it sells. */
+/** The business a search is read against where it can serve one place: its kind, the place it
+ * serves, `null` where it serves none, and the market's own words for what it sells. */
 export interface PlacedBusiness {
   kind?: BusinessKind | null;
   serves?: Place | null;
@@ -197,13 +188,11 @@ export interface PlacedBusiness {
 }
 
 /**
- * Whether a search asks a business that serves one place for its service
- * there (issue 1561): the kind is one that can serve a place, the search
- * names that place, says "near me", or carries one of its language's local
- * words ("emergency", "24 hour", "notdienst"), and what it asks for is the
- * business's own offering (`namesOffering`). "emergency plumber austin" is
- * bought, not read about, for a plumber in Austin as much as "aeo software"
- * is for a software maker.
+ * Whether a search asks a business that serves one place for its service there: the kind is one
+ * that can serve a place, the search names that place, says "near me", or carries one of its
+ * language's local words ("emergency", "24 hour", "notdienst"), and what it asks for is the
+ * business's own offering (`namesOffering`). "emergency plumber austin" is bought, not read about,
+ * for a plumber in Austin as much as "aeo software" is for a software maker.
  */
 export function asksForService(keyword: string, p: Profile, where: PlacedBusiness): boolean {
   const kind = where.kind ?? null;
@@ -233,22 +222,19 @@ export function stemKey(keyword: string, language: Language = "en"): string {
  * least one token must actually be supported — so an empty profile supports
  * nothing and passes nothing, rather than passing every keyword vacuously.
  *
- * The support set is the profile's and only the profile's: its `vocabulary`,
- * `category`, `offeringType`, `job`, every offering's category and name
- * (issue 1454), `audienceTerms` and `namedRivals`. The
- * last is not decoration — `SELECTION.maxRivalBrand` admits up to three
- * rival-brand searches into the twelve, which a guard blind to the rivals the
- * site itself names would delete before the cap ever saw them.
+ * The support set is the profile's and only the profile's: its `vocabulary`, `category`,
+ * `offeringType`, `job`, every offering's category and name, `audienceTerms` and `namedRivals`. The
+ * last is not decoration — `SELECTION.maxRivalBrand` admits up to three rival-brand searches into
+ * the twelve, which a guard blind to the rivals the site itself names would delete before the cap
+ * ever saw them.
  *
- * One addition from outside the profile: the category the founder confirmed
- * (`sites.category`, or the free report's correction), where the pass has
- * one. It is the seed the market was bought on (#767), so a guard blind to
- * its words would delete the very searches it asked for.
+ * One addition from outside the profile: the category the founder confirmed (`sites.category`, or
+ * the free report's correction), where the pass has one. It is the seed the market was bought on,
+ * so a guard blind to its words would delete the very searches it asked for.
  *
- * And for a ranked keyword pooled from a tracked rival (SPEC §6 thin
- * markets, #778): that rival's brand tokens — its domain's first label — so
- * "appcues alternatives" survives off the rival's own rows. The category's
- * head term is already inside `category`'s tokens.
+ * And for a ranked keyword pooled from a tracked rival (SPEC §6 thin markets): that rival's brand
+ * tokens — its domain's first label — so "appcues alternatives" survives off the rival's own rows.
+ * The category's head term is already inside `category`'s tokens.
  */
 export function passesRelevanceGuard(
   keyword: string,
@@ -270,14 +256,12 @@ export function passesRelevanceGuard(
 }
 
 /**
- * Whether a search names what a business measured in its town offers (issue
- * 1449). A local buyer searches for the service or the place to go — "water
- * heater repair", "coffee shop", "french restaurant" — so the search's head,
- * the last word of what it asks for before any "for", "in" or "near" and
- * past the words that say where or when, is a word of the business's
- * category, offering, job or confirmed market, or a word that names a
- * provider or a service in any trade. "seasonal ingredients" for a
- * restaurant, or "hmrc online accounts" for an accountant, names neither.
+ * Whether a search names what a business measured in its town offers. A local buyer searches for
+ * the service or the place to go — "water heater repair", "coffee shop", "french restaurant" — so
+ * the search's head, the last word of what it asks for before any "for", "in" or "near" and past
+ * the words that say where or when, is a word of the business's category, offering, job or
+ * confirmed market, or a word that names a provider or a service in any trade. "seasonal
+ * ingredients" for a restaurant, or "hmrc online accounts" for an accountant, names neither.
  * `subject` is the search without its town.
  */
 export function namesOffering(subject: string, p: Profile, marketWords?: string): boolean {
@@ -307,7 +291,7 @@ function supportSet(p: Profile, category?: string, rivals: readonly string[] = [
     p.category,
     p.offeringType,
     p.job,
-    // Issue 1454: every line the business sells is its market too.
+    // Every line the business sells is its market too.
     ...(p.offerings ?? []).flatMap((o) => [o.category, o.name]),
     ...p.vocabulary,
     ...p.audienceTerms,
@@ -358,16 +342,15 @@ function byRank(a: Candidate, b: Candidate): number {
 /**
  * The twelve — or as many as the market yielded.
  *
- * `score = intent weight × log10(volume + 1)` (× `SELECTION.longTailWeight`
- * for a long-tail search at cold start, issue 858), volume floor 50/mo unless
- * the caller steps it down (SPEC §6 thin markets, `widen.ts`), difficulty
- * ceiling `difficultyCeiling` of the footprint where the vendor gave one, else volume
- * ceiling `qualifyingDemand` of the proven volume (SPEC §0 *Footprint*), own-brand
- * dropped, relevance guard against the profile's vocabulary, near-duplicate
- * collapse, composition constraints. Pure: no context, no clock, no I/O.
+ * `score = intent weight × log10(volume + 1)` (× `SELECTION.longTailWeight` for a long-tail search
+ * at cold start), volume floor 50/mo unless the caller steps it down (SPEC §6 thin markets,
+ * `widen.ts`), difficulty ceiling `difficultyCeiling` of the footprint where the vendor gave one,
+ * else volume ceiling `qualifyingDemand` of the proven volume (SPEC §0 *Footprint*), own-brand
+ * dropped, relevance guard against the profile's vocabulary, near-duplicate collapse, composition
+ * constraints. Pure: no context, no clock, no I/O.
  *
- * The two caps (rival-brand, how-to) hold; the floors that forced best, top
- * and vs searches into the twelve are gone (SPEC §6, 2026-09-29, issue 1134).
+ * The two caps (rival-brand, how-to) hold; the floors that forced best, top and vs searches into
+ * the twelve are gone (SPEC §6).
  */
 export function selectTwelve(a: {
   profile: Profile;
@@ -375,9 +358,8 @@ export function selectTwelve(a: {
   /** The founder's confirmed category, where the pass has one — it joins
    *  the relevance guard's support set. */
   category?: string;
-  /** A concluded market's other names (#1195): they join the support set
-   *  beside the category, so a search in the market's own words is not
-   *  dropped as off-topic. */
+  /** A concluded market's other names: they join the support set beside the category, so a search
+   * in the market's own words is not dropped as off-topic. */
   synonyms?: readonly string[];
   /** The volume floor, one of `SELECTION.volumeSteps`. Defaults to the
    *  first step. */
@@ -386,15 +368,13 @@ export function selectTwelve(a: {
   ownRanked: number;
   /** What the site has proven (§0 *Footprint*): the volume ceiling scales with its biggest search, the difficulty ceiling with its count too. */
   proven: Proof;
-  /** The market in force, where the site has one (SPEC §6, owner D65, issue
-   *  1303): its searched terms are measured at their own volume — the
-   *  demand and difficulty ceilings are for what the site is offered to
-   *  write, and a market's own searches are what it is measured on — and a
-   *  search that is off this market is never selected (`measured.ts`). */
+  /** The market in force, where the site has one (SPEC §6): its searched terms are measured at
+   * their own volume — the demand and difficulty ceilings are for what the site is offered to
+   * write, and a market's own searches are what it is measured on — and a search that is off this
+   * market is never selected (`measured.ts`). */
   measured?: MeasuredMarket;
-  /** Where the pass measures, where it has no market in force to say so (a
-   *  free scan with a town, issue 1441): the town is where a search is asked,
-   *  not part of what the business sells. */
+  /** Where the pass measures, where it has no market in force to say so (a free scan with a town):
+   * the town is where a search is asked, not part of what the business sells. */
   place?: Place;
   /** How many to return; the twelve unless a caller wants the runners-up
    *  too, to have them judged with the twelve. */
@@ -405,8 +385,8 @@ export function selectTwelve(a: {
   const floor = a.floor ?? SELECTION.volumeFloorPerMonth;
   // A search of unmeasured difficulty above the most demand this site may be offered takes no slot among the twelve.
   const ceiling = qualifyingDemand(a.proven.volume);
-  // Issue 858: nor one harder than its footprint allows, by the vendor's own
-  // difficulty. The ladder steps volume down; it never raises this.
+  // Nor one harder than its footprint allows, by the vendor's own difficulty. The ladder steps
+  // volume down; it never raises this.
   const hardest = difficultyCeiling(difficultyFootprint(a.ownRanked, a.proven));
   // While the demand ceiling is at its cold-start floor, specific long-tail
   // searches lead: a new site wins "seo content brief template for
@@ -414,13 +394,13 @@ export function selectTwelve(a: {
   const coldStart = ceiling === WINNABILITY.demandFloor;
   const named = [a.category ?? "", ...(a.synonyms ?? [])].filter((n) => n.trim() !== "");
   const marketWords = named.length === 0 ? undefined : named.join(" ");
-  // D67: the place is where the search is asked, not part of what is sold.
+  // The place is where the search is asked, not part of what is sold.
   const place = a.measured?.place ?? a.place;
   const where: PlacedBusiness = { kind: profile.kind, serves: place, marketWords };
 
   const survivors: Candidate[] = [];
-  // D65: the market's own searched terms, each at its volume. On the market
-  // by what they are, so neither ceiling nor the relevance guard reads them.
+  // The market's own searched terms, each at its volume. On the market by what they are, so neither
+  // ceiling nor the relevance guard reads them.
   for (const term of a.measured?.terms ?? []) {
     const keyword = term.term.toLowerCase().replace(/\s+/g, " ").trim();
     if (term.volume < LOWEST_FLOOR || keyword === "" || malformedSearch(keyword, a.measured?.rivals) !== null) continue;
@@ -439,8 +419,8 @@ export function selectTwelve(a: {
   }
   for (const row of a.market) {
     if (row.volume < floor || (row.difficulty == null && row.volume > ceiling)) continue;
-    // Issue 1314: a search nobody would type as it stands is not measured,
-    // whatever volume the vendor lists it at, with or without a market.
+    // A search nobody would type as it stands is not measured, whatever volume the vendor lists it
+    // at, with or without a market.
     if (malformedSearch(row.keyword, a.measured?.rivals) !== null) continue;
     if (a.measured !== undefined && neverMeasured(row.keyword, a.measured) !== null) continue;
     const difficulty = row.difficulty ?? null;
@@ -450,8 +430,7 @@ export function selectTwelve(a: {
     const rivals = row.rivals ?? [];
     const subject = place === undefined ? row.keyword : withoutPlace(row.keyword, place);
     if (!passesRelevanceGuard(subject, profile, marketWords, rivals)) continue;
-    // Issue 1449: a business measured in its town is searched for by what
-    // it offers.
+    // A business measured in its town is searched for by what it offers.
     if (place !== undefined && !namesOffering(subject, profile, marketWords)) continue;
     const longTail = coldStart && contentTokens(row.keyword, profile.language).length >= SELECTION.longTailWords;
     survivors.push({
@@ -501,15 +480,15 @@ export function selectTwelve(a: {
     (!candidate.howTo || count((c) => c.howTo) < SELECTION.maxHowTo);
 
   const answering = (candidate: Candidate): boolean => candidate.intent === "problem" || candidate.intent === "informational";
-  // D65: the market's terms first, most searched first, in up to
-  // `SELECTION.maxMarketTerms` of the places; then everything by score.
+  // The market's terms first, most searched first, in up to `SELECTION.maxMarketTerms` of the
+  // places; then everything by score.
   const terms = ranked.filter((candidate) => candidate.term).sort((x, y) => y.volume - x.volume || byRank(x, y));
   for (const candidate of terms.slice(0, Math.min(SELECTION.maxMarketTerms, limit))) {
     if (picked.size >= limit) break;
     picked.add(candidate);
   }
-  // Issue 1549: and at least `SELECTION.minAnswering` how-to or
-  // informational searches where the market holds them, inside both caps.
+  // And at least `SELECTION.minAnswering` how-to or informational searches where the market holds
+  // them, inside both caps.
   for (const candidate of ranked) {
     if (count(answering) >= SELECTION.minAnswering || picked.size >= limit) break;
     if (answering(candidate) && admits(candidate)) picked.add(candidate);
@@ -536,8 +515,8 @@ export function selectTwelve(a: {
   return selected;
 }
 
-/** BP-025 `## NFR budget`: "selected count and which constraint bound it".
- *  Counts and constraint names only — never a keyword. */
+/** "selected count and which constraint bound it". Counts and constraint names only — never a
+ * keyword. */
 function logSelection(eligible: number, selected: number, floor: number): void {
   const boundBy =
     selected >= BATTERY.QUESTIONS ? "questions" : selected === eligible ? "market" : "caps";

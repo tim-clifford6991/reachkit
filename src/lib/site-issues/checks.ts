@@ -6,9 +6,9 @@
 // `SITE_CHECKS` order, each either a count with the set it was measured over
 // or a reason it could not run.
 //
-// Severity, owner ruling 2026-09-14: a zero is "Nothing to fix"; a site-wide
-// fault is "Critical" whenever present; a per-page count is "Worth fixing"
-// from one and "Critical" at `SITE_ISSUES.CRITICAL_PAGE_SHARE` of its set.
+// Severity: a zero is "Nothing to fix"; a site-wide fault is "Critical" whenever present; a
+// per-page count is "Worth fixing" from one and "Critical" at `SITE_ISSUES.CRITICAL_PAGE_SHARE` of
+// its set.
 import { AI_READER_AGENTS, SITE_ISSUES } from "@/lib/config/constants";
 import type { Measured } from "@/lib/measure/measured";
 import type { RobotsPolicy } from "@/lib/egress/types";
@@ -24,10 +24,9 @@ import {
   type SiteIssuesSection,
 } from "./types";
 
-/** One crawled page, as the checks need it. `links` are the in-scope pages
- *  it links to, as crawl identities; `fetchMs` is how long the crawl's own
- *  fetch took, `null` where the document came from the cache; `againMs` is
- *  the second read of a page whose first was slow (issue 1550). */
+/** One crawled page, as the checks need it. `links` are the in-scope pages it links to, as crawl
+ * identities; `fetchMs` is how long the crawl's own fetch took, `null` where the document came
+ * from the cache; `againMs` is the second read of a page whose first was slow. */
 export interface CheckedPage {
   key: string;
   title: string;
@@ -156,11 +155,10 @@ function missingOrDuplicate(
   return { affected, missing, duplicate };
 }
 
-/** SPEC §9, 2026-09-29 (D14): answer readers the access rules block, plus
- *  pages whose own snippet control keeps them out of an AI answer. A blocked
- *  reader is site-wide, so Critical whenever present; with none blocked the
- *  pages follow the per-page steps. `pages` holds the snippet-controlled
- *  pages, and `over` is the readers and the pages together. */
+/** SPEC §9: answer readers the access rules block, plus pages whose own snippet control keeps them
+ * out of an AI answer. A blocked reader is site-wide, so Critical whenever present; with none
+ * blocked the pages follow the per-page steps. `pages` holds the snippet-controlled pages, and
+ * `over` is the readers and the pages together. */
 function aiReaders(robots: Measured<RobotsPolicy>, blocked: Blocked, pages: readonly CheckedPage[]): SiteIssue {
   if (robots.kind === "unmeasured") return couldNot("ai_readers_blocked", "access_rules_unreadable");
   const unquotable = pages.filter((p) => p.facts.snippetBlocked === true).map((p) => p.key);
@@ -248,8 +246,8 @@ export function checkSite(a: {
       ? couldNot("sitemap", "sitemap_unreadable")
       : siteWide("sitemap", a.crawl.sitemap === "absent" ? 1 : 0, 1, "site");
 
-  // Issue 1550: slow only where two reads agree, and the time is kept — the
-  // quicker of the two, so the figure is one both reads reached.
+  // Slow only where two reads agree, and the time is kept — the quicker of the two, so the figure
+  // is one both reads reached.
   const timed = pages.filter((p) => p.fetchMs !== null);
   const slowPages = timed.flatMap((p) =>
     (p.fetchMs ?? 0) >= SITE_ISSUES.SLOW_PAGE_MS && (p.againMs ?? 0) >= SITE_ISSUES.SLOW_PAGE_MS

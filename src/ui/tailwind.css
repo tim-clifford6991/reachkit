@@ -1,11 +1,10 @@
 /* src/ui/tailwind.css — the entry point, and the one daisyUI theme.
  *
- * Tailwind 4 has no implicit entry point: a stylesheet has to
- * `@import "tailwindcss"` before any utility or daisyUI class is emitted.
- * This is that stylesheet, and it is where the theme lives: `docs/DESIGN.md`
- * ("Tokens") — one theme, `reachkit`, declared once here as a
- * `@plugin "daisyui/theme"` block. `tailwind.config.ts` and its `@config`
- * bridge are gone (#560); nothing else configures Tailwind.
+ * Tailwind 4 has no implicit entry point: a stylesheet has to `@import "tailwindcss"` before any
+ * utility or daisyUI class is emitted. This is that stylesheet, and it is where the theme lives:
+ * `docs/DESIGN.md` ("Tokens") — one theme, `reachkit`, declared once here as a `@plugin
+ * "daisyui/theme"` block. `tailwind.config.ts` and its `@config` bridge are gone; nothing else
+ * configures Tailwind.
  *
  * Imported by the root layout after `theme.css`, so the tokens this theme
  * reads through `var()` are declared before it.
@@ -26,15 +25,12 @@
 /* daisyUI's base reset, components and utilities, with none of its bundled
  * themes: `themes: false` emits no palette, so no second copy of any value
  * `theme.css` states. */
-/* SPEC §7 (2026-09-20, issue 929): the hosted page's article typography.
- * `docs/DESIGN.md`'s library list admits it for exactly this — "the
- * hand-kept article class tables (`prose` on hosted pages and the
- * preview)" — and daisyUI 5 already bridges it to this theme
- * (`daisyui/utilities/typography.css` maps every `--tw-prose-*` to a
- * `--color-*` slot), so `prose` is the theme's colours and not a second
- * palette. The bridge's `:root .prose` outranks the plugin's own `.prose`
- * whichever order the two are emitted in, so this sits beside daisyUI
- * rather than depending on being after it. */
+/* SPEC §7: the hosted page's article typography. `docs/DESIGN.md`'s library list admits it for
+ * exactly this — "the hand-kept article class tables (`prose` on hosted pages and the preview)" —
+ * and daisyUI 5 already bridges it to this theme (`daisyui/utilities/typography.css` maps every
+ * `--tw-prose-*` to a `--color-*` slot), so `prose` is the theme's colours and not a second
+ * palette. The bridge's `:root .prose` outranks the plugin's own `.prose` whichever order the two
+ * are emitted in, so this sits beside daisyUI rather than depending on being after it. */
 @plugin "@tailwindcss/typography";
 
 /* `include` names every daisyUI module a screen uses, so a class-like word
@@ -74,9 +70,8 @@
   --radius-field: var(--r-field);
   --radius-selector: var(--r-pill);
 
-  /* The hairline every edge is drawn with (declared below). daisyUI reads
-   * `--border`, `--radius-*`, `--depth` and `--noise` with no fallback, so
-   * an undeclared slot drops the whole declaration (#243). */
+  /* The hairline every edge is drawn with (declared below). daisyUI reads `--border`, `--radius-*`,
+   * `--depth` and `--noise` with no fallback, so an undeclared slot drops the whole declaration. */
   --border: var(--border-hair);
 
   /* daisyUI's depth gradient and noise texture, off: the product has one
@@ -107,11 +102,10 @@
 /* The page's own ground and ink. Until something paints them, Tailwind's
  * preflight leaves the document white in both themes.
  *
- * And room between words (the calm layer, `docs/DESIGN.md` 2026-09-24,
- * #1062): Plus Jakarta Sans ships a 0.17em space where Arial's is 0.28em,
- * so *Sign in* and *Scan my site* read as one word. `.06em` more brings it
- * to about 0.23em; headings take `.04em` in `type.css`. On `body` an `em`
- * would inherit as pixels, so each element works it out at its own size. */
+ * And room between words (the calm layer, `docs/DESIGN.md`): Plus Jakarta Sans ships a 0.17em space
+ * where Arial's is 0.28em, so *Sign in* and *Scan my site* read as one word. `.06em` more brings it
+ * to about 0.23em; headings take `.04em` in `type.css`. On `body` an `em` would inherit as pixels,
+ * so each element works it out at its own size. */
 @layer base {
   * {
     word-spacing: 0.06em;
@@ -161,14 +155,13 @@ body {
   }
 }
 
-/* The hairline, named (#243): 1px, the width of every rule, card edge, cell
- * border and input outline — the value daisyUI's `--border` slot takes
- * above. `--color-base-300` is the colour of the same edge. */
+/* The hairline, named: 1px, the width of every rule, card edge, cell border and input outline — the
+ * value daisyUI's `--border` slot takes above. `--color-base-300` is the colour of the same edge. */
 :root {
   --border-hair: 1px;
 }
 
-/* An inactive tab, readable (owner ruling 2026-09-22, #946).
+/* An inactive tab, readable.
  *
  * daisyUI draws a tab that is not the current one as `color-mix(in oklab,
  * var(--color-base-content) 50%, transparent)` — half the base ink — and
@@ -191,7 +184,7 @@ body {
   color: var(--ink-2);
 }
 
-/* ── The motion layer (owner, 2026-09-24, #1059 · #1065) ──
+/* ── The motion layer ──
  *
  * `docs/DESIGN.md`, *The calm layer*, "Motion": one easing,
  * `cubic-bezier(.2,.7,.2,1)`, and seven timings. What a screen spends is a
@@ -202,7 +195,7 @@ body {
  *
  *   hover colour, border, tab ink   150ms — the default every `transition-*` takes
  *   press                           120ms — `.btn` below
- *   lift, arrow nudge               200ms — `duration-200` at the card (#1064)
+ *   lift, arrow nudge               200ms — `duration-200` at the card
  *   tab underline, chevron          250ms — below
  *   screen enter                    600ms — `animate-rise`, 60ms apart
  *   chart draw                      1.4s  — `SERIES_DRAW` in `src/ui/motion.ts`
@@ -277,9 +270,8 @@ body {
   transition-timing-function: var(--ease-calm);
 }
 
-/* Press is `scale: .98` on every `.btn` that can be pressed (#1063): one
- * rule rather than `active:scale-[.98]` on each button. Under reduced
- * motion the button does not move. */
+/* Press is `scale: .98` on every `.btn` that can be pressed: one rule rather than
+ * `active:scale-[.98]` on each button. Under reduced motion the button does not move. */
 @media (prefers-reduced-motion: no-preference) {
   .btn:active:not(:disabled, .btn-disabled) {
     scale: 0.98;
@@ -344,8 +336,9 @@ body {
   }
 }
 
-/* Below `lg` the app's top bar sticks over the page's head and its dock floats over its foot, and Settings'
- * tab bar sticks under the top bar (#1339): a control reached by keyboard stops clear of all three (WCAG 2.4.11). */
+/* Below `lg` the app's top bar sticks over the page's head and its dock floats over its foot, and
+ * Settings' tab bar sticks under the top bar: a control reached by keyboard stops clear of all
+ * three (WCAG 2.4.11). */
 @media (width < 64rem) {
   html:has(.dock) {
     scroll-padding-top: 5rem;

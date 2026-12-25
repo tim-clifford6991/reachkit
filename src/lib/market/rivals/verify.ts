@@ -1,5 +1,4 @@
-// src/lib/market/rivals/verify.ts — a rival's domain is checked before it
-// is kept (SPEC §6, 2026-10-07, issue 1314).
+// src/lib/market/rivals/verify.ts — a rival's domain is checked before it is kept (SPEC §6).
 //
 // The rival conclusion names each product with the domain the model gives
 // for it, and nothing checked that domain. The customer panel found two

@@ -1,5 +1,5 @@
-// src/app/api/report/{domain}/retry/route.ts — SPEC §2, issue 715 — the
-// transport adapter over "Retry this part".
+// src/app/api/report/{domain}/retry/route.ts — SPEC §2 — the transport adapter over "Retry this
+// part".
 //
 // A thin adapter and nothing more, on exactly the footing the correction
 // route beside it stands on: it parses the address segment and one body

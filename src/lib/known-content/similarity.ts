@@ -1,4 +1,4 @@
-// SPEC §7 (2026-09-20, #928) — "Known content": how close two topics are.
+// SPEC §7 — "Known content": how close two topics are.
 //
 // One number, between a planned page's topic and a page the site already
 // has. It decides whether the planned page is a repeat, so it is the one

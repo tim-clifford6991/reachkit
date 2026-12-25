@@ -1,4 +1,4 @@
-// SPEC §5 — onboarding in the background (issue #782).
+// SPEC §5 — onboarding in the background.
 //
 // Finishing setup lands the founder in `/app` while the deep pass and the
 // first draft run as a job. The shell's side panel says which step is under
@@ -20,15 +20,14 @@ export type OnboardingState =
   | {
       kind: "running";
       stage: OnboardingStage;
-      /** When the current step began, where the pass recorded it (issue
-       *  1196: the panel says when the step started). */
+      /** When the current step began, where the pass recorded it (the panel says when the step
+       * started). */
       since: string | null;
       /** A pass measured again after release, not the onboarding pass. */
       remeasure: boolean;
     }
-  /** Issue 1196: how the founder's newest pass ended, for a short while
-   *  after it did — done, failed with its reason, or stopped with its
-   *  cause — so the panel never just goes blank. */
+  /** How the founder's newest pass ended, for a short while after it did — done, failed with its
+   * reason, or stopped with its cause — so the panel never just goes blank. */
   | { kind: "ended"; end: PassEnd }
   | { kind: "notice"; key: CopyKey }
   | { kind: "none" };
@@ -64,18 +63,16 @@ export function onboardingPanel(a: {
   return { kind: "none" };
 }
 
-/** Whether the panel is saying nothing of the founder's market — nothing at
- *  all, or only how the last pass ended (issue 1196) — so a screen may state
- *  the market's reason itself. */
+/** Whether the panel is saying nothing of the founder's market — nothing at all, or only how the
+ * last pass ended — so a screen may state the market's reason itself. */
 function quietPanel(state: OnboardingState): boolean {
   return state.kind === "none" || state.kind === "ended";
 }
 
 /**
- * The release notice Overview states (issue 784): what the panel is not already
- * saying. Nothing while the pass runs, and nothing the panel shows. A market
- * too small is told in any week — a weekly pass can record it too, and its
- * sentence says Monday measures again; the others speak of the *first*
+ * The release notice Overview states: what the panel is not already saying. Nothing while the pass
+ * runs, and nothing the panel shows. A market too small is told in any week — a weekly pass can
+ * record it too, and its sentence says Monday measures again; the others speak of the *first*
  * measurement, so only in week zero.
  */
 export function overviewNotice(a: {
@@ -110,7 +107,7 @@ export const readOnboarding = cache(async function readOnboarding(): Promise<Onb
     ? onboardingPanel({ progress, notice: await readReleaseNotice(), weekZero })
     : ({ kind: "none" } as const);
   if (state.kind !== "none") return state;
-  // Issue 1196: a pass that just ended says how, rather than vanishing.
+  // A pass that just ended says how, rather than vanishing.
   const { recentPassEnd } = await import("@/lib/scan/deep/pass-end");
   const end = await recentPassEnd(account.siteId);
   return end === null ? state : { kind: "ended", end };

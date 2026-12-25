@@ -1,9 +1,8 @@
 // BUILD §4.7 — Notifications: one switch per stoppable mail.
 //
-// The rows are projected from `MAIL_KINDS`' `stoppable: 'toggle'` subset
-// (`notificationRows`), so a fourth stoppable mail arrives as a fourth
-// switch. They never touch address-wide suppression (ADR-042), and the card
-// closes by naming the mail that cannot be switched off.
+// The rows are projected from `MAIL_KINDS`' `stoppable: 'toggle'` subset (`notificationRows`), so a
+// fourth stoppable mail arrives as a fourth switch. They never touch address-wide suppression, and
+// the card closes by naming the mail that cannot be switched off.
 //
 // Each switch goes to `setNotifyPref` through `../panel-actions.ts` and
 // answers in words. Which kinds may be stopped is asked again on the server:

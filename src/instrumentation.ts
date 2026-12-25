@@ -1,10 +1,9 @@
 // BUILD §15 — the application's one boot path.
 //
-// Next calls `register()` **once** when a server instance is initiated, and
-// it must complete before that instance handles a request
-// (`node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/instrumentation.md`).
-// That is the shape BP-005 asks for and `src/lib/config/env.ts` states in
-// its own header: "a deployment cannot start half-configured".
+// Next calls `register()` **once** when a server instance is initiated, and it must complete before
+// that instance handles a request
+// (`node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/instrumentation.md`). A
+// deployment cannot start half-configured.
 //
 // **Why the instrumentation hook and not the jobs `serve()` bootstrap.**
 // `serve()` is not a separate process: `src/jobs/index.ts` is mounted by
@@ -20,26 +19,21 @@
 // **What fails the boot, and what does not.** Boot asks nothing of any
 // vendor and loads no mail or publishing module: every check below is local.
 //
-//  - A binding that does not parse throws out of `register()` — `env` is
-//    local, needs nobody, and is BP-005's own promise.
-//  - **A real deployment carrying no jobs bindings** throws out of
-//    `register()` (issue #315). `INNGEST_SIGNING_KEY` and
-//    `INNGEST_EVENT_KEY` are what let the platform verify a delivery to
-//    `/api/jobs` and let this process put work on the queue; without them
-//    the hourly ticks never run, and the failure is silent — every screen
-//    still renders, and nothing publishes. It is a fact this deployment can
-//    establish about itself, needing no vendor, so it is asserted like the
-//    clock binding and fails the boot. `assertJobsBindings()` is silent
-//    where the process is not a deployment (a local build, the layout
-//    suite's server), which is where no job is ever triggered.
-//  - **The spend seam's alert sink not being registered** is registered
-//    here and does not throw (issue #329). `src/lib/costs/daily.ts`
-//    publishes a crossing of the product's daily ceiling and cannot reach
-//    `src/lib/mail` itself (ARCHITECTURE rule 2 puts costs at the bottom
-//    of the dependency order), so boot is what introduces them, through a
-//    forwarder that loads the mail module on the first alert. Nothing
-//    registered costs the owner an alert and costs the product nothing:
-//    the ceiling refuses and holds whether or not anybody is told.
+//  - A binding that does not parse throws out of `register()` — `env` is local, and needs nobody.
+//  - **A real deployment carrying no jobs bindings** throws out of `register()`.
+//    `INNGEST_SIGNING_KEY` and `INNGEST_EVENT_KEY` are what let the platform verify a delivery to
+//    `/api/jobs` and let this process put work on the queue; without them the hourly ticks never
+//    run, and the failure is silent — every screen still renders, and nothing publishes. It is a
+//    fact this deployment can establish about itself, needing no vendor, so it is asserted like the
+//    clock binding and fails the boot. `assertJobsBindings()` is silent where the process is not a
+//    deployment (a local build, the layout suite's server), which is where no job is ever
+//    triggered.
+//  - **The spend seam's alert sink not being registered** is registered here and does not throw.
+//    `src/lib/costs/daily.ts` publishes a crossing of the product's daily ceiling and cannot reach
+//    `src/lib/mail` itself (ARCHITECTURE rule 2 puts costs at the bottom of the dependency order),
+//    so boot is what introduces them, through a forwarder that loads the mail module on the first
+//    alert. Nothing registered costs the owner an alert and costs the product nothing: the ceiling
+//    refuses and holds whether or not anybody is told.
 //  - **The price is not checked here.** The production build refuses a
 //    crossed Stripe price (`scripts/check-price.mjs`, npm's `prebuild`), so
 //    a crossed deployment never reaches READY and no boot waits on Stripe.
@@ -68,10 +62,9 @@ function log(
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
-  // Issue 330: a refused boot is visible in the deployment log with a
-  // one-line cause — the check and the error's class, never its message —
-  // and, on a real deployment, told to `OWNER_EMAILS`. Then it is rethrown:
-  // telling the owner never lets the deployment start.
+  // A refused boot is visible in the deployment log with a one-line cause — the check and the
+  // error's class, never its message — and, on a real deployment, told to `OWNER_EMAILS`. Then it
+  // is rethrown: telling the owner never lets the deployment start.
   const current: { check: BootCheck } = { check: "clock" };
   try {
     await assertInvariants(current);
@@ -99,22 +92,19 @@ async function tellOwnersOfRefusal(check: BootCheck, errorName: string): Promise
 }
 
 async function assertInvariants(current: { check: BootCheck }): Promise<void> {
-  // The clock binding, before anything else asserts anything (issue #305).
-  // `RK_FIXED_NOW` freezes what every surface calls today — it is what lets
-  // the layout sweep photograph screens whose content is a function of the
-  // date — and a real deployment carrying one would serve a date that is not
-  // the date. It is local and needs nobody, so it is asserted like `env`:
-  // the process does not start.
+  // The clock binding, before anything else asserts anything. `RK_FIXED_NOW` freezes what every
+  // surface calls today — it is what lets the layout sweep photograph screens whose content is a
+  // function of the date — and a real deployment carrying one would serve a date that is not the
+  // date. It is local and needs nobody, so it is asserted like `env`: the process does not start.
   current.check = "clock";
   const { assertClockBinding } = await import("@/lib/config/now");
   assertClockBinding();
   log("clock", "checked");
 
-  // The jobs bindings, next and for the same reason (issue #315): local,
-  // needing nobody, and about whether this process may run at all rather
-  // than about anything a vendor answers. It sits beside the clock check
-  // because both ask the same question of the environment — is this a real
-  // deployment, and is it configured like one.
+  // The jobs bindings, next and for the same reason: local, needing nobody, and about whether this
+  // process may run at all rather than about anything a vendor answers. It sits beside the clock
+  // check because both ask the same question of the environment — is this a real deployment, and is
+  // it configured like one.
   current.check = "jobs";
   const { assertJobsBindings } = await import("@/lib/config/env");
   assertJobsBindings();

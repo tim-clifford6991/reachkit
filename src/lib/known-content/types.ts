@@ -1,4 +1,4 @@
-// SPEC §7 (2026-09-20, #928) — "Known content": what the site already has.
+// SPEC §7 — "Known content": what the site already has.
 //
 // "Before a page is planned or written ReachKit knows every page it wrote
 // for the site, and the main site's crawled pages."

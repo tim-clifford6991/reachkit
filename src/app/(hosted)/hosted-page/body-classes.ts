@@ -1,5 +1,4 @@
-// SPEC §7 (2026-09-20, issue 929) — how a published body is dressed on the
-// customer's own domain.
+// SPEC §7 — how a published body is dressed on the customer's own domain.
 //
 // Its own module, beside the route rather than inside it, for two reasons:
 // a `page.tsx` is a file Next reads exports off, so it is not a place to
@@ -30,7 +29,7 @@ const CHECKLIST =
   "*:before:content-['✓'_/_'']";
 
 /**
- * What `prose` does not decide, and this page does (issue 929).
+ * What `prose` does not decide, and this page does.
  *
  * Everything a body's ordinary elements look like is `prose`'s now, in this
  * theme's own colours — daisyUI 5 maps every `--tw-prose-*` to a
@@ -63,15 +62,14 @@ export const HOSTED_BODY_CLASSES: HtmlClasses = Object.freeze({
   mark: MARK_CLASS,
   answer: `not-prose bg-base-200 rounded-box my-6 p-5 ${BOX_LISTS}`,
   answerLabel: "eyebrow mb-2",
-  // The key takeaways (SPEC §7, 2026-09-29, D4): outlined, so two grey boxes never stack.
+  // The key takeaways (SPEC §7): outlined, so two grey boxes never stack.
   takeaways: `not-prose border border-base-300 rounded-box my-6 p-5 ${BOX_LISTS}`,
   takeawaysLabel: "eyebrow mb-2",
 });
 
 /**
- * Related guides at an article's foot (SPEC §7, 2026-09-29, issue 1140):
- * the block `guidesBlock()` mints, drawn outside `prose` as a row of cards —
- * three across from `sm`, one a line on a phone. The whole card is the
+ * Related guides at an article's foot (SPEC §7): the block `guidesBlock()` mints, drawn outside
+ * `prose` as a row of cards — three across from `sm`, one a line on a phone. The whole card is the
  * link, and it lifts no colour of ours.
  */
 export const HOSTED_GUIDES_CLASSES: HtmlClasses = Object.freeze({

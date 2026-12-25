@@ -1,6 +1,5 @@
-// SPEC §4 (2026-09-20, #908) — "One button collapses it to an icon rail."
-// Below the large breakpoint there is no side panel and nothing to toggle
-// (owner, 2026-10-08, issue 1339).
+// SPEC §4 — "One button collapses it to an icon rail." Below the large breakpoint there is no side
+// panel and nothing to toggle.
 //
 // It is the one daisyUI `drawer` toggle, and **nothing here opens or
 // closes it**: the checkbox is what the `<label>` buttons drive and what
@@ -8,12 +7,10 @@
 // panel collapses and expands with the page's JavaScript switched off
 // entirely.
 //
-// What the one line of script below does is *remember* the choice — the
-// issue's own words, "no script; remember the choice per browser". It is
-// the same shape as the theme's before-paint script (`_theme/theme.ts`,
-// #681): read this browser's `localStorage`, set the DOM state before the
-// first paint, and record it again when it changes. It carries the
-// request's CSP nonce, like that one.
+// What the one line of script below does is *remember* the choice — the issue's own words, "no
+// script; remember the choice per browser". It is the same shape as the theme's before-paint script
+// (`_theme/theme.ts`): read this browser's `localStorage`, set the DOM state before the first
+// paint, and record it again when it changes. It carries the request's CSP nonce, like that one.
 //
 // **It only ever applies at the large breakpoint.** At `lg` the side is
 // always on screen (`lg:drawer-open`) and checked means *collapsed to the
@@ -27,16 +24,14 @@
 export const DRAWER_TOGGLE_ID = "app-drawer";
 
 /**
- * The focus ring the toggle cannot draw on itself (#328).
+ * The focus ring the toggle cannot draw on itself.
  *
- * `.drawer-toggle` is `position: fixed; width: 0; height: 0; opacity: 0` —
- * daisyUI hides it because the `<label>` buttons are what a reader sees.
- * But it is the **only** thing here a keyboard can operate: Space on it is
- * what collapses and expands the panel, and it is the first stop in the
- * tab ring on every `/app` screen. An element with no box and no opacity
- * paints no focus ring, so a keyboard reader was moved to a control they
- * could not see — WCAG 2.1 **2.4.7 Focus Visible, Level AA**, and the one
- * failure the accessibility pass found (#328).
+ * `.drawer-toggle` is `position: fixed; width: 0; height: 0; opacity: 0` — daisyUI hides it because
+ * the `<label>` buttons are what a reader sees. But it is the **only** thing here a keyboard can
+ * operate: Space on it is what collapses and expands the panel, and it is the first stop in the tab
+ * ring on every `/app` screen. An element with no box and no opacity paints no focus ring, so a
+ * keyboard reader was moved to a control they could not see — WCAG 2.1 **2.4.7 Focus Visible, Level
+ * AA**, and the one failure the accessibility pass found.
  *
  * It cannot draw the ring itself: an `outline` inherits the `opacity: 0`
  * that hides it, and the element cannot be moved out from under

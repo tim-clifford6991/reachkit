@@ -1,4 +1,4 @@
-// src/jobs/heartbeat.ts — issue #799
+// src/jobs/heartbeat.ts
 //
 // The owner can see the scheduled jobs are firing. Every invocation, of
 // every job, writes its job's one `job_runs` row: when it last ran and how

@@ -1,16 +1,13 @@
 // BUILD §6.6 — how big a rival is, against the customer's own count.
 //
-// The archived plan is WO-086. Two bars and three handles, computed from
-// `RIVAL_SIZE_BANDS` and from nothing else: pure, total, no I/O, no clock,
-// no throw. It is marked to §6.6 rather than to §7 because what it holds
-// is §6.6's law, not §7's list — "every derivation in the product must
-// work for a domain that ranks for nothing". §7's winnability sentence
-// gives both bars their shape — a floor, or a multiple of the customer's
-// own count, whichever is greater — and §6.6's cold-start line names the
-// same expression again for winnable targets at a ranked count of zero.
-// That shape is why all three bands stay assignable at every customer
-// count, zero included, and why the customer's own zero is not a special
-// case anywhere below.
+// Two bars and three handles, computed from `RIVAL_SIZE_BANDS` and from nothing else: pure, total,
+// no I/O, no clock, no throw. It is marked to §6.6 rather than to §7 because what it holds is
+// §6.6's law, not §7's list — "every derivation in the product must work for a domain that ranks
+// for nothing". §7's winnability sentence gives both bars their shape — a floor, or a multiple of
+// the customer's own count, whichever is greater — and §6.6's cold-start line names the same
+// expression again for winnable targets at a ranked count of zero. That shape is why all three
+// bands stay assignable at every customer count, zero included, and why the customer's own zero is
+// not a special case anywhere below.
 //
 // **The band is derived, never stored as an independent column.** Moving a
 // boundary re-renders every measurement already stored, with no migration
@@ -23,7 +20,7 @@ import { RIVAL_SIZE_BANDS } from "@/lib/config/constants";
 export type RivalSizeBand = "near" | "middle" | "far";
 
 /**
- * REQ-096 c2, as two bars over one pair of counts.
+ * Two bars over one pair of counts.
  *
  *   near   : R ≤ max(nearFloor,   nearMultiple   × C)
  *   middle : not near and R ≤ max(middleFloor, middleMultiple × C)
@@ -33,11 +30,10 @@ export type RivalSizeBand = "near" | "middle" | "far";
  * boundary moves this function and its test together and no number is
  * written twice in the product.
  *
- * The floors are what carry the expression at `C = 0`, and above zero the
- * two multipliers differ, so the bars never coincide: at every customer
- * count, zero included, some rival count falls in each of the three bands.
- * That is REQ-096 c8, and it is a property of the shape rather than of a
- * branch — there is no `ownRanked === 0` arm in this file to get wrong.
+ * The floors are what carry the expression at `C = 0`, and above zero the two multipliers differ,
+ * so the bars never coincide: at every customer count, zero included, some rival count falls in
+ * each of the three bands. It is a property of the shape rather than of a branch — there is no
+ * `ownRanked === 0` arm in this file to get wrong.
  *
  * Monotone in `R` at a fixed `C`: of two rivals measured against the same
  * customer count, the larger never carries a band ordered nearer than the

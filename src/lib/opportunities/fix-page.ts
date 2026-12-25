@@ -1,4 +1,4 @@
-// SPEC §9 (#690) — a `fix_page`'s readiness, and its retirement.
+// SPEC §9 — a `fix_page`'s readiness, and its retirement.
 //
 // **Readiness**: a fix changes a page on the customer's own site, which no
 // destination reaches, so it is never ready. It is an instruction: no day is
@@ -49,7 +49,7 @@ export async function assessFixPages(
       }
     }
 
-    // SPEC §7 (D26): a fix whose draft was stopped or skipped rests like any other topic.
+    // SPEC §7: a fix whose draft was stopped or skipped rests like any other topic.
     const reason = isResting(opportunity, now) ? "resting" : "destination_cannot_address";
     if (opportunity.ready || opportunity.unreadyReason !== reason) {
       await store.setReadiness(opportunity.id, reason);

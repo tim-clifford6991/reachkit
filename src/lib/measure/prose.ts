@@ -1,4 +1,4 @@
-// SPEC §5 (2026-09-29, #1127) · issue #1130 — the text a fact may be read from.
+// SPEC §5 — the text a fact may be read from.
 //
 // "Navigation, buttons, footers and example or demo widgets are never facts
 // (drafted rule: a passage repeated on three or more pages, or inside an
@@ -35,23 +35,21 @@ const EXAMPLE_NOTICE_RE =
 const EXAMPLE_NOTICE_MAX_CHARS = 120;
 const EXAMPLES_READ = 10;
 
-/** A name under a domain reserved for examples (RFC 2606):
- *  `harbourbikes.example`, `rival-one.example.net`. No business is at one,
- *  so the line that names one is a widget's and not a fact (issue 1249).
- *  Only that line goes: a page of documentation says `api.example.com` in
- *  the middle of real prose. */
+/** A name under a domain reserved for examples (RFC 2606): `harbourbikes.example`,
+ * `rival-one.example.net`. No business is at one, so the line that names one is a widget's and not
+ * a fact. Only that line goes: a page of documentation says `api.example.com` in the middle of
+ * real prose. */
 const RESERVED_DOMAIN_RE = /\b(?:[a-z0-9-]+\.)+example\b|\b(?:[a-z0-9-]+\.)*example\.(?:com|net|org)\b/i;
 
 /** Containers too wide to be "the example" a notice captions, or to be an
  *  example themselves. */
 const PAGE_LEVEL = new Set(["html", "body", "main"]);
 
-/** An element that holds this share of what the page says is the page, not
- *  a widget on it (issue 1314). A site builder writes its theme's options
- *  into the classes of `body` or of the one wrapper inside it — Squarespace's
- *  `tweak-header-search-placeholder-show`, Jimdo's `j-m-dummy-styles` — and
- *  the whole page was then dropped as an example: no line of two real
- *  businesses' sites reached their knowledge base. */
+/** An element that holds this share of what the page says is the page, not a widget on it. A site
+ * builder writes its theme's options into the classes of `body` or of the one wrapper inside it —
+ * Squarespace's `tweak-header-search-placeholder-show`, Jimdo's `j-m-dummy-styles` — and the whole
+ * page was then dropped as an example: no line of two real businesses' sites reached their
+ * knowledge base. */
 const WHOLE_PAGE_SHARE = 0.9;
 
 /** `data-example`, `data-demo`: the attribute itself says it. */
@@ -151,10 +149,9 @@ function blockLines(structured: string): string[] {
 export interface Prose {
   /** The document's prose: chrome and examples removed, one block per line. */
   text: string;
-  /** What the examples said, one block per line — the site's demo and
-   *  caption phrases (issue 1163). A page that repeats one of them outside
-   *  the marked element is still repeating an example, so the facts read
-   *  drops it across the whole site (`generate/pipeline/grounding.ts`). */
+  /** What the examples said, one block per line — the site's demo and caption phrases. A page that
+   * repeats one of them outside the marked element is still repeating an example, so the facts
+   * read drops it across the whole site (`generate/pipeline/grounding.ts`). */
   examples: string[];
   /** The questions the page itself asks and answers (`./questions.ts`). */
   questions: string[];
@@ -193,9 +190,8 @@ function examplesIn(root: HTMLElement): Set<HTMLElement> {
     // Past the most a notice holds in letters alone, its text is longer still and is never read.
     const text = summaries.get(element)?.short?.trim();
     if (text === undefined) continue;
-    // A notice marked as an example itself still captions what it sits
-    // beside (issue 1163): the sign-in panel's caption carries the mark,
-    // and the figures it captions are its siblings.
+    // A notice marked as an example itself still captions what it sits beside: the sign-in panel's
+    // caption carries the mark, and the figures it captions are its siblings.
     if (text.length <= EXAMPLE_NOTICE_MAX_CHARS && EXAMPLE_NOTICE_RE.test(text)) examples.add(captioned(element));
     else if (text.length <= EXAMPLE_NOTICE_MAX_CHARS && RESERVED_DOMAIN_RE.test(text)) examples.add(element);
   }

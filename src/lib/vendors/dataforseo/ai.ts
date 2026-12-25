@@ -141,15 +141,14 @@ export async function aiMode(
     query: string;
     mode: DataForSeoMode;
     scope: CacheScope;
-    /** The site's country and language (D66): where the read is made, and
-     *  part of its cache key. */
+    /** The site's country and language: where the read is made, and part of its cache key. */
     locale: Locale;
     /** Where the battery hears why a call failed, so a pass can
      *  stop buying an engine that is refusing and say on the cell what it
      *  was told. */
     onFailure?: OnVendorFailure;
-    /** Which ask of the same query this is, 1-based (D19): a second ask under the first's key would get the first's
-     *  answer. Absent and 1 share a key. */
+    /** Which ask of the same query this is, 1-based: a second ask under the first's key would get
+     * the first's answer. Absent and 1 share a key. */
     run?: number;
     /** The day the sample belongs to, `YYYY-MM-DD`: a tracked
      *  prompt is a fresh sample each pass day, never last week's answer
@@ -158,8 +157,8 @@ export async function aiMode(
     /** When the caller's own ceiling runs out, as epoch milliseconds. Without it the standard queue's poll runs to
      *  `VENDOR.stdQueueDeadlineMin` inside one call, out of reach of a pass's between-calls check. */
     untilMs?: number;
-    /** The wall clock one request may hold (D63): AI Mode's live read often outlasts the transport's 10 s bound, and
-     *  each timeout is billed. Absent, the transport's own bound. */
+    /** The wall clock one request may hold: AI Mode's live read often outlasts the transport's 10 s
+     * bound, and each timeout is billed. Absent, the transport's own bound. */
     abortMs?: number;
   }
 ): Promise<Measured<AiAnswer>> {

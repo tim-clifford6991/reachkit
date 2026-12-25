@@ -1,4 +1,4 @@
-// SPEC §4 (2026-09-20, #908), issue 912 — this week, on the first day.
+// SPEC §4 — this week, on the first day.
 //
 // "First day after setup: Overview shows the pass's named steps … and
 // skeletons for the week; it fills in when the pass ends."

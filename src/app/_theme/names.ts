@@ -1,13 +1,10 @@
-// docs/DESIGN.md (2026-09-14) — the theme control's four sentences, resolved
-// on the server (#988).
+// docs/DESIGN.md — the theme control's four sentences, resolved on the server.
 //
-// `ThemeToggle` is a Client Component: it reads the stored choice and writes
-// a new one, which is what a control is. What it is *not* is a reader of the
-// copy registry — a `copy()` call inside a client module puts `COPY` in the
-// client graph, and `COPY` is every sentence in the product merged into one
-// frozen map (39 kB over the wire, #988's third row). So the control's own
-// four sentences are resolved here, by whichever Server Component renders
-// it, and arrive already written.
+// `ThemeToggle` is a Client Component: it reads the stored choice and writes a new one, which is
+// what a control is. What it is *not* is a reader of the copy registry — a `copy()` call inside a
+// client module puts `COPY` in the client graph, and `COPY` is every sentence in the product merged
+// into one frozen map (39 kB over the wire). So the control's own four sentences are resolved here,
+// by whichever Server Component renders it, and arrive already written.
 //
 // The same convention `GrowthLine` already states for a chart's label:
 // "`label` is already a written string when it arrives — this module holds

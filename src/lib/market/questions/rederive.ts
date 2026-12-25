@@ -1,5 +1,4 @@
-// SPEC §5 and §12 ruling 4 — the twelve, read again for a category the
-// founder corrected at setup.
+// SPEC §5 and §12 — the twelve, read again for a category the founder corrected at setup.
 //
 // §6.7 steps 3 and 4 over the market the scan already bought: selection is
 // `select.ts`'s one classifier and the wording is the mechanical template.
@@ -12,9 +11,8 @@ import { templateQuestion } from "./template";
 import { LOWEST_STEP, selectWidened, type PoolRow } from "./widen";
 import type { Proof } from "@/lib/opportunities/winnability/bars";
 
-/** What a corrected category re-derives over: the profile the scan read,
- *  the market it bought and the ranked rows it pooled (SPEC §6 thin
- *  markets, #778). */
+/** What a corrected category re-derives over: the profile the scan read, the market it bought and
+ * the ranked rows it pooled (SPEC §6 thin markets). */
 export interface DerivableMarket {
   profile: Profile;
   market: readonly SuggestionRow[];

@@ -1,6 +1,7 @@
-// IndexNow (indexnow.org): one POST tells Bing and the other engines that take part which addresses on a host changed.
-// Free, so 0¢. The key is not a secret (the protocol publishes it), so it is derived from the site's id and never stored;
-// it is the same derivation as before 2026-11-16, so a key an engine cached then still validates.
+// IndexNow (indexnow.org): one POST tells Bing and the other engines that take part which addresses
+// on a host changed. Free, so 0¢. The key is not a secret (the protocol publishes it), so it is
+// derived from the site's id and never stored. The derivation must not change: a key an engine
+// cached then still validates.
 import { createHash } from "node:crypto";
 import type { FetchOutcome, SafeFetchOpts } from "@/lib/egress";
 

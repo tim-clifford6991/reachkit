@@ -1,4 +1,4 @@
-// SPEC §2 (issue 1379) — a bot-protection page is not the site.
+// SPEC §2 — a bot-protection page is not the site.
 //
 // A site behind bot protection can answer a reader it does not trust with a
 // page of the protection's own: a challenge ("Just a moment…"), a captcha,
@@ -26,10 +26,9 @@ import { MARKUP_OPTIONS, visibleText } from "./parse";
  *  report reads it to say why the site's own pages are unmeasured. */
 export const BOT_PROTECTION = "bot_protection";
 
-/** The `because` of an on-page read whose home page did not answer in time,
- *  and whose rendered read did not return it either (issue 1449): the site's
- *  own pages are unmeasured, as behind a protection, and its market is read
- *  from its listing in search. */
+/** The `because` of an on-page read whose home page did not answer in time, and whose rendered read
+ * did not return it either: the site's own pages are unmeasured, as behind a protection, and its
+ * market is read from its listing in search. */
 export const HOME_TIMEOUT = "home_timeout";
 
 export type ProtectionVendor =
@@ -54,19 +53,19 @@ export const CHALLENGE_HEADERS = Object.freeze([
   "x-datadome",
   "x-sucuri-block",
   "x-iinfo",
-  // Issue 1427: when a refusing server asks to be asked again.
+  // When a refusing server asks to be asked again.
   "retry-after",
 ] as const);
 
 export interface ChallengeInput {
   status: number;
   html: string;
-  /** Lowercased names. Absent on a document stored before issue 1379. */
+  /** Lowercased names. Absent on an older document. */
   headers?: Readonly<Record<string, string>> | undefined;
 }
 
-/** A page of the protection's own carries little text. The sage.com block
- *  page of 2026-10-09 held 763 visible characters. */
+/** A page of the protection's own carries little text. A block page can hold several hundred
+ * visible characters (sage.com's held 763). */
 const SPARSE_CHARS = 1200;
 
 /** A header that states the mitigation itself, on any status. */
@@ -123,11 +122,9 @@ function refuses(status: number): boolean {
 const CHALLENGE_MAX_BYTES = 100_000;
 
 /**
- * Whether a response could be a protection's page, from what a ledger read
- * can ask without the document's body (issue 1383): a refusing status, a
- * header that states the mitigation, or a small document. `challengeOf`
- * decides; this only spares the read of a large page the site served
- * itself.
+ * Whether a response could be a protection's page, from what a ledger read can ask without the
+ * document's body: a refusing status, a header that states the mitigation, or a small document.
+ * `challengeOf` decides; this only spares the read of a large page the site served itself.
  */
 export function couldBeChallenge(a: { status: number; bytes: number; headers?: Readonly<Record<string, string>> }): boolean {
   return refuses(a.status) || fromHeaders(a.headers ?? {}) !== null || a.bytes <= CHALLENGE_MAX_BYTES;
@@ -158,14 +155,11 @@ export function challengeOf(a: ChallengeInput): ProtectionVendor | null {
 }
 
 /**
- * SPEC §2 (issue 1427) — what a read answered in place of the site's page.
+ * SPEC §2 — what a read answered in place of the site's page.
  *
- * A protection's page (above) is one kind. The other is an answer that is
- * no document at all: an error status (a 429 rate limit, a 403 block, a
- * 404, a 503), or a 2xx whose body is empty, a bare string in place of a
- * page (`local_rate_limited`), or a rate-limit message. tattly.com's
- * profile was read off exactly that string on 2026-10-14 and named a
- * "residential proxy service" whose brand was `local_rate_limited`.
+ * A protection's page (above) is one kind. The other is an answer that is no document at all: an
+ * error status (a 429 rate limit, a 403 block, a 404, a 503), or a 2xx whose body is empty, a bare
+ * string in place of a page (`local_rate_limited`), or a rate-limit message.
  *
  * The one detector for the score and the profile both: `challengeOf` is
  * asked first, so a protection's page keeps its vendor and its rendered
@@ -236,9 +230,8 @@ const NOT_A_COMPANY: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether a stored name is a protection's and not this site's: the name a
- * challenge page's title gave a site read before issue 1379. The vendor's
- * own site keeps its name.
+ * Whether a stored name is a protection's and not this site's: the name a challenge page's title
+ * gave. The vendor's own site keeps its name.
  */
 export function isProtectionName(name: string, domain: string): boolean {
   const key = name.replace(/\s+/g, " ").trim().toLowerCase();

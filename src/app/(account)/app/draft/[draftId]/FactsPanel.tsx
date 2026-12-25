@@ -1,9 +1,8 @@
-// SPEC §7 (2026-09-20, #908) · issue #926 — the facts ReachKit may quote, on the live page's detail beside
-// what the page says (`docs/SPEC.md §4 Your business`).
+// SPEC §7 — the facts ReachKit may quote, on the live page's detail beside what the page says
+// (`docs/SPEC.md §4 Your business`).
 //
-// #926: "Facts we can quote: the grounding passages
-// (`src/lib/generate/pipeline/grounding.ts`) with source page and how many
-// pages used each; a fact can be switched off."
+// "Facts we can quote: the grounding passages (`src/lib/generate/pipeline/grounding.ts`) with
+// source page and how many pages used each; a fact can be switched off."
 //
 // **Every passage on this card is the customer's own sentence.** The
 // grounding read takes them off their measured pages word for word — §7's
@@ -15,17 +14,15 @@
 // daisyUI in the route: `collapse`, `list`, `list-row`, `badge`, `btn`,
 // `link`. A fold, as the board draws it. No library added.
 //
-// **A passage is prose, so it wraps; it is never a scroller.** A quoted
-// sentence can run to a paragraph, and the one thing that must not happen to
-// it is being cut off or hidden inside a pane a phone cannot reach into
-// (`docs/DESIGN.md`'s no-overflow rule, and #947's keyboard rule for any
-// pane that does scroll). So the passage is a block that folds, the page
-// link under it folds at its own boundaries, and the row's control sits
-// below both at 390 rather than beside them.
+// **A passage is prose, so it wraps; it is never a scroller.** A quoted sentence can run to a
+// paragraph, and the one thing that must not happen to it is being cut off or hidden inside a pane
+// a phone cannot reach into (`docs/DESIGN.md`'s no-overflow rule, and the keyboard rule for any
+// pane that does scroll). So the passage is a block that folds, the page link under it folds at its
+// own boundaries, and the row's control sits below both at 390 rather than beside them.
 //
-// **The address is mono and breaks anywhere** (`docs/DESIGN.md`, 2026-10-15,
-// issue 1456): `font-mono break-all`, never `.num`, whose `nowrap` pushed a
-// long address past the card and scrolled the whole page sideways at 390.
+// **The address is mono and breaks anywhere** (`docs/DESIGN.md`): `font-mono break-all`, never
+// `.num`, whose `nowrap` pushed a long address past the card and scrolled the whole page sideways
+// at 390.
 "use client";
 
 import type React from "react";

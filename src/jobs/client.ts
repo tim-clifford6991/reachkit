@@ -15,15 +15,12 @@
 // platform — `tests/jobs/registry.test.ts` asserts it. Swapping the
 // platform is therefore this file plus the one route that mounts it.
 //
-// **The two bindings** — `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` —
-// are members of `src/lib/config/env.ts` since issue #315, reversing the
-// 2026-09-05 ruling that kept them out as "the SDK's own bindings". They
-// still *are* the SDK's own bindings: it reads both from `process.env` by
-// those names, and nothing in this file passes them. What changed is that
-// the deployment contract now declares them — `BUILD.md` §15 always named
-// them — and `assertJobsBindings()` refuses the boot of a real deployment
-// that carries neither. Before that, such a deployment started, served
-// every screen, and ran no job at all, with nothing saying so.
+// **The two bindings** — `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY` — are members of
+// `src/lib/config/env.ts`. They still *are* the SDK's own bindings: it reads both from
+// `process.env` by those names, and nothing in this file passes them. What changed is that the
+// deployment contract now declares them — `BUILD.md` §15 always named them — and
+// `assertJobsBindings()` refuses the boot of a real deployment that carries neither. Before that,
+// such a deployment started, served every screen, and ran no job at all, with nothing saying so.
 //
 // This file does not import `env`, deliberately. Both bindings are
 // server-only, so reading one at module load would throw wherever this
@@ -115,8 +112,8 @@ export function boundsOf(definition: JobDefinition) {
  *  applied to every run by construction rather than by each definition
  *  remembering. */
 export function defineJobs(definition: JobDefinition): PlatformFunction[] {
-  // Issue 330: every retry failed — the platform's dead-letter. The owner is
-  // told the job and the error's class, never the event.
+  // Every retry failed — the platform's dead-letter. The owner is told the job and the error's
+  // class, never the event.
   const onFailure = async ({ error }: { error: unknown }) => {
     await reportDeadLettered(definition.id, error);
   };
@@ -135,12 +132,11 @@ export function defineJobs(definition: JobDefinition): PlatformFunction[] {
       onFailure,
     },
     async ({ event, step, attempt }) => {
-      // The body runs outside any one step, and a job that splits its work
-      // names its steps through `input.step` (issue 798): a step cannot
-      // hold another, so wrapping the whole body in one would forbid the
-      // split and keep a long job inside a single invocation. The
-      // kill-switch guard in `runJob` is read again on every invocation, so
-      // a switch engaged between steps stops the steps still to come.
+      // The body runs outside any one step, and a job that splits its work names its steps through
+      // `input.step`: a step cannot hold another, so wrapping the whole body in one would forbid
+      // the split and keep a long job inside a single invocation. The kill-switch guard in `runJob`
+      // is read again on every invocation, so a switch engaged between steps stops the steps still
+      // to come.
       return runJob(definition, {
         data: (event?.data ?? {}) as Readonly<Record<string, unknown>>,
         now: new Date(),
@@ -194,9 +190,9 @@ export function defineJobs(definition: JobDefinition): PlatformFunction[] {
  * second delivery harmless, and every event sent here carries the fields
  * that key names.
  *
- * `at` delays the run to a moment rather than by a job-wide number of hours
- * (issue #790): `publish/execute` goes out at the page's own publish time.
- * The platform holds an event stamped in the future until that moment.
+ * `at` delays the run to a moment rather than by a job-wide number of hours: `publish/execute` goes
+ * out at the page's own publish time. The platform holds an event stamped in the future until that
+ * moment.
  */
 export async function sendJobEvent(
   event: JobEvent,

@@ -16,11 +16,10 @@
 // `already_running`, one already spent answers `already_used`, and the two
 // are never collapsed into one key.
 //
-// **The re-measurement is issue #25's `runScan`**, reached through the seam
-// `@/lib/scan/correction` declares. It re-measures inside the scan it
-// corrects, under no second spend ceiling, but it counts against the
-// visitor's network bounds as a free scan does, and its row carries the
-// visitor's network so the next scan counts it too.
+// **The re-measurement is `runScan`**, reached through the seam `@/lib/scan/correction` declares.
+// It re-measures inside the scan it corrects, under no second spend ceiling, but it counts against
+// the visitor's network bounds as a free scan does, and its row carries the visitor's network so
+// the next scan counts it too.
 //
 // This route returns handles, never sentences: every key below is turned
 // into a written line by the copy registry, on the surface that renders it.
@@ -36,10 +35,9 @@ import { rerunRefusalOf } from "@/app/(public)/scan/refused/no-report";
 import { correctionOffer } from "@/lib/market/coherence/offer";
 import { nextCorrectionState } from "@/lib/market/coherence/state";
 import { advanceCorrectionState, correctionRunner, freeCorrectionLeftRunning, readCorrectionFacts } from "@/lib/scan/correction";
-// Side-effect import: the scan pipeline registers itself as the correction
-// runner at its own module load (`registerCorrectionRunner`, issue #25).
-// Route modules are separate entry points, so without this line nothing is
-// registered in this one's graph and every correction would refuse with
+// Side-effect import: the scan pipeline registers itself as the correction runner at its own module
+// load (`registerCorrectionRunner`). Route modules are separate entry points, so without this line
+// nothing is registered in this one's graph and every correction would refuse with
 // `scanning_unavailable` — a refusal that would be untrue.
 import "@/lib/scan/run";
 import { parseDomain, type DomainProblem } from "@/lib/scan/domain";
@@ -47,12 +45,10 @@ import { networkKeyOf } from "@/lib/scan/admission";
 import { runningFreeScanOf } from "@/lib/scan/stuck";
 import { CATEGORY_MAX } from "@/lib/scan/stages";
 
-/** Every way a submission can be turned down, as one flat vocabulary.
- *  `used`/`exhausted` are the offer's terminal reasons and
- *  `already_used` is the machine's refusal of a submission against one of
- *  them: both say the attempts are gone, and both are kept because they
- *  are reached at different moments and REQ-094 c5 binds each outcome to
- *  its own written line. */
+/** Every way a submission can be turned down, as one flat vocabulary. `used`/`exhausted` are the
+ * offer's terminal reasons and `already_used` is the machine's refusal of a submission against one
+ * of them: both say the attempts are gone, and both are kept because they are reached at different
+ * moments and each outcome is bound to its own written line. */
 export type CorrectionRefusal =
   | "used"
   | "exhausted"
@@ -166,9 +162,9 @@ async function handle(
   });
   if (!won) return refuse("already_running");
 
-  // The seam answers once the rerun's row exists and the pass has started
-  // (#786). The id goes back at once so the report can follow the stages;
-  // the pass itself is handed to `startPipeline`, as every free pass is.
+  // The seam answers once the rerun's row exists and the pass has started. The id goes back at once
+  // so the report can follow the stages; the pass itself is handed to `startPipeline`, as every
+  // free pass is.
   const run = await runner({ domain: parsed.domain, tier: "free", correctionOf: report.scanId, category, network });
   // A free scan claimed the domain between the check above and the rerun's row: the state goes back, so no correction is left running for good.
   if (run === null) {

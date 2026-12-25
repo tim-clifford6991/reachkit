@@ -1,10 +1,10 @@
 "use client";
-// BUILD §2.4 — the growth line, drawn by Recharts (#550)
+// BUILD §2.4 — the growth line, drawn by Recharts
 //
-// Area + line in `--chart-you`, the endpoint dot ringed in `--color-base-100` and
-// labelled with its value, no axis and no gridline (#386). Every week keeps
-// its column and its tooltip: `name · value`, or `name · unread` for a week
-// with no reading, which is drawn at its value but takes no endpoint dot.
+// Area + line in `--chart-you`, the endpoint dot ringed in `--color-base-100` and labelled with its
+// value, no axis and no gridline. Every week keeps its column and its tooltip: `name · value`, or
+// `name · unread` for a week with no reading, which is drawn at its value but takes no endpoint
+// dot.
 //
 // Recharts paints after hydration, so the server renders the frame alone.
 // The readings are also written as a visually hidden list, which is what a

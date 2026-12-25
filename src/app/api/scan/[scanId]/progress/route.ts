@@ -1,25 +1,20 @@
 // src/app/api/scan/[scanId]/progress/route.ts — the scan's stage stream as
 // server-sent events.
 //
-// "Serve BP-023's stage stream as server-sent events and nothing more —
-// one thin adapter" (WO-063's own goal, carried verbatim). This file
-// holds no timer, no stage list and no ending logic of its own
-// (`structure.md` rule 1): it opens `@/lib/scan/stages`'s `progress(scanId)`,
-// serialises each `StageEvent` verbatim as one SSE `data:` frame — no
-// renaming and no field this module adds on its own account (WO-281
-// `## Steps` step 16) — and closes the response after the single `ending`
-// event, releasing the iterator either way (step 17).
+// One thin adapter. This file holds no timer, no stage list and no ending logic of its own
+// (`structure.md` rule 1): it opens `@/lib/scan/stages`'s `progress(scanId)`, serialises each
+// `StageEvent` verbatim as one SSE `data:` frame — no renaming and no field this module adds on its
+// own account — and closes the response after the single `ending` event, releasing the iterator
+// either way (step 17).
 //
-// **The 404 decision.** `progress()` itself states no HTTP status — it is
-// a plain async iterable. An unknown or malformed `scanId` (`stages.ts`'s
-// own read of the `scans` row) yields an iterable that produces nothing at
-// all; this route reads that as "unknown or malformed `scanId` responds
-// 404 on this API route" (step 19) by pulling exactly one event before
-// deciding which response to build. A known scan that has recorded
-// nothing yet is not this case: `progress()` opens with a heartbeat on its
-// first database read rather than returning, so this one pull never
-// spuriously 404s a scan that is simply early — and never holds the
-// response un-answered until the pass's first transition (issue #540).
+// **The 404 decision.** `progress()` itself states no HTTP status — it is a plain async iterable.
+// An unknown or malformed `scanId` (`stages.ts`'s own read of the `scans` row) yields an iterable
+// that produces nothing at all; this route reads that as "unknown or malformed `scanId` responds
+// 404 on this API route" (step 19) by pulling exactly one event before deciding which response to
+// build. A known scan that has recorded nothing yet is not this case: `progress()` opens with a
+// heartbeat on its first database read rather than returning, so this one pull never spuriously
+// 404s a scan that is simply early — and never holds the response un-answered until the pass's
+// first transition.
 //
 // **Disconnect.** `ReadableStream`'s own `cancel()` — called by the
 // platform when the client goes away, the same mechanism a real browser
@@ -32,11 +27,10 @@ import { progress, type StageEvent } from "@/lib/scan/stages";
 import { leadStore } from "@/lib/mail/leads/store";
 import { invalidateReportOnly } from "@/lib/scan/report-cache";
 
-// ── What this response needs from the platform, stated (issue #540) ──────
+// ── What this response needs from the platform, stated ──────
 //
-// The file used to declare none of this and rely on the defaults being
-// what a stream wants. They are not all of it, and an implied requirement
-// is one nobody can check, so each is written down with what it is for.
+// The defaults are not all a stream wants, and an implied requirement is
+// one nobody can check, so each is written down with what it is for.
 // Read against `next/dist/docs` for the version in `package-lock.json`
 // (16.3.4).
 

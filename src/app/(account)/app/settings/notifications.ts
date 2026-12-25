@@ -1,11 +1,9 @@
 // BUILD §4.7 — "Notifications (3 toggles)", projected from the register
 // rather than counted out here.
 //
-// WO-179 decision 4 and its step 3, verbatim: project the rows over the
-// stoppable subset of `MAIL_KINDS` — "**not** the three hard-coded toggles of
-// `BUILD.md` §4.7 … a second copy of the register is the copy that goes
-// stale, and a stoppable mail with no toggle is a customer who cannot stop a
-// mail the product says they can."
+// The rows are projected over the stoppable subset of `MAIL_KINDS`, never `BUILD.md` §4.7's fixed three: a second copy
+// of the register goes stale, and a stoppable mail with no toggle is a customer who cannot stop a
+// mail the product says they can.
 //
 // So `NotifyKind` is *derived* from `MAIL_KINDS` by the same conditional type
 // `src/lib/mail/send.ts` uses, and `NOTIFICATION_COPY_KEY` is a total
@@ -48,10 +46,9 @@ function isNotifyKind(kind: MailKind): kind is NotifyKind {
 }
 
 /**
- * The switches the Mail board draws, the Monday mail first; page 1's
- * published mail is told once and has no switch (D3). Each carries the customer's
- * stored preference. A kind absent from `prefs` reads as on — the state a
- * customer who has never opened Settings is in.
+ * The switches the Mail board draws, the Monday mail first; page 1's published mail is told once
+ * and has no switch. Each carries the customer's stored preference. A kind absent from `prefs`
+ * reads as on — the state a customer who has never opened Settings is in.
  */
 export function notificationRows(prefs: Partial<Record<NotifyKind, boolean>>): readonly NotificationRow[] {
   return Object.freeze(

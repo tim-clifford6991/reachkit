@@ -1,5 +1,5 @@
-// src/lib/market/prompts/answer.ts — what one AI answer to a tracked prompt
-// says about the site and its rivals (SPEC §6, owner D19, #1162).
+// src/lib/market/prompts/answer.ts — what one AI answer to a tracked prompt says about the site and
+// its rivals (SPEC §6).
 //
 // *Named* is the site's name or domain in the answer's text, unless it may be
 // another business's. *Linked* is a page the site serves among the addresses
@@ -7,12 +7,11 @@
 // the same two ways. Never a position and never sentiment: neither has a
 // member here.
 //
-// Pure: no I/O. *Named* is `namesSite`, the one rule the score's AI
-// presence also reads (issue 1420).
+// Pure: no I/O. *Named* is `namesSite`, the one rule the score's AI presence also reads.
 //
-// Issue 1539: what the answer states of the business — a price, a count, a
-// country — is read here too (`./misstated.ts`), so the stored row can be
-// held against the site's own facts later without the answer's prose.
+// What the answer states of the business — a price, a count, a country — is read here too
+// (`./misstated.ts`), so the stored row can be held against the site's own facts later without the
+// answer's prose.
 import { addressesOf, domainOf, hostOf, withinSite, type Own } from "@/lib/host";
 import type { Language } from "@/lib/locale/locales";
 import { namesSite, possiblyAnother, says } from "@/lib/measure/drivers";
@@ -26,13 +25,13 @@ export interface PromptAnswerReading {
   ownUrls: readonly string[];
   /** The market's rivals the answer named or cited, by domain. */
   rivals: readonly string[];
-  /** The addresses it cited that hold "alternative", in any language the
-   *  word is spelt so ("alternatives", "alternativen") — issue 1520. */
+  /** The addresses it cited that hold "alternative", in any language the word is spelt so
+   * ("alternatives", "alternativen"). */
   alternatives: readonly string[];
   /** The pages it cited on other sites, their homes left out: where a
    *  competitor's page that AI links is read from. */
   cited: readonly string[];
-  /** Issue 1539: the prices, counts and countries it gave the business. */
+  /** The prices, counts and countries it gave the business. */
   states: readonly AnswerStatement[];
   /** It named a local business without its town while another cited site carries the name, so `named` is false. */
   possiblyOther: boolean;

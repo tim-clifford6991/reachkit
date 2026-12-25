@@ -1,4 +1,4 @@
-// SPEC §7 (2026-10-10, issue 1391) — the site link map.
+// SPEC §7 — the site link map.
 //
 // Two questions about the articles ReachKit has live for a site, answered
 // from their own bodies: which of the customer's pages do the articles send

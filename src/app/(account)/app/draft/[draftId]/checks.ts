@@ -1,5 +1,5 @@
-// SPEC §7 (2026-10-10, issue 1394) — the draft screen's Checks list: every
-// hard rule, in plain words, as the last recorded run left it.
+// SPEC §7 — the draft screen's Checks list: every hard rule, in plain words, as the last recorded
+// run left it.
 //
 // `HardRule` (`src/lib/generate/rules/types.ts`) is the closed list the
 // battery runs. `CHECKS` below is a total record over it, so a rule added

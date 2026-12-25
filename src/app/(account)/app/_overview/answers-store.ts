@@ -1,5 +1,4 @@
-// SPEC §4 · §6 (2026-09-20, #908) — the AI answers tab's facts, for a real
-// account.
+// SPEC §4 · §6 — the AI answers tab's facts, for a real account.
 //
 // The other half of `answers-provider.ts`. It measures nothing, buys
 // nothing and creates nothing: "all from data already stored" is §4's own
@@ -100,10 +99,9 @@ export async function readAnswerFacts(site: AnswersSite, at: Date): Promise<Answ
     const report = scans.get(week)?.report ?? null;
     const questions = questionsOf(report, site.domain, pages);
     if (questions === null) continue;
-    // #919: the pass's page questions, beside its twelve. A pass that asked
-    // none has no member rather than an empty one — the grid draws what was
-    // tracked, and "none were asked" and "none exist" are the same picture
-    // only because they are the same fact here.
+    // The pass's page questions, beside its twelve. A pass that asked none has no member rather
+    // than an empty one — the grid draws what was tracked, and "none were asked" and "none exist"
+    // are the same picture only because they are the same fact here.
     const pageQuestions = pageQuestionsOf(report, site.domain, pages);
     weeks.push({
       weekStart: mondayOf(week),
@@ -158,7 +156,7 @@ function questionsOf(
 }
 
 /**
- * SPEC §6 (2026-09-20, #919) — one pass's page questions, as grid rows.
+ * SPEC §6 — one pass's page questions, as grid rows.
  *
  * The same reading as the twelve above, over the section stored beside
  * them: each row's three engine columns, each column as one of the five

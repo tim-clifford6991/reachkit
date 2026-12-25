@@ -1,7 +1,8 @@
-// SPEC §7 *The veto window* — a changed fact's one stop: *Stop This Change* in the Monday mail is signed over the site and
-// the set and stores nothing; Overview's takes the site from the session. Arriving reads; pressing moves every version of the set still in review to `skipped`
-// through the machine (ADR-080) as the customer, and each page is kept as `left:stopped`, so no later pass offers it.
-// The customer's own edit of a live page stops that page's version the same way, as `left:edited`.
+// SPEC §7 *The veto window* — a changed fact's one stop: *Stop This Change* in the Monday mail is
+// signed over the site and the set and stores nothing; Overview's takes the site from the session.
+// Arriving reads; pressing moves every version of the set still in review to `skipped` through the
+// machine as the customer, and each page is kept as `left:stopped`, so no later pass offers it. The
+// customer's own edit of a live page stops that page's version the same way, as `left:edited`.
 import { isOwnerSite } from "@/lib/account/owner";
 import { readToken, signToken } from "@/lib/crypto/keys";
 import { dbAdmin } from "@/lib/db";

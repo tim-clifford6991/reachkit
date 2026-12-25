@@ -1,13 +1,10 @@
 // BUILD §4.3 — the closed shape of the one submit, and the one write path
 // into setup completion.
 //
-// The archived plan is WO-146. "Three cards, one submit" (§4.3): a field
-// absent from `SetupSubmission` cannot be sent, which is how REQ-025
-// criterion 1's "and for nothing else" is enforced rather than reviewed.
-// **No field here can carry a duration, an estimate or an engine
-// parameter** — no cadence, no cap, no question count, no model choice —
-// and `tests/app/setup/submit.test.ts` pins the member list so a fourth
-// decision cannot be added by adding a field.
+// "Three cards, one submit" (§4.3): a field absent from `SetupSubmission` cannot be sent. **No
+// field here can carry a duration, an estimate or an engine parameter** — no cadence, no cap, no
+// question count, no model choice — and `tests/app/setup/submit.test.ts` pins the member list so a
+// fourth decision cannot be added by adding a field.
 //
 // **The writes are a declared interface, and that is why this file never
 // changed when they became real.** `SetupStore` is the seam: the account,
@@ -26,22 +23,20 @@ import {
 } from "@/lib/publish/destinations/hosted/label";
 import { nextStep, PASS_STARTS_AFTER, type SetupStepId } from "./steps";
 
-/** The closed shape of the one submit (REQ-025 c1, c2). */
+/** The closed shape of the one submit. */
 export interface SetupSubmission {
-  /** Identity, not configuration (REQ-025 c1). */
+  /** Identity, not configuration. */
   domain: string;
-  /** The market card supplies it — confirmed or stated (REQ-026 c4). */
+  /** The market card supplies it — confirmed or stated. */
   category: string;
-  /** At most `BATTERY.COMPETITORS_MAX`; an empty set is legal (REQ-026 c11). */
+  /** At most `BATTERY.COMPETITORS_MAX`; an empty set is legal. */
   competitors: readonly string[];
-  /** The subdomain label the founder chose (SPEC §5, 2026-09-12), required: a
-   *  destination with no label is a host with an empty first segment, and the
-   *  screen always has a value — the default. */
+  /** The subdomain label the founder chose (SPEC §5), required: a destination with no label is a
+   * host with an empty first segment, and the screen always has a value — the default. */
   destination: { kind: "hosted"; label: string };
   /**
-   * SPEC.md §5 (2026-09-12), "The site profile is confirmed here": the
-   * brand-voice summary as the founder leaves it — the text the scan read
-   * off their site, or their edit of it.
+   * SPEC.md §5, "The site profile is confirmed here": the brand-voice summary as the founder leaves
+   * it — the text the scan read off their site, or their edit of it.
    *
    * **Not a fourth decision, and not an engine parameter.** §5's "User
    * gets" lists it beside the three: "The voice ReachKit read from their
@@ -53,22 +48,19 @@ export interface SetupSubmission {
    * submit and no second save control.
    */
   voiceText: string;
-  /** The country and language the founder left the site step's question on
-   *  (SPEC §6, owner D66), as `localeKey` spells it. Absent, or not a pair
-   *  on the list, leaves what the site holds. */
+  /** The country and language the founder left the site step's question on (SPEC §6), as
+   * `localeKey` spells it. Absent, or not a pair on the list, leaves what the site holds. */
   locale?: string;
-  /** The city or area the founder says the business serves (SPEC §6, owner
-   *  D67, issue 1318). Empty is their answer that it sells nationally or
-   *  online. Absent — the field was empty and never touched — leaves the
-   *  question to what a pass reads of the site. */
+  /** The city or area the founder says the business serves (SPEC §6). Empty is their answer that it
+   * sells nationally or online. Absent — the field was empty and never touched — leaves the
+   * question to what a pass reads of the site. */
   place?: string;
   /**
-   * The browser's own IANA zone, as `Intl` reports it (issue #783). Not a
-   * decision and not an engine parameter: the founder is asked nothing, and
-   * it is the zone every date in the app is drawn in. It rides the submit
-   * so the site has one before the deep pass's first-draft kickoff selects
-   * it — that selection, the evening tick and the weekly pass all skip a
-   * site with no zone. `null` where the browser reported none.
+   * The browser's own IANA zone, as `Intl` reports it. Not a decision and not an engine parameter:
+   * the founder is asked nothing, and it is the zone every date in the app is drawn in. It rides
+   * the submit so the site has one before the deep pass's first-draft kickoff selects it — that
+   * selection, the evening tick and the weekly pass all skip a site with no zone. `null` where the
+   * browser reported none.
    *
    * Stored only while `sites.timezone` is null, by `adoptBrowserTimezone`;
    * a submit that carried none gets the fallback on the first signed-in
@@ -108,11 +100,11 @@ export type SetupStepSave =
       step: "check";
       category: string;
       competitors: readonly string[];
-      // #970: the lists as the founder left them, keyed by the stored field's
-      // own name; a list absent is untouched. `job` is *What you do* (#1038).
+      // The lists as the founder left them, keyed by the stored field's own name; a list absent is
+      // untouched. `job` is *What you do*.
       lists: Readonly<Partial<Record<BusinessList, readonly string[]>>>;
       job?: string;
-      /** #1133: the five questions; absent, the stored answers stand. */
+      /** The five questions; absent, the stored answers stand. */
       answers?: FounderAnswers;
       voiceText: string;
       timezone: string | null;
@@ -129,12 +121,11 @@ export type SetupProgressState =
   | { complete: true; siteId: string; completedAt: Date };
 
 /**
- * The writes and reads completing setup needs, declared where they are
- * used and implemented elsewhere. `_setup/store.ts`'s `liveSetupStore()`
- * supplies every member, and `_setup/provider.ts` is what hands it to
- * `POST /api/setup` — against the account `currentSession()` names (#133):
+ * The writes and reads completing setup needs, declared where they are used and implemented
+ * elsewhere. `_setup/store.ts`'s `liveSetupStore()` supplies every member, and `_setup/provider.ts`
+ * is what hands it to `POST /api/setup` — against the account `currentSession()` names:
  *
- *   resolvesInDns    → §6.4's `resolvesInDns` (#22) — passed in rather
+ *   resolvesInDns    → §6.4's `resolvesInDns` — passed in rather
  *                      than imported so this function stays decidable
  *                      without a network stub
  *   readProgress     → `sites.setup_completed_at`
@@ -154,9 +145,8 @@ export interface SetupStore {
   hostnameTaken(a: { hostname: string; siteId: string }): Promise<boolean>;
   readProgress(userId: string): Promise<SetupProgressState>;
   commitSetup(a: { siteId: string; submission: SetupSubmission }): Promise<void>;
-  /** One step's own write, plus the resume point (SPEC §5, 2026-09-20).
-   *  `resumeAt` is the step the founder has moved on to, which is what
-   *  `/setup` reopens on when they come back to it in a new tab. */
+  /** One step's own write, plus the resume point (SPEC §5). `resumeAt` is the step the founder has
+   * moved on to, which is what `/setup` reopens on when they come back to it in a new tab. */
   saveStep(a: { siteId: string; save: SetupStepSave; resumeAt: SetupStepId | null }): Promise<void>;
   enqueueDeepPass(siteId: string): Promise<void>;
   /** The draft tick's per-site event for the first page, so a pass that
@@ -166,16 +156,14 @@ export interface SetupStore {
   sendOnboardingMails?(siteId: string): Promise<unknown>;
 }
 
-/** The account's progress where its site has paid access (ADR-050), else `null`:
- *  an account with no site row has not been provisioned and so has no access. */
+/** The account's progress where its site has paid access, else `null`: an account with no site row
+ * has not been provisioned and so has no access. */
 async function paidProgress(store: SetupStore, userId: string): Promise<SetupProgressState | null> {
   const progress = await store.readProgress(userId).catch(() => null);
   return progress !== null && (await hasActiveAccess(progress.siteId)) ? progress : null;
 }
 
 /**
- * REQ-025 c2 and c4, REQ-021 c8, REQ-028 c4.
- *
  * Refusal order is the order the facts become knowable, and it is
  * deliberate: access first (a founder without it is told that, not that
  * their domain is wrong), then completion (a second submit starts no
@@ -221,19 +209,16 @@ export async function completeSetup(
       submission: { ...a.submission, domain },
     });
   } catch (error) {
-    // Another site claimed the host between the check above and the
-    // commit, and the unique index refused it (issue 608). The founder's
-    // next move is the check's own — type a different label — so it is
+    // Another site claimed the host between the check above and the commit, and the unique index
+    // refused it. The founder's next move is the check's own — type a different label — so it is
     // the check's own line, not a 500. Setup is not stamped.
     if (error instanceof HostnameTakenError) return { ok: false, refused: "label_taken" };
     throw error;
   }
 
-  // At-least-once, and never before the commit (REQ-028 c4: setup
-  // completes and the product still produces their first page). A failed
-  // send is retried here (issue #782): the founder lands in the app and
-  // waits on this pass there, so a dropped send is a side panel that never
-  // clears.
+  // At-least-once, and never before the commit (setup completes and the product still produces
+  // their first page). A failed send is retried here: the founder lands in the app and waits on
+  // this pass there, so a dropped send is a side panel that never clears.
   //
   // Leaving Check has usually sent it already.
   // Sending it again is free and deliberate: `sendFirstPass` keys the
@@ -269,7 +254,7 @@ async function startPass(store: SetupStore, siteId: string): Promise<void> {
 }
 
 /**
- * SPEC §5 (2026-09-20, #908) — one step, saved as it is left.
+ * SPEC §5 — one step, saved as it is left.
  *
  * The preamble is `completeSetup`'s, in the same order and for the same
  * reason: access first, then completion — a founder who has finished is
@@ -330,8 +315,7 @@ async function checkedStep(
   }
 }
 
-/** How many times one submit sends the pass before leaving it to the
- *  maintenance backstop (issue #782). */
+/** How many times one submit sends the pass before leaving it to the maintenance backstop. */
 const ENQUEUE_ATTEMPTS = 3;
 
 /** Everything about the payload that can be decided without I/O. */

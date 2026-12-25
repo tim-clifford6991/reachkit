@@ -1,10 +1,11 @@
-// SPEC §7 — a page's rail: when the page goes live on its own, Edit and Stop (or, on a page that needs the customer,
-// Edit and Skip), what Stop does, the page's day and the copy-out buttons. There is no Approve (owner
-// 2026-10-08, issue 1337: autopilot only), and no control on it is a solid primary.
+// SPEC §7 — a page's rail: when the page goes live on its own, Edit and Stop (or, on a page that
+// needs the customer, Edit and Skip), what Stop does, the page's day and the copy-out buttons.
+// There is no Approve (autopilot only), and no control on it is a solid primary.
 //
-// Below `md` the controls and Stop's line are a bar at the foot (`SHAPE.foot`): one set of buttons at every width,
-// so the phone cannot offer an action §9's table refuses. `draftActionsFor` projects them from that table, from the
-// screen's state, so the rail answers a press at once and rolls back with it if the machine refuses (#913).
+// Below `md` the controls and Stop's line are a bar at the foot (`SHAPE.foot`): one set of buttons
+// at every width, so the phone cannot offer an action §9's table refuses. `draftActionsFor`
+// projects them from that table, from the screen's state, so the rail answers a press at once and
+// rolls back with it if the machine refuses.
 "use client";
 
 import type React from "react";
@@ -92,11 +93,10 @@ const STOP_NOTE_ID = "draft-stop-note";
 
 export function DecidePanel(p: {
   view: DraftView;
-  /** The page's §9 state as the screen believes it — the stored one, or,
-   *  while a decision is in flight, the one that decision asks for (issue
-   *  #913). The controls are projected from it, so pressing Stop takes
-   *  the controls off the rail at once rather than leaving a second press
-   *  that could only be refused. */
+  /** The page's §9 state as the screen believes it — the stored one, or, while a decision is in
+   * flight, the one that decision asks for. The controls are projected from it, so pressing Stop
+   * takes the controls off the rail at once rather than leaving a second press that could only be
+   * refused. */
   state: State;
   /** Whether a decision this rail asked for is still in flight. Both
    *  controls are inert while one is. */
@@ -122,7 +122,7 @@ export function DecidePanel(p: {
   return (
     <aside
       className={SHAPE.rail}
-      // Named: the shell's side panel is a second `<aside>` (`landmark-unique`, #328).
+      // Named: the shell's side panel is a second `<aside>` (`landmark-unique`).
       aria-label={p.words["draft.decide.title"]}
       data-testid="draft-decide"
     >
@@ -206,8 +206,8 @@ export function DecidePanel(p: {
           </div>
         ) : null}
 
-        {/* Copy-out is always here — for a draft and a published page alike
-            (c12): the words are theirs, for any destination. */}
+        {/* Copy-out is always here — for a draft and a published page alike: the words are theirs,
+            for any destination. */}
         <CopyOut bodyMd={p.bodyMd} words={p.words} />
       </div>
     </aside>

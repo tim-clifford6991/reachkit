@@ -19,8 +19,8 @@ import { DAY_MS } from "@/lib/scan/weekly/week";
 export interface KindOfBusiness {
   kind?: BusinessKind | null;
   serves?: unknown;
-  /** The market's category and its other names, as one string (issue
-   *  1561): what a local search names the service by. */
+  /** The market's category and its other names, as one string: what a local search names the
+   * service by. */
   words?: string;
 }
 

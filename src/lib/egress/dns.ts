@@ -1,14 +1,10 @@
-// BUILD §6.4
-// src/lib/egress/dns.ts — `resolvesInDns`, the one meaning of "reachable"
-// (BP-006 decision 2, issue #22).
+// BUILD §6.4 src/lib/egress/dns.ts — `resolvesInDns`, the one meaning of "reachable".
 //
-// Three requirements define "reachable" as "resolves in DNS" (REQ-021 c9,
-// REQ-026 c8, REQ-071 c4–c6); this is the single implementation they all
-// cite, so the meaning cannot be widened at a call site. It answers exactly
-// one question — does this name resolve to an address our fetcher would be
-// allowed to connect to — and exposes no other verdict: no "the site
-// responded", no status, no reason arm. A site that is new, thin, unbuilt
-// or blocking our fetcher still resolves and is therefore accepted.
+// Three requirements define "reachable" as "resolves in DNS"; this is the single implementation
+// they all cite, so the meaning cannot be widened at a call site. It answers exactly one question —
+// does this name resolve to an address our fetcher would be allowed to connect to — and exposes no
+// other verdict: no "the site responded", no status, no reason arm. A site that is new, thin,
+// unbuilt or blocking our fetcher still resolves and is therefore accepted.
 //
 // "Resolves" carries `safeFetch`'s own SSRF policy (`policy.ts`): a name
 // that resolves only to private, loopback, link-local, multicast or
@@ -23,8 +19,7 @@ import { DNS_TIMEOUT_MS } from "@/lib/config/constants";
 import { checkAddress } from "./policy";
 import { resolveAddress } from "./safe-fetch";
 
-/** BP-006 `resolvesInDns(host)`. `host` is a bare hostname (or IP literal),
- *  never a URL. */
+/** `resolvesInDns(host)`. `host` is a bare hostname (or IP literal), never a URL. */
 export async function resolvesInDns(host: string): Promise<boolean> {
   const name = host.trim();
   if (name === "") return false;

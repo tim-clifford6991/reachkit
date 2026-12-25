@@ -5,13 +5,10 @@
 // reads and never writes — every state change on this screen goes through
 // `publishing-actions.ts` to §9's one mover.
 //
-// **Ownership is a filter, not a check made afterwards.** The query is
-// keyed on `(id, site_id)`, so a draft belonging to another account does
-// not come back at all — there is no row in hand for a later `if` to
-// forget. The archived BP-044 fixes what the customer then reads: "a draft
-// the customer does not own, or an id that does not exist, resolves to one
-// written line, never a stack trace or a vendor payload", which is why
-// both take the same `null` arm and the screen words one sentence.
+// **Ownership is a filter, not a check made afterwards.** The query is keyed on `(id, site_id)`, so
+// a draft belonging to another account does not come back at all — there is no row in hand for a
+// later `if` to forget. A draft the customer does not own and an id that does not exist resolve to
+// one written line, which is why both take the same `null` arm.
 //
 // **What is honestly absent, and whose it is.** The values below are read
 // where their writer has written them and stand at their honest empty
@@ -22,19 +19,18 @@
 //   recordedChecks    the last battery, rule by rule — `rule_failures`
 //                     and `meta.checks`
 //   bodyMdGenerated   the body as generated, before the customer's edits
-//   firstEditedAt     the first save that changed the text (#17)
+//   firstEditedAt     the first save that changed the text
 //   lastSavedAt       the last save the customer made
 //
 // Every one of the recorded three is read through `@/lib/generate`'s own
 // readers (`fact.ts`, `record.ts`), so the writer and the reader of one
 // record cannot be spelled apart.
 //
-// The three keys that remain in `meta` are the **save path's**, not
-// generation's: `body_md_generated`, `first_edited_at` and `last_saved_at`
-// are written by the editor's save (`@/lib/generate/edit`, #789). On a draft
-// never edited they are absent — and absent is exactly what an unedited
-// draft should read as, which is why the generated body falls back to the
-// body as it stands and the screen states no edit and no save.
+// The three keys that remain in `meta` are the **save path's**, not generation's:
+// `body_md_generated`, `first_edited_at` and `last_saved_at` are written by the editor's save
+// (`@/lib/generate/edit`). On a draft never edited they are absent — and absent is exactly what an
+// unedited draft should read as, which is why the generated body falls back to the body as it
+// stands and the screen states no edit and no save.
 //
 // `writtenAt` is not among them: it is `drafts.created_at`, a column the
 // baseline declares `not null`, so the day the page was written is read
@@ -125,8 +121,7 @@ const DRAFT_STATES: readonly string[] = [
   "unpublished",
 ];
 
-/** What the page adds (`meta.adds`, issue 1143), read as defensively as
- *  every other key here. */
+/** What the page adds (`meta.adds`), read as defensively as every other key here. */
 function addsAt(meta: Record<string, unknown> | null): { adds?: PageAdds } {
   const value = meta?.adds as { claims?: unknown } | null | undefined;
   if (value === null || value === undefined || !Array.isArray(value.claims)) return {};
@@ -137,10 +132,9 @@ function addsAt(meta: Record<string, unknown> | null): { adds?: PageAdds } {
   return { adds: { claims } };
 }
 
-/** Which pages code chose to link and what the check at publish found
- *  (`meta.links`, `meta.linkCheck`; issue 1391), read as defensively as
- *  every other key here. A page written before either was recorded reads as
- *  nothing chosen and no check made. */
+/** Which pages code chose to link and what the check at publish found (`meta.links`,
+ * `meta.linkCheck`), read as defensively as every other key here. A page written before either was
+ * recorded reads as nothing chosen and no check made. */
 function linkRecordAt(meta: Record<string, unknown> | null): LinkRecord {
   const chosen = (Array.isArray(meta?.links) ? (meta.links as unknown[]) : []).flatMap((entry) => {
     const link = entry as { url?: unknown; source?: unknown; why?: unknown } | null;
@@ -176,15 +170,12 @@ function stringAt(meta: Record<string, unknown> | null, key: string): string | n
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-/** The facts a page was written from, each with the page it was read from
- *  (#931's done-when).
+/** The facts a page was written from, each with the page it was read from.
  *
- *  **Two shapes are read, and only one is written.** #927 wrote plain
- *  passages and #931 writes `{ passage, url }`; a draft generated between
- *  the two carries the older shape, and its facts are still the facts this
- *  page was written from. So a bare string is read as a passage whose source
- *  is unknown, and the card says so rather than dropping the sentence — a
- *  fact with no address is exactly what the card exists to surface. */
+ * **Two shapes are read, and only one is written**: `{ passage, url }`. An older draft carries
+ * plain passages, and its facts are still the facts this page was written from. So a bare string
+ * is read as a passage whose source is unknown, and the card says so rather than dropping the
+ * sentence — a fact with no address is exactly what the card exists to surface. */
 function factsUsedAt(meta: Record<string, unknown> | null): readonly { passage: string; url: string | null }[] {
   const value = meta?.factsUsed;
   if (!Array.isArray(value)) return [];
@@ -208,13 +199,12 @@ function factsUsedAt(meta: Record<string, unknown> | null): readonly { passage: 
  * matched again first where the list has changed since (`claimNow`), so the
  * badge states what publishing will answer.
  *
- * `outstanding` where no verdict has been recorded and where one records
- * that the check could not run: a badge the screen leaves without an
- * outcome, never a pass it did not earn. `nothing_to_check` is a verdict
- * reached against a list with nothing in it — criterion 3's fourth case,
- * which `record.ts` reads out of the verdict's own hash so that an empty
- * do-not-claim list is never stated as a silent pass. A `failed` verdict
- * carries the entry it matched, because the arm is unrenderable without it.
+ * `outstanding` where no verdict has been recorded and where one records that the check could not
+ * run: a badge the screen leaves without an outcome, never a pass it did not earn.
+ * `nothing_to_check` is a verdict reached against a list with nothing in it — the fourth case,
+ * which `record.ts` reads out of the verdict's own hash so that an empty do-not-claim list is never
+ * stated as a silent pass. A `failed` verdict carries the entry it matched, because the arm is
+ * unrenderable without it.
  */
 export function claimStateOf(claimCheck: unknown): ClaimState {
   const verdict = readRecordedVerdict(claimCheck);
@@ -252,18 +242,17 @@ async function readOpportunity(opportunityId: string | null): Promise<{ opportun
   }
 }
 
-/** The search this page targets, or `""` for a row that targets none (a
- *  Fix) or one that could not be read. #928's check is about a topic, and a
- *  page with no topic is compared against nothing. */
+/** The search this page targets, or `""` for a row that targets none (a Fix) or one that could not
+ * be read. The coverage check is about a topic, and a page with no topic is compared against
+ * nothing. */
 function targetQueryOf(choice: Choice | null): string {
   if (choice === null || choice.evidence.family === "fix") return "";
   return choice.evidence.query;
 }
 
 /**
- * What this page is for (issue 867): the opportunity §7 chose, read as the
- * same `Choice` the day panel reads, and projected by the same
- * `pageTargetOf`. The draft screen and the calendar therefore state one
+ * What this page is for: the opportunity §7 chose, read as the same `Choice` the day panel reads,
+ * and projected by the same `pageTargetOf`. The draft screen and the calendar therefore state one
  * fact one way.
  *
  * `unknown` covers every way there is nothing to state — a draft written
@@ -298,13 +287,12 @@ function targetOf(choice: Choice | null): DraftTarget {
 }
 
 /**
- * What the editor's live rule pass reads (issue 932): the customer's own
- * never-claim list and rivals off the `sites` row, and the searches and
- * type off the opportunity this page answers.
+ * What the editor's live rule pass reads: the customer's own never-claim list and rivals off the
+ * `sites` row, and the searches and type off the opportunity this page answers.
  *
- * **The brief's passages are not read here.** `writtenFrom.facts` above
- * already carries them, off the same `drafts.meta` key, because #931's
- * *Written from your business* card draws them — one record, read once.
+ * **The brief's passages are not read here.** `writtenFrom.facts` above already carries them, off
+ * the same `drafts.meta` key, because the *Written from your business* card draws them — one
+ * record, read once.
  *
  * **Every failure is `NO_RULE_FACTS`, never a throw** (bar the demo's). This screen's job is
  * to show a page; a founder whose lists could not be read still gets the
@@ -342,20 +330,18 @@ async function ruleFactsOf(siteId: string, read: Promise<{ opportunity: Opportun
 export interface DraftSite {
   siteId: string;
   timeZone: string;
-  /** The customer's own domain, so the viewer can draw the page in their own
-   *  frame (#931). Passed rather than read: the session already resolved it
-   *  and a second read could answer with a domain the session does not have. */
+  /** The customer's own domain, so the viewer can draw the page in their own frame. Passed rather
+   * than read: the session already resolved it and a second read could answer with a domain the
+   * session does not have. */
   domain: string;
 }
 
 /**
  * One draft of one site, or `null`.
  *
- * `null` covers every way this screen has nothing to draw — no such id, a
- * draft of another account, a row in a state this build does not know — and
- * the screen words one sentence for all of them, which is what BP-044
- * requires and what stops the address from telling a stranger whether an id
- * exists.
+ * `null` covers every way this screen has nothing to draw — no such id, a draft of another account,
+ * a row in a state this build does not know — and the screen words one sentence for all of them,
+ * which is what stops the address from telling a stranger whether an id exists.
  */
 /** The owned row, request-cached so the `<title>` and the screen share one read; `null` for another account's id. */
 export const ownedDraftRow = cache(async function ownedDraftRow(draftId: string, siteId: string): Promise<DraftRow | null> {
@@ -381,8 +367,8 @@ export async function readDraftRow(a: {
   const opportunity = readOpportunity(row.opportunity_id);
   const choice = opportunity.then((read) => read?.choice ?? null);
   const [[record, live], hold, overdue, settings, target, ruleFacts] = await Promise.all([
-    // What became of this page (#217): `pageRecordFor` is the one read behind every surface that states a page's
-    // standing; nothing here re-derives liveness from a column.
+    // What became of this page: `pageRecordFor` is the one read behind every surface that states a
+    // page's standing; nothing here re-derives liveness from a column.
     pageRecordFor(a.draftId).then(
       async (record) => [record, record?.address.offered === true ? await liveOfDraft(a.site.siteId, a.draftId, record.address.url, at) : null] as const,
     ),
@@ -408,10 +394,9 @@ export async function readDraftRow(a: {
     emailedAt: emailedAtOf(row.told),
     bodyMd,
     bodyMdGenerated: generated,
-    // What the page was written from (#927, #931), as generation recorded
-    // it. Empty for a draft written before it was recorded — the card is
-    // then absent rather than empty, which is the honest answer for a page
-    // nobody wrote a record for.
+    // What the page was written from, as generation recorded it. Empty for a draft written before
+    // it was recorded — the card is then absent rather than empty, which is the honest answer for a
+    // page nobody wrote a record for.
     writtenFrom: {
       facts: factsUsedAt(row.meta),
       ...(Array.isArray(row.meta?.marketFacts)

@@ -1,4 +1,4 @@
-// SPEC §4 (2026-09-20, #908) — the first lines of a page, as readers see them.
+// SPEC §4 — the first lines of a page, as readers see them.
 //
 // The Overview's small view of the page in review shows "a small view of it
 // as readers will see it": its title and the opening it leads with. That
@@ -49,8 +49,7 @@ function textOf(block: Block): string {
       return "";
     case "list":
       return block.items.map(inlinesOf).join(" ");
-    // SPEC §7 (2026-09-20, issue 929) — the three blocks the richer
-    // subset added. Each is read the way a reader meets it:
+    // SPEC §7 — the three blocks the richer subset added. Each is read the way a reader meets it:
     case "table":
       // Every cell, header first, in the order they are drawn.
       return [block.head, ...block.rows].map((row) => row.map(inlinesOf).join(" ")).join(" ");

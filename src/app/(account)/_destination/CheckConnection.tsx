@@ -1,15 +1,15 @@
-// SPEC §5 — the "check connection" press, as both screens that offer it
-// render it: `/setup/connect`, beside the record the step is about, and
-// Settings, beside the record a host still waiting for DNS shows (#757,
-// and #924 for where the first of the two now stands).
+// SPEC §5 — the "check connection" press, as both screens that offer it render it:
+// `/setup/connect`, beside the record the step is about, and Settings, beside the record a host
+// still waiting for DNS shows.
 //
-// One block, so the two screens cannot drift (#754's lesson): one Server
-// Function, one mapping from what it answered to the line the founder reads.
-// daisyUI in place — `btn`, `loading`, `alert` — and no wrapper around them.
+// One block, so the two screens cannot drift: one Server Function, one mapping from what it
+// answered to the line the founder reads. daisyUI in place — `btn`, `loading`, `alert` — and no
+// wrapper around them.
 //
-// **One map** (`pressLines`), which Overview draws too: live alone; a vendor refusal alone, with the record it asks
-// for; else what public DNS found, then the one wait line or why nothing could be asked. A press inside the floor
-// learns nothing new: it keeps the lines on screen, counts down, and the button waits with it (issue 840).
+// **One map** (`pressLines`), which Overview draws too: live alone; a vendor refusal alone, with
+// the record it asks for; else what public DNS found, then the one wait line or why nothing could
+// be asked. A press inside the floor learns nothing new: it keeps the lines on screen, counts down,
+// and the button waits with it.
 "use client";
 
 import type React from "react";
@@ -91,7 +91,7 @@ export function pressLines(answer: ConnectionCheck, w: DestinationWords, live: K
   const lines = answer.dns === null ? [] : [dnsLine(answer.dns, w)];
   if (answer.outcome === "too_soon" || hold?.why === "challenge") return lines;
   if (answer.outcome !== "could_not_ask") return [...lines, { text: w["settings.destination.check.wait"], tone: QUIET, id: "pending_dns" }];
-  // Not set up on our side: the founder's part may already be done, and pressing again changes nothing (issue 840).
+  // Not set up on our side: the founder's part may already be done, and pressing again changes nothing.
   if (answer.because === "no_answer") return [...lines, { text: w["settings.destination.check.could-not-ask"], tone: NOT_ASKED, id: "could_not_ask" }];
   return answer.dns?.state === "points_here"
     ? [...lines, { text: w["settings.destination.check.not-configured"], tone: GOOD, id: "not_configured" }]

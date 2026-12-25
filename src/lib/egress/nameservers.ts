@@ -1,5 +1,4 @@
-// src/lib/egress/nameservers.ts — `nameserversOf`, the NS lookup beside
-// `resolvesInDns` (SPEC §5, issue 760).
+// src/lib/egress/nameservers.ts — `nameserversOf`, the NS lookup beside `resolvesInDns` (SPEC §5).
 //
 // Where a founder's DNS is managed is named by their domain's nameservers,
 // and those are one DNS question away: no vendor API, no credential, no

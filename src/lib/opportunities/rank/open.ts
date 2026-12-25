@@ -93,7 +93,7 @@ export function countWritable(scored: readonly Scored[], rotation: Rotation, day
 export interface RankLoad {
   rows: readonly OpportunityRow[];
   profile: Profile | null;
-  /** The top tens already stored for the eligible rows' searches (#1181). */
+  /** The top tens already stored for the eligible rows' searches. */
   topTens: ReadonlyMap<string, readonly string[]>;
   /** The clusters of the site's own pages a stored answer cited. */
   linkedClusters?: readonly string[];
@@ -118,8 +118,8 @@ export function eligible(row: OpportunityRow): Rejection | null {
   return row.ready ? null : "unready";
 }
 
-/** The site's rows and context the list reads — of the rows `only` names,
- *  where it is given (a week's spares, issue 1559). */
+/** The site's rows and context the list reads — of the rows `only` names, where it is given (a
+ * week's spares). */
 export async function loadRanking(siteId: string, at: Date, only?: ReadonlySet<string>, record = false): Promise<RankLoad> {
   const store = opportunityStore();
   const [rows, profile, cited, report, market, live, judged] = await Promise.all([

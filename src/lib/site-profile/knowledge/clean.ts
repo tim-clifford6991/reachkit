@@ -1,5 +1,4 @@
-// SPEC §5 (owner D65 of 2026-10-07, issue 1303) — what the knowledge base
-// never keeps from a page, whatever the business.
+// SPEC §5 — what the knowledge base never keeps from a page, whatever the business.
 //
 // Found on reachkit.app, as an example of what any site's pages yield: its
 // buyers' questions held "Why you should care" and "What to do next", which

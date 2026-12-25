@@ -1,8 +1,9 @@
-// SPEC §7 *A fact the business changed* (owner rulings 1, 3 and 4, 2026-12-04): a fact the business changed on its own
-// site or in Settings is corrected in place on every live page of ours that states it, once per set, outside the seven
-// dated days and outside "one page a day"; a claim that breaks a rival rule is removed alone in the same step.
-// Every version enters review in this step, so the set takes one window from this step's
-// clock, and the Monday mail that follows it is the set's one notice, with its one stop (`./stop.ts`).
+// SPEC §7 *A fact the business changed* (3 and 4): a fact the business changed on its own site or
+// in Settings is corrected in place on every live page of ours that states it, once per set,
+// outside the seven dated days and outside "one page a day"; a claim that breaks a rival rule is
+// removed alone in the same step. Every version enters review in this step, so the set takes one
+// window from this step's clock, and the Monday mail that follows it is the set's one notice, with
+// its one stop (`./stop.ts`).
 import { FACT_CHANGE_RECENT_SCANS, FACT_CHANGE_SPANS_KEPT, FACT_CHANGE_TRIES } from "@/lib/config/constants";
 import { siteRulesOf } from "@/lib/generate/pipeline/battery";
 import { withCostContext } from "@/lib/costs";

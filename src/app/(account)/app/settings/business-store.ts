@@ -1,13 +1,11 @@
-// Issue #926, #970 — the reads behind Settings › Your business.
+// The reads behind Settings › Your business.
 //
-// Three of them are not this screen's: the derived reading
-// (`site_profiles`, keyed by domain), the market reading (the newest deep
-// report's own `market.profile`) and the customer's corrections
-// (`site_profile_edits`, keyed by site) are the confirmed business profile
-// itself, and since #970 they are read by
-// `@/lib/site-profile/business/confirmed` for **both** screens that edit
-// it — this one and setup's step two. What is added here is the fourth: the
-// passages a brief may quote, which only this screen offers switches for.
+// Three of them are not this screen's: the derived reading (`site_profiles`, keyed by domain), the
+// market reading (the newest deep report's own `market.profile`) and the customer's corrections
+// (`site_profile_edits`, keyed by site) are the confirmed business profile itself, and they are
+// read by `@/lib/site-profile/business/confirmed` for **both** screens that edit it — this one and
+// setup's step two. What is added here is the fourth: the passages a brief may quote, which only
+// this screen offers switches for.
 //
 // Nothing here decides anything: `../../../lib/site-profile/business/confirm`
 // applies the decisions, and this file fetches.
@@ -57,12 +55,10 @@ export async function readBusinessFacts(
  * customer's refusals beside them. Its own read because it parses every
  * measured page and is the slow one: the rest of the tab never waits on it.
  *
- * `readAllFacts`, the base read, and this is the one surface in the product
- * that wants it. Every path that *writes* a page goes through
- * `readAllowedFacts`, which subtracts the customer's refusals (#927); this
- * screen offers the switch, so it has to see a refused passage in order to
- * offer it back. No target search is passed: this screen is about the
- * business, not one page.
+ * `readAllFacts`, the base read, and this is the one surface in the product that wants it. Every
+ * path that *writes* a page goes through `readAllowedFacts`, which subtracts the customer's
+ * refusals; this screen offers the switch, so it has to see a refused passage in order to offer it
+ * back. No target search is passed: this screen is about the business, not one page.
  */
 export async function readQuotablePassages(account: Pick<AppAccount, "siteId">): Promise<{
   readonly quotable: readonly { readonly passage: string; readonly url: string }[];

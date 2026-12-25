@@ -51,7 +51,7 @@ export function AccountPanel(p: { account: SettingsModel["account"]; pages: numb
 
         <div className="flex min-w-0 flex-col">
           <SettingLine label={w["settings.account.name"]} value={{ kind: "text", text: name, full: name }} testId="setting-name" />
-          {/* The address the account signs in with, never the one awaiting confirmation (REQ-077 c2). */}
+          {/* The address the account signs in with, never the one awaiting confirmation. */}
           <SettingLine
             label={w["settings.account.email"]}
             value={{ kind: "address", text: p.account.email }}
@@ -93,7 +93,7 @@ export function AccountPanel(p: { account: SettingsModel["account"]; pages: numb
               <p role="status" className="basis-full text-sm text-error empty:hidden">{kept ? w["settings.account.email-change-unavailable"] : null}</p>
             </div>
           )}
-          {/* REQ-078: export is always available, so nothing gates this control. */}
+          {/* Export is always available, so nothing gates this control. */}
           <SettingLine
             label={w["settings.account.pages"]}
             value={{ kind: "text", text: pagesLine, full: pagesLine }}

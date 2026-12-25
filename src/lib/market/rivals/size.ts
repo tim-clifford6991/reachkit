@@ -1,13 +1,10 @@
 // BUILD §6.6 — one entry per tracked rival, a date on every band.
 //
-// The archived plan is WO-087. Every rival the customer chose gets exactly
-// one entry, in the order they were handed in: sized with its counts, its
-// date and whether that measurement is current, or unsized for one of
+// Every rival the customer chose gets exactly one entry, in the order they were handed in: sized
+// with its counts, its date and whether that measurement is current, or unsized for one of
 // `RivalUnsizedReason`'s named reasons. **There is no code path in this module that filters,
-// reorders, excludes, hides or truncates a rival** — that absence is how
-// REQ-096 c7 is held ("no band ever removes a rival, hides it, drops it
-// from a comparison, or stops it being measured"), and the property test
-// asserts the array's length and order over every arm, failures included.
+// reorders, excludes, hides or truncates a rival**, and the property test asserts the array's
+// length and order over every arm, failures included.
 //
 // **Paid path only, and no new spend site.** Sizing reads the rows the
 // deep and monthly passes already buy — `rankedKeywords` at
@@ -24,14 +21,12 @@
 // here reads the customer's own presence to decide whether a rival is
 // worth measuring.
 //
-// **`rankedCount` is the vendor's own total, not the rows bought** (#117).
-// The call still buys `PRICE_BOOK.RANKED_RIVAL_ROWS` rows and costs what
-// it always did; `total_count` rides back beside them. That is what makes
-// the `far` band — a rival above `max(500, 5×C)` — reachable at all.
-// Where the vendor reports no total the count falls
-// back to the rows, which understates a large rival and therefore bands it
-// nearer: fewer `far` rivals, never more. The error
-// direction is the one §7 asks for.
+// **`rankedCount` is the vendor's own total, not the rows bought**. The call still buys
+// `PRICE_BOOK.RANKED_RIVAL_ROWS` rows and costs what it always did; `total_count` rides back beside
+// them. That is what makes the `far` band — a rival above `max(500, 5×C)` — reachable at all. Where
+// the vendor reports no total the count falls back to the rows, which understates a large rival and
+// therefore bands it nearer: fewer `far` rivals, never more. The error direction is the one §7 asks
+// for.
 //
 // No sentence is written here. `RivalSize`'s arms are states; the words
 // each state picks are the copy registry's and the surface's.
@@ -42,9 +37,8 @@ import { measured, measuredZero, NOT_IN_DATABASE, type Measured } from "@/lib/me
 import { rankedKeywords } from "@/lib/vendors/dataforseo";
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import { bandRivalSize, type RivalSizeBand } from "./band";
-// The shape lives one file over so a screen can name it without pulling
-// the vendor client this module imports (issue #223). Re-exported here so
-// every existing `from "./size"` is unchanged.
+// The shape lives one file over so a screen can name it without pulling the vendor client this
+// module imports. Re-exported here so every existing `from "./size"` is unchanged.
 import type { RivalSize, RivalUnsizedReason } from "./rival-size";
 
 export type { RivalSize, RivalUnsizedReason } from "./rival-size";
@@ -60,21 +54,19 @@ export type { RivalSize, RivalUnsizedReason } from "./rival-size";
  * `previous` is the entries the last sizing produced, supplied by the
  * caller. It decides what an unmeasurable rival becomes:
  *
- *   - it was sized before → that entry is carried forward unchanged but
- *     for `current: false`, keeping its **earlier** date. It never falls
- *     back to `unsized`, which would read as "we have never measured
- *     this" about a rival we have (REQ-096 c4).
+ *   - it was sized before → that entry is carried forward unchanged but for `current: false`,
+ *     keeping its **earlier** date. It never falls back to `unsized`, which would read as "we have
+ *     never measured this" about a rival we have.
  *   - it was unsized before → that reason stands.
  *   - it is not in `previous`, and `previous` was supplied → it was
  *     `added_since_last_sizing`.
  *   - `previous` was not supplied at all → no pass has run for this
  *     customer, so it is `awaiting_deep_pass`.
  *
- * `neverSizedBecause` overrides that last pair, and only that pair: a
- * rival `previous` already carries is still carried forward unchanged
- * (REQ-096 c4). It exists for issue 901's second caller — the domains a
- * pass's own twelve top tens hold, which are not a customer's choices and
- * whose unsized entries must not read as a statement about them.
+ * `neverSizedBecause` overrides that last pair, and only that pair: a rival `previous` already
+ * carries is still carried forward unchanged. It exists for the second caller — the domains a
+ * pass's own twelve top tens hold, which are not a customer's choices and whose unsized entries
+ * must not read as a statement about them.
  *
  * The returned `Measured` is `zero` for an empty rival set and `measured`
  * otherwise, and never `unmeasured`: the array is always a complete,
@@ -89,18 +81,15 @@ export async function sizeRivals(
     rivals: readonly string[];
     ownRanked: number;
     at: Date;
-    /** The site's country and language (D66): a rival is sized where the
-     *  site's buyers search. */
+    /** The site's country and language: a rival is sized where the site's buyers search. */
     locale: Locale;
     previous?: readonly RivalSize[];
-    /** What a domain this call could not size says, where no entry in
-     *  `previous` carries it (issue 901). Defaults to the pair `previous`
-     *  decides, above. */
+    /** What a domain this call could not size says, where no entry in `previous` carries it.
+     * Defaults to the pair `previous` decides, above. */
     neverSizedBecause?: RivalUnsizedReason;
-    /** Handed each rival's rows as they are read (#778): the rows this call
-     *  already buys, so SPEC §6's thin-market pool reuses them rather than
-     *  buying them again. Empty for a rival the database does not hold;
-     *  not called for one that was not read. */
+    /** Handed each rival's rows as they are read: the rows this call already buys, so SPEC §6's
+     * thin-market pool reuses them rather than buying them again. Empty for a rival the database
+     * does not hold; not called for one that was not read. */
     onRows?: (domain: string, rows: readonly RankedRow[]) => void;
   }
 ): Promise<Measured<RivalSize[]>> {
@@ -120,10 +109,9 @@ export async function sizeRivals(
     }
     a.onRows?.(domain, rows.value.rows);
 
-    // The vendor's total where there is one; the rows otherwise. Never
-    // both, and never a count assembled from the two.
-    // Which of the two it is rides along, so winnability never has to
-    // guess it from the number (#768).
+    // The vendor's total where there is one; the rows otherwise. Never both, and never a count
+    // assembled from the two. Which of the two it is rides along, so winnability never has to guess
+    // it from the number.
     const rankedCount = rows.value.total ?? rows.value.rows.length;
     const countIs = rows.value.total === null ? "rows" : "total";
     const band = bandRivalSize({ rivalRanked: rankedCount, ownRanked: a.ownRanked });
@@ -159,10 +147,9 @@ function carriedForward(
   };
 }
 
-/** WO-087's observability line: the two counts, the derived band, the
- *  measurement date, and whether it was a re-measurement or a first
- *  sizing. Counts only — no domain reaches a log line from here, the same
- *  discipline `derive.ts` keeps. */
+/** The observability line: the two counts, the derived band, the measurement date, and whether it
+ * was a re-measurement or a first sizing. Counts only — no domain reaches a log line from here,
+ * the same discipline `derive.ts` keeps. */
 function logSizing(record: {
   rankedCount: number;
   ownRanked: number;

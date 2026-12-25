@@ -22,7 +22,7 @@ function decide<T>(
   return { decided: true, passes: passes(value), measuredAt: value.at };
 }
 
-/** REQ-063 c5's transient arm, written once. */
+/** The transient arm, written once. */
 const NOT_MEASURED: Evaluation = Object.freeze({ decided: false, because: "not_measured" as const });
 
 /**

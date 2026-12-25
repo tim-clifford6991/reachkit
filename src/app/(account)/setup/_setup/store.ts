@@ -1,23 +1,19 @@
 // BUILD §4.3 — the writes and reads completing setup actually makes.
 //
-// `submit.ts` declares `SetupStore` and issue #14 supplied one honest
-// fixture behind it, which recorded what it was asked to do and claimed no
-// row was written. This is the implementation that does write them:
+// `submit.ts` declares `SetupStore`. This is the implementation that writes them:
 //
 //   readProgress     `sites.setup_completed_at` — the one predicate every
 //                    account route consults, with no second copy
 //   commitSetup      `applySetupChoice()`'s destination
 //                    transaction, then the stamp
 //   saveStep         one step's own answer and the resume point beside it
-//                    (SPEC §5, 2026-09-20, #922)
+//                    (SPEC §5)
 //   enqueueDeepPass  the site's first weekly pass, one keyed event on the queue
 //   resolvesInDns    §6.4's resolver, through the egress seam
 //
-// **The provider hands this store out, since #133.** Which account a
-// request belongs to is `currentSession()`'s (issue #35), which landed, so
-// `POST /api/setup` resolves the founder from the session and this store
-// reads and writes that founder's own rows. The two are one switch —
-// `provider.ts` says why.
+// **The provider hands this store out.** Which account a request belongs to is
+// `currentSession()`'s, so `POST /api/setup` resolves the founder from the session and this store
+// reads and writes that founder's own rows. The two are one switch — `provider.ts` says why.
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { sendOnboardingMails } from "@/lib/mail/onboarding";
 import { resolvesInDns } from "@/lib/egress/dns";
@@ -88,9 +84,8 @@ async function addressOf(siteId: string): Promise<string> {
 
 /** One `sites` update, with the one error message every caller here uses. */
 /**
- * The founder's answer to the site step's one question (SPEC §6, owner D66,
- * issue 1311): the country and language the site is measured and written
- * in. It wins over anything read. A value that is not a pair on the list
+ * The founder's answer to the site step's one question (SPEC §6): the country and language the site
+ * is measured and written in. It wins over anything read. A value that is not a pair on the list
  * writes nothing.
  */
 async function writeLocale(siteId: string, key: string | undefined): Promise<void> {
@@ -107,12 +102,10 @@ async function updateSite(siteId: string, values: TablesUpdate<"sites">): Promis
 }
 
 /**
- * The voice the founder confirmed or edited — two different writes into the
- * same field (SPEC.md §5, 2026-09-12). An edit goes through `saveVoiceText`,
- * which stamps `sites.voice_edited_at` so no later refresh overwrites their
- * words; confirming the summary unchanged seeds the field through
- * `adoptVoiceText`, stored but unstamped, so every weekly refresh still
- * reaches it.
+ * The voice the founder confirmed or edited — two different writes into the same field (SPEC.md
+ * §5). An edit goes through `saveVoiceText`, which stamps `sites.voice_edited_at` so no later
+ * refresh overwrites their words; confirming the summary unchanged seeds the field through
+ * `adoptVoiceText`, stored but unstamped, so every weekly refresh still reaches it.
  */
 async function writeVoice(a: { siteId: string; domain: string; voiceText: string }): Promise<void> {
   const { adoptVoiceText, readSiteProfile, saveVoiceText } = await import("@/lib/site-profile");
@@ -142,10 +135,10 @@ async function forgetDescription(siteId: string): Promise<void> {
   }
 }
 
-/** Issue #783: the browser's zone, else the country's, else UTC, stored only
- *  while `sites.timezone` is null. `adoptBrowserTimezone` decides everything —
- *  the IANA check, the fallback and the write. Swallowed: the zone is the
- *  browser's, not an answer, and the first signed-in screen stores the fallback. */
+/** The browser's zone, else the country's, else UTC, stored only while `sites.timezone` is null.
+ * `adoptBrowserTimezone` decides everything — the IANA check, the fallback and the write.
+ * Swallowed: the zone is the browser's, not an answer, and the first signed-in screen stores the
+ * fallback. */
 async function writeTimezone(siteId: string, timezone: string | null): Promise<void> {
   try {
     const { adoptBrowserTimezone } = await import("@/lib/publish/settings");
@@ -156,10 +149,9 @@ async function writeTimezone(siteId: string, timezone: string | null): Promise<v
 }
 
 /**
- * The destination transaction and the hostname attachment, shared by the
- * publishing step and the finish (issue 608 keeps them in this order: the
- * transaction is the one write the unique index can refuse, and it throws
- * `HostnameTakenError` with no row of this answer written).
+ * The destination transaction and the hostname attachment, shared by the publishing step and the
+ * finish (in this order because the transaction is the one write the unique index can refuse, and
+ * it throws `HostnameTakenError` with no row of this answer written).
  */
 async function writeDestination(a: {
   siteId: string;
@@ -185,14 +177,13 @@ async function writeDestination(a: {
 /**
  * The site's own address, for the screen that draws it.
  *
- * `readProgress` answers the completion predicate and a site id; §4.3's
- * market card needs the *domain*, to look up the report the account will
- * use (REQ-021 c6). Both come off the same one row, so this exposes it
- * rather than making the provider read `sites` a second time with its own
- * spelling of the query (issue #169).
+ * `readProgress` answers the completion predicate and a site id; §4.3's market card needs the
+ * *domain*, to look up the report the account will use. Both come off the same one row, so this
+ * exposes it rather than making the provider read `sites` a second time with its own spelling of
+ * the query.
  *
- * `null` where provisioning has not run, and an empty address where the
- * purchase named none: both open on an empty field, REQ-021 c7's arm.
+ * `null` where provisioning has not run, and an empty address where the purchase named none: both
+ * open on an empty field.
  */
 export async function siteAddressFor(
   userId: string
@@ -210,8 +201,7 @@ export interface SavedSetup {
   /** The founder's own voice text, once a voice step has stored one.
    *  `null` leaves the screen showing what the scan read. */
   voiceText: string | null;
-  /** SPEC §5 (2026-09-20): the step `/setup` reopens on. `null` is a
-   *  founder who has not left a step yet. */
+  /** SPEC §5: the step `/setup` reopens on. `null` is a founder who has not left a step yet. */
   step: string | null;
 }
 
@@ -250,12 +240,11 @@ export function liveSetupStore(): SetupStore {
     resolvesInDns: (host) => resolvesInDns(host),
 
     /** SPEC §5's "already-taken label", asked of the rows. The unique
-     *  index is what actually decides; this is the readable form of the
-     *  same refusal, asked before any row of this submit is written.
+     * index is what actually decides; this is the readable form of the
+     * same refusal, asked before any row of this submit is written.
      *
-     *  The strict read (issue 608): a read that errors throws rather than
-     *  answering "free", so a real collision is never waved through to
-     *  surface as the index violation after the answers are updated. */
+     * The strict read: a read that errors throws rather than answering "free", so a real collision
+     * is never waved through to surface as the index violation after the answers are updated. */
     async hostnameTaken(a): Promise<boolean> {
       const { hostnameTakenStrict } = await import("@/lib/publish/destinations/hosted/hostname");
       return hostnameTakenStrict({ hostname: a.hostname, exceptSiteId: a.siteId });
@@ -280,8 +269,7 @@ export function liveSetupStore(): SetupStore {
     },
 
     /**
-     * SPEC §5 (2026-09-20, #922) — one step's own write, and the resume
-     * point beside it.
+     * SPEC §5 — one step's own write, and the resume point beside it.
      *
      * Every arm writes what that step alone decided, and nothing else: a
      * founder who changes their address on step one and then leaves has
@@ -292,12 +280,10 @@ export function liveSetupStore(): SetupStore {
      * **An answer that did not store throws**, so the step stays on screen
      * with everything typed, and pressing again writes all of it.
      *
-     * Check's business lists write the customer's decisions over the profile
-     * they were shown (#970), into the same `site_profile_edits` row
-     * Settings › Your business writes — so a correction made here is there,
-     * and one made there is here. It invents no storage of its own: this
-     * arm hands the lists to `saveChosenLists` and that module does the
-     * rest.
+     * Check's business lists write the customer's decisions over the profile they were shown, into
+     * the same `site_profile_edits` row Settings › Your business writes — so a correction made here
+     * is there, and one made there is here. It invents no storage of its own: this arm hands the
+     * lists to `saveChosenLists` and that module does the rest.
      */
     async saveStep(a: {
       siteId: string;

@@ -1,17 +1,15 @@
-// BUILD §6.7 step 2 — the measured market set (issue #26; WO-072's plan)
+// BUILD §6.7 step 2 — the measured market set
 //
 // "**Step 2 — Measured market (1.8¢).** `keyword_suggestions` on the primary
 // seed → ~50 real searches with real volumes. This converts guessed language
 // into measured language."
 //
-// This module buys and nothing else. It applies **no** floor, no filter, no
-// ranking, no intent classification and no near-duplicate collapse — those
-// are `select.ts`'s, pinned there, so there is exactly one place a search can
-// be dropped (BP-025 decision 1 keeps selection pure and in one place). The
-// only collapse here is transport-level: an exact repeated `keyword` across
-// two seeds is one row, kept at its first occurrence. What it *asks* the
-// vendor for is sized, though: every purchase carries the site's right-sizing
-// window (issue 846), so the rows bought are ones selection may use.
+// This module buys and nothing else. It applies **no** floor, no filter, no ranking, no intent
+// classification and no near-duplicate collapse — those are `select.ts`'s, pinned there, so there
+// is exactly one place a search can be dropped. The only collapse here is transport-level: an exact
+// repeated `keyword` across two seeds is one row, kept at its first occurrence. What it *asks* the
+// vendor for is sized, though: every purchase carries the site's right-sizing window, so the rows
+// bought are ones selection may use.
 //
 // **Cold-start law (§6.6).** A vendor that returned no rows is `zero`
 // with `[]` — a measurement, never an error and never `unmeasured`. No row is
@@ -39,35 +37,32 @@ import type { Profile } from "./profile";
 import type { PoolRow } from "./widen";
 import { measuredFields } from "./select";
 
-/** BP-025 `## Public interface`. The product's row, not the vendor's: the
- *  vendor's own `SuggestionRow` spells the figure `searchVolume`, and the
- *  mapping between the two happens once, below. */
+/** The product's row, not the vendor's: the vendor's own `SuggestionRow` spells the figure
+ * `searchVolume`, and the mapping between the two happens once, below. */
 export interface SuggestionRow {
   keyword: string;
   volume: number;
-  /** The vendor's keyword difficulty, 0–100, where it gave one (issue 858).
-   *  Absent or `null`: not known, and selection reads the row on volume. */
+  /** The vendor's keyword difficulty, 0–100, where it gave one. Absent or `null`: not known, and
+   * selection reads the row on volume. */
   difficulty?: number | null;
   /** The vendor's search trend, where it gave one. */
   trend?: SearchTrend;
 }
 
-/** The `market` section of the report blob, declared here because this node
- *  writes it (ADR-095). `Measured` wraps the whole set and not its parts: an
- *  unreadable home page yields no profile and therefore no market, so the
- *  three fail together and never apart. The scan pipeline composes it as
- *  `market: Measured<MarketSet>` and declares no shape of its own. */
+/** The `market` section of the report blob, declared here because this node writes it. `Measured`
+ * wraps the whole set and not its parts: an unreadable home page yields no profile and therefore
+ * no market, so the three fail together and never apart. The scan pipeline composes it as `market:
+ * Measured<MarketSet>` and declares no shape of its own. */
 export interface MarketSet {
   profile: Profile;
   suggestions: readonly SuggestionRow[];
   totalVolume: number;
-  /** SPEC §6 thin markets (#778): the ranked rows the pass already bought —
-   *  the site's own and its tracked rivals' — at or above the lowest volume
-   *  step, so a category corrected at setup re-derives over the same pool.
-   *  Absent on a report stored before #778. */
+  /** SPEC §6 thin markets: the ranked rows the pass already bought — the site's own and its tracked
+   * rivals' — at or above the lowest volume step, so a category corrected at setup re-derives over
+   * the same pool. Absent on an older report. */
   pool?: readonly PoolRow[];
-  /** Issue 1450: present where the suggestions purchase did not answer and
-   *  the questions were chosen from `pool` alone — why it did not. */
+  /** Present where the suggestions purchase did not answer and the questions were chosen from
+   * `pool` alone — why it did not. */
   suggestionsUnread?: UnmeasuredReason;
 }
 
@@ -80,14 +75,12 @@ export interface MarketSet {
  * second-guesses them. Calls are issued one at a time, never fanned out —
  * `CostContext` tracks one reservation at a time by contract.
  *
- * The arms fold as WO-072 step 3 states them: any `measured` arm makes the
- * whole set `measured` (real market language entered), all-`zero` is `zero`,
- * and a set with no rows and at least one failed seed is `unmeasured` — the
- * honest arm, since "we measured an empty market" is a claim the failed seed
- * does not support. Where more than one seed failed the reasons fold under
- * `worseReason` (BP-024 decision 3: `undeterminable` outranks
- * `not_attempted`), rather than taking the first arm's reason and letting the
- * seed order decide what the product claims.
+ * The arms fold: any `measured` arm makes the whole set `measured` (real market language entered),
+ * all-`zero` is `zero`, and a set with no rows and at least one failed seed is `unmeasured` — the
+ * honest arm, since "we measured an empty market" is a claim the failed seed does not support.
+ * Where more than one seed failed the reasons fold under `worseReason` (`undeterminable` outranks
+ * `not_attempted`), rather than taking the first arm's reason and letting the seed order decide
+ * what the product claims.
  */
 export async function deriveMarketSet(
   c: CostContext,
@@ -121,18 +114,17 @@ export async function deriveMarketSet(
 }
 
 /**
- * The window every suggestions purchase asks the vendor for (issue 846):
- * from the lowest volume step a pass may walk down to, up to the proven limit
- * (SPEC §0 *Footprint*). A purchase returns its rows largest first at one
- * price, so the bound keeps the long tail in them; it decides only which rows
- * a capped call returns, and searches above it still arrive from other rows.
+ * The window every suggestions purchase asks the vendor for: from the lowest volume step a pass may
+ * walk down to, up to the proven limit (SPEC §0 *Footprint*). A purchase returns its rows largest
+ * first at one price, so the bound keeps the long tail in them; it decides only which rows a capped
+ * call returns, and searches above it still arrive from other rows.
  */
 export function suggestionsWindow(ownRanked: number, proven: Proof): VolumeWindow {
   return {
     min: SELECTION.volumeSteps[SELECTION.volumeSteps.length - 1]!,
     max: qualifyingDemand(proven.volume),
-    // Issue 858: no harder than the site's difficulty ceiling, so the rows
-    // bought are ones a site of this footprint can win.
+    // No harder than the site's difficulty ceiling, so the rows bought are ones a site of this
+    // footprint can win.
     maxDifficulty: difficultyCeiling(difficultyFootprint(ownRanked, proven)),
   };
 }
@@ -148,9 +140,8 @@ function foldOutcome(a: {
   return measuredZero<SuggestionRow[]>([], a.at);
 }
 
-/** BP-025 `## NFR budget`: "suggestion row count". The count and the arm,
- *  never a keyword — the market's own language is the customer's derived
- *  data and has no seam that permits it into a log line. */
+/** "suggestion row count". The count and the arm, never a keyword — the market's own language is
+ * the customer's derived data and has no seam that permits it into a log line. */
 function logMarketSet(seeds: number, outcome: Measured<SuggestionRow[]>): void {
   console.log(
     JSON.stringify(
@@ -179,13 +170,11 @@ export function joinMarketSets(
   return first.kind === "measured" || next.kind === "measured" ? measured<readonly SuggestionRow[]>(rows, first.at) : measuredZero<readonly SuggestionRow[]>(rows, first.at);
 }
 
-/** The `market` section, composed from the profile that seeded it and the
- *  suggestions the vendor returned (ADR-095: the leaf that declares the
- *  shape owns its construction, so the scan pipeline composes no shape of
- *  its own and sums nothing). `totalVolume` is the measured market's own
- *  size; the owner removed its footnote from the free report on
- *  2026-09-03, so nothing renders it today — it stays in the blob because
- *  it is what `suggestions` measured, not because a surface reads it. */
+/** The `market` section, composed from the profile that seeded it and the suggestions the vendor
+ * returned (the leaf that declares the shape owns its construction, so the scan pipeline composes
+ * no shape of its own and sums nothing). `totalVolume` is the measured market's own size. Nothing
+ * renders it — it stays in the blob because it is what `suggestions` measured, not because a
+ * surface reads it. */
 export function marketSetOf(a: {
   profile: Profile;
   suggestions: readonly SuggestionRow[];

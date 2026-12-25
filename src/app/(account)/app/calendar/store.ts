@@ -1,11 +1,9 @@
 // BUILD §4.6, §7 — the calendar's facts, read from the opportunity engine.
 //
-// The other half of `provider.ts`: what `readMonth` assembles from. Everything
-// here is a projection of rows §7 already wrote — this file measures
-// nothing, buys nothing, and **creates nothing**. "Supply is the cap: never
-// invent an opportunity to fill a day; the calendar is never padded"
-// (DECISIONS 2026-08-28) is kept the only way a read can keep it: the day
-// list stops when the ranked list does.
+// The other half of `provider.ts`: what `readMonth` assembles from. Everything here is a projection
+// of rows §7 already wrote — this file measures nothing, buys nothing, and **creates nothing**.
+// "Supply is the cap: never invent an opportunity to fill a day; the calendar is never padded" is
+// kept the only way a read can keep it: the day list stops when the ranked list does.
 //
 // **Two engine calls and no third.** `committedWeek` is the week the
 // weekly pass committed: each row lands on the date it was committed for,
@@ -15,22 +13,19 @@
 // re-measured, so the panel still reads correctly after the next Monday
 // has moved every number.
 //
-// **What is honestly absent, and whose it is.** A date carries a *page*
-// when §9's publishing puts a draft on it (#45); until then every date
-// this file fills is `planned`, with no draft id — §8 generates the draft
-// on the morning the date is due. So `drafts` here are planned pages and
-// nothing else, and the four facts that are not §7's are their honest
-// empty rather than a fixture value:
+// **What is honestly absent, and whose it is.** A date carries a *page* when §9's publishing puts a
+// draft on it; until then every date this file fills is `planned`, with no draft id — §8 generates
+// the draft on the morning the date is due. So `drafts` here are planned pages and nothing else,
+// and the four facts that are not §7's are their honest empty rather than a fixture value:
 //
-//   instructions                  REQ-047 c5's dated instruction (#42)
-//   stoppedDays                   §11's stopped-work record (#39)
-//   heldDays                      §9's held set (#45, REQ-092 c5)
-//   customerChangeHoldsPages      §4.7's saved settings (#42)
+//   instructions                  The dated instruction
+//   stoppedDays                   §11's stopped-work record
+//   heldDays                      §9's held set
+//   customerChangeHoldsPages      §4.7's saved settings
 //
-// **A planned page speaks its search.** Its `title` is the search it
-// targets; a written page's own title replaces it, labelled. Its `askedAs`
-// is `templateQuestion`, the deterministic question form, which is code
-// and not copy (DECISIONS 2026-09-05, #82).
+// **A planned page speaks its search.** Its `title` is the search it targets; a written page's own
+// title replaces it, labelled. Its `askedAs` is `templateQuestion`, the deterministic question
+// form, which is code and not copy.
 import { templateQuestion } from "@/lib/market/questions/phrase";
 import { unmeasured, type Measured } from "@/lib/measure/measured";
 import { cache } from "react";
@@ -64,11 +59,11 @@ import type { Opportunity, PlanWriteAs } from "@/lib/opportunities/types";
 import { contentTypeOf, type ContentType } from "@/lib/opportunities/content-type";
 import { inDemo, spare } from "../_session/demo";
 
-/** The site one calendar belongs to. Which site that is, is
- *  `currentSession()`'s (issue #35) — `provider.ts` names the gap. */
+/** The site one calendar belongs to. Which site that is, is `currentSession()`'s — `provider.ts`
+ * names the gap. */
 export interface CalendarSite {
   siteId: string;
-  /** REQ-073 c1's stated zone. Every date on this screen is site-local. */
+  /** The customer's stated zone. Every date on this screen is site-local. */
   timeZone: string;
   /** When the account signed up, which Plan counts its weeks of service from. */
   createdAt?: Date;
@@ -76,11 +71,10 @@ export interface CalendarSite {
 
 // ── The "Why this page" rows, from the evidence stored at creation ───────
 
-/** §7's `Best rival`: who holds the answer today, and where they stand
- *  (issue 930). A Write target records both; an Earn target records the
- *  rival a source named and no place for it, which is `unmeasured` rather
- *  than a `#0`; an Improve target is the customer's own page, so nobody
- *  else holds it and there is no rival at all. */
+/** §7's `Best rival`: who holds the answer today, and where they stand. A Write target records
+ * both; an Earn target records the rival a source named and no place for it, which is `unmeasured`
+ * rather than a `#0`; an Improve target is the customer's own page, so nobody else holds it and
+ * there is no rival at all. */
 function bestRival(choice: Choice, at: Date): BestRival | null {
   const evidence = choice.evidence;
   if (evidence.family === "write" && evidence.rival !== null) {
@@ -92,10 +86,9 @@ function bestRival(choice: Choice, at: Date): BestRival | null {
   return null;
 }
 
-/** Whether a page is an update of one the site already has, rather than a
- *  new one (SPEC §7, 2026-09-20). The opportunity's own family, read: an
- *  Improve or a Fix rewrites a page that exists; a Write or an Earn adds
- *  one. Total over the four, so a fifth family is a decision here. */
+/** Whether a page is an update of one the site already has, rather than a new one (SPEC §7). The
+ * opportunity's own family, read: an Improve or a Fix rewrites a page that exists; a Write or an
+ * Earn adds one. Total over the four, so a fifth family is a decision here. */
 function isUpdate(choice: Choice): boolean {
   const family = choice.evidence.family;
   return family === "improve" || family === "fix";
@@ -106,11 +99,9 @@ function typeOf(choice: Choice, writeAs: PlanWriteAs | undefined): ContentType |
   return writeAs ?? contentTypeOf({ type: choice.type, targetQuery: choice.evidence.family === "fix" ? null : choice.evidence.query, evidence: choice.evidence, pageType: choice.pageType });
 }
 
-/** §4.6's `you`. An Improve target carries the customer's measured
- *  position; a Write target is one the customer is absent from, and the
- *  evidence records the rival's position and not a position of theirs — so
- *  `undeterminable`, which renders the dash and its own line, never a 0
- *  (REQ-004). */
+/** §4.6's `you`. An Improve target carries the customer's measured position; a Write target is one
+ * the customer is absent from, and the evidence records the rival's position and not a position of
+ * theirs — so `undeterminable`, which renders the dash and its own line, never a 0. */
 function youStand(choice: Choice, at: Date): Measured<number> {
   const evidence = choice.evidence;
   if (evidence.family === "improve" && evidence.shortfall.kind === "position") {
@@ -127,17 +118,15 @@ export function askedAs(choice: Choice, search: string): string {
   return choice.acceptance.form === "named_on" ? choice.acceptance.question : templateQuestion(search);
 }
 
-/** §4.6's `done-when`: the acceptance test recorded at creation, in the
- *  owner's words. Owner-owed, so it renders as nothing until written —
- *  never as a placeholder and never as a sentence this file composes.
- *  `gate_cleared` is unreachable on the calendar: the Fix family is excluded
- *  from the ranked list by the store, once, and is never a page on a date.
- *  It is reachable from the draft screen, which reads any draft's own
- *  opportunity (issue 867), and the arm answers it.
+/** §4.6's `done-when`: the acceptance test recorded at creation, in the owner's words. Owner-owed,
+ * so it renders as nothing until written — never as a placeholder and never as a sentence this
+ * file composes. `gate_cleared` is unreachable on the calendar: the Fix family is excluded from
+ * the ranked list by the store, once, and is never a page on a date. It is reachable from the
+ * draft screen, which reads any draft's own opportunity, and the arm answers it.
  *
- *  Exported for that screen: both this and `askedAs` word a fact the draft
- *  screen states too, and one wording of one fact is the rule this whole
- *  projection follows. */
+ * Exported for that screen: both this and `askedAs` word a fact the draft
+ * screen states too, and one wording of one fact is the rule this whole
+ * projection follows. */
 export function doneWhen(choice: Choice): string {
   const acceptance = choice.acceptance;
   if (acceptance.form === "top20") {
@@ -149,8 +138,8 @@ export function doneWhen(choice: Choice): string {
   return writtenLine("calendar.done-when.gate-cleared") ?? "";
 }
 
-/** The date the evidence under this choice was measured on — REQ-043 c10's
- *  one provenance line. The stored value's own date, never today's. */
+/** The date the evidence under this choice was measured on — the panel's one provenance line. The
+ * stored value's own date, never today's. */
 function measuredAtOf(choice: Choice, fallback: Date): Date {
   const evidence = choice.evidence;
   return evidence.family === "fix" ? fallback : evidence.volume.at;
@@ -158,9 +147,9 @@ function measuredAtOf(choice: Choice, fallback: Date): Date {
 
 function whyOf(choice: Choice, at: Date): WhyThisPage {
   const search = choice.evidence.family === "fix" ? "" : choice.evidence.query;
-  // The rows the draft screen states too, from the one projection (issue
-  // 867). A Fix choice has no target at all — the ranked list excludes the
-  // family, so this is the defensive arm and not a state a panel draws.
+  // The rows the draft screen states too, from the one projection. A Fix choice has no target at
+  // all — the ranked list excludes the family, so this is the defensive arm and not a state a panel
+  // draws.
   const target = pageTargetOf({ choice, askedAs: askedAs(choice, search), doneWhen: doneWhen(choice), at });
   return {
     ...(target ?? {
@@ -200,7 +189,7 @@ function pageOn(a: {
 }): DraftOnDay {
   const at = measuredAtOf(a.choice, a.now);
   const search = a.choice.evidence.family === "fix" ? "" : a.choice.evidence.query;
-  // Model-written, so it reaches the screen only with its label (ADR-012); a draft still being written keeps its search.
+  // Model-written, so it reaches the screen only with its label; a draft still being written keeps its search.
   const stored = a.page.state === "generating" || search === "" ? "" : pageTitle(a.page.title?.trim() ?? "", a.language);
   const title = fromStored("drafts.title", stored);
   const written =
@@ -216,7 +205,7 @@ function pageOn(a: {
     vetoDeadline: a.page.vetoDeadline,
     publishAt: a.goes?.at ?? null,
     held: a.goes?.held ?? null,
-    // Issue 880: why the page needs them, as §9's record derived it.
+    // Why the page needs them, as §9's record derived it.
     needsYou: a.page.needsYou,
     update: isUpdate(a.choice),
     type: typeOf(a.choice, a.writeAs),
@@ -255,8 +244,7 @@ function plannedOn(day: DayKey, row: Opportunity, language: Language, now: Date)
     liveUrl: null,
     vetoDeadline: null,
     publishAt: null,
-    // A planned date has no draft, so nothing is wanted of the founder
-    // for it (issue 880).
+    // A planned date has no draft, so nothing is wanted of the founder for it.
     needsYou: null,
     update: isUpdate(choice),
     type: typeOf(choice, row.writeAs),
@@ -275,13 +263,12 @@ function hotOf({ planReason: reason, evidence }: Choice): Pick<DraftOnDay, "hotL
 /**
  * The dates this month that supply may fill, in order.
  *
- * At most one page a day, and only where one is ready (`calendar.head`,
- * owner 2026-09-11) — so every site-local date from today forward,
- * weekends included, is a date supply *may* fill. Dates already past are not filled: supply
- * that was never used on them was never scheduled for them, and a calendar
- * that back-filled yesterday would be claiming work nobody did.
+ * At most one page a day, and only where one is ready (`calendar.head`) — so every site-local date
+ * from today forward, weekends included, is a date supply *may* fill. Dates already past are not
+ * filled: supply that was never used on them was never scheduled for them, and a calendar that
+ * back-filled yesterday would be claiming work nobody did.
  *
- * And no later than the plan horizon, six days after today (issue 1455).
+ * And no later than the plan horizon, six days after today.
  */
 export function fillableDates(a: { month: MonthKey; today: DayKey; last?: DayKey }): readonly DayKey[] {
   const last = a.last !== undefined && a.last > planHorizonEnd(a.today) ? a.last : planHorizonEnd(a.today);
@@ -307,10 +294,9 @@ export const siteDepth = cache((siteId: string) => supplyDepth(siteId, !inDemo()
 /**
  * Everything the calendar reads, for one real site and one month.
  *
- * `unusedSupply` is the zero ADR-061 point 1 turns on: `0` only where no
- * ready row is left, and `null` otherwise — never a 0 the read did not
- * prove, which would tell a customer their market is empty on a day the
- * database merely broke.
+ * `unusedSupply` is the zero the exhausted arm turns on: `0` only where no ready row is left, and
+ * `null` otherwise — never a 0 the read did not prove, which would tell a customer their market is
+ * empty on a day the database merely broke.
  */
 /** A written page as its row keeps it, with the packs of the earlier versions an update replaced. */
 export interface StoredBody {
@@ -373,14 +359,13 @@ export async function readCalendarFacts(a: {
   const pages = [...publishing.pagesByDay.values()];
   const opportunityRows = pages.length === 0 ? [] : await opportunityStore().byIds(pages.map((page) => page.opportunityId));
 
-  // #765: a zero depth is either a market used up or one never measured,
-  // and the empty day says which. Read only where the depth is a proven
-  // zero — no other day can reach either supply arm — and a read that
-  // throws states neither.
+  // A zero depth is either a market used up or one never measured, and the empty day says which.
+  // Read only where the depth is a proven zero — no other day can reach either supply arm — and a
+  // read that throws states neither.
   const measured = depth === 0 ? await supplyMeasured(a.site.siteId).catch(spare(null)) : null;
 
-  // Each committed row on the date it was committed for; a date no commit
-  // covers stays empty and says why (issue 1559).
+  // Each committed row on the date it was committed for; a date no commit covers stays empty and
+  // says why.
   const dates = fillableDates({ month: a.month, today, ...(a.planEnd === undefined ? {} : { last: a.planEnd }) });
 
   const drafts: DraftOnDay[] = [];
@@ -410,11 +395,10 @@ export async function readCalendarFacts(a: {
 
   // 2 — the dates left, each with the row committed for it. A date §9 has already spoken for keeps its page.
   //
-  //     Nothing is planned at all where §9's facts could not be read: a
-  //     month drawn as planned dates over pages that may be in review or
-  //     already live is worse than a month that says something of ours
-  //     failed, which is what every date then resolves to
-  //     (`drafts-read.ts`'s own note, and ADR-061 point 2).
+  //     Nothing is planned at all where §9's facts could not be read: a month drawn as planned
+  //     dates over pages that may be in review or already live is worse than a month that says
+  //     something of ours failed, which is what every date then resolves to (`drafts-read.ts`'s own
+  //     note).
   const rows = new Map(week.days.map((day) => [day.opportunity.id, day.opportunity]));
   for (const [day, opportunityId] of plannedByDay(week.days, publishing.pagesByDay, publishing.readable ? dates : [])) {
     const row = rows.get(opportunityId);
@@ -428,21 +412,19 @@ export async function readCalendarFacts(a: {
     drafts,
     // The search each spare targets, as a planned date's title is.
     spares: week.spares.flatMap((spare) => (spare.targetQuery === null ? [] : [spare.targetQuery])),
-    // REQ-047 c5's dated instruction and §11's stopped-work record are
-    // still other subsystems' rows (#42, #39). Empty here is what is true
-    // of them: neither is read, so neither is claimed.
+    // The dated instruction and §11's stopped-work record are still other subsystems' rows. Empty
+    // here is what is true of them: neither is read, so neither is claimed.
     instructions: {},
     stoppedDays: [],
-    // §9's, read (#175).
+    // §9's, read.
     heldDays: publishing.heldDays,
     ...(publishing.endings === undefined ? {} : { endings: publishing.endings }),
-    // §9's, read (issue 880): what the site publishes to and whether it
-    // works, which decides the control a page waiting on it earns.
+    // §9's, read: what the site publishes to and whether it works, which decides the control a page
+    // waiting on it earns.
     destination: publishing.destination,
     customerChangeHoldsPages: publishing.held,
-    // A month whose §9 facts are unreadable states no supply either: the
-    // exhausted arm is a proven claim (ADR-061 point 1) and a depth read
-    // beside pages nobody could see is not one.
+    // A month whose §9 facts are unreadable states no supply either: the exhausted arm is a proven
+    // claim and a depth read beside pages nobody could see is not one.
     unread: !publishing.readable,
     behind: publishing.behind,
     unusedSupply: publishing.readable ? depth : null,

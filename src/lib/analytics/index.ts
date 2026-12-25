@@ -1,15 +1,14 @@
-// Product analytics: five events, and no others; each is an owner ruling.
+// Product analytics: five events, and no others.
 //
 //   `scan_started`    a pass began, with its tier.
 //   `start_pressed`   a Start was pressed, with the surface it sits on.
 //   `paid`            a payment provisioned an account.
 //   `draft_published` a page went live at its destination.
-//   `web_vitals`      a page view's real load times (owner, 2026-12-09), from `/vitals`.
+//   `web_vitals`      a page view's real load times, from `/vitals`.
 //
-// That is the closed set. Another event is a change to what this product
-// records about the people who use it, so it is an owner ruling and not a
-// call site's decision — `ANALYTICS_EVENTS` is the list, and `capture()`
-// takes no string outside it.
+// That is the closed set. Another event is a change to what this product records about the people
+// who use it, so it is never a call site's decision — `ANALYTICS_EVENTS` is the list, and
+// `capture()` takes no string outside it.
 //
 // **No PII leaves here.** The subject of every event — a domain, a user id,
 // a site id — is hashed before it goes (`subjectDigest`, the twelve hex

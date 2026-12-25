@@ -1,20 +1,17 @@
 // BUILD §4.6 — the draft view's controls, projected from the same table the
 // calendar's day panel projects from.
 //
-// REQ-045 criterion 4 puts them in the view "without leaving it", and the
-// archived BP-044 fixes how the set is chosen: "which of them is offered
-// follows the same projection from BP-015's `TRANSITIONS` that BP-039
-// decision 2 describes, so the two surfaces cannot offer different actions
-// for one state." So this file reads §9's own transition table
-// (`src/lib/publish/machine/table.ts`) and the calendar's own words for its
-// edges (`STOP_COMMAND`) rather than restating them.
+// They are in the view so the reader never leaves it, and which of them is offered follows the same
+// projection from `TRANSITIONS` as the calendar, so the two surfaces cannot offer different actions
+// for one state. So this file reads §9's own transition table (`src/lib/publish/machine/table.ts`)
+// and the calendar's own words for its edges (`STOP_COMMAND`) rather than restating them.
 //
-//   (no Approve — owner 2026-10-08, issue 1337: autopilot only. The page
+//   (no Approve: autopilot only. The page
 //                goes live on its own; the customer can edit or stop it.
 //                `in_review → approved` is the system's edge.)
 //   Edit       — `isEditableDraft`: text that can still be approved, or a
-//                page the rules stopped before review (SPEC §7, #833,
-//                #1180), whose passing save takes it into review.
+//                page the rules stopped before review (SPEC §7), whose passing save takes it into
+//                review.
 //   Veto/Skip  — the `→ skipped` edge, under the word §9 gives it at that
 //                tail.
 import { isEditableDraft } from "@/lib/publish/machine/table";
@@ -61,8 +58,8 @@ export function draftActionsFor(page: DraftStanding): readonly DraftAction[] {
   if (stop === "veto") {
     actions.push({ key: "draft.action.veto", kind: "command", command: "veto" });
   } else if (stop === "skip" && state === "needs_attention") {
-    // A planned page has no draft to open; Skip on this screen is the
-    // stopped page's (D26, issue 1179: Skip rests its topic for 28 days).
+    // A planned page has no draft to open; Skip on this screen is the stopped page's (Skip rests
+    // its topic for 28 days).
     actions.push({ key: "calendar.action.skip", kind: "command", command: "skip" });
   }
 

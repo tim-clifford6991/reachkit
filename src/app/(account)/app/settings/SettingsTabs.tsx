@@ -1,9 +1,10 @@
-// SPEC §4, owner R7: the three tabs, drawn once for all three routes.
-// Links, not a widget, so the browser's back button moves between them; `aria-current` marks the one open.
-// The bar sticks directly under the top bar (SPEC §4, 2026-10-08, #1339). Below `sm` the three are 44px boxes in one row, each as wide as
-// its word and never narrower, so all are on screen at 320 with nothing wrapped; from `sm` up they are one row that scrolls sideways rather than widen the screen (#1101).
-// Where the row scrolls, the current tab is brought into view on mount, and again once the web font is in,
-// because the faces load with `display: swap` and the row is measured in the fallback face first (#976).
+// SPEC §4: the three tabs, drawn once for all three routes. Links, not a widget, so the browser's
+// back button moves between them; `aria-current` marks the one open. The bar sticks directly under
+// the top bar (SPEC §4). Below `sm` the three are 44px boxes in one row, each as wide as its word
+// and never narrower, so all are on screen at 320 with nothing wrapped; from `sm` up they are one
+// row that scrolls sideways rather than widen the screen. Where the row scrolls, the current tab is
+// brought into view on mount, and again once the web font is in, because the faces load with
+// `display: swap` and the row is measured in the fallback face first.
 "use client";
 
 import React, { useEffect, useRef } from "react";

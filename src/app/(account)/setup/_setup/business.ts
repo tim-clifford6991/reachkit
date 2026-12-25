@@ -1,22 +1,15 @@
-// SPEC §5 (2026-09-20, #908, #970) — step two, *what we learned about your
-// business*: "what the site does, sells and promises, who it serves, the
-// words it uses, and the facts that may be quoted with the page each was
-// read from. Every item can be removed and the founder can add their own."
+// SPEC §5 — step two, *what we learned about your business*: "what the site does, sells and
+// promises, who it serves, the words it uses, and the facts that may be quoted with the page each
+// was read from. Every item can be removed and the founder can add their own."
 //
-// **This is a view of the confirmed profile, not a store.** Until #970 this
-// module held setup's own vocabulary for those lists and its own reading of
-// them, and the founder's removals and additions lived in the browser for
-// the length of one setup and were stored nowhere. Both are gone. The lists
-// are `site_profile_edits`' own — `BusinessList` names, the stored fields'
-// names — the reading is `confirmedProfile`'s, and leaving the step records
-// the decisions through `@/lib/site-profile/business/confirmed`. A
-// correction made here is in Settings › Your business, and one made there
-// is here.
+// **This is a view of the confirmed profile, not a store.** The lists are `site_profile_edits`' own
+// — `BusinessList` names, the stored fields' names — the reading is `confirmedProfile`'s, and
+// leaving the step records the decisions through `@/lib/site-profile/business/confirmed`. A
+// correction made here is in Settings › Your business, and one made there is here.
 //
-// What is left is the step's own: which five of the six lists it shows, and
-// the one sentence of what the business does above them (#1038); how long
-// each list may grow; and what taking one out and adding one do to what is
-// on screen. Pure, and no sentence: a group's head, its note and its Add
+// What is here is the step's own: which five of the six lists it shows, and the one sentence of
+// what the business does above them; how long each list may grow; and what taking one out and
+// adding one do to what is on screen. Pure, and no sentence: a group's head, its note and its Add
 // label are copy keys, read where the panel draws them.
 import { PROFILE_LIST_BOUNDS, VOICE_LIST_MAX } from "@/lib/config/constants";
 import type { CopyKey } from "@/lib/presentation/copy";

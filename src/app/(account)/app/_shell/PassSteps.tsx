@@ -1,16 +1,10 @@
-// SPEC §4 (2026-09-20, #908), issue 912 — "The first day after setup is
-// this state, with the pass's current step named."
+// SPEC §4 — "The first day after setup is this state, with the pass's current step named."
 //
 // The five rows the pass runs, each marked **done**, **now** or **next**.
 // It is drawn in Overview's hero; the side panel names only the current row.
 //
-// **It replaces a spinner.** The panel used to draw `loading loading-spinner`
-// beside the current step's words. A spinner is the one thing every rule
-// about this product's waiting states forbids — SPEC §4's own line for
-// `/app`, REQ-003 c1's "no unlabelled spinner" — and it was the more wrong
-// for being avoidable: this pass has named steps, so it can say which one
-// it is on. Where this product has
-// stages to name, it names them.
+// **No spinner.** No unlabelled spinner is drawn: this pass has named steps, so it can say which
+// one it is on. Where this product has stages to name, it names them.
 //
 // **The rows are the setup screen's own** (`_setup/stages.ts`): the same
 // five, the same order, the same five sentences. A second table here would

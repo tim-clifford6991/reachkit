@@ -109,10 +109,9 @@ export function writeCandidates(a: WriteInput): DerivationResult {
     if (serp.organic.every((row) => isOwnDomain(row.domain, ownDomain))) return;
     const rival = holderOf(serp, ownDomain, reading, at);
 
-    // Every answer column the pass measured, not only the AI Overview
-    // (issue 858): a long-tail search often has no Overview at all, while
-    // ChatGPT and AI Mode — bought beside it on a paid pass — answer it and
-    // name rivals. A stored row from before the engines has its cell alone.
+    // Every answer column the pass measured, not only the AI Overview: a long-tail search often has
+    // no Overview at all, while ChatGPT and AI Mode — bought beside it on a paid pass — answer it
+    // and name rivals. A stored row from before the engines has its cell alone.
     const row = answerRows[index];
     const answerCells = row === undefined ? [] : row.engines.length > 0 ? row.engines.map((engine) => engine.cell) : [row.cell];
     const answerRival = answerCells.flatMap((cell) => (cell.kind === "answered" && !cell.namesCustomer ? [citedRival(cell.citedDomains, rivalSet)] : [])).find((cited) => cited !== null) ?? null;
@@ -132,7 +131,7 @@ export function writeCandidates(a: WriteInput): DerivationResult {
       query,
       volume,
       rival,
-      // What this page is optimising for, copied at creation (issue 867).
+      // What this page is optimising for, copied at creation.
       target: targetFactsOf({
         difficulty: question.search.difficulty,
         footprint: difficultyFootprint(a.ownRanked, proofOf(report)),
@@ -159,9 +158,8 @@ export function writeCandidates(a: WriteInput): DerivationResult {
           ? { form: "named_on", question: question.text }
           : { form: "top20", query },
       fitBand,
-      // An AI-answer gap is the one source measured here; every other is
-      // read off the search's own words. A category's "best X" stays one
-      // whatever its answer cited (round 1 review, 2026-10-02): it ranks
+      // An AI-answer gap is the one source measured here; every other is read off the search's own
+      // words. A category's "best X" stays one whatever its answer cited (round 1 review): it ranks
       // last in its fit, and a gap must not lift it back to the front.
       source: sourceFor(query, ignoredByTheAnswer, a.brands ?? []),
     } satisfies Candidate);

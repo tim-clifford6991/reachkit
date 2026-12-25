@@ -3,23 +3,19 @@
 // "`lead/nurture` · event + delays · Draft email, then ≤3 touches, stops on
 // convert."
 //
-// **It is a clock job, and §11's "event + delays" is what could not be
-// built** (issue #182, owner's ruling 2026-09-07). The delays are
-// `NURTURE_H` — 24h, 72h, 168h *from the moment the sequence begins* — so
-// chaining them needs a delay **per event**, which `JobTrigger` does not
-// carry. The trigger model is the thing that is short, not the sequence. So nothing ever sent the
-// event, and a released lead sat in `running` with a `next_touch_at` nobody
-// read.
+// **It is a clock job, and §11's "event + delays" is what could not be built**. The delays are
+// `NURTURE_H` — 24h, 72h, 168h *from the moment the sequence begins* — so chaining them needs a
+// delay **per event**, which `JobTrigger` does not carry. The trigger model is the thing that is
+// short, not the sequence. So nothing ever sent the event, and a released lead sat in `running`
+// with a `next_touch_at` nobody read.
 //
-// The tick is the other shape, and the ruling took it: an hour is finer than
-// any offset the schedule names, `advanceSequences` already reads
-// `next_touch_at`, and **a lost tick cannot lose a touch** — the next one
-// re-reads the same row and the touch is still due. A declined event is
-// never re-delivered, which is the property the chained shape could not
-// offer. No eighth id: this one keeps its name and its place in `JobId`.
+// The tick instead: an hour is finer than any offset the schedule names, `advanceSequences` already
+// reads `next_touch_at`, and **a lost tick cannot lose a touch** — the next one re-reads the same
+// row and the touch is still due. A declined event is never re-delivered, which is the property the
+// chained shape could not offer. No eighth id: this one keeps its name and its place in `JobId`.
 //
-// The same tick delivers the free first pages captured leads are owed
-// (issue 787) — the delivery is what starts each sequence.
+// The same tick delivers the free first pages captured leads are owed — the delivery is what starts
+// each sequence.
 //
 // **This file holds no sequence logic and no clock arithmetic.** Which rows
 // are dropped, which address is released next, and which touch has come
@@ -55,8 +51,8 @@ export const leadNurture: JobDefinition = {
   trigger: { kind: "cron", cron: CRONS["lead/nurture"] },
   idempotencyKey: [],
   async run(input): Promise<Outcome> {
-    // The first page goes first: its delivery is what schedules a sequence
-    // (issue 787), which the sweep then reads.
+    // The first page goes first: its delivery is what schedules a sequence, which the sweep then
+    // reads.
     const delivered = await deliverDueFirstPages(input.now);
     const { advanceSequences } = await import("@/lib/mail/leads/sequence");
     const swept = await advanceSequences(input.now);

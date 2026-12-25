@@ -1,6 +1,6 @@
-// SPEC §4 (2026-09-20, #908) — "Stop this page", and the words it answers in.
+// SPEC §4 — "Stop this page", and the words it answers in.
 //
-// Two rulings of that date meet on this one button:
+// Two rules meet on this one button:
 //
 //   · **"Every action answers."** Stop confirms or refuses in words on
 //     screen. There is no optimistic arm: the line is set from what the

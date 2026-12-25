@@ -1,4 +1,4 @@
-// SPEC §4 (owner, 2026-10-19, E3) — Billing's "This month": the period and what was counted in it.
+// SPEC §4 (E3) — Billing's "This month": the period and what was counted in it.
 import type React from "react";
 import { Fragment } from "react";
 import { copy } from "@/lib/presentation/copy";

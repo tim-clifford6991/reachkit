@@ -64,7 +64,7 @@ function appHost(): string {
 }
 
 /**
- * Whether a Host header names this deployment itself (issue #326).
+ * Whether a Host header names this deployment itself.
  *
  * `resolveHost` folds the app host into `unknown` along with every
  * stranger, which is the right answer for a *page*: no ReachKit surface is
@@ -93,10 +93,9 @@ function dispositionFor(site: HostedAnswerRow): HostDisposition {
   return { kind: "site", siteId: site.siteId, domain: site.domain, host: site.host };
 }
 
-/** REQ-076 c10 and REQ-079 c6, through one predicate: a departed
- *  customer's pages stop being served, and both endings answer 410. The
- *  reason travels so an operator can tell which ending it was; it never
- *  changes the response. */
+/** Both endings, through one predicate: a departed customer's pages stop being served, and both
+ * endings answer 410. The reason travels so an operator can tell which ending it was; it never
+ * changes the response. */
 function goneFor(because: "retention_elapsed" | "account_deleted", siteId: string): HostDisposition {
   return { kind: "gone", reason: because === "account_deleted" ? "account_deleted" : "access_ended", siteId };
 }
@@ -104,9 +103,9 @@ function goneFor(because: "retention_elapsed" | "account_deleted", siteId: strin
 /**
  * What this Host is, to us.
  *
- * One embedded read of the stored host, its site, owner and addresses, then the lifecycle question on it. Nothing here
- * is cached: the article route caches the answer it draws from this under the host's and site's tags, which every
- * writer of an ending clears, so a takedown is immediate (WO-028's NFR).
+ * One embedded read of the stored host, its site, owner and addresses, then the lifecycle question
+ * on it. Nothing here is cached: the article route caches the answer it draws from this under the
+ * host's and site's tags, which every writer of an ending clears, so a takedown is immediate.
  */
 export async function resolveHost(host: string): Promise<HostDisposition> {
   return (await hostedRead(host)).disposition;

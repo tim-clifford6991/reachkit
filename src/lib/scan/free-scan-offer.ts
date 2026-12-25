@@ -16,7 +16,7 @@ export type FreeScanOffer = { offers: true; because: "new" | "market" | "incompl
 export function offersFreeScan(facts: OfferFacts | null, now: Date): FreeScanOffer {
   if (facts === null) return { offers: true, because: "new" };
   if (awaitsMarketFromSearch(facts, now)) return { offers: true, because: "market" };
-  // The incomplete offer is made once and does not chain (REQ-001 c14); a re-scan cut short again waits out the age like any report.
+  // The incomplete offer is made once and does not chain; a re-scan cut short again waits out the age like any report.
   if (!facts.complete && !facts.fromIncompleteRescan) return { offers: true, because: "incomplete" };
   const days = Math.floor((now.getTime() - new Date(facts.verdict.measuredAt).getTime()) / DAY_MS);
   return days >= FREE_RESCAN_WINDOW_D ? { offers: true, because: "age" } : { offers: false };

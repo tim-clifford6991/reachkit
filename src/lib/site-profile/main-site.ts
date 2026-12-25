@@ -1,5 +1,4 @@
-// SPEC §7 (2026-10-18, issue 1511) — what the scan read of the main site
-// that ties the content host to it as one business.
+// SPEC §7 — what the scan read of the main site that ties the content host to it as one business.
 //
 // Seven facts, all off documents the scan already fetched, so 0¢:
 //
@@ -14,7 +13,7 @@
 //   · **`sameAs`** — the profile pages the home page itself links to, and the
 //     Organization's own `sameAs`. Never invented: a profile the site does not
 //     link is not one of its profiles;
-//   · **the about and team pages** (issue 1509) — their visible text and the
+//   · **the about and team pages** — their visible text and the
 //     profiles they link, so a page's author is given a `url` only where a
 //     page of the main site names them;
 //   · **its book and quote pages** — the first link in the home's own header
@@ -276,7 +275,7 @@ export function readMainSite(a: {
     home,
     organization: { id: organization.id, name: organization.name, logo: organization.logo, ...(organization.type === undefined ? {} : { type: organization.type }) },
     sameAs: html === "" ? [] : profilesOf(html, home, organization.node),
-    // Issue 1509: the site's own about and team pages, never one of ours.
+    // The site's own about and team pages, never one of ours.
     aboutPages: a.pages
       .flatMap((page) =>
         page.about === undefined || (ours !== null && isOurPage(ours, page.url))

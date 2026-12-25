@@ -1,9 +1,7 @@
 // BUILD §4.6, §9 — what became of this page, on the page's own view.
 //
-// The address it is or was readable at, what ReachKit's one check saw and what
-// the last unpublish call found — the three
-// facts `PageRecord` has carried since #215 and no surface rendered
-// (issue #217).
+// The address it is or was readable at, what ReachKit's one check saw and what the last unpublish
+// call found — the three facts `PageRecord` has carried and no surface rendered.
 //
 // **The record decides; this reads.** Every choice below is already made in
 // `src/lib/publish/record/`: which address label a page has earned is
@@ -15,11 +13,9 @@
 // A daisyUI card under the page's own card: a label column and a value
 // column, with the check's standing on a badge.
 //
-// **No row without a fact.** There is no blank value and no dash anywhere:
-// a row the record has nothing for is not drawn. The address row is the
-// exception that proves it — the never-made-live arm carries no `url` field
-// at all, so what stands there is a sentence *in place of* an address,
-// which is REQ-056 criterion 6's own construction.
+// **No row without a fact.** There is no blank value and no dash anywhere: a row the record has
+// nothing for is not drawn. The address row is the exception that proves it — the never-made-live
+// arm carries no `url` field at all, so what stands there is a sentence *in place of* an address.
 //
 // **Every sentence goes through `writtenLine`, not `copy`.** This renders
 // on a route the customer reaches; the shell's own `written.ts` (issue #9)
@@ -43,12 +39,11 @@ import { NOTE } from "./ReviewCards";
  * and it is total over `VerificationKind`, so an eighth standing is a
  * compile error rather than a line with no tone.
  *
- * **`page_not_found` warns and `could_not_confirm` does not**, which is the
- * only place the two differ to look at. They are two keys because they have
- * opposite consequences (ADR-085); the tone is what stops a reader taking
- * "ReachKit does not know" for "ReachKit found nothing there". Neither is
- * `bad`: §2.5 keeps red for the customer's problem being shown to them, and
- * a page ReachKit could not confirm is not yet one.
+ * **`page_not_found` warns and `could_not_confirm` does not**, which is the only place the two
+ * differ to look at. They are two keys because they have opposite consequences; the tone is what
+ * stops a reader taking "ReachKit does not know" for "ReachKit found nothing there". Neither is
+ * `bad`: §2.5 keeps red for the customer's problem being shown to them, and a page ReachKit could
+ * not confirm is not yet one.
  */
 const VERIFICATION_TONE: Readonly<Record<VerificationKind, Tone>> =
   Object.freeze({
@@ -96,11 +91,9 @@ export function PageRecordBlock(p: {
         {record.address.offered ? (
           <>
             <span>{writtenLine(record.address.label)}</span>
-            {/* **The address wraps; it is never clipped** (#931's shot
-                harness found a cut-off one at 390). A reviewer needs the
-                whole live address to check the page is where we say it
-                is, so it is mono and breaks anywhere (`docs/DESIGN.md`,
-                2026-10-15, issue 1456) rather than scrolling sideways. */}
+            {/* **The address wraps; it is never clipped.** A reviewer needs the whole live address
+                to check the page is where we say it is, so it is mono and breaks anywhere
+                (`docs/DESIGN.md`) rather than scrolling sideways. */}
             <span className="min-w-0 max-w-full">
               <a className="link font-mono break-all" href={record.address.url}>
                 {record.address.url}

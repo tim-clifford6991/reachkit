@@ -1,5 +1,6 @@
-// SPEC §4, owner R7: Settings' own sub-layout, the heading and the three tabs drawn once for all three routes.
-// It declares no `Surface` (the shell owns the screen root). While setup is unfinished only Account opens, so no tabs are drawn.
+// SPEC §4: Settings' own sub-layout, the heading and the three tabs drawn once for all three
+// routes. It declares no `Surface` (the shell owns the screen root). While setup is unfinished only
+// Account opens, so no tabs are drawn.
 import type React from "react";
 import { copy } from "@/lib/presentation/copy";
 import { unfinishedAccount } from "../_session/account";

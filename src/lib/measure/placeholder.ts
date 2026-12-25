@@ -1,12 +1,11 @@
 // SPEC §2 A placeholder names nothing — a placeholder is not an answer.
 // src/lib/measure/placeholder.ts
 //
-// Asked for a category it could not read, the market inference answered
-// with the literal `<UNKNOWN>` (gusto.com, 2026-10-08). It was stored as
-// the category and `/scans` listed it as one. Every place a model's word
-// becomes a stored category asks this first, and every reader of a stored
-// one asks it again, so a row written before this line is read the same
-// way. It under-reports: only what names nothing is a placeholder. Pure.
+// Asked for a category it could not read, the market inference answered with the literal
+// `<UNKNOWN>` (gusto.com). It was stored as the category and `/scans` listed it as one. Every place
+// a model's word becomes a stored category asks this first, and every reader of a stored one asks
+// it again, so a row written before this line is read the same way. It under-reports: only what
+// names nothing is a placeholder. Pure.
 import type { Profile } from "@/lib/market/questions/profile-types";
 
 /** The words that say "there is none", as letters and digits only —
@@ -30,12 +29,11 @@ export function isPlaceholder(text: string): boolean {
 }
 
 /**
- * A profile with every field that names nothing taken out (issue 1479): a
- * text field that is one is empty, which every reader takes as none; a list
- * loses it; a line whose category is one is no line, and the lines left
- * share the site again. `noAnswer` is `isPlaceholder`, or more where the
- * reader knows more — a stored profile's reader also passes over a
- * protection page's words. Returns the profile itself where nothing goes.
+ * A profile with every field that names nothing taken out: a text field that is one is empty, which
+ * every reader takes as none; a list loses it; a line whose category is one is no line, and the
+ * lines left share the site again. `noAnswer` is `isPlaceholder`, or more where the reader knows
+ * more — a stored profile's reader also passes over a protection page's words. Returns the profile
+ * itself where nothing goes.
  */
 export function withoutPlaceholders<P extends Profile>(profile: P, noAnswer: (text: string) => boolean = isPlaceholder): P {
   const no = (text: unknown): boolean => typeof text === "string" && text.trim() !== "" && noAnswer(text);

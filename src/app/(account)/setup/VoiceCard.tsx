@@ -1,17 +1,14 @@
-// SPEC §5 — step four, *Does this sound like you?* The owner's name for
-// this section is *Your voice* (issue 839), and the voice is the one thing
-// on it the founder may change.
+// SPEC §5 — step four, *Does this sound like you?* The owner's name for this section is *Your
+// voice*, and the voice is the one thing on it the founder may change.
 //
-// Never a blank voice (issue 839): the free scan reads none and the deep
-// pass that does starts at step three, so a profile often arrives here with
-// nothing. The box is then empty and editable under a line inviting the
-// founder to describe it — never a section with nothing to say.
+// Never a blank voice: the free scan reads none and the deep pass that does starts at step three,
+// so a profile often arrives here with nothing. The box is then empty and editable under a line
+// inviting the founder to describe it — never a section with nothing to say.
 //
-// The claims the site never makes (`VoiceSummary.claimsToAvoid`) are shown
-// as read, beside the voice they belong to: they are what ReachKit must not
-// start saying, and the founder reads them here rather than discovering
-// them in a page. They carry no control — correcting them is the confirmed
-// profile's editor, #926.
+// The claims the site never makes (`VoiceSummary.claimsToAvoid`) are shown as read, beside the
+// voice they belong to: they are what ReachKit must not start saying, and the founder reads them
+// here rather than discovering them in a page. They carry no control — correcting them is the
+// confirmed profile's editor.
 //
 // daisyUI `textarea` and `badge` in the route (DESIGN.md rule 1).
 "use client";

@@ -1,5 +1,4 @@
-// SPEC §5 (2026-10-07, #1327) — "A skeleton is the shape of the screen that
-// arrives, on a phone and on a desktop."
+// SPEC §5 — "A skeleton is the shape of the screen that arrives, on a phone and on a desktop."
 //
 // The layout classes of setup's page frame, written once. `SetupForm` draws
 // the step with them and `SetupSkeleton` draws the wait with them, so the
@@ -60,9 +59,8 @@ export const PRIMARY = "btn btn-primary h-11 min-w-50 text-(length:--t-body)";
 /** The quiet ink of a line that explains. */
 export const QUIET = "text-(length:--t-sm) text-base-content/70";
 
-/** The regions the layout gate measures twice — on the first paint and
- *  once the step has arrived — at 390 and 1280 (issue 1484,
- *  `tests/ui/layout/skeletons.test.ts`). */
+/** The regions the layout gate measures twice — on the first paint and once the step has arrived —
+ * at 390 and 1280 (`tests/ui/layout/skeletons.test.ts`). */
 export const REGION = {
   steps: "setup-steps",
   columns: "setup-columns",

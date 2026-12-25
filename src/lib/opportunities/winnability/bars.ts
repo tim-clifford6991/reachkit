@@ -53,11 +53,10 @@ export const ownSizeOf = (ownRanked: Measured<number>, proof: Proof): number => 
 /** What the difficulty ceilings scale with: the vendor's count or the searches proven, whichever is larger. */
 export const difficultyFootprint = (ownRanked: number, proof: Proof): number => Math.max(ownRanked, proof.count);
 
-// The difficulty side (SPEC §6, owner walk 2026-09-17, issue 858). Volume
-// alone let a 1 000/mo head term owned by zapier.com through for a site
-// ranking for three keywords; the vendor's keyword difficulty is the
-// measurement of how hard that top ten is, and it scales with the site's
-// footprint on a log scale because the vendor's own score is one.
+// The difficulty side (SPEC §6). Volume alone let a 1 000/mo head term owned by zapier.com through
+// for a site ranking for three keywords; the vendor's keyword difficulty is the measurement of how
+// hard that top ten is, and it scales with the site's footprint on a log scale because the vendor's
+// own score is one.
 
 function difficultyBar(floor: number, ownRanked: number): number {
   const scaled = floor + WINNABILITY.difficultyPerDecade * Math.log10(1 + Math.max(0, ownRanked));

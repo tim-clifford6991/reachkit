@@ -1,14 +1,13 @@
-// SPEC §5 (2026-09-20, #908, #924) — the DNS record, after setup, as plate
-// F7 lays it out: the record to copy beside the week that needs nothing more,
-// and doing it later beside the press that checks it in the bar at the foot.
+// SPEC §5 — the DNS record, after setup, as plate F7 lays it out: the record to copy beside the
+// week that needs nothing more, and doing it later beside the press that checks it in the bar at
+// the foot.
 //
 // The provider guides and the check are the blocks Settings draws
 // (`CnameRecord`, `CheckConnection`): the guide sits behind *Show the steps*,
 // and the check speaks this screen's words. *Do this later* is a real way
 // out: the record stays on Overview and in Settings until the host is live.
 //
-// daisyUI in the route (DESIGN rule 1); lucide at stroke 1.75. Values wrap
-// rather than scroll (#958).
+// daisyUI in the route (DESIGN rule 1); lucide at stroke 1.75. Values wrap rather than scroll.
 "use client";
 
 import type React from "react";

@@ -1,7 +1,6 @@
-// src/lib/market/infer/stored.ts — `sites.market`, read and written
-// (#1185). The one module that touches the column: the passes and setup
-// write conclusions through it, and the founder's saves set the overrides
-// through it.
+// src/lib/market/infer/stored.ts — `sites.market`, read and written. The one module that touches
+// the column: the passes and setup write conclusions through it, and the founder's saves set the
+// overrides through it.
 import { dbAdmin, type Database, type Json, type TablesUpdate } from "@/lib/db";
 import type { Locale } from "@/lib/locale/locales";
 import { areaOf, placeOf } from "@/lib/locale/place";
@@ -36,7 +35,7 @@ function rivalsOf(value: unknown): RivalConclusion[] {
       basis,
       reason: str(entry.reason) ?? "",
       ...(Array.isArray(entry.searchNames) ? { searchNames: strings(entry.searchNames) } : {}),
-      // D50: only where a pass has read it.
+      // Only where a pass has read it.
       ...(typeof entry.volume === "number" && entry.volume >= 0 ? { volume: entry.volume } : {}),
       ...(entry.closeness === "partial" ? { closeness: "partial" as const } : {}),
       ...(entry.national === true ? { national: true as const } : {}),
@@ -96,18 +95,18 @@ function conclusionOf(value: unknown): MarketConclusion | null {
     ...(Array.isArray(value.watch) ? { watch: strings(value.watch) } : {}),
     categoryReason: str(value.categoryReason) ?? "",
     rivals: rivalsOf(value.rivals),
-    // D49: only where a pass has read them, so "never read" stays distinct
-    // from "read, and nothing is searched".
+    // Only where a pass has read them, so "never read" stays distinct from "read, and nothing is
+    // searched".
     ...(str(value.termsAt) === null
       ? {}
       : { terms: termsOf(value.terms), searchTerm: str(value.searchTerm), termsAt: str(value.termsAt)! }),
-    // D50: likewise, "never read" is not "read, and nobody searches it".
+    // Likewise, "never read" is not "read, and nobody searches it".
     ...(demandOf(value.demand) === null ? {} : { demand: demandOf(value.demand)! }),
-    // D65: the searches a pass judged against this market.
+    // The searches a pass judged against this market.
     ...(isRecord(value.judged)
       ? { judged: Object.fromEntries(Object.entries(value.judged).filter((entry): entry is [string, boolean] => typeof entry[1] === "boolean")) }
       : {}),
-    // D69 and D67: only where a conclusion said.
+    // Only where a conclusion said.
     ...(isBusinessKind(value.kind) ? { kind: value.kind } : {}),
     ...(value.serves === null
       ? { serves: null }
@@ -150,7 +149,7 @@ export function parseStoredMarket(value: unknown, named?: string | null): Stored
     pending: conclusionOf(value.pending),
     categoryOverridden,
     rivalsOverridden: value.rivalsOverridden === true,
-    // D65: what the last pass left out and held back.
+    // What the last pass left out and held back.
     ...(Array.isArray(value.rivalsLeftOut) ? { rivalsLeftOut: strings(value.rivalsLeftOut) } : {}),
     ...(Array.isArray(value.rivalsWaiting) ? { rivalsWaiting: strings(value.rivalsWaiting) } : {}),
     ...(areaOf(value.area) === null ? {} : { area: areaOf(value.area)! }),
@@ -249,9 +248,9 @@ export async function writeSiteMarket(
   return written;
 }
 
-/** The founder set the rivals themselves (D28): from now on no conclusion
- *  replaces them. Never throws: the founder's own answer is already saved, and
- *  a flag that could not be written must not refuse it. */
+/** The founder set the rivals themselves: from now on no conclusion replaces them. Never throws:
+ * the founder's own answer is already saved, and a flag that could not be written must not refuse
+ * it. */
 export async function markRivalsOverridden(siteId: string): Promise<void> {
   try {
     const site = await readSiteMarket(siteId);
@@ -268,8 +267,9 @@ export async function markRivalsOverridden(siteId: string): Promise<void> {
   }
 }
 
-/** The founder's or the owner's answer about where the business serves (SPEC §6, D67). It wins over anything read and no
- *  pass replaces it; empty means nationally or online, and absent writes nothing. */
+/** The founder's or the owner's answer about where the business serves (SPEC §6). It wins over
+ * anything read and no pass replaces it; empty means nationally or online, and absent writes
+ * nothing. */
 export async function writePlace(siteId: string, answer: string | undefined): Promise<void> {
   if (answer === undefined) return;
   const site = await readSiteMarket(siteId);

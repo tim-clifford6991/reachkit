@@ -16,16 +16,14 @@
 //                        the dates a draft or a decided day accounts for
 //   stopped              §6.5 / §11's stop, through `stopCause`
 //
-// **A site with nothing yet reads empty, and that is the right answer.** A
-// customer who signed in the day they paid has no measured week, no page
-// waiting and no scheduled publish; §4.4's frame and ADR-061's arms are
-// designed for exactly that, and the alternative — a fixture standing in —
+// **A site with nothing yet reads empty, and that is the right answer.** A customer who signed in
+// the day they paid has no measured week, no page waiting and no scheduled publish; §4.4's frame
+// and the empty arms are designed for exactly that, and the alternative — a fixture standing in —
 // is what this issue exists to remove.
 //
-// **The stop is two facts and no pass's outcome** (issue 841): the kill
-// switch, and the day's spend ceiling read from the ledger the cost seam
-// refuses from. A pass stored `degraded` — a thin market is one — is not a
-// stop, and `readStop` does not read `scans` at all.
+// **The stop is two facts and no pass's outcome**: the kill switch, and the day's spend ceiling
+// read from the ledger the cost seam refuses from. A pass stored `degraded` — a thin market is one
+// — is not a stop, and `readStop` does not read `scans` at all.
 import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
 import { now as clock } from "@/lib/config/now";
@@ -78,7 +76,7 @@ interface ScheduledDraftRow extends DraftStateRow {
 }
 
 interface WaitingDraftRow extends ScheduledDraftRow {
-  /** Why a resting page rests (issue 880), as Overview reads it; `meta` says whether the customer edited it. */
+  /** Why a resting page rests, as Overview reads it; `meta` says whether the customer edited it. */
   transitions?: unknown;
   meta?: unknown;
 }
@@ -90,11 +88,10 @@ type When = (row: ScheduledDraftRow) => GoesLive;
  * How many pages are waiting on this customer right now, and which one the
  * side panel sends them to. A true count, derived; never a sentence.
  *
- * **One read for both** (SPEC §4, 2026-09-20). The count beside Overview and
- * the *Waiting for you* card are the same fact seen twice, so reading them
- * apart would let the nav say one page waits while the card named another.
- * The card takes the soonest page in review, by the time it goes live,
- * because that is the one the customer has least time to act on.
+ * **One read for both** (SPEC §4). The count beside Overview and the *Waiting for you* card are the
+ * same fact seen twice, so reading them apart would let the nav say one page waits while the card
+ * named another. The card takes the soonest page in review, by the time it goes live, because that
+ * is the one the customer has least time to act on.
  */
 async function waiting(siteId: string, when: When): Promise<{ count: number; review: WaitingPage | null }> {
   const { data, error } = await dbAdmin()
@@ -105,7 +102,7 @@ async function waiting(siteId: string, when: When): Promise<{ count: number; rev
   // Unread throws: an empty answer would say nothing needs the customer. The frame alone reads on without it.
   if (error !== null) throw new Error(`shell: waiting pages — ${error.message}`);
 
-  // The count is the pages that wait on the customer (SPEC §4 2026-10-17, #1477); the card is the page in review,
+  // The count is the pages that wait on the customer (SPEC §4); the card is the page in review,
   // never a stuck page or one version of a fact or link change, which has its own notice.
   const needsYou = (row: WaitingDraftRow): boolean =>
     row.state !== "in_review" && critical(needsYouOf({ state: row.state as State, transitions: row.transitions, meta: row.meta }), clock());
@@ -125,9 +122,8 @@ async function waiting(siteId: string, when: When): Promise<{ count: number; rev
 }
 
 /**
- * Where *Visit your blog* goes, or `null` — and `null` is why the shortcut
- * is not drawn at all (SPEC §4, 2026-09-20: "a control that cannot act is
- * not drawn").
+ * Where *Visit your blog* goes, or `null` — and `null` is why the shortcut is not drawn at all
+ * (SPEC §4: "a control that cannot act is not drawn").
  *
  * A host is an address only once the domain list has seen it go live: a
  * `pending_dns` host answers nothing, and a link to it is a link to a
@@ -264,9 +260,8 @@ export const readReview = cache(async (site: ShellSite): Promise<WaitingPage | n
  * The frame stands above every screen's error boundary, so an unread page list is `null` here and never a throw.
  */
 export async function readShellFacts(site: ShellSite): Promise<ShellFacts> {
-  // The frame's one clock read, through the seam (issue #305). The shell
-  // draws on every `/app` screen, so a wall clock here would move every
-  // signed-in baseline whatever the screen under it did.
+  // The frame's one clock read, through the seam. The shell draws on every `/app` screen, so a wall
+  // clock here would move every signed-in baseline whatever the screen under it did.
   const today = localDate(clock(), site.timeZone);
   const [weeks, firstDueOn, pass, waits, blog, { when, stopped, hold, overdue }, pages, topics, hasLogo] = await Promise.all([
     readMeasuredWeeks(site),
