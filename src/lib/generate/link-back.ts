@@ -7,6 +7,7 @@ import { CAPS, LINK_BACKS_A_RUN, LINK_BACK_CALL_C } from "@/lib/config/constants
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { setsHeld } from "@/lib/fact-changes/store";
 import { llm } from "@/lib/llm";
+import { languagePack } from "@/lib/locale/language";
 import type { Locale } from "@/lib/locale/locales";
 import { writingLocale } from "@/lib/locale/site";
 import { opportunityById } from "@/lib/opportunities";
@@ -21,10 +22,14 @@ import type { Actor } from "@/lib/publish/types";
 import { DRAFT_POLICY_VERSION } from "./cost";
 import { waitingVersion } from "./edit-live";
 import { linkPlan, mentionOf } from "./link-plan";
-import { linkTextProblem } from "./links/text";
+import { LINK_TEXT_RULE, linkTextProblem } from "./links/text";
+import { readPack } from "./pipeline/pack";
 import { siteSets, versionAt0, type RecheckWorld } from "./recheck";
+import { PLAIN_PROSE } from "./rules/brief-lines";
 import { hasLink, linksOf, renderOf, splitSentences } from "./rules/text";
 import { generateStore } from "./store";
+import { languageRules } from "./templates";
+import { personRule, type PageVoice } from "./voice/register";
 
 /** The characters of a section's opening the call reads. */
 const OPENING_CHARS = 240;
@@ -77,14 +82,17 @@ export function withSentence(markdown: string, reply: LinkReply): string {
 }
 
 /** The one call. `null` where no answer came back, which leaves the link for the next run. */
-export async function askSentence(cost: CostContext, a: { markdown: string; link: { url: string; title: string }; used: ReadonlySet<string>; locale: Locale }): Promise<LinkReply | null> {
+export async function askSentence(cost: CostContext, a: { markdown: string; link: { url: string; title: string }; used: ReadonlySet<string>; locale: Locale; voice: PageVoice | undefined; voiceText: string | null }): Promise<LinkReply | null> {
   const reply = await llm(cost, {
     site: "generate.link_back",
     tier: "haiku",
     schema: z.strictObject({ heading: z.string(), sentence: z.string() }),
     locale: a.locale,
     input: {
-      task: "`page` is a live page's sections, each by its heading and how it opens. Write one sentence to stand at the end of the one section that speaks most to `other`, pointing its reader to that other page of the same site. `heading` is that section's heading exactly as given. `sentence` is one new sentence of at most 25 words, in the page's language, that repeats nothing the section says, with one full stop, its last character. `link` stands once inside the sentence, as part of its grammar and never after it: WORDS becomes the sentence's own words for what the other page answers, none of those in `used`, and the rest of `link` stays as given. Say only what the other page covers, as its title gives it, and who would want it. State no figure, no digit and nothing about what any business or product offers, and never write \"here\" or \"read more\" as the link's text.",
+      task: "`page` is a live page's sections, each by its heading and how it opens. Write one sentence to stand at the end of the one section that speaks most to `other`, sending its reader to that other page of the same site. `heading` is that section's heading exactly as given. `sentence` is one new sentence of at most 25 words, in the page's language, that repeats nothing the section says, with one full stop, its last character. It reads as the page's own writer would say it: `rules` hold, `voice` is how the business sounds, and it tells the reader what to do, as \"you\" in the page's own form of address. Open on the moment its reader would want the other page, then send them there. Take the shape of these, never their words: \"If you have no time to write the pages yourself, see [how to automate your website publishing](...).\" \"If the tap still drips after that, see [when to call a plumber](...).\" `link` stands once inside the sentence, as part of its grammar and never after it: WORDS becomes the sentence's own words for what the other page answers, none of those in `used`, and the rest of `link` stays as given. Say only what the other page covers, as its title gives it. State no figure, no digit and nothing about what any business or product offers.",
+      rules: [...PLAIN_PROSE, LINK_TEXT_RULE, ...(a.voice === undefined ? [] : [personRule(a.voice)]), ...languageRules(a.locale.language)],
+      avoid: languagePack(a.locale.language).machine.avoid,
+      voice: a.voiceText,
       page: sectionsOf(a.markdown).map(({ heading, opening }) => ({ heading, opening })),
       // A title's count or year is the figure a sentence copies from it.
       other: { ...a.link, title: a.link.title.replace(/^\d+\s+|\s*\(\d{4}\)/g, "") },
@@ -115,7 +123,7 @@ export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<st
   const sets = await siteSets(a.siteId, site, report);
   const entered: string[] = [];
   for (const row of rows.slice(0, LINK_BACKS_A_RUN)) {
-    const draftId = await addLink({ ...a, row, pages, scanId: report.scanId, locale, holdAt, sets }).catch((error: unknown) => (log(a.siteId, row, error instanceof Error ? error.message : "error"), null));
+    const draftId = await addLink({ ...a, row, pages, scanId: report.scanId, locale, voiceText: site.voiceText, holdAt, sets }).catch((error: unknown) => (log(a.siteId, row, error instanceof Error ? error.message : "error"), null));
     if (draftId !== null) entered.push(draftId);
   }
   return entered;
@@ -123,7 +131,7 @@ export async function addLinkBacks(a: { siteId: string; now: Date }): Promise<st
 
 const log = (siteId: string, row: Opportunity, why: string): void => console.log(JSON.stringify({ event: "link_not_added", siteId, opportunityId: row.id, url: row.targetRef, why }));
 
-async function addLink(a: { siteId: string; now: Date; row: Opportunity; pages: readonly OwnLivePage[]; scanId: string; locale: Locale; holdAt: Awaited<ReturnType<typeof holdsOf>>; sets: Omit<RecheckWorld, "opportunity" | "now"> }): Promise<string | null> {
+async function addLink(a: { siteId: string; now: Date; row: Opportunity; pages: readonly OwnLivePage[]; scanId: string; locale: Locale; voiceText: string | null; holdAt: Awaited<ReturnType<typeof holdsOf>>; sets: Omit<RecheckWorld, "opportunity" | "now"> }): Promise<string | null> {
   const store = generateStore(), opportunities = opportunityStore(), url = a.row.targetRef, link = linkBackOf(a.row)!;
   const ended = async (why: string): Promise<null> => (log(a.siteId, a.row, why), await opportunities.markDone(a.row.id), null);
   const [live, newer] = await Promise.all([store.liveVersionAt(a.siteId, url), store.liveVersionAt(a.siteId, link.url)]);
@@ -174,7 +182,7 @@ async function addLink(a: { siteId: string; now: Date; row: Opportunity; pages: 
     return enter(`${body.slice(0, named.from)}${linked}${body.slice(named.to)}`, linked);
   }
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", holdBackCents: CAPS.DRAFT_C - LINK_BACK_CALL_C }, async (cost) => {
-    const reply = await askSentence(cost, { markdown: body, link, used, locale: a.locale });
+    const reply = await askSentence(cost, { markdown: body, link, used, locale: a.locale, voice: readPack(meta)?.voice, voiceText: a.voiceText });
     if (reply === null) return (log(a.siteId, a.row, "no_answer"), null);
     const refused = refusedReply(reply, body, link.url, used);
     return refused === null ? enter(withSentence(body, reply), reply.sentence.trim(), cost) : ended(refused);
