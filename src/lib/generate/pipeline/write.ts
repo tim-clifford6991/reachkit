@@ -27,6 +27,7 @@ import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import { briefLines } from "../rules/brief-lines";
 import { HONESTY_INSTRUCTION } from "../rules/honest";
 import type { LengthRange } from "../length";
+import { LINK_TEXT_RULE } from "../links/text";
 import { languageRules, sectionBounds, type Template } from "../templates";
 import { voiceRules } from "../voice/register";
 import type { ContextPack } from "./pack";
@@ -195,7 +196,7 @@ const HOUSE_RULES: readonly string[] = [
   "A section's `body` is Markdown without its heading: paragraphs, flat lists, links, emphasis and GFM tables; a sub-point may be an H3 (###), never deeper.",
   "Each section's `heading` is the question a reader asks, in the reader's words, in sentence case, ending in a question mark. Open its `body` with a paragraph of two or three sentences, before any list or table, whose first sentence is the answer itself: the option, figure, step, place, or yes or no that `pack` supports. Where the answer differs by buyer, that sentence still gives one, for the commonest case, and the next says who should choose otherwise; it never opens on what the answer depends on.",
   "Link a page in `pack.links` once, with its url exactly as given, inside the sentence that speaks to what that page holds. Link every one that helps the reader at that point, each in the section it fits; leave out one that fits none, and never write a sentence or a list only to carry links. Link no other page on the business's domain except a `published` one of `pack.pages` or a fact's own source.",
-  "A link's text is words of the sentence that name what the reader finds at the other end — the page's `label` or a plain description of it. Never a bare number, never an address, never \"here\", \"click here\" or \"read more\", and never the page's slogan.",
+  LINK_TEXT_RULE,
   "`pack.pages` are this site's published and planned pages: write nothing that repeats one of them. Where one whose `status` is `published` answers something this page raises, send the reader to it; never mention a planned one. A page's `answers` are questions on this topic it already answers: link its `url` where one comes up, and never answer one here.",
   "Print no label, index or id for a fact — link text is the source's name. Write no sentence of legal, removal or refund terms.",
   "Write headings in sentence case.",

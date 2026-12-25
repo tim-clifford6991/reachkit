@@ -26,6 +26,14 @@ const DEMO_PHRASES_TOLD = 25;
 
 const quoted = (phrases: readonly string[]): string => phrases.map((phrase) => `"${phrase}"`).join(", ");
 
+/** How every sentence on a page reads, as `./prose.ts` counts it: a page's writer and a link's sentence are told the same lines. */
+export const PLAIN_PROSE: readonly string[] = [
+  "Write plain statements: say what a thing is or does (\"X is Y\", \"X does Y\"), and never define it by what it is not. Mix sentence lengths: a sentence of a few words beside a longer one, and never three sentences of one shape in a row.",
+  `Join two clauses with a full stop, a comma or "and", never a dash: at most two dashes on the whole page. Say no sentence, and no run of ${PROSE.repeatedSentence.minWords} words or more, more than ${PAGE_BLOCKS.taglineRepeats} times on the page. Each item of a list is its own sentence, with no label repeated down the list.`,
+  `Say a promise or tagline of the business at most ${PAGE_BLOCKS.taglineRepeats} times on the whole page.`,
+  "Write none of the habits listed in `avoid`, nor their like in the page's language.",
+];
+
 export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => string | readonly string[] | null>> = Object.freeze({
   grounding: (a) => [
     "Write from `pack` only. `pack.facts` are read off this business's own pages, `pack.claims` off public ones; `pack.profile` is what the business sells and how. State nothing about the business, the market, a competitor, a price, people, places or the trade that none of them carries: no anecdote, custom, habit or background detail. Only a plain explanation of how something works needs no source, and that something is safe or good for health always needs one.",
@@ -58,13 +66,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
     `No two section headings ask the same thing: none shares ${Math.round(DISTINCT_HEADINGS.overlap * 100)}% of another's words or opens with the same ${DISTINCT_HEADINGS.opening} words.`,
   // The title is the row's: the writer is told it, never its rules.
   title: () => null,
-  // Issue 1390: how the page reads, as `./prose.ts` counts it.
-  plain_prose: () => [
-    "Write plain statements: say what a thing is or does (\"X is Y\", \"X does Y\"), and never define it by what it is not. Mix sentence lengths: a sentence of a few words beside a longer one, and never three sentences of one shape in a row.",
-    `Join two clauses with a full stop, a comma or "and", never a dash: at most two dashes on the whole page. Say no sentence, and no run of ${PROSE.repeatedSentence.minWords} words or more, more than ${PAGE_BLOCKS.taglineRepeats} times on the page. Each item of a list is its own sentence, with no label repeated down the list.`,
-    `Say a promise or tagline of the business at most ${PAGE_BLOCKS.taglineRepeats} times on the whole page.`,
-    "Write none of the habits listed in `avoid`, nor their like in the page's language.",
-  ],
+  plain_prose: () => PLAIN_PROSE,
   cites_market: (a) => {
     const need = sourcesNeed(a.pack.type, a.pack.own);
     const pages = `${need} different ${need === 1 ? "page" : "pages"}`;
