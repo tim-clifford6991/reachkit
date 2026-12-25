@@ -72,7 +72,8 @@ printf '\n## Upkeep drafts\n\n' >>"$out/$day.md"
 for n in 1 2 3; do
   [[ -s "$out/draft-$n.txt" ]] || continue
   mapfile -t files <"$out/draft-$n.txt"
-  title=${titles[${files[0]:-none}]:-}
+  kind=${files[0]:-none}
+  title=${titles[$kind]:-}
   files=("${files[@]:1}")
   branch="weekly-$(date -u +%G-w%V)-$n"
   result=""
@@ -82,7 +83,8 @@ for n in 1 2 3; do
     git worktree remove --force "$tree" 2>/dev/null || true
     git worktree add -q --detach "$tree" origin/main
     mkdir -p "$tree/.review"
-    cp "$out/draft-$n.txt" "$tree/.review/draft.txt"
+    # Written from the checked values, never copied from the review's file.
+    printf '%s\n' "$kind" "${files[@]}" >"$tree/.review/draft.txt"
     # No shell, no network, no memory: it reads and edits files in its own worktree, and nothing else.
     (cd "$tree" && "${run[@]}" --safe-mode "Follow .claude/skills/weekly-review/SKILL.md, section 'Build one draft', and nothing else in it." \
       --tools "Read,Grep,Glob,Edit,Write" --allowedTools "Edit Write") || result="not opened, the build stopped"
