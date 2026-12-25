@@ -48,9 +48,9 @@ export function difficultyBand(a: { difficulty?: number | null; ownRanked: numbe
   return "not-yet";
 }
 
-/** One search's size with no top ten read: its measured difficulty alone, else its volume, else `winnable`. */
+/** One search's size with no top ten read: its measured difficulty alone, else its volume; one with neither is not known, so it ranks with `reach`. */
 export function searchBand(a: { volume: number | null; difficulty?: number | null; ownRanked: number; proven: Proof }): Winnability {
-  return difficultyBand(a) ?? (a.volume === null ? "winnable" : demandBand({ volume: a.volume, proven: a.proven }));
+  return difficultyBand(a) ?? (a.volume === null ? "reach" : demandBand({ volume: a.volume, proven: a.proven }));
 }
 
 const ORDER: readonly Winnability[] = ["not-yet", "reach", "winnable"];

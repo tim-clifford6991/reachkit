@@ -12,6 +12,7 @@ import { sendOnboardingMails } from "../onboarding";
 import { env } from "@/lib/config/env";
 import { MAIL_PAGE_LINES } from "@/lib/config/constants";
 import { readRecordedFact } from "@/lib/generate/fact";
+import { neverSized } from "@/lib/opportunities/intent";
 import type { TargetEngine } from "@/lib/opportunities/types";
 import { BAND_LABELS } from "@/lib/presentation/bands";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -181,7 +182,9 @@ async function readPage(
     query: evidence.query,
     volume: evidence.volume,
     ...(answered === undefined ? {} : { answeredBy: copy(answered) }),
-    ...(choice.fitBand === null || evidence.target?.topTen?.kind === "unmeasured" ? {} : { chances: copy(BAND_LABELS.winnability[choice.fitBand]) }),
+    ...(neverSized(evidence)
+      ? { chances: copy("band.winnability.unmeasured") }
+      : choice.fitBand === null || evidence.target?.topTen?.kind === "unmeasured" ? {} : { chances: copy(BAND_LABELS.winnability[choice.fitBand]) }),
     ...(source === undefined ? {} : { writtenFrom: source }),
   };
 
