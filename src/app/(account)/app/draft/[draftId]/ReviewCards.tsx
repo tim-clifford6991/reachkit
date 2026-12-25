@@ -124,29 +124,24 @@ export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }
  * its search nor the customer's other pages state, each one a sentence the
  * reader can find on the page beside it.
  *
- * **Absent on a page where that was not measured**, like the card above it:
- * no list is not a page that adds nothing.
+ * Its tab is drawn only where the list has a line, so a page where it was not
+ * measured reads the same as one with none.
  */
-export function WhatAddsCard(p: { adds: readonly string[] | undefined; words: DraftWords }): React.JSX.Element | null {
-  if (p.adds === undefined) return null;
-  const claims = p.adds;
-
+export function WhatAddsCard(p: { adds: readonly string[]; words: DraftWords }): React.JSX.Element {
   return (
     <section className="min-w-0" data-testid="draft-adds">
       <div className={NOTE.inner}>
         <p className="text-sm text-base-content/70 wrap-anywhere">
-          {p.words[claims.length === 0 ? "draft.adds.none" : "draft.adds.lead"]}
+          {p.words["draft.adds.lead"]}
         </p>
 
-        {claims.length === 0 ? null : (
-          <ul className="list bg-base-100 min-w-0 rounded-box" data-testid="draft-adds-claims">
-            {claims.map((each) => (
-              <li className="list-row min-w-0" key={each}>
-                <span className="list-col-grow min-w-0 text-sm wrap-anywhere">{each}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ul className="list bg-base-100 min-w-0 rounded-box" data-testid="draft-adds-claims">
+          {p.adds.map((each) => (
+            <li className="list-row min-w-0" key={each}>
+              <span className="list-col-grow min-w-0 text-sm wrap-anywhere">{each}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

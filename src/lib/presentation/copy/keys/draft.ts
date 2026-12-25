@@ -47,8 +47,7 @@ export const DRAFT_COPY = Object.freeze({
   // on was read.
   // SPEC §7: what the page says that neither the top results for its search nor
   // the customer's own pages say.
-  "draft.adds.lead": "Each line gives a new number. We didn’t find it on Google’s top pages or your other pages.",
-  "draft.adds.none": "We found no new price, percentage or large number here. We checked Google’s top pages and your other pages.",
+  "draft.adds.lead": "Each line gives a new price or number. We read top Google pages and pages of yours, and didn’t find it there.",
   // Links on this page (SPEC §7).
   "draft.links.lead": "Links to your service pages and to your other live pages.",
   "draft.links.site": "Your site",

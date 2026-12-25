@@ -70,7 +70,7 @@ export function DraftTabs(p: {
             ),
           },
         ]),
-    ...(view.adds === undefined ? [] : [{ id: "adds", label: p.words["draft.tab.adds"], panel: <WhatAddsCard adds={view.adds} words={p.words} /> }]),
+    ...(view.adds === undefined || view.adds.length === 0 ? [] : [{ id: "adds", label: p.words["draft.tab.adds"], panel: <WhatAddsCard adds={view.adds} words={p.words} /> }]),
     ...(pageLinksEmpty(links) ? [] : [{ id: "links", label: p.words["draft.tab.links"], panel: <LinksCard links={links} words={p.words} /> }]),
   ];
 
