@@ -1154,9 +1154,9 @@ statement on the table, and a time outside 07:30–08:30 UTC and Sunday 20:00 to
 
 | Finding | Disposition |
 |---|---|
-| `rls_enabled_no_policy` on the `dbAdmin()`-only tables in `public` | **By design.** Each `public` table carries a `comment on table` naming the rule |
+| `rls_enabled_no_policy` on the tables in `public` | **By design.** Every table is the service client's alone (`dbAdmin()`); none carries a policy or a grant for a session |
 | `extension_in_public` — `pg_trgm` | **Accepted.** Its functions read no table; the one reader through it, `known_content_near`, is `service_role`'s alone |
-| `auth_leaked_password_protection` | **Not applicable.** There are no passwords (`supabase/config.toml` `enable_password_signin = false`); this WARN is expected on every run |
+| `auth_leaked_password_protection` | **Not applicable.** There are no passwords; this WARN is expected on every run |
 | `unindexed_foreign_keys` on columns referencing `scans` | **Accepted.** Nothing deletes a `scans` row and no query filters by them. Revisit when one does |
 | `unindexed_foreign_keys` on `publications_merged_into_fkey` | **Accepted.** No `publications` row is deleted and no query filters by `merged_into`. Revisit when one does: a partial index `where merged_into is not null` |
 | `no_primary_key` on `job_days` | **By design.** A primary key cannot hold the nullable `site_id`; the unique index `job_days_key (job_id, day, site_id) nulls not distinct` is the row's identity |

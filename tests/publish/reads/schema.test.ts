@@ -92,23 +92,6 @@ function makeSiteWithPage(userId: string, domain: string): { siteId: string; pag
   return { siteId, pageId };
 }
 
-function asUser(userId: string, sql: string): string[][] {
-  return psqlRows(
-    `set local role authenticated; ` +
-      `set local "request.jwt.claims" = '{"sub":"${userId}","role":"authenticated"}'; ` +
-      sql
-  );
-}
-
-function asUserRaises(userId: string, sql: string): boolean {
-  return raises(
-    `begin; set local role authenticated; ` +
-      `set local "request.jwt.claims" = '{"sub":"${userId}","role":"authenticated"}'; ` +
-      sql +
-      ` commit;`
-  );
-}
-
 /** One counted read, through the function the route calls. */
 function count(
   siteId: string,
@@ -303,48 +286,6 @@ describe("retention is the write's own work", () => {
     count(OWNED.siteId, OWNED.pageId, "2026-09-01");
     count(OWNED.siteId, OWNED.pageId, "2026-09-23");
     expect(hits(OWNED.pageId, "2026-09-01")).toBe(1);
-  });
-});
-
-describe("RLS — a customer reads their own counts and nobody else's", () => {
-  it("the owner reads their own site's rows", () => {
-    const rows = asUser(OWNER_ID, `select count(*) from publication_reads;`);
-    expect(Number(rows[0]?.[0] ?? 0)).toBeGreaterThan(0);
-  });
-
-  it("another account reads none of them", () => {
-    // `OTHER` has one row of its own from the retention test; what matters
-    // is that none of the owner's is among what it can see.
-    const rows = asUser(
-      OTHER_ID,
-      `select count(*) from publication_reads where site_id = '${OWNED.siteId}';`
-    );
-    expect(Number(rows[0]?.[0] ?? -1)).toBe(0);
-  });
-
-  it("no account may write a count — every row here is the server's", () => {
-    expect(
-      asUserRaises(
-        OWNER_ID,
-        `insert into publication_reads (site_id, publication_id, day, engine, kind) values ` +
-          `('${OWNED.siteId}', '${OWNED.pageId}', '2026-09-24'::date, 'chatgpt', 'answer_fetch');`
-      )
-    ).toBe(true);
-  });
-
-  it("no account may call the writer either", () => {
-    expect(
-      asUserRaises(
-        OWNER_ID,
-        `select record_publication_read('${OWNED.siteId}', '${OWNED.pageId}', '2026-09-24'::date, 'chatgpt', 'answer_fetch', 28);`
-      )
-    ).toBe(true);
-  });
-
-  it("a tombstoned owner reads nothing — the same rule every other table follows", () => {
-    psql(["-c", `update users set deleted_at = now() where id = '${OWNER_ID}';`]);
-    expect(asUser(OWNER_ID, `select count(*) from publication_reads;`)).toEqual([["0"]]);
-    psql(["-c", `update users set deleted_at = null where id = '${OWNER_ID}';`]);
   });
 });
 

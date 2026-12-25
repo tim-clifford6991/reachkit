@@ -46,7 +46,7 @@ describe("the switch is a stored fact, read where the decision is made", () => {
   });
 
   it("recording it off is visible to the next read", async () => {
-    await setPublishing("s1", false, CUSTOMER);
+    await setPublishing("s1", false);
     expect(await isPublishingOn("s1")).toBe(false);
   });
 
@@ -56,11 +56,8 @@ describe("the switch is a stored fact, read where the decision is made", () => {
 
   it("recording it returns the moment §9's promise is stated against", async () => {
     const before = Date.now();
-    const { recordedAt } = await setPublishing("s1", false, CUSTOMER);
+    const { recordedAt } = await setPublishing("s1", false);
     expect(recordedAt.getTime()).toBeGreaterThanOrEqual(before);
-    const site = db.rows("sites")[0];
-    expect(site?.publishing_changed_at).toBe(recordedAt.toISOString());
-    expect(site?.publishing_changed_by).toBe("customer");
   });
 });
 
@@ -74,7 +71,7 @@ describe("recording the switch changes no draft's state", () => {
     ]);
     const states = db.rows("drafts").map((row) => row.state);
 
-    await setPublishing("s1", false, CUSTOMER);
+    await setPublishing("s1", false);
 
     expect(db.rows("drafts").map((row) => row.state)).toEqual(states);
     expect(db.rpcCalls).toHaveLength(0);
@@ -146,8 +143,8 @@ describe("resume order is the order they were held, oldest first, and drops none
       draft("c", "in_review", "2026-09-12T00:00:00.000Z"),
     ]);
     const before = await resumeOrder("s1");
-    await setPublishing("s1", false, CUSTOMER);
-    await setPublishing("s1", true, CUSTOMER);
+    await setPublishing("s1", false);
+    await setPublishing("s1", true);
     expect(await resumeOrder("s1")).toEqual(before);
     expect(before).toEqual(["a", "b", "c"]);
   });
@@ -194,7 +191,7 @@ describe("REQ-092 c5 — a ReachKit stop is a second reason to hold, not a secon
 
     // A stop begins. It writes nothing — there is nothing for it to write —
     // so the same three pages are held, in the same order.
-    await setPublishing("s1", false, CUSTOMER);
+    await setPublishing("s1", false);
     const underAStop = await heldPages("s1");
 
     expect(underAStop).toEqual(whileRunning);

@@ -132,10 +132,10 @@ export async function saveTimeZoneAction(form: FormData): Promise<SettingAnswer>
  */
 export async function setPublishingAction(form: FormData): Promise<SettingAnswer> {
   const on = typed(form, PUBLISHING_ENABLED_FIELD) === ON;
-  const { siteId, by } = await actor();
+  const { siteId } = await actor();
   const { setPublishing } = await import("@/lib/publish/switch");
   try {
-    await setPublishing(siteId, on, by);
+    await setPublishing(siteId, on);
   } catch {
     return REFUSED;
   }

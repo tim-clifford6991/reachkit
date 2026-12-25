@@ -25,11 +25,11 @@ export async function applyPauseToken(token: string): Promise<{ paused: true } |
   try {
     const { data, error } = await dbAdmin()
       .from("sites")
-      .select("user_id, publishing_enabled")
+      .select("publishing_enabled")
       .eq("id", siteId)
       .single();
     if (error !== null || data === null) return { error: "unavailable" };
-    if (data.publishing_enabled === true) await setPublishing(siteId, false, { kind: "customer", userId: data.user_id });
+    if (data.publishing_enabled === true) await setPublishing(siteId, false);
     return { paused: true };
   } catch {
     return { error: "unavailable" };

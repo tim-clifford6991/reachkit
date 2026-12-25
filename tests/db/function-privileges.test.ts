@@ -1,35 +1,12 @@
-// tests/db/function-privileges.test.ts — issue 1483
+// Who a session may execute in `public`, asserted against the applied schema: `pg_proc` once every migration has run,
+// so whatever statement opened a function, the gate sees the result.
 //
-// Who a session may execute in `public`, and how every policy reads
-// `auth.uid()`, asserted against the applied schema rather than migration
-// text. `functions-search-path.test.ts` reads the text, which is what binds
-// the migration a future PR writes; it cannot see an `alter function`, a
-// `do` block, or a default privilege. This file reads `pg_proc` and
-// `pg_policies` once every migration has run, so whatever statement opened
-// a function, the gate sees the result.
-//
-//   1. **No function in `public` is executable by `anon` or `authenticated`**
-//      unless it is allow-listed below with a reason — including through
-//      `PUBLIC`, which every role inherits. Extension-owned functions
-//      (`pg_trgm`'s) are not this schema's to grant; `docs/RUNBOOK.md` §9
-//      carries their disposition.
-//   2. **A function the next migration creates is closed by default.** The
-//      database starts with the default privileges the production project
-//      has (`pg_default_acl`: `postgres` grants `anon`, `authenticated` and
-//      `service_role` execute on new functions in `public`), so the
-//      migration that revokes them is what this proves.
-//   3. **Every policy reads `auth.uid()` as `(select auth.uid())`** — the
-//      advisor's `auth_rls_initplan` — and is otherwise the policy it was:
-//      the same command, roles and predicate as before 20261017120000.
-//
-// A `db`-project suite (`vitest.config.ts`'s `LIVE_SCHEMA_TESTS`), run
-// against `scripts/db-substrate/` in CI's `schema · RLS` gate.
+//   1. No function is executable by `anon` or `authenticated` unless allow-listed below with a reason, including through
+//      `PUBLIC`. Extension-owned functions (`pg_trgm`'s) are not this schema's to grant (`docs/RUNBOOK.md` §9).
+//   2. A function the next migration creates is closed by default, starting from the production project's own default grants.
+//   3. Every function pins an empty search path, so no caller can shadow the tables it names.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MIGRATIONS, applyMigrations, psql, psqlRows, resetSchema } from "./substrate";
-
-const THIS_MIGRATION = "20261017120000_rls_privileges.sql";
-const BEFORE = MIGRATIONS.filter((name) => name < THIS_MIGRATION);
-const FROM = MIGRATIONS.filter((name) => name >= THIS_MIGRATION);
+import { applyMigrations, psql, psqlRows, resetSchema } from "./substrate";
 
 /** Who may run a function in `public` from a session, and why. A name here
  *  is a decision, not a default. Empty: every caller is `dbAdmin()`. */
@@ -71,43 +48,11 @@ function functionNames(): string[] {
   `).map((row) => row[0] ?? "");
 }
 
-const INITPLAN = /\(\s*SELECT\s+auth\.(uid|role|jwt)\(\)\s+AS\s+\w+\s*\)/gi;
-const BARE = /\bauth\.(uid|role|jwt)\(\)|\bcurrent_setting\(/i;
-
-interface Policy {
-  readonly name: string;
-  readonly shape: string;
-}
-
-/** Each policy in `public`: its table, command, roles and both
- *  expressions, as Postgres deparses them, on one line — a deparse spans
- *  several, and `psqlRows` splits rows on newlines. */
-function policies(): Policy[] {
-  return psqlRows(`
-    select tablename || '.' || policyname,
-           regexp_replace(
-             permissive || ' ' || cmd || ' ' || array_to_string(roles, ',') || ' USING ' || coalesce(qual, '-') || ' CHECK ' || coalesce(with_check, '-'),
-             '[[:space:]]+', ' ', 'g')
-      from pg_policies where schemaname = 'public' order by 1;
-  `).map((row) => ({ name: row[0] ?? "", shape: row.slice(1).join("|") }));
-}
-
-/** The policies that still call an auth function once per row. */
-function bareAuthCalls(): string[] {
-  return policies()
-    .filter((policy) => BARE.test(policy.shape.replace(INITPLAN, "")))
-    .map((policy) => policy.name);
-}
-
-let policiesBefore: Policy[] = [];
-
 beforeAll(() => {
   productionDefaults();
   resetSchema();
   productionDefaults();
-  applyMigrations(BEFORE);
-  policiesBefore = policies();
-  applyMigrations(FROM);
+  applyMigrations();
 });
 
 afterAll(() => {
@@ -179,31 +124,12 @@ describe("issue 1483 — a function the next migration creates is closed by defa
   });
 });
 
-describe("issue 1483 — advisor `auth_rls_initplan`: every policy reads `auth.uid()` once per statement", () => {
-  it("finds the policies, and no fewer", () => {
-    expect(policies().length).toBeGreaterThanOrEqual(13);
-  });
-
-  it("no policy calls an auth function bare", () => {
-    expect(bareAuthCalls()).toEqual([]);
-  });
-
-  it("every read policy is the one it was — same command, roles and predicate, with the call wrapped — and no write policy is left", () => {
-    const unwrapped = policies().map((policy) => ({
-      name: policy.name,
-      shape: policy.shape.replace(INITPLAN, (_match, fn: string) => `auth.${fn}()`),
-    }));
-    // A policy a later migration adds is held to the bare-call check below, not to this one's before and after.
-    expect(unwrapped.filter((policy) => policiesBefore.some((before) => before.name === policy.name))).toEqual(policiesBefore.filter((policy) => /^\S+ (SELECT|ALL) /.test(policy.shape)));
-    expect(unwrapped.filter((p) => !policiesBefore.some((b) => b.name === p.name)).every((p) => /^\S+ SELECT /.test(p.shape))).toBe(true);
-  });
-
-  it("a bare call is what fails — the mutation this test guards against", () => {
-    run("create policy widgets_own on users for select to authenticated using (id = auth.uid());");
-    try {
-      expect(bareAuthCalls()).toEqual(["users.widgets_own"]);
-    } finally {
-      run("drop policy widgets_own on users;");
-    }
-  });
+it("every function pins an empty search path", () => {
+  const unpinned = psqlRows(`
+    select p.proname from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+       and not coalesce('search_path=""' = any(p.proconfig), false);
+  `);
+  expect(unpinned).toEqual([]);
 });
