@@ -1,24 +1,18 @@
-// BUILD §3, REQ-001 c1 — the landing's one field and one control.
-// src/app/(public)/_landing/ScanForm.tsx
+// BUILD §3 — the landing's one field and one control. src/app/(public)/_landing/ScanForm.tsx
 //
-// Extracted from `page.tsx` by issue #266, unchanged in behaviour. The page
-// became a Server Component so the hero's specimen can be the report's own
-// component over the reserved fixture (the owner's 2026-09-02 ruling: "an
-// enticing image/component giving them an immediate feel for what the app is
-// and looks like"), and a Server Component cannot carry `onSubmit`. So the
-// interactive half moved here whole: the same single file carrying both the
-// no-JavaScript and the JavaScript path, and the same one named field.
+// The page became a Server Component so the hero's specimen can be the report's own component over
+// the reserved fixture ("an enticing image/component giving them an immediate feel for what the app
+// is and looks like"), and a Server Component cannot carry `onSubmit`. So the interactive half
+// moved here whole: the same single file carrying both the no-JavaScript and the JavaScript path,
+// and the same one named field.
 //
-// **REQ-001 c1 is untouched by the move and by #266's composition**: this is
-// the only text input and the only submit control in the document, and the
-// sections the page adds around it are prose, links and one component — no
-// second field, no selector, no toggle.
+// This is the only text input and the only submit control in the document, and the sections the
+// page adds around it are prose, links and one component — no second field, no selector, no toggle.
 //
-// **Its sentences arrive written** (#988). The keys moved to
-// `./scan-form-words.ts`, which only Server Components import: a `copy()`
-// call here put the whole merged copy registry — 39 kB — into every visitor's
-// first download. Nothing about the field, the five refusal lines or either
-// submission path changed with them.
+// **Its sentences arrive written**. The keys moved to `./scan-form-words.ts`, which only Server
+// Components import: a `copy()` call here put the whole merged copy registry — 39 kB — into every
+// visitor's first download. Nothing about the field, the five refusal lines or either submission
+// path changed with them.
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
@@ -76,12 +70,10 @@ export function ScanForm(props: ScanFormProps): React.JSX.Element {
   const problemId = useId();
   const fieldId = useId();
 
-  // `## Steps` step 4: with JavaScript, post JSON and navigate to
-  // `location` on `ok: true`; on `ok: false`, re-render in place with the
-  // value intact and the problem's written line. `preventDefault()` is
-  // what keeps the browser from also doing its own native submission —
-  // without it (no client runtime at all), this handler never runs and
-  // the plain `<form>` below carries the no-JS path instead (Step 5).
+  // With JavaScript, post JSON and navigate to `location` on `ok: true`; on `ok: false`, re-render
+  // in place with the value intact and the problem's written line. `preventDefault()` is what keeps
+  // the browser from also doing its own native submission — without it (no client runtime at all),
+  // this handler never runs and the plain `<form>` below carries the no-JS path instead (Step 5).
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setSubmitting(true);

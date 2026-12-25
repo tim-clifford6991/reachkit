@@ -1,5 +1,5 @@
-// SPEC §7 (owner, 2026-11-04, "the checks we have in place should be known to the content generators"; issue 2378) —
-// every hard rule, as the writer is told it.
+// SPEC §7 ("the checks we have in place should be known to the content generators") — every hard
+// rule, as the writer is told it.
 //
 // One line per rule, built from what that rule's check reads: its constants, the pack, the site's lists. The writer
 // (`../pipeline/write.ts`) and the fix call render this list and no other copy of it, for exactly the rules `rulesAsked` switches on for the same inputs. The `Record` is total over
@@ -17,7 +17,7 @@ import type { HardRule } from "./types";
 export interface BriefLineInputs {
   pack: ContextPack;
   pageType: PageType | null;
-  /** The site's demo phrases (issue 1249), which `do_not_claim` reads beside the customer's list. */
+  /** The site's demo phrases, which `do_not_claim` reads beside the customer's list. */
   demoPhrases?: readonly string[];
 }
 
@@ -76,7 +76,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
   },
   standalone_lead: (a) =>
     `Open each section's \`body\` with a sentence that answers its heading on its own, in the heading's words: never open on ${quoted(languagePack(a.pack.locale?.language ?? "en").backReferences)} or any other word that leans on an earlier sentence, and never on a bare yes or no.`,
-  // Issue 2375: the fit check's own definition, so the page is written to what it is checked against.
+  // The fit check's own definition, so the page is written to what it is checked against.
   fit_claim: () =>
     `${UNSUPPORTED_CLAIM} What is known is \`pack.profile\`, \`pack.facts\` and \`pack.claims\`. Never make an unsupported claim, and never call the business "#1" or the best of a category.`,
   do_not_claim: (a) => {

@@ -1,11 +1,9 @@
 // BUILD §4.1 — one measured number on this screen, rendered once
 //
-// A screen composition, not a registry row (`BUILD.md` §2.2's component
-// set is closed and this adds nothing to it): every measured figure the
-// report shows goes through here, so the dash rule, the reason-specific
-// line and the mono numeral cannot be half-applied by one module and not
-// another. The trichotomy itself is `renderMeasured`'s and is not
-// re-implemented (REQ-004).
+// A screen composition, not a registry row (`BUILD.md` §2.2's component set is closed and this adds
+// nothing to it): every measured figure the report shows goes through here, so the dash rule, the
+// reason-specific line and the mono numeral cannot be half-applied by one module and not another.
+// The trichotomy itself is `renderMeasured`'s and is not re-implemented.
 import type React from "react";
 import type { Measured } from "@/lib/measure/measured";
 import { renderMeasured } from "@/lib/presentation/measured";
@@ -14,8 +12,8 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 /** The `because` of a count no scan builds yet: not measured yet, not cut short. */
 export const NOT_BUILT = "not_built";
 
-/** REQ-004 c6 vs c9: which of the two owner-written lines an unmeasured
- *  value carries. The choice is the reason's, never the caller's. */
+/** Which of the two owner-written lines an unmeasured value carries. The choice is the reason's,
+ * never the caller's. */
 export function unmeasuredLineFor(m: Measured<unknown>): CopyKey {
   if (m.kind === "unmeasured" && m.because === NOT_BUILT) return "unmeasured.not-yet";
   return m.kind === "unmeasured" && m.reason === "undeterminable"
@@ -44,47 +42,39 @@ export function measuredText(
  *  font is a defect with one place to look. */
 export function Num(p: {
   children: React.ReactNode;
-  /** REQ-004's dash, marked as itself. The cold-start sweep
-   *  (`tests/presentation/sweeps/`) flags a dash standing where a value
-   *  would sit — REQ-091 c2's "no blank, dash or placeholder value" — and
-   *  REQ-004's trichotomy is the one dash that is not that: a measurement
-   *  that could not be taken, saying so. Without the marker the sweep
-   *  cannot tell the two apart, and would either miss a real blank or
-   *  fail an honest admission. It is a structural marker read by tests,
-   *  never by a person. */
+  /** The dash, marked as itself. The cold-start sweep (`tests/presentation/sweeps/`) flags a dash
+   * standing where a value would sit — and the trichotomy is the one dash that is not that: a
+   * measurement that could not be taken, saying so. Without the marker the sweep cannot tell the
+   * two apart, and would either miss a real blank or fail an honest admission. It is a structural
+   * marker read by tests, never by a person. */
   unmeasured?: boolean;
-  /** A mono **phrase** rather than a single value (issue #307): several
-   *  words that may fold at their spaces, as a search query does. The
-   *  face is unchanged — §2.3 puts a search query in the mono face — and
-   *  no word inside it is ever broken. Opted in, never inferred: whether
-   *  a string is one value or a line of language is the caller's call. */
+  /** A mono **phrase** rather than a single value: several words that may fold at their spaces, as
+   * a search query does. The face is unchanged — §2.3 puts a search query in the mono face — and
+   * no word inside it is ever broken. Opted in, never inferred: whether a string is one value or a
+   * line of language is the caller's call. */
   phrase?: boolean;
-  /** Clamp to one line with an ellipsis, keeping the whole value on
-   *  `title` — `docs/DESIGN.md`, 2026-09-20: "A label that can grow (a
-   *  title, a domain, a search) is clamped to one or two lines with an
-   *  ellipsis; a number is never clamped, so the box changes instead."
+  /** Clamp to one line with an ellipsis, keeping the whole value on `title` — `docs/DESIGN.md`: "A
+   * label that can grow (a title, a domain, a search) is clamped to one or two lines with an
+   * ellipsis; a number is never clamped, so the box changes instead."
    *
-   *  **It does not contradict #256's rule above; it is the other arm of
-   *  it.** #256 forbids breaking a domain at a boundary the string does
-   *  not have, which produces a *different* string silently. A clamp cuts
-   *  nothing silently: the ellipsis says there is more, and `title` hands
-   *  back the whole value. Opted in per call site, and never for a number
-   *  — a number has no ellipsis that could mean anything. */
+   * **It does not contradict the rule above; it is the other arm of it.** That rule forbids
+   * breaking a domain at a boundary the string does not have, which produces a *different* string
+   * silently. A clamp cuts nothing silently: the ellipsis says there is more, and `title` hands
+   * back the whole value. Opted in per call site, and never for a number — a number has no
+   * ellipsis that could mean anything. */
   clamp?: string;
-  /** A **big figure** — the score, a count set large — in the UI face at
-   *  600 with tabular figures (`.figure`, the calm layer, #1062) rather
-   *  than the mono face. Same box rules; only the face and weight change. */
+  /** A **big figure** — the score, a count set large — in the UI face at 600 with tabular figures
+   * (`.figure`, the calm layer) rather than the mono face. Same box rules; only the face and
+   * weight change. */
   figure?: boolean;
 }): React.JSX.Element {
-  // ADR-093: content fits its box or the box changes, and text is never
-  // shrunk to fit. **The box changes; the value does not** (issue #256).
+  // Content fits its box or the box changes, and text is never shrunk to fit. **The box changes;
+  // the value does not**.
   //
-  // This carried `break-words` until #256. A domain is one long token with
-  // no space in it, so `rival-three.example.org` came out of a 164px track
-  // split at no boundary the string has — a different string from the one
-  // in the database, in the mono face §2.3 uses to make exactly that
-  // visible. The rule now lives once, on `.num` in `src/ui/type.css`, and
-  // this element must not carry a utility that contradicts it.
+  // A domain is one long token with no space in it, so `rival-three.example.org` came out of a
+  // 164px track split at no boundary the string has — a different string from the one in the
+  // database, in the mono face §2.3 uses to make exactly that visible. The rule now lives once, on
+  // `.num` in `src/ui/type.css`, and this element must not carry a utility that contradicts it.
   //
   // `inline-block` is the other half, and it is about *measurement*. An
   // inline box does not have a width of its own: an unbreakable value

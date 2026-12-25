@@ -1,17 +1,12 @@
-// SPEC §7 (2026-09-29, *What every page carries*, issue 1137; D41 stage 4,
-// *Blocks*; D42) — the one structure rule, `required_blocks`.
+// SPEC §7 (*What every page carries*, *Blocks*) — the one structure rule, `required_blocks`.
 //
-// The owner's ruling of 2026-10-02 (D27) says what the hard rules are for:
-// "to guard the content for obvious violations, and sticking to a structure."
-// This is the structure half, and since D42 the structure is the type's
-// template: a generated page carries the short-answer box, three to five key
-// takeaways, the template's sections in the template's order — each headed as
-// the question a reader asks and opening with its own answer — the block the
-// template requires (a table, numbered steps, a dated source on each change),
-// a link to the business's own site, the buyer questions stored beside it, a
-// closing line that points at one action, and a body inside the template's
-// length. The round-1 review of 2026-10-02 adds one thing a page never
-// carries: a prompt's own fact label.
+// The hard rules are "to guard the content for obvious violations, and sticking to a structure."
+// This is the structure half: the structure is the type's template: a generated page carries the
+// short-answer box, three to five key takeaways, the template's sections in the template's order —
+// each headed as the question a reader asks and opening with its own answer — the block the
+// template requires (a table, numbered steps, a dated source on each change), a link to the
+// business's own site, the buyer questions stored beside it, a closing line that points at one
+// action, and a body inside the template's length. A page never carries a prompt's own fact label.
 //
 // The page is laid out in code (`../pipeline/compose.ts`), so this rule is
 // what holds where the writer returned something else. The 40–60 words of the
@@ -34,10 +29,10 @@ import type { RuleFailure } from "./types";
 /** The blocks a page can be stopped for, in the order they are checked. */
 export type RequiredBlock =
   | "fact_label"
-  /** Issue 1507: link markup the renderer prints as literal text — a "["
-   *  that opens no link, or a "]" that closes none. */
+  /** Link markup the renderer prints as literal text — a "[" that opens no link, or a "]" that
+   * closes none. */
   | "link_markup"
-  /** Issue 1507: the page's one H1 is its title, so the body holds none. */
+  /** The page's one H1 is its title, so the body holds none. */
   | "h1"
   | "answer_box"
   | "takeaways"
@@ -46,10 +41,9 @@ export type RequiredBlock =
   | "section_opening"
   | "table"
   | "steps"
-  /** Issue 1507: a numbered list runs 1, 2, 3 with no number skipped. */
+  /** A numbered list runs 1, 2, 3 with no number skipped. */
   | "steps_order"
-  /** Issue 1486: more of a how-to's steps are the business's own than its
-   *  template allows. */
+  /** More of a how-to's steps are the business's own than its template allows. */
   | "own_steps"
   | "dated_sources"
   | "verdict"
@@ -75,20 +69,18 @@ export interface BlockRuleInputs {
   questions?: readonly string[];
   /** The business's own domain: what makes a link "to its product". */
   domain: string;
-  /** A listicle's rivals, as its table names them (D52, issue 1267): the
-   *  verdict names one. Absent, the verdict is not read. */
+  /** A listicle's rivals, as its table names them: the verdict names one. Absent, the verdict is
+   * not read. */
   rivals?: readonly string[];
-  /** Issue 1508: the product a page of alternatives is about, where its
-   *  table has its row. The page then carries its section once; never
-   *  otherwise. It is not among `rivals`. */
+  /** The product a page of alternatives is about, where its table has its row. The page then
+   * carries its section once; never otherwise. It is not among `rivals`. */
   baseline?: string;
-  /** The business's name: a step that names it, or links its own site, is
-   *  the business's own (issue 1486). */
+  /** The business's name: a step that names it, or links its own site, is the business's own. */
   businessName?: string | null;
 }
 
-/** A prompt's label for a fact — `[F7]`, `[M39]`, `[F7, F8]` — which is the
- *  writer's bookkeeping and never the reader's (round-1 review, 2026-10-02). */
+/** A prompt's label for a fact — `[F7]`, `[M39]`, `[F7, F8]` — which is the writer's bookkeeping
+ * and never the reader's (round-1 review). */
 export const FACT_LABEL_RE = /\[\s*[FM]\d+(?:\s*,\s*[FM]\d+)*\s*\]/;
 
 const FENCE_RE = /^[ \t]*:::[ \t]*([\w-]*)[ \t]*$/;
@@ -119,9 +111,8 @@ function proseLines(markdown: string): { line: string; code: boolean }[] {
 /** A whole link or image, or a code span: what a bracket may belong to. */
 const WHOLE_LINK_RE = /`[^`]+`|!?\[[^\[\]\n]*\]\([^)\s]*\)/g;
 
-/** The lines whose link markup is broken (issue 1507): a "[" or "]" left
- *  over once every whole link is read. "[One plan.", with nothing closing
- *  it, prints as literal text. */
+/** The lines whose link markup is broken: a "[" or "]" left over once every whole link is read.
+ * "[One plan.", with nothing closing it, prints as literal text. */
 export function brokenLinkLines(markdown: string): string[] {
   return proseLines(markdown).flatMap(({ line, code }) => (code || !/[[\]]/.test(line.replace(WHOLE_LINK_RE, "")) ? [] : [line]));
 }
@@ -143,7 +134,7 @@ export function withoutBrokenLinks(markdown: string): string {
     .join("\n");
 }
 
-/** The body's H1 headings: a page's one H1 is its title (issue 1507). */
+/** The body's H1 headings: a page's one H1 is its title. */
 export function bodyH1s(markdown: string): string[] {
   return proseLines(markdown).flatMap(({ line, code }) => {
     const heading = code ? null : HEADING_RE.exec(line);
@@ -151,14 +142,12 @@ export function bodyH1s(markdown: string): string[] {
   });
 }
 
-/** The body's headings that repeat the page's title or its short-answer
- *  box (SPEC §7, 2026-09-29; issue 1507): the title is the page's one H1,
- *  printed above the body, and the box is its answer — a heading that says
- *  either again says it twice. Read as the renderer reads the title: the
- *  same words, case, spacing and the closing stop aside. A question that
- *  shares the title's words ("Which bookkeeping software for therapists?"
- *  under "Bookkeeping software for therapists: …") is a section, not a
- *  repeat. */
+/** The body's headings that repeat the page's title or its short-answer box (SPEC §7): the title is
+ * the page's one H1, printed above the body, and the box is its answer — a heading that says
+ * either again says it twice. Read as the renderer reads the title: the same words, case, spacing
+ * and the closing stop aside. A question that shares the title's words ("Which bookkeeping
+ * software for therapists?" under "Bookkeeping software for therapists: …") is a section, not a
+ * repeat. */
 export function repeatedHeadings(markdown: string, title: string): string[] {
   const box = answerBoxOf(markdown);
   const said = [title, ...(box === null ? [] : [splitSentences(box)[0] ?? ""])].filter((text) => text.trim() !== "");
@@ -196,8 +185,8 @@ function stepNumbers(markdown: string): { index: number; written: number; due: n
   return out;
 }
 
-/** Whether every numbered list runs 1, 2, 3 with no number skipped or
- *  repeated (issue 1507: a page went from 4 to 6). */
+/** Whether every numbered list runs 1, 2, 3 with no number skipped or repeated (a page went from 4
+ * to 6). */
 export function stepsInOrder(markdown: string): boolean {
   return stepNumbers(markdown).every((step) => step.written === step.due);
 }
@@ -346,7 +335,7 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
       at++;
       count++;
     }
-    // Issue 1508: the baseline's section is the page's where it has one.
+    // The baseline's section is the page's where it has one.
     const range = slot.when === "alternatives" ? (blocks.baseline === undefined ? { min: 0, max: 0 } : { min: 1, max: 1 }) : slot.repeat;
     if (count < (range?.min ?? 1) || count > (range?.max ?? 1)) return "sections";
   }
@@ -388,9 +377,8 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
     };
     if (keyed.some((section) => repeated.has(section.key) && !dated(section))) return "dated_sources";
   }
-  // D52: a self-promoting page's verdict names a rival — the case where it
-  // is the better pick. That it says so is asked of the writer; a verdict
-  // that names none cannot have.
+  // A self-promoting page's verdict names a rival — the case where it is the better pick. That it
+  // says so is asked of the writer; a verdict that names none cannot have.
   if (blocks.rivals !== undefined) {
     const verdict = keyed
       .filter((section) => section.key === "which_to_choose")

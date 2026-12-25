@@ -1,7 +1,7 @@
-// BUILD §4.2 — the page a founder traded their address for, as a block list only (ADR-040): how many pages the site is missing, the page in
-// a frame, and Start as the one solid button.
-// Read ADR-041 before removing the opt-out: `stoppable: false` keeps suppression off the send, but REQ-010 c11 puts the opt-out in "any of
-// these emails", so `optOut` is a required field and a lead mail without one is unrepresentable.
+// BUILD §4.2 — the page a founder traded their address for, as a block list only: how many pages
+// the site is missing, the page in a frame, and Start as the one solid button. `stoppable: false`
+// keeps suppression off the send, but every lead mail still carries the opt-out, so `optOut` is a
+// required field and a lead mail without one is unrepresentable.
 import { launchState, offerSlots, priceAt } from "@/lib/account/offer/launch";
 import { env } from "@/lib/config/env";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -52,7 +52,7 @@ export function oneClickOptOutHref(email: string): string {
 }
 
 export function optOutControlFor(email: string): OptOutControl {
-  // `mechanism` keeps ADR-042's address-wide opt-out and kind-scoped unsubscribe apart in front of the reader.
+  // `mechanism` keeps the address-wide opt-out and kind-scoped unsubscribe apart in front of the reader.
   return {
     href: optOutHref(email),
     oneClickHref: oneClickOptOutHref(email),

@@ -3,9 +3,8 @@
 //
 // The next page, in the customer's zone, with its title; else what holds it, or the one next event `nextEvent` picked.
 //
-// A small daisyUI card. **No toggle**: SPEC §7 (2026-09-11) — "No Copilot, no
-// mode picker, on no screen and in no mail." The switch this card used to
-// draw wrote nothing and was a mode picker all the same.
+// A small daisyUI card. **No toggle**: SPEC §7 — "No Copilot, no mode picker, on no screen and in
+// no mail."
 import type React from "react";
 import { ExternalLink } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
@@ -14,8 +13,8 @@ import { formatDateTime, formatShortDay } from "./format";
 import { writtenLine } from "./written";
 import type { ShellModel, Upcoming } from "./model";
 
-/** The card's one statement, which the phone's top bar states too (SPEC §4,
- *  2026-10-08, issue 1339): one sentence, resolved in one place, and the next page's title where one is coming. */
+/** The card's one statement, which the phone's top bar states too (SPEC §4): one sentence, resolved
+ * in one place, and the next page's title where one is coming. */
 export function publishingStatement(shell: ShellModel): { line: string; title: string | null } {
   const { publishing, timeZone } = shell;
   // A hold is stated alone, never beside an event.

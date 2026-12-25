@@ -1,6 +1,7 @@
-// BUILD §4.2 — the one offer the report's free-page card and the giveaway mail both read, returned as data so they cannot disagree.
-// `{ offered: false }` is criterion 6, the absence of a card, so it carries no `title`. `volume` and `rival` stay `Measured<T>` (REQ-091 c3).
-// Reading an offer writes and gates nothing: the rest of the report is readable whether or not anyone types an address.
+// BUILD §4.2 — the one offer the report's free-page card and the giveaway mail both read, returned
+// as data so they cannot disagree. `{ offered: false }` is the absence of a card, so it carries no
+// `title`. `volume` and `rival` stay `Measured<T>`. Reading an offer writes and gates nothing: the
+// rest of the report is readable whether or not anyone types an address.
 import type { Measured } from "@/lib/measure/measured";
 import type { FreePageSection } from "@/lib/scan/report";
 import { readOffer } from "./ports";

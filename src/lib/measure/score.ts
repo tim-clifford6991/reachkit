@@ -49,8 +49,7 @@ function halfOf(m: Measured<number>): Half {
  * Where AI answered none of the searches read, Presence is search presence
  * alone. A half that was not read is the middle of its scale — the neutral
  * assumption, never the best case — so the figure sits inside its range
- * (`presenceRangeOf`), which spans that half's whole scale (master review
- * of PR 1445). Never `unmeasured`: a score is withheld only where the
+ * (`presenceRangeOf`), which spans that half's whole scale. Never `unmeasured`: a score is withheld only where the
  * site's own pages were not read. */
 export function presenceOf(d: Pick<Drivers, "searchPresence" | "aiPresence">): Measured<number> {
   const at = d.searchPresence.at;

@@ -1,30 +1,25 @@
 // BUILD §9, §4.7 — every row an export reads, behind one interface.
 //
-// An export **writes nothing**. The two reads below are the whole of what
-// this leaf touches: the pages ReachKit wrote (`drafts`) and, for each, the
-// publication record that says whether it went live and whether it has since
-// come down (`publications`). Neither table is this module's, and both are
-// read by exactly the columns REQ-078 criteria 3 and 4 name — a column not
-// listed here cannot be read by accident.
+// An export **writes nothing**. The two reads below are the whole of what this leaf touches: the
+// pages ReachKit wrote (`drafts`) and, for each, the publication record that says whether it went
+// live and whether it has since come down (`publications`). Neither table is this module's, and
+// both are read by exactly the columns the export names — a column not listed here cannot be read
+// by accident.
 //
-// The shape is `src/lib/account/store.ts`'s, deliberately: same
-// three-answer discipline (`ok: false` for a store that could not be read,
-// an empty list for a store that holds nothing), same `dbAdmin()` cast at
-// one boundary. Collapsing "unreadable" into
-// "empty" here is what would hand a customer an archive with none of their
-// pages in it and call it complete, which is exactly REQ-078 criterion 5's
+// The shape is `src/lib/account/store.ts`'s, deliberately: same three-answer discipline (`ok:
+// false` for a store that could not be read, an empty list for a store that holds nothing), same
+// `dbAdmin()` cast at one boundary. Collapsing "unreadable" into "empty" here is what would hand a
+// customer an archive with none of their pages in it and call it complete, which is exactly the
 // failure.
 //
-// **`dbAdmin()`, not `db()`.** REQ-078 criterion 2 promises the export to a
-// customer whose subscription has lapsed, and REQ-076 criterion 5 keeps
-// their sign-in working; the route above this leaf has already established
-// who is asking. Reading through RLS here would add a second, silent
-// condition to a promise whose whole point is that it has none.
+// **`dbAdmin()`, not `db()`.** The export is promised to a customer whose subscription has lapsed,
+// and their sign-in keeps working; the route above this leaf has already established who is asking.
+// Reading through RLS here would add a second, silent condition to a promise whose whole point is
+// that it has none.
 import { dbAdmin } from "@/lib/db";
 
-/** One `drafts` row, as the export reads it. `state` is §9's enum as a
- *  string — this module maps it to REQ-078's four page states and holds no
- *  copy of the machine's own union. */
+/** One `drafts` row, as the export reads it. `state` is §9's enum as a string — this module maps it
+ * to the four page states and holds no copy of the machine's own union. */
 export interface ExportPageRow {
   readonly id: string;
   readonly title: string;
@@ -33,8 +28,7 @@ export interface ExportPageRow {
   readonly created_at: string;
 }
 
-/** One `publications` row, by the three dates and the address REQ-078
- *  criterion 4 names, and nothing else. */
+/** One `publications` row, by its three dates and its address, and nothing else. */
 export interface ExportPublicationRow {
   readonly draft_id: string;
   readonly live_url: string | null;

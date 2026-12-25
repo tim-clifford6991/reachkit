@@ -1,7 +1,7 @@
-// BUILD §9 · §4.6 · SPEC §7 — the one Markdown renderer, and the one place a delivered page's body becomes HTML.
-// Here under `src/lib/publish/` because every reader can reach it: the draft preview and copy-as-HTML (§4.6), the
-// hosted template both go through `toHtml`, so the customer, the publisher of record, never gets two different HTMLs
-// (BP-044 decision 3).
+// BUILD §9 · §4.6 · SPEC §7 — the one Markdown renderer, and the one place a delivered page's body
+// becomes HTML. Here under `src/lib/publish/` because every reader can reach it: the draft preview
+// and copy-as-HTML (§4.6), the hosted template both go through `toHtml`, so the customer, the
+// publisher of record, never gets two different HTMLs.
 //
 // The parse is `mdast-util-from-markdown` (micromark) with `docs/DESIGN.md`'s two extensions, GFM tables and
 // directives; the serialiser is ours: a closed set of elements, every text node escaped, every `href` scheme-vetted,
@@ -39,8 +39,8 @@ export type Inline =
   | { kind: "strong"; children: readonly Inline[] }
   | { kind: "em"; children: readonly Inline[] }
   | { kind: "link"; href: string; ping?: string; children: readonly Inline[] }
-  /** REQ-045 criterion 2's mark. Produced only by `markPassage`, never by
-   *  the parser: a body cannot mint its own highlight. */
+  /** The highlight. Produced only by `markPassage`, never by the parser: a body cannot mint its own
+   * highlight. */
   | { kind: "mark"; children: readonly Inline[] };
 
 /** One cell of a table: its inline content. A table carries no block
@@ -81,7 +81,7 @@ export type Block =
     }
   /** SPEC §7 — the short-answer box, holding ordinary blocks and never another container. */
   | { kind: "answer"; label: string; children: readonly Block[] }
-  /** SPEC §7 (D4) — the key takeaways: the same box under its own label, holding three to five points. */
+  /** SPEC §7 — the key takeaways: the same box under its own label, holding three to five points. */
   | { kind: "takeaways"; label: string; children: readonly Block[] }
   /** SPEC §7 — related guides, minted by `guidesBlock`, never by the parser. */
   | { kind: "guides"; label: string; items: readonly GuideLink[] };
@@ -192,7 +192,7 @@ export function parseInline(text: string): Inline[] {
 
 /** SPEC §7's short-answer box, as a body writes it. */
 const SHORT_ANSWER = "answer";
-/** SPEC §7's key takeaways (D4), as a body writes them. */
+/** SPEC §7's key takeaways, as a body writes them. */
 const TAKEAWAYS = "takeaways";
 
 function parse(md: string): ReturnType<typeof fromMarkdown> {
@@ -300,8 +300,8 @@ function blocksOf(nodes: readonly RootContent[], src: string, insideAnswer: bool
  *  the browser too, so it holds no sentence: the caller hands one in. */
 export type Say = (key: CopyKey, vars?: Record<string, string | number>) => string;
 
-/** The three labels the parser leaves empty, said by every caller that draws a body in its reader's language (SPEC §6,
- *  D66); the writer's words are untouched. */
+/** The three labels the parser leaves empty, said by every caller that draws a body in its reader's
+ * language (SPEC §6); the writer's words are untouched. */
 export const BODY_LABEL_KEYS = ["body.table.label", "body.answer.heading", "body.takeaways.heading"] as const;
 export function labelledIn(blocks: readonly Block[], say: (key: (typeof BODY_LABEL_KEYS)[number]) => string): Block[] {
   return blocks.map((block) => {
@@ -333,7 +333,7 @@ export function guidesBlock(a: {
    *  domain, and the label says so. */
   publisher: string;
   items: readonly GuideLink[];
-  /** `copy()`, or the page's own language (D66). */
+  /** `copy()`, or the page's own language. */
   say: Say;
 }): Block {
   return {
@@ -447,9 +447,8 @@ function markBlock(block: Block, passage: string, done: { hit: boolean }): Block
 }
 
 /**
- * REQ-045 criterion 2 — "the fact it is grounded in is marked within the
- * text". The passage is matched **verbatim**, at most once, inside one run
- * of body text; it is never reworded to fit and never matched loosely.
+ * "the fact it is grounded in is marked within the text". The passage is matched **verbatim**, at
+ * most once, inside one run of body text; it is never reworded to fit and never matched loosely.
  *
  * Recorded limit, stated rather than hidden: a passage broken across two
  * blocks, or interrupted by emphasis, is not marked. `marked` says so, the
@@ -500,8 +499,9 @@ function redirectBlock(block: Block, finalOf: (href: string) => Redrawn | null):
   }
 }
 
-/** SPEC §7: a link is redrawn by `finalOf` (`null` keeps it) at render, at where a moved address answers now or with
- *  its click report, so the stored body is not edited (ADR-080) and the page's dates do not move. */
+/** SPEC §7: a link is redrawn by `finalOf` (`null` keeps it) at render, at where a moved address
+ * answers now or with its click report, so the stored body is not edited and the page's dates do
+ * not move. */
 export function withLinksMoved(blocks: readonly Block[], finalOf: (href: string) => Redrawn | null): Block[] {
   return blocks.map((block) => redirectBlock(block, finalOf));
 }
@@ -538,8 +538,8 @@ function unlinkBlock(block: Block, gone: (href: string, text: string) => boolean
   }
 }
 
-/** SPEC §7: a link `gone` refuses, by its address and its words, is unwrapped at render, its words kept, as the link
- *  step does (`generate/links/apply.ts`). No live page's text is edited (ADR-080). */
+/** SPEC §7: a link `gone` refuses, by its address and its words, is unwrapped at render, its words
+ * kept, as the link step does (`generate/links/apply.ts`). No live page's text is edited. */
 export function withoutLinksTo(blocks: readonly Block[], gone: (href: string, text: string) => boolean): Block[] {
   return blocks.map((block) => unlinkBlock(block, gone));
 }

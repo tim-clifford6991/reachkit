@@ -1,6 +1,6 @@
-// BUILD §9 — the `destinations` rows, read and written in one place.
-// Live is `deleted_at is null`: a released row is kept because publications point at it (ADR-080), and a partial
-// unique index keeps a site to one live row.
+// BUILD §9 — the `destinations` rows, read and written in one place. Live is `deleted_at is null`:
+// a released row is kept because publications point at it, and a partial unique index keeps a site
+// to one live row.
 import { cache } from "react";
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import type { DestinationHealth, DestinationKind, HealthReason } from "../types";

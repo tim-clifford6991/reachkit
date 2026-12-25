@@ -1,4 +1,4 @@
-// SPEC §7 (owner, D61; issue 1295) — distinct headings.
+// SPEC §7 — distinct headings.
 //
 // reachkit.app's Q&A of 7 October asked one question seven times: "Which
 // tools help me understand where AI and search send buyers on a small

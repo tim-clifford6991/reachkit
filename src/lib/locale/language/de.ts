@@ -1,7 +1,4 @@
-// src/lib/locale/language/de.ts — German (SPEC §6, owner D66, issue 1311).
-//
-// Drafted wording (issue 759): every sentence a buyer or a founder can read
-// from this file is listed in the pull request for the owner to correct.
+// src/lib/locale/language/de.ts — German (SPEC §6).
 //
 // Two things German does that English does not, and both are handled here
 // and nowhere else. It joins words ("Sauerteigbrot"), so a word of a search
@@ -60,7 +57,6 @@ export const DE: LanguagePack = {
   language: "de",
   joinsWords: true,
   nounCapitals: { polite: /^(?:sie|ihnen|ihr(?:e[mnrs]?)?)$/ },
-  // Drafted (issue 759); the owner may correct the lists.
   machine: {
     tells: [
       { pattern: "not-only", re: /(?<!\p{L})nicht nur [^.!?;]{2,120}?,? sondern auch(?!\p{L})/giu },
@@ -133,7 +129,6 @@ export const DE: LanguagePack = {
     documentationStart: "was ist|was sind|wie funktioniert|wie funktionieren",
     documentation: "dokumentation|doku|referenz|erklärt|erklärung|bedeutung|leitfaden|ratgeber|funktionen|schnittstellen?",
     asksPrice: "kosten|kostet|preise?|teuer|günstig\\p{L}*|billig\\p{L}*|wie viel|wieviel",
-    // Drafted (issue 1506); the owner may correct the lists.
     agency: "agentur(?:en)?|berater|beratung|beratungen|dienstleister|dienstleistungen?|firmen|unternehmen",
     wordSense: "synonyme?|gegenteil|anderes wort|wort|wörter|bedeutung|definition|aussprache|duden|kreuzworträtsel",
     appended: "und|plus|inklusive|einschließlich|aber|oder|stattdessen",
@@ -158,7 +153,6 @@ export const DE: LanguagePack = {
   ]),
   priceFiller: new Set(["preis", "preise", "kosten", "kostet", "wie", "viel", "wieviel", "was", "ist", "der", "die", "das", "ein", "eine", "tarif", "tarife"]),
   priceWords: withStems(["preis", "preise", "kosten", "kostet", "tarif", "tarife"]),
-  // Drafted (issue 1449); the owner may correct the lists.
   offering: {
     before: new Set(["für", "in", "im", "nahe", "mit", "bei", "beim", "von", "vom", "an", "am", "um", "zum", "zur"]),
     local: new Set(["nähe", "umgebung", "lokal", "stadt", "zentrum", "innenstadt", "geöffnet", "offen", "heute", "jetzt", "24", "stunden", "notdienst", "günstig"]),
@@ -170,8 +164,8 @@ export const DE: LanguagePack = {
   },
   stem,
   numberWords: "null eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf".split(" "),
-  // "bäckerei düsseldorf" is `baeckerei-duesseldorf`, as German writes it
-  // without umlauts; "backerei" reads as a misspelling (issue 1514).
+  // "bäckerei düsseldorf" is `baeckerei-duesseldorf`, as German writes it without umlauts;
+  // "backerei" reads as a misspelling.
   slugLetters: { ä: "ae", ö: "oe", ü: "ue" },
   unreadReading: "nicht (?:gelesen|geladen|abgerufen) werden|keine? (?:inhalte?|texte?) (?:bereitgestellt|vorhanden|verfügbar)",
   title: {
@@ -186,8 +180,8 @@ export const DE: LanguagePack = {
     asksYesNo: "kann|können|ist|sind|lohnt|sollte|braucht|brauche",
     free: "kostenlos|kostenfrei|gratis",
     serial: "folge|episode|ep|ausgabe|heft|band|bd|kapitel|staffel|teil",
-    // Drafted (issue 759): the German counterparts of D51's banned patterns.
-    // Whole words, so each inflection is listed: the stem keeps four letters, and "neue" is not "neu" to it.
+    // Whole words, so each inflection is listed: the stem keeps four letters, and "neue" is not
+    // "neu" to it.
     news: ["eilmeldung", "neu", "neue", "neuer", "neues", "neuen", "neuem", "neueste", "neuesten", "neuester", "neuestes", "jetzt", "diese woche", "gerade erschienen", "ab sofort"],
     banned: [
       "fragen, beantwortet",
@@ -207,7 +201,6 @@ export const DE: LanguagePack = {
       "mühelos",
       "revolutionär",
     ],
-    // Drafted (issue 1389): the German counterparts of the English tropes.
     tropes: ["(?:entfessel|entmystifizier|navigier)\\p{L}*", "warum .+ wichtig(?: ist| sind)?", "in der heutigen", "in zeiten von"],
     double: "(?:wie|so) [^:(]*? (?:und|&)",
   },

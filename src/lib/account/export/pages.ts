@@ -1,26 +1,21 @@
-// BUILD §9, §4.7 — what counts as a page ReachKit wrote, and which of
-// REQ-078's four states it is in.
+// BUILD §9, §4.7 — what counts as a page ReachKit wrote, and which of the four states it is in.
 //
-// **A page is a draft ReachKit has written a body for.** REQ-078 criterion
-// 1 counts "how many pages ReachKit has written for them"; a row in
-// `planned` or `generating` is an intention, not a page, and counting it
-// would tell the customer they have content that no export can contain. The
-// test is the body and nothing else — a state list would have to be revised
-// every time §9's machine grows an edge.
+// **A page is a draft ReachKit has written a body for.** The count is of pages ReachKit has
+// written; a row in `planned` or `generating` is an intention, not a page, and counting it would
+// tell the customer they have content that no export can contain. The test is the body and nothing
+// else — a state list would have to be revised every time §9's machine grows an edge.
 //
-// **The four states are a total map over §9's ten.** REQ-078 names four —
-// "published, in review, vetoed and failed alike" — and the machine has ten,
-// so the mapping is written once, here, and closed by `const _never: never`.
-// An eleventh state added to §9 stops this file compiling rather than
-// quietly landing every one of that state's pages in `in_review`.
+// **The four states are a total map over §9's ten.** The export names four — "published, in review,
+// vetoed and failed alike" — and the machine has ten, so the mapping is written once, here, and
+// closed by `const _never: never`. An eleventh state added to §9 stops this file compiling rather
+// than quietly landing every one of that state's pages in `in_review`.
 //
-// `unpublished` maps to `published`, not to a fifth state: criterion 4 says
-// a page that is no longer published carries the date it was taken down —
-// which makes it a published page with one more date, not a different kind
-// of page.
+// `unpublished` maps to `published`, not to a fifth state: a page that is no longer published
+// carries the date it was taken down, so it is a published page with one more date, not a different
+// kind of page.
 import type { State } from "@/lib/publish/types";
 
-/** REQ-078's four, as the manifest states them. */
+/** The four page states, as the manifest states them. */
 export type PageState = "published" | "in_review" | "vetoed" | "failed";
 
 export function isWritten(bodyMd: string | null): boolean {

@@ -1,12 +1,13 @@
-// BUILD §9 — the veto link: one hashed, single-use, draft-bound token that expires at the veto deadline and performs
-// exactly one transition, REQ-057 c1's "single action to stop it"; a second use stops nothing further.
-// The token: the draft's MAC under the server's own key, stored only as its SHA-256 hash, open until its `veto_deadline`.
-// One draft has one token, so a link issued again leaves every link already mailed for the page working.
-// The stop is the only record of its use: nothing leaves `skipped`, and `publish_transition` moves a page once, so a
-// double click cannot stop twice and a stop that failed has spent nothing.
-// No token at a zero window (REQ-057 c7); the customer is offered a take-down instead, which is `unpublish()`'s.
-// Refusals disclose nothing: `unknown` and `expired` name no draft, and `not_in_review` lets the surface offer the take-down.
-// No log line here carries a token or its hash.
+// BUILD §9 — the veto link: one hashed, single-use, draft-bound token that expires at the veto
+// deadline and performs exactly one transition, the single action to stop it; a second use stops
+// nothing further. The token: the draft's MAC under the server's own key, stored only as its
+// SHA-256 hash, open until its `veto_deadline`. One draft has one token, so a link issued again
+// leaves every link already mailed for the page working. The stop is the only record of its use:
+// nothing leaves `skipped`, and `publish_transition` moves a page once, so a double click cannot
+// stop twice and a stop that failed has spent nothing. No token at a zero window; the customer is
+// offered a take-down instead, which is `unpublish()`'s. Refusals disclose nothing: `unknown` and
+// `expired` name no draft, and `not_in_review` lets the surface offer the take-down. No log line
+// here carries a token or its hash.
 import { createHash } from "node:crypto";
 import { macFor } from "@/lib/crypto/keys";
 import { addDays, mondayOf } from "@/lib/scan/weekly/week";
@@ -33,8 +34,8 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token, "utf8").digest("hex");
 }
 
-/** Issues the stop link. At a zero window nothing is written and `{ token: '', expiresAt: null }` returns: not a failure,
- *  since a link would be an offer REQ-057 c7 says cannot be kept. */
+/** Issues the stop link. At a zero window nothing is written and `{ token: '', expiresAt: null }`
+ * returns: not a failure, since a link would be an offer that cannot be kept. */
 export async function issueVetoLink(draftId: string, at: Date = new Date()): Promise<VetoLink> {
   const deadline = await readDeadline(draftId);
   if (deadline === null || deadline.getTime() <= at.getTime()) {
@@ -132,8 +133,8 @@ export interface VetoPreview {
   readonly domain: string | null;
   /** The page's opening as plain text, cut at a word and ellipsed, so a reader sees what it says; `null` with no body. */
   readonly excerpt: string | null;
-  /** When it publishes unless the reader acts, with its zone as one fact (REQ-073 c1 forbids picking one). `null` with
-   *  no moment ahead or while held; never substituted. */
+  /** When it publishes unless the reader acts, with its zone as one fact, never one picked for
+   * them. `null` with no moment ahead or while held; never substituted. */
   readonly publishes: { readonly at: Date; readonly timeZone: string } | null;
   /** What holds the page, stated in place of its moment. */
   readonly held: PageHold | null;
@@ -209,8 +210,8 @@ export async function previewVetoLink(
   }
   if (refused !== null) return { ok: false, reason: refused };
 
-  // The moment every screen reads; unreadable, the card still offers the stop. The zone travels with it, as `UTC` would
-  // be a zone we picked (REQ-073 c1).
+  // The moment every screen reads; unreadable, the card still offers the stop. The zone travels
+  // with it, as `UTC` would be a zone we picked.
   const zone = row.sites?.timezone ?? null;
   const [hold, settings, neverClaim] = await Promise.all([
     siteHold(row.site_id).catch(() => "unread" as const),

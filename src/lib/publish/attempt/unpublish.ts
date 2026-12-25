@@ -1,5 +1,5 @@
-// BUILD §9 — `unpublish()`, available as long as the page is published.
-// No publication row is ever deleted (ADR-080 decision 2): the row proves a page was published, `unpublished_at` that it no longer is.
+// BUILD §9 — `unpublish()`, available as long as the page is published. No publication row is ever
+// deleted: the row proves a page was published, `unpublished_at` that it no longer is.
 import { dbAdmin } from "@/lib/db";
 import { adapterFor as defaultAdapterFor } from "../destinations";
 import { invalidateHosted } from "../destinations/hosted/cache";

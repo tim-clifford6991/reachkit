@@ -1,6 +1,7 @@
-// BUILD §4.3 — asks a founder who paid to finish setup, as a block list only (ADR-040).
-// The sign-in link to the setup screen is the whole mail (REQ-025 c6), so `href` is passed in and an unissued link sends nothing (`reminders.ts`).
-// No opt-out (`stoppable: false`): an unsubscribe that reached it would strand a paying customer outside the product (ADR-042).
+// BUILD §4.3 — asks a founder who paid to finish setup, as a block list only. The sign-in link to
+// the setup screen is the whole mail, so `href` is passed in and an unissued link sends nothing
+// (`reminders.ts`). No opt-out (`stoppable: false`): an unsubscribe that reached it would strand a
+// paying customer outside the product.
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { ListRow, MailBlock } from "../../blocks/types";

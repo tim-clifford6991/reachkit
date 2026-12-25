@@ -1,8 +1,10 @@
-// BUILD §4.2 — the address-wide suppression store. It reaches only kinds registered `stoppable: 'opt-out'` and never reads or writes `users.notify`.
-// Read ADR-042 before unifying it with the notification toggles: an address-keyed stop would silently take a customer's sign-in mail away.
-// Read ADR-041 before checking it in the giveaway: `first-page` kinds are `stoppable: false`, so an opt-out never refuses a page just asked for.
-// With no transaction, the suppression is written before sequences are stopped: a failure between leaves `running` rows the seam refuses,
-// while the reverse would leave no suppression and let the next delivery start a fresh sequence. The send step converges the label.
+// BUILD §4.2 — the address-wide suppression store. It reaches only kinds registered `stoppable:
+// 'opt-out'` and never reads or writes `users.notify`. Never unify it with the notification
+// toggles: an address-keyed stop would silently take a customer's sign-in mail away. Never checked
+// in the giveaway: `first-page` kinds are `stoppable: false`, so an opt-out never refuses a page
+// just asked for. With no transaction, the suppression is written before sequences are stopped: a
+// failure between leaves `running` rows the seam refuses, while the reverse would leave no
+// suppression and let the next delivery start a fresh sequence. The send step converges the label.
 import { leadStore } from "./store";
 
 /** Three answers, not a boolean: a boolean would call an unreadable store "not suppressed" and mail someone who opted out. */
@@ -20,7 +22,7 @@ export function normaliseAddress(email: string): string {
   return email.trim().toLowerCase();
 }
 
-/** Ends every running and waiting sequence for the address and blocks future ones; waiting ones go to `stopped`, never `running` (criterion 12). */
+/** Ends every running and waiting sequence for the address and blocks future ones; waiting ones go to `stopped`, never `running`. */
 export async function suppressAddress(email: string): Promise<{ suppressed: true; stopped: number } | { suppressed: false }> {
   const address = normaliseAddress(email);
   const store = leadStore();

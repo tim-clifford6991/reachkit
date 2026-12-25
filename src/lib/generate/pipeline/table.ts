@@ -1,12 +1,13 @@
-// SPEC §7 (D47): the listicle's comparison table, laid out in code from the pack before a word is written, so no
-// rival's column is lost to a writer's "not stated".
+// SPEC §7: the listicle's comparison table, laid out in code from the pack before a word is
+// written, so no rival's column is lost to a writer's "not stated".
 //   * Rows are the options: the business, then each rival whose own pricing or feature page yielded a claim. Columns
 //     are what each option's own page says of its pricing (its pricing page first) and of what it does (a dozen words).
 //   * A criterion most options lack leaves; one only a few lack stays, laid out one cell an option naming what it
 //     states, so no cell is empty or "not stated".
-//   * A price keeps its own currency and nothing converts (D56); a line says so where the cells hold two. A rival
-//     whose page prices on request has "Custom pricing", or its plan and "price on request".
-//   * The table is dated (D52): the day the oldest of the pages its price cells cite was read.
+//   * A price keeps its own currency and nothing converts; a line says so where the cells hold two.
+//     A rival whose page prices on request has "Custom pricing", or its plan and "price on
+//     request".
+//   * The table is dated: the day the oldest of the pages its price cells cite was read.
 //   * A cell names the tier its claim is true of, and *What it does* prefers a claim true of every plan.
 //   * On an alternatives page the subject's row stands under the business's, as the baseline, and is not counted.
 //   * Fewer than two rivals is no comparison: `null`, and the page is a Q&A (`./pack.ts`).
@@ -30,14 +31,14 @@ const HEADER = { pricing: "body.table.pricing", does: "body.table.does" } as con
 interface Cell {
   text: string;
   url: string | null;
-  /** The plan the cell is true of, where its page names one (issue 1485). */
+  /** The plan the cell is true of, where its page names one. */
   plan?: string;
 }
 
 interface Option {
   name: string;
   own: boolean;
-  /** The product an alternatives page is about (issue 1508). */
+  /** The product an alternatives page is about. */
   baseline?: boolean;
   /** When this option's pages were read; the business's own row has none. */
   readAt: string[];
@@ -48,22 +49,21 @@ interface Option {
 
 export interface ComparisonTable {
   markdown: string;
-  /** The line under the table: when its prices were last checked (D52). */
+  /** The line under the table: when its prices were last checked. */
   checked: string;
-  /** The line beside it where the prices are in more than one currency
-   *  (D56), else `null`. */
+  /** The line beside it where the prices are in more than one currency, else `null`. */
   currencies: string | null;
   /** The options' names, the business first: what the page counts. The
    *  baseline is not one of them. */
   options: string[];
-  /** Issue 1508: the name of the product the page lists alternatives to,
-   *  where its own page gave a claim, with or without its row; else `null`. */
+  /** The name of the product the page lists alternatives to, where its own page gave a claim, with
+   * or without its row; else `null`. */
   baseline: string | null;
 }
 
 type TablePack = Pick<ContextPack, "business" | "profile" | "facts" | "claims" | "products" | "builtAt" | "target"> & Pick<Partial<ContextPack>, "locale" | "baseline" | "neverClaim">;
 
-/** The table's own labels, in the page's language (D66). */
+/** The table's own labels, in the page's language. */
 function say(pack: TablePack, key: CopyKey, vars?: Record<string, string | number>): string {
   return copyIn(pack.locale?.language ?? "en", key, vars);
 }
@@ -184,8 +184,7 @@ function ownOption(pack: TablePack): Option {
   };
 }
 
-/** How the site's market names a rival, else how the top results that
- *  named it do (issue 1508), else its domain. */
+/** How the site's market names a rival, else how the top results that named it do, else its domain. */
 export function rivalName(pack: Pick<ContextPack, "business" | "products">, domain: string): string {
   const rivals = (pack.business.market as { rivals?: unknown } | null)?.rivals;
   const named = Array.isArray(rivals)
@@ -198,11 +197,10 @@ export function rivalName(pack: Pick<ContextPack, "business" | "products">, doma
 function rivalOption(pack: TablePack, domain: string): Option {
   const claims = pack.claims.filter((claim) => claim.product === domain);
   const pricing = claims.filter((claim) => claim.kind === CLAIM_KIND.pricing);
-  // A figure as its page states it; else, where the page says the price is
-  // agreed with the vendor, that — never a pricing-page line that states
-  // neither (issue 1282: "Trusted by 3000+ brands").
-  // Of several figures the one the page starts from, its pricing page's over any other's. With none, a line about one
-  // plan ("Enterprise: custom") names the plan that is priced on request.
+  // A figure as its page states it; else, where the page says the price is agreed with the vendor,
+  // that — never a pricing-page line that states neither ("Trusted by 3000+ brands"). Of several
+  // figures the one the page starts from, its pricing page's over any other's. With none, a line
+  // about one plan ("Enterprise: custom") names the plan that is priced on request.
   const current = pricing.filter((claim) => PRICE_RE.test(claim.passage) && !RETIRED_RE.test(claim.passage));
   const listed = current.filter((claim) => PRICE_PAGE_RE.test(claim.url));
   const figures = listed.length > 0 ? listed : current;
@@ -214,7 +212,7 @@ function rivalOption(pack: TablePack, domain: string): Option {
   const name = rivalName(pack, domain).toLowerCase();
   const features = claims.filter((claim) => claim.kind === CLAIM_KIND.does);
   const described = features.filter((claim) => !PRICE_PAGE_RE.test(claim.url));
-  // Issue 1485: a claim true of every plan before one plan's.
+  // A claim true of every plan before one plan's.
   const whole = (each: readonly typeof claims[number][]) => each.filter((claim) => (claim.plan ?? null) === null);
   const does =
     whole(described).find((claim) => claim.passage.toLowerCase().includes(name)) ??
@@ -245,8 +243,7 @@ function rivalOption(pack: TablePack, domain: string): Option {
 function written(held: Cell): string {
   const text = held.text.replace(/[[\]]/g, "").replace(/\|/g, "/");
   const linked = held.url === null ? text : `[${text}](${held.url.replace(/\(/g, "%28").replace(/\)/g, "%29").replace(/\s/g, "%20")})`;
-  // Issue 1485: the tier the cell shows, in its page's own words, where the
-  // claim does not already say it.
+  // The tier the cell shows, in its page's own words, where the claim does not already say it.
   const plan = held.plan?.replace(/[[\]|]/g, "");
   return plan === undefined || text.toLowerCase().includes(plan.toLowerCase()) ? linked : `${plan}: ${linked}`;
 }
@@ -257,7 +254,7 @@ function written(held: Cell): string {
  * rivals with one.
  */
 export function comparisonTable(pack: TablePack, minRivals: number): ComparisonTable | null {
-  // Issue 1508: the baseline stands under the business, and is no option.
+  // The baseline stands under the business, and is no option.
   const baseline = pack.products.find((product) => product.domain === pack.baseline);
   let options = [
     ownOption(pack),
@@ -304,7 +301,7 @@ export function comparisonTable(pack: TablePack, minRivals: number): ComparisonT
   // prices is dated by every page it stands on.
   const priced = criteria.includes("pricing") ? options.flatMap((option) => (option.cells.pricing === undefined || option.pricedAt === undefined ? [] : [option.pricedAt])) : [];
   const oldest = (priced.length > 0 ? priced : options.flatMap((option) => option.readAt)).sort()[0] ?? pack.builtAt;
-  // D56: nothing here converts, so a table of more than one currency says so.
+  // Nothing here converts, so a table of more than one currency says so.
   const currencies = new Set(criteria.includes("pricing") ? options.flatMap((option) => [...currenciesOf(option.cells.pricing?.text ?? "")]) : []);
   return {
     markdown,
@@ -318,12 +315,10 @@ export function comparisonTable(pack: TablePack, minRivals: number): ComparisonT
 const ROW_RE = /^[ \t]*\|.*\|[ \t]*$/;
 
 /**
- * The body with the built table in the section under `heading`, after that
- * section's opening paragraph — and without any table the writer put there.
- * `table` is the table and whatever stands under it: its dated line (D52)
- * and, where it has one, its currencies line (D56).
- * A body with no such section is returned as it is, and the blocks check
- * stops it.
+ * The body with the built table in the section under `heading`, after that section's opening
+ * paragraph — and without any table the writer put there. `table` is the table and whatever stands
+ * under it: its dated line and, where it has one, its currencies line. A body with no such section
+ * is returned as it is, and the blocks check stops it.
  */
 export function withTable(markdown: string, heading: string | undefined, table: string): string {
   const lines = markdown.split("\n");

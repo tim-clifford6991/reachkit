@@ -78,7 +78,7 @@ export type GuardId =
   /** every edge whose target is `publishing`: no claim re-check is outstanding (BUILD §8 hard rule 4), on every route,
    *  since `needs_attention → publishing` carries no `publishable_and_due`. */
   | "no_outstanding_claim_recheck"
-  /** every edge whose target is `publishing`: ReachKit has not stopped its own work, first so the stop names itself (ADR-011). */
+  /** every edge whose target is `publishing`: ReachKit has not stopped its own work, first so the stop names itself. */
   | "reachkit_not_stopped"
   /** every edge whose target is `publishing`: the site is paid for (SPEC §3), so an unpaid site's page waits in its state. */
   | "site_paid"
@@ -116,10 +116,11 @@ const ATTEMPT_GUARDS: readonly GuardId[] = Object.freeze([
 ] as const);
 
 /**
- * The guards each edge carries, keyed `'from→to'`; an absent key means the move is open. Every route into an attempt
- * carries the same ambient guards, since "no publish attempt begins" holds on every route, and the order is the decision,
- * as the first failure names itself: ReachKit's own stop first (ADR-011), then the claim re-check, a fact about the page
- * the customer forbade, above the account's circumstances, then the hard rules a founder's edit re-runs.
+ * The guards each edge carries, keyed `'from→to'`; an absent key means the move is open. Every
+ * route into an attempt carries the same ambient guards, since "no publish attempt begins" holds on
+ * every route, and the order is the decision, as the first failure names itself: ReachKit's own
+ * stop first, then the claim re-check, a fact about the page the customer forbade, above the
+ * account's circumstances, then the hard rules a founder's edit re-runs.
  */
 export const GUARDS: Readonly<Record<string, readonly GuardId[]>> = Object.freeze({
   [edgeKey("in_review", "approved")]: ATTEMPT_GUARDS,

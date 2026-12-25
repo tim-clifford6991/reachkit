@@ -1,6 +1,6 @@
-// SPEC §5 — the hosted address's one DNS record, as setup, Settings, Overview and the mails state it.
-// `dns` has exactly two shapes, the record or the stated pending one, never a blank (REQ-028 c2).
-// Pure: the edge hostname is passed in.
+// SPEC §5 — the hosted address's one DNS record, as setup, Settings, Overview and the mails state
+// it. `dns` has exactly two shapes, the record or the stated pending one, never a blank. Pure: the
+// edge hostname is passed in.
 import { HOSTED_SITE_EDGE_FROM } from "@/lib/config/constants/publish";
 import { hostFor } from "../destinations/hosted/label";
 
@@ -11,7 +11,7 @@ export interface DnsRecord {
   value: string;
 }
 
-/** REQ-028 c2's written line, as a shape rather than an absence. */
+/** The pending line, as a shape rather than an absence. */
 export interface DnsPending {
   pending: "no_domain_yet";
   copy: "setup.destination.dnsPending";

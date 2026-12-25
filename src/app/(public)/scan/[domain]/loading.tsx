@@ -8,9 +8,8 @@
 // (`loading.md`: "an instant loading state from the server while the
 // content of a route segment streams in").
 //
-// It renders inside `(public)/layout.tsx`, so ruling 3a's header and footer
-// are already around it and this file adds none of its own — the same
-// arrangement `not-found.tsx` beside it relies on.
+// It renders inside `(public)/layout.tsx`, so the header and footer are already around it and this
+// file adds none of its own — the same arrangement `not-found.tsx` relies on.
 //
 // **It is the shape of the report's first screen** (DESIGN *Report fills in
 // as it runs*): the header row, the title, the score strip, then the free
@@ -19,22 +18,18 @@
 // the region announces the wait once. The address may resolve to one of the six short arms
 // instead; the report is the arm a shared address most often is.
 //
-// **It is a screen root, and declares its arms.** The route's seven arms
-// each declare their own `Surface` in `_address/view.tsx` rather than
-// sharing one from the page, so the fallback that stands in for them must
-// bring its own or the document would have none (ADR-093 decision 6; the
-// sweep asserts exactly one `[data-surface]` per document). The arms are
-// the report's own.
+// **It is a screen root, and declares its arms.** The route's seven arms each declare their own
+// `Surface` in `_address/view.tsx` rather than sharing one from the page, so the fallback that
+// stands in for them must bring its own or the document would have none (the sweep asserts exactly
+// one `[data-surface]` per document). The arms are the report's own.
 //
-// **What this costs, stated rather than discovered.** A `loading.tsx`
-// makes the response stream, and a streamed response has already sent its
-// headers — "the status code of the response cannot be updated"
-// (`loading.md`, "Status Codes"). Nothing on this route sets one: the two
-// statuses it owes are set before the page is ever entered — a removed
-// domain's `410` is `src/middleware.ts`'s rewrite to a route handler
-// (issue #104, because a `page.tsx` cannot set a status), and the canonical
-// `308` is a `permanentRedirect` that runs before the first `await`. So the
-// stream costs this route no status it was setting.
+// **What this costs, stated rather than discovered.** A `loading.tsx` makes the response stream,
+// and a streamed response has already sent its headers — "the status code of the response cannot be
+// updated" (`loading.md`, "Status Codes"). Nothing on this route sets one: the two statuses it owes
+// are set before the page is ever entered — a removed domain's `410` is `src/middleware.ts`'s
+// rewrite to a route handler (because a `page.tsx` cannot set a status), and the canonical `308` is
+// a `permanentRedirect` that runs before the first `await`. So the stream costs this route no
+// status it was setting.
 //
 // A Server Component: it reads no session, no cookie and no store.
 import type React from "react";
@@ -58,8 +53,8 @@ export default function ReportLoading(): React.JSX.Element {
   return (
     <Surface arms={ARMS}>
       <main className="col-span-full grid grid-cols-subgrid">
-        {/* The Suspense reveal (#1065): when the address resolves, the
-            boxes leave and the page cross-fades to the arm that arrived. */}
+        {/* The Suspense reveal: when the address resolves, the boxes leave and the page cross-fades
+            to the arm that arrived. */}
         <ViewTransition {...SKELETON_EXIT}>
           <div
             className="col-span-full grid grid-cols-subgrid gap-y-5"

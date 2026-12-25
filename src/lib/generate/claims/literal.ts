@@ -7,8 +7,8 @@
 //                      the Haiku pass is asked only about what it could not
 //                      decide.
 //   the draft editor   runs it on every pause, in the browser, so a
-//                      never-claim phrase is underlined where it stands
-//                      within a second of being typed (issue 932).
+//                      never-claim phrase is underlined where it stands within a second of being
+//                      typed.
 //
 // **It is a leaf, and that is the point.** `check.ts` imports `@/lib/llm`
 // and `zod`; a client component importing the match from there would pull

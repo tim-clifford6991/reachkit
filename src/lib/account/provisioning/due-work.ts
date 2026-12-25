@@ -1,8 +1,7 @@
 // src/lib/account/provisioning/due-work.ts — BUILD §13
 //
-// The two due-work queries behind REQ-024's backstops, so that a founder
-// who has paid is written to at 15 minutes and has an open account within
-// the hour, whatever the webhook did.
+// The two due-work queries behind the backstops, so that a founder who has paid is written to at 15
+// minutes and has an open account within the hour, whatever the webhook did.
 //
 // Both take an explicit `now`. Due-ness is then a pure function of a clock
 // this module is handed, testable at 14:59 and 15:01 without travelling in
@@ -86,17 +85,16 @@ function paidAt(session: Stripe.Checkout.Session): number {
   return subscription !== null && typeof subscription === "object" ? subscription.created : session.created;
 }
 
-/** A second purchase whose subscription has already been cancelled
- *  (issue #797).
+/** A second purchase whose subscription has already been cancelled.
  *
- *  A second payment from an address that already has an account never gets
- *  an account of its own, so without this it stays "a payment without an
- *  account" for the whole listing window: every tick for a day handed it to
- *  the backstop, which cancelled again and mailed the founder again. The
- *  cancellation is the stamp — it is the vendor's own record that
- *  `duplicates.ts` has done its part, and the listing already carries it.
- *  Both halves are required: a first payment whose subscription was
- *  cancelled still has no account, and it is still owed one. */
+ * A second payment from an address that already has an account never gets
+ * an account of its own, so without this it stays "a payment without an
+ * account" for the whole listing window: every tick for a day handed it to
+ * the backstop, which cancelled again and mailed the founder again. The
+ * cancellation is the stamp — it is the vendor's own record that
+ * `duplicates.ts` has done its part, and the listing already carries it.
+ * Both halves are required: a first payment whose subscription was
+ * cancelled still has no account, and it is still owed one. */
 async function secondPurchaseSettled(session: Stripe.Checkout.Session): Promise<boolean> {
   const subscription = session.subscription;
   if (subscription === null || typeof subscription !== "object") return false;

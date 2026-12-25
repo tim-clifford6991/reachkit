@@ -1,8 +1,9 @@
-// BUILD §9 — the one definition of REQ-062 criterion 1's "returns its whole page content to a crawler that runs no
-// scripts": multiset containment of the draft's words in the fetched document, in `0..1`. Pure; `verify.ts` applies
-// `VERIFY.coverageFloor`.
-// It answers readability only, and a second threshold on it is forbidden: a parked page and a JavaScript-gated page score
-// alike here (`tests/publish/verify/coverage.test.ts`), so identity is `isOurPage` (`answer.ts`), from the document itself.
+// BUILD §9 — the one definition of "returns its whole page content to a crawler that runs no
+// scripts": multiset containment of the draft's words in the fetched document, in `0..1`. Pure;
+// `verify.ts` applies `VERIFY.coverageFloor`. It answers readability only, and a second threshold
+// on it is forbidden: a parked page and a JavaScript-gated page score alike here
+// (`tests/publish/verify/coverage.test.ts`), so identity is `isOurPage` (`answer.ts`), from the
+// document itself.
 import { renderOf } from "@/lib/generate/rules/text";
 import { visibleText } from "@/lib/measure/parse";
 

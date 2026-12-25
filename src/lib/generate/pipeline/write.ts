@@ -1,4 +1,4 @@
-// SPEC §7 (2026-10-04, D41 stages 3 and 4) — the write call and the fix call.
+// SPEC §7 — the write call and the fix call.
 //
 // **One call writes the page.** The writer is handed the type's template and
 // the context pack, and nothing else: there is no brief, no outline, no call
@@ -175,7 +175,7 @@ function partsOf(answer: Measured<z.infer<typeof ANSWER_SCHEMA | typeof FREE_SCH
 
 /** The page as it is stored and as every check reads it. */
 export interface DraftBody {
-  /** The `<title>`: the search form (D51). */
+  /** The `<title>`: the search form. */
   title: string;
   /** The H1: the title. */
   heading: string;
@@ -184,11 +184,11 @@ export interface DraftBody {
   bodyMarkdown: string;
 }
 
-/** House guidance: how a page is laid out, linked and voiced. Every line that states a hard rule is that rule's own,
- *  in `../rules/brief-lines.ts`, and is told only where the battery asks it (issue 2378). */
+/** House guidance: how a page is laid out, linked and voiced. Every line that states a hard rule is
+ * that rule's own, in `../rules/brief-lines.ts`, and is told only where the battery asks it. */
 const HOUSE_RULES: readonly string[] = [
   "A source is cited by a Markdown link and in no other way: never a bare source name in brackets or parentheses after a sentence.",
-  // Issue 1248: the market in force. It places the page; it is no fact pool.
+  // The market in force. It places the page; it is no fact pool.
   "Where `pack.business.market` is given, it is the market this business is in: its `category`, who buys (`buyer`) and what they hire it for (`job`). Write for that buyer and that job: explain a trade term or abbreviation in a few plain words where it is first used, unless that buyer is of that trade, and use a plain word wherever one does the job. Never describe the business as one of `notOurMarket`. Its `rivals` say who it competes with and are not a source.",
   "A GFM table is a header row, a delimiter row with one `---` for every column, then one row per option. Call an option the cheapest only where its price in the table is the lowest, currencies compared.",
   "Do not write a sources list or a list of related pages: code adds both.",
@@ -211,8 +211,8 @@ const HOUSE_RULES: readonly string[] = [
 /** A table the writer lays out itself: every cell a fact. */
 const WRITTEN_TABLE_RULE =
   "A comparison table names only this business and the products in `pack.products`. Every cell states what a fact says, with each price or figure linked to that fact's url inside the cell. State each price in the currency its fact states it in, and never convert one.";
-/** SPEC §7 (owner, D47): the listicle's table is built in code from `pack`
- *  (`./table.ts`), and the writer writes around it. */
+/** SPEC §7: the listicle's table is built in code from `pack` (`./table.ts`), and the writer writes
+ * around it. */
 const BUILT_TABLE_RULE =
   "`table` is this page's comparison table, built from `pack` and placed in the at-a-glance section as it is: it is the table `honesty` and `template.blocks` ask for. Write no table anywhere on the page, and say nothing of an option that `table` or `pack` does not carry. Where an option's row leaves a criterion out, `pack` holds no fact for it: never guess the value, and never write that it is missing.";
 
@@ -264,7 +264,7 @@ const COMPETITOR_RULE =
 export interface WriteInputs {
   template: Template;
   pack: ContextPack;
-  /** How the business appears on a page of this type (issue 1136). */
+  /** How the business appears on a page of this type. */
   pageType: PageType | null;
   /** The words of body text the page is held to, and aims for where a target is given. */
   length: Pick<LengthRange, "floor" | "ceiling" | "each"> & { target?: number };
@@ -272,7 +272,7 @@ export interface WriteInputs {
   tier?: Tier;
   /** The lead's free page (SPEC §2), whose one call is sized to fit `CAPS.FREE_C`. */
   free?: boolean;
-  /** The site's demo phrases (issue 1249): the phrases `do_not_claim` reads beside the list, named to the writer (issue 2378). */
+  /** The site's demo phrases: the phrases `do_not_claim` reads beside the list, named to the writer. */
   demoPhrases?: readonly string[];
   /** The competitor this page's question was found winning (`competitorOf`). */
   competitor?: string;
@@ -355,12 +355,11 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
     ...(table === null ? {} : { table: table.markdown, options: table.options, alternativesTo: table.baseline }),
     ...(unpriced.length === 0 ? {} : { unpriced }),
     ...(a.competitor === undefined ? {} : { competitor: a.competitor }),
-    // Issue 1390: the habits stage 4 counts, so the page is asked not to
-    // write what it would be stopped for.
+    // The habits stage 4 counts, so the page is asked not to write what it would be stopped for.
     avoid: languagePack(a.pack.locale?.language ?? "en").machine.avoid,
     rules: [
       ...HOUSE_RULES,
-      // Issue 2378: each hard rule the battery will ask of this page, from its own line.
+      // Each hard rule the battery will ask of this page, from its own line.
       ...briefLines(a),
       ...((a.pack.corrections ?? []).length === 0 ? [] : [CORRECTIONS_RULE]),
       ...(a.pack.ownData === undefined ? [] : [OWN_DATA_RULE]),

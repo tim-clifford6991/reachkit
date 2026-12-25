@@ -1,6 +1,6 @@
-// BUILD §9 — the approve-and-deliver edge (BP-015): what the engine calls for `publish/execute`. Orchestration only;
-// the guards are `machine/`'s, the claim and delivery `./index.ts`'s, the retry policy `./retry.ts`'s.
-// Three outcomes, so a page never rests somewhere none describes:
+// BUILD §9 — the approve-and-deliver edge: what the engine calls for `publish/execute`.
+// Orchestration only; the guards are `machine/`'s, the claim and delivery `./index.ts`'s, the retry
+// policy `./retry.ts`'s. Three outcomes, so a page never rests somewhere none describes:
 //   · `delivered` — the page is out, and its row carries the moment its live check is due.
 //   · `held` — §9's holds move no page; it resumes in the order it was held.
 //   · `failed` — the retry policy is applied in this same invocation, so no page rests in `failed` unattended.

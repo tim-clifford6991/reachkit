@@ -1,5 +1,5 @@
-// BUILD §9 — the closed map from `destinations.kind` to its adapter.
-// Its own file (ADR-092), so the attempt and `index.ts` both import it one way.
+// BUILD §9 — the closed map from `destinations.kind` to its adapter. Its own file, so the attempt
+// and `index.ts` both import it one way.
 import type { DestinationAdapter, DestinationKind } from "../types";
 import { HOSTED_ADAPTER } from "./hosted";
 

@@ -1,4 +1,4 @@
-// SPEC §2 (owner, 2026-10-15, issue 1440) — "Still reading 3 searches…"
+// SPEC §2 — "Still reading 3 searches…"
 //
 // The searches a free pass left unread are read by the `scan/finish-reads`
 // job while this report is open. The line says so, and asks the small

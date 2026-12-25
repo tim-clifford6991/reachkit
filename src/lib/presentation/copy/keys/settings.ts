@@ -1,39 +1,8 @@
-// src/lib/presentation/copy/keys/settings.ts — BP-020 decision 5, WO-041
+// BUILD §4.7 — Settings' sentences.
 //
-// Settings' sentences. No string was seeded here at WO-041. The block that owns Settings fills this file and touches no other
-// partition.
-//
-// 2026-09-05: issue #18 (BUILD §4.7) fills the screen. Every key below is
-// one of exactly two things, and the distinction is the whole rule this
-// file is written under:
-//
-//   **A transcription.** A word or a sentence `BUILD.md` itself prints,
-//   filled verbatim, byte for byte — the footing `laws.ts` records for the
-//   thirteen band words and the five `shell.*` words ("every one of them is
-//   a **transcription** of a word `BUILD.md` itself prints … Nothing here is
-//   composed"). §4.7 prints the seven card names, the control words (`Edit`,
-//   `add`, `remove`, `Reconnect`, `Update card`, `Cancel plan`, `change
-//   email`, `sign out`, `Export everything`) and three of the screen's
-//   sentences outright; §8 prints "Brand voice" and "Do-not-claim list"; §10
-//   prints the destination kinds and the three health words; §12 prints the
-//   three recurring mails' own names.
-//
-//   **The owner's.** A sentence nothing in the spec writes — the magic-link
-//   note, and the line an action that is not yet wired reports. Its words
-//   are the owner's, never composed here.
-//
-// Three transcriptions read as lower-case fragments because that is how the
-// spec prints them ("changing this rebuilds …", "cancelling keeps …",
-// "add/remove"). They are left exactly as printed rather than sentence-cased:
-// capitalising is a wording decision and wording is the owner's
-// (constitution §1). Flagged in this issue's PR body.
-//
-// 2026-09-10, issue #460: every sentence this partition still owed is now
-// written — the owner approved the drafted set ("copy proposal
-// approved", proposal sheet
-// https://claude.ai/code/artifact/546f45a0-a996-4d25-b85e-fb03fda7b102)
-// and the strings land here byte for byte. The values that approval names
-// are the owner's; nothing here is composed.
+// Three read as lower-case fragments because that is how the spec prints them
+// ("changing this rebuilds …", "cancelling keeps …", "add/remove"); they are
+// left exactly as printed rather than sentence-cased.
 import type { CopyPartition } from "../registry.ts";
 
 export const SETTINGS_COPY = Object.freeze({
@@ -42,62 +11,39 @@ export const SETTINGS_COPY = Object.freeze({
   // S18 draws one word for the act beside the market, the domain, the publish
   // time and the time zone, so one key serves every position.
   "settings.change": "Change",
-  // The other two words the field Edit opens needs (issue #231), and the
-  // same one-key-serving-several-positions rule: what the button does is
-  // the same act on the domain and on the category, so it is one word each
-  // and not two per control. Leaving a field is offered because opening
-  // one must be undoable — a customer who presses Edit to see what is
-  // there has changed nothing, and must not have to save to get out.
+  // The other two words the field Edit opens needs: what the button does is the same act on the
+  // domain and on the category, so it is one word each and not two per control. Leaving a field is
+  // offered because opening one must be undoable: a customer who presses Edit to look must not have
+  // to save to get out.
   "settings.save": "Save",
   "settings.cancel-edit": "Cancel",
 
-  // SPEC §4 (2026-09-20, #908, issue #913) — "every Settings change
-  // confirms or refuses in words on screen". One pair of sentences for
-  // every card, because what a saved setting has in common is the only
-  // thing the customer needs: it is stored, and when it starts to matter.
-  // Drafts in the registry's voice under issue 759's ruling; the owner may
-  // correct them.
-  //
-  // Two "saved" sentences and not one with a `{when}` slot, because the
-  // two answers are different facts rather than one fact with a variable
-  // in it: the time to stop a page, the zone, the switch, the mail switches and
-  // the never-claim list all bite the moment they are written, and the
-  // publish time bites on the next page that goes out. A slot would make
-  // the screen compose the difference; two written lines let the owner
-  // word each of them.
+  // SPEC §4 — "every Settings change confirms or refuses in words on screen". One pair of sentences
+  // for every card: it is stored, and when it starts to matter.
+  // Two "saved" sentences and not one with a `{when}` slot, because the two answers are different
+  // facts: the time to stop a page, the zone, the switch, the mail switches and the never-claim
+  // list all bite the moment they are written, and the publish time bites on the next page that
+  // goes out.
   "settings.answer.saved": "Saved. It takes effect straight away.",
   "settings.answer.saved-window": "Saved. Pages already waiting still go live at their planned time.",
   "settings.answer.saved-next-page": "Saved. Pages we write from now on go live at the new time.",
   "settings.answer.saved-facts": "Saved. New pages follow it, and our next Monday check looks for live pages to correct.",
   "settings.answer.refused": "That didn’t save, so nothing changed. Try again.",
-  /** Issue 1196: a press whose request never came back — the network or the
-   *  server failed, not a refusal. Drafted; the owner may correct it. */
+  /** A press whose request never came back — the network or the server failed, not a refusal. */
   "settings.answer.could-not-ask": "This wasn’t saved. Check your connection and press again.",
-  // The canvas's own badge on a settings card (R4-11), shown where the
-  // last change on that card was stored. It is the quiet half of the same
-  // answer the toast speaks — a customer who looked away still sees that
-  // the card is saved.
+  // The badge on the card where the last change was stored: a customer who looked away from the
+  // toast still sees that the card is saved.
   "settings.answer.saved-badge": "Saved",
 
   // ── Your market ────────────────────────────────────────────────────────
-  /* ── Your business (SPEC §7, 2026-09-20 · #926) ────────────────────────
-     "**What a page is written from.** The confirmed business profile — what
-     the business does, sells and promises, who it serves, its vocabulary —
-     joins the writer's inputs."
-
-     Every sentence below is **drafted** under the owner's 2026-09-16 ruling
-     (#759), and seven of them are the ones #926 itself proposes, taken
-     verbatim from its "Drafted sentences (owner may correct)" list. The
-     rest are the labels and the answers those seven need to stand up.
-
-     **Nothing here names a field the crawl does not store.** #926: show
-     only what is already measured. Each group's head is the label for one
-     stored field, and a field the site was not read for has no group on the
-     screen at all rather than an empty one — so there is no "not measured"
-     sentence per field, only the one for a profile nobody has read. */
+  /* ── Your business (SPEC §7) ────────────────────────
+   * **Nothing here names a field the crawl does not store.** Each group's head is the label for one
+   * stored field, and a field the site was not read for has no group on the screen at all rather
+   * than an empty one — so there is no "not measured" sentence per field, only the one for a
+   * profile nobody has read. */
   "settings.business.title": "What We Read from Your Site",
   "settings.business.lead": "Change any line. Your next page follows it.",
-  // The group heads (#926).
+  // The group heads.
   "settings.business.job": "What you do",
   "settings.business.offering": "Kind of business",
   "settings.business.products": "What you sell",
@@ -110,7 +56,7 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.business.add.label": "Add to {group}",
   "settings.business.remove": "Remove {item}",
 
-  // Facts we can quote — #926's own head and its own second clause.
+  // Facts we can quote.
   "settings.business.facts.title": "Facts we can quote",
   "settings.business.facts.lead": "Word for word, each linked to where we read it.",
   // How many of the site's pages carry the passage. Two keys, because the
@@ -123,11 +69,9 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.business.facts.off": "Off",
   "settings.business.facts.none": "No page of your site has given us a fact to quote yet.",
 
-  // The last read, and the way to ask for another. The action is
-  // `remeasureNowAction`'s — #837's bounded re-measure, reused rather than
-  // given a second bound — so its refusals speak `setup.remeasure.*`, which
-  // the registry already carries.
-  // One setting line and its dialog: *Change* is named for its line, a list shows two and how many more.
+  // The last read, and the way to ask for another. The action is `remeasureNowAction`'s, so its
+  // refusals speak `setup.remeasure.*`. One setting line and its dialog: *Change* is named for its
+  // line, a list shows two and how many more.
   "settings.change.name": "Change {label}",
   "settings.close": "Close",
   "settings.show": "Show",
@@ -144,17 +88,15 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.business.read-at": "Last read {on}",
   "settings.business.read-never": "Not read yet",
   "settings.business.read-line": "Last read {on} · {count} pages",
-  // SPEC §0 and §5 (2026-09-29, issue 1133): the knowledge base — what the
-  // pages were read to say, each with its page, and the founder's five
-  // answers. Every line is drafted for the owner; the five questions
-  // themselves are `setup.business.question.*`.
+  // SPEC §0 and §5: the knowledge base — what the pages were read to say, each with its page, and
+  // the founder's five answers. The five questions themselves are `setup.business.question.*`.
   "settings.knowledge.lead": "Read from your own pages, each with the page it came from. Your pages are written from this.",
   "settings.knowledge.things.lead": "Optional. Each one you add can appear on a page.",
   "settings.knowledge.questions": "What buyers ask",
   "settings.knowledge.from-you": "You told us",
   "settings.business.read-again": "Read My Site Again Now",
 
-  // ── The tab bar (owner R7, 2026-10-31): Your business · Pages · Account. Account reuses `settings.account.title`.
+  // ── The tab bar: Your business · Pages · Account. Account reuses `settings.account.title`.
   "settings.tabs.label": "Settings sections",
   "settings.tab.business": "Your Business",
   "settings.tab.pages": "Pages",
@@ -162,11 +104,10 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.title": "Your Site and Market",
   "settings.market.domain": "Your website",
   "settings.market.your-market": "Your market",
-  // What a pass reads for this market, from the same stored rows the Competitors tab reads.
-  // Issue 837 (owner ruling 2026-09-17): a category change measures again right away.
+  // What a pass reads for this market, from the same stored rows the Competitors tab reads. A
+  // category change measures again right away.
   "settings.market.consequence.market": "Read from your site. Change it and we check it again at once.",
-  // Issue 837 (owner ruling 2026-09-17): a saved category measures the
-  // market again right away. Drafted under issue 759's ruling.
+  // A saved category measures the market again right away.
   "settings.market.remeasuring": "Saved. We’re checking your market again now.",
   // A changed website, market or country is measured at once, so none of these names a day.
   "settings.market.category.starts-now": "Saving a new market starts a new check right away.",
@@ -177,44 +118,38 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.market.not-measured-yet": "Saved. The results you see are from before this change.",
   "settings.market.saved.running": "Saved, but a check already running may miss this change. When it’s done, press Check My Market Now.",
   "settings.market.saved.daily-limit": "Saved. You can check it after {time}, or wait for the next check.",
-  // The standalone control (issue 866, fault 3): the only plain way to start
-  // a pass early. What it does is said before it spends; a refused press
-  // reads the same two sentences the thin-market choice is refused with
-  // (`setup.remeasure.refused.*`), because the bound and the remedy are the
-  // same one.
+  // The standalone control: the only plain way to start a pass early. What it does is said before
+  // it spends; a refused press reads the same two sentences the thin-market choice is refused with
+  // (`setup.remeasure.refused.*`), because the bound and the remedy are the same one.
   "settings.market.remeasure.action": "Check My Market Now",
   // The weekday is the weekly pass's own, read off the next check, never written in.
   "settings.market.checked": "Checked every {day}: {searches} searches, {questions} questions to AI, {competitors} competitors",
   "settings.market.next": "Next check {date}",
   "settings.market.remeasure.started": "We’re checking your market again. Your pages follow when it’s done.",
-  // The one way a market save is refused (issue #231). `saveDomain` answers
-  // `unreachable` for a value that is not a registrable domain and for one
-  // that does not resolve — one refusal, because the customer's remedy is
-  // the same either way and REQ-071 c9 names one. A category save has no
-  // refusal: any non-empty string is a market somebody could be measured in.
+  // The one way a market save is refused. `saveDomain` answers `unreachable` for a value that is
+  // not a registrable domain and for one that does not resolve — one refusal, because the
+  // customer's remedy is the same either way. A category save has no refusal: any non-empty string
+  // is a market somebody could be measured in.
   "settings.market.refused.unreachable": "We can’t reach that website, so it wasn’t saved. Check the spelling.",
-  // D66 after setup (issue 1692). Drafted (#759).
+  // The locale, after setup.
   "settings.locale.note": "Changing it starts a new check. Older results stay, with their dates.",
   "settings.locale.refused": "We don’t cover that country in that language, so it wasn’t saved.",
 
   // ── Competitors ────────────────────────────────────────────────────────
-  // D28 (owner, 2026-10-02, #1185): drafted, named in the pull request.
   "settings.market.overridden": "This is the market you set. We use it until you change it.",
   "settings.competitors.concluded": "Found in your market. Remove or add any.",
   "settings.competitors.overridden": "These are the competitors you set. ReachKit keeps your list as it is.",
   "settings.competitors.title": "Competitors",
-  // S18's head count, in the set's own words (11a): "5 of 5". A key and not
-  // a slash written in code — "of" is a word, and a word the product speaks
-  // is a key. Both numerals are slots, so the cap comes from
-  // `BATTERY.COMPETITORS_MAX` and never from a five typed twice.
+  // The head count. A key and not a slash written in code: "of" is a word, and a word the product
+  // speaks is a key. Both numerals are slots, so the cap comes from `BATTERY.COMPETITORS_MAX`.
   "settings.competitors.count": "{taken} of {max}",
-  // The add field's own name, apart from the card's heading (issue #270).
+  // The add field's own name, apart from the card's heading.
   "settings.competitors.add-label": "Add a competitor",
-  // REQ-071 c16. An empty rival set is a state the product designed (§2.5),
-  // not a blank: the line takes no slot, because there is no date and no
-  // change to name — only that comparison begins when a rival is added.
+  // An empty rival set is a state the product designed (§2.5), not a blank: the line takes no slot,
+  // because there is no date and no change to name — only that comparison begins when a rival is
+  // added.
   "settings.competitors.placeholder": "competitor.com",
-  // One card per competitor (issue 1974): who found it, and its figures from the Competitors tab's readers.
+  // One card per competitor: who found it, and its figures from the Competitors tab's readers.
   "settings.competitors.added": "Added by you",
   "settings.competitors.google": "On Google’s first page",
   "settings.competitors.ai": "In AI answers",
@@ -227,13 +162,10 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.competitors.you.line": "You, for comparison: on Google’s first page {google} · AI answers to your market’s questions {ai}",
   "settings.competitors.leaders": "Market leaders, far larger than you: {names}.",
   "settings.competitors.none-yet": "No competitors yet. Comparison begins when you add one.",
-  // `addRival`'s own five refusals, one sentence each (issue #231). The
-  // rules are `setup/rivals.ts`'s — REQ-071 c4 says they are the same rules
-  // — but the sentences are this screen's: `setup.competitors.refused.*`
-  // speaks to a founder part-way through setup, and reusing those keys here
-  // would put setup's voice on Settings. The map over them is total, so a
-  // sixth refusal in the engine is a compile error rather than a refusal
-  // that says nothing.
+  // `addRival`'s own five refusals, one sentence each. The rules are `setup/rivals.ts`'s but the
+  // sentences are this screen's: `setup.competitors.refused.*` speaks to a founder part-way through
+  // setup. The map over them is total, so a sixth refusal in the engine is a compile error rather
+  // than a refusal that says nothing.
   // A save that stopped part way: said alone, or after the line that says why.
   "settings.competitors.part-saved": "Only part of your change is saved. Press Save again to finish.",
   "settings.competitors.refused.not-a-domain": "Enter a web address, like competitor.com.",
@@ -244,20 +176,12 @@ export const SETTINGS_COPY = Object.freeze({
 
   // ── Publishing ─────────────────────────────────────────────────────────
   "settings.publishing.title": "Publishing",
-  // SPEC §7 (2026-09-20, #908, issue #914) — "Screens and mail say *Stop
-  // this page*. 'Veto' remains the internal word". §4.7's own label was
-  // the internal word; the canvas (R4-11) gives the customer's, and the
-  // note under it says what the number measures. The key keeps its name:
-  // the mechanism, the column and the stepper are still the veto window.
-  // Drafted from the canvas under issue 759's ruling; the owner may
-  // correct both sentences.
+  // SPEC §7: screens say *Stop this page*. The key keeps the internal word: the mechanism, the
+  // column and the stepper are still the veto window.
   "settings.publishing.veto": "Time to stop a page",
-  // The stepper's value, in whole days — the unit the control offers and
-  // the approved S18 draws ("1 day"). A key rather than a symbol appended
-  // in code, because the word has a plural and a plural is the product
-  // speaking; the count is the slot. Two keys and not one with a rule: this
-  // registry interpolates, it does not pluralise, and a screen choosing
-  // between them is choosing a written line rather than composing one.
+  // The stepper's value, in whole days. A key rather than a symbol appended in code, because the
+  // word has a plural and a plural is the product speaking; the count is the slot. Two keys and not
+  // one with a rule: this registry interpolates, it does not pluralise.
   "settings.publishing.veto.one-day": "{days} day",
   "settings.publishing.veto.days": "{days} days",
   /** The stepper draws lucide Minus and Plus; its buttons are named in words, in the setting's own wording. */
@@ -280,48 +204,37 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.publishing.where.same": "Your website stays as it is.",
 
 
-  // Three health states; health is a state, never an error (ADR-086), so
-  // none reads as a failure.
+  // Three health states; health is a state, never an error, so none reads as a failure.
   "settings.destination.hosted": "Hosted",
   "settings.destination.health.ok": "ok",
   "settings.destination.health.expired": "expired",
   "settings.destination.health.error": "error",
 
-  // ── The customer's own subdomain (SPEC §5, ruling of 2026-09-12) ───────
-  //
-  // **Two words, and the ruling writes both.** §5: "settings shows 'live'
-  // or 'waiting for DNS'", and §12 ruling 7 says it again. They are the
-  // owner's own strings, quoted here rather than composed: nothing about
-  // them was chosen by the code.
-  //
-  // They are not `settings.destination.health.*` renamed. Health is what
-  // the destination's end can be seen to be; these say whether the
-  // customer's own record has resolved yet, and a destination can be
-  // perfectly healthy with a record nobody has pointed.
+  // ── The customer's own subdomain (SPEC §5) ───────
+  // These are not `settings.destination.health.*` renamed. Health is what the destination's end can
+  // be seen to be; these say whether the customer's own record has resolved yet, and a destination
+  // can be perfectly healthy with a record nobody has pointed.
   "settings.destination.hostname.live": "Live",
   "settings.destination.hostname.waiting": "Waiting for DNS",
 
-  // ── Check connection (issue #757; owner ruling 2026-09-16) ────────────
-  //
-  // The founder's own press, beside the CNAME record on `/setup` and in
-  // Settings. Three answers the screen must not fold into two — the domain
-  // list said live, the domain list said waiting, or nothing could be asked
-  // — and the press inside the floor, which asked nothing and says when it
-  // may. Drafted and shipped under the owner ruling of 2026-09-16 (#759).
+  // ── Check connection ────────────
+  // The founder's own press, beside the CNAME record on `/setup` and in Settings. Three answers the
+  // screen must not fold into two — the domain list said live, the domain list said waiting, or
+  // nothing could be asked — and the press inside the floor, which asked nothing and says when it
+  // may.
   "settings.destination.check.button": "Check Connection Now",
   "settings.destination.check.live": "Connected. Your pages will publish to this address.",
   "settings.destination.check.could-not-ask": "We couldn’t check just now. Try again in a moment.",
-  // A deployment with no verification bound: pressing again changes nothing,
-  // so this line never says to try again, and it is ReachKit's to fix, not
-  // the founder's DNS (issue 840). Since issue 856 it is the second step's
-  // line only, under the public DNS answer, and says what that answer
-  // confirmed: `not-configured` where the record points here,
-  // `not-configured.unconfirmed` where it does not, or could not be read.
+  // A deployment with no verification bound: pressing again changes nothing, so this line never
+  // says to try again, and it is ReachKit's to fix, not the founder's DNS. It is the second step's
+  // line only, under the public DNS answer, and says what that answer confirmed: `not-configured`
+  // where the record points here, `not-configured.unconfirmed` where it does not, or could not be
+  // read.
   "settings.destination.check.not-configured": "Your setting is in place. We finish the secure connection, with nothing more for you to do.",
   "settings.destination.check.not-configured.unconfirmed": "Once your setting points to the right place, we finish the rest.",
-  // The press's first step (issue 856): what public DNS says about the
-  // record, before any vendor is asked. `{target}` is where the record
-  // points instead — a host name, or an address where a proxy answers.
+  // The press's first step: what public DNS says about the record, before any vendor is asked.
+  // `{target}` is where the record points instead — a host name, or an address where a proxy
+  // answers.
   "settings.destination.check.dns.points-here": "Setting found, pointing to the right place.",
   "settings.destination.check.dns.proxied": "Cloudflare’s proxy hides your setting from us. Set Proxy status to DNS only, the grey cloud.",
   "settings.destination.check.dns.points-elsewhere": "Your setting points to {target}. Change it to the value shown above.",
@@ -330,9 +243,8 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.destination.check.refused.challenge": "Your setting is right. Add this second record too; it proves the address is yours.",
   "settings.destination.check.refused.in-use": "Another site already uses {host}, so we can’t connect it. Write to {support} and we’ll help.",
   "settings.destination.check.wait": "Once it’s saved, you’re done. We check for it every hour.",
-  /** `seconds` is how long until the press may ask again, as a whole
-   *  number, counting down on screen. The registry does not pluralise, so
-   *  the number stands after a colon (issue 840). */
+  /** `seconds` is how long until the press may ask again, as a whole number, counting down on
+   * screen. The registry does not pluralise, so the number stands after a colon. */
   "settings.destination.check.too-soon": "We last checked at {time}, and the answer above is that check. You can check again in {seconds} seconds.",
 
   // ── Notifications ──────────────────────────────────────────────────────
@@ -347,19 +259,18 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.notifications.draft-ready.off": "Pages still go live on their day. You can stop them from This week.",
   "settings.notifications.published": "When your first page goes live",
   "settings.notifications.weekly": "Monday mail",
-  // The card's lead and each row's line (issue 1751; Q10 for the page-ready row). No send time: owner R29, 2026-10-23.
+  // The card's lead and each row's line. No send time.
   "settings.notifications.to": "Sent to {email}",
   "settings.notifications.weekly.note": "Mondays. What went live, how your pages are doing, and the next {days} pages.",
   "settings.notifications.draft-ready.note": "One mail per page, once it’s written, until your first Monday mail. Turn on to keep getting them.",
   "settings.notifications.none": "You get no ReachKit mail except sign-in and account mail. Pages still go live on their day.",
 
   // ── Billing ────────────────────────────────────────────────────────────
-  // Every word here names a value or a destination; not one of them is a
-  // figure. REQ-097 c5: the values rendered beside these words are read from
-  // Stripe's own surface and carry that provenance in the model
-  // (`billing.ts`); ReachKit computes none of them.
+  // Every word here names a value or a destination; not one of them is a figure. The values
+  // rendered beside these words are read from Stripe's own surface and carry that provenance in the
+  // model (`billing.ts`); ReachKit computes none of them.
   "settings.billing.title": "Billing",
-  // The plan's state, one pill per `PlanState`: there is one plan (REQ-022 c3), so the pill names the state.
+  // The plan's state, one pill per `PlanState`: there is one plan, so the pill names the state.
   "settings.billing.active": "Active",
   "settings.billing.cancelled": "Cancelled",
   "settings.billing.ended": "Ended",
@@ -375,37 +286,23 @@ export const SETTINGS_COPY = Object.freeze({
   "settings.billing.status": "Status",
   "settings.billing.plan": "Plan",
   "settings.billing.billed": "Billed in euros. Cancel any time, and it all runs until the period ends.",
-  // 2026-09-21, issue #925 — the three controls that all opened the same
-  // Stripe surface are one control. REQ-097 c1 always said there was one
-  // destination ("the only thing ReachKit offers for it is a control to that
-  // same one destination"); three pills in front of it read as three
-  // destinations, and the customer had to guess which pill held the thing
-  // they came for.
-  //
-  // So the control says where it goes, and the line under it says what is
-  // there. The three things it names are §4.7's own three — `Update card`,
-  // `invoices`, `Cancel plan` — and this sentence is the only place they are
-  // now spoken, so it is drafted (#759) rather than transcribed: §4.7 prints
-  // them as three control words and not as a sentence.
+  // One control, because there is one destination. The control says where it goes, and the line
+  // under it says what is there: §4.7's own three, `Update card`, `invoices`, `Cancel plan`.
   "settings.billing.manage": "Manage Billing in Stripe",
   "settings.billing.manage.note": "Update your card, download invoices, or cancel.",
   "settings.billing.resume": "Resume My Subscription",
-  // 2026-09-07, issue #136 — REQ-097 criterion 6: "they are told in writing,
-  // on the screen they were on, that billing cannot be reached, that they may
-  // try again, and one way to reach a person". Three statements, so three
-  // keys: a single key would let the second and third be lost by writing the
-  // first, and the criterion names all three. The words are the owner's;
-  // this line appears only when a customer has pressed a billing control
-  // and Stripe refused.
+  // Billing cannot be reached, they may try again, and one way to reach a person. Three statements,
+  // so three keys: a single key would let the second and third be lost by writing the first. Drawn
+  // only when a customer has pressed a billing control and Stripe refused.
   "settings.billing.unreachable": "Billing didn’t load. Your subscription hasn’t changed.",
   "settings.billing.try-again": "Try again in a moment.",
-  /** Issue 1196: a plan resumed in place. Drafted; the owner may correct it. */
+  /** A plan resumed in place. */
   "settings.billing.resumed": "Your subscription is running again.",
   "settings.billing.reach-a-person": "Or write to hello@reachkit.app.",
 
 
-  // The cancel route (owner E13, 2026-10-19). Drafted.
-  // {control} is filled from `settings.billing.manage`, so the line names the card's real button.
+  // The cancel route. {control} is filled from `settings.billing.manage`, so the line names the
+  // card's real button.
   "settings.billing.route": "Reply to any ReachKit email or use {control}.",
 
   "settings.month.title": "This Month",
@@ -428,102 +325,66 @@ export const SETTINGS_COPY = Object.freeze({
   // spec writes one, so the words are the owner's.
   "settings.account.magic-link": "You sign in with a link sent here. No password.",
 
-  // 2026-09-06, issue #35 — REQ-077's four sentences on this card. Every
-  // one is the owner's, like `settings.account.magic-link` two lines above.
-  // Identity returns the *key* for each answer (`beginEmailChange`'s
-  // `lineKey`, `accountCard`'s `noteKeys`) and speaks no sentence.
-  //
+  // Identity returns the *key* for each answer (`beginEmailChange`'s `lineKey`, `accountCard`'s
+  // `noteKeys`) and speaks no sentence.
   // The first says invoices follow the account's one address.
-  //
-  // The next three are the three answers `beginEmailChange` can give. Three
-  // lines, not one with a variable: "that address already belongs to an
-  // account", "that is not an address we can send to" and "we could not
-  // start the change just now" are three different facts about what
-  // happened, and a customer who is told the second when the third is true
-  // will retype an address that was never the problem.
+  // The next three are the three answers `beginEmailChange` can give. Three lines, not one with a
+  // variable: they are three different facts about what happened, and a customer who is told the
+  // wrong one will retype an address that was never the problem.
   "settings.account.invoices-elsewhere": "Invoices and receipts will go to the new address too.",
   "settings.account.email-sent": "We sent a link to your new address. Open it to finish the change.",
   "settings.account.email-in-use": "That address already belongs to a ReachKit account.",
   "settings.account.email-invalid": "That isn’t an address we can send to.",
   "settings.account.email-change-unavailable": "That didn’t work, so nothing changed. Try again in a minute.",
 
-  // 2026-09-07, issue #134 — the four the pending-change state needs, now
-  // that something renders it. Two of them are *labels on controls* — a
-  // field and a button.
-  //
-  // `email-pending-expires` interpolates the moment, formatted by the
-  // shell's one `formatDateTime` in the site's own zone: the card states no
-  // date of its own and the sentence carries no second copy of one.
+  // The four the pending-change state needs. Two of them are *labels on controls* — a field and a
+  // button.
+  // `email-pending-expires` interpolates the moment, formatted by the shell's one `formatDateTime`
+  // in the site's own zone.
   "settings.account.new-email": "New email",
   "settings.account.email-pending": "Unconfirmed",
   "settings.account.email-pending-expires": "Open the link we sent before {at}, or nothing changes.",
   "settings.account.cancel-change": "Undo Change",
-  // The export row, in the board's words. Two keys: this registry does not pluralise.
+  // The export row. Two keys: this registry does not pluralise.
   "settings.account.pages": "Your pages",
   "settings.account.pages.count": "{pages} pages",
   "settings.account.pages.one": "1 page",
 
   // ── Your content ───────────────────────────────────────────────────────
-  // 2026-09-08, issue #374 — the approved screen set's S18 gives the two
-  // content constraints a card of their own, "How your pages sound", and
-  // ruling 11a makes its unbracketed strings approved copy. Filled from the
-  // set, not written here (constitution rule 1.2 — copying a recorded owner
-  // ruling is not inventing one).
-  //
-  // `placeholder` is the exception: the set brackets it ("[voice
-  // description — the customer writes this; one field, nothing is learned
-  // about them]"), which is the set's own way of saying the words are the
-  // owner's, so its value is the owner's approved wording, not the set's.
   "settings.voice.title": "How Your Pages Sound",
   "settings.voice.never-claim": "Never say",
   "settings.voice.add-claim": "Add something your pages must never say",
-  // The accessible name on a never-claim tag's × (issue #488), naming the
-  // claim it takes out. The set draws the glyph and no words — the footing
-  // `setup.competitors.remove` is on — so the sentence was the owner's, and
-  // was owed until they approved it on 2026-09-11 (#516).
-  // REQ-053's own promise, in the set's words: the list is a filter and not
-  // a preference, and a draft that matches one is held and named back.
+  // The accessible name on a never-claim tag's ×, naming the claim it takes out.
+  // The list is a filter and not a preference, and a draft that matches one is held and named back.
   "settings.voice.filter-note": "A page that says one of these doesn’t go live. We show you which one it matched.",
-  /** The voice card's save control (SPEC.md §5, 2026-09-12: "the same
-   *  voice summary is editable in settings"). The field itself is
-   *  `settings.content.voice`, which the owner has already written; this
-   *  is the press that stores it, and it is owner-owed. */
-  // SPEC §7 (owner, 2026-10-10; issue 1390): who speaks on the customer's
-  // pages. Drafted (issue 759); the pull request lists each for the owner.
+  /** The voice card's save control: the press that stores `settings.content.voice` (SPEC §5). */
+  // SPEC §7: who speaks on the customer's pages.
   "settings.voice.writing.label": "Write as",
   "settings.voice.writing.ours": "Your business, as “we”",
   "settings.voice.writing.guide": "A neutral guide, naming your business",
   "settings.voice.writing.unset": "ReachKit chooses for each page",
-  // Board SettingsVoice and E15 (ux-designer, 2026-10-24): fixed example words, one set for every
-  // kind of business, never a model's output and never presented as written for this customer.
+  // Fixed example words, one set for every kind of business, never a model's output and never
+  // presented as written for this customer.
   "settings.voice.lead": "In your own words. Every new page follows it.",
   "settings.voice.writing.ours.example": "“We answer every question the same day.”",
   "settings.voice.writing.guide.example": "“{business} answers every question the same day.”",
   "settings.voice.placeholder": "Plain and direct. Short sentences. We say “customers”, never “users”.",
 
-  // REQ-075's own promise, and the reason the three switches above it are
-  // safe to offer: the mail a customer cannot lose is named, so turning all
-  // three off is a decision rather than a risk. Approved (11a).
+  // The reason the three switches above it are safe to offer: the mail a customer cannot lose is
+  // named, so turning all three off is a decision rather than a risk.
   "settings.notifications.always-on": "Sign-in and account mail can’t be switched off.",
 
   "settings.content.export": "Export Everything",
-  // REQ-078 c5 (issue #52): "Given an export cannot be produced, when the
-  // customer requests one, then they are told so in one written line and are
-  // not given a partial archive presented as complete." One line, whatever
-  // the reason — the four `ExportFailure` arms are an operator's fact, and
-  // naming which one failed tells the customer nothing they can act on. The
-  // sentence is the owner's; the key and the single-line shape are not.
+  // An export that cannot be produced is told in one written line and never handed over partial.
+  // One line, whatever the reason: the four `ExportFailure` arms are an operator's fact, and naming
+  // which one failed tells the customer nothing they can act on.
   "export.saved": "Your pages are downloaded.",
   "export.failed": "The export didn’t work, and nothing was sent. Try again in a minute.",
   "settings.content.voice": "Your note",
 
 
-  // ── SPEC §7 (2026-09-20, #928): "Content we already know about" (R4-11).
-  //
-  // The head and the note are the owner's own drafted sentences; the three
-  // source labels and the two count lines are drafted in the registry's
-  // voice under the 2026-09-16 ruling (#759), and the PR names each one.
-  // The site link map (SPEC §7, 2026-10-10, issue 1391).
+  // ── SPEC §7: "Content we already know about".
+  // The site link map (SPEC §7).
   "settings.linkmap.head": "How Your Pages Link Your Site",
   "settings.linkmap.receiving": "Pages on your site we link to",
   "settings.linkmap.alone": "Pages that stand alone",

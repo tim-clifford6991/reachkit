@@ -1,5 +1,4 @@
-// SPEC §7 (D42) — the templates, by type. Total over the type, so a
-// new type is a compile error here.
+// SPEC §7 — the templates, by type. Total over the type, so a new type is a compile error here.
 import type { WrittenType } from "@/lib/opportunities/content-type";
 import type { Language } from "@/lib/locale/locales";
 import { DE_TEMPLATES } from "./de";

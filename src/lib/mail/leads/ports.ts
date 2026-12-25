@@ -22,7 +22,7 @@ export type OfferReader = (
   scanId: string
 ) => Promise<{ read: true; page: OfferedPage | null } | { read: false }>;
 
-/** The page itself; the once-per-report guard is `giveaway.ts`'s, on the scan row. `refused` (§8's rules) and failure are two causes criterion 7 owes the founder. */
+/** The page itself; the once-per-report guard is `giveaway.ts`'s, on the scan row. `refused` (§8's rules) and failure are two causes owed to the founder. */
 export type DraftWriter = (a: {
   leadId: string;
   scanId: string;
@@ -58,9 +58,9 @@ export const readOffer: OfferReader = async (scanId) => {
       title: page.title.text,
       pagesFound: page.totalPages,
       targetQuery: page.target.keyword,
-      // A real zero stays a zero (REQ-004 c12).
+      // A real zero stays a zero.
       volume: page.target.volume === 0 ? measuredZero(0, at) : measured(page.target.volume, at),
-      // REQ-091 c3: a page found without a rival to name says so.
+      // A page found without a rival to name says so.
       rival: beats === null ? unmeasured("undeterminable", at) : measured(beats, at),
       format: page.format,
       section: page,

@@ -1,5 +1,4 @@
-// src/app/(public)/opt-out/[token]/page.tsx — UI-SPEC S7, REQ-010 c11,
-// BUILD §4.2, board `OptOut`
+// src/app/(public)/opt-out/[token]/page.tsx — BUILD §4.2
 //
 // The page behind the link every lead-directed mail carries. It applies the
 // token on arrival and renders a total switch over the three things that can
@@ -27,7 +26,7 @@ type TokenParams = { token: string };
 /** The set's own confirmation, with the address inside it. */
 const CONFIRMED: CopyKey = "optout.confirmed";
 
-/** A test hook, never a sentence (ADR-010 point 1). */
+/** A test hook, never a sentence. */
 const TEST_ID = "opt-out-card";
 
 /** The way back the set draws, and where it goes. */

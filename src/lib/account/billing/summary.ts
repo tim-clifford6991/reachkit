@@ -3,41 +3,27 @@
 // What the Settings billing card reads — and, as much as anything, what it
 // does not.
 //
-// **REQ-097 governs this file.** Criterion 5, verbatim: "Given a customer
-// who wants the date or amount of their next invoice, which card is on
-// file, or what they have been invoiced before, when they go to find out,
-// then no ReachKit surface states any of those values — a screen or a mail
-// alike — and Settings offers criterion 1's control in their place." So
-// this summary carries no next-invoice date, no next-invoice amount, no
-// card brand and no `last4`. It makes **no Stripe read at all**: there is
-// nothing on it Stripe holds.
+// No ReachKit surface, screen or mail, states the next invoice, the card on file or past invoices;
+// Settings offers the billing control in their place. So this summary carries no next-invoice date,
+// no next-invoice amount, no card brand and no `last4`. It makes **no Stripe read at all**: there
+// is nothing on it Stripe holds.
 //
-// That is a departure from BP-060's published interface, which returns
-// `nextInvoice` and `card` "read from Stripe at request time". BP-060 is
-// the older artifact and REQ-097 declares the conflict rather than hiding
-// it (`blocked-by: [REQ-076, BP-060, BP-055]`). REQ-097's own first open
-// question — does Settings read Stripe and show those values, or show the
-// plan, the price and the control? — was put to the owner on this issue and
-// answered: **the plan, the price and the control.** The PR records it.
+// Settings shows **the plan, the price and the control.**
 //
 // What is left here is exactly the two kinds of fact ReachKit legitimately
 // holds:
 //   · **`paidThrough`** — `users.paid_through`, this product's own access
-//     gate (ADR-050). REQ-076 criterion 3 requires the customer be told
-//     "the exact date their access ends", and that date is this column. It
-//     is not a billing value: no invoice, no amount and no card stands
-//     behind it;
+//     gate. The customer must be told the exact date their access ends, and that date is this
+//     column. It is not a billing value: no invoice, no amount and no card stands behind it;
 //   · **whether the plan is cancelled** — `users.cancelled_at`, which
-//     selects whether the card offers cancel or resume (REQ-076 c6).
+//     selects whether the card offers cancel or resume.
 //
-// **Instants, never formatted dates.** The customer's own stated time zone
-// is applied at render (REQ-073 c3), never here — a date formatted in this
-// module would be formatted in the server's zone and would be wrong for
-// every customer who is not in it.
+// **Instants, never formatted dates.** The customer's own stated time zone is applied at render,
+// never here — a date formatted in this module would be formatted in the server's zone and would be
+// wrong for every customer who is not in it.
 //
-// `state` is `ended` once the subscription is over and its paid-through day
-// has passed (`hasEnded`), and otherwise `cancelled_at` decides; it never
-// decides access (ADR-050).
+// `state` is `ended` once the subscription is over and its paid-through day has passed
+// (`hasEnded`), and otherwise `cancelled_at` decides; it never decides access.
 import { hostedServingEndsAt } from "./hosting-end";
 import { hasEnded } from "./status";
 import { billingStore } from "./store";
@@ -47,7 +33,7 @@ export type PlanState = "active" | "cancelled" | "ended";
 
 export interface BillingSummary {
   readonly state: PlanState;
-  /** REQ-076 c3's "the exact date their access ends", as an instant. */
+  /** The exact date their access ends, as an instant. */
   readonly paidThrough: Date;
   readonly cancelledAt: Date | null;
   /** The day the hosted pages go offline, the day the access-ended mail names; `null` unless cancelled or ended with hosted pages. */
@@ -63,8 +49,7 @@ export type BillingSummaryResult =
   | { ok: true; summary: BillingSummary }
   | { ok: false; reason: "no_account" | "store" };
 
-/** REQ-076 criterion 1, under REQ-097 — what the Settings billing card
- *  reads. One indexed read of `users`; no vendor call. */
+/** What the Settings billing card reads. One indexed read of `users`; no vendor call. */
 export async function billingSummary(userId: string): Promise<BillingSummaryResult> {
   const read = await billingStore().account(userId);
   if (!read.ok) return { ok: false, reason: "store" };

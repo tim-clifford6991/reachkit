@@ -1,17 +1,14 @@
 // BUILD §3, §4.2 — the public footer, a daisyUI footer.
 // src/app/(public)/_chrome/Footer.tsx
 //
-// Board `PubLanding` v36: brand, then Product · Learn · Legal · Contact — two
-// across on a phone, four from `sm`, and beside the brand from `lg` — then
-// one wrapping line with the rights and, on a report and Privacy, the removal
-// address as a mail link, so a site's owner can find the way out.
-// **The column titles are not headings** (#328). They were level-six
-// headings, which land two or three levels under whatever `<h1>` the page
-// above carries — `heading-order`, on all eight public routes — and they
-// were never headings to begin with: each `<nav>` already carries the same
-// sentence as its `aria-label`, so each was a second, lower-ranked copy of
-// a name the landmark already had. A `<div>` keeps daisyUI's
-// `footer-title` and every pixel it draws, and takes the duplicate out of
+// Board `PubLanding` v36: brand, then Product · Learn · Legal · Contact — two across on a phone,
+// four from `sm`, and beside the brand from `lg` — then one wrapping line with the rights and, on a
+// report and Privacy, the removal address as a mail link, so a site's owner can find the way out.
+// **The column titles are not headings**. They were level-six headings, which land two or three
+// levels under whatever `<h1>` the page above carries — `heading-order`, on all eight public routes
+// — and they were never headings to begin with: each `<nav>` already carries the same sentence as
+// its `aria-label`, so each was a second, lower-ranked copy of a name the landmark already had. A
+// `<div>` keeps daisyUI's `footer-title` and every pixel it draws, and takes the duplicate out of
 // the document outline.
 import type React from "react";
 import { Suspense } from "react";
@@ -80,10 +77,9 @@ export function Footer(): React.JSX.Element {
 
         <nav aria-label={copy("chrome.footer.product")}>
           <div className="footer-title opacity-70">{copy("chrome.footer.product")}</div>
-          {/* The board's Product column opens with the free scan itself
-              (#936) — the one thing on this site a stranger came for, and
-              the only column entry that was missing. Its word is the
-              header CTA's own key, not a second spelling of it. */}
+          {/* The board's Product column opens with the free scan itself — the one thing on this site
+              a stranger came for, and the only column entry that was missing. Its word is the header
+              CTA's own key, not a second spelling of it. */}
           <Link href="/" className={LINK}>
             {copy("chrome.cta.scan")}
           </Link>
@@ -101,8 +97,8 @@ export function Footer(): React.JSX.Element {
           </Link>
         </nav>
 
-        {/* Issue 1458: the pages earlier versions published and Google
-            still ranks, linked from every public page so they are crawled. */}
+        {/* The pages earlier versions published and Google still ranks, linked from every public
+            page so they are crawled. */}
         <nav aria-label={copy("chrome.footer.learn")}>
           <div className="footer-title opacity-70">{copy("chrome.footer.learn")}</div>
           {LEARN.map((link) => (

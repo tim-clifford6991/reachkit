@@ -1,10 +1,5 @@
-// SPEC §4 (2026-09-20, #908, issue #913) — the Server Functions behind the
-// seven Settings controls that did nothing.
-//
-// Until this issue the veto stepper, the publish time, the time zone, the
-// publishing switch, the three mail switches and the never-claim list were
-// drawn and inert: none of them had a write path. What the redesign adds is that an offered control must be able
-// to act.
+// SPEC §4 — the Server Functions behind seven Settings controls: the veto stepper, the publish
+// time, the time zone, the publishing switch, the three mail switches and the never-claim list.
 //
 // **This file decides nothing.** Which veto windows are legal, what a
 // publish-time change does to the drafts already in review, whether a zone
@@ -20,8 +15,7 @@
 // a site id in the request would let any signed-in customer rewrite
 // another account's settings, so no field here names one and none is read.
 //
-// **A session-less press lands on `/signin`**, like every other settings
-// outcome (DECISIONS 2026-09-07, #134).
+// **A session-less press lands on `/signin`**, like every other settings outcome.
 //
 // **Every engine is imported at the call, not at the top.** This module is
 // imported statically by client panels — that is how a Server Function
@@ -82,7 +76,7 @@ function saved(effect: "now" | "window" | "next-page"): SettingAnswer {
 const REFUSED: SettingAnswer = { answer: "refused" };
 
 /**
- * REQ-070 c1's veto window — §4.7's stepper, in whole days.
+ * The veto window — §4.7's stepper, in whole days.
  *
  * The number arrives in **hours**, because hours is what the column
  * stores and what the validator speaks; the panel converts with
@@ -102,7 +96,7 @@ export async function saveVetoHoursAction(form: FormData): Promise<SettingAnswer
   return result.ok ? saved("window") : REFUSED;
 }
 
-/** REQ-070 c1's publish time, `HH:mm` in the site's own zone. */
+/** The publish time, `HH:mm` in the site's own zone. */
 export async function savePublishTimeAction(form: FormData): Promise<SettingAnswer> {
   const { siteId, by } = await actor();
   const { savePublishingSettings } = await import("@/lib/publish/settings");
@@ -113,8 +107,8 @@ export async function savePublishTimeAction(form: FormData): Promise<SettingAnsw
   return result.ok ? saved("next-page") : REFUSED;
 }
 
-/** REQ-070 c1's time zone — an IANA name the runtime can resolve, and no
- *  second list of zones to fall out of date (`isResolvableZone`). */
+/** The time zone — an IANA name the runtime can resolve, and no second list of zones to fall out of
+ * date (`isResolvableZone`). */
 export async function saveTimeZoneAction(form: FormData): Promise<SettingAnswer> {
   const { siteId, by } = await actor();
   const { savePublishingSettings } = await import("@/lib/publish/settings");
@@ -123,7 +117,7 @@ export async function saveTimeZoneAction(form: FormData): Promise<SettingAnswer>
 }
 
 /**
- * REQ-070 c1's publishing switch — §9's "whether pages publish at all".
+ * The publishing switch — §9's "whether pages publish at all".
  *
  * `setPublishing` moves no page and takes no transition: every publish
  * attempt reads the column, so recording the switch is the entire act.
@@ -143,8 +137,7 @@ export async function setPublishingAction(form: FormData): Promise<SettingAnswer
 }
 
 /**
- * §4.7's three mail switches — one stoppable mail each (ADR-042: they
- * never touch address-wide suppression).
+ * §4.7's three mail switches — one stoppable mail each (they never touch address-wide suppression).
  *
  * The kind is checked against the register rather than trusted: this is an
  * addressable endpoint, and a kind outside `TOGGLABLE_KINDS` is a mail the
@@ -166,7 +159,7 @@ export async function setNotificationAction(form: FormData): Promise<SettingAnsw
 }
 
 /**
- * REQ-053's never-claim list — the entries a dialog added, and the ones it took out.
+ * The never-claim list — the entries a dialog added, and the ones it took out.
  *
  * **The list is read here, not sent here**, for the reason the rival set
  * is (`./change-actions.ts`): a list from the browser is a list a browser

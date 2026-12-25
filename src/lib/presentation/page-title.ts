@@ -1,4 +1,4 @@
-// src/lib/presentation/page-title.ts — a page's title as a reader sees it (owner ruling 88.4, 2026-11-22).
+// src/lib/presentation/page-title.ts — a page's title as a reader sees it.
 import { SMALL_WORDS, titleCase } from "title-case";
 import { languagePack } from "@/lib/locale/language";
 import { DEFAULT_LOCALE, isLanguage, type Language } from "@/lib/locale/locales";

@@ -12,10 +12,9 @@
 // Every control acts names. `usePathname()` is what follows the address, and
 // `./action.ts` is the rule it applies.
 //
-// **They hold no copy key** (#988). Each sentence arrives already written,
-// resolved by `Header.tsx` on the server — the convention `GrowthLine` and
-// `FieldCta` already state. That is what keeps the merged copy registry, 39
-// kB of it, out of every public route's client bundle.
+// **They hold no copy key**. Each sentence arrives already written, resolved by `Header.tsx` on the
+// server — the convention `GrowthLine` and `FieldCta` already state. That is what keeps the merged
+// copy registry, 39 kB of it, out of every public route's client bundle.
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";

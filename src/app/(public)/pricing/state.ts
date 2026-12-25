@@ -1,4 +1,4 @@
-// src/app/(public)/pricing/state.ts — SPEC.md §3 (issue #624)
+// src/app/(public)/pricing/state.ts — SPEC.md §3
 //
 // The marker a refused checkout comes back with. A plain module, on the
 // terms `src/app/(public)/signin/state.ts` established: `./actions.ts` is a

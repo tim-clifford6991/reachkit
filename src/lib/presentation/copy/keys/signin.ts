@@ -1,9 +1,5 @@
 // BUILD §2.5 — the sign-in prompt's sentences.
-// src/lib/presentation/copy/keys/signin.ts — REQ-098, boards AuthSignIn, AuthCheckEmail, AuthExpired.
-//
-// What REQ-098 c2 fixes verbatim, and where canvas v36 cut it, is in
-// docs/SPEC.md §3 Sign-in board. Every address gets the same
-// answer, `signin.link_requested` (SPEC §3).
+// Every address gets the same answer, `signin.link_requested` (SPEC §3).
 import type { CopyPartition } from "../registry.ts";
 
 export const SIGNIN_COPY = Object.freeze({
@@ -15,43 +11,26 @@ export const SIGNIN_COPY = Object.freeze({
   "signin.checkout_paid": "Your payment went through and your account is ready. Ask for a sign-in link below.",
   "signin.field.label": "Your email",
   "signin.field.placeholder": "you@example.com",
-  /** Changed 2026-09-21 (#937): "Send my link" → the board's own word,
-   *  which says which link. Drafted (#759). */
   "signin.submit.label": "Send My Sign-In Link",
   "signin.new": "No account yet? Scan your site free.",
 
-  // REQ-098 open question 3's five lines — the owner's approved sentences
-  // (2026-09-10, #459).
-  // SPEC §3 (issue 718): one line for every address, saying nothing about
-  // whether it has an account. It replaces the three answers this screen
-  // used to give (link sent, payment held, no account), which told a
-  // stranger who had an account. Owner-owed.
+  // SPEC §3: one line for every address, saying nothing about whether it has an account; separate
+  // answers would tell a stranger who has one.
   "signin.link_requested": "If that address has an account, a sign-in link is on its way.",
   "signin.address.invalid": "That doesn’t look like an email address. Check it and try again.",
   "signin.link_dead": "A link works once, within 24 hours, until a newer one replaces it. Nothing in your account changed.",
 
-  // ── The two answered arms (UI-SPEC S9, issue #373) ───────────────────
-  //
-  // The approved set draws the left panel three ways: the request form, a
-  // **sent** arm and an **expired** arm. Each answered arm is a chip, a
-  // head, the line the answer already had, and one control back to the
-  // form — so the five lines above keep their jobs and only the frame
-  // around them is new.
-  //
-  // The two heads and the two controls are the owner's approved sentences
-  // (2026-09-10, #459). The address beside `signin.sent.to` is what the
-  // visitor typed, echoed back, never one this screen looked up.
+  // ── The two answered arms ───────────────────
+  // The address beside `signin.sent.to` is what the visitor typed, echoed back, never one this
+  // screen looked up.
   "signin.sent.head": "Check Your Inbox",
   "signin.sent.to": "Sent to",
   "signin.sent.subject": "Subject",
   "signin.sent.until": "Works until",
   // `{time}` is the send time plus `SIGNIN_LINK_TTL_H`, less the reuse window, on the reader's clock.
   "signin.sent.until.time": "Tomorrow, {time}",
-  /** Changed 2026-09-21 (#937). "Send another link" named the wrong act:
-   *  the control returns to the empty field, and the reason a reader
-   *  presses it is that they typed the wrong address — a second link to
-   *  the same place is not what they want. The board says so. Drafted
-   *  (#759). */
+  /** The control returns to the empty field: the reader who presses it typed the wrong address, and
+   * does not want a second link to the same place. */
   "signin.sent.resend": "Use a Different Email",
   // An address the mail vendor stopped after a bounce or complaint: no link can arrive, so the way in is support.
   "signin.blocked.head": "We Can’t Email This Address",

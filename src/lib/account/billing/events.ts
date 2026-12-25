@@ -23,11 +23,10 @@
 // it (`gate.ts`): an outstanding invoice means no scans and no new pages
 // until `invoice.paid` records `active` again. Hosted pages keep serving.
 //
-// **`paid_through` never goes backwards from an event.** Vendor events are
-// not ordered — a redelivery of last month's `invoice.paid` can arrive
-// after this month's — and an event that moved the gate backwards would
-// take access from somebody who has it. The only writer that may move it
-// back is deletion (REQ-079 c6), which is not an event and not this file.
+// **`paid_through` never goes backwards from an event.** Vendor events are not ordered — a
+// redelivery of last month's `invoice.paid` can arrive after this month's — and an event that moved
+// the gate backwards would take access from somebody who has it. The only writer that may move it
+// back is deletion, which is not an event and not this file.
 //
 // **Idempotent on the event id.** `users.last_subscription_event_id` is the
 // durable half: a second delivery of an event this row has already seen
@@ -181,9 +180,8 @@ export async function renewFromStripe(userId: string): Promise<boolean> {
   return applyFacts(account, subscription, true, paid.data[0] ?? null, null);
 }
 
-/** The vendor's own record of the cancellation, mirrored onto the column
- *  the Settings card reads. It is a record and not a gate: a cancelled
- *  account keeps access until `paid_through` passes (REQ-076 c3). */
+/** The vendor's own record of the cancellation, mirrored onto the column the Settings card reads.
+ * It is a record and not a gate: a cancelled account keeps access until `paid_through` passes. */
 async function mirrorCancellation(account: BillingRow, subscription: Stripe.Subscription): Promise<void> {
   const cancelledNow = endsAt(subscription) !== null || subscription.status === "canceled";
   const cancelledHere = account.cancelled_at !== null;
@@ -192,18 +190,18 @@ async function mirrorCancellation(account: BillingRow, subscription: Stripe.Subs
   if (!stamped.ok) redeliver("cancelled_at");
 }
 
-/** REQ-024 / §13 — the first period end, stamped by provisioning.
+/** §13 — the first period end, stamped by provisioning.
  *
- *  Called once, from `provisionFromPayment`, with the completed session's
- *  own subscription. It exists because the two deliveries are not ordered:
- *  the first `invoice.paid` can arrive before the account it belongs
- *  to has been opened, and `onSubscriptionEvent` correctly does nothing
- *  with it. Without this, an account opened in that order would sit on the
- *  column's default until its first renewal a month later — a paying
- *  customer with no access.
+ * Called once, from `provisionFromPayment`, with the completed session's
+ * own subscription. It exists because the two deliveries are not ordered:
+ * the first `invoice.paid` can arrive before the account it belongs
+ * to has been opened, and `onSubscriptionEvent` correctly does nothing
+ * with it. Without this, an account opened in that order would sit on the
+ * column's default until its first renewal a month later — a paying
+ * customer with no access.
  *
- *  It writes the same two columns `onSubscriptionEvent` writes, through the
- *  same store method, and carries no event id: it is not an event. */
+ * It writes the same two columns `onSubscriptionEvent` writes, through the
+ * same store method, and carries no event id: it is not an event. */
 export async function openSubscription(a: {
   userId: string;
   subscriptionId: string;

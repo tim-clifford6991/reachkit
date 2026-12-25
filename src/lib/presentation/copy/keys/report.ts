@@ -1,10 +1,11 @@
-// The report address's sentences, and the landing field's: one partition for the leaf that owns both. Every string is the owner's or the
-// copywriter's, applied byte for byte.
+// The report address's sentences, and the landing field's: one partition for the leaf that owns
+// both.
 import type { CopyPartition } from "../registry.ts";
 
 export const REPORT_COPY = Object.freeze({
-  // The biggest gap is a short title naming the bar, and one line under it saying what that bar is (owner, 2026-10-15).
-  // Presence shows as its two bars, Google and AI; `.presence` is a stored report whose two halves were not kept.
+  // The biggest gap is a short title naming the bar, and one line under it saying what that bar is.
+  // Presence shows as its two bars, Google and AI; `.presence` is a stored report whose two halves
+  // were not kept.
   "verdict.limiting.foundations": "Biggest gap: Website basics",
   "verdict.limiting.foundations.line": "AI and Google can’t fully read your site.",
   "verdict.limiting.answerability": "Biggest gap: Answers buyers’ questions",
@@ -20,63 +21,48 @@ export const REPORT_COPY = Object.freeze({
   "notice.incomplete": "We couldn’t scan {what}, so this report is incomplete.",
   "notice.measurement-failed": "The last scan didn’t finish, so nothing changed.",
   "notice.correction-failed": "The correction didn’t finish. This is the report from before.",
-  // #479. The pass could not read the site's own home page — the fetcher
-  // refused it (too large, no answer, blocked) — so nothing after it was
-  // attempted and the report stops there. Owner-owed until 2026-09-11, when
-  // the owner approved this sentence (#516).
+  // The pass could not read the site's own home page — the fetcher refused it (too large, no
+  // answer, blocked) — so nothing after it was attempted and the report stops there.
   "notice.site-unreadable": "We couldn’t read this site’s home page. Check that the address is right.",
-  // Issue 1379. The site's bot protection answered our reader with a page of
-  // its own, so the site's own pages are unmeasured: never a zero, never
-  // that page's facts. Drafted in this registry’s voice and shipped under
-  // the owner ruling of 2026-09-16 (#759); the owner corrects the wording.
+  // The site's bot protection answered our reader with a page of its own, so the site's own pages
+  // are unmeasured: never a zero, never that page's facts.
   "notice.bot-protected": "This site’s bot protection blocked us, so we couldn’t score its pages.",
-  // SPEC §2 (owner, 2026-10-10, issue 1387): where the market was read from
-  // the site's listing in search. Drafted (#759).
-  // SPEC §2 (owner, 2026-10-15, issue 1440): the searches a free scan left
-  // unread are being read in the background. Short on purpose (the issue's
-  // own words). Drafted (#759).
+  // SPEC §2: where the market was read from the site's listing in search.
+  // SPEC §2: the searches a free scan left unread are being read in the background. Short on
+  // purpose.
   "report.finishing-reads": "Still scanning {count} searches…",
   "report.finishing-reads.one": "Still scanning {count} search…",
-  // SPEC §2 (issue 1481): the deployed code would read this stored scan
-  // differently and the re-score has not rewritten it yet. Drafted (#759).
+  // SPEC §2: the deployed code would read this stored scan differently and the re-score has not
+  // rewritten it yet.
   "report.reads-differently": "Scanned {date}. We’ve changed how we scan since. Scan again for a fresh report.",
-  // SPEC §2 (issue 1450): the site's pages were read and the model gave no
-  // profile of them, so the market was read from its listing. Short on
-  // purpose (master review on #1451). Drafted (#759).
-  // Issue 1454: the scanning page's section title, and where the business sells. Drafted (#759).
+  // SPEC §2: the site's pages were read and the model gave no profile of them, so the market was
+  // read from its listing. Short on purpose.
+  // The scanning page's section title, and where the business sells.
   "report.read.title": "What We Read",
   "report.read.where.local": "In and around {place}",
   "report.read.where.national": "Across {country}",
   "report.read.where.international": "Online, in more than one country",
   "report.market.from-listing": "We read your market from your Google listing.",
   "report.market.from-search": "We couldn’t read your pages, so we found your market on Google.",
-  // Issue 898. The site read and its market did not — the profile call or
-  // the suggestions did not answer — so there is no question, no answer
-  // card and no band. Distinct from `notice.incomplete`, which names
-  // drivers that were not measured while others were; here nothing was
-  // measured from the market at all, and naming a driver would name the
-  // consequence rather than the cause. Drafted in this registry’s voice
-  // and shipped under the owner ruling of 2026-09-16 (#759); the owner
-  // corrects the wording.
+  // The site read and its market did not — the profile call or the suggestions did not answer — so
+  // there is no question, no answer card and no band. Distinct from `notice.incomplete`, which
+  // names drivers that were not measured while others were; here nothing was measured from the
+  // market at all, and naming a driver would name the consequence rather than the cause.
   "notice.market-unread": "We didn’t reach the searches buyers use to find this site.",
   "notice.market-not-named": "We couldn’t tell what this site sells, so we had no searches to check.",
   "control.rescan-age": "Scan Again",
   "control.rescan-incomplete": "Scan What’s Missing",
   "control.retry": "Scan Again",
-  // Issue 715: the control on a part the pass's ceiling cut off — SPEC §2
-  // quotes the words.
+  // The control on a part the pass's ceiling cut off — SPEC §2 quotes the words.
   "control.retry-part": "Scan This Part Again",
   "copy-link.label": "Copy Link",
 
   // ── Module 1, the verdict strip (BUILD §4.1) ──────────────────────────
-  // The domain and the date ride beside the score so it is never a bare
-  // specimen number (REQ-004 c1).
-  // The four bars, named as subjects (issue 1444): Readiness, Content, and
-  // Presence shown as its two halves, Google and AI. `LIMITING_LINES` holds
-  // the *sentence* about a bar; these hold the bar's own name, for the
-  // `{what}` slot of `unmeasured.undeterminable` / `.not-attempted`
-  // (REQ-004 c3). `.presence` names both halves at once, where a stored
-  // report kept Presence and not its halves.
+  // The domain and the date ride beside the score so it is never a bare specimen number.
+  // The four bars, named as subjects: Readiness, Content, and Presence shown as its two halves,
+  // Google and AI. `LIMITING_LINES` holds the *sentence* about a bar; these hold the bar's own
+  // name, for the `{what}` slot of `unmeasured.undeterminable` / `.not-attempted`. `.presence`
+  // names both halves at once, where a stored report kept Presence and not its halves.
   "verdict.factor.foundations": "Website basics",
   "verdict.factor.answerability": "Answers buyers’ questions",
   "verdict.factor.google": "Google",
@@ -87,30 +73,25 @@ export const REPORT_COPY = Object.freeze({
   // owner's, so no duration is composed in a component.
   "report.wait.minutes": "{minutes} min",
   "report.wait.hours": "{hours} hours",
-  // S2's provenance line under the domain: "measured 28 Aug · [category] ·
-  // Not your market?" — approved as written (11a), less the two parts that
-  // are not this key's: the category is a measured value and the
-  // correction is a control. Two arms, because a scan that never
-  // determined a category names none and guesses none (REQ-094 c1).
-  // Issue 715: SPEC §2 — "Measurement is US Google in English, stated in one
-  // always-visible line." Owner-owed.
+  // The provenance line under the domain. The category is a measured value and the correction is a
+  // control, so neither is this key's. Two arms, because a scan that never determined a category
+  // names none and guesses none.
+  // SPEC §2 — "Measurement is US Google in English, stated in one always-visible line."
   "report.measurement": "Searched on Google in the US, in English.",
   // 6a: "Discoverability Score" is the number's name on every surface that
   // labels it — this eyebrow, the Overview tile, and the two mails.
   "verdict.score.label": "Visibility Score",
-  // Issue 1068, board R12-2: the summary card's eyebrow and what the ring's
-  // figure is out of. Drafted; the owner corrects the wording.
+  // The summary card's eyebrow and what the ring's figure is out of.
   "report.eyebrow": "Your free report",
   "verdict.score.of": "of 100",
-  // Issue 1932: beside the range, where a re-score moved the score because
-  // the Google half moved. `{before}` is the score as first stored. Drafted;
-  // the owner corrects the wording.
+  // Beside the range, where a re-score moved the score because the Google half moved. `{before}` is
+  // the score as first stored.
   "verdict.rescored": "Updated {date}, when we changed how the Google part counts. It was {before}.",
   // The correction control opens an inline field; a report that read nothing has no AI answers to reuse, so it gets its own two lines.
   "verdict.not-your-market": "Not Your Market? Correct It",
   "correction.open.unread": "Tell Us Your Market",
   "correction.line.unread": "You can do this once. It’s free.",
-  // The correction field, its line and its outcomes; drafted in the registry's voice for the owner to correct.
+  // The correction field, its line and its outcomes.
   "correction.field.label": "Your market, in a few words",
   "correction.submit": "Scan Again for This Market",
   "correction.cancel": "Cancel",
@@ -123,12 +104,9 @@ export const REPORT_COPY = Object.freeze({
   "correction.refused.too-old": "This report is too old to correct. Scan it again instead.",
   "correction.refused.unavailable": "That didn’t start, and your correction is still unused. Try again in a few minutes.",
 
-  // ── The scanning arm's six named stages (REQ-003 c1) ──────────────────
-  // One key per `StageName` (`src/lib/scan/stages.ts`) — a stage with no
-  // word cannot render, which is what makes "named stages, never an
-  // unlabelled spinner" structural. WO-282 left these to BP-023's own
-  // file plan; nothing created them, and the scanning arm cannot render
-  // without them, so they are minted here with the rest of this surface.
+  // ── The scanning arm's six named stages ──────────────────
+  // One key per `StageName` (`src/lib/scan/stages.ts`) — a stage with no word cannot render, which
+  // is what makes "named stages, never an unlabelled spinner" structural.
   "stage.reading_your_site": "Reading your site",
   "stage.reading_access_rules": "Checking what Google and AI may read",
   "stage.reading_your_market": "Finding your market and competitors",
@@ -145,8 +123,7 @@ export const REPORT_COPY = Object.freeze({
   "stage.status.working": "Working on it",
   "stage.status.next": "Next",
   "stage.started": "started {time}",
-  // The elapsed time the approved set draws beside a finished stage, and
-  // the one line the scanning screen ends on (S3, approved under 11a).
+  // The elapsed time beside a finished stage, and the one line the scanning screen ends on.
   "stage.elapsed": "{seconds} s",
   "scan.eyebrow": "Your free scan",
   "scan.head": "Scanning {domain}",
@@ -176,77 +153,47 @@ export const REPORT_COPY = Object.freeze({
    *  address survives the wait), nor `correction.running`, which names the market they gave. */
   "scan.rescanning.line": "Scanning again. This page updates when it’s done.",
 
-  // ── Module 2, left card — AI answers (REQ-006) ────────────────────────
+  // ── Module 2, left card — AI answers ────────────────────────
   "ai-answers.source": "We asked Google’s AI {total} buyer searches. It answered {answered}.",
-  // Issue 715: SPEC §2 — a category correction reuses the AI answers already
-  // read, "and says so". Owner-owed.
+  // SPEC §2 — a category correction reuses the AI answers already read, "and says so".
   "ai-answers.coverage.cached-only": "These AI answers come from an earlier scan.",
-  /* Issue 715, owner ruling 2026-09-22 — the mark on answers a recent scan
-     had already paid for. A second scan of the same address inside §6.4's
-     SERP window is answered out of `fetches`: it spends nothing, which is
-     the point of the window, and until now the card put today's date on
-     those answers and said nothing about where they came from.
-
-     The date is the ledger row's own (`AiAnswersSection.reusedFrom`),
-     never a guess and never the report's measurement date — the report was
-     read today, the answers were not. Where answers on one card came from
-     more than one day it is the oldest of them, so the mark never claims
-     an answer is fresher than it is.
-
-     Drafted in this registry's voice under the 2026-09-16 ruling (#759);
-     the owner corrects the wording. */
+  /* The mark on answers a recent scan had already paid for: a second scan of the same address
+   * inside §6.4's SERP window is answered out of `fetches`.
+   * The date is the ledger row's own (`AiAnswersSection.reusedFrom`), never a guess and never the
+   * report's measurement date — the report was read today, the answers were not. Where answers on
+   * one card came from more than one day it is the oldest of them, so the mark never claims an
+   * answer is fresher than it is. */
   "ai-answers.reused-from": "Reused from {date}",
-  /* Issue 715, owner ruling 2026-09-22 — what "Retry this part" says while
-     it runs, and the three ways it can be turned down. Handles come off
-     `RetryRefusal` (`src/lib/scan/retry.ts`) and become sentences here,
-     never in the component.
-
-     None of them borrows the correction's lines: a correction is a market
-     the reader gave us and spends one of two attempts, and a retry is one
-     part of a measurement we did not finish and uses up no attempt.
-     Saying so in the same words would tell a reader they had used something
-     they had not.
-
-     Drafted in this registry's voice under the 2026-09-16 ruling (#759);
-     the owner corrects the wording. */
+  /* What "Retry this part" says while it runs, and the three ways it can be turned down. Handles
+   * come off `RetryRefusal` (`src/lib/scan/retry.ts`) and become sentences here, never in the
+   * component.
+   * None of them borrows the correction's lines: a correction spends one of two attempts, and a
+   * retry is one part of a measurement we did not finish and uses up no attempt. */
   "retry-part.running": "Scanning this part again. This page updates when it’s done.",
   "retry-part.refused.no-budget": "This part can’t be scanned again. Scan the whole site again instead.",
   "retry-part.refused.already-measured": "This part is done. Reload the page to see it.",
   "retry-part.refused.unavailable": "That didn’t start. Try again in a few minutes.",
   // The one line under the card's figure: the answers that mention the customer, of those that appeared.
   "ai-answers.finding": "AI answers that mention you",
-  // Issue 1439: AI answered none of the searches read, so AI presence is not
-  // judged and the score counts search alone. Short, as titles are (#1444).
+  // AI answered none of the searches read, so AI presence is not judged and the score counts search
+  // alone. Short, as titles are.
   "ai-answers.finding.unanswered": "AI doesn't answer these searches yet.",
-  // REQ-006 c6's one written line: what was measured, and no second
-  // engine named anywhere on the card. S2 draws it as the source chip at
-  // the foot of the card.
+  // What was measured, and no second engine named anywhere on the card.
   "ai-answers.questions.title": "The {total} searches",
-  // Issue 873: what this report measured, in one line, so a founder does
-  // not count rows to find out.
+  // What this report measured, in one line, so a founder does not count rows to find out.
   "ai-answers.questions.measured": "We scanned {measured} of these {total} searches.",
-  // Issue 1309: a pass that found more questions than its purse or its 50 s
-  // could measure lists them all, so the list's count is not the report's
-  // measured count. These two say which is which; the pair above stays for
-  // a report that measured every question it lists.
+  // A pass that found more questions than its purse or its 50 s could measure lists them all, so
+  // the list's count is not the report's measured count. These two say which is which; the pair
+  // above stays for a report that measured every question it lists.
   "ai-answers.questions.title.partial": "Searches Scanned: {measured} of {total}",
   "ai-answers.questions.measured.partial": "We scanned {measured} of the {total} we found. Rows marked not measured don’t count.",
   "ai-answers.question.not-you": "not you",
   "ai-answers.question.no-answer": "no answer",
-  // REQ-006 c9's provenance pair: the search a question was derived from
-  // and the brands the answer named. No `{vol}/mo` slot — the owner
-  // removed per-question volume on 2026-09-03.
-  // S2 draws "from: [search] · 1,900/mo · named: [brands]". The volume is
-  // **not** rendered: REQ-006 c9 forbids a monthly volume "beside it or
-  // anywhere else on the questions module", the owner removed it on
-  // 2026-09-03, and `StoredQuestion` has no member to render it from. The
-  // scaffolding either side of it is the set's, as written.
+  // The provenance pair: the search a question was derived from and the brands the answer named. No
+  // `{vol}/mo` slot: `StoredQuestion` has no member to render a volume from.
   "ai-answers.question.provenance": "from: {search} · linked: {sites}",
   "ai-answers.question.provenance.unlinked": "from: {search}",
-  // §6.2's three answer columns (issue #128). The data is measured and
-  // stored; the *visual* — three columns on an approved card — is the
-  // design gate #128 names and lands in its follow-up, so these four are
-  // the words that gate needs before it can render.
+  // §6.2's three answer columns.
   "ai-answers.engine.ai-overview": "Google AI Overview",
   "ai-answers.engine.ai-mode": "Google AI Mode",
   "ai-answers.engine.chatgpt": "ChatGPT",
@@ -257,12 +204,11 @@ export const REPORT_COPY = Object.freeze({
   "report.ai.unmeasured": "We couldn’t measure AI answers for this market yet.",
   "ai-answers.absent": "We couldn’t scan AI answers this time.",
 
-  // ── Module 2, right card — Google presence (REQ-008) ──────────────────
+  // ── Module 2, right card — Google presence ──────────────────
   // The Google column's denominator, never a literal.
   "presence.source": "Out of {measured} searches buyers in your market make.",
-  // Issue 1444: the card's figure is `{count} of {total}` — the searches
-  // the customer is on the first page for, of those measured — and this is
-  // the one line under it. The competitors' counts are the bars.
+  // The card's figure is `{count} of {total}` — the searches the customer is on the first page for,
+  // of those measured — and this is the one line under it. The competitors' counts are the bars.
   "presence.finding": "Searches where you’re on Google’s first page",
   // A figure: one count out of another, as each card's head states it.
   "report.figure.of": "{count} of {total}",
@@ -275,29 +221,28 @@ export const REPORT_COPY = Object.freeze({
   "report.presence.unmeasured": "We couldn’t measure Google searches for this market yet.",
   "presence.absent": "We couldn’t scan Google this time.",
 
-  // ── Module 3, the problem cards (REQ-009) ─────────────────────────────
+  // ── Module 3, the problem cards ─────────────────────────────
   // One title and one doer per problem; the severity words are BANDS_COPY's `severity.*`.
   "problem.blocked-readers.title": "AI Shut Out of Your Site",
   "problem.blocked-readers.doer": "Free fix · 10 min",
   "problem.missing-pages.title": "Missing Pages",
   "problem.missing-pages.doer": "ReachKit writes",
-  // The one control any fix carries (REQ-009 c2), on the paste arm only.
+  // The one control any fix carries, on the paste arm only.
   "problem.paste.label": "Copy the Lines",
-  // The fixes' heads, each card's one-line cause, and the *show me* link it opens. Drafted; the owner corrects them.
+  // The fixes' heads, each card's one-line cause, and the *show me* link it opens.
   "problem.section.title": "Site Fixes",
   "problem.section.sub": "The {problems} that cost you most, then {checks} quick checks",
   "problem.section.sub.one-check": "The {problems} that cost you most, then {checks} quick check",
   "problem.section.sub.problems": "The {problems} that cost you most",
   "problem.section.sub.checks": "{checks} quick checks",
   "problem.section.sub.checks.one": "{checks} quick check",
-  // With nothing to list: the problems measured and the checks that ran, all passed. Owner-owed wording (#1034).
+  // With nothing to list: the problems measured and the checks that ran, all passed.
   "problem.section.none": "All {n} checks passed.",
   "problem.section.none.one": "The one check we ran passed.",
   "problem.blocked-readers.cause": "Your site blocks AI, or asks Google and AI to skip pages.",
   "problem.missing-pages.cause": "Questions your buyers ask that no page on your site answers.",
 
-  // ── Module 3, the technical checks (SPEC §9, issue 571) ──────────────
-  // The doer words are SPEC §9’s own; the eight card titles and the not-run line are owner-owed.
+  // ── Module 3, the technical checks (SPEC §9) ──────────────
   "check.doer.free-fix": "Free fix · 10 min",
   "check.doer.reachkit-writes": "ReachKit writes",
   "check.not-run": "Not checked on this scan.",
@@ -320,8 +265,7 @@ export const REPORT_COPY = Object.freeze({
   // Who the labels say runs the site, under the structured-data row; no line where it was not measured.
   "check.identity.found": "The labels say who runs the site: {type}.",
   "check.identity.none": "No label says who runs the site.",
-  // Issue 1550 (drafted): the one thing to do about each check the customer
-  // fixes, on the account's Site Fixes view.
+  // The one thing to do about each check the customer fixes, on the account's Site Fixes view.
   "check.page-titles.fix": "In your site builder or plugin, give each of these pages its own title. Say what the page is about.",
   "check.meta-descriptions.fix": "In your site builder or plugin, give each of these pages its own description. Google can show it under your link.",
   "check.noindex-pages.fix": "In your site builder or plugin, turn off noindex on pages buyers should find. Take the rest out of your sitemap.",
@@ -331,10 +275,8 @@ export const REPORT_COPY = Object.freeze({
   "check.phone-usability.fix": "Add a viewport tag to these pages’ template. Then they fit a phone screen.",
   "check.ai-readers.fix": "If robots.txt keeps AI out, let it in. If pages are listed, remove the nosnippet or max-snippet:0 that hides their main text.",
 
-  // ── Module 4, the DIY sections (REQ-009 c6) ───────────────────────────
+  // ── Module 4, the DIY sections ───────────────────────────
   // Instructional text is allowed here and nowhere else on this screen.
-  // S2's eyebrow over the three collapses. The collapses' instructional
-  // prose is the owner's (approved 2026-09-10, #459).
   "method.title": "Do It Yourself, Free",
   "method.blocked-readers.title": "Let AI In",
   "method.blocked-readers.body": "Open your site’s robots.txt file. Your host usually has a setting for it.",
@@ -351,12 +293,12 @@ export const REPORT_COPY = Object.freeze({
   "method.missing-pages.step.4": "Link to it from a page that already does well.",
   "method.missing-pages.step.5": "Repeat for every search on your list, every week.",
 
-  // ── Module 5, the free page card (REQ-010, BUILD §4.2's trade) ────────
+  // ── Module 5, the free page card (BUILD §4.2's trade) ────────
   "free-page.title": "Your Free First Page",
   "free-page.badge": "Free",
   "free-page.row.target": "Answers",
   "free-page.row.searched": "Searched",
-  // The page's own target volume, not the per-question volume removed on 2026-09-03.
+  // The page's own target volume, not a per-question volume.
   "free-page.searched.value": "{volume} times a month",
   "free-page.row.beats": "Buyers find instead",
   "free-page.row.format": "Type of page",
@@ -387,43 +329,15 @@ export const REPORT_COPY = Object.freeze({
   "landing.problem.ip-literal": "That’s a number, not a website name. Try one like example.com.",
   "landing.problem.no-public-suffix": "That address has no ending. Try one like example.com.",
   "landing.problem.too-long": "That’s too long for a website address. Check for extra text.",
-  // ── The landing, composed (issue #266) ─────────────────────────────
-  //
-  // The owner ruled on 2026-09-02 that BUILD §3's landing is "much too
-  // light: above the fold there must be the tagline, a subline, the CTA and
-  // an enticing image/component giving them an immediate feel for what the
-  // app is and looks like, then a product demo video, then a walk through
-  // why-care / what-it-does / how-to-start." The card idiom drew that page
-  // (`previews/app/src/app/idiom/landing`) and enumerated its owed strings
-  // L1–L25 in `idiom/copy.ts` so they can be written in one pass; the keys
-  // below are those slots, in that order, with the numbering kept in the
-  // comments so the owner's list and this file cannot drift.
-  //
-  // `landing.headline` above is the tagline (DESIGN *The hero*). The keys
-  // here carry the owner's approved sentences (2026-09-10, #459).
-  //
-  // L7–L10 were the demo video block. Issue 1396 replaced the frame with
-  // *What happens every day* (`landing.day.*` in `chrome.ts`).
+  // ── The landing, composed ─────────────────────────────
+  // `landing.headline` above is the tagline (BUILD §3, DESIGN *The hero*).
   "landing.subline": "We write your pages and put them live. Every week.",
   "landing.start.cta": "Scan My Site",
 
-  // ── S1, the owner-approved screen set (2026-09-08) ────────────────────
-  //
-  // The set redraws this page and ruling 11a settles its copy: "the
-  // artifact's unbracketed strings are approved copy as written"; its
-  // bracketed strings were the owner's to write, and the owner approved
-  // them on 2026-09-10 (#459). The keys below are the strings S1 adds to
-  // the twenty-five above.
-  //
-  // The keys the new screen no longer renders (L5–L10, the two numbered
-  // eyebrows, L16–L21's three narrative cards, L22) are left in place: the
-  // set replaced the specimen card with the hero component, the three
-  // cards with three Step cards, and the eyebrows with 01 · 02 · 03. Issue
-  // #347 is the landing's copy pass and owns that reconciliation.
 
   /** Short enough to show whole in a phone's field. */
   "landing.field.placeholder": "yoursite.com",
-  /** The line under the field. Approved (11a). */
+  /** The line under the field. */
   "landing.hero.assurance": "free · no account · under a minute",
 
   "landing.price.heading": "What’s Included for {price} a Month",
@@ -445,25 +359,17 @@ export const REPORT_COPY = Object.freeze({
   "landing.faq.trial.a": "Yes, your scan is free, with no account. If it finds a missing page, we email you one free.",
   "landing.faq.german.short": "Yes, sites in {germanCountries} are checked and written in German. Everywhere else gets English.",
 
-  /* ── The quiet pages (#936) ───────────────────────────────────────────
-     A refusal, a scan that stopped, a removed report: the screens a
-     stranger did not mean to land on. Each is now an icon tile, a
-     heading, a line and at least one control (`src/app/_quiet/`), and
-     these are the headings and the controls the 2026-09-20 board draws
-     for them. The refusal headings and lines live in `refused.ts`.
-
-     Every sentence here is **drafted** under the owner's 2026-09-16
-     ruling (#759), in this registry's voice, and named in the PR body so
-     the owner can correct it. */
+  /* ── The quiet pages ───────────────────────────────────────────
+   * A refusal, a scan that stopped, a removed report: the screens a stranger did not mean to land
+   * on. Each is an icon tile, a heading, a line and at least one control (`src/app/_quiet/`). The
+   * refusal headings and lines live in `refused.ts`. */
   "quiet.cooldown.head": "We Couldn’t Finish Scanning This Site",
   "quiet.removed.head": "This Report Was Removed",
   "control.scan-another": "Scan a Different Site",
   "control.real-reports": "Read Real Reports",
   "control.back-to-start": "Back to the Start",
 
-  /* ── The free-scans gallery, `/scans`, and the landing's strip (#1069) ── */
-  // SPEC §2 Gallery board. The words of board `PubScans`; the
-  // rest drafted in the registry's voice for the owner to correct.
+  /* ── The free-scans gallery, `/scans`, and the landing's strip ── */
   "gallery.eyebrow": "Scan Library",
   "gallery.heading": "Every Free Scan, in the Open",
   "gallery.subline": "{count} free reports, each at a lasting public link. See how businesses like yours show up on Google and AI.",
@@ -492,32 +398,27 @@ export const REPORT_COPY = Object.freeze({
   "gallery.empty.body": "Scan it now. It takes under a minute, then it shows here.",
   "gallery.empty.cta": "Scan this site",
 
-  // SPEC §6, owner D66 (issue 1311): the one line a report owes its reader
-  // where the site named a country or a language that is not measured yet.
-  // Drafted (#759).
+  // SPEC §6: the one line a report owes its reader where the site named a country or a language
+  // that is not measured yet.
   "report.locale.fell-back": "Searched on Google in {country}, in {language}. We don’t scan {unmeasured} yet.",
-  // A country or language on the list is never called unmeasured: the line
-  // names the pair the site read as and what ReachKit measures instead.
-  // Drafted (#759).
+  // A country or language on the list is never called unmeasured: the line names the pair the site
+  // read as and what ReachKit measures instead.
   "report.locale.pair-fell-back": "Searched on Google in {country}, in {language}. Your site is in {readLanguage}, and we scan {readCountry} in {ownLanguage}.",
   "report.locale.country-read-as": "Searched in {country}, in {language}, because your site is in {readLanguage}. Scan again to see {readCountry} in {ownLanguage}.",
   // A site that declares other markets: one is measured, chosen at setup.
-  // Drafted (#759).
   "report.locale.also-serves": "Your site serves {n} more markets. You can choose another at setup.",
   "report.locale.also-serves.one": "Your site serves one more market. You can choose it at setup.",
   "app.locale.also-serves": "Your site also serves {n} other markets; we measure one. Change it in Settings.",
   "app.locale.also-serves.one": "Your site also serves one other market; we measure one. Change it in Settings.",
-  // The measurement line of a report whose site could not be read, measured
-  // in D66's default, and what its Google listing reads as. Drafted (#759).
+  // The measurement line of a report whose site could not be read, measured in the default locale,
+  // and what its Google listing reads as.
   "report.locale.guessed": "We couldn’t read your site, so we searched Google in {country}, in {language}.",
   "report.locale.listing-reads": "Your Google listing says {country}.",
   "report.locale.site.pair": "{country} in {language}",
-  // The measurement line of a report measured anywhere but in US Google in
-  // English (D66). Drafted (#759).
+  // The measurement line of a report measured anywhere but in US Google in English.
   "report.measurement.in": "Searched on Google in {country}, in {language}.",
-  // The measurement line of a report measured in the town its site serves
-  // (D67, owner ruling 2026-10-15). The search vendor gives volumes by
-  // country only, so the line says so (issue 1480). Drafted (#759).
+  // The measurement line of a report measured in the town its site serves. The search vendor gives
+  // volumes by country only, so the line says so.
   "report.measurement.place": "Searched on Google near {place}, in {language}. Search counts are for all of {country}.",
 
   // The first screen (boards OfferReport, OfferReportTablet, OfferReportPhone); the AI counts say mentioned or linked (DESIGN One vocabulary).

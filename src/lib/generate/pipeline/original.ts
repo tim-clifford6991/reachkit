@@ -199,17 +199,18 @@ export function sourcingUrls(claims: readonly Pick<PackClaim, "url" | "secondHan
   return [...new Set(claims.filter((claim) => claim.secondHand !== true).map((claim) => claim.url))];
 }
 
-/** Whether a claim is a rival's price read too long ago to state (D59): more than `RIVAL_PRICE_MAX_AGE_D` days before
- *  `now`. A date that cannot be read is not an age. */
+/** Whether a claim is a rival's price read too long ago to state: more than `RIVAL_PRICE_MAX_AGE_D`
+ * days before `now`. A date that cannot be read is not an age. */
 export function staleRivalPrice(claim: Pick<PackClaim, "kind" | "readAt">, now: Date): boolean {
   if (claim.kind !== "rival_pricing") return false;
   const read = Date.parse(claim.readAt);
   return !Number.isNaN(read) && now.getTime() - read > RIVAL_PRICE_MAX_AGE_D * DAY_MS;
 }
 
-/** Whether an address may never be a page's grounding or one of its sources, on any site: a sign-in, account, basket,
- *  checkout or legal page (SPEC §7, 2026-10-10, issue 1393). The read of the customer's own pages leaves them out
- *  already (`./grounding.ts`); this holds the same line for everything else the pack carries an address for. */
+/** Whether an address may never be a page's grounding or one of its sources, on any site: a
+ * sign-in, account, basket, checkout or legal page (SPEC §7). The read of the customer's own pages
+ * leaves them out already (`./grounding.ts`); this holds the same line for everything else the
+ * pack carries an address for. */
 export function neverASource(url: string): boolean {
   return isAccountPage(url) || derivePurpose({ url, title: "", h1: "" }) === "legal";
 }

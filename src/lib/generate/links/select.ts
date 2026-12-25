@@ -1,6 +1,5 @@
-// SPEC §7 Rules ("Every asset links to real inventory pages … and to
-// earlier assets in its cluster", 2026-09-12; *Deep links*, 2026-10-10,
-// issue 1391) · §0 "Site profile".
+// SPEC §7 Rules ("Every asset links to real inventory pages … and to earlier assets in its
+// cluster", *Deep links*) · §0 "Site profile".
 //
 // Which of the customer's own pages a new page links to. Decided here, in
 // code, before a model is asked for a word — the model is told the list
@@ -43,7 +42,7 @@ import { linkWords, pageName, sameWord } from "./text";
  *  order one is taken where two share as much with the topic. */
 export const BUYING_PURPOSES = ["pricing", "product", "features"] as const satisfies readonly PagePurpose[];
 
-/** Why a page was chosen, as the draft screen says it (issue 1391). */
+/** Why a page was chosen, as the draft screen says it. */
 export type LinkWhy =
   /** Its title, heading or address shares these words with the page's topic. */
   | { kind: "topic"; words: string[] }
@@ -70,11 +69,9 @@ export type LinkTarget =
       said?: readonly string[];
     }
   | { source: "cluster"; url: string; label: string; why?: LinkWhy }
-  /** SPEC §7 (2026-09-20, #928): a page the site already has, whoever wrote
-   *  it — one of ours, or a page the
-   *  crawl read. "New pages link to known content where it helps the
-   *  reader", and the page a skipped topic was a repeat of is linked from
-   *  the pages related to it. */
+  /** SPEC §7: a page the site already has, whoever wrote it — one of ours, or a page the crawl
+   * read. "New pages link to known content where it helps the reader", and the page a skipped
+   * topic was a repeat of is linked from the pages related to it. */
   | { source: "known"; url: string; label: string; why?: LinkWhy };
 
 /** One earlier page of the cluster, as the store reads it. */
@@ -166,9 +163,9 @@ export function siteLinkTargets(a: {
     if (section !== null) perSection.set(section, 1);
   }
   for (const each of ranked) if (each.score > 1e-3) take(each);
-  // Short of the floor, the site's own main pages fill it — product,
-  // features, pricing, about, the section's own page first (`/pricing` over
-  // `/pricing/enterprise`) — and nothing else: fewer links, never a filler one (owner, 2026-11-17, #2722).
+  // Short of the floor, the site's own main pages fill it — product, features, pricing, about, the
+  // section's own page first (`/pricing` over `/pricing/enterprise`) — and nothing else: fewer
+  // links, never a filler one.
   if (chosen.length < CROSS_LINKS.SITE_MIN) {
     const main: readonly PagePurpose[] = [...BUYING_PURPOSES, "about"];
     const order = (purpose: PagePurpose): number => (main.includes(purpose) ? main.indexOf(purpose) : main.length);
@@ -198,8 +195,7 @@ export function siteLinkTargets(a: {
 }
 
 /**
- * The pages the site already has that a page about `query` may link to
- * (#928).
+ * The pages the site already has that a page about `query` may link to.
  *
  * The vetting — live, on this site, not itself — and the ranking are
  * `known-content/links.ts`'s, which is the one place that decides what a

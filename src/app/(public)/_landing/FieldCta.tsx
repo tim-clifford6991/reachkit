@@ -1,9 +1,8 @@
 "use client";
-// A secondary call to action on the landing: it brings the hero's field into
-// view with the cursor in it (SPEC §1, "Secondary CTAs scroll to the field").
-// A `type="button"`, never a second submit. It is the closing band's own
-// action and that band's one solid button — the one-solid rule is per
-// section (`docs/DESIGN.md`, the calm layer, 2026-09-24).
+// A secondary call to action on the landing: it brings the hero's field into view with the cursor
+// in it (SPEC §1, "Secondary CTAs scroll to the field"). A `type="button"`, never a second submit.
+// It is the closing band's own action and that band's one solid button — the one-solid rule is per
+// section (`docs/DESIGN.md`, the calm layer).
 
 import type React from "react";
 import { ArrowRight } from "lucide-react";

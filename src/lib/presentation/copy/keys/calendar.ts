@@ -1,91 +1,15 @@
-// src/lib/presentation/copy/keys/calendar.ts — BP-020 decision 5, WO-041
+// BUILD §4.6 — the calendar's sentences, inside the app shell (BUILD §4.4).
 //
-// The calendar's sentences. Three keys seeded (WO-041 step 3): the
-// no-presence-yet line for a date carrying no page, and the two cause
-// lines. Seeded with the empty value, owner-owed (constitution §1), and
-// written since #460. The block that owns the calendar fills every other
-// sentence this surface needs.
-//
-// 2026-09-05: issue #9 (BUILD §4.4) adds `calendar.head` — the one written
-// line this screen states inside the app shell until its own content lands
-// (issue #16, §4.6). Owner-owed and empty at first — it is a customer-
-// visible sentence (constitution §1) — until issue #16 filled it below.
-//
-// 2026-09-05, separately: issue #16 (BUILD §4.6) fills the calendar itself.
-// Twenty keys carry a value and **every one of them is a transcription of a
-// word or a sentence `BUILD.md` §4.6 itself prints**, on the same footing as
-// the thirteen band words in `bands.ts` and the five `shell.*` words issue
-// #9 filled (constitution rule 1.2: copying a recorded owner ruling is not
-// inventing one). Nothing here is composed:
-//
-//   `calendar.head`                — §4.6 `Head: "One page a day. Every day."`,
-//                                    the sentence the section prints in quotes.
-//                                    Superseded: the owner replaced it on
-//                                    2026-09-11 (#516) — see the note below.
-//   `calendar.stage.*`             — §4.6's filter cards, named there:
-//                                    "All/Live/Your review/Scheduled/Planned/
-//                                    Needs you" (and REQ-043 c2's same five).
-//   `calendar.action.*`            — §4.6's own action words: "review →
-//                                    *Read the full page* + Move/Veto; live →
-//                                    *View live page*; needs-you →
-//                                    *Reconnect*; planned → Move/Skip".
-//   `calendar.why.*`               — §4.6's `"Why this page" (search / asked /
-//                                    answered-today-by / you / done-when)`.
-//                                    The five row labels are those five
-//                                    handles with their hyphens read as the
-//                                    spaces they stand for and a leading
-//                                    capital — the same handle-versus-word
-//                                    spelling BP-019 decision 6 blessed for
-//                                    'not-yet' → "Not yet". No word is added
-//                                    and none is dropped.
-//
-// Six were owner-owed and empty until #460, because no sentence existed to
-// transcribe:
-// the three empty-date causes REQ-043 criterion 4 names but §4.6 does not
-// word, the provenance line criterion 10 asks for, the veto-deadline line,
-// and the supply half of the footnote — §4.6 states the supply *rule* to the
-// builder ("the empty state says so") and never says it to the customer.
-// Listed in issue #16's PR under "Owner owes".
-//
-// 2026-09-06, separately again: issue #116 (REQ-092 c5) adds one —
-// `calendar.empty.page-held`, the account a date carries when a page was
-// planned for it and did not go live on it because a ReachKit stop held it.
-// Registered owner-owed and **empty**, like the three empty-date causes
-// beside it and for the same reason, and written since #460. It is a
-// seventh cause, not a rewording of
-// `calendar.empty.page-cannot-go-live` — that line says a page can no longer
-// go live, and a held page still publishes.
-//
-// 2026-09-10, issue #460: every sentence this partition still owed is now
-// written — the owner approved the drafted set ("copy proposal
-// approved", proposal sheet
-// https://claude.ai/code/artifact/546f45a0-a996-4d25-b85e-fb03fda7b102)
-// and the strings land here byte for byte. The values that approval names
-// are the owner's; nothing here is composed.
-//
-// 2026-09-11, issue #516: `calendar.head` is rewritten. It was the last
-// sentence in the product that promised a page every day, and the owner's
-// Autopilot brief (DECISIONS 2026-09-10) rules that promise out: a day is
-// filled only by an opportunity that passes readiness, so the grid is not
-// guaranteed full and an empty day is competence, not an outage. The owner
-// approved the replacement string (DECISIONS 2026-09-11), and it lands here
-// byte for byte. BUILD §4.6's and UI-SPEC S14's printed headline are the
-// amended in the same change.
+// `calendar.empty.page-held` is not a rewording of `calendar.empty.page-cannot-go-live`: that line
+// says a page can no longer go live, and a held page still publishes. `calendar.head` never promises
+// a page every day: a day is filled only by an opportunity that passes readiness.
 import type { CopyPartition } from "../registry.ts";
 
 export const CALENDAR_COPY = Object.freeze({
-  // 2026-09-08, issue #354. The approved screen set (S14) draws this line
-  // on the one grid cell that has it, and ruling 11a makes its unbracketed
-  // strings approved copy: "nothing worth publishing". Filled from the set,
-  // not written here (constitution rule 1.2 — copying a recorded owner
-  // ruling is not inventing one).
-  //
-  // It is the CELL's line. The panel states the whole account, under
-  // `calendar.empty.supply-exhausted` below — DECISIONS 2026-09-07 (#209)
-  // gives the cell the first line and the panel all of it, and S14/S15 draw
-  // exactly that split for supply.
+  // The CELL's line. The panel states the whole account, under
+  // `calendar.empty.supply-exhausted` below.
   "cause.supply-exhausted": "nothing worth publishing",
-  // Plan's lead, cut to the board's first two sentences (SPEC §0 ≤20 words, owner R12 B11).
+  // Plan's lead, cut to the board's first two sentences (SPEC §0 ≤20 words).
 
   // §4.6's stage filter cards. `all` is a filter, not a stage.
   "calendar.stage.live": "Live",
@@ -94,8 +18,8 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.stage.planned": "Planned",
   "calendar.stage.needs-you": "Needs you",
 
-  // E5: Plan's seven days, each in one of five states, the stop control on
-  // a page that can still be stopped, and the week's spares. Drafted (#759).
+  // Plan's seven days, each in one of five states, the stop control on
+  // a page that can still be stopped, and the week's spares.
   "calendar.day.written": "Written",
   "calendar.day.stopped": "Stopped",
   "calendar.day.skipped": "Skipped",
@@ -118,106 +42,69 @@ export const CALENDAR_COPY = Object.freeze({
   // §4.6's stage-appropriate actions.
   "calendar.action.read-full-page": "Read the Full Page",
   "calendar.action.view-live-page": "View Live Page",
-  // Issue 882 (owner, 2026-09-18): every written page is readable from the
-  // calendar, not only the one in review. The review stage keeps §4.6's own
-  // word above, which asks for a judgement; every other stage says plainly
-  // what the way in opens. Drafted under issue 759's ruling.
+  // Every written page is readable from the calendar, not only the one in
+  // review. The review stage keeps §4.6's own word above, which asks for a
+  // judgement; every other stage says plainly what the way in opens.
   "calendar.action.read-page": "Read the Page as Written",
   // A page waiting on delivery opens where the customer fixes it.
   "calendar.action.check-destination": "Open Settings › Pages",
   "calendar.action.skip": "Stop This Page",
-  // SPEC §7 (2026-09-20, #908, issue #914) — "Screens and mail say *Stop
-  // this page*. 'Veto' remains the internal word and the name of the
-  // mechanism in this file." The key, the command, the column and the
-  // route are all still `veto`; only what the customer reads changed.
-  // The short form, and it is short because the canvas draws this control
-  // in the day panel's two-column secondary row beside *Skip* — the full sentence belongs on the page itself, where the
-  // draft screen says it in full.
+  // SPEC §7: screens and mail say *Stop this page*; the key, the command, the
+  // column and the route are all `veto`. The short form, because this control
+  // stands in the day panel's two-column secondary row beside *Skip*.
   "calendar.action.veto": "Stop This Page",
-  // SPEC §7 (2026-09-20, #908, issue #913) — "every action answers". Each
-  // of the writes the day panel offers says, in words, what became
-  // of the page; a write the machine refused says that nothing changed.
-  // The sentences are drafts in the registry's voice under issue 759's
-  // ruling, and the owner may correct them.
-  //
-  // They are stated as facts about the page and never as progress
-  // ("saving…"): the panel speaks only after the machine has answered, so
-  // there is no moment at which one of these is a guess.
-  // One refusal sentence for every write. What a refused write has in common
-  // is the only thing the customer needs: nothing moved. The machine's own
-  // word for why (`not_a_transition`, a guard name) is a developer's
-  // signal and is never shown.
+  // SPEC §7, "every action answers": each write the day panel offers says what
+  // became of the page, and only after the machine has answered.
+  // One refusal sentence for every write: nothing moved. The machine's own
+  // word for why (`not_a_transition`, a guard name) is never shown.
   "calendar.answer.refused": "That didn’t work, so the page is unchanged. Try again.",
 
-  // An answer engine's standing: a chip beside its engine, a chip beside its engine, each a statement of its own.
+  // An answer engine's standing: a chip beside its engine, each a statement of its own.
   "calendar.why.engine.names-you": "Mentions you",
   "calendar.why.engine.names-others": "Mentions competitors",
   "calendar.why.engine.names-no-one": "Names no one",
   "calendar.why.engine.no-answer": "No answer",
 
-  // Issue 857 (owner, 2026-09-17): the plan reaches only the day before the
-  // next weekly pass. The one quiet marker on the first date after it —
-  // the owner's own words. Drafted under issue 759's ruling.
+  // The plan reaches only the day before the next weekly pass: the one quiet
+  // marker on the first date after it.
   "calendar.horizon.marker": "Planned a week ahead, closer to the day",
 
-  // REQ-043 criterion 4's remaining causes, and criterion 10's one
-  // provenance line. Each is a written sentence no artifact states, so the
-  // words are the owner's.
+  // The remaining causes, and the one provenance line.
   "calendar.empty.instruction": "This date holds a fix on your own site. Only you can make it.",
   "calendar.empty.page-cannot-go-live": "The page for this date was stopped or taken down, so it won’t go live. No page replaces it.",
-  // #754 (owner 2026-09-16): the one held line offered both causes when the
-  // app knows which it is. Split into one line per setting — and a host
-  // waiting for its CNAME points at the record Settings shows. Drafted and
-  // shipped under the owner ruling of 2026-09-16 (#759).
+  // One held line per setting, since the app knows which it is; a host
+  // waiting for its CNAME points at the record Settings shows.
   "calendar.empty.page-held": "We stopped our own work, so this page waited. It goes live, in turn, once we start again.",
-  // The day panel's whole account of an exhausted supply — S15's `empty`
-  // arm, verbatim (ruling 11a, issue #354). Its cell states the first line
-  // alone, from `cause.supply-exhausted` above (#209).
+  // The day panel's whole account of an exhausted supply. Its cell states the
+  // first line alone, from `cause.supply-exhausted` above.
   "calendar.empty.supply-exhausted": "Nothing worth publishing on this date. The Monday check looks for more.",
-  // #765 (owner ruling 2026-09-16): a zero supply over a market that was
-  // never measured — the current scan derived no questions, or the site has
-  // never held an opportunity — is not "used up". Its own line, in the cell
-  // and the panel alike. Drafted and shipped under #759's ruling.
+  // A zero supply over a market that was never measured — the current scan
+  // derived no questions, or the site has never held an opportunity — is not
+  // "used up". Its own line, in the cell and the panel alike.
   "calendar.empty.supply-unmeasured": "We haven’t found enough searches for your market yet. Name a broader one in Settings and we’ll check again.",
-  // S15's `empty` arm leads with a chip carrying this word, so a date with
-  // no page is named rather than left as a bare numeral. Approved (11a).
-  // REQ-043 c10's one line. Every one of S15's five arms ends on the same
-  // measured tail — "measured Mon 8 Sep" — so that half is approved copy
-  // and is filled here (11a). The per-arm prefixes the set draws beside it
-  // ("written {ts}", "verified live {ts}", "last good delivery {date}")
-  // are not: two of the three name a fact the month model does not carry,
-  // and inventing a timestamp to print is the one thing this registry
-  // exists to prevent. Named in #354's PR as engine-owed.
-  // SPEC §7 (2026-09-20, #914): the customer's word for the interval.
+  // A chip carrying this word leads the panel, so a date with no page is named
+  // rather than left as a bare numeral.
+  // Only the measured date: the month model carries no written, verified or
+  // delivered time, and a timestamp is never invented to print.
 
-  // §7's one statement of supply, as §4.6's calendar makes it: the three
-  // arms of `supplyNotice`, in the engine's own precedence (exhausted >
-  // short > arrival shortfall). Three keys and not one, because they are
-  // three different claims — supply is gone / supply is running out /
-  // this month stops before the month does — and a customer reads exactly
-  // one of them. The words are the owner's: §4.6 states the supply *rule*
-  // to the builder and never words it for the customer, and
-  // `overview.supply.*` is the
-  // same three claims on a different screen, so neither is the other's
-  // string. `days` counts days of pages, so it is a text slot carrying a
-  // numeral, exactly as `overview.supply.*` declares it.
+  // §7's one statement of supply: the three arms of `supplyNotice`, in the
+  // engine's own precedence (exhausted > short > arrival shortfall). Three
+  // keys, because they are three different claims — supply is gone / supply
+  // is running out / this month stops before the month does. `days` counts
+  // days of pages, so it is a text slot carrying a numeral.
   "calendar.supply.exhausted": "Nothing worth publishing is left since {since}. The Monday check looks for more.",
-  // The same claim where the moment it ran out cannot be read (owner, PR
-  // #961, 2026-09-21). `SupplyNotice`'s `since` is `Date | null` by
-  // declaration, so this is a state a real site reaches and not only the
-  // fixture's — and the sentence the screen used to render for it filled
-  // the slot with an empty string: "… in your market, since . Monday’s
-  // re-measure…". A variant without the clause, never a blank: a date the
-  // product does not have is a date it does not mention.
+  // The same claim where the moment it ran out cannot be read:
+  // `SupplyNotice`'s `since` is `Date | null`. A variant without the clause,
+  // never a blank: a date the product does not have is one it does not mention.
   "calendar.supply.exhausted.undated": "Nothing worth publishing is left. The Monday check looks for more.",
-  // issue 784: the same statement over a market that was never measured (issue 765)
-  // — there was nothing to use up. Drafted under issue 759's ruling.
+  // The same statement over a market that was never measured: there was
+  // nothing to use up.
   "calendar.supply.unmeasured": "We haven’t found enough searches in your market to plan pages yet. Name a broader one in Settings and we’ll check again.",
-  // issue 855: the same zero while the market is still being measured — a pass
-  // stopped on a ceiling, measured again. Drafted under issue 759's ruling.
+  // The same zero while the market is still being measured — a pass
+  // stopped on a ceiling, measured again.
   "calendar.supply.measuring": "We’re still checking your market, so no pages are planned yet. Nothing is needed from you.",
   "calendar.supply.short": "Only {days} pages are left. The Monday check looks for more.",
-  // Issue 1559: the depth is a week and its spares, not a month. Drafted.
+  // The depth is a week and its spares, not a month.
   // Why pages stall, as one line under the statement of supply; a rule's own name never reaches the customer.
   "calendar.supply.stalled": "We wrote {written} pages in the last 7 days. Our writing rules stopped {stopped}.",
 
@@ -227,28 +114,21 @@ export const CALENDAR_COPY = Object.freeze({
   // against is never rewritten, so the row must say which of the three it
   // is rather than a single line that fits none of them.
   "calendar.done-when.top20": "your page is on Google’s first two pages for “{query}”",
-  // SPEC §4 2026-09-29 (D16, issue 1147): the page is credited only where
-  // the answer cites the page itself. Drafted (#759).
+  // SPEC §4: the page is credited only where the answer cites the page
+  // itself.
   "calendar.done-when.named-on": "an AI answer to “{question}” links this page",
   "calendar.done-when.gate-cleared": "the access check passes",
 
-  // ── The day card and the day panel (SPEC §7, 2026-09-20, #908; issue 930)
+  // ── The day card and the day panel (SPEC §7) ─────────────────────────────
   //
-  // "A day card holds the date and exactly one number …, the title cut to
-  // two lines, and one stage word … A day with no page says why in at most
-  // two words; the day panel carries the full reason."
-  //
-  // So every cause the calendar speaks now has **two** forms and not one:
-  // the ≤2-word hint the card carries, and the whole account the panel
-  // already carried. The pair is the same split DECISIONS 2026-09-07 (#209)
-  // made for supply, applied to every cause — and the short form is never a
-  // truncation of the long one, because two words cannot be a sentence cut
-  // in half. Drafted under issue 759's ruling; the owner corrects them.
+  // Every cause has **two** forms: the ≤2-word hint the card carries, and the
+  // whole account in the panel. The short form is never a truncation of the
+  // long one, because two words cannot be a sentence cut in half.
   "calendar.empty.short.instruction": "Your fix",
   "calendar.empty.short.page-cannot-go-live": "Stopped",
   "calendar.empty.short.customer-change-holds-pages": "Held back",
   "calendar.empty.short.page-held": "Held back",
-  // The two supply causes never reach a card — §7 (issue 857) states supply
+  // The two supply causes never reach a card — §7 states supply
   // once, at the top of the screen — but the map the card reads is total
   // over the causes, so a cause added to the union fails to compile rather
   // than drawing a blank word.
@@ -256,25 +136,24 @@ export const CALENDAR_COPY = Object.freeze({
   "calendar.empty.short.supply-exhausted": "No page",
   // ReachKit's own stop, where one is recorded for the day.
   "calendar.empty.short.reachkit-stopped": "We stopped",
-  // A day the product cannot explain (SPEC §7, 2026-10-07, issue 1321): its
-  // own two words and its own panel line, and neither says ReachKit
-  // stopped. Drafted under issue 759's ruling; the owner corrects them.
+  // A day the product cannot explain (SPEC §7): its own two words and its own
+  // panel line, and neither says ReachKit stopped.
   "calendar.empty.short.unexplained": "No page",
   "calendar.empty.unexplained": "No page is planned for this date yet.",
-  // Issue 857's quiet marker, in the room a card has for it. The full line
+  // The quiet marker, in the room a card has for it. The full line
   // (`calendar.horizon.marker`) is the panel's.
   "calendar.horizon.short": "Planned later",
 
   // What the page is: a new page, or an update of one the site already has
-  // (SPEC §7, 2026-09-20 — "a mark for an update"). The card carries the
+  // (SPEC §7, "a mark for an update"). The card carries the
   // mark and this word names it; the panel says it in full.
   "calendar.card.update": "Update",
   "calendar.card.new-page": "New page",
 
   // The panel's two section heads, and the one control that closes it.
 
-  // This Week: the head, the four numbers, the week card, how the week was
-  // chosen, the day states and the live pages. Drafted (#759).
+  // This Week: the head, the week card, how the week was chosen, the day states and the
+  // live pages.
   "calendar.eyebrow": "Week {n}",
   "calendar.title": "This Week’s {n} Pages",
   "calendar.title.one": "This Week’s Page",

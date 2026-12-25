@@ -1,7 +1,6 @@
-// Issue 1458 — the free on-page check, at the address v1 and v2 published.
-// One page, read once, ten checks, each fine or to fix with what was found.
-// It costs nothing: no vendor, no model, nothing stored. Before an address
-// is typed it draws the example page's result, in the same shape.
+// The free on-page check, at the address v1 and v2 published. One page, read once, ten checks, each
+// fine or to fix with what was found. It costs nothing: no vendor, no model, nothing stored. Before
+// an address is typed it draws the example page's result, in the same shape.
 import type React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";

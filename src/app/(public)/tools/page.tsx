@@ -1,6 +1,6 @@
-// Issue 1458 — the free tools, at the address v1 and v2 published: the two
-// page tools and the free scan, which is what v2's AI visibility check became.
-// Each card shows what its tool returns, read off the example business.
+// The free tools, at the address v1 and v2 published: the two page tools and the free scan, which
+// is what v2's AI visibility check became. Each card shows what its tool returns, read off the
+// example business.
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";

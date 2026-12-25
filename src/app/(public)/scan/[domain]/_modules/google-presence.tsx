@@ -1,5 +1,6 @@
-// SPEC §2 — Google, under the competitor table: the biggest search and who is first on it, and closed beneath it the searches the
-// customer is missing. Rivals are context, never alarms; no market total is summed here (owner, 2026-09-03).
+// SPEC §2 — Google, under the competitor table: the biggest search and who is first on it, and
+// closed beneath it the searches the customer is missing. Rivals are context, never alarms; no
+// market total is summed here.
 import type React from "react";
 import { Search } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";
@@ -15,10 +16,9 @@ import { retryPartWords } from "../_address/words";
 /** This part's retry, bound rather than inline — see `ai-answers.tsx` for why the sweep requires it. */
 const PRESENCE_PART: RetryPart = "presence";
 
-/** A column head, repeated beside its value in the stacked shape and hidden
- *  from `sm` where the real head row takes over (#956). It writes no
- *  sentence of its own — the caller passes the same `presence.absent-from.
- *  column.*` key the `<th>` above it uses. */
+/** A column head, repeated beside its value in the stacked shape and hidden from `sm` where the
+ * real head row takes over. It writes no sentence of its own — the caller passes the same
+ * `presence.absent-from. column.*` key the `<th>` above it uses. */
 function Label(p: { children: React.ReactNode }): React.JSX.Element {
   return <span className="text-base-content/70 text-xs sm:hidden">{p.children}</span>;
 }
@@ -70,7 +70,7 @@ export function GooglePresenceDetail(p: { section: PresenceSection }): React.JSX
     <div className="flex min-w-0 flex-col gap-4" data-testid="presence">
       {section.framing === "suppressed_no_rivals" ? <p className="text-sm">{copy("presence.no-rivals")}</p> : null}
       {section.mostSearched === undefined ? null : <MostSearched most={section.mostSearched} you={section.you.domain} />}
-      {/* SPEC §2 (owner, 2026-10-07, issue 1328): the searches open from their own name. */}
+      {/* SPEC §2: the searches open from their own name. */}
       <details className="group border-base-300 border-t pt-2" data-testid="presence-absent-from">
         <LinkSummary>
           {absentTitle}
@@ -79,46 +79,38 @@ export function GooglePresenceDetail(p: { section: PresenceSection }): React.JSX
           </span>
         </LinkSummary>
         <div className="hidden min-w-0 pt-2 group-open:block">
-          {/* **One table, two shapes (#956).** From `sm` it is the three-column
-              table it has always been, in the wrap that lets a wide row scroll.
-              Below `sm` there is no scroller at all — a column pushed off the
-              right edge of one is a column a phone reader never sees, and this
-              is the first screen a prospect meets, most often on a phone. The
-              row falls instead: the search on its own line, then the volume and
-              the holder each on a line of their own, labelled by the column
-              head that would have named them. That is #952's shape for the AI
-              answers grid, and `docs/DESIGN.md`'s 2026-09-20 rule read for a
-              table — "a bar gets its own full-width line under its label".
-
-              **No second DOM.** The head row is `hidden sm:table-header-group`
-              and each in-cell label is `sm:hidden`, so every string is written
-              once and only one of the two is ever on screen.
-
-              **The cells are subgrid, never `display: contents`** (#952's own
-              finding): a `contents` element generates no box, so
-              `getBoundingClientRect()` reports it at 0×0 and every value
-              inside measures as escaping its parent. A `col-span-2` subgrid
-              cell has a real box and still sits in the row's own two columns.
-
-              **Why the holder gets a line and not half of one.** It is a
-              domain — one unbreakable token in the mono face, which #256 fixed
-              in place by taking `break-words` off `.num`. Sharing a line with
-              the volume leaves it about 150px, which is where a fixture domain
-              already sits, so it would clamp; and a clamped value in the mono
-              face outside a scroller is what `checkNoClippingOrTruncation`
-              calls a clipped value, correctly. A full-width line is the box
-              changing instead, which is the rule.
-
-              **It keeps #947's tab stop, and keeps it at every width.** From
-              `sm` this wrap can still scroll, and a pane that scrolls with no
-              way into it from a keyboard is #947's defect returning. An
-              attribute cannot be given a breakpoint, so the tab stop stands
-              below `sm` too, where the wrap no longer scrolls — and what it
-              costs there is one stop on a *named* landmark, which announces
-              "5 biggest searches you're absent from" rather than nothing. That
-              is the cheaper of the two errors available.
-
-              No market-total footnote follows (owner, 2026-09-03). */}
+          {/* **One table, two shapes.** From `sm` it is the three-column table it has always been,
+            * in the wrap that lets a wide row scroll. Below `sm` there is no scroller at all — a
+            * column pushed off the right edge of one is a column a phone reader never sees, and this
+            * is the first screen a prospect meets, most often on a phone. The row falls instead: the
+            * search on its own line, then the volume and the holder each on a line of their own,
+            * labelled by the column head that would have named them. That is the AI answers grid's
+            * shape, and `docs/DESIGN.md`'s rule read for a table — "a bar gets its own full-width
+            * line under its label".
+            *
+            * **No second DOM.** The head row is `hidden sm:table-header-group`
+            * and each in-cell label is `sm:hidden`, so every string is written
+            * once and only one of the two is ever on screen.
+            *
+            * **The cells are subgrid, never `display: contents`**: a `contents` element generates no
+            * box, so `getBoundingClientRect()` reports it at 0×0 and every value inside measures as
+            * escaping its parent. A `col-span-2` subgrid cell has a real box and still sits in the
+            * row's own two columns.
+            *
+            * **Why the holder gets a line and not half of one.** It is a domain — one unbreakable
+            * token in the mono face. Sharing a line with the volume leaves it about 150px, which is
+            * where a fixture domain already sits, so it would clamp; and a clamped value in the mono
+            * face outside a scroller is what `checkNoClippingOrTruncation` calls a clipped value,
+            * correctly. A full-width line is the box changing instead, which is the rule.
+            *
+            * **It keeps its tab stop at every width.** From `sm` this wrap can still scroll, and a
+            * pane that scrolls needs a way into it from a keyboard. An attribute cannot be given a
+            * breakpoint, so the tab stop stands below `sm` too, where the wrap no longer scrolls —
+            * and what it costs there is one stop on a *named* landmark, which announces "5 biggest
+            * searches you're absent from" rather than nothing. That is the cheaper of the two errors
+            * available.
+            *
+            * No market-total footnote follows. */}
           <div
             className="min-w-0 sm:overflow-x-auto"
             tabIndex={0}
@@ -178,12 +170,12 @@ export function GooglePresenceDetail(p: { section: PresenceSection }): React.JSX
   );
 }
 
-/** REQ-004 c10/c11: named as absent in one written line; the rest of the report stays usable. */
+/** Named as absent in one written line; the rest of the report stays usable. */
 export function GooglePresenceAbsent(p: { retry?: CanonicalDomain }): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col items-start gap-3">
       <p className="text-sm">{copy("presence.absent")}</p>
-      {/* Issue 715: the same control the AI part draws; both are counted over the same SERPs, so the missing part is that stage's. */}
+      {/* The same control the AI part draws; both are counted over the same SERPs, so the missing part is that stage's. */}
       {p.retry !== undefined ? <RetryPartControl domain={p.retry} part={PRESENCE_PART} words={retryPartWords()} /> : null}
     </div>
   );

@@ -86,8 +86,7 @@ export function renderOf(markdown: string): string {
   return out;
 }
 
-/** The opening or closing line of a container block (SPEC §7, 2026-09-20):
- *  `:::answer`, `:::takeaways`, `:::`. */
+/** The opening or closing line of a container block (SPEC §7): `:::answer`, `:::takeaways`, `:::`. */
 const DIRECTIVE_FENCE_RE = /^[ \t]*:::[ \t]*[\w-]*[ \t]*$/gm;
 const DIRECTIVE_LINE_RE = /^[ \t]*:::[ \t]*[\w-]*[ \t]*$/;
 
@@ -97,9 +96,8 @@ export interface Sentence {
   text: string;
   /** Whether the Markdown it came from carried an address. */
   hasLink: boolean;
-  /** The addresses it links, as written (issue 1135): what the sourcing
-   *  rules hold against the pages the facts were read from. Only
-   *  `sentencesOf` fills it. */
+  /** The addresses it links, as written: what the sourcing rules hold against the pages the facts
+   * were read from. Only `sentencesOf` fills it. */
   links?: readonly string[];
 }
 
@@ -132,11 +130,10 @@ export const SENTENCE_END_RE =
 /**
  * A block's Markdown, cut into its sentences.
  *
- * **A link is never cut in two** (issue 1187). A cited page's title is often
- * a sentence of its own — `[We tested 15 tools. Here are the best.](…)` —
- * and cutting at its full stop left the first half a sentence with no
- * address beside it: a sourced figure read as an unsourced one, and the
- * source's words as the page's.
+ * **A link is never cut in two**. A cited page's title is often a sentence of its own — `[We tested
+ * 15 tools. Here are the best.](…)` — and cutting at its full stop left the first half a sentence
+ * with no address beside it: a sourced figure read as an unsourced one, and the source's words as
+ * the page's.
  */
 export function splitSentences(blockMarkdown: string): string[] {
   const links: string[] = [];
@@ -151,12 +148,11 @@ export function splitSentences(blockMarkdown: string): string[] {
  * One block of the draft as it stands **in the source**, with the offsets
  * it occupies there.
  *
- * `from` and `to` index the Markdown the caller passed, so a caller that
- * has to point at a block — the editor's lint marks (issue 932) — points
- * at the same span the rules reasoned over rather than splitting the text
- * again with rules of its own. That second splitter is the thing this
- * member exists to prevent: two notions of where a block begins is how a
- * mark comes to underline the sentence next to the offending one.
+ * `from` and `to` index the Markdown the caller passed, so a caller that has to point at a block —
+ * the editor's lint marks — points at the same span the rules reasoned over rather than splitting
+ * the text again with rules of its own. That second splitter is the thing this member exists to
+ * prevent: two notions of where a block begins is how a mark comes to underline the sentence next
+ * to the offending one.
  */
 export interface SourceBlock {
   raw: string;
@@ -267,9 +263,8 @@ export function headingKey(heading: string): string {
 const REFERENCE_ITEM_RE = /^[ \t]*[-*+][ \t]+\[[^\]\n]*\]\([^)\s]+\)(?:[^\n]{0,40}|(?: · [^·\n]{1,40})? · [^·\n]{1,36}\d{4})$/;
 
 /**
- * The draft with every reference list blanked: a heading whose section is
- * nothing but linked page titles — the sources list code writes at the foot
- * of a page (SPEC §7, 2026-09-29; issue 1135).
+ * The draft with every reference list blanked: a heading whose section is nothing but linked page
+ * titles — the sources list code writes at the foot of a page (SPEC §7).
  *
  * The rules judge what the page says, and a cited page's title is not the
  * page saying it: "We tested 15 tools", the title of a source, is neither an

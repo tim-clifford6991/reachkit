@@ -30,7 +30,7 @@ export async function takePlace(a: { userId: string; subscriptionId: string | nu
   }
 }
 
-/** How long the CDN may keep the count (owner, 2026-12-10): a buyer who started within this of the last place going may have seen one left. */
+/** How long the CDN may keep the count: a buyer who started within this of the last place going may have seen one left. */
 export const COUNT_KEPT_S = CACHE_CEILING_S;
 
 /** The account's founder place, or whether a launch-priced buyer (`startedAt`) started inside the count's cache after the last one went;

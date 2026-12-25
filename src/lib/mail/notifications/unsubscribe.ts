@@ -1,8 +1,9 @@
-// BUILD §12 · §4.7 — the kind-scoped unsubscribe token: one mail off, the other two untouched, nothing outside the three reachable.
-// Signed over `(userId, kind)`, ADR-042's `/unsubscribe/{token}`, a separate format from the lead opt-out's address-signed token.
-// No expiry, so a link never stops working. Reading is pure, so a scanner's prefetch switches nothing off; `applyUnsubscribeToken`,
-// reached by the page's button and RFC 8058's POST, is the only writer and is idempotent.
-// The key is `keyFor` a label no other token uses.
+// BUILD §12 · §4.7 — the kind-scoped unsubscribe token: one mail off, the other two untouched,
+// nothing outside the three reachable. Signed over `(userId, kind)` for `/unsubscribe/{token}`, a
+// separate format from the lead opt-out's address-signed token. No expiry, so a link never stops
+// working. Reading is pure, so a scanner's prefetch switches nothing off; `applyUnsubscribeToken`,
+// reached by the page's button and RFC 8058's POST, is the only writer and is idempotent. The key
+// is `keyFor` a label no other token uses.
 import { readToken, signToken } from "@/lib/crypto/keys";
 import { TOGGLABLE_KINDS, setNotifyPref, type NotifyKind } from "./index";
 

@@ -1,23 +1,20 @@
-// SPEC §7 (2026-09-29, *What every page carries*, issue 1137; D41, D42) —
-// the page, put together in code from the parts the writer returned.
+// SPEC §7 (*What every page carries*) — the page, put together in code from the parts the writer
+// returned.
 //
-// The writer returns the short answer, the takeaways, one body per section
-// of its type's template, the closing line and the buyer questions, and this
-// module lays them out: the `:::answer` box, the `:::takeaways` box, each
-// section under its heading in the template's order, the closing line last.
-// So the blocks' order and the heading levels are the page's by construction,
-// not by the model's good behaviour — the round-1 review's instruction
-// (owner, 2026-10-02): "enforce these in code, not only in the prompt".
+// The writer returns the short answer, the takeaways, one body per section of its type's template,
+// the closing line and the buyer questions, and this module lays them out: the `:::answer` box, the
+// `:::takeaways` box, each section under its heading in the template's order, the closing line
+// last. So the blocks' order and the heading levels are the page's by construction, not by the
+// model's good behaviour — the round-1 review's instruction: "enforce these in code, not only in
+// the prompt".
 //
-// `tidy` is the rest of that review, applied to every string a reader will
-// meet: a prompt's fact labels are stripped; "actually" is cut; a pull-quote
-// that is not a handed passage word for word is dropped (a quotation is
-// admitted only word for word — SPEC §7, *Two pools of facts*); a demo
-// caption and a byline or date line are dropped (the page prints its own byline and dates); and a promise of
-// the business's own is said at most twice, and the closing section on how
-// the business handles it says at most two of them (issue 1509). Nothing
-// here writes a word: it lays out, cuts and drops, and the battery reads
-// what is left.
+// `tidy` is the rest of that review, applied to every string a reader will meet: a prompt's fact
+// labels are stripped; "actually" is cut; a pull-quote that is not a handed passage word for word
+// is dropped (a quotation is admitted only word for word — SPEC §7, *Two pools of facts*); a demo
+// caption and a byline or date line are dropped (the page prints its own byline and dates); and a
+// promise of the business's own is said at most twice, and the closing section on how the business
+// handles it says at most two of them. Nothing here writes a word: it lays out, cuts and drops, and
+// the battery reads what is left.
 //
 // Deterministic, no I/O.
 import { PAGE_BLOCKS, TITLE } from "@/lib/config/constants";
@@ -40,8 +37,8 @@ export interface TidyInputs {
   language?: Language;
   /** Names that keep their capital in a heading: the business, its rivals. */
   names: readonly string[];
-  /** Each passage with the page it was read from, so a pull-quote of one that came back without its link is given it
-   *  (SPEC §7, 2026-09-29, D5: "renders as a quotation with a small link to its source"). */
+  /** Each passage with the page it was read from, so a pull-quote of one that came back without its
+   * link is given it (SPEC §7: "renders as a quotation with a small link to its source"). */
   sources?: readonly PassageSource[];
   /** The page's title (`titleOf`). */
   title: string;
@@ -99,11 +96,10 @@ export function nounCase(text: string, texts: readonly string[], proper: Readonl
   return opened(titled ? tokens.map((token, at) => (wrong[at] === null ? token : token.toLowerCase())).join(" ") : text);
 }
 
-/** A title or heading in sentence case (issue 1137, the round-1 review's
- *  "one title case across the site"): the first word capitalised, and after
- *  it only the words that own their capital or are proper nouns. A heading
- *  with at most one other capitalised word is already in sentence case — the
- *  one word is a name — and is left exactly as written. */
+/** A title or heading in sentence case (the round-1 review's "one title case across the site"): the
+ * first word capitalised, and after it only the words that own their capital or are proper nouns.
+ * A heading with at most one other capitalised word is already in sentence case — the one word is
+ * a name — and is left exactly as written. */
 export function sentenceCase(text: string, proper: ReadonlySet<string>): string {
   const tokens = text.split(/\s+/).filter(Boolean);
   const plain = tokens.slice(1).map(bareOf).filter((bare) => bare.length >= 4 && !ownsItsCapital(bare));
@@ -233,10 +229,9 @@ export function tidy(markdown: string, a: TidyInputs): string {
 }
 
 /**
- * The closing section on how the business handles the question, saying at
- * most `most` of its promises (issue 1509): a sentence that would say one
- * more is dropped, so the section is not every promise the site makes, the
- * same on every page. Nothing is written.
+ * The closing section on how the business handles the question, saying at most `most` of its
+ * promises: a sentence that would say one more is dropped, so the section is not every promise the
+ * site makes, the same on every page. Nothing is written.
  */
 export function withPromisesAtMost(body: string, promises: readonly string[], most: number = PAGE_BLOCKS.businessPromises): string {
   const runs = promises.map(runsOf).filter((each) => each.length > 0);
@@ -310,10 +305,9 @@ export function faqOf(entries: readonly FaqEntry[]): FaqEntry[] {
 const wordsIn = (text: string): number => (text.match(/\S+/g) ?? []).length;
 
 /**
- * The short answer held to its words (SPEC §7, 2026-09-29: 40–60). One that
- * runs over is cut after the last sentence that still fits, where what is
- * left is itself an answer of 40 words or more — nothing is written, a
- * sentence is dropped. One that cannot be cut to fit stands as written, and
+ * The short answer held to its words (SPEC §7: 40–60). One that runs over is cut after the last
+ * sentence that still fits, where what is left is itself an answer of 40 words or more — nothing is
+ * written, a sentence is dropped. One that cannot be cut to fit stands as written, and
  * `first_block_answers` stops it.
  */
 export function fitAnswer(answer: string): string {
@@ -407,8 +401,8 @@ const stepsOf = (body: string): number => body.split("\n").filter((line) => /^\d
 export interface LaidSection {
   key: string;
   heading: string;
-  /** How many numbered items it lists, where it lists two or more: a count
-   *  the page's title may state (issue 1389, "in 5 steps"). */
+  /** How many numbered items it lists, where it lists two or more: a count the page's title may
+   * state ("in 5 steps"). */
   items?: number;
   /** The free page's urls it was written from, as the writer named them. */
   from?: readonly string[];
@@ -456,9 +450,10 @@ function withTitleFigure(takeaways: string[], title: string, near: string, sourc
 }
 
 /**
- * The page, laid out from the writer's parts in the template's order (SPEC §7, D42: "one fixed template each"): the
- * short-answer box, the takeaways, then each section under its heading — the template's sections in turn, a repeated one
- * as often as the writer returned it up to its most, and a section whose key the template does not have left out.
+ * The page, laid out from the writer's parts in the template's order (SPEC §7: "one fixed template
+ * each"): the short-answer box, the takeaways, then each section under its heading — the template's
+ * sections in turn, a repeated one as often as the writer returned it up to its most, and a section
+ * whose key the template does not have left out.
  *
  * `closing` is returned apart from the body because the page's links are settled over the body first
  * (`../links/apply.ts` may append the chosen pages the text did not reach), and the closing line is its last word after that.
@@ -507,16 +502,15 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
   return {
     body: {
       title,
-      // The H1 is the title (issue 1389): a page says one thing to a searcher
-      // and to a reader.
+      // The H1 is the title: a page says one thing to a searcher and to a reader.
       heading: title,
       slug: parts.slug,
       description,
       bodyMarkdown: `${lead.join("\n\n")}\n\n${tidy(text.join("\n\n"), a)}`,
     },
     closing: tidyText(oneLine(parts.closing)),
-    // D42, Q&A: the page's own questions are its FAQ data, and it stores no
-    // others — each question with the paragraph that answers it.
+    // Q&A: the page's own questions are its FAQ data, and it stores no others — each question with
+    // the paragraph that answers it.
     faq:
       template.blocks.faq === null
         ? sections

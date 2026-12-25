@@ -528,7 +528,7 @@ export function aiPresenceOf(a: {
   const sample = aiSampleOf(a);
   if (sample.read === 0) return unmeasured(unmeasuredReasonOf(a.serps) ?? "undeterminable", a.at);
   // "AI answered none" is only established over enough reads; fewer is AI
-  // not read (master review of PR 1445).
+  // not read.
   if (sample.answered === 0) {
     return sample.read >= SCORE_ESTIMATE.noneMinReads
       ? unmeasured("undeterminable", a.at, NO_AI_ANSWERS)

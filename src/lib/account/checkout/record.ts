@@ -9,11 +9,10 @@ import { checkoutEvent } from "./redaction";
 export interface CheckoutFacts {
   readonly email: string;
   readonly stripeCustomerId: string;
-  /** The subscription this session opened, where it opened one. Read here
-   *  because provisioning stamps `users.paid_through` from it (issue #34)
-   *  and this is the one place the session is retrieved: the two webhook
-   *  deliveries are not ordered, so an account that waited for
-   *  `customer.subscription.created` to arrive could wait a month. */
+  /** The subscription this session opened, where it opened one. Read here because provisioning
+   * stamps `users.paid_through` from it and this is the one place the session is retrieved: the
+   * two webhook deliveries are not ordered, so an account that waited for
+   * `customer.subscription.created` to arrive could wait a month. */
   readonly subscriptionId: string | null;
   readonly origin: CheckoutOrigin;
   /** When Stripe opened the session, in its own unit (seconds). */
@@ -26,12 +25,10 @@ export type RecordResult =
   | { ok: true; facts: CheckoutFacts }
   | { ok: false; reason: "session_not_complete" | "session_incomplete_facts" | "vendor"; transient?: boolean };
 
-/** The `CheckoutOrigin` this session was opened with, read back out of the
- *  metadata `createCheckoutSession` wrote. A session whose metadata carries
- *  no scan id is a scanless purchase — the absence is the fact, and no
- *  other field of the session may supply one. In particular the payer's
- *  email domain and their billing address are never read as a domain
- *  (REQ-021 c7). */
+/** The `CheckoutOrigin` this session was opened with, read back out of the metadata
+ * `createCheckoutSession` wrote. A session whose metadata carries no scan id is a scanless
+ * purchase — the absence is the fact, and no other field of the session may supply one. In
+ * particular the payer's email domain and their billing address are never read as a domain. */
 function originFrom(metadata: Stripe.Metadata | null, customerId: string | null): CheckoutOrigin {
   const userId = metadata?.userId;
   if (metadata?.originKind === "restart" && typeof userId === "string" && userId.length > 0 && customerId !== null) return { kind: "restart", userId, customerId };
@@ -76,9 +73,8 @@ export async function recordCheckoutFacts(sessionId: string): Promise<RecordResu
 
   const origin = originFrom(session.metadata, customerIdOf(session));
 
-  // A session that did not complete has nothing to record and opens
-  // nothing (REQ-024 c2). This is the second place that is true — the
-  // first is the webhook, which only routes completed events — and both
+  // A session that did not complete has nothing to record and opens nothing. This is the second
+  // place that is true — the first is the webhook, which only routes completed events — and both
   // are deliberate: neither trusts the other to have checked.
   if (session.status !== "complete") {
     checkoutEvent({ sessionId, originKind: origin.kind, outcome: "session_not_complete" });

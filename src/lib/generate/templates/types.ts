@@ -1,4 +1,4 @@
-// SPEC §7 (2026-10-04, D42) — what a content type's template is.
+// SPEC §7 — what a content type's template is.
 //
 // A template is data: what the page is for, its
 // sections in order, the blocks it must carry, its length, and what the
@@ -19,9 +19,8 @@ export interface TemplateSection {
   repeat?: { min: number; max: number };
   /** The block the section must hold beside its opening paragraph. */
   block?: "table" | "steps";
-  /** Issue 1508: a section the page carries once where it lists the
-   *  alternatives to one product, and never otherwise. `gaps`: one the page
-   *  carries only on a gap of `pack.gaps`. */
+  /** A section the page carries once where it lists the alternatives to one product, and never
+   * otherwise. `gaps`: one the page carries only on a gap of `pack.gaps`. */
   when?: "alternatives" | "gaps";
   /** A section the page carries only where the pack holds at least `min`
    *  of these facts, and never otherwise (E10). */
@@ -36,9 +35,8 @@ export type SectionFacts = "inclusions" | "places" | "difference" | "passages" |
 /** One thing the context pack must hold. Each is checked in code
  *  (`../pipeline/pack.ts`), and its `need` names what is missing. */
 export type PackRequirement =
-  /** Options to compare, the customer among them: `min - 1` rivals whose
-   *  own pricing or feature page yielded a claim the table can hold
-   *  (`../pipeline/table.ts`, D47). */
+  /** Options to compare, the customer among them: `min - 1` rivals whose own pricing or feature
+   * page yielded a claim the table can hold (`../pipeline/table.ts`). */
   | { need: "options"; min: number }
   /** The customer's own price, from the knowledge base or its pages. */
   | { need: "own_price" }
@@ -72,8 +70,8 @@ export interface Template {
   blocks: {
     /** A comparison table: the customer's row and this many rivals. */
     table?: { rivals: number };
-    /** A numbered list of this many steps, at most `own` of them the
-     *  business's own (issue 1486). Absent `own`, any may be. */
+    /** A numbered list of this many steps, at most `own` of them the business's own. Absent `own`,
+     * any may be. */
     steps?: { min: number; max: number; own?: number };
     /** Buyer questions stored beside the page, each one of `pack.questions`. `null`: the page's own
      *  questions are its FAQ data and it stores no others. */
@@ -81,7 +79,7 @@ export interface Template {
     /** Every repeated section carries a date and a link to its source. */
     datedSources?: boolean;
   };
-  /** Words of body text. A page's `target` is what it aims at; `kept` and `keptAim` are a kept product page's own row (owner, 2026-11-17, #2722). */
+  /** Words of body text. A page's `target` is what it aims at; `kept` and `keptAim` are a kept product page's own row. */
   length: { floor: number; target: number; ceiling: number; kept?: number; keptAim?: { floor: number; target: number } };
   /** Whether stage 2 reads public pages for this type. */
   research: boolean;
@@ -91,8 +89,8 @@ export interface Template {
 }
 
 /**
- * What one language other than English supplies for the templates (SPEC §6,
- * owner D66): the rules a page in that language follows beside the house rules. English is the templates as they are written.
+ * What one language other than English supplies for the templates (SPEC §6): the rules a page in
+ * that language follows beside the house rules. English is the templates as they are written.
  */
 export interface TemplateWords {
   rules: readonly string[];

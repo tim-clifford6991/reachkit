@@ -20,8 +20,7 @@ export type Read =
 export const SPLIT = "grid grid-cols-1 lg:grid-cols-2";
 export const SINGLE = "grid grid-cols-1";
 export const HALF = "flex items-center justify-center px-4 py-12 sm:px-8 lg:px-18 lg:py-16";
-/** The accent half: a tint carrying the screen's own ink, never opacity on
- *  a saturated ground (the #937 contrast note on `/signin`). */
+/** The accent half: a tint carrying the screen's own ink, never opacity on a saturated ground. */
 export const PANEL = `${HALF} bg-primary/10`;
 /** The interaction half: the white of the board, not the page ground. */
 export const FORM_HALF = `${HALF} bg-base-100`;
@@ -180,7 +179,7 @@ export function Told(p: {
           </div>
         </>
       ) : (
-        // As in `Ask` (#328): with no title in this column, the head is the screen's `<h1>`.
+        // As in `Ask`: with no title in this column, the head is the screen's `<h1>`.
         <>
           {Icon === null ? null : (
             <span className={CHIP_QUIET} data-testid="veto-refused-chip">
@@ -193,7 +192,7 @@ export function Told(p: {
       <p data-testid="veto-message">
         {p.message}
       </p>
-      {/* `/signin`, not the plan (#937): this page takes no session, so a link into the app hit a wall. */}
+      {/* `/signin`, not the plan: this page takes no session, so a link into the app hit a wall. */}
       {p.retry === undefined ? (
         signInLink(p.signIn)
       ) : (

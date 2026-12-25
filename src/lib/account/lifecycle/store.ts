@@ -6,15 +6,13 @@
 // a `null` for one that holds nothing), one `dbAdmin()` cast at one
 // boundary.
 //
-// **`dbAdmin()` throughout, and that is load-bearing rather than
-// convenient** (ADR-051 point 3). Deletion stamps a tombstone, and every RLS
-// policy in this schema carries `deleted_at is null` — so the moment
-// `deleteAccount` has stamped it, the account's own rows are invisible to
-// `db()`. The mail this path then composes, and the purge that comes thirty
-// days later, would both find nothing at all through the request-scoped
-// client. The admin client is the only way either reaches a tombstoned
-// account, and that is precisely why unreachability is enforced by the row
-// policy and never by a caller remembering to filter.
+// **`dbAdmin()` throughout, and that is load-bearing rather than convenient**. Deletion stamps a
+// tombstone, and every RLS policy in this schema carries `deleted_at is null` — so the moment
+// `deleteAccount` has stamped it, the account's own rows are invisible to `db()`. The mail this
+// path then composes, and the purge that comes thirty days later, would both find nothing at all
+// through the request-scoped client. The admin client is the only way either reaches a tombstoned
+// account, and that is precisely why unreachability is enforced by the row policy and never by a
+// caller remembering to filter.
 //
 // **The purge is the only deleter.** `purgeStep` below is the one place in
 // this product that issues a `DELETE` against a customer's rows; no foreign
@@ -31,8 +29,8 @@ import { removeProjectDomain } from "@/lib/vendors/vercel/domains";
 import { identityAuth } from "../identity/auth";
 import { everyRow } from "@/lib/db/rows";
 
-/** The purge's last step: the account's Supabase Auth user (#468). Named
- *  as a table so `PURGE_ORDER` stays one list a reader can check. */
+/** The purge's last step: the account's Supabase Auth user. Named as a table so `PURGE_ORDER` stays
+ * one list a reader can check. */
 export const AUTH_USERS_TABLE = "auth.users";
 
 /** The account's hosted addresses on the hosting project, named as a table for the same reason. */
@@ -101,14 +99,12 @@ export interface LifecycleStore {
   /** Whether the website's free report stays public once the account is gone. A read that fails answers yes, so it is said and not hidden. */
   freeReportStays(siteId: string): Promise<boolean>;
 
-  /** The tombstone and the promised date, written together. ADR-051: this
-   *  writes two columns and issues no `DELETE` of any kind. `stamped` is
-   *  false where the account was already deleted. */
+  /** The tombstone and the promised date, written together. This writes two columns and issues no
+   * `DELETE` of any kind. `stamped` is false where the account was already deleted. */
   stampTombstone(userId: string, a: { deletedAt: Date; purgeDueAt: Date }): Promise<{ ok: true; stamped: boolean } | { ok: false }>;
 
-  /** Ends every session the account holds — Supabase Auth's
-   *  `admin.signOut(token, "global")` with the asking session's own token
-   *  (#468). */
+  /** Ends every session the account holds — Supabase Auth's `admin.signOut(token, "global")` with
+   * the asking session's own token. */
   endSessions(userId: string, at: Date): Promise<Ok>;
 
   /** The churn list's row for this address, which the purge never removes. */
@@ -237,9 +233,9 @@ export function supabaseLifecycleStore(): LifecycleStore {
 
     async purgeStep(a) {
       if (a.values.length === 0) return { ok: true };
-      // The account's `auth.users` row (#468): not a table this client can
-      // reach, so it goes through the admin API, one user at a time. A user
-      // already gone is done, which keeps the purge resumable.
+      // The account's `auth.users` row: not a table this client can reach, so it goes through the
+      // admin API, one user at a time. A user already gone is done, which keeps the purge
+      // resumable.
       if (a.table === AUTH_USERS_TABLE) {
         for (const id of a.values) {
           const gone = await identityAuth().deleteUser(id);

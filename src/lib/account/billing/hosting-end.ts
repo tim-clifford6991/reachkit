@@ -41,8 +41,8 @@ export function ownerOf(site: HostingRow): AccessAccount {
   };
 }
 
-/** REQ-076 c11's two occasions, as one queue. Sites are returned with the
- *  notice each is due, and a site due neither is absent. */
+/** The two occasions, as one queue. Sites are returned with the notice each is due, and a site due
+ * neither is absent. */
 export async function hostingEndNoticesDue(now: Date): Promise<readonly HostingNoticeDue[]> {
   const store = billingStore();
   const due: HostingNoticeDue[] = [];

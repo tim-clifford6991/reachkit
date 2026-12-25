@@ -1,14 +1,11 @@
 // BUILD §3 · §9 — the two indexing documents ReachKit's own address serves.
-// src/app/(public)/_seo/policies.ts — issue #326
+// src/app/(public)/_seo/policies.ts
 //
-// §3 lists `/robots.txt` and `/sitemap.xml` among the public routes. Until
-// this file existed only a customer's `content.` domain was answered on
-// those paths, and the app's own host was answered 404, which
-// `src/app/(hosted)/robots.txt/route.ts` recorded as deliberate: "quietly
-// taking over the product's own `/robots.txt` from inside the hosted edge
-// would be a policy change nobody asked for". Issue #326 is the policy
-// being asked for, so the two route handlers now answer a third host with
-// the two documents written here.
+// §3 lists `/robots.txt` and `/sitemap.xml` among the public routes. Until this file existed only a
+// customer's `content.` domain was answered on those paths, and the app's own host was answered
+// 404, which `src/app/(hosted)/robots.txt/route.ts` recorded as deliberate: "quietly taking over
+// the product's own `/robots.txt` from inside the hosted edge would be a policy change nobody asked
+// for". The two route handlers answer a third host with the two documents written here.
 //
 // **They live under `(public)` and not beside the hosted one.** These are
 // statements about ReachKit's own public routes; `(hosted)/policies.ts` is
@@ -28,23 +25,20 @@
 // `/scans`, and fetching each one only loads the database; `/api/` is where
 // a report page's script starts a paid scan, and a crawler runs scripts.
 //
-// **The sitemap names the indexable rows and nothing else** — no report
-// address ever (ADR-002 decision 1, REQ-001 c8: "no sitemap the product
-// publishes lists any report address"), no `(account)` path, no `(hosted)`
-// or preview address (§14 guardrail 6). It cannot name one by accident:
-// the only paths it can emit are `sitemapPaths()`, which is every
-// `indexable` row of the route table with no `{param}` in it.
+// **The sitemap names the indexable rows and nothing else** — no report address ever ("no sitemap
+// the product publishes lists any report address"), no `(account)` path, no `(hosted)` or preview
+// address (§14 guardrail 6). It cannot name one by accident: the only paths it can emit are
+// `sitemapPaths()`, which is every `indexable` row of the route table with no `{param}` in it.
 import { sitemapPaths } from "./routes";
 
 /**
  * The robots document ReachKit's own host serves.
  *
- * One wildcard group that allows the whole site, and this deployment's own
- * sitemap by absolute address. The six pinned AI readers take no group of
- * their own here: the pin is a promise about the *hosted* destination
- * (BUILD §9, REQ-059 c4), and naming them again on the app host would be a
- * second, unrequested policy wearing the same list. A named group added
- * here must repeat both `Disallow`s, or that reader ignores them.
+ * One wildcard group that allows the whole site, and this deployment's own sitemap by absolute
+ * address. The six pinned AI readers take no group of their own here: the pin is a promise about
+ * the *hosted* destination (BUILD §9), and naming them again on the app host would be a second,
+ * unrequested policy wearing the same list. A named group added here must repeat both `Disallow`s,
+ * or that reader ignores them.
  */
 export function appRobotsDocument(sitemapUrl: string): string {
   return `User-agent: *\nAllow: /\nDisallow: /scans?\nDisallow: /api/\n\nSitemap: ${sitemapUrl}\n`;

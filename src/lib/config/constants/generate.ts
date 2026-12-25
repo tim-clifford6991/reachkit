@@ -1,10 +1,10 @@
 // src/lib/config/constants/generate.ts — the context pack, the writer and its rules. Imports nothing.
 
-/** SPEC §7 (D41) — the five-stage pipeline's own bounds.
+/** SPEC §7 — the five-stage pipeline's own bounds.
  *
- *  `fixBeforeMs`: the one fix call is started only while the page has been
- *  in the making for less than this, so research, the write call and the fix
- *  call stay inside the draft job's invocation (`TIMING.jobsCeilingS`). */
+ * `fixBeforeMs`: the one fix call is started only while the page has been
+ * in the making for less than this, so research, the write call and the fix
+ * call stay inside the draft job's invocation (`TIMING.jobsCeilingS`). */
 export const PIPELINE = Object.freeze({
   fixBeforeMs: 165_000,
 } as const);
@@ -13,15 +13,14 @@ export const PIPELINE = Object.freeze({
  *  tried once more, and a customer's rewrite adds none past it. */
 export const MAX_AUTOMATIC_ATTEMPTS = 2;
 
-/** What a context pack carries at most (SPEC §7, D41 stage 2): the business
- *  passages handed to the writer, the site's published and planned pages
- *  (D36: at most 100), and a Q&A page's questions (D42: 5–8). A business
- *  fact already stated on `repeatedOn` of the site's live pages is offered
- *  last: each page says something its siblings do not. */
+/** What a context pack carries at most (SPEC §7): the business passages handed to the writer, the
+ * site's published and planned pages (at most 100), and a Q&A page's questions (5–8). A business
+ * fact already stated on `repeatedOn` of the site's live pages is offered last: each page says
+ * something its siblings do not. */
 export const PACK = Object.freeze({ facts: 40, pages: 100, questions: 8, repeatedOn: 2 } as const);
 
-/** SPEC §7 (D61): two headings are too alike where they share this fraction
- *  of the longer one's words, or open with this many of the same words. */
+/** SPEC §7: two headings are too alike where they share this fraction of the longer one's words, or
+ * open with this many of the same words. */
 export const DISTINCT_HEADINGS = Object.freeze({ overlap: 0.6, opening: 6 } as const);
 
 /** How many entries each list the model answers with may carry. An
@@ -155,11 +154,9 @@ export const PAGE_BLOCKS = Object.freeze({
   businessPromises: 2,
 } as const);                                                   // §7
 
-/** SPEC §7 — what the prose check holds a generated page to
- *  (`src/lib/generate/rules/prose.ts`). Each threshold is set above what the
- *  pages people wrote reach and below what the stored pages did
- *  (`docs/walk/prose-gate.md`, `npm run eval:content -- --prose`): drafted
- *  from that measurement, the owner corrects them. */
+/** SPEC §7 — what the prose check holds a generated page to (`src/lib/generate/rules/prose.ts`).
+ * Each threshold is set above what the pages people wrote reach and below what the stored pages
+ * did (`docs/walk/prose-gate.md`, `npm run eval:content -- --prose`). */
 export const PROSE = Object.freeze({
   /** Joining dashes: more than `perThousand` a thousand words, and at least
    *  `least` — a short page with one aside is not stopped. People's pages
@@ -194,11 +191,9 @@ export const VOICE = Object.freeze({
   evidence: { min: 2, max: 4 },
 } as const);                                                   // §7
 
-/** SPEC §7 (D51) — what the stage-4 `title` check holds a page's `<title>`
- *  and its meta description to. The numbers, the year's types and the banned
- *  patterns are the ruling's; the engine names and the first three words of
- *  a search term are how code reads "an engine" and "the search term"
- *  (drafted). */
+/** SPEC §7 — what the stage-4 `title` check holds a page's `<title>` and its meta description to.
+ * The engine names and the first three words of a search term are how code reads "an engine" and
+ * "the search term". */
 export const TITLE = Object.freeze({
   chars: { min: 30, max: 65 },
   /** The search's wording starts within this many characters of the title. */
@@ -229,15 +224,14 @@ export const TITLE = Object.freeze({
   ],
   /** Named beside every one of `AI_ENGINES`. */
   engines: ["google", "ai overviews"],
-} as const);                                                   // §7 · D51
+} as const);                                                   // §7
 
 
 
-/** SPEC §7 (*Two pools of facts*) — the research step's bounds. Chosen,
- *  except where the ruling names the figure: "a market statistic older than
- *  three years is not used". The rest are sized so the step stays a fraction of
- *  `CAPS.DRAFT_C`: thirteen pages of `readWords` words are four small-tier
- *  calls, about 7¢. */
+/** SPEC §7 (*Two pools of facts*) — the research step's bounds. Chosen, except one figure the owner
+ * set: a market statistic older than three years is not used. The rest are sized so the step stays
+ * a fraction of `CAPS.DRAFT_C`: thirteen pages of `readWords` words are four small-tier calls,
+ * about 7¢. */
 export const RESEARCH = Object.freeze({
   /** The target's top results that are read, from the stored top ten. */
   topResults: 3,
@@ -253,13 +247,10 @@ export const RESEARCH = Object.freeze({
    *  claim calls still read `topResults`). */
   namedFrom: 5,
   namedOn: 2,
-  /** Drafted default: a listicle counts at least `optionsMin` options, the
-   *  business among them, or it is not written that day (D26); under
-   *  `optionsAim` its method section says why only those qualified. */
   optionsMin: 4,
   optionsAim: 5,
-  /** D56: a rival's pages are found in its own sitemap — at most this many
-   *  addresses of it, from this many sitemaps of an index. */
+  /** A rival's pages are found in its own sitemap — at most this many addresses of it, from this
+   * many sitemaps of an index. */
   sitemaps: 3,
   sitemapUrls: 2000,
   /** The searches the title call writes for a page's sources, and the results of them the picking call reads. */
@@ -273,8 +264,8 @@ export const RESEARCH = Object.freeze({
   fewPages: 3,
   /** A page with fewer readable words than this states nothing to cite. */
   minWords: 80,
-  /** SPEC §7 (D41): a page's research is at most two model calls, so the
-   *  pages read are split over two; seven to a call is the most one reads. */
+  /** SPEC §7: a page's research is at most two model calls, so the pages read are split over two;
+   * seven to a call is the most one reads. */
   calls: 2,
   pagesPerCall: 7,
   claimsPerPage: 5,
@@ -282,9 +273,9 @@ export const RESEARCH = Object.freeze({
   briefFacts: 24,
   /** Of `briefFacts`, the slots rivals' and products' own pages leave to the other claims there are (SPEC §7). */
   outsideRoom: 6,
-  /** *Current insights* (D48): the news searches it buys — the market's
-   *  category, then its synonyms in their stored order — and, of the results
-   *  they date inside `recentDays`, how many are read and how many kept. */
+  /** *Current insights*: the news searches it buys — the market's category, then its synonyms in
+   * their stored order — and, of the results they date inside `recentDays`, how many are read and
+   * how many kept. */
   newsSearches: 3,
   recentRead: 8,
   recentPages: 5,
@@ -292,11 +283,10 @@ export const RESEARCH = Object.freeze({
    *  words of each it is shown. */
   recentJudged: 8,
   judgedWords: 120,
-  /** D41 (drafted default): a *current insights* page reads web results
-   *  published inside this many days. */
+  /** A *current insights* page reads web results published inside this many days. */
   recentDays: 30,
-  /** A Q&A's questions (D61): the related searches of the target's SERP
-   *  whose volume one keyword-overview call measures. */
+  /** A Q&A's questions: the related searches of the target's SERP whose volume one keyword-overview
+   * call measures. */
   relatedSearches: 10,
   readTimeoutMs: 10_000,
   /** Repeated figures are followed to their originals this many claims at once, for this long in all. */
@@ -317,12 +307,11 @@ export const HEADING_GAPS = Object.freeze({
   headingsPerPage: 40,
 } as const);
 
-/** SPEC §7 (D12) — *a new page adds what the web does not say*.
+/** SPEC §7 — *a new page adds what the web does not say*.
  *
- *  `min` is the ruling's: at least three claims found neither in the
- *  target's top results nor on the customer's pages; a page without a
- *  business fact stands on research alone. `maxClaims` is a drafted bound on
- *  how many claims the listing may return. */
+ * `min` is at least three claims found neither in the target's top results nor on the customer's
+ * pages; a page without a business fact stands on research alone. `maxClaims` is a drafted bound
+ * on how many claims the listing may return. */
 export const ADDS = Object.freeze({
   min: 3,
   maxClaims: 12,

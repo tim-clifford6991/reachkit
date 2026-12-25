@@ -264,9 +264,9 @@ export default async function ScansPage(props: {
                 className="-m-1 flex min-w-0 items-center gap-2 sm:flex-col sm:items-start sm:gap-1"
               >
                 <span className="eyebrow hidden flex-none pl-1 sm:inline">{copy("gallery.filter.label")}</span>
-                {/* On a phone one row that scrolls sideways and never wraps (issue 1377); from sm
-                    the pills wrap under their label, as the board draws them. The padding keeps a
-                    pill's focus ring inside the scrolling box, and the `nav` gives it back. */}
+                {/* On a phone one row that scrolls sideways and never wraps; from sm the pills wrap
+                    under their label, as the board draws them. The padding keeps a pill's focus ring
+                    inside the scrolling box, and the `nav` gives it back. */}
                 <ul className="flex min-w-0 flex-1 gap-1 overflow-x-auto p-1 sm:flex-wrap sm:overflow-visible">
                   {pills.map((pill) => {
                     const current = pill.kind === view.kind;
@@ -292,7 +292,7 @@ export default async function ScansPage(props: {
                   role="search"
                   className="min-w-0 flex-1 sm:max-w-md"
                 >
-                  {/* From sm the field carries its visible label, as the board draws it; on a phone its placeholder says it (issue 1377). */}
+                  {/* From sm the field carries its visible label, as the board draws it; on a phone its placeholder says it. */}
                   <span aria-hidden className="mb-1 hidden text-sm font-semibold sm:block">
                     {copy("gallery.search.label")}
                   </span>

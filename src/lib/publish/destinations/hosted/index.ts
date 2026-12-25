@@ -1,7 +1,7 @@
 // BUILD §9 — the hosted destination adapter: `content.{customer-domain}` by CNAME to the edge route
-// `src/app/(hosted)/**`, which serves pages by Host header.
-// It writes no external system: the page is the `publications` row, whose unique index is the at-most-once guarantee
-// (ADR-080), and no byte leaves the process. `deliver` composes the address; the writer of the row clears the cache.
+// `src/app/(hosted)/**`, which serves pages by Host header. It writes no external system: the page
+// is the `publications` row, whose unique index is the at-most-once guarantee, and no byte leaves
+// the process. `deliver` composes the address; the writer of the row clears the cache.
 import type {
   DeliveryResult,
   DestinationAdapter,
@@ -55,8 +55,8 @@ export const HOSTED_ADAPTER: DestinationAdapter = Object.freeze({
     };
   },
 
-  /** `removed` (ADR-081 decision 3): `unpublish()` writes the row's `unpublished_at`, which the edge
-   *  answers 410 from, then clears the tags. */
+  /** `removed`: `unpublish()` writes the row's `unpublished_at`, which the edge answers 410 from,
+   * then clears the tags. */
   async unpublish(): Promise<UnpublishResult> {
     return { ok: true, outcome: "removed" };
   },

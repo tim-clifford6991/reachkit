@@ -1,5 +1,4 @@
-// SPEC.md §2 ("what is stored") · §5 Rules ("The site profile is confirmed
-// here") · §12 ruling 8 (2026-09-12).
+// SPEC.md §2 ("what is stored") · §5 Rules ("The site profile is confirmed here") · §12.
 //
 // The profile's reads and writes, and the one rule that keeps a customer's
 // own words safe from a refresh.
@@ -78,11 +77,9 @@ export async function readSiteProfile(domain: string): Promise<SiteProfile | nul
   if (row === undefined) return null;
   return {
     domain: row.domain,
-    // A name stored before issue 1380 may be a whole page title; it is
-    // read as the brand, like a new one, and a call to action, a category,
-    // a placeholder or a bot-protection page's name is read as none
-    // (issues 1379, 1384, 1479); the stored home title says how the site
-    // cases its name.
+    // An older stored name may be a whole page title; it is read as the brand, like a new one, and
+    // a call to action, a category, a placeholder or a bot-protection page's name is read as none;
+    // the stored home title says how the site cases its name.
     siteName: storedSiteName(row, inventoryOf(row.inventory)[0]?.title),
     products: stringList(row.products),
     claims: stringList(row.claims),
@@ -95,11 +92,9 @@ export async function readSiteProfile(domain: string): Promise<SiteProfile | nul
 }
 
 /**
- * One pass's reading of a site, written whole. An upsert on the domain
- * because a refresh replaces the derived facts rather than accumulating
- * them: §12 ruling 8's profile is what the site says *now*, and a merge
- * would leave a page that has since been deleted in the inventory
- * drafting links from.
+ * One pass's reading of a site, written whole. An upsert on the domain because a refresh replaces
+ * the derived facts rather than accumulating them: §12's profile is what the site says *now*, and a
+ * merge would leave a page that has since been deleted in the inventory drafting links from.
  *
  * **What a pass did not read, it does not erase.** The free pass crawls
  * but does not infer (`index.ts` says why), so it arrives here with no
@@ -187,18 +182,17 @@ export async function saveVoiceText(a: { siteId: string; text: string }): Promis
   if (error) throw new Error(`site profile: could not save the voice for ${a.siteId}: ${error.message}`);
 }
 
-/** The voice the customer fixed for their pages in Settings (SPEC §7, issue
- *  1390): `null` hands the choice back to ReachKit. */
+/** The voice the customer fixed for their pages in Settings (SPEC §7): `null` hands the choice back
+ * to ReachKit. */
 export async function saveWritingVoice(a: { siteId: string; voice: "ours" | "guide" | "short" | null }): Promise<void> {
   const { error } = await dbAdmin().from("sites").update({ writing_voice: a.voice }).eq("id", a.siteId);
   if (error) throw new Error(`site profile: could not save the writing voice for ${a.siteId}: ${error.message}`);
 }
 
 /**
- * The logo a pass read (#1069), written beside the profile it belongs to.
- * Only a pass that found one writes: a read that timed out says nothing
- * about the site, and must not take away the mark an earlier pass kept.
- * The row exists — `writeSiteProfile` has just upserted it.
+ * The logo a pass read, written beside the profile it belongs to. Only a pass that found one
+ * writes: a read that timed out says nothing about the site, and must not take away the mark an
+ * earlier pass kept. The row exists — `writeSiteProfile` has just upserted it.
  */
 export async function writeSiteLogo(domain: string, logo: SiteLogo): Promise<void> {
   const { error } = await dbAdmin()
@@ -260,9 +254,8 @@ export async function hasSiteLogo(domain: string): Promise<boolean> {
   return (data?.length ?? 0) > 0;
 }
 
-/** What the scan read of the main site (issue 1511), written beside the
- *  profile it was read with. Its own statement, as the logo is: a pass whose
- *  write of it fails still keeps the profile. */
+/** What the scan read of the main site, written beside the profile it was read with. Its own
+ * statement, as the logo is: a pass whose write of it fails still keeps the profile. */
 export async function writeMainSite(domain: string, mainSite: MainSite): Promise<void> {
   const { error } = await dbAdmin()
     .from("site_profiles")

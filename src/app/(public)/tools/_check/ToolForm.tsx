@@ -1,6 +1,6 @@
-// Issue 1458 — the one field both free tools ask for: a page address, sent
-// back to the same address as `?url=`. A plain GET form: it works with no
-// script, and the result is a page of its own the visitor can share.
+// The one field both free tools ask for: a page address, sent back to the same address as `?url=`.
+// A plain GET form: it works with no script, and the result is a page of its own the visitor can
+// share.
 import type React from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { copy } from "@/lib/presentation/copy";

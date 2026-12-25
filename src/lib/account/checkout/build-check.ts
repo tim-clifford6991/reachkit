@@ -1,7 +1,8 @@
 // src/lib/account/checkout/build-check.ts — BUILD §13
 //
-// ADR-052's third point, run by the production build (`scripts/check-price.mjs`, npm's `prebuild`) rather than at every
-// boot: a crossed price fails the build, so it never reaches READY and the last good deployment keeps serving.
+// The price check run by the production build (`scripts/check-price.mjs`, npm's `prebuild`) rather
+// than at every boot: a crossed price fails the build, so it never reaches READY and the last good
+// deployment keeps serving.
 
 /** What the build is told. Every field is a name from a closed set or a mismatch message, never a binding's value. */
 export type PriceCheck =

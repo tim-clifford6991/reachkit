@@ -1,9 +1,10 @@
-// The owner's spend alert — §6.5's ceilings and the kill switch, as a block list only (ADR-040). One shape: the occasion picks the line.
-// Only a refused spend is told at once; a warning and a free-path bound are digest rows.
-// A site cap gets a third fact row naming whose ceiling it was, as a closed value; never a domain.
-// The cent figures are two tiles under the owner's keyed labels, so no unit or currency is invented here.
-// The kill-switch alert carries the day's two figures too: what was spent when it moved is the context the owner wants.
-// An unreadable ledger carries no figures: a spend nobody could read is never written as one.
+// The owner's spend alert — §6.5's ceilings and the kill switch, as a block list only. One shape:
+// the occasion picks the line. Only a refused spend is told at once; a warning and a free-path
+// bound are digest rows. A site cap gets a third fact row naming whose ceiling it was, as a closed
+// value; never a domain. The cent figures are two tiles under the owner's keyed labels, so no unit
+// or currency is invented here. The kill-switch alert carries the day's two figures too: what was
+// spent when it moved is the context the owner wants. An unreadable ledger carries no figures: a
+// spend nobody could read is never written as one.
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { FactRow, MailBlock } from "../../blocks/types";

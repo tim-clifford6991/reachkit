@@ -1,7 +1,7 @@
 // src/lib/account/identity/index.ts — BUILD §13, §4.7
 //
-// The identity module's one door: the link, the session, and the address a
-// customer signs in with — all three on Supabase Auth since #468.
+// The identity module's one door: the link, the session, and the address a customer signs in with —
+// all three on Supabase Auth.
 export {
   CHECKOUT_RETURN_PATH,
   CHECKOUT_SESSION_PLACEHOLDER,

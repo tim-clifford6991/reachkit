@@ -6,14 +6,12 @@
 // so every symbol another module is allowed to know about is named here and
 // every symbol that is not named here is private by construction.
 //
-// The fence is ADR-050's lintable half — "nothing outside
-// `src/lib/account/billing/**` may import `users.paid_through`'s reader or
-// re-derive access from `plan_status`". Its behavioural half, that no other
-// module computes an access predicate of its own, is
-// `tests/account/billing/single-gate.test.ts`, which the fence does not
-// replace: a fence catches an import, and "computes no predicate of their
-// own" is not a lexical property. Deleting that test because the lint rule
-// exists would leave a check that looks like it holds and does not.
+// The lint fence is the lintable half — "nothing outside `src/lib/account/billing/**` may import
+// `users.paid_through`'s reader or re-derive access from `plan_status`". Its behavioural half, that
+// no other module computes an access predicate of its own, is
+// `tests/account/billing/single-gate.test.ts`, which the fence does not replace: a fence catches an
+// import, and "computes no predicate of their own" is not a lexical property. Deleting that test
+// because the lint rule exists would leave a check that looks like it holds and does not.
 //
 // `billingStore` is exported for the suites alone: nothing in `src/` outside
 // this module imports it, which `tests/account/billing/single-gate.test.ts` holds.

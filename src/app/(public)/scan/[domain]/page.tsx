@@ -23,17 +23,16 @@
 // **A removed report shows its removal line here** (200, `noindex`) from the clear after the takedown;
 // `next.config.ts` rewrites its address to the 410 handler from the next deploy (SPEC §2).
 //
-// **No session read, no cookie set, no gate** (REQ-001 c6/c10): there is
-// no auth call in this file and none in anything it imports.
+// **No session read, no cookie set, no gate**: there is no auth call in this file and none in
+// anything it imports.
 //
 // **Rendered once per change** (SPEC §2): the render reads no header, query or
 // visitor, so one copy is served from the CDN. Each writer clears the
 // domain's tag, the tick clears it when the clock re-answers the report, and
 // the offer's writers clear `offer`; the hour is the ceiling for the rest.
 //
-// **`noindex` twice over** (ADR-002, REQ-001 c8): the meta tag is the
-// `metadata` export below, and the `X-Robots-Tag` header is declared for
-// this path in `next.config.ts` so it rides on every response the path
+// **`noindex` twice over**: the meta tag is the `metadata` export below, and the `X-Robots-Tag`
+// header is declared for this path in `next.config.ts` so it rides on every response the path
 // produces, the 308 included. Neither half is enough alone.
 import { cache } from "react";
 import { permanentRedirect } from "next/navigation";
@@ -76,21 +75,18 @@ export function generateStaticParams(): { domain: string }[] {
 }
 
 /**
- * ADR-002: report pages are `noindex` forever and in no sitemap. The meta
- * half of that promise; `next.config.ts` carries the header half.
+ * Report pages are `noindex` forever and in no sitemap. The meta half of that promise;
+ * `next.config.ts` carries the header half.
  *
- * Since issue #326 the directive is no longer written here — it is the
- * `indexable: false` on this route's row in `_seo/routes.ts`, the same row
- * the app host's sitemap reads, so the page and the sitemap can no longer
- * disagree about it. What this function adds is the rest of the `<head>`:
- * a title and a description that name the domain (REQ-001 c7's copied
- * address unfurls per-domain or it says nothing), and the canonical
- * address, which is the *canonical* domain and not the segment as written
- * — ADR-020's one parser, and the address this page 308s to anyway.
+ * The directive is the `indexable: false` on this route's row in `_seo/routes.ts`, the same row the
+ * app host's sitemap reads, so the page and the sitemap cannot disagree about it. What this
+ * function adds is the rest of the `<head>`: a title and a description that name the domain (the
+ * copied address unfurls per-domain or it says nothing), and the canonical address, which is the
+ * *canonical* domain and not the segment as written — the one parser, and the address this page
+ * 308s to anyway.
  *
- * A segment that does not parse has no canonical to name: REQ-001 c4's
- * `malformed` arm is one written line, not a report, and the row's pattern
- * is passed instead of a composed address.
+ * A segment that does not parse has no canonical to name: the `malformed` arm is one written line,
+ * not a report, and the row's pattern is passed instead of a composed address.
  */
 export async function generateMetadata({
   params,
@@ -111,10 +107,9 @@ export async function generateMetadata({
   });
 }
 
-/** REQ-001 c4: a segment that does not parse is answered with the
- *  `malformed` arm — one written line and the landing field — never a 404
- *  and never a scan. Every other arm comes from the store, except on a
- *  reserved name, where the fixture answers instead. */
+/** A segment that does not parse is answered with the `malformed` arm — one written line and the
+ * landing field — never a 404 and never a scan. Every other arm comes from the store, except on a
+ * reserved name, where the fixture answers instead. */
 const resolve = cache(async (rawSegment: string): Promise<AddressState> => {
   const parsed = parseDomain(rawSegment);
   if (!parsed.ok) {
@@ -133,19 +128,18 @@ export default async function ScanAddressPage({ params }: { params: Promise<{ do
   const { domain } = await params;
   const raw = decodeURIComponent(domain);
 
-  // REQ-001 c2: one address per domain. The 308 happens before any arm
-  // renders, so no arm is ever served at two URLs.
+  // One address per domain. The 308 happens before any arm renders, so no arm is ever served at two
+  // URLs.
   const redirectTo = canonicalRedirect(raw);
   if (redirectTo !== null) permanentRedirect(redirectTo.redirectTo);
 
   // Each read starts at once, so the report waits on the slowest, never on their sum.
   const [state, taken] = await Promise.all([resolve(raw), takenNow()]);
-  // No `Surface` here. ADR-093 decision 6 puts one at every *screen* root,
-  // and seven arms are seven screens with seven different band behaviours —
-  // a long report that goes two columns at `medium`, and six short panes
-  // that never do. `view.tsx` declares each arm's own arms, and the
-  // `removed` arm brings its own from `_address/removal.tsx` (#28), so a
-  // wrapper here would make two `[data-surface]` roots on that one arm.
-  // A refused checkout comes back with its marker in the address, which the browser reads, so the copy stays one for everyone.
+  // No `Surface` here. A band root goes at every *screen* root, and seven arms are seven screens
+  // with seven different band behaviours — a long report that goes two columns at `medium`, and six
+  // short panes that never do. `view.tsx` declares each arm's own arms, and the `removed` arm
+  // brings its own from `_address/removal.tsx`, so a wrapper here would make two `[data-surface]`
+  // roots on that one arm. A refused checkout comes back with its marker in the address, which the
+  // browser reads, so the copy stays one for everyone.
   return <AddressView state={state} offer={{ refused: REFUSED_IN_QUERY, taken }} />;
 }

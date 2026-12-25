@@ -1,10 +1,10 @@
-// BUILD §9 · §4.7 — the one writer of the three publishing settings, so every surface's change is the same change
-// (REQ-073 c5) and runs the re-deadline pass. In order:
+// BUILD §9 · §4.7 — the one writer of the three publishing settings, so every surface's change is
+// the same change and runs the re-deadline pass. In order:
 //   1. validate the patch whole, so a mistyped zone changes nothing;
-//   2. compute each draft's deadline with `newVetoDeadline` (REQ-073 c4);
-//   3. apply the site's values and every deadline in one statement (`save_publishing_settings`), never half-applied.
-// A change clears the telling rather than sending one (BP-046 decision 3): no mail here; drafts whose pair changed come
-// back in `retellOwed`, and the hourly tick tells them again.
+//   2. compute each draft's deadline with `newVetoDeadline`;
+//   3. apply the site's values and every deadline in one statement (`save_publishing_settings`),
+// never half-applied. A change clears the telling rather than sending one: no mail here; drafts
+// whose pair changed come back in `retellOwed`, and the hourly tick tells them again.
 import { dbAdmin } from "@/lib/db";
 import type { Actor, GoverningPair, State, ToldRecord } from "../types";
 import { STATES } from "../machine/table";

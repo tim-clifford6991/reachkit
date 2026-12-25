@@ -1,4 +1,4 @@
-// SPEC §7 (D42, 6) — current insights.
+// SPEC §7 (6) — current insights.
 import { businessSection } from "./how-to";
 import type { Template } from "./types";
 

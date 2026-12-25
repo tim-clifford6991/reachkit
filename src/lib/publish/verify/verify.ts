@@ -1,14 +1,15 @@
 // BUILD §9 — "**Verification:** publish +24h → fetch the live URL, confirm
 // reachable/indexable/in-sitemap/AI-readable".
 //
-// One fetch of the page's own address, recording exactly one of REQ-062 c4's three outcomes; a miss on the first try is
-// not recorded but tried once more a delay later (SPEC §7, "a miss is a warning with a retry"), and that answer is final.
-// The four checks come from the `found` arm only: the other two state no failure, name no cause and make no further fetch.
-// `could_not_confirm` is never folded into `reachable: false` (ADR-085): our network problem is not an accusation against
-// the customer's page; `tests/publish/verify/verify.test.ts`'s arm-separation rows hold it.
-// `reachable` is always `true` under `found` and kept: REQ-062 c1–3 promise four outcomes with dates, so deleting it is a
-// surface change, not a cleanup.
-// The user agent is our own token, never one of the pinned AI readers we would be impersonating.
+// One fetch of the page's own address, recording exactly one of the three outcomes; a miss on the
+// first try is not recorded but tried once more a delay later (SPEC §7, "a miss is a warning with a
+// retry"), and that answer is final. The four checks come from the `found` arm only: the other two
+// state no failure, name no cause and make no further fetch. `could_not_confirm` is never folded
+// into `reachable: false`: our network problem is not an accusation against the customer's page;
+// `tests/publish/verify/verify.test.ts`'s arm-separation rows hold it. `reachable` is always `true`
+// under `found` and kept: surfaces promise four outcomes with dates, so deleting it is a surface
+// change, not a cleanup. The user agent is our own token, never one of the pinned AI readers we
+// would be impersonating.
 import { AI_READER_AGENTS, PUBLISH_VERIFY_DELAY_H, VERIFY } from "@/lib/config/constants";
 import { readRobots, safeFetch } from "@/lib/egress";
 import type { RobotsPolicy } from "@/lib/egress/types";
@@ -65,7 +66,7 @@ async function readDraft(draftId: string): Promise<DraftRow | null> {
 
 // ── The three checks that are not `reachable` ───────────────────────────
 
-/** REQ-062 c1's "is not marked against indexing", from the `X-Robots-Tag` header and the document, as either alone can be set. */
+/** Whether the page is not marked against indexing, from the `X-Robots-Tag` header and the document, as either alone can be set. */
 function indexableFrom(a: {
   headers: Readonly<Record<string, string>>;
   html: string;
@@ -101,8 +102,9 @@ function sameAddress(a: string, b: string): boolean {
   return left !== null && right !== null && left === right;
 }
 
-/** Reads the site's sitemap, following an index up to `VERIFY.sitemapMaxDocuments`. Criterion 6 turns on the three
- *  readings: an answered "no sitemap" is a condition; no answer or an unreadable one costs this page's check alone. */
+/** Reads the site's sitemap, following an index up to `VERIFY.sitemapMaxDocuments`. Three readings:
+ * an answered "no sitemap" is a condition; no answer or an unreadable one costs this page's check
+ * alone. */
 async function readSitemap(a: {
   origin: string;
   robots: RobotsPolicy | null;
@@ -160,7 +162,7 @@ async function readSitemap(a: {
   return sawAbsent && declared.length === 0 ? { kind: "none" } : { kind: "no_answer" };
 }
 
-/** Whether robots blocks REQ-059's permitted readers site-wide. No answer is never a condition; `absent` (a 404) permits everyone. */
+/** Whether robots blocks the permitted readers site-wide. No answer is never a condition; `absent` (a 404) permits everyone. */
 function robotsReading(policy: RobotsPolicy | null): RobotsReading {
   if (policy === null) return { kind: "no_answer" };
   if (policy.absent) return { kind: "permits" };
@@ -283,8 +285,8 @@ function sitemapCheck(reading: SitemapReading, liveUrl: string, at: Date): Measu
   return unmeasured<boolean>("undeterminable", at);
 }
 
-/** REQ-062 c1's fourth check: the whole content to a script-less crawler robots permits. Blocked site-wide, or robots
- *  unanswered, it is `unmeasured`; only the former names a condition. */
+/** The fourth check: the whole content to a script-less crawler robots permits. Blocked site-wide,
+ * or robots unanswered, it is `unmeasured`; only the former names a condition. */
 function aiReadableCheck(a: {
   robots: RobotsReading;
   html: string;

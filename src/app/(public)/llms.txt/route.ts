@@ -1,5 +1,5 @@
-// Issue 1458 — llms.txt, at the address v1 and v2 served: what ReachKit is
-// today and the pages worth reading, for an AI reader.
+// Llms.txt, at the address v1 and v2 served: what ReachKit is today and the pages worth reading,
+// for an AI reader.
 import { PUBLIC_ORIGIN } from "../_chrome/canonical";
 import { llmsText } from "../_library/feeds";
 

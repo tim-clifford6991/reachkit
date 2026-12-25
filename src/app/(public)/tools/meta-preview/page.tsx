@@ -1,7 +1,6 @@
-// Issue 1458 — the free meta tag preview, at the address v1 and v2
-// published. How the page reads in a Google result, how its link looks when
-// shared, and every tag behind the two. Nothing is stored or paid for.
-// Before an address is typed it draws the example page, in the same shape.
+// The free meta tag preview, at the address v1 and v2 published. How the page reads in a Google
+// result, how its link looks when shared, and every tag behind the two. Nothing is stored or paid
+// for. Before an address is typed it draws the example page, in the same shape.
 import type React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";

@@ -1,5 +1,5 @@
-// src/lib/locale/listing.ts — the country a site's own Google listing names,
-// where its home page could not be read (SPEC §6, D66).
+// src/lib/locale/listing.ts — the country a site's own Google listing names, where its home page
+// could not be read (SPEC §6).
 //
 // The rows are the ranked rows a pass already bought with their title and
 // snippet (`listing: true`), so the reading costs nothing. Each row names at

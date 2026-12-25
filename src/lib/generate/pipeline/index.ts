@@ -1,6 +1,6 @@
-// BUILD §8 · SPEC §7 (2026-10-04, D41) — one page per opportunity, in five
-// stages. Stage 1 (decide) and stage 2 (the context pack) are the caller's
-// (`../index.ts`): this function is handed the pack and runs the rest.
+// BUILD §8 · SPEC §7 — one page per opportunity, in five stages. Stage 1 (decide) and stage 2 (the
+// context pack) are the caller's (`../index.ts`): this function is handed the pack and runs the
+// rest.
 //
 //   2b. one thing stops a page before it is written: a comparison with no
 //       first-hand evidence for a product it names. Anything else the pack is short of, or adds too
@@ -16,19 +16,18 @@
 //   5.  `passed: true` and nothing else lets the page move toward review —
 //       the veto window and publishing are the publishing engine's.
 //
-// At most four model calls a page — two for research, one to write, one to
-// fix — and, on a listicle or comparison, D44's one small fit check after
-// each of the last two; on *current insights*, one small call that holds its
-// news results to the market (issue 1262).
+// At most four model calls a page — two for research, one to write, one to fix — and, on a listicle
+// or comparison, one small fit check after each of the last two; on *current insights*, one small
+// call that holds its news results to the market.
 //
 // **A failing draft is never queued and takes no day.** The row is written
 // before the checks because the failure has to have somewhere to live, and it
 // stays in `generating`, which is not a state anything publishes from, until
 // the caller rests it (`../index.ts`).
 //
-// **A date has one row across every attempt (#788).** A rewrite is handed the
-// row the earlier attempt wrote and rewrites it in place. The row's recorded
-// passage is frozen by a trigger, so a rewrite is grounded on that passage.
+// **A date has one row across every attempt.** A rewrite is handed the row the earlier attempt
+// wrote and rewrites it in place. The row's recorded passage is frozen by a trigger, so a rewrite
+// is grounded on that passage.
 //
 // **A step that failed is not a rule that failed.** A model that did not
 // answer, the ceiling stopping a call, and a short pack all give
@@ -132,9 +131,8 @@ export interface GenerateInputs {
    *  the caller already holds it, and a second read could return a row the
    *  ranking has since moved. */
   opportunity: Opportunity;
-  /** The site-local calendar date this page is for. `null` only for a
-   *  stopped row that gave up its date (issue 1179), which is rewritten and
-   *  never inserted. */
+  /** The site-local calendar date this page is for. `null` only for a stopped row that gave up its
+   * date, which is rewritten and never inserted. */
   scheduledFor: string | null;
   site: SiteRuleInputs;
   /** Stage 2's context pack: everything the page is written from. */
@@ -145,11 +143,11 @@ export interface GenerateInputs {
   facts: readonly SourcedFact[];
   /** The customer's own pages the page links to (`../links/select.ts`). */
   links: readonly LinkTarget[];
-  /** The site's demo phrases and menu lines (issue 1249). */
+  /** The site's demo phrases and menu lines. */
   demoPhrases?: readonly string[];
-  /** What the page is for (D60, issue 1288), recorded on its row. */
+  /** What the page is for, recorded on its row. */
   intent?: PageIntent | null;
-  /** The row an earlier attempt wrote for this date, to rewrite (#788). */
+  /** The row an earlier attempt wrote for this date, to rewrite. */
   draftId?: string;
   /** The writer's tier, where a caller has another ceiling than a customer's
    *  page. */
@@ -187,7 +185,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   // research alone and says nothing of the business. A rewrite stands on the
   // passage its row already records — the trigger refuses any other.
   const existing = a.draftId === undefined ? null : await store.draftById(a.draftId);
-  // Issue 1478: a rewrite's calls are its row's from the first one.
+  // A rewrite's calls are its row's from the first one.
   if (existing !== null) await c.forDraft?.(existing.id);
   const recorded = existing === null ? null : readRecordedFact(existing.grounded_fact);
   const pinned = recorded === null ? undefined : await recordedRead(a.siteId, recorded, a.facts);
@@ -201,25 +199,24 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
 
   const priorRepairs = recordedRepairs(existing?.meta);
   const baseMeta = {
-    // The pack, whole: what the page was written from (D41), read back by
-    // the draft screen's *written from your business* and by an edit's
-    // checks.
+    // The pack, whole: what the page was written from, read back by the draft screen's *written
+    // from your business* and by an edit's checks.
     pack,
     contentType: pack.type,
-    // Issue 1248: the market the page was written for.
+    // The market the page was written for.
     ...(pack.business.market === null || pack.business.market === undefined ? {} : { market: pack.business.market }),
     ...(pack.profile === null ? {} : { profileItems: profileItemsUsed(pack.profile) }),
-    // What a new page adds (D12), counted over the pack before the write.
+    // What a new page adds, counted over the pack before the write.
     adds: pack.adds,
-    // D60: the search the page should rank for and the prompt it should be
-    // cited for, as decided with its topic.
+    // The search the page should rank for and the prompt it should be cited for, as decided with
+    // its topic.
     ...(a.intent === undefined || a.intent === null ? {} : { intent: a.intent }),
     // Why the week committed the slot this page fills.
     ...(a.opportunity.planReason == null ? {} : { why: a.opportunity.planReason }),
     ...(priorRepairs.length === 0 ? {} : { repairs: priorRepairs }),
   };
-  /** The date's row, written or rewritten. `attribution` is the byline the
-   *  caller read (SPEC §7, 2026-09-29), never what a model wrote. */
+  /** The date's row, written or rewritten. `attribution` is the byline the caller read (SPEC §7),
+   * never what a model wrote. */
   const writeRow = async (fields: { title: string | null; body_md: string | null; meta: Record<string, unknown> }): Promise<string> => {
     const row = { ...fields, grounded_fact: grounding === undefined ? null : recordedFactValue(grounding.fact) };
     if (existing !== null) {
@@ -234,7 +231,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       attribution: pack.business.byline,
       scheduled_for: a.scheduledFor,
     });
-    // Issue 1478: the calls that wrote it are named for its row.
+    // The calls that wrote it are named for its row.
     await c.forDraft?.(id);
     return id;
   };
@@ -282,11 +279,11 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   const live = pack.pages.flatMap((page) => (page.status === "published" && page.url != null && page.title !== null ? [{ url: page.url, label: page.title }] : []));
   const linking = { domain: a.site.domain, targets: a.links, live, groundedUrl: grounding?.fact.url, factUrls: [...pack.facts.map((fact) => fact.url), ...(pack.fitFact?.url == null ? [] : [pack.fitFact.url])], dated: { dated: basis.dated, language: pack.locale?.language ?? "en" } };
 
-  /** The parts as the writer's words, tidied in code: the links held to the chosen pages, no table cell left empty,
-   *  the closing line last. `lay` then makes the page of them (SPEC §7, issue 1137): a listicle's table is the one code
-   *  built, under its at-a-glance section's opening paragraph (D47), the pages the body did not reach are listed, the
-   *  closing is the link to its action, and the sources list of the market pages the body cites is written here and
-   *  never by the model (issue 1135). */
+  /** The parts as the writer's words, tidied in code: the links held to the chosen pages, no table
+   * cell left empty, the closing line last. `lay` then makes the page of them (SPEC §7): a
+   * listicle's table is the one code built, under its at-a-glance section's opening paragraph, the
+   * pages the body did not reach are listed, the closing is the link to its action, and the
+   * sources list of the market pages the body cites is written here and never by the model. */
   const finish = (asWritten: PageParts): Finished => {
     // The row's fit fact stands in the business section, added in code at 0¢.
     const parts = grounding === undefined ? asWritten : withFitFact(asWritten, { pack, template, businessName: a.site.businessName });
@@ -298,7 +295,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     const notes = withoutWriterNotes(shaped.body.bodyMarkdown, shaped.faq, languagePack(pack.locale?.language ?? "en").writerNotes, glance);
     const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: notes.markdown }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
     const own = laid.sections.find((section) => ["business", "next_step"].includes(section.key))?.heading;
-    // Issue 1507: a stray bracket goes and a numbered list counts from 1, in code, before stage 4 reads the page.
+    // A stray bracket goes and a numbered list counts from 1, in code, before stage 4 reads the page.
     const tidied = renumberSteps(withoutBrokenLinks(laid.body.bodyMarkdown));
     const written = completeTables(applyLinks(grounding !== undefined ? tidied : withoutBusiness(tidied, a.site, glance).markdown, { ...linking, appendMissing: false }));
     const closing = applyLinks(laid.closing, { ...linking, appendMissing: false }).trim();
@@ -324,26 +321,25 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       faq: page.laid.faq,
       // Which of the template's sections each heading fills.
       sections: page.laid.sections,
-      // The business facts the page states or links, each with the page it
-      // was read from (#931) — the grounded one always among them.
+      // The business facts the page states or links, each with the page it was read from — the
+      // grounded one always among them.
       factsUsed: [...(grounding === undefined ? [] : [grounding.fact]), ...used.filter((fact) => fact.passage !== grounding?.fact.passage)].map((fact) => ({
         passage: fact.passage,
         url: fact.url,
       })),
-      // Issue 1135: the market facts the page was handed.
-      // Issue 1485: with the rival it is from or about and the plan it is
+      // The market facts the page was handed. With the rival it is from or about and the plan it is
       // true of, so a live page can be re-checked from its own row.
       marketFacts: pack.claims.map(storedClaim),
-      // Issue 1485: the rival rules were asked of this page as it was
-      // written, so the live re-check does not read it again.
+      // The rival rules were asked of this page as it was written, so the live re-check does not
+      // read it again.
       rivalScope: RIVAL_SCOPE_VERSION,
-      // Issue 1391: the pages code chose for this page to link, each with
-      // why — what the draft screen's *Links on this page* reads.
+      // The pages code chose for this page to link, each with why — what the draft screen's *Links
+      // on this page* reads.
       links: a.links.map((link) => ({ url: link.url, label: link.label, source: link.source, why: link.why ?? null })),
       length: { words: bodyWords(page.markdown), floor: length.floor, target: length.target, ceiling: length.ceiling, ...(basis.short ? { typeFloor: basis.noRoomFor } : {}) },
       ...(repairs.length === 0 ? {} : { repairs: [...priorRepairs, ...repairs] }),
-      // Issue 1394: the rules this run asked of the page and the ones it
-      // failed first and then cleared, for the draft screen's Checks list.
+      // The rules this run asked of the page and the ones it failed first and then cleared, for the
+      // draft screen's Checks list.
       ...(outcome === undefined ? {} : { checks: recordedRunValue(outcome, broken, a.site.young), standard: (({ parts, met }) => ({ parts, met, version: deployedStandard(), ...(packShort.length === 0 ? {} : { packShort }) }))(standardOf(page, outcome)) }),
     };
   };
@@ -369,8 +365,8 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       body_md: checked.page.markdown,
       meta: metaOf(checked.page, repairs, checked.outcome),
       claim_check: recordedVerdictValue(checked.outcome.claim),
-      // Written on every run — the empty array on a run that found nothing, because "the checks ran and passed"
-      // and "no check has touched this row" are different facts (#424).
+      // Written on every run — the empty array on a run that found nothing, because "the checks ran
+      // and passed" and "no check has touched this row" are different facts.
       rule_failures: recordedRulesValue(checked.outcome),
       // The publishing engine's guard on `generating → in_review`, written
       // here and nowhere else. An unrun fit check leaves it false: "we could
@@ -458,8 +454,8 @@ async function lostFact(siteId: string, row: DraftRow): Promise<Extract<Generate
   return { ok: false, reason: "rules", draftId: row.id, failed, attempt };
 }
 
-/** A step that did not run. On a rewrite the date's row already exists, and
- *  the failure names it so the caller can rest it (#813). */
+/** A step that did not run. On a rewrite the date's row already exists, and the failure names it so
+ * the caller can rest it. */
 function stepFailed(siteId: string, step: PipelineStep, draftId: string | undefined, answered: boolean | "cut_off" = false): GenerateOutcome {
   logRun({ siteId, step, outcome: "step_failed" });
   return { ok: false, reason: "step_failed", draftId: draftId ?? null, step, ...(answered === false ? {} : { answered }) };

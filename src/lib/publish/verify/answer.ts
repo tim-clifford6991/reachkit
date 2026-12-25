@@ -1,10 +1,11 @@
-// BUILD §9 — the one place an answer from a published page's own address becomes one of REQ-062 c4's three outcomes.
-// Pure: `verify.ts` makes the one `safeFetch`, so ADR-085's whitelist lives in one file.
-// A whitelist of two statuses, never a blacklist (ADR-085): only 404 and 410 are `page_not_found`, which retires a page
-// for ever; everything else falls to `could_not_confirm`, which asserts nothing. `answer.test.ts`'s status sweep holds it.
-// Identity is not readability: it comes from the document's own canonical, `og:url` or `<title>`, so a JavaScript-gated
-// page stays `found` and fails the readability check. This module never imports `bodyCoverage`.
-// A CMS with none of the three reads as `not_our_page`: the safe direction, asserting nothing.
+// BUILD §9 — the one place an answer from a published page's own address becomes one of the three
+// outcomes. Pure: `verify.ts` makes the one `safeFetch`, so the whitelist lives in one file. A
+// whitelist of two statuses, never a blacklist: only 404 and 410 are `page_not_found`, which
+// retires a page for ever; everything else falls to `could_not_confirm`, which asserts nothing.
+// `answer.test.ts`'s status sweep holds it. Identity is not readability: it comes from the
+// document's own canonical, `og:url` or `<title>`, so a JavaScript-gated page stays `found` and
+// fails the readability check. This module never imports `bodyCoverage`. A CMS with none of the
+// three reads as `not_our_page`: the safe direction, asserting nothing.
 import { type HTMLElement } from "node-html-parser";
 import { parseMarkup } from "@/lib/markup";
 import type { NotConfirmed } from "../types";
@@ -111,7 +112,7 @@ export function classify(a: Answer): ClassifiedAnswer {
   }
 
   if (a.status < 200 || a.status >= 300) {
-    // REQ-062 c4's "the address returned a server error": a 403 or 451 told us nothing about the page either.
+    // "The address returned a server error": a 403 or 451 told us nothing about the page either.
     return { outcome: "could_not_confirm", why: "server_error" };
   }
 

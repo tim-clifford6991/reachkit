@@ -3,11 +3,10 @@
 // Issue the link, then send the mail that carries it — in that order, and
 // never the mail without the link.
 //
-// §13 ends "send magic link → /setup", and REQ-024 criterion 1 puts 60
-// seconds on it. Both halves are here in one place because the failure they
-// guard against is sending one without the other: a `magic-link` mail whose
-// action points nowhere is worse than a late mail, because the founder
-// spends their one attempt on it.
+// §13 ends "send magic link → /setup", and it is owed within 60 seconds. Both halves are here in
+// one place because the failure they guard against is sending one without the other: a `magic-link`
+// mail whose action points nowhere is worse than a late mail, because the founder spends their one
+// attempt on it.
 //
 // So: no link, no mail, and the outcome says which. The 15-minute chase
 // (`chase.ts`) is what covers the gap.

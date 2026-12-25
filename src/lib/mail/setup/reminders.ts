@@ -1,8 +1,11 @@
-// BUILD §4.3 — three setup reminders at `SETUP_REMINDER_OFFSETS_H` (24, 72, 168 hours) to a founder who paid and is not live yet; no fourth.
-// Owner R15: a stamped setup does not stop them; the first live page or a destination with `health = 'ok'` does.
-// Checked at send time, never scheduled: the tick asks who is due now and each send re-reads the row, so going live at hour 71 stops hour 72.
-// No working link, no send (REQ-025 c6): the link is issued first, and a failure leaves the founder due at the next tick.
-// `sites.setup_reminders_sent` is incremented after the send, or once a reminder has used its tries so the next offset still comes, and its check constraint refuses a fourth even on a double delivery.
+// BUILD §4.3 — three setup reminders at `SETUP_REMINDER_OFFSETS_H` (24, 72, 168 hours) to a founder
+// who paid and is not live yet; no fourth. Owner R15: a stamped setup does not stop them; the first
+// live page or a destination with `health = 'ok'` does. Checked at send time, never scheduled: the
+// tick asks who is due now and each send re-reads the row, so going live at hour 71 stops hour 72.
+// No working link, no send: the link is issued first, and a failure leaves the founder due at the
+// next tick. `sites.setup_reminders_sent` is incremented after the send, or once a reminder has
+// used its tries so the next offset still comes, and its check constraint refuses a fourth even on
+// a double delivery.
 import { CONNECT_LANDING_PATH, SETUP_LANDING_PATH } from "@/lib/account/identity/addresses";
 import { MAILED_LINK_REUSE_MIN, SETUP_REMINDER_OFFSETS_H } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
@@ -159,7 +162,7 @@ export async function sendSetupReminder(
   };
   if (to === null) return failed("no-link", "no-address");
 
-  // REQ-025 c6: no reminder before there is an account; no account means no link, no send, and the founder due again.
+  // No reminder before there is an account; no account means no link, no send, and the founder due again.
   let href: string | null = null;
   try {
     // Lazy: this module rides `src/jobs/account-maintenance.ts`'s static imports, and identity pulls Supabase Auth.

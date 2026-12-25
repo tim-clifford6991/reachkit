@@ -1,14 +1,13 @@
 // BUILD §9 — the one read behind every surface that states a published
 // page's standing.
 //
-// Read-only: no transition, no write, no repair.
-// The address label follows the page's current state, never what ReachKit once did to it, so a page taken down is never
-// shown "publicly readable at" (REQ-056 c6).
-// The guard bans claiming liveness at an address we stopped serving; it does not promise the address resolves.
-// `verification` is not optional (ADR-085 decision 5): REQ-062 c7 is a law over surfaces, held by returning state and
-// outcome in one value, as `Measured<T>` does for REQ-004, so no surface can render one without the other.
-// `page_not_found` and `could_not_confirm` stay two (ADR-085): one retires the page from weekly judgement, the other
-// leaves it as it was; `tests/publish/record/record.test.ts`'s paired fixture fails if they merge.
+// Read-only: no transition, no write, no repair. The address label follows the page's current
+// state, never what ReachKit once did to it, so a page taken down is never shown "publicly readable
+// at". The guard bans claiming liveness at an address we stopped serving; it does not promise the
+// address resolves. `verification` is not optional: state and outcome return in one value, so no
+// surface can render one without the other. `page_not_found` and `could_not_confirm` stay two: one
+// retires the page from weekly judgement, the other leaves it as it was;
+// `tests/publish/record/record.test.ts`'s paired fixture fails if they merge.
 import type { CopyKey } from "@/lib/presentation/copy";
 import { dbAdmin } from "@/lib/db";
 import { REPLACED } from "../destinations/hosted/moved";
@@ -25,8 +24,8 @@ export type AddressLabel =
 
 export type RecordedAddress =
   | { offered: true; label: AddressLabel; url: string }
-  /** REQ-056 c6: never made live, no address is offered and the record says so. No `url` field at all, so none can be
-   *  rendered. */
+  /** Never made live, no address is offered and the record says so. No `url` field at all, so none
+   * can be rendered. */
   | { offered: false; because: "never_made_live"; copy: "record.address.neverMadeLive" };
 
 export interface PageRecord {
@@ -34,13 +33,13 @@ export interface PageRecord {
   state: State;
   opportunityId: string;
   targetQuery: string;
-  /** The date of the scan behind the page (REQ-056 c6), or null where the opportunity cannot be read: never a stand-in
-   *  like epoch zero, which a surface would format as a real date. No row without a fact. */
+  /** The date of the scan behind the page, or null where the opportunity cannot be read: never a
+   * stand-in like epoch zero, which a surface would format as a real date. No row without a fact. */
   measuredAt: Date | null;
   address: RecordedAddress;
-  /** The outcome REQ-056 c15 or c16 named, and no other account of the address; non-null exactly when `unpublished`. */
+  /** The outcome the take-down recorded, and no other account of the address; non-null exactly when `unpublished`. */
   unpublishOutcome: UnpublishOutcome | null;
-  /** REQ-062 c7: the whole `VerifyOutcome` or the disposition; not optional, not separable from `state`. */
+  /** The whole `VerifyOutcome` or the disposition; not optional, not separable from `state`. */
   verification: VerifyDisposition;
 }
 
@@ -176,7 +175,7 @@ export interface ScheduledPage {
   readonly passed: boolean | null;
   /** The page's publication row, where it has one; the weekly verdicts are keyed by it. */
   readonly publicationId: string | null;
-  /** REQ-062 c7 on the month read too, from the same `dispositionOf` as the page record. */
+  /** The same rule on the month read, from the same `dispositionOf` as the page record. */
   readonly verification: VerifyDisposition;
   /** What the last unpublish call found, for an `unpublished` page; otherwise `null`, as on `PageRecord`. */
   readonly unpublishOutcome: UnpublishOutcome | null;

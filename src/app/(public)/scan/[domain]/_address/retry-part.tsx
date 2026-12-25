@@ -1,10 +1,8 @@
-// SPEC §2, issue 715 — the "Retry this part" control, on the card whose
-// part a ceiling cut off.
+// SPEC §2 — the "Retry this part" control, on the card whose part a ceiling cut off.
 //
-// SPEC §2: "measured cards still render with 'Retry this part'". The owner's
-// ruling of 2026-09-22 says what pressing it does — it "re-runs only that
-// part inside the same budget" — and SPEC §1 Every control acts says what it
-// may not do: be drawn and do nothing. This is that control.
+// SPEC §2: "measured cards still render with 'Retry this part'". Pressing it re-runs only that part
+// inside the same budget, and SPEC §1 Every control acts says what it may not do: be drawn and do
+// nothing. This is that control.
 //
 // It posts the part to `POST /api/report/{domain}/retry` and then follows
 // the re-measurement on the report itself, with the same named stages the

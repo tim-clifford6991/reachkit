@@ -1,9 +1,10 @@
-// BUILD §9, §4.6 — the record's facts as the keys a surface renders them under. The record decides and the screen reads,
-// so the day panel and the draft view never pick keys of their own and disagree.
-// Pure and apart from `index.ts`, which resolves `dbAdmin()`, so no surface pays for a database client.
-// `page_not_found` and `could_not_confirm` stay two lines (ADR-085): they look alike, but one retires the page from
-// weekly judgement and the other asserts nothing; `tests/publish/record/lines.test.ts` fails if they merge.
-// `kind` rides beside the key so a surface can choose a tone without its own `switch`.
+// BUILD §9, §4.6 — the record's facts as the keys a surface renders them under. The record decides
+// and the screen reads, so the day panel and the draft view never pick keys of their own and
+// disagree. Pure and apart from `index.ts`, which resolves `dbAdmin()`, so no surface pays for a
+// database client. `page_not_found` and `could_not_confirm` stay two lines: they look alike, but
+// one retires the page from weekly judgement and the other asserts nothing;
+// `tests/publish/record/lines.test.ts` fails if they merge. `kind` rides beside the key so a
+// surface can choose a tone without its own `switch`.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { VerifyDisposition } from "../types";
 import type { CriticalKind, NeedsYouCause } from "./needs-you";
@@ -40,7 +41,7 @@ function line(kind: VerificationKind, at: Date | null): VerificationLine {
   return { kind, copy: VERIFICATION_COPY[kind], at };
 }
 
-/** The verification as one line, total over every arm, so a screen gets the standing and what we saw from one call (REQ-062 c7). */
+/** The verification as one line, total over every arm, so a screen gets the standing and what we saw from one call. */
 export function verificationLine(verification: VerifyDisposition): VerificationLine {
   switch (verification.kind) {
     case "done":

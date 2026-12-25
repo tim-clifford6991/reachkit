@@ -1,12 +1,9 @@
-// BUILD §3, REQ-001 c1 — the landing field's own sentences, resolved on the
-// server (#988).
+// BUILD §3 — the landing field's own sentences, resolved on the server.
 //
-// `ScanForm` is a Client Component, because a field that answers without a
-// page load has to be. What it is not is a reader of the copy registry: a
-// `copy()` call in a client module puts `COPY` — every sentence in the
-// product, merged — into the bundle a stranger downloads before reading the
-// landing page. That was 39 kB of the 130 kB `/` was over its script budget
-// by (#988).
+// `ScanForm` is a Client Component, because a field that answers without a page load has to be.
+// What it is not is a reader of the copy registry: a `copy()` call in a client module puts `COPY` —
+// every sentence in the product, merged — into the bundle a stranger downloads before reading the
+// landing page. That was 39 kB of the 130 kB `/` was over its script budget by.
 //
 // So the keys live here, in a module only Server Components import, and the
 // form is handed eight already-written strings. It is the convention
@@ -21,10 +18,9 @@ import { copy } from "@/lib/presentation/copy";
 import type { DomainProblem } from "@/lib/scan/domain";
 import { pressRefusalWords, type PressRefusalWords } from "@/app/(public)/scan/[domain]/_address/refusal";
 
-/** The five `DomainProblem` handles (`src/lib/scan/domain.ts`, WO-051) and
- *  the one landing-copy key each names: "one written line per
- *  DomainProblem". No sixth or fourth value exists; a value outside this
- *  list is treated as no problem at all. */
+/** The five `DomainProblem` handles (`src/lib/scan/domain.ts`) and the one landing-copy key each
+ * names: "one written line per DomainProblem". No sixth or fourth value exists; a value outside
+ * this list is treated as no problem at all. */
 const PROBLEM_COPY_KEY = {
   empty: "landing.problem.empty",
   not_a_hostname: "landing.problem.not-a-hostname",

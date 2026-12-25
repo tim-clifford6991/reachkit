@@ -1,5 +1,5 @@
-// SPEC §7 (2026-09-20, #908) · issue #931 — what a page's tabs hold beside the article: the checks, the search
-// result, what it adds and its links. Each states a fact the screen already holds and is absent with nothing to say.
+// SPEC §7 — what a page's tabs hold beside the article: the checks, the search result, what it adds
+// and its links. Each states a fact the screen already holds and is absent with nothing to say.
 //
 // **Nothing here is a scroller.** A passage is prose and folds; an address is
 // a value and carries `.num`, so where it will not fit the box grows taller
@@ -118,7 +118,7 @@ export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }
 }
 
 /**
- * What this page adds (SPEC §7, 2026-09-29, D12; issue 1143).
+ * What this page adds (SPEC §7).
  *
  * The sentences of the page that say something neither the top results for
  * its search nor the customer's own pages say — each one a sentence the
@@ -179,7 +179,7 @@ function linkReason(link: PageLink, w: DraftWords): string {
 }
 
 /**
- * Links on this page (SPEC §7, 2026-10-10, issue 1391).
+ * Links on this page (SPEC §7).
  *
  * Every link the body carries, grouped as the customer thinks of them —
  * their site, their articles, the sources — each with its words, where it

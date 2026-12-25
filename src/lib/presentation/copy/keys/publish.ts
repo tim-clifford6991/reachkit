@@ -1,60 +1,29 @@
-// src/lib/presentation/copy/keys/publish.ts — BP-020 decision 5, WO-041
-//
-// Publishing's sentences. Seeded empty by WO-041; the block that owns
-// publishing fills this file and touches no other partition.
-//
-// 2026-09-10, issue #459: the owner approved the drafted copy for
-// every key this partition still owed ("copy proposal approved"; proposal
-// sheet artifact 546f45a0-a996-4d25-b85e-fb03fda7b102), and the 38 approved
-// strings are applied here byte for byte. Where a note below says how a
-// key stood before, that was its standing before this date.
-//
-// 2026-09-11, issue #516: `record.verification.never.noLiveAddress` was the
-// one key #459 held — its drafted sentence clipped the record's badge at
-// 320 px — and the owner approved a badge-length string for it (DECISIONS
-// 2026-09-11), applied byte for byte.
+// Publishing's sentences.
 import type { CopyPartition } from "../registry.ts";
 
 export const PUBLISH_COPY = Object.freeze({
 
-  // 2026-09-06, issue #50 (REQ-062 / REQ-056 c6). The page record's
-  // address labels. Three keys, all three sentences the owner's.
-  //
-  // **The pair is two keys and never one key with the tense interpolated
-  // into it.** "The address this page is publicly readable at" and "the
-  // address this page was published at" are a customer-visible
-  // distinction — the second is said of a page ReachKit has stopped
-  // serving, and ReachKit never goes back to look — so making the tense a
-  // variable substitution would put half a sentence in the module that
-  // supplies the address. Which of the two a record earns is decided by
-  // the page's **current state**, not by what ReachKit once did to it
-  // (`src/lib/publish/record/index.ts`).
-  //
-  // The third is said **in place of** an address, for a page ReachKit
-  // never made live at its destination: that arm of `RecordedAddress`
-  // carries no `url` field at all, so this line is the whole of what the
-  // record offers there.
+  // The page record's address labels.
+  // **The pair is two keys and never one key with the tense interpolated into it.** "The address
+  // this page is publicly readable at" and "the address this page was published at" are a
+  // customer-visible distinction — the second is said of a page ReachKit has stopped serving, and
+  // ReachKit never goes back to look. Which of the two a record earns is decided by the page's
+  // **current state**, not by what ReachKit once did to it (`src/lib/publish/record/index.ts`).
+  // The third is said **in place of** an address, for a page ReachKit never made live at its
+  // destination: that arm of `RecordedAddress` carries no `url` field at all.
   "record.address.publiclyReadableAt": "Publicly readable at",
   "record.address.wasPublishedAt": "Was published at",
   "record.address.neverMadeLive": "This page hasn’t been made live, so it has no address yet.",
 
-  // The record as a customer reads it (issue #217): the block's heading,
-  // its three row labels, the seven verification lines and the five
-  // unpublish outcomes. Until #217 the record had no surface at all, so
-  // none of these had a place to be said.
-  //
-  // **`pageNotFound` and `couldNotConfirm` are two keys and must stay
-  // two** — ADR-085's landmine, at the surface. They are the same quiet
-  // line to look at and have opposite consequences: one stops the page
-  // being shown as live and retires it from weekly judgement, the other
-  // asserts nothing and leaves the page exactly as it was. Wording them
-  // apart is the owner's, and it is the point of them being separate keys
-  // rather than one with a variable in it.
-  //
-  // **`due` states no moment.** "The check is due" is about now, and a
-  // date printed beside it would read as an observation ReachKit has not
-  // made. The two `never` arms state none either: no check will run, so
-  // there is nothing to date.
+  // The record as a customer reads it: the block's heading, its three row labels, the seven
+  // verification lines and the five unpublish outcomes.
+  // **`pageNotFound` and `couldNotConfirm` are two keys and must stay two.** They are the same
+  // quiet line to look at and have opposite consequences: one stops the page being shown as live
+  // and retires it from weekly judgement, the other asserts nothing and leaves the page exactly as
+  // it was.
+  // **`due` states no moment.** "The check is due" is about now, and a date printed beside it would
+  // read as an observation ReachKit has not made. The two `never` arms state none either: no check
+  // will run, so there is nothing to date.
   "record.title": "Page Record",
   "record.label.address": "Address",
   "record.label.checked": "Checked",
@@ -68,21 +37,16 @@ export const PUBLISH_COPY = Object.freeze({
   "record.verification.never.noLiveAddress": "not checked",
   "record.unpublished.removed": "removed from your hosted blog",
 
-  // Below are the destination lines (§9, issue #48): one written
-  // line per `HealthReason`, which is what a broken destination says under
-  // the state word beside it. The state words themselves are
-  // `settings.destination.health.*` and are not restated here — one
-  // sentence lives in one key.
-  //
-  // **These are lines, not error messages.** §9 makes a broken destination
-  // a state the customer can fix, so each says what
-  // is true of their pages and what fixes it, and none is a technical
-  // message anybody is asked to interpret. No vendor payload, status code
-  // or credential fragment can reach one: the view these hang off carries
-  // only a state, a reason token, a count and these keys.
+  // Below are the destination lines (§9): one written line per `HealthReason`, which is what a
+  // broken destination says under the state word beside it. The state words themselves are
+  // `settings.destination.health.*`.
+  // **These are lines, not error messages.** §9 makes a broken destination a state the customer can
+  // fix, so each says what is true of their pages and what fixes it. No vendor payload, status code
+  // or credential fragment can reach one: the view these hang off carries only a state, a reason
+  // token, a count and these keys.
   // What a short pack lacked, one phrase per handle; the draft's pack card lists them.
-  // Why a page needs the customer, one sentence per cause that can be critical (owner O7), from the page's own record
-  // (`src/lib/publish/record/needs-you.ts`). Drafted under issue 759's ruling; the owner corrects the wording.
+  // Why a page needs the customer, one sentence per cause that can be critical, from the page's own
+  // record (`src/lib/publish/record/needs-you.ts`).
   "publish.needs-you.destination": "This page is written but couldn’t reach your site. It goes live once your site connects again.",
   "publish.needs-you.delivery": "We tried several times, but this page didn’t reach your site. Nothing is lost, so check your connection.",
   "publish.needs-you.live-edit": "Your change to this page breaks one of our checks. Open it to fix your words.",
@@ -95,53 +59,34 @@ export const PUBLISH_COPY = Object.freeze({
   "publish.destination.line.hosted-refused": "Your pages wait: your address needs one more step. Press Check Connection Now to see it.",
   "publish.destination.line.hosted-securing": "Your setting is right. Pages wait until your address opens securely; we check every hour.",
 
-  // 2026-09-06, issue #144 (§9, §12's `draft-ready` "one veto link"). The
-  // four lines `GET /veto/{token}` can speak — one per arm of the closed
-  // switch over what redeeming a stop link did, and no fifth.
-  //
-  // `expired` covers two refusals on purpose. A token past its expiry and a
-  // token still good for a page that has already left review are, to the
-  // person holding the link, the same fact: the moment to stop this page
-  // has passed. Two keys would be two sentences for one thing, and the
-  // second of them would have to name what became of the page — which this
-  // screen does not know and, holding no session, must not guess at.
-  // ── S6, the stop page (issue #371) ──────────────────────────────────
-  //
-  // The approved set draws two arms, and every string on both is
-  // unbracketed — approved copy as written under ruling 11a. The set draws
-  // no line for the three refusals below — a link that was already used,
-  // has run out, or names no page; those are the owner's approved
-  // sentences of 2026-09-10 (#459).
+  // §9, §12's `draft-ready` "one veto link": the four lines `GET /veto/{token}` can speak — one per
+  // arm of the closed switch over what redeeming a stop link did, and no fifth.
+  // `expired` covers two refusals on purpose. A token past its expiry and a token still good for a
+  // page that has already left review are, to the person holding the link, the same fact: the
+  // moment to stop this page has passed. What became of the page this screen does not know and,
+  // holding no session, must not guess at.
   "publish.veto.ask.head": "Goes Live {when}",
   "publish.veto.ask.row.search": "Search",
-  // After the search itself, which is set in the code face as the board draws it.
+  // After the search itself, which is set in the code face.
   "publish.veto.ask.row.volume": "· searched about {volume} times a month",
   "publish.veto.ask.action": "Stop This Page",
-  // Board Veto v36: the choice not to act, then the way to the page.
+  // The choice not to act, then the way to the page.
   "publish.veto.ask.do-nothing": "Do nothing and it goes live on its own.",
   "publish.veto.ask.signin": "Sign In to Edit It",
   "publish.veto.done.head": "Stopped",
-  // SPEC §4 (2026-09-20, #914): *Plan* is the calendar's on-screen name.
   // The key keeps the internal word, as the route `/veto/{token}` does.
-  /** Changed 2026-09-21 (#937), and the destination with it. This control
-   *  linked a **signed-out** reader — `(public)/veto/[token]/page.tsx`
-   *  takes no session, by construction — straight to `/app/calendar`,
-   *  which `src/middleware.ts` gates: the reader was bounced to a sign-in
-   *  wall with no word about why. It goes to `/signin` now and says so, so
-   *  the word and the destination cannot come apart. Drafted (#759). */
+  /** It goes to `/signin`: the reader is signed out by construction, and `src/middleware.ts` gates
+   * `/app/calendar`. */
   "publish.veto.calendar": "Sign In to Open This Week",
-  /** The Veto board's line: other pages are unaffected, and the topic is dropped for good. */
+  /** Other pages are unaffected, and the topic is dropped for good. */
   "publish.veto.stopped": "Your other pages are not affected. ReachKit won’t write this topic again.",
-  /** The rest of the done arm's alert, after `publish.veto.done.head`'s
-   *  "Stopped" — two keys because the board bolds the first word and reads
-   *  on, and one key holding "Stopped. This page won’t go live." would
-   *  make the bold a matter of where a full stop happens to fall.
-   *  Drafted (#759). */
+  /** The rest of the done arm's alert, after `publish.veto.done.head`'s "Stopped" — two keys because
+   * the first word is bold, and one key would make the bold a matter of where a full stop happens
+   * to fall. */
   "publish.veto.done.line": "This page won’t go live.",
-  /** The pill on the stopped page in the accent half, as the board draws it. */
+  /** The pill on the stopped page in the accent half. */
   "publish.veto.panel.stopped": "Won’t go live",
   "publish.veto.alreadyUsed": "This link was already used. The page is stopped.",
-  // Board Veto v36's line, with "stop" for its "take it down" (E7: Stop is Stop everywhere).
   "publish.veto.expired": "The time to stop it from your mail has passed, so it may be live. Sign in to stop it from This week.",
   "publish.veto.unknown": "ReachKit can’t act on this link. Sign in to stop or edit a page.",
   // The heads of the arms where nothing was stopped; the line under each says why.
@@ -159,81 +104,49 @@ export const PUBLISH_COPY = Object.freeze({
   "publish.veto.why": "Why ReachKit chose it:",
   "publish.veto.timeline.sent": "Mail sent {at}",
   "publish.veto.consequence": "It won’t go live and the topic is dropped. Other pages are not affected.",
-  // Issue 1674: the Monday mail's link to a page planned but not written yet (drafted).
+  // The Monday mail's link to a page planned but not written yet.
   "publish.veto.planned.title": "Planned for {day}",
   "publish.veto.planned.moved": "Moved from {day}.",
   "publish.veto.planned.waiting": "Waiting for the Monday check on {date}",
   "publish.veto.written": "This page is written now. Sign in to edit or stop it from This week.",
 
-  // 2026-09-09, issue #375 (UI-SPEC S19 · REQ-059). The three lines the
-  // **hosted page** carries, and they live here rather than in a partition
-  // of their own because they are publishing's: a hosted page is what §9
-  // publishes, and the fifteenth `keys/*.ts` file would be a partition for
-  // one screen.
-  //
-  // **These are the only sentences on a surface that has had none**, and
-  // every one is structure around the customer's own data rather than the
-  // product speaking about itself. The set writes all three unbracketed, so
-  // ruling 11a makes them approved copy as written; what is bracketed there
-  // — the brand, the category, the imprint line — is the customer's data
-  // and not the owner's copy, so none of it is minted as a key.
-  //
-  // The set also drew a canonical note naming `reachkit.app`; SPEC §5 puts
-  // no ReachKit text on a customer's page, so it is gone (#1129).
+  // The three lines the **hosted page** carries. Every one is structure around the customer's own
+  // data rather than the product speaking about itself; the brand, the category and the imprint
+  // line are data, so none is a key. SPEC §5 puts no ReachKit text on a customer's page.
   "hosted.published": "published {date} · by {publisher}",
-  // SPEC §7 (2026-09-29, issue 1137): the same line once the page has been
-  // refreshed. `{publisher}` is the byline — the founder's name and line
-  // from setup, else the business's name — on both. Drafted under #759's
-  // ruling; the owner corrects it.
+  // SPEC §7: the same line once the page has been refreshed. `{publisher}` is the byline — the
+  // founder's name and line from setup, else the business's name — on both.
   "hosted.updated": "published {date} · updated {updated} · by {publisher}",
-  // Owner R1 (2026-10-22): an offering page is the business's own, so its
-  // line states the dates and no byline. Drafted under #759's ruling.
+  // An offering page is the business's own, so its line states the dates and no byline.
   "hosted.dated": "Published {date}",
   "hosted.dated.updated": "Published {date} · Updated {updated}",
-  // Owner R1 (2026-10-22): an address a live site no longer serves names
-  // whose site it is and the way back to its guides. Board HostedGone.
+  // An address a live site no longer serves names whose site it is and the way back to its guides.
   "hosted.gone.heading": "This page is no longer available",
   "hosted.gone.line": "{publisher} has removed this guide.",
   "hosted.gone.index": "Browse all guides",
   // A sentence, drawn as a link to the page it names.
   "hosted.source": "Source: {source} · retrieved {date}.",
-  // The customer's own footer line. A key rather than a bare "©" in the
-  // markup, so this surface has no string outside the registry at all —
-  // and one slot rather than two, because the set's second half is an
-  // imprint line the customer states and no column carries yet (#375's PR
-  // body names it under owner owes).
+  // The customer's own footer line. A key rather than a bare "©" in the markup, so this surface has
+  // no string outside the registry at all.
   "hosted.footer": "© {publisher}",
   // The footer's link to the site's feed.
   "hosted.footer.rss": "RSS",
-  // The hosted index at `/` (owner 2026-09-16): every live page of the
-  // site, newest first, with a search. Drafted under #759's ruling; the
-  // owner corrects the wording. None names ReachKit — the index is served
-  // on the customer's host exactly as a page is.
-  // SPEC §7 (2026-09-20, issue 929) — the two labels the richer published
-  // blocks carry. They are the **body's**, not the hosted chrome's: one
-  // serialiser draws them, so the review screen, the hosted page
-  // and the copy-out all say the same two words in the same
-  // two places. Both are eyebrows over their block in the approved viewer
-  // (`R2-VW-C`) rather than headings, so neither joins the page's heading
-  // outline — a structural claim about the page is not theirs to make.
-  // Drafted under the 2026-09-16 ruling (#759); the owner corrects them.
+  // The hosted index at `/`: every live page of the site, newest first, with a search. None names
+  // ReachKit — the index is served on the customer's host exactly as a page is.
+  // SPEC §7: the two labels the richer published blocks carry. They are the **body's**, not the
+  // hosted chrome's: one serialiser draws them, so the review screen, the hosted page and the
+  // copy-out all say the same two words in the same two places. Both are eyebrows over their block
+  // rather than headings, so neither joins the page's heading outline.
   "body.answer.heading": "The short answer",
-  // SPEC §7 (owner, 2026-09-29, D4): the label over the `:::takeaways` box,
-  // an eyebrow like the one above. Drafted under #759's ruling (issue 1137);
-  // the owner corrects it.
+  // SPEC §7: the label over the `:::takeaways` box, an eyebrow like the one above.
   "body.takeaways.heading": "Key takeaways",
-  // SPEC §7 (owner, 2026-10-17, issue 1489): the heading over the buyer
-  // questions code draws above the sources list. A heading, not an
-  // eyebrow: the section is part of the page's outline. Drafted under
-  // #759's ruling; the owner corrects it.
+  // SPEC §7: the heading over the buyer questions code draws above the sources list. A heading, not
+  // an eyebrow: the section is part of the page's outline.
   "body.faq.heading": "Questions buyers ask",
-  // The name the table's own scrolling box carries (owner, PR #973). It is
-  // a **landmark label**, not a caption: a box that scrolls has to be
-  // reachable from a keyboard (axe `scrollable-region-focusable`, the rule
-  // #962 fixed on every other scrolling pane), and a focusable region needs
-  // a name to be announced by. The second clause is what a reader who
-  // lands on it needs to know, because the columns past the edge are the
-  // reason it is focusable at all.
+  // The name the table's own scrolling box carries. It is a **landmark label**, not a caption: a
+  // box that scrolls has to be reachable from a keyboard (axe `scrollable-region-focusable`), and a
+  // focusable region needs a name to be announced by. The second clause says why it is focusable:
+  // columns past the edge.
   "body.table.label": "Table: scroll sideways to see every column",
   // The publisher is the customer, by name: these are their other guides
   // on their own domain, and the line says so rather than naming ReachKit.
@@ -245,26 +158,21 @@ export const PUBLISH_COPY = Object.freeze({
   "hosted.index.empty": "Nothing has been published here yet.",
   "hosted.index.noMatch": "No guide matches “{query}”.",
 
-  // SPEC §7 (2026-09-29, issue 1140) — the hosted blog carries the
-  // customer's identity. Every line is structure around their own name and
-  // pages, and none names ReachKit. Drafted under #759's ruling; the owner
-  // corrects the wording.
+  // SPEC §7 — the hosted blog carries the customer's identity. Every line is structure around their
+  // own name and pages, and none names ReachKit.
   "hosted.visit": "Visit {site}",
   "hosted.toc": "On this page",
   "hosted.readingTime": "{minutes} min read",
   "hosted.about": "About {publisher}",
-  // Issue 1509: the about card names the person a page is by, where it is
-  // by a person — linked to the main site's page that names them, where it
-  // has one. Drafted under #759's ruling; the owner corrects the wording.
+  // The about card names the person a page is by, where it is by a person — linked to the main
+  // site's page that names them, where it has one.
   "hosted.about.author": "Written by {author}",
-  // The one place the adopted market stores that the business serves, never
-  // inferred: a business with none says nothing. Drafted; the owner corrects it.
+  // The one place the adopted market stores that the business serves, never inferred: a business
+  // with none says nothing.
   "hosted.about.serves": "Serves {place}.",
-  // The business's own actions: its stored phone, and its main site's own
-  // book and quote pages. None claims more than that the number or page
-  // exists. The headline asks in the adopted market's own category and
-  // place, else names the business. Drafted under #759's ruling; the owner
-  // corrects the wording.
+  // The business's own actions: its stored phone, and its main site's own book and quote pages.
+  // None claims more than that the number or page exists. The headline asks in the adopted market's
+  // own category and place, else names the business.
   "hosted.action.call": "Call {phone}",
   "hosted.action.book": "Book a visit",
   "hosted.action.book.demo": "Book a demo",
@@ -274,21 +182,17 @@ export const PUBLISH_COPY = Object.freeze({
   "hosted.compact.heading": "Need {category}?",
   "hosted.compact.heading.place": "Need {category} in {place}?",
   "hosted.compact.heading.name": "Questions for {publisher}?",
-  // SPEC §7 (2026-10-11, issue 1397): how the page was made, under its
-  // byline. The number is read off the page's own row, never
-  // typed here; `.one` is the same line for a page with a single fact.
-  // `.sources` follows it, as a link, where the body ends with its sources
-  // list. None names ReachKit. Drafted under #759's ruling; the owner
-  // corrects the wording.
+  // SPEC §7: how the page was made, under its byline. The number is read off the page's own row,
+  // never typed here; `.one` is the same line for a page with a single fact. `.sources` follows it,
+  // as a link, where the body ends with its sources list. None names ReachKit.
   "hosted.made": "Written with AI from {facts} facts on {site}, checked before publishing.",
   "hosted.made.one": "Written with AI from one fact on {site}, checked before publishing.",
   "hosted.made.sources": "Sources are listed below.",
   // The breadcrumb's name as a landmark; its three parts are the
   // customer's name, `hosted.index.heading` and the page's own title.
   "hosted.breadcrumb": "Breadcrumb",
-  // The index's description in a search result and in the feed, for a
-  // business with no line of its own (issue 1141). Drafted under #759's
-  // ruling; the owner corrects the wording.
+  // The index's description in a search result and in the feed, for a business with no line of its
+  // own.
   "hosted.index.description": "Articles and guides from {publisher}.",
   "hosted.index.latest": "Latest guide",
   "hosted.index.read": "Read the guide",
@@ -306,7 +210,7 @@ export const PUBLISH_COPY = Object.freeze({
   "hosted.index.earlier": "Earlier guides",
   "hosted.index.matches": "Guides matching “{query}”",
   "hosted.index.pageOf": "Page {page} of {pages}",
-  // Every live guide one click from the index, A to Z (owner R1, 2026-10-22).
+  // Every live guide one click from the index, A to Z.
   "hosted.index.browse": "Browse all {count} guides, A to Z",
   "hosted.index.letters": "Guides by first letter",
   "hosted.index.otherLetter": "#",

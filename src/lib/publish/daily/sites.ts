@@ -1,11 +1,13 @@
-// BUILD §11, §9 — `draft/generate`'s site list (BP-014). The hour is not decided here: ADR-060's `isDraftDue` in
-// `src/jobs/site-clock.ts` gates every row this returns, so one clock rule has one home. A candidate has:
+// BUILD §11, §9 — `draft/generate`'s site list. The hour is not decided here: `isDraftDue` in
+// `src/jobs/site-clock.ts` gates every row this returns, so one clock rule has one home. A
+// candidate has:
 //   1. a zone, since inventing UTC would publish at the wrong time of day, and a domain, since there is no site to write for without one;
 //   2. `publishing_enabled`, since a page for a customer who pressed stop is spend they did not want; held pages stay put;
 //   3. a live destination row, whatever its health (SPEC §5): the page waits in review, and `destination_working` decides at publish;
-//   4. active access, from the gate the weekly tick asks (ADR-050, one rule, one reader); grace is `hasActiveAccess()`'s alone.
-// Two statements per tick whatever the number of sites, and the gate asked once, for the survivors.
-// The gate fails closed: a site whose access cannot be read is not selected, and the next tick asks again.
+//   4. active access, from the gate the weekly tick asks (one rule, one reader); grace is
+// `hasActiveAccess()`'s alone. Two statements per tick whatever the number of sites, and the gate
+// asked once, for the survivors. The gate fails closed: a site whose access cannot be read is not
+// selected, and the next tick asks again.
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { toPublishingSettings } from "../settings/settings";
@@ -60,7 +62,7 @@ export async function sitesForDailyTick(): Promise<DailySelection> {
     return { sites: [] };
   }
 
-  // ADR-050's one reader, imported at the call: billing's store parses the environment when it loads.
+  // The one access reader, imported at the call: billing's store parses the environment when it loads.
   const { sitesWithActiveAccess } = await import("@/lib/account/billing");
   const paying = await sitesWithActiveAccess(candidates.map((site) => site.siteId));
 

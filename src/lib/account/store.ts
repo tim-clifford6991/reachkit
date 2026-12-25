@@ -11,10 +11,9 @@
 // holds nothing, and collapsing the two is what opens a second account for
 // somebody who already has one.
 //
-// This module reads two tables it does not own — `scans` (BP-012's) and
-// `leads` (BP-029's) — by exactly one narrow column each, on the same
-// footing `leads/store.ts` reads `scans.domain`: the read is a fact this
-// path needs and no index can reach through a foreign key to supply.
+// This module reads two tables it does not own — `scans` and `leads` — by exactly one narrow column
+// each, on the same footing `leads/store.ts` reads `scans.domain`: the read is a fact this path
+// needs and no index can reach through a foreign key to supply.
 import { dbAdmin } from "@/lib/db";
 import { identityAuth } from "./identity/auth";
 
@@ -24,9 +23,8 @@ import { identityAuth } from "./identity/auth";
  *  written over four and a fourth may arrive. */
 export type ScanStatus = "running" | "done" | "degraded" | "failed";
 
-/** A `users` row, as this path reads it. Narrow on purpose: a column not
- *  named here cannot be read by accident, and every one below is a fact
- *  §13 or REQ-024 names. */
+/** A `users` row, as this path reads it. Narrow on purpose: a column not named here cannot be read
+ * by accident. */
 export interface AccountRow {
   readonly id: string;
   readonly email: string;
@@ -82,9 +80,9 @@ export interface AccountStore {
 
   stampSignInChased(userId: string, at: Date): Promise<{ ok: true } | { ok: false }>;
 
-  /** The lead conversion stamp, on every lead of the payer's address and of the addresses that left the purchase's scan.
-   *  `leads` is BP-029's topic and this path writes no lead row of its own — it stamps the one column REQ-010
-   *  criterion 10 names, through the seam that owns it. */
+  /** The lead conversion stamp, on every lead of the payer's address and of the addresses that left
+   * the purchase's scan. `leads` is not this path's table and it writes no lead row of its own —
+   * it stamps the one column that records the conversion, through the seam that owns it. */
   stampLeadConverted(a: { email: string; scanId: string | null }, at: Date): Promise<{ ok: true; stamped: number } | { ok: false }>;
 }
 
@@ -105,8 +103,8 @@ const UNIQUE_VIOLATION = "23505";
  *  column keeps the branch tied to the index that actually refused. */
 function conflictOf(error: { message: string; code?: string }): AccountConflict | "id" | undefined {
   if (error.code !== UNIQUE_VIOLATION) return undefined;
-  // #468: `users.id` is the address's `auth.users.id`, so a second row for
-  // an address Supabase already knows collides here first.
+  // `users.id` is the address's `auth.users.id`, so a second row for an address Supabase already
+  // knows collides here first.
   if (error.message.includes("users_pkey")) return "id";
   if (error.message.includes("users_checkout_session_id_key")) return "checkout_session_id";
   if (error.message.includes("users_email_lower_key") || error.message.includes("users_email_key")) {
@@ -148,12 +146,11 @@ export function supabaseAccountStore(): AccountStore {
     },
 
     async insertAccount(a) {
-      // The account's `auth.users` row first (#468): `users.id` is its id,
-      // and the foreign key refuses a `users` row Supabase does not know.
-      // Created confirmed and mailed by nobody — the sign-in link is the
-      // product's own mail. An address Supabase already knows answers with
-      // that user's id, and the insert below then decides, as it always
-      // has, whether this is a replay or a second purchase.
+      // The account's `auth.users` row first: `users.id` is its id, and the foreign key refuses a
+      // `users` row Supabase does not know. Created confirmed and mailed by nobody — the sign-in
+      // link is the product's own mail. An address Supabase already knows answers with that user's
+      // id, and the insert below then decides, as it always has, whether this is a replay or a
+      // second purchase.
       const user = await identityAuth().ensureUser(a.email);
       if (!user.ok) return { ok: false };
       const { data, error } = await dbAdmin()

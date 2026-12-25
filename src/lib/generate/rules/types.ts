@@ -1,20 +1,16 @@
-// BUILD §8 · SPEC §7 (D41 stage 4) — the closed hard-rule vocabulary.
+// BUILD §8 · SPEC §7 — the closed hard-rule vocabulary.
 //
-// Stage 4 is four checks — blocks, numbers, no placeholder cell, no
-// near-repeat — and D51's `title`, beside the guards D27 names:
-// no unsafe markup, and the never-claim list matched by
-// its own words (D45), which holds the site's demo text too. Every one is code. The one rule a
-// model decides is `fit_claim`, SPEC §0's one judgement of "unsupported". `no_new_question_heading` retired with the outline it guarded (D41).
-// `no_private_figure` went with issue 1187: `./figures.ts` says why.
+// Stage 4 is four checks — blocks, numbers, no placeholder cell, no near-repeat — and `title`,
+// beside two guards: no unsafe markup, and the never-claim list matched by its own words, which
+// holds the site's demo text too. Every one is code. The one rule a model decides is `fit_claim`,
+// SPEC §0's one judgement of "unsupported". `no_new_question_heading` retired with the outline it
+// guarded. There is no `no_private_figure`: `./figures.ts` says why.
 //
-// **What a rule is for** (owner, 2026-10-02, D27): to stop an obvious
-// violation — an invented fact, person or review; a false claim about the
-// business; an advert posing as an answer; unsafe markup — or to hold the
-// page to its structure. A rule that stops a good page is a defect in the
-// rule. One rule reads how the page is worded, and no other does:
-// `plain_prose` (owner, 2026-10-10, issue 1390), which counts the habits a
-// reader knows a generated page by and holds each to what people's own
-// pages reach (`./prose.ts`).
+// **What a rule is for**: to stop an obvious violation — an invented fact, person or review; a
+// false claim about the business; an advert posing as an answer; unsafe markup — or to hold the
+// page to its structure. A rule that stops a good page is a defect in the rule. One rule reads how
+// the page is worded, and no other does: `plain_prose`, which counts the habits a reader knows a
+// generated page by and holds each to what people's own pages reach (`./prose.ts`).
 //
 // Nothing in this file computes and nothing in it speaks: it is types plus
 // one frozen list, so a new rule is a compile error at every call
@@ -40,28 +36,24 @@ export type HardRule =
   | "rival_claim"
   /** SPEC §7: nothing hidden from the reader and nothing addressed to a machine (`./hidden.ts`); the kind goes in `detail`. */
   | "unsafe_markup"
-  /** SPEC §7 · issue 475: the rules that read what the brief handed the model (`./brief.ts`). */
+  /** SPEC §7: the rules that read what the brief handed the model (`./brief.ts`). */
   | "traceable_numerals"
   | "first_block_answers"
-  /** SPEC §7 (2026-09-29, issue 1137): the blocks every generated page
-   *  carries (`./blocks.ts`). The one rule about structure. */
+  /** SPEC §7: the blocks every generated page carries (`./blocks.ts`). The one rule about
+   * structure. */
   | "required_blocks"
-  /** SPEC §7 (owner, D61; issue 1295): no two H2s of a Q&A share most of
-   *  their words or their opening (`./headings.ts`). */
+  /** SPEC §7: no two H2s of a Q&A share most of their words or their opening (`./headings.ts`). */
   | "distinct_headings"
-  /** SPEC §7 (owner, D51; issue 1266): the `<title>` is the search form —
-   *  its length, its search term, one specific, the year's place, no banned
-   *  pattern, no other page's title (`./title.ts`). */
+  /** SPEC §7: the `<title>` is the search form — its length, its search term, one specific, the
+   * year's place, no banned pattern, no other page's title (`./title.ts`). */
   | "title"
-  /** SPEC §7 (owner, 2026-10-10; issue 1390): the page does not read as
-   *  machine-written — its dashes, its repeats, its list labels, its
-   *  sentence lengths and its turns of phrase (`./prose.ts`). */
+  /** SPEC §7: the page does not read as machine-written — its dashes, its repeats, its list labels,
+   * its sentence lengths and its turns of phrase (`./prose.ts`). */
   | "plain_prose"
-  /** SPEC §7 (2026-10-17, issue 1486): a how-to or a Q&A links at least
-   *  `sourcesNeed` of the public pages its pack read claims off
-   *  (`./cites.ts`). */
+  /** SPEC §7: a how-to or a Q&A links at least `sourcesNeed` of the public pages its pack read
+   * claims off (`./cites.ts`). */
   | "cites_market"
-  /** SPEC §7 (owner P2b, 2026-11-16): each H2 section's first sentence answers on its own (`./standalone.ts`). */
+  /** SPEC §7: each H2 section's first sentence answers on its own (`./standalone.ts`). */
   | "standalone_lead"
   /** SPEC §0 *Stop: unsupported*: no claim of the business, a rival, a test, a person, a rank or safety that nothing known
    *  supports (`../claims/fit.ts`). */
@@ -86,11 +78,11 @@ export const HARD_RULES: readonly HardRule[] = Object.freeze([
   "do_not_claim",
 ] as const);
 
-/** The rules that only warn (owner, 2026-11-08): recorded on the draft and shown in its Checks list, never a stop.
- *  Every other rule is harm and stops the page, so a new rule stops until it is named here. */
+/** The rules that only warn: recorded on the draft and shown in its Checks list, never a stop.
+ * Every other rule is harm and stops the page, so a new rule stops until it is named here. */
 export const WARNING_RULES: ReadonlySet<HardRule> = new Set<HardRule>(["first_block_answers", "required_blocks", "distinct_headings", "title", "plain_prose", "cites_market", "standalone_lead"]);
 
-/** The two rules a new site's shortfall shows as (owner, 2026-11-18): recorded and counted in `meta.standard`, never drawn. */
+/** The two rules a new site's shortfall shows as: recorded and counted in `meta.standard`, never drawn. */
 export const HIDDEN_RULES: readonly HardRule[] = Object.freeze(["required_blocks", "cites_market"] as const);
 
 /** The rules a caller switches on, each by an input it hands over or leaves
@@ -128,10 +120,9 @@ export interface RecordedChecks {
 /** Nothing recorded: a row no battery has touched, or text not yet re-checked. */
 export const NO_CHECKS: RecordedChecks = Object.freeze({ passed: [], failed: [], skipped: null, fixed: 0 });
 
-/** The two rules with a module of their own in `../claims/`: the never-claim
- *  list, a literal match since D45, and the fit check, the one rule a model
- *  decides. Every other rule is a
- *  deterministic arm of the battery. */
+/** The two rules with a module of their own in `../claims/`: the never-claim list, a literal match,
+ * and the fit check, the one rule a model decides. Every other rule is a deterministic arm of the
+ * battery. */
 export type ModelRule = "do_not_claim" | "fit_claim";
 
 /** §8 hard rule 1: "≥1 verifiable fact from the customer's own live pages,

@@ -72,7 +72,7 @@ export function assembleBlogReads(
 
   const rows = facts.rows;
   if (!show || rows === null) {
-    // A failed read is not zero (REQ-004): zeroes would say the engines ignored the blog, which nobody measured.
+    // A failed read is not zero: zeroes would say the engines ignored the blog, which nobody measured.
     return {
       fetches: unmeasured("undeterminable", at),
       referrals: unmeasured("undeterminable", at),

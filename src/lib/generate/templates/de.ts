@@ -1,5 +1,4 @@
-// src/lib/generate/templates/de.ts — the templates' words for a German page
-// (SPEC §6, owner D66).
+// src/lib/generate/templates/de.ts — the templates' words for a German page (SPEC §6).
 //
 // A template's sections and tasks are instructions to the writer and are the
 // same for every language: the writer is told the page's language once

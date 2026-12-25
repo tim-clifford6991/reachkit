@@ -1,17 +1,14 @@
 // src/lib/account/identity/links.ts — BUILD §13
 //
-// Issue a link, and redeem it — both through Supabase Auth (#468). No
-// token is minted, stored or compared here: `generateLink` mints one inside
-// Supabase and hands back its hash, and `verifyOtp` is the only thing that
-// ever decides whether a hash is good.
+// Issue a link, and redeem it — both through Supabase Auth. No token is minted, stored or compared
+// here: `generateLink` mints one inside Supabase and hands back its hash, and `verifyOtp` is the
+// only thing that ever decides whether a hash is good.
 //
-// **This module applies no eligibility policy** (BP-061 decision 1: "this
-// node issues, it does not decide"). Who may be sent a link, and what an
-// address with no account is told, is `requestMagicLink`'s
-// (`../provisioning/magic-link.ts`) — which is also why nothing here
-// imports `../billing/**` or reads a paid-through date. A lapsed customer
-// signs in; gating issuance on access would lock them out of the one
-// screen that lets them come back.
+// **This module applies no eligibility policy** ("this node issues, it does not decide"). Who may
+// be sent a link, and what an address with no account is told, is `requestMagicLink`'s
+// (`../provisioning/magic-link.ts`) — which is also why nothing here imports `../billing/**` or
+// reads a paid-through date. A lapsed customer signs in; gating issuance on access would lock them
+// out of the one screen that lets them come back.
 //
 // **Issuing does not mail.** `../provisioning/sign-in-mail.ts` owns the
 // order "link first, then the mail that carries it, and never the mail
@@ -19,20 +16,17 @@
 // own mailer sends nothing: `generateLink` is the admin call that mails
 // nobody.
 //
-// **A link asked for again within 15 minutes is the same link; after that,
-// a new link replaces the old** (REQ-024 c4, owner default 2026-10-31).
-// Supabase keeps one live token per user and token type and overwrites it
-// on every `generateLink`, so a sign-in link is kept here sealed under its
-// own label and re-sent while it is unspent and young: a flood of requests
-// mails the customer a link that still works. Redeeming clears it. Whoever
-// can unseal it already holds the service-role key that mints one. The
-// `email_change` half always mints, and is held on our side by
-// `users.pending_email_token_hash`, which names the one link the change
-// waits on; redemption refuses any other before it asks Supabase.
+// **A link asked for again within 15 minutes is the same link; after that, a new link replaces the
+// old**. Supabase keeps one live token per user and token type and overwrites it on every
+// `generateLink`, so a sign-in link is kept here sealed under its own label and re-sent while it is
+// unspent and young: a flood of requests mails the customer a link that still works. Redeeming
+// clears it. Whoever can unseal it already holds the service-role key that mints one. The
+// `email_change` half always mints, and is held on our side by `users.pending_email_token_hash`,
+// which names the one link the change waits on; redemption refuses any other before it asks
+// Supabase.
 //
-// **Expired, spent and never-issued are one answer** (REQ-098 criterion 7).
-// The arms below carry different `reason`s for the observability line and
-// one and the same `lineKey`, so the screen says the same sentence and
+// **Expired, spent and never-issued are one answer**. The arms below carry different `reason`s for
+// the observability line and one and the same `lineKey`, so the screen says the same sentence and
 // takes the same path whichever it was.
 import { EMAIL_CHANGE_TTL_H, SIGNIN_LINK_REUSE_MIN, SIGNIN_LINK_TTL_H } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
@@ -107,9 +101,8 @@ export async function issueLink(a: {
     }
     generated = await auth.generateLink({ kind: "sign_in", email: to });
   } else {
-    // An email change is minted against the address the account signs in
-    // with now; Supabase moves it to `newEmail` only when this link is
-    // verified (REQ-077 c2).
+    // An email change is minted against the address the account signs in with now; Supabase moves
+    // it to `newEmail` only when this link is verified.
     const read = await identityStore().account(a.userId);
     if (!read.ok || read.account === null) return { issued: false, reason: "vendor" };
     generated = await auth.generateLink({
@@ -163,10 +156,9 @@ export async function redeemLink(
   const purpose = purposeOf(link.type);
 
   if (link.type === "email_change") {
-    // The change this link belongs to must still be the one the account
-    // is waiting on — not cancelled (REQ-077 c4), not replaced by a newer
-    // request, not lapsed. Checked **before** Supabase is asked, because
-    // verifying is what moves the address.
+    // The change this link belongs to must still be the one the account is waiting on — not
+    // cancelled, not replaced by a newer request, not lapsed. Checked **before** Supabase is asked,
+    // because verifying is what moves the address.
     const pending = await store.accountByPendingHash(link.tokenHash);
     if (!pending.ok || pending.account === null) return deadLink("unknown", { purpose });
     const account = pending.account;
@@ -191,10 +183,9 @@ export async function redeemLink(
     return deadLink(verified.reason, { userId: link.userId, purpose });
   }
 
-  // REQ-024 c5's column, stamped once: `stampFirstSignedIn` writes only
-  // where it is still null, so a second sign-in does not move it and the
-  // 15-minute chase keeps reading the first. Whether it stamped is also
-  // what says where this customer is going next (REQ-024 c4).
+  // `first_signed_in_at`, stamped once: `stampFirstSignedIn` writes only where it is still null, so a second
+  // sign-in does not move it and the 15-minute chase keeps reading the first. Whether it stamped is
+  // also what says where this customer is going next.
   const stamp = await store.stampFirstSignedIn(verified.userId, now);
   // Spent, so never re-sent.
   await store.writeSignInLink(verified.userId, null);

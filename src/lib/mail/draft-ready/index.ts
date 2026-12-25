@@ -1,10 +1,12 @@
-// BUILD §12, §9 — the occasion of the `draft-ready` mail: the customer is told, on the pair it publishes under, the interval to stop it.
-// `tellingFor` picks the telling, `issueVetoLink` mints the link, `recordTold` marks it sent. It is best-effort and holds no page.
-// `recordTold` is written only after the seam accepted the mail, so a refused send is owed again next tick; a mail the customer
-// switched off is a telling declined, so it is recorded.
-// Once per pair, not per page: changing the window, publish time or time zone is owed a fresh telling (REQ-057 c8), and `toldCurrentPair` is that key.
-// It refuses a draft not `in_review`, since a mail at the wrong moment is a false statement the caller is least able to see.
-// It lives here, not in the veto leaf, so publishing does not import the mail seam for one occasion.
+// BUILD §12, §9 — the occasion of the `draft-ready` mail: the customer is told, on the pair it
+// publishes under, the interval to stop it. `tellingFor` picks the telling, `issueVetoLink` mints
+// the link, `recordTold` marks it sent. It is best-effort and holds no page. `recordTold` is
+// written only after the seam accepted the mail, so a refused send is owed again next tick; a mail
+// the customer switched off is a telling declined, so it is recorded. Once per pair, not per page:
+// changing the window, publish time or time zone is owed a fresh telling, and `toldCurrentPair` is
+// that key. It refuses a draft not `in_review`, since a mail at the wrong moment is a false
+// statement the caller is least able to see. It lives here, not in the veto leaf, so publishing
+// does not import the mail seam for one occasion.
 import { dbAdmin } from "@/lib/db";
 import { sendOnboardingMails } from "../onboarding";
 import { env } from "@/lib/config/env";

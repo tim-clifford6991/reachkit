@@ -1,5 +1,5 @@
-// Issue 1458 — the addresses earlier versions of ReachKit published that no
-// page in this tree answers, and what each one answers now.
+// The addresses earlier versions of ReachKit published that no page in this tree answers, and what
+// each one answers now.
 //
 // Google still ranks some of them. An address with a page here today is
 // moved to it for good (301); one with nothing in its place is gone (410),
@@ -45,8 +45,8 @@ const EXACT: Readonly<Record<string, MovedAnswer>> = {
   "/cookie-policy": to("/privacy"),
   "/legal/terms": to("/terms"),
   "/terms-of-service": to("/terms"),
-  // The brand files v1 and v2 kept at the root. Today's are generated into
-  // `public/brand/` (docs/DESIGN.md, 2026-09-26).
+  // The brand files v1 and v2 kept at the root. Today's are generated into `public/brand/`
+  // (docs/DESIGN.md).
   "/reachkit-icon-512.png": to("/brand/mark-512.png"),
   "/reachkit-icon.svg": to("/brand/mark.svg"),
   "/reachkit-logo.svg": to("/brand/mark.svg"),

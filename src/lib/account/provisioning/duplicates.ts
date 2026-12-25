@@ -10,9 +10,8 @@
 // constraint is what noticed, and the right response to it is to do
 // nothing at all.
 //
-// **Second purchase** — a *different* session from an address that already
-// has an account. Money left somebody's bank for a subscription they
-// already have. REQ-024 criterion 3 fixes the order:
+// **Second purchase** — a *different* session from an address that already has an account. Money
+// left somebody's bank for a subscription they already have. The order is fixed:
 //
 //   1. Cancel the subscription the second payment just created. Not
 //      optional. Leaving it running means the customer is billed twice

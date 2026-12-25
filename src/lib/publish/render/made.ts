@@ -6,7 +6,7 @@ import type { Say } from "./markdown";
 
 export { type MadeCounts } from "./made-counts";
 
-/** The line, in the page's own language (D66); absent is English. */
+/** The line, in the page's own language; absent is English. */
 export function madeLine(a: { counts: MadeCounts; site: string; say?: Say }): string {
   const say = a.say ?? copy;
   return a.counts.facts === 1

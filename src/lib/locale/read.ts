@@ -1,12 +1,10 @@
-// src/lib/locale/read.ts — a site's country and language, read from its own
-// address and home page (SPEC §6, owner D66 of 2026-10-07, issue 1311).
+// src/lib/locale/read.ts — a site's country and language, read from its own address and home page
+// (SPEC §6).
 //
-// Five signals, the ones D66 names: the country domain, `<html lang>`, the
-// currency, the address and the phone prefix. Each names a country or
-// nothing; the country is the one the strongest signal names. The language
-// is the page's own `lang`, else the country's.
-// The hreflang entry the home page declares for the address asked for
-// outranks them all: a geo redirect changes the page served, not that.
+// Five signals: the country domain, `<html lang>`, the currency, the address and the phone prefix.
+// Each names a country or nothing; the country is the one the strongest signal names. The language
+// is the page's own `lang`, else the country's. The hreflang entry the home page declares for the
+// address asked for outranks them all: a geo redirect changes the page served, not that.
 //
 // Pure: it reads the bytes it is handed. No fetch, no model call, no clock.
 import { type HTMLElement } from "node-html-parser";
@@ -16,9 +14,8 @@ import { hostOf } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
 import { COUNTRIES, homeLanguageOf, resolveLocale, type Country, type Locale, type LocaleReading, type ResolvedLocale } from "./locales";
 
-/** Country endings sold as generic names: they say nothing of where a
- *  business is (issue 1480: nifty.pm is project software, not St Pierre and
- *  Miquelon). The page's other signals still say where it is. */
+/** Country endings sold as generic names: they say nothing of where a business is (nifty.pm is
+ * project software, not St Pierre and Miquelon). The page's other signals still say where it is. */
 const GENERIC_CC_TLDS: ReadonlySet<string> = new Set([
   "ai", "io", "co", "me", "tv", "cc", "fm", "ly", "gg", "to", "sh", "so", "im", "la", "ws", "vc", "eu",
   "pm", "am", "gl", "md", "ms", "nu", "st", "tk", "cx", "ag", "bz",
@@ -158,10 +155,9 @@ function countryOfStated(value: string): string | null {
   return null;
 }
 
-/** `addressCountry` out of the page's structured data: the one place a
- *  site states its country as a field. A firm that lists offices in several
- *  countries states none of them as its own (issue 1480: stripe.com lists
- *  24, Singapore first, and was measured in Australia for it). */
+/** `addressCountry` out of the page's structured data: the one place a site states its country as a
+ * field. A firm that lists offices in several countries states none of them as its own (stripe.com
+ * lists 24, Singapore first, and was measured in Australia for it). */
 function countryOfStructuredData(html: string): string | null {
   const stated = new Set<string>();
   for (const match of html.matchAll(/"addressCountry"\s*:\s*(?:"([^"]{2,40})"|\{[^}]*?"name"\s*:\s*"([^"]{2,40})")/gi)) {
@@ -199,19 +195,16 @@ function declaredFor(alternates: readonly { tag: string; url: URL }[], domain: s
 }
 
 /**
- * What the site says of itself (D66). Where its hreflang entries name a
- * market for the address asked for, that market's language is the
- * language, and its region the country where the domain has no country
- * ending. Otherwise the country, strongest signal first:
- * its country domain, the country its structured data states, the phone
- * prefix, the address, the region of `<html lang>`, the currency. The
- * language is the one the page's own words are in, where they say; else
- * `<html lang>`'s. Many sites leave `lang` at their builder's "en-US".
+ * What the site says of itself. Where its hreflang entries name a market for the address asked for,
+ * that market's language is the language, and its region the country where the domain has no
+ * country ending. Otherwise the country, strongest signal first: its country domain, the country
+ * its structured data states, the phone prefix, the address, the region of `<html lang>`, the
+ * currency. The language is the one the page's own words are in, where they say; else `<html
+ * lang>`'s. Many sites leave `lang` at their builder's "en-US".
  *
- * After the domain, a country is read in the page's language (issue 1480):
- * an office in a country whose sites are written in another language says
- * where the firm is, not where the buyers it writes for are: monday.com's
- * English page states an address in Israel, and typeform.com's one in Spain.
+ * After the domain, a country is read in the page's language: an office in a country whose sites
+ * are written in another language says where the firm is, not where the buyers it writes for are:
+ * monday.com's English page states an address in Israel, and typeform.com's one in Spain.
  *
  * `html` is `null` where the home page was not read: the address alone is
  * read then.
@@ -251,7 +244,7 @@ export function readLocaleSignals(a: { domain: string; html: string | null }): L
  *  home page, and what of the reading is not measured. */
 export function readLocale(a: { domain: string; html: string | null }): ResolvedLocale {
   const resolved = resolveLocale(readLocaleSignals(a));
-  // Nothing was read, so D66's default is a guess, and the report says so.
+  // Nothing was read, so the default locale is a guess, and the report says so.
   return a.html === null && countryOfDomain(a.domain) === null ? { ...resolved, basis: "default" } : resolved;
 }
 

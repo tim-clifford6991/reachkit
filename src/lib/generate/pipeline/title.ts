@@ -11,9 +11,8 @@ import { comparisonTable } from "./table";
 import { TEMPLATES } from "../templates";
 import { ownCased, pageTitle } from "@/lib/presentation/page-title";
 
-/** The market as the pack carries it (`sites.market`), read defensively:
- *  `searchTerm` is D49's, on a market concluded since it was built, and
- *  `area` is D67's. */
+/** The market as the pack carries it (`sites.market`), read defensively: `searchTerm` and `area`
+ * are absent on a market concluded before they were built. */
 interface PackMarket {
   searchTerm?: unknown;
   rivals?: unknown;
@@ -72,13 +71,11 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
   const counts = new Map<string, number>();
   for (const section of page.sections ?? []) counts.set(section.key, (counts.get(section.key) ?? 0) + 1);
   const listed = (page.sections ?? []).flatMap((section) => (section.items === undefined ? [] : [section.items]));
-  // Issue 1508: what a comparison counts is its table's options, never its
-  // baseline.
+  // What a comparison counts is its table's options, never its baseline.
   const rivalsMin = TEMPLATES[pack.type].blocks.table?.rivals;
   const options = pack.type === "listicle" && rivalsMin !== undefined ? comparisonTable(pack, rivalsMin)?.options.length : undefined;
-  // Issue 1552: a search that sets products against each other, or asks for
-  // one's alternatives, is answered by the business's own page, so its title
-  // names the business, whatever the page's type.
+  // A search that sets products against each other, or asks for one's alternatives, is answered by
+  // the business's own page, so its title names the business, whatever the page's type.
   const products = [...named, ...domains, ...brands(pack.baseline)].filter((name) => name.length > 2);
   const compares = searches.some((search) => SHAPES.comparison.test(search.toLowerCase()) && products.some((product) => names(search, product)));
   const business = [...new Set([...text(pack.business.name), ...brands(pack.business.domain)])].filter((name) => name.length > 2);
@@ -139,8 +136,9 @@ export function titleOf(pack: ContextPack): string {
   return pageTitle(typed ? ownCased(title, [...pack.facts, ...pack.claims].map((each) => each.passage)) : title, pack.locale?.language);
 }
 
-/** The figures a title states that are the business's own promise, offer or price: a promise figure is never a
- *  title's specific on a page that does not sell it (owner OR4, 2026-10-31). Empty on an offering page or a live page an earlier rule refreshed. */
+/** The figures a title states that are the business's own promise, offer or price: a promise figure
+ * is never a title's specific on a page that does not sell it. Empty on an offering
+ * page or a live page an earlier rule refreshed. */
 export function promiseFigures(title: string, pack: ContextPack): string[] {
   if (pack.type === "offering" || pack.refreshed === true) return [];
   const knowledge = pack.profile?.knowledge;

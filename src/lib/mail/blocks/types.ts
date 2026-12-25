@@ -1,6 +1,7 @@
-// BUILD §12 — the only vocabulary a mail template may speak: a closed set of arms, no free-string escape hatch.
-// Every absent-able value is a `Measured<T>`, so no template formats a number or skips BUILD §12's omission; every sentence is a `CopyKey`.
-// `pageBody` carries the draft itself with what `generatedLabel()` needs, so model text never reaches a mail unlabelled (ADR-012).
+// BUILD §12 — the only vocabulary a mail template may speak: a closed set of arms, no free-string
+// escape hatch. Every absent-able value is a `Measured<T>`, so no template formats a number or
+// skips BUILD §12's omission; every sentence is a `CopyKey`. `pageBody` carries the draft itself
+// with what `generatedLabel()` needs, so model text never reaches a mail unlabelled.
 import type { Measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 

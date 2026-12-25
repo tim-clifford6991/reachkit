@@ -167,8 +167,8 @@ export async function fitCheck(
   return named.length === 0 ? { state: "passed" } : { state: "failed", sentences: named };
 }
 
-/** A verdict an earlier read reached, kept only for the sentences today's reading of the page still holds: a
- *  sentence dropped since claims nothing (issue 2375). No call is made. */
+/** A verdict an earlier read reached, kept only for the sentences today's reading of the page still
+ * holds: a sentence dropped since claims nothing. No call is made. */
 export function stillAsked(verdict: FitVerdict, page: FitPage): FitVerdict {
   if (verdict.state !== "failed") return verdict;
   const asked = new Set(pageSentences(page)), still = verdict.sentences.filter((s) => asked.has(s));

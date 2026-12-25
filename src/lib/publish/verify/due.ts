@@ -6,8 +6,8 @@ import { dbAdmin } from "@/lib/db";
 import type { VerifyDisposition } from "../types";
 import { readStoredCheck } from "./stored";
 
-/** Declared in the `types.ts` leaf, since the page record names it (REQ-062 c7) and declaring it here would close
- *  `record/ → verify/ → types.ts` into a cycle (ADR-092). */
+/** Declared in the `types.ts` leaf, since the page record names it and declaring it here would
+ * close `record/ → verify/ → types.ts` into a cycle. */
 export type { VerifyDisposition } from "../types";
 
 interface DispositionRow {
@@ -36,10 +36,10 @@ export class PublicationNotFound extends Error {
 }
 
 /** The disposition of one publication's 24-hour check, in precedence order:
- *   1. a recorded outcome wins: `done` with the whole `VerifyOutcome`, never a projection (ADR-085 decision 5);
- *   2. no address, no check;
- *   3. taken down before it was due: no fetch, and the row is never deleted, which would re-arm ADR-080's duplicate post;
- *   4. otherwise the due moment, carried by `not_yet` so a surface can say when (REQ-062 c3). */
+ * 1. a recorded outcome wins: `done` with the whole `VerifyOutcome`, never a projection;
+ * 2. no address, no check;
+ * 3. taken down before it was due: no fetch, and the row is never deleted, which would re-arm the duplicate post;
+ * 4. otherwise the due moment, carried by `not_yet` so a surface can say when. */
 export function dispositionOf(row: DispositionRow, now: Date): VerifyDisposition {
   const recorded = readStoredCheck(row.verify);
   if (recorded !== null) return { kind: "done", result: recorded.result };

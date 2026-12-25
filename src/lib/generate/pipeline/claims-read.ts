@@ -17,14 +17,13 @@ export const CLAIMS_SCHEMA = z.strictObject({
       quote: z.string(),
       /** For a statistic, the year its data is from. */
       year: z.number().int().nullable(),
-      /** What the claim states (D56): the price of the page's own product,
-       *  what that product does, or neither. */
+      /** What the claim states: the price of the page's own product, what that product does, or
+       * neither. */
       about: z.enum(["price", "product", "other"]),
-      /** Issue 1485: the plan or tier the claim belongs to, as the page
-       *  names it, or null where it is true of every plan. */
+      /** The plan or tier the claim belongs to, as the page names it, or null where it is true of
+       * every plan. */
       plan: z.string().nullable(),
-      /** Issue 1485: the domain of the one of `rivals` the claim is about,
-       *  or null. */
+      /** The domain of the one of `rivals` the claim is about, or null. */
       rival: z.string().nullable(),
       /** False where the page reports another party's figure. */ ownFinding: z.boolean(),
     })
@@ -33,10 +32,11 @@ export const CLAIMS_SCHEMA = z.strictObject({
 });
 export type SourceLabel = z.infer<typeof CLAIMS_SCHEMA>["pages"][number]["source"];
 
-/** The claims call of the research step, on pages already read: a few pages a call, each claim kept only where its
- *  page says it, at most `RESEARCH.calls` calls (SPEC §7, D41: "two for research"), and a call that times out or
- *  is cut off tried once more as two halves; `onLost` is called where no page's claims were read. Its own
- *  function so that stored page reads can be put through it again without reading them. */
+/** The claims call of the research step, on pages already read: a few pages a call, each claim kept
+ * only where its page says it, at most `RESEARCH.calls` calls (SPEC §7: "two for research"), and a
+ * call that times out or is cut off tried once more as two halves; `onLost` is called where no
+ * page's claims were read. Its own function so that stored page reads can be put through it again
+ * without reading them. */
 export async function readClaims(
   c: CostContext,
   pages: readonly (ReadPage & Wanted)[],

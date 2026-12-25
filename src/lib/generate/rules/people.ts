@@ -6,8 +6,8 @@
 //
 //   * a block that reports what customers say, a rating or a recommendation, with no link in the same block;
 //   * a block quote with no link;
-//   * a linked block quote that is not, word for word, a passage the page was handed — a cited source's or the
-//     customer's own testimonial page's (SPEC §7, 2026-09-29; issue 1135).
+//   * a linked block quote that is not, word for word, a passage the page was handed — a cited
+//     source's or the customer's own testimonial page's (SPEC §7).
 import { blocksOf, renderOf, sourceBlocksOf } from "./text";
 import type { RuleFailure } from "./types";
 

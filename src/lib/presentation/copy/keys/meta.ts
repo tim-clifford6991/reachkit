@@ -1,38 +1,11 @@
 // BUILD §2.5 · §3 — what a public route says about itself in its own <head>.
-// src/lib/presentation/copy/keys/meta.ts — issue #326
-//
-// The fifteenth partition. Every `(public)` route now exports a document
-// title, a description, an Open Graph title and description and a Twitter
-// card, and each one of those is a sentence the product speaks —
-// spoken to a search result, a shared link and a browser tab rather than to
-// a screen, but a sentence all the same (ARCHITECTURE rule 8). So they are
-// keys here and not literals in nine `metadata` exports, which the
-// string-literal sweep would *not* have caught: its four rules are JSX-
-// shaped (`jsx-text`, `jsx-expression-string`, `jsx-attribute`) plus one
-// mail-body rule scoped to `src/lib/mail/`, and a `metadata` object is
-// neither. The rule that keeps these honest is this file existing.
-//
-// Growing the closed list to fifteen is the two-line change `registry.ts`
-// describes — one import, one spread — and the named row in
-// `registry.test.ts`, on the footing `keys/chrome.ts` records for the
-// fourteenth: BP-020 decision 5 named eleven partitions before the
-// BP-001-owned surfaces existed, and a surface's sentences must land in
-// some partition.
-//
-// No approved artifact writes a `<title>`, an `og:description` or an
-// image's alt text — the screen set draws screens, not document heads, and
-// UI-SPEC.md carries no `favicon`, `og` or `Open Graph` line at all — so
-// ruling 11a fills nothing here, and every value is the owner's.
-//
-// 2026-09-10, issue #459: the owner approved the drafted copy for
-// every key this partition still owed ("copy proposal approved"; proposal
-// sheet artifact 546f45a0-a996-4d25-b85e-fb03fda7b102), and the 20 approved
-// strings are applied here byte for byte.
+// Each document title, description and share line is a sentence the product
+// speaks (ARCHITECTURE rule 8), so it is a key here and not a literal in a
+// `metadata` export, which the string-literal sweep would not catch.
 //
 // **The site name is not a key of this partition.** `chrome.wordmark`
 // already carries "ReachKit" for the public header, and `og:site_name` and
-// the manifest's `name` are the same word on the same product. A second
-// home for it would be rule 2.4's second copy.
+// the manifest's `name` are the same word on the same product.
 import type { CopyPartition } from "../registry.ts";
 
 export const META_COPY = Object.freeze({
@@ -40,7 +13,7 @@ export const META_COPY = Object.freeze({
   "meta.landing.title": "Mentioned in ChatGPT, found on Google · ReachKit",
   /** Spent twice: the landing's `<meta name="description">` and the web
    *  manifest's `description`, which describe the same product to two
-   *  readers. Read from one key rather than written twice (rule 2.4). */
+    *  readers. Read from one key rather than written twice. */
   "meta.landing.description": "Free scan, no account: does ChatGPT mention you? We write your pages and put them live, up to {weekPages} a week.",
   "meta.pricing.title": "Pricing · {price} a month · ReachKit",
   "meta.pricing.description": "Up to {weekPages} new pages a week, live on your own web address. Edit or stop any page, and cancel any time.",
@@ -64,7 +37,7 @@ export const META_COPY = Object.freeze({
 
   /* ── The four addresses no crawler may index ──────────────────────────
      A `noindex` page still has a browser tab, and its link is still pasted
-     into a chat window that unfurls it — REQ-001 c7's copied address is
+     into a chat window that unfurls it — the copied address is
      exactly that. So a title and a description are needed here for the
      same reason they are needed above. The robots directive is a separate
      promise, carried by `_seo/routes.ts` and, for the two token paths, by
@@ -75,17 +48,15 @@ export const META_COPY = Object.freeze({
    *  shared report link that unfurled as the same sentence for every domain
    *  would be the one place the product tells its reader nothing. The slot
    *  is declared so that the owner's sentence has to spend it. */
-  /** `/scans` — indexed, unlike the reports it lists (SPEC §2 Gallery lists every report,
-   *  #1058). Drafted for the owner (#1069). */
+  /** `/scans` — indexed, unlike the reports it lists (SPEC §2 Gallery lists every report). */
   "meta.scans.title": "Free Scans · ReachKit",
   "meta.scans.description": "Every free scan, in the open. See each business’s Visibility Score, on Google and in AI answers.",
-  // Issue 1396: the two pages that say how the product works and who
-  // builds it. Drafted; named in that pull request.
+  // The two pages that say how the product works and who builds it.
   "meta.how.title": "How It Works · ReachKit",
   "meta.how.description": "We learn your business and see who buyers find. We write your pages and put them live every week.",
   "meta.about.title": "About · ReachKit",
   "meta.about.description": "Your buyers ask AI who to choose. We write the pages that answer them.",
-  // Issue 1458: the pages Google still ranks from earlier versions. An article's own title and description are its data; the two slots below carry them.
+  // The pages Google still ranks from earlier versions. An article's own title and description are its data; the two slots below carry them.
   "meta.compare.title": "ReachKit vs {count} SEO and AI Tools",
   "meta.compare.description": "Tools show you the work, we do it. See what each does well, and which to pick.",
   "meta.teardowns.title": "Homepage Reviews · ReachKit",
@@ -108,7 +79,7 @@ export const META_COPY = Object.freeze({
   "meta.pause.description": "This link pauses every page ReachKit would publish for your site until you turn publishing on again.",
   "meta.optout.title": "Unsubscribed · ReachKit",
   "meta.optout.description": "This link stops every follow-up email from ReachKit to your address. The page you asked for stays yours.",
-  // Issue 1512: the 404 had no `<title>`. Next reads no `metadata` from a `not-found.tsx`, so the screen renders this one itself.
+  // Next reads no `metadata` from a `not-found.tsx`, so the screen renders this one itself.
   "meta.notfound.title": "Page not found · ReachKit",
 
   /* The share pictures: the line under every headline, and what a screen reader says of each picture. */
@@ -116,19 +87,17 @@ export const META_COPY = Object.freeze({
   "meta.og.alt": "ReachKit: {headline}",
   "meta.report.og.alt": "ReachKit report for {domain}",
 
-  /* ── The signed-in screens (#945) ─────────────────────────────────────
+  /* ── The signed-in screens ─────────────────────────────────────
      Every `(account)` route had **no `<title>` at all** — axe's
      `document-title`, a serious finding on eight routes, because nothing
      under `src/app/(account)/` exported `metadata` and the root layout
      declared no default. These are the eight titles, in the shape the
      static public rows already use ("<Screen> — ReachKit").
 
-     They carry a title and nothing else. A public row owes a search result
-     two sentences, an Open Graph block and a canonical address; a signed-in
-     screen is behind a session and is nobody's search result, so a
-     description here would be a sentence written for a reader that does not
-     exist. What it owes is the one thing #945 asks for: a person holding
-     twenty tabs can tell which screen they are on.
+     They carry a title and nothing else. A public row owes a search result two sentences, an Open
+     Graph block and a canonical address; a signed-in screen is behind a session and is nobody's
+     search result, so a description here would be a sentence written for a reader that does not
+     exist. A person holding twenty tabs can tell which screen they are on.
 
      Each word is the one the product already says on the screen itself —
      `shell.nav.overview`, `overview.tile.short.pages`, `overview.tab.rivals`,
@@ -137,33 +106,29 @@ export const META_COPY = Object.freeze({
      is a sentence in its own right and this partition's whole point is that
      the sentence a reader sees is the string written here (rule 8). The
      wordmark is still `chrome.wordmark`'s where it stands alone — the
-     `(account)` layout's fallback reads that key, not a copy of it.
-
-     Drafted under the owner's 2026-09-16 ruling (#759) and named in the
-     PR body so the owner can correct any of them. */
+     `(account)` layout's fallback reads that key, not a copy of it. */
   "meta.app.overview.title": "Overview · ReachKit",
   "meta.app.pages.title": "Pages · ReachKit",
   "meta.app.rivals.title": "Competitors · ReachKit",
   "meta.app.plan.title": "This week · ReachKit",
   "meta.app.draft.title": "Your page · ReachKit",
-  // Owner ruling 2026-09-21 (#984): the page editor's tab says which page.
-  // The title is the draft's own — model-written, and reaching a browser
-  // tab through a slot in a written sentence, never as a sentence of ours.
-  // The key above stays the floor: a draft with no title yet, and an id
-  // that resolves to nothing, read it.
+  // The page editor's tab says which page. The title is the draft's own —
+  // model-written, and reaching a browser tab through a slot in a written
+  // sentence, never as a sentence of ours. The key above stays the floor: a
+  // draft with no title yet, and an id that resolves to nothing, read it.
   "meta.app.draft.title.page": "{title} · ReachKit",
   "meta.app.settings.title": "Settings · ReachKit",
   "meta.app.setup.title": "Setup · ReachKit",
-  // #924: the DNS step after setup is its own address, so it says which
-  // screen it is rather than falling back to the account layout's floor.
+  // The DNS step after setup is its own address, so it says which screen it is
+  // rather than falling back to the account layout's floor.
   "meta.app.setup.connect.title": "Connect your website · ReachKit",
 
-  /* Settings' two sibling tabs name themselves inside Settings, with the word the bar says: two screens may not
-     announce the same thing (`tests/app/seo/account-title.test.ts`). Drafted (#759). */
+  /* Settings' two sibling tabs name themselves inside Settings, with the word the bar says: two
+     screens may not announce the same thing (`tests/app/seo/account-title.test.ts`). */
   "meta.app.settings.pages.title": "Pages · Settings · ReachKit",
   "meta.app.settings.account.title": "Account · Settings · ReachKit",
-  // Issue 1478 (drafted): the owner's cost page.
+  // The owner's cost page.
   "meta.app.costs.title": "Costs · ReachKit",
-  // Issue 1550 (drafted): the account's view of the checks it fixes.
+  // The account's view of the checks it fixes.
   "meta.app.issues.title": "Site Fixes · ReachKit",
 }) satisfies CopyPartition;

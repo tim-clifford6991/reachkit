@@ -6,8 +6,7 @@ import { checkRivalNegative, checkRivalScope, namedRivals, type NamedRival } fro
 import { sentencesOf, withoutReferenceLists } from "./rules/text";
 import type { RuleFailure } from "./rules/types";
 
-/** What `meta.rivalScope` holds on a page the rival rules of issue 1485
- *  were asked of when it was written. */
+/** What `meta.rivalScope` holds on a page the rival rules were asked of when it was written. */
 export const RIVAL_SCOPE_VERSION = 1;
 
 /** One live page as its row stores it. */

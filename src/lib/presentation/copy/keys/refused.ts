@@ -2,14 +2,14 @@
 import type { CopyPartition } from "../registry.ts";
 
 export const REFUSED_COPY = Object.freeze({
-  // The line carries the wait; the heading says what happened, never when (owner, 2026-09-21).
+  // The line carries the wait; the heading says what happened, never when.
   "notice.refused.network-limit": "Your network has used this hour’s free scans. Scan again in {wait}.",
   "notice.refused.day-limit": "Today’s free scans are all used. Scan again in {wait}.",
   // The domain bound is not about the visitor’s network, so it never borrows a "your network" sentence.
   "notice.refused.network-day-limit": "Your network has used today’s free scans. Scan again in {wait}.",
   "notice.refused.domain-day-limit": "This site has had today’s free scans. Scan again in {wait}.",
   "notice.refused.scan-running": "A scan from your network is still running. Try again in about {wait}.",
-  // ReachKit's own switch: nobody can say when we start again, so it names no wait (ADR-011).
+  // ReachKit's own switch: nobody can say when we start again, so it names no wait.
   "notice.refused.stopped": "Free scans are paused for now. Every report stays open to read.",
   // The report could not be read: no time is promised, because nothing on this path knows when the database answers again.
   // A failed scan of this site holds the next one for a while; the line says so with the real wait, so a press never reads as failing itself.

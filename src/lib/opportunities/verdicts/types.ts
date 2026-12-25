@@ -91,16 +91,16 @@ export type WeekStanding =
   | {
       readonly kind: "not_judgeable";
       readonly cause: NotJudgeableCause;
-      /** `null` = it never received a verdict at all (c6's second half). A
+      /** `null` = it never received a verdict at all. A
        *  required member carrying a null, not an optional one: an absent
        *  field cannot say "never judged". */
       readonly lastJudgedWeek: WeekStart | null;
     }
-  /** c5, second half — this week measured too little to decide this page's
+  /** This week measured too little to decide this page's
    *  recorded test. Transient, and it has no row: there is nowhere to
    *  write it down as permanent. */
   | { readonly kind: "not_measured" }
-  /** c5, first half — the week was not measured at all. */
+  /** The week was not measured at all. */
   | { readonly kind: "no_week" };
 
 /** Whether the week's answers to a page's tracked prompt cited the page (SPEC §6). */

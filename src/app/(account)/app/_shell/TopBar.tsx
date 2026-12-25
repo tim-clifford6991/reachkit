@@ -1,12 +1,8 @@
-// SPEC §4 (2026-10-08, owner, issue 1339) — below the large breakpoint: the
-// top bar, which stays on screen while the page scrolls.
+// SPEC §4 — below the large breakpoint: the top bar, which stays on screen while the page scrolls.
 //
-// "On a phone the bottom bar is the navigation." There is no side panel
-// below `lg` and so no control here that opens one; the 2026-10-07 menu
-// button (issue 1322) is gone with the panel it opened. What the panel held
-// and a phone still needs is on this bar instead: the brand, the domain, the
-// theme control, and the publishing line — REQ-040's "visible from every
-// screen", as the one statement `PublishingCard` draws from `lg`.
+// "On a phone the bottom bar is the navigation." There is no side panel below `lg` and so no
+// control here that opens one. What a phone needs is on this bar instead: the brand, the domain,
+// the theme control, and the publishing line, the one statement `PublishingCard` draws from `lg`.
 //
 // A daisyUI `navbar` row over one line, in a bar of one fixed height
 // (`bar.ts`), because the tab bars stick directly under it.

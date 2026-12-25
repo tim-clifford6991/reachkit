@@ -1,95 +1,63 @@
-// BUILD §2.5 — setup's sentences.
-// src/lib/presentation/copy/keys/setup.ts — BP-020 decision 5, WO-041
+// BUILD §2.5, BUILD §4.3 — setup's sentences.
+// **No sentence on this screen states how long anything takes**, neither the
+// deep pass nor the founder's first page: no duration, estimate, countdown,
+// clock or percentage.
 //
-// Setup's sentences. Seeded empty by WO-041; filled by issue #14, the block
-// that owns §4.3.
-//
-// **The first six values filled were each a transcription of a word
-// `BUILD.md` §4.3 itself prints** — on the same footing as the thirteen
-// band words and the five `shell.*` keys issue #9 filled: "**Your market**
-// — inferred category chip, Change", "**Competitors**", "*Hosted blog*",
-// and the footer's own verb, "Start". Nothing here is composed.
-//
-// **No sentence on this screen states how long anything takes.** REQ-025
-// c1: "nothing on the screen states how long the deep pass, or the
-// founder's first page, will take". §4.3's old footer control ("Start —
-// first page in ~3 minutes.") and the one-screen head ("Three decisions,
-// then we start.") are both gone with the five-step redesign of 2026-09-20
-// (#908, #922): there is no one submit to hang an estimate on, and each
-// step is headed by its own question. The absence is asserted rather than
-// reviewed — `tests/app/setup/screen.test.tsx` and `waiting.test.tsx` scan
-// every rendered step for a duration, an estimate, a countdown, a clock or
-// a percentage, and each carries a mutation check proving the scan still
-// catches one.
-//
-// The two publishing *mode* names are not here: §4.3's "Autopilot" and
-// "Copilot" are already `shell.publishing.mode.*` in `laws.ts`, which the
-// app shell renders on every screen. One word, one key, both surfaces.
-//
-// 2026-09-10, issue #460: every sentence this partition still owed is now
-// written — the owner approved the drafted set ("copy proposal
-// approved", proposal sheet
-// https://claude.ai/code/artifact/546f45a0-a996-4d25-b85e-fb03fda7b102) and
-// the strings land here byte for byte. The values named in the approval
-// file are the owner's; nothing here is composed.
+// The two publishing *mode* names are not here: "Autopilot" and "Copilot" are
+// `shell.publishing.mode.*` in `laws.ts`, which the app shell renders on every
+// screen. One word, one key, both surfaces.
 import type { CopyPartition } from "../registry.ts";
 
 export const SETUP_COPY = Object.freeze({
   // ── The screen ──────────────────────────────────────────────────────
-  /** REQ-025 c5's exception in one line: a founder whose account cannot be
-   *  read is told so, and told they can still reach Settings, cancel and
-   *  export with setup unfinished. */
-  /** Issue 1196: a step whose request never came back. Drafted; the owner
-   *  may correct it. */
+  /** The exception in one line: a founder whose account cannot be read is told so, and told they can
+   * still reach Settings, cancel and export with setup unfinished. */
+  /** A step whose request never came back. */
   "setup.refused.could-not-ask": "This step wasn’t saved. Check your connection and press again.",
   "setup.refused.signed-out": "You’ve been signed out, but your answers are still here. Sign in from a new tab, then press again.",
   "setup.refused.no-access": "We found no subscription on this account, so setup can’t start. You can still cancel or export in Settings.",
-  // ── The two arms' own lines (UI-SPEC S10, issue #356) ───────────────
+  // ── The two arms' own lines ───────────────
   "setup.address.assurance": "We check this site and put your pages live on it.",
   "setup.competitors.add.placeholder.first": "competitor.com",
 
-  // ── The site address (REQ-021) ──────────────────────────────────────
+  // ── The site address ──────────────────────────────────────
   "setup.address.label": "Your website",
   "setup.address.placeholder": "yourdomain.com",
-  /** The line beside an address a completed report measured — shown to
-   *  confirm or change, never retyped (REQ-021 c6). */
+  /** The line beside an address a completed report measured — shown to confirm or change, never
+   * retyped. */
   "setup.address.change": "Change",
   "setup.address.refused.not-a-domain": "That isn’t a web address. Enter one like yourdomain.com.",
-  /** REQ-021 c9 and c10 in one line: it says the address cannot be
-   *  reached, names one way to reach a person, and tells the founder they
-   *  can cancel without finishing setup. */
+  /** It says the address cannot be reached, names one way to reach a person, and tells the founder
+   * they can cancel without finishing setup. */
   "setup.address.refused.unreachable": "We can’t reach that website. Check the spelling, or write to hello@reachkit.app for help.",
   "setup.address.missing": "Enter your website to start.",
 
-  // ── Your market (REQ-026) ───────────────────────────────────────────
+  // ── Your market ───────────────────────────────────────────
   "setup.market.change": "Change",
-  /** REQ-026 c3: the empty card asks them to state their market in their
-   *  own words, with nothing pre-filled and nothing presented as inferred. */
+  /** The empty card asks them to state their market in their own words, with nothing pre-filled and
+   * nothing presented as inferred. */
   "setup.market.state-it": "Describe your market in a few words.",
   "setup.market.label": "Your market, in a few words",
   "setup.market.placeholder": "payroll software for small teams",
   "setup.market.missing": "Describe your market to start.",
 
-  // ── Competitors (REQ-026) ───────────────────────────────────────────
+  // ── Competitors ───────────────────────────────────────────
   "setup.competitors.title": "Competitors",
-  // D28 (owner, 2026-10-02, #1185): drafted, named in the pull request.
   "setup.competitors.concluded": "We found these competitors and update them every month. Remove or add any.",
   "setup.market.concluded": "We read this from your site and update it every Monday. Change it only if it’s wrong.",
-  /** REQ-026 c10, first limb: waiting on the market, never "none found". */
+  /** Waiting on the market, never "none found". */
   "setup.competitors.awaiting-market": "We suggest competitors once you describe your market.",
   "setup.competitors.seeking": "Looking for competitors in your market…",
-  /** REQ-026 c10, second limb: a known market whose suggestions came back
-   *  empty. */
+  /** A known market whose suggestions came back empty. */
   "setup.competitors.none-found": "We found no competitors yet. Add up to five, or carry on and we keep looking.",
-  /** REQ-026 c9: the limit is stated on screen rather than silently
-   *  enforced. `{max}` is `BATTERY.COMPETITORS_MAX`. */
-  /** The set draws "3 of 5": the count chosen and the limit, both slots. */
+  /** The limit is stated on screen rather than silently enforced. `{max}` is
+   * `BATTERY.COMPETITORS_MAX`. */
+  /** The count chosen and the limit, both slots. */
   "setup.competitors.limit": "{chosen} of {max}",
   "setup.competitors.add.label": "Add a competitor",
   "setup.competitors.add.placeholder": "add another",
   "setup.competitors.add.action": "Add",
-  /** The accessible name on a chosen tag's ×, naming the rival it takes
-   *  out. The set draws the glyph and no words. */
+  /** The accessible name on a chosen tag's ×, naming the rival it takes out. */
   "setup.competitors.remove": "Remove {rival}",
   "setup.competitors.refused.not-a-domain": "That isn’t a web address. Enter one like competitor.com.",
   "setup.competitors.refused.does-not-resolve": "We can’t find a website at that address. Check the spelling.",
@@ -97,33 +65,26 @@ export const SETUP_COPY = Object.freeze({
   "setup.competitors.refused.already-present": "That site is already on your list.",
   "setup.competitors.refused.set-full": "Your list is full. Remove a competitor to add another.",
 
-  // ── Destination (REQ-028) ───────────────────────────────────────────
-  // No mode pair and no mode title (SPEC §7, #476): the card is headed with
-  // `settings.publishing.title`.
-  /** Issue 759 (owner ruling 2026-09-16): where that provider is — beside
-   *  the record on `/setup` and in Settings. Since issue 760 it is the
-   *  fallback for a lookup that could not answer. */
+  // ── Destination ──────────────────────────────────────────
+  // No mode pair and no mode title (SPEC §7): the card is headed with `settings.publishing.title`.
+  /** Where that provider is — beside the record on `/setup` and in Settings: the fallback for a
+   * lookup that could not answer. */
   "setup.destination.dnsWhere": "Paste this at the company you bought your web address from. If you use Cloudflare, paste it there.",
-  /** Issue 760 (owner ruling 2026-09-16): the guidance is derived, not
-   *  generic. An NS lookup on the site's domain names where the record is
-   *  added — the provider where the nameservers are one we know, the
-   *  nameserver itself where they are not (never a guessed brand), and
-   *  `dnsWhere` above where nothing could be looked up. `dnsProxy` is shown
-   *  only when the provider is Cloudflare. `{provider}` is a brand and
-   *  `{nameserver}` a host name: data, never composed words. */
+  /** The guidance is derived, not generic. An NS lookup on the site's domain names where the record
+   * is added — the provider where the nameservers are one we know, the nameserver itself where they
+   * are not (never a guessed brand), and `dnsWhere` above where nothing could be looked up.
+   * `dnsProxy` is shown only when the provider is Cloudflare. `{provider}` is a brand and
+   * `{nameserver}` a host name: data, never composed words. */
   "setup.destination.dnsAt": "Your web address is at {provider}. Paste this there.",
   "setup.destination.dnsNameserver": "Your web address uses {nameserver}. Paste this wherever you manage that.",
   /** One instruction, not a choice: a custom domain behind Cloudflare's proxy commonly fails its certificate. */
   "setup.destination.dnsProxy": "Set Proxy status to DNS only (the grey cloud). With the proxy on, the connection often fails.",
 
-  // ── The DNS guide (issue 856; owner 2026-09-17) ─────────────────────
-  //
-  // Per-provider steps beside the record, chosen from the nameserver lookup
-  // (issue 760). `{zone}` is the domain the record is added under, `{name}`
-  // exactly what goes in the provider's name field — the host less its
-  // zone — and `{host}` the full name. Field labels and values are the
-  // provider's own words as its dashboard prints them. Drafted; the owner
-  // corrects the wording.
+  // ── The DNS guide ─────────────────────
+  // Per-provider steps beside the record, chosen from the nameserver lookup. `{zone}` is the domain
+  // the record is added under, `{name}` exactly what goes in the provider's name field — the host
+  // less its zone — and `{host}` the full name. Field labels and values are the provider's own
+  // words as its dashboard prints them.
   "setup.destination.guide.copy": "Copy",
   "setup.destination.guide.copied": "Copied",
   "setup.destination.guide.open": "Open Your {provider} DNS Settings",
@@ -179,96 +140,65 @@ export const SETUP_COPY = Object.freeze({
   "setup.destination.guide.generic.1": "Sign in where you bought your web address. Open the DNS records for {zone}.",
   "setup.destination.guide.generic.2": "Add a CNAME record with the fields shown. In Name, enter {name}, or {host} if it asks for the full name.",
   "setup.destination.guide.generic.3": "Save the record. If your provider offers a proxy or forwarding for it, leave that off.",
-  /** REQ-028 c2: the written line that stands where the record will sit
-   *  until a site address is given — never a blank, dash or placeholder. */
+  /** The written line that stands where the record will sit until a site address is given — never a
+   * blank, dash or placeholder. */
   "setup.destination.dnsPending": "The setting shows once you enter your website.",
 
-  // ── The subdomain label (SPEC §5, ruling of 2026-09-12) ─────────────
-  //
-  // §5 made the label the customer's: "a subdomain label the customer
-  // chooses (default `content`), refusing an invalid or already-taken
-  // label in one written line". The approved artboard draws the field with
-  // a bracketed placeholder — `OnboardingPublishing.dc.html`: "[COPY:
-  // choose the subdomain, e.g. blog or content]" — which is the canvas's
-  // own way of saying the sentence is not written yet.
-  //
-  // The two words the state is read as ("waiting for DNS", "live") are
-  // §5's own and are written, in `settings.ts`.
+  // ── The subdomain label (SPEC §5) ─────────────
+  // The two words its state is read as ("waiting for DNS", "live") are in `settings.ts`.
   "setup.destination.label.label": "The first part of the address",
   /** The one written line for a label that is not a label at all. */
   "setup.destination.label.refused.invalid": "That name can’t be used here. Try another short word.",
   /** The one written line for a label somebody else already serves at. */
   "setup.destination.label.refused.taken": "That name is already taken. Try another.",
 
-  // ── The waiting screen (REQ-029) ────────────────────────────────────
+  // ── The waiting screen ────────────────────────────────────
   "setup.waiting.head": "Your first page is coming",
   /** One line per stage of the pass. Which step is under way, in written
    *  words — never a bare spinner, and never how long. */
-  //
-  // **Five keys, not the engine's six** (issue #356). These were one key
-  // per `StageName` — the scan's own dataset boundaries — and all six were
-  // owed, so the screen drew six unwritten rows. UI-SPEC S11 draws five
-  // named rows and names them, unbracketed, so ruling 11a makes these the
-  // words. `_setup/stages.ts` holds which engine handles each row covers,
-  // and a test asserts the mapping spans `STAGES` exactly.
-  //
-  // The last two rows name work after the scan — §8's writing and §9's
-  // checking — which the engine's handles do not reach, so they are drawn
-  // and never current. That is the set's own drawing, not an omission.
+  // **Five keys, not the engine's six.** `_setup/stages.ts` holds which engine handles each row
+  // covers.
+  // The last two rows name work after the scan — §8's writing and §9's checking — which the
+  // engine's handles do not reach, so they are drawn and never current.
   "setup.waiting.stage.measuring-your-market": "Checking your buyers and competitors",
   "setup.waiting.stage.sizing-your-rivals": "Comparing you with competitors",
   "setup.waiting.stage.finding-pages": "Finding pages worth writing",
   "setup.waiting.stage.writing-your-first-page": "Writing your first page",
   "setup.waiting.stage.checking-it": "Checking it against your facts",
 
-  // ── Your voice (SPEC.md §5, 2026-09-12; renamed 2026-09-17, issue 839) ─
-  //
-  // §5's "The site profile is confirmed here": the page inventory, the site
-  // name and the editable brand voice, drawn on the Check board
-  // (`docs/design/boards/canvas/Setup2.dc.html`).
+  // ── Your voice (SPEC §5) ─
+  // §5's "The site profile is confirmed here": the page inventory, the site name and the editable
+  // brand voice.
   "setup.profile.voice.label": "How your pages sound",
-  /** Above an empty voice box, where no voice has been read of the site
-   *  yet — the free scan does not read one, and the deep pass that does
-   *  runs after this submit. Drafted under the owner ruling of 2026-09-16
-   *  (issue 759); the owner corrects the wording. */
+  /** Above an empty voice box, where no voice has been read of the site yet — the free scan does not
+   * read one, and the deep pass that does runs after this submit. */
   "setup.profile.voice.unread": "We haven’t read how your site sounds yet. Describe it, or leave this empty and we’ll read it.",
-  /** The note under the voice box: the same text is editable in Settings
-   *  afterwards (§5's done-when, 2026-09-12). */
+  /** The note under the voice box: the same text is editable in Settings afterwards. */
   "setup.profile.voice.later": "You can change this later in Settings.",
 
-  // ── The release notice (issue #36) ──────────────────────────────────
-  //
-  // The one written sentence that travels with a founder into the app
-  // when their pass did not finish clean. Projected from the current
-  // report every time it is asked for — `src/lib/scan/deep/notice.ts` —
-  // so it stops being shown the moment a later pass makes it untrue,
-  // with no flag stored and none to clear.
-  //
-  // Neither declares a slot. The unmeasured parts are carried beside the
-  // key as internal handles rather than substituted into the sentence:
-  // turning a list of handles into a phrase is composition, and composing
-  // is the owner's, not the engine's. When the sentence should name them,
-  // the slot and its per-part keys are added here.
+  // ── The release notice ──────────────────────────────────
+  // The one written sentence that travels with a founder into the app when their pass did not
+  // finish clean. Projected from the current report every time it is asked for —
+  // `src/lib/scan/deep/notice.ts` — so it stops being shown the moment a later pass makes it
+  // untrue, with no flag stored and none to clear.
+  // Neither declares a slot: turning the unmeasured parts' handles into a phrase would be composing
+  // a sentence in code.
 
-  /** REQ-029 c3: the pass measured some of it. One sentence saying what
-   *  could not be measured. */
+  /** The pass measured some of it. One sentence saying what could not be measured. */
   "setup.release.unmeasured": "We couldn’t check everything the first time. The next check, on {due}, fills in the rest.",
-  /** REQ-029 c5: the pass failed outright, or had not ended when the founder was released anyway. One sentence saying
-   *  the measurement did not complete — never that it found nothing, which is a different fact with its own line (§7). */
+  /** The pass failed outright, or had not ended when the founder was released anyway. One sentence
+   * saying the measurement did not complete — never that it found nothing, which is a different
+   * fact with its own line (§7). */
   "setup.release.incomplete": "Your first check didn’t finish. The next check, on {due}, fills in the rest.",
-  /** Issue #770: the pass read the market and found too few searches to
-   *  plan a page from — a measurement, not a failure. Issue 837 (owner,
-   *  2026-09-17): it points at the choice beside it, never at a week. */
+  /** The pass read the market and found too few searches to plan a page from — a measurement, not a
+   * failure. It points at the choice beside it, never at a week. */
   "setup.release.market-too-small": "We couldn’t find enough searches for your market to plan pages yet. Pick a broader market and we’ll scan again right away.",
-  /** Issue 855 (owner, 2026-09-17): the pass stopped on a ceiling before it
-   *  finished reading the market. Not a market too small, and nothing for
-   *  the founder to change. Drafted under issue 759's ruling. */
+  /** The pass stopped on a ceiling before it finished reading the market. Not a market too small,
+   * and nothing for the founder to change. */
   "setup.release.measuring": "We’re still checking your market. Your first pages follow on their own.",
 
-  // Issue 837 (owner ruling 2026-09-17): the choice a thin market offers —
-  // two or three broader categories from the site's own profile, and the
-  // founder's own words — and the two ways a press is refused. Drafted under
-  // issue 759's ruling; the owner corrects the wording.
+  // The choice a thin market offers — two or three broader categories from the site's own profile,
+  // and the founder's own words — and the two ways a press is refused.
   "setup.remeasure.suggested": "Broader markets to try",
   "setup.remeasure.own": "Or describe your market in your own words",
   "setup.remeasure.submit": "Check This Market",
@@ -279,20 +209,8 @@ export const SETUP_COPY = Object.freeze({
   /** A refusal after a stored change: `{line}` is the refusal's own sentence. */
   "setup.remeasure.saved": "Saved. {line}",
 
-  // ── The five steps (SPEC §5, 2026-09-20, #908) ──────────────────────
-  //
-  // "setup is **five saved steps** — your site, your business, rivals,
-  // your voice, publishing — one decision each, with Back, and an
-  // equal-column step indicator."
-  //
-  // Every sentence in this block is **drafted** under the ruling of
-  // 2026-09-16 (#759): the owner-approved redesign states what each screen
-  // holds and in what words, and issue #922 lists the questions; the rest
-  // is written in this registry's voice and the owner corrects it. Two of
-  // the canvas's own lines are deliberately not transcribed: a line that
-  // says "on the right" is false on a phone, where the panel sits under
-  // the question, and a line that promises a sample paragraph is promising
-  // #923's panel. Both are written here for the screen this issue ships.
+  // ── The five steps (SPEC §5) ──────────────────────
+  // No line says "on the right": that is false on a phone, where the panel sits under the question.
 
   /** The one-word labels on the daisyUI `steps` indicator, three equal columns. */
   "setup.step.site": "Site",
@@ -336,18 +254,12 @@ export const SETUP_COPY = Object.freeze({
   // ── After setup: the week that needs nothing more ──────────────────
   "setup.next.after": "After This, Nothing to Do",
 
-  // ── Step two: what we learned about your business ───────────────────
-  //
-  // SPEC §5 (2026-09-20): "what the site does, sells and promises, who it
-  // serves, the words it uses, and the facts that may be quoted with the
-  // page each was read from. Every item can be removed and the founder can
-  // add their own."
-  //
+  // ── Step two: what we learned about your business (SPEC §5) ──
   // The groups below are the confirmed business profile's
-  // (`src/lib/site-profile/business/types.ts`), in the board's order:
-  // what you do, sell, serve, promise, the words you use, the facts.
+  // (`src/lib/site-profile/business/types.ts`): what you do, sell, serve, promise, the words you
+  // use, the facts.
 
-  /** The owner's own sentence (issue #922), under the pages-read chips. */
+  /** Under the pages-read chips. */
   "setup.business.assurance": "We never invent prices, people or reviews. Facts about you come from your site and from you.",
   "setup.business.group.job": "What You Do",
   "setup.business.group.products": "What You Sell",
@@ -372,9 +284,8 @@ export const SETUP_COPY = Object.freeze({
   "setup.business.add.label": "Add to {group}",
   "setup.business.empty": "Nothing read for this yet. Add what we missed.",
   "setup.business.full": "This list is full. Remove one to add another.",
-  // SPEC §5 (2026-09-29, issue 1133): the five optional questions, each one
-  // field, on this step and in Settings › Your business. The questions are
-  // the ruling's own; the head and its note are drafted for the owner.
+  // SPEC §5: the five optional questions, each one field, on this step and in Settings › Your
+  // business.
   "setup.business.questions": "Five Things Only You Know",
   "setup.business.questions.note": "Optional. We use an answer in your pages as something you told us.",
   "setup.business.question.buyers": "Who buys from you, and why?",
@@ -389,7 +300,7 @@ export const SETUP_COPY = Object.freeze({
   "setup.voice.never": "Never say",
 
 
-  // ── SPEC §5 (#908, #924): the DNS record as its own step after setup.
+  // ── SPEC §5: the DNS record as its own step after setup.
   "setup.connect.title": "Connect Your Website",
   // The two ways onward. Neither is a lesser path, and the note under them says so.
   "setup.connect.later": "Do This Later",
@@ -425,9 +336,8 @@ export const SETUP_COPY = Object.freeze({
   "setup.connect.week.2": "Each page goes live at {time} on its day, by itself.",
   "setup.connect.week.3": "You can edit or stop any page first. You never have to.",
 
-  // SPEC §6, owner D66 (issue 1311): the site step's one question — where
-  // the site's buyers are and the language they search in, filled with what
-  // was read of the site. Drafted (#759).
+  // SPEC §6: the site step's one question — where the site's buyers are and the language they
+  // search in, filled with what was read of the site.
   "setup.locale.label": "Where your buyers are",
   "setup.locale.option": "{country} · {language}",
   "setup.place.label": "City or area you serve",

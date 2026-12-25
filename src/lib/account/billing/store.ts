@@ -11,11 +11,9 @@
 // holds nothing, and callers can only tell the two
 // apart if "we could not tell" survives as its own answer.
 //
-// It reads through `dbAdmin()` throughout. A tombstoned row is hidden from
-// `db()` by BP-002's policy (ADR-051 point 3), and the one question this
-// module must still answer about a deleted account is whether to keep
-// serving its pages — a question a policy that hid the row would answer
-// wrong by hiding it.
+// It reads through `dbAdmin()` throughout. A tombstoned row is hidden from `db()` by the policy,
+// and the one question this module must still answer about a deleted account is whether to keep
+// serving its pages — a question a policy that hid the row would answer wrong by hiding it.
 import { dbAdmin, type TablesUpdate } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { pagesLive } from "@/lib/measure/publications";
@@ -84,8 +82,8 @@ export interface PeriodPageRow {
   readonly refresh: boolean;
 }
 
-/** Which of the two notices REQ-076 c11 requires. Two names, never a
- *  count: which one is missing is what an operator needs to know. */
+/** Which of the two notices is owed. Two names, never a count: which one is missing is what an
+ * operator needs to know. */
 export type HostingNotice = "access_ended" | "seven_days";
 
 export interface BillingStore {

@@ -10,40 +10,30 @@
 // change to the legal screen has to be remembered, and the set draws one
 // screen.
 //
-// The header and footer are the group layout's (ruling 3a); this file draws
-// what sits between them and never its own chrome.
+// The header and footer are the group layout's; this file draws what sits between them and never
+// its own chrome.
 //
-// **The body goes through the product's one Markdown renderer.** S5 calls it
-// "the Markdown body", and `src/lib/publish/render/markdown.ts` is the one
-// place Markdown becomes HTML in this product — the owner ruled it on
-// 2026-09-06 (`DECISIONS.md`, #119: "a declared subset rendered by one
-// in-repo renderer … No Markdown dependency until fidelity demands one").
-// Rendering it here rather than printing the string means the day the owner
-// writes a privacy statement with headings and a list, the page draws
-// headings and a list — with no second renderer, no dependency and no edit
-// to this file.
+// **The body goes through the product's one Markdown renderer.**
+// `src/lib/publish/render/markdown.ts` is the one place Markdown becomes HTML in this product: a
+// declared subset rendered by one in-repo renderer. Rendering it here rather than printing the
+// string means the day the owner writes a privacy statement with headings and a list, the page
+// draws headings and a list — with no second renderer, no dependency and no edit to this file.
 //
-// **The body's headings are levelled** (issue #493; owner ruling
-// 2026-09-23, #328). The page prints its own title as the `<h1>`, so a
-// heading in the body is a heading *within* the document and has to sit
-// under it. Restyling an `<h2>` to 20px is what broke the heading-scale
-// sweep once the owner's bodies arrived with headings in them: every `h2`
-// in the product computes 25px or it is not the ladder. So the level is
-// shifted instead, and each level keeps the size the ladder gives its
-// element.
+// **The body's headings are levelled**. The page prints its own title as the `<h1>`, so a heading
+// in the body is a heading *within* the document and has to sit under it. Restyling an `<h2>` to
+// 20px is what broke the heading-scale sweep once the owner's bodies arrived with headings in them:
+// every `h2` in the product computes 25px or it is not the ladder. So the level is shifted instead,
+// and each level keeps the size the ladder gives its element.
 //
-// The shift is `headingsUnderTitle`, not `demoteHeadings`: a fixed `+1`
-// levelled a `#`-rooted body correctly and left the owner's own bodies —
-// which open at `##` — arriving as `<h3>` directly under the `<h1>`, with
-// `h2` skipped. `heading-order` reported exactly that on `/privacy` and
-// `/terms` (#328). The shallowest heading in a body now becomes the
-// `<h2>`, whatever depth it was written at, and the rest keep their
-// distance from it.
+// The shift is `headingsUnderTitle`, not `demoteHeadings`: a fixed `+1` levelled a `#`-rooted body
+// correctly and left the owner's own bodies — which open at `##` — arriving as `<h3>` directly
+// under the `<h1>`, with `h2` skipped. `heading-order` reported exactly that on `/privacy` and
+// `/terms`. The shallowest heading in a body now becomes the `<h2>`, whatever depth it was written
+// at, and the rest keep their distance from it.
 //
-// **The body's typography is Tailwind classes on the renderer's own class
-// map** (issue 731), the way the draft screen's `DRAFT_BODY_CLASSES` is:
-// spacing, weight, lists, links and code, and never a heading size, which
-// the element's own ladder step decides. No stylesheet.
+// **The body's typography is Tailwind classes on the renderer's own class map**, the way the draft
+// screen's `DRAFT_BODY_CLASSES` is: spacing, weight, lists, links and code, and never a heading
+// size, which the element's own ladder step decides. No stylesheet.
 //
 // Setting HTML is safe by construction, not by review: the markdown renderer
 // escapes every text node and every attribute it emits and never passes
@@ -291,10 +281,9 @@ export function LegalPage(p: { document: LegalDocument }): React.JSX.Element {
         wide: { kind: "same-as-below" },
       }}
     >
-      {/* The board's two columns from `lg`, one below it — and the article
-          held to the **ruled reading measure** (`--w-read`, 704px) rather
-          than to `max-w-3xl`'s 768. The token is the one `surface.css`
-          already selects for a read arm; this is not a second measure. */}
+      {/* The board's two columns from `lg`, one below it — and the article held to the **reading
+          measure** (`--w-read`, 704px). The token is the one `surface.css` already selects for a
+          read arm; this is not a second measure. */}
       <main className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-4 px-4 py-12">
         <Head
           title={copy(p.document.title)}
@@ -327,8 +316,8 @@ export function LegalPage(p: { document: LegalDocument }): React.JSX.Element {
             )
           }
         />
-        {/* The board's two columns from `lg`, one below it, with the card held
-            to the ruled reading measure (`--w-read`). */}
+        {/* The board's two columns from `lg`, one below it, with the card held to the reading
+            measure (`--w-read`). */}
         <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
           <OnThisPage headings={headings} />
           {/* One card, no head: the page's own h1 already names the document. */}

@@ -129,21 +129,17 @@ function serpFor(index: number): StoredReport["serps"][number] {
   );
 }
 
-/** What the *pipeline* recorded, beside what the screen renders (issue
- *  #25's half of `StoredReport`). The screen reads none of it — the
- *  correction, the paid pass's reuse of a fresh free scan and anyone asked
- *  to reproduce a report do — so it is spread into both fixture reports
- *  rather than written out twice. Invented, like every figure in this
- *  file, and it goes when the fixture does. */
+/** What the *pipeline* recorded, beside what the screen renders. The screen reads none of it — the
+ * correction, the paid pass's reuse of a fresh free scan and anyone asked to reproduce a report do
+ * — so it is spread into both fixture reports rather than written out twice. Invented, like every
+ * figure in this file, and it goes when the fixture does. */
 const FIXTURE_RECORD = {
-  // The version this file's shape actually is. Written as a literal and
-  // not as `REPORT_VERSION`: this file is reachable from
-  // `src/middleware.ts`, and a **runtime** import of `@/lib/scan/report`
-  // pulls the db and env chain into the Edge bundle and fails the build —
-  // the same edge its header records for `matrix.ts`. Pinned against the
-  // constant in `tests/app/scan-address/report-view.test.tsx`, which runs
-  // in node and may import it, so the two cannot drift (#352; the label
-  // had been left at 3 through two migrations).
+  // The version this file's shape actually is. Written as a literal and not as `REPORT_VERSION`:
+  // this file is reachable from `src/middleware.ts`, and a **runtime** import of
+  // `@/lib/scan/report` pulls the db and env chain into the Edge bundle and fails the build — the
+  // same edge its header records for `matrix.ts`. Pinned against the constant in
+  // `tests/app/scan-address/report-view.test.tsx`, which runs in node and may import it, so the two
+  // cannot drift (the label had been left at 3 through two migrations).
   version: 15,
   scanId: "fixture-scan-1",
   domain: OWN_DOMAIN as CanonicalDomain,
@@ -164,8 +160,7 @@ const FIXTURE_RECORD = {
   siteIssues: null,
   coherence: { verdict: "unjudgeable", measuredCount: 0 },
   correctionState: "none",
-  // Issue 866: the category a pass measured under. The fixture pass was
-  // handed none.
+  // The category a pass measured under. The fixture pass was handed none.
   measuredCategory: null,
 } as const satisfies Pick<
   StoredReport,
@@ -195,10 +190,9 @@ const FIXTURE_RECORD = {
 /** The report the screen renders for every domain with no other fixture
  *  arm. Complete: every section present, every count measured. */
 export const FIXTURE_REPORT: StoredReport = {
-  // The record half of the blob (issue #25). Invented for the fixture like
-  // everything else here: this file is still the stand-in, and the screen
-  // reads none of these members — except the market, below, and the four
-  // the missing pages are derived from.
+  // The record half of the blob. Invented for the fixture like everything else here: this file is
+  // still the stand-in, and the screen reads none of these members — except the market, below, and
+  // the four the missing pages are derived from.
   ...FIXTURE_RECORD,
   questions: measured(MEASURED_QUESTIONS, MEASURED_AT),
   rivals: measured(
@@ -208,17 +202,13 @@ export const FIXTURE_REPORT: StoredReport = {
   ownRanked: measured(900, MEASURED_AT),
   // A proven search of 2,250 puts the demand limit at 9,000, over every search the fixture measures.
   proven: { volume: 2250, count: 1, search: SEARCHES[4]!, place: 6, from: "serp" },
-  // The one record member the screen *does* read: the category has one
-  // home (`market.profile.category`, #103) and the header strip names it
-  // beside the measured date (UI-SPEC S2). The record's own arm above is
-  // `unmeasured`, which draws a report with no category at all — a real
-  // state, kept for the degraded fixture, and the wrong one for the
-  // complete report the owner reviews.
+  // The one record member the screen *does* read: the category has one home
+  // (`market.profile.category`) and the header strip names it beside the measured date (UI-SPEC
+  // S2). The record's own arm above is `unmeasured`, which draws a report with no category at all —
+  // a real state, kept for the degraded fixture, and the wrong one for the complete report the
+  // owner reviews.
   //
-  // `totalVolume` is here because `MarketSet` declares it, and no surface
-  // renders it: REQ-008 c3 forbids a total monthly volume for the twelve
-  // searches anywhere on the presence card, and the owner removed that
-  // footnote on 2026-09-03.
+  // `totalVolume` is here because `MarketSet` declares it, and no surface renders it.
   market: measured(
     {
       profile: {
@@ -241,7 +231,7 @@ export const FIXTURE_REPORT: StoredReport = {
     domain: OWN_DOMAIN as CanonicalDomain,
     measuredAt: MEASURED_AT,
     scoreAndBand: measured({ score: 31, band: "hard-to-find" }, MEASURED_AT),
-    // How sure it is (issue 1439), invented to sit around the score above.
+    // How sure it is, invented to sit around the score above.
     estimate: { low: 25, high: 35, confidence: "close" },
     // The three the score is composed of, invented *coherently*: Presence
     // is the mean of its halves, Google the presence card's 1 of 12 and AI
@@ -277,8 +267,8 @@ export const FIXTURE_REPORT: StoredReport = {
         )
   ),
   blockedAgents: AI_READER_AGENTS.slice(0, 4),
-  // The free path asks no page question (#919): a site with no published
-  // page has none to ask, and `TIER_PARAMETERS.free.pageQuestions` is false.
+  // The free path asks no page question: a site with no published page has none to ask, and
+  // `TIER_PARAMETERS.free.pageQuestions` is false.
   pageQuestions: null,
   aiAnswers: {
     measuredSearches: 12,
@@ -353,31 +343,25 @@ export const FIXTURE_DEGRADED_REPORT: StoredReport = {
   freePage: null,
 };
 
-/** REQ-091/092's shape, at this screen: a domain that ranks for nothing
- *  and has no derived rivals. Every section is *present* and every count
- *  is measured — that is what makes it different from the degraded
- *  fixture above, where sections are absent because the measurement did
- *  not happen. Here the measurement happened and the answer is zero, and
- *  a measured zero is a zero (REQ-004 c7): no dash anywhere.
+/** A domain that ranks for nothing and has no derived rivals. Every section is *present* and every
+ * count is measured — that is what makes it different from the degraded fixture above, where
+ * sections are absent because the measurement did not happen. Here the measurement happened and
+ * the answer is zero, and a measured zero is a zero: no dash anywhere.
  *
- *  It is the case that catches an empty-state written as a blank: the
- *  presence card's `suppressed_no_rivals` framing, its empty absent-from
- *  table, an AI matrix nobody was cited in, and no first page to offer. */
+ * It is the case that catches an empty-state written as a blank: the
+ * presence card's `suppressed_no_rivals` framing, its empty absent-from
+ * table, an AI matrix nobody was cited in, and no first page to offer. */
 /** The cold-start fixture is a **different customer, in a different
- *  market** — and its own measurement says so.
+ * market** — and its own measurement says so.
  *
- *  It used to share the complete fixture's twelve searches and the brands
- *  its answers named, which made the report for a domain that ranks for
- *  nothing carry another fixture's rivals and searches: REQ-091 c3's
- *  "nothing stands in the place of what the customer does not have",
- *  caught by `tests/presentation/sweeps/coldstart.test.tsx` the moment the
- *  approved copy landed and those provenance lines started rendering
- *  their slots (#352). Two customers, two markets, no borrowing possible.
+ * Its searches and brands are its own: sharing the complete fixture's would make the report for a
+ * domain that ranks for nothing carry another fixture's rivals. Two customers, two markets, no
+ * borrowing possible.
  *
- *  Its AI answers name nobody at all: the answers appeared and cited no
- *  brand, which is a measurement and not an absence — the same reading
- *  `QuestionRow` gives it ("a question whose answer named nobody names
- *  none"). */
+ * Its AI answers name nobody at all: the answers appeared and cited no
+ * brand, which is a measurement and not an absence — the same reading
+ * `QuestionRow` gives it ("a question whose answer named nobody names
+ * none"). */
 const COLD_SEARCHES = [
   "invoicing software for freelancers",
   "best invoicing tool",
@@ -393,11 +377,9 @@ const COLD_SEARCHES = [
   "invoicing software pricing",
 ] as const;
 
-/** The deterministic fallback shape, which is code and not copy
- *  (DECISIONS 2026-09-05, #82): a search becomes the question a buyer asks
- *  about it. The complete fixture above carries model-worded questions;
- *  this one carries the template form, which is the other of the two
- *  shapes the product actually stores. */
+/** The deterministic fallback shape, which is code and not copy: a search becomes the question a
+ * buyer asks about it. The complete fixture above carries model-worded questions; this one carries
+ * the template form, which is the other of the two shapes the product actually stores. */
 const COLD_QUESTIONS: readonly StoredQuestion[] = COLD_SEARCHES.map((search, index) => ({
   n: index + 1,
   wording: fromStored("questions.wording", `What's the best ${search}?`),
@@ -471,8 +453,7 @@ export const FIXTURE_COLD_START_REPORT: StoredReport = {
 };
 
 /**
- * Issue 715 — the two arms SPEC §2's measurement, reuse and retry rules
- * are reviewed on.
+ * The two arms SPEC §2's measurement, reuse and retry rules are reviewed on.
  *
  * `reused.example.com` is a second scan of a domain inside §6.4's SERP
  * window: the answers came back out of `fetches` and cost nothing, and the

@@ -1,5 +1,5 @@
-// SPEC §7 (D41 stage 4) — the one fix call, or why it was not made: a page the budget or the clock left without it
-// is stopped for that, not for its rules, and the day says so.
+// SPEC §7 — the one fix call, or why it was not made: a page the budget or the clock left without
+// it is stopped for that, not for its rules, and the day says so.
 import { PIPELINE } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { measured, type Measured } from "@/lib/measure/measured";

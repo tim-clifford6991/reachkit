@@ -1,11 +1,10 @@
-// SPEC §7 (2026-10-04, issue 1248) — the market a page is written for.
+// SPEC §7 — the market a page is written for.
 //
-// The writer read its category off the stored report's own market reading,
-// which is the category that pass was bought under and is not kept current.
-// The market ReachKit concludes and re-checks each pass is `sites.market`
-// (D28), so that is what a page is written for: its category, who buys, the
-// job, the rivals and the markets the site is not in. The report's category
-// stands in only on a site no market was ever concluded for.
+// The writer read its category off the stored report's own market reading, which is the category
+// that pass was bought under and is not kept current. The market ReachKit concludes and re-checks
+// each pass is `sites.market`, so that is what a page is written for: its category, who buys, the
+// job, the rivals and the markets the site is not in. The report's category stands in only on a
+// site no market was ever concluded for.
 //
 // Plain data and a pure projection: the read is the caller's
 // (`@/lib/market/infer/stored`).
@@ -37,18 +36,15 @@ export type MarketSource = "site" | "report";
 export interface WritingMarket {
   category: string;
   from: MarketSource;
-  /** The category's other names — its other searched terms where they
-   *  were read (D49), else the conclusion's: what a news search is also
-   *  asked (D48). Never handed to the writer. Empty where the
-   *  report's category stands in, or the founder set their own. */
+  /** The category's other names — its other searched terms where they were read, else the
+   * conclusion's: what a news search is also asked. Never handed to the writer. Empty where the
+   * report's category stands in, or the founder set their own. */
   synonyms: readonly string[];
-  /** The market's labels nobody searches (D49): never printed, so a stored
-   *  question that carries one is not a Q&A's question. Empty where the
-   *  market's terms were never read. */
+  /** The market's labels nobody searches: never printed, so a stored question that carries one is
+   * not a Q&A's question. Empty where the market's terms were never read. */
   unsearched: readonly string[];
-  /** Every rival the conclusion names, in force or not — a founder's own
-   *  choice of rivals leaves some out. Never handed to the writer: a Q&A
-   *  reads it to tell which products a question names (issue 1263). */
+  /** Every rival the conclusion names, in force or not — a founder's own choice of rivals leaves
+   * some out. Never handed to the writer: a Q&A reads it to tell which products a question names. */
   concluded: readonly { name: string; domain: string }[];
   /** `null` where no market is stored and the report's category stands in. */
   market: PromptMarket | null;
@@ -64,16 +60,14 @@ function bounded(value: string): string | null {
  * returned (`null` where it could not be read); `reportCategory` is the
  * stored report's, used only where no market is stored.
  *
- * A founder's override stands (D28): a category they set is `sites.category`
- * and is used over the conclusion's, and rivals they chose are
- * `sites.competitors`, named from the conclusion where it knows them.
+ * A founder's override stands: a category they set is `sites.category` and is used over the
+ * conclusion's, and rivals they chose are `sites.competitors`, named from the conclusion where it
+ * knows them.
  *
- * The conclusion's own category and synonyms are labels (SPEC §6, D49,
- * issue 1270): the page is written for the market's search term and its
- * other searched terms, and a label nobody searches is never printed.
- * `founderBuyer` is the founder's setup answer about who buys and
- * `founderJob` their wording of what the business does: each outranks the
- * inferred one.
+ * The conclusion's own category and synonyms are labels (SPEC §6): the page is written for the
+ * market's search term and its other searched terms, and a label nobody searches is never printed.
+ * `founderBuyer` is the founder's setup answer about who buys and `founderJob` their wording of
+ * what the business does: each outranks the inferred one.
  */
 export function writingMarket(a: {
   site: { category: string | null; competitors: readonly string[]; stored: StoredMarket } | null;

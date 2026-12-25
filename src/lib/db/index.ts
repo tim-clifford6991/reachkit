@@ -1,14 +1,9 @@
 // src/lib/db/index.ts — the only way to reach Postgres: `dbAdmin()`, server-only, a module singleton that bypasses RLS.
 //
-// BP-002 `## Error & edge behavior`: "A `dbAdmin()` import from a client
-// component is a build error, not a runtime one." The `server-only` npm
-// package — Next's canonical mechanism for this — is not present in this
-// repository's dependency tree (`package.json` is not in this work order's
-// file plan, and installing a package here would touch it — a deviation
-// this work order's return states plainly), so the build-time half is the
-// eslint rule `local/no-db-admin-in-client` in `eslint.config.mjs`. The
-// runtime half — `typeof window`, below — is
-// the separate, independent guard on `dbAdmin()` itself.
+// "A `dbAdmin()` import from a client component is a build error, not a runtime one." The
+// `server-only` npm package — Next's canonical mechanism for this — is not a dependency, so the
+// build-time half is the eslint rule `local/no-db-admin-in-client` in
+// `eslint.config.mjs`. The runtime half — `typeof window`, below — is the separate, independent guard on `dbAdmin()` itself.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { env } from "@/lib/config/env";
 import { buildReadOptions, lanedFetch } from "./rest";
@@ -19,11 +14,9 @@ export type { Database, Json, TablesInsert, TablesUpdate } from "./types.generat
 let adminClient: SupabaseClient<Database> | undefined;
 
 /**
- * Server-only: bypasses RLS through the service-role key. A module
- * singleton — BP-002 `## NFR budget`, "the admin client as a module
- * singleton in server code only". Throws if evaluated where `window`
- * exists (BP-002 `## Error & edge behavior`; the runtime half of the guard
- * — see the module header for the build-time half).
+ * Server-only: bypasses RLS through the service-role key. A module singleton: the admin client, in
+ * server code only. Throws if evaluated where `window` exists (the runtime half of the guard, see
+ * the module header for the build-time half).
  */
 export function dbAdmin(): SupabaseClient<Database> {
   if (typeof window !== "undefined") {

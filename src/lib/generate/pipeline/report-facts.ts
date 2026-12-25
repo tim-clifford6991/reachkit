@@ -1,5 +1,4 @@
-// SPEC §7 (2026-10-03, issue 1163) — the report's measurements as business
-// facts.
+// SPEC §7 — the report's measurements as business facts.
 //
 // What ReachKit measured about a site is a first-party fact about that
 // site: its score, which AI answers named it, which named a rival, and how
@@ -14,14 +13,12 @@
 // switch one off on Settings › Your business, and the grounding rule
 // re-verifies a recorded passage against this text word for word.
 //
-// **Only on a research page** (SPEC §7, owner 2026-10-17, issue 1490,
-// amending 1163): *"Only on research pages."* A page built on the site's own
-// measurements is a research page, which aggregates them by design; every
-// other type would publish the customer's weakness ("0 of 12", "18/100").
-// `reportFactsAllowed` (in `report-scope.ts`, a leaf with no db) is the one
-// place that decides it: the pack holds these sentences only where it says
-// so, and the numeral rule withholds their measurements from every other
-// page.
+// **Only on a research page** (SPEC §7, amending 1163): *"Only on research pages."* A page built on
+// the site's own measurements is a research page, which aggregates them by design; every other type
+// would publish the customer's weakness ("0 of 12", "18/100"). `reportFactsAllowed` (in
+// `report-scope.ts`, a leaf with no db) is the one place that decides it: the pack holds these
+// sentences only where it says so, and the numeral rule withholds their measurements from every
+// other page.
 //
 // **Only a complete report, and only what it measured.** A pass that
 // stopped early is not quoted, an unmeasured score yields no score
@@ -56,7 +53,7 @@ export function reportAddress(domain: string): string {
 export function reportSentences(report: StoredReport): string[] {
   if (!report.complete) return [];
   const domain = report.domain;
-  // D66: a German site's own figures are stated in German, as its page is.
+  // A German site's own figures are stated in German, as its page is.
   const language = localeOfReport(report).language;
   const copy = (key: CopyKey, vars?: Record<string, string | number>): string => copyIn(language, key, vars);
   const date =

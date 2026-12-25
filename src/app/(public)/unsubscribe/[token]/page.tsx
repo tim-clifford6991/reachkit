@@ -1,8 +1,7 @@
-// The page behind the Monday mail's Unsubscribe link. Opening it only asks,
-// because mail scanners open links; its one button switches off the one mail
-// the token was signed for and says what that changes, in the OptOut board's
-// "What this changes" shape. It reaches the three per-kind toggles only, never
-// the address-wide opt-out store (ADR-042).
+// The page behind the Monday mail's Unsubscribe link. Opening it only asks, because mail scanners
+// open links; its one button switches off the one mail the token was signed for and says what that
+// changes, in the OptOut board's "What this changes" shape. It reaches the three per-kind toggles
+// only, never the address-wide opt-out store.
 import type React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";

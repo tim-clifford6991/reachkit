@@ -1,5 +1,4 @@
-// src/lib/locale/language — each language's pack, and what is built from
-// all of them (SPEC §6, owner D66, issue 1311).
+// src/lib/locale/language — each language's pack, and what is built from all of them (SPEC §6).
 //
 // Pure: no I/O. `languagePack` is the one way a stage reaches a language's
 // own words; `SHAPES` is every language's shape words as one pattern each,
@@ -97,7 +96,7 @@ export const PRICE_FILLER: ReadonlySet<string> = new Set(LANGUAGE_PACKS.flatMap(
  */
 export function modelInstruction(locale: Locale): string | null {
   const usual = locale.country === DEFAULT_LOCALE.country && locale.language === DEFAULT_LOCALE.language;
-  // D67 (issue 1318): a business that serves one place is written for there.
+  // A business that serves one place is written for there.
   const local =
     locale.place === undefined
       ? null

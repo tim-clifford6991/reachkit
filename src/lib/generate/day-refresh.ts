@@ -10,8 +10,9 @@ import { fetchBody } from "./pipeline/read-page";
 import { writingMarket } from "./voice/market";
 import type { SiteFacts } from "./store";
 
-/** A site none of whose live pages of ours has stood the refresh floor (owner, 2026-11-18): its pages are short by
- *  nature, and its shortfall is not shown. A read that fails reads as an established site, which shows it. */
+/** A site none of whose live pages of ours has stood the refresh floor: its pages are short by
+ * nature, and its shortfall is not shown. A read that fails reads as an established site, which
+ * shows it. */
 export async function newSite(siteId: string, at: Date): Promise<boolean> {
   const pages = await opportunityStore().refreshPages(siteId).catch(() => null);
   return pages !== null && !pages.some((page) => page.held !== "taken_down" && pastRefreshFloor(page.publishedAt, at));

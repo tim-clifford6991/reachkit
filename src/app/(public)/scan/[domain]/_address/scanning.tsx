@@ -223,8 +223,8 @@ export function ScanningView(p: {
     : null;
 
   return (
-    // One column on a phone, two from medium: the stages on the left, the
-    // report filling in on the right (ADR-093 decision 6).
+    // One column on a phone, two from medium: the stages on the left, the report filling in on the
+    // right.
     <Surface
       arms={{
         compact: { kind: "columns", count: 1 },
@@ -235,7 +235,7 @@ export function ScanningView(p: {
       <main className="col-span-full grid grid-cols-subgrid items-start gap-4">
         <header className="col-span-full flex min-w-0 flex-col gap-1">
           <p className="eyebrow">{w.eyebrow}</p>
-          {/* The domain is what this report is about, so it is the page's h1 (#328). */}
+          {/* The domain is what this report is about, so it is the page's h1. */}
           <div className="flex min-w-0 items-center gap-3">
             <SiteMark domain={p.domain} hasLogo={hasLogo} size={48} />
             <h1 className="min-w-0 break-words">

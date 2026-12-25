@@ -16,20 +16,17 @@ import { RetryPartControl } from "../_address/retry-part";
 import { retryPartWords } from "../_address/words";
 import { aiFigureOf, answerQuoteOf } from "@/lib/scan/sections";
 
-/** Which part this retry re-runs. A bound handle, not an inline
- *  attribute: the string-literal sweep (REQ-093 c1) reads every JSX
- *  attribute string, and a handle that looks like a sentence to a sweep is
- *  a handle that will be flagged by it.*/
+/** Which part this retry re-runs. A bound handle, not an inline attribute: the string-literal sweep
+ * reads every JSX attribute string, and a handle that looks like a sentence to a sweep is a handle
+ * that will be flagged by it. */
 const AI_ANSWERS_PART: RetryPart = "ai_answers";
 
-/** Issue 715: the reuse date as `report-view.tsx` writes the measurement
- *  date, "2 Sep 2026". Written here rather than threaded down from
- *  there because it is a *different* date — the report has one measurement
- *  date and any number of reuse dates — and a second parameter on this card
- *  called `on` beside `measuredOn` would be two dates a caller could swap.
- *  A stored value that is not an instant renders as itself rather than as
- *  `Invalid Date`: the member is the ledger's, and a screen does not get to
- *  decide that a report is unreadable. */
+/** The reuse date as `report-view.tsx` writes the measurement date, "2 Sep 2026". Written here
+ * rather than threaded down from there because it is a *different* date — the report has one
+ * measurement date and any number of reuse dates — and a second parameter on this card called `on`
+ * beside `measuredOn` would be two dates a caller could swap. A stored value that is not an
+ * instant renders as itself rather than as `Invalid Date`: the member is the ledger's, and a
+ * screen does not get to decide that a report is unreadable. */
 function formatReusedOn(iso: string): string {
   const at = new Date(iso);
   return Number.isNaN(at.getTime())
@@ -74,7 +71,7 @@ function QuestionRow(p: { row: { question: StoredQuestion; cell: AnswerCell } })
           <Num>{String(question.n)}</Num>
         </span>
         <span className="min-w-0 flex-1">{wording.text}</span>
-        {/* Issue 869: an unmeasured cell is not a miss, so it takes the ghost badge; red is for the customer's own problem. */}
+        {/* An unmeasured cell is not a miss, so it takes the ghost badge; red is for the customer's own problem. */}
         {cell.kind === "unmeasured" ? (
           <span className="badge badge-ghost badge-sm">{copy("ai-answers.engine.not-measured")}</span>
         ) : cell.kind === "no_answer" ? (
@@ -108,7 +105,7 @@ export function AiAnswersDetail(p: {
   language?: string;
 }): React.JSX.Element {
   const { section } = p;
-  // Issue 1309: the list holds every question the pass found, and the pass may have measured fewer; the heading then says both counts.
+  // The list holds every question the pass found, and the pass may have measured fewer; the heading then says both counts.
   const total = String(section.rows.length);
   const measured = String(section.measuredSearches);
   const partial = section.measuredSearches < section.rows.length;
@@ -140,7 +137,7 @@ export function AiAnswersDetail(p: {
           </blockquote>
         </figure>
       )}
-      {/* SPEC §2 (owner, 2026-10-07, issue 1328): the questions open from their own name, in a `details` that opens with no script. */}
+      {/* SPEC §2: the questions open from their own name, in a `details` that opens with no script. */}
       <details className="group border-base-300 border-t pt-2" data-testid="ai-answers-questions">
         <LinkSummary>{partial ? copy("ai-answers.questions.title.partial", { total, measured }) : copy("report.ai.asked", { total })}</LinkSummary>
         <div className="hidden min-w-0 flex-col gap-4 pt-2 group-open:flex">
@@ -154,7 +151,7 @@ export function AiAnswersDetail(p: {
   );
 }
 
-/** REQ-004 c10/c11: a part that could not be produced is one written line, and the rest of the report stays usable. */
+/** A part that could not be produced is one written line, and the rest of the report stays usable. */
 export function AiAnswersAbsent(p: { retry?: CanonicalDomain }): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-col items-start gap-3">

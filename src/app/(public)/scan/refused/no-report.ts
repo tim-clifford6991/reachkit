@@ -9,19 +9,20 @@ import type { AddressRefusal, AddressState } from "../[domain]/_address/state";
 
 const SECONDS_PER_MINUTE = 60;
 
-/** The refusing half of `Admission`, as the sentence the press answers; `null` where nothing should be said.
- *  `in_flight` names "your network" only for another domain's scan: this domain's is joined. The counters name the network or this
- *  address; ReachKit's own day and its own stop each say so in their own line (ADR-011). `cooldown` and `current` are no notice: the report's control already says it. */
+/** The refusing half of `Admission`, as the sentence the press answers; `null` where nothing should
+ * be said. `in_flight` names "your network" only for another domain's scan: this domain's is
+ * joined. The counters name the network or this address; ReachKit's own day and its own stop each
+ * say so in their own line. `cooldown` and `current` are no notice: the report's control already
+ * says it. */
 export function refusalOf(admission: Exclude<Admission, { admit: true }>, now: Date): AddressRefusal | null {
   switch (admission.refuse) {
     case "daily":
       return { reason: "day-limit", retryAfterSeconds: admission.retryAfterSeconds };
     case "hourly":
       return { reason: "network-limit", retryAfterSeconds: admission.retryAfterSeconds };
-    // Issue 885's two bounds, each with its own sentence: one names the
-    // network's day, the other names this address's day and no network at
-    // all. Both promise a wait, and both waits are real — a counted row
-    // ages out of its window whatever anyone does.
+    // Two bounds, each with its own sentence: one names the network's day, the other names this
+    // address's day and no network at all. Both promise a wait, and both waits are real — a counted
+    // row ages out of its window whatever anyone does.
     case "network_daily":
       return { reason: "network-day-limit", retryAfterSeconds: admission.retryAfterSeconds };
     case "domain_daily":
@@ -55,18 +56,14 @@ export async function rerunRefusalOf(network: NetworkKey): Promise<PressRefusal 
   return "refuse" in admission ? (refusalOf(admission, new Date()) ?? { reason: "unavailable" }) : null;
 }
 
-/** How long until the network holding a scan in flight is certainly free
- *  (issue #510). Not the pass's own ceiling: a pass the platform froze
- *  leaves its row `running` until the sweep clears it, and the sweep keys
- *  on `RUNNING_ROW_BOUND_S` (platform ceiling + sweep margin) from the
- *  row's `created_at`. A wait shorter than that would send the visitor
- *  back to be refused again. So the wait is the time left until that
- *  bound. At or past it the row is waiting on the next maintenance sweep,
- *  which runs every `MAINTENANCE_TICK_MINUTES`, so the wait is that
- *  interval, never 0 (review on PR #520). A refusal whose running
- *  row could not be re-read carries no clock, and the whole bound is the
- *  only figure that is still an upper bound. Whole seconds, rounded up,
- *  like admission's own waits. */
+/** How long until the network holding a scan in flight is certainly free. Not the pass's own
+ * ceiling: a pass the platform froze leaves its row `running` until the sweep clears it, and the
+ * sweep keys on `RUNNING_ROW_BOUND_S` (platform ceiling + sweep margin) from the row's
+ * `created_at`. A wait shorter than that would send the visitor back to be refused again. So the
+ * wait is the time left until that bound. At or past it the row is waiting on the next maintenance
+ * sweep, which runs every `MAINTENANCE_TICK_MINUTES`, so the wait is that interval, never 0. A
+ * refusal whose running row could not be re-read carries no clock, and the whole bound is the only
+ * figure that is still an upper bound. Whole seconds, rounded up, like admission's own waits. */
 function inFlightWaitSeconds(runningSince: Date | undefined, now: Date): number {
   if (runningSince === undefined) return RUNNING_ROW_BOUND_S;
   const clearsAtMs = runningSince.getTime() + RUNNING_ROW_BOUND_S * 1000;
@@ -84,16 +81,14 @@ export async function noReportArm(a: {
   const admission = await admitFreeScan({ domain, network: a.network });
   if ("admit" in admission) return { kind: "starting", domain };
 
-  // A scan for *this* domain is already running: join it rather than
-  // starting a second (REQ-003 c7).
+  // A scan for *this* domain is already running: join it rather than starting a second.
   if (admission.refuse === "in_flight" && admission.sameDomain) {
     const scanId = admission.runningScanId;
     if (scanId !== undefined) return { kind: "scanning", domain, scanId };
     return { kind: "starting", domain };
   }
 
-  // A scan here failed inside the cooldown window: one line, one manual
-  // retry, nothing automatic (REQ-001 c16).
+  // A scan here failed inside the cooldown window: one line, one manual retry, nothing automatic.
   if (admission.refuse === "cooldown") return { kind: "cooldown", domain, retryAfterSeconds: admission.retryAfterSeconds };
 
   // Any other refusal, with no stored report to put it beside.

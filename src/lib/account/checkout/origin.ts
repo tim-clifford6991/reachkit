@@ -2,12 +2,10 @@
 //
 // Where the buyer came from, and whether checkout may start from there.
 //
-// §13: "Stripe Checkout from the report (scan id in metadata) or any price
-// surface (scanless — no fabricated scan id)." The `pricing` arm carries no
-// `scanId` field at all, so a scanless surface cannot fabricate one: that
-// sentence is a property of this type rather than of a call site's
-// discipline. The type is unchanged from the seam issue #19 was written
-// against.
+// §13: "Stripe Checkout from the report (scan id in metadata) or any price surface (scanless — no
+// fabricated scan id)." The `pricing` arm carries no `scanId` field at all, so a scanless surface
+// cannot fabricate one: that sentence is a property of this type rather than of a call site's
+// discipline.
 //
 // The scan's status is re-read here, server-side, rather than trusted from
 // whatever the page thought when it rendered: a tab left open while a scan

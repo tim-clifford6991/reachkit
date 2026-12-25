@@ -108,8 +108,8 @@ const sameHost = (url: string, domain: string): boolean => hostOf(url) === domai
 
 /** A rival's price list, by its address. */
 const PRICE_LIST_RE = /\/(?:pricing|prices?|plans?)(?![a-z])[^/]*\/?$/i;
-/** A pricing line that says the price is agreed, not published: how the
- *  whole product is priced, not one plan (D56). */
+/** A pricing line that says the price is agreed, not published: how the whole product is priced,
+ * not one plan. */
 const CUSTOM_RE = /\b(?:custom|tailored|bespoke|on request|quote|contact (?:us|sales)|talk to (?:us|sales))\b/i;
 /** A price line whose own words name what they price: a word, then the
  *  figure ("Standard $ 189 /month", "Pro: €29"). */
@@ -286,8 +286,8 @@ function supported(rival: NamedRival, sentence: string, facts: readonly MarketFa
   });
 }
 
-/** Issue 1485: "X has no / doesn't / lacks Y" about a rival, in the body or the FAQ stored beside it, unless a stored
- *  source says so. Read only by the weekly live re-check (`../live-recheck.ts`). */
+/** "X has no / doesn't / lacks Y" about a rival, in the body or the FAQ stored beside it, unless a
+ * stored source says so. Read only by the weekly live re-check (`../live-recheck.ts`). */
 export function checkRivalNegative(a: {
   markdown: string;
   faq?: readonly { question: string; answer: string }[];

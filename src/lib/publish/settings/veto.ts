@@ -1,8 +1,8 @@
-// BUILD §4.7, §9 — the veto window's one conversion and its floor. The days-to-hours arithmetic lives in exactly one
-// module, never a second copy; `settings.ts` re-exports it.
-// A leaf reaching only the pinned constants, because `settings.ts` parses every deployment binding and the settings
-// screen's pure formatter must not (ADR-092).
-// The column stores hours (`sites.veto_hours`, §10) and the stepper offers whole days (`VETO.minDays`…`VETO.maxDays`).
+// BUILD §4.7, §9 — the veto window's one conversion and its floor. The days-to-hours arithmetic
+// lives in exactly one module, never a second copy; `settings.ts` re-exports it. A leaf reaching
+// only the pinned constants, because `settings.ts` parses every deployment binding and the settings
+// screen's pure formatter must not. The column stores hours (`sites.veto_hours`, §10) and the
+// stepper offers whole days (`VETO.minDays`…`VETO.maxDays`).
 import { VETO } from "@/lib/config/constants";
 
 /** §4.7's own unit relationship, and the only place it is written. */

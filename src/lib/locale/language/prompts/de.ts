@@ -1,16 +1,14 @@
-// src/lib/locale/language/prompts/de.ts — the tracked buyer prompts for
-// each kind of business that is not software, in German (SPEC §6, owner
-// D69 of 2026-10-07, issue 1318). Software keeps the set it had (`../de.ts`).
+// src/lib/locale/language/prompts/de.ts — the tracked buyer prompts for each kind of business that
+// is not software, in German (SPEC §6). Software keeps the set it had (`../de.ts`).
 //
 // The same split and the same subjects as `./en.ts`.
 //
-// **How they are worded.** A German question word takes the noun's gender
-// ("welcher Klempner", "welche Bäckerei", "welches Restaurant"), and the
-// market's name is whatever buyers search. So the name stands first, before
-// a colon, and the question follows it: "Bäckerei in Düsseldorf: Wer hat
-// die besten Bewertungen?" reads right for any noun. "Sie" throughout (D66).
+// **How they are worded.** A German question word takes the noun's gender ("welcher Klempner",
+// "welche Bäckerei", "welches Restaurant"), and the market's name is whatever buyers search. So the
+// name stands first, before a colon, and the question follows it: "Bäckerei in Düsseldorf: Wer hat
+// die besten Bewertungen?" reads right for any noun. "Sie" throughout.
 //
-// Every sentence here is drafted (issue 759) and listed in the pull request.
+// Every sentence here is drafted and listed in the pull request.
 import type { BusinessKind } from "@/lib/market/kinds";
 import type { PromptWording } from "../types";
 

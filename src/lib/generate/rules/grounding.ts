@@ -6,11 +6,10 @@
 // source URL + read date." The check is that the recorded passage occurs,
 // word for word, in the content fetched from that page that day.
 //
-// The model's own knowledge is not a source, and a market fact (SPEC §7,
-// 2026-09-29, issue 1135) is a second pool beside this one, never in its
-// place. A page with no passage of the customer's own stands on research
-// alone (owner, #2511): the writer leaves out every sentence that names the
-// business (`../pipeline/index.ts`), so there is nothing here to verify.
+// The model's own knowledge is not a source, and a market fact (SPEC §7) is a second pool beside
+// this one, never in its place. A page with no passage of the customer's own stands on research
+// alone: the writer leaves out every sentence that names the business (`../pipeline/index.ts`), so
+// there is nothing here to verify.
 import type { GroundedFact, RuleFailure } from "./types";
 
 /** Whitespace differences are not a different passage: a page's HTML is

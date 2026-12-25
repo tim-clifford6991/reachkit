@@ -32,10 +32,9 @@ export function statisticYear(quote: string, stated: number | null): number | nu
 
 const RIVAL_KIND = { price: "rival_pricing", product: "rival_features" } as const;
 
-/** The claims the model returned that are on their page word for word, at
- *  most `RESEARCH.claimsPerPage` a page. A claim off a rival's own page is
- *  kept as what it states — its price, or what the product does — and is not
- *  kept where it states neither (D56). */
+/** The claims the model returned that are on their page word for word, at most
+ * `RESEARCH.claimsPerPage` a page. A claim off a rival's own page is kept as what it states — its
+ * price, or what the product does — and is not kept where it states neither. */
 export function admittedClaims(
   claims: readonly (Omit<z.infer<typeof CLAIMS_SCHEMA>["claims"][number], "ownFinding"> & { ownFinding?: boolean })[],
   pages: readonly (ReadPage & Wanted)[],
@@ -52,8 +51,8 @@ export function admittedClaims(
     if (out.some((fact) => fact.passage === passage)) continue;
     const kind = page.product === undefined ? page.kind : claim.about === "other" ? undefined : RIVAL_KIND[claim.about];
     if (kind === undefined) continue;
-    // Issue 1485: a plan is the page's own words, or the claim is not kept —
-    // a plan the page does not name is one nobody can check.
+    // A plan is the page's own words, or the claim is not kept — a plan the page does not name is
+    // one nobody can check.
     const plan = (claim.plan ?? null) === null ? null : squash(claim.plan!);
     if (page.product !== undefined && plan !== null && (plan === "" || !squash(page.text).toLowerCase().includes(plan.toLowerCase()))) continue;
     const about = page.product === undefined ? aboutRival(passage, claim.rival ?? null, rivals) : undefined;
@@ -138,8 +137,8 @@ const tierAt = (claim: Ranked): number => TIERS.indexOf(claim.tier ?? "other");
 /** A time-sensitive claim with no age date: never a title's figure, the answer box or a takeaway. */
 export const undatedTimely = (claim: Ranked): boolean => claim.timeliness === "dated" && aged(claim).ageAt === undefined;
 
-/** The newer dated, time-sensitive claim of the same or a better tier, on half its subject's words, that a
- *  time-sensitive claim over twelve months old gives way to (owner, 2026-11-22). None where it holds its place. */
+/** The newer dated, time-sensitive claim of the same or a better tier, on half its subject's words,
+ * that a time-sensitive claim over twelve months old gives way to. None where it holds its place. */
 export function displacedBy<T extends Ranked>(claim: T, claims: readonly T[], now: Date): T | undefined {
   const days = ageDays(aged(claim).ageAt, now);
   if (claim.timeliness !== "dated" || days === null || days <= 365) return undefined;
@@ -151,8 +150,9 @@ export function displacedBy<T extends Ranked>(claim: T, claims: readonly T[], no
   });
 }
 
-/** Newest credible first (owner, 2026-11-18 and 2026-11-22): each claim aged, an old time-sensitive one dropped only
- *  for a newer credible one on its subject, the rest by freshness band in their order. Nothing goes for its date alone. */
+/** Newest credible first: each claim aged, an old time-sensitive one dropped only for a newer
+ * credible one on its subject, the rest by freshness band in their order. Nothing goes for its
+ * date alone. */
 export function newestCredible<T extends Ranked>(claims: readonly T[], now: Date): T[] {
   const kept = claims.filter((claim) => displacedBy(claim, claims, now) === undefined).map((claim) => ({ ...claim, ...aged(claim) }));
   return kept.map((claim, at) => ({ claim, at, band: bandOf(ageDays(claim.ageAt, now)) })).sort((a, b) => a.band - b.band || a.at - b.at).map(({ claim }) => claim);

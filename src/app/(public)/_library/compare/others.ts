@@ -1,6 +1,5 @@
-// Issue 1458: the comparisons with audience, AI and data tools, ported from
-// ReachKit v2 and corrected to what ReachKit does today. Facts about the
-// other products were read on their own pages on 2026-10-15.
+// The comparisons with audience, AI and data tools, ported from ReachKit v2 and corrected to what
+// ReachKit does today. Facts about the other products were read on their own pages on 2026-10-15.
 import type { Comparison } from "../types";
 import { PRODUCT as P } from "../product";
 

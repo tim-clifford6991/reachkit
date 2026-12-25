@@ -1,9 +1,6 @@
-// src/lib/presentation/copy/keys/de/page.ts — what a page written for a
-// German site, and the hosted blog it is published on, say in German (SPEC
-// §6, owner D66 of 2026-10-07, issue 1311): the fixed headings, labels and
-// lines of `../draft.ts` and `../publish.ts` that are printed on the
-// customer's own domain. Drafted (issue 759); the pull request lists every
-// sentence for the owner to correct.
+// src/lib/presentation/copy/keys/de/page.ts — what a page written for a German site, and the hosted
+// blog it is published on, say in German (SPEC §6): the fixed headings, labels and lines of
+// `../draft.ts` and `../publish.ts` that are printed on the customer's own domain.
 //
 // A key left out is shown in English.
 import type { CopyTranslation } from "../../translated.ts";

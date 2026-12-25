@@ -1,8 +1,7 @@
 // SPEC §7 (*Length*) — the one length range, and the one count of a page's words.
 //
-// Each type's template states its length in words of body text (D42). The writer, the length
-// check and the evaluation's grader read this one range, and `bodyWords` is
-// how every one of them counts.
+// Each type's template states its length in words of body text. The writer, the length check and
+// the evaluation's grader read this one range, and `bodyWords` is how every one of them counts.
 import { WRITE_AIM_SHARE } from "@/lib/config/constants";
 import { sectionBounds, type Template } from "./templates";
 import { renderOf } from "./rules/text";

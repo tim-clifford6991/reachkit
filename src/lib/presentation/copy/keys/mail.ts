@@ -1,4 +1,4 @@
-// The mail seam's sentences. Strings marked drafted are named in their pull request for the owner to correct (#759).
+// The mail seam's sentences.
 import type { CopyPartition } from "../registry.ts";
 
 export const MAIL_COPY = Object.freeze({
@@ -6,8 +6,7 @@ export const MAIL_COPY = Object.freeze({
   "optout.confirmed": "No more follow-up mail will go to {address}, about any site.",
   "optout.invalid": "That unsubscribe link isn’t valid any more. Reply to any ReachKit email with \"stop\" and we’ll stop by hand.",
 
-  // The card's own head (UI-SPEC S7, 11a). The set draws one eyebrow over
-  // the mail chip and it states what happened: "Unsubscribed".
+  // The card's own head: one eyebrow over the mail chip, stating what happened.
   "optout.head": "Unsubscribed",
   // Its own key: where nothing was opted out, "Unsubscribed" would contradict the line beneath.
   "optout.head.unresolved": "Not Unsubscribed Yet",
@@ -27,7 +26,7 @@ export const MAIL_COPY = Object.freeze({
   "mail.nothing_to_report": "Nothing new to report this week.",
   "mail.week_partly_measured": "We couldn't check {sections} this week. We left them out rather than show a zero.",
 
-  // The six parts a partly measured week names (REQ-064 c4): six measurements, so six keys, shared with §4.5's
+  // The six parts a partly measured week names: six measurements, so six keys, shared with §4.5's
   // account of a partial week so a screen and a mail never call one measurement two things.
   "mail.section.on_page": "your pages",
   "mail.section.market": "your market",
@@ -53,22 +52,17 @@ export const MAIL_COPY = Object.freeze({
   "pause.ask": "Press Pause Publishing and no page goes live until you turn publishing on again in Settings › Pages. Nothing is deleted.",
   "mail.optout.label": "Opt out of all follow-up mail",
 
-  // 2026-09-05, issue #31 (lead capture, the giveaway page and the nurture
-  // sequence, `BUILD.md` §4.2). Twenty-one keys.
-  //
-  // The four `mail.firstPageUnavailable.<cause>` keys are named for the
-  // four `FirstPageFailure` members verbatim: `FIRST_PAGE_UNAVAILABLE_COPY`
-  // (`src/lib/mail/leads/giveaway.ts`) is a `Record` over that union, so a
-  // cause with no key of its own is a compile error — which is what makes
-  // REQ-010 criterion 7's "and why" enforceable rather than aspirational.
+  // Lead capture, the giveaway page and the nurture sequence (`BUILD.md` §4.2).
+  // The four `mail.firstPageUnavailable.<cause>` keys are named for the four `FirstPageFailure`
+  // members: `FIRST_PAGE_UNAVAILABLE_COPY` (`src/lib/mail/leads/giveaway.ts`) is a `Record` over
+  // that union, so a cause with no key of its own is a compile error.
 
-  // The page itself (REQ-010 c4).
+  // The page itself.
   "mail.firstPage.subject": "Ready: your free page for {domain}",
   "mail.firstPage.preheader": "Written from your own site, for a search no page of yours answers.",
   "mail.firstPage.first_of_n": "It’s 1 of {pagesFound} pages your site is missing. We write the rest.",
 
-  // The message that closes the request when no page is coming (c7), one
-  // line per cause.
+  // The message that closes the request when no page is coming, one line per cause.
   "mail.firstPageUnavailable.subject": "No page for {domain} this time",
   "mail.firstPageUnavailable.preheader": "Your report is ready, and your pages start when you do.",
   "mail.firstPageUnavailable.no-page-to-write": "We had too little to write your free page from. Once you start, we research your market in depth.",
@@ -76,13 +70,13 @@ export const MAIL_COPY = Object.freeze({
   "mail.firstPageUnavailable.writing-refused": "Your page failed our own checks, so we didn’t send it. No page goes live without passing them.",
   "mail.firstPageUnavailable.delivery-failed": "We couldn’t get your page to you in time. Your free report stays online.",
 
-  // The three touches (c9). One subject each; the touch is
-  // carried by the key, never by a conditional inside a template.
+  // The three touches. One subject each; the touch is carried by the key, never by a conditional
+  // inside a template.
   "mail.nurture.subject.1": "Your other missing pages",
   "mail.nurture.subject.2": "Who AI mentions instead of you",
   "mail.nurture.subject.3": "Last note: pages done for you",
 
-  // BUILD §4.3's setup reminder (REQ-025 c6); the last three ask a stamped founder who is not live to connect (R15).
+  // BUILD §4.3's setup reminder; the last three ask a stamped founder who is not live to connect.
   "mail.setupReminder.subject": "Finish setup for your first page",
   "mail.setupReminder.preheader": "Your first page starts after setup.",
   // Headings are Title Case and subjects sentence case (SPEC §1), so a kind headed by its news has its own heading key.
@@ -98,24 +92,22 @@ export const MAIL_COPY = Object.freeze({
   "mail.webPerson.intro": "Someone at {domain} asked us to send you these steps. Replying reaches them, not us.",
   "mail.reason.webPerson": "Someone at {domain} typed your address to send you this. We use it for nothing else.",
 
-  // What `POST /api/lead` answers with. The adapter maps each arm of
-  // `captureLead()` to one of these keys and never to a sentence of its
-  // own or a vendor payload (REQ-003 c10, REQ-010 c1).
+  // What `POST /api/lead` answers with. The adapter maps each arm of `captureLead()` to one of
+  // these keys and never to a sentence of its own or a vendor payload.
   "lead.accepted": "Check your inbox or spam: your report comes first, then your page. Start now and we put it live.",
   "lead.invalid_address": "That isn’t an email address. Try one like you@example.com.",
   // Past a limit nothing is stored or sent, so the line promises nothing.
   "lead.limited": "Too many requests today, so we sent nothing. Your report stays here; try again tomorrow.",
   "lead.unavailable": "We couldn’t save your email. Try again in a few minutes.",
 
-  // The third arm of the opt-out page: the link is good and our store is
-  // not. Telling the reader their link is invalid would be a false
-  // statement about the one thing they came to do. This is the one key on
-  // this list a *screen* reads through `copy()` (issue #261).
+  // The third arm of the opt-out page: the link is good and our store is not. Telling the reader
+  // their link is invalid would be a false statement about the one thing they came to do. This is
+  // the one key on this list a *screen* reads through `copy()`.
   "optout.unavailable": "That unsubscribe couldn’t go through just now, so nothing has changed. Try the link again in a few minutes, or reply to any ReachKit email with \"stop\" and we’ll stop by hand.",
 
   // `mail.account.reach_a_person` and `mail.account.no_second_subscription` are keys of their own, not clauses, so a mail missing one fails to compose.
 
-  // The sign-in link a completed payment sends (§13, REQ-024 c1).
+  // The sign-in link a completed payment sends (§13).
   "mail.magicLink.subject": "Your sign-in link",
   "mail.magicLink.preheader": "One click signs you in.",
   // The lifetime is SPEC §3's 24 h, the OTP expiry Supabase is set to.
@@ -125,19 +117,17 @@ export const MAIL_COPY = Object.freeze({
   "mail.magicLink.paid.heading": "You’re In",
   "mail.magicLink.paid.line": "Two quick checks and one line to paste. Then we do the rest.",
 
-  // The 15-minute chase (REQ-024 c5): the payment succeeded, and here is a working link.
+  // The 15-minute chase: the payment succeeded, and here is a working link.
   "mail.account.chase.subject": "Payment received",
   "mail.account.chase.preheader": "Your payment went through.",
   "mail.account.chase.link_ready": "Your payment went through and your account is open. Sign in below.",
 
-  // The second-purchase mail (REQ-024 c3): what a founder whose second
-  // purchase was charged is told.
+  // The second-purchase mail: what a founder whose second purchase was charged is told.
   "mail.account.second_purchase.subject": "We took a second payment",
   "mail.account.second_purchase.preheader": "You still have one subscription.",
   "mail.account.no_second_subscription": "A second payment from this address went through, but it bought no second subscription. You still have one account, one site and one running subscription; nothing else was created.",
 
-  // The one way to reach a person, named in every `account` mail REQ-024
-  // requires it in (c3, c5). One key, so the address is written once.
+  // The one way to reach a person. One key, so the address is written once.
   "mail.account.reach_a_person": "To reach a person, reply to this mail.",
 
   // SPEC §8, Onboarding mails: once per site, setup done with what the first check found, then connected.
@@ -156,21 +146,18 @@ export const MAIL_COPY = Object.freeze({
   "mail.account.connected.body": "Your website is connected. Your pages go live at {host}, starting {day}.",
   "mail.account.connected.body_no_day": "Your website is connected. Your pages go live at {host}.",
 
-  // 2026-09-06, issue #35 (identity, REQ-077 c3). The one `account` mail
-  // that goes to the address an account has just stopped signing in with:
-  // "saying the account now signs in at a different address and this one no
-  // longer can". Two keys.
-  //
-  // No slot on either. The mail arrives at the old address, so naming it
-  // says nothing, and naming the new one would put the account's live
-  // credential-bearing address into the mailbox the customer is leaving.
+  // The one `account` mail that goes to the address an account has just stopped signing in with.
+  // No slot on either key. The mail arrives at the old address, so naming it says nothing, and
+  // naming the new one would put the account's live credential-bearing address into the mailbox the
+  // customer is leaving.
   "mail.account.address_moved.subject": "Your sign-in address changed",
   "mail.account.address_moved.preheader": "This address can no longer sign in.",
   "mail.account.address_moved": "Your ReachKit account now signs in with a different email address. This address can't sign in, and our mail goes to the new one.",
 
-  // The `weekly` mail (owner ruling 78, 2026-11-22): what we did, Overview's tiles in their own words, this week's pages.
-  // A page is named by its search, never by a model-written title (§8, REQ-093). The subject is the fixed phrase and the first of
-  // blocked, a first-ever event, pages went live, else the week; at most six words, so the event takes three.
+  // The `weekly` mail: what we did, Overview's tiles in their own words, this week's pages. A page
+  // is named by its search, never by a model-written title (§8). The subject is the fixed phrase
+  // and the first of blocked, a first-ever event, pages went live, else the week; at most six
+  // words, so the event takes three.
   "mail.weekly.blocked.subject": "Your Monday check: pages need you",
   "mail.weekly.pages.subject": "Your Monday check: {n} pages published",
   "mail.weekly.pages.one.subject": "Your Monday check: one page published",
@@ -195,7 +182,8 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.setAside.many.unreplaced": "{n} pages didn’t pass our checks, so we held them back.",
   "mail.weekly.results": "How Your Pages Are Doing",
   "mail.weekly.standing": "Your Overview shows where each page stands this week.",
-  // The first row while the hosted address waits for its record, every Monday until it is connected. Drafted (#759).
+  // The first row while the hosted address waits for its record, every Monday until it is
+  // connected.
   "mail.weekly.connect": "Your pages are written but can't go live at {host} yet. Add one line at the company you bought your address from.",
   "mail.weekly.connect.action": "Connect Your Website",
   "mail.weekly.next": "This Week’s Pages",
@@ -222,39 +210,25 @@ export const MAIL_COPY = Object.freeze({
   "mail.weekly.footer.pause": "Pause Publishing",
   "mail.weekly.footer.settings": "Mail Settings",
 
-  // The end of hosting (REQ-076 c11, issue #34): the two notices a customer
-  // with pages on the hosted CMS is owed before those pages stop being
-  // served — one when their access ends, however it ends, and one
-  // HOSTING_END_REMINDER_DAYS before the day serving stops. Same `account`
-  // kind.
-  //
-  // Four keys and not two. The subject differs between the two occasions
-  // (one says access has ended, the other that a day is approaching) and
-  // the body carries the day itself, so each is its own sentence. The day
-  // is a `date` slot, filled at composition and expressed in the customer's
-  // own stated time zone (REQ-073 c3) — never formatted in this file.
-  //
-  // `mail.account.hosting_end.export_stays` is a separate key rather than a
-  // clause inside either body for the reason the two above are: c11
-  // requires that the customer is told "their pages remain exportable
-  // afterwards", and a promise that lives inside another sentence is one
-  // edit away from being dropped without anything failing.
+  // The end of hosting: the two notices a customer with pages on the hosted CMS is owed before
+  // those pages stop being served — one when their access ends, however it ends, and one
+  // HOSTING_END_REMINDER_DAYS before the day serving stops. Same `account` kind.
+  // The day is a `date` slot, filled at composition and expressed in the customer's own stated time
+  // zone — never formatted in this file.
+  // `mail.account.hosting_end.export_stays` is a separate key: a promise that lives inside another
+  // sentence is one edit away from being dropped without anything failing.
   "mail.account.hosting_end.access_ended.subject": "Your ReachKit access has ended",
   "mail.account.hosting_end.seven_days.subject": "Your pages go offline soon",
   "mail.account.hosting_end.preheader": "You can still download all your pages.",
   "mail.account.hosting_end.stops_on": "Your ReachKit pages go offline on {date}. They stay as they are until then.",
   "mail.account.hosting_end.export_stays": "Your content export stays available afterwards, with no end date.",
 
-  // `{publishesAt}` is a date slot: the exact moment the page publishes,
-  // stated in the customer's own zone (REQ-073 c3).
-  // S20's one line on this mail, and the arm it draws: a page with a
-  // window in which to stop it. "Publishes tomorrow at 07:00 unless you
-  // say no." — the moment is the slot this key already declared, which is
-  // what renders as "tomorrow at 07:00".
+  // `{publishesAt}` is a date slot: the exact moment the page publishes, stated in the customer's
+  // own zone.
   "mail.draftReady.autopilotWindow": "It goes live {publishesAt}. Until then, you can edit or stop it.",
 
-  // A hosted address still waiting for its record: no page goes live there
-  // until it is connected, so this mail names no moment. Drafted (#759).
+  // A hosted address still waiting for its record: no page goes live there until it is connected,
+  // so this mail names no moment.
   "mail.draftReady.dest.addressNotConnected": "This page can't go live at {site} until your website is connected. Add the line below at the company you bought your address from.",
   "mail.draftReady.dest.addressNotConnected.noRecord": "This page can't go live at {site} until your website is connected. Your Overview shows the one line to add.",
   "mail.draftReady.record.type": "Type",
@@ -263,47 +237,27 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.waiting.subject": "Your page waits for your website",
   "mail.draftReady.waiting.preheader": "Connect your website and it goes live.",
 
-  // 2026-09-07, issue #174. The two the mail itself owed, beside the seven
-  // the telling already had: §12's `draft-ready` had a decision and no
-  // template, so the customer was never told a page was in review.
-  //
-  // `stopAction` is the label on §12's "one veto link" — one, and only on
-  // the arm that has an interval to stop the page inside. It is the
-  // customer's own action and says what pressing it does; it is not an
-  // unsubscribe.
-  // 2026-09-07, issue #183. §12's "why-data", as two rows of §7's own
-  // stored evidence: the search this page targets, and how often it is
-  // searched. Read from the row §7 wrote when it chose the page and never
-  // re-measured — a mail that measured again would state a number the page
-  // was not chosen on.
-  //
-  // Two keys and not one line with the number in it: every numeral in this
-  // product is written by one formatter (`stat`'s), and a volume folded
-  // into a sentence would be a second. The volume's own row omits itself
-  // where the measurement was never made, which is why it is `Measured`
-  // and not a number.
-  //
-  // There is no key for the page's *title*. It is model-written, and it
-  // travels in the `pageBody` block, whose label carries it —
-  // `generated.page.written` is the sentence that names it, and it is
-  // already minted. A `mail.draftReady.title` key would be that same title
-  // with ADR-012's label stripped off.
+  // `stopAction` is the label on §12's "one veto link" — one, and only on the arm that has an
+  // interval to stop the page inside. It is the customer's own action and says what pressing it
+  // does; it is not an unsubscribe.
+  // §12's "why-data", as two rows of §7's own stored evidence: the search this page targets, and
+  // how often it is searched. Read from the row §7 wrote when it chose the page and never
+  // re-measured — a mail that measured again would state a number the page was not chosen on.
+  // Two keys and not one line with the number in it: every numeral is written by one formatter
+  // (`stat`'s). The volume's own row omits itself where the measurement was never made, which is
+  // why it is `Measured` and not a number.
+  // There is no key for the page's *title*. It is model-written, and it travels in the `pageBody`
+  // block, whose label (`generated.page.written`) carries it; a title key would strip that label
+  // off.
   "mail.draftReady.why.volume": "searched",
 
-  // ── SPEC §8 (2026-09-20, #933): the page-ready mail as the approved
-  // board draws it — the fact rows beside the number, the two buttons and
-  // the note under the second one.
-  //
-  // The stop note says what pressing Stop does. The line above the title names the page as the next one of the
-  // daily autopilot (owner 2026-10-09, issue 1362); it was "Your page is
-  // ready to read", which framed it as waiting on the customer. The four row labels and
-  // the three answered-by values are drafted in the registry's voice under
-  // the 2026-09-16 ruling (#759), and #933's PR names each one.
-  //
-  // The rows are labels, not sentences: a fact table's left column names
-  // the fact and its right column is the value, already written by the
-  // caller that read the stored evidence (`blocks/types.ts` says why the
-  // value is the one field that is not a key).
+  // ── SPEC §8: the page-ready mail ──
+  // The fact rows beside the number, the two buttons and the note under the second one, which says
+  // what pressing Stop does. The line above the title names the page as the next one of the daily
+  // autopilot.
+  // The rows are labels, not sentences: a fact table's left column names the fact and its right
+  // column is the value, already written by the caller that read the stored evidence
+  // (`blocks/types.ts` says why the value is the one field that is not a key).
   "mail.draftReady.readAction": "Read or Edit This Page",
   "mail.draftReady.stopNote": "Stop This Page works without signing in. It won’t go live, and we won’t write this topic again.",
   // The board already names two of the rows — `mail.draftReady.fact.search`
@@ -322,23 +276,14 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.preheader": "Read it now, before it goes live.",
   "mail.draftReady.stopAction": "Stop This Page",
 
-  // 2026-09-06, issue #50 (REQ-062 c5, BUILD §12's `published` mail).
-  // Sixteen keys.
-  //
-  // **Three lines for three outcomes, and the last two must stay two
-  // (ADR-085).** `mail.published.not_found` says no page was found at the
-  // address when the check ran; `mail.published.not_confirmed` says the
-  // check could not be confirmed. They render as nearly the same grey line
-  // and have opposite consequences — one retires the page from weekly
-  // judgement for ever, the other leaves it fully judged — so a reviewer
-  // looking at the two will propose one key. Neither may name a cause, and
-  // neither may say who removed the page.
-  //
-  // Each of the three carries the date, and only the date: criterion 4
-  // requires the outcome to carry when ReachKit looked, and criterion 7
-  // forbids any surface stating anything about the page beyond what that
-  // one check recorded on that date.
-  // One subject per recorded outcome, so a page we could not find is never announced as live.
+  // BUILD §12's `published` mail.
+  // **Three lines for three outcomes, and the last two must stay two.** `mail.published.not_found`
+  // says no page was found at the address when the check ran; `mail.published.not_confirmed` says
+  // the check could not be confirmed. They render as nearly the same grey line and have opposite
+  // consequences — one retires the page from weekly judgement for ever, the other leaves it fully
+  // judged. Neither may name a cause, and neither may say who removed the page.
+  // Each of the three carries the date, and only the date: when ReachKit looked. One subject per
+  // recorded outcome, so a page we could not find is never announced as live.
   "mail.published.subject": "Your first page is live",
   "mail.published.subject.not_found": "We can't find your first page",
   "mail.published.subject.not_confirmed": "We couldn't check your first page",
@@ -348,15 +293,11 @@ export const MAIL_COPY = Object.freeze({
   "mail.published.not_confirmed": "We couldn't check it on {checkedAt}.",
   "mail.published.address_label": "address",
 
-  // The four outcomes, as the four subjects of a `verdicts` block, and the
-  // three words one of them can carry. Split this way so the four names
-  // are written once each and the three verdicts once each, rather than
-  // twelve sentences that could disagree with one another.
-  //
-  // `check_not_measured` is its own word and is never `check_failed`: a
-  // check ReachKit could not observe is not a check this page failed, and
-  // saying so would blame the customer's page for a condition of the site
-  // it sits in (criterion 6).
+  // The four outcomes, as the four subjects of a `verdicts` block, and the three words one of them
+  // can carry, so the names and the verdicts are each written once.
+  // `check_not_measured` is its own word and is never `check_failed`: a check ReachKit could not
+  // observe is not a check this page failed, and saying so would blame the customer's page for a
+  // condition of the site it sits in.
   "mail.published.counting": "We count its visits from today. Your Monday email shows them.",
   "mail.published.checks_label": "What we checked",
   "mail.published.checks_empty": "No results were saved for these checks.",
@@ -368,18 +309,15 @@ export const MAIL_COPY = Object.freeze({
   "mail.published.check_failed": "No",
   "mail.published.check_not_measured": "Couldn’t check",
 
-  // Criterion 6's condition of the site, named separately from the page's
-  // own outcomes and stated as the customer's own to act on. Two kinds,
-  // two lines, each carrying the date it was found — a condition is only
-  // ever as fresh as the last page checked on that site, and ReachKit
-  // never goes back to look.
+  // The condition of the site, named separately from the page's own outcomes and stated as the
+  // customer's own to act on. Two kinds, two lines, each carrying the date it was found — a
+  // condition is only ever as fresh as the last page checked on that site, and ReachKit never goes
+  // back to look.
   "mail.published.site_condition.publishes_no_sitemap": "Your site has no page list for Google, as of {foundAt}. It’s a free 10-minute fix.",
   "mail.published.site_condition.robots_blocks_site": "Your site shuts AI out, as of {foundAt}. Letting it in is a free 10-minute fix.",
 
-  // ── The one `account` mail a deleted account leaves behind (issue #52)
-  //
-  // REQ-079 criterion 6. Deletion leaves the customer no ReachKit surface to
-  // read, so the naming criterion 4 puts on such a surface is carried by
+  // ── The one `account` mail a deleted account leaves behind ──
+  // Deletion leaves the customer no ReachKit surface to read, so what was taken down is named in
   // this mail instead, sent to the address being deleted. Same `account` kind.
   "mail.account.deleted.subject": "Goodbye from ReachKit",
   "mail.account.deleted.goodbye": "Your ReachKit account is closed, and your plan has ended with no more charges.",
@@ -391,52 +329,34 @@ export const MAIL_COPY = Object.freeze({
   // Pages still live where ReachKit could not reach: the mail "names it and says what they must do about it".
   "mail.account.deleted.still_live": "Pages still live at a destination ReachKit could not reach: {count}. Taking them down there is now yours to do; ReachKit no longer can.",
 
-  // One mail per breakage (BUILD §9, issue #48): a destination has needed
-  // reconnecting for 24 hours and the customer has not signed in since it
-  // broke. It says pages are being held, how many, and that reconnecting
-  // releases them.
-  //
-  // The count is a `stat` block and not a number inside a sentence: §12's
-  // omission rule is the shell's to apply, and a sentence carrying its own
-  // numeral would be a second place a count could be formatted. So the
-  // body says what is happening, the stat says how many, and neither can
-  // print the other's half.
+  // One mail per breakage (BUILD §9): a destination has needed reconnecting for 24 hours and the
+  // customer has not signed in since it broke. It says pages are being held, how many, and that
+  // reconnecting releases them.
+  // The count is a `stat` block and not a number inside a sentence: a sentence carrying its own
+  // numeral would be a second place a count could be formatted.
   "mail.account.destinationBroken.subject": "Visitors can’t open {host}",
   "mail.account.destinationBroken.preheader": "New pages wait, and nothing is lost.",
   "mail.account.destinationBroken.held": "New pages waiting",
   "mail.account.destinationBroken.action": "Check Your Setting",
 
-  // ── 2026-09-08, issue #376: UI-SPEC S20, the approved mail shell ──────
-  //
-  // The owner approved the full screen set on 2026-09-08, and ruling 11a
-  // makes its unbracketed strings approved copy as written. S20 is the one
-  // mail shell and seven of the ten kinds; every string below is
-  // transcribed from that screen, byte for byte. Its bracketed strings —
-  // `mail.shell.imprint` is the one this partition gained — are the
-  // owner's 2026-09-10 approval (#458).
-  //
-  // The three kinds the set does not draw — `first-page-unavailable`,
-  // `setup-reminder`, `account` — gain nothing here.
+  // ── The mail shell ──
 
   // The footer band after the wordmark above: `ReachKit · [imprint line]`.
   "mail.shell.imprint": "Tim Clifford · Schwedter Straße 235, 10435 Berlin, Germany",
 
-  // S20's footer line — why this mail arrived — one per kind the set
-  // draws. `mail.reason.report` takes the removal address as a slot rather
-  // than writing it: `removal.address` is its one home in the product
-  // (REQ-002 c1), and a second copy here is exactly what that rule is for.
+  // The footer line, why this mail arrived, one per kind. `mail.reason.report` takes the removal
+  // address as a slot: `removal.address` is its one home in the product.
   "mail.reason.magicLink": "If you didn't ask for this, ignore it. Nothing changes.",
   "mail.reason.report": "Own this site and want the report taken down? Write to {address}.",
   "mail.reason.firstPage": "Sent once, because you asked for it.",
   "mail.reason.draftReady": "Sent for each new page until your first Monday mail, unless you keep it on. Turn it off in Settings › Pages.",
   "mail.reason.published": "Sent once, when your first page goes live. Turn it off in Settings › Pages.",
   "mail.reason.weekly": "You get this one mail each Monday.",
-  // #640: SPEC §8 gives every mail a "why it arrived" line; the setup
-  // reminder had none, and no approved sentence exists for it.
+  // SPEC §8 gives every mail a "why it arrived" line.
   "mail.reason.setupReminder": "Up to 3 reminders, until your first page is live.",
   "mail.reason.nurture": "Opt out of all follow-up: one link, every domain, for good.",
 
-  // The reader has just seen the score on screen, so the subject names who buyers find instead (owner, 2026-12-22); `.led` where buyers find the reader too.
+  // The reader has just seen the score on screen, so the subject names who buyers find instead; `.led` where buyers find the reader too.
   "mail.report.subject": "{domain}: buyers find {competitor}, not you",
   "mail.report.subject.led": "AI links {competitor} more than you",
   "mail.report.subject.scored": "{domain}: Visibility Score {score}, {band}",
@@ -460,33 +380,24 @@ export const MAIL_COPY = Object.freeze({
   "mail.draftReady.fact.answeredBy": "buyers find instead",
   "mail.draftReady.fact.you": "you",
   "mail.published.action": "View the Page",
-  // D28 (owner, 2026-10-02, #1185): what ReachKit changed about the market
-  // it measures. Drafted, named in the pull request.
+  // What ReachKit changed about the market it measures.
   "mail.weekly.market.changed": "We now compare you with others in {category}. {reason}",
   "mail.weekly.rival.added": "New competitor: {rival}. {reason}",
   "mail.weekly.rival.dropped": "We no longer compare you with {rival}.",
   "mail.weekly.action": "Open Your Overview",
   "mail.nurture.action": "Start Now for {price}",
 
-  // ── The one mail nobody outside this company ever receives (issue #329,
-  // BUILD §6.5): the owner, told that the product's daily spend crossed a
-  // line or that the kill switch moved.
-  //
-  // One subject over all three occasions, three bodies. The occasions are
-  // one event to the reader ("something about spending changed") and the
-  // subject line is where that reader decides whether to look now, so
-  // splitting it three ways would buy nothing and owe the owner two more
-  // sentences. The body is where they differ, and they differ completely.
+  // ── The one mail nobody outside this company ever receives (BUILD §6.5) ──
+  // The owner, told that the product's daily spend crossed a line or that the kill switch moved.
+  // One subject over all three occasions, three bodies: the subject line is where the reader
+  // decides whether to look now, and the body is where the occasions differ.
   "mail.ops.spend-ceiling.subject": "Spend alert",
   "mail.ops.spend-ceiling.heading": "Spend Ceiling",
   /** Reached the ceiling: free scanning is refused for the rest of the UTC
    *  day and paid passes are holding. */
   "mail.ops.spend-ceiling.reached": "Today’s spend has reached the daily ceiling. Free scanning is refused for the rest of the UTC day; paid passes are holding.",
-  /** Issue 885 — one site reached `CAPS.DAILY_SITE_C`, its own share of
-   *  the day. The opposite news to `reached`: the product is still
-   *  serving everybody else, and the fact row names which site. Drafted
-   *  and shipped under the owner ruling of 2026-09-16 (#759); the owner
-   *  corrects the wording. */
+  /** One site reached `CAPS.DAILY_SITE_C`, its own share of the day. The opposite news to `reached`:
+   * the product is still serving everybody else, and the fact row names which site. */
   "mail.ops.spend-ceiling.site-reached": "One site has reached its own daily cap. Its paid calls are refused for the rest of the UTC day; every other site is unaffected and the product’s own ceiling is untouched.",
   /** The switch, found engaged. No released twin: a release cannot be told
    *  from an ordinary boot without durable state. */
@@ -498,10 +409,10 @@ export const MAIL_COPY = Object.freeze({
   /** The third row of a site's own cap: its site id, never a domain. */
   "mail.ops.spend-ceiling.fact.site": "site",
 
-  // ── The owner's incident alert (issue 330): a job invocation failed, a
-  // job exhausted its retries, or a deployment refused to boot. Drafted and
-  // shipped under the owner ruling of 2026-09-16 (#759). The fact values are closed
-  // names (a job id, an attempt, an error class, a boot check), never a message, a payload or an address.
+  // ── The owner's incident alert ──
+  // A job invocation failed, a job exhausted its retries, or a deployment refused to boot. The fact
+  // values are closed names (a job id, an attempt, an error class, a boot check), never a message,
+  // a payload or an address.
   "mail.ops.incident.subject": "ReachKit incident",
   "mail.ops.incident.subject.down": "ReachKit is down: the database is not answering",
   "mail.ops.incident.heading": "Something Needs Your Attention",
@@ -514,12 +425,12 @@ export const MAIL_COPY = Object.freeze({
   "mail.ops.incident.fact.error": "Error",
   "mail.ops.incident.fact.check": "Check",
   "mail.ops.incident.fact.scan": "Scan",
-  // Issue 796: the Monday digest of weekly passes that found too little.
+  // The Monday digest of weekly passes that found too little.
   "mail.ops.incident.market-too-small-week": "These weekly passes found too little search demand to plan any pages.",
   "mail.ops.incident.fact.week": "Week of",
   "mail.ops.incident.fact.cause": "Cause",
   "mail.ops.incident.untold-days-week": "These days had no page, and no alert went out for them. Each shows the site, the date and the recorded cause.",
-  // Issue 1286 (D57): what the week cost, on the same Monday digest.
+  // What the week cost, on the same Monday digest.
   "mail.ops.incident.costs-week": "What last week cost. Each site lists the average cost of one measurement and of one page written, stopped pages included, with how many there were. Free scans and smoke tests are counted apart.",
   "mail.ops.incident.fact.cost-measurement": "Cost per measurement",
   "mail.ops.incident.fact.cost-page": "Cost per page written",
@@ -527,10 +438,10 @@ export const MAIL_COPY = Object.freeze({
   "mail.ops.incident.fact.cost-free-scans": "Free scans (total × count)",
   "mail.ops.incident.fact.cost-smoke-tests": "Smoke tests (total × count)",
   "mail.ops.incident.fact.cost-total": "Week total, all spend",
-  // Issue 1298 (D63, drafted): the week's Google SERP reads that timed out.
+  // The week's Google SERP reads that timed out.
   "mail.ops.incident.fact.serp-timeouts": "Google SERP reads that timed out (timed out / all)",
   "mail.ops.incident.fact.serp-timeout-cost": "Billed for timed-out SERP reads",
-  // Issue 1287 (D58, drafted): the passes one of their own health checks failed on. Owner-only, so the site is named.
+  // The passes one of their own health checks failed on. Owner-only, so the site is named.
   "mail.ops.incident.health-week": "These passes failed one of their own health checks in the last seven days. Their data is stored, and the headline numbers stay on the last healthy pass.",
   "mail.ops.incident.fact.health-check": "Failed check",
 
@@ -539,14 +450,13 @@ export const MAIL_COPY = Object.freeze({
   "mail.ops.incident.fact.interval": "Runs every (minutes)",
   "mail.ops.incident.no-draft-at-publish": "A site's publish time passed with no page for the day.",
   "mail.ops.incident.fact.date": "Date",
-  // Issue 1536: a site on autopilot that has gone twice its cadence without a delivered page.
+  // A site on autopilot that has gone twice its cadence without a delivered page.
   "mail.ops.incident.autopilot-stalled": "A site on autopilot has had no page delivered for twice its publishing cadence. Its draft days in the database say why each day had none.",
   "mail.ops.incident.fact.last-delivered": "Last page delivered",
   "mail.ops.incident.fact.days-without": "Days without a page",
   "mail.ops.incident.fact.site": "Site",
 
-  // ── SPEC §8, Retention (issue 569). Slots are named for what the sequence
-  // can supply.
+  // ── SPEC §8, Retention. Slots are named for what the sequence can supply.
   /** `{accessEndsOn}` is the day access ends (`paid_through`), in the customer's zone — SPEC §8's "cancellation (end date)". */
   "mail.cancellation.subject": "Your subscription is cancelled",
   "mail.cancellation.heading": "Your Subscription Is Cancelled",

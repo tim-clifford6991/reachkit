@@ -17,22 +17,18 @@
 // Both are database constraints, so a race between two deliveries is
 // decided by the database rather than by whichever handler read first.
 //
-// **Nothing here fabricates a domain.** The site's domain is the one the
-// report behind the purchase measured, read from the scan row that
-// `resolveOrigin` already checked. A scanless purchase makes a site with a
-// null domain (§13's own words) until setup asks for an address
-// (REQ-021 c7), and the payer's email domain is never read as one.
+// **Nothing here fabricates a domain.** The site's domain is the one the report behind the purchase
+// measured, read from the scan row that `resolveOrigin` already checked. A scanless purchase makes
+// a site with a null domain (§13's own words) until setup asks for an address, and the payer's
+// email domain is never read as one.
 //
-// **`plan_status` is set at the insert; `paid_through` immediately after
-// it.** ADR-050 makes `users.paid_through` the whole of the access gate,
-// and issue #34 made provisioning its first writer, through
-// `openSubscription` at step 2b. It is a second write and not a column on
-// the insert on purpose: the value comes from the *subscription*, which is
-// a second vendor object, and a retrieve that failed must still leave an
-// account open rather than refusing a paid customer their account over a
-// date a webhook will supply seconds later. The column's own default keeps
-// the row legal in that window, and the result asks for a redelivery, whose
-// replay branch opens it.
+// **`plan_status` is set at the insert; `paid_through` immediately after it.** `users.paid_through`
+// is the whole of the access gate, and provisioning is its first writer, through `openSubscription`
+// at step 2b. It is a second write and not a column on the insert on purpose: the value comes from
+// the *subscription*, which is a second vendor object, and a retrieve that failed must still leave
+// an account open rather than refusing a paid customer their account over a date a webhook will
+// supply seconds later. The column's own default keeps the row legal in that window, and the result
+// asks for a redelivery, whose replay branch opens it.
 import { recordCheckoutFacts, type CheckoutFacts } from "../checkout/record";
 import { capture } from "@/lib/analytics";
 import { takePlace } from "@/lib/account/offer/places";
@@ -60,9 +56,8 @@ export interface ProvisionResult {
 }
 
 export async function provisionFromPayment(sessionId: string): Promise<ProvisionResult> {
-  // 1. The facts the session collected, read before anything is
-  //    created. A session that did not complete stops here and opens
-  //    nothing (REQ-024 c2).
+  // 1. The facts the session collected, read before anything is created. A session that did not
+  //    complete stops here and opens nothing.
   const recorded = await recordCheckoutFacts(sessionId);
   if (!recorded.ok) {
     const refused = recorded.reason === "session_incomplete_facts" ? "vendor" : recorded.reason;
@@ -131,13 +126,11 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
 
   const userId = inserted.id;
 
-  // 2b. The gate. `users.paid_through` is the whole of REQ-076 c8's access
-  //     gate (ADR-050), and this is where it stops being the column's
-  //     default and becomes the subscription's own period end. It is done
-  //     here rather than left to `customer.subscription.created` because
-  //     the two deliveries are not ordered: an account opened after that
-  //     event had already been dropped for having no account would sit on
-  //     the default until its first renewal.
+  // 2b. The gate. `users.paid_through` is the whole of the access
+  //     gate, and this is where it stops being the column's default and becomes the subscription's
+  //     own period end. It is done here rather than left to `customer.subscription.created` because
+  //     the two deliveries are not ordered: an account opened after that event had already been
+  //     dropped for having no account would sit on the default until its first renewal.
   let opened = true;
   if (facts.subscriptionId !== null) {
     const { openSubscription } = await import("@/lib/account/billing");
@@ -156,14 +149,13 @@ export async function provisionFromPayment(sessionId: string): Promise<Provision
   // 4. The lead converted, so the nurture sequence stops at its next touch; the report's own leads too, whatever address paid.
   await convertLead({ email: facts.email, scanId: facts.origin.kind === "report" ? facts.origin.scanId : null }, new Date());
 
-  // 5. The sign-in link, inside REQ-024 c1's minute.
+  // 5. The sign-in link, inside the minute.
   const signIn = await sendSignInLink({ userId, email: facts.email, afterPayment: { place, subscriptionId: facts.subscriptionId } });
 
   logProvision({ sessionId, outcome: "created" });
-  // Issue 336: the second of the three product events. Awaited — this runs
-  // inside the webhook's own work and nothing downstream waits on it — and
-  // the seam swallows every failure, so a vendor that is down never makes a
-  // provisioned account look unprovisioned.
+  // The second of the three product events. Awaited — this runs inside the webhook's own work and
+  // nothing downstream waits on it — and the seam swallows every failure, so a vendor that is down
+  // never makes a provisioned account look unprovisioned.
   await capture("paid", { subject: userId });
   // Only the account's first opening tells the owner, so a redelivery or a retried provisioning mails nothing.
   await reportPaid({ place, subscriptionId: facts.subscriptionId, domain });
@@ -243,9 +235,8 @@ async function openIfMissing(userId: string, subscriptionId: string): Promise<bo
   return opening.ok || !opening.transient;
 }
 
-/** The domain the purchase carries in. Reads the scan the checkout metadata
- *  named, and nothing else — no Stripe email, address or customer field is
- *  reachable from here (REQ-021 c7). */
+/** The domain the purchase carries in. Reads the scan the checkout metadata named, and nothing else
+ * — no Stripe email, address or customer field is reachable from here. */
 async function domainOfPurchase(origin: CheckoutFacts["origin"]): Promise<string | null> {
   if (origin.kind !== "report") return null;
   const read = await accountStore().scan(origin.scanId);

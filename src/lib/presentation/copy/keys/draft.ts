@@ -1,119 +1,56 @@
-// src/lib/presentation/copy/keys/draft.ts — BP-020 decision 5, WO-041
-//
-// The draft view's sentences. Empty until 2026-09-06; issue #17 (BUILD
-// §4.6's draft view) fills it and touches no other partition.
-//
-// Twenty keys until issue #355, in three standings — the same three the
-// registry already distinguishes, applied by one rule rather than by taste.
-// #355 adds nineteen and corrects two, all of them ruled: the approved
-// screen set draws S16 and S17 in full and ruling 11a of 2026-09-08 makes
-// its unbracketed strings approved copy as written. Nothing in this
-// partition is bracketed in the set, so nothing #355 adds is owed —
-// the rail's two labels, the four check sentences, the written line's two
-// arms, and S17's nine. The two corrections are `draft.copy.markdown` and
-// `.html`, which said "Copy as Markdown"/"Copy as HTML" and now say the
-// two formats, under a card head that already says what the pair does.
-//
-//  - **Ruled (8).** Every one is a transcription of a word or a phrase
-//    `BUILD.md` §4.6 or §9 itself prints, on the same footing as the twenty
-//    `calendar.*` values issue #16 transcribed (constitution rule 1.2:
-//    copying a recorded owner ruling is not inventing one). Nothing here is
-//    composed:
-//
-//      `draft.action.*`        — §4.6's own three controls, named there:
-//                                "Approve/Edit/Veto".
-//      `draft.copy.*`          — §9's "Everything else = copy as
-//                                Markdown/HTML (always shown)", read as the
-//                                two controls that clause describes.
-//      `draft.do-nothing.title`— §4.6's own quoted phrase: the "what happens
-//                                if you do nothing" info box, sentence-cased.
-//      `draft.editor.tab.*`    — §4.6's two panes, named there: "Edit =
-//                                Markdown textarea with a live preview pane".
-//
-//  - **Screen words (8).** The four claim words, the grounded block's
-//    heading, the back link, the unsaved indicator and the not-found line;
-//    #355 (ruling 11a) and #460 have written every one.
-//
-//  - **Owner-owed and empty (4) until #460.** Every *composed sentence* this screen
-//    speaks: the two "if you do nothing" outcomes, the edited-since note,
-//    and the line naming the do-not-claim entry that held the draft. Each
-//    is read through the shell's `writtenLine`, which renders an empty
-//    key as nothing (issue #9).
+// BUILD §4.6 — the draft view's sentences.
 //
 // The values customer-facing here that are *not* keys are values, not
 // voice: the source URL, the date it was read, the matched entry's own
 // text and the body itself. §2.3 covers them (mono), the registry does not.
-//
-// 2026-09-10, issue #460: every sentence this partition still owed is now
-// written — the owner approved the drafted set ("copy proposal
-// approved", proposal sheet
-// https://claude.ai/code/artifact/546f45a0-a996-4d25-b85e-fb03fda7b102) and
-// the strings land here byte for byte. The values named in the approval
-// file are the owner's; nothing here is composed.
 import type { CopyPartition } from "../registry.ts";
 
 export const DRAFT_COPY = Object.freeze({
   // §4.6's three controls, over the declared publishing interface.
   "draft.action.edit": "Edit This Page",
-  // SPEC §7 (2026-09-20, #908, issue #914) — "Screens and mail say *Stop
-  // this page*. 'Veto' remains the internal word and the name of the
-  // mechanism in this file." The key, the command, the column and the
-  // route are all still `veto`; only what the customer reads changed.
-  // In full here: this control stands on the page it acts on, and the
-  // canvas reserves the short *Stop it* for the day panel's secondary row.
+  // SPEC §7: screens and mail say *Stop this page*; the key, the command, the
+  // column and the route are all `veto`. In full here: this control stands on
+  // the page it acts on.
   "draft.action.veto": "Stop This Page",
 
-  // SPEC §7 (2026-09-20, #908, issue #913) — "every action answers". The
-  // two writes this screen offers say what became of the page. Drafts in
-  // the registry's voice under issue 759's ruling; the owner may correct
-  // them.
-  //
-  // Approve has two sentences and not one with an optional slot: a page
-  // whose publish moment is known is told the moment, and a page whose
-  // moment the screen does not hold is told the truth about that rather
-  // than a blank where a time should be.
+  // SPEC §7, "every action answers": the two writes this screen offers say
+  // what became of the page. Approve has two sentences and not one with an
+  // optional slot: a page whose moment the screen does not hold is told the
+  // truth about that rather than a blank where a time should be.
   "draft.answer.veto": "Stopped. This page won’t go live.",
   "draft.answer.refused": "That didn’t work, so the page is unchanged. Try again.",
 
-  // §9's copy-out, "always shown" — the card the approved S16 draws it on,
-  // its two controls and the chip that says whose the words are. The two
-  // control words were "Copy as Markdown" / "Copy as HTML" until ruling 11a:
-  // the set writes them as the formats they produce, and the card head above
-  // them already says what the two buttons do.
-  /* ── The page as it publishes (SPEC §7, 2026-09-20 · #931) ─────────────
+  // §9's copy-out, "always shown": its two controls and the chip that says
+  // whose the words are. The controls name only the format they produce; the
+  // card head above them says what the two buttons do.
+  /* ── The page as it publishes (SPEC §7) ─────────────
      "The review screen shows the whole page exactly as readers and search
      engines receive it, in the customer's own page frame, with beside it:
      why this page; how it appears in search results; *written from your
      business* … what gets published … the checks."
 
-     Every sentence below is **drafted** under the owner's 2026-09-16 ruling
-     (#759), and four of them are #931's own proposed words taken verbatim.
      The rest are the row labels those four need to stand up.
 
-     The frame itself needs **no key of its own**: it draws the page's own
-     title, the customer's own name and their own address, and the one line
-     of ours that used to sit inside it (the hosted byline) is not drawn at
-     all — `PublishedPageView` says why a review screen holds no publication
-     date to print. */
+     The frame itself needs **no key of its own**: it draws the page's own title, the customer's own
+     name and their own address, and no hosted byline — `PublishedPageView` says why a review screen
+     holds no publication date to print. */
   // What the profile items are, as against the quoted passages above them.
   // They carry no address because their source is the customer: they
   // confirmed every one on Settings › Your business.
-  // A page written before the source was recorded beside the passage
-  // (#927's first shape). The sentence is still what the page stands on, so
-  // it is listed and said to be unsourced rather than dropped.
-  // SPEC §7 (2026-10-04, D41 stage 2; issue 1252, drafted): the context
-  // pack, readable under *Written from your business* — one fold, and a
-  // label for each group inside it. The business facts already list above
-  // the fold, so it holds the rest of what the writer was handed.
-  // SPEC §7 (owner D59, 2026-10-06; issue 1287, drafted): each fact's age,
-  // beside the fact — how long ago the page it stands on was read.
-  // SPEC §7 (2026-09-29, D12; issue 1143): what the page says that neither
-  // the top results for its search nor the customer's own pages say.
-  // Drafted under issue 759's ruling; the owner corrects the wording.
+  // A page written before the source was recorded beside the passage. The
+  // sentence is still what the page stands on, so it is listed and said to be
+  // unsourced rather than dropped.
+  // SPEC §7: the context pack, readable under *Written from your business* —
+  // one fold, and a label for each group inside it. The business facts already
+  // list above the fold, so it holds the rest of what the writer was handed.
+  // SPEC §7: each fact's age, beside the fact — how long ago the page it stands
+  // on was read.
+  // SPEC §7: what the page says that neither the top results for its search nor
+  // the customer's own pages say.
   "draft.adds.lead": "What it says that the pages ranking today don’t.",
   "draft.adds.none": "Nothing yet. All of it is already on your site or in Google’s top results.",
   "draft.adds.business": "About your business",
-  // Links on this page (SPEC §7, 2026-10-10, issue 1391).
+  // Links on this page (SPEC §7).
   "draft.links.lead": "Links to your service pages and to your other live pages.",
   "draft.links.site": "Your site",
   "draft.links.articles": "Your pages",
@@ -135,7 +72,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.links.why.topic": "Its title or address shares “{words}” with this page’s topic.",
 
   // The two copy-out buttons' group name: they sit at the foot of the
-  // Decide panel without a heading of their own (board R12-6-Page).
+  // Decide panel without a heading of their own.
   "draft.copy.title": "Copy it out",
   "draft.copy.markdown": "Markdown",
   "draft.copy.html": "HTML",
@@ -146,24 +83,20 @@ export const DRAFT_COPY = Object.freeze({
   "draft.editor.tab.markdown": "Markdown",
   "draft.editor.tab.preview": "Preview",
 
-  // The four claim-check outcomes REQ-045 c3 requires to be stated in every
-  // case, including the empty list. Each is a badge's word.
+  // The four claim-check outcomes, stated in every case, including the empty
+  // list. Each is a badge's word.
   "draft.claim.passed": "Claims checked",
   "draft.claim.failed": "Claim check failed",
   "draft.claim.outstanding": "Checking claims",
   "draft.claim.nothing-to-check": "No Never say list",
-  // c11's own sentence. The entry itself renders beside it as a value, so
-  // the customer is told which entry held the draft whether or not this
-  // sentence has been written.
+  // The entry itself renders beside this sentence as a value, so the customer
+  // is told which entry held the draft.
   "draft.claim.matched": "This page matches “{entry}” on your Never say list. It waits until the text changes.",
 
   // §4.6's grounded-fact block, its heading and — where the customer has
   // edited — the note that keeps the generated-content label from claiming
-  // their words (REQ-093 c2's non-goal).
-  // Issue 867 (owner, 2026-09-17): the founder edits a page without being
-  // told what it is for. The block's own two sentences; its rows carry the
-  // day panel's labels, so the two screens word one fact once. Drafted under
-  // issue 759's ruling; the owner corrects the wording.
+  // their words. Its rows carry the day panel's labels, so the two screens
+  // word one fact once.
   // A Fix page has no market target: no search, no volume, no band. Its own
   // arm, rather than a block of blanks.
   "draft.target.fix": "This page fixes something on your site, so it has no search to win.",
@@ -173,8 +106,8 @@ export const DRAFT_COPY = Object.freeze({
   "draft.grounded.title": "Fact from your site",
   "draft.authorship.edited": "edited by you since {at}",
 
-  // The back link §4.6 asks for, the unsaved indicator c7 asks for, and the
-  // one written line an unknown draft id resolves to.
+  // The back link, the unsaved indicator, and the one written line an unknown
+  // draft id resolves to.
   "draft.back": "Back to This Week",
   "draft.unsaved": "Not saved. Your text is kept here; check your connection, then make any change to save it.",
   "draft.unsaved.too-long": "Not saved: this text is too long for one page. Shorten it and it saves again.",
@@ -182,20 +115,20 @@ export const DRAFT_COPY = Object.freeze({
   "draft.unsaved.version": "Not saved: another version of this page is already waiting. Your text is kept here, so copy it before you leave.",
   "draft.not-found": "This page isn’t here. It may have been stopped or replaced.",
 
-  // S16's provenance line, under the title: roughly how long the page is.
+  // The provenance line, under the title: roughly how long the page is.
   // When it was written is the day's timeline's, so it is not said twice.
   "draft.words": "About {words} words",
 
-  // S16's right-hand rail: the two labels above its two blocks. The
-  // controls under "Decide" are `draft.action.*` above; the rows under
-  // "Checks" are `draft.checks.*` below.
+  // The right-hand rail: the two labels above its two blocks. The controls
+  // under "Decide" are `draft.action.*` above; the rows under "Checks" are
+  // `draft.checks.*` below.
   "draft.decide.title": "This page",
   "draft.checks.title": "Checks",
 
   // The rail's go-live line: an absolute time in the site's zone, and no clock.
   "draft.decide.goes-live": "Goes live",
 
-  // SPEC §7 (2026-10-10, issue 1394): the Checks list, every hard rule
+  // SPEC §7: the Checks list, every hard rule
   // in plain words, in three groups. Every number is a slot.
   "draft.checks.count.fixed": "{n} fixed automatically",
   "draft.checks.status.skipped": "Not needed for this page",
@@ -213,7 +146,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.checks.rule.no-hidden-text": "No hidden text",
   "draft.checks.rule.no-machine-address": "No instructions aimed at AI",
   "draft.checks.rule.unsafe-markup": "No hidden text or instructions aimed at AI",
-  // A title's specific detail is tried for and never stops a page (SPEC §7, 2026-10-11): this row names what it stops on.
+  // A title's specific detail is tried for and never stops a page (SPEC §7): this row names what it stops on.
   "draft.checks.rule.title": "Title fits, and the heading matches",
   "draft.checks.rule.first-block-answers": "Answers its own question in the first lines",
   "draft.checks.rule.required-blocks": "Every section this kind of page needs is there",
@@ -223,10 +156,10 @@ export const DRAFT_COPY = Object.freeze({
   "draft.checks.rule.standalone-lead": "Each section starts with a sentence that makes sense on its own",
   "draft.checks.rule.plain-prose": "Reads like a person wrote it: no stock phrases, few dashes, varied sentences",
 
-  // S17, the edit arm. The back link, the two state badges the read view's
-  // claim badge cannot say (`draft.claim.outstanding` is the third), the
-  // two save lines that are not `draft.unsaved`, the footnote under the two
-  // panes, and the two controls that leave the editor.
+  // The edit arm. The back link, the two state badges the read view's claim
+  // badge cannot say (`draft.claim.outstanding` is the third), the two save
+  // lines that are not `draft.unsaved`, the footnote under the two panes, and
+  // the two controls that leave the editor.
   "draft.edit.back": "Back to the Page",
   "draft.edit.state.edited": "edited · checked again on save",
   "draft.edit.state.unsaved": "unsaved",
@@ -236,31 +169,18 @@ export const DRAFT_COPY = Object.freeze({
   // back out of this source verbatim, and `"a" + "b"` is not a string it
   // can find there.
   "draft.edit.footnote": "Saves as you type. Every save is checked again, and the page waits until it passes.",
-  // #789: the founder edits the title and the meta description beside the
-  // body, and is told when a saved edit breaks a page rule. Drafted (#759);
-  // the owner corrects the wording.
+  // The founder edits the title and the meta description beside the body, and
+  // is told when a saved edit breaks a page rule.
   "draft.edit.title-label": "Title",
   "draft.edit.title-kept": "A page always needs a title. Left empty, this goes back to the last one saved.",
   "draft.edit.description-label": "Description in search results",
   "draft.edit.rules-held": "This edit breaks a page rule, so the page won’t go live until it passes.",
-  // #1180: a page the rules stopped, fixed by the founder, enters review
-  // on a passing save. Drafted (#759); the owner corrects the wording.
+  // A page the rules stopped, fixed by the founder, enters review on a passing save.
   "draft.edit.entered-review": "Your edit passes every rule. This page now goes live on its own, on schedule.",
   "draft.edit.done": "Done Editing",
   "draft.edit.discard": "Discard Changes",
 
-  // ── the editor, SPEC §7's own (2026-09-20, #908; issue 932) ───────────
-  //
-  // "Text on the left, the live page on the right, a desktop/phone switch,
-  // a formatting bar, title and search-result description with a length
-  // count. A sentence that breaks a hard rule or matches the never-claim
-  // list is marked where it stands as it is typed."
-  //
-  // Three of the sentences below are the issue's own drafted wording and
-  // land byte for byte: `draft.editor.preview.lead`,
-  // `draft.editor.rules-ok` and `draft.editor.break.do-not-claim`.
-  // Everything else here is drafted by me under the 2026-09-16 ruling
-  // (#759) and named in the pull request for the owner to correct.
+  // ── the editor (SPEC §7) ─────────────────────────────────────────────────
 
   // The pane the live page stands in, and the two frames it is drawn in.
   "draft.editor.preview.lead": "As your readers will see it · updates as you type",
@@ -287,16 +207,12 @@ export const DRAFT_COPY = Object.freeze({
   "draft.editor.format.placeholder.text": "text",
   "draft.editor.format.placeholder.label": "label",
 
-  // The length count beside the description. §7 asks for "a length count",
-  // and the count is a count: the viewer's own *In search results* card
-  // renders the text and passes no verdict on it (#931), and a bar that
-  // turned red at 160 would be this screen inventing a rule §8 does not
-  // run.
+  // The length count beside the description. The count is a count: a bar that
+  // turned red at 160 would be this screen inventing a rule §8 does not run.
   "draft.editor.description-count": "{n} characters",
 
-  // What the rules say, live. The banner when nothing is broken is the
-  // issue's own sentence; `draft.edit.rules-held` (above, #789) is still
-  // the one that speaks for a *saved* break, and is unchanged.
+  // What the rules say, live. `draft.edit.rules-held` (above) is the one that
+  // speaks for a *saved* break.
   "draft.editor.rules-ok": "All your rules hold. Every save is checked again.",
 
   // One sentence per rule the editor can decide as the founder types — the
@@ -310,10 +226,9 @@ export const DRAFT_COPY = Object.freeze({
   "draft.editor.break.no-machine-address": "This text speaks to an AI assistant. Rewrite it for your reader.",
   "draft.editor.break.traceable-numerals": "This number isn’t on your site and has no source link. Add a source or take it out.",
   "draft.editor.break.first-block-answers": "Start the page with a short, plain answer to its question. Use a paragraph, not a list or heading.",
-  // The sources list a page ends with (SPEC §7, 2026-09-29, *Two pools of
-  // facts*; issue 1135): its heading, and what follows each linked page
-  // title. Written into the page's own body, so a reader of the published
-  // page meets them. Drafted; the owner corrects the wording.
+  // The sources list a page ends with (SPEC §7, *Two pools of facts*): its
+  // heading, and what follows each linked page title. Written into the page's
+  // own body, so a reader of the published page meets them.
   "body.sources.heading": "Sources",
   "body.sources.read": "read on {date}",
   "body.sources.published": "published {month}",
@@ -321,22 +236,19 @@ export const DRAFT_COPY = Object.freeze({
   "body.sources.undated": "no date found",
   // The lead over the site's pages a body did not reach, listed at the end of its own section.
   "body.related.lead": "See also",
-  // The comparison table code lays out on a listicle (SPEC §7, owner, D47;
-  // issue 1258): the header over the options, the two criteria, and the
-  // header of the one column a table has where an option's own page does not
-  // state every criterion. Written into the page's own body. Drafted; the
-  // owner corrects the wording.
+  // The comparison table code lays out on a listicle (SPEC §7): the header over
+  // the options, the two criteria, and the header of the one column a table has
+  // where an option's own page does not state every criterion. Written into the
+  // page's own body.
   "body.table.option": "Option",
   "body.table.pricing": "Pricing",
   "body.table.does": "What it does",
   "body.table.stated": "What its own page says",
-  // The line under that table (SPEC §7, owner, D52; issue 1267): the day the
-  // options' pages were read. Drafted; the owner corrects the wording.
+  // The line under that table (SPEC §7): the day the options' pages were read.
   "body.table.checked": "Prices last checked {date}.",
-  // D56 (SPEC §7, owner, 2026-10-06; issue 1282): the pricing cell of a rival
-  // whose own page says its price is agreed, not published, and the line
-  // under a table whose prices are in more than one currency. Drafted; the
-  // owner corrects the wording.
+  // SPEC §7: the pricing cell of a rival whose own page says its price is
+  // agreed, not published, and the line under a table whose prices are in more
+  // than one currency.
   "body.table.custom": "Custom pricing",
   // The same where the page names the one plan priced on request; a cell never says a value is missing.
   "body.table.customPlan": "{plan}, price on request",
@@ -346,26 +258,23 @@ export const DRAFT_COPY = Object.freeze({
   // A price its page gives as the lowest it starts at.
   "body.table.from": "from {price}",
   "body.table.currencies": "Prices are shown in the currency each vendor publishes; none is converted.",
-  // Issue 1508 (SPEC §7, 2026-10-18): the row of the product an alternatives
-  // page lists alternatives to. It is compared against and is not counted.
-  // Drafted; the owner corrects the wording.
+  // SPEC §7: the row of the product an alternatives page lists alternatives to.
+  // It is compared against and is not counted.
   "body.table.baseline": "{name} (for comparison)",
-  // The report's measurements, stated as facts a page may quote (SPEC §7,
-  // 2026-10-03, issue 1163). Each is composed from stored figures only and
-  // is sourced to the report's own address. Drafted; the owner corrects
-  // the wording.
+  // The report's measurements, stated as facts a page may quote (SPEC §7). Each
+  // is composed from stored figures only and is sourced to the report's own
+  // address.
   "fact.report.score": "ReachKit measured {domain} on {date} and gave it a Visibility Score of {score} out of 100.",
   "fact.report.answers": "On {date}, AI answers mentioned {domain} for {count} of the {total} buyer searches they answered in ReachKit's measurement.",
   "fact.report.rival": "On {date}, AI answers linked to {rival} for {count} of the {total} buyer searches they answered in ReachKit's measurement of {domain}.",
   "fact.report.method": "ReachKit's measurement of {domain} on {date} read Google's first page and the answers of {engines}; it does not measure Perplexity.",
 
-  // ── SPEC §4 (2026-10-10, issue 1395): why this topic, the topics set
-  // aside, and the two sources a page is written from. Drafted.
+  // ── SPEC §4: why this topic, the topics set aside, and the two sources a
+  // page is written from.
   "draft.why.title": "Why This Page",
 
-  // A live page's own screen, and its Stop
-  // as owner ruling R9 (2026-10-22) sets it: one press, the topic dropped
-  // for good, Put it back for 7 days on a hosted page. Drafted (#759).
+  // A live page's own screen, and its Stop: one press, the topic dropped for
+  // good, Put it back for 7 days on a hosted page.
   "draft.live.since": "Live since {date}",
   "draft.live.new-tab": "(opens in a new tab)",
   "draft.live.week": "This Week in Google",
@@ -411,7 +320,6 @@ export const DRAFT_COPY = Object.freeze({
   "draft.put-back.refused": "That didn’t work, so the page is still off your site. Try again.",
   "draft.put-back.claimed": "This page stays off your site: “{entry}” is on your Never say list. To put it back, remove that in Settings › Your Business.",
   // The draft screen.
-  // Drafted under issue 759's ruling; the owner corrects the wording.
   "draft.preview.caption": "Preview on your site",
   "draft.search-result.caption": "Google can choose other words.",
   "draft.checks.more": "and {n} more",

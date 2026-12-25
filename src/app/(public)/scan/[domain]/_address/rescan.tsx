@@ -1,21 +1,16 @@
-// BUILD §4.1 — the report's one re-measure control, which re-measures (#935).
+// BUILD §4.1 — the report's one re-measure control, which re-measures.
 // src/app/(public)/scan/[domain]/_address/rescan.tsx
 //
-// **What was wrong.** `report-view.tsx` drew *Measure what's missing* and
-// its sibling *Measure again* / *Scan again* as `<button type="button">`
-// with no handler: drawn, focusable, tabbable, and doing nothing. SPEC
-// §1's line of 2026-09-20 names those two by name — "the report's *Try
-// again*, *Measure what's missing* and its one notice control act or are
-// not drawn" — and #935 restates it as the whole issue's done-when ("tab
-// through the report: every focusable control does something").
+// **What was wrong.** `report-view.tsx` drew *Measure what's missing* and its sibling *Measure
+// again* / *Scan again* as `<button type="button">` with no handler: drawn, focusable, tabbable,
+// and doing nothing. SPEC §1: the report's *Try again*, *Measure what's missing* and its one notice
+// control act or are not drawn.
 //
-// **It is a form first.** The control posts the domain to `/api/scan`,
-// which is the same door the landing field goes through and answers a form
-// post with `303` to the address. So it works with no JavaScript at all,
-// and nothing starts by itself: the measurement begins when the visitor
-// presses it and not before. `view.tsx`'s cooldown arm has been exactly
-// this since #936; this is that arm's shape, on the screen that still
-// lacked it.
+// **It is a form first.** The control posts the domain to `/api/scan`, which is the same door the
+// landing field goes through and answers a form post with `303` to the address. So it works with no
+// JavaScript at all, and nothing starts by itself: the measurement begins when the visitor presses
+// it and not before. `view.tsx`'s cooldown arm has been exactly this; this is that arm's shape, on
+// the screen that still lacked it.
 //
 // **With JavaScript it follows the pass instead of leaving the reader on a
 // stale report.** A stored report outranks a running scan in `resolve.ts`
@@ -35,8 +30,8 @@
 // report's notice style. An answer with neither a scan id nor a refusal
 // means the report is current, so the browser opens it.
 //
-// daisyUI in the route (DESIGN rule 1): `btn btn-soft btn-primary`. The screen's
-// one solid button is the offer's Start, so this one is soft (#1063).
+// daisyUI in the route (DESIGN rule 1): `btn btn-soft btn-primary`. The screen's one solid button
+// is the offer's Start, so this one is soft.
 "use client";
 
 import { useState, type FormEvent } from "react";

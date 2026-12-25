@@ -1,6 +1,5 @@
-// src/lib/locale/language/types.ts — what one language supplies (SPEC §6,
-// owner D66, issue 1311). Adding a language is one more file of this shape
-// and one row of `LANGUAGES`; no stage of a pass names a language itself.
+// src/lib/locale/language/types.ts — what one language supplies (SPEC §6). Adding a language is one
+// more file of this shape and one row of `LANGUAGES`; no stage of a pass names a language itself.
 import type { BusinessKind } from "@/lib/market/kinds";
 import type { Language } from "../locales";
 
@@ -43,11 +42,10 @@ export interface ShapeWords {
   documentation: string;
   /** A question about price inside a sentence. */
   asksPrice: string;
-  /** A result that sells a service by the engagement: an agency, a
-   *  consultancy, a list of either (issue 1506). */
+  /** A result that sells a service by the engagement: an agency, a consultancy, a list of either. */
   agency: string;
-  /** A question about a word itself — its meaning, a synonym, how it is
-   *  said (issue 1506): another sense than a product's name. */
+  /** A question about a word itself — its meaning, a synonym, how it is said: another sense than a
+   * product's name. */
   wordSense: string;
   /** A title's tail that joins one more thing on: "and", "including", "plus" at the start. */
   appended: string;
@@ -57,8 +55,8 @@ export interface ShapeWords {
   relative: string;
 }
 
-/** The tracked buyer prompts' wording (SPEC §6, D19), one language's. Each
- *  takes the market's own words and returns the prompt as a buyer asks it. */
+/** The tracked buyer prompts' wording (SPEC §6), one language's. Each takes the market's own words
+ * and returns the prompt as a buyer asks it. */
 export interface PromptWording {
   category: {
     best(category: string): string;
@@ -132,9 +130,8 @@ export interface LanguagePack {
   priceFiller: ReadonlySet<string>;
   /** Price words, which all name the one price topic. */
   priceWords: ReadonlySet<string>;
-  /** How the head of a search is read, for a business measured in its town
-   *  (issue 1449): what the buyer is looking for, the last word before any
-   *  of `before`, past any word of `local`. */
+  /** How the head of a search is read, for a business measured in its town: what the buyer is
+   * looking for, the last word before any of `before`, past any word of `local`. */
   offering: {
     /** The words a search's object ends before: "coffee shop *near* the
      *  station", "cafés *for* brunch". */
@@ -150,18 +147,17 @@ export interface LanguagePack {
   /** Whether a word of a search is one of the words the business is known
    *  by. German joins words, so a part of a compound counts there. */
   supports(token: string, support: ReadonlySet<string>): boolean;
-  /** The numbers written as words, each at its own value: "five" is 5
-   *  (issue 1507, a figure compared with the body). */
+  /** The numbers written as words, each at its own value: "five" is 5 (a figure compared with the
+   * body). */
   numberWords: readonly string[];
-  /** How a new page's address writes this language's own letters in ASCII,
-   *  where the language has a convention that differs from dropping the
-   *  accent (SPEC §6, 2026-10-18, issue 1514): German writes "ä" as "ae".
-   *  Lower case; a letter not here loses its accent. */
+  /** How a new page's address writes this language's own letters in ASCII, where the language has a
+   * convention that differs from dropping the accent (SPEC §6): German writes "ä" as "ae". Lower
+   * case; a letter not here loses its accent. */
   slugLetters: Readonly<Record<string, string>>;
   /** How a model's reading says it was given nothing to read: an alternation. */
   unreadReading: string;
 
-  /** What a page title is checked by (SPEC §7, D51). */
+  /** What a page title is checked by (SPEC §7). */
   title: {
     /** How a title is capitalised, as a prompt says it after "in". */
     casing: string;
@@ -183,8 +179,8 @@ export interface LanguagePack {
     banned: readonly string[];
     /** Words that present news as news, lower case: a page on a dated event never titles itself with one. */
     news: readonly string[];
-    /** Filler verbs and stock phrases a title never uses, each an
-     *  alternation matched on whole words (issue 1389). */
+    /** Filler verbs and stock phrases a title never uses, each an alternation matched on whole
+     * words. */
     tropes: readonly string[];
     /** A how-to that promises two things at once ("How to X and Y"): an
      *  alternation matched from the title's start. */
@@ -204,7 +200,7 @@ export interface LanguagePack {
   reported: RegExp;
 
   // ── A generated page's own words ────────────────────────────────────────
-  /** The heading code gives a business section the writer left out (owner P3, 2026-11-16). */
+  /** The heading code gives a business section the writer left out. */
   businessHeading(name: string): string;
   /** The business's own measurement, on the page's subject, its day already written out (SPEC §7 *Two pools of facts*). */
   ownData: {
@@ -226,8 +222,8 @@ export interface LanguagePack {
   // ── Questions and prompts ───────────────────────────────────────────────
   /** A search as the question a buyer would ask, by its shape. Total. */
   question(keyword: string): string;
-  /** One wording for each kind of business (SPEC §6, owner D69, issue
-   *  1318): the same split, asked as that kind's buyer asks. */
+  /** One wording for each kind of business (SPEC §6): the same split, asked as that kind's buyer
+   * asks. */
   prompts: Readonly<Record<BusinessKind, PromptWording>>;
   /** The few prompts a deep pass asks beside the twelve. */
   buyerPrompts: {

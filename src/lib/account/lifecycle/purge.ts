@@ -1,17 +1,15 @@
 // BUILD §10, §11, §14 — the 30-day purge: the only deleter in this schema.
 //
-// REQ-079 criterion 7: "when 30 days have passed, then the account and the
-// sign-in address it was reached at, the site, its pages, drafts,
-// measurements, destination credentials and every copy ReachKit holds of the
-// customer's own page content — including the passages copied from their
-// live pages and kept as a draft's grounding evidence … whose retention ends
-// here — are no longer present in ReachKit's stored data at all."
+// "when 30 days have passed, then the account and the sign-in address it was reached at, the site,
+// its pages, drafts, measurements, destination credentials and every copy ReachKit holds of the
+// customer's own page content — including the passages copied from their live pages and kept as a
+// draft's grounding evidence … whose retention ends here — are no longer present in ReachKit's
+// stored data at all."
 //
-// **ADR-051 point 6: the purge is the only deleter.** Nothing else in this
-// product issues a `DELETE` against a customer's rows, and no foreign key
-// in this schema carries a cascade that could do it by accident — which is
-// what makes this file's order the whole of the deletion sequence rather
-// than one arm of it.
+// **The purge is the only deleter.** Nothing else in this product issues a `DELETE` against a
+// customer's rows, and no foreign key in this schema carries a cascade that could do it by accident
+// — which is what makes this file's order the whole of the deletion sequence rather than one arm of
+// it.
 //
 // **Idempotent and resumable, by order rather than by transaction.** The
 // steps run children-first, so a run interrupted part-way leaves a
@@ -33,14 +31,12 @@ import { invalidateHosted } from "@/lib/publish/destinations/hosted/cache";
 import { AUTH_USERS_TABLE, HOSTED_HOSTS_TABLE, lifecycleStore, type PurgeTable } from "./store";
 
 /** Children first. Each row is one table, the column that reaches it, and
- *  which set of ids fills that column — so the order is a value a reader can
- *  check against the foreign keys rather than a sequence of calls to follow.
+ * which set of ids fills that column — so the order is a value a reader can
+ * check against the foreign keys rather than a sequence of calls to follow.
  *
- *  `email_suppressions` is deliberately absent. An address-wide suppression
- *  is a person saying "do not mail me", not a fact about an account
- *  (ADR-042: the two mechanisms never merge), and criterion 7's enumeration
- *  does not name it. Purging it would turn a departure into permission to
- *  mail them again. */
+ * `email_suppressions` is deliberately absent. An address-wide suppression is a person saying "do
+ * not mail me", not a fact about an account; the two mechanisms never merge. Purging it would turn
+ * a departure into permission to mail them again. */
 const PURGE_ORDER: readonly {
   readonly table: PurgeTable;
   readonly column: string;
@@ -48,11 +44,9 @@ const PURGE_ORDER: readonly {
 }[] = Object.freeze([
   // Tickets an earlier version of the danger zone wrote.
   { table: "danger_tickets", column: "site_id", from: "siteIds" },
-  // The customer's corrections to what we read off their site (#926) —
-  // what they removed, added, reworded and switched off. It carries no
-  // cascade (ADR-051 point 7), so this row is what removes it, and it must
-  // stand before `sites` for the same reason every row here does.
-  //
+  // The customer's corrections to what we read off their site — what they removed, added, reworded
+  // and switched off. It carries no cascade, so this row is what removes it, and it must stand
+  // before `sites` for the same reason every row here does.
   { table: "site_profile_edits", column: "site_id", from: "siteIds" },
   // Keyed by domain: the row goes, unless a free scan of the domain uses it, and then only what a paid pass read off the pages is emptied.
   { table: "site_profiles", column: "domain", from: "ownDomains" },
@@ -62,10 +56,9 @@ const PURGE_ORDER: readonly {
   { table: "fetches", column: "id", from: "freeReadIds" },
   // The weekly verdict on each published page.
   { table: "page_verdicts", column: "site_id", from: "siteIds" },
-  // How often an answer engine read each hosted page, and how many visitors
-  // an AI answer sent (#921). Counts, never a reader — but they are this
-  // customer's counts about this customer's pages, and the retention the
-  // writer enforces is a ceiling on age, not a replacement for a purge.
+  // How often an answer engine read each hosted page, and how many visitors an AI answer sent.
+  // Counts, never a reader — but they are this customer's counts about this customer's pages, and
+  // the retention the writer enforces is a ceiling on age, not a replacement for a purge.
   { table: "publication_reads", column: "site_id", from: "siteIds" },
   // Each page's weekly counts, kept 13 months, go the same way and before the pages they name.
   { table: "publication_weeks", column: "site_id", from: "siteIds" },
@@ -75,27 +68,24 @@ const PURGE_ORDER: readonly {
   { table: "fact_changes", column: "site_id", from: "siteIds" },
   // The page records: what went live, where, and when it came down.
   { table: "publications", column: "site_id", from: "siteIds" },
-  // The ledger-cache-raw-store in one: every byte fetched for a measurement
-  // of this customer's pages. Before the pages, because a draft's calls name
-  // its row (issue 1478); every one of them is keyed to one of this site's
-  // scans.
-  // What the re-score read off those rows (`fetch_facts`): keyed to its
+  // The ledger-cache-raw-store in one: every byte fetched for a measurement of this customer's
+  // pages. Before the pages, because a draft's calls name its row; every one of them is keyed to
+  // one of this site's scans. What the re-score read off those rows (`fetch_facts`): keyed to its
   // read with no cascade, so it goes first, by the scan its read is under.
   { table: "fetch_facts", column: "scan_id", from: "scanIds" },
   // The text the grounding read off those rows (`fetch_text`), the same way.
   { table: "fetch_text", column: "scan_id", from: "scanIds" },
   { table: "fetches", column: "scan_id", from: "scanIds" },
-  // The pages themselves — body and `grounded_fact` alike. REQ-050 c1 keeps
-  // a grounding passage "unchanged from then on"; its retention ends here,
-  // and it ends because the row goes, not because a column is blanked.
+  // The pages themselves — body and `grounded_fact` alike. A grounding passage is unchanged once
+  // written; its retention ends here, and it ends because the row goes, not because a column is
+  // blanked.
   { table: "drafts", column: "site_id", from: "siteIds" },
   { table: "opportunities", column: "site_id", from: "siteIds" },
   // A lead captured against one of this site's own scans.
   { table: "leads", column: "scan_id", from: "scanIds" },
   { table: "scans", column: "site_id", from: "siteIds" },
-  // How each draft day ended and why, and when the owner was told a day had
-  // no page (issue 1455). No cascade (ADR-051 point 7), so it goes here,
-  // before `sites`.
+  // How each draft day ended and why, and when the owner was told a day had no page. No cascade, so
+  // it goes here, before `sites`.
   { table: "draft_days", column: "site_id", from: "siteIds" },
   // The site's failed Settings reads, counted by the daily check; no foreign key, so it goes by value.
   { table: "ops_events", column: "site_id", from: "siteIds" },
@@ -112,9 +102,8 @@ const PURGE_ORDER: readonly {
   { table: "offer_spots", column: "user_id", from: "userIds" },
   // The live sign-in link, sealed; it refers to `users` with no cascade.
   { table: "signin_links", column: "user_id", from: "userIds" },
-  // The sign-in address it was reached at: the account, then the Supabase
-  // Auth user whose id it is (#468) — last, because `users.id` refers to
-  // it and carries no cascade.
+  // The sign-in address it was reached at: the account, then the Supabase Auth user whose id it is
+  // — last, because `users.id` refers to it and carries no cascade.
   { table: "users", column: "id", from: "userIds" },
   { table: AUTH_USERS_TABLE, column: "id", from: "userIds" },
 ]);

@@ -1,11 +1,10 @@
 // SPEC §7: no table ships with an empty or "not stated" cell. The page pass (`../pipeline/sources.ts`) takes such a
 // cell's row or column out, and this is its test of a cell.
 
-/** What a writer says of a value it was not handed: that no fact states,
- *  lists, links or carries it. Round 2 (issue 1250) met the owner's round-1
- *  "not stated" again as "not linked to a stated figure" and "not carried by
- *  a linked market fact here", so the words are held as a family, with or
- *  without one word between ("not publicly listed"). */
+/** What a writer says of a value it was not handed: that no fact states, lists, links or carries
+ * it. Round 2 met the owner's round-1 "not stated" again as "not linked to a stated figure" and
+ * "not carried by a linked market fact here", so the words are held as a family, with or without
+ * one word between ("not publicly listed"). */
 const MISSING =
   "stated|listed|specified|disclosed|available|published|mentioned|provided|given|linked|carried|found|known|shown|sourced|cited|confirmed|verified|reported|documented|public|clear";
 const MISSING_NOUN = "figures?|prices?|pricing|costs?|rates?|numbers?|data|information|details?|sources?|facts?";
