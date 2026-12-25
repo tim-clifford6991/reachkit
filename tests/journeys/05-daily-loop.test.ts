@@ -400,7 +400,7 @@ async function seedOneOpportunity(search = TARGET_SEARCH, over: { type?: "refres
     page_type: seedRow.pageType ?? null,
     target_ref: seedRow.targetRef,
     proposed_slug: seedRow.targetRef,
-    title: seedRow.title,
+    title: PAGE_BODY.title,
     volume: 1900,
     evidence: seedRow.evidence,
     acceptance: seedRow.acceptance,
@@ -1038,7 +1038,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     const day = { siteId: SITE_ID, publishDate: nextPublishDate(EVENING, SITE_CLOCK) }, warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     asText.push({ faq: (list) => `${JSON.stringify(list)} and more` });
     expect([await generateDayPage(day), modelCalls.length, warned.mock.calls.map((c) => String(c[0])).filter((line) => line.includes("write_list_unread"))]).toEqual([expect.objectContaining({ because: "step_failed", step: "write" }), 1, [expect.stringMatching(/^\{"event":"write_list_unread","list":"faq","why":"json","length":\d+\}$/)]]);
-    asText.push({ sections: (list) => JSON.stringify(list.map((s, i) => (i === 1 ? { ...(s as object), heading: null } : i % 2 ? s : { ...(s as object), block: "steps" }))).replace(/\\n/g, "\n"), titles: (list) => String(list[0]), takeaways: JSON.stringify, faq: JSON.stringify });
+    asText.push({ sections: (list) => JSON.stringify(list.map((s, i) => (i === 1 ? { ...(s as object), heading: null } : i % 2 ? s : { ...(s as object), block: "steps" }))).replace(/\\n/g, "\n"), takeaways: JSON.stringify, faq: JSON.stringify });
     expect([await generateDayPage(day), warned.mock.calls.map((c) => String(c[0])).filter((line) => line.includes("write_section_dropped"))]).toEqual([expect.objectContaining({ ok: true }), ['{"event":"write_section_dropped","section":"sections[1].heading","was":"null"}']]);
     const written = async (takeaways: (list: unknown[]) => unknown) => (db.seed("drafts", []), setGenerateStore(joinedGenerateStore()), asText.push({ takeaways }), await generateDayPage({ ...day, opportunityId }), db.rows("drafts").map((row) => (/:::takeaways\n([\s\S]*?)\n:::/.exec(String(row.body_md))?.[1] ?? "").split("\n").map((line) => line.replace(/^- /, ""))));
     const items = generateFixtures.partsFromPage(PAGE_BODY, "tool").takeaways, lines = (event: string) => warned.mock.calls.map((c) => String(c[0])).filter((line) => line.includes(event));
@@ -1048,7 +1048,7 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
   it("a write saved too late in its step owes its one fix call to the next step, made once however often that step runs", async () => {
     const real = Date.now.bind(Date), clock = { ahead: 0 }, late = vi.spyOn(Date, "now").mockImplementation(() => real() + clock.ahead);
     // Write 1 is refused at 78 s; write 2, saved at 170 s, claims a test nobody ran; the fix call answers clean.
-    asText.push({ titles: () => { throw new Error(String((clock.ahead += 78_000))); } }, { sections: (list) => ((clock.ahead += 92_000), list.map((s, i) => (i === 0 ? { ...(s as object), body: `${(s as { body: string }).body} Our clients say it saved them a month of admin.` } : s))) });
+    asText.push({ takeaways: () => { throw new Error(String((clock.ahead += 78_000))); } }, { sections: (list) => ((clock.ahead += 92_000), list.map((s, i) => (i === 0 ? { ...(s as object), body: `${(s as { body: string }).body} Our clients say it saved them a month of admin.` } : s))) });
     const owed = (await seedOneOpportunity(), await generateDayPage({ siteId: SITE_ID, publishDate: nextPublishDate(EVENING, SITE_CLOCK) }));
     const draftId = theDraftRow().id as string, step = async () => (await import("../../src/lib/generate/fix-step")).fixOwedPage({ draftId, now: EVENING });
     // The next step makes it and re-checks the page; a replay buys nothing, and one cut off before the page passed is the day's to stop.

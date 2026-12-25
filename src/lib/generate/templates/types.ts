@@ -1,6 +1,6 @@
 // SPEC §7 (2026-10-04, D42) — what a content type's template is.
 //
-// A template is data: what the page is for, how its title reads, its
+// A template is data: what the page is for, its
 // sections in order, the blocks it must carry, its length, and what the
 // context pack must hold before a word is written. One file a type, read by
 // the writer (`../pipeline/write.ts`), the layout (`../pipeline/layout.ts`),
@@ -68,10 +68,6 @@ export interface Template {
   type: WrittenType;
   /** What a page of this type must do, in one sentence. */
   for: string;
-  /** How its `<title>` reads: D51's formulas, one of which it follows. */
-  titles: readonly string[];
-  /** What its title never does. */
-  titleNever?: string;
   sections: readonly TemplateSection[];
   blocks: {
     /** A comparison table: the customer's row and this many rivals. */
@@ -96,11 +92,8 @@ export interface Template {
 
 /**
  * What one language other than English supplies for the templates (SPEC §6,
- * owner D66): each type's title formulas and what its title never does, in
- * that language's own words, and the rules a page in that language follows
- * beside the house rules. English is the templates as they are written.
+ * owner D66): the rules a page in that language follows beside the house rules. English is the templates as they are written.
  */
 export interface TemplateWords {
-  titles: Readonly<Record<WrittenType, { titles: readonly string[]; titleNever?: string }>>;
   rules: readonly string[];
 }

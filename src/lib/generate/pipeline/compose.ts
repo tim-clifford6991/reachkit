@@ -43,9 +43,9 @@ export interface TidyInputs {
   /** Each passage with the page it was read from, so a pull-quote of one that came back without its link is given it
    *  (SPEC §7, 2026-09-29, D5: "renders as a quotation with a small link to its source"). */
   sources?: readonly PassageSource[];
-  /** Which of the titles the writer proposed is the page's (issue 1389), told the page they are for. Absent, it is the first. */
-  pickTitle?: (proposed: readonly string[], on: { description: string; sections: readonly LaidSection[] }) => string;
-  /** What the business does not claim, taken out of each proposed title and the description (`unclaimedSuperlatives`). Absent, nothing is. */
+  /** The page's title (`titleOf`). */
+  title: string;
+  /** What the business does not claim, taken out of the description (`unclaimedSuperlatives`). Absent, nothing is. */
   unclaimed?: (line: string) => string;
 }
 
@@ -499,10 +499,9 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
     const items = stepsOf(body);
     return { key, heading, ...(items > 1 ? { items } : {}), ...(from === undefined ? {} : { from }) };
   });
-  const proposed = parts.titles.map((each) => cleaned(unclaimed(each))).filter((each) => each !== "");
-  const picked = a.pickTitle?.(proposed, { description, sections: laid }) ?? proposed[0] ?? "";
-  // A planned title was never cleaned above.
-  const title = nounCapitals !== undefined ? capitals(picked) : picked;
+  // A search typed in lower case takes the capitals the page's prose gives its nouns.
+  const typed = (text: string): string => (text !== text.toLowerCase() ? text : text.replace(/\p{L}+/gu, (word) => (proper.has(word) && !words.filler.has(word) ? opened(word) : word)));
+  const title = nounCapitals !== undefined ? capitals(typed(a.title)) : a.title;
   const takeaways = withTitleFigure(listed, title, [box, ...listed, text[0] ?? ""].join("\n"), a.sources ?? [], a.language ?? "en");
   const lead = [box, `:::takeaways\n${takeaways.map((item) => `- ${item}`).join("\n")}\n:::`];
   return {

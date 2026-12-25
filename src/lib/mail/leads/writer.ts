@@ -12,12 +12,10 @@ import { buildPack } from "@/lib/generate/pipeline/pack";
 import { fittedTemplate } from "@/lib/generate/standard";
 import { storedAsk } from "@/lib/generate/pipeline/research";
 import { completeTables } from "@/lib/generate/pipeline/sources";
-import { titleRuleFor } from "@/lib/generate/pipeline/title";
+import { titleOf } from "@/lib/generate/pipeline/title";
 import { writePage } from "@/lib/generate/pipeline/write";
 import { urlKey } from "@/lib/generate/links/select";
 import { inlineText, parseMarkdown } from "@/lib/publish/render/markdown";
-import { pickTitle } from "@/lib/generate/rules/title";
-import { pageTitle } from "@/lib/presentation/page-title";
 import { runHardRules } from "@/lib/generate/rules";
 import { contentTypeOf, explainsTopic, type WrittenType } from "@/lib/opportunities/content-type";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
@@ -142,7 +140,7 @@ export const writeLeadPage: DraftWriter = async (a) => {
         promises: [],
         language: pack.locale?.language ?? "en",
         names: [site.businessName ?? "", report.domain.split(".")[0] ?? "", ...site.rivals],
-        pickTitle: (proposed, on) => pickTitle(proposed.map((title) => pageTitle(title, pack.locale?.language)), titleRuleFor(pack, on)).chosen,
+        title: titleOf(pack),
       });
       const markdown = withClosing(completeTables(laid.body.bodyMarkdown), laid.closing, `https://${report.domain}/`);
 

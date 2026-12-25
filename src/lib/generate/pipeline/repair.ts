@@ -397,9 +397,6 @@ function sentencesFor(markdown: string, failure: RuleFailure, brief: BriefRuleIn
     // Each habit by its handle; the pipeline says each in full (`proseNotes`).
     case "plain_prose":
       return failure.detail !== undefined && failure.detail.rule === "plain_prose" ? failure.detail.faults.map((fault) => fault.tell) : [];
-    // What the title fails, by handle; the pipeline says each in full.
-    case "title":
-      return failure.detail !== undefined && failure.detail.rule === "title" ? failure.detail.faults : [];
     default:
       return [];
   }
@@ -414,7 +411,8 @@ export function fixNotes(
   title = "",
   faq: PageWords["faq"] = []
 ): FixNote[] {
-  return failed.map((failure) => ({
+  // The title is the row's, which no fix call can change.
+  return failed.filter((failure) => failure.rule !== "title").map((failure) => ({
     rule: failure.rule,
     sentences: [...new Set(sentencesFor(markdown, failure, brief, title, faq))].slice(0, NOTE_SENTENCES_MAX),
   }));

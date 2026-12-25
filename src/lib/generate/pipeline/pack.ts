@@ -108,7 +108,7 @@ export interface ContextPack {
    *  searches are in it. Absent on a pack built before D66 and on every US
    *  English one, which is what every pack was. */
   locale?: Locale;
-  target: { question: string; searches: string[]; promise?: string }; /** Its search is about ideas or a method (`explainsTopic`). */ ideas?: true;
+  target: { question: string; searches: string[]; promise?: string; /** The title the row was planned with. */ title?: string }; /** Its search is about ideas or a method (`explainsTopic`). */ ideas?: true;
   business: {
     name: string | null;
     domain: string;
@@ -621,7 +621,7 @@ export function buildPack(a: PackInputs): ContextPack {
     type: a.type, ...ideas, ...(a.own === undefined ? {} : { own: a.own }),
     builtAt: a.now.toISOString(),
     ...(a.locale === undefined || modelInstruction({ country: a.locale.country, language: a.locale.language }) === null ? {} : { locale: { country: a.locale.country, language: a.locale.language } }),
-    target: { question, searches, ...(angle == null ? {} : { promise: angle.promise }) },
+    target: { question, searches, ...(angle == null ? {} : { promise: angle.promise }), ...(a.opportunity.title?.trim() ? { title: a.opportunity.title } : {}) },
     business,
     profile: a.profile,
     neverClaim: [...a.site.doNotClaim],

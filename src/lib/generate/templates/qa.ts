@@ -8,7 +8,6 @@ export const qa: Template = {
   // Issue 1486: answered from cited outside facts; the business is one section.
   for: "Answer directly the questions buyers ask on one topic, each from the fact that answers it — the outside sources in `pack.claims` first where it holds them, the platform's or authority's own documentation (`primary`) before others — and say how this business handles the topic in its own one section.",
   // Issue 1389: the question where the search is one, else its answer.
-  titles: ["{The buyer's question as typed} {its answer's number, price or place from pack}", "{the search as typed}: {the answer's number, price or place from pack}"],
   sections: [
     {
       key: "question",

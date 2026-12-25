@@ -2,17 +2,15 @@
 // every hard rule, as the writer is told it.
 //
 // One line per rule, built from what that rule's check reads: its constants, the pack, the site's lists. The writer
-// (`../pipeline/write.ts`), the fix call and the title brief (`../pipeline/title.ts`) render this list and no other
-// copy of it, for exactly the rules `rulesAsked` switches on for the same inputs. The `Record` is total over
+// (`../pipeline/write.ts`) and the fix call render this list and no other copy of it, for exactly the rules `rulesAsked` switches on for the same inputs. The `Record` is total over
 // `HardRule`, so a rule with no line is a compile error. Model-facing only, never shown.
-import { DISTINCT_HEADINGS, PAGE_BLOCKS, PROSE, REGISTER_FLOOR, TITLE } from "@/lib/config/constants";
+import { DISTINCT_HEADINGS, PAGE_BLOCKS, PROSE, REGISTER_FLOOR } from "@/lib/config/constants";
 import { languagePack } from "@/lib/locale/language";
 import type { PageType } from "@/lib/opportunities/types";
 import { UNSUPPORTED_CLAIM } from "../claims/fit";
 import type { ContextPack } from "../pipeline/pack";
 import { sourcesNeed } from "../templates";
 import { rulesAsked } from "./index";
-import type { TitleRuleInputs } from "./title";
 import type { HardRule } from "./types";
 
 /** What a line is built from: the page's pack, and what the battery is handed beside it. */
@@ -21,8 +19,6 @@ export interface BriefLineInputs {
   pageType: PageType | null;
   /** The site's demo phrases (issue 1249), which `do_not_claim` reads beside the customer's list. */
   demoPhrases?: readonly string[];
-  /** The title's reading (`../pipeline/title.ts`); absent, the title's lines are the title brief's alone. */
-  titleRule?: TitleRuleInputs;
 }
 
 /** The most demo phrases a writer is shown: the rest are still checked. */
@@ -60,26 +56,8 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
     `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each, each a point a section makes with its source linked there. \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it and offering only what \`pack\` says is there: one plan is never "plans" to compare.`,
   distinct_headings: () =>
     `No two section headings ask the same thing: none shares ${Math.round(DISTINCT_HEADINGS.overlap * 100)}% of another's words or opens with the same ${DISTINCT_HEADINGS.opening} words.`,
-  // Moved from the title brief (issue 2374), word for word.
-  title: (a) => {
-    const rule = a.titleRule;
-    if (rule === undefined) return null;
-    const words = languagePack(a.pack.locale?.language ?? "en").title;
-    return [
-      `${TITLE.chars.min} to ${TITLE.chars.max} characters, counted, spaces included: write ${TITLE.aim.min} to ${TITLE.aim.max}, which is eight to ten words. A title of ${TITLE.chars.max + 1} or more is thrown away, so make the first of the titles the shortest that holds these rules. It states what this page promises the reader, in the buyer's words. Never the search with a number or a price appended.`,
-      `One of \`searches\`${rule.follow.length === 0 ? "" : " or of `pack.questions`"}, in the searcher's own words, starts within its first ${TITLE.headChars} characters.`,
-      "It carries one specific that `pack` holds: a number, a price or a measured result in the digits `pack` states it in, or a count of this page's own options, questions or numbered steps where the top results' titles count; or one of `names`, where it lists any. A year is not a number, neither is the number of an episode, an issue or a volume, and a question, an award, an adjective or who the page is for is not a specific.",
-      "A figure is never required; where one is used, it stands after the search in a whole clause you write from one sentence of `figures` (the first listed fits the search best): three words or more, its first figure where it says \"up from\", never ending on a word that leads on.",
-      "A figure beside a product's name is one that product's own pages state, or the business's own where the title names the business too; state no figure that belongs to another.",
-      "`titles` are titles code has checked against every one of these rules: propose better ones that hold them all, or these as they are.",
-      rule.asks ? "The search is a question, so it may be that question; a statement that answers it is as good." : "It is a statement that answers the search, never a question: the search is not one.",
-      "It carries no year.",
-      `Never ${words.banned.map((phrase) => `"${phrase}"`).join(", ")}, a filler verb or stock phrase like ${words.tropeSamples.map((phrase) => `"${phrase}"`).join(", ")}, two things joined by "and" after "How to", a square bracket, a pipe, or the same word twice.`,
-      "It does not read like the title of any page in `pack.pages`.",
-      ...(rule.hot === true ? [`This page stays live for years: its title never says ${words.news.slice(0, -1).join(", ")} or ${words.news.at(-1)}.`] : []),
-      ...(rule.business === undefined ? [] : [`The search compares products and this page is the business's own, so it names the business, as "${rule.business[0]}", beside the products the search names.`]),
-    ];
-  },
+  // The title is the row's: the writer is told it, never its rules.
+  title: () => null,
   // Issue 1390: how the page reads, as `./prose.ts` counts it.
   plain_prose: () => [
     "Write plain statements: say what a thing is or does (\"X is Y\", \"X does Y\"), and never define it by what it is not. Mix sentence lengths: a sentence of a few words beside a longer one, and never three sentences of one shape in a row.",
@@ -109,7 +87,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
 });
 
 /** One rule's lines, as a list. */
-export function briefLinesOf(rule: HardRule, a: BriefLineInputs): string[] {
+function briefLinesOf(rule: HardRule, a: BriefLineInputs): string[] {
   const lines = RULE_BRIEF[rule](a);
   return lines === null ? [] : typeof lines === "string" ? [lines] : [...lines];
 }
@@ -133,7 +111,7 @@ export function writerAsked(a: BriefLineInputs): HardRule[] {
   );
 }
 
-/** Every asked rule's lines, in `HARD_RULES` order, but the title's: the writer reads those in `titleRules`. */
+/** Every asked rule's lines, in `HARD_RULES` order. */
 export function briefLines(a: BriefLineInputs): string[] {
-  return writerAsked(a).flatMap((rule) => (rule === "title" ? [] : briefLinesOf(rule, a)));
+  return writerAsked(a).flatMap((rule) => briefLinesOf(rule, a));
 }

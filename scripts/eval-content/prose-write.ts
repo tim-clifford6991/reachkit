@@ -34,6 +34,7 @@ import path from "node:path";
 import { bodyWords, lengthRangeFor } from "@/lib/generate/length";
 import { layoutPage, withClosing } from "@/lib/generate/pipeline/compose";
 import type { ContextPack } from "@/lib/generate/pipeline/pack";
+import { titleOf } from "@/lib/generate/pipeline/title";
 import { fixPage, writePage, type PageParts } from "@/lib/generate/pipeline/write";
 import { proseFaults, proseNotes, proseScore, proseText, type ProseFault } from "@/lib/generate/rules/prose";
 import { lintProse } from "@/lib/generate/rules/prose-lint";
@@ -175,6 +176,7 @@ interface Checked {
 
 async function checked(parts: PageParts, pack: ContextPack): Promise<Checked> {
   const laid = layoutPage(parts, TEMPLATES[pack.type], {
+    title: titleOf(pack),
     facts: pack.facts.map((fact) => fact.passage),
     promises: [],
     names: [pack.business.name ?? "", pack.business.domain.split(".")[0] ?? ""],

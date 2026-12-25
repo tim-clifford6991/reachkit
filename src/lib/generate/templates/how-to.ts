@@ -24,10 +24,6 @@ export const howTo: Template = {
   // most one step.
   for: "Get the reader through one task, step by step, as the outside sources in `pack.claims` describe it — the platform's or authority's own documentation (`primary`) first — with this business's product or process as at most one step.",
   // Issue 1389: the specific is a result, a number or a price the pack holds.
-  titles: [
-    "How to {outcome in the buyer's words} ({a measured result, number or price from pack})",
-    "{the search as typed}: {a measured result, number or price from pack}",
-  ],
   sections: [
     { key: "what_you_need", task: "Say what the reader needs before they start." },
     {
