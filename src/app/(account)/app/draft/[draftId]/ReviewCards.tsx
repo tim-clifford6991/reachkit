@@ -10,7 +10,7 @@ import { WARNING_RULES } from "@/lib/generate/rules/types";
 import { fill } from "@/lib/presentation/copy/fill";
 import type { CheckList, CheckRow, CheckStatus } from "./checks";
 import { pageLinksEmpty, type LinkGroup, type LinkLive, type PageLink, type PageLinks } from "./links-panel";
-import type { DraftTarget, PageAdds, Publisher } from "./model";
+import type { DraftTarget, Publisher } from "./model";
 import type { DraftWords } from "./words";
 
 /** The card the live screen's figures and the loading state stand in. */
@@ -120,17 +120,16 @@ export function SearchFacts(p: { target: Extract<DraftTarget, { kind: "target" }
 /**
  * What this page adds (SPEC §7).
  *
- * The sentences of the page that say something neither the top results for
- * its search nor the customer's own pages say — each one a sentence the
- * reader can find on the page beside it, with a mark on the ones that are
- * facts about the business.
+ * The sentences of the page that state a figure neither the top results for
+ * its search nor the customer's other pages state, each one a sentence the
+ * reader can find on the page beside it.
  *
- * **Absent on a page written before the list was made**, like the card
- * above it: no list is not a page that adds nothing.
+ * **Absent on a page where that was not measured**, like the card above it:
+ * no list is not a page that adds nothing.
  */
-export function WhatAddsCard(p: { adds: PageAdds | undefined; words: DraftWords }): React.JSX.Element | null {
+export function WhatAddsCard(p: { adds: readonly string[] | undefined; words: DraftWords }): React.JSX.Element | null {
   if (p.adds === undefined) return null;
-  const { claims } = p.adds;
+  const claims = p.adds;
 
   return (
     <section className="min-w-0" data-testid="draft-adds">
@@ -142,15 +141,8 @@ export function WhatAddsCard(p: { adds: PageAdds | undefined; words: DraftWords 
         {claims.length === 0 ? null : (
           <ul className="list bg-base-100 min-w-0 rounded-box" data-testid="draft-adds-claims">
             {claims.map((each) => (
-              <li className="list-row min-w-0" key={each.claim}>
-                <span className="list-col-grow min-w-0 text-sm wrap-anywhere">{each.claim}</span>
-                {each.business ? (
-                  <span className="list-col-wrap min-w-0">
-                    <span className="badge badge-ghost h-auto max-w-full py-1 whitespace-normal wrap-anywhere">
-                      {p.words["draft.adds.business"]}
-                    </span>
-                  </span>
-                ) : null}
+              <li className="list-row min-w-0" key={each}>
+                <span className="list-col-grow min-w-0 text-sm wrap-anywhere">{each}</span>
               </li>
             ))}
           </ul>

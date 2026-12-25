@@ -366,6 +366,7 @@ export async function main(opts: Options): Promise<number> {
       site,
       pack,
       facts,
+      said: null,
       links,
       demoPhrases: snapshot.pages.flatMap((page) => (page as { examples?: string[] }).examples ?? []),
       startedAt: Date.now(),

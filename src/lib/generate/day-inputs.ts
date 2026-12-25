@@ -78,8 +78,8 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   ];
 
   // What the site's live pages already say, so a fact said on two of them is offered last. A read
-  // that fails offers them as before.
-  const livePages = await store.livePages(a.siteId).catch(() => []);
+  // that fails (`null`) offers them as before.
+  const livePages = await store.livePages(a.siteId).catch(() => null);
 
   return { ruleInputs, confirmed, locale, writingVoice, writingFor, category, known, linksFor, sitePages, facts, demoPhrases, livePages };
 }

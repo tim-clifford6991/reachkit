@@ -45,6 +45,7 @@ import { dayInputs } from "./day-inputs";
 import { rivalsAnswer } from "./day-refresh";
 import type { LinkTarget } from "./links/select";
 import { generateDraft, type GenerateOutcome } from "./pipeline";
+import { saidElsewhere, type Said } from "./pipeline/adds";
 import { buildPack, readPack, type ContextPack, type PackMeasurements } from "./pipeline/pack";
 import { meetsStandard, researchedAs } from "./standard";
 import type { MarketResearch } from "./pipeline/research";
@@ -260,7 +261,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
   const { ruleInputs, confirmed, locale, writingVoice, writingFor, category, linksFor, sitePages, facts, demoPhrases, livePages } = await dayInputs(a);
 
   /** Stages 1 and 2 for one opportunity: its type, then its context pack. */
-  const packFor = async (o: Opportunity): Promise<{ pack: ContextPack; links: LinkTarget[]; pending?: true } | null> => {
+  const packFor = async (o: Opportunity): Promise<{ pack: ContextPack; links: LinkTarget[]; said: Said | null; pending?: true } | null> => {
     // 1. Decide (code only): which of the seven types.
     // The commit's stored type stands; a row with none takes the type its cached research fills, read at 0¢.
     const { type, own } = await dayTypes(a.siteId, o, new Date(), cost);
@@ -295,11 +296,12 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
         previousResearch,
         now: new Date(),
         locale,
-        livePages,
+        livePages: livePages ?? [],
       });
     // 2. Research, for the types that read public pages (`researchFor`).
     const market = await researchFor(cost, { ...a, o, type, as, own, locale, writingFor });
-    return { pack: packOf(market), links, ...(market.pending === true ? { pending: true as const } : {}) };
+    const said = saidElsewhere({ topResults: market.topResults, livePages, facts, knowledge: confirmed.profile?.knowledge, language: locale.language });
+    return { pack: packOf(market), links, said, ...(market.pending === true ? { pending: true as const } : {}) };
   };
 
   // One row for the date across every attempt.
@@ -324,6 +326,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
       site: ruleInputs,
       pack: built.pack,
       facts,
+      said: built.said,
       links: built.links,
       demoPhrases,
       intent: intentFor({ query: opportunity.targetQuery, volume: opportunity.volume }, site.prompts ?? []),

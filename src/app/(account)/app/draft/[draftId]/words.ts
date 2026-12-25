@@ -31,7 +31,7 @@ export const draftWords = () =>
     "draft.links.why.buy", "draft.links.why.main", "draft.links.why.cluster", "draft.links.why.known", "draft.links.why.newer",
     "draft.links.why.fact", "draft.links.why.source", "draft.links.why.written",
     "calendar.card.new-page", "calendar.card.update", "calendar.live.showing",
-    "overview.today.stop-note", "overview.today.stop-note.update", "publish.veto.ask.do-nothing", "draft.adds.business", "draft.adds.lead", "draft.adds.none", "draft.answer.refused", "draft.answer.veto",
+    "overview.today.stop-note", "overview.today.stop-note.update", "publish.veto.ask.do-nothing", "draft.adds.lead", "draft.adds.none", "draft.answer.refused", "draft.answer.veto",
     "draft.authorship.edited", "draft.back", "draft.checks.count.fixed", "draft.checks.decided", "draft.checks.more",
     "check.status.not-run", "draft.checks.status.failed", "draft.checks.status.skipped", "draft.checks.status.warned", "draft.checks.title", "draft.claim.matched",
     "draft.copy.done", "draft.copy.failed", "draft.copy.html", "draft.copy.markdown", "draft.copy.title", "draft.day.title", "draft.decide.goes-live", "draft.decide.title", "draft.edit.back", "draft.edit.description-label",

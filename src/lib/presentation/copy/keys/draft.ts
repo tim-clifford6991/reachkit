@@ -47,9 +47,8 @@ export const DRAFT_COPY = Object.freeze({
   // on was read.
   // SPEC §7: what the page says that neither the top results for its search nor
   // the customer's own pages say.
-  "draft.adds.lead": "What it says that the pages ranking today don’t.",
-  "draft.adds.none": "Nothing yet. All of it is already on your site or in Google’s top results.",
-  "draft.adds.business": "About your business",
+  "draft.adds.lead": "Each line states a figure we found on none of Google’s top pages or your other pages.",
+  "draft.adds.none": "We found no figure here that isn’t already on Google’s top pages or your other pages.",
   // Links on this page (SPEC §7).
   "draft.links.lead": "Links to your service pages and to your other live pages.",
   "draft.links.site": "Your site",
