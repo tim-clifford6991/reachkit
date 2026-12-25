@@ -32,7 +32,7 @@ export const OTHERS: readonly Comparison[] = [
       { label: "Whether AI answers mention you", reachkit: true, them: false },
       { label: "Visibility Score from 0 to 100", reachkit: true, them: false },
       { label: "Technical issues on your site", reachkit: true, them: false },
-      { label: "Puts pages live on your website", reachkit: true, them: false },
+      { label: "Puts pages live on your own web address", reachkit: true, them: false },
       { label: "Free to start", reachkit: true, them: true },
     ],
     pickThem: [
@@ -75,7 +75,7 @@ export const OTHERS: readonly Comparison[] = [
       { label: "Who is on Google's first page", reachkit: true, them: false },
       { label: "Whether AI answers mention you", reachkit: true, them: false },
       { label: "Technical issues on your site", reachkit: true, them: false },
-      { label: "Puts pages live on your website", reachkit: true, them: false },
+      { label: "Puts pages live on your own web address", reachkit: true, them: false },
     ],
     pickThem: [
       "GummySearch has closed, so it cannot be picked today.",
@@ -117,7 +117,7 @@ export const OTHERS: readonly Comparison[] = [
       { label: "Competitor ad tracking", reachkit: false, them: true },
       { label: "Whether AI answers mention you", reachkit: true, them: false },
       { label: "Technical issues on your site", reachkit: true, them: false },
-      { label: "Puts pages live on your website", reachkit: true, them: false },
+      { label: "Puts pages live on your own web address", reachkit: true, them: false },
     ],
     pickThem: [
       "You are sizing a market for investors or a board.",
@@ -158,7 +158,7 @@ export const OTHERS: readonly Comparison[] = [
       { label: "Chooses topics from what buyers search", reachkit: true, them: false },
       { label: "Writes from your site's facts, each linked", reachkit: true, them: "Partly" },
       { label: "Checks every page before it goes live", reachkit: true, them: false },
-      { label: "Puts pages live on your website", reachkit: true, them: false },
+      { label: "Puts pages live on your own web address", reachkit: true, them: false },
       { label: "Checks whether ChatGPT mentions you", reachkit: true, them: false },
       { label: "Answers any question you ask", reachkit: false, them: true },
       { label: "Price", get reachkit() {
@@ -248,7 +248,7 @@ export const OTHERS: readonly Comparison[] = [
       { label: "Competitors on your searches", reachkit: true, them: false },
       { label: "Whether AI answers mention you", reachkit: true, them: false },
       { label: "Weekly email with what moved", reachkit: true, them: "partly: alerts on issues" },
-      { label: "Puts pages live on your website", reachkit: true, them: false },
+      { label: "Puts pages live on your own web address", reachkit: true, them: false },
       { label: "Free", reachkit: "partly: the scan is free", them: true },
     ],
     pickThem: [
@@ -291,7 +291,7 @@ export const OTHERS: readonly Comparison[] = [
       { label: "Compare with competing apps", reachkit: false, them: true },
       { label: "Your website on Google's first page", reachkit: true, them: false },
       { label: "Whether AI answers mention you", reachkit: true, them: false },
-      { label: "Puts pages live on your website", reachkit: true, them: false },
+      { label: "Puts pages live on your own web address", reachkit: true, them: false },
     ],
     pickThem: [
       "Your revenue comes from the App Store or Google Play.",
@@ -301,7 +301,7 @@ export const OTHERS: readonly Comparison[] = [
     pickUs: [
       "Buyers find you through your website, not a store.",
       "You want your site checked on Google and in AI answers.",
-      "You want pages going live on your site every week.",
+      "You want pages going live on your own web address every week.",
     ],
     checked: CHECKED,
     sources: [

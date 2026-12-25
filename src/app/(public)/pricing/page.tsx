@@ -1,7 +1,7 @@
 // src/app/(public)/pricing/page.tsx — BUILD §4.1 module 6, REQ-021 c4/c5 (issue #19)
 //
 // The one price surface away from any report (board Pricing): the head, the
-// plan card full width under it, the guarantee, the comparison
+// plan card full width under it, the comparison
 // with the other ways, the questions asked before paying, and the Score
 // Teaser for anyone not ready yet.
 //
@@ -15,7 +15,7 @@
 // price from the launch rule at build.
 import React from "react";
 import type { Metadata } from "next";
-import { Award, BadgeCheck, CalendarClock, CircleStop, Clock4, Gift, Globe, Pen, ShieldCheck, Store, TrendingUp, type LucideIcon } from "lucide-react";
+import { BadgeCheck, CalendarClock, CircleStop, Clock4, Gift, Globe, Pen, ShieldCheck, Store, TrendingUp, type LucideIcon } from "lucide-react";
 import { Surface } from "@/ui/layout";
 import { WEEK_PLAN } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";
@@ -23,12 +23,12 @@ import { PricingCard, REFUSED_IN_QUERY } from "../scan/[domain]/_modules/pricing
 import { ThreeWays } from "../_how/compare";
 import { Head } from "../_library/head";
 import { START_ID } from "../_library/parts";
-import { GuaranteeCard, ScoreTeaser } from "../_offer/asks";
+import { ScoreTeaser } from "../_offer/asks";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { startCheckout } from "./actions";
 import { launchState, offerSlots, phaseAt, priceAt } from "@/lib/account/offer/launch";
-import { ByLaunch, ByPlaces } from "../_chrome/launch-leaf";
+import { ByLaunch } from "../_chrome/launch-leaf";
 import { now } from "@/lib/config/now";
 
 export function generateMetadata(): Metadata {
@@ -46,10 +46,9 @@ const LEAD = "text-base-content/70 max-w-2xl text-lg";
 const price = (): string => priceAt(now());
 const weekPages = { weekPages: WEEK_PLAN.days };
 
-/** One section: its eyebrow and title, then what it shows. */
+/** One section: its title, then what it shows. */
 function Section(p: {
   id: string;
-  eyebrow?: string;
   title: string;
   children: React.ReactNode;
 }): React.JSX.Element {
@@ -61,10 +60,7 @@ function Section(p: {
       className="border-base-300 border-t py-12 lg:py-20"
     >
       <div className={`${INNER} grid grid-cols-1 items-start gap-8`}>
-        <div className="flex flex-col gap-3">
-          {p.eyebrow === undefined ? null : <p className="eyebrow">{p.eyebrow}</p>}
-          <h2 id={heading}>{p.title}</h2>
-        </div>
+        <h2 id={heading}>{p.title}</h2>
         {p.children}
       </div>
     </section>
@@ -79,7 +75,7 @@ function phased(): readonly Question[] {
   const phase = phaseAt(now()).phase;
   if (phase === "standing") return [];
   const rise: Question = { q: "pricing.faq.rise.q", a: "pricing.faq.rise.a.launch", icon: TrendingUp, vars, phased: true };
-  return [rise, { q: "pricing.faq.return.q", a: "pricing.faq.return.a", icon: CalendarClock, vars, phased: true }, { q: "pricing.faq.places.q", a: "pricing.faq.places.a", icon: Award, vars, phased: true }];
+  return [rise, { q: "pricing.faq.return.q", a: "pricing.faq.return.a", icon: CalendarClock, vars, phased: true }];
 }
 
 /** The questions asked before paying, in the landing's words. */
@@ -95,7 +91,7 @@ function questions(): readonly Question[] {
     landing("approve", Pen),
     landing("true", BadgeCheck),
     landing("results", Clock4),
-    { q: "landing.faq.stop.q", a: "landing.faq.stop.short", icon: CircleStop },
+    landing("stop", CircleStop),
     landing("any", Store),
     { q: "pricing.faq.sites.q", a: "pricing.faq.sites.a", icon: Globe, vars: weekPages },
     ...phased(),
@@ -109,7 +105,7 @@ export default function PricingPage(): React.JSX.Element {
       arms={{
         compact: {
           kind: "declared",
-          note: "full-width bands: the head, the price card and the guarantee under it, the comparison, the questions, the score ask; each capped at max-w-6xl",
+          note: "full-width bands: the head, the price card, the comparison, the questions, the score ask; each capped at max-w-6xl",
         },
         medium: { kind: "same-as-below" },
         wide: { kind: "same-as-below" },
@@ -122,23 +118,15 @@ export default function PricingPage(): React.JSX.Element {
             top={<p className="eyebrow">{copy("chrome.nav.pricing")}</p>}
             title={copy("pricing.title")}
             mark={copy("pricing.title.mark")}
-            lead={
-              <>
-                <p className={LEAD}>{copy("pricing.subline", weekPages)}</p>
-                <p className={LEAD}>{copy("offer.address")}</p>
-              </>
-            }
+            lead={<p className={LEAD}>{copy("pricing.subline", weekPages)}</p>}
           />
           {/* Full width under the head, so Start sits near the top of the page at every width. */}
           <div className="mt-8 lg:mt-6">
             <PricingCard startAction={startCheckout.bind(null, "pricing")} refused={REFUSED_IN_QUERY} scanFirst={`#${START_ID}`} firstPage={false} />
           </div>
-          <div className="mt-8">
-            <GuaranteeCard />
-          </div>
         </section>
 
-        <Section id="compare" eyebrow={copy("pricing.compare.eyebrow")} title={copy("pricing.compare.title", { price: price() })}>
+        <Section id="compare" title={copy("pricing.compare.title", { price: price() })}>
           <ThreeWays />
         </Section>
 
@@ -168,9 +156,8 @@ export default function PricingPage(): React.JSX.Element {
                 </div>
               </details>
               );
-              // A sale's questions go at its end; the places question goes once every place is taken.
-              const open = item.phased === true ? <ByLaunch key={item.q} served={launchState(now())} launch={question} after={null} /> : question;
-              return item.q === "pricing.faq.places.q" ? <ByPlaces key={item.q} hold open={open} gone={null} /> : open;
+              // A sale's questions go at its end.
+              return item.phased === true ? <ByLaunch key={item.q} served={launchState(now())} launch={question} after={null} /> : question;
             })}
           </div>
         </Section>

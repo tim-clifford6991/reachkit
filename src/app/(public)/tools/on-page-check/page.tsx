@@ -23,7 +23,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { staticMetadata } from "../../_seo/metadata";
 import { BAND, BODY, CARD, checkedDomain, LibraryPage, Tile, Compare, Trail } from "../../_library/parts";
-import { OfferStrip, PurpleBand, TwoDoors } from "../../_offer/asks";
+import { ScoreTeaser } from "../../_offer/asks";
 import { CHECK_GROUPS, onPageChecks, type CheckResult } from "../_check/checks";
 import { EXAMPLE_ON_PAGE } from "../_check/example";
 import { Callout, pagePlace, ResultHead, RESULT_ID, Status } from "../_check/parts";
@@ -147,7 +147,7 @@ function OnPageResult(p: { tags: PageTags }): React.JSX.Element {
   const fine = checks.length - toFix.length;
   return (
     <section aria-labelledby={RESULT_ID} className={`flex min-w-0 flex-col gap-4 ${BAND}`} data-testid="on-page-result">
-      <ResultHead heading={copy("tools.result", { fine, total: checks.length, url: pagePlace(p.tags.url) })} place={pagePlace(p.tags.url)} />
+      <ResultHead heading={copy("tools.result", { fine, total: checks.length, url: pagePlace(p.tags.url) })} place={pagePlace(p.tags.url)} example={p.tags === EXAMPLE_ON_PAGE} />
       <div className="grid min-w-0 gap-4 md:grid-cols-2">
         <div className={CARD}>
           <div className={BODY}>
@@ -224,10 +224,8 @@ export default async function OnPageCheckPage({ searchParams }: Props): Promise<
     >
       {value === "" ? <OnPageResult tags={EXAMPLE_ON_PAGE} /> : <Result raw={value} />}
       <div className="flex min-w-0 flex-col gap-10 pt-6">
-        <PurpleBand variant="result" />
         <Compare variant="onpage" />
-        <OfferStrip />
-        <TwoDoors domain={checkedDomain(value)} />
+        <ScoreTeaser domain={checkedDomain(value)} />
       </div>
     </LibraryPage>
   );

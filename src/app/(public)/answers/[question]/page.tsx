@@ -13,7 +13,7 @@ import { publicMetadata } from "../../_seo/metadata";
 import { JsonLd, articleSchemas, homeCrumb } from "../../_seo/structured";
 import { ANSWERS, answerOf, longDate } from "../../_library";
 import { BAND, BODY, CARD, LibraryPage, Pick, READ, Tile, WeeklyLoop } from "../../_library/parts";
-import { OfferStrip, PurpleBand, ScoreTeaser } from "../../_offer/asks";
+import { ScoreTeaser } from "../../_offer/asks";
 import { FactsFrom } from "../../_library/sources";
 
 /** Every answer is known at build; any other address is a 404. */
@@ -161,10 +161,6 @@ export default async function AnswerPage({ params }: Params): Promise<React.JSX.
         ))}
       </div>
 
-      <div className="py-6">
-        <ScoreTeaser />
-      </div>
-
       <div className={READ}>
         <WeeklyLoop w={{ title: a.fits.title, lead: a.fits.lead, them: a.fits.them, us: copy("library.close.weekly"), rows: a.fits.rows }}>
           <div className="grid min-w-0 gap-3 sm:grid-cols-2">
@@ -193,9 +189,8 @@ export default async function AnswerPage({ params }: Params): Promise<React.JSX.
         </section>
         <FactsFrom sources={a.sources} />
       </div>
-      <div className="flex min-w-0 flex-col gap-10 pt-6">
-        <OfferStrip />
-        <PurpleBand variant="close" />
+      <div className="pt-6">
+        <ScoreTeaser />
       </div>
     </LibraryPage>
   );

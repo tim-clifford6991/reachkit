@@ -1,5 +1,5 @@
 // The three ways to get pages written, side by side, and what each costs a
-// month. How it works and Pricing draw the same comparison.
+// month, as Pricing draws them.
 import type React from "react";
 import { Building2, Clock4, Sparkles, User } from "lucide-react";
 import { priceAt } from "@/lib/account/offer/launch";

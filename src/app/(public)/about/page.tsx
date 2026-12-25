@@ -2,8 +2,7 @@
 // src/app/(public)/about/page.tsx
 //
 // Board `PubAbout`: the lead and who builds it, why it exists with the
-// before and now pictures, the four chapters, the rules, a real site and the
-// road, with the asks between them; each Start goes to pricing's offer. The founder's name and place, the newest page of
+// before and now pictures, the rules, a real site and one score ask. The founder's name and place, the newest page of
 // ReachKit's own blog and the listed example report are read from stored
 // rows (`_how/examples.ts`); where none is stored, that line is not drawn
 // and the imprint still names the operator.
@@ -19,11 +18,10 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../_seo/routes";
 import { staticMetadata } from "../_seo/metadata";
 import { readLiveExamples } from "../_how/examples";
-import { CHAPTERS, Numbers, See, SLOTS, type JobName } from "../_how/jobs";
-import { Road } from "../_how/visuals";
+import { ExampleTag } from "../_how/visuals";
 import { SECTION_HEADING } from "../_landing/sections";
 import { Head } from "../_library/head";
-import { OfferStrip, PurpleBand, ScoreTeaser, TwoDoors } from "../_offer/asks";
+import { ScoreTeaser } from "../_offer/asks";
 
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.about);
 
@@ -44,8 +42,6 @@ const NEW_TAB = { target: "_blank", rel: "noopener" } as const;
 const PAGE_TEST_ID = "about";
 const DISCLOSURE_TEST_ID = "about-disclosure";
 const REPORT_TEST_ID = "about-report";
-/** Two Doors holds `#start`, so the teaser takes its own name. */
-const SCORE_ID = "score";
 const FOUNDER_PHOTO = "/brand/Tim_ProfilePic.jpg";
 
 /** The board's specimen, a fictional invoicing app's buyer; every domain is reserved. Drawn under `data-example`, so no reader takes it for a fact about ReachKit. */
@@ -53,13 +49,13 @@ const SPECIMEN = {
   search: "invoicing app for freelancers",
   results: [
     { name: "A big accounting suite", site: "a big suite’s site", path: "invoicing", title: "Invoicing for every size of business" },
-    { name: "Ledgerline", site: "ledgerline.example", path: "freelancers", title: "Send invoices and get paid faster" },
-    { name: "Paywise", site: "paywise.example", path: "invoices", title: "Simple invoices for freelancers" },
+    { name: "Competitor A", site: "competitor-a.example", path: "freelancers", title: "Send invoices and get paid faster" },
+    { name: "Competitor B", site: "competitor-b.example", path: "invoices", title: "Simple invoices for freelancers" },
   ],
   question: "What’s a good invoicing app for freelancers?",
-  answer: "Many freelancers use Ledgerline or Paywise.",
+  answer: "Many freelancers use Competitor A or Competitor B.",
   /** The businesses the answer names, drawn bold where it names them. */
-  named: ["Ledgerline", "Paywise"],
+  named: ["Competitor A", "Competitor B"],
 } as const;
 
 /** The answer with each named business in bold. */
@@ -67,16 +63,6 @@ function Answer(): React.JSX.Element {
   const parts = SPECIMEN.answer.split(new RegExp(`(${SPECIMEN.named.join("|")})`));
   return <>{parts.map((part, i) => ((SPECIMEN.named as readonly string[]).includes(part) ? <strong key={i}>{part}</strong> : part))}</>;
 }
-
-/** The job each chapter's link opens, by chapter. */
-const OPENS: Record<(typeof CHAPTERS)[number]["n"], JobName> = { 1: "know", 2: "competitors", 3: "true", 4: "current" };
-
-/** An ask between two sections. */
-const Ask = (p: { children: React.ReactNode }): React.JSX.Element => (
-  <div className="border-base-300 border-t py-12 lg:py-16">
-    <div className={INNER}>{p.children}</div>
-  </div>
-);
 
 const NEVER: readonly CopyKey[] = ["how.never.invent", "how.never.hide", "about.never.filler"];
 const ALWAYS: readonly { key: CopyKey; Icon: LucideIcon }[] = [
@@ -92,7 +78,7 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
   return (
     <Surface
       arms={{
-        compact: { kind: "declared", note: "full-width bands: the head, why, the four chapters, the rules, a real site and the road, with an ask between them; each capped at max-w-6xl" },
+        compact: { kind: "declared", note: "full-width bands: the head, why, the rules, a real site and the score ask; each capped at max-w-6xl" },
         medium: { kind: "same-as-below" },
         wide: { kind: "same-as-below" },
       }}
@@ -152,12 +138,15 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
               <h2 id="why-h" className={SECTION_HEADING}>
                 {copy("about.why.title")}
               </h2>
-              <p className="text-base-content/70 text-lg">{`${copy("about.why.problem")} ${copy("about.why.answer")}`}</p>
+              <p className="text-base-content/70 text-lg">{copy("about.why.problem")}</p>
             </div>
             <div className="grid min-w-0 grid-cols-1 items-center gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
               <figure className={CARD}>
                 <div className={BODY}>
-                  <p className={EYEBROW}>{copy("about.before.label")}</p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className={EYEBROW}>{copy("about.before.label")}</p>
+                    <ExampleTag />
+                  </div>
                   <p className="font-semibold">{copy("about.before.line")}</p>
                   <p className="rounded-box bg-base-200 flex items-center gap-2 px-3 py-2 text-sm">
                     <Search {...ICON} />
@@ -181,7 +170,10 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
               <ArrowRight {...TILE_ICON} className="text-base-content/70 rotate-90 justify-self-center md:rotate-0" />
               <figure className={CARD}>
                 <div className={BODY}>
-                  <p className={EYEBROW}>{copy("about.now.label")}</p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className={EYEBROW}>{copy("about.now.label")}</p>
+                    <ExampleTag />
+                  </div>
                   <p className="font-semibold">{copy("about.now.line")}</p>
                   <p className="rounded-box bg-base-200 self-end px-3 py-2 text-sm" data-example>{SPECIMEN.question}</p>
                   <div className="rounded-box border-base-300 flex flex-col gap-1 border p-3">
@@ -203,38 +195,7 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
           </div>
         </section>
 
-        <Ask>
-          <ScoreTeaser id={SCORE_ID} />
-        </Ask>
-
-        <section id="does" aria-labelledby="does-h" className={SECTION}>
-          <div className={INNER}>
-            <h2 id="does-h" className={SECTION_HEADING}>
-              {copy("about.does.title")}
-            </h2>
-            <ol className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-              {CHAPTERS.map(({ n }) => (
-                <li key={n} className={`${CARD} flex-row items-start gap-4 p-5`}>
-                  <span className="text-primary text-5xl font-extrabold tracking-tight" aria-hidden>
-                    {n}
-                  </span>
-                  <div className="flex min-w-0 flex-col items-start gap-1">
-                    <h3 className="text-lg font-bold">{copy(`chapter.${n}.name`)}</h3>
-                    <p className="text-base-content/70">{copy(`chapter.${n}.short`, SLOTS)}</p>
-                    <See name={OPENS[n]} />
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <Numbers />
-            <p className="flex items-start gap-2 text-sm" data-testid={DISCLOSURE_TEST_ID}>
-              <Sparkles {...ICON} className="text-primary mt-0.5 shrink-0" />
-              {copy("how.disclosure")}
-            </p>
-          </div>
-        </section>
-
-        <section id="rules" aria-labelledby="rules-h" className={WHITE}>
+        <section id="rules" aria-labelledby="rules-h" className={SECTION}>
           <div className={INNER}>
             <h2 id="rules-h" className={SECTION_HEADING}>
               {copy("about.rules.title")}
@@ -273,15 +234,15 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
                 </ul>
               </div>
             </div>
+            <p className="flex items-start gap-2 text-sm" data-testid={DISCLOSURE_TEST_ID}>
+              <Sparkles {...ICON} className="text-primary mt-0.5 shrink-0" />
+              {copy("how.disclosure")}
+            </p>
           </div>
         </section>
 
-        <Ask>
-          <OfferStrip />
-        </Ask>
-
         {page === null && report === null ? null : (
-          <section id="proof" aria-labelledby="proof-h" className={SECTION}>
+          <section id="proof" aria-labelledby="proof-h" className={WHITE}>
             <div className={INNER}>
               <h2 id="proof-h" className={SECTION_HEADING}>
                 {copy("about.proof.title")}
@@ -318,21 +279,10 @@ export default async function AboutPage(): Promise<React.JSX.Element> {
           </section>
         )}
 
-        <Ask>
-          <TwoDoors />
-        </Ask>
-
-        <section aria-labelledby="road-h" className={WHITE}>
+        <div className="border-base-300 border-t py-12 lg:py-16">
           <div className={INNER}>
-            <h2 id="road-h" className={`text-center ${SECTION_HEADING}`}>
-              {copy("landing.road.heading")}
-            </h2>
-            <Road />
+            <ScoreTeaser />
           </div>
-        </section>
-
-        <div className={`${INNER} py-16 lg:py-24`}>
-          <PurpleBand variant="about" />
         </div>
       </main>
     </Surface>

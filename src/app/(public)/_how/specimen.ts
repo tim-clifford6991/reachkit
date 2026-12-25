@@ -69,13 +69,10 @@ const PLUMBER = Object.freeze({
     too_early: "Why a water heater pops, and when to call",
     not_moving: "Toilet repair in Austin: running, leaking or clogged",
   },
-  mail: { live: 12 },
-  report: { score: 27, mentioned: 1, asked: 12, missing: 14 },
+  report: { score: 27 },
 });
 
-export type Example = typeof PLUMBER;
-
-export const EXAMPLES = Object.freeze({ plumber: PLUMBER, software: { business: "Tidyslot" } });
+export const EXAMPLES = Object.freeze({ plumber: PLUMBER });
 
 /** The hour a page goes live on every card: the product's default. */
 export const LIVE_AT = "09:00";

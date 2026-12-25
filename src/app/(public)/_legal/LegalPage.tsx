@@ -347,7 +347,7 @@ export function LegalPage(p: { document: LegalDocument }): React.JSX.Element {
           </div>
         </div>
         <div className="pt-6">
-          <PurpleBand variant="close" small />
+          <PurpleBand />
         </div>
       </main>
     </Surface>

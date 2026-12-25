@@ -26,7 +26,7 @@ import {
   Trademarks,
   Trail,
 } from "../../_library/parts";
-import { OfferStrip, TwoDoors } from "../../_offer/asks";
+import { ScoreTeaser } from "../../_offer/asks";
 import { CheckedLine } from "../../_library/sources";
 import { readOwnArticles } from "../../_chrome/own-articles";
 
@@ -303,9 +303,8 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
 
         <CheckedLine checked={c.checked} sources={c.sources} />
       </div>
-      <div className="flex min-w-0 flex-col gap-10 pt-6">
-        <OfferStrip />
-        <TwoDoors />
+      <div className="pt-6">
+        <ScoreTeaser />
       </div>
       <div className={READ}>
         <Trademarks />

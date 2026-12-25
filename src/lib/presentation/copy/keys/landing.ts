@@ -7,7 +7,7 @@ export const LANDING_COPY = Object.freeze({
   "landing.hero.why": "Your Buyers Ask ChatGPT. Does It Mention You?",
   "landing.headline.mark": "Found|Mentioned",
   /** Every other public head's catch words, each a substring of its title key (DESIGN *Catch words*). */
-  "how.headline.mark": "Gets You Found",
+  "how.headline.mark": "We Write Your Pages",
   "pricing.title.mark": "Everything Included",
   "about.title.mark": "ReachKit",
   "compare.title.mark": "ReachKit",
@@ -32,16 +32,6 @@ export const LANDING_COPY = Object.freeze({
   "landing.demo.open": "Open the Live Demo full size",
   "landing.demo.open.phone": "Open the Live Demo",
   "landing.plan.terms": "Cancel any time.",
-  /** The road every page takes, and the answers How it works adds. */
-  "landing.road.heading": "How a Page Goes Live",
-  "landing.road.1": "Written",
-  "landing.road.1.line": "From your site and linked sources.",
-  "landing.road.2": "Checked",
-  "landing.road.2.line": "If it fails on facts, honesty or spam, it never goes live.",
-  "landing.road.3": "Yours to Stop",
-  "landing.road.3.line": "Edit it, stop it, or do nothing.",
-  "landing.road.4": "Live",
-  "landing.road.4.line": "On your own address. We tell Google.",
   /** One week of work, as an example. */
   "landing.work.heading": "The Whole Job, Done for You",
   "landing.work.point.1": "Read any page before it goes live.",
@@ -110,10 +100,6 @@ export const LANDING_COPY = Object.freeze({
   "landing.todo.2.line": "Edit or stop any you want.",
   "landing.todo.3": "Things to Learn",
   "landing.todo.3.line": "We do the marketing.",
-  "landing.faq.apps.q": "Which AI apps does it cover?",
-  "landing.faq.apps.a": "Every AI app can read your pages. We track Google’s AI and ChatGPT every week.",
   "landing.faq.true.q": "Will it make things up about my business?",
-  "landing.faq.true.short": "No. Facts about you come from your site and from you, never pages we wrote.",
-  "landing.faq.true.a":
-    "No. Facts about you come from your site and from you, never pages we wrote. Every page is checked before it goes live.\nChange a price on your site, and we change our pages to match. List words to never use, and no new page uses them.",
+  "landing.faq.true.a": "No. Facts about you come from your site and from you, never pages we wrote. Every page is checked before it goes live.",
 }) satisfies CopyPartition;

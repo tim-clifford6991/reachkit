@@ -226,8 +226,8 @@ export const SUITES: readonly Comparison[] = [
     group: "suite",
     title: "ReachKit vs SE Ranking",
     description:
-      "SE Ranking is a full SEO platform with daily rank tracking and agency reports. ReachKit puts pages live on your site every week.",
-    summary: "SE Ranking tracks where sites sit on Google every day, for professionals. ReachKit puts pages live on your site every week.",
+      "SE Ranking is a full SEO platform with daily rank tracking and agency reports. ReachKit puts pages live on your own web address every week.",
+    summary: "SE Ranking tracks where sites sit on Google every day, for professionals. ReachKit puts pages live on your own web address every week.",
     intro:
       "SE Ranking is a complete SEO platform, with daily rank tracking at its core, plus audits, backlinks, competitor research and AI search tracking. It is a strong choice for agencies. ReachKit asks a different question: do you need daily positions, or new pages every week? If you run SEO for clients, pick SE Ranking. If you own one site and want the work done, pick ReachKit.",
     theirs: {

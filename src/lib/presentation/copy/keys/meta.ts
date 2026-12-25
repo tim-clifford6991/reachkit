@@ -88,7 +88,7 @@ export const META_COPY = Object.freeze({
   // Issue 1458: the pages Google still ranks from earlier versions. An article's own title and description are its data; the two slots below carry them.
   "meta.compare.title": "ReachKit vs {count} SEO and AI Tools",
   "meta.compare.description": "Tools show you the work, we do it. See what each does well, and which to pick.",
-  "meta.teardowns.title": "Teardowns · ReachKit",
+  "meta.teardowns.title": "Homepage Reviews · ReachKit",
   "meta.teardowns.description": "How real products present themselves to buyers on Google and in AI answers, read from the outside, dated and revised.",
   "meta.tools.title": "Free SEO Tools · ReachKit",
   "meta.tools.description": "Free SEO tools with no account: preview how a page looks in Google and when shared, and check the tags search engines read on any page.",

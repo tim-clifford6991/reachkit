@@ -13,7 +13,7 @@ import { staticMetadata } from "../_seo/metadata";
 import { TEARDOWNS, type Teardown } from "../_library";
 import { TEARDOWN_PARTS } from "../_library/types";
 import { BAND, Compare, LibraryPage } from "../_library/parts";
-import { OfferStrip, PurpleBand, ScoreTeaser } from "../_offer/asks";
+import { ScoreTeaser } from "../_offer/asks";
 
 const FEED = "/teardowns/rss.xml";
 const head = staticMetadata(PUBLIC_ROUTE_SEO.teardowns);
@@ -207,10 +207,8 @@ export default function TeardownsPage(): React.JSX.Element {
         </ul>
       </section>
       <div className="flex min-w-0 flex-col gap-10 pt-6">
+        <Compare variant="teardown" />
         <ScoreTeaser />
-        <Compare variant="teardowns" />
-        <OfferStrip />
-        <PurpleBand variant="close" />
       </div>
     </LibraryPage>
   );
