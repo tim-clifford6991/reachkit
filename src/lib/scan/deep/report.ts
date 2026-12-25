@@ -2,7 +2,7 @@
 // own scan (the newest deep pass that stored a report) as week 0.
 import { now as clock } from "@/lib/config/now";
 import { dbAdmin } from "@/lib/db";
-import { readStoredReport, type StoredReport } from "@/lib/scan/report";
+import { reportOrNone, type StoredReport } from "@/lib/scan/report";
 import { windowWeeks } from "../weekly/movement";
 import { readWeekScans, type WeekReport } from "../weekly/store";
 
@@ -18,8 +18,8 @@ async function readDeepReport(siteId: string): Promise<StoredReport | null> {
     .order("created_at", { ascending: false })
     .limit(1);
   const row = data?.[0];
-  if (error !== null || row === undefined || row.report === null) return null;
-  return readStoredReport(row.report);
+  if (error !== null || row === undefined) return null;
+  return reportOrNone(row.report);
 }
 
 /** The one choice of the latest report, for Overview, the Technical issues view and Settings, with the window's measured

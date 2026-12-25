@@ -6,7 +6,7 @@
 import { cache } from "react";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
-import { readStoredReport, type StoredReport } from "../report";
+import { reportOrNone, type StoredReport } from "../report";
 import { setScanStatus } from "../store";
 
 /** One site, as the weekly tick needs it: who it is, what it measures and
@@ -139,7 +139,7 @@ export async function readWeekScan(a: { siteId: string; weekStart: string }): Pr
   return {
     scanId: row.id,
     status: row.status,
-    report: row.report === null || row.report === undefined ? null : readStoredReport(row.report),
+    report: reportOrNone(row.report),
   };
 }
 
@@ -162,7 +162,7 @@ export interface WindowScan {
 function weekReportOf(tileReads: unknown): WeekReport | null {
   const stored = (tileReads ?? {}) as Record<string, unknown>;
   if ((stored.version ?? null) === null) return null;
-  return readStoredReport(Object.fromEntries(TILE_READ_KEYS.map((path): [string, unknown] => [path, stored[path] ?? null]).filter(([path, value]) => !(ABSENT_WHERE_NULL.has(path) && value === null))));
+  return reportOrNone(Object.fromEntries(TILE_READ_KEYS.map((path): [string, unknown] => [path, stored[path] ?? null]).filter(([path, value]) => !(ABSENT_WHERE_NULL.has(path) && value === null))));
 }
 
 // Cached per request on the window's spelling, so every reader of one window in a request shares one read.

@@ -8,7 +8,7 @@ import { carriedRow } from "@/lib/opportunities/choose";
 import { beatsOf } from "@/lib/opportunities/free-page";
 import { readOpportunity } from "@/lib/opportunities/row";
 import { opportunityStore } from "@/lib/opportunities/store";
-import { readStoredReport, type FreePageSection, type StoredReport } from "@/lib/scan/report";
+import { reportOrNone, type FreePageSection, type StoredReport } from "@/lib/scan/report";
 import { isDomainRemoved } from "@/lib/scan/removal";
 import { FIXTURE_REPORT } from "../../scan/[domain]/_fixture/states";
 import { missingPagesOf, type MissingPage } from "../../scan/[domain]/_problems/model";
@@ -133,7 +133,8 @@ export async function resolveFirstPage(leadId: string): Promise<FirstPageState |
   if (held.report === null) return null;
   const site = await siteBoughtBy(lead);
   if (site !== null) return paid(site, lead.domain);
-  const report = lead.first_page_state === "pending" ? null : readStoredReport(held.report);
+  const report = lead.first_page_state === "pending" ? null : reportOrNone(held.report);
+  if (report === null && lead.first_page_state !== "pending") return null;
   // The page is the scan's, shown only to a lead whose own state reached it.
   const given = lead.first_page_state === "written" || lead.first_page_state === "sent";
   const stored = given ? await leadStore().scanFirstPage(lead.scan_id) : null;

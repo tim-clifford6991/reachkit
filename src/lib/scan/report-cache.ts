@@ -84,7 +84,7 @@ export async function offerDeadlineCrossed(now: Date): Promise<boolean> {
  *  `offersFreeScan` and `correctionOffer`; the windows only bound the read, widened by one job invocation since a pass is stamped
  *  `measuredAt` after its row is created. */
 export async function reportsCrossingBoundary(now: Date): Promise<readonly string[]> {
-  const [c, { dbAdmin }, { readStoredReport }, { offersFreeScan }, { correctionOffer }, { categoryOf }] = await Promise.all([
+  const [c, { dbAdmin }, { reportOrNone }, { offersFreeScan }, { correctionOffer }, { categoryOf }] = await Promise.all([
     import("@/lib/config/constants"),
     import("@/lib/db"),
     import("./report"),
@@ -108,8 +108,8 @@ export async function reportsCrossingBoundary(now: Date): Promise<readonly strin
     })
   );
   const crossed = reads.flat().filter((row) => {
-    if (row.report === null) return false;
-    const report = readStoredReport(row.report);
+    const report = reportOrNone(row.report);
+    if (report === null) return false;
     const correction = (at: Date) =>
       correctionOffer({
         report: { scanId: report.scanId, measuredAt: report.verdict.measuredAt, category: categoryOf(report.market), correctionState: report.correctionState, domainRemoved: false },

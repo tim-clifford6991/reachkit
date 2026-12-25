@@ -11,7 +11,6 @@
 //
 // A `db`-project suite (`vitest.config.ts`'s `LIVE_SCHEMA_TESTS`), run
 // against `scripts/db-substrate/` in CI's `schema · RLS` gate.
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -177,40 +176,6 @@ describe("rescore_scan — a true means every change landed", () => {
     expect(rescore(id, read, [{ path: ["complete"], value: false }])).toBe(false);
     expect(value(`select report->>'complete' from scans where id = '${id}';`)).toBe("true");
   });
-});
-
-/** The writes `rescore-write.test.ts` computes for gusto.com's report wound
- *  back to versions 6 and 12, kept so this suite imports no scan code. */
-const OLD_VERSIONS = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures/rescore/old-versions.json"), "utf8")) as Record<
-  string,
-  {
-    stored: { status: string; score: number | null; drivers: unknown; report: Record<string, unknown> };
-    write: { changes: { path: string[]; value: Record<string, unknown> }[]; score: number | null; status: string; drivers: unknown };
-  }
->;
-
-const lit = (json: unknown): string => `'${JSON.stringify(json).replaceAll("'", "''")}'::jsonb`;
-
-describe("rescore_scan — a re-score of an older blob, through the function", () => {
-  for (const [version, { stored, write }] of Object.entries(OLD_VERSIONS)) {
-    it(`a version-${version} blob takes the whole upgraded report and keeps the original`, () => {
-      const id = value(
-        `insert into scans (domain, tier, status, score, drivers, report) values ('gusto.com', 'free', '${stored.status}', ${stored.score ?? "null"}, ${lit(stored.drivers)}, ${lit(stored.report)}) returning id;`
-      )!;
-      const wrote = value(
-        `select rescore_scan('${id}', '${md5Of(id)}', ${lit(write.changes)}, ${write.score ?? "null"}, '${write.status}', ${lit(write.drivers)}, '2026-11-01T12:00:00.000Z', 'abc1234');`
-      );
-      expect(wrote).toBe("t");
-      const report = JSON.parse(value(`select report from scans where id = '${id}';`)!) as Record<string, unknown>;
-      const { previous, previousColumns, rescoredAt, rescoredBy, ...rest } = report;
-      void rescoredAt;
-      void rescoredBy;
-      expect(rest).toEqual(write.changes[0]!.value);
-      expect(previous).toEqual(stored.report);
-      expect(previousColumns).toEqual({ score: stored.score, status: stored.status, drivers: stored.drivers });
-      expect(psqlRows(`select score, status from scans where id = '${id}';`)[0]).toEqual([String(write.score ?? ""), write.status]);
-    });
-  }
 });
 
 describe("rescore_reports — the re-score's read, without the kept copy", () => {

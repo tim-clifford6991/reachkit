@@ -12,7 +12,7 @@ import type { StoredReport } from "../report";
 type ReportStatus = Pick<StoredReport, "complete" | "stoppedReason" | "questions">;
 type StatusRow = Pick<StoredReport, "domain" | "complete" | "stoppedReason" | "questions"> & { version: unknown; onPage: StoredReport["onPage"]["kind"]; at: string };
 
-// Paths of this version's blob; another version is read whole, through its upgrades.
+// Paths of this version's blob; any other is answered as `readSiteReport` answers it.
 const STATUS_COLUMNS =
   "version:report->version,domain:report->>domain,complete:report->complete,stoppedReason:report->>stoppedReason,questions:report->questions," +
   "onPage:report->onPage->>kind,at:report->onPage->>at";

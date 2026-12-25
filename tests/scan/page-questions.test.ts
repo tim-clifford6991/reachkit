@@ -208,7 +208,7 @@ function week(a: { asked: readonly string[]; named: readonly string[]; unread?: 
   return {
     week_start: "2026-08-31",
     report: {
-      version: 11,
+      version: 15,
       pageQuestions: {
         measuredAt: "2026-08-31T06:00:00.000Z",
         ownDomain: DOMAIN,
@@ -275,7 +275,7 @@ describe("the misses — the run of weeks that asked and heard nothing", () => {
   it("counts nothing from a week that stored no page questions, or a blob it cannot read", async () => {
     db.answer = () => ({
       data: [
-        { week_start: "2026-08-24", report: { version: 11, pageQuestions: null } },
+        { week_start: "2026-08-24", report: { version: 15, pageQuestions: null } },
         { week_start: "2026-08-17", report: { version: 2 } },
         { week_start: "2026-08-10", report: null },
         week({ asked: ["pub-1"], named: [] }),

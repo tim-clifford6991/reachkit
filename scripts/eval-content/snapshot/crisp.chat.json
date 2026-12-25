@@ -286,13 +286,13 @@
         }
       },
       "blockedReaders": {
-        "at": "2026-09-12T09:07:36.571Z",
         "kind": "zero",
-        "value": 0
+        "value": 0,
+        "at": "2026-09-12T09:07:36.571Z"
       },
       "unmeasuredElsewhere": []
     },
-    "version": 6,
+    "version": 15,
     "complete": true,
     "freePage": null,
     "presence": {
@@ -417,7 +417,8 @@
       "measuredAt": "2026-09-12T09:07:41.605Z",
       "answeredSearches": 0,
       "measuredSearches": 1,
-      "customerCitations": 0
+      "customerCitations": 0,
+      "reusedFrom": null
     },
     "coherence": {
       "verdict": "unjudgeable",
@@ -454,7 +455,11 @@
     "blockedAgents": [],
     "stoppedReason": "complete",
     "correctionState": "none",
-    "fromIncompleteRescan": false
+    "fromIncompleteRescan": false,
+    "siteIssues": null,
+    "ownRankedRows": [],
+    "measuredCategory": null,
+    "pageQuestions": null
   },
   "siteProfile": null,
   "site": null,

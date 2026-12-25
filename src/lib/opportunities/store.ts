@@ -1,7 +1,7 @@
 // BUILD §7 — the opportunity engine's store in Postgres (`port.ts`).
 import { AsyncLocalStorage } from "node:async_hooks";
 import { canonicalUrl } from "@/lib/measure/page-reading";
-import { readStoredReport, REPORT_VERSION, siteScan, type StoredReport } from "@/lib/scan/report";
+import { reportOrNone, siteScan, type StoredReport } from "@/lib/scan/report";
 import { linkBackOf, type Evidence, type Opportunity, type OpportunityType, type PlanReason } from "./types";
 import { DAY_MS, siteZone } from "@/lib/scan/weekly/week";
 import { dbAdmin, type Json, type TablesInsert, type TablesUpdate } from "@/lib/db";
@@ -352,10 +352,8 @@ export function supabaseOpportunityStore(): OpportunityStore {
 }
 
 async function currentReportOf(siteId: string, only?: readonly (keyof StoredReport)[]): Promise<StoredReport | null> {
-  const parts = only && (await siteScan<{ version: unknown }>(["version", ...only].map((key) => `${key}:report->${key}`).join(", "), siteId));
-  // An older version's report is lifted whole, since its parts are not yet stored as this build reads them.
-  const blob = parts?.version === REPORT_VERSION ? parts : (await siteScan<{ report: unknown }>("report", siteId))?.report;
-  return blob === undefined || blob === null ? null : readStoredReport(blob);
+  if (only === undefined) return reportOrNone((await siteScan<{ report: unknown }>("report", siteId))?.report);
+  return reportOrNone(await siteScan(["version", ...only].map((key) => `${key}:report->${key}`).join(", "), siteId));
 }
 
 let store: OpportunityStore | null = null;
