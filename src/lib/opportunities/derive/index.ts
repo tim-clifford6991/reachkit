@@ -15,7 +15,7 @@ import type { StoredReport } from "@/lib/scan/report";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import type { RankedCounts } from "../winnability/counts";
 import { pageTypeOf } from "../page-type";
-import { addRejections, isRetarget, noRejections, OUTSIZED, type Evidence, type Opportunity, type RejectionCount } from "../types";
+import { addRejections, isRetarget, noRejections, type Evidence, type Opportunity, type RejectionCount } from "../types";
 import type { Candidate } from "./candidate";
 import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
@@ -221,7 +221,6 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   unmeasuredRows.forEach((row, index) => {
     if (typed.get(unmeasuredOffers.length + index) === false) gone.set(row.id, "not_typed");
   });
-  const measuredOwnRanked = outcomeOf(a.ownRanked).read ? ownRanked : null;
   // An open row written down unmeasured takes the volume this pass read and its band; both wait where the site's proof could not be read, as only a first volume sets the band.
   const readVolumes = market?.demand?.searches ?? {};
   const readAt = new Date(market?.demand?.at ?? a.report.verdict.measuredAt);
@@ -236,11 +235,9 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     }
     const volume = measured(read, readAt);
     const evidence = { ...row.evidence, volume };
-    const sized = measuredBand({ volume, evidence }, ownRanked, proofOf(a.report));
-    // A site whose ranked count was not read may be larger than it looks, so it marks no search too big.
-    const fitBand = measuredOwnRanked === null && sized === OUTSIZED ? row.fitBand : sized;
+    const fitBand = measuredBand({ volume, evidence }, ownRanked, proofOf(a.report));
     // The band first: a row whose volume is stored is not read again, so a failure between the two writes is retried.
-    if (fitBand !== null && fitBand !== row.fitBand) await store.setFitBand(row.id, fitBand);
+    if (fitBand !== row.fitBand) await store.setFitBand(row.id, fitBand);
     await store.setVolume(row.id, read, evidence);
     existing.push({ ...row, volume, evidence, fitBand });
   }
@@ -389,6 +386,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // One survivor per parent topic over held rows and this pass's, after labelling since the type decides precedence.
   // `today` re-bands held rows only where this pass measured the footprint; an unmeasured one would read as 0.
   const brandTokens = brandTokensOf(a.report);
+  const measuredOwnRanked = outcomeOf(a.ownRanked).read ? ownRanked : null;
 
   // Each live page's search is asked once, by when it first went live (SPEC §6 *One URL per question*).
   const firstLive = (await store.liveOpportunityIds?.(a.siteId).catch(() => undefined)) ?? new Map<string, Date>();
