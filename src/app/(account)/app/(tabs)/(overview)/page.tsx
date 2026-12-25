@@ -1,4 +1,4 @@
-// SPEC §4 *Overview is board Main* — `/app`, in order: the head, today's page
+// SPEC §4 *Overview, top to bottom* — `/app`, in order: the head, today's page
 // (or the line or card in its place), a changed fact's card, the four tiles and what they count, this
 // week's pages, and the one optional line about the customer's own site.
 //

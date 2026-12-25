@@ -1,4 +1,4 @@
-// SPEC §7 — a live page's two parts on its screen (board `PageDetail`, plates F4b/F8): *How It's Doing* — this week
+// SPEC §7 — a live page's two parts on its screen (plates F4b/F8): *How It's Doing* — this week
 // in Google, how far it has got on Google and in AI answers, what happens next — and the rail, with when it went
 // live, Edit and Stop. After a Stop (R9) the controls leave and one line stays, with Put it back while its
 // window is open.

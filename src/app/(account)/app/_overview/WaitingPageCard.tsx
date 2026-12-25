@@ -1,4 +1,4 @@
-// SPEC §4 (owner E4, 2026-10-19; board Main) — today's page, first on
+// SPEC §4 (owner E4, 2026-10-19) — today's page, first on
 // `/app` while one is in review: when it goes live, its title, *Read or edit*
 // and *Stop this page*, and what Stop does.
 import type React from "react";

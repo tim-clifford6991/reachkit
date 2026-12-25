@@ -311,11 +311,11 @@ export const REPORT_COPY = Object.freeze({
   "check.slow-pages.title": "Slow pages",
   "check.broken-links.title": "Broken internal links",
   "check.phone-usability.title": "Hard to use on a phone",
-  // The report's plain name; the account's Site Fixes view keeps "Broken internal links" (board AppIssues).
+  // The report's plain name; the account's Site Fixes view keeps "Broken internal links".
   "check.broken-links.plain": "Links between pages that go nowhere",
   "check.status.not-run": "Couldn’t run",
   "check.structured-data.title": "Pages with no labels for Google",
-  // The report's plain name (board PubReport); the account surfaces read the problem in `.title`.
+  // The report's plain name; the account surfaces read the problem in `.title`.
   "check.structured-data.plain": "Page labels Google can read",
   // Who the labels say runs the site, under the structured-data row; no line where it was not measured.
   "check.identity.found": "The labels say who runs the site: {type}.",
@@ -548,7 +548,7 @@ export const REPORT_COPY = Object.freeze({
   "report.unread.after.closed": "This site’s next free scan opens on {date}.",
   "report.unread.found": "What We Did Find",
   "report.rest.eyebrow": "More in your report",
-  // Board PubReport, the report's head (canvas V22): what we read the site as, who gets the buyers, and the score's parts.
+  // The report's head: what we read the site as, who gets the buyers, and the score's parts.
   "report.read.as.title": "We read you as",
   "report.read.as.what": "{kind} · {category}",
   "report.read.as.locale": "{language}, {country}",

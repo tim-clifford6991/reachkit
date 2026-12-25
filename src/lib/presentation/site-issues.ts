@@ -21,7 +21,7 @@ export const SITE_CHECK_TITLE: Readonly<Record<SiteCheck, CopyKey>> = Object.fre
   ai_readers_blocked: "problem.blocked-readers.title",
 });
 
-/** Each check's icon, as board `AppIssues` opens its card with. */
+/** Each check's icon, which opens its card. */
 export const SITE_CHECK_ICON: Readonly<Record<SiteCheck, LucideIcon>> = Object.freeze({
   page_titles: Heading,
   meta_descriptions: TextAlignStart,

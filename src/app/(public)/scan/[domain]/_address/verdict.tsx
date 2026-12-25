@@ -16,7 +16,7 @@ import { dash, Num, unmeasuredLineFor } from "./measured";
  *  and the market measured. */
 export type ReadAsChip = { kind: "what" | "buyer" | "where" | "measured"; text: string };
 
-// One icon per concept, as board PubReport v36 draws them (E29): MapPin is where it sells, and the buyer takes none because Users means competitors.
+// One icon per concept (E29): MapPin is where it sells, and the buyer takes none because Users means competitors.
 const READ_AS_ICON: Record<ReadAsChip["kind"], LucideIcon | null> = { what: Tag, buyer: null, where: MapPin, measured: Languages };
 
 /** A bar's own name, for the `{what}` slot of the two unmeasured lines and

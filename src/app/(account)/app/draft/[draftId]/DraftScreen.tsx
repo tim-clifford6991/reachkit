@@ -93,7 +93,7 @@ export function DraftScreen(p: {
   // The highlight is a function of the buffer, never of a stored flag.
   const grounded = factPresentIn(bodyMd, view.grounded.passage);
   const editedNote = view.authorship.edited ? fill(p.words["draft.authorship.edited"], { at: formatDate(view.authorship.firstEditedAt, view.timeZone) }) : null;
-  // A page that went live, and one its customer stopped: board `PageDetail`.
+  // A page that went live, and one its customer stopped.
   const live = view.takeDown !== null && view.live !== null ? view.live : null;
   const stopped = view.takeDown?.kind === "stopped";
   const publishesAt = view.doNothing.publishesAt;

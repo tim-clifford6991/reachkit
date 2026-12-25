@@ -363,7 +363,7 @@ export const DRAFT_COPY = Object.freeze({
   // aside, and the two sources a page is written from. Drafted.
   "draft.why.title": "Why This Page",
 
-  // A live page's own screen, board PageDetail (canvas V22), and its Stop
+  // A live page's own screen, and its Stop
   // as owner ruling R9 (2026-10-22) sets it: one press, the topic dropped
   // for good, Put it back for 7 days on a hosted page. Drafted (#759).
   "draft.live.since": "Live since {date}",
@@ -410,7 +410,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.put-back.done": "It’s back on your site.",
   "draft.put-back.refused": "That didn’t work, so the page is still off your site. Try again.",
   "draft.put-back.claimed": "This page stays off your site: “{entry}” is on your Never say list. To put it back, remove that in Settings › Your Business.",
-  // The draft screen as board AppDraft draws it (canvas V22, issue 1748).
+  // The draft screen.
   // Drafted under issue 759's ruling; the owner corrects the wording.
   "draft.preview.caption": "Preview on your site",
   "draft.search-result.caption": "Google can choose other words.",

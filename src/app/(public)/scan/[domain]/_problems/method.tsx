@@ -42,7 +42,7 @@ export function MethodSections(p: {
   const snippetPages = p.readers?.snippetPages ?? [];
   const trainingOptOut = p.readers?.trainingOptOut ?? [];
   return (
-    // Closed under its own name like Site fixes (board PubReport); a link into a step opens both.
+    // Closed under its own name like Site fixes; a link into a step opens both.
     <details id="method" className="collapse collapse-arrow card-border bg-base-100" data-testid="report-method">
       <summary className="collapse-title">
         <h2 className="min-w-0 text-xl font-bold">{copy("method.title")}</h2>

@@ -12,7 +12,7 @@
 // (`bar.ts`), because the tab bars stick directly under it.
 //
 // The brand and the theme control on the first row; the site's mark, the domain and whether
-// publishing is on under them, as board Plan draws the bar. The domain can be
+// publishing is on under them. The domain can be
 // any length and is a value, so it is mono and clamped to one line. While
 // publishing is not on, the panel's own sentence says why under the bar.
 import type React from "react";

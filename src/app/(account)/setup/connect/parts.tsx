@@ -1,4 +1,4 @@
-// SPEC §5, board Setup — the parts setup's Connect step and `/setup/connect`
+// SPEC §5 — the parts setup's Connect step and `/setup/connect`
 // both draw, as plate F7 lays them out: the record to paste, its steps behind one press, the send to a web person, the
 // week that needs nothing more, and the foot bar with doing it later beside the check. daisyUI and lucide only.
 "use client";
@@ -38,7 +38,7 @@ const WEEK_LINES = [
   "setup.connect.week.3",
 ] as const satisfies readonly (keyof ConnectWords)[];
 
-/** The press and its live line, in board Setup's words. */
+/** The press and its live line. */
 export const CHECK_KEYS: CheckKeys = {
   button: "setup.connect.check",
   live: "setup.connect.connected",

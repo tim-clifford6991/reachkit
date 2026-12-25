@@ -1,4 +1,4 @@
-// SPEC §4 (board Main) — Plan's week as Overview draws it. Reached at the call
+// SPEC §4 — Plan's week as Overview draws it. Reached at the call
 // from `(tabs)/page.tsx`: Plan's modules reach the market's, and Overview's own
 // graph holds no vendor client.
 import type { DayKey } from "../calendar/dates";

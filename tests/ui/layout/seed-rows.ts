@@ -323,8 +323,8 @@ export const LONG_READ_AS = Object.freeze({
 });
 
 /**
- * Three of the live site's own pages as the scan read them, so the facts card on a live page's detail (board
- * PageDetail) draws passages from the database, as a customer's does. Paths only: the seed puts the domain in front.
+ * Three of the live site's own pages as the scan read them, so the facts card on a live page's detail
+ * draws passages from the database, as a customer's does. Paths only: the seed puts the domain in front.
  */
 export const LIVE_OWN_PAGES: readonly { path: string; html: string }[] = Object.freeze([
   {
