@@ -266,7 +266,8 @@ export const MAIL_COPY = Object.freeze({
   // are the rows it adds, and the two other values that row can take.
   //
   // "Nobody" is a measured result and not an absence: every engine answered
-  // the search and named no one. A row nothing measured is not here at all.
+  // the search and named no one. The fit row says "Not measured" for a search with
+  // no volume and no difficulty; any other row nothing measured is not here at all.
   // The band holds the search against the site's own size; it is no forecast of a place, so the label promises none.
   "mail.draftReady.fact.chances": "fit for your site’s size",
   "mail.draftReady.fact.writtenFrom": "based on",

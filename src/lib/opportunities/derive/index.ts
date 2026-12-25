@@ -20,7 +20,7 @@ import type { Candidate } from "./candidate";
 import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
 import { brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
-import { rebandFor } from "../readiness";
+import { measuredBand, rebandFor } from "../readiness";
 import { ownSizeOf, proofOf } from "../winnability/bars";
 import { readOpportunity, type DismissedSearch } from "../row";
 import { opportunityStore } from "../store";
@@ -221,22 +221,27 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   unmeasuredRows.forEach((row, index) => {
     if (typed.get(unmeasuredOffers.length + index) === false) gone.set(row.id, "not_typed");
   });
-  // An open comparison row written down unmeasured takes the volume this pass read for its search.
+  const measuredOwnRanked = outcomeOf(a.ownRanked).read ? ownRanked : null;
+  // An open row written down unmeasured takes the volume this pass read and its band; both wait for a pass that read the site's size, as only a first volume sets the band.
   const readVolumes = market?.demand?.searches ?? {};
   const readAt = new Date(market?.demand?.at ?? a.report.verdict.measuredAt);
+  const proven = a.report.proven ?? null;
   const existing: typeof held = [];
   for (const row of held) {
     if (gone.has(row.id)) continue;
     const read = row.targetQuery === null ? 0 : (readVolumes[queryKey(row.targetQuery)] ?? 0);
     const unmeasured = row.status === "open" && row.evidence.family === "write" && row.volume !== null && row.volume.kind === "unmeasured";
-    if (!unmeasured || row.evidence.family !== "write" || read <= 0) {
+    if (!unmeasured || row.evidence.family !== "write" || read <= 0 || measuredOwnRanked === null || proven === null) {
       existing.push(row);
       continue;
     }
     const volume = measured(read, readAt);
     const evidence = { ...row.evidence, volume };
+    const fitBand = measuredBand({ volume, evidence }, measuredOwnRanked, proofOf(a.report));
+    // The band first: a row whose volume is stored is not read again, so a failure between the two writes is retried.
+    if (fitBand !== row.fitBand) await store.setFitBand(row.id, fitBand);
     await store.setVolume(row.id, read, evidence);
-    existing.push({ ...row, volume, evidence });
+    existing.push({ ...row, volume, evidence, fitBand });
   }
 
   const open = existing.filter((row) => row.status === "open" && row.family !== "fix" && row.targetQuery !== null && row.unreadyReason !== "destination_cannot_address");
@@ -383,7 +388,6 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // One survivor per parent topic over held rows and this pass's, after labelling since the type decides precedence.
   // `today` re-bands held rows only where this pass measured the footprint; an unmeasured one would read as 0.
   const brandTokens = brandTokensOf(a.report);
-  const measuredOwnRanked = outcomeOf(a.ownRanked).read ? ownRanked : null;
 
   // Each live page's search is asked once, by when it first went live (SPEC §6 *One URL per question*).
   const firstLive = (await store.liveOpportunityIds?.(a.siteId).catch(() => undefined)) ?? new Map<string, Date>();

@@ -110,9 +110,8 @@ export interface OpportunityStore {
   /** Records whether a row passes readiness, with its reason when it does
    *  not. The two are written together, as the schema's biconditional asks. */
   setReadiness(opportunityId: string, reason: UnreadyReason | null): Promise<void>;
-  /** The band a row carries, brought up to today's right-sizing law from the evidence already on
-   * it. Written only where it changed, and never from a new measurement — `rebandFor` is
-   * arithmetic over stored numbers. */
+  /** The band a row carries, brought up to today's right-sizing law from its stored numbers (`rebandFor`), or worked out
+   * from the first volume read for it (`measuredBand`). Written only where it changed. */
   setFitBand(opportunityId: string, band: Winnability): Promise<void>;
   /** The volume a pass read for a row it already held unmeasured (SPEC §6): the column, and the
    * same figure in its evidence. */
