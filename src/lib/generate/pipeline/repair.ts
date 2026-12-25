@@ -1,4 +1,4 @@
-// #1178 — a stopped draft is repaired from its failures, not re-rolled blind.
+// A stopped draft is repaired from its failures, not re-rolled blind.
 //
 // Two things, both read off the battery's own failures:
 //
@@ -65,7 +65,7 @@ export interface SiteNames {
 export interface RepairRecord {
   rule: HardRule;
   cleared: boolean;
-  /** The sentences the repair dropped, where it records them (issue 2375). */
+  /** The sentences the repair dropped, where it records them. */
   dropped?: string[];
   /** Why a repair did not clear its rule, so a stop is read off its row: it edited nothing, or the rule's failures it left;
    *  for a rival figure, the sentences stating it and the rivals the check read. */
@@ -110,8 +110,8 @@ const NOTE_SENTENCES_MAX = 5;
 const collapse = (text: string): string => text.replace(/\s+/g, " ").trim();
 const wordsOf = (markdownFragment: string): string => collapse(renderOf(markdownFragment));
 
-/** The numeral standing alone — not the "12" inside "120" or "1.25", and
- *  not the "2" glued into "B2B" (issue 1507). */
+/** The numeral standing alone — not the "12" inside "120" or "1.25", and not the "2" glued into
+ * "B2B". */
 function numeralRe(raw: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\d.,])${escapeRegExp(raw)}(?![\\p{L}\\d])`, "u");
 }
@@ -213,8 +213,8 @@ function repairNumerals(markdown: string, inputs: RepairInputs): string {
   const withheld = withheldMeasurements(inputs.brief), language = inputs.prose?.language ?? "en";
   let page = markdown;
   return mapSentences(markdown, (piece) => {
-    // Issue 1490: the site's own measurement on a page that is not research
-    // goes with its sentence; linking it to the report would still state it.
+    // The site's own measurement on a page that is not research goes with its sentence; linking it
+    // to the report would still state it.
     if (ownMeasurementIn(wordsOf(piece), withheld) !== null) return null;
     const figures = untraceable(piece, traceable, inputs.brief);
     if (figures.length === 0) return piece;
@@ -230,8 +230,7 @@ function repairNumerals(markdown: string, inputs: RepairInputs): string {
       }
       out = out.replace(numeralRe(figure.raw), `[${figure.raw}](${url})`);
     }
-    // Issue 1391: a link's text is never a bare figure — it takes in the
-    // words the figure counts.
+    // A link's text is never a bare figure — it takes in the words the figure counts.
     return widenNumberLinks(out);
     // A figure with no source goes with its sentence, never with the point it stood in.
   }, inputs.tabled, false, (piece) => leansBack("", wordsOf(piece), language));
@@ -290,7 +289,7 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
       if (claimed.dropped.length > 0) dropped.do_not_claim = claimed.dropped;
     }
   }
-  // Issue 1507: a step dropped with its sentence leaves no gap in the count.
+  // A step dropped with its sentence leaves no gap in the count.
   return { markdown: out === markdown ? out : renumberSteps(out), dropped };
 }
 
@@ -327,8 +326,8 @@ function withoutSentences(markdown: string, drops: (words: string) => boolean, t
   return { markdown: out === markdown ? markdown : renumberSteps(out), dropped: named.filter((words) => !left.has(words)) };
 }
 
-/** Issue 2375: the page without each sentence or table row the fit check named, and what was dropped. Where the short
- *  answer opens on one it stays, and `fit_claim` with it; a block left short is a warning. */
+/** The page without each sentence or table row the fit check named, and what was dropped. Where the
+ * short answer opens on one it stays, and `fit_claim` with it; a block left short is a warning. */
 export function withoutUnfit(markdown: string, sentences: readonly string[], tabled?: string): { markdown: string; dropped: string[] } {
   const named = new Set(sentences);
   const rows = withoutRows(markdown, (row) => named.has(row));

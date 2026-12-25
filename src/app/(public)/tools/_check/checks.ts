@@ -1,6 +1,5 @@
-// Issue 1458 — the on-page check: ten things a search engine reads on one
-// page, each fine or to fix, with one line saying what was found. The lines
-// are copy keys; what fills them is the page's own text.
+// The on-page check: ten things a search engine reads on one page, each fine or to fix, with one
+// line saying what was found. The lines are copy keys; what fills them is the page's own text.
 import { identityOf, typeWords } from "@/lib/business/identity";
 import { RESULT_DESCRIPTION_MAX, RESULT_TITLE_MAX } from "@/lib/config/constants";
 import { copy, type CopyKey } from "@/lib/presentation/copy";

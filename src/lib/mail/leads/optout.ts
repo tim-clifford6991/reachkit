@@ -1,8 +1,9 @@
-// BUILD §4.2 — the opt-out token: one capability, no expiry, idempotent. Signed over an email address, it only suppresses that address's follow-up.
-// It is ADR-042's second format, apart from the kind-scoped unsubscribe; HKDF labels separate the keys so neither token passes as the other.
-// No expiry, so a mail found a year later can still be switched off.
-// Applied on arrival, not by a button: a prefetch that over-stops follow-up costs nothing (`first-page` is unstoppable), a button can cost the only way out.
-// The key is `keyFor` a label no other token uses.
+// BUILD §4.2 — the opt-out token: one capability, no expiry, idempotent. Signed over an email
+// address, it only suppresses that address's follow-up. It is a separate format from the
+// kind-scoped unsubscribe; HKDF labels separate the keys so neither token passes as the other. No
+// expiry, so a mail found a year later can still be switched off. Applied on arrival, not by a
+// button: a prefetch that over-stops follow-up costs nothing (`first-page` is unstoppable), a
+// button can cost the only way out. The key is `keyFor` a label no other token uses.
 import { readToken, signToken } from "@/lib/crypto/keys";
 import { normaliseAddress, suppressAddress } from "./suppress";
 

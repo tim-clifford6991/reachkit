@@ -43,7 +43,7 @@ function ask(
 
 export function DraftScreen(p: {
   view: DraftView;
-  /** REQ-093 c2's label, resolved on the server by `renderGenerated`, the one sink for model text, as a plain string. */
+  /** The label, resolved on the server by `renderGenerated`, the one sink for model text, as a plain string. */
   generatedLabel: string;
   facts?: React.ReactNode; // Facts we can quote: a server boundary the live arm draws.
   reads?: React.ReactNode; // A hosted page's AI reads, in How It's Doing.
@@ -51,7 +51,7 @@ export function DraftScreen(p: {
   record?: React.ReactNode; // The page's own record, drawn on the server.
   /** The page's sources in This Week's own model; `null` where its body could not be read. */
   sources: SourcesModel | null;
-  planWhy: string | null; volumeLine: string | null; // The week's stored reason and the target's searches (REQ-004), written on the server.
+  planWhy: string | null; volumeLine: string | null; // The week's stored reason and the target's searches, written on the server.
   words: DraftWords;
 }): React.JSX.Element {
   const { view } = p;

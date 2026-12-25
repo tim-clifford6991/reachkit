@@ -1,4 +1,4 @@
-// src/lib/account/identity/notes.ts — BUILD §4.7, REQ-077 c1
+// src/lib/account/identity/notes.ts — BUILD §4.7
 //
 // The two note lines the account card carries, in the order the criterion
 // names them: "one written line saying ReachKit sends a sign-in link rather
@@ -18,11 +18,8 @@
 // `./email-change.ts` re-exports this, so every existing caller keeps its
 // spelling and there is one list, not two.
 //
-// BP-061 named these `account.magic_link_note` and
-// `account.invoices_go_to_billing` before any registry existed. The first is
-// already on disk under the settings partition's own spelling
-// (`settings.account.magic-link`, BUILD §4.7's "magic-link note"), so it is
-// reused rather than duplicated; only the second was minted for REQ-077.
+// The first is under the settings partition's own spelling (`settings.account.magic-link`, BUILD
+// §4.7's "magic-link note"), reused rather than duplicated.
 import type { CopyKey } from "@/lib/presentation/copy";
 
 export const ACCOUNT_NOTE_KEYS = [

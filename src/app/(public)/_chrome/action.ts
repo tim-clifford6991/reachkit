@@ -7,15 +7,13 @@
 // the report address adding its copy control beside the pair. This is that
 // one rule, and the only place it is decided.
 //
-// **Its own file since #988**, and the reason is which side of the network
-// each reader is on. `Header.tsx` is a Server Component that resolves every
-// sentence on the bar through `copy()`; the two leaves that *pick* an arm
-// are Client Components, because the arm follows the address and the address
-// can change without a request (a `<Link>` inside the group re-renders no
-// layout above it). A client leaf importing this rule from `Header.tsx`
-// would pull `copy()` — and with it all sixteen copy partitions, 39 kB —
-// back into the bundle the whole split was there to empty. So the rule sits
-// below both: pure, no copy key, no component.
+// **Its own file** because of which side of the network each reader is on. `Header.tsx` is a Server
+// Component that resolves every sentence on the bar through `copy()`; the two leaves that *pick* an
+// arm are Client Components, because the arm follows the address and the address can change without
+// a request (a `<Link>` inside the group re-renders no layout above it). A client leaf importing
+// this rule from `Header.tsx` would pull `copy()` — and with it all sixteen copy partitions, 39 kB
+// — back into the bundle the whole split was there to empty. So the rule sits below both: pure, no
+// copy key, no component.
 import { canonicalUrl } from "./canonical";
 
 /** What the bar's right slot holds beside Sign in. A closed union, so a

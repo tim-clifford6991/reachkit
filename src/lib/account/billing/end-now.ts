@@ -3,19 +3,15 @@
 // Ending a subscription **at once**, which is a different act from
 // cancelling.
 //
-// Cancelling in Stripe's portal cuts nothing off now: REQ-076 criterion 3
-// keeps everything running to the paid-through date. REQ-079 criterion 6 asks for
-// the opposite and asks for it only once, when an account is deleted: "the
-// subscription ends at once with no further charge and no remaining paid
-// access".
+// Cancelling in Stripe's portal cuts nothing off now: the portal keeps everything running to the
+// paid-through date. Deleting an account needs the opposite, once: the subscription ends at once
+// with no further charge and no remaining paid access.
 //
-// Two writes, in this order: the vendor stops billing, then the stored gate
-// moves. `paid_through = now()` is what makes `hasActiveAccess` false at
-// once (the gate needs that column after now), and it is also what stops
-// the hosted retention window ever beginning: REQ-076 criterion 10's window
-// runs from the paid-through date, and REQ-079 criterion 6 ends serving at
-// the moment of deletion instead, which `servingStateOf` reads from the
-// tombstone and not from a second switch.
+// Two writes, in this order: the vendor stops billing, then the stored gate moves. `paid_through =
+// now()` is what makes `hasActiveAccess` false at once (the gate needs that column after now), and
+// it is also what stops the hosted retention window ever beginning: the window runs from the
+// paid-through date, and a deletion ends serving at the moment of deletion instead, which
+// `servingStateOf` reads from the tombstone and not from a second switch.
 //
 // **The vendor first.** A store write that landed before the vendor call
 // failed would leave a customer with no access and a live subscription
@@ -56,8 +52,8 @@ export async function endSubscriptionNow(
     return isTransient(error) ? { ok: false, reason: "vendor", transient: true } : { ok: false, reason: "vendor" };
   }
 
-  // An account with no subscription still has its gate closed: there is
-  // nothing at the vendor to stop, and paid access is what criterion 6 ends.
+  // An account with no subscription still has its gate closed: there is nothing at the vendor to
+  // stop, and paid access is what a deletion ends.
   const written = await store.writeSubscriptionFacts(userId, {
     stripe_subscription_id: null,
     paid_through: at,

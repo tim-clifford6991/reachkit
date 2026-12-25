@@ -1,12 +1,8 @@
-// SPEC §7 *honesty by page type* (owner, 2026-09-29; D20, 2026-10-02; issue
-// 1136) — the honest row.
+// SPEC §7 *honesty by page type* — the honest row.
 //
-// **What it replaced.** `page_frame` and `brand_gap` (issue 900) made
-// writing about the product a violation: the business could be named once,
-// never in a title or a heading, and not in the first 300 characters. Every
-// page they passed was a page about nobody. How the business appears now
-// follows the page's type (`@/lib/opportunities/page-type`): on a page
-// anchored on the product it is the subject, and no rule here speaks.
+// How the business appears now follows
+// the page's type (`@/lib/opportunities/page-type`): on a page anchored on the product it is the
+// subject, and no rule here speaks.
 //
 // **What it says**, on a market comparison only. Favourable framing
 // is allowed: the business may lead the table and the verdict. A comparison

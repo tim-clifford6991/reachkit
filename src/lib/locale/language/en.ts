@@ -1,5 +1,4 @@
-// src/lib/locale/language/en.ts — English (SPEC §6, D66). The words and
-// templates every pass ran on before D66, moved here unchanged.
+// src/lib/locale/language/en.ts — English (SPEC §6). The US English words and templates.
 import { TITLE } from "@/lib/config/constants";
 import { EN_PROMPTS } from "./prompts/en";
 import type { LanguagePack } from "./types";
@@ -82,7 +81,6 @@ export const EN: LanguagePack = {
     documentationStart: "what is|what are|how does|how do",
     documentation: "documentation|docs|reference|explained|meaning|definition|guide|features?|api|integrations?",
     asksPrice: "costs?|prices?|priced|pricing|charges?|how much|value|cheap\\w*|expensive",
-    // Drafted (issue 1506); the owner may correct the lists.
     agency: "agency|agencies|consultants?|consultancy|consultancies|consulting|services|service providers?|companies|firms?",
     wordSense: "synonyms?|antonyms?|another word|other words?|word for|words?|meaning|define|definition|pronounce|pronunciation|thesaurus|dictionary|crossword",
     appended: "and|plus|including|but|or|instead",
@@ -104,7 +102,6 @@ export const EN: LanguagePack = {
   ]),
   priceFiller: new Set(["pricing", "price", "prices", "cost", "costs", "how", "much", "is", "does", "do", "the", "a", "plan", "plans"]),
   priceWords: new Set(["price", "pricing", "cost"]),
-  // Drafted (issue 1449); the owner may correct the lists.
   offering: {
     before: new Set(["for", "in", "near", "with", "at", "by", "from", "on", "of", "to", "around", "that", "who", "which"]),
     local: new Set(["nearby", "local", "city", "centre", "center", "downtown", "area", "open", "now", "today", "tonight", "24", "hour", "hours", "same", "day", "emergency", "cheap", "affordable"]),
@@ -186,8 +183,7 @@ export const EN: LanguagePack = {
       bestReviewed: (category) => `Which ${category} products get the best reviews from the people who use them?`,
       shortlist: (category) => `What ${category} software should a first-time buyer shortlist?`,
     },
-    // The market's job is never quoted (issue 1285): it is the conclusion's
-    // own sentence, which no buyer types.
+    // The market's job is never quoted: it is the conclusion's own sentence, which no buyer types.
     useCases: [
       (name) => `Which ${name} tools work on a small budget?`,
       (name) => `Which ${name} tools can I use without hiring an agency?`,

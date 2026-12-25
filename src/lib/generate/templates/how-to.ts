@@ -1,8 +1,8 @@
-// SPEC §7 (D42, 2) — how-to.
+// SPEC §7 (2) — how-to.
 import { CITES_MARKET, HEADING_GAPS } from "@/lib/config/constants";
 import type { SectionFacts, Template, TemplateSection } from "./types";
 
-/** Owner Q9/D (2026-11-16): a section on what two of the top results cover, from its claims. */
+/** Owner Q9/D: a section on what two of the top results cover, from its claims. */
 export const gapSection: TemplateSection = {
   key: "gap",
   task: "One of `pack.gaps`, a subtopic the pages ranked for this search cover: headed by that gap's `heading` worded as a reader asks it, written only from the `pack.claims` whose `url` is in that gap's `claims`, and linking at least one of them. Leave this section out where `pack.gaps` holds none, or where those claims give nothing to say about it.",
@@ -19,11 +19,10 @@ export const businessSection = (also: string, onlyWith?: SectionFacts): Template
 
 export const howTo: Template = {
   type: "how_to",
-  // Issue 1486: the task's own steps, from cited outside facts — the
-  // platform's or authority's documentation first — with this business as at
-  // most one step.
+  // The task's own steps, from cited outside facts — the platform's or authority's documentation
+  // first — with this business as at most one step.
   for: "Get the reader through one task, step by step, as the outside sources in `pack.claims` describe it — the platform's or authority's own documentation (`primary`) first — with this business's product or process as at most one step.",
-  // Issue 1389: the specific is a result, a number or a price the pack holds.
+  // The specific is a result, a number or a price the pack holds.
   sections: [
     { key: "what_you_need", task: "Say what the reader needs before they start." },
     {
@@ -34,8 +33,8 @@ export const howTo: Template = {
     { key: "check", task: "Say how the reader checks it worked, from what the outside sources say." },
     { key: "mistakes", task: "Name the mistakes to avoid, from what the outside sources say." },
     gapSection,
-    // Issue 1390: what buyers were seen to ask beside the target, where the
-    // pack holds a question no other section answers.
+    // What buyers were seen to ask beside the target, where the pack holds a question no other
+    // section answers.
     {
       key: "asked",
       task: "One question from `pack.questions` that no other section of this page answers, as its heading in the buyer's words: answer it in two or three sentences from the facts, then the detail. Leave this section out where `pack.questions` holds no such question.",
@@ -48,7 +47,6 @@ export const howTo: Template = {
   length: { floor: 1400, target: 1900, ceiling: 3000, kept: 2000, keptAim: { floor: 1200, target: 1600 } },
   research: true,
   sources: CITES_MARKET.min,
-  // Issue 1486: the steps are the outside sources'; a page with no business
-  // fact stands on them alone (owner, #2511).
+  // The steps are the outside sources'; a page with no business fact stands on them alone.
   packMustHold: [{ need: "outside_sources" }],
 };

@@ -1,11 +1,10 @@
-// UI-SPEC S8 — what the public error screen draws (issue #372, #988).
+// UI-SPEC S8 — what the public error screen draws.
 //
-// **An error boundary is a Client Component** — Next's requirement, not this
-// screen's — and Next loads a route's error boundary eagerly, with the page
-// it guards. So every stranger who successfully read the landing page was
-// downloading this screen, and through it the `ErrorScreen` frame and `copy()`'s whole merged registry: the largest of #988's own
-// rows, carried for a screen almost nobody is shown. `error.tsx` is now the
-// boundary and nothing else, and imports this file dynamically — so the code
+// **An error boundary is a Client Component** — Next's requirement, not this screen's — and Next
+// loads a route's error boundary eagerly, with the page it guards. So every stranger who
+// successfully read the landing page was downloading this screen, and through it the `ErrorScreen`
+// frame and `copy()`'s whole merged registry, carried for a screen almost nobody is shown.
+// `error.tsx` is now the boundary and nothing else, and imports this file dynamically — so the code
 // arrives when a page beneath the boundary has actually thrown.
 //
 // It stays a Client Component, because it is rendered from one: a dynamic

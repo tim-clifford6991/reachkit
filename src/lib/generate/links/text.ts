@@ -1,4 +1,4 @@
-// SPEC §7 (2026-10-10, issue 1391) — "Descriptive link text".
+// SPEC §7 — "Descriptive link text".
 //
 // What a link's words must be: a name for what the reader finds at the
 // other end. Never a bare number, an address, "click here", or the target

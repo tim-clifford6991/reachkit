@@ -1,6 +1,6 @@
-// SPEC §4 (owner, 2026-10-19, E3) — Billing's "What you got this month",
-// counted from stored rows for the period the customer last paid for.
-// A count nothing measured is `null`, which the card draws as "not measured".
+// SPEC §4 (E3) — Billing's "What you got this month", counted from stored rows for the period the
+// customer last paid for. A count nothing measured is `null`, which the card draws as "not
+// measured".
 import { askedOf, readStoredReport } from "@/lib/scan/report";
 import { billingStore } from "./store";
 

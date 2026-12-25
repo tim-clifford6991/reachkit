@@ -1,12 +1,9 @@
-// The legal document, cut into sections at its own headings.
-// src/app/(public)/_legal/sections.ts — issue #936
+// The legal document, cut into sections at its own headings. src/app/(public)/_legal/sections.ts
 //
-// The 2026-09-20 `R6-7` board puts an *On this page* list beside the legal
-// text. A list of what? Not a list this file writes — the owner's legal
-// bodies are the documents, and a contents list that named sections the
-// body does not have would be the product inventing legal structure. So
-// the list is **built from the document's own headings**, and if a body
-// has none there is no list and no room kept for one.
+// An *On this page* list sits beside the legal text. A list of what? Not a list this file writes —
+// the owner's legal bodies are the documents, and a contents list that named sections the body does
+// not have would be the product inventing legal structure. So the list is **built from the
+// document's own headings**, and if a body has none there is no list and no room kept for one.
 //
 // The body still goes through the product's one Markdown renderer. What
 // this adds is the cut: the parsed blocks are split into runs at each

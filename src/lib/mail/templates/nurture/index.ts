@@ -31,7 +31,7 @@ const FOUNDER = "mail.founder.nurture3" satisfies CopyKey;
 /** The rows a note lists before it counts the rest. */
 const ROWS = 4;
 
-/** 1, 2 or 3 — REQ-010 c9's "at most three", stated as a type. */
+/** 1, 2 or 3 — "at most three", stated as a type. */
 export type NurtureTouch = 1 | 2 | 3;
 
 /** What a note may say from the lead's own report and page at send; each part `null` or empty where it was not read. */

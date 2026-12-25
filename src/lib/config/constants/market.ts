@@ -35,29 +35,25 @@ export const OFFERINGS = Object.freeze({
 } as const);
 
 /**
- * A market's search terms (SPEC §6, D49). `MAX` is how many candidates one
- * keyword-overview call reads. Volumes move slowly, so the terms of a market
- * that still stands are read again only after `REFRESH_DAYS`.
+ * A market's search terms (SPEC §6). `MAX` is how many candidates one keyword-overview call reads.
+ * Volumes move slowly, so the terms of a market that still stands are read again only after
+ * `REFRESH_DAYS`.
  */
 export const MARKET_TERMS = Object.freeze({ MAX: 10, REFRESH_DAYS: 30 } as const);
 
 /**
- * Rivals and comparison targets need search demand (SPEC §6, D50). A brand
- * is searched at `MIN_VOLUME` searches a month or more; below it, it counts
- * as searched by no one. A brand's volume is read again after
- * `REFRESH_DAYS`. `PAIRS` is how many of the most-searched rivals are set
- * against each other where the business's own brand is not searched.
- * Drafted defaults; the owner may correct them.
+ * Rivals and comparison targets need search demand (SPEC §6). A brand is searched at `MIN_VOLUME`
+ * searches a month or more; below it, it counts as searched by no one. A brand's volume is read
+ * again after `REFRESH_DAYS`. `PAIRS` is how many of the most-searched rivals are set against each
+ * other where the business's own brand is not searched.
  */
 export const RIVAL_DEMAND = Object.freeze({ MIN_VOLUME: 100, REFRESH_DAYS: 30, PAIRS: 3 } as const);
 
 /**
- * SPEC §6 — rivals are chosen from who the pass saw. `FIRST_PAGE_PLACES` of
- * the five go first to the on-market products that hold the most first-page
- * places on the measured searches, whatever their brand volume; the rest
- * follow D50's order, one the pass saw before one it did not. `HOLDERS` is
- * how many other sites the Rivals tab names where no tracked rival holds a
- * first-page place. Drafted defaults; the owner may correct them.
+ * SPEC §6 — rivals are chosen from who the pass saw. `FIRST_PAGE_PLACES` of the five go first to
+ * the on-market products that hold the most first-page places on the measured searches, whatever
+ * their brand volume; the rest follow in order, one the pass saw before one it did not. `HOLDERS`
+ * is how many other sites the Rivals tab names where no tracked rival holds a first-page place.
  */
 export const RIVAL_PRESENCE = Object.freeze({ FIRST_PAGE_PLACES: 2, HOLDERS: 3 } as const);
 
@@ -178,13 +174,11 @@ export const SERP_RIVAL_SIZING = Object.freeze({
  *  about 15k tokens. */
 export const TYPING_RESERVE_C = 8;
 
-/** SPEC §6 (D64; a drafted default the owner may correct): how many of a
- *  site's rivals one weekly pass sizes again. A sizing is kept 30 days, and a
- *  site's five rivals are usually first sized on one day, so they fall due
- *  together: 12¢ in one week, most of the room `CAPS.WEEK_C` leaves above an
- *  ordinary week. One a week keeps that room for the later steps; the
- *  others keep the size they had, dated, until their week. A deep pass and a
- *  re-measure size every rival that is due. */
+/** SPEC §6 (a drafted default the owner may correct): how many of a site's rivals one weekly pass
+ * sizes again. A sizing is kept 30 days, and a site's five rivals are usually first sized on one
+ * day, so they fall due together: 12¢ in one week, most of the room `CAPS.WEEK_C` leaves above an
+ * ordinary week. One a week keeps that room for the later steps; the others keep the size they
+ * had, dated, until their week. A deep pass and a re-measure size every rival that is due. */
 export const WEEKLY_RIVAL_RESIZES = 1 as const;
 
 export const COHERENCE = Object.freeze({                    // BUILD §6.7 step 5

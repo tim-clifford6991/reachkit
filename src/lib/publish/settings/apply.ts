@@ -1,5 +1,5 @@
-// BUILD §9 · REQ-073 c4 — what a saved settings change does to each draft not yet published, as one pure function
-// (no clock, database or settings read), so every limb is testable at its boundary:
+// BUILD §9 — what a saved settings change does to each draft not yet published, as one pure
+// function (no clock, database or settings read), so every limb is testable at its boundary:
 //   1. Scope: a page in review; a published or stopped one, and one with no window running yet, are untouched.
 //   2. Never shortened: the result is never earlier than the deadline in force, unless that would leave the page's own day.
 //   3. Lengthened keeps the later, up to the page's own publish time (`reviewDeadline`), so no setting moves a dated page.

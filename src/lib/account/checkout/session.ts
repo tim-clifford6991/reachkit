@@ -11,21 +11,17 @@
 // writes `metadata.scanId` only from what `resolveOrigin` read off a real
 // scan row.
 //
-// **This function takes no session and reads none.** REQ-020 criterion 1:
-// "the next thing asked of them is payment — no account creation, no
-// password, no questionnaire and no product configuration is presented
-// first." An account is created by the payment, in `provisionFromPayment`,
-// never here.
+// **This function takes no session and reads none.** Payment is the next thing asked of them: no
+// account creation, password, questionnaire or product configuration comes first. An account is
+// created by the payment, in `provisionFromPayment`, never here.
 //
-// **It writes no row.** REQ-020 criterion 2: a founder who leaves checkout
-// without paying has no account, no site and no subscription — which is
-// true here by construction, because nothing on this path touches a table.
+// **It writes no row.** A founder who leaves checkout without paying has no account, no site and no
+// subscription — which is true here by construction, because nothing on this path touches a table.
 // The store is read for the scan's status and nothing else.
 //
-// **No VAT registry is consulted, here or anywhere in this module.**
-// REQ-022 criterion 7 — no check against VIES or any other registry stands
-// between a buyer and their purchase. `tests/account/checkout/no-vies.test.ts`
-// asserts it over the whole directory.
+// **No VAT registry is consulted, here or anywhere in this module.** No check against VIES or any
+// other registry stands between a buyer and their purchase.
+// `tests/account/checkout/no-vies.test.ts` asserts it over the whole directory.
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { stripe, type Stripe } from "../stripe/client";

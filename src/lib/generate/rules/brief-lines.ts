@@ -1,5 +1,5 @@
-// SPEC §7 (owner, 2026-11-04, "the checks we have in place should be known to the content generators"; issue 2378) —
-// every hard rule, as the writer is told it.
+// SPEC §7 ("the checks we have in place should be known to the content generators") — every hard
+// rule, as the writer is told it.
 //
 // One line per rule, built from what that rule's check reads: its constants, the pack, the site's lists. The writer
 // (`../pipeline/write.ts`) and the fix call render this list and no other copy of it, for exactly the rules `rulesAsked` switches on for the same inputs. The `Record` is total over
@@ -17,7 +17,7 @@ import type { HardRule } from "./types";
 export interface BriefLineInputs {
   pack: ContextPack;
   pageType: PageType | null;
-  /** The site's demo phrases (issue 1249), which `do_not_claim` reads beside the customer's list. */
+  /** The site's demo phrases, which `do_not_claim` reads beside the customer's list. */
   demoPhrases?: readonly string[];
 }
 
@@ -58,7 +58,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
     `No two section headings ask the same thing: none shares ${Math.round(DISTINCT_HEADINGS.overlap * 100)}% of another's words or opens with the same ${DISTINCT_HEADINGS.opening} words.`,
   // The title is the row's: the writer is told it, never its rules.
   title: () => null,
-  // Issue 1390: how the page reads, as `./prose.ts` counts it.
+  // How the page reads, as `./prose.ts` counts it.
   plain_prose: () => [
     "Write plain statements: say what a thing is or does (\"X is Y\", \"X does Y\"), and never define it by what it is not. Mix sentence lengths: a sentence of a few words beside a longer one, and never three sentences of one shape in a row.",
     `Join two clauses with a full stop, a comma or "and", never a dash: at most two dashes on the whole page. Say no sentence, and no run of ${PROSE.repeatedSentence.minWords} words or more, more than ${PAGE_BLOCKS.taglineRepeats} times on the page. Each item of a list is its own sentence, with no label repeated down the list.`,
@@ -74,7 +74,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
   },
   standalone_lead: (a) =>
     `Open each section's \`body\` with a sentence that answers its heading on its own, in the heading's words: never open on ${quoted(languagePack(a.pack.locale?.language ?? "en").backReferences)} or any other word that leans on an earlier sentence, and never on a bare yes or no.`,
-  // Issue 2375: the fit check's own definition, so the page is written to what it is checked against.
+  // The fit check's own definition, so the page is written to what it is checked against.
   fit_claim: () =>
     `${UNSUPPORTED_CLAIM} What is known is \`pack.profile\`, \`pack.facts\` and \`pack.claims\`. Never make an unsupported claim, and never call the business "#1" or the best of a category.`,
   do_not_claim: (a) => {

@@ -99,10 +99,9 @@ function fixFor(problem: ProblemName, count: Measured<number>, blockedAgents: re
   }
 }
 
-/** SPEC §9 (2026-09-29, D14): the blocked-readers card states the check's
- *  own count — answer readers the access rules block, plus pages a snippet
- *  control hides — and those pages. A report whose check did not run falls
- *  back to the verdict's count of readers. */
+/** SPEC §9: the blocked-readers card states the check's own count — answer readers the access rules
+ * block, plus pages a snippet control hides — and those pages. A report whose check did not run
+ * falls back to the verdict's count of readers. */
 export function answerReadersOf(report: StoredReport): { count: Measured<number>; snippetPages: readonly string[] } {
   const issue = report.siteIssues?.issues.find((i) => i.check === "ai_readers_blocked");
   if (issue === undefined || !issue.ran) return { count: report.verdict.blockedReaders, snippetPages: [] };

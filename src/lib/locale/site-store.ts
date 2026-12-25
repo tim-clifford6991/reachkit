@@ -3,8 +3,8 @@ import type { Locale } from "./locales";
 
 /** Where the pair is kept. */
 export interface SiteLocaleStore {
-  /** `market` is the site's stored market, which holds where it serves
-   *  (`sites.market.area`, D67); a store that holds none leaves it out. */
+  /** `market` is the site's stored market, which holds where it serves (`sites.market.area`); a
+   * store that holds none leaves it out. */
   read(siteId: string): Promise<{ country: unknown; language: unknown; market?: unknown } | null>;
   /** `readOf` is the address a pass read the pair off: it is written only while the site stands there with no country stored. */
   write(siteId: string, locale: Locale, readOf?: string): Promise<void>;

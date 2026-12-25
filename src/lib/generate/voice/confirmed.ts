@@ -1,9 +1,8 @@
-// SPEC §7 (2026-09-20) · issue #927 — reading the confirmed profile for a
-// prompt.
+// SPEC §7 — reading the confirmed profile for a prompt.
 //
-// The one seam between the writer and #926's overlay. The three readings are
-// `readConfirmedBusiness`'s (#978) — the crawl's, the market's and the
-// customer's — and this turns them into the bounded block a prompt carries.
+// The one seam between the writer and the confirmed-profile overlay. The three readings are
+// `readConfirmedBusiness`'s — the crawl's, the market's and the customer's — and this turns them
+// into the bounded block a prompt carries.
 //
 // **No new model call and no new table.** Two database reads on the draft
 // path, both through the read both screens already use.
@@ -29,22 +28,20 @@ import { promptProfile, type PromptProfile } from "./profile-block";
 export interface ConfirmedForWriting {
   /** The bounded block a prompt carries, or `null`. */
   readonly profile: PromptProfile | null;
-  /** The passages a page may not quote, so the caller can subtract them
-   *  from the grounding read (`../pipeline/grounding.ts`'s `allowedFacts`):
-   *  the ones the customer switched off, and the site's stored demo phrases
-   *  (issue 1249) — a read scoped to one scan may hold a page that repeats
-   *  a demo line and not the page whose markup marks it as one. */
+  /** The passages a page may not quote, so the caller can subtract them from the grounding read
+   * (`../pipeline/grounding.ts`'s `allowedFacts`): the ones the customer switched off, and the
+   * site's stored demo phrases — a read scoped to one scan may hold a page that repeats a demo
+   * line and not the page whose markup marks it as one. */
   readonly factsOff: readonly string[];
-  /** The founder's own answer about who buys (§5's first question), which
-   *  outranks the buyer a market conclusion inferred (SPEC §6, D49, issue
-   *  1270). `null` where they gave none. */
+  /** The founder's own answer about who buys (§5's first question), which outranks the buyer a
+   * market conclusion inferred (SPEC §6). `null` where they gave none. */
   readonly buyers: string | null;
   /** The founder's own wording of what the business does; `null` where they gave none. */
   readonly job: string | null;
 }
 
-/** What a site with nothing read and nothing refused looks like. The prompt
- *  this product built before #927, and every passage still allowed. */
+/** What a site with nothing read and nothing refused looks like. The prompt with no profile, and
+ * every passage still allowed. */
 const NOTHING_CONFIRMED: ConfirmedForWriting = Object.freeze({
   profile: null,
   factsOff: Object.freeze([]),
@@ -56,21 +53,18 @@ const NOTHING_CONFIRMED: ConfirmedForWriting = Object.freeze({
  * The confirmed profile as a prompt may carry it, and the passages the
  * customer refused.
  *
- * **One read, and it is the one both screens use.** `readConfirmedBusiness`
- * (#978) is the single path to the three readings — the crawl's, the
- * market's and the customer's — so the writer does not get a third. It
- * costs the draft path one `scans` query the caller has in hand already;
- * that is the price of there being one path rather than two, and it is worth
- * paying, because a second path is how the writer and the screen come to
- * disagree about what a customer confirmed.
+ * **One read, and it is the one both screens use.** `readConfirmedBusiness` is the single path to
+ * the three readings — the crawl's, the market's and the customer's — so the writer does not get a
+ * third. It costs the draft path one `scans` query the caller has in hand already; that is the
+ * price of there being one path rather than two, and it is worth paying, because a second path is
+ * how the writer and the screen come to disagree about what a customer confirmed.
  *
- * **A decisions read that failed carries no profile.** `editsRead` is what
- * makes that visible: `edits` falls back to "no decisions", which for a
- * screen is right and for the writer is the one thing that must not happen —
- * rather than write from the uncorrected reading, which may hold an item
- * they removed, the profile is dropped entirely and the page is written as
- * it was before #927. A page that is generic is a disappointment; a page
- * that names a service the customer deleted is a promise they never made.
+ * **A decisions read that failed carries no profile.** `editsRead` is what makes that visible:
+ * `edits` falls back to "no decisions", which for a screen is right and for the writer is the one
+ * thing that must not happen — rather than write from the uncorrected reading, which may hold an
+ * item they removed, the profile is dropped entirely and the page is written without one. A page
+ * that is generic is a disappointment; a page that names a service the customer deleted is a
+ * promise they never made.
  */
 export async function confirmedForWriting(a: {
   siteId: string;

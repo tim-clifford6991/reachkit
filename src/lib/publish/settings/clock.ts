@@ -1,6 +1,7 @@
-// BUILD §9 · REQ-073 c3 — the publish hour in the customer's own zone, the two ambiguous days a year included: the one
-// implementation of "when does the next page go out", read by `becomesPublishable` and the calendar.
-// No path falls back to the server's zone: no zone throws (REQ-073 c1), since the wrong zone is the wrong day.
+// BUILD §9 — the publish hour in the customer's own zone, the two ambiguous days a year included:
+// the one implementation of "when does the next page go out", read by `becomesPublishable` and the
+// calendar. No path falls back to the server's zone: no zone throws, since the wrong zone is the
+// wrong day.
 import { TZDate, tzOffset } from "@date-fns/tz";
 import { format } from "date-fns";
 import { addDays, inZone, siteZone } from "@/lib/scan/weekly/week";

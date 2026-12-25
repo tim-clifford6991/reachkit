@@ -1,8 +1,8 @@
-// BUILD §9 · §4.7 — the three values the customer sets. Every surface reads
-// them through one function (REQ-073 c5), and `save.ts` is their only writer.
-// Whole days 1–7 on screen, hours in `veto_hours` (BUILD §10); the one conversion is `veto.ts`'s.
-// No read falls back to the server's zone: REQ-073 c1's one source is the browser at first sign-in, so none is `null`
-// and every caller holds a page against it. No function here returns a rate (REQ-070 c3).
+// BUILD §9 · §4.7 — the three values the customer sets. Every surface reads them through one
+// function, and `save.ts` is their only writer. Whole days 1–7 on screen, hours in `veto_hours`
+// (BUILD §10); the one conversion is `veto.ts`'s. No read falls back to the server's zone: the one
+// source is the browser at first sign-in, so none is `null` and every caller holds a page against
+// it. No function here returns a rate.
 import { VETO } from "@/lib/config/constants";
 import { dbAdmin } from "@/lib/db";
 import { governingVetoHours, isWholeDays, vetoHoursFromDays } from "./veto";
@@ -16,7 +16,7 @@ export interface PublishingSettings {
   timezone: string | null;
 }
 
-/** The three fields a patch can name; REQ-070 c1's list is closed. */
+/** The three fields a patch can name; the list is closed. */
 export type SettingsField = "vetoHours" | "publishTime" | "timezone";
 
 const HH_MM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
@@ -84,8 +84,8 @@ export function toPublishingSettings(row: SiteSettingsRow): PublishingSettings {
   };
 }
 
-/** The site's three values with REQ-073 c1's defaults; the zone is the browser's, never the server's. An unreadable row
- *  throws rather than returning settings nobody chose. */
+/** The site's three values with the defaults; the zone is the browser's, never the server's. An
+ * unreadable row throws rather than returning settings nobody chose. */
 export async function readPublishingSettings(siteId: string): Promise<PublishingSettings> {
   const { data, error } = await dbAdmin()
     .from("sites")
@@ -104,9 +104,10 @@ export type AdoptResult = { zone: string } & (
   | { adopted: false; reason: "already_set" | "invalid" }
 );
 
-/** REQ-073 c1's write, only while `sites.timezone` is null, so signing in from an airport never moves a publish hour.
- *  The browser's zone if it passes a patch's IANA check, else the site's country's, else UTC, so no site is left
- *  without one. Read and write are two statements; a racing write writes the same zone. */
+/** Writes the zone only while `sites.timezone` is null, so signing in from an airport never moves a
+ * publish hour. The browser's zone if it passes a patch's IANA check, else the site's country's,
+ * else UTC, so no site is left without one. Read and write are two statements; a racing write
+ * writes the same zone. */
 export async function adoptBrowserTimezone(
   siteId: string,
   reported: string | null

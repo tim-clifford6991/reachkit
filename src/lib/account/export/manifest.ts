@@ -1,12 +1,10 @@
 // BUILD §4.7, §9 — the archive's shape, as a value a test can assert
 // against without unzipping anything.
 //
-// One entry per page ReachKit wrote, in `created_at` order, so two runs
-// produce an identical manifest and an identical archive. Every field
-// REQ-078 criterion 4 names is present on every page: `publishedAt`,
-// `liveUrl` and `unpublishedAt` are **explicit nulls** where they do not
-// apply and never absent keys, so a reader can tell "this page was never
-// published" from "we forgot to write this down".
+// One entry per page ReachKit wrote, in `created_at` order, so two runs produce an identical
+// manifest and an identical archive. Every field is present on every page: `publishedAt`, `liveUrl`
+// and `unpublishedAt` are **explicit nulls** where they do not apply and never absent keys, so a
+// reader can tell "this page was never published" from "we forgot to write this down".
 //
 // This module reads and writes nothing else. Building the archive is
 // `archive.ts`'s; what a page's file says is `frontmatter.ts`'s.

@@ -1,4 +1,4 @@
-// SPEC §7 (owner, 2026-10-10, issue 1390) — the voice a page is written in.
+// SPEC §7 — the voice a page is written in.
 //
 // Three voices, and the page's is chosen in code before it is written:
 //

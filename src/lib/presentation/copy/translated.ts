@@ -1,6 +1,5 @@
-// src/lib/presentation/copy/translated.ts — a sentence in the language of
-// the customer's own site (SPEC §6, owner D66 of 2026-10-07, issue 1311;
-// narrowed by the owner on 2026-10-15, issue 1443).
+// src/lib/presentation/copy/translated.ts — a sentence in the language of the customer's own site
+// (SPEC §6).
 //
 // ReachKit's own screens and mail are English, whatever a site is measured
 // in. What is printed on the customer's own site — a written page, its

@@ -1,7 +1,6 @@
-// Issue 1458: the comparisons with on-page SEO checkers, ported from v2's
-// entries of the same slug and rewritten to what ReachKit does today. Every
-// fact about another company was read on its own pages on 2026-10-15 and is
-// listed in that entry's sources.
+// The comparisons with on-page SEO checkers, ported from v2's entries of the same slug and
+// rewritten to what ReachKit does today. Every fact about another company was read on its own pages
+// on 2026-10-15 and is listed in that entry's sources.
 import type { Comparison } from "../types";
 import { PRODUCT as P } from "../product";
 

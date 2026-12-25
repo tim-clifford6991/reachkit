@@ -1,14 +1,15 @@
-// BUILD §9 · §12 — the telling: what the customer is told, and when the pair changes. It is best-effort: autopilot asks for nothing, so no page waits for it.
-// It writes no mail and no sentence: the occasion, the copy key and its values.
-// No telling says an approval is needed. The destination clause is not part of the pair (BP-046 decision 5), or every
-// health flap would re-open the telling; `destination_working` holds such a page.
+// BUILD §9 · §12 — the telling: what the customer is told, and when the pair changes. It is
+// best-effort: autopilot asks for nothing, so no page waits for it. It writes no mail and no
+// sentence: the occasion, the copy key and its values. No telling says an approval is needed. The
+// destination clause is not part of the pair, or every health flap would re-open the telling;
+// `destination_working` holds such a page.
 import { dbAdmin, type Json } from "@/lib/db";
 import type { DraftView, GoverningPair, ToldRecord, VetoLink } from "../types";
 import { samePair } from "../settings/pair";
 import { becomesPublishable, type NotPublishable } from "./predicate";
 
-/** REQ-057 c9: the address the page is bound for is not connected yet, so the telling says so and the mail names no
- *  moment. `null` once it is connected. */
+/** The address the page is bound for is not connected yet, so the telling says so and the mail
+ * names no moment. `null` once it is connected. */
 export interface DestinationClause {
   site: string;
   copy: "mail.draftReady.dest.addressNotConnected";
@@ -31,8 +32,8 @@ export interface TellingInput {
   stopAction?: VetoLink;
 }
 
-/** The telling owed now. Async because criterion 9 reads the destination's health "at the moment that telling is sent",
- *  never from `drafts.told`; everything else is the `DraftView`'s. */
+/** The telling owed now. Async because the destination's health is read at the moment the telling
+ * is sent, never from `drafts.told`; everything else is the `DraftView`'s. */
 export async function tellingFor(a: TellingInput): Promise<Telling> {
   const destination = await destinationClause(a.draft.siteId);
 

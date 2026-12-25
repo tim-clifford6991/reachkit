@@ -1,18 +1,15 @@
 // BUILD §8 — what a generation run records about its own battery, in one
 // shape each.
 //
-// `fact.ts` holds the first of these records (hard rule 1's passage, issue
-// #415). This module holds the other two, and it exists for the same
-// reason: the pipeline writes them, the draft view states them to the
-// customer before they approve, and the two halves have to agree about
-// where they are and what they say.
+// `fact.ts` holds the first of these records (hard rule 1's passage). This module holds the other
+// two, and it exists for the same reason: the pipeline writes them, the draft view states them to
+// the customer before they approve, and the two halves have to agree about where they are and what
+// they say.
 //
-// **They did not agree, which is issue #424.** The draft store read
-// `drafts.meta.claim` and `drafts.meta.hard_rules_passed`; §8's pipeline
-// writes the `drafts.claim_check` column (the verdict, hash and all) and
-// `drafts.rule_failures` (the battery's failure list), and no code in
-// `src/` has ever written either `meta` key. So on every generated draft
-// the S16 claim badge said `outstanding` whatever the check had found, and
+// The draft store read `drafts.meta.claim` and `drafts.meta.hard_rules_passed`; §8's pipeline
+// writes the `drafts.claim_check` column (the verdict, hash and all) and `drafts.rule_failures`
+// (the battery's failure list), and no code in `src/` has ever written either `meta` key. So on
+// every generated draft the S16 claim badge said `outstanding` whatever the check had found, and
 // the Checks list was empty whatever the battery had passed.
 //
 // **A pass is read out of the failure list, never deduced from the state.**
@@ -90,14 +87,12 @@ const EMPTY_LIST_HASH = listHash([]);
 /**
  * Whether a verdict was reached against a list with nothing in it.
  *
- * `claimCheck` passes an empty list at zero cost, and it is right to: a
- * page cannot state a claim the customer never forbade, and the publishing
- * guard needs a pass to release it. But a customer who has recorded no
- * entries is owed the difference between "we checked, and it is clean" and
- * "there was nothing to check" — REQ-045 criterion 3's outcome is stated in
- * every case and is "never a silent pass" (`claim.ts`). The verdict's own
- * hash is what tells them apart, and it tells them apart for the list the
- * check actually ran against rather than for the list as it stands now.
+ * `claimCheck` passes an empty list at zero cost, and it is right to: a page cannot state a claim
+ * the customer never forbade, and the publishing guard needs a pass to release it. But a customer
+ * who has recorded no entries is owed the difference between "we checked, and it is clean" and
+ * "there was nothing to check" — the outcome is stated in every case and is "never a silent pass"
+ * (`claim.ts`). The verdict's own hash is what tells them apart, and it tells them apart for the
+ * list the check actually ran against rather than for the list as it stands now.
  */
 export function checkedAgainstNothing(verdict: ClaimVerdict): boolean {
   return verdict.state === "passed" && verdict.listHash === EMPTY_LIST_HASH;
@@ -166,7 +161,7 @@ function kindOf(failure: RuleFailure): [HardRule, string][] {
   return kind === undefined ? [] : [[failure.rule, kind]];
 }
 
-// ── Which rules a run asked, and which it put right (issue 1394) ────────
+// ── Which rules a run asked, and which it put right ────────
 
 /** `drafts.meta.checks`: the rules the last battery asked of the page, and
  *  the ones the run failed first and then cleared. */

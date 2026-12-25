@@ -1,5 +1,5 @@
-// src/lib/locale/place.ts — the one place a local business serves, and how
-// a search says it (SPEC §6, owner D67 of 2026-10-07, issue 1318).
+// src/lib/locale/place.ts — the one place a local business serves, and how a search says it (SPEC
+// §6).
 //
 // A plumber in Austin was measured on "emergency plumber" (74,000 searches
 // a month across the United States) against Roto-Rooter. A business that
@@ -11,8 +11,8 @@ import { parseMarkup } from "@/lib/markup";
 import { escapeRegExp } from "@/lib/regexp";
 import { COUNTRIES, type Place } from "./locales";
 
-/** What on a site said it serves a place, strongest first (issue 1370;
- *  read by `servingEvidence` in `./serving`). */
+/** What on a site said it serves a place, strongest first (read by `servingEvidence` in
+ * `./serving`). */
 export const SERVING_EVIDENCE = ["area_served", "service_page", "service_wording", "local_pack", "in_person"] as const;
 
 export type ServingEvidence = (typeof SERVING_EVIDENCE)[number];
@@ -31,9 +31,8 @@ export interface ServingArea {
   /** True once the search vendor's list was read for `place`, whether or
    *  not it held it: a place the vendor does not list is not asked again. */
   located?: true;
-  /** What on the site said it serves the place a pass read (issue 1370).
-   *  A place read before that issue carries none, and the next pass that
-   *  reads the site decides it again. */
+  /** What on the site said it serves the place a pass read. A place read before that issue carries
+   * none, and the next pass that reads the site decides it again. */
   because?: ServingEvidence;
 }
 
@@ -147,10 +146,9 @@ function letterPattern(letter: string): string {
 }
 
 /**
- * A search as a local business is measured on it (D67): the service plus
- * the place. One that already names the place stands; "near me" gives way
- * to the place's name; anything else has the name added. Lower case where
- * the search is.
+ * A search as a local business is measured on it: the service plus the place. One that already
+ * names the place stands; "near me" gives way to the place's name; anything else has the name
+ * added. Lower case where the search is.
  */
 export function localSearch(search: string, place: Place): string {
   const said = tidy(search);
@@ -175,9 +173,8 @@ export interface PlaceSignals {
   /** The address where the structured data gives it as one string
    *  ("12-16 New Station Street\nLeeds, LS15DL") rather than its fields. */
   address?: string;
-  /** The page's own description of the business (`<meta name="description">`):
-   *  one sentence the site chose, which often says the service and the
-   *  place together (issue 1370). */
+  /** The page's own description of the business (`<meta name="description">`): one sentence the
+   * site chose, which often says the service and the place together. */
   description?: string;
 }
 
@@ -222,13 +219,11 @@ export function readPlaceSignals(html: string | null): PlaceSignals {
 const ANY_PREMISES_TYPE = /^(?:LocalBusiness|ProfessionalService|Store)$/;
 
 /**
- * The place a home page states for a business that says it serves it
- * (issue 1370): a town in its address, and either that town among the areas
- * it lists as served, or structured data of a kind carried out where the
- * business is ("Plumber", "Restaurant", "Dentist"). An address under a
- * plain `LocalBusiness` says where the business is and nothing more.
- * `null` where the page states none — which says nothing either way; a
- * pass's market call reads the rest of the site.
+ * The place a home page states for a business that says it serves it: a town in its address, and
+ * either that town among the areas it lists as served, or structured data of a kind carried out
+ * where the business is ("Plumber", "Restaurant", "Dentist"). An address under a plain
+ * `LocalBusiness` says where the business is and nothing more. `null` where the page states none —
+ * which says nothing either way; a pass's market call reads the rest of the site.
  */
 export function statedPlace(signals: PlaceSignals): Place | null {
   const place = placeOf(signals.locality, signals.region);
@@ -238,7 +233,7 @@ export function statedPlace(signals: PlaceSignals): Place | null {
   return served || inPerson ? place : null;
 }
 
-// ── Where a free pass measures (owner ruling 2026-10-15, issue 1441) ───────
+// ── Where a free pass measures ───────
 
 /** Which evidence named the town a free pass measures in, strongest first:
  *  the structured address (`statedPlace`); a business's structured
@@ -275,9 +270,8 @@ export function townOfAddress(address: string): Place | null {
   return town === undefined ? null : placeOf(town, region);
 }
 
-/** The towns the home page's structured data names, in the order of the
- *  evidence (issue 1441). #1370's rule 4 still decides what the report
- *  states for setup (`statedPlace`); a free pass reads further. */
+/** The towns the home page's structured data names, in the order of the evidence. `statedPlace`
+ * still decides what the report states for setup; a free pass reads further. */
 export function placeCandidates(signals: PlaceSignals): PlaceCandidate[] {
   const out: PlaceCandidate[] = [];
   const stated = statedPlace(signals);

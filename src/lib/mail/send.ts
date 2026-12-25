@@ -1,8 +1,10 @@
-// BUILD §12 — sendEmail(): the one seam every mail leaves through. It composes once and asks exactly the one store the kind's
-// `stoppable` row names (ADR-042), never both: merging them would silently take a magic-link customer's sign-in mail away.
-// The store is asked immediately before the vendor call, never at schedule time, so a mail switched off in between is not sent.
-// The stop control leaves twice: as a link in both bodies and as RFC 8058's headers, since an inbox does not read the body.
-// It never throws and retries nothing; the caller's `event` makes a retry of the same occasion one mail.
+// BUILD §12 — sendEmail(): the one seam every mail leaves through. It composes once and asks
+// exactly the one store the kind's `stoppable` row names, never both: merging them would silently
+// take a magic-link customer's sign-in mail away. The store is asked immediately before the vendor
+// call, never at schedule time, so a mail switched off in between is not sent. The stop control
+// leaves twice: as a link in both bodies and as RFC 8058's headers, since an inbox does not read
+// the body. It never throws and retries nothing; the caller's `event` makes a retry of the same
+// occasion one mail.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { CopyVars, MailBlock } from "./blocks/types";
 import { MAIL_KINDS, type MailKind } from "./kinds";

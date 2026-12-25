@@ -6,10 +6,9 @@
 // deliberately: same three-answer discipline, same `dbAdmin()` cast at one
 // boundary.
 //
-// **No session lives here** (#468), and no link in the clear. Supabase Auth
-// holds both (`./auth.ts`); what is left is the account row itself — the
-// address, the pending change beside it, the first-sign-in stamp, the live
-// sign-in link sealed — and the account's one site.
+// **No session lives here**, and no link in the clear. Supabase Auth holds both (`./auth.ts`); what
+// is left is the account row itself — the address, the pending change beside it, the first-sign-in
+// stamp, the live sign-in link sealed — and the account's one site.
 //
 // **Nothing here throws.** Every method says what it did or says it could
 // not. A store that cannot be read is a different fact from a store that
@@ -33,9 +32,9 @@ export interface IdentityAccountRow {
   readonly name: string | null;
   readonly stripe_customer_id: string | null;
   readonly pending_email: string | null;
-  /** Supabase's `hashed_token` for the pending change's link (#468) — the
-   *  hash Supabase verifies, never a token of ours. Which link the change
-   *  is waiting on: a replaced or cancelled change no longer matches it. */
+  /** Supabase's `hashed_token` for the pending change's link — the hash Supabase verifies, never a
+   * token of ours. Which link the change is waiting on: a replaced or cancelled change no longer
+   * matches it. */
   readonly pending_email_token_hash: string | null;
   readonly pending_email_sent_at: string | null;
   readonly first_signed_in_at: string | null;
@@ -62,31 +61,28 @@ export interface IdentityStore {
     tokenHash: string
   ): Promise<{ ok: true; account: IdentityAccountRow | null } | { ok: false }>;
 
-  /** Whether **any** account holds this address, as its sign-in address or
-   *  as a change another is waiting on, sent after `lapsedAt` — including a tombstoned one inside its
-   *  30-day window (ADR-051 point 5: "the row is present but hidden"). Read
-   *  through `dbAdmin()` for exactly that reason: an address that could
-   *  still be restored to somebody is not free. `lapsedHolders` are the
-   *  other accounts whose change to it ran out. */
+  /** Whether **any** account holds this address, as its sign-in address or as a change another is
+   * waiting on, sent after `lapsedAt` — including a tombstoned one inside its 30-day window ("the
+   * row is present but hidden"). Read through `dbAdmin()` for exactly that reason: an address that
+   * could still be restored to somebody is not free. `lapsedHolders` are the other accounts whose
+   * change to it ran out. */
   addressTaken(
     address: string,
     a: { userId: string; lapsedAt: Date }
   ): Promise<{ ok: true; taken: boolean; lapsedHolders: readonly string[] } | { ok: false }>;
 
-  /** REQ-024 c5's column: stamped on the first successful redemption and
-   *  never re-stamped, which is what the 15-minute chase reads. `stamped`
-   *  answers "was this the first time anybody signed in to this account?" —
-   *  the fact REQ-024 c4 routes on, read from the write itself rather than
-   *  from a second query that could disagree with it. */
+  /** `first_signed_in_at`: stamped on the first successful redemption and never re-stamped, which is what the
+   * 15-minute chase reads. `stamped` answers "was this the first time anybody signed in to this
+   * account?" — the fact sign-in routes on, read from the write itself rather than from a second
+   * query that could disagree with it. */
   stampFirstSignedIn(
     userId: string,
     at: Date
   ): Promise<{ ok: true; stamped: boolean } | { ok: false }>;
 
-  /** The three pending columns and nothing else — `users.email` is not in
-   *  this statement (REQ-077 c2). `conflict` is
-   *  `users_pending_email_lower_key` refusing a second customer the same
-   *  pending address. */
+  /** The three pending columns and nothing else — `users.email` is not in this statement.
+   * `conflict` is `users_pending_email_lower_key` refusing a second customer the same pending
+   * address. */
   writePending(a: {
     userId: string;
     pendingEmail: string;

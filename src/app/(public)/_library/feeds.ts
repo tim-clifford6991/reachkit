@@ -1,6 +1,6 @@
-// Issue 1458 — the two plain documents the library serves: the teardowns'
-// RSS feed and llms.txt, the summary of ReachKit for AI readers. Each is
-// composed from the articles and from copy keys, never typed twice.
+// The two plain documents the library serves: the teardowns' RSS feed and llms.txt, the summary of
+// ReachKit for AI readers. Each is composed from the articles and from copy keys, never typed
+// twice.
 import { copy } from "@/lib/presentation/copy";
 import { priceAt } from "@/lib/account/offer/launch";
 import { now } from "@/lib/config/now";

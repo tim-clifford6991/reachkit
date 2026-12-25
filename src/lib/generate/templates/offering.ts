@@ -1,7 +1,6 @@
-// SPEC §7 (D42; owner ruling B6, 2026-10-19) — offering: the business's own
-// service or product page, for a search whose results are such pages.
-// E10 (2026-10-24): it carries, in this order, only the sections its stored
-// facts support; the short answer leads, the questions and the guides follow.
+// SPEC §7 — offering: the business's own service or product page, for a search whose results are
+// such pages. E10: it carries, in this order, only the sections its stored facts support; the short
+// answer leads, the questions and the guides follow.
 import type { Template } from "./types";
 
 const SEARCH_WORDS = "Each heading is one plain question with one main verb, in the search's words used as the search uses them: a search that is a noun phrase stays one noun phrase, never split around a verb.";

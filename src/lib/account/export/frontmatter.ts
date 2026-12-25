@@ -1,12 +1,10 @@
 // BUILD §4.7, §9 — what each page's file says about itself.
 //
-// REQ-078 criterion 4: a published page's file carries "the page's title,
-// its publish date and the URL it was published at; and where the page is no
-// longer published, the file says so and carries the date it was taken
-// down." Five fields, written on every page, with **explicit nulls** where
-// one does not apply — a file whose `live_url` is missing would read as an
-// omission, and a customer cannot tell an omission from a page that was
-// never published.
+// A published page's file carries "the page's title, its publish date and the URL it was published
+// at; and where the page is no longer published, the file says so and carries the date it was taken
+// down." Five fields, written on every page, with **explicit nulls** where one does not apply — a
+// file whose `live_url` is missing would read as an omission, and a customer cannot tell an
+// omission from a page that was never published.
 //
 // **The body is the stored `body_md`, byte for byte.** Nothing here
 // regenerates, re-renders or model-touches a page at export time: a copy

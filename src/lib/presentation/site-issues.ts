@@ -34,8 +34,7 @@ export const SITE_CHECK_ICON: Readonly<Record<SiteCheck, LucideIcon>> = Object.f
   ai_readers_blocked: Lock,
 });
 
-/** Who fixes a check, in SPEC §9's words (the 2026-09-14 ruling), as the
- *  report's cards and the mail's rows both state it. */
+/** Who fixes a check, in SPEC §9's words, as the report's cards and the mail's rows both state it. */
 export const SITE_CHECK_DOER: Readonly<Record<IssueDoer, CopyKey>> = Object.freeze({
   free_fix: "check.doer.free-fix",
   reachkit_writes: "check.doer.reachkit-writes",
@@ -48,10 +47,9 @@ export const SITE_SEVERITY_WORD: Readonly<Record<IssueSeverity, CopyKey>> = Obje
   critical: SEVERITY[2],
 });
 
-/** Issue 1550: what the customer does about each check they fix, in one
- *  sentence. A check with none here is never a needs-you item, because an
- *  item with nothing to do is not one. The checks ReachKit fixes have none:
- *  they are its Fix work. */
+/** What the customer does about each check they fix, in one sentence. A check with none here is
+ * never a needs-you item, because an item with nothing to do is not one. The checks ReachKit fixes
+ * have none: they are its Fix work. */
 export const SITE_CHECK_FIX: Readonly<Partial<Record<SiteCheck, CopyKey>>> = Object.freeze({
   page_titles: "check.page-titles.fix",
   meta_descriptions: "check.meta-descriptions.fix",

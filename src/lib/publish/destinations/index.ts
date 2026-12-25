@@ -1,6 +1,6 @@
-// BUILD §9 — the destination registry: the read model a surface may see.
-// `DestinationView` is all a surface may see, read alike by Settings, Overview and the calendar; nothing on it can hold
-// a vendor string. `adapterFor` is re-exported from `registry.ts` (ADR-092).
+// BUILD §9 — the destination registry: the read model a surface may see. `DestinationView` is all a
+// surface may see, read alike by Settings, Overview and the calendar; nothing on it can hold a
+// vendor string. `adapterFor` is re-exported from `registry.ts`.
 import type { DestinationKind, DestinationView } from "../types";
 import { dbAdmin } from "@/lib/db";
 import { storedHealthView } from "./health";

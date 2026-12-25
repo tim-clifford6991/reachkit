@@ -250,10 +250,10 @@ export function deriveProfile(
 }
 
 /**
- * The model's answer as a `Profile` (1454). Pure.
+ * The model's answer as a `Profile`. Pure.
  *
  * - A placeholder (`<UNKNOWN>`, "n/a") is no answer, in any field: it is stored empty, which every
- *   reader already takes as none, and nothing is put in its place (1479). An offering whose
+ *   reader already takes as none, and nothing is put in its place. An offering whose
  *   category is a placeholder is dropped.
  * - The offerings are ordered by weight, the weights made shares of 1, and
  *   two with the same category are one. Where the model's `category` is

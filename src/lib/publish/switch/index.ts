@@ -1,9 +1,9 @@
-// BUILD §9 — the publishing switch: instant stop, the held set, resume order. "Pause is one click and instant": the
-// switch is read inside the claim, just before the write, never cached.
-// A held page is the absence of an edge, not an eleventh state: no `held` column, no transition, never skipped or
-// brought to rest as needing the customer.
-// A ReachKit stop (REQ-092 c5) is a second reason, not a second mechanism: the kill switch feeds the
-// `reachkit_not_stopped` guard, and the held set and resume order are blind to which reason holds a page.
+// BUILD §9 — the publishing switch: instant stop, the held set, resume order. "Pause is one click
+// and instant": the switch is read inside the claim, just before the write, never cached. A held
+// page is the absence of an edge, not an eleventh state: no `held` column, no transition, never
+// skipped or brought to rest as needing the customer. A ReachKit stop is a second reason, not a
+// second mechanism: the kill switch feeds the `reachkit_not_stopped` guard, and the held set and
+// resume order are blind to which reason holds a page.
 import { dbAdmin } from "@/lib/db";
 import type { State } from "../types";
 
@@ -51,15 +51,16 @@ export interface HeldPages {
   draftIds: string[];
 }
 
-/** The pages a resume would drain: in `HELD_STATES` with `publishable_since` set, derived in one query, never stored.
- *  Cause-agnostic, as REQ-092 c5 needs, so the switch and a ReachKit stop hold one set in one order. */
+/** The pages a resume would drain: in `HELD_STATES` with `publishable_since` set, derived in one
+ * query, never stored. Cause-agnostic, so the switch and a ReachKit stop hold one set in one
+ * order. */
 export async function heldPages(siteId: string): Promise<HeldPages> {
   const rows = await heldRows(siteId);
   return { count: rows.length, draftIds: rows.map((row) => row.id) };
 }
 
-/** The held pages oldest first, so a resume drops none: REQ-092 c5's "normal schedule" after a stop. `publishable_since`
- *  then `id`, a total order. */
+/** The held pages oldest first, so a resume drops none and the normal schedule follows a stop.
+ * `publishable_since` then `id`, a total order. */
 export async function resumeOrder(siteId: string): Promise<string[]> {
   return (await heldRows(siteId)).map((row) => row.id);
 }

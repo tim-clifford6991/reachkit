@@ -7,10 +7,10 @@
 // until somebody writes a row for it here.
 //
 // Four destinations, no more:
-//   `provision`    — a payment completed; open the account (REQ-024).
+//   `provision`    — a payment completed; open the account.
 //   `subscription` — the state of an existing subscription changed. Owned
-//                    by billing (issue #34); named here so the webhook has
-//                    somewhere to route it rather than dropping it.
+//                    by billing; named here so the webhook has somewhere to route it rather than
+//                    dropping it.
 //   `end`          — a full refund or an opened dispute ends access at once (SPEC §3).
 //   `ignore`       — received, understood, deliberately acted on by
 //                    nothing. Distinct from absent: absent means we do not
@@ -22,9 +22,8 @@ export const STRIPE_EVENTS: Readonly<Record<string, StripeEventRoute>> = Object.
   // §13: the webhook is "the only provisioning path".
   "checkout.session.completed": "provision",
 
-  // The subscription's own life. §13: "Portal for card/cancel; cancel keeps
-  // access to period end" — every one of these moves `paid_through` or
-  // `plan_status`, and issue #34 owns what each does.
+  // The subscription's own life. §13: "Portal for card/cancel; cancel keeps access to period end" —
+  // every one of these moves `paid_through` or `plan_status`.
   "customer.subscription.created": "subscription",
   "customer.subscription.updated": "subscription",
   "customer.subscription.deleted": "subscription",
@@ -34,9 +33,8 @@ export const STRIPE_EVENTS: Readonly<Record<string, StripeEventRoute>> = Object.
   "charge.refunded": "end",
   "charge.dispute.created": "end",
 
-  // Received and deliberately acted on by nothing: the session expiring is
-  // REQ-020 criterion 2's "leaves checkout without paying", and the answer
-  // to it is that no account, site or subscription exists — which is
-  // already true, and which no write could make truer.
+  // Received and deliberately acted on by nothing: the session expiring means the founder left
+  // checkout without paying, so no account, site or subscription exists — which is already true,
+  // and which no write could make truer.
   "checkout.session.expired": "ignore",
 } as const);

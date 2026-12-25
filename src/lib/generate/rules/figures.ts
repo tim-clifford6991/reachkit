@@ -2,11 +2,10 @@
 // measured that no source states is stopped by `traceable_numerals` (`./brief.ts`), never by matching the report's counts.
 import { REGISTER_FLOOR } from "@/lib/config/constants";
 
-// SPEC §7 (owner, 2026-10-17, issue 1490): the site's own measurements are
-// stated only on a research page. A measurement is a pair — "4 of the 12",
-// "18 out of 100", "18/100", "4 von 12" — or a score ("a Visibility Score of
-// 18"), and it is matched as that shape, never as a bare number: a register
-// of every number the report holds read "24-hour" as a leak (issue 1187).
+// SPEC §7: the site's own measurements are stated only on a research page. A measurement is a pair
+// — "4 of the 12", "18 out of 100", "18/100", "4 von 12" — or a score ("a Visibility Score of 18"),
+// and it is matched as that shape, never as a bare number: a register of every number the report
+// holds read "24-hour" as a leak.
 const PAIR_RE = /(?<![\p{L}\d.,])(\d[\d,]*)\s*(?:\/|out of|of(?: the)?|von(?: den)?)\s*(\d[\d,]*)(?![\d])/giu;
 const SCORE_RE = /\bscore\p{L}*\s+(?:of\s+|von\s+)?(\d+)(?![\d])/giu;
 
@@ -28,11 +27,10 @@ export function ownMeasurementIn(sentence: string, own: ReadonlySet<string>): st
   return measurementsIn(sentence).find((each) => own.has(each.key))?.raw ?? null;
 }
 
-// Issue 1507 (D66): a figure read the way its page's language writes it.
-// "$1,597", "1597" and "1.597 €" are one number; so are "5" and "five".
-// The separators are `Intl`'s for the language, and a figure whose
-// separators each stand before three digits is also read with them as
-// grouping — a page in one language quoting a price in another's format.
+// A figure read the way its page's language writes it. "$1,597", "1597" and "1.597 €" are one
+// number; so are "5" and "five". The separators are `Intl`'s for the language, and a figure whose
+// separators each stand before three digits is also read with them as grouping — a page in one
+// language quoting a price in another's format.
 const FIGURE_RE = /(?<![\p{L}\d.,])\d+(?:[.,\u00a0\u202f]\d+)*/gu;
 
 function separatorsOf(language: string): { group: string; decimal: string } {

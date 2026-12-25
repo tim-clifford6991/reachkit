@@ -1,7 +1,8 @@
-// BUILD §12 — the report mail (UI-SPEC S20), as a block list only (ADR-040).
-// No stop control (`stoppable: false`): the reader asked for it once, and the footer says how to have the report taken down (REQ-002 c1).
-// What the reader's own report found: the competitor AI links most, the first-page count, the searches no page answers, and one button.
-// A part the report did not measure is left out, never 0, and the preview line repeats only what the body says.
+// BUILD §12 — the report mail (UI-SPEC S20), as a block list only. No stop control (`stoppable:
+// false`): the reader asked for it once, and the footer says how to have the report taken down.
+// What the reader's own report found: the competitor AI links most, the first-page count, the
+// searches no page answers, and one button. A part the report did not measure is left out, never 0,
+// and the preview line repeats only what the body says.
 import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { measured, type Measured } from "@/lib/measure/measured";
 import type { SiteIssuesSection } from "@/lib/site-issues/types";
@@ -67,7 +68,7 @@ function missingRow(row: ReportFacts["missing"][number]): ListRow {
 export function buildReport(a: {
   facts: ReportFacts;
   href: string;
-  /** `removal.address`, read by the caller so this template holds no second copy (REQ-002 c1). */
+  /** `removal.address`, read by the caller so this template holds no second copy. */
   removalAddress: string;
   /** SPEC §9: the report's stored checks; absent or `null` gives no rows, never nine zeros. */
   issues?: SiteIssuesSection | null;
@@ -91,7 +92,7 @@ export function buildReport(a: {
       ...(rival === null
         ? []
         : [{ block: "paragraph", text: rival.ownLinks === 1 ? LINKS_ONCE : LINKS, vars: { competitor: rival.domain, links: rival.links, ownLinks: rival.ownLinks } } as const]),
-      // SPEC §9: the counted faults, titled as their cards, before the searches so the two ruled lists never run together.
+      // SPEC §9: the counted faults, titled as their cards, before the searches so the two lists never run together.
       ...(issues.length === 0 ? [] : [{ block: "facts", items: issues } as const]),
       ...(missing.length === 0
         ? []

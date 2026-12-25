@@ -1,4 +1,4 @@
-// SPEC §7 (D42, 1) — listicle / comparison.
+// SPEC §7 (1) — listicle / comparison.
 import { RESEARCH } from "@/lib/config/constants";
 import type { PromptProfile } from "../voice/profile-block";
 import { PRICE_OR_FREE_RE } from "../price";
@@ -23,13 +23,13 @@ export function differenceHeld(profile: ListicleHeld["profile"]): boolean {
   return (profile?.knowledge?.differentiators.length ?? 0) > 0 || (profile?.promises.length ?? 0) > 0;
 }
 
-// Issue 1508: at least four counted options, the business among them.
+// At least four counted options, the business among them.
 const NEEDS = [{ need: "options", min: RESEARCH.optionsMin }, { need: "own_price" }, { need: "difference" }] as const;
 
 export const listicle: Template = {
   type: "listicle",
   for: "Help a buyer choose among options, with this business as an honest row: what the options are, what distinguishes them, and which case each one suits.",
-  // D51: a listicle, a comparison of named products, or an alternatives page.
+  // A listicle, a comparison of named products, or an alternatives page.
   sections: [
     { key: "what_to_look_for", task: "Say what a buyer should look for when choosing: the criteria in order of importance, what each is, why it counts and how to check it, from `pack.claims` where they hold it." },
     {
@@ -37,13 +37,13 @@ export const listicle: Template = {
       task: "The options at a glance: one opening paragraph saying what `table` compares and how to read it, then what stands out between the options. Write no table — `table` is placed under your opening paragraph as it is.",
       block: "table",
     },
-    // D52: the page says how it compared, and the line under `table` dates it.
+    // The page says how it compared, and the line under `table` dates it.
     {
       key: "how_we_compared",
       task: "Say in a few sentences how these options were compared: from each option's own pricing and product pages, read on the dates the sources list gives, and on the criteria above. Say plainly that the products were not tried or tested, and, in one sentence naming this business, that it publishes this page and is one of the options compared. This section is short and may run under the length asked of the others.",
     },
-    // Issue 1508: on a page of alternatives to one product, that product is
-    // the baseline. It has this section and no `option`.
+    // On a page of alternatives to one product, that product is the baseline. It has this section
+    // and no `option`.
     {
       key: "baseline",
       task: "Only where `alternativesTo` names a product: what that product offers, from at least one claim its own page gave, linked, so the reader knows what the options are measured against. On any other page leave this section out.",
@@ -55,7 +55,7 @@ export const listicle: Template = {
       task: "One of `options`: what it does, its price, who it suits, and one limit — each from a fact about that product.",
       repeat: { min: 3, max: 8 },
     },
-    // D52: the verdict is honest about where the business is not the pick.
+    // The verdict is honest about where the business is not the pick.
     {
       key: "which_to_choose",
       task: "The verdict: where `pack.profile` shows this business suits this page's reader, recommend it first, plainly and with its true reasons. Then name whom it does not suit: at least one case where a rival among `options`, by its name, is the better pick — from a fact about that rival.",

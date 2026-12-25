@@ -1,5 +1,5 @@
 // BUILD §9 — `publish()`: the delivery after the claim, and the outcome written exactly as it happened.
-//  1. The adapter is called after the claim, never inside it: the `publications` row comes first (ADR-080).
+//  1. The adapter is called after the claim, never inside it: the `publications` row comes first.
 //  2. `verify_due_at` is set wherever there is an address to check.
 // Written as it happened, never inferred from the switch: a page that went out mid-pause is delivered, one that did not is failed.
 import { PUBLISH_DELIVER_TIMEOUT_MS, PUBLISH_VERIFY_DELAY_H } from "@/lib/config/constants";

@@ -1,7 +1,6 @@
-// Issue 1458 — an answer page, at the address v2 published. The question
-// is the heading, the answer comes before any product is named, then the
-// free tiers drawn to one scale, each product's card, where ReachKit fits,
-// the questions people ask next, and the sites its facts came from.
+// An answer page, at the address v2 published. The question is the heading, the answer comes before
+// any product is named, then the free tiers drawn to one scale, each product's card, where ReachKit
+// fits, the questions people ask next, and the sites its facts came from.
 import type React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -94,8 +93,7 @@ export default async function AnswerPage({ params }: Params): Promise<React.JSX.
         </section>
       }
     >
-      {/* Issue 1512: the date the page prints. It has no index, so the
-          trail is home and the page. */}
+      {/* The date the page prints. It has no index, so the trail is home and the page. */}
       <JsonLd
         blocks={articleSchemas({
           path: `/answers/${a.slug}`,

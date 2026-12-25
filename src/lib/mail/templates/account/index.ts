@@ -1,11 +1,12 @@
-// BUILD §13 — the `account` mails REQ-024 obliges, as block lists only (ADR-040); `stoppable: false`, since each is about money that left a bank.
-// Every one names a way to reach a person (REQ-024 c3, c5), appended by the builders here so no mail can drop it.
-// The chase never asks for payment again: no checkout URL, price key or `src/lib/account/checkout/**` import.
+// BUILD §13 — the `account` mails, as block lists only; `stoppable: false`, since each is about
+// money that left a bank. Every one names a way to reach a person, appended by the builders here so
+// no mail can drop it. The chase never asks for payment again: no checkout URL, price key or
+// `src/lib/account/checkout/**` import.
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { paidOpening, type AccountMail } from "../magic-link";
 
-/** Which of REQ-076 c11's two notices this is: two subjects, one body. */
+/** Which of the two notices this is: two subjects, one body. */
 export type HostingEndOccasion = "access_ended" | "seven_days";
 
 const CHASE_SUBJECT = "mail.account.chase.subject" satisfies CopyKey;
@@ -34,7 +35,7 @@ const DELETED_FREE_REPORT = "mail.account.deleted.free_report" satisfies CopyKey
 const DELETED_ERASED_BY = "mail.account.deleted.erased_by" satisfies CopyKey;
 const DELETED_KEPT_REMOVED = "mail.account.deleted.kept_removed" satisfies CopyKey;
 
-/** The Goodbye every deletion sends: what ended, then the pages fact second so a still-live page is never read as taken down, then the rest.
+/** The mail every deletion sends: what ended, then the pages fact second so a still-live page is never read as taken down, then the rest.
  *  `stillLive` is the pages still live where ReachKit could not reach; absent, not zero, where there are none. */
 export function buildGoodbye(a: { stillLive?: number; host?: string; freeReport?: true; erasedBy: string }): AccountMail {
   return {
@@ -86,7 +87,7 @@ export function buildChaseWithLink(a: { href: string; place?: number | null }): 
   };
 }
 
-/** REQ-024 c3: a second charged purchase bought no second subscription, and the person who will refund it is named. */
+/** A second charged purchase bought no second subscription, and the person who will refund it is named. */
 export function buildSecondPurchase(): AccountMail {
   return {
     subject: SECOND_PURCHASE_SUBJECT,
@@ -99,8 +100,9 @@ export function buildSecondPurchase(): AccountMail {
   };
 }
 
-/** REQ-077 c3: sent to the old address saying the account now signs in elsewhere. It names neither address: the old is where it lands,
- *  and the new would put a live sign-in address in a mailbox being left. No action, since its reader may not be who made the change. */
+/** Sent to the old address saying the account now signs in elsewhere. It names neither address: the
+ * old is where it lands, and the new would put a live sign-in address in a mailbox being left. No
+ * action, since its reader may not be who made the change. */
 export function buildAddressMoved(): AccountMail {
   return {
     subject: ADDRESS_MOVED_SUBJECT,
@@ -113,8 +115,9 @@ export function buildAddressMoved(): AccountMail {
   };
 }
 
-/** REQ-076 c11: which day hosted serving stops and that the export stays open, as two blocks so neither can be dropped silently.
- *  `stopsOn` is written by the caller in the customer's zone (REQ-073 c3); no action, as nothing here is theirs to press. */
+/** Which day hosted serving stops and that the export stays open, as two blocks so neither can be
+ * dropped silently. `stopsOn` is written by the caller in the customer's zone; no action, as
+ * nothing here is theirs to press. */
 export function buildHostingEnd(a: {
   occasion: HostingEndOccasion;
   stopsOn: string;

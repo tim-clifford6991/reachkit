@@ -1,4 +1,4 @@
-// Issue 1458 — what ReachKit does today, as the figures the articles quote.
+// What ReachKit does today, as the figures the articles quote.
 //
 // No figure is typed into an article (docs/SPEC.md §1 No typed figure). Each one is read
 // here from the constants the product runs on, so a comparison written today

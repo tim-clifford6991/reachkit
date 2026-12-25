@@ -1,31 +1,20 @@
 // BUILD §3 — the public shell's sentences, and the three legal pages.
-// The fourteenth partition. `BUILD.md` names no public chrome at all —
-// §3 says v3 "follows the shipped reachkit.app journey" and fixes the
-// landing as "one field, one button", and no section of §4 describes a
-// header, a footer or a legal page. The owner's 2026-09-07 review
-// ("barely a shell — we are clearly missing the UI framework, navbars,
-// footers") is what opened it. No approved artifact draws either surface,
-// so every sentence below the set does not write is the owner's.
 import type { CopyPartition } from "../registry.ts";
 
 export const CHROME_COPY = Object.freeze({
   /* ── The header ──────────────────────────────────────────────────── */
-  // Approved as written (ruling 11a): the screen set draws "ReachKit" as
-  // the wordmark in the sidebar's brand row (S12) and in the public header
-  // (S1). `mail.shell.wordmark` keeps its own copy — a mail cannot read a
-  // stylesheet, so the two are different surfaces spending the same word,
-  // which is why this key exists rather than one being imported.
+  // `mail.shell.wordmark` keeps its own copy: a mail cannot read a stylesheet, so the two are
+  // different surfaces spending the same word.
   "chrome.wordmark": "ReachKit",
-  // The footer's two Product links (UI-SPEC 3a). Approved as written.
+  // The footer's two Product links.
   "chrome.nav.pricing": "Pricing",
   "chrome.nav.signin": "Sign In",
   /** The scan as a plain link: the footer, the demo and `llms.txt`. */
   "chrome.cta.scan": "Scan My Site",
-  /** The accessible name of the compact-band control that opens the
-   *  links. It is the registered `Collapse`, listing them under the
-   *  header — never a drawer or a dropdown (2026-09-07). */
+  /** The accessible name of the compact-band control that opens the links, listing them under the
+   * header — never a drawer or a dropdown. */
   "chrome.nav.menu": "Open menu",
-  /** #681's Light / Dark / System control. Owner-approved 2026-09-14. */
+  /** The Light / Dark / System control. */
   "chrome.theme.label": "Theme",
   "chrome.theme.light": "Light",
   "chrome.theme.dark": "Dark",
@@ -33,11 +22,10 @@ export const CHROME_COPY = Object.freeze({
   /** The public header's one theme button, named for what a press does (board `PubLanding`). */
   "chrome.theme.to-dark": "Switch to dark theme",
   "chrome.theme.to-light": "Switch to light theme",
-  /** The gallery, third of the header's three links (owner 2026-10-20, Q1). */
+  /** The gallery, third of the header's three links. */
   "chrome.nav.scans": "Scan Library",
-  /** Signed in, the header's one solid button into the app, in place of
-   *  *Sign in* and the two asks (owner 2026-09-26, #1125). The owner's
-   *  word, kept over the verb-first press rule. The arrow is its icon. */
+  /** Signed in, the header's one solid button into the app, in place of *Sign in* and the two asks.
+   * The arrow is its icon. */
   "chrome.cta.app": "Dashboard",
   /* ── The footer ──────────────────────────────────────────────────── */
   "chrome.footer.product": "Product",
@@ -46,9 +34,8 @@ export const CHROME_COPY = Object.freeze({
   "chrome.footer.contact.address": "hello@reachkit.app",
   /** §4.2's removal address, named from the footer so a person who never
    *  opened an email can still find it. */
-  // The address is a slot, not a literal: `removal.address` (REQ-002 c1)
-  // is its one home in the registry, and a second copy here would be a
-  // second place to change it. The sentence is the set's, as written.
+  // The address is a slot, not a literal: `removal.address` is its one home in the registry, and a
+  // second copy here would be a second place to change it.
   "chrome.footer.opt-out": "Want your site’s report removed? {address}",
   /** The way out of a subscription, from every public page; signed out the app sends it to sign-in first. */
   "chrome.footer.cancel": "Cancel Your Contract",
@@ -72,35 +59,22 @@ export const CHROME_COPY = Object.freeze({
      is why their sentences live here beside the chrome's and not in a
      fifteenth partition of their own.
 
-     The 404's four strings are the approved set's, unbracketed, so 11a
-     makes them approved copy as written. **The error page's are not, all
-     three of them.** S8 says only "the error page is the same shape with
-     one written line" and draws none of it, so its eyebrow, its heading
-     and its line are the owner's (approved 2026-09-10, #459). */
+     The 404's four strings are the approved set's, unbracketed, so 11a makes them approved copy as
+     written. **The error page's are not, all three of them.** S8 says only "the error page is the
+     same shape with one written line" and draws none of it, so its eyebrow, its heading and its
+     line are the owner's. */
   "chrome.notfound.eyebrow": "404",
-  /** Changed 2026-09-21 (#936). S8's "There is no page at this address."
-   *  was the sentence for a screen that then offered a scan field and a
-   *  specimen address; the 2026-09-20 board draws the 404 as a quiet card
-   *  that says what happened and offers two ways on. Drafted under the
-   *  owner's 2026-09-16 ruling (#759); the owner corrects the wording. */
   "chrome.notfound.heading": "We Can’t Find That Page",
-  /** The address is a slot and not part of the sentence: the set draws it
-   *  in mono inside the line (§2 — "numerals, dates, URLs … JetBrains
-   *  Mono"), and a face is not something a string can carry.
-   *
-   *  Still the *second* line on a public 404 — where reports live is worth
-   *  saying to someone who mistyped one — under the new first line below
-   *  (#936). */
+  /** The address is a slot and not part of the sentence: it is drawn in mono inside the line, and a
+   * face is not something a string can carry. The *second* line on a public 404: where reports live
+   * is worth saying to someone who mistyped one. */
   "chrome.notfound.line": "Reports live at {address}.",
-  /** The 404's own first line, from the 2026-09-20 board: what probably happened, before where reports live. */
+  /** The 404's own first line: what probably happened, before where reports live. */
   "chrome.notfound.line.why": "The address may be mistyped, or the page may have moved.",
-  /** The shape of a report address, as the set writes it. A specimen, not
-   *  a link: it names the form. */
+  /** The shape of a report address. A specimen, not a link: it names the form. */
   "chrome.notfound.address": "reachkit.app/scan/yourdomain.com",
-  /** The same 404 inside the app, where the set's line does not belong: a
-   *  customer who is signed in is not being sent to a report address they
-   *  already have. S8 draws no account arm, so the line is the owner's
-   *  (12a — built in the set's idiom, written by the owner). */
+  /** The same 404 inside the app: a customer who is signed in is not being sent to a report address
+   * they already have. */
   "chrome.notfound.line.app": "Nothing is at this address. Go back to Overview.",
   "chrome.error.eyebrow": "Error",
   "chrome.error.heading": "This Page Didn’t Load",
@@ -114,8 +88,7 @@ export const CHROME_COPY = Object.freeze({
   "chrome.error.part.line": "This part didn’t load. Nothing was changed.",
   "chrome.error.app.code": "If it keeps happening, reply to any ReachKit email with this code: {digest}",
 
-  /** The legal pages' own contents list, built from the document's
-     headings (#936, the 2026-09-20 `R6-7` board). Drafted (#759). */
+  /** The legal pages' own contents list, built from the document's headings. */
   "chrome.on-this-page": "On this page",
 
   /* ── The two ways back ────────────────────────────────────────────────
@@ -133,7 +106,7 @@ export const CHROME_COPY = Object.freeze({
      what the product sets and sends today. */
   "legal.summary.title": "In Short",
   "legal.summary.note": "A summary only. The full notice below is what applies.",
-  /** Board Legal's tabs, follow-up timeline, provider table caption and rights (issue 1735). */
+  /** The legal tabs, follow-up timeline, provider table caption and rights. */
   "legal.tabs.label": "Legal documents",
   "legal.follow-ups.start": "Start",
   "legal.follow-ups.asked": "You ask for the free page",
@@ -150,27 +123,18 @@ export const CHROME_COPY = Object.freeze({
   "legal.imprint.title": "Imprint",
   "legal.imprint.body": "**Operator**\n\n- Tim Clifford, trading as ReachKit\n- Schwedter Straße 235\n- 10435 Berlin\n- Germany\n\n**Contact**\n\n- Email: hello@reachkit.app\n- Phone: +49 160 90840910\n\n**Responsible for the content of reachkit.app** (§ 18(2) MStV): Tim Clifford, address as above.\n\n**Report removal:** a site owner who wants the report about their domain taken down writes to remove@reachkit.app.",
 
-  /* ── S5's own two lines, and the date each document owes ──────────────
-     2026-09-09, issue #370. The approved set draws the screen as "eyebrow
-     Legal · title · updated [date] · one card". Two of those are strings
-     the set writes unbracketed, and ruling 11a therefore approves as
-     written: the eyebrow's own word, and "updated" in front of the date.
-
-     The date itself is bracketed, so it is the owner's — and it is one
-     date per document, not one for the product: a privacy statement and a
-     set of terms are revised on their own days. So `legal.updated` is the
-     sentence, written once, and each document carries only the date that
-     goes in its slot. */
+  /* ── The legal eyebrow, and the date each document owes ─────────────────
+   * One date per document, not one for the product: a privacy statement and a set of terms are
+   * revised on their own days. `legal.updated` is the sentence, written once, and each document
+   * carries only the date that goes in its slot. */
   "legal.updated": "updated {date}",
   "legal.privacy.updated": "25 Dec 2026",
   "legal.terms.updated": "25 Dec 2026",
   "legal.imprint.updated": "7 Nov 2026",
   "legal.dpa.updated": "12 Dec 2026",
   /* ── How it works and About ───────────────────────────────────────────
-     Issue 1396 (owner, 2026-10-10: "go"). Every sentence here is drafted
-     and named in that pull request for the owner to correct. A figure is
-     always a slot, filled at render from `src/lib/config/constants.ts`
-     (`src/app/(public)/_how/facts.ts`), so no number is typed here. */
+   * A figure is always a slot, filled at render from `src/lib/config/constants.ts`
+   * (`src/app/(public)/_how/facts.ts`), so no number is typed here. */
   "chrome.nav.works": "How It Works",
   "chrome.nav.about": "About",
 
@@ -310,12 +274,12 @@ export const CHROME_COPY = Object.freeze({
   "about.proof.open": "Open the report",
   "about.contact.address": "hello@reachkit.app",
 
-  // Issue 1458: the pages Google still ranks from earlier versions. The articles' own words are data in `src/app/(public)/_library/`; these are the screens' words around them.
+  // The pages Google still ranks from earlier versions. The articles' own words are data in `src/app/(public)/_library/`; these are the screens' words around them.
   "chrome.footer.learn": "Learn",
   "chrome.nav.compare": "Compare",
   "chrome.nav.tools": "Free Tools",
   "chrome.nav.teardowns": "Homepage Reviews",
-  // Issue 1512: ReachKit's own published articles, on its content host, linked from the footer.
+  // ReachKit's own published articles, on its content host, linked from the footer.
   "chrome.nav.articles": "Articles",
   "library.sources": "Sources",
   "library.checked": "Facts checked on {date}.",

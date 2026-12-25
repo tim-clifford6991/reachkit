@@ -1,11 +1,9 @@
-// BUILD §8 · SPEC §7 (D41 stage 4) — the stage-4 checks.
+// BUILD §8 · SPEC §7 — the stage-4 checks.
 //
-// §8's rules are "enforced in code, not prompts", and this is the one place
-// they are all run: the five checks of D41, the guards D27 names and the
-// prose check of issue 1390, every one a deterministic pass over finished
-// text that costs nothing. The
-// never-claim list is matched by its own words (D45). One rule is a model's:
-// the fit check, SPEC §0's one judgement of "unsupported", on a list page only (about 1¢).
+// §8's rules are "enforced in code, not prompts", and this is the one place they are all run, every
+// one a deterministic pass over finished text that costs nothing. The never-claim list is matched
+// by its own words. One rule is a model's: the fit check, SPEC §0's one judgement of "unsupported",
+// on a list page only (about 1¢).
 //
 // **Every rule runs, and the failure list carries all of them** — not the
 // first. The one fix call is told every check the page failed.
@@ -57,7 +55,7 @@ export interface BatteryOutcome {
 }
 
 /**
- * The rules this run asked of the page, in `HARD_RULES` order (issue 1394).
+ * The rules this run asked of the page, in `HARD_RULES` order.
  *
  * A switched rule left off returns no failure, and that is not a pass: the
  * draft screen draws a pass only for a rule named here. Each condition is
@@ -96,8 +94,8 @@ function logBattery(a: { failed: readonly RuleFailure[]; claimState: string; fit
   );
 }
 
-/** What `rulesAsked` reads: whether each switch's input is handed over, so the writer is told the same rules
- *  (`./brief-lines.ts`, issue 2378). */
+/** What `rulesAsked` reads: whether each switch's input is handed over, so the writer is told the
+ * same rules (`./brief-lines.ts`). */
 export type RuleSwitches = Pick<DeterministicInputs, "pageType" | "demoPhrases" | "distinctHeadings"> & {
   site: { doNotClaim: readonly string[] };
   blocks?: unknown;
@@ -117,10 +115,9 @@ export interface DeterministicInputs extends PageWords {
   /** The title as written. The fit check reads it: a title is the first
    *  place a page says what the business is. */
   title: string;
-  /** The page's type (SPEC §7, issue 1136): a market comparison's table is
-   *  held to the business's own row, and its words to no self-ranked "#1".
-   *  `null` where the page has none — an Improve page, or a caller that
-   *  holds no row — and then neither is read. */
+  /** The page's type (SPEC §7): a market comparison's table is held to the business's own row, and
+   * its words to no self-ranked "#1". `null` where the page has none — an Improve page, or a
+   * caller that holds no row — and then neither is read. */
   pageType: PageType | null;
   site: SiteRuleInputs;
   grounded: GroundedFact | null;
@@ -130,29 +127,25 @@ export interface DeterministicInputs extends PageWords {
   sourceText: string;
   /** What the brief handed the model — rules 8–12 read nothing else. */
   brief: BriefRuleInputs;
-  /** The customer's own pages the business facts were read from: with the
-   *  market facts' pages, what a rival's figure may be sourced to (issue
-   *  1135). */
+  /** The customer's own pages the business facts were read from: with the market facts' pages, what
+   * a rival's figure may be sourced to. */
   factPages?: readonly string[];
-  /** The site's demo phrases and menu lines (issue 1249). Absent, the
-   *  demo-text check asks nothing. */
+  /** The site's demo phrases and menu lines. Absent, the demo-text check asks nothing. */
   demoPhrases?: readonly string[];
-  /** What the page's structure is held to (issue 1137). Passed only for a
-   *  page this product generated; absent, `required_blocks` asks nothing. */
+  /** What the page's structure is held to. Passed only for a page this product generated; absent,
+   * `required_blocks` asks nothing. */
   blocks?: BlockRuleInputs;
-  /** Whether the page's H2s must differ (D61, issue 1295). Passed only for
-   *  a Q&A this product generated; absent, `distinct_headings` asks nothing. */
+  /** Whether the page's H2s must differ. Passed only for a Q&A this product generated; absent,
+   * `distinct_headings` asks nothing. */
   distinctHeadings?: boolean;
-  /** What the `<title>` is held to (D51, issue 1266). Passed only for a
-   *  page this product generated; absent, `title` asks nothing. */
+  /** What the `<title>` is held to. Passed only for a page this product generated; absent, `title`
+   * asks nothing. */
   titleRule?: TitleRuleInputs;
-  /** What the page's wording is held to (issue 1390). Passed only for a
-   *  page this product generated; absent, `plain_prose` asks nothing — a
-   *  founder's own words are theirs. */
+  /** What the page's wording is held to. Passed only for a page this product generated; absent,
+   * `plain_prose` asks nothing — a founder's own words are theirs. */
   prose?: ProseRuleInputs;
-  /** What the page must cite (issue 1486). Passed only for a generated page
-   *  whose type is built from outside facts; absent, `cites_market` asks
-   *  nothing. */
+  /** What the page must cite. Passed only for a generated page whose type is built from outside
+   * facts; absent, `cites_market` asks nothing. */
   cites?: CitesRuleInputs;
 }
 
@@ -160,11 +153,10 @@ export interface DeterministicInputs extends PageWords {
  * The deterministic arms, keyed by the rule they answer for. No
  * model and no I/O, so the same call re-measures a stored draft.
  *
- * **Total, not partial** (issue #424). A rule with no arm here would be
- * read as one that failed nothing — by the battery's loop, which is how
- * `passed` is decided, and by the record the draft view's Checks list is
- * drawn from. Spelling them as a total record makes an undecided rule
- * a compile error rather than a pass the product hands out for free.
+ * **Total, not partial**. A rule with no arm here would be read as one that failed nothing — by the
+ * battery's loop, which is how `passed` is decided, and by the record the draft view's Checks list
+ * is drawn from. Spelling them as a total record makes an undecided rule a compile error rather
+ * than a pass the product hands out for free.
  */
 export function runDeterministicRules(
   given: DeterministicInputs
@@ -203,7 +195,7 @@ export function runDeterministicRules(
   };
 }
 
-/** A figure the title or its description states that no source holds (issue 1507). */
+/** A figure the title or its description states that no source holds. */
 function titleFigure(a: DeterministicInputs): RuleFailure | null {
   const figure = a.titleRule == null ? undefined : titleFigures(a.title, a.titleRule, a.markdown)[0]?.figure;
   return figure === undefined ? null : { rule: "traceable_numerals", detail: { rule: "traceable_numerals", figure } };
@@ -214,8 +206,7 @@ function drawnText(a: DeterministicInputs): string {
   return pageText({ ...a, markdown: a.laid ?? a.markdown });
 }
 
-/** The sources list is code's, not the page's own words (issue 1135): the
- *  rules read the page without it. */
+/** The sources list is code's, not the page's own words: the rules read the page without it. */
 function withoutSources(given: DeterministicInputs): DeterministicInputs {
   const markdown = withoutReferenceLists(given.markdown);
   const laid = given.laid === undefined ? undefined : withoutReferenceLists(given.laid);
@@ -240,8 +231,8 @@ export async function runHardRules(
   }
 ): Promise<BatteryOutcome> {
   const read = withoutSources(given);
-  // Issue 1390: an English page is also read by `slopless`. Loaded here and
-  // nowhere at import, so no browser bundle carries a linter.
+  // An English page is also read by `slopless`. Loaded here and nowhere at import, so no browser
+  // bundle carries a linter.
   const prose =
     read.prose === undefined || read.prose.language !== "en" || read.prose.flagged !== undefined
       ? read.prose
@@ -268,7 +259,7 @@ export async function runHardRules(
   const unread = verdict.state === "unrun" ? brandSentences(asking) : [];
   const fit: FitVerdict = verdict.state !== "unrun" ? verdict : unread.length === 0 ? { state: "passed", notRun: true } : { state: "failed", sentences: unread, notRun: true };
   const drawn = drawnText(a);
-  // D45: a literal match of the list's own words, anywhere on the page.
+  // A literal match of the list's own words, anywhere on the page.
   const claim = claimCheck({ text: drawn, list: a.site.doNotClaim });
   // The site's demo text and the facts the customer switched off are the same no, by whole sentence.
   const demo = checkDemoText({ markdown: drawn, phrases: a.demoPhrases });

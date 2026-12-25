@@ -1,6 +1,7 @@
-// BUILD §9 — the one on-disk shape of `publications.verify`, and its only reader, shared by `due.ts`, `verify.ts` and `site.ts`.
-// The discriminant is stored, so ADR-085's separation of `page_not_found` and `could_not_confirm` survives `jsonb`.
-// An unreadable row is `null`, never a fabricated outcome, and `dueNow` offers the publication again.
+// BUILD §9 — the one on-disk shape of `publications.verify`, and its only reader, shared by
+// `due.ts`, `verify.ts` and `site.ts`. The discriminant is stored, so the separation of
+// `page_not_found` and `could_not_confirm` survives `jsonb`. An unreadable row is `null`, never a
+// fabricated outcome, and `dueNow` offers the publication again.
 import { measured, unmeasured, type Measured, type UnmeasuredReason } from "@/lib/measure/measured";
 import type { NotConfirmed, SiteCondition, SiteConditionKind, VerifyChecks, VerifyOutcome } from "../types";
 import { CHECK_IDS, type CheckId } from "./checks";

@@ -19,9 +19,10 @@ export type MeasurementState =
   | { state: "complete" }
   | { state: "partial"; unmeasured: readonly CopyKey[] };
 
-/** The stop control. `mechanism` picks the label from ADR-042's closed pair, so a template never authors one.
- *  `oneClickHref` is the RFC 8058 address the inbox POSTs to; it is required because a stop the inbox cannot see is the defect,
- *  and it leaves through `sendEmail` as a header, not in the body. */
+/** The stop control. `mechanism` picks the label from the closed pair, so a template never authors
+ * one. `oneClickHref` is the RFC 8058 address the inbox POSTs to; it is required because a stop
+ * the inbox cannot see is the defect, and it leaves through `sendEmail` as a header, not in the
+ * body. */
 export interface OptOutControl {
   href: string;
   oneClickHref: string;
@@ -63,7 +64,7 @@ const WEEK_PARTLY_MEASURED = "mail.week_partly_measured" satisfies CopyKey;
 const WORDMARK = "mail.shell.wordmark" satisfies CopyKey;
 const IMPRINT = "mail.shell.imprint" satisfies CopyKey;
 
-/** The stop labels, keyed by ADR-042's two mechanisms; closed so no template names a third. */
+/** The stop labels, keyed by the two mechanisms; closed so no template names a third. */
 const OPT_OUT_LABELS: Readonly<Record<OptOutControl["mechanism"], CopyKey>> = Object.freeze({
   "opt-out": "mail.optout.label",
   unsubscribe: "mail.unsubscribe.label",

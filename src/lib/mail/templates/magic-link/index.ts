@@ -1,6 +1,7 @@
-// BUILD §13 — the sign-in link a completed payment sends, as a block list only (ADR-040).
-// No opt-out: this mail is the credential, and an unsubscribe that reached it would lock a paying customer out (ADR-042, `stoppable: false`).
-// `href` arrives built and is required, so the action can never point nowhere.
+// BUILD §13 — the sign-in link a completed payment sends, as a block list only. No opt-out: this
+// mail is the credential, and an unsubscribe that reached it would lock a paying customer out
+// (`stoppable: false`). `href` arrives built and is required, so the action can never point
+// nowhere.
 import type { PlanPrice } from "@/lib/account/billing";
 import { euros } from "@/lib/account/offer/launch";
 import { OFFER_PLACES, WEEK_PLAN } from "@/lib/config/constants";

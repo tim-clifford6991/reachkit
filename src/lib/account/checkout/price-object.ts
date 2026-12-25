@@ -1,20 +1,16 @@
 // src/lib/account/checkout/price-object.ts — BUILD §13
 //
-// **The Price object lives in Stripe, outside this repository.** ADR-052
-// states it plainly, and that is the whole reason this file exists: the
-// object a customer is charged against is created in a vendor dashboard,
-// where no test can reach it and no diff can show it changing. So the spec
-// is checked in here, built from the three pins, and one assertion compares
-// the live object against it.
+// **The Price object lives in Stripe, outside this repository.** This file exists because the
+// object a customer is charged against is created in a vendor dashboard, where no test can reach it
+// and no diff can show it changing. So the spec is checked in here, built from the three pins, and
+// one assertion compares the live object against it.
 //
-// **`tax_behavior: 'inclusive'` is the one literal this repository states
-// about the Price object.** DECISIONS, 2026-08-31: "The €49 Stripe Price is
-// tax-inclusive with Stripe Tax off; switching tax on must never raise a
-// customer's bill." An exclusive price with tax switched on later adds VAT
-// *on top* of the amount every existing customer agreed to. Inclusive means
-// the day registration is set up, the bill stays where it was and the tax
-// comes out of it. That is not a preference; it is the difference between a
-// silent price rise and none.
+// **`tax_behavior: 'inclusive'` is the one literal this repository states about the Price object.**
+// "The €49 Stripe Price is tax-inclusive with Stripe Tax off; switching tax on must
+// never raise a customer's bill." An exclusive price with tax switched on later adds VAT *on top*
+// of the amount every existing customer agreed to. Inclusive means the day registration is set up,
+// the bill stays where it was and the tax comes out of it. That is not a preference; it is the
+// difference between a silent price rise and none.
 import { phaseAt } from "@/lib/account/offer/launch";
 import {
   LAUNCH_COUPON_ID,
@@ -87,22 +83,19 @@ export function keyModeOf(secretKey: string): KeyMode {
 }
 
 /** Thrown when Stripe answered, and its answer was that the price behind
- *  `STRIPE_PRICE_ID` does not exist under this secret key.
+ * `STRIPE_PRICE_ID` does not exist under this secret key.
  *
- *  **This is the test-mode/live-mode crossing, and it is not an outage**
- *  (issue 889). A test-mode price id and a live-mode secret key each look
- *  perfectly well-formed on their own — `price_…` carries no mode and the
- *  key is never printed — so the only place the crossing is visible is the
- *  vendor's `resource_missing`. Reported as a vendor read that did not
- *  happen, it left the deployment serving a `/pricing` page whose Start
- *  button fails for every visitor, with one log line naming an error class.
- *  It is a fact about this deployment's own configuration, established by
- *  an answer the vendor gave, so it refuses the boot exactly as a mismatch
- *  does.
+ * **This is the test-mode/live-mode crossing, and it is not an outage**. A test-mode price id and
+ * a live-mode secret key each look perfectly well-formed on their own — `price_…` carries no mode
+ * and the key is never printed — so the only place the crossing is visible is the vendor's
+ * `resource_missing`. Reported as a vendor read that did not happen, it left the deployment
+ * serving a `/pricing` page whose Start button fails for every visitor, with one log line naming
+ * an error class. It is a fact about this deployment's own configuration, established by an answer
+ * the vendor gave, so it refuses the boot exactly as a mismatch does.
  *
- *  The message names the mode of the configured key — which is derived from
- *  the key's own prefix and is not the key — so the reader is told the one
- *  thing that distinguishes this from a typo. */
+ * The message names the mode of the configured key — which is derived from
+ * the key's own prefix and is not the key — so the reader is told the one
+ * thing that distinguishes this from a typo. */
 export class PriceObjectUnknown extends Error {
   /** `"live"`, `"test"`, or `"unrecognised"` where the key wears neither
    *  prefix. Never the key. */

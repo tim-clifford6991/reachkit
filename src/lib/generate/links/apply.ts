@@ -23,7 +23,7 @@ export function applyLinks(
     targets: readonly LinkTarget[];
     /** Absent on a page that stands on research alone. */
     groundedUrl?: string;
-    /** The customer's pages the facts were read from (SPEC §7, D41): a link to one stands. */
+    /** The customer's pages the facts were read from (SPEC §7): a link to one stands. */
     factUrls?: readonly string[];
     /** `false` appends no unreached page: for a line that is not the body, such as the closing. */
     appendMissing?: boolean;

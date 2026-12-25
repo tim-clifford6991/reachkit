@@ -1,4 +1,4 @@
-// SPEC §7 (D41 stage 4) — the page's one fix call where its write step had no room left for it: made on the row
+// SPEC §7 — the page's one fix call where its write step had no room left for it: made on the row
 // that step saved, from the write it holds, inside the date's one `CAP_DRAFT`.
 import { opportunityById, type Opportunity } from "@/lib/opportunities";
 import { PLAN_WRITE_AS } from "@/lib/opportunities/types";

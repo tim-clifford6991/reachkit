@@ -1,6 +1,6 @@
-// Issue 1458: comparisons of ReachKit with SEO suites, rank trackers and
-// competitor analysis tools, ported from the v2 pages at the same addresses.
-// Every fact about another company was read on its own site on 2026-10-15.
+// Comparisons of ReachKit with SEO suites, rank trackers and competitor analysis tools, ported from
+// the v2 pages at the same addresses. Every fact about another company was read on its own site on
+// 2026-10-15.
 import type { Comparison } from "../types";
 import { PRODUCT as P } from "../product";
 

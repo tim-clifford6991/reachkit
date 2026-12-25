@@ -219,14 +219,13 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const prompts = await readPromptSet(siteId)
         .then((set) => set.prompts.filter((prompt) => prompt.kind !== "branded").map((prompt) => prompt.text))
         .catch(() => []);
-      // SPEC §6 (2026-09-29, issue 1133): the knowledge base beside it. A
-      // read that fails is `null` (`readKnowledgeBase` never throws).
+      // SPEC §6: the knowledge base beside it. A read that fails is `null` (`readKnowledgeBase`
+      // never throws).
       const { readKnowledgeBase, knowledgeDigest, quotedDigest } = await import("@/lib/site-profile/knowledge/read");
       const base = site == null ? null : await readKnowledgeBase({ siteId, domain: site.domain });
       const knowledge = base === null ? null : a?.quoted ? await quotedDigest(siteId, knowledgeDigest(base)) : knowledgeDigest(base);
-      // SPEC §6 (D49, issue 1270): topics are derived from the market's
-      // searched terms and the founder's own answer about who buys, so a
-      // label nobody searches never reaches a page's subject.
+      // SPEC §6: topics are derived from the market's searched terms and the founder's own answer
+      // about who buys, so a label nobody searches never reaches a page's subject.
       const current = site?.stored.current ?? null;
       const { spokenMarket } = await import("@/lib/market/infer/terms");
       const { readBusinessEdits } = await import("@/lib/site-profile/business/edits");

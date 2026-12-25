@@ -1,6 +1,7 @@
-// BUILD §4.2 — REQ-010 criterion 7's written statement that no page is coming, and why. Unstoppable: it closes the founder's request.
-// No `pageBody` arm at all, so a half-written page never arrives wearing an apology. The cause arrives as a `CopyKey` from
-// `leads/giveaway.ts`'s map, which the report also reads. Read ADR-041 before removing the opt-out: it stops what comes next.
+// BUILD §4.2 — the written statement that no page is coming, and why. Unstoppable: it closes the
+// founder's request. No `pageBody` arm at all, so a half-written page never arrives wearing an
+// apology. The cause arrives as a `CopyKey` from `leads/giveaway.ts`'s map, which the report also
+// reads. The opt-out stays: it stops what comes next.
 import { measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { ListRow } from "../../blocks/types";

@@ -32,7 +32,7 @@ export interface GuardDeps {
   claimRecheckOutstanding(draftId: string): Promise<boolean>;
   /** The entry a failed check matched, the customer's own words, so no claim is attributed to one who never made it. */
   outstandingMatch(draftId: string): Promise<{ matchedEntry: string } | null>;
-  /** REQ-092 c1's stop. Takes the site for a per-account stop; §11's halt is deployment-wide, so the default reads none. */
+  /** ReachKit's own stop. Takes the site for a per-account stop; §11's halt is deployment-wide, so the default reads none. */
   reachKitStopped(siteId: string): Promise<boolean>;
   isPublishingOn(siteId: string): Promise<boolean>;
   hasCeilingRoom(siteId: string, at: Date): Promise<boolean>;
@@ -69,7 +69,7 @@ export const DEFAULT_GUARD_DEPS: GuardDeps = Object.freeze({
   async customersHold(draftId: string): Promise<Hold | null> {
     return (await import("../take-down/standing")).holdFor(draftId);
   },
-  // By file, not the `publishable/` barrel, which re-exports `veto.ts` and would close a cycle (ADR-092).
+  // By file, not the `publishable/` barrel, which re-exports `veto.ts` and would close a cycle.
   rule: PUBLISHABLE_RULE,
 });
 

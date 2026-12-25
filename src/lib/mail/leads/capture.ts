@@ -1,7 +1,9 @@
-// BUILD §4.2 — one insert, confirmed only after it commits; the argument type admits an email address and nothing else.
-// Fails closed (REQ-003 c10), unlike the scan limiter: telling a founder their address was taken when it was not costs them the page.
-// No model on the visitor's request; the page is written in the job. The one vendor call is the stored report's mail (SPEC §8).
-// Read ADR-041 before adding a suppression check: a suppressed address still gets a new domain's page, via `stoppable: false`.
+// BUILD §4.2 — one insert, confirmed only after it commits; the argument type admits an email
+// address and nothing else. Fails closed, unlike the scan limiter: telling a founder their address
+// was taken when it was not costs them the page. No model on the visitor's request; the page is
+// written in the job. The one vendor call is the stored report's mail (SPEC §8). A suppressed
+// address still gets a new domain's page, via `stoppable: false`, so no suppression check belongs
+// here.
 import { takeLimits } from "@/lib/limits";
 import type { NetworkKey } from "@/lib/scan/admission";
 import { oweMail } from "../unsent";

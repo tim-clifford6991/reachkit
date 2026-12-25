@@ -1,7 +1,6 @@
-// Issue 1458 — what the two free tools read: one public page, named by its
-// visitor, fetched once through `safeFetch` (the scan's own guarded reader:
-// public addresses only, robots.txt respected, a size and time cap). No
-// vendor is called and nothing is stored, so a check costs nothing.
+// What the two free tools read: one public page, named by its visitor, fetched once through
+// `safeFetch` (the scan's own guarded reader: public addresses only, robots.txt respected, a size
+// and time cap). No vendor is called and nothing is stored, so a check costs nothing.
 import { type HTMLElement } from "node-html-parser";
 import { parseMarkup } from "@/lib/markup";
 import { safeFetch } from "@/lib/egress";

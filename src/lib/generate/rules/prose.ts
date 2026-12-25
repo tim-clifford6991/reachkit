@@ -1,9 +1,7 @@
-// SPEC §7 (owner, 2026-10-10, issue 1390) — the prose check: a page that
-// reads as machine-written is not published as it is.
+// SPEC §7 — the prose check: a page that reads as machine-written is not published as it is.
 //
-// The one rule about how a page reads. Every other rule guards a fact or the
-// page's structure (D27); this one counts the habits a reader recognises a
-// generated page by, each of them in code:
+// The one rule about how a page reads. Every other rule guards a fact or the page's structure; this
+// one counts the habits a reader recognises a generated page by, each of them in code:
 //
 //   * dashes used as a sentence joint, by the thousand words;
 //   * a sentence said three times, or a run of words said over and over — a
@@ -43,7 +41,7 @@ export type ProseTell =
   | "list_scaffold"
   | "even_sentences"
   | "tell_phrases"
-  /** A time-sensitive source over twelve months old cited in a sentence that does not say when (SPEC §7, owner 2026-11-22). */
+  /** A time-sensitive source over twelve months old cited in a sentence that does not say when (SPEC §7). */
   | "dated_claim";
 
 /** One turn of phrase as the page has it. */

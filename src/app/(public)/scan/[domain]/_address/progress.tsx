@@ -1,24 +1,21 @@
 // BUILD §4.1 — the scanning arm's named stages
 //
-// REQ-003 c1: named stages that advance as work completes — never an
-// unlabelled spinner and never an indeterminate bar alone.
+// Named stages that advance as work completes — never an unlabelled spinner and never an
+// indeterminate bar alone.
 //
-// **Each finished stage carries the time it took** (UI-SPEC S3, issue
-// #352), measured in the browser from the event that started it to the one
-// that finished it, and the running stage carries when it started. Both are
-// elapsed times, never a countdown, a percentage or an estimate. A stage
-// whose start this page did not see, or that took under a second as a
-// replayed log does, carries no figure rather than a 0.
+// **Each finished stage carries the time it took** (UI-SPEC S3), measured in the browser from the
+// event that started it to the one that finished it, and the running stage carries when it started.
+// Both are elapsed times, never a countdown, a percentage or an estimate. A stage whose start this
+// page did not see, or that took under a second as a replayed log does, carries no figure rather
+// than a 0.
 //
-// REQ-001 c9: arriving on a shared link starts a scan with no further
-// action from the visitor. The post happens **on first frame, in the
-// browser** and never during server render — a server render that started
+// Arriving on a shared link starts a scan with no further action from the visitor. The post happens
+// **on first frame, in the browser** and never during server render — a server render that started
 // a scan would start one for every crawler, prefetch and refresh.
 //
-// REQ-003 c3: the ending event swaps the report in without a reload. This
-// component asks the router to re-render the route rather than reloading
-// the document: the server resolves the address again, now finds a stored
-// report, and the `report` arm replaces this one in place.
+// The ending event swaps the report in without a reload. This component asks the router to
+// re-render the route rather than reloading the document: the server resolves the address again,
+// now finds a stored report, and the `report` arm replaces this one in place.
 //
 // One row per stage, as board PubScanning draws it: a bead with the stage's
 // lucide icon (a check once finished), its words, and its status.
@@ -85,14 +82,12 @@ function isStageEvent(value: unknown): value is StageEvent {
 }
 
 /** What the stream has said so far: which stages finished, which one is
- *  running, and how long each finished one took.
+ * running, and how long each finished one took.
  *
- *  Lifted out of `ScanProgress` by #935 so the scanning screen can read
- *  the same facts the steps list reads — SPEC §2 Report fills in as it runs puts the
- *  report's sections beside the stages, each held by a `skeleton` until
- *  its own stage finishes, and a second subscription to the same stream
- *  would be a second answer to "where is this scan". One stream, one
- *  state, two readers. */
+ * Its own file so the scanning screen reads the same facts the steps list reads: SPEC §2 puts the
+ * report's sections beside the stages, each held by a `skeleton` until its own stage finishes, and
+ * a second subscription to the same stream would be a second answer to "where is this scan". One
+ * stream, one state, two readers. */
 export interface ScanStages {
   readonly done: ReadonlySet<StageName>;
   readonly active: StageName | undefined;
@@ -325,7 +320,7 @@ export function ScanProgress(
             data-state={state}
             aria-current={state === "active" ? "step" : undefined}
           >
-            {/* A stage rises into its finished state as it finishes (the calm layer's motion, #1059); reduced motion draws it in place. */}
+            {/* A stage rises into its finished state as it finishes (the calm layer's motion); reduced motion draws it in place. */}
             <span aria-hidden className={`badge size-8 flex-none rounded-full p-0 ${BEAD[state]}`}>
               <Icon size={16} strokeWidth={1.75} />
             </span>

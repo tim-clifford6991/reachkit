@@ -1,6 +1,7 @@
-// BUILD §9 — the publishing type leaf: the one module here that imports nothing from `src/lib/publish/`, so every leaf
-// names its contracts from it and the subsystem is acyclic at file level (ADR-092).
-// It imports `Measured<T>` (REQ-004 forbids a per-module trichotomy) and `CopyKey`, neither of which imports back.
+// BUILD §9 — the publishing type leaf: the one module here that imports nothing from
+// `src/lib/publish/`, so every leaf names its contracts from it and the subsystem is acyclic at
+// file level. It imports `Measured<T>` (never a per-module trichotomy) and `CopyKey`, neither of
+// which imports back.
 import type { Measured } from "@/lib/measure/measured";
 import type { CopyKey } from "@/lib/presentation/copy";
 
@@ -49,7 +50,7 @@ export type FailureReason =
 
 export interface DeliveryResult {
   ok: boolean;
-  /** The public address, set on every successful delivery (ADR-084); optional only because a failure has none. */
+  /** The public address, set on every successful delivery; optional only because a failure has none. */
   liveUrl?: string;
   reason?: FailureReason;
 }
@@ -62,7 +63,7 @@ export type UnpublishResult = { ok: true; outcome: UnpublishOutcome } | { ok: fa
 /** `publications.unpublish_outcome`: the page is off the hosted subdomain. */
 export type UnpublishOutcome = "removed";
 
-// ── Verification (BP-049 owns the behaviour; the shapes live here) ───────
+// ── Verification (the shapes live here) ───────
 
 /** Here, implemented by `verify/`, since the page record names the outcome and declaring it there would close a cycle. */
 export type VerifyChecks = {
@@ -74,19 +75,20 @@ export type VerifyChecks = {
 
 export type NotConfirmed = "unreachable" | "server_error" | "redirected_away" | "not_our_page";
 
-/** ADR-085: `page_not_found` and `could_not_confirm` carry different payloads so they cannot share a shape: one retires a
- *  page from judgement for ever, the other leaves it judged. `checkedAt` is on all three; a check not yet run is a
- *  `VerifyDisposition`, never a fourth "pending" arm. */
+/** `page_not_found` and `could_not_confirm` carry different payloads so they cannot share a shape:
+ * one retires a page from judgement for ever, the other leaves it judged. `checkedAt` is on all
+ * three; a check not yet run is a `VerifyDisposition`, never a fourth "pending" arm. */
 export type VerifyOutcome =
   | { outcome: "found"; checks: VerifyChecks; checkedAt: Date }
   | { outcome: "page_not_found"; status: 404 | 410; checkedAt: Date }
   | { outcome: "could_not_confirm"; why: NotConfirmed; checkedAt: Date };
 
-/** REQ-062 c6: the sitemap and the robots policy, two kinds and no third; reachability is c4's, not a site condition.
- *  Recorded only from an answer the site gave: otherwise the check is `unmeasured` for that page alone. */
+/** The sitemap and the robots policy, two kinds and no third; reachability is the page check's, not a site
+ * condition. Recorded only from an answer the site gave: otherwise the check is `unmeasured` for
+ * that page alone. */
 export type SiteConditionKind = "publishes_no_sitemap" | "robots_blocks_site";
 
-/** `foundAt`, as criterion 6 requires the date; a condition is only as fresh as the last check, as nothing goes back to look. */
+/** `foundAt` carries the date; a condition is only as fresh as the last check, as nothing goes back to look. */
 export interface SiteCondition {
   kind: SiteConditionKind;
   foundAt: Date;
@@ -103,7 +105,7 @@ export type VerifyDisposition =
 /** The one destination: a subdomain of the customer's domain. */
 export type DestinationKind = "hosted";
 
-/** §10's `destinations.health` enum; what is wrong is a `HealthReason`, never a fourth state (ADR-086). */
+/** §10's `destinations.health` enum; what is wrong is a `HealthReason`, never a fourth state. */
 export type DestinationHealth = "ok" | "expired" | "error";
 
 /** What the last check concluded, closed: the customer reads three states, and this selects the line under
@@ -147,7 +149,7 @@ export interface RenderedPage {
 
 export interface DestinationAdapter {
   kind: DestinationKind;
-  /** MUST be idempotent on `idempotencyKey` (the draft id): a repeat finds the existing page, never a second (ADR-080). */
+  /** MUST be idempotent on `idempotencyKey` (the draft id): a repeat finds the existing page, never a second. */
   deliver(page: RenderedPage, idempotencyKey: string): Promise<DeliveryResult>;
   unpublish(pub: PublicationRef): Promise<UnpublishResult>;
   /** SPEC §7: the customer's put-back of a page their take-down left `removed`. */
@@ -162,25 +164,26 @@ export interface PublicationRef {
 
 // ── The draft, as the machine sees it ───────────────────────────────────
 
-/** The governing pair: three members, since REQ-073 c4's change is "veto window, publish time or time zone" and
- *  the last two decide when a page goes out (REQ-057 c8). No fourth: destination health is not one (BP-046 decision 5). */
+/** The governing pair: three members, since the change is "veto window, publish time or time zone"
+ * and the last two decide when a page goes out. No fourth: destination health is not one. */
 export interface GoverningPair {
   vetoHours: number;
   /** `HH:mm`, 24-hour, read in `timezone`. */
   publishTime: string;
-  /** IANA name, or `null` where none is stated (REQ-073 c1): such a page is held, never published in a zone nobody chose. */
+  /** IANA name, or `null` where none is stated: such a page is held, never published in a zone nobody chose. */
   timezone: string | null;
 }
 
-/** The stop link a telling carries, here since `veto.ts` imports `transition()` and would close a cycle. `expiresAt` is
- *  `null` where no window is left, so none is issued (REQ-057 c7). */
+/** The stop link a telling carries, here since `veto.ts` imports `transition()` and would close a
+ * cycle. `expiresAt` is `null` where no window is left, so none is issued. */
 export interface VetoLink {
   token: string;
   expiresAt: Date | null;
 }
 
-/** `drafts.told`: what was last said; without a `pair` it is only why no mail has left (`unsent`). `pair` is compared; `kind` and `publishesAt` are what was said; the destination
- *  clause is not compared (BP-046 decision 5). */
+/** `drafts.told`: what was last said; without a `pair` it is only why no mail has left (`unsent`).
+ * `pair` is compared; `kind` and `publishesAt` are what was said; the destination clause is not
+ * compared. */
 export interface ToldRecord {
   pair: GoverningPair;
   /** `no_interval` and `approval_only` are only held by older rows; nothing writes them. */
@@ -198,8 +201,8 @@ export interface DraftView {
   state: State;
   vetoDeadline: Date | null;
   claimRecheckOutstanding: boolean;
-  /** What the customer was last told, or `null`: the record, not a verdict, which `toldCurrentPair` decides against
-   *  `governing`, never a second copy of the rule (REQ-057 c8). */
+  /** What the customer was last told, or `null`: the record, not a verdict, which `toldCurrentPair`
+   * decides against `governing`, never a second copy of the rule. */
   told: ToldRecord | null;
   /** The site-local date the page publishes on; a window never moves it. */
   scheduledFor?: string | null;

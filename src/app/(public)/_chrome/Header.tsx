@@ -1,7 +1,7 @@
 // BUILD §3 — the public chrome: the header.
 // src/app/(public)/_chrome/Header.tsx
 //
-// Board `PubLanding` (owner 2026-10-20):
+// Board `PubLanding`:
 //
 //   · **The header** — sticky in one block with the offer banner above it, a 78% surface ground under a 12px blur. The
 //     mark and *How it works · Pricing · About · Scan library* on the left; on the
@@ -9,24 +9,20 @@
 //     The link to the page the reader is on is in the primary ink, with
 //     `aria-current` (`NavLink`). The `/app` shell keeps its three-way dropdown.
 //   · **Below `lg`** the links move into a daisyUI `drawer` from the right;
-//     with the scan, which leaves the bar below `md`; below `sm` the switch follows, and *Sign in* below 360. *Start Now* never
-//     leaves the bar, and the bar never wraps (#936).
+//     with the scan, which leaves the bar below `md`; below `sm` the switch follows, and *Sign in*
+//     below 360. *Start Now* never leaves the bar, and the bar never wraps.
 //
-// On the landing the scan brings the hero's field
-// into view (`HeaderArm.tsx`), so the page keeps exactly one submit control;
-// elsewhere it links to it. SPEC §1, owner 2026-09-15 (issue 714): the same
-// chrome on every public route, the report adding its copy control.
+// On the landing the scan brings the hero's field into view (`HeaderArm.tsx`), so the page keeps
+// exactly one submit control; elsewhere it links to it. SPEC §1: the same chrome on every public
+// route, the report adding its copy control.
 //
-// **A Server Component since #988, and it takes no path.** The pieces that
-// follow the address or answer a click are client leaves in `./HeaderArm.tsx`
-// and hold no copy key; every `copy()` call below runs on the server, and
-// each leaf is handed its sentence already written.
+// **A Server Component, and it takes no path.** The pieces that follow the address or answer a
+// click are client leaves in `./HeaderArm.tsx` and hold no copy key; every `copy()` call below runs
+// on the server, and each leaf is handed its sentence already written.
 //
-// **Signed in** (owner 2026-09-26, #1125) *Sign in*, the scan and *Start Now* give
-// way to one solid *Dashboard* into `/app`, in the bar and never in
-// the drawer. The page is static, so it paints signed out and `SignedIn`
-// switches it after hydration; `/app`'s own gate sends a site-less account
-// on to `/setup`.
+// **Signed in** *Sign in*, the scan and *Start Now* give way to one solid *Dashboard* into `/app`,
+// in the bar and never in the drawer. The page is static, so it paints signed out and `SignedIn`
+// switches it after hydration; `/app`'s own gate sends a site-less account on to `/setup`.
 //
 // **The blur is a layer, not the header's own style.** `backdrop-filter` on
 // an element makes it the containing block of its fixed descendants, and
@@ -84,9 +80,8 @@ const CURRENT_GROUND = "aria-[current=page]:bg-primary/10";
 /** The phone drawer's one toggle. */
 const MENU_TOGGLE_ID = "public-menu";
 
-/** Draws the ring on the drawer's `<label>` buttons when its hidden toggle
- *  has keyboard focus — the toggle itself has no box to draw one on (the
- *  `/app` shell's `DRAWER_FOCUS_RING`, #328). */
+/** Draws the ring on the drawer's `<label>` buttons when its hidden toggle has keyboard focus — the
+ * toggle itself has no box to draw one on (the `/app` shell's `DRAWER_FOCUS_RING`). */
 const MENU_FOCUS_RING = [
   "[.drawer-toggle:focus-visible~*_&]:outline-solid",
   "[.drawer-toggle:focus-visible~*_&]:outline-2",

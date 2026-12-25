@@ -1,18 +1,15 @@
-// BUILD §3 — the one composer of a public route's <head>.
-// src/app/(public)/_seo/metadata.ts — issue #326
+// BUILD §3 — the one composer of a public route's <head>. src/app/(public)/_seo/metadata.ts
 //
 // Nine routes, one shape. Every `(public)` surface's `metadata` export is
 // this function's return value and nothing else, so a route cannot ship
 // with a title and no description, an Open Graph block that disagrees with
 // the title above it, or a canonical address composed by hand.
 //
-// **The canonical address comes from `_chrome/canonical.ts`**, the module
-// that already owns "the public origin, in a client bundle" for the
-// header's copy control (REQ-001 c7). One origin, one reader: a second
-// `new URL(…, process.env.NEXT_PUBLIC_APP_URL)` here would be a second
-// place a wrong origin could come from. Where no origin is bound at build
-// time the canonical and the Open Graph URL are simply absent — a `<link
-// rel="canonical">` pointing at a guess is worse than none, which is the
+// **The canonical address comes from `_chrome/canonical.ts`**, the module that already owns "the
+// public origin, in a client bundle" for the header's copy control. One origin, one reader: a
+// second `new URL(…, process.env.NEXT_PUBLIC_APP_URL)` here would be a second place a wrong origin
+// could come from. Where no origin is bound at build time the canonical and the Open Graph URL are
+// simply absent — a `<link rel="canonical">` pointing at a guess is worse than none, which is the
 // same judgement the header makes when it draws no copy control.
 //
 // **`metadataBase` is set on every route rather than at the root.** Next
@@ -25,21 +22,18 @@
 // would put it on `(hosted)` too, where a page's canonical is the
 // customer's own domain and ours has no business being the base.
 //
-// **`robots` is the table's `indexable` flag and nothing else** — see
-// `routes.ts` for why each of the four negative rows is negative. The two
-// noindex routes that already carried the directive on their own page keep
-// exactly the directive they had; what changed is that it is now derived
-// from the same row the sitemap reads, so the two can no longer disagree.
-// `next.config.ts` still carries the `X-Robots-Tag` half for those two
-// paths — neither half is enough alone (ADR-002, REQ-001 c8).
+// **`robots` is the table's `indexable` flag and nothing else** — see `routes.ts` for why each of
+// the four negative rows is negative. The two noindex routes that already carried the directive on
+// their own page keep exactly the directive they had; what changed is that it is now derived from
+// the same row the sitemap reads, so the two can no longer disagree. `next.config.ts` still carries
+// the `X-Robots-Tag` half for those two paths — neither half is enough alone.
 //
 // **The share picture is named here**, on every route: Next merges `openGraph`
 // shallowly, so an image a parent or a file names is lost under this object.
 // Next fills `twitter.images` from the same ones.
 //
-// **The brand is said once.** An article whose own title already names
-// ReachKit ("ReachKit vs Ahrefs") is not given the `· ReachKit` suffix
-// again (issue 1512).
+// **The brand is said once.** An article whose own title already names ReachKit ("ReachKit vs
+// Ahrefs") is not given the `· ReachKit` suffix again.
 import type { Metadata } from "next";
 import { isProduction } from "@/lib/config/now";
 import { copy } from "@/lib/presentation/copy";

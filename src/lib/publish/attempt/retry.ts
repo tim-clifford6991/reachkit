@@ -13,8 +13,8 @@ import { isRetryable } from "./index";
 /** §9's "×3", read off the backoff pin so the count and the schedule cannot disagree. */
 export const MAX_RETRIES = PUBLISH_RETRY_BACKOFF_MIN.length;
 
-/** Owner O7's daily re-attempt of a publish tried to exhaustion, made through `needs_attention → publishing`, whose
- *  guards all still hold it. */
+/** The daily re-attempt of a publish tried to exhaustion, made through `needs_attention →
+ * publishing`, whose guards all still hold it. */
 export const REATTEMPT_BY: Actor = { kind: "system", job: "publish/retry" };
 
 /** Whether a page resting on a publish tried to exhaustion is re-attempted now: 23 h after its last claim, while the

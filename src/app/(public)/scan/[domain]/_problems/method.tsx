@@ -35,8 +35,8 @@ export function MethodSections(p: {
   for: readonly ProblemName[];
   /** The lines the blocked-readers card's fix carries, where it has any. */
   lines?: Partial<Readonly<Record<ProblemName, readonly string[]>>>;
-  /** SPEC §9 (D14): the pages a snippet control keeps out of an answer, and
-   *  the training crawlers the site turns away — a choice, said as one. */
+  /** SPEC §9: the pages a snippet control keeps out of an answer, and the training crawlers the
+   * site turns away — a choice, said as one. */
   readers?: { snippetPages: readonly string[]; trainingOptOut: readonly string[] };
 }): React.JSX.Element {
   const snippetPages = p.readers?.snippetPages ?? [];

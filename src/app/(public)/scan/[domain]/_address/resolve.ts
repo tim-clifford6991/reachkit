@@ -1,12 +1,8 @@
 // BUILD §4.1 — what one visit to /scan/{domain} resolves to, from the store
 //
-// The eight-row first-match order that turns a written domain into exactly
-// one arm of `AddressState`. #13 declared the union and rendered it from
-// fixtures; #100 landed the pipeline and `readCurrentReport`. This is the
-// join: it composes `parseDomain`, the removal list and `readCurrentReport`
-// and holds no SQL, no vendor call and no measurement of its own
-// (`ARCHITECTURE.md` rule 1 — an adapter over the engine's own interfaces,
-// which is what DECISIONS 2026-09-05/#83 permits under `src/app/`).
+// The eight-row first-match order that turns a written domain into exactly one arm of
+// `AddressState`. It composes `parseDomain`, the removal list and `readCurrentReport` and holds no
+// SQL, no vendor call and no measurement of its own (`ARCHITECTURE.md` rule 1).
 //
 // **The order is the promise, and reordering it changes what a visitor is
 // shown.** First match wins:
@@ -16,15 +12,13 @@
 //   3. a current report exists                → `report` (+ one notice, one control)
 //   4. otherwise                              → `starting`
 //
-// Row 2 outranks every row below it and that is the whole of REQ-002 c3: a
-// report withdrawn on the site owner's written request is shown to nobody,
-// including the visitor whose scan would otherwise have started one.
+// Row 2 outranks every row below it: a report withdrawn on the site owner's written request is
+// shown to nobody, including the visitor whose scan would otherwise have started one.
 //
 // **Nothing here asks about the visitor**, so the page is the same for everyone: the press joins, refuses or claims (SPEC §2).
 //
-// **Nothing here starts a scan.** Row 4 hands the visitor the `starting`
-// arm and `ScanProgress` posts `/api/scan` from the browser on first
-// frame — REQ-001 c9's "never during server render", which keeps a
+// **Nothing here starts a scan.** Row 4 hands the visitor the `starting` arm and `ScanProgress`
+// posts `/api/scan` from the browser on first frame, never during server render, which keeps a
 // prefetch from spending money; robots.txt shuts `/api/` to crawlers.
 import { BOT_PROTECTION } from "@/lib/measure/challenge";
 import { offersFreeScan } from "@/lib/scan/free-scan-offer";
@@ -41,16 +35,15 @@ import type { AddressControl, AddressNotice, AddressState, WrittenPage } from ".
 import { categoryOf } from "@/lib/scan/sections";
 import { isThinFootprint } from "@/lib/scan/search-footprint";
 
-/** REQ-001 c16: exactly one control that starts a new measurement, or
- *  none — never a second one beside it. The order is the precedence:
+/** Exactly one control that starts a new measurement, or none — never a second one beside it. The
+ * order is the precedence:
  *
- *   1. a correction that ran and produced no report offers its one retry
- *      (REQ-094 c7) — the most specific thing that just happened;
- *   2. otherwise `offersFreeScan`, the rule the claim also enforces: a
- *      report the ceilings cut short offers "measure what's missing" once
- *      (REQ-001 c14), and one old enough or awaiting its market offers
- *      "measure again" (REQ-001 c15);
- *   3. otherwise none. */
+ *  1. a correction that ran and produced no report offers its one retry — the most specific thing
+ *     that just happened;
+ *  2. otherwise `offersFreeScan`, the rule the claim also enforces: a report the ceilings cut
+ *     short offers "measure what's missing" once, and one old enough or awaiting its market offers
+ *     "measure again";
+ *  3. otherwise none. */
 function controlFor(a: { report: StoredReport; correctionRetryOffered: boolean; now: Date }): AddressControl {
   if (a.correctionRetryOffered) return { kind: "correction_retry" };
   const offer = offersFreeScan(a.report, a.now);
@@ -60,35 +53,29 @@ function controlFor(a: { report: StoredReport; correctionRetryOffered: boolean; 
 }
 
 /** At most one line beside the report, in the order the most specific true
- *  thing comes first.
+ * thing comes first.
  *
- *  An incomplete report either names every driver it could not measure or
- *  shows no notice at all (#541) — there is no third state in which the
- *  sentence renders naming nothing. A report whose market was never read
- *  is its own arm above that (issue 898): what it would name is the
- *  consequence of the market, not the cause. */
+ * An incomplete report either names every driver it could not measure or shows no notice at all —
+ * there is no third state in which the sentence renders naming nothing. A report whose market was
+ * never read is its own arm above that: what it would name is the consequence of the market, not
+ * the cause. */
 function noticeFor(a: { report: StoredReport; correctionFailed: boolean }): AddressNotice | null {
-  // Issue 1379: the cause, where bot protection kept the reader off the
-  // site's own pages, above the market and the factors it took with it.
+  // The cause, where bot protection kept the reader off the site's own pages, above the market and
+  // the factors it took with it.
   if (a.report.onPage.kind === "unmeasured" && a.report.onPage.because === BOT_PROTECTION) {
     return { kind: "bot_protected" };
   }
   if (a.correctionFailed) return { kind: "correction_failed" };
   if (a.report.stoppedReason === "site_unreadable") return { kind: "site_unreadable" };
-  // Issue 898: the site read and its market did not, so there is no
-  // question, no answer card and no band to be incomplete *about*. A
-  // report with nothing measured from its market used to fall through to
-  // `incomplete` and name whichever driver the empty market took down with
-  // it — the consequence, never the cause — which is how a `figma.com`
-  // scan came to show an empty report and say only that AI answers were
-  // not measured.
+  // The site read and its market did not, so there is no question, no answer card and no band to be
+  // incomplete *about*. Falling through to `incomplete` would name whichever driver the empty
+  // market took down with it — the consequence, never the cause.
   if (a.report.market.kind === "unmeasured") return { kind: isThinFootprint(a.report.market.because) ? "market_not_named" : "market_unread" };
   if (!a.report.complete) {
-    // The head is destructured rather than asserted, so the notice's
-    // non-empty tuple is *proved* here and the empty case cannot reach the
-    // sentence's slot. A ceiling that lands after all three factors were
-    // measured leaves nothing to name: no notice, and the absent sections
-    // carry their own lines (#541).
+    // The head is destructured rather than asserted, so the notice's non-empty tuple is *proved*
+    // here and the empty case cannot reach the sentence's slot. A ceiling that lands after all
+    // three factors were measured leaves nothing to name: no notice, and the absent sections carry
+    // their own lines.
     const [first, ...rest] = a.report.verdict.missing.map((m) => m.factor);
     if (first !== undefined) return { kind: "incomplete", unmeasured: [first, ...rest] };
   }
@@ -125,23 +112,20 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
 
   // 2. Removed — outranks everything below, including a stored report.
   //
-  // Asked of the removal table directly, and **not** read off admission's
-  // `removed` refusal. Admission fails closed on that read, so a database
-  // it cannot reach refuses the scan — which is right for spending money
-  // and wrong here: this arm renders REQ-002 c3's sentence, which asserts
-  // that a written removal request was received. An outage must not tell
-  // every visitor their report was taken down at their own request.
+  // Asked of the removal table directly, and **not** read off admission's `removed` refusal.
+  // Admission fails closed on that read, so a database it cannot reach refuses the scan — which is
+  // right for spending money and wrong here: this arm's sentence asserts that a
+  // written removal request was received. An outage must not tell every visitor their report was
+  // taken down at their own request.
   if (removal === "removed") return { kind: "removed", domain };
 
   // 3. A current report is a thing to read.
   //
-  // A read that cannot be answered is not "no report": we do not know
-  // whether one exists, and the two arms below that would follow from
-  // guessing are both wrong — `starting` would spend money on a domain
-  // that may already have a report, and rendering nothing would answer a
-  // report address with an unhandled error, which REQ-001 c5 forbids
-  // absolutely. What is true is that we cannot serve this report now.
-  // An unanswered takedown read is unread too: a cached page must never be rebuilt from it.
+  // A read that cannot be answered is not "no report": we do not know whether one exists, and the
+  // two arms below that would follow from guessing are both wrong — `starting` would spend money on
+  // a domain that may already have a report, and rendering nothing would answer a report address
+  // with an unhandled error. What is true is that we cannot serve this report now. An unanswered
+  // takedown read is unread too: a cached page must never be rebuilt from it.
   if (!shown.ok || removal === "unknown") return { kind: "refused", domain, refusal: { reason: "unavailable" } };
   const report = shown.report;
   if (report !== null) {
@@ -176,7 +160,7 @@ export async function resolveAddress(a: { rawSegment: string; now?: Date }): Pro
   // A site's own scans are its customer's to read, and the claim would refuse, so nothing posts. A failed read falls to the press, which fails closed.
   if (await siteHolds(domain).catch(() => false)) return { kind: "refused", domain, refusal: { reason: "no-public-report" } };
 
-  // 4. No report: the frame posts, and the press joins a running scan, refuses in writing or claims (REQ-001 c9).
+  // 4. No report: the frame posts, and the press joins a running scan, refuses in writing or claims.
   return { kind: "starting", domain };
 }
 

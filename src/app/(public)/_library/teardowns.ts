@@ -1,8 +1,6 @@
-// Issue 1458: the nine teardowns first published in ReachKit v1, brought back
-// at their old addresses. Each one reads a product's own public pages and
-// says what its positioning tells a buyer. Facts about each product were read
-// on its own site on 2026-10-15. v1's scores and search volumes were assigned,
-// not measured, so they are gone; nothing here says ReachKit scanned these sites.
+// The nine teardowns first published in ReachKit v1, brought back at their old addresses. Each one
+// reads a product's own public pages and says what its positioning tells a buyer. Facts about each
+// product were read on its own site on 2026-10-15. Nothing here says ReachKit scanned these sites.
 import { Briefcase, Code } from "lucide-react";
 import type { Teardown } from "./types";
 

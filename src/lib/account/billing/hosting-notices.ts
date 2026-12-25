@@ -28,11 +28,11 @@ export type HostingNoticeOutcome =
    *  since been sent, deleted or resumed is a subject with nothing owed. */
   | { sent: false; because: "not_due" | "stopped" | "store" | "mail" };
 
-/** REQ-076 criterion 11 — one of the two notices, for one site.
+/** One of the two notices, for one site.
  *
- *  `which` is re-derived here rather than trusted from the caller: the tick
- *  hands over a site id, and a site whose stamp landed between the queue
- *  and this call must not be told twice. */
+ * `which` is re-derived here rather than trusted from the caller: the tick
+ * hands over a site id, and a site whose stamp landed between the queue
+ * and this call must not be told twice. */
 export async function sendHostingEndNotice(siteId: string): Promise<HostingNoticeOutcome> {
   const store = billingStore();
 

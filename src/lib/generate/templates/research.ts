@@ -1,4 +1,4 @@
-// SPEC §7 (D42, 4) — research: what ReachKit measured in this site's market.
+// SPEC §7 (4) — research: what ReachKit measured in this site's market.
 import { businessSection } from "./how-to";
 import type { Template } from "./types";
 

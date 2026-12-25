@@ -7,10 +7,9 @@
 // columns are read in the one row read, through `sites.user_id`. No vendor
 // call. The owner's own account (`OWNER_EMAILS`) is paid without a payment.
 //
-// `canceled` is not in the clause: a cancelled customer owes nothing and
-// keeps the month they paid for (REQ-076 c3). Deletion moves `paid_through`
-// to `now()`, so this turns false at that instant without knowing deletion
-// exists. Hosted serving keeps its own, longer rule (`hosted-serving.ts`).
+// `canceled` is not in the clause: a cancelled customer owes nothing and keeps the month they paid
+// for. Deletion moves `paid_through` to `now()`, so this turns false at that instant without
+// knowing deletion exists. Hosted serving keeps its own, longer rule (`hosted-serving.ts`).
 //
 // **It fails closed.** A store that cannot be read answers `false`. The
 // three loops that call this — weekly re-measurement, daily generation,

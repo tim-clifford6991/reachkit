@@ -17,8 +17,7 @@ export const ANSWER_RATE_WEEKS = 4 as const;
  *  weeks. */
 export const CONTENT_RECENT_WEEKS = 4 as const;
 
-/** SPEC §7 (D59): a context pack drops a rival pricing fact read more than
- *  this many days ago. */
+/** SPEC §7: a context pack drops a rival pricing fact read more than this many days ago. */
 export const RIVAL_PRICE_MAX_AGE_D = 30 as const;
 
 /** Up to two alerts; the remainder is stated as a count with where to see
@@ -37,7 +36,7 @@ export const AUTOSAVE_DEBOUNCE_MS = 1200 as const;
  *  textarea is never debounced. */
 export const PREVIEW_DEBOUNCE_MS = 100 as const;
 
-/** The share of page views whose real load times are reported to `/vitals`, and the most `web_vitals` events one server instance sends a UTC day: budget ≤ 100,000 a month, a tenth of PostHog's free allowance (owner, 2026-12-09). */
+/** The share of page views whose real load times are reported to `/vitals`, and the most `web_vitals` events one server instance sends a UTC day: budget ≤ 100,000 a month, a tenth of PostHog's free allowance. */
 export const WEB_VITALS_SAMPLE = 1 as const;
 export const WEB_VITALS_DAILY_CAP = 3_000 as const;
 

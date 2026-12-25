@@ -1,8 +1,9 @@
 // The landing (docs/DESIGN.md *Landing order*, board PubLanding): the hero's scan and Start, one week of the work,
 // the score, the four chapters, the guarantee, the three bills, the to-do list and the offer card it ends on. Every Start goes to the card's `#offer`, which opens the checkout.
 //
-// A Server Component, served static (owner R-B, 2026-11-07): it reads no session, no cookie and no query. A refusal's
-// `?problem=&value=` is read in the browser; `/scan/refused` serves the same page per request without JavaScript.
+// A Server Component, served static: it reads no session, no cookie and no query. A
+// refusal's `?problem=&value=` is read in the browser; `/scan/refused` serves the same page per
+// request without JavaScript.
 import type React from "react";
 import { Suspense } from "react";
 import type { Metadata } from "next";

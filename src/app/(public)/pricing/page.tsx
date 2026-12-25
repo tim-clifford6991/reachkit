@@ -1,15 +1,14 @@
-// src/app/(public)/pricing/page.tsx — BUILD §4.1 module 6, REQ-021 c4/c5 (issue #19)
+// src/app/(public)/pricing/page.tsx — BUILD §4.1 module 6
 //
 // The one price surface away from any report (board Pricing): the head, the
 // plan card full width under it, the comparison
 // with the other ways, the questions asked before paying, and the Score
 // Teaser for anyone not ready yet.
 //
-// Served static (owner R-B, 2026-11-07): a refused checkout's marker is read
-// in the browser (`./refused.tsx`).
+// Served static: a refused checkout's marker is read in the browser (`./refused.tsx`).
 //
-// The offer is `PricingCard`, the report's own component, so the two
-// surfaces state the same price and one Start (REQ-021 c4). Its control begins a scanless checkout and nothing is asked before it.
+// The offer is `PricingCard`, the report's own component, so the two surfaces state the same price
+// and one Start. Its control begins a scanless checkout and nothing is asked before it.
 //
 // No figure is typed: counts come from `_how/facts.ts` and the constants, and the
 // price from the launch rule at build.

@@ -26,24 +26,22 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
   const ruleInputs = siteRulesOf(site, report, await newSite(a.siteId, new Date()));
   // The confirmed business profile, the customer's corrections over the crawl, as both screens read it, once for the day.
   const said = await confirmedForWriting({ siteId: a.siteId, domain: site.domain, market: site.market?.current ?? null });
-  // D66: the page is researched and written in the site's own country and language.
+  // The page is researched and written in the site's own country and language.
   const locale = await writingLocale(a.siteId);
   // A price that ends this week is given to no new page: it would be wrong within days.
   const ending = await endingPrices(a.siteId, new Date());
   const lasting = (text: string) => !ending.some((change) => undatedPrice(text, change, locale.language));
   const confirmed = { ...said, profile: lastingOnly(said.profile, lasting) };
-  // Issue 1390: the voice the customer fixed in Settings, where they did.
+  // The voice the customer fixed in Settings, where they did.
   const writingVoice = await store.writingVoice(a.siteId);
 
-  // SPEC §7 (2026-10-04, issue 1248): the page is written for the site's
-  // market in force (`sites.market`, D28) — the report's category is the one
-  // that pass was bought under, and stands in only where no market is stored.
+  // SPEC §7: the page is written for the site's market in force (`sites.market`) — the report's
+  // category is the one that pass was bought under, and stands in only where no market is stored.
   const writingFor = siteWritingMarket(site, report, confirmed);
   const category = writingFor.category;
 
-  // SPEC §7 (2026-09-12): the site's own pages from the profile's inventory,
-  // the cluster's earlier live pages, and the pages the site already has
-  // (#928) — what the page links, read once for the day.
+  // SPEC §7: the site's own pages from the profile's inventory, the cluster's earlier live pages,
+  // and the pages the site already has — what the page links, read once for the day.
   const inventory = await store.siteInventory(site.domain);
   const earlier =
     opportunity.clusterKey === null ? [] : await store.clusterPages(a.siteId, opportunity.clusterKey);
@@ -59,28 +57,28 @@ export async function dayInputs(a: { siteId: string; site: SiteFacts; report: St
       ...knownContentTargets(known, { domain: site.domain, query: o.targetQuery ?? "", selfUrl, already: chosen }),
     ];
   };
-  // SPEC §7 (2026-10-03, D36, issue 1209): every page the site has published
-  // or planned, each with its address where the index knows it.
+  // SPEC §7: every page the site has published or planned, each with its address where the index
+  // knows it.
   const sitePages = (await sitePagesFor(a.siteId, { except: opportunity.id })).map((page) => ({
     ...page,
     url: page.title === null ? null : (known.find((held) => held.title === page.title)?.url ?? null),
   }));
 
-  // The customer's own passages, the pages that speak to the target first
-  // (issue 900), minus the ones they switched off (#927).
+  // The customer's own passages, the pages that speak to the target first, minus the ones they
+  // switched off.
   const facts = allowedFacts(
     await readAllFacts({ siteId: a.siteId, target: targetSearches(opportunity)[0] }),
     confirmed.factsOff
   ).filter((sourced) => lasting(sourced.fact.passage));
-  // What no page may repeat whole (issue 1249): the site's demo phrases —
-  // the ones kept with its knowledge base ride in `factsOff`.
+  // What no page may repeat whole: the site's demo phrases — the ones kept with its knowledge base
+  // ride in `factsOff`.
   const demoPhrases = [
     ...(await readDemoPhrases({ siteId: a.siteId }).catch(() => [])),
     ...confirmed.factsOff,
   ];
 
-  // Issue 1509: what the site's live pages already say, so a fact said on
-  // two of them is offered last. A read that fails offers them as before.
+  // What the site's live pages already say, so a fact said on two of them is offered last. A read
+  // that fails offers them as before.
   const livePages = await store.livePages(a.siteId).catch(() => []);
 
   return { ruleInputs, confirmed, locale, writingVoice, writingFor, category, known, linksFor, sitePages, facts, demoPhrases, livePages };

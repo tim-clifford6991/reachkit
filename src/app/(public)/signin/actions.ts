@@ -1,30 +1,25 @@
-// src/app/(public)/signin/actions.ts — REQ-098 c3/c6, REQ-020 c4 (issue #19)
+// src/app/(public)/signin/actions.ts
 //
-// The one action the sign-in screen has: "one 'send me a link' action"
-// (REQ-098 criterion 1). A Server Function, posted to `/signin` itself, so
-// the screen needs no API adapter and no second entry on the middleware
+// The one action the sign-in screen has: "one 'send me a link' action". A Server Function, posted
+// to `/signin` itself, so the screen needs no API adapter and no second entry on the middleware
 // allow-list.
 //
-// Order, fixed by REQ-098: criterion 6 first — "a person who submits an
-// empty value or one that is not a valid email address … no link is sent,
-// one written line names what is wrong, and they stay on the screen with
-// what they typed intact" — then criterion 3, which routes the three answers
-// `requestMagicLink` gives to the one line that answers it.
+// The order is fixed: an empty or invalid address first — no link is sent, one written line names
+// what is wrong, and they stay on the screen with what they typed intact — then the three answers
+// `requestMagicLink` gives, routed to the one line that answers it.
 //
 // **The seam is not caught.** `requestMagicLink` decides whether a link is
 // mailed; a `try` here that answered anyway would tell a customer to look
 // for a link when the process failed before it could send one, so a failure
 // below the seam surfaces as a failure.
 //
-// **One answer for every address** (SPEC §3, issue 718): the seam returns
-// the same value whether or not the address has an account, and this action
-// turns it into the one state `requested`; a stopped address, refused for every
-// account or none, is `blocked`. There is nothing here to branch
-// on, so the screen cannot say who has an account.
+// **One answer for every address** (SPEC §3): the seam returns the same value whether or not the
+// address has an account, and this action turns it into the one state `requested`; a stopped
+// address, refused for every account or none, is `blocked`. There is nothing here to branch on, so
+// the screen cannot say who has an account.
 //
-// **Nothing here reveals whether an address has an account before a
-// submission** (REQ-020 criterion 5): the module holds no lookup of its own,
-// and the answer it returns is `requestMagicLink`'s, whose own policy owns
+// **Nothing here reveals whether an address has an account before a submission**: the module holds
+// no lookup of its own, and the answer it returns is `requestMagicLink`'s, whose own policy owns
 // that promise.
 //
 // **This file exports one async function and nothing else.** A `"use
@@ -49,9 +44,8 @@ export async function sendLink(_previous: SignInState, form: FormData): Promise<
   const raw = form.get(EMAIL_FIELD);
   const value = typeof raw === "string" ? raw : "";
 
-  // Criterion 6 — an empty value and a malformed one are one answer: "no
-  // link is sent, one written line names what is wrong". REQ-098 states one
-  // line, not two, so this makes no second distinction of its own.
+  // An empty value and a malformed one are one answer: "no link is sent, one written line names
+  // what is wrong". There is one line, not two, so this makes no second distinction of its own.
   if (!address.safeParse(value.trim()).success) {
     return { answer: "invalid", value };
   }

@@ -1,12 +1,10 @@
 // BUILD §2.5 — the closed partition list — every sentence the product speaks.
 //
-// Every sentence ReachKit speaks in its own voice is composed here from the
-// `keys/*.ts` partitions. Each entry is the sentence itself; a `{name}` in it
-// is a slot its caller fills. `COPY` is a frozen object literal in the
-// bundle, never a fetch, a template store or an i18n catalogue (REQ-093
-// criterion 5): with every language model unavailable, it still reads the
-// same. A partition imports `CopyPartition` back with `import type`, which
-// is erased, so the apparent import cycle is not a runtime one.
+// Every sentence ReachKit speaks in its own voice is composed here from the `keys/*.ts` partitions.
+// Each entry is the sentence itself; a `{name}` in it is a slot its caller fills. `COPY` is a
+// frozen object literal in the bundle, never a fetch, a template store or an i18n catalogue: with
+// every language model unavailable, it still reads the same. A partition imports `CopyPartition`
+// back with `import type`, which is erased, so the apparent import cycle is not a runtime one.
 import { REPORT_COPY } from "./keys/report.ts";
 import { REFUSED_COPY } from "./keys/refused.ts";
 import { OVERVIEW_COPY } from "./keys/overview.ts";

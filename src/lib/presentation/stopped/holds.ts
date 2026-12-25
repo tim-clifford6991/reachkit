@@ -2,8 +2,8 @@
 // and mail reads both here, so no two of them name a different reason.
 import type { CopyKey } from "../copy/index.ts";
 
-/** What holds every page of a site, first match wins: ReachKit's own stop outranks the customer's causes (ADR-011), and
- *  `unread` is last, since a cause that was read is truer than one that could not be. */
+/** What holds every page of a site, first match wins: ReachKit's own stop outranks the customer's
+ * causes, and `unread` is last, since a cause that was read is truer than one that could not be. */
 export const SITE_HOLDS = ["reachkit_stopped", "unpaid", "ended", "address_waiting", "publishing_paused", "destination_broken", "unread"] as const;
 export type SiteHold = (typeof SITE_HOLDS)[number];
 

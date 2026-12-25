@@ -9,13 +9,11 @@
 //
 // This module is the shape, and the writer and both readers call it, so the keys cannot drift apart.
 //
-// **The passage is the record.** A stored value without one grounds
-// nothing, so it reads as no grounding at all rather than as a grounding
-// with nothing to mark. The address and the date are each allowed to be
-// missing on their own: a source read but not recorded still marks its
-// passage, and the line simply states less. Nothing here invents a date —
-// an unparseable one is `null`, never epoch zero, which is the whole of
-// issue #268's finding.
+// **The passage is the record.** A stored value without one grounds nothing, so it reads as no
+// grounding at all rather than as a grounding with nothing to mark. The address and the date are
+// each allowed to be missing on their own: a source read but not recorded still marks its passage,
+// and the line simply states less. Nothing here invents a date — an unparseable one is `null`,
+// never epoch zero.
 import type { GroundedFact } from "./rules/types";
 
 /**

@@ -1,17 +1,16 @@
-// BUILD §8 · SPEC §7 (D41) — the generation engine's public entry point.
+// BUILD §8 · SPEC §7 — the generation engine's public entry point.
 //
 // Everything a caller outside `src/lib/generate/` may use, and nothing
 // else. The individual rule modules, the model steps and the store port are
 // internal: a caller that reached them could queue a page the checks never
 // saw.
 //
-// `generateDayPage` is the whole of what the `draft/generate` job calls. It
-// is where the day's page is assembled end to end, in D41's five stages:
+// `generateDayPage` is the whole of what the `draft/generate` job calls. It is where the day's page
+// is assembled end to end, in five stages:
 //
-//   1. **decide** — the week the weekly pass committed supplies the
-//      opportunity planned for the date (`pageForDay`, issue 1559), or
-//      nothing when the week holds none: supply is the cap. Its type is read
-//      off the row (`typeTheResearchFills`), one of seven;
+//   1. **decide** — the week the weekly pass committed supplies the opportunity planned for the
+//      date (`pageForDay`), or nothing when the week holds none: supply is the cap. Its type is
+//      read off the row (`typeTheResearchFills`), one of seven;
 //   2. **context pack** — the knowledge base and the founder's answers, the
 //      market, the site's pages, its own passages and what the research step
 //      read (`pipeline/pack.ts`), inside the one `CAP_DRAFT` context;
@@ -20,8 +19,9 @@
 //
 //   * a draft the checks stopped is skipped in one move (`stopPage`) and its
 //     topic rests until the site's next weekly commit;
-//   * a stopped draft or a customer's stop does not cost its day (D26):
-//     the day's loop (`src/jobs/engine.ts`) writes the next topic (`pageForDay`), each call here being one topic's;
+//   * a stopped draft or a customer's stop does not cost its day: the day's loop
+//     (`src/jobs/engine.ts`) writes the next topic (`pageForDay`), each call here being one
+//     topic's;
 //   * a short pack writes the planned page with what it holds; only a
 //     comparison with no first-hand evidence for a product it names writes
 //     no row and rests its topic.
@@ -72,11 +72,10 @@ export type DayPageOutcome =
   | { ok: true; draftId: string }
   | { ok: false; because: "no_site" }
   | { ok: false; because: "no_scan" }
-  /** SPEC §7: a date holds at most one asset, and this one already has its
-   *  draft — the first draft's kickoff wrote it, or a tick ran twice.
-   *  Reached two ways (issue 886): the read below, which is what saves a
-   *  second delivery's model calls, and `drafts_one_per_site_per_date`,
-   *  which decides two deliveries that both read no row. */
+  /** SPEC §7: a date holds at most one asset, and this one already has its draft — the first
+   * draft's kickoff wrote it, or a tick ran twice. Reached two ways: the read below, which is what
+   * saves a second delivery's model calls, and `drafts_one_per_site_per_date`, which decides two
+   * deliveries that both read no row. */
   | { ok: false; because: "already_drafted" }
   /** §7: supply is the cap. Nothing was invented to fill the day. */
   | { ok: false; because: "no_opportunity" }
@@ -105,8 +104,9 @@ async function dayReady(siteId: string, publishDate: string): Promise<NoPage | {
   const store = generateStore();
   const site = await store.siteFacts(siteId);
   if (site === null) return { ok: false, because: "no_site" };
-  // Issue 886: the tick that delivers this twice stops here, before the first paid call. The read is not the whole
-  // protection — two deliveries running together both pass it — so the row is unique in the database too.
+  // The tick that delivers this twice stops here, before the first paid call. The read is not the
+  // whole protection — two deliveries running together both pass it — so the row is unique in the
+  // database too.
   if (await store.draftOnDate(siteId, publishDate)) return { ok: false, because: "already_drafted" };
   // §8: "the day's page is generated the evening before from the freshest scan." No scan, no measured pages — and no
   // measured pages is no grounded fact, which §8 leaves no way around.
@@ -115,8 +115,9 @@ async function dayReady(siteId: string, publishDate: string): Promise<NoPage | {
   return { ok: true, site, report };
 }
 
-/** D41's decide stage alone, at 0¢: the topic the day's page is written on, or why the day has none. A topic whose rival
- *  check fails is rested and the next taken here, so the research asked next is the written topic's; `rested` names them. `tried` is what this attempt already ended. */
+/** The decide stage alone, at 0¢: the topic the day's page is written on, or why the day has none.
+ * A topic whose rival check fails is rested and the next taken here, so the research asked next is
+ * the written topic's; `rested` names them. `tried` is what this attempt already ended. */
 export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[] }): Promise<(NoPage | { ok: true; opportunityId: string }) & { rested?: string[] }> {
   const ready = await dayReady(a.siteId, a.publishDate);
   if (!ready.ok) return ready;
@@ -149,7 +150,7 @@ export async function generateDayPage(a: {
   if (!ready.ok) return ready;
   const { site, report } = ready;
 
-  // The week's page for the date, after a 0¢ check that it still stands — never a re-ranking of the open pool (issue 1559).
+  // The week's page for the date, after a 0¢ check that it still stands — never a re-ranking of the open pool.
   const opportunity = a.opportunityId === undefined ? await pageForDay(a.siteId, a.publishDate, now) : await opportunityById(a.opportunityId);
   if (opportunity === null) return { ok: false, because: "no_opportunity" };
 
@@ -175,8 +176,9 @@ export async function generateDayPage(a: {
       return outcome;
     });
   } catch (error) {
-    // Issue 886: another delivery of this tick wrote the date's row while this one was writing its page. The index
-    // refused the second row, so this run wrote nothing, and the store gave back its claim: its opportunity is open.
+    // Another delivery of this tick wrote the date's row while this one was writing its page. The
+    // index refused the second row, so this run wrote nothing, and the store gave back its claim:
+    // its opportunity is open.
     if (error instanceof DraftDateTaken) return { ok: false, because: "already_drafted" };
     throw error;
   }
@@ -275,12 +277,11 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
         opportunity: o,
         site: ruleInputs,
         category,
-        // Issue 1248: the market the page is written for, and whether it is
-        // the site's own or the stored report's category.
+        // The market the page is written for, and whether it is the site's own or the stored
+        // report's category.
         market: writingFor.market === null ? { from: "report", category } : { from: "site", ...writingFor.market },
         writingFor,
-        // The founder's own line from setup's fifth question (#1133), else the
-        // business's name.
+        // The founder's own line from setup's fifth question, else the business's name.
         byline: confirmed.profile?.knowledge?.byline ?? ruleInputs.businessName,
         voice: site.voiceText,
         writingVoice,
@@ -301,10 +302,10 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
     return { pack: packOf(market), links, ...(market.pending === true ? { pending: true as const } : {}) };
   };
 
-  // #788: one row for the date across every attempt.
+  // One row for the date across every attempt.
   let draftId = a.draftId;
-  // The pack is built once for an opportunity: a write call tried again
-  // (#813) is written from the pack the first one was.
+  // The pack is built once for an opportunity: a write call tried again is written from the pack
+  // the first one was.
   const packs = new Map<string, Awaited<ReturnType<typeof packFor>>>();
   let retry: { shorter?: true } = {};
   for (let attempt = 1; ; attempt++) {
@@ -354,8 +355,8 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
   }
 }
 
-/** What the site's last research page was written from, so the next one is
- *  written only when a figure has changed (D42, 4). */
+/** What the site's last research page was written from, so the next one is written only when a
+ * figure has changed (4). */
 async function previousResearchOf(siteId: string): Promise<PackMeasurements | null> {
   const store = generateStore();
   const meta = await store.lastMetaOfType(siteId, "research");

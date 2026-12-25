@@ -1,8 +1,9 @@
-// SPEC §7 (2026-10-04, D41 stage 2) — the context pack.
+// SPEC §7 — the context pack.
 //
-// One JSON object per page: everything the writer is handed, and nothing else it may write from. It is stored with
-// the draft (`drafts.meta.pack`), shown on the draft screen under *written from your business*, and cached on disk
-// by `npm run page` (D43) — so a page can always be read beside what it was written from.
+// One JSON object per page: everything the writer is handed, and nothing else it may write from. It
+// is stored with the draft (`drafts.meta.pack`), shown on the draft screen under *written from your
+// business*, and cached on disk by `npm run page` — so a page can always be read beside what it was
+// written from.
 //
 // It holds the knowledge base and the founder's answers with the never-claim
 // list, the market and the rivals, the target question, every published and
@@ -11,9 +12,10 @@
 // type — the questions buyers were recorded asking, what the latest pass
 // measured, or the web results of the last 30 days.
 //
-// **Code then holds the pack against the template's *pack must hold* line** (`missingFrom`, `../standard.ts`). A pack short of it writes
-// nothing: the page stops, naming what is missing by its handle. And **what a new page adds** (D12, issue 1143) is
-// counted here, over the pack, before the write call: the facts whose words are on none of the top results read.
+// **Code then holds the pack against the template's *pack must hold* line** (`missingFrom`,
+// `../standard.ts`). A pack short of it writes nothing: the page stops, naming what is missing by
+// its handle. And **what a new page adds** is counted here, over the pack, before the write call:
+// the facts whose words are on none of the top results read.
 //
 // **What the pages above a page cover** (`../rules/gaps.ts`): on a new how-to or Q&A, the pack carries `gaps` — the subtopics two or more of the top results head a section with
 // that the page heads none with, each with the claims of the pack it may be written from. A gap no claim speaks to is
@@ -55,7 +57,7 @@ export interface PackFact {
   passage: string;
   url: string;
   readAt: string;
-  /** A measurement of the report's own (issue 1163), not a page of theirs. */
+  /** A measurement of the report's own, not a page of theirs. */
   report?: true;
 }
 
@@ -73,17 +75,16 @@ export interface PackMeasurements {
   questions: { search: string; answered: boolean; namesBusiness: boolean; citedSites: number }[];
 }
 
-/** One subtopic the pages above a page cover and it does not (issue
- *  1521): a heading as the highest-placed of them words it, how many of the
- *  top results head a section with it, and the addresses of the pack's
- *  claims a section on it may be written from. */
+/** One subtopic the pages above a page cover and it does not: a heading as the highest-placed of
+ * them words it, how many of the top results head a section with it, and the addresses of the
+ * pack's claims a section on it may be written from. */
 export interface PackGap {
   heading: string;
   coveredBy: number;
   claims: string[];
 }
 
-/** One fact the pack holds that the top results do not state (D12). */
+/** One fact the pack holds that the top results do not state. */
 export interface AddedClaim {
   claim: string;
   business: boolean;
@@ -102,11 +103,9 @@ export interface ContextPack {
   /** A live page an earlier rule refreshed: its title was its live one, so it is not judged as a new page's. */ refreshed?: true;
   /** The query's own type, where the ladder fell from it to `type`: the needs the page keeps of it (`packNeeds`). */ own?: WrittenType;
   builtAt: string;
-  /** The site's country and language (SPEC §6, owner D66, issue 1311),
-   *  where they are not the United States and English: the page is written
-   *  in this language, for buyers in this country, and its questions and
-   *  searches are in it. Absent on a pack built before D66 and on every US
-   *  English one, which is what every pack was. */
+  /** The site's country and language (SPEC §6), where they are not the United States and English:
+   * the page is written in this language, for buyers in this country, and its questions and
+   * searches are in it. Absent on an older pack and on every US English one. */
   locale?: Locale;
   target: { question: string; searches: string[]; promise?: string; /** The title the row was planned with. */ title?: string }; /** Its search is about ideas or a method (`explainsTopic`). */ ideas?: true;
   business: {
@@ -131,12 +130,11 @@ export interface ContextPack {
   claims: PackClaim[];
   /** The rivals whose own pages yielded a claim, with the amounts those pages state where they state any. */
   products: (ResearchedProduct & { prices?: string[] })[];
-  /** Issue 1508: on a page of alternatives to one product, its domain. It
-   *  has a row in the table, marked, and is not one of the options. */
+  /** On a page of alternatives to one product, its domain. It has a row in the table, marked, and
+   * is not one of the options. */
   baseline?: string;
-  /** *Current insights* (issue 1262): each dated news result that was read,
-   *  and whether it was judged to be about the market. Only one that was has
-   *  a claim in `claims`. */
+  /** *Current insights*: each dated news result that was read, and whether it was judged to be
+   * about the market. Only one that was has a claim in `claims`. */
   news?: JudgedResult[];
   /** What the research cites, by tier and by age: stored with the pack at `meta.pack.mix` and `meta.pack.ages`. */
   mix?: SourceMix; ages?: SourceAges;
@@ -144,25 +142,23 @@ export interface ContextPack {
   pages: SitePage[];
   /** The site's own pages this page links. */
   links: { url: string; label: string; purpose: string | null }[];
-  /** What buyers were seen to ask about the target, each with a fact in
-   *  this pack that answers it (issue 1263; D61). A Q&A's sections are
-   *  these; every other new page heads a section with one where it is what
-   *  the section answers (issue 1390). */
+  /** What buyers were seen to ask about the target, each with a fact in this pack that answers it.
+   * A Q&A's sections are these; every other new page heads a section with one where it is what the
+   * section answers. */
   questions: string[];
-  /** The voice the page is written in (issue 1390). Absent on a pack built
-   *  before it, which was written as the house rules alone said. */
+  /** The voice the page is written in. Absent on a pack built before it, which was written as the
+   * house rules alone said. */
   voice?: PageVoice;
   measurements: PackMeasurements | null;
-  /** Issue 1521: the subtopics the page may add a
-   *  section on. Absent on every other pack, and where there are none. */
+  /** The subtopics the page may add a section on. Absent on every other pack, and where there are
+   * none. */
   gaps?: PackGap[];
   adds: AddsRecord;
   /** What the template's *pack must hold* line asks that this pack lacks. */
   missing: PackNeed[];
-  /** Issue 1539: facts of the business an AI answer misstated, on this
-   *  page's topic — what an answer said (`says`) and what the site's own
-   *  page (`url`; `null`, the founder) states (`site`). The page states
-   *  `site` plainly. Absent where there is none, and on every pack before. */
+  /** Facts of the business an AI answer misstated, on this page's topic — what an answer said
+   * (`says`) and what the site's own page (`url`; `null`, the founder) states (`site`). The page
+   * states `site` plainly. Absent where there is none, and on every pack before. */
   corrections?: PackCorrection[];
   /** The one fact of the site's own measured data a page about that measurement states once, where one is on its topic. */
   ownData?: OwnDataFact;
@@ -232,8 +228,8 @@ export function knowledgeTexts(knowledge: PromptKnowledge | undefined): string[]
 export function measurementsOf(report: StoredReport): PackMeasurements | null {
   if (!report.complete) return null;
   const score = report.verdict.scoreAndBand;
-  // The tracked buyer prompts are the weekly AI measure (SPEC §6, D19): where
-  // the pass asked them, they are what it measured.
+  // The tracked buyer prompts are the weekly AI measure (SPEC §6): where the pass asked them, they
+  // are what it measured.
   const prompts = report.prompts;
   if (prompts !== undefined && prompts.asked.length > 0) {
     return {
@@ -292,27 +288,25 @@ function namesRival(question: string, rival: NamedRival): boolean {
 }
 
 /**
- * A question that says a rival's name in another sense of the word (issue
- * 1506): "Profound alternative word?" asks for a synonym, not for a rival
- * to Profound. It names a rival and asks about the word itself — its
- * meaning, a synonym, how it is said — in any language's words
- * (`SHAPES.wordSense`). Not a buyer question, whatever the market.
+ * A question that says a rival's name in another sense of the word: "Profound alternative word?"
+ * asks for a synonym, not for a rival to Profound. It names a rival and asks about the word itself
+ * — its meaning, a synonym, how it is said — in any language's words (`SHAPES.wordSense`). Not a
+ * buyer question, whatever the market.
  */
 function otherSenseOfRival(question: string, rivals: readonly NamedRival[]): boolean {
   if (!rivals.some((rival) => namesRival(question, rival))) return false;
   return SHAPES.wordSense.test(question.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim());
 }
 
-/** The fewest words a related search has to be read as a question (D61). */
+/** The fewest words a related search has to be read as a question. */
 const RELATED_MIN_WORDS = 3;
 
 const ASKS_PRICE_RE = SHAPES.asksPrice;
 
 /**
- * The pack holds a fact that answers the question (issue 1263). One that
- * names rivals needs a claim read off each one's own page — its pricing page
- * where the question asks what it costs. Any other needs a business fact or
- * a market claim that shares two of its subject words, or its one.
+ * The pack holds a fact that answers the question. One that names rivals needs a claim read off
+ * each one's own page — its pricing page where the question asks what it costs. Any other needs a
+ * business fact or a market claim that shares two of its subject words, or its one.
  */
 function answerable(
   question: string,
@@ -396,7 +390,7 @@ function buyerQuestions(a: {
   // A related search is worded as the question it asks. One of a word or two is a name or a topic ("hubspot"), which
   // nobody is asking anything by.
   const related = (a.asked?.related ?? []).filter((row) => row.search.trim().split(/\s+/).length >= RELATED_MIN_WORDS).map((row) => templateQuestion(row.search, a.language));
-  // SPEC §6 (D49, issue 1270): a label of the market nobody searches is never printed.
+  // SPEC §6: a label of the market nobody searches is never printed.
   const labels = (a.market?.unsearched ?? []).map(flat);
   const tracked = new Set((a.report.prompts?.asked ?? []).map((asked) => flat(asked.text)));
   const asked = [...(a.asked?.peopleAlsoAsk ?? []), ...related]
@@ -420,16 +414,17 @@ function buyerQuestions(a: {
 }
 
 /**
- * What a new page adds (SPEC §7, D12; a check over the pack since D41): its facts whose words are on none of the top
- * results read. A business fact counts; a market claim where read off a rival's own page, a study or a primary source,
- * never a top result. On a page built from outside facts (issue 1486) the report's own measurements are no gain.
+ * What a new page adds (SPEC §7): its facts whose words are on none of the top results read. A
+ * business fact counts; a market claim where read off a rival's own page, a study or a primary
+ * source, never a top result. On a page built from outside facts the report's own measurements are
+ * no gain.
  */
 export function packAdds(a: {
   facts: readonly PackFact[];
   claims: readonly PackClaim[];
   topResults: readonly { url: string; text: string }[];
   newPage: boolean;
-  /** Whether the report's measurements count (issue 1163). Absent, they do. */
+  /** Whether the report's measurements count. Absent, they do. */
   reportCounts?: boolean;
 }): AddsRecord {
   const top = a.topResults.map((result) => fold(result.text));
@@ -444,12 +439,11 @@ export function packAdds(a: {
 }
 
 /**
- * The target's words a business's own facts can state (issue 1477). A
- * rival's name is not one: "peec ai alternatives" and "profound vs otterly"
- * are about the market those rivals sell in, and no business describes
- * itself by its rivals' names. Where the target is nothing but names and
- * the words every search shares, the market's own words stand for it: its
- * category and the job it is concluded to do, as the pack carries them.
+ * The target's words a business's own facts can state. A rival's name is not one: "peec ai
+ * alternatives" and "profound vs otterly" are about the market those rivals sell in, and no
+ * business describes itself by its rivals' names. Where the target is nothing but names and the
+ * words every search shares, the market's own words stand for it: its category and the job it is
+ * concluded to do, as the pack carries them.
  */
 export function ownTopicWords(pack: Pick<ContextPack, "target" | "business">): Set<string> {
   const market = pack.business.market as { job?: unknown; rivals?: unknown } | null;
@@ -468,8 +462,8 @@ export function ownTopicWords(pack: Pick<ContextPack, "target" | "business">): S
 }
 
 /**
- * The rivals a "vs" search sets against each other without the business
- * (owner ruling R31), each by name and domain; empty on any other search.
+ * The rivals a "vs" search sets against each other without the business, each by name and domain;
+ * empty on any other search.
  */
 export function rivalsOnlyVersus(pack: Pick<ContextPack, "target" | "business">): NamedRival[] {
   const search = (pack.target.searches[0] ?? pack.target.question).toLowerCase();
@@ -489,11 +483,9 @@ export function rivalsOnlyVersus(pack: Pick<ContextPack, "target" | "business">)
 }
 
 /**
- * The facts AI answers misstated that a page on this target owns (issue
- * 1539): a price where the target asks what something costs or names the
- * fact's words, a count or a place where the target names the fact's words.
- * Read from the stored report's answers against the knowledge base, at no
- * cost.
+ * The facts AI answers misstated that a page on this target owns: a price where the target asks
+ * what something costs or names the fact's words, a count or a place where the target names the
+ * fact's words. Read from the stored report's answers against the knowledge base, at no cost.
  */
 export function correctionsFor(a: {
   report: Pick<StoredReport, "prompts">;
@@ -516,8 +508,8 @@ export interface PackInputs {
   site: { businessName: string | null; domain: string; doNotClaim: readonly string[]; rivals: readonly string[] };
   category: string;
   market?: unknown;
-  /** The market in force, as the page is written for it (issue 1248): what a
-   *  Q&A's measured questions are held to. Absent on a lead's page. */
+  /** The market in force, as the page is written for it: what a Q&A's measured questions are held
+   * to. Absent on a lead's page. */
   writingFor?: WritingMarket | null;
   byline: string | null;
   voice: string | null;
@@ -533,11 +525,10 @@ export interface PackInputs {
   /** The measurements the site's last research page was written from. */
   previousResearch?: PackMeasurements | null;
   now: Date;
-  /** The site's country and language (D66). Absent is the United States in
-   *  English. */
+  /** The site's country and language. Absent is the United States in English. */
   locale?: Locale;
-  /** The voice the customer fixed in Settings (`sites.writing_voice`);
-   *  `null` or absent, it is chosen for the page (issue 1390). */
+  /** The voice the customer fixed in Settings (`sites.writing_voice`); `null` or absent, it is
+   * chosen for the page. */
   writingVoice?: WritingVoice | null;
   /** The site's other live pages, with their Markdown. Absent reads as none. */
   livePages?: readonly { url: string; markdown: string }[];
@@ -557,10 +548,9 @@ function statedOn(passage: string, pages: readonly string[]): number {
 }
 
 /**
- * The site's own passages in the order they are offered (issue 1509): one
- * already stated on `PACK.repeatedOn` or more of the site's live pages goes
- * last, each group in the order it came. A café's "open since 1998" is
- * still a fact of the café; it is simply not what the next page leads with.
+ * The site's own passages in the order they are offered: one already stated on `PACK.repeatedOn` or
+ * more of the site's live pages goes last, each group in the order it came. A café's "open since
+ * 1998" is still a fact of the café; it is simply not what the next page leads with.
  */
 export function freshFirst<T extends { fact: { passage: string } }>(facts: readonly T[], livePages: readonly string[]): T[] {
   const pages = livePages.map(pageText);
@@ -572,15 +562,16 @@ export function buildPack(a: PackInputs): ContextPack {
   const searches = [...new Set([...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries])];
   const angle = a.opportunity.evidence !== undefined && "angle" in a.opportunity.evidence ? a.opportunity.evidence.angle : null, question = (angle == null ? null : a.opportunity.title) ?? searches[0] ?? a.opportunity.title ?? a.opportunity.targetRef; // a kept angle is the page's question
   const livePages = a.livePages ?? [], language = a.locale?.language ?? "en";
-  // Issue 1490: the site's own measurements only on a research page.
+  // The site's own measurements only on a research page.
   const allowed = freshFirst(
     a.facts.filter((sourced) => !neverASource(sourced.fact.url) && (sourced.report !== true || reportFactsAllowed(a.type))),
     livePages.map((page) => page.markdown)
   );
   const packFacts = (from: readonly SourcedFact[]): PackFact[] =>
     from.slice(0, PACK.facts).map(({ fact, report }) => ({ passage: fact.passage, url: fact.url, readAt: fact.readAt.toISOString(), ...(report === true ? { report: true as const } : {}) }));
-  // SPEC §7 (owner D59, issue 1287): a rival's price read more than 30 days ago is not handed to the writer. A product
-  // left with no claim of its own is no longer one the page may name; one whose own pages state amounts carries them.
+  // SPEC §7: a rival's price read more than 30 days ago is not handed to the writer. A product left
+  // with no claim of its own is no longer one the page may name; one whose own pages state amounts
+  // carries them.
   const current = a.research.facts.filter((fact) => !neverASource(fact.url) && !staleRivalPrice({ kind: fact.kind, readAt: fact.readAt.toISOString() }, a.now));
   // Best tier first (SPEC §7 *The content standard*), newest credible first inside each.
   const claims: PackClaim[] = byTier(newestCredible(current, a.now)).map(({ readAt, ...fact }) => ({ ...fact, readAt: readAt.toISOString() }));
@@ -652,8 +643,9 @@ export function buildPack(a: PackInputs): ContextPack {
   };
   const missing = missingFrom(pack, a.previousResearch ?? null);
   const corrections = correctionsFor({ report: a.report, knowledge: a.profile?.knowledge, target: [question, ...searches], language: a.locale?.language ?? "en" });
-  // SPEC §7 (D47): a comparison short of an own price, or with no table for want of rivals, still gets a page as a Q&A,
-  // which states no price. A table short only of `RESEARCH.optionsMin` options stays short, and the day goes on.
+  // SPEC §7: a comparison short of an own price, or with no table for want of rivals, still gets a
+  // page as a Q&A, which states no price. A table short only of `RESEARCH.optionsMin` options stays
+  // short, and the day goes on.
   const table = TEMPLATES.listicle.blocks.table;
   const noComparison = table !== undefined && comparisonTable(pack, table.rivals) === null;
   if (a.type === "listicle" && (missing.includes("own_price") || (missing.includes("options") && noComparison))) return buildPack({ ...a, type: "qa" });

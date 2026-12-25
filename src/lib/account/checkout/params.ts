@@ -7,9 +7,8 @@
 // The negative fields are written out so adding a question is a visible diff
 // against an asserted object rather than an argument at a call site.
 //
-// `automatic_tax: { enabled: false }` is DECISIONS' 2026-08-28 ruling — no
-// Stripe Tax at launch. No `allow_promotion_codes`: Stripe refuses it beside
-// `discounts`, and left out it shows no code field (REQ-022 c3, one plan).
+// `automatic_tax: { enabled: false }`: no Stripe Tax at launch. No `allow_promotion_codes`: Stripe
+// refuses it beside `discounts`, and left out it shows no code field (one plan).
 //
 // **Frozen, and asserted key by key.** `tests/account/checkout/params.test.ts`
 // asserts the object has exactly these keys, so a field added here fails
@@ -25,7 +24,6 @@ export interface CheckoutParams {
   /** Stripe asks for an address only where the payment method needs one. */
   readonly billing_address_collection: "auto";
   readonly tax_id_collection: { readonly enabled: false };
-  /** DECISIONS 2026-08-28 · ADR-052. */
   readonly automatic_tax: { readonly enabled: false };
   // No `customer_creation`: Stripe accepts it in `payment` mode only and
   // refuses a subscription session that carries it. Subscription mode
@@ -34,7 +32,7 @@ export interface CheckoutParams {
   readonly custom_fields: readonly [];
   /** Launch only: the list Price less the launch coupon, so Stripe's page shows the list price, the offer's name and what is paid. */
   readonly discounts?: readonly [{ readonly coupon: typeof LAUNCH_COUPON_ID }];
-  /** REQ-022 c4 — the same currency wherever the buyer is. */
+  /** The same currency wherever the buyer is. */
   readonly currency: typeof PRICE_CURRENCY;
   /** Words beside Subscribe, not a field: the guarantee, led in the launch by the lock Stripe's page cannot show. */
   readonly custom_text: { readonly submit: { readonly message: string } };

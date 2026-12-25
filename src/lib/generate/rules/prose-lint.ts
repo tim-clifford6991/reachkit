@@ -1,6 +1,5 @@
-// SPEC §7 (owner, 2026-10-10, issue 1390) — the library half of the prose
-// check: `slopless`'s rules, run over an English page through textlint's
-// kernel.
+// SPEC §7 — the library half of the prose check: `slopless`'s rules, run over an English page
+// through textlint's kernel.
 //
 // **Why a library.** The turns of phrase a model reaches for are a moving
 // list somebody else already keeps; the rules read structure ("not X. It's

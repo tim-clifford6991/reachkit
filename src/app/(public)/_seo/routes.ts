@@ -1,5 +1,4 @@
-// BUILD §3 — one row per public route, and what its <head> says.
-// src/app/(public)/_seo/routes.ts — issue #326
+// BUILD §3 — one row per public route, and what its <head> says. src/app/(public)/_seo/routes.ts
 //
 // §3 lists the public routes; this is the same list with the two sentences
 // each of them owes a search result attached to it, and one flag saying
@@ -13,21 +12,19 @@
 // below and by `metadata.ts`'s `robots` directive, so a page cannot be
 // listed for crawling and told not to be indexed, or the reverse.
 //
-// Three indexable rows carry a `{param}` (issue 1458): the comparisons, the
-// teardowns and the answer page. Each declares the addresses it serves, and
-// those are what the sitemap names.
+// Three indexable rows carry a `{param}`: the comparisons, the teardowns and the answer page. Each
+// declares the addresses it serves, and those are what the sitemap names.
 //
 // **These routes are `indexable: false`, and each for its own reason:**
 //
-//   · `/scan/{domain}` — ADR-002 decision 1 and REQ-001 c8: report pages
+//   · `/scan/{domain}`: report pages
 //     are `noindex` forever and appear in no sitemap the product
 //     publishes. The page's own `metadata` said so before this table
 //     existed and still does; the table agrees with it rather than
 //     replacing it.
 //   · `/veto/{token}` and `/opt-out/{token}` — the path *is* the
-//     credential. An indexed stop link is a stop link published to
-//     everyone who can read a search result (issue #144's reasoning for
-//     the veto page, which holds identically for the opt-out one).
+//     credential. An indexed stop link is a stop link published to everyone who can read a search
+//     result.
 //   · `/signin` — a sign-in form has nothing to rank and is the one public
 //     screen whose whole job is to hand out a credential by mail. It is
 //     reachable, linked from every header, and left out of the index
@@ -52,8 +49,8 @@ export interface PublicRouteSeo {
   readonly indexable: boolean;
   /** The slots a static row's sentences declare, filled from the constants. */
   readonly vars?: Readonly<Record<string, string>>;
-  /** Every address an indexable `{param}` route serves, for the sitemap
-   *  (issue 1458). A pattern is not an address; this list is. */
+  /** Every address an indexable `{param}` route serves, for the sitemap. A pattern is not an
+   * address; this list is. */
   readonly addresses?: () => readonly string[];
 }
 
@@ -84,8 +81,7 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     description: "meta.scans.description",
     indexable: true,
   },
-  // SPEC §1 2026-10-10 (issue 1396): how the product works and who builds
-  // it, both written to be found.
+  // SPEC §1: how the product works and who builds it, both written to be found.
   how: {
     route: "/how-it-works",
     title: "meta.how.title",
@@ -123,9 +119,9 @@ export const PUBLIC_ROUTE_SEO = Object.freeze({
     // Read from the Terms and the privacy notice that link it; nobody searches for it.
     indexable: false,
   },
-  // Issue 1458: the pages Google still ranks from earlier versions, at the
-  // addresses they were first published under. An article's title and
-  // description are its own data, carried in the two `meta.article.*` slots.
+  // The pages Google still ranks from earlier versions, at the addresses they were first published
+  // under. An article's title and description are its own data, carried in the two `meta.article.*`
+  // slots.
   compare: {
     route: "/compare",
     title: "meta.compare.title",
@@ -230,9 +226,9 @@ export const PUBLIC_ROUTE_SEO_ROWS: readonly PublicRouteSeo[] = Object.freeze(
 /**
  * The paths the app host's sitemap names, in the order it names them.
  *
- * Derived, never typed twice: every `indexable` row — a static one as its
- * own address, a `{param}` one as the addresses it declares (issue 1458).
- * An indexable pattern with no `addresses` is absent rather than wrong.
+ * Derived, never typed twice: every `indexable` row — a static one as its own address, a `{param}`
+ * one as the addresses it declares. An indexable pattern with no `addresses` is absent rather than
+ * wrong.
  */
 export function sitemapPaths(): readonly string[] {
   return PUBLIC_ROUTE_SEO_ROWS.filter((row) => row.indexable).flatMap((row) =>

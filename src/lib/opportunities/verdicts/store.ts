@@ -14,23 +14,21 @@
 // site- or publication-scoped by an explicit predicate — the scoping the
 // policy would have applied, applied here instead.
 //
-// **This module reaches no network.** There is no `fetch` here and no
-// import from `src/lib/egress/**`, in this file or anywhere under
-// `verdicts/`: REQ-063's non-goal is "any look at a published page's
-// address", and the only look there has ever been is the one check at 24
-// hours, whose *record* is read below (`publications.verify`) and never
-// re-taken. `no-look.test.ts` asserts it at source level.
+// **This module reaches no network.** There is no `fetch` here and no import from
+// `src/lib/egress/**`, in this file or anywhere under `verdicts/`: a verdict never looks at a
+// published page's address, and the only look there has ever been is the one check at 24 hours,
+// whose *record* is read below (`publications.verify`) and never re-taken. `no-look.test.ts`
+// asserts it at source level.
 import { MOVES_FOLLOWED } from "@/lib/config/constants";
 import { dbAdmin, type Json } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { reviveDates } from "../row";
-// The shapes the one check at 24 hours records, declared by the publishing
-// module that owns them (#45's `src/lib/publish/types.ts`) and read here,
-// never re-declared: `page_not_found` and `could_not_confirm` carry
-// different payloads there precisely so they cannot be given one shape,
-// and a projection of my own would have thrown that separation away. The
-// direction `src/lib/opportunities -> src/lib/publish` closes no cycle —
-// nothing under `src/lib/publish/` imports this module.
+// The shapes the one check at 24 hours records, declared by the publishing module that owns them
+// (`src/lib/publish/types.ts`) and read here, never re-declared: `page_not_found` and
+// `could_not_confirm` carry different payloads there precisely so they cannot be given one shape,
+// and a projection of my own would have thrown that separation away. The direction
+// `src/lib/opportunities -> src/lib/publish` closes no cycle — nothing under `src/lib/publish/`
+// imports this module.
 import type { VerifyOutcome } from "@/lib/publish/types";
 import { readStoredCheck } from "@/lib/publish/verify/stored";
 import { reportOrNone, type StoredReport } from "@/lib/scan/report";
@@ -51,10 +49,9 @@ export interface PublishedPage {
    *  opportunity's creation and never rewritten. */
   readonly acceptance: Acceptance;
   readonly publishedAt: Date;
-  /** Non-null once the customer unpublished it (REQ-056 c7). */
+  /** Non-null once the customer unpublished it. */
   readonly unpublishedAt: Date | null;
-  /** The domain this page was published under, compared with the week's
-   *  (REQ-071 c14). */
+  /** The domain this page was published under, compared with the week's. */
   readonly domain: string;
   /** What the one check at 24 hours recorded, or `null` where it has not
    *  run — which is neither a failure nor a confirmation and qualifies
@@ -62,19 +59,15 @@ export interface PublishedPage {
    *  is a `VerifyDisposition`, which `src/lib/publish/verify/due.ts`
    *  decides and this node does not. */
   readonly verification: VerifyOutcome | null;
-  /** The address the page is served at. It is what makes the page a
-   *  member of the judged population.
-   *  It is also how a mail names the page: an address is measured fact,
-   *  where a page's title is model-written text a mail may not speak in
-   *  ReachKit's own voice (§8, REQ-093). */
+  /** The address the page is served at. It is what makes the page a member of the judged
+   * population. It is also how a mail names the page: an address is measured fact, where a page's
+   * title is model-written text a mail may not speak in ReachKit's own voice (§8). */
   readonly liveUrl: string;
-  /** The addresses this page answered at before (issue 1487, 1518): each
-   *  one it moved from by a retarget. A row at any of them is this page's place.
-   *  Absent reads as none. */
+  /** The addresses this page answered at before: each one it moved from by a retarget. A row
+   * at any of them is this page's place. Absent reads as none. */
   readonly earlierUrls?: readonly string[];
-  /** SPEC §6 (D60, issue 1288): what the page is for, as its draft
-   *  recorded it. `null` or absent on a page published before intent was
-   *  recorded, which the next verdict fills from its opportunity. */
+  /** SPEC §6: what the page is for, as its draft recorded it. `null` or absent on a page published
+   * before intent was recorded, which the next verdict fills from its opportunity. */
   readonly intent?: PageIntent | null;
   /** The draft that record lives on, and the opportunity's own volume to
    *  fill it from. */
@@ -129,8 +122,7 @@ export interface VerdictStore {
   /** Inserts this week's rows. A row the unique key already holds is
    *  skipped rather than raised: idempotency is the index, not a guard. */
   insert(rows: readonly VerdictInsert[]): Promise<void>;
-  /** SPEC §6 (D60, issue 1288): the prompts the site tracks today, which a
-   *  page's intent is matched against. */
+  /** SPEC §6: the prompts the site tracks today, which a page's intent is matched against. */
   trackedPrompts(siteId: string): Promise<readonly IntentPrompt[]>;
   /** Writes a page's intent onto its draft (`drafts.meta.intent`). */
   recordIntent(a: { draftId: string; intent: PageIntent }): Promise<void>;
@@ -139,18 +131,14 @@ export interface VerdictStore {
 // ── Reading the two stored blobs ────────────────────────────────────────
 
 /**
- * `publications.verify`, read as the three outcomes REQ-062 records.
+ * `publications.verify`, read as its three recorded outcomes.
  *
- * **One reader, and it is the writer's own** (issue #50). The column is
- * written by `src/lib/publish/verify/` and `readStoredCheck` is that
- * module's projection of it, so the shape is stated once and a reader here
- * cannot come to disagree with the writer about it. Before #50 landed this
- * function guessed the on-disk shape — it read the four flags as bare
- * booleans at the top level, in two spellings — and the writer stores them
- * as `Measured<boolean>` under `checks`, which that guess would have read
- * as four checks that said nothing on every page ever published. The
- * failure would have been silent: every verdict still computed, every
- * screen still correct, and the four outcomes permanently unmeasured.
+ * **One reader, and it is the writer's own**. The column is written by `src/lib/publish/verify/`
+ * and `readStoredCheck` is that module's projection of it, so the shape is stated once and a reader
+ * here cannot come to disagree with the writer about it. The writer stores the four flags as
+ * `Measured<boolean>` under `checks`, never as bare booleans at the top level. The failure would
+ * have been silent: every verdict still computed, every screen still correct, and the four outcomes
+ * permanently unmeasured.
  *
  * Total and unguessing: a blob this function cannot read is `null` — the
  * check has said nothing — and never `page_not_found`, which is terminal.
@@ -191,9 +179,9 @@ interface PublicationRow {
   sites: { domain: string | null } | null;
 }
 
-/** The test a published page is judged by (issue 795): the one recorded on the
- *  publication at publish time, else its opportunity's, else "top 20 for"
- *  the search the opportunity targets. `null` only where none exists. */
+/** The test a published page is judged by: the one recorded on the publication at publish time,
+ * else its opportunity's, else "top 20 for" the search the opportunity targets. `null` only where
+ * none exists. */
 function acceptanceOf(row: PublicationRow): unknown {
   const opportunity = row.drafts?.opportunities;
   const query = opportunity?.target_query?.trim() ?? "";
@@ -201,10 +189,9 @@ function acceptanceOf(row: PublicationRow): unknown {
 }
 
 /**
- * The addresses a page answered at before (issue 1487, 1518), from the
- * site's publications already read. An Improve row's `target_ref` is the
- * address the page it updates had; where that is another address, the page
- * moved from it, and the publication that served it may itself have moved.
+ * The addresses a page answered at before, from the site's publications already read. An
+ * Improve row's `target_ref` is the address the page it updates had; where that is another address,
+ * the page moved from it, and the publication that served it may itself have moved.
  */
 export function earlierAddresses(
   row: Pick<PublicationRow, "id" | "live_url" | "drafts">,

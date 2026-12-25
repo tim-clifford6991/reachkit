@@ -1,4 +1,4 @@
-// BUILD §9 · §4.7 — the publishing settings leaf's public face. A barrel only: siblings import each other by file (ADR-092).
+// BUILD §9 · §4.7 — the publishing settings leaf's public face. A barrel only: siblings import each other by file.
 export {
   adoptBrowserTimezone,
   invalidFields,

@@ -42,9 +42,10 @@ export interface PublishedPageRecord {
   liveUrl: string;
 }
 
-/** Who the page is published by (UI-SPEC S19; §14.6: "Customer is publisher of record: their domain, their identity").
- *  `name` is the domain, the one identity fact the customer gave, never a name we derived. No category draws no eyebrow;
- *  no zone writes dates in UTC, never a zone we picked (REQ-073 c1). */
+/** Who the page is published by (UI-SPEC S19; §14.6: "Customer is publisher of record: their
+ * domain, their identity"). `name` is the domain, the one identity fact the customer gave, never a
+ * name we derived. No category draws no eyebrow; no zone writes dates in UTC, never a zone we
+ * picked. */
 export interface HostedPublisher {
   name: string;
   category: string | null;
@@ -64,7 +65,7 @@ export interface HostedListing {
   siteId: string;
   slug: string;
   title: string;
-  /** The H1 (SPEC §7, D51) from `drafts.meta.heading`, or `null` where the title is the heading. */
+  /** The H1 (SPEC §7) from `drafts.meta.heading`, or `null` where the title is the heading. */
   heading: string | null;
   /** `drafts.meta.description`, or `null`. */
   description: string | null;
@@ -247,9 +248,10 @@ function offerOf(market: unknown): HostedIdentity["offer"] {
   return category === null ? null : { category, place: text(current?.serves?.name), region: text(current?.serves?.region) };
 }
 
-/** The site's identity: three profile columns and one line, the site's own first claim where it speaks as the business,
- *  else what its market says it sells. Never the job, which speaks of the buyer, nor a setup answer (SPEC §7, D53),
- *  which is a note for the writer. A failed read draws the domain and a tile, never taking the page down. */
+/** The site's identity: three profile columns and one line, the site's own first claim where it
+ * speaks as the business, else what its market says it sells. Never the job, which speaks of the
+ * buyer, nor a setup answer (SPEC §7), which is a note for the writer. A failed read draws the
+ * domain and a tile, never taking the page down. */
 export async function hostedIdentity(a: { siteId: string; domain: string }): Promise<HostedIdentity> {
   const fallback: HostedIdentity = { name: a.domain, logoType: null, line: null };
   try {

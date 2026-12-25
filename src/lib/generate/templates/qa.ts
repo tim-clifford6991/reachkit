@@ -1,13 +1,13 @@
-// SPEC §7 (D42, 5) — Q&A.
+// SPEC §7 (5) — Q&A.
 import { CITES_MARKET } from "@/lib/config/constants";
 import { businessSection, gapSection } from "./how-to";
 import type { Template } from "./types";
 
 export const qa: Template = {
   type: "qa",
-  // Issue 1486: answered from cited outside facts; the business is one section.
+  // Answered from cited outside facts; the business is one section.
   for: "Answer directly the questions buyers ask on one topic, each from the fact that answers it — the outside sources in `pack.claims` first where it holds them, the platform's or authority's own documentation (`primary`) before others — and say how this business handles the topic in its own one section.",
-  // Issue 1389: the question where the search is one, else its answer.
+  // The question where the search is one, else its answer.
   sections: [
     {
       key: "question",
@@ -22,7 +22,7 @@ export const qa: Template = {
   length: { floor: 1200, target: 1500, ceiling: 2100, kept: 1400, keptAim: { floor: 900, target: 1100 } },
   research: true,
   sources: CITES_MARKET.min,
-  // A page with no business fact stands on research alone (owner, #2511).
+  // A page with no business fact stands on research alone.
   packMustHold: [{ need: "buyer_questions", min: 5 }, { need: "outside_sources" }],
 };
 

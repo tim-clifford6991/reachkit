@@ -1,10 +1,9 @@
 // BUILD §4.1 module 3 — the lines a founder pastes into their robots file
 //
-// Composed from the one pinned agent list (`AI_READER_AGENTS`, ADR-022)
-// and from no other source. Never from a model, never from a template read
-// out of data, never assembled from a report field: a wrong robots line is
-// worse than none, so this file's whole output is a function of which
-// members of that pin are blocked.
+// Composed from the one pinned agent list (`AI_READER_AGENTS`) and from no other source. Never from
+// a model, never from a template read out of data, never assembled from a report field: a wrong
+// robots line is worse than none, so this file's whole output is a function of which members of
+// that pin are blocked.
 //
 // The output order is the pin's, always — the pin is what is iterated, not
 // the argument — so two reports blocking the same agents in a different

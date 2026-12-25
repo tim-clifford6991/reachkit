@@ -1,16 +1,14 @@
 // BUILD §4.7, §9 — unpublish everything, and publishing stays off.
 //
-// REQ-079 criterion 4: a page live at a destination ReachKit serves is no
-// longer served. An unpublish that did not complete leaves the page live, so
-// it goes into `stillLive` and never vanishes from both counters.
+// A page live at a destination ReachKit serves is no longer served. An unpublish that did not
+// complete leaves the page live, so it goes into `stillLive` and never vanishes from both counters.
 //
-// **The switch goes off before the live pages are read**, so no page due
-// during the loop goes live behind it. Unpublishing is idempotent per
-// publication (§9), so a retry after a failure part-way converges. And this module contains no write of `true` to
-// `publishing_enabled` — only the customer's own Settings toggle turns
-// publishing back on (REQ-079 c5), and
-// `tests/account/lifecycle/publishing-stays-off.test.ts` is what holds that
-// true across this directory, `src/lib/publish/**` and `src/jobs/**`.
+// **The switch goes off before the live pages are read**, so no page due during the loop goes live
+// behind it. Unpublishing is idempotent per publication (§9), so a retry after a failure part-way
+// converges. And this module contains no write of `true` to `publishing_enabled` — only the
+// customer's own Settings toggle turns publishing back on, and
+// `tests/account/lifecycle/publishing-stays-off.test.ts` is what holds that true across this
+// directory, `src/lib/publish/**` and `src/jobs/**`.
 import { unpublish } from "@/lib/publish/attempt/unpublish";
 import { setPublishing } from "@/lib/publish/switch";
 import { lifecycleStore, type LivePublicationRow } from "./store";
@@ -24,7 +22,7 @@ export interface StillLiveDestination {
 export interface UnpublishAllResult {
   readonly takenDown: number;
   readonly stillLive: readonly StillLiveDestination[];
-  /** c5 — and it stays off until the customer switches it on themselves. */
+  /** It stays off until the customer switches it on themselves. */
   readonly publishingSwitchedOff: true;
   readonly lineKey: "danger.some-still-live" | "danger.all-taken-down";
 }

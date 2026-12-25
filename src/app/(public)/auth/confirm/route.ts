@@ -1,10 +1,9 @@
 // Where a sign-in or email-change link lands. A Route Handler, because
 // redeeming sets the session cookie on the redirect itself.
 //
-// A link is spent only by a request that shows it is a person's page load
-// (`openSignal`). Mail scanners and prefetchers open links before the
-// customer does, so every other request gets one answer that neither looks
-// the token up nor spends it, whatever the token is (REQ-098 c7).
+// A link is spent only by a request that shows it is a person's page load (`openSignal`). Mail
+// scanners and prefetchers open links before the customer does, so every other request gets one
+// answer that neither looks the token up nor spends it, whatever the token is.
 //
 // A dead link is one answer with one shape: expired, used, unknown and
 // malformed all land on the sign-in screen with the same marker.

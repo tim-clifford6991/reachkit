@@ -48,8 +48,7 @@ export interface DraftRow {
   scheduled_for: string | null;
   veto_deadline: string | null;
   created_at: string;
-  /** §9's append-only record of moves; read for whether the page ever
-   *  entered review (#1180). */
+  /** §9's append-only record of moves; read for whether the page ever entered review. */
   transitions?: unknown;
 }
 
@@ -64,10 +63,9 @@ export interface DraftInsert {
   grounded_fact: unknown;
   attribution: string | null;
   scheduled_for: string | null;
-  /** The page's head facts. A written page stores the description its
-   *  draft step wrote (`{ description }`), which the hosted template reads
-   *  (issue 697); a `fix_page` draft (#690) stores the metadata the update
-   *  carries. */
+  /** The page's head facts. A written page stores the description its draft step wrote (`{
+   * description }`), which the hosted template reads; a `fix_page` draft stores the metadata the
+   * update carries. */
   meta?: unknown;
 }
 
@@ -77,7 +75,7 @@ export interface DraftPatch {
   state?: string;
   title?: string | null;
   body_md?: string | null;
-  /** A regeneration rewrites the page on the date's one row (#788). */
+  /** A regeneration rewrites the page on the date's one row. */
   meta?: unknown;
   /** Rewritten only with the passage it already holds — the trigger
    *  refuses any other — so the source's address and read date can move to
@@ -88,8 +86,8 @@ export interface DraftPatch {
   claim_check?: unknown;
   /** The guard on `generating → in_review`, written here because only the engine that ran §8's battery may assert it. */
   hard_rules_passed?: boolean;
-  /** SPEC §7 (D26, issue 1179): only ever set to `null`, and only on a row the generator stopped — the stopped
-   *  draft keeps its row and gives up its date, so the same run can write the next topic for it. */
+  /** SPEC §7: only ever set to `null`, and only on a row the generator stopped — the stopped draft
+   * keeps its row and gives up its date, so the same run can write the next topic for it. */
   scheduled_for?: null;
 }
 
@@ -102,11 +100,11 @@ export interface SiteFacts {
   voiceText: string | null;
   doNotClaim: string[];
   rivals: string[];
-  /** `sites.market` (D28): the market ReachKit concluded and keeps current,
-   *  which a page is written for (issue 1248). Absent reads as none stored. */
+  /** `sites.market`: the market ReachKit concluded and keeps current, which a page is written for.
+   * Absent reads as none stored. */
   market?: StoredMarket;
-  /** `sites.tracked_prompts` (D19): what a page's intent is matched
-   *  against (D60, issue 1288). Absent reads as none tracked. */
+  /** `sites.tracked_prompts`: what a page's intent is matched against. Absent reads as none
+   * tracked. */
   prompts?: readonly { id: string; text: string }[];
   /** `sites.timezone`: whose Monday a stopped topic waits for. */
   timeZone: string;
@@ -114,7 +112,7 @@ export interface SiteFacts {
 
 export interface GenerateStore {
   siteFacts(siteId: string): Promise<SiteFacts | null>;
-  /** `sites.writing_voice` (issue 1390): the voice the customer fixed in Settings, or `null` where they left it to be chosen. */
+  /** `sites.writing_voice`: the voice the customer fixed in Settings, or `null` where they left it to be chosen. */
   writingVoice(siteId: string): Promise<WritingVoice | null>;
   /** The freshest stored report for the site — the scan a day's page is
    *  generated from (§8: "from the freshest scan"). `null` where the site
@@ -124,31 +122,27 @@ export interface GenerateStore {
   /** With `savedAt`, only while the row still holds the text that edit saved: `false` where a later save replaced it. */
   patchDraft(draftId: string, patch: DraftPatch, savedAt?: string): Promise<boolean | void>;
   draftById(draftId: string): Promise<DraftRow | null>;
-  /** SPEC §7 (issue 1507): the version live at an address — its row, and
-   *  when it went live, and its stored search reading — or `null` where none is. */
+  /** SPEC §7: the version live at an address — its row, and when it went live, and its stored
+   * search reading — or `null` where none is. */
   liveVersionAt(siteId: string, url: string): Promise<{ draft: DraftRow; publishedAt: Date; reading?: unknown } | null>;
-  /** Issue 1509: each address of this site live now, with the Markdown of the version it serves. */
+  /** Each address of this site live now, with the Markdown of the version it serves. */
   livePages(siteId: string): Promise<{ url: string; markdown: string }[]>;
   /** The site profile's page inventory for the domain — every page the last crawl read, with its purpose. Empty where no pass has built one. */
   siteInventory(domain: string): Promise<readonly InventoryRow[]>;
-  /** SPEC §7 (2026-09-20, #928): every page this site already has — ours
-   *  and the crawl's — for the links a new page may
-   *  carry. Empty where the index could not be read, which offers no link
-   *  rather than a guessed one. */
+  /** SPEC §7: every page this site already has — ours and the crawl's — for the links a new page
+   * may carry. Empty where the index could not be read, which offers no link rather than a guessed
+   * one. */
   knownPages(siteId: string): Promise<readonly KnownPage[]>;
-  /** This site's live pages written for opportunities in `clusterKey`:
-   *  published, not unpublished, and not found gone by the day-after
-   *  check (SPEC §7, 2026-09-12). */
+  /** This site's live pages written for opportunities in `clusterKey`: published, not unpublished,
+   * and not found gone by the day-after check (SPEC §7). */
   clusterPages(siteId: string, clusterKey: string): Promise<ClusterPage[]>;
-  /** Whether the site already holds a draft for this calendar date, in any
-   *  state. A date has at most one asset (SPEC §7), and both the first
-   *  draft's kickoff and the evening tick can ask for the same date. A
-   *  stopped draft the run moved on from carries no date (D26, issue 1179)
-   *  and is not counted. */
+  /** Whether the site already holds a draft for this calendar date, in any state. A date has at
+   * most one asset (SPEC §7), and both the first draft's kickoff and the evening tick can ask for
+   * the same date. A stopped draft the run moved on from carries no date and is not counted. */
   draftOnDate(siteId: string, date: string): Promise<boolean>;
   /** Drafts on these sites no run will finish: one cut off in `generating`, or one an earlier build left stopped. */
   leftPages(siteIds: readonly string[], now: Date): Promise<readonly LeftPage[]>;
-  /** The `meta` of the site's newest draft of one content type (D42), or `null` where it has none. */
+  /** The `meta` of the site's newest draft of one content type, or `null` where it has none. */
   lastMetaOfType(siteId: string, type: string): Promise<unknown>;
   /** Each dated draft of the site from `from` on, with the market facts it was handed (SPEC §7, a site's week). */
   citedFrom?(siteId: string, from: string): Promise<{ day: string; facts: unknown; claims?: unknown }[]>;
@@ -205,8 +199,7 @@ export class PageStopped extends Error {
 const DRAFT_COLUMNS =
   "id, site_id, opportunity_id, state, title, body_md, meta, grounded_fact, attribution, hard_rule_attempts, rule_failures, claim_check, cost_cents, hard_rules_passed, scheduled_for, veto_deadline, created_at, transitions";
 
-/** An address by its path: the host a page answers at may have moved since
- *  it was recorded (issue 888). */
+/** An address by its path: the host a page answers at may have moved since it was recorded. */
 function pathOf(address: string): string | null {
   try {
     return new URL(address).pathname.replace(/\/+$/, "");
@@ -274,7 +267,7 @@ export function supabaseGenerateStore(): GenerateStore {
           .from("drafts")
           .insert(row as TablesInsert<"drafts">)
           .select("id");
-        // Only `drafts_one_per_site_per_date` can refuse it (issue 886), raised as itself so the caller answers `already_drafted`.
+        // Only `drafts_one_per_site_per_date` can refuse it, raised as itself so the caller answers `already_drafted`.
         if (result.error?.code === UNIQUE_VIOLATION) {
           throw new DraftDateTaken(row.site_id, row.scheduled_for);
         }

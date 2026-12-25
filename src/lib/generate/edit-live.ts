@@ -1,14 +1,11 @@
-// SPEC §7 (owner R19, 2026-10-22) — the customer's edit of a live page,
-// saved as a new version at the same address.
+// SPEC §7 — the customer's edit of a live page, saved as a new version at the same address.
 //
-// A live row is never edited (ADR-080). The first save whose words differ
-// from the live version writes a new `drafts` row for a `refresh_page` at
-// the page's own address and for its own search: what every refresh is. The
-// row starts as a copy of the live text, is held in `needs_attention`, takes
-// the customer's words through the editor's own writer (`./edit`, the same
-// battery and claim check), and a save that passes enters review on a fresh
-// window as a stopped page the customer fixed does. Every move goes through
-// `transition()`; the live version stays live until the new one publishes
+// A live row is never edited. The first save whose words differ from the live version writes a new
+// `drafts` row for a `refresh_page` at the page's own address and for its own search: what every
+// refresh is. The row starts as a copy of the live text, is held in `needs_attention`, takes the
+// customer's words through the editor's own writer (`./edit`, the same battery and claim check),
+// and a save that passes enters review on a fresh window as a stopped page the customer fixed does.
+// Every move goes through `transition()`; the live version stays live until the new one publishes
 // over it. No model is asked and nothing is bought: 0¢.
 //
 // One version of an address waits at a time. A version already written and

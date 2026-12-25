@@ -9,7 +9,7 @@ export const PAGE_LOCALE = "en-US";
 /** A page's date in the customer's zone. With the year, since a page
  *  stays live for years. */
 export function writePageDate(at: Date, timeZone: string, tag: string = PAGE_LOCALE): string {
-  // Another language writes its date its own way (D66): "4. Sept. 2026".
+  // Another language writes its date its own way: "4. Sept. 2026".
   if (tag !== PAGE_LOCALE) {
     return new Intl.DateTimeFormat(tag, { timeZone, day: "numeric", month: "short", year: "numeric" }).format(at);
   }
@@ -31,7 +31,7 @@ export function bylineLine(a: {
   published: Date;
   updated: Date | null;
   timeZone: string;
-  /** The page's own language and how it writes a date (D66); absent is English. */
+  /** The page's own language and how it writes a date; absent is English. */
   say?: Say;
   tag?: string;
 }): string {

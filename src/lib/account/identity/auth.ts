@@ -1,16 +1,13 @@
-// src/lib/account/identity/auth.ts — BUILD §13 (#468)
+// src/lib/account/identity/auth.ts — BUILD §13
 //
-// Supabase Auth, behind one port. Owner ruling 2026-09-10: "this should be
-// wrapped into the Supabase auth system" — so nothing in this directory
-// mints, stores or verifies a sign-in secret any more. Supabase does all
+// Supabase Auth, behind one port. "this should be wrapped into the Supabase auth system" — so
+// nothing in this directory mints, stores or verifies a sign-in secret any more. Supabase does all
 // three; this file is the only place that talks to it.
 //
-// **Supabase's mailer is never used.** `generateLink` is the admin call
-// that mints a token server-side and hands back its hash *without sending
-// anything*; the link built from that hash goes out through the product's
-// own mail shell (`../provisioning/sign-in-mail.ts`, `./email-change.ts`),
-// which is the reason BP-061 gave for a home-made token in the first place
-// and the reason that survives the switch.
+// **Supabase's mailer is never used.** `generateLink` is the admin call that mints a token
+// server-side and hands back its hash *without sending anything*; the link built from that hash
+// goes out through the product's own mail shell (`../provisioning/sign-in-mail.ts`,
+// `./email-change.ts`).
 //
 // **Two clients, two keys.** The admin half (`createUser`, `generateLink`,
 // `signOut`, `deleteUser`, `getUserById`) rides `dbAdmin()`'s service-role
@@ -96,13 +93,11 @@ export interface IdentityAuth {
   lastSignInAt(userId: string): Promise<Date | null>;
 }
 
-/** The three cookie attributes this product pins on Supabase's session
- *  cookie. `httpOnly`, because there is no browser-side Supabase client
- *  (#468 "Not in scope") and so no script has any business reading it;
- *  `lax`, because the link arrives from a mail client and a `strict` cookie
- *  set on that navigation would not be sent on the redirect that follows;
- *  `secure` following the deployment's own origin, so a local http server
- *  gets a cookie a browser will store. */
+/** The three cookie attributes this product pins on Supabase's session cookie. `httpOnly`, because
+ * there is no browser-side Supabase client and so no script has any business reading it; `lax`,
+ * because the link arrives from a mail client and a `strict` cookie set on that navigation would
+ * not be sent on the redirect that follows; `secure` following the deployment's own origin, so a
+ * local http server gets a cookie a browser will store. */
 export function sessionCookieOptions(): { httpOnly: true; sameSite: "lax"; secure: boolean; path: "/" } {
   return {
     httpOnly: true,

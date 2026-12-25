@@ -1,4 +1,4 @@
-// SPEC §7 (#789) — the founder's edit, saved and re-checked.
+// SPEC §7 — the founder's edit, saved and re-checked.
 //
 // The draft editor saves the title, the body and the meta description the
 // founder typed. The words land first and are never refused for what they
@@ -18,10 +18,9 @@
 // `draft_passed_hard_rules`) read those columns on every route into an
 // attempt.
 //
-// **The veto window is not this module's.** An edit moves no state and
-// writes no `veto_deadline`. A page the rules stopped (`needs_attention`,
-// never in review) is editable too (#1180); the outcome carries the state it
-// was saved in, and the caller takes a passing save into review.
+// **The veto window is not this module's.** An edit moves no state and writes no `veto_deadline`. A
+// page the rules stopped (`needs_attention`, never in review) is editable too; the outcome carries
+// the state it was saved in, and the caller takes a passing save into review.
 //
 // The battery's input is the written page's own (`./pipeline/battery.ts`),
 // over the stored pack; `ownWords` is the one way an edit differs.
@@ -110,8 +109,8 @@ function packOf(meta: Meta, inputs: Omit<PackInputs, "type" | "category" | "byli
   return { ...pack, claims: [...pack.claims, ...kept] };
 }
 
-/** A `fix_page` draft (#690) records what the update carries in `meta.fix`,
- *  and delivery reads it from there. */
+/** A `fix_page` draft records what the update carries in `meta.fix`, and delivery reads it from
+ * there. */
 function fixOf(meta: Meta): Meta | null {
   const fix = meta.fix;
   return typeof fix === "object" && fix !== null ? (fix as Meta) : null;
@@ -160,10 +159,9 @@ export async function saveDraftEdit(typed: DraftEdit): Promise<DraftEditOutcome>
     first_edited_at: stringAt(meta, "first_edited_at") ?? at.toISOString(),
     last_saved_at: at.toISOString(),
   };
-  // D51: the H1 was written beside the title it had. A founder's own title
-  // is the page's heading too.
+  // The H1 was written beside the title it had. A founder's own title is the page's heading too.
   if (a.title !== before.title) delete nextMeta.heading;
-  // The last run's record spoke for other words (issue 1394).
+  // The last run's record spoke for other words.
   delete nextMeta.checks;
   if (fix !== null) {
     nextMeta.fix = {

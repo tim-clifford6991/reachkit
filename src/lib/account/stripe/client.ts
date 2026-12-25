@@ -4,14 +4,12 @@
 // module makes goes through `stripe()`, so swapping the vendor is this file
 // and the four call sites' argument shapes, not a search for `new Stripe`.
 //
-// **Not `safeFetch()`, and not the cost seam.** BP-006's guard exists for
-// URLs a *customer* or a dataset supplied — it resolves the host, checks it
-// against a policy and refuses private space, and it is a GET-only reader
-// besides. The Stripe API host is one we wrote down. The cost seam
-// (`src/lib/costs/`) ledgers what a scan *spends* against its cap; a
-// payment is money arriving, not vendor spend a cap could stop, and putting
-// it through `withCostContext` would make a customer's purchase cancellable
-// by a scan's budget. The mail seam's own vendor client records the same
+// **Not `safeFetch()`, and not the cost seam.** The guard exists for URLs a *customer* or a dataset
+// supplied — it resolves the host, checks it against a policy and refuses private space, and it is
+// a GET-only reader besides. The Stripe API host is one we wrote down. The cost seam
+// (`src/lib/costs/`) ledgers what a scan *spends* against its cap; a payment is money arriving, not
+// vendor spend a cap could stop, and putting it through `withCostContext` would make a customer's
+// purchase cancellable by a scan's budget. The mail seam's own vendor client records the same
 // reasoning for the same shape (`src/lib/mail/vendor/resend.ts`).
 //
 // The SDK is constructed lazily and memoised: importing this module must

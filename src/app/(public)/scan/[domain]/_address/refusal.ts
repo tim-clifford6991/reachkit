@@ -61,22 +61,19 @@ export function cooldownLine(retryAfterSeconds: number): string {
   return copy("notice.refused.cooldown", { wait: fillWait(waitWords(), retryAfterSeconds) });
 }
 
-/** The one written line for a refusal. ReachKit's own stop names no wait —
- *  nobody can say when we start again — so its line takes no slot and
- *  there is no figure to invent for it (ADR-011). */
+/** The one written line for a refusal. ReachKit's own stop names no wait — nobody can say when we
+ * start again — so its line takes no slot and there is no figure to invent for it. */
 export function refusalLine(refusal: AddressRefusal): string {
   if (!("retryAfterSeconds" in refusal)) return copy(REFUSAL_KEY[refusal.reason]);
   return copy(REFUSAL_KEY[refusal.reason], { wait: fillWait(waitWords(), refusal.retryAfterSeconds) });
 }
 
 /**
- * The refusal's heading on its own screen (#936).
+ * The refusal's heading on its own screen.
  *
- * **What happened, never when** (owner, 2026-09-21). The first draft put
- * the wait here, over an approved sentence that ends with the same clause,
- * and the card said one thing twice. The time belongs to the line, which
- * already carries it and is unchanged; the heading carries the other half
- * of the message.
+ * **What happened, never when**. The first draft put the wait here, over an approved sentence that
+ * ends with the same clause, and the card said one thing twice. The time belongs to the line, which
+ * already carries it and is unchanged; the heading carries the other half of the message.
  *
  * So this takes no `{wait}` and does no formatting: there is one heading
  * per reason and nothing to compose. `fillWait` stays the line's alone,

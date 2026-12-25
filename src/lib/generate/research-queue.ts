@@ -1,4 +1,4 @@
-// SPEC §7 *Strong, recent sources* (owner, 2026-11-17, #2809) — a draft's research SERPs, asked in job steps before the write.
+// SPEC §7 *Strong, recent sources* — a draft's research SERPs, asked in job steps before the write.
 //
 // DataForSEO's live and high-priority SERPs link only Google's `google.com/goto` redirects, which no read can follow;
 // the normal standard queue returns the pages themselves, but in minutes, longer than one job step may wait. So the
@@ -91,9 +91,9 @@ export async function heldResearch(cost: CostContext, a: { key: string; reuse: b
   return a.reuse || !held.fresh ? skipped("held", research) : research;
 }
 
-/** Research, for the types that read public pages (SPEC §7, *Two pools of facts*; issue 1135): at most two model calls,
- *  and for *current insights* one more that holds its news to the market (issue 1262). A page that
- *  does not read is left out; every claims call lost is `pending`, never a subject with no sources. */
+/** Research, for the types that read public pages (SPEC §7, *Two pools of facts*): at most two
+ * model calls, and for *current insights* one more that holds its news to the market. A page that
+ * does not read is left out; every claims call lost is `pending`, never a subject with no sources. */
 export async function researchFor(
   cost: CostContext,
   a: { siteId: string; site: SiteFacts; report: StoredReport; draftId?: string; publishDate: string | null; fixStep?: "owe" | "owed"; o: Opportunity; type: WrittenType; as: WrittenType; own?: WrittenType; locale: Locale; writingFor: WritingMarket }
@@ -110,7 +110,7 @@ export async function researchFor(
           urls: o.planReason?.research?.urls, sources: sourcesNeed(type, a.own),
           report,
           rivals: [...versusRivals(site, report, o), ...(competitorOf(o) ?? []), ...site.rivals],
-          // Issue 1508: a listicle counts its top results' options, and an alternatives search's product is its baseline.
+          // A listicle counts its top results' options, and an alternatives search's product is its baseline.
           rivalNames: namedRivals(site.rivals, writingFor.market),
           options: as === "listicle",
           marketWords: [category, ...writingFor.synonyms],
@@ -145,7 +145,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
   const foreign = (url: string) => !ours(url) && !others.has(registrableDomain(url) ?? "") && !isListingAddress(url) && !isMarketplaceHost(url) && !isPlatformDomain(url);
   const words = (text: string) => topicStems(text, locale.language), holds = (topic: Set<string>, text: string) => holdsIn(topic, text, locale.language);
   const cached = async (url: string) => (cost === undefined ? ((await readCache({ source: RESEARCH_READ_SOURCE, cacheKey: url, policyVersion: DRAFT_POLICY_VERSION, freshnessDays: RESEARCH.freshnessDays }))?.payload as ReadPage | undefined) : readPage(cost, url));
-  // A rival's own pages that read, found as research finds it (D56): its home page's links, then its sitemap.
+  // A rival's own pages that read, found as research finds it: its home page's links, then its sitemap.
   const ownPagesRead = async (domain: string): Promise<ReadPage[]> => {
     const [home, sitemap] = await Promise.all([fetchBody(`https://${domain}/`), sitemapOf(domain)]);
     const urls = new Set((["rival_pricing", "rival_features"] as const).flatMap((kind) => rivalPage(kind, domain, home, sitemap) ?? []));

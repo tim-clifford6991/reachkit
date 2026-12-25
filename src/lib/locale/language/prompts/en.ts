@@ -1,21 +1,18 @@
-// src/lib/locale/language/prompts/en.ts — the tracked buyer prompts for
-// each kind of business that is not software, in English (SPEC §6, owner
-// D69 of 2026-10-07, issue 1318). Software keeps the set it had (`../en.ts`).
+// src/lib/locale/language/prompts/en.ts — the tracked buyer prompts for each kind of business that
+// is not software, in English (SPEC §6). Software keeps the set it had (`../en.ts`).
 //
-// D19's split stands for every kind: 5 category, 7 use-case, 4 persona, 4
-// comparison, 3 problem, 2 branded. What changes is what a buyer of that
-// kind asks about: a plumber's about emergencies, cost and trust; a
-// restaurant's about occasions, dishes and neighbourhoods; a shop's about
+// The split stands for every kind: 5 category, 7 use-case, 4 persona, 4 comparison, 3 problem, 2
+// branded. What changes is what a buyer of that kind asks about: a plumber's about emergencies,
+// cost and trust; a restaurant's about occasions, dishes and neighbourhoods; a shop's about
 // products, gifts and price.
 //
-// **How they are worded.** The market's name is whatever buyers search
-// ("emergency plumber", "plumbers", "drain cleaning"), and for a business
-// that serves one place it arrives with the place ("emergency plumber in
-// Austin", D67). So every sentence takes it after "the best" or "Which",
-// and its verb is one that does not change with number: it reads right
-// whether the name is one tradesman, several, or a service.
+// **How they are worded.** The market's name is whatever buyers search ("emergency plumber",
+// "plumbers", "drain cleaning"), and for a business that serves one place it arrives with the place
+// ("emergency plumber in Austin"). So every sentence takes it after "the best" or "Which", and its
+// verb is one that does not change with number: it reads right whether the name is one tradesman,
+// several, or a service.
 //
-// Every sentence here is drafted (issue 759) and listed in the pull request.
+// Every sentence here is drafted and listed in the pull request.
 import type { BusinessKind } from "@/lib/market/kinds";
 import type { PromptWording } from "../types";
 

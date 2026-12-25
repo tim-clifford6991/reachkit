@@ -1,6 +1,6 @@
-// BUILD §9 — the read model: all a surface may see about a destination. Pure, so Settings, Overview and the calendar
-// share one mapping. The state selects the band; the reason selects the line (ADR-086): `health` stays
-// §10's three words, and a new breakage is a new reason, never a fourth state.
+// BUILD §9 — the read model: all a surface may see about a destination. Pure, so Settings, Overview
+// and the calendar share one mapping. The state selects the band; the reason selects the line:
+// `health` stays §10's three words, and a new breakage is a new reason, never a fourth state.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type {
   DestinationHealth,

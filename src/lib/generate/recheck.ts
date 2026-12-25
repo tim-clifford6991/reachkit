@@ -1,8 +1,9 @@
-// A stored page's words through the same battery a page as written goes through (`./pipeline/battery.ts`), at 0¢ with
-// every model call refused: the fit check's stored verdict stands for the sentences today's reading still asks about.
-// First code mends what it can from the row's own words: the planned title stands, held where it carries the business's
-// promise figure (OR4); the description is fitted; a do-not-claim sentence the rules fail is dropped, and so is a
-// sentence the stored fit verdict named (issue 2375). A title's want of a specific alone never fails it (ruling 2026-10-11).
+// A stored page's words through the same battery a page as written goes through
+// (`./pipeline/battery.ts`), at 0¢ with every model call refused: the fit check's stored verdict
+// stands for the sentences today's reading still asks about. First code mends what it can from the
+// row's own words: the planned title stands, held where it carries the business's promise figure
+// (OR4); the description is fitted; a do-not-claim sentence the rules fail is dropped, and so is a
+// sentence the stored fit verdict named. A title's want of a specific alone never fails it.
 import type { CostContext } from "@/lib/costs";
 import type { Opportunity } from "@/lib/opportunities";
 import { stillAsked, type FitVerdict } from "./claims/fit";
@@ -122,8 +123,8 @@ function mend(row: DraftRow, written: string, pack: ContextPack, basis: BatteryB
   const description = fitDescription(before.trim() === "" ? answer : before, answer);
   const page: CheckedPage = { title, heading: typeof meta.heading === "string" ? meta.heading : title, description, sections, faq: noted.faq };
   const claimed = withoutClaimed(body, basis.site.doNotClaim);
-  // Issue 2375: the sentences the stored fit verdict named go as the write's repair drops them; only those today's
-  // reading still asks about (a link's label is not one).
+  // The sentences the stored fit verdict named go as the write's repair drops them; only those
+  // today's reading still asks about (a link's label is not one).
   const named = stillAsked(
     { state: "failed", sentences: storedFitSentences(stopped) },
     { title, markdown: claimed.markdown, businessName: basis.site.businessName, domain: basis.site.domain, titleOwed: (titleRuleFor(pack, page).business?.length ?? 0) > 0 }

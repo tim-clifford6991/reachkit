@@ -1,20 +1,15 @@
-// Issue 1512 — what reachkit.app's own pages tell a machine about
-// themselves: the Organization and WebSite on the landing, and an Article
-// and its breadcrumb on each library page.
+// What reachkit.app's own pages tell a machine about themselves: the Organization and WebSite on
+// the landing, and an Article and its breadcrumb on each library page.
 //
-// **Hygiene, not a lever**, as on a hosted page (SPEC §7, 2026-10-17, issue
-// 1489): each block restates what the page visibly shows. A name is the
-// wordmark the header prints, a headline is the page's `<h1>`, a date is
-// the date the page prints, a breadcrumb part is a link the page draws, and
-// the `logo` is the mark the page shows. `sameAs` is absent: the site links
-// to no profile of its own.
+// **Hygiene, not a lever**, as on a hosted page (SPEC §7): each block restates what the page
+// visibly shows. A name is the wordmark the header prints, a headline is the page's `<h1>`, a date
+// is the date the page prints, a breadcrumb part is a link the page draws, and the `logo` is the
+// mark the page shows. `sameAs` is absent: the site links to no profile of its own.
 //
-// **One Organization.** Its `@id` is the one a hosted page of ReachKit's
-// own site names as its publisher (issue 1511, `organizationIdOf`: the main
-// site's declared `@id`, else `{home}#organization`), so the content host
-// and the main site state one entity. The home is the product's own domain
-// on every deployment, as `PREVIEW_HOST_SUFFIX` is, not this deployment's
-// address.
+// **One Organization.** Its `@id` is the one a hosted page of ReachKit's own site names as its
+// publisher (`organizationIdOf`: the main site's declared `@id`, else `{home}#organization`), so
+// the content host and the main site state one entity. The home is the product's own domain on
+// every deployment, as `PREVIEW_HOST_SUFFIX` is, not this deployment's address.
 import type React from "react";
 import { copy } from "@/lib/presentation/copy";
 import { PREVIEW_HOST_SUFFIX } from "@/lib/config/constants";

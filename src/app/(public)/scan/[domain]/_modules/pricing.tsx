@@ -4,8 +4,9 @@
 // that changes by phase. Every phase is written on the server and the browser's clock picks one, so the card turns at a
 // sale's end without a reload. No figure is typed: each comes from the constants through a slot.
 //
-// Nothing above Start is hidden, blurred, locked or marked as available on payment (REQ-004 c5). Start is the report's
-// one solid primary (DESIGN rule 1). A refused checkout's line sits on the card above the Start that will try again.
+// Nothing above Start is hidden, blurred, locked or marked as available on payment. Start is the
+// report's one solid primary (DESIGN rule 1). A refused checkout's line sits on the card above the
+// Start that will try again.
 import type React from "react";
 import { Suspense } from "react";
 import { Gift, ShieldCheck } from "lucide-react";

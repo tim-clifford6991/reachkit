@@ -1,31 +1,6 @@
 // BUILD §2.5 — the offer's sentences.
-// src/lib/presentation/copy/keys/offer.ts — BP-020 decision 5, WO-041
-//
-// The price and offer surfaces' sentences, BP-030 and BP-031 — the
-// twelfth partition, added by the planner under constitution rule 1.1 (see
-// WO-041 "## Decision taken under rule 1.1", second entry): BP-020
-// decision 5 named eleven partitions before the seven BP-001-owned
-// surfaces existed, and /pricing's sentences have no module in that list.
-// Declared here, where the partition list is written once anyway, so
-// registry.ts keeps exactly one author.
-//
-// Nine keys seeded (WO-041 step 4): BP-030's PRICE_COPY_KEYS (price.*) and
-// BP-031's offer.* keys. Seeded as empty values, owner-owed — no string
-// was written here (constitution §1). The four offer.cadence.*/offer.veto.*
-// keys carry a `value` slot: the values are BP-005 pins supplied by BP-031's
-// offerTerms(), never written into the sentence here.
-//
-// 2026-09-04: the owner ruled on seven of the nine (WO-041 `## Log`, this
-// date's ruling) — `price.interval`, `offer.start` and the
-// four `offer.cadence.*`/`offer.veto.*` slotted lines — filled verbatim,
-// byte for byte, and no longer owner-owed. `offer.cancel_self_service` was
-// not part of this ruling.
-//
-// 2026-09-10, issue #459: the owner approved the drafted copy for
-// every key this partition still owed ("copy proposal approved"; proposal
-// sheet artifact 546f45a0-a996-4d25-b85e-fb03fda7b102), and the 6 approved
-// strings — `plan.single` and the four `*.value`
-// lines — are applied here byte for byte.
+// The four `offer.cadence.*`/`offer.veto.*` keys carry a `value` slot, supplied
+// by `offerTerms()` and never written into the sentence here.
 import type { CopyPartition } from "../registry.ts";
 
 export const OFFER_COPY = Object.freeze({
@@ -34,17 +9,13 @@ export const OFFER_COPY = Object.freeze({
   "offer.start.priced": "Start Now for {price}",
 
 
-  // 2026-09-06, issue #34: the plan's own name, which §4.7's Billing card
-  // states beside the price. One key, because there is one plan and no
-  // upgrade, downgrade, annual billing, seat or add-on to name a second
-  // (REQ-022 c3, REQ-076's non-goal). It sits in this partition rather than
-  // in `settings.*` because it is the same public product fact the price
-  // surfaces state, not a sentence about one customer's account —
-  // REQ-097's own non-goal draws that line.
+  // The plan's own name, which §4.7's Billing card states beside the price. One
+  // key, because there is one plan. It sits in this partition rather than in
+  // `settings.*` because it is a public product fact the price surfaces state,
+  // not a sentence about one customer's account.
   "plan.single": "Up to {weekPages} new pages a week",
 
-  // 2026-09-13, issue #624: what the offer says when the vendor refuses to
-  // open checkout. The approved set draws no refused state on S4.
+  // What the offer says when the vendor refuses to open checkout.
   "offer.checkout.refused": "We couldn’t start checkout. Try again in a moment.",
   // The visitor's network is past the checkout limit, which is counted per clock hour.
   "offer.checkout.refused.limit": "Your network has started too many checkouts this hour. Checkout works again within the hour, or now on another connection, like mobile data.",

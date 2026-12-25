@@ -1,4 +1,4 @@
-// Issue 1458 — the teardowns' RSS feed, at the address v1 published.
+// The teardowns' RSS feed, at the address v1 published.
 import { PUBLIC_ORIGIN } from "../../_chrome/canonical";
 import { teardownsFeed } from "../../_library/feeds";
 

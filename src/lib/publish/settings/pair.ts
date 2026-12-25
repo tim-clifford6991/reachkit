@@ -1,5 +1,6 @@
-// BUILD §9 · §4.7 — the governing pair, as pure functions. Apart from `settings.ts`, which reaches the database, so the
-// publishable predicate stays the pure function REQ-057 c2 asks for. Every function is total and reads nothing.
+// BUILD §9 · §4.7 — the governing pair, as pure functions. Apart from `settings.ts`, which reaches
+// the database, so the publishable predicate stays a pure function. Every function is total and
+// reads nothing.
 import type { GoverningPair } from "../types";
 import type { PublishingSettings } from "./settings";
 
@@ -26,8 +27,8 @@ export function pairKeyOf(p: GoverningPair): string {
   return [p.vetoHours, p.publishTime, p.timezone ?? ""].join("|");
 }
 
-/** The same pair when all three members agree. Written out, not deep-compared, so a new `GoverningPair` member must be
- *  decided here rather than silently left out of the comparison REQ-057 c8 turns on. */
+/** The same pair when all three members agree. Written out, not deep-compared, so a new
+ * `GoverningPair` member must be decided here rather than silently left out of the comparison. */
 export function samePair(a: GoverningPair, b: GoverningPair): boolean {
   return (
     a.vetoHours === b.vetoHours &&

@@ -1,7 +1,6 @@
-// Issue 1458: the one answer page first published in ReachKit v2, brought
-// back at its old address. The answer comes first and names no product of
-// ours; ReachKit appears after it. Every Seobility and Moz figure was read on
-// the vendor's own page on 2026-10-15.
+// The one answer page first published in ReachKit v2, brought back at its old address. The answer
+// comes first and names no product of ours; ReachKit appears after it. Every Seobility and Moz
+// figure was read on the vendor's own page on 2026-10-15.
 import { PRODUCT as P } from "./product";
 import type { Answer } from "./types";
 

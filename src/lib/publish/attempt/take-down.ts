@@ -1,11 +1,12 @@
-// SPEC §7 — the customer takes one live page down, and puts it back within `TAKE_DOWN.PUT_BACK_DAYS`.
-// Take down is `unpublish()` with the customer as actor and reason `take_down`, for the live version at the address;
-// an older one still live beside it is first marked replaced, so none comes back.
-// Setting `unpublished_at` is what makes the hosted row answer 410 and drops it from the sitemap, feed and links.
-// Its topic is dropped for good and an unsent refresh of the address is stopped: the system never puts the page back.
-// Put back is §9's `unpublished → published`: the customer only, after their own take-down. The destination is asked first,
-// then the row's `unpublished_at` is cleared and every draft the take-down stopped takes the edge, from any of them.
-// No row is deleted and no text edited (ADR-080).
+// SPEC §7 — the customer takes one live page down, and puts it back within
+// `TAKE_DOWN.PUT_BACK_DAYS`. Take down is `unpublish()` with the customer as actor and reason
+// `take_down`, for the live version at the address; an older one still live beside it is first
+// marked replaced, so none comes back. Setting `unpublished_at` is what makes the hosted row answer
+// 410 and drops it from the sitemap, feed and links. Its topic is dropped for good and an unsent
+// refresh of the address is stopped: the system never puts the page back. Put back is §9's
+// `unpublished → published`: the customer only, after their own take-down. The destination is asked
+// first, then the row's `unpublished_at` is cleared and every draft the take-down stopped takes the
+// edge, from any of them. No row is deleted and no text edited.
 import { after } from "next/server";
 import { dbAdmin } from "@/lib/db";
 import { adapterFor as defaultAdapterFor } from "../destinations";

@@ -1,43 +1,34 @@
-// SPEC §7 (2026-09-29, *Two pools of facts*; issue 1135) — the research
-// step: the second pool.
+// SPEC §7 (*Two pools of facts*) — the research step: the second pool.
 //
-// The business facts are the customer's own pages (`./grounding.ts`). The
-// market facts are read here, at writing time, from public pages: the
-// target's top results out of the stored top ten, the **own** pricing and
-// feature pages of each rival the page is about (`./source-tier.ts`), and the
-// results of the title call's searches for its sources that the picking call
-// chose (`./source-pick.ts`). Each claim carries its source's tier.
-// *Current insights* (D48, issue 1259) buys a search of the news in place of
-// the studies: what the market's category and its synonyms published inside
-// 30 days, each result with the date the search gives it and its source.
-// A news search matches words, so each result it returns is then judged
-// against the site's market, and only one that is about it is kept (issue
-// 1262).
-// A Q&A (owner, D61; issue 1295) also buys the target's own SERP for
-// Google's "People also ask" and its related searches, and one keyword
-// overview that measures those searches' volume: its questions.
-// Each claim is kept with the address it was read from and the date it was
-// read, and is cited beside the sentence that uses it.
+// The business facts are the customer's own pages (`./grounding.ts`). The market facts are read
+// here, at writing time, from public pages: the target's top results out of the stored top ten, the
+// **own** pricing and feature pages of each rival the page is about (`./source-tier.ts`), and the
+// results of the title call's searches for its sources that the picking call chose
+// (`./source-pick.ts`). Each claim carries its source's tier. *Current insights* buys a search of
+// the news in place of the studies: what the market's category and its synonyms published inside 30
+// days, each result with the date the search gives it and its source. A news search matches words,
+// so each result it returns is then judged against the site's market, and only one that is about it
+// is kept. A Q&A also buys the target's own SERP for Google's "People also ask" and its related
+// searches, and one keyword overview that measures those searches' volume: its questions. Each
+// claim is kept with the address it was read from and the date it was read, and is cited beside the
+// sentence that uses it.
 //
 // **A claim is a quotation, checked in code.** The small tier is asked to
 // copy claims out of the pages; a claim is kept only where its words occur
 // on the page it names, so a model that paraphrased or invented yields
 // nothing. A statistic whose data is older than three years is dropped.
 //
-// **A rival's page is read from the rival** (owner, 2026-10-02, round 1): a
-// comparison's cells are sourced to the product's own pricing and feature
-// pages, never to a listicle about it. **The rival says where those pages
-// are** (owner, D56; issue 1282): its home page's links and its sitemap are
-// read, and the pricing page and the product or features page they name are
-// the ones read — no address is guessed. A rival that names neither is not
-// offered to the table.
+// **A rival's page is read from the rival** (round 1): a comparison's cells are sourced to the
+// product's own pricing and feature pages, never to a listicle about it. **The rival says where
+// those pages are**: its home page's links and its sitemap are read, and the pricing page and the
+// product or features page they name are the ones read — no address is guessed. A rival that names
+// neither is not offered to the table.
 //
-// **What a rival's claim is, is the claim's own** (D56): the claims call
-// says of each whether it states the product's price, says what the product
-// does, or neither. A rival's claim is kept as a pricing or a feature claim
-// by that, whichever of its pages it was read from, and one that is neither
-// — a customer count, a statistic about another product or the market — is
-// not kept: it is no fact about the rival to set in a comparison.
+// **What a rival's claim is, is the claim's own**: the claims call says of each whether it states
+// the product's price, says what the product does, or neither. A rival's claim is kept as a pricing
+// or a feature claim by that, whichever of its pages it was read from, and one that is neither — a
+// customer count, a statistic about another product or the market — is not kept: it is no fact
+// about the rival to set in a comparison.
 //
 // **Every read is ledgered and free** (`./read-page.ts`): a page is served
 // from `fetches` where it was read inside `RESEARCH.freshnessDays`, else read
@@ -46,18 +37,15 @@
 // step with what it has. *Current insights* pays for one more small call, the
 // judgement of its news results.
 //
-// **A page that compares options reads more than its rivals in force**
-// (issue 1508). Its options are the rivals in force and the products named
-// on two or more of the top results it already read, by a link whose words
-// spell the product's own domain; a listing site or a platform is no
-// product, and one is an option only where its own pages are of the
-// market's category and, for a local business, name its place. On a search
-// shaped "{X} alternatives", in any supported language, X is the page's
-// baseline: its own pages are read, and it is not one of the options. Each
-// is still kept only where its own page yields a claim, and the own pages
-// of at most `RESEARCH.options` products (owner, 2026-10-18; four on any
-// other page) are handed to the claim calls, each product's first page
-// before any product's second.
+// **A page that compares options reads more than its rivals in force**. Its options are the rivals
+// in force and the products named on two or more of the top results it already read, by a link
+// whose words spell the product's own domain; a listing site or a platform is no product, and one
+// is an option only where its own pages are of the market's category and, for a local business,
+// name its place. On a search shaped "{X} alternatives", in any supported language, X is the page's
+// baseline: its own pages are read, and it is not one of the options. Each is still kept only where
+// its own page yields a claim, and the own pages of at most `RESEARCH.options` products (four on
+// any other page) are handed to the claim calls, each product's first page before any product's
+// second.
 //
 // **Research never stops a page.** A site whose market yields no readable
 // page is written from its business facts alone, as before this step.
@@ -100,11 +88,10 @@ export interface MarketFact extends ClaimDates {
   kind: MarketPageKind;
   /** The rival whose own page this is, where it is one. */
   product?: string;
-  /** Issue 1485: on a rival's own page, the plan or tier the claim is true
-   *  of, word for word as the page names it — `null` where it is true of
-   *  the product as a whole. A free trial is a plan. */
+  /** On a rival's own page, the plan or tier the claim is true of, word for word as the page names
+   * it — `null` where it is true of the product as a whole. A free trial is a plan. */
   plan?: string | null;
-  /** Issue 1485: on any other page, the rival the claim is about. */
+  /** On any other page, the rival the claim is about. */
   about?: string;
   /** Who published a `recent` page, as the news search names it. */
   source?: string;
@@ -121,13 +108,12 @@ export interface MarketFact extends ClaimDates {
 export interface ResearchedProduct {
   domain: string;
   pages: string[];
-  /** Issue 1508: the product's name as the top results that named it link
-   *  it, where it was found there rather than among the rivals in force. */
+  /** The product's name as the top results that named it link it, where it was found there rather
+   * than among the rivals in force. */
   name?: string;
 }
 
-/** One dated news result that was read, and whether it was judged to be
- *  about the site's market (issue 1262). */
+/** One dated news result that was read, and whether it was judged to be about the site's market. */
 export interface JudgedResult {
   url: string;
   title: string;
@@ -136,9 +122,8 @@ export interface JudgedResult {
   onMarket: boolean;
 }
 
-/** What buyers ask about the target (owner, D61; issue 1295): Google's
- *  "People also ask" for it, and its related searches that have a measured
- *  monthly volume. */
+/** What buyers ask about the target: Google's "People also ask" for it, and its related searches
+ * that have a measured monthly volume. */
 export interface BuyersAsk {
   peopleAlsoAsk: string[];
   related: { search: string; volume: number }[];
@@ -151,12 +136,11 @@ export interface MarketResearch {
   asked?: BuyersAsk;
   /** *Current insights*: every news result the judgement was asked about. */
   news?: JudgedResult[];
-  /** The target's top results as they were read (issue 1143): what a new
-   *  page's claims are compared with. Absent is none read. Issue 1521: each
-   *  with its H2 and H3 headings, where they were read off its markup. */
+  /** The target's top results as they were read: what a new page's claims are compared with. Absent
+   * is none read. Each with its H2 and H3 headings, where they were read off its markup. */
   topResults?: { url: string; text: string; headings?: string[] }[];
-  /** Issue 1508: on a search for alternatives to one product, that
-   *  product's domain. It is the page's baseline and no option. */
+  /** On a search for alternatives to one product, that product's domain. It is the page's baseline
+   * and no option. */
   baseline?: string;
   /** A SERP of its searches is still on the queue, or every claims call was lost: not measured, so the topic is tried again, never rested. */
   pending?: true;
@@ -199,12 +183,11 @@ const LOC_RE = /<loc>\s*(?:<!\[CDATA\[\s*)?([^<\]\s]+)/gi;
 const FILE_RE = /\.(?!html?$)[a-z0-9]{2,5}$/i;
 
 /**
- * The rival's own page of this kind, as the rival names it (D56): among the
- * links of its home page and then the addresses of its sitemap, the one on
- * its own host whose first path segment — or whose link's label — names the
- * kind. `/pricing` is taken before `/pricing-agencies`, a shallower address
- * before a deeper one, and a link before a sitemap entry. `null` where the
- * rival names none: no address is guessed.
+ * The rival's own page of this kind, as the rival names it: among the links of its home page and
+ * then the addresses of its sitemap, the one on its own host whose first path segment — or whose
+ * link's label — names the kind. `/pricing` is taken before `/pricing-agencies`, a shallower
+ * address before a deeper one, and a link before a sitemap entry. `null` where the rival names
+ * none: no address is guessed.
  */
 export function rivalPage(
   kind: RivalPageKind,
@@ -252,7 +235,7 @@ export async function sitemapOf(domain: string): Promise<string[]> {
   return read.flatMap((child) => (child === null ? [] : locs(child.html))).slice(0, RESEARCH.sitemapUrls);
 }
 
-/** A product a top result names (issue 1508), and on how many of them. */
+/** A product a top result names, and on how many of them. */
 export interface NamedProduct {
   domain: string;
   name: string;
@@ -260,11 +243,10 @@ export interface NamedProduct {
 }
 
 /**
- * The products the top results name (issue 1508): a site at least `namedOn`
- * of the results link by words that spell its domain — a round-up's
- * "[Peec AI](https://peec.ai)". A result's own site, the business's, and a
- * listing site or platform are not products. Most-named first, then in the
- * order the results named them.
+ * The products the top results name: a site at least `namedOn` of the results link by words that
+ * spell its domain — a round-up's "[Peec AI](https://peec.ai)". A result's own site, the
+ * business's, and a listing site or platform are not products. Most-named first, then in the order
+ * the results named them.
  */
 export function namedProducts(pages: readonly Pick<ReadPage, "url" | "links">[], own: string, namedOn: number = RESEARCH.namedOn): NamedProduct[] {
   const found = new Map<string, { name: string; on: Set<string>; first: number }>();
@@ -285,12 +267,11 @@ export function namedProducts(pages: readonly Pick<ReadPage, "url" | "links">[],
 }
 
 /**
- * The product a search asks for alternatives to (issue 1508): where the
- * search has the shape in any supported language ("squarespace alternatives",
- * "alternatives to british gas", "hilti alternativen"), the first of
- * `products` it names — a run of its words that spells the product's stored
- * name, its domain's own label or its whole domain ("peec ai"). `null` for
- * any other search, and where it names none of them.
+ * The product a search asks for alternatives to: where the search has the shape in any supported
+ * language ("squarespace alternatives", "alternatives to british gas", "hilti alternativen"), the
+ * first of `products` it names — a run of its words that spells the product's stored name, its
+ * domain's own label or its whole domain ("peec ai"). `null` for any other search, and where it
+ * names none of them.
  */
 export function alternativesSubject(search: string, products: readonly { domain: string; name?: string | null }[]): string | null {
   return SHAPES.alternatives.test(search.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()) ? (namedIn(search, products)[0] ?? null) : null;
@@ -312,15 +293,14 @@ interface RecentRead extends ReadPage {
   source: string;
 }
 
-/** *Current insights* (D48): what the news search dates inside the window,
- *  read. One search a term, each ledgered; the results are taken in turn so
- *  no term is the whole page, and read until `RESEARCH.recentJudged` are
- *  held. A page that states its own date is held to it.
+/** *Current insights*: what the news search dates inside the window, read. One search a term, each
+ * ledgered; the results are taken in turn so no term is the whole page, and read until
+ * `RESEARCH.recentJudged` are held. A page that states its own date is held to it.
  *
- *  The search matches words, so `newsFit` then judges each read result
- *  against the market, and the first `RESEARCH.recentPages` it
- *  calls about the market are kept. A result it does not answer for is not
- *  kept, and where the call cannot be made or does not answer, none is. */
+ * The search matches words, so `newsFit` then judges each read result
+ * against the market, and the first `RESEARCH.recentPages` it
+ * calls about the market are kept. A result it does not answer for is not
+ * kept, and where the call cannot be made or does not answer, none is. */
 async function recentPages(
   c: CostContext,
   a: { siteId: string; locale: Locale; today: Date; recent: { searches: readonly string[]; days: number; market: Pick<WritingMarket, "category" | "synonyms" | "market"> } },
@@ -374,8 +354,8 @@ export function researchSerps(a: { siteId: string; locale: Locale; target: strin
   return [{ ...base, query: a.target }, ...(a.recent === undefined ? (a.look ?? []).slice(0, RESEARCH.looks).map((query) => ({ ...base, query })) : [])];
 }
 
-/** One SERP, read for its organic results, its "People also ask" and its
- *  related searches (D61). Ledgered; `null` where the call fails. */
+/** One SERP, read for its organic results, its "People also ask" and its related searches.
+ * Ledgered; `null` where the call fails. */
 async function askedBeside(c: CostContext, read: SerpRead): Promise<{ organic: string[]; peopleAlsoAsk: string[]; searches: string[] } | null> {
   const serp = await serpOrganic(c, read);
   if (serp.kind === "unmeasured") return null;
@@ -402,7 +382,7 @@ export async function researchMarket(
   c: CostContext,
   a: {
     siteId: string;
-    /** The site's country and language (D66): every search this step buys is made in it. */
+    /** The site's country and language: every search this step buys is made in it. */
     locale: Locale;
     domain: string;
     /** The target search and every search the row absorbed. */
@@ -415,13 +395,14 @@ export async function researchMarket(
     /** A page that compares options: the rivals in force and the products its top results name, inside `RESEARCH.options`, and an
      *  alternatives search's product is read as its baseline. */
     options?: boolean;
-    /** The market's category and its synonyms (D49): a product the results name is an option only where its own pages share a word with them. */
+    /** The market's category and its synonyms: a product the results name is an option only where its own pages share a word with them. */
     marketWords?: readonly string[];
     today: Date;
-    /** *Current insights* (D42, D48): in place of the studies, the news is searched for each of `searches` — the market's category, then
-     *  its synonyms — and a result is kept where it is dated inside `days` and is about `market`. */
+    /** *Current insights*: in place of the studies, the news is searched for each of `searches` —
+     * the market's category, then its synonyms — and a result is kept where it is dated inside
+     * `days` and is about `market`. */
     recent?: { searches: readonly string[]; days: number; market: Pick<WritingMarket, "category" | "synonyms" | "market"> };
-    /** A Q&A, or a comparison that may be written as one (D47): what buyers ask about the target is read too (D61). */
+    /** A Q&A, or a comparison that may be written as one: what buyers ask about the target is read too. */
     questions?: boolean;
     /** The searches the title call wrote for the page's sources; none, no search for them. */
     look?: readonly string[]; page?: string; sources: number;
@@ -436,7 +417,7 @@ export async function researchMarket(
     .filter((rival) => !sameSite(rival, own));
   const notOurs = (url: string): boolean => hostOf(url) !== "" && !sameSite(hostOf(url), own);
   const readRival = async (domain: string) => {
-    // D56: the rival's own links and sitemap say where its pages are.
+    // The rival's own links and sitemap say where its pages are.
     const [home, sitemap] = await Promise.all([fetchBody(`https://${domain}/`), sitemapOf(domain)]);
     const named = RIVAL_PAGE_KINDS.map((kind) => ({ kind, url: rivalPage(kind, domain, home, sitemap) }));
     // One page that is both is read once.
@@ -455,7 +436,7 @@ export async function researchMarket(
   const [targetRead, ...lookReads] = researchSerps({ ...a, target }, RESEARCH.queueWaitS * 1000).map((read) => ({ ...read, onFailure: (failed: { taskId?: string }) => void (pending ||= failed.taskId !== undefined) }));
   const beside = a.questions === true || short ? await askedBeside(c, targetRead!) : null;
   const topTen = [...new Set([...stored, ...(short ? (beside?.organic ?? []) : [])])].filter(notOurs);
-  // The own pages read, only of the rivals the page is about: eight products on a listicle (owner), four on any other page.
+  // The own pages read, only of the rivals the page is about: eight products on a listicle, four on any other page.
   const bound = a.options === true ? RESEARCH.options : RESEARCH.rivals;
   // On a page that compares, a product the search names is read from its own site, listed or not: the result spelling its name.
   const sites = [...topTen, ...(beside?.organic ?? [])].map(registrableDomain).filter((domain): domain is string => domain !== null && !isPlatformDomain(domain) && !sameSite(domain, own));
@@ -484,8 +465,9 @@ export async function researchMarket(
   const spare = onResults.slice(0, bound);
   const moreReads = await Promise.all([...(baseline === null || first.some((rival) => same(rival, baseline)) ? [] : [baseline]), ...spare].map(readRival));
   const byDomain = new Map([...firstReads, ...moreReads].map((read) => [read.domain, read] as const));
-  // A product found on the results is an option only where its own pages are of the market's category (D49) and, for a
-  // business that serves one place (D67), name that place; a rival in force fits already, and the baseline is the subject.
+  // A product found on the results is an option only where its own pages are of the market's
+  // category and, for a business that serves one place, name that place; a rival in force fits
+  // already, and the baseline is the subject.
   const category = new Set((a.marketWords ?? []).flatMap((words) => [...topicWords(words)]).filter((word) => !GENERIC_TOKENS.has(word)));
   const place = [a.locale.place?.name, a.locale.place?.region].flatMap((name) => (name === undefined || name.trim() === "" ? [] : [name.toLowerCase()]));
   const fits = (domain: string): boolean => {

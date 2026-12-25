@@ -1,9 +1,9 @@
-// SPEC §7 · issue 475 — the rules that read what the page was handed.
+// SPEC §7 — the rules that read what the page was handed.
 //
-// Each checks the finished page against what its context pack holds (D41):
-// the customer's own passages, the market claims, and the searches the page
-// targets. (`no_new_question_heading` retired with the outline, D41.) A draft can only state what those carry, so
-// each rule fails a page that reaches past them:
+// Each checks the finished page against what its context pack holds: the customer's own passages,
+// the market claims, and the searches the page targets. (`no_new_question_heading` retired with the
+// outline.) A draft can only state what those carry, so each rule fails a page that reaches past
+// them:
 //
 //   traceable_numerals       a figure no fact, no target search and no page it links carries;
 //   first_block_answers      an opening that does not answer: a short-answer
@@ -25,14 +25,12 @@ export interface BriefRuleInputs {
   facts: readonly string[];
   /** The target search and every search the row absorbed. */
   queries: readonly string[];
-  /** The market facts the brief selected, each with the public page it was
-   *  read from (SPEC §7, 2026-09-29; issue 1135). Absent on a page written
-   *  before the research step, whose rules read as they did then. */
+  /** The market facts the brief selected, each with the public page it was read from (SPEC §7).
+   * Absent on a page written before the research step, whose rules read as they did then. */
   marketFacts?: readonly MarketFactRead[];
-  /** The sentences the site's own report states (`../pipeline/report-facts.ts`),
-   *  handed only to a page that is not a research page (SPEC §7, owner
-   *  2026-10-17, issue 1490): no measurement they state may appear on it,
-   *  linked or not. Absent, nothing is withheld. */
+  /** The sentences the site's own report states (`../pipeline/report-facts.ts`), handed only to a
+   * page that is not a research page (SPEC §7): no measurement they state may appear on it, linked
+   * or not. Absent, nothing is withheld. */
   reportPassages?: readonly string[];
   /** The page's language, which its figures are read in. Absent, English. */
   language?: string;
@@ -41,11 +39,10 @@ export interface BriefRuleInputs {
   sources?: readonly { url: string; text: string }[];
 }
 
-/** One market fact as the rules read it. `product` is the rival whose own
- *  page it was read from; `about`, the rival a claim read off someone
- *  else's page is about; `plan`, the plan or tier the rival's own page
- *  names it under — `null` where it is true of the product as a whole, and
- *  absent on a fact recorded before plans were (issue 1485). */
+/** One market fact as the rules read it. `product` is the rival whose own page it was read from;
+ * `about`, the rival a claim read off someone else's page is about; `plan`, the plan or tier the
+ * rival's own page names it under — `null` where it is true of the product as a whole, and absent
+ * on a fact recorded before plans were. */
 export interface MarketFactRead {
   url: string;
   passage: string;
@@ -65,7 +62,7 @@ export function poolPassages(brief: BriefRuleInputs): string[] {
   return [...brief.facts, ...(brief.marketFacts ?? []).map((fact) => fact.passage)];
 }
 
-/** A year is not a number for the figure rules (SPEC §7, 2026-09-29). */
+/** A year is not a number for the figure rules (SPEC §7). */
 function isYear(raw: string): boolean {
   return /^(?:19|20)\d{2}$/.test(raw);
 }
@@ -87,11 +84,10 @@ export function traceableNumerals(brief: BriefRuleInputs): Set<string> {
  * Every value this page can state: what the brief carries, and every figure the page states beside a link to a page
  * that states it.
  *
- * A page cites a figure where it first uses it and repeats it in its
- * takeaways or its buyer questions. The repeat is the same sourced figure,
- * and the reader finds its source on the page — measured, holding each repeat
- * to a link of its own stopped the hand-written reference page and every
- * prototype page for figures none of which was invented (issue 1187).
+ * A page cites a figure where it first uses it and repeats it in its takeaways or its buyer
+ * questions. The repeat is the same sourced figure, and the reader finds its source on the page —
+ * measured, holding each repeat to a link of its own stopped the hand-written reference page and
+ * every prototype page for figures none of which was invented.
  */
 export function pageTraceableNumerals(markdown: string, brief: BriefRuleInputs): Set<string> {
   const out = traceableNumerals(brief);
@@ -125,8 +121,8 @@ export function checkTraceableNumerals(a: {
   const traceable = pageTraceableNumerals(a.markdown, a.brief);
   const withheld = withheldMeasurements(a.brief);
   for (const sentence of sentencesOf(a.markdown)) {
-    // Issue 1490: the site's own measurement on a page that is not research
-    // is not a figure this page may state, whatever it links to.
+    // The site's own measurement on a page that is not research is not a figure this page may
+    // state, whatever it links to.
     const own = ownMeasurementIn(sentence.text, withheld);
     if (own !== null) return { rule: "traceable_numerals", detail: { rule: "traceable_numerals", figure: own } };
     // Without the linked pages' text, a link sources its sentence's figures.
@@ -140,9 +136,8 @@ export function checkTraceableNumerals(a: {
 }
 
 export function checkFirstBlockAnswers(a: { markdown: string }): RuleFailure | null {
-  // SPEC §7 (2026-09-29): "a short-answer box of 40–60 words that answers
-  // the target plainly". Counted here, in words, on the page as it stands —
-  // so after the writer and after every pass that follows it.
+  // SPEC §7: "a short-answer box of 40–60 words that answers the target plainly". Counted here, in
+  // words, on the page as it stands — so after the writer and after every pass that follows it.
   const box = answerBoxOf(a.markdown);
   if (box !== null) {
     const words = (box.match(/\S+/g) ?? []).length;
@@ -153,10 +148,9 @@ export function checkFirstBlockAnswers(a: { markdown: string }): RuleFailure | n
   const first = blocksOf(a.markdown).find((block) => !block.heading);
   if (first === undefined) return { rule: "first_block_answers" };
   const length = first.text.length;
-  // Sixty words run to about 380 characters, past the older 320-character
-  // bound, so an opening inside either answers: a 55-word, one-sentence
-  // answer of 335 characters was stopped for fifteen of them, with no
-  // sentence to split it at (issue 1187).
+  // Sixty words run to about 380 characters, past the older 320-character bound, so an opening
+  // inside either answers: a 55-word, one-sentence answer of 335 characters was stopped for fifteen
+  // of them, with no sentence to split it at.
   const short =
     length <= ANSWER_FIRST_BLOCK_CHARS.max || first.text.split(/\s+/).length <= PAGE_BLOCKS.answerWords.max;
   const answers =

@@ -3,18 +3,15 @@
 // The one question the hosted edge asks before serving a page, and the two
 // reasons the answer can be no.
 //
-// REQ-076 criterion 10: 30 days after a departed customer's paid-through
-// date "ReachKit stops serving their hosted pages and every address that
-// served one returns 410 Gone rather than a page, a redirect or a
-// not-found" — and, separately, a customer who deletes their account has
-// serving stop "at the moment of deletion", with that window never
-// beginning at all (REQ-079 c6).
+// 30 days after a departed customer's paid-through date "ReachKit stops serving their hosted pages
+// and every address that served one returns 410 Gone rather than a page, a redirect or a not-found"
+// — and, separately, a customer who deletes their account has serving stop "at the moment of
+// deletion", with that window never beginning at all.
 //
-// **Two reasons, one code.** BP-060 decision 1: the caller answers 410 for
-// both. 404 for a deletion would be dishonest — the page existed and is
-// gone — and it de-indexes slower, which is the opposite of what a
-// departing customer wants. The reason is returned so the caller can log
-// which ending it was, never so it can answer differently.
+// **Two reasons, one code.** The caller answers 410 for both. 404 for a deletion would be dishonest
+// — the page existed and is gone — and it de-indexes slower, which is the opposite of what a
+// departing customer wants. The reason is returned so the caller can log which ending it was, never
+// so it can answer differently.
 //
 // **Computed from the stored day; no job stops anything.** The hosted cache keeps no answer past its hour, so a page
 // answers 410 within the hour its day is reached.

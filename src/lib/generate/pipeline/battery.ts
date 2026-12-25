@@ -1,6 +1,6 @@
-// SPEC §7 (D41 stage 4) — what the hard rules read of a page, and the one pass over it: the checks and the repairs
-// code can make. Built here once so a page as written and a stored page re-checked (`../recheck.ts`) are read by the
-// same inputs.
+// SPEC §7 — what the hard rules read of a page, and the one pass over it: the checks and the
+// repairs code can make. Built here once so a page as written and a stored page re-checked
+// (`../recheck.ts`) are read by the same inputs.
 import { CLAIM_WORDS, DATED_AFTER_DAYS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Opportunity } from "@/lib/opportunities";
@@ -55,15 +55,15 @@ export function batteryBasis(a: {
   ownWords?: true;
 }) {
   const { pack, site } = a;
-  // D47: a comparison written as another type for want of two rivals compares
-  // nobody, so it is told to answer, not to compare.
+  // A comparison written as another type for want of two rivals compares nobody, so it is told to
+  // answer, not to compare.
   const becameQa = pack.type !== "listicle" && contentTypeOf(a.opportunity) === "listicle";
   const pageType = becameQa && pageTypeOf(a.opportunity) === "market_comparison" ? "answer" : pageTypeOf(a.opportunity);
   // Owner Q9/D: a product page keeps its type's former length and sections.
   const kept = pageType === "product";
   const whole = fittedTemplate(pack, kept);
-  // D47: the listicle's table, laid out from the pack before a word is
-  // written. The writer is handed the same one (`./write.ts`).
+  // The listicle's table, laid out from the pack before a word is written. The writer is handed the
+  // same one (`./write.ts`).
   const table = pack.type === "listicle" && whole.blocks.table !== undefined ? comparisonTable(pack, whole.blocks.table.rivals) : null;
   // A page's length follows the options or gaps it covers.
   const covered = table !== null ? table.options.length + (table.baseline === null ? 0 : 1) : (pack.gaps?.length ?? 0);
@@ -104,8 +104,7 @@ export function batteryBasis(a: {
     language: listAs.language,
     // What a figure beside a link may be read from: the customer's pages as read, and the market facts with their page's title.
     sources: [...a.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })), ...pack.claims.map((claim) => ({ url: claim.url, text: `${claim.title}\n${claim.passage}` }))],
-    // Issue 1490: the report's own sentences, withheld from every page that
-    // is not research.
+    // The report's own sentences, withheld from every page that is not research.
     ...(reportFactsAllowed(pack.type)
       ? {}
       : {
@@ -138,11 +137,11 @@ export function blockInputs(b: BatteryBasis, page: CheckedPage) {
     faq: page.faq,
     questions: pack.questions,
     domain: site.domain,
-    // D52: the rivals the verdict may name as the better pick.
-    // Issue 1508: never the baseline, which no verdict may choose.
+    // The rivals the verdict may name as the better pick. Never the baseline, which no verdict may
+    // choose.
     ...(b.table === null ? {} : { rivals: b.table.options.slice(1) }),
     ...(b.table?.baseline == null ? {} : { baseline: b.table.baseline }),
-    // Issue 1486: a step that names the business is its own.
+    // A step that names the business is its own.
     businessName: site.businessName,
   };
 }
@@ -174,17 +173,15 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
     factPages: b.factPages,
     blocks: blockInputs(b, page),
     titleRule: { ...titleRuleFor(pack, { description: page.description, sections: page.sections }), settled },
-    // D61: a Q&A's questions are each their own.
+    // A Q&A's questions are each their own.
     distinctHeadings: pack.type === "qa",
-    // Issue 1486: a how-to or a Q&A links the outside pages it is built
-    // from.
-    // A list or comparison's number counts only pages that are not a compared product's own.
+    // A how-to or a Q&A links the outside pages it is built from. A list or comparison's number
+    // counts only pages that are not a compared product's own.
     ...(b.citesMin > 0 ? { cites: { claimUrls: sourcingUrls(pack.type === "listicle" ? pack.claims.filter((claim) => claim.product === undefined && claim.tier !== "vendor" && claim.tier !== "wire") : pack.claims), min: b.citesMin } } : {}),
     heading: page.heading,
     ...(b.demoPhrases === undefined ? {} : { demoPhrases: b.demoPhrases }),
-    // Issue 1390: how the page reads. A passage stated word for word is
-    // not the writer's, and the page's own subject may be said as often
-    // as it needs.
+    // How the page reads. A passage stated word for word is not the writer's, and the page's own
+    // subject may be said as often as it needs.
     prose: {
       language: pack.locale?.language ?? "en",
       passages: [...pack.facts.map((fact) => fact.passage), ...pack.claims.map((claim) => claim.passage)],
@@ -194,13 +191,13 @@ export function batteryInputs(b: BatteryBasis, page: CheckedPage, markdown: stri
   };
 }
 
-/** One page through stage 4. The rules read the writer's words (`written`), and the page-level ones the page `lay`
- *  makes of them, so a line code laid is never read as the writer's. The repairs code can make (#1178) edit the
- *  writer's words, which are laid out again, and are kept only where the page then passes or fails fewer checks, or
- *  fewer that stop it, and no new one. A fit check that could not run fails every business sentence, which its drop
- *  then removes.
- *  Each rule the first check failed is added to `broken`. A stored page has no parts: it is read as it stands, and a
- *  repair lays its sources list again. */
+/** One page through stage 4. The rules read the writer's words (`written`), and the page-level ones
+ * the page `lay` makes of them, so a line code laid is never read as the writer's. The repairs
+ * code can make edit the writer's words, which are laid out again, and are kept only where the
+ * page then passes or fails fewer checks, or fewer that stop it, and no new one. A fit check that
+ * could not run fails every business sentence, which its drop then removes. Each rule the first
+ * check failed is added to `broken`. A stored page has no parts: it is read as it stands, and a
+ * repair lays its sources list again. */
 export async function checkPage(
   c: CostContext,
   b: BatteryBasis,
@@ -230,7 +227,7 @@ export async function checkPage(
         prose: inputs.prose,
         doNotClaim: b.site.doNotClaim,
         tabled: tabledHeading(b.template, page.sections),
-        // Issue 2375: the sentences the fit check named.
+        // The sentences the fit check named.
         ...(named.state === "failed" ? { fit: named.sentences } : {}),
       });
     const repaired = mended.markdown;
@@ -252,8 +249,8 @@ export async function checkPage(
   return { writer, markdown, outcome, repairs };
 }
 
-/** What a market fact says of a rival beyond its words (issue 1485): its
- *  kind, the rival it is from or about, and the plan it is true of. */
+/** What a market fact says of a rival beyond its words: its kind, the rival it is from or about,
+ * and the plan it is true of. */
 export function scopeOf(claim: PackClaim): { kind: string; product?: string; about?: string; plan?: string | null } {
   return {
     kind: claim.kind,

@@ -26,8 +26,7 @@ export const PROMPT_ENGINES = enginesOf("prompts");
 export const AI_BLOG_ENGINES = enginesOf("visits");           // SPEC §6 (d)
 
 /**
- * The knowledge base's bounds — SPEC §5. Drafted defaults the owner may
- * correct.
+ * The knowledge base's bounds — SPEC §5.
  *
  * `MAX_PAGES` is how many pages one read asks about, the home page's links
  * first (`site-profile/crawl.ts`), so the read's cost does not
@@ -95,12 +94,11 @@ export const HOME_RETRY = Object.freeze({
   MAX_WAIT_MS: 3_000,
 } as const);
 
-/** SPEC §2: what a site's listing in search must hold before its market is
- *  read from it, where bot protection kept the reader off its own pages.
- *  Fewer ranked searches than `minSearches`, or fewer than `minDescriptive`
- *  that say anything beyond the brand's own name, is too thin to name a
- *  market, and the pass does not guess. `maxPages` and `snippetChars` bound
- *  what one profile call is sent. Drafted defaults. */
+/** SPEC §2: what a site's listing in search must hold before its market is read from it, where bot
+ * protection kept the reader off its own pages. Fewer ranked searches than `minSearches`, or fewer
+ * than `minDescriptive` that say anything beyond the brand's own name, is too thin to name a
+ * market, and the pass does not guess. `maxPages` and `snippetChars` bound what one profile call
+ * is sent. */
 export const SEARCH_FOOTPRINT = Object.freeze({
   minSearches: 10,
   minDescriptive: 5,
@@ -153,7 +151,7 @@ export const PROFILE_INPUT_MAX_CHARS = 20_000 as const;
  *  prose, which is what reading a voice takes. */
 export const SITE_PROFILE = Object.freeze({
   MAX_PAGES: 100,
-  /** A free pass's crawl, most informative first: the knowledge read's twenty (owner, 2026-12-07). */
+  /** A free pass's crawl, most informative first: the knowledge read's twenty. */
   FREE_MAX_PAGES: KNOWLEDGE_BASE.MAX_PAGES,
   CRAWL_MS: 12_000,
   /** SPEC §5: the crawl holds at most 8 MB in total, and a site's
@@ -319,11 +317,10 @@ export const TIMING = Object.freeze({
    *  store the report inside its ceiling. A read still queued then is that
    *  search's unmeasured cell. */
   freePassAskReserveS: 5,
-  /** How long a free report says it is still reading the searches its pass
-   *  left unread (SPEC §2; drafted default, the owner may correct it). The
-   *  `scan/finish-reads` job is delivered in seconds and reads inside
-   *  `paidPassCeilingS`; a line past this window would be a promise nothing
-   *  is keeping, so it goes and the report stands. */
+  /** How long a free report says it is still reading the searches its pass left unread (SPEC §2,
+   * the owner may correct it). The `scan/finish-reads` job is delivered in seconds and reads
+   * inside `paidPassCeilingS`; a line past this window would be a promise nothing is keeping, so
+   * it goes and the report stands. */
   finishReadsNoticeS: 600,
   /** How long before `platformCeilingS` a free pass still running in its
    *  request marks its own row `failed`. Past the design ceiling a pass is
@@ -371,26 +368,23 @@ export const SCORING = Object.freeze({                    // BUILD §5
   answerabilityFloor: 1,
 } as const);
 
-/** The guard an automatic re-score's dry run must hold before the tick asks
- *  for the apply (SPEC §2; drafted default, the owner may correct it). A
- *  score that moves further than this, or a scored scan that loses its
- *  number, is a move nobody expected; the dry run is held for the master
- *  session to read, and nothing is written. */
+/** The guard an automatic re-score's dry run must hold before the tick asks for the apply (SPEC §2,
+ * the owner may correct it). A score that moves further than this, or a scored scan that loses its
+ * number, is a move nobody expected; the dry run is held for the master session to read, and
+ * nothing is written. */
 export const RESCORE_GUARD = Object.freeze({
   maxScoreMove: 15,
   /** A report with at least this many measured rivals that a re-score leaves with none. */
   rivalsLostFrom: 3,
 } as const);
 
-/** SPEC §0 and §2: how a score says how sure it is, and how Presence weighs
- *  its two halves. `z` is the Wilson interval's (95%) over the AI answers
- *  each rate is read from; a score whose range is wider than `roughWidth`
- *  points, or read from fewer than `closeMinReads` Google results, is a
- *  "rough estimate", else a "close estimate". "AI answered none" is only said
- *  over at least `noneMinReads` results read; fewer is AI not read.
- *  `searchWeight` and `aiWeight` are Presence's weighted mean, so one zero
- *  does not collapse it. Drafted defaults the owner may correct. Not in
- *  `SCORING`, which holds the score's three coefficients. */
+/** SPEC §0 and §2: how a score says how sure it is, and how Presence weighs its two halves. `z` is
+ * the Wilson interval's (95%) over the AI answers each rate is read from; a score whose range is
+ * wider than `roughWidth` points, or read from fewer than `closeMinReads` Google results, is a
+ * "rough estimate", else a "close estimate". "AI answered none" is only said over at least
+ * `noneMinReads` results read; fewer is AI not read. `searchWeight` and `aiWeight` are Presence's
+ * weighted mean, so one zero does not collapse it. Not in `SCORING`, which holds the score's three
+ * coefficients. */
 export const SCORE_ESTIMATE = Object.freeze({
   z: 1.96,
   roughWidth: 8,
@@ -405,14 +399,13 @@ export const SEVERITY_THRESHOLDS = Object.freeze({
   missing_pages: Object.freeze({ mid: 1, high: 10 } as const),
 } as const);
 
-/** The answer readers (SPEC §9, D14): the crawlers an AI answer is drawn
- *  from. Googlebot is one of them — Google's AI answers need only a page that
- *  is indexed and may show a snippet. The blocked-readers count, the score's
- *  access gates and the robots fix lines read this list; the training
- *  crawlers are `AI_TRAINING_CRAWLERS`, and a site that turns those away has
- *  made a choice, not a fault. The hosted robots policy allows both lists by
- *  name. An empty list fails `tests/config/constants.test.ts`'s non-empty row. */
-export const AI_READER_AGENTS = Object.freeze([              // SPEC §9 D14
+/** The answer readers (SPEC §9): the crawlers an AI answer is drawn from. Googlebot is one of them
+ * — Google's AI answers need only a page that is indexed and may show a snippet. The
+ * blocked-readers count, the score's access gates and the robots fix lines read this list; the
+ * training crawlers are `AI_TRAINING_CRAWLERS`, and a site that turns those away has made a
+ * choice, not a fault. The hosted robots policy allows both lists by name. An empty list fails
+ * `tests/config/constants.test.ts`'s non-empty row. */
+export const AI_READER_AGENTS = Object.freeze([              // SPEC §9
   "Googlebot", "OAI-SearchBot", "Claude-SearchBot", "PerplexityBot",
 ] as const);
 

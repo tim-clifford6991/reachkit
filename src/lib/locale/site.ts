@@ -1,5 +1,5 @@
-// src/lib/locale/site.ts — the country and language stored on a site
-// (`sites.country`, `sites.language`; SPEC §6, owner D66, issue 1311).
+// src/lib/locale/site.ts — the country and language stored on a site (`sites.country`,
+// `sites.language`, SPEC §6).
 //
 // One reader and one writer. What is stored is the founder's answer at
 // setup where they gave one, else what a pass read of the site. A stored
@@ -22,7 +22,7 @@ export async function readStoredLocale(siteId: string): Promise<Locale | null> {
   }
   const locale = row === null ? null : localeOf(row.country, row.language);
   if (locale === null) return null;
-  // D67 (issue 1318): a business that serves one place is measured there.
+  // A business that serves one place is measured there.
   const market = row?.market;
   const area = typeof market === "object" && market !== null ? areaOf((market as { area?: unknown }).area) : null;
   if (area === null || area.place === null) return locale;
@@ -39,8 +39,7 @@ export async function writingLocale(siteId: string): Promise<Locale> {
 }
 
 /**
- * The locale a site is shown and measured in: the stored one, else the
- * United States in English — what every site was measured in before D66. A
+ * The locale a site is shown and measured in: the stored one, else the United States in English. A
  * read that fails answers the same, and says so in the log.
  */
 export async function siteLocale(siteId: string): Promise<Locale> {

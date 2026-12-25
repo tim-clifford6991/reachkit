@@ -1,9 +1,10 @@
-// BUILD §12 — "`published` (live URL + 24h checks)": the occasion and the payload; the sending is BP-016's.
-// One message whichever outcome was recorded (REQ-062 c5): the outcome decides what the telling says, never whether.
-// `page_not_found` and `could_not_confirm` stay two keys (ADR-085): they look alike but one retires the page from weekly
-// judgement and the other leaves it judged; `tests/publish/verify/telling.test.ts` fails if they merge.
-// The recorded outcome goes in place of the four checks, never beside them, so no template reads "none failed".
-// No sentence is written here, and neither line may name a cause.
+// BUILD §12 — "`published` (live URL + 24h checks)": the occasion and the payload; the sending is
+// the mail module's. One message whichever outcome was recorded: the outcome decides what the
+// telling says, never whether. `page_not_found` and `could_not_confirm` stay two keys: they look
+// alike but one retires the page from weekly judgement and the other leaves it judged;
+// `tests/publish/verify/telling.test.ts` fails if they merge. The recorded outcome goes in place of
+// the four checks, never beside them, so no template reads "none failed". No sentence is written
+// here, and neither line may name a cause.
 import type { CopyKey } from "@/lib/presentation/copy";
 import { dbAdmin } from "@/lib/db";
 import { fromMail } from "../reads/count";
@@ -28,14 +29,14 @@ export interface PublishedTelling {
   result: VerifyOutcome;
   /** Possibly non-empty only under `found`; never a reason not to send. */
   failed: readonly CheckId[];
-  /** Criterion 5: apart from the page's outcomes, where criterion 6 recorded one; `null` is never "the site is fine". */
+  /** Apart from the page's outcomes, where one was recorded; `null` is never "the site is fine". */
   siteCondition: SiteCondition | null;
   copy: TellingCopyKey;
-  /** Who the mail is for: BP-016 needs the account behind the site to ask the notification switch. */
+  /** Who the mail is for: the sender needs the account behind the site to ask the notification switch. */
   siteId: string;
 }
 
-/** The checks measured `false`, in `CHECK_IDS` order. An `unmeasured` check is not a failure (criterion 6). */
+/** The checks measured `false`, in `CHECK_IDS` order. An `unmeasured` check is not a failure. */
 function failedChecks(result: VerifyOutcome): readonly CheckId[] {
   if (result.outcome !== "found") return [];
   return CHECK_IDS.filter((id) => {

@@ -1,5 +1,5 @@
-// Issue 1458 — the answer for an address of an earlier ReachKit that has
-// nothing in its place: `410 Gone`, which tells a crawler to stop asking.
+// The answer for an address of an earlier ReachKit that has nothing in its place: `410 Gone`, which
+// tells a crawler to stop asking.
 //
 // The middleware rewrites each such address here (`_seo/moved.ts`), and
 // `/gone` answers the same itself, as it did in v2.

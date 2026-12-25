@@ -1,6 +1,5 @@
-// Issue 1458 — the frame every library page shares: the about page's
-// reading column, the compare rows, and the sources line. daisyUI
-// classes in place, no wrapper of a daisyUI part.
+// The frame every library page shares: the about page's reading column, the compare rows, and the
+// sources line. daisyUI classes in place, no wrapper of a daisyUI part.
 import type React from "react";
 import Link from "next/link";
 import {

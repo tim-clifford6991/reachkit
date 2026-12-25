@@ -134,10 +134,10 @@ export async function transition<To extends State>(
   return { ok: true, state: to };
 }
 
-/** SPEC §7: "a vetoed draft dismisses" its opportunity, except for a draft the generator stopped (D26):
- *   - skipping it refuses the page, not the target: the topic rests for `TOPIC_REST_DAYS` and can fill a later day;
- *   - the founder's passing edit takes it into review, and the topic is queued behind its page.
- *  Here, the one place every move is made. After the move, never undoing it; imported at the call, as in `guards.ts`. */
+/**  SPEC §7: "a vetoed draft dismisses" its opportunity, except for a draft the generator stopped:
+ *  - skipping it refuses the page, not the target: the topic rests for `TOPIC_REST_DAYS` and can fill a later day;
+ *  - the founder's passing edit takes it into review, and the topic is queued behind its page.
+ * Here, the one place every move is made. After the move, never undoing it; imported at the call, as in `guards.ts`. */
 async function settleOpportunityOf(draftId: string, from: State, to: State, at: Date): Promise<void> {
   try {
     const { data } = await dbAdmin()
@@ -219,9 +219,10 @@ export async function machineDraftFor(draftId: string): Promise<MachineDraft | n
 }
 
 /** The row as the machine reads it, conservative every time: unrecorded hard rules have not passed.
- *  `claimRecheckOutstanding` is `false` here and derived by `transition()` on edges into `publishing`; it is not stored.
- *  `told` is the record, not a verdict: `toldCurrentPair` compares it with `governing`, and none holds the page.
- *  `publishTime` and `timezone` are on the pair because either moves when a page publishes (REQ-073 c4); a null zone stays null. */
+ * `claimRecheckOutstanding` is `false` here and derived by `transition()` on edges into
+ * `publishing`; it is not stored. `told` is the record, not a verdict: `toldCurrentPair` compares
+ * it with `governing`, and none holds the page. `publishTime` and `timezone` are on the pair
+ * because either moves when a page publishes; a null zone stays null. */
 export function toMachineDraft(row: DraftRow): MachineDraft {
   const state = STATES.find((candidate) => candidate === row.state) ?? "planned";
   const transitions = Array.isArray(row.transitions)

@@ -85,7 +85,7 @@ export default async function TeardownPage({ params }: Params): Promise<React.JS
         )
       }
     >
-      {/* Issue 1512: the two dates the page prints, and the links it draws. */}
+      {/* The two dates the page prints, and the links it draws. */}
       <JsonLd
         blocks={articleSchemas({
           path: `${INDEX}/${t.slug}`,

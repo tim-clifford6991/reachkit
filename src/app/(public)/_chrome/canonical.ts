@@ -1,5 +1,4 @@
-// REQ-001 c7 — the public origin, in a client bundle.
-// src/app/(public)/_chrome/canonical.ts
+// The public origin, in a client bundle. src/app/(public)/_chrome/canonical.ts
 //
 // The header's copy control needs the report's canonical address, and the
 // header's arm is decided in `layout.tsx`, which is a Client Component (it
@@ -15,9 +14,9 @@
 // look when the origin is wrong.
 export const PUBLIC_ORIGIN: string | undefined = process.env.NEXT_PUBLIC_APP_URL;
 
-/** The canonical address of a public path — no token, no query, no hash
- *  (REQ-001 c7). `null` where the origin is not bound at build time, so a
- *  caller draws no control rather than one that copies a broken address. */
+/** The canonical address of a public path — no token, no query, no hash. `null` where the origin is
+ * not bound at build time, so a caller draws no control rather than one that copies a broken
+ * address. */
 export function canonicalUrl(pathname: string): string | null {
   if (PUBLIC_ORIGIN === undefined) return null;
   return new URL(pathname, PUBLIC_ORIGIN).toString();

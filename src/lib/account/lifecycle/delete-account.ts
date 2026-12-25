@@ -1,16 +1,14 @@
 // BUILD §4.7, §13, §14 — delete account: signed out, subscription ended,
 // tombstone stamped, the churn row kept, and one Goodbye mail.
 //
-// REQ-079 criterion 6, in the order its clauses fall due, each step a
-// precondition of the next:
+// The order the clauses fall due, each step a precondition of the next:
 //
 //  1. every subscription ends **at once**, "with no further charge and no
 //     remaining paid access", through the billing module's own seam; first,
 //     so no failure leaves pages down while billing continues;
-//  2. the take-down loop runs — "pages are taken down at their destinations
-//     as criterion 4 describes";
-//  3. the tombstone and the promised purge date are stamped together
-//     (ADR-051: two columns, and no `DELETE` of any kind);
+//  2. the take-down loop runs, taking pages down at their destinations;
+//  3. the tombstone and the promised purge date are stamped together (two columns, and no `DELETE`
+//     of any kind);
 //  4. every session is ended; the tombstone alone already refuses each one;
 //  5. the name and address go on the churn list, which the purge never reads;
 //  6. one Goodbye `account` mail goes to the address being deleted, naming
@@ -27,10 +25,9 @@
 // it is stamped, which outranks the retention window and means that window
 // never begins — so neither hosting notice is ever due for this site.
 //
-// **The mail is composed after the tombstone**, and that only works because
-// deletion is a tombstone rather than a delete: the rows are present and
-// hidden, and `dbAdmin()` is the one client that still reaches them
-// (ADR-051 point 3).
+// **The mail is composed after the tombstone**, and that only works because deletion is a tombstone
+// rather than a delete: the rows are present and hidden, and `dbAdmin()` is the one client that
+// still reaches them.
 import { ERASURE_DAYS } from "@/lib/config/constants";
 import { formatMailDate } from "@/lib/mail/blocks/format";
 import { oweMail } from "@/lib/mail/unsent";

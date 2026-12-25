@@ -46,13 +46,11 @@ export const AI_SEARCH_INDEXERS = Object.freeze({
   "Claude-SearchBot": "claude",
 } as const);
 
-/** Excluded by name, never by omission: a hit whose agent carries one of
- *  these is not counted at all. §6(d): "training crawlers are not progress
- *  and are not shown." SPEC §9 (D14) reads the same list: a site that
- *  blocks one has opted out of training, which is never an issue.
- *  Google-Extended is a robots token only and never appears in a request's
- *  agent string. */
-export const AI_TRAINING_CRAWLERS = Object.freeze([          // SPEC §9 D14
+/** Excluded by name, never by omission: a hit whose agent carries one of these is not counted at
+ * all. §6(d): "training crawlers are not progress and are not shown." SPEC §9 reads the same list:
+ * a site that blocks one has opted out of training, which is never an issue. Google-Extended is a
+ * robots token only and never appears in a request's agent string. */
+export const AI_TRAINING_CRAWLERS = Object.freeze([          // SPEC §9
   "GPTBot", "ClaudeBot", "Google-Extended",
 ] as const);
 
@@ -79,12 +77,10 @@ export const AI_REFERRER_SOURCES = Object.freeze({
   claude: "claude",
 } as const);
 
-/** The card's own window ("Last 7 days", drafted) and how long a day's counts
- *  are kept. Four weeks is the rolling window every other AI-answer measure
- *  on this screen is read over (`ANSWER_RATE_WEEKS`), so the roll-up outlives
- *  the card's week by enough to answer a month and no longer. Retention is
- *  enforced by the writer, in the same statement that counts a hit — see
- *  `record_publication_read`. */
+/** The card's own window ("Last 7 days") and how long a day's counts are kept. Four weeks is the
+ * rolling window every other AI-answer measure on this screen is read over (`ANSWER_RATE_WEEKS`),
+ * so the roll-up outlives the card's week by enough to answer a month and no longer. Retention is
+ * enforced by the writer, in the same statement that counts a hit — see `record_publication_read`. */
 export const BLOG_READS_WINDOW_D = 7 as const;
 export const BLOG_READS_RETENTION_W = 4 as const;
 /** How long each hosted page's weekly counts are kept: 13 months, as the privacy notice and DPA say. */
@@ -187,7 +183,7 @@ export const FIRST_BYTE_BUDGET_MS = Object.freeze({
 
 // Publishing, destinations and verification
 export const PUBLISH_RETRY_BACKOFF_MIN = Object.freeze([5, 30, 180] as const);
-/** Owner O7: a publish tried to exhaustion is re-attempted once a day for this long, then it is critical. */
+/** A publish tried to exhaustion is re-attempted once a day for this long, then it is critical. */
 export const DELIVERY_REATTEMPT_DAYS = 7 as const;
 /** How long a destination must have needed reconnecting before the one
  *  breakage mail is due (§9: "has needed reconnecting for 24 hours"). */
@@ -315,8 +311,8 @@ export const READS_KEPT_D = BLOG_READS_RETENTION_W * 7;
 /** The window a page's visits are read over: its own constant, never the retention's, which also sets three other windows. */
 export const VISITS_WINDOW_D = 28;
 
-/** How long a hosted page's meta description is (SPEC §7, D51 and D53): a search result shows
- *  about this much, and a shorter one is replaced by a snippet. */
+/** How long a hosted page's meta description is (SPEC §7): a search result shows about this much,
+ * and a shorter one is replaced by a snippet. */
 export const META_DESCRIPTION = Object.freeze({ min: 120, max: 155 } as const);
 /** Past these, Google commonly cuts a title or a description in a result. */
 export const RESULT_TITLE_MAX = 60;

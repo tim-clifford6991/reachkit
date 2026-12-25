@@ -1,13 +1,11 @@
-// SPEC §7 (2026-09-20) · issue #927 — the confirmed business profile, as a
-// prompt may carry it.
+// SPEC §7 — the confirmed business profile, as a prompt may carry it.
 //
 // "**What a page is written from.** The confirmed business profile — what the
 // business does, sells and promises, who it serves, its vocabulary — joins
 // the writer's inputs, beside the voice, the target search, the facts read
-// from the site and the site's own pages. This supersedes the closed
-// seven-member prompt."
+// from the site and the site's own pages. "
 //
-// The owner's bar for this issue: **content must be business specific and
+// **Content must be business specific and
 // always relevant to this user, never generic.** That is what this block
 // buys — a page about a bike workshop names services a bike workshop sells,
 // to the people it serves, in its own words.
@@ -37,13 +35,11 @@
 // which is what `promises` already is; a second list of the same sentences
 // would spend the block's budget saying them twice.
 //
-// **The knowledge base rides in it** (SPEC §5, 2026-09-29, #1133): the
-// writer's `profile` "becomes the knowledge base". `knowledge` is the
-// offerings with their features, prices and uses, who the business serves,
-// the problems it solves, how it differs, its proof, its buyers' questions,
-// integrations and places — each with the address it was read from, or
-// `founder` where the founder gave it. It is absent, not empty, on a site
-// nothing has been read for, so that site's prompt is unchanged.
+// **The knowledge base rides in it** (SPEC §5): the writer's `profile` "becomes the knowledge
+// base". `knowledge` is the offerings with their features, prices and uses, who the business
+// serves, the problems it solves, how it differs, its proof, its buyers' questions, integrations
+// and places — each with the address it was read from, or `founder` where the founder gave it. It
+// is absent, not empty, on a site nothing has been read for, so that site's prompt is unchanged.
 //
 // **Every fact rule stands.** This block carries what the business *is* — no
 // price, no figure, no person, no review. Those still come only from the
@@ -52,8 +48,7 @@
 // may be repeated, and only as the customer's own confirmed wording, which
 // is the only wording there is here.
 //
-// Pure. No database, no clock, no model call — which is what lets #927's
-// whole behaviour be asserted without a substrate.
+// Pure. No database, no clock, no model call, so all of it can be asserted without a substrate.
 import { PROFILE_PROMPT_CAPS } from "@/lib/config/constants";
 import type { BusinessProfile } from "@/lib/site-profile/business/types";
 import {
@@ -93,7 +88,7 @@ export interface PromptProfile {
   readonly audience: readonly string[];
   readonly promises: readonly string[];
   readonly vocabulary: readonly string[];
-  /** The knowledge base (#1133). Absent where nothing was read or said. */
+  /** The knowledge base. Absent where nothing was read or said. */
   readonly knowledge?: PromptKnowledge;
 }
 
@@ -184,11 +179,9 @@ function promptKnowledge(base: KnowledgeBase | null): PromptKnowledge | undefine
 /**
  * The bounded projection, or `null` where the profile says nothing.
  *
- * **`null` and not an empty shape**, because the two are different facts to
- * a prompt: a site whose crawl has not run has no profile, and the prompt
- * that carries `profile: null` is byte-for-byte the prompt this product
- * built before #927. A shape of empty lists would be a new prompt for every
- * such site, and a new prompt is a new cost and a new output.
+ * **`null` and not an empty shape**, because the two are different facts to a prompt: a site whose
+ * crawl has not run has no profile. A shape of empty lists would be a new prompt for every such
+ * site, and a new prompt is a new cost and a new output.
  *
  * **The whole-block ceiling is applied last, by dropping from the end of the
  * least load-bearing list first.** The order is `vocabulary`, then
@@ -295,11 +288,10 @@ function fitBlock(p: PromptProfile): PromptProfile {
   return out;
 }
 
-/** Which items this projection actually carried, as flat text — what the
- *  draft records so the viewer can list what the page was written from
- *  (#927: "Record on the draft which profile items and facts were used").
- *  A stable order, the projection's own, so two runs of the same profile
- *  record the same list. */
+/** Which items this projection actually carried, as flat text — what the draft records so the
+ * viewer can list what the page was written from ("Record on the draft which profile items and
+ * facts were used"). A stable order, the projection's own, so two runs of the same profile record
+ * the same list. */
 export function profileItemsUsed(p: PromptProfile | null): readonly string[] {
   if (p === null) return [];
   return [

@@ -1,8 +1,9 @@
-// SPEC §8 — the Monday mail tells one story in a fixed shape: the greeting, then the calm line or the critical needs-you and
-// connect notices, what we did, the results, this week's pages, the pace line and one button.
-// A block list only (ADR-040). The results are Overview's own tiles in their own words, a fall in words and muted ink
-// like any change; the standing line sends the reader to Overview. Footer links are the caller's: each carries a token only it can sign.
-// A page and an opportunity are named by their search: titles are model text, which REQ-093 keeps out (§8, ADR-012).
+// SPEC §8 — the Monday mail tells one story in a fixed shape: the greeting, then the calm line or
+// the critical needs-you and connect notices, what we did, the results, this week's pages, the pace
+// line and one button. A block list only. The results are Overview's own tiles in their own words,
+// a fall in words and muted ink like any change; the standing line sends the reader to Overview.
+// Footer links are the caller's: each carries a token only it can sign. A page and an opportunity
+// are named by their search: titles are model text, which mails keep out (§8).
 import { MAIL_PACE_WEEKS } from "@/lib/config/constants";
 import { env } from "@/lib/config/env";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
@@ -53,7 +54,7 @@ const NEXT_ALL = "mail.weekly.next.all" satisfies CopyKey;
 const NEXT_FEW = { one: "mail.weekly.next.few.one", many: "mail.weekly.next.few" } as const satisfies Record<string, CopyKey>;
 const PACE = "mail.weekly.pace" satisfies CopyKey;
 
-/** The subject is the first of these that applies (owner E). */
+/** The subject is the first of these that applies. */
 const SUBJECT = {
   blocked: "mail.weekly.blocked.subject",
   firstPage: "mail.weekly.first-page.subject",
@@ -130,7 +131,7 @@ export interface WeeklyDid {
   readonly pages: readonly WeeklyDidPage[];
   /** Pages our checks set aside, and what the week's stored days say filled them; absent or 0, no line. */
   readonly setAside?: { readonly n: number; readonly arm: "replaced" | "unreplaced" };
-  /** A competitor or category ReachKit itself changed (owner G), each with its reason. */
+  /** A competitor or category ReachKit itself changed, each with its reason. */
   readonly market?: readonly { readonly line: CopyKey; readonly vars: CopyVars }[];
   /** This week's pass: Google searches read and AI questions asked; said only when no page went live. */
   readonly checked?: { readonly searches: number; readonly questions: number };
@@ -222,7 +223,7 @@ export function buildWeekly(a: {
       g.name === null || g.name.trim() === ""
         ? { block: "heading", level: 1, text: HI_UNNAMED, vars: { week: String(g.week), business: g.business } }
         : { block: "heading", level: 1, text: HI, vars: { name: g.name.trim(), week: String(g.week), business: g.business } },
-      // A critical week leads with why nothing goes live (owner F); otherwise the calm line.
+      // A critical week leads with why nothing goes live; otherwise the calm line.
       ...(said === null ? [] : [{ block: "notice", text: HELD_COPY_KEY[said] } as const]),
       ...(blocked || held || a.calendar === undefined ? [] : [{ block: "paragraph", text: CALM, vars: { time: a.calendar.time } } as const]),
       ...(a.connect === undefined
@@ -269,7 +270,7 @@ function didBlocks(did: WeeklyDid, calendar: WeeklyCalendar | undefined): readon
     rows.push({ links: [{ label: NEXT_ALL, vars: { n: String(did.pages.length) }, href: calendar.planHref }] });
   }
   const lines: MailBlock[] = [];
-  // Told once, with nothing asked: no link and no button follow it (owner O7).
+  // Told once, with nothing asked: no link and no button follow it.
   const aside = did.setAside;
   if (aside?.n === 1) lines.push({ block: "paragraph", text: SET_ASIDE[aside.arm].one });
   else if (aside !== undefined && aside.n > 1) lines.push({ block: "paragraph", text: SET_ASIDE[aside.arm].many, vars: { n: String(aside.n) } });

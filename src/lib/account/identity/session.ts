@@ -2,17 +2,16 @@
 //
 // Reading the session on an authenticated request, and ending one.
 //
-// **The session is Supabase Auth's** (#468). Its cookie is written by
-// `@supabase/ssr` on a redemption (`/auth/confirm`) and refreshed by the
-// middleware; this module never mints, signs or parses one. Who is asking
-// is never this process believing a cookie: a write asks `getUser()`
-// (`currentSession`), Supabase verifying the token; a page or layout render
-// asks `getClaims()` (`pageSession`), the token's signature checked here
-// against Supabase's published key, once per request (an owner ruling).
+// **The session is Supabase Auth's**. Its cookie is written by `@supabase/ssr` on a redemption
+// (`/auth/confirm`) and refreshed by the middleware; this module never mints, signs or parses one.
+// Who is asking is never this process believing a cookie: a write asks `getUser()`
+// (`currentSession`), Supabase verifying the token; a page or layout render asks `getClaims()`
+// (`pageSession`), the token's signature checked here against Supabase's published key, once per
+// request.
 //
-// **`signOut` ends every session the account holds** (SPEC §3: "Sign-out
-// is global", issue 718): Supabase's `signOut({ scope: "global" })` from the
-// asking session, which revokes every device's refresh token.
+// **`signOut` ends every session the account holds** (SPEC §3: "Sign-out is global"): Supabase's
+// `signOut({ scope: "global" })` from the asking session, which revokes every device's refresh
+// token.
 //
 // **`signOutEverywhere` is for a deleted account**, which ends every
 // session the account holds, the asking one included, by the account's own

@@ -1,9 +1,10 @@
-// SPEC §2 — the free page card on the report's first screen: the page we would write first, the search it answers, who answers it today,
-// and the one field that trades an email address for it (REQ-010 c1). The page is written only once an address is given; once written,
-// its first lines open from the card.
+// SPEC §2 — the free page card on the report's first screen: the page we would write first, the
+// search it answers, who answers it today, and the one field that trades an email address for it.
+// The page is written only once an address is given; once written, its first lines open from the
+// card.
 //
-// The title is model text and reaches the screen only through `renderGenerated`, which returns its label with it, so the card cannot show
-// the title and drop the "proposed" label (REQ-093 c2).
+// The title is model text and reaches the screen only through `renderGenerated`, which returns its
+// label with it, so the card cannot show the title and drop the "proposed" label.
 import type React from "react";
 import { Link } from "lucide-react";
 import { FIRST_PAGE_ANCHOR } from "../_problems/cards";
@@ -24,7 +25,7 @@ import type { WrittenPage } from "../_address/state";
 const FREE_PAGE_PART: RetryPart = "free_page";
 import { LeadCapture } from "./lead-capture";
 
-/** The Write types a report can offer, in the reader's words (issue 787). */
+/** The Write types a report can offer, in the reader's words. */
 const FORMAT_LINE: Readonly<Record<string, CopyKey>> = Object.freeze({
   answer_page: "free-page.format.answer_page",
   comparison_page: "free-page.format.comparison_page",
@@ -46,7 +47,7 @@ function Row(p: { label: string; children: React.ReactNode; className?: string }
 }
 
 /** Once written, the page's stored title and first lines in a browser frame,
- *  with the caption that says what they are (owner R26). */
+ *  with the caption that says what they are. */
 function FirstLines(p: { address: string; title: string; lines: FirstLine[]; label: string }): React.JSX.Element {
   return (
     <figure className="flex min-w-0 flex-col gap-2" data-testid="first-page-preview">
@@ -168,18 +169,15 @@ export function FreePageJump(p: { search: string }): React.JSX.Element {
   );
 }
 
-/** REQ-004 c10/c11: a scan that found no opportunity says so in one
- *  written line rather than showing an empty card. */
+/** A scan that found no opportunity says so in one written line rather than showing an empty card. */
 export function FreePageAbsent(p: { retry?: CanonicalDomain }): React.JSX.Element {
   return (
     <section id="first-page" className="card bg-base-100 h-full shadow-(--shadow-card)">
       <div className="card-body gap-3">
         <p className="grow-0 text-sm">{copy("free-page.absent")}</p>
-        {/* Only a page the pass's ceiling cut off is offered again: a scan that
-            found nothing worth writing has nothing to retry (SPEC §2). This
-            part buys nothing — the proposal is derived from measurements
-            already paid for — so it is offered whatever the 12¢ still holds
-            (issue 715). */}
+        {/* Only a page the pass's ceiling cut off is offered again: a scan that found nothing worth
+            writing has nothing to retry (SPEC §2). This part buys nothing — the proposal is derived
+            from measurements already paid for — so it is offered whatever the 12¢ still holds. */}
         {p.retry !== undefined ? (
           <RetryPartControl domain={p.retry} part={FREE_PAGE_PART} words={retryPartWords()} />
         ) : (

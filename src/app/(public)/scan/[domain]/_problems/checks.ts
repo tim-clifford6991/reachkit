@@ -1,13 +1,11 @@
 // SPEC §9 — the technical checks beside the three problem cards.
 //
-// Eight checks, closed, in SPEC §9's order, each with its title and who
-// fixes it (the 2026-09-14 ruling). "AI readers blocked" is the ninth and
-// stays the existing `blocked_readers` card.
+// Eight checks, closed, in SPEC §9's order, each with its title and who fixes it. "AI readers
+// blocked" is the ninth and stays the existing `blocked_readers` card.
 //
-// The counts are the scan engine's (#570). This file reads what the engine
-// hands it and invents nothing: a check the engine did not report is
-// `not_run` — absent with one why-line (SPEC §9), never a zero and never "Nothing to
-// fix". Severity arrives with the count; no threshold is restated here.
+// The counts are the scan engine's. This file reads what the engine hands it and invents nothing: a
+// check the engine did not report is `not_run` — absent with one why-line (SPEC §9), never a zero
+// and never "Nothing to fix". Severity arrives with the count; no threshold is restated here.
 //
 // Copyable lines exist only where the line is fixed text: the viewport meta
 // line and the robots `Sitemap:` line. Neither can block a crawler.
@@ -100,7 +98,7 @@ export function checkCardsOf(readings: CheckReadings, identity?: IdentityReading
     return {
       check,
       title: REPORT_TITLE[check] ?? SITE_CHECK_TITLE[check],
-      // SPEC §9, 2026-09-14 — the engine's own map (`DOER_OF`).
+      // SPEC §9 — the engine's own map (`DOER_OF`).
       doer: SITE_CHECK_DOER[DOER_OF[check]],
       reading,
       fix: fixFor(check, reading),
@@ -115,9 +113,9 @@ const SEVERITY_OF: Readonly<Record<IssueSeverity, Severity>> = Object.freeze({
   critical: "high",
 });
 
-/** The stored section (#570) as this module's readings. A check that could
- *  not run is left out, so its card is absent with its why-line. A report
- *  written before the checks existed (`null`) reports none. */
+/** The stored section as this module's readings. A check that could not run is left out, so its
+ * card is absent with its why-line. A report written before the checks existed (`null`) reports
+ * none. */
 export function readingsOf(section: SiteIssuesSection | null, at: Date): CheckReadings {
   const readings: Partial<Record<TechnicalCheck, CheckReading>> = {};
   for (const issue of section?.issues ?? []) {

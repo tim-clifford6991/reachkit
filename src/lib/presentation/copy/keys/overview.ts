@@ -1,4 +1,4 @@
-// src/lib/presentation/copy/keys/overview.ts — Overview's sentences, in the registry's voice.
+// Overview's sentences.
 import type { CopyPartition } from "../registry.ts";
 
 export const OVERVIEW_COPY = Object.freeze({
@@ -11,36 +11,28 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.week.title": "This Week",
   "overview.week.calendar-link": "See Why Each Page →",
 
-  // ── The alerts.
-  // A page in review is the next page of the daily autopilot, not something
-  // to read before it can go out (owner 2026-10-09, issue 1362).
+  // ── The alerts. A page in review is the next page of the daily autopilot, not something to read before it can go out.
   "overview.alert.pending-veto": "{title} goes live on its own",
   "overview.alert.pending-veto.action": "Read or Edit",
   "overview.alert.needs-you": "{title} needs you before it can go out",
   "overview.alert.needs-you.action": "Open Settings › Pages",
-  // The cause: "[cause line — owner's]" in the set, written by the owner
-  // (#460). One short line
-  // under the title, never a paragraph (§2.5's dim line).
+  // The cause: one short line under the title, never a paragraph (§2.5's dim line).
   "overview.alert.needs-you.cause": "We couldn’t put this page on your site.",
-  // Issue 880: the word for a page that is not waiting on a destination —
-  // one the writing rules stopped, or a step that could not run. It is read
-  // and resolved on the page itself, which is where this alert already
-  // points; "Reconnect" above is for a delivery the founder must fix.
-  // Drafted under issue 759's ruling. The cause line for each of the five
-  // causes is `publish.needs-you.*`, stated from the page's own record.
+  // The word for a page that is not waiting on a destination — one the writing rules stopped, or a
+  // step that could not run. It is read and resolved on the page itself; "Reconnect" above is for a
+  // delivery the founder must fix. The cause line for each cause is `publish.needs-you.*`, stated
+  // from the page's own record.
   "overview.alert.needs-you.read": "Read the Page",
-  // The veto panel's own line, unbracketed in the set and therefore
-  // approved. `left` is how long the window has to run, from the draft's
-  // own stored `veto_deadline` (issue 794) — never a number typed here.
+  // The veto panel's own line. `left` is how long the window has to run, from the draft's own
+  // stored `veto_deadline` — never a number typed here.
   "overview.alert.pending-veto.due": "goes live in {left} unless you stop it",
-  // A page in review with no veto window running: nothing publishes it on
-  // a clock, so the line states no countdown. Drafted (issue 794); the
-  // owner corrects the wording.
+  // A page in review with no veto window running: nothing publishes it on a clock, so the line
+  // states no countdown.
   "overview.alert.pending-veto.no-window": "has no go-live time yet",
-  // A technical issue the customer fixes (SPEC §9): its title is the check's own, its line the severity word.
-  // The control's word is owner-owed.
+  // A technical issue the customer fixes (SPEC §9): its title is the check's own, its line the
+  // severity word.
   "overview.alert.site-issue.action": "See the Fix",
-  /* ── Site Fixes, the account's view of the checks it fixes (issue 1550, drafted) */
+  /* ── Site Fixes, the account's view of the checks it fixes */
   "overview.issues.title": "Site Fixes",
   "overview.issues.lead": "Optional. Send these to whoever runs your website.",
   "overview.issues.found": "Found {date}.",
@@ -71,25 +63,20 @@ export const OVERVIEW_COPY = Object.freeze({
 
   // ── The one supply statement Overview may make, resolved in this order.
   "overview.supply.exhausted": "Every page worth writing now is planned. Monday’s check looks for more.",
-  // issue 784 (issue 765's distinction, 2026-09-16): zero supply over a market that
-  // was never measured is not "no pages left". Drafted under issue 759's ruling.
+  // Zero supply over a market that was never measured is not "no pages left".
   "overview.supply.unmeasured": "We haven’t found enough searches for your market yet. Name a broader one in Settings and we’ll check again.",
-  // issue 855: zero supply because the pass that should have filled it stopped
-  // on a ceiling. Drafted under issue 759's ruling.
+  // Zero supply because the pass that should have filled it stopped on a ceiling.
   "overview.supply.measuring": "We’re still checking your market, so no pages are planned yet. Nothing is needed from you.",
   "overview.supply.short": "Less than a week of pages is left. Monday’s check looks for more.",
-  // Issue 1559: the depth is a week and its spares, not a month. Drafted.
+  // The depth is a week and its spares, not a month.
 
   // The detail screens' names.
   "overview.tab.rivals": "Competitors",
 
-  // ── The page waiting for review.
-  // The screen's second control. "Stop this page" is the product's word on
-  // every screen and in every mail (SPEC §4 · §7, 2026-09-20); "veto" stays
-  // internal.
+  // ── The page waiting for review. "Stop this page" is the product's word on every screen and in every mail (SPEC §4 · §7); "veto" stays internal.
   "overview.waiting.stop": "Stop This Page",
-  // Every action answers (SPEC §4, 2026-09-20): the two words the control
-  // says back, on the screen, in place of silence.
+  // Every action answers (SPEC §4): the two words the control says back, on the screen, in place of
+  // silence.
   "overview.waiting.stopped": "Stopped. This page won’t go live.",
   "overview.waiting.stop-refused": "Not stopped: this page may already be going live. You can still stop it in This Week.",
 
@@ -133,17 +120,13 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.answers.who.title": "Which AI Read and Sent Visits",
   "overview.answers.who.reads": "Reads",
 
-  // ── 2026-09-20 (#908, #921): the AI engines that read the hosted pages.
-  // ChatGPT is `ai-answers.engine.chatgpt` — a second spelling of it would be
-  // the second place the product speaks (ADR-001).
+  // ── The AI engines that read the hosted pages. ChatGPT is `ai-answers.engine.chatgpt`: a second spelling of it would be the second place the product speaks.
   "overview.blog.engine.perplexity": "Perplexity",
   "overview.blog.engine.claude": "Claude",
   "overview.blog.engine.gemini": "Gemini",
   "overview.blog.engine.copilot": "Microsoft Copilot",
-  // A card that was measured and counted no tracked rival anywhere says so
-  // once, in place of a row of empty bars, and the rivals neither card
-  // counted are named under them (SPEC §4, 2026-10-09). Drafted (issue
-  // 759); the owner corrects the wording.
+  // A card that was measured and counted no tracked rival anywhere says so once, in place of a row
+  // of empty bars, and the rivals neither card counted are named under them (SPEC §4).
   "overview.rivals.first-page.none": "None of your competitors is on Google’s first page here.",
   "overview.rivals.first-page.none.holders": "None of your competitors is on Google’s first page here. Most often there: {holders}.",
 
@@ -157,10 +140,9 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.rivals.status.needs-page": "Needs a page on your main site",
   "overview.rivals.status.none": "No page scheduled",
 
-  // SPEC §5 (2026-09-20): Overview while the address waits for its DNS
-  // record, as board OverviewDNS draws it. No line names a go-live time:
-  // none is true until it is live (Q11). Drafted (#759); the PR names each.
-  // No day is known where the address's start was not stored: the screen's name alone.
+  // SPEC §5: Overview while the address waits for its DNS record. No line names a go-live time:
+  // none is true until it is live. No day is known where the address's start was not stored: the
+  // screen's name alone.
   "overview.connect.eyebrow.plain": "Overview",
   "overview.connect.day": "Overview · day {n}",
   "overview.connect.head": "Your Pages Wait for Your Website",
@@ -188,27 +170,15 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.connect.page.read": "Read or Edit It →",
   "overview.connect.progress": "Progress shows here once your first page is live.",
 
-  // SPEC §4 (2026-09-20, #908), issue 912 — the first day after setup.
-  //
-  // "Overview shows the pass's named steps (done / now / next) in the hero
-  // and skeletons for the week; it fills in when the pass ends."
-  //
-  // All three are **issue 912's own drafted wording, byte for byte**. The
-  // owner may correct them; they are named in the pull request.
-  //
-  // The fourth sentence that issue drafts — "First measured Monday
-  // {date}." — is deliberately **not** here: the rule it states ("a number
-  // not yet measured is an em-dash with the date it will be") is already
-  // shipped and already approved, as `overview.tile.score.first-due`
-  // ("first measurement due {due}", S13 · REQ-040 c7). Adding a second
-  // sentence for one fact would be two wordings of it on one screen, and
-  // replacing an owner-approved string with a drafted one is not this
-  // issue's to do.
+  // SPEC §4 — the first day after setup: Overview shows the pass's named steps in the hero and
+  // skeletons for the week, and fills in when the pass ends.
+  // "First measured Monday {date}" is not here: `overview.tile.score.first-due` already says it,
+  // and one fact has one wording.
   "overview.first-day.choosing": "We’re choosing a first page you can win.",
   "overview.first-day.mail": "We’ll email you when it’s written. You can edit or stop it before it goes live.",
   "overview.first-day.week": "Your week is planned when the first check finishes.",
 
-  /* ── The owner's cost page (issue 1478, drafted) ──────────────────── */
+  /* ── The owner's cost page ──────────────────────────────── */
   // Owner-only: `/app/costs` answers a 404 to every other account. No
   // figure here is a customer's, and no vendor name reaches a customer.
   "overview.costs.title": "Costs",
@@ -288,14 +258,13 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.costs.vendor.jobs": "Job platform",
   "overview.costs.vendor.resend": "Resend",
   "overview.costs.vendor.stripe": "Stripe fees",
-  // ── Today's page and the ladder (owner E4, 2026-10-19): each step is the stored reading's own, drafted.
+  // ── Today's page and the ladder: each step is the stored reading's own.
   "overview.today.eyebrow": "Goes live today at {time}",
   "overview.today.eyebrow.tomorrow": "Goes live tomorrow at {time}",
   "overview.today.eyebrow.on": "Goes live {day} at {time}",
   "overview.today.stop-note": "Stop: it won’t go live, and we won’t write this topic again. Your other pages are not affected.",
   "overview.today.stop-note.update": "Stop: your live page stays as it is, and we won’t write this topic again. Your other pages are not affected.",
-  // ── The head, this week's pages, the site-fix line and the states without
-  // a today card. Drafted (#759), the owner corrects them.
+  // ── The head, this week's pages, the site-fix line and the states without a today card.
   "overview.head.eyebrow": "Week {n} · {day}",
   "overview.head.title": "Nothing Needs You This Week",
   "overview.head.lead.chosen": "This week’s {n} were picked this morning.",
@@ -312,7 +281,7 @@ export const OVERVIEW_COPY = Object.freeze({
   "overview.today.live": "Today’s page went live at {time}.",
   "overview.paused.action": "Turn Publishing On",
 
-  // ── Overview's four tiles (owner, 2026-11-20, #2982). A week down is information, never an alarm.
+  // ── Overview's four tiles. A week down is information, never an alarm.
   "overview.tiles.label": "Your results",
   "overview.tile.pages.name": "Pages Live",
   "overview.tile.of": "of {m} pages",

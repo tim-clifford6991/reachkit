@@ -1,15 +1,17 @@
-// BUILD §4.2 — the one place this feature reaches Postgres. Suites drive `tests/mail/leads/memory-store.ts`, which mirrors the partial
-// unique index on `(lower(email), domain)`, criterion 13's whole enforcement (ADR-041); `patchLead` reports it as `conflict: true`.
+// BUILD §4.2 — the one place this feature reaches Postgres. Suites drive
+// `tests/mail/leads/memory-store.ts`, which mirrors the partial unique index on `(lower(email),
+// domain)`, the whole enforcement of one sequence per address and domain; `patchLead` reports it as
+// `conflict: true`.
 import { dbAdmin, type Json } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
 import { isDomainRemoved } from "@/lib/scan/removal";
 import { oneScan } from "@/lib/scan/report";
 import { invalidateReport } from "@/lib/scan/report-cache";
 
-/** Criterion 12's four lifetimes plus a stop. Set when a sequence is created; every later value is terminal. */
+/** Four lifetimes plus a stop. Set when a sequence is created; every later value is terminal. */
 export type SequenceState = "waiting" | "running" | "finished" | "dropped" | "stopped";
 
-/** Criterion 8's two owed things, each written-but-unsent state, and the terminal state where neither arrived. */
+/** The two owed things, each written-but-unsent state, and the terminal state where neither arrived. */
 export type FirstPageState = "pending" | "written" | "sent" | "notice_sent" | "abandoned";
 
 /** The one cause read and written; older rows with other causes stay in the table and are never read. */
@@ -79,7 +81,7 @@ export interface LeadStore {
   /** A lead whose own scan is not a free one is answered on its domain's public scan, where it has one. */
   readLead(id: string): Promise<{ ok: true; lead: LeadRow | null } | { ok: false }>;
 
-  /** `conflict` is criterion 13's index refusing a second sequence: a legal outcome, never retried. */
+  /** `conflict` is the unique index refusing a second sequence: a legal outcome, never retried. */
   patchLead(
     id: string,
     patch: LeadPatch
@@ -162,7 +164,7 @@ const LEAD_COLUMNS =
 /** A report exists to buy from (`src/lib/account/checkout/origin.ts`). */
 const FINISHED_SCANS = ["done", "degraded"] as const;
 
-/** Postgres' unique-violation class: criterion 13's index, reported as an outcome, not a failure. */
+/** Postgres' unique-violation class: the unique index, reported as an outcome, not a failure. */
 const UNIQUE_VIOLATION = "23505";
 
 interface ScanFirstPageRow {

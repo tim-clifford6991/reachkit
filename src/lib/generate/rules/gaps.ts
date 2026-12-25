@@ -1,5 +1,4 @@
-// SPEC §7 (owner 2026-10-18 and Q9/D 2026-11-16) — a page covers what the
-// pages above it cover.
+// SPEC §7 — a page covers what the pages above it cover.
 //
 // A leaf: the pack reads it to find the subtopics the top results head a
 // section with and a page does not (`headingGaps`). The words
@@ -8,9 +7,8 @@
 import { HEADING_GAPS } from "@/lib/config/constants";
 import { LANGUAGE_PACKS, languagePack } from "@/lib/locale/language";
 
-// The English words every pack was read by, and each other supported
-// language's function words beside them (D66): a pack does not say which
-// language a stored title or question is in.
+// The English words every pack was read by, and each other supported language's function words
+// beside them: a pack does not say which language a stored title or question is in.
 const STOP = new Set([
   ..."a an and are as at be best but by can do does for from how i in is it my of on or our that the to top vs was we what when which who why will with you your".split(" "),
   ...LANGUAGE_PACKS.filter((pack) => pack.language !== "en").flatMap((pack) => [...pack.stopWords]),
@@ -25,8 +23,8 @@ export function topicWords(text: string): Set<string> {
       .toLowerCase()
       .split(/[^\p{L}\p{N}]+/u)
       .filter((word) => word.length > 2 && !STOP.has(word))
-      // Issue 1477: "engines" is "engine", as "services" is "service" — the
-      // language pack's own plural, never a cut "es" ("engin").
+      // "engines" is "engine", as "services" is "service" — the language pack's own plural, never a
+      // cut "es" ("engin").
       .map(ENGLISH.stem)
   );
 }
@@ -57,7 +55,7 @@ export function sameSubtopic(one: ReadonlySet<string>, other: ReadonlySet<string
   return shared / Math.min(one.size, other.size) >= 0.5;
 }
 
-/** The types whose pages cover each subtopic their top results head, owner Q9/D, 2026-11-16. */
+/** The types whose pages cover each subtopic their top results head. */
 export const COVERING: ReadonlySet<string> = new Set(["how_to", "qa"]);
 
 /**

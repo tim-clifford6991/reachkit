@@ -1,10 +1,11 @@
-// BUILD §12 · SPEC §8 — the `draft-ready` mail, as a block list only (ADR-040): headline, goes-live line, the page in its frame, the
-// searches a month, the fact rows, *Read or Edit This Page* and *Stop this page*.
-// It lays out the telling `tellingFor` chose; choosing here would copy its rule. `not_yet_tellable` is refused upstream.
-// This file mints no stop link and never renders an empty token: a page with no window left has none (REQ-057 c7).
-// The model-written title travels only in `pageBody`, beside its `GeneratedText` label (ADR-012); `subject` and the headline are
-// `CopyKey`s, so a title cannot reach either.
-// The why-data is §7's stored evidence, never re-measured. A `fix` page has none and is never drafted into review (§9), so none is stated.
+// BUILD §12 · SPEC §8 — the `draft-ready` mail, as a block list only: headline, goes-live line, the
+// page in its frame, the searches a month, the fact rows, *Read or Edit This Page* and *Stop this
+// page*. It lays out the telling `tellingFor` chose; choosing here would copy its rule.
+// `not_yet_tellable` is refused upstream. This file mints no stop link and never renders an empty
+// token: a page with no window left has none. The model-written title travels only in `pageBody`,
+// beside its `GeneratedText` label; `subject` and the headline are `CopyKey`s, so a title cannot
+// reach either. The why-data is §7's stored evidence, never re-measured. A `fix` page has none and
+// is never drafted into review (§9), so none is stated.
 import type { CopyKey } from "@/lib/presentation/copy";
 import { HELD_COPY_KEY, type SiteHold } from "@/lib/presentation/stopped";
 import type { Measured } from "@/lib/measure/measured";
@@ -71,8 +72,9 @@ export interface DraftReadyMail {
 /** Every telling arm but the one with no moment, narrowed by type so the occasion module's refusal need not be trusted. */
 export type TellableTelling = Exclude<Telling, { kind: "not_yet_tellable" }>;
 
-/** The `draft-ready` mail for one telling. `publishesAt` is written by the caller in the customer's zone (REQ-073 c1).
- *  `stopHref` is the veto route's absolute address: absent where no window is left, so a stop is never offered that cannot be kept. */
+/** The `draft-ready` mail for one telling. `publishesAt` is written by the caller in the customer's
+ * zone. `stopHref` is the veto route's absolute address: absent where no window is left, so a stop
+ * is never offered that cannot be kept. */
 export function buildDraftReady(a: {
   telling: TellableTelling;
   publishesAt?: string;
@@ -119,7 +121,7 @@ export function buildDraftReady(a: {
     });
   }
 
-  // REQ-057 c9's destination clause, as a `notice` beside the telling: a condition of their own site, which changes nothing c9 keeps.
+  // The destination clause, as a `notice` beside the telling: a condition of their own site, which changes nothing the telling says.
   if (a.telling.destination !== null) {
     // The sentence says the setting is below only when it is.
     const { record } = a;

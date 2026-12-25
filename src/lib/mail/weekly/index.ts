@@ -1,7 +1,8 @@
-// BUILD §12, §11 — the occasion of the Monday digest, once per `(site_id, week_start)`, stamped as `scans.digest_sent_at` on the week's row.
-// Claimed directly before the send and given back on a refusal, which `./owed` stores and offers again. Only a measured week is mailed;
-// a partial one names the sections it missed (REQ-064 c4).
-// Composed from stored figures, never re-measured, so the mail reports the week it announces.
+// BUILD §12, §11 — the occasion of the Monday digest, once per `(site_id, week_start)`, stamped as
+// `scans.digest_sent_at` on the week's row. Claimed directly before the send and given back on a
+// refusal, which `./owed` stores and offers again. Only a measured week is mailed; a partial one
+// names the sections it missed. Composed from stored figures, never re-measured, so the mail
+// reports the week it announces.
 import { dbAdmin } from "@/lib/db";
 import { env } from "@/lib/config/env";
 import type { Example } from "@/lib/fact-changes/stop";
@@ -57,7 +58,7 @@ export type WeeklyDigestOutcome =
       reason: "already-sent" | "not-measured" | "no-account" | "access-ended" | "switched-off" | "not-composable" | "mail-failed";
     };
 
-/** The six parts a partial week can miss, by product name; a `Record`, so each needs a name the customer can identify (REQ-064 c4). */
+/** The six parts a partial week can miss, by product name; a `Record`, so each needs a name the customer can identify. */
 const SECTION_NAME: Readonly<Record<UnmeasuredPart, CopyKey>> = Object.freeze({
   on_page: "mail.section.on_page",
   market: "mail.section.market",
@@ -443,8 +444,9 @@ async function moveStamp(scanId: string, from: string | null, to: string | null)
   return (data ?? []).length;
 }
 
-/** SPEC §8's one needs-you item: one `needs_attention` page whose cause is critical (owner O7), since listing all would be a
- *  second calendar; `undefined` says nothing. Why is the page's own to say (`needs-you.ts`), on the screen that can fix it. */
+/** SPEC §8's one needs-you item: one `needs_attention` page whose cause is critical, since listing
+ * all would be a second calendar; `undefined` says nothing. Why is the page's own to say
+ * (`needs-you.ts`), on the screen that can fix it. */
 async function oneNeedsYou(siteId: string, now: Date): Promise<WeeklyNeedsYou | undefined> {
   try {
     const { data, error } = await dbAdmin()
@@ -467,7 +469,7 @@ async function oneNeedsYou(siteId: string, now: Date): Promise<WeeklyNeedsYou | 
   }
 }
 
-/** D28: the latest conclusion's change made this week (category, rivals added or dropped, reasons). Fails soft: no line, not no mail. */
+/** The latest conclusion's change made this week (category, rivals added or dropped, reasons). Fails soft: no line, not no mail. */
 async function marketChangesSince(
   siteId: string,
   weekStart: string,

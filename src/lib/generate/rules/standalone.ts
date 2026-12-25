@@ -1,5 +1,6 @@
-// SPEC §7 (owner P2b, 2026-11-16) — each H2 section opens on a sentence that answers on its own: an AI answer lifts a
-// passage that stands alone. A warning only (`WARNING_RULES`), shown in the Checks list and never a stop.
+// SPEC §7 — each H2 section opens on a sentence that answers on its own: an AI answer
+// lifts a passage that stands alone. A warning only (`WARNING_RULES`), shown in the Checks list and
+// never a stop.
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { blocksOf, sourceBlocksOf, splitSentences } from "./text";

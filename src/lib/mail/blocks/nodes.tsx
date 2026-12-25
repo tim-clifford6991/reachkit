@@ -185,7 +185,7 @@ function RuledRows({
   );
 }
 
-/** S20's hairline-ruled mono `dl`; its rows are `Row`/`Column`, since inboxes lay out a `dl`'s own display least predictably. */
+/** The hairline-ruled mono `dl`; its rows are `Row`/`Column`, since inboxes lay out a `dl`'s own display least predictably. */
 function Facts({ rows, body }: { rows: readonly { label: string; value: string }[]; body: boolean }): ReactNode {
   const face = token(body ? "--font-ui-mail" : "--font-mono-mail");
   return (

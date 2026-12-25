@@ -1,4 +1,4 @@
-// src/lib/account/provisioning/magic-link.ts — SPEC §3, issue 718
+// src/lib/account/provisioning/magic-link.ts — SPEC §3
 //
 // One request for a sign-in link, one answer — and never an access check.
 //
@@ -10,10 +10,8 @@
 // account is a fact the sign-in screen must not be able to learn, so this
 // function does not hand it one.
 //
-// It used to answer three ways — sent, "your payment is held and the
-// account is opening", and "there is no account for that address" — which
-// is an address oracle for anyone with a list of emails. The held-payment
-// lookup went with it: a paid account is opened by the webhook, and its
+// Separate answers for "sent", "payment held" and "no account" would be an
+// address oracle for anyone with a list of emails. A paid account is opened by the webhook, and its
 // first link is mailed from there, not from this screen.
 //
 // **A lapsed customer is still sent a link.** Whether an account is paid up

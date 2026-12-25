@@ -6,14 +6,11 @@
 // grounded-fact highlight with its source line, claim-check badge,
 // Approve/Edit/Veto, and the 'what happens if you do nothing' info box)."
 //
-// `assembleDraft` is pure — facts in, model out. Reading the facts is
-// `provider.ts`'s. Keeping the assembly pure is what lets every REQ-045
-// criterion be decided by a test with no database at all.
+// `assembleDraft` is pure — facts in, model out. Reading the facts is `provider.ts`'s. Keeping the
+// assembly pure lets all of it be decided by a test with no database at all.
 //
-// **This module writes nothing and truncates nothing.** `bodyMd` is
-// returned in full: REQ-045 criterion 1 is "every word that would publish
-// … with nothing withheld or summarised", and there is no code path here
-// that shortens a body, so none can be introduced by accident.
+// **This module writes nothing and truncates nothing.** `bodyMd` is returned in full: every word
+// that would publish, and no code path here shortens a body.
 import type { LinkRecord } from "./links-panel";
 import type { CriticalKind } from "@/lib/publish/record/needs-you";
 import type { NEEDS_YOU_COPY } from "@/lib/publish/record/lines";
@@ -32,40 +29,34 @@ import { STAGE_OF, type State } from "../../calendar/stages";
 import type { Standing } from "./stage";
 import { factPresentIn } from "./grounded";
 
-/** REQ-045 criterion 3's four outcomes. `nothing_to_check` is the empty
- *  do-not-claim list and is never a silent pass; `outstanding` is the state
- *  a save leaves behind (criterion 9) and shows no outcome at all. */
+/** The four outcomes. `nothing_to_check` is the empty do-not-claim list and is never a silent pass;
+ * `outstanding` is the state a save leaves behind and shows no outcome at all. */
 export type ClaimState =
   | { state: "passed"; at: Date }
   | { state: "failed"; matchedEntry: string; at: Date }
   | { state: "outstanding" }
   | { state: "nothing_to_check" };
 
-/** Criterion 1 and REQ-093 criterion 2: what ReachKit wrote is labelled as
- *  this page's generated content, and the label never presents the
- *  customer's own words as text ReachKit generated. Two states, page-level
- *  — never a per-span diff, which mislabels on rewording (the archived
- *  BP-044 decision 1 states the argument in full). */
+/** What ReachKit wrote is labelled as this page's generated content, and the label never presents
+ * the customer's own words as text ReachKit generated. Two states, page-level — never a per-span
+ * diff, which mislabels on rewording. */
 export type Authorship =
   { edited: false } | { edited: true; firstEditedAt: Date };
 
-/** Criteria 2 and 8. The recorded passage, the address it was read from,
- *  the date it was read, and whether that verbatim passage still occurs in
- *  the body as it now stands. The passage is never rewritten to match an
- *  edit.
+/** The recorded passage, the address it was read from, the date it was read, and whether that
+ * verbatim passage still occurs in the body as it now stands. The passage is never rewritten to
+ * match an edit.
  *
- *  The three recorded members are `RecordedFact`'s own words (issue #415):
- *  this view states what §8 wrote down, and calling it by a second name
- *  here is how the screen came to read a shape nothing writes. `present`
- *  is the one member that is not recorded — it is recomputed below. */
+ * The three recorded members are `RecordedFact`'s own words: this view states what §8 wrote down,
+ * and calling it by a second name here is how the screen came to read a shape nothing writes.
+ * `present` is the one member that is not recorded — it is recomputed below. */
 export interface Grounded extends RecordedFact {
   present: boolean;
 }
 
-/** What `Grounded` reads as on a draft generation recorded no grounding
- *  for: nothing to mark, no address to print and no day to state (#268).
- *  The screen draws no highlight, no source line and no dropped-grounding
- *  note for it. */
+/** What `Grounded` reads as on a draft generation recorded no grounding for: nothing to mark, no
+ * address to print and no day to state. The screen draws no highlight, no source line and no
+ * dropped-grounding note for it. */
 const NO_GROUNDING: Grounded = Object.freeze({
   passage: "",
   url: "",
@@ -73,8 +64,8 @@ const NO_GROUNDING: Grounded = Object.freeze({
   present: false,
 });
 
-/** Criterion 4, "what will happen if you do nothing": the moment the page goes live, or what holds it, as `goesLive`
- *  answers; neither for a page not on its way. */
+/** "What will happen if you do nothing": the moment the page goes live, or what holds it, as
+ * `goesLive` answers; neither for a page not on its way. */
 export interface DoNothing {
   publishesAt: Date | null;
   held: PageHold | null;
@@ -83,7 +74,7 @@ export interface DoNothing {
 }
 
 /**
- * What this page is for (issue 867), in the three states a draft can be in.
+ * What this page is for, in the three states a draft can be in.
  *
  * `fix` and `unknown` are kept apart because they are different facts: a
  * Fix page has no market target — it repairs something on the site, and no
@@ -91,12 +82,10 @@ export interface DoNothing {
  * opportunity could not be read at all. Neither is a block of blanks.
  */
 /**
- * Why this topic was picked (SPEC §4, 2026-10-10; issue 1395): what the
- * pass stored on the row beyond the target's own numbers. The business fit
- * is a category in words — the stored 0–3 is never printed — and a topic
- * below `helps` is never written, so it has no word here. `rival` is the
- * site the pass recorded as answering the search today; `null` where it
- * recorded none, which is not a claim that nobody does.
+ * Why this topic was picked (SPEC §4): what the pass stored on the row beyond the target's own
+ * numbers. The business fit is a category in words — the stored 0–3 is never printed — and a topic
+ * below `helps` is never written, so it has no word here. `rival` is the site the pass recorded as
+ * answering the search today; `null` where it recorded none, which is not a claim that nobody does.
  */
 export interface TargetWhy {
   readonly fit: "answer" | "helps" | null;
@@ -111,10 +100,10 @@ export type DraftTarget =
   | { kind: "unknown" };
 
 /**
- * What the page was written from, as generation recorded it (#927, #931).
+ * What the page was written from, as generation recorded it.
  *
- * SPEC §7 (2026-09-20): the review screen shows "*written from your
- * business* — each fact, quote and promise used and where it was read".
+ * SPEC §7: the review screen shows "*written from your business* — each fact, quote and promise
+ * used and where it was read".
  *
  * **Read off the record, never re-derived.** The profile a page was written
  * from may have changed since — the customer may have removed an item the
@@ -126,17 +115,15 @@ export interface WrittenFrom {
   /** The passages the brief chose, each with the page it was read from.
    *  `url` is `null` on a draft written before it was recorded. */
   readonly facts: readonly { readonly passage: string; readonly url: string | null }[];
-  /** The market facts the page was handed, each with the public page it
-   *  was read from (issue 1135). Read by the editor's live rules, so a
-   *  number a cited page states is not marked. Absent on a page written
-   *  before the research step. */
+  /** The market facts the page was handed, each with the public page it was read from. Read by the
+   * editor's live rules, so a number a cited page states is not marked. Absent on a page written
+   * before the research step. */
   readonly marketFacts?: readonly { readonly passage: string; readonly url: string }[];
 }
 
 /**
- * What this page adds (SPEC §7, 2026-09-29, D12; issue 1143): the sentences
- * of the page that say something neither the target's top results nor the
- * customer's own pages say, as generation listed them (`drafts.meta.adds`).
+ * What this page adds (SPEC §7): the sentences of the page that say something neither the target's
+ * top results nor the customer's own pages say, as generation listed them (`drafts.meta.adds`).
  * Absent on a page written before the list was made.
  */
 export interface PageAdds {
@@ -144,13 +131,12 @@ export interface PageAdds {
 }
 
 /**
- * The site-scoped facts the editor's live rule pass reads (issue 932).
+ * The site-scoped facts the editor's live rule pass reads.
  *
- * SPEC §7 (2026-09-20): "A sentence that breaks a hard rule or matches the
- * never-claim list is marked where it stands as it is typed." Marking it as
- * it is typed means deciding it in the browser, and these four are
- * everything the thirteen rules that *can* be decided there read —
- * `marks.ts` names the three that cannot, and why.
+ * SPEC §7: "A sentence that breaks a hard rule or matches the never-claim list is marked where it
+ * stands as it is typed." Marking it as it is typed means deciding it in the browser, and these
+ * four are everything the thirteen rules that *can* be decided there read — `marks.ts` names the
+ * three that cannot, and why.
  *
  * **Four small values, and no fifth.** Every one is the customer's own and
  * every one is a row this screen can reach for the price of a `sites`
@@ -159,10 +145,8 @@ export interface PageAdds {
  * a screen opened to read one page does not read the site's whole content
  * to underline a sentence in it.
  *
- * **The brief's passages are not here**, and that is the merge with #931
- * paying for itself: `WrittenFrom.facts` above already carries them, off
- * the same `drafts.meta` key, because the viewer's *Written from your
- * business* card draws them. One record, read twice.
+ * **The brief's passages are not here**: `WrittenFrom.facts` above already carries them, off the
+ * same `drafts.meta` key. One record, read twice.
  */
 export interface RuleFacts {
   /** Word for word as the customer recorded it — the entry a break names
@@ -172,10 +156,9 @@ export interface RuleFacts {
   readonly rivals: readonly string[];
   /** The target search and every search the row absorbed. */
   readonly queries: readonly string[];
-  /** The page's type (SPEC §7, issue 1136), which decides whether the
-   *  honest row applies at all. `null` where the row could not be read or
-   *  has none — and then that rule decides nothing, exactly as it decides
-   *  nothing in the battery. */
+  /** The page's type (SPEC §7), which decides whether the honest row applies at all. `null` where
+   * the row could not be read or has none — and then that rule decides nothing, exactly as it
+   * decides nothing in the battery. */
   readonly pageType: PageType | null;
 }
 
@@ -197,7 +180,7 @@ export interface DraftView extends Required<Standing> {
   /** The stored title, which the editor edits; `shownTitle` is how the page reads it, in Title Case. */
   title: string;
   shownTitle: string;
-  /** The meta description (`drafts.meta.description`), which the founder edits beside the title and the body (#789). */
+  /** The meta description (`drafts.meta.description`), which the founder edits beside the title and the body. */
   description: string;
   /** UI-SPEC S16's provenance line: the day and time the page was written. It is the `drafts` row's own `created_at`
    *  — the moment §8 wrote the page — and never the last save, which is a different fact and is stated in its own
@@ -216,10 +199,8 @@ export interface DraftView extends Required<Standing> {
   doNothing: DoNothing;
   lastSavedAt: Date | null;
   /**
-   * What became of this page (issue #217): the address it is or was
-   * readable at, what ReachKit's one check saw, what the last unpublish
-   * call found, and REQ-060 criterion 4's line where a delivery wrote into
-   * no SEO plugin.
+   * What became of this page: the address it is or was readable at, what ReachKit's one check saw,
+   * what the last unpublish call found, and the line where a delivery wrote into no SEO plugin.
    *
    * **Handed through whole, and never re-derived here.** `PageRecord` is
    * the one read behind every surface that states a page's standing, and
@@ -239,27 +220,27 @@ export interface DraftView extends Required<Standing> {
    *  a pass from the fact that the draft reached review (`checks.ts`
    *  states the argument). */
   recordedChecks: RecordedChecks;
-  /** The last battery found a rule this text breaks, so it is held from
-   *  publishing until a save passes (#789). */
+  /** The last battery found a rule this text breaks, so it is held from publishing until a save
+   * passes. */
   rulesFailed: boolean;
   /** Its rules and its claims both passed, so the text may publish. */
   passed: boolean;
-  /** What this page is optimising for (issue 867) — the opportunity's own
-   *  stored evidence, projected once for this screen and the day panel. */
+  /** What this page is optimising for — the opportunity's own stored evidence, projected once for
+   * this screen and the day panel. */
   target: DraftTarget;
   /** The site-local zone every date this view states is expressed in. */
   timeZone: string;
-  /** What this page was written from (#931). */
+  /** What this page was written from. */
   writtenFrom: WrittenFrom;
-  /** What this page adds (issue 1143). */
+  /** What this page adds. */
   adds?: PageAdds;
-  /** Which pages code chose to link and what the check at publish found
-   *  (issue 1391). Absent reads as nothing recorded. */
+  /** Which pages code chose to link and what the check at publish found. Absent reads as nothing
+   * recorded. */
   linkRecord?: LinkRecord;
-  /** The customer's own frame: the name and the address the page publishes
-   *  at, so the viewer can draw the page as a reader will meet it (#931). */
+  /** The customer's own frame: the name and the address the page publishes at, so the viewer can
+   * draw the page as a reader will meet it. */
   publisher: Publisher;
-  /** What the editor's live rule pass reads (issue 932). */
+  /** What the editor's live rule pass reads. */
   ruleFacts: RuleFacts;
   /** The customer's own domain. The live pass takes its brand tokens from
    *  it — `marks.ts` says why it does not take the measured brand — and it
@@ -287,7 +268,7 @@ export type LiveEdit = { kind: "editor" } | { kind: "version"; draftId: string }
 const OPENABLE: readonly State[] = ["in_review", "needs_attention", "failed"];
 
 /** *Edit this page* given the version of the address already waiting, as
- *  the live edit would answer `pending_version` with it (owner R19). */
+ *  the live edit would answer `pending_version` with it. */
 export function liveEditFor(waiting: { id: string; state: State } | null | "not_live"): LiveEdit {
   if (waiting === "not_live") return null;
   if (waiting === null) return { kind: "editor" };
@@ -324,13 +305,13 @@ export interface DraftFacts extends Standing {
   /** Set on the first save that changed the text; `null` on a draft the
    *  customer has not edited. */
   firstEditedAt: Date | null;
-  /** What the page was written from, as generation recorded it (#931). */
+  /** What the page was written from, as generation recorded it. */
   writtenFrom: WrittenFrom;
-  /** What the page adds, as generation listed it (issue 1143). */
+  /** What the page adds, as generation listed it. */
   adds?: PageAdds;
-  /** `meta.links` and `meta.linkCheck` (issue 1391). */
+  /** `meta.links` and `meta.linkCheck`. */
   linkRecord?: LinkRecord;
-  /** The customer's own domain (#931). */
+  /** The customer's own domain. */
   domain: string;
   /** The passage and its source, as recorded at generation — `null` where
    *  generation recorded no grounding. `present` is **not** a recorded
@@ -341,7 +322,7 @@ export interface DraftFacts extends Standing {
   /** When this page goes live if nothing is done, or what holds it. */
   doNothing: DoNothing;
   lastSavedAt: Date | null;
-  /** The page's own record, or `null` where none could be read (#217). */
+  /** The page's own record, or `null` where none could be read. */
   record: PageRecord | null;
   /** Absent for a page that never went live. */
   live?: LiveFacts | null;
@@ -353,12 +334,11 @@ export interface DraftFacts extends Standing {
   rulesFailed: boolean;
   /** Its rules and its claims both passed, so the text may publish. */
   passed: boolean;
-  /** The opportunity this draft was written from, as this screen states it
-   *  (issue 867). `unknown` where the row could not be read. */
+  /** The opportunity this draft was written from, as this screen states it. `unknown` where the row
+   * could not be read. */
   target: DraftTarget;
   timeZone: string;
-  /** What the editor's live rule pass reads (issue 932). `NO_RULE_FACTS`
-   *  where nothing could be read. */
+  /** What the editor's live rule pass reads. `NO_RULE_FACTS` where nothing could be read. */
   ruleFacts: RuleFacts;
 }
 
@@ -366,12 +346,11 @@ export interface DraftFacts extends Standing {
  * S16's "~{n} words", counted the way a reader would count them: runs of
  * non-space, over the Markdown as it stands.
  *
- * It counts the **source**, marks and all, because the source is what the
- * customer edits and what the count has to move with as they type. The set
- * writes the figure with a tilde in front of it for exactly this reason —
- * it is the page's length, not a promise about a destination's rendering
- * (REQ-045's own non-goal), and a count that pretended to be exact would be
- * claiming to know what a theme will do with a heading.
+ * It counts the **source**, marks and all, because the source is what the customer edits and what
+ * the count has to move with as they type. The figure carries a tilde
+ * for exactly this reason — it is the page's length, not a promise about a destination's
+ * rendering, and a count that pretended to be exact would be claiming to know what a theme
+ * will do with a heading.
  */
 export function wordCount(bodyMd: string): number {
   const trimmed = bodyMd.trim();
@@ -408,9 +387,8 @@ export function assembleDraft(facts: DraftFacts): DraftView {
         ? NO_GROUNDING
         : {
             ...facts.groundedFact,
-            // Criterion 8, decided here rather than stored: the grounding
-            // is still marked if the passage survived the edit and is no
-            // longer marked if it was removed.
+            // Decided here rather than stored: the grounding is still marked if the passage
+            // survived the edit and is no longer marked if it was removed.
             present: factPresentIn(facts.bodyMd, facts.groundedFact.passage),
           },
     claim: facts.claim,
@@ -434,7 +412,7 @@ export function assembleDraft(facts: DraftFacts): DraftView {
 }
 
 /**
- * The customer's own frame (#931).
+ * The customer's own frame.
  *
  * **The address a reader would meet.** Where the page is live, or has been,
  * `record.address` holds the address ReachKit actually made it readable at

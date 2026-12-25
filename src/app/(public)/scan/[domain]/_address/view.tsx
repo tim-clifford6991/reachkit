@@ -24,11 +24,9 @@ import type { AddressState } from "./state";
 import { cooldownLine, refusalHeading, refusalLine } from "./refusal";
 import { Num } from "./measured";
 
-/* `StateCard` and `Pane` stood here for the two scanning arms and were
-   the last readers of either: #936 moved the short arms onto `QuietPage`
-   and #935 moved the scanning arms onto `ScanningView`, which draws the
-   report's own sections beside the stages and declares its own band arms.
-   Neither shape is wanted again — a new arm takes `QuietPage`. */
+/* The short arms draw on `QuietPage`; the scanning arms draw on `ScanningView`, which draws the
+   report's own sections beside the stages and declares its own band arms. Neither shape is wanted
+   again — a new arm takes `QuietPage`. */
 
 /** What a refused visitor is offered instead: the real reports, never the invented fixture one. */
 const REAL_REPORTS = "/scans";
@@ -52,39 +50,31 @@ export function AddressView(p: {
     </>
   );
   switch (state.kind) {
-    // REQ-001 c4: one written line names what is wrong, and the landing
-    // field is offered — never a blank page, an unhandled error, or a scan.
+    // One written line names what is wrong, and the landing field is offered — never a blank page,
+    // an unhandled error, or a scan.
     case "malformed":
-      // The landing page's own component, not a second form: it already
-      // renders the one field, the one submit and the one written line
-      // per `DomainProblem`, and it carries both the JavaScript and the
-      // no-JavaScript transport. Rendering it here is what "offered the
-      // landing field" means, with no second copy of it to keep in step.
-      // Rendered bare, for the same reason the `removed` arm below is:
-      // the landing page has been a screen root with its own `Surface`
-      // since #65, and wrapping it would make two on one document.
+      // The landing page's own component, not a second form: it already renders the one field, the
+      // one submit and the one written line per `DomainProblem`, and it carries both the JavaScript
+      // and the no-JavaScript transport. Rendering it here is what "offered the landing field"
+      // means, with no second copy of it to keep in step. Rendered bare, for the same reason the
+      // `removed` arm below is: the landing page has been a screen root with its own `Surface`, and
+      // wrapping it would make two on one document.
       return <LandingPage searchParams={{ problem: state.problem, value: state.value }} />;
 
-    // REQ-002 c3 / REQ-001 c18: one line, the same address, and no route
-    // back — no control, no form, no link anywhere in this arm. Rendered
-    // bare: `RemovedView` (#28) is already a screen root with its own
-    // `Surface`, and wrapping it would make two.
+    // One line, the same address, and no route back — no control, no form, no link anywhere in this
+    // arm. Rendered bare: `RemovedView` is already a screen root with its own `Surface`, and
+    // wrapping it would make two.
     //
-    // **The status is not this file's to set, and is not yet set.** The
-    // owner ruled on 2026-09-05 (#28) that a removed address serves `410
-    // Gone`, pinned as `REPORT_REMOVED_STATUS` and carried with its
-    // headers by that module's `REMOVED_RESPONSE_INIT`. A Next `page.tsx`
-    // cannot return 410 — the framework offers `notFound`/`forbidden`/
-    // `unauthorized` and no `gone` — so this arm currently serves the
-    // right body with the wrong status. Flagged in this PR rather than
-    // worked around with a 404, which would be a different, wrong promise
-    // (REQ-001 c5 forbids answering a report address with one).
+    // **The status is not this file's to set, and is not yet set.** A removed address serves `410
+    // Gone`, pinned as `REPORT_REMOVED_STATUS` and carried with its headers by that module's
+    // `REMOVED_RESPONSE_INIT`. A Next `page.tsx` cannot return 410 — the framework offers
+    // `notFound`/`forbidden`/ `unauthorized` and no `gone` — so this arm currently serves the right
+    // body with the wrong status. A 404 here would be a different, wrong promise.
     case "removed":
       return <RemovedView domain={state.domain} />;
 
-    // REQ-001 c9: a scan is already underway with no further action from
-    // the visitor. The client posts /api/scan on first frame; nothing is
-    // posted during server render.
+    // A scan is already underway with no further action from the visitor. The client posts
+    // /api/scan on first frame; nothing is posted during server render.
     //
     // **The report's sections stand beside the stages from the first
     // frame** (SPEC §2 Report fills in as it runs — "no full-page wait"). Both arms are
@@ -96,19 +86,16 @@ export function AddressView(p: {
     case "scanning":
       return <ScanningView domain={state.domain} scanId={state.scanId} teaser={<PriceTeaser />} words={scanningWords()} />;
 
-    // REQ-003 c12: the refusal in writing, and no scan starts.
+    // The refusal in writing, and no scan starts.
     //
-    // **It used to offer no control at all** — a bare alert, and a
-    // stranger's first meeting with the product ending with nothing to
-    // press. SPEC §1 Every control acts settles it the other way: "the removed
+    // SPEC §1 Every control acts: "the removed
     // and refused arms offer a way back to the landing". So this is the
     // quiet card, with the wait in the heading (it is the answer to the
     // only question the reader has) and the approved refusal sentence
     // beneath it, unchanged.
     //
-    // Neither control starts a scan, which is what REQ-003 c12 forbids:
-    // one reads a report that already exists, the other goes back to the
-    // field. Both are links.
+    // Neither control starts a scan: one reads a report that already exists, the other goes back to
+    // the field. Both are links.
     case "refused":
       return (
         <QuietPage

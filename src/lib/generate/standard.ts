@@ -134,7 +134,7 @@ function readParts({ type, read, demand, ideas }: ReadHalf): PartMark[] {
 /** Whether a page must show a buyer asks it: documentation or an offering on a search with no measured volume. */
 export const mustShowDemand = (o: Pick<Opportunity, "volume">, type: WrittenType): boolean => (o.volume?.kind ?? "unmeasured") === "unmeasured" && (type === "documentation" || type === "offering");
 
-/** The owner's ladder for a page's type, top down (owner, 2026-11-17). */
+/** The owner's ladder for a page's type, top down. */
 const LADDER: readonly WrittenType[] = ["listicle", "how_to", "qa"];
 
 /** The type a row's research fills, 0¢ and with no model: its shape's own, an offering where its own results page asks
@@ -196,8 +196,8 @@ function holds(requirement: PackRequirement, pack: Omit<ContextPack, "missing">,
     case "rival_evidence":
       return evidenceOf(pack).lacking.length === 0;
     case "options":
-      // D47: the options are the ones code can lay a table out of — the
-      // business and that many rivals, each with a fact to set beside it.
+      // The options are the ones code can lay a table out of — the business and that many rivals,
+      // each with a fact to set beside it.
       return comparisonTable(pack, requirement.min - 1) !== null;
     case "own_price":
       return ownPriceHeld({ profile: pack.profile, passages: pack.facts.map((fact) => fact.passage) });
@@ -227,8 +227,8 @@ function holds(requirement: PackRequirement, pack: Omit<ContextPack, "missing">,
   }
 }
 
-/** Whether a type's page is built from cited outside facts (issue 1486):
- *  its template asks its pack for outside sources. A how-to and a Q&A. */
+/** Whether a type's page is built from cited outside facts: its template asks its pack for outside
+ * sources. A how-to and a Q&A. */
 export function builtFromOutside(type: WrittenType, own?: WrittenType): boolean {
   return packNeeds(type, own).some((requirement) => requirement.need === "outside_sources");
 }
@@ -256,12 +256,10 @@ function factsHeld(facts: SectionFacts, pack: ContextPack): number {
 }
 
 /**
- * The template a pack's page is written and checked to (E10): a section the
- * pack holds too few facts for is left out, the FAQ holds no more entries
- * than the pack's buyer questions and none without one, and the length's
- * ceiling keeps each section's share, so a page is never padded. A `kept`
- * page (a product page, a lead's free page) keeps its type's former
- * sections and maximum (owner Q9/D, 2026-11-16).
+ * The template a pack's page is written and checked to (E10): a section the pack holds too few
+ * facts for is left out, the FAQ holds no more entries than the pack's buyer questions and none
+ * without one, and the length's ceiling keeps each section's share, so a page is never padded. A
+ * `kept` page (a product page, a lead's free page) keeps its type's former sections and maximum.
  */
 export function fittedTemplate(pack: ContextPack, kept = false): Template {
   const template = pack.own === undefined ? templateOf(pack) : { ...templateOf(pack), packMustHold: packNeeds(pack.type, pack.own) };

@@ -17,17 +17,14 @@
 // passage still occurs there word for word — which it does by construction,
 // and would not if any later step rewrote it.
 //
-// **There is no fallback for the business fact.** A page stands on at least
-// one passage of the customer's own, and the model's knowledge is never a
-// source: a site with no readable measured text yields `no_fact`, and the
-// day has no page. What a rival's page or a study says is the *second* pool
-// (SPEC §7, 2026-09-29, *Two pools of facts*; issue 1135) — read by
-// `./research.ts`, cited beside the sentence that uses it, and never a
-// substitute for this one.
+// **There is no fallback for the business fact.** A page stands on at least one passage of the
+// customer's own, and the model's knowledge is never a source: a site with no readable measured
+// text yields `no_fact`, and the day has no page. What a rival's page or a study says is the
+// *second* pool (SPEC §7, *Two pools of facts*) — read by `./research.ts`, cited beside the
+// sentence that uses it, and never a substitute for this one.
 //
-// **The report's measurements are business facts** (SPEC §7, 2026-10-03,
-// issue 1163): what the latest complete report measured is stated in
-// sentences by `report-facts.ts` and read here as one more page, sourced to
+// **The report's measurements are business facts** (SPEC §7): what the latest complete report
+// measured is stated in sentences by `report-facts.ts` and read here as one more page, sourced to
 // the report's own address and dated by the measurement.
 //
 // **One page is never the whole grounding.** The pages are taken in turn, one passage each per round, the passages that
@@ -61,10 +58,10 @@ const CHROME_LEAD_RE =
 const CHROME_RE =
   /\b(?:no products found|keine produkte gefunden|aucun produit trouv|no se encontraron productos)|\b(?:we use|this (?:web)?site uses) cookies\b.*\b(?:to|and similar)\b.*\b(?:experience|analytics|consent|accept|privacy|browsing)/i;
 
-/** Prose, not a label: it ends in punctuation and it has a verb (SPEC §5,
- *  2026-09-29 — "keeps a sentence only where it is prose"). Menus, tiles
- *  and figures ("Discoverability Score 62") fail one or both. The verb is
- *  found by an English tagger, so another language's sentence is held to its punctuation only. */
+/** Prose, not a label: it ends in punctuation and it has a verb (SPEC §5, "keeps a sentence only
+ * where it is prose"). Menus, tiles and figures ("Discoverability Score 62") fail one or both. The
+ * verb is found by an English tagger, so another language's sentence is held to its punctuation
+ * only. */
 function readsAsProse(sentence: string, language: Language = "en"): boolean {
   return SENTENCE_END_RE.test(sentence) && (language !== "en" || nlp(sentence).verbs().length > 0);
 }
@@ -82,11 +79,10 @@ function candidateSentences(text: string, prose = readsAsProse): string[] {
     );
 }
 
-/** Document order among the sentences that carry a numeral, then document
- *  order among the rest. Deterministic: the same page always grounds the
- *  same way, so a regeneration is not a different fact by accident.
- *  Exported for readiness, which asks what kind of passage a site's pages
- *  hold before a day is planned on them (issue 478). */
+/** Document order among the sentences that carry a numeral, then document order among the rest.
+ * Deterministic: the same page always grounds the same way, so a regeneration is not a different
+ * fact by accident. Exported for readiness, which asks what kind of passage a site's pages hold
+ * before a day is planned on them. */
 export function orderedPassages(text: string, prose = readsAsProse): string[] {
   const sentences = candidateSentences(text, prose);
   return [
@@ -103,14 +99,12 @@ export function examplePhrases(line: string): string[] {
 }
 
 /**
- * Each page's passages, minus what is not the business speaking: a page
- * not read for facts, such as a legal or gallery page, yields none (issue 1249:
- * six of the eight reachkit.app pages a round read were its scan gallery,
- * which is about other businesses), a passage the site repeats on three or more pages and
- * on more than half of them is chrome, and a phrase any page of the site
- * shows inside an example is an example wherever it appears. Every caller
- * that reads passages over a set of pages reads them here, so a footer's
- * sentence is dropped however the facts are read.
+ * Each page's passages, minus what is not the business speaking: a page not read for facts, such as
+ * a legal or gallery page, yields none (six of the eight reachkit.app pages a round read were its
+ * scan gallery, which is about other businesses), a passage the site repeats on three or more pages
+ * and on more than half of them is chrome, and a phrase any page of the site shows inside an
+ * example is an example wherever it appears. Every caller that reads passages over a set of pages
+ * reads them here, so a footer's sentence is dropped however the facts are read.
  */
 export function sitePassages<P extends { url: string; text: string; examples?: readonly string[] }>(
   pages: readonly P[],
@@ -138,8 +132,8 @@ export function sitePassages<P extends { url: string; text: string; examples?: r
 export interface SourcedFact {
   fact: GroundedFact;
   sourceText: string;
-  /** Read off the report's own page, not one of the customer's (issue
-   *  1163): a measurement, which no page of theirs states. */
+  /** Read off the report's own page, not one of the customer's: a measurement, which no page of
+   * theirs states. */
   report?: true;
 }
 
@@ -173,9 +167,8 @@ export function newestReads<P extends { url: string; text: string; measuredAt: D
 
 export interface FactRead {
   siteId: string;
-  /** The search the page is being written for, where the caller knows it.
-   *  Only an ordering: a page that shares none of its words is still offered,
-   *  after the ones that do (issue 900). */
+  /** The search the page is being written for, where the caller knows it. Only an ordering: a page
+   * that shares none of its words is still offered, after the ones that do. */
   target?: string;
   /** Only the site's latest scan and the latest free scan of its domain, for
    *  a screen that shows the facts; a page is never written from this read. */
@@ -240,9 +233,9 @@ async function siteInventory(siteId: string): Promise<readonly { url: string }[]
 }
 
 /**
- * The site's demo phrases (SPEC §7, D41 stage 4): what its pages' example
- * elements said. None of it is the business speaking, and a generated page
- * that repeats a line of it is stopped (`../rules/demo.ts`).
+ * The site's demo phrases (SPEC §7): what its pages' example elements said. None of it is the
+ * business speaking, and a generated page that repeats a line of it is stopped
+ * (`../rules/demo.ts`).
  */
 export async function readDemoPhrases(a: { siteId: string }): Promise<string[]> {
   const measured = await readMeasuredText({ siteId: a.siteId, newest: true });

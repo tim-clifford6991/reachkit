@@ -36,7 +36,7 @@ export function originOf(address: string): string {
  * that answers 404 on a host that serves a site. */
 export const ICON_PATH = "/icon.img";
 
-/** The shapes the share image is drawn in (1545): the card a pasted link unfurls as, and the 16:9,
+/** The shapes the share image is drawn in: the card a pasted link unfurls as, and the 16:9,
  * 4:3 and 1:1 that Google's article markup asks for, each at least 1,200 wide. The card's 1200×630
  * is not 16:9, so the article markup never offers it. */
 export const SHARE_SHAPES = {

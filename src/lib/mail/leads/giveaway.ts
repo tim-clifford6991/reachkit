@@ -1,8 +1,10 @@
-// BUILD §4.2 — one page, once, or a written message saying why not. The job's, never the visitor's request: ~7¢ on identified leads only.
-// Writing the page is §8's, through the port in `ports.ts`; this module maps its two refusals to two causes.
-// One page per report (SPEC §2): stored on the scan, written only by the pending lead that claims it; later leads get it free, a retry re-sends.
-// Read ADR-041 before adding a suppression check: `first-page` kinds are unstoppable (REQ-010 c3), and their opt-out stops the follow-up, not the page.
-// Nothing is recorded as delivered that was not: every advance follows `sent: true`, and `abandoned` says neither owed thing arrived.
+// BUILD §4.2 — one page, once, or a written message saying why not. The job's, never the visitor's
+// request: ~7¢ on identified leads only. Writing the page is §8's, through the port in `ports.ts`;
+// this module maps its two refusals to two causes. One page per report (SPEC §2): stored on the
+// scan, written only by the pending lead that claims it; later leads get it free, a retry re-sends.
+// No suppression check belongs here: `first-page` kinds are unstoppable, and their opt-out stops
+// the follow-up, not the page. Nothing is recorded as delivered that was not: every advance follows
+// `sent: true`, and `abandoned` says neither owed thing arrived.
 import {
   FIRST_PAGE_CLAIM_STALE_MINUTES,
   FIRST_PAGE_RETRY_MINUTES,
@@ -26,7 +28,7 @@ export type FirstPageFailure =
   | "writing-refused" // hard rules or the claim check refused it
   | "delivery-failed"; // the window closed on the page itself
 
-/** Criterion 7's "and why": a `Record`, so a cause with no key fails to compile. */
+/** The reason why: a `Record`, so a cause with no key fails to compile. */
 export const FIRST_PAGE_UNAVAILABLE_COPY: Readonly<Record<FirstPageFailure, CopyKey>> =
   Object.freeze({
     "no-page-to-write": "mail.firstPageUnavailable.no-page-to-write",
@@ -252,7 +254,7 @@ function isPermanent(result: Extract<SendResult, { sent: false }>): boolean {
   return result.reason === "vendor" && !result.retriable;
 }
 
-/** Criterion 7's message: unstoppable since it closes the founder's request, naming its cause through the one map. */
+/** The no-page message: unstoppable since it closes the founder's request, naming its cause through the one map. */
 async function sendNotice(
   lead: LeadRow,
   cause: FirstPageFailure,

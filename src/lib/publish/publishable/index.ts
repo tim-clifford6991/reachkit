@@ -1,5 +1,6 @@
-// BUILD §9 — the veto leaf's public face, a barrel only. `machine/guards.ts` imports `./rule` by file, since this barrel
-// re-exports `veto.ts`, which imports `transition()`, and that would close a cycle (ADR-092).
+// BUILD §9 — the veto leaf's public face, a barrel only. `machine/guards.ts` imports `./rule` by
+// file, since this barrel re-exports `veto.ts`, which imports `transition()`, and that would close
+// a cycle.
 export {
   recordTold,
   tellingFor,

@@ -37,17 +37,15 @@ import { profileOfReport, understandBusiness } from "@/lib/business/understandin
 import { BuyersSection, BuyersTable } from "../_modules/buyers";
 import { TIMING } from "@/lib/config/constants";
 import { BOT_PROTECTION, HOME_TIMEOUT } from "@/lib/measure/challenge";
-// #103: the category has one home — the market the profile inferred.
-// `categoryOf` is the one derivation of it, and the screen reads it here
-// rather than from a second member the blob used to carry.
+// The category has one home — the market the profile inferred. `categoryOf` is the one derivation
+// of it, and the screen reads it here.
 import { categoryOf, marketStands, trainingOptOutOf } from "@/lib/scan/sections";
 import type { RetryPart } from "@/lib/scan/retry";
 import { nextFreeScanAt } from "@/lib/scan/free-scan-offer";
 
-/** The report is read in English, whatever it was measured in (SPEC §6,
- *  owner 2026-10-15, issue 1443), so the names of countries and languages
- *  are written in that one locale; its dates read as every public page
- *  writes one, "19 Oct 2026". */
+/** The report is read in English, whatever it was measured in (SPEC §6), so the names of countries
+ * and languages are written in that one locale; its dates read as every public page writes one,
+ * "19 Oct 2026". */
 const REPORT_TAG = "en-US";
 
 /** The factor's own name, for the notice line that lists what was not
@@ -75,8 +73,8 @@ function controlLabel(control: AddressControl & { kind: "rescan" }): string {
   return copy(control.because === "incomplete" ? "control.rescan-incomplete" : "control.rescan-age");
 }
 
-/** REQ-001 c14: the notice carries the sentence and the one control that
- *  answers it together. `role="alert"` keeps it announced once. */
+/** The notice carries the sentence and the one control that answers it together. `role="alert"`
+ * keeps it announced once. */
 function IncompleteNotice(p: {
   domain: CanonicalDomain;
   unmeasured: readonly ScoreFactorName[];
@@ -86,9 +84,7 @@ function IncompleteNotice(p: {
     <div role="alert" className="alert alert-warning flex flex-wrap">
       <CircleAlert size={20} strokeWidth={1.75} aria-hidden />
       <span className="min-w-0 flex-1">{incompleteLine(p.unmeasured)}</span>
-      {/* **It measures** (#935). This was a `<button type="button">` with
-          no handler until SPEC §1's line of 2026-09-20 named it — the one
-          control that answers this notice, drawn and doing nothing. */}
+      {/* **It measures**. This is the one control that answers this notice (SPEC §1). */}
       <RescanControl
         domain={p.domain}
         label={controlLabel(p.control)}
@@ -104,16 +100,15 @@ function IncompleteNotice(p: {
  *  than a missing value. Every line takes the warning tone. */
 function noticeOf(notice: AddressNotice): string {
   switch (notice.kind) {
-    // The list is a non-empty tuple (`state.ts`), so `{what}` is never
-    // filled with the empty string: `resolve.ts` sends `null` instead of
-    // an empty `incomplete` (#541).
+    // The list is a non-empty tuple (`state.ts`), so `{what}` is never filled with the empty
+    // string: `resolve.ts` sends `null` instead of an empty `incomplete`.
     case "incomplete":
       return incompleteLine(notice.unmeasured);
     case "site_unreadable":
       return copy("notice.site-unreadable");
     case "bot_protected":
       return copy("notice.bot-protected");
-    // Issue 898: the site read and its market did not.
+    // The site read and its market did not.
     case "market_unread":
       return copy("notice.market-unread");
     case "market_not_named":
@@ -129,27 +124,25 @@ function noticeOf(notice: AddressNotice): string {
   }
 }
 
-/** Issue 1449: a home page that did not answer in time is a page that
- *  couldn't be read, as one behind bot protection is. */
+/** A home page that did not answer in time is a page that couldn't be read, as one behind bot
+ * protection is. */
 function homeUnread(report: StoredReport): boolean {
   return report.onPage.kind === "unmeasured" && (report.onPage.because === BOT_PROTECTION || report.onPage.because === HOME_TIMEOUT);
 }
 
-/** Whether the report was measured in D66's default because nothing of the
- *  site was read. A report stored before the marker is read the same way
- *  from what it holds: its market read from search, its home unread, and no
- *  locale, on an address that names no country. */
+/** Whether the report was measured in the default locale because nothing of the site was read. A
+ * report stored before the marker is read the same way from what it holds: its market read from
+ * search, its home unread, and no locale, on an address that names no country. */
 function guessedLocale(report: StoredReport): boolean {
   if (report.locale !== undefined) return report.locale.basis === "default";
   return report.marketFrom === "search" && homeUnread(report) && countryOfDomain(report.domain) === null;
 }
 
 /**
- * SPEC §2 (owner, 2026-10-10, issue 1387): where bot protection kept the
- * reader off the site's own pages and its market was read from its listing
- * in search, the report says so in one line. Where the pages were read and
- * only their profile did not come back (issue 1450), the line says just
- * where the market was read from. Nothing is drawn otherwise.
+ * SPEC §2: where bot protection kept the reader off the site's own pages and its market was read
+ * from its listing in search, the report says so in one line. Where the pages were read and only
+ * their profile did not come back, the line says just where the market was read from. Nothing is
+ * drawn otherwise.
  */
 function MarketFromSearchLine(p: { report: StoredReport }): React.JSX.Element | null {
   if (p.report.marketFrom !== "search" || p.report.market.kind === "unmeasured") return null;
@@ -162,9 +155,8 @@ function MarketFromSearchLine(p: { report: StoredReport }): React.JSX.Element | 
 }
 
 /**
- * SPEC §2 (owner, 2026-10-15, issue 1440): while the searches a free scan
- * left unread are read in the background, the report says how many, briefly,
- * and refreshes itself when they are done. Nothing is drawn otherwise.
+ * SPEC §2: while the searches a free scan left unread are read in the background, the report says
+ * how many, briefly, and refreshes itself when they are done. Nothing is drawn otherwise.
  */
 function FinishingReadsLine(p: { report: StoredReport }): React.JSX.Element | null {
   // Drawn whenever the marker stands, as the copy is shared; the browser shows it only inside its window and the job clears it.
@@ -177,9 +169,9 @@ function FinishingReadsLine(p: { report: StoredReport }): React.JSX.Element | nu
 }
 
 /**
- * SPEC §2 (issue 1481): a report the deployed code would read differently,
- * and that the re-score has not rewritten yet, says when it was read and
- * that the reading has changed since. Never silently stale.
+ * SPEC §2: a report the deployed code would read differently, and that the re-score has not
+ * rewritten yet, says when it was read and that the reading has changed since. Never silently
+ * stale.
  */
 function ReadsDifferentlyLine(p: { report: StoredReport; shown: boolean }): React.JSX.Element | null {
   if (!p.shown) return null;
@@ -192,13 +184,11 @@ function ReadsDifferentlyLine(p: { report: StoredReport; shown: boolean }): Reac
 }
 
 /**
- * SPEC §6 (owner D66, issue 1311): where the site said a country or a
- * language ReachKit does not measure yet, the report was measured in the
- * nearest supported country in English, and says so in one line. A country
- * or language on the list is never called unmeasured: a supported country
- * read in another language, or a supported language read in a country that
- * does not use it, names that pair and what is measured instead. Nothing is
- * drawn for a report measured in what its site said.
+ * SPEC §6: where the site said a country or a language ReachKit does not measure yet, the report
+ * was measured in the nearest supported country in English, and says so in one line. A country or
+ * language on the list is never called unmeasured: a supported country read in another language, or
+ * a supported language read in a country that does not use it, names that pair and what is measured
+ * instead. Nothing is drawn for a report measured in what its site said.
  */
 function MeasuredInLine(p: { report: StoredReport }): React.JSX.Element | null {
   if (!marketStands(p.report)) return null;
@@ -268,11 +258,9 @@ function AlsoServesLine(p: { report: StoredReport }): React.JSX.Element | null {
   );
 }
 
-/** SPEC §2's measurement line for a report measured outside US Google in
- *  English (D66), or in the town its site serves (D67, issue 1441), whose
- *  search volumes are the country's (issue 1480); `null`
- *  for one measured in the United States in English, whose line is
- *  unchanged. */
+/** SPEC §2's measurement line for a report measured outside US Google in English, or in the town
+ * its site serves, whose search volumes are the country's; `null` for one measured in the United
+ * States in English, whose line is unchanged. */
 function measurementLine(report: StoredReport): string | null {
   if (report.locale === undefined) return null;
   const measured = measuredLocale(report);
@@ -303,24 +291,20 @@ function NoticeLine(p: { notice: AddressNotice | null }): React.JSX.Element | nu
 }
 
 /**
- * Exactly one control, or none, and never a second alongside it — and
- * since #935 the one that is drawn acts.
+ * Exactly one control, or none, and never a second alongside it — and the one that is drawn acts.
  *
  * A total switch, with two arms that draw nothing and say why:
  *
  * **`none`** is the arm `resolve.ts` chooses when there is nothing to
  * offer, and has always drawn nothing.
  *
- * **`correction_retry`** draws nothing *here*, and this is the ruling's
- * "act or are not drawn" taken at its word rather than a gap. That arm is
- * reached only when `correctionRetryOffered` is true, which is
- * `correction.retryOffered && offer.offered` — and an offer that stands is
- * exactly the condition under which the verdict strip above is already
- * rendering `CategoryCorrection`, a working control that submits the
- * corrected market and follows the rerun. Drawing a second button beside
- * it would be the one thing REQ-001 c16 forbids outright: two controls
- * that start a measurement on one screen. The retry a reader needs is on
- * the screen, in the place the correction was offered from.
+ * **`correction_retry`** draws nothing *here*: a control acts or is not drawn. That arm is reached
+ * only when `correctionRetryOffered` is true, which is `correction.retryOffered && offer.offered` —
+ * and an offer that stands is exactly the condition under which the verdict strip above is already
+ * rendering `CategoryCorrection`, a working control that submits the corrected market and follows
+ * the rerun. Drawing a second button beside it would put two controls that start a measurement on
+ * one screen. The retry a reader needs is on the screen, in the place the correction was offered
+ * from.
  *
  * **`rescan` and `retry`** are the same act — measure this domain again —
  * so both go through `RescanControl`, which posts to the same door the
@@ -415,7 +399,7 @@ export function ReportView(p: {
   const profile = profileOfReport(report);
   const understanding =
     profile === null ? null : understandBusiness({ domain: report.domain, profile, locale: measuredLocale(report) });
-  // Issue #785: Start buys from this report, so its scan is the checkout's origin and the site is provisioned on this domain.
+  // Start buys from this report, so its scan is the checkout's origin and the site is provisioned on this domain.
   const start = startReportCheckout.bind(null, report.domain, report.scanId);
   // An old report's Scan Again answers no notice, so it sits quiet in the header row rather than costing a row above it.
   const ageInHeader = !unread && notice === null && control.kind === "rescan" && control.because === "age";
@@ -433,8 +417,9 @@ export function ReportView(p: {
           overflow check. `group/report` lets the phone's jump row leave once an address is sent. A new report resets every control, so
           a rerun one of them followed does not outlive its answer. */}
       <main key={report.scanId} className="group/report col-span-full grid grid-cols-subgrid gap-y-5">
-        {/* REQ-001 c14: the notice and the one control that answers it sit together, drawn only when there is one, so an empty row costs
-            the fold nothing. A report that measured nothing has its control under its title, so its row is the cause alone. */}
+        {/* The notice and the one control that answers it sit together, drawn only when there is
+            one, so an empty row costs the fold nothing. A report that measured nothing has its
+            control under its title, so its row is the cause alone. */}
         {notice === null && (unread || control.kind === "none" || control.kind === "correction_retry" || ageInHeader) ? null : (
         <div className="col-span-full flex flex-col gap-3">
           {unread ? (

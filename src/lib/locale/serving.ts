@@ -1,5 +1,5 @@
-// src/lib/locale/serving.ts — what a site says of where it *sells*, apart
-// from where it *is* (SPEC §6, issue 1370; builds on D67, issue 1318).
+// src/lib/locale/serving.ts — what a site says of where it *sells*, apart from where it *is* (SPEC
+// §6).
 //
 // clearleft.com, a design consultancy with one office in Brighton and
 // clients across the country, was stored as serving Brighton: its searches,
@@ -140,17 +140,15 @@ function pathOf(url: string): string {
 }
 
 /**
- * What says the business serves `place`, or `null` where nothing does
- * (issue 1370). In order: its structured data lists the place among the
- * areas it serves; a page of its own is titled or addressed by the service
- * and the place; a page says the service with the place; Google shows it
- * in a local pack; or its kind is carried out in person and the site names
- * the place at all. A town that is only in an address, on a contact page
- * or in an article is where the business is, and is no evidence.
+ * What says the business serves `place`, or `null` where nothing does. In order: its structured
+ * data lists the place among the areas it serves; a page of its own is titled or addressed by the
+ * service and the place; a page says the service with the place; Google shows it in a local pack;
+ * or its kind is carried out in person and the site names the place at all. A town that is only in
+ * an address, on a contact page or in an article is where the business is, and is no evidence.
  */
 export function servingEvidence(a: {
   place: Place;
-  /** What the home page's structured data states (D67). */
+  /** What the home page's structured data states. */
   stated?: PlaceSignals;
   pages: readonly ServingPage[];
   /** The names the market is searched under: its category and synonyms. */

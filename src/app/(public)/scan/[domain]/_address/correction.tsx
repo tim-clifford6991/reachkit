@@ -1,4 +1,4 @@
-// SPEC §2 — the report header's category correction (#786)
+// SPEC §2 — the report header's category correction
 //
 // "Not your market?" opens one inline field for the market in the
 // visitor's own words, posts it to `POST /api/report/{domain}/correct`,

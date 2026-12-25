@@ -117,8 +117,9 @@ async function keepUnsent(draftId: string, unsent: string, at: Date): Promise<vo
 
 const UNIQUE_VIOLATION = "23505";
 
-/** The row takes its publish day `from`, or the first later date no page of the site holds: an undated row (its date
- *  went to a replacement, SPEC §7 D26) or one whose date has gone by. A row at `from` or later keeps its date. */
+/** The row takes its publish day `from`, or the first later date no page of the site holds: an
+ * undated row (its date went to a replacement, SPEC §7) or one whose date has gone by. A row at
+ * `from` or later keeps its date. */
 async function takeDate(draftId: string, from: string): Promise<void> {
   const dayBefore = addDays(from, -1);
   dates: for (let day = 0; day < 31; day++) {

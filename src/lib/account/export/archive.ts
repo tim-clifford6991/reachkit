@@ -1,9 +1,9 @@
 // BUILD §4.7, §9, §13 — `exportEverything`: complete or nothing, and never
 // a check on whether they still pay.
 //
-// **This module consults no access gate, and the absence is enforced rather
-// than remembered.** REQ-078 criterion 2 is the one promise a departing
-// customer tests — "it downloads to them directly and is never withheld on
+// **This module consults no access gate, and the absence is enforced rather than remembered.** The
+// export is the one promise a departing customer tests — "it downloads to them directly and is
+// never withheld on
 // account of subscription state" — and `eslint.config.mjs`'s
 // `no-export-importing-billing` fence fails CI on any import from
 // `src/lib/account/billing/**` under this directory, with the requirement id
@@ -12,12 +12,10 @@
 // worktree and the behavioural half — a lapsed site exports a complete
 // archive — is not a lexical property at all.
 //
-// **Resolve, then stream** (REQ-078 criterion 5). Every record and every
-// body is in hand before the first byte of the zip is
-// produced. A failure before that point returns `{ ok: false }` and no
-// archive; there is no point after it at which a failure is possible, which
-// is the strongest form of "not given a partial archive presented as
-// complete" — the customer cannot receive a short zip wearing a valid
+// **Resolve, then stream**. Every record and every body is in hand before the first byte of the zip
+// is produced. A failure before that point returns `{ ok: false }` and no archive; there is no
+// point after it at which a failure is possible, which is the strongest form of "not given a
+// partial archive presented as complete" — the customer cannot receive a short zip wearing a valid
 // trailer because no such zip is ever assembled.
 import { EXPORT_DEADLINE_MS } from "@/lib/config/constants";
 import { pageFile } from "./frontmatter";
@@ -31,8 +29,8 @@ export type ExportResult =
   | { ok: true; archive: ReadableStream<Uint8Array>; filename: string; pages: number }
   | { ok: false; reason: ExportFailure; lineKey: "export.failed" };
 
-/** The one written line an unproduceable export is told in (REQ-078 c5).
- *  The sentence is the owner's; this module names the key. */
+/** The one written line an unproduceable export is told in. The sentence is the owner's; this
+ * module names the key. */
 const FAILED_LINE = "export.failed" as const;
 
 const MANIFEST_PATH = "manifest.json";

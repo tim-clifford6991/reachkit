@@ -11,11 +11,10 @@ export const PRICE_BOOK = Object.freeze({
    *  queue's price, charged on each task posted. A free scan's and a first
    *  pass's Google reads. */
   SERP_STD_HIGH_C: 0.12,
-  /** Google News, live, ten results (SPEC §7, D48): the vendor's own charge,
-   *  0.2 cents a call. */
+  /** Google News, live, ten results (SPEC §7): the vendor's own charge, 0.2 cents a call. */
   NEWS_LIVE_C: 0.2,
-  /** Labs keyword overview (SPEC §6, D49): the vendor's list price, one cent
-   *  a request and a hundredth of a cent a keyword. */
+  /** Labs keyword overview (SPEC §6): the vendor's list price, one cent a request and a hundredth
+   * of a cent a keyword. */
   KEYWORD_OVERVIEW_REQUEST_C: 1, KEYWORD_OVERVIEW_KEYWORD_C: 0.01,
   /** Google AI Mode, live: the vendor's list price, 0.4 cents a page, twice a
    *  live organic read. The deep pass buys it: its twelve and its market
@@ -57,7 +56,7 @@ export const CAPS = Object.freeze({
    *  pages and is never why a day has none: past it, each attempt of a date with no page opens with one page's room. */
   DRAFT_C: 250,
   DAILY_SITE_C: 150,
-  /** The test sites' one shared day, summed across them, while the owner proves sources on them (owner, 2026-12-06). */
+  /** The test sites' one shared day, summed across them, while the owner proves sources on them. */
   TEST_DAY_C: 1000,
 } as const);
 
@@ -149,10 +148,9 @@ export const INFERENCE_TIMEOUT_MS = Object.freeze({
    *  slower model, made once, in the paid pass's derivation step and never on
    *  the free path. */
   sonnet: 60_000,
-  /** One call that writes a whole page, or fixes one (SPEC §7, D41): up to
-   *  12 288 output tokens on Opus 5.5, whose writes took 61 s at p95 and its
-   *  fixes 33 s. The draft job's invocation is bounded by
-   *  `TIMING.jobsCeilingS`; `PIPELINE.fixBeforeMs` keeps the fix call inside it. */
+  /** One call that writes a whole page, or fixes one (SPEC §7): up to 12 288 output tokens on Opus
+   * 5.5, whose writes took 61 s at p95 and its fixes 33 s. The draft job's invocation is bounded
+   * by `TIMING.jobsCeilingS`; `PIPELINE.fixBeforeMs` keeps the fix call inside it. */
   writer: 120_000,
   /** The claims reading of up to seven pages: Sonnet 5.5 took 14.2 s at p95 and 14.7 s at most on the cited pages. */
   research: 20_000,
@@ -167,32 +165,33 @@ export const INFERENCE_TIMEOUT_MS = Object.freeze({
 export const INFERENCE_MAX_RETRIES = 0 as const;
 
 /** The most output one `llm()` call may generate, per call site, in tokens:
- *  carried to the vendor as the request's own `max_tokens` and used for the
- *  up-front cost reservation (`src/lib/llm/index.ts`). Keyed by call site
- *  because the site, not the tier, decides how long an answer can honestly
- *  be. The key set is the closed call-site list: `llm()`'s `site` is typed as
- *  these keys, so a call site with no budget does not compile.
+ * carried to the vendor as the request's own `max_tokens` and used for the
+ * up-front cost reservation (`src/lib/llm/index.ts`). Keyed by call site
+ * because the site, not the tier, decides how long an answer can honestly
+ * be. The key set is the closed call-site list: `llm()`'s `site` is typed as
+ * these keys, so a call site with no budget does not compile.
  *
- *  Each figure is the smallest the site's schema can need with headroom, at
- *  ~4 chars per token, so a long answer cannot spend the call's time budget
- *  and leave none for the retry:
- *  - `profile` — seven fields, three short strings and four lists capped
- *    by `PROFILE_LIST_BOUNDS` (27 short strings at most): ~300 needed; the
- *    offerings, kind and reach: ~120 more.
- *  - `question-phrasing` — at most `BATTERY.QUESTIONS` `{ id, text }`
- *    pairs of one question each: ~30 a pair, ~360 needed.
- *  - `opportunity-typing` — `{ type, slug, title }`: ~60 needed.
- *  - `generate.write`, `generate.fix` — a whole page in parts (SPEC §7, D41).
- *  - `generate.fit_check` — `{ suspected: { index, claims, of, nearest, supported }[] }`, at most 15 of ~80 each: a
- *    cut-off answer is no answer, and every sentence of the business would then be dropped. */
+ * Each figure is the smallest the site's schema can need with headroom, at
+ * ~4 chars per token, so a long answer cannot spend the call's time budget
+ * and leave none for the retry:
+ * - `profile` — seven fields, three short strings and four lists capped
+ *   by `PROFILE_LIST_BOUNDS` (27 short strings at most): ~300 needed; the
+ *   offerings, kind and reach: ~120 more.
+ * - `question-phrasing` — at most `BATTERY.QUESTIONS` `{ id, text }`
+ *   pairs of one question each: ~30 a pair, ~360 needed.
+ * - `opportunity-typing` — `{ type, slug, title }`: ~60 needed.
+ * - `generate.write`, `generate.fix` — a whole page in parts (SPEC §7).
+ * - `generate.fit_check` — `{ suspected: { index, claims, of, nearest, supported }[] }`, at most 15 of ~80 each: a
+ *   cut-off answer is no answer, and every sentence of the business would then be dropped. */
 /** The most words a page's one write call is asked for: 2,400 at 3.25 tokens a word is about 7,800 of
  *  `generate.write`'s 12 288, room for the ~16% a writer runs over its aim. Only the aim; the ceiling still holds. */
 export const WRITE_AIM_MAX_WORDS = 2400;
 
-/** How far a call's input runs past `llm()`'s four-characters-a-token estimate, where the vendor's own count was
- *  measured above it: the tool's schema is billed too, and JSON with links splits finer. 2026-11-24's writes billed
- *  22,089 and 22,131 tokens against ~14,150 estimated (1.56), its research calls 21,656 and 24,831 against 15,750 and
- *  16,750 (1.48 at most). Reserving under the bill let the ledger settle 56.10¢ for 63.55¢ billed. */
+/** How far a call's input runs past `llm()`'s four-characters-a-token estimate, where the vendor's
+ * own count was measured above it: the tool's schema is billed too, and JSON with links splits
+ * finer. Measured writes billed 22,089 and 22,131 tokens against ~14,150 estimated (1.56), its
+ * research calls 21,656 and 24,831 against 15,750 and 16,750 (1.48 at most). Reserving under the
+ * bill let the ledger settle 56.10¢ for 63.55¢ billed. */
 export const INFERENCE_INPUT_RESERVE: Readonly<Partial<Record<string, number>>> = Object.freeze({ "generate.write": 1.6, "generate.research": 1.5 });
 
 export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
@@ -219,15 +218,14 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
   /** `{ typed: number[] }` over at most `BUYER_SEARCHES.maxChecked`
    *  indexes: ~4 each. */
   "topic-typed": 400,
-  /** SPEC §7 (D41, stage 3): the whole page in one call — its title, short
-   *  answer, takeaways, every section, closing line and buyer questions. A
-   *  list page's body word costs up to 3.25 output tokens with its links, FAQ
-   *  and parts' framing (7,520 tokens for 2,311 words), and the same input
-   *  wrote 6,526 tokens one run and over 8,192 the next, so 12 288 holds a
-   *  page at its ceiling with the writer's spread; the writer is asked for at
-   *  most `WRITE_AIM_MAX_WORDS`. About 36¢ reserved a write: research ~15¢ +
-   *  write ~36¢ + fit ~1.3¢ is ~52¢; a retry and the fix fit `CAPS.DRAFT_C`. `generate.fix`
-   *  is the one fix call of stage 4 and returns the page whole again. */
+  /** SPEC §7 (stage 3): the whole page in one call — its title, short answer, takeaways, every
+   * section, closing line and buyer questions. A list page's body word costs up to 3.25 output
+   * tokens with its links, FAQ and parts' framing (7,520 tokens for 2,311 words), and the same
+   * input wrote 6,526 tokens one run and over 8,192 the next, so 12 288 holds a page at its
+   * ceiling with the writer's spread; the writer is asked for at most `WRITE_AIM_MAX_WORDS`. About
+   * 36¢ reserved a write: research ~15¢ + write ~36¢ + fit ~1.3¢ is ~52¢; a retry and the fix fit
+   * `CAPS.DRAFT_C`. `generate.fix` is the one fix call of stage 4 and returns the page whole
+   * again. */
   "generate.write": 12288,
   "generate.fix": 12288,
   /** The lead's free first page (SPEC §2): the same write call, sized so the
@@ -273,11 +271,11 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  is cut at the same place on the temperature-0 retry, so the pass would
    *  pay to conclude no rival at all. English sites answer in about 1,300. */
   "rival-inference": 2400,
-  /** SPEC §6 (D49): a market's candidate search terms — up to ten short
-   *  phrases with a flag each: ~250 needed. */
+  /** SPEC §6: a market's candidate search terms — up to ten short phrases with a flag each: ~250
+   * needed. */
   "market-terms": 500,
-  /** SPEC §6 (D65): one verdict for each search a pass is about to measure —
-   *  up to 24 short objects: ~450 needed. */
+  /** SPEC §6: one verdict for each search a pass is about to measure — up to 24 short objects: ~450
+   * needed. */
   "market-searches": 900,
   /** SPEC §5: one page's share of the knowledge base — eight short lists
    *  bounded by `KNOWLEDGE_BASE.PAGE_ITEMS`, each item a phrase or one
@@ -329,8 +327,8 @@ export const INFERENCE_REUSE_D: Readonly<Partial<Record<keyof typeof INFERENCE_M
 
 export const CACHE_WINDOWS_D = Object.freeze({
   own: 7, rival: 30, serp: 30, suggestions: 30,
-  /** The news search of *current insights* (SPEC §7, D48): what a market
-   *  published is asked once a day at most. */
+  /** The news search of *current insights* (SPEC §7): what a market published is asked once a day
+   * at most. */
   news: 1,
   /** The weekly target re-check's SERP window, the exception to `serp`, so a
    *  re-check run to detect movement is never served from a month-old cache
@@ -346,7 +344,7 @@ export const CACHE_WINDOWS_D = Object.freeze({
 } as const);
 export const EMAIL_CHANGE_TTL_H = 24 as const;
 export const SIGNIN_LINK_TTL_H = 24 as const;
-/** A sign-in link asked for again inside this many minutes is the same link (REQ-024 c4). */
+/** A sign-in link asked for again inside this many minutes is the same link. */
 export const SIGNIN_LINK_REUSE_MIN = 15 as const;
 /** A chase or a reminder carries the unspent link of its last try, so a retry never cancels it, with half the link's life left. */
 export const MAILED_LINK_REUSE_MIN = SIGNIN_LINK_TTL_H * 30;
@@ -392,9 +390,8 @@ export const VENDOR = Object.freeze({
   /** The wall clock one vendor request may hold, in milliseconds. Every call
    *  takes this unless its call site names another. */
   requestAbortMs: 10_000,
-  /** SPEC §6 (D63): what a paid pass's SERP request may hold. Live reads
-   *  answer in 6–10 s and a share of them pass the 10 s bound, each billed.
-   *  A free scan keeps `requestAbortMs`. */
+  /** SPEC §6: what a paid pass's SERP request may hold. Live reads answer in 6–10 s and a share of
+   * them pass the 10 s bound, each billed. A free scan keeps `requestAbortMs`. */
   paidSerpAbortMs: 30_000,
   /** A news read whose Google `goto` links the vendor resolves: that adds at least 40 s, up to 260 s. Held under the job
    *  step's 300 s with room for the pages and judgement after it. */
@@ -469,7 +466,7 @@ export const HASHES_KEPT_DAYS = 2;
 /** How long after the payment its checkout return still signs the buyer in. */
 export const CHECKOUT_RETURN_WINDOW_MS = 60 * 60 * 1000;
 
-/** The most one page's correction call may spend, in cents, inside the site's day (owner, 2026-12-04). */
+/** The most one page's correction call may spend, in cents, inside the site's day. */
 export const FACT_CORRECTION_CALL_C = 2;
 
 /** The most the call that links one live page from another may spend, in cents. */

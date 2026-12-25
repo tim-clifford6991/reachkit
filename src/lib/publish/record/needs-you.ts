@@ -30,12 +30,12 @@ export type NeedsYouCause =
   | { kind: "rules"; rules: readonly string[] }
   /** A step of the pipeline could not run, twice. */
   | { kind: "step"; step: string }
-  /** The page adds too little the web and the site do not already say (SPEC §7, D12); it waits on a founder's fact. */
+  /** The page adds too little the web and the site do not already say (SPEC §7); it waits on a founder's fact. */
   | { kind: "adds" }
-  /** Twice written, it still reads almost the same as a page for another site (SPEC §7, D13); it carries nothing about that page. */
+  /** Twice written, it still reads almost the same as a page for another site (SPEC §7); it carries nothing about that page. */
   | { kind: "elsewhere" }
-  /** The context pack was short of what the template asks (SPEC §7, D41 stage 2), so nothing was written. `missing` is
-   *  the pack's handles (`options`, `own_price`, …), never sentences. */
+  /** The context pack was short of what the template asks (SPEC §7), so nothing was written.
+   * `missing` is the pack's handles (`options`, `own_price`, …), never sentences. */
   | { kind: "pack"; missing: string[] }
   /** Undeliverable for a reason no retry clears; which one is the destination's own state to say. */
   | { kind: "destination" }
@@ -147,9 +147,10 @@ export function waitsOnDestination(cause: NeedsYouCause | null): boolean {
   return cause !== null && (cause.kind === "destination" || cause.kind === "delivery");
 }
 
-/** Whether the cause is critical for the customer (owner O7): a destination they must fix, their own words, or a cause
- *  this build cannot read. A page the writing stopped is the system's to move on from, and a publish that did not
- *  go is re-attempted daily until it is older than `DELIVERY_REATTEMPT_DAYS`. Only a critical cause is told; no cause is none. */
+/** Whether the cause is critical for the customer: a destination they must fix, their own words, or
+ * a cause this build cannot read. A page the writing stopped is the system's to move on from, and
+ * a publish that did not go is re-attempted daily until it is older than
+ * `DELIVERY_REATTEMPT_DAYS`. Only a critical cause is told; no cause is none. */
 export function critical(cause: NeedsYouCause | null, now: Date): boolean {
   switch (cause?.kind) {
     case undefined:

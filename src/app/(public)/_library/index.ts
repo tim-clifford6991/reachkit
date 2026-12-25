@@ -1,6 +1,5 @@
-// Issue 1458 — the articles, read by the routes, the sitemap, the RSS feed
-// and llms.txt. Each address is looked up here, so a slug the data does not
-// hold is a 404 rather than an empty page.
+// The articles, read by the routes, the sitemap, the RSS feed and llms.txt. Each address is looked
+// up here, so a slug the data does not hold is a 404 rather than an empty page.
 import type { CopyKey } from "@/lib/presentation/copy";
 import { CHECKERS } from "./compare/checkers";
 import { OTHERS } from "./compare/others";

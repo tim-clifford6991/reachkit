@@ -1,4 +1,4 @@
-// SPEC §7 (D41 stage 4) — demo text, held by `do_not_claim` with `source: "demo"`.
+// SPEC §7 — demo text, held by `do_not_claim` with `source: "demo"`.
 //
 // A site's demo widget is not the business speaking: "Demo data · An example
 // business" read off a page is furniture, and a page that repeats one has

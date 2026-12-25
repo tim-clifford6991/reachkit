@@ -1,6 +1,7 @@
-// BUILD §9 — the claim: the one place a publish attempt is taken, and the conflict clause that refuses only a delivered
-// row. ADR-080: "The `publications` row (written before the destination call) plus the destination-side marker are the
-// at-most-once guarantee; neither may be tidied away." In order:
+// BUILD §9 — the claim: the one place a publish attempt is taken, and the conflict clause that
+// refuses only a delivered row. "The `publications` row (written before the destination call) plus
+// the destination-side marker are the at-most-once guarantee; neither may be tidied away." In
+// order:
 //   1. `transition()` to `publishing` evaluates every guard here, at the moment of the attempt, in one place, so a
 //      switch recorded before this call refuses it (§9's "instant"); a refusal becomes the word naming the guard.
 //   2. the `publications` row, written before the adapter is called, never after: it is what a crashed attempt leaves.
@@ -8,10 +9,11 @@
 // PostgREST cannot express `insert … on conflict … where delivery_state <> 'delivered'` in one transaction, so two
 // mechanisms Postgres enforces atomically carry it:
 //   - at-most-once is `idx_publications_one_per_draft_destination`: of two racing inserts one wins, the loser re-reads;
-//   - "refuses only a delivered row" rides the update itself (`.neq('delivery_state', 'delivered')`), so a delivery
-//     landing between read and write still wins.
-// Two tidy-looking edits break ADR-080: `do nothing` on conflict, which refuses §9's three retries; and adding
-// `live_url` to the update's `set` list, which would lose a delivered address on a retry.
+//   - "refuses only a delivered row" rides the update itself (`.neq('delivery_state',
+//     'delivered')`), so a delivery landing between read and write still wins. Two tidy-looking
+//     edits break the state machine: `do nothing` on conflict, which refuses §9's three retries;
+//     and adding `live_url` to the update's `set` list, which would lose a delivered address on a
+//     retry.
 import { dbAdmin, type Json } from "@/lib/db";
 import type { GuardDeps } from "../machine";
 import { transition } from "../machine";
@@ -20,8 +22,8 @@ import { ceilingRoom } from "../ceilings";
 
 /** Why an attempt did not begin. Every member is a hold: the page keeps its state, never skipped or moved. */
 export type HeldBy =
-  /** BUILD §8 hard rule 4 · REQ-053 c5 — a forbidden claim, or a check against a list since changed; it clears when a
-   *  re-check passes against the list in force. */
+  /** BUILD §8 hard rule 4 — a forbidden claim, or a check against a list since changed; it clears
+   * when a re-check passes against the list in force. */
   | "claim_recheck"
   | "switch_off"
   /** The site is not paid for (SPEC §3); it publishes on the next tick after payment. */

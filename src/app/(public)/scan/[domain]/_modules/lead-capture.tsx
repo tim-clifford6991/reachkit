@@ -1,10 +1,9 @@
-// SPEC §2 · §8 (issue 787) — the free page card's one control.
+// SPEC §2 · §8 — the free page card's one control.
 //
-// An email address and nothing else (REQ-010 c1), posted with the report's
-// scan to `POST /api/lead`. The route answers with a copy key, whose line,
-// written on the server, is the one shown back: accepted, an address that
-// is not one, or a store that could not take it. The page itself is written and mailed by the
-// `lead/nurture` tick — nothing here waits for it.
+// An email address and nothing else, posted with the report's scan to `POST /api/lead`. The route
+// answers with a copy key, whose line, written on the server, is the one shown back: accepted, an
+// address that is not one, or a store that could not take it. The page itself is written and mailed
+// by the `lead/nurture` tick — nothing here waits for it.
 //
 // daisyUI in the route: `input`, `btn` (soft: the price card's Start is the first screen's solid one), `alert`.
 "use client";

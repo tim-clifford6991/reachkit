@@ -1,9 +1,5 @@
 // BUILD §2.5 — the band words.
-// src/lib/presentation/copy/keys/bands.ts — BP-020 decision 5, WO-041
-//
-// The band and severity words. The one partition seeded with real strings
-// (WO-041 step 5). None of the thirteen is owner-owed: they have values,
-// so copy() returns them.
+// The band and severity words.
 import type { CopyPartition } from "../registry.ts";
 
 export const BANDS_COPY = Object.freeze({
@@ -14,13 +10,11 @@ export const BANDS_COPY = Object.freeze({
   // 'not-yet' is the internal handle and never renders.
   "band.winnability.notYet": "Not yet",
 
-  // BP-019 decision 6 (owner ruling, 2026-08-31): REQ-009 criterion 8's
-  // three severity words.
+  // The three severity words.
   "severity.low": "Minor",
   "severity.mid": "Worth fixing",
   "severity.high": "Critical",
 
-  // REQ-004 criterion 1, whose own words these are.
   "band.score.invisible": "Invisible",
   "band.score.hard-to-find": "Hard to find",
   "band.score.findable": "Findable",

@@ -1,7 +1,9 @@
-// BUILD §4.2 — start, then sweep, then release, then send: one sequence per address at a time, in delivery order, at most three touches a domain,
-// and none for an address that opted out or bought. Read ADR-041 before "fixing" a lead who got no follow-ups:
-// 1. A waiting sequence past its deadline is dropped forever, swept first on every run. Releasing it breaks REQ-010's bound that no
-//    follow-up reaches an address more than 14 days after its page was delivered.
+// BUILD §4.2 — start, then sweep, then release, then send: one sequence per address at a time, in
+// delivery order, at most three touches a domain, and none for an address that opted out or bought.
+// Why a lead may rightly get no follow-ups:
+// 1. A waiting sequence past its deadline is dropped forever, swept first on every run. Releasing
+//    it breaks the bound that no follow-up reaches an address more than 14 days after its page was
+//    delivered.
 // 2. A re-delivery starts nothing: an existing `(lower(email), domain)` sequence in any state blocks a second, which would make six mails.
 // The 14 days are arithmetic over pins in `src/lib/config/constants.ts`; a literal 24, 72, 168, 3 or 7 in this file would be a defect.
 import {
@@ -26,8 +28,9 @@ function log(a: Record<string, unknown>): void {
   console.log(JSON.stringify({ event: "lead_sequence", ...a }));
 }
 
-/** Keyed by `(lower(email), domain)`: a second delivery starts nothing (criterion 13), nor does a suppressed address (criterion 11).
- *  The partial unique index refuses the second, not a racy pre-check; a rejected write is success with no effect. */
+/** Keyed by `(lower(email), domain)`: a second delivery starts nothing, nor does a suppressed
+ * address. The partial unique index refuses the second, not a racy pre-check; a rejected write is
+ * success with no effect. */
 export async function scheduleSequence(a: {
   email: string;
   domain: string;
@@ -74,7 +77,7 @@ export async function scheduleSequence(a: {
     return;
   }
 
-  // The index refusing a second sequence is criterion 13 working (ADR-041 landmine 2).
+  // The index refusing a second sequence is working as intended.
   log({
     leadId: target.id,
     domain,
@@ -186,8 +189,9 @@ async function release(now: Date): Promise<number> {
   return released;
 }
 
-/** Step 3: every `running` row whose touch is due, measured from `sequence_started_at` (criterion 9: 24, 72 and 168 hours).
- *  Through `advanceLead`, as the `lead/nurture` job is, so the two cannot disagree on what a touch does. */
+/** Step 3: every `running` row whose touch is due, measured from `sequence_started_at` (24, 72 and
+ * 168 hours). Through `advanceLead`, as the `lead/nurture` job is, so the two cannot disagree on
+ * what a touch does. */
 async function sendDueTouches(now: Date): Promise<number> {
   if (heldForLastDay(now)) return 0;
   const store = leadStore();
@@ -216,9 +220,9 @@ export type TouchOutcome =
       reason:
         /** Not running: never started, dropped, stopped or finished. */
         | "not-running"
-        /** REQ-010 c10 — they bought. */
+        /** They bought. */
         | "converted"
-        /** REQ-010 c11 — they opted out. */
+        /** They opted out. */
         | "suppressed"
         /** The report was taken down. */
         | "removed"
@@ -246,7 +250,7 @@ async function advanceLead(lead: LeadRow, now: Date): Promise<TouchOutcome> {
     return { advanced: false, reason: "not-running" };
   }
 
-  // REQ-010 c10, "stops on convert": stopped with its cause, so the stored state is true.
+  // Stops on convert, with its cause, so the stored state is true.
   if (lead.converted_at !== null) {
     await store.patchLead(lead.id, { sequence_state: "stopped", next_touch_at: null });
     log({ leadId: lead.id, domain: lead.domain, outcome: "stopped", cause: "converted", rule: "REQ-010 c10" });
@@ -299,7 +303,7 @@ async function advanceLead(lead: LeadRow, now: Date): Promise<TouchOutcome> {
   const count = lead.touch_count + 1;
   const done = count >= NURTURE_MAX_TOUCHES;
   const started = new Date(lead.sequence_started_at ?? now.toISOString());
-  // Criterion 9's offsets from the start, from `NURTURE_H`; after a late touch, at least a day on.
+  // The offsets from the start, from `NURTURE_H`; after a late touch, at least a day on.
   const nextTouchAt = done ? null : new Date(Math.max(hoursAfter(started, NURTURE_H[count] as number).getTime(), now.getTime() + DAY_MS));
   await store.patchLead(lead.id, {
     touch_count: count,

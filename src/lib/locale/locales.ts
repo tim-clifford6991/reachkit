@@ -1,5 +1,4 @@
-// src/lib/locale/locales.ts — the countries and languages a site is measured
-// in (SPEC §6, owner D66 of 2026-10-07, issue 1311).
+// src/lib/locale/locales.ts — the countries and languages a site is measured in (SPEC §6).
 //
 // Data, not code: a country is one row of `COUNTRIES`, a language one row of
 // `LANGUAGES` plus its pack under `./language/`. Every vendor read, every
@@ -48,8 +47,8 @@ interface CountryRow {
 export type Country = keyof typeof COUNTRIES;
 
 /**
- * The one city or metro a business serves (SPEC §6, owner D67 of
- * 2026-10-07, issue 1318). A business with none sells nationally or online.
+ * The one city or metro a business serves (SPEC §6). A business with none sells nationally or
+ * online.
  */
 export interface Place {
   /** As buyers there say it: "Austin", "Düsseldorf". */
@@ -66,16 +65,15 @@ export function listedRegion(place: Place): string | undefined {
   return place.location?.split(",").slice(1, -1)[0];
 }
 
-/** Where a site's buyers are and what they search in: one row of the list,
- *  and the place where the business serves one (D67). */
+/** Where a site's buyers are and what they search in: one row of the list, and the place where the
+ * business serves one. */
 export interface Locale {
   country: Country;
   language: Language;
   place?: Place;
 }
 
-/** What a site with no signal is measured in, and what every site was
- *  measured in before D66. */
+/** What a site with no signal is measured in. */
 export const DEFAULT_LOCALE: Locale = Object.freeze({ country: "US", language: "en" });
 
 export const SUPPORTED_LOCALES: readonly Locale[] = Object.freeze(
@@ -172,18 +170,18 @@ export interface LocaleReading {
   language: string | null;
 }
 
-/** A reading held to the list. `fellBack` is what the site said that is not
- *  measured — the one line the report owes the reader (D66). */
+/** A reading held to the list. `fellBack` is what the site said that is not measured — the one line
+ * the report owes the reader. */
 export interface ResolvedLocale {
   locale: Locale;
   fellBack: { country: string | null; language: string | null } | null;
-  /** `default` where nothing was read at all, neither the home page nor a
-   *  country in the address: the locale is D66's default, guessed. */
+  /** `default` where nothing was read at all, neither the home page nor a country in the address:
+   * the locale is the default, guessed. */
   basis?: "default";
 }
 
 /**
- * The supported locale a reading is measured in (D66).
+ * The supported locale a reading is measured in.
  *
  * A pair on the list is itself. A supported country read in another
  * language is measured in that country's own language, and says what

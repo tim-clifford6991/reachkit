@@ -86,12 +86,11 @@ export const SELECTION = Object.freeze({                    // BUILD §6.7 step 
    *  carrying the profile's words lead the twelve. Owner-correctable
    *  defaults. */
   longTailWords: 3, longTailWeight: 2,
-  /** SPEC §6 (D65): the most of the twelve that are the market's own searched
-   *  terms, most searched first; the other places go to the searches its
-   *  seeds and pool yield, by score. A drafted default the owner may correct. */
+  /** SPEC §6: the most of the twelve that are the market's own searched terms, most searched first;
+   * the other places go to the searches its seeds and pool yield, by score. A drafted default the
+   * owner may correct. */
   maxMarketTerms: 6,
-  /** The fewest of the twelve that are how-to or informational searches.
-   *  Drafted; the owner may correct it. */
+  /** The fewest of the twelve that are how-to or informational searches. */
   minAnswering: 4,
 } as const);
 
@@ -112,10 +111,9 @@ export const TOPIC_FIT = Object.freeze({
   gate: 1, top: 3, topShare: 0.25, topMin: 3, maxCandidates: 80,
 } as const);
 
-/** SPEC §6 *Topics from what buyers were seen asking*: the most "People also
- *  ask" questions and related searches one pass proposes (inside
- *  `TOPIC_FIT.maxCandidates`), the words one may run to, and how old a stored
- *  SERP may be. Drafted; the owner may correct them. */
+/** SPEC §6 *Topics from what buyers were seen asking*: the most "People also ask" questions and
+ * related searches one pass proposes (inside `TOPIC_FIT.maxCandidates`), the words one may run to,
+ * and how old a stored SERP may be. */
 export const ASKED_TOPICS = Object.freeze({
   max: 24, maxWords: 12, maxAgeDays: 30,
 } as const);
@@ -137,8 +135,7 @@ export const CLIMB_PLACES = 10 as const;                     // SPEC §6
  *  the spec, and neither derived from the other. */
 export const WRITE_VOLUME_FLOOR_PER_MONTH = 10 as const;      // §7
 
-/** SPEC §7 (D26): "A topic stopped twice, or skipped by the founder, rests
- *  for 28 days." */
+/** SPEC §7: "A topic stopped twice, or skipped by the founder, rests for 28 days." */
 export const TOPIC_REST_DAYS = 28 as const;                   // §7
 
 /** SPEC §7: a hosted page its customer stops can be put back for 7 days; its
@@ -156,12 +153,11 @@ export const AUTOPILOT_STALL = Object.freeze({ cadenceDays: 1, stallFactor: 2 } 
  *  share this many page addresses are one topic, so one page serves both. */
 export const SAME_TOPIC_SHARED_ADDRESSES = 4 as const;        // §6
 
-/** SPEC §6: a page younger than this is never the target of a refresh.
- *  Drafted default; the owner may correct it. */
+/** SPEC §6: a page younger than this is never the target of a refresh. */
 export const REFRESH_MIN_AGE_DAYS = 30 as const;               // §6
 
-/** What a brief and the supply checks read of the site's own pages. The week
- *  itself keeps no mix: it takes the highest-value topics (owner 2026-11-08). */
+/** What a brief and the supply checks read of the site's own pages. The week itself keeps no mix:
+ * it takes the highest-value topics. */
 export const CONTENT_MIX = Object.freeze({
   /** How many of the site's own published and planned pages a brief is
    *  handed, newest first. */
@@ -177,10 +173,10 @@ export const KIND_NOT_WORKING_AT = 2 as const;                 // §6
  *  states it, so widening what is bought needs no edit here. */
 export const IMPROVE_POSITION_BAND = Object.freeze({ min: 4, max: 30 } as const); // §7
 
-/** SPEC §6 (D15): a live page is close to being quoted where it ranks inside
- *  this band for its target, inclusive, or an answer to a tracked prompt
- *  cited it inside `ANSWER_RATE_WEEKS`. Its update has first claim on a day. A search Google shows it for that is its
- *  own question counts with `impressions` over 28 days. */
+/** SPEC §6: a live page is close to being quoted where it ranks inside this band for its target,
+ * inclusive, or an answer to a tracked prompt cited it inside `ANSWER_RATE_WEEKS`. Its update has
+ * first claim on a day. A search Google shows it for that is its own question counts with
+ * `impressions` over 28 days. */
 export const CLOSE_PAGE_POSITION_BAND = Object.freeze({ min: 4, max: 20, impressions: 20 } as const); // §6
 
 /** What "page thin" means, in the unit the parser measures
@@ -202,10 +198,10 @@ export const EARNING = Object.freeze({ kept: 20, offered: { max: 30, impressions
 /** The most other searches a page's reading keeps. */
 export const VARIANTS_MAX = 3;
 
-/** The owner's guards (rulings 90 and 91): two independent reports dated within 14 days, and an event cut at a word to 60 characters. */
+/** Two independent reports dated within 14 days, and an event cut at a word to 60 characters. */
 export const HOT = Object.freeze({ sources: 2, days: 14, eventChars: 60 });
 
-/** An event first reported within 7 days, then within 14 (the coordinator's defaults under ruling 97). */
+/** An event first reported within 7 days, then within 14. */
 export const TIMELY = Object.freeze({ week: 4, fortnight: 2 });
 
 /** How many held rows one pass's judgement may also score. */
@@ -214,8 +210,7 @@ export const HELD_ROWS_JUDGED = 20;
 /** How old a stored SERP may be to say anything of its search. */
 export const TOP_TEN_MAX_AGE_DAYS = 30;
 
-/** The drafted thresholds of an offering results page (SEO ruling,
- *  2026-10-20); the owner may correct them. */
+/** The thresholds of an offering results page. */
 export const OFFERING_TOP_TEN = Object.freeze({
   /** Fewer organic results than this say nothing. */
   minRows: 6,
@@ -235,8 +230,7 @@ export const INTENT_MATCH = Object.freeze({ share: 0.4, words: 2 });
 /** A site ranking fewer than `rankedBelow` searches is new, and its own offering or asked questions earn `points` (R31). */
 export const NEW_SITE = Object.freeze({ rankedBelow: 30, points: 1 });
 
-/** The points each part is worth (owner ruling of 2026-10-19, "all as
- *  recommended"). A part that does not apply is not stored. */
+/** The points each part is worth ("all as recommended"). A part that does not apply is not stored. */
 export const POINTS = Object.freeze({
   fit: { 3: 3, 2: 1 } as Readonly<Record<number, number>>,
   demand: { measured: 2, asked: 1 },

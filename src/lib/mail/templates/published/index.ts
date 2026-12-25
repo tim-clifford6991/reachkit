@@ -1,7 +1,8 @@
-// BUILD §12 — the `published` mail: "live URL + 24h checks", as a block list only (ADR-040).
-// One message whichever outcome the check recorded (REQ-062 c5): a failure, a missing page or an unconfirmed check is never silence.
-// The recorded outcome replaces the four checks: no check rows under `page_not_found` or `could_not_confirm`, which would read "none failed".
-// A condition of the site is its own block with its own date, never a fifth check row (c5, c6).
+// BUILD §12 — the `published` mail: "live URL + 24h checks", as a block list only. One message
+// whichever outcome the check recorded: a failure, a missing page or an unconfirmed check is never
+// silence. The recorded outcome replaces the four checks: no check rows under `page_not_found` or
+// `could_not_confirm`, which would read "none failed". A condition of the site is its own block
+// with its own date, never a fifth check row.
 import type { CopyKey } from "@/lib/presentation/copy";
 import type { PublishedTelling } from "@/lib/publish/verify/telling";
 import { CHECK_IDS, type CheckId } from "@/lib/publish/verify/checks";
@@ -38,7 +39,7 @@ const CHECK_NAME: Readonly<Record<CheckId, CopyKey>> = Object.freeze({
   aiReadable: "mail.published.check.ai_readable",
 });
 
-/** `check_not_measured` is never `check_failed`: that would blame the page for a condition of its site (REQ-062 c6). */
+/** `check_not_measured` is never `check_failed`: that would blame the page for a condition of its site. */
 const CHECK_VERDICT = Object.freeze({
   passed: "mail.published.check_passed" satisfies CopyKey,
   failed: "mail.published.check_failed" satisfies CopyKey,
@@ -53,7 +54,7 @@ const SITE_CONDITION_LINE: Readonly<Record<SiteConditionKind, CopyKey>> = Object
 /** The shell's US-English `SHELL_LOCALE`, restated since `src/lib` never imports `src/app`. */
 const MAIL_LOCALE = "en-US";
 
-/** REQ-062 c2: when the check ran, in the customer's zone, with the zone named so nobody has to guess. */
+/** When the check ran, in the customer's zone, with the zone named so nobody has to guess. */
 export function formatCheckedAt(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat(MAIL_LOCALE, {
     timeZone,

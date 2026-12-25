@@ -1,5 +1,4 @@
-// SPEC §7 (2026-10-17, issue 1486) — `cites_market`: a how-to or a Q&A is
-// built from cited outside facts.
+// SPEC §7 — `cites_market`: a how-to or a Q&A is built from cited outside facts.
 //
 // Found by the content review of 17 October: page D's pack held 24 claims
 // read off six public pages, and its body linked none of them; seven of its

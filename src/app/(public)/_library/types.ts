@@ -1,13 +1,12 @@
-// Issue 1458 — the shapes of the pages Google still ranks from ReachKit's
-// earlier versions: comparisons, teardowns and one answer page.
+// The shapes of the pages Google still ranks from ReachKit's earlier versions: comparisons,
+// teardowns and one answer page.
 //
 // They are editorial articles, like a customer's hosted page, so their words
 // live here as data and the routes render them. The screen's own words — the
 // section names, the controls, the one call to scan — are copy keys.
 //
-// Every title is at most six words, one idea and no dash (SPEC §0,
-// 2026-10-15). A fact about another company carries the page it was read
-// from and the date it was read.
+// Every title is at most six words, one idea and no dash (SPEC §0). A fact about another company
+// carries the page it was read from and the date it was read.
 import type { LucideIcon } from "lucide-react";
 
 /** A page another company publishes about itself, read on `checked`. */

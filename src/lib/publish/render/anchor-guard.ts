@@ -1,5 +1,5 @@
-// SPEC §7 — the links a live hosted page draws as their words alone, at
-// render, so no live row is edited (ADR-080).
+// SPEC §7 — the links a live hosted page draws as their words alone, at render, so no live row is
+// edited.
 import { onSite } from "@/lib/generate/links/select";
 import { linkTextProblem } from "@/lib/generate/links/text";
 import { slugOf } from "@/lib/publish/destinations/hosted/moved";

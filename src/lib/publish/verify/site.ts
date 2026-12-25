@@ -1,9 +1,10 @@
-// BUILD §9 — the condition of the site a published page sits in: named, dated and recorded on the check that learned it.
-// Recorded only from an answer the site gave (ADR-085 decision 6, REQ-062 c6): a timed-out sitemap fetch is not "no
-// sitemap", which would tell the customer something never observed and silence the sitemap check for every later page.
-// A non-answer costs one page only: that check is `unmeasured` with its reason, never `false`, and no condition is written.
-// `null` is not a clean bill of health, only "no answer". This module makes no outbound request of any kind.
-// Stored inside `publications.verify`, not on `destinations`, whose row the health check owns.
+// BUILD §9 — the condition of the site a published page sits in: named, dated and recorded on the
+// check that learned it. Recorded only from an answer the site gave: a timed-out sitemap fetch is
+// not "no sitemap", which would tell the customer something never observed and silence the sitemap
+// check for every later page. A non-answer costs one page only: that check is `unmeasured` with its
+// reason, never `false`, and no condition is written. `null` is not a clean bill of health, only
+// "no answer". This module makes no outbound request of any kind. Stored inside
+// `publications.verify`, not on `destinations`, whose row the health check owns.
 import type { SiteCondition } from "../types";
 
 /** Declared in `types.ts`, as the page record and the published mail both name it. */
@@ -23,15 +24,14 @@ export type SitemapReading =
   | { kind: "none" }
   | { kind: "no_answer" };
 
-/** What the site's own robots document said about the readers REQ-059's
- *  policy permits.
+/** What the site's own robots document said about the readers the policy permits.
  *
- *  - `permits` — it answered, and the pinned readers are not disallowed at
- *    the origin root.
- *  - `blocks` — it answered, and at least one of them is disallowed across
- *    the whole site.
- *  - `no_answer` — the document did not answer or could not be read. **Not
- *    a condition of the site.** */
+ * - `permits` — it answered, and the pinned readers are not disallowed at
+ *   the origin root.
+ * - `blocks` — it answered, and at least one of them is disallowed across
+ *   the whole site.
+ * - `no_answer` — the document did not answer or could not be read. **Not
+ *   a condition of the site.** */
 export type RobotsReading = { kind: "permits" } | { kind: "blocks" } | { kind: "no_answer" };
 
 export interface SiteReadings {

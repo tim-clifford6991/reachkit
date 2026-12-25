@@ -1,8 +1,6 @@
-// src/lib/presentation/copy/reader.ts — `copy()` in the language of the
-// customer's own site, for the hosted blog a server render draws on its
-// domain (SPEC §6, owner D66 of 2026-10-07, issue 1311). ReachKit's own
-// screens are English and import `copy` from the registry (owner 2026-10-15,
-// issue 1443).
+// src/lib/presentation/copy/reader.ts — `copy()` in the language of the customer's own site, for
+// the hosted blog a server render draws on its domain (SPEC §6). ReachKit's own screens are English
+// and import `copy` from the registry.
 //
 // A route says once whose page it is drawing (`readIn`), and every server
 // component under it that imports `copy` from here speaks that language,
@@ -53,9 +51,8 @@ export function copy(key: CopyKey, vars?: Record<string, string | number>): stri
   return copyInto(readerLanguage(), key, vars);
 }
 
-/** `copy()` in a language the caller names: for a route that draws no
- *  page, such as the feed (issue 1545). A route handler is not a render, so
- *  `readIn` holds nothing there. */
+/** `copy()` in a language the caller names: for a route that draws no page, such as the feed. A
+ * route handler is not a render, so `readIn` holds nothing there. */
 export function copyInto(language: Language, key: CopyKey, vars?: Record<string, string | number>): string {
   // English is the registry's own `copy()`, reached the way every screen
   // reaches it.

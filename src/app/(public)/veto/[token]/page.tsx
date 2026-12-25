@@ -1,24 +1,21 @@
 // BUILD §9 · UI-SPEC S6 — /veto/{token}: the address the one stop link in
 // the `draft-ready` mail lands on.
 //
-// §12 gives that mail "one veto link"; #142 built what the link redeems — a
-// hashed, single-use, draft-bound token that performs exactly one
-// transition. This file is the surface that spends it for a reader who has
-// no session, because a mail's reader has none: the link is the whole of the
-// credential, and `/veto` is under no segment `src/middleware.ts` guards.
+// §12 gives that mail "one veto link", which redeems a hashed, single-use, draft-bound token that
+// performs exactly one transition. This file is the surface that spends it for a reader who has no
+// session, because a mail's reader has none: the link is the whole of the credential, and `/veto`
+// is under no segment `src/middleware.ts` guards.
 //
-// **Two arms, because the approved set draws two** (S6, issue #371): an
-// *ask* — the page named, the search it targets, the site it goes to, the
-// moment it publishes, over one solid control — and a *done*. Arriving reads;
-// pressing stops.
+// **Two arms, because the approved set draws two**: an *ask* — the page named, the search it
+// targets, the site it goes to, the moment it publishes, over one solid control — and a *done*.
+// Arriving reads; pressing stops.
 //
-// **That is a correctness fix, not only a fidelity one.** Until #371 this
-// page redeemed on arrival, which put a write behind a GET: a mail scanner, a
-// link preview or a prefetching client stops the customer's page without a
-// person ever seeing it. The old shape reasoned that a prefetch "costs at
-// worst a page that does not publish", and that is a real cost — the customer
-// asked for a page a day and silently got none. Reading on GET and stopping
-// on POST removes it, and the set is what settles the shape.
+// **That is a correctness fix, not only a fidelity one.** Redeeming on arrival would put a write
+// behind a GET: a mail scanner, a link preview or a prefetching client would stop the customer's
+// page without a person ever seeing it. The old shape reasoned that a prefetch "costs at worst a
+// page that does not publish", and that is a real cost — the customer asked for a page a day and
+// silently got none. Reading on GET and stopping on POST removes it, and the set is what settles
+// the shape.
 //
 // **The page does not own the transition.** `redeemVetoLink` stops the page,
 // which is what uses the link up, and `previewVetoLink` only reads. This file
@@ -66,17 +63,14 @@ import type { Arm, Band } from "@/ui/layout";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-/** ADR-002's reasoning holds here for a stricter reason than a report's: a
- *  token in an indexed URL is a stop link published to everyone. The meta
- *  half of the promise; `next.config.ts` carries the header half for this
- *  path, as it does for `/scan/:domain`.
+/** Never indexed, for a stricter reason than a report's: a token in an indexed URL is a
+ * stop link published to everyone. The meta half of the promise; `next.config.ts` carries the
+ * header half for this path, as it does for `/scan/:domain`.
  *
- *  Since issue #326 the directive comes from this route's row in
- *  `_seo/routes.ts` rather than being written here, so it cannot disagree
- *  with the app host's sitemap; and the row's `{token}` spelling is passed
- *  as the path deliberately — the composer emits no canonical for a
- *  pattern, and a `<link rel="canonical">` on this page would publish the
- *  stop link into the document itself. */
+ * The directive comes from this route's row in `_seo/routes.ts`, so it cannot disagree with the
+ * app host's sitemap; and the row's `{token}` spelling is passed as the path deliberately — the
+ * composer emits no canonical for a pattern, and a `<link rel="canonical">` on this page would
+ * publish the stop link into the document itself. */
 export const metadata: Metadata = staticMetadata(PUBLIC_ROUTE_SEO.veto);
 
 /**
@@ -159,11 +153,10 @@ async function redeem(token: string): Promise<void> {
 type TokenParams = { token: string };
 type Query = { done?: string };
 
-/** The surface declares its own edges: the page is the Round 7 full-width
- *  split (`R7-S4`/`S5`, #1025) — the interaction on the left, the page it
- *  concerns on an accent half filling the right, between the public header
- *  and footer. `surface.css` gives a declared surface no gutter and no
- *  measure, and grows it to meet the footer. */
+/** The surface declares its own edges: the page is the Round 7 full-width split (`R7-S4`/`S5`) —
+ * the interaction on the left, the page it concerns on an accent half filling the right, between
+ * the public header and footer. `surface.css` gives a declared surface no gutter and no measure,
+ * and grows it to meet the footer. */
 const ARMS = {
   compact: { kind: "declared", note: "full-width split: the interaction, then the page it concerns; two halves from 1024" },
   medium: { kind: "same-as-below" },
@@ -175,13 +168,11 @@ const ARMS = {
  *  `?done=1` on a live link shows the ask saying it is not stopped yet, and stops nothing. */
 const DONE = "done";
 
-/** The locale this page writes its moment and its volume in. DECISIONS
- *  2026-08-28 — "MVP is US-English only: one `SERP_LOCATION` constant" —
- *  spelled the way `Intl` spells it, the same derivation
- *  `src/lib/mail/blocks/format.ts` and `_shell/format.ts` each make at
- *  their own boundary. `src/lib` never imports `src/app` and this page is
- *  neither of theirs, so the pin is named once more here rather than
- *  reached for across a seam it may not cross. */
+/** The locale this page writes its moment and its volume in. "MVP is US-English only: one
+ * `SERP_LOCATION` constant" — spelled the way `Intl` spells it, the same derivation
+ * `src/lib/mail/blocks/format.ts` and `_shell/format.ts` each make at their own boundary.
+ * `src/lib` never imports `src/app` and this page is neither of theirs, so the pin is named once
+ * more here rather than reached for across a seam it may not cross. */
 const PAGE_LOCALE = "en-US";
 
 /**
@@ -189,13 +180,11 @@ const PAGE_LOCALE = "en-US";
  * weekday, day, short month, then the clock as the app writes it, in the
  * zone the customer publishes in.
  *
- * **No ISO date and no zone suffix**, which is what this used to print. A
- * stop link is read in a mail client by a person deciding whether tomorrow
- * morning is soon; `2026-09-15 07:00 UTC` makes them do the arithmetic the
- * product already did. The zone is not dropped, it is *applied*: the
- * instant is rendered in `sites.timezone`, which is the same zone the
- * `draft-ready` mail this token came from stated it in, so the two agree
- * to the minute.
+ * **No ISO date and no zone suffix.** A stop link is read in a mail client by a person deciding
+ * whether tomorrow morning is soon; `2026-09-15 07:00 UTC` makes them do the arithmetic the product
+ * already did. The zone is not dropped, it is *applied*: the instant is rendered in
+ * `sites.timezone`, which is the same zone the `draft-ready` mail this token came from stated it
+ * in, so the two agree to the minute.
  *
  * Composed from parts rather than from a format string: every locale
  * pattern for this shape inserts commas the set does not draw, and the
@@ -239,10 +228,9 @@ function timeline(mailedAt: Date | null, publishes: { at: Date; timeZone: string
 /**
  * The set's search row: the search, and how often it is searched.
  *
- * A volume nobody measured leaves the search standing alone — never a
- * zero, which is REQ-004's trichotomy on this one row. A measured zero is
- * a result and prints as one, exactly as the `first-page` mail's own row
- * does with the same pair.
+ * A volume nobody measured leaves the search standing alone — never a zero, which is the trichotomy
+ * on this one row. A measured zero is a result and prints as one, exactly as the `first-page`
+ * mail's own row does with the same pair.
  */
 function writeSearch(query: string, volume: number | null): React.JSX.Element {
   return (
@@ -266,10 +254,10 @@ function Ask(p: { token: string; it: Omit<VetoPreview, "draftId">; failed?: bool
     redirect(`${vetoLinkPath(p.token)}?${DONE}=1`);
   }
 
-  // A held page names no hour anywhere on the page (owner ruling Q11).
+  // A held page names no hour anywhere on the page.
   const { publishes, held } = p.it;
   const head = publishes === null ? null : copy("publish.veto.ask.head", { when: writeMoment(publishes) });
-  // The line naming the screen is its `<h1>` (#328): the title, or with none the eyebrow.
+  // The line naming the screen is its `<h1>`: the title, or with none the eyebrow.
   const when = publishes === null ? null : writeMoment(publishes);
   // A failed stop states its moment once, in its own still-goes-live line.
   const restated = p.failed === true && when !== null && p.it.title !== null;

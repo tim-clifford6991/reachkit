@@ -50,7 +50,7 @@ export type TitleFault =
   | "count"
   /** A figure the title states that is no whole clause after the search. */
   | "clause"
-  /** Issue 1552: a comparison's title does not name the business. */
+  /** A comparison's title does not name the business. */
   | "business"
   | "heading"
   /** The page has no meta description; its length never stops one. */
@@ -68,7 +68,7 @@ export interface FigureOwner {
 
 export interface TitleRuleInputs {
   type: WrittenType;
-  /** The searches the title may lead with: D49's `searchTerm` where the market holds one, and the target query. */
+  /** The searches the title may lead with: `searchTerm` where the market holds one, and the target query. */
   terms: readonly string[];
   /** The row's own searches, as typed: a figure one states is the searcher's. */
   searches?: readonly string[];
@@ -90,17 +90,17 @@ export interface TitleRuleInputs {
   titles: readonly string[];
   /** The page's meta description. */
   description: string;
-  /** The page's language (SPEC §6, owner D66): the filler words, the banned phrases and how a question opens are that language's. Absent is English. */
+  /** The page's language (SPEC §6): the filler words, the banned phrases and how a question opens are that language's. Absent is English. */
   language?: Language;
   /** A page on a dated event in the market: its title says none of the language's news words. */
   hot?: true;
-  /** Set once the page has had its fix call: a title that lacks only its specific then goes on (ruling 2026-10-11). */
+  /** Set once the page has had its fix call: a title that lacks only its specific then goes on. */
   settled?: boolean;
-  /** Issue 1508: the options a comparison counts, the business among them and an alternatives page's baseline not. Absent on any other page. */
+  /** The options a comparison counts, the business among them and an alternatives page's baseline not. Absent on any other page. */
   options?: number;
   /** On a page that counts no options, the question or step sections a leading count may be; empty where the top results do not count. Absent, a count is not read. */
   counts?: readonly number[];
-  /** Issue 1552: on a page whose search compares products, the names the business goes by; the title names one. Absent on any other page. */
+  /** On a page whose search compares products, the names the business goes by; the title names one. Absent on any other page. */
   business?: readonly string[];
   /** Every market rival and the business, each with its own passages, and the counts of the page's own parts. */
   owners?: { rivals: readonly FigureOwner[]; business: FigureOwner; page: string };
@@ -344,9 +344,8 @@ export function closestTitle(title: string, titles: readonly string[]): string |
   return titles.find((other) => titleOverlap(title, other) >= TITLE.overlapMax) ?? null;
 }
 
-/** The number a title counts its options by (issue 1508): a bare whole
- *  number among its first three words or opening its clause, else `null`.
- *  A year, a price and a share are not one. */
+/** The number a title counts its options by: a bare whole number among its first three words or
+ * opening its clause, else `null`. A year, a price and a share are not one. */
 export function countedIn(title: string): number | null {
   for (const word of [...title.trim().split(/\s+/).slice(0, 3), tailOf(title).split(/\s+/)[0] ?? ""]) {
     const bare = /^(\d{1,2})[.:,]?$/.exec(word);
@@ -379,12 +378,11 @@ function wordingFaults(title: string, a: TitleRuleInputs): TitleFault[] {
 }
 
 /**
- * The figures a meta description states that the body does not (issue 1507:
- * a description said "$1,597", AEO Engine's price, on a page that never
- * did). Both are read in the page's language (D66), so "1.597 €" is 1597 on
- * a German page and "five" is 5. A year passes where it is the page's own —
- * the year it was published or updated. A single digit with no currency or
- * percent beside it is a count the page sets out, not a figure it states.
+ * The figures a meta description states that the body does not (a description said "$1,597", AEO
+ * Engine's price, on a page that never did). Both are read in the page's language, so "1.597 €" is
+ * 1597 on a German page and "five" is 5. A year passes where it is the page's own — the year it was
+ * published or updated. A single digit with no currency or percent beside it is a count the page
+ * sets out, not a figure it states.
  */
 export function descriptionFiguresMissing(
   description: string,
