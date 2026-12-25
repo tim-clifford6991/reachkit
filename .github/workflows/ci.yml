@@ -174,7 +174,7 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
-    # The whole `layout` project, and no screenshot. Every failure it can
+    # The whole `layout` project; its pictures are for reading only. Every failure it can
     # produce is a sentence naming an element on a named screen at a named
     # width in a named theme, which is what makes it fit to block a merge.
     #
