@@ -55,3 +55,6 @@ export interface RobotsPolicy {
    * exists rather than a null policy. */
   absent: boolean
 }
+
+/** What a report keeps of the access rules: every reader's verdict, never the raw lines, which repeat per reader and can run to megabytes. */
+export type AccessRules = Pick<RobotsPolicy, "origin" | "absent" | "disallowsAll" | "disallowedAgents">

@@ -1,12 +1,12 @@
 // src/lib/scan/pass/compose.ts — the score and the stored report, composed from the sections.
 import { ownOf } from "@/lib/host";
-import type { RobotsPolicy } from "@/lib/egress/types";
+import type { AccessRules } from "@/lib/egress/types";
 import type { CorrectionState } from "@/lib/market/coherence/state";
 import type { MarketSerp } from "@/lib/market/views";
 import { statedPlace as statedPlaceOf } from "@/lib/locale/place";
 import { aiPresenceOf, aiSampleOf, searchPresenceOf } from "@/lib/measure";
 import { aiPresenceRangeOf, searchPresenceRangeOf } from "@/lib/measure/drivers";
-import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
+import { mapMeasured, measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import { foldSerps, outcomeOf, type InputOutcome, type ScanInput } from "@/lib/measure/partition";
 import type { OnPageFacts } from "@/lib/measure/parse";
 import type { Drivers } from "@/lib/measure/score";
@@ -15,7 +15,7 @@ import { cardsOf } from "../cards";
 import type { CanonicalDomain } from "../domain";
 import { marketTooSmall, stoppedOnCeiling } from "../market-floor";
 import type { StoppedReason, StoredReport, SupplySection, Tier } from "../report";
-import { answersSectionOf, blockedAgentsOf, pageQuestionsSectionOf, sectionMissingOf } from "../sections";
+import { accessRulesOf, answersSectionOf, blockedAgentsOf, pageQuestionsSectionOf, sectionMissingOf } from "../sections";
 import { checkSite } from "@/lib/site-issues/checks";
 import { assembleReport } from "../store";
 import { marketOf, type Sections, type StageArgs } from "./sections";
@@ -122,7 +122,7 @@ export function composeReport(a: {
   const measuredAt = m === null ? a.startedAt : m.drivers.foundations.at;
 
   const onPage: Measured<OnPageFacts> = m === null ? unmeasured("not_attempted", measuredAt) : m.onPage;
-  const robots: Measured<RobotsPolicy> = m === null ? unmeasured("not_attempted", measuredAt) : m.robots;
+  const robots: Measured<AccessRules> = m === null ? unmeasured("not_attempted", measuredAt) : mapMeasured(m.robots, accessRulesOf);
 
   const searchCard = s.presence ?? carried?.presence ?? null;
   const drivers: Drivers =

@@ -15,7 +15,7 @@ import type { Question } from "@/lib/market/questions/phrase";
 import type { MarketSet } from "@/lib/market/questions/market-set";
 import type { RivalCandidate } from "@/lib/market/rivals/derive";
 import { isOwnDomain, registrableDomain } from "@/lib/market/rivals/domains";
-import type { RobotsPolicy } from "@/lib/egress/types";
+import type { AccessRules } from "@/lib/egress/types";
 import { measured, type Measured } from "@/lib/measure/measured";
 import { outcomeOf } from "@/lib/measure/partition";
 import type { Verdict } from "@/lib/measure/verdict";
@@ -39,6 +39,26 @@ import type {
   StoredReport,
 } from "./report";
 
+/** The access rules as a report keeps them. */
+export function accessRulesOf({ origin, absent, disallowsAll, disallowedAgents }: AccessRules): AccessRules {
+  return { origin, absent, disallowsAll, disallowedAgents };
+}
+
+/** Whether a stored report still holds the raw robots rules. */
+export function holdsRawRules(stored: unknown): boolean {
+  return (stored as { robots?: { value?: { rules?: unknown } } } | null)?.robots?.value?.rules !== undefined;
+}
+
+/** A stored report without its raw rules, nor those of the original a re-score kept beside it. */
+export function withoutRawRules(stored: Record<string, unknown>): Record<string, unknown> {
+  const { robots, previous } = stored as { robots?: { value?: AccessRules }; previous?: Record<string, unknown> };
+  return {
+    ...stored,
+    ...(robots?.value === undefined ? {} : { robots: { ...robots, value: accessRulesOf(robots.value) } }),
+    ...(previous === undefined ? {} : { previous: withoutRawRules(previous) }),
+  };
+}
+
 /** Which AI readers the home document's access rules block, in the pinned
  *  list's own order. `Verdict.blockedReaders` is the *count* of exactly
  *  this list — one measurement, two readings, and the count is not
@@ -46,7 +66,7 @@ import type {
  *  name: the empty list, beside a `blockedReaders` that is `unmeasured`,
  *  which is the pair that says "we could not tell". */
 export function blockedAgentsOf(
-  robots: Measured<RobotsPolicy>
+  robots: Measured<AccessRules>
 ): readonly (typeof AI_READER_AGENTS)[number][] {
   if (robots.kind === "unmeasured") return [];
   const policy = robots.value;
@@ -57,7 +77,7 @@ export function blockedAgentsOf(
 
 /** The training crawlers the access rules turn away by name: a founder's choice, shown and never counted. A blanket `Disallow` names nobody. */
 export function trainingOptOutOf(
-  robots: Measured<RobotsPolicy>
+  robots: Measured<AccessRules>
 ): readonly (typeof AI_TRAINING_CRAWLERS)[number][] {
   if (robots.kind === "unmeasured" || robots.value.absent) return [];
   const policy = robots.value;

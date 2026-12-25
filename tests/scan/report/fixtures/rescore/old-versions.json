@@ -420,11 +420,8 @@
               "at": "2026-10-08T13:52:02.178Z",
               "kind": "zero",
               "value": {
-                "ok": true,
-                "absent": true,
                 "origin": "https://gusto.com",
-                "readAt": "2026-10-08T13:52:02.184Z",
-                "sitemaps": [],
+                "absent": true,
                 "disallowsAll": false,
                 "disallowedAgents": {}
               }
@@ -1208,11 +1205,8 @@
               "at": "2026-10-08T13:52:02.178Z",
               "kind": "zero",
               "value": {
-                "ok": true,
-                "absent": true,
                 "origin": "https://gusto.com",
-                "readAt": "2026-10-08T13:52:02.184Z",
-                "sitemaps": [],
+                "absent": true,
                 "disallowsAll": false,
                 "disallowedAgents": {}
               }

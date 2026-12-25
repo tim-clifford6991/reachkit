@@ -34,6 +34,8 @@ export interface StoredSiteRow {
 export interface ScanWrite {
   id: string;
   md5: string;
+  /** The stored report still holds raw robots rules: they are dropped before the write, which copies the whole row. */
+  rawRules?: boolean;
   changes: readonly ReportChange[];
   score: number | null;
   status: ScanStatus;

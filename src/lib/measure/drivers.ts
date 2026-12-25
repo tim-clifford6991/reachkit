@@ -19,7 +19,7 @@
 // the answerability floor — are read from `SCORING`; the closed reader
 // list is `AI_READER_AGENTS`. Nothing here is customer-visible.
 import { AI_PRESENCE_FLOOR, AI_READER_AGENTS, EVIDENCE_SATURATION_PER_1K, SCORE_ESTIMATE, SCORING, TARGETED_NOINDEX_GATE_FACTOR } from "@/lib/config/constants";
-import type { RobotsPolicy } from "@/lib/egress/types";
+import type { AccessRules } from "@/lib/egress/types";
 import { addressesOf, domainOf, hostOf, withinSite, type Own } from "@/lib/host";
 import { escapeRegExp } from "@/lib/regexp";
 import type { RankedResult, SerpAiOverview } from "@/lib/vendors/dataforseo/types";
@@ -70,16 +70,16 @@ const FOUNDATIONS_HALVES = 2;
 /** The four clarity signals, each worth a quarter of the scale. */
 const CLARITY_SIGNALS = 4;
 
-/** The same reading of `RobotsPolicy` as `verdict.ts`'s blocked-readers
+/** The same reading of `AccessRules` as `verdict.ts`'s blocked-readers
  *  count — one lookup shape, so the gate here and the count there can
  *  never disagree about which readers a document blocks. */
-function blockedReaderCount(policy: RobotsPolicy): number {
+function blockedReaderCount(policy: AccessRules): number {
   if (policy.absent) return 0;
   if (policy.disallowsAll) return AI_READER_AGENTS.length;
   return AI_READER_AGENTS.filter((token) => policy.disallowedAgents[token] === true).length;
 }
 
-function gatesOf(facts: OnPageFacts, policy: RobotsPolicy): number {
+function gatesOf(facts: OnPageFacts, policy: AccessRules): number {
   // `AI_READER_AGENTS` is a pinned, non-empty tuple (asserted non-empty in
   // `tests/config/constants.test.ts`), so the denominator cannot be 0 — its
   // length is a literal type, which is why no empty-list guard is written here.
@@ -112,7 +112,7 @@ function clarityOf(facts: OnPageFacts): number {
  *  the half that was read. */
 export function foundationsOf(a: {
   onPage: Measured<OnPageFacts>;
-  robots: Measured<RobotsPolicy>;
+  robots: Measured<AccessRules>;
   at: Date;
 }): Measured<number> {
   if (a.onPage.kind !== "unmeasured") {
@@ -125,7 +125,7 @@ export function foundationsOf(a: {
   if (reason !== undefined) return unmeasured(reason, a.at);
   // Both read: narrowed by exclusion above.
   const facts = (a.onPage as { value: OnPageFacts }).value;
-  const policy = (a.robots as { value: RobotsPolicy }).value;
+  const policy = (a.robots as { value: AccessRules }).value;
   const value = (gatesOf(facts, policy) + clarityOf(facts)) / FOUNDATIONS_HALVES;
   return ofValue(value, a.at);
 }

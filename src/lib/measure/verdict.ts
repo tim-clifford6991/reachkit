@@ -3,7 +3,7 @@
 // What the top of the report is made of. There is no tier field and no `forFree` parameter anywhere
 // in this file, so nothing can be hidden, blurred or locked by payment.
 import { AI_READER_AGENTS } from "@/lib/config/constants";
-import type { RobotsPolicy } from "@/lib/egress/types";
+import type { AccessRules } from "@/lib/egress/types";
 import type { CanonicalDomain } from "@/lib/scan/domain";
 import type { Measured, UnmeasuredReason } from "./measured";
 import { FEEDS, type InputOutcome, type ScanInput } from "./partition";
@@ -75,7 +75,7 @@ export function shownLimitingOf(v: Pick<Verdict, "limiting" | "halves">): ShownF
 // `mapMeasured` alone cannot express the trichotomy (a `measured` read collapsing to the `zero` arm
 // when the count is itself 0) — that decision belongs here, not inside `mapMeasured`, which must
 // preserve the arm it was given. Written as its own function instead.
-function robotsCount(robots: Measured<RobotsPolicy>): Measured<number> {
+function robotsCount(robots: Measured<AccessRules>): Measured<number> {
   if (robots.kind === "unmeasured") return robots;
   const policy = robots.value;
   // `policy.absent === true` is a read with nothing in it: a measured 0, never `unmeasured`.
@@ -104,7 +104,7 @@ export function verdictOf(a: {
   measuredAt: Date;
   drivers: Drivers;
   inputs: Readonly<Record<ScanInput, InputOutcome>>;
-  robots: Measured<RobotsPolicy>;
+  robots: Measured<AccessRules>;
   /** A stored report's Presence, where its two sub-measures were not both kept and the stored
    * factor stands (the re-score). */
   presence?: Measured<number>;
