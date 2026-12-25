@@ -227,12 +227,6 @@ function holds(requirement: PackRequirement, pack: Omit<ContextPack, "missing">,
   }
 }
 
-/** Whether a type's page is built from cited outside facts: its template asks its pack for outside
- * sources. A how-to and a Q&A. */
-export function builtFromOutside(type: WrittenType, own?: WrittenType): boolean {
-  return packNeeds(type, own).some((requirement) => requirement.need === "outside_sources");
-}
-
 /** What the template asks of the pack that it does not hold, by handle. */
 export function missingFrom(pack: Omit<ContextPack, "missing">, previousResearch: PackMeasurements | null = null): PackNeed[] {
   const held = mustHold(pack);

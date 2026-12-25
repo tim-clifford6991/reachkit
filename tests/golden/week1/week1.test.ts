@@ -111,7 +111,6 @@ function packed(w: World, o: Opportunity, as?: "documentation"): string {
   if (w.facts.length === 0) return `no site facts stored: ${pack.type} "${o.targetQuery}"`;
   if (researched && pack.missing.length > 0) return `research runs live: ${pack.type} "${o.targetQuery}"`;
   if (pack.missing.length > 0) return `pack: ${pack.missing.join(", ")}`;
-  if (pack.adds.short) return "adds";
   return `writable: ${pack.type} "${o.targetQuery}"`;
 }
 

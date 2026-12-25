@@ -295,15 +295,14 @@ export function pack(over: Partial<ContextPack> = {}): ContextPack {
     // Six, as `pageParts` answers: a pack with fewer has no room for a Q&A's floor.
     questions: [1, 2, 3, 4, 5, 6].map((nth) => `What does plan ${nth} cost a small team?`),
     measurements: null,
-    adds: { claims: [{ claim: GROUNDED.passage, business: true }], short: false },
     missing: [],
     ...over,
   };
 }
 
 /** What `packStandIn` says a built pack lacks. A suite about a short pack
- *  names a need here, or sets `short` for a new page that adds too little. */
-export const packAnswer: { missing: PackNeed[]; short: boolean; missingFor?: (targetQuery: string | null) => PackNeed[] } = { missing: [], short: false };
+ *  names a need here. */
+export const packAnswer: { missing: PackNeed[]; missingFor?: (targetQuery: string | null) => PackNeed[] } = { missing: [] };
 
 /**
  * The `pipeline/pack` module for the suites whose subject is what happens
@@ -317,11 +316,10 @@ export function packStandIn<T extends object>(actual: T): T {
     ...actual,
     buildPack: (a: PackInputs): ContextPack => {
       const built = real.buildPack({ ...a, type: "qa" });
-      const { short } = packAnswer;
       const missing = packAnswer.missingFor?.(a.opportunity.targetQuery) ?? packAnswer.missing;
       // A pack said to lack nothing holds the questions a whole Q&A answers.
       const questions = built.questions.length < 6 ? pack().questions : built.questions;
-      return { ...built, questions, missing: [...missing], adds: { claims: built.adds.claims, short } };
+      return { ...built, questions, missing: [...missing] };
     },
   };
 }

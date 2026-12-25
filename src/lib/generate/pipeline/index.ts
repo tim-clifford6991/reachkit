@@ -3,8 +3,8 @@
 // rest.
 //
 //   2b. one thing stops a page before it is written: a comparison with no
-//       first-hand evidence for a product it names. Anything else the pack is short of, or adds too
-//       little, is written with what it holds and logged as `pack_short`;
+//       first-hand evidence for a product it names. Anything else the pack is short of
+//       is written with what it holds and logged as `pack_short`;
 //   3.  **write** — one call, the type's template filled from the pack only
 //       (`./write.ts`), laid out in code (`./compose.ts`);
 //   4.  **check** — code only (`../rules`): the five checks and the guards,
@@ -60,6 +60,7 @@ import type { PackNeed } from "../templates";
 import { profileItemsUsed } from "../voice/profile-block";
 import { layoutPage, withClosing, type LaidPage } from "./compose";
 import { recordedRead, type SourcedFact } from "./grounding";
+import type { AddsRecord } from "./adds";
 import { packStatements, type ContextPack } from "./pack";
 import { batteryBasis, checkPage, storedClaim, tabledHeading } from "./battery";
 import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
@@ -141,6 +142,8 @@ export interface GenerateInputs {
    *  the text of the page it was read on — what the grounding rule verifies
    *  against and a repair links a figure to. */
   facts: readonly SourcedFact[];
+  /** Counts what the written page adds (`./adds.ts`); `null` is not measured. */
+  adds: (markdown: string) => Promise<AddsRecord | null>;
   /** The customer's own pages the page links to (`../links/select.ts`). */
   links: readonly LinkTarget[];
   /** The site's demo phrases and menu lines. */
@@ -206,8 +209,6 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     // The market the page was written for.
     ...(pack.business.market === null || pack.business.market === undefined ? {} : { market: pack.business.market }),
     ...(pack.profile === null ? {} : { profileItems: profileItemsUsed(pack.profile) }),
-    // What a new page adds, counted over the pack before the write.
-    adds: pack.adds,
     // The search the page should rank for and the prompt it should be cited for, as decided with
     // its topic.
     ...(a.intent === undefined || a.intent === null ? {} : { intent: a.intent }),
@@ -248,8 +249,8 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     return { ok: false, reason: "step_failed", draftId, step: "pack", missing };
   }
   // What the page is written without, recorded as next week's ranking input.
-  const packShort = [...pack.missing, ...(pack.adds.short ? ["adds"] : [])];
-  const shortfall: Record<string, string[]> = packShort.length === 0 ? {} : { pack_short: packShort };
+  const packShort = pack.missing;
+  const shortfall: Record<string, string[]> = packShort.length === 0 ? {} : { pack_short: [...packShort] };
 
   const writing = {
     template,
@@ -359,11 +360,12 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     return { ...checked, page: { ...candidate, writer: checked.writer, markdown: checked.markdown } };
   };
 
-  const record = async (checked: Awaited<ReturnType<typeof check>>, repairs: readonly RepairRecord[], attempts: number | null): Promise<void> => {
+  const record = async (checked: Awaited<ReturnType<typeof check>>, repairs: readonly RepairRecord[], attempts: number | null): Promise<AddsRecord | null> => {
+    const adds = await a.adds(checked.page.writer);
     await store.patchDraft(draftId, {
       title: checked.page.laid.body.title,
       body_md: checked.page.markdown,
-      meta: metaOf(checked.page, repairs, checked.outcome),
+      meta: { ...metaOf(checked.page, repairs, checked.outcome), adds },
       claim_check: recordedVerdictValue(checked.outcome.claim),
       // Written on every run — the empty array on a run that found nothing, because "the checks ran
       // and passed" and "no check has touched this row" are different facts.
@@ -374,6 +376,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       hard_rules_passed: batteryCleared(checked.outcome),
       ...(attempts === null ? {} : { hard_rule_attempts: Math.min(attempts, MAX_AUTOMATIC_ATTEMPTS) }),
     });
+    return adds;
   };
 
   /** What the fix call is told: each check failed and what failed it. A page no stop holds is told nothing. */
@@ -418,11 +421,11 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   }
 
   const failedNow = !checked.outcome.passed;
-  await record(checked, repairs, fixed && failedNow ? attemptsBefore + 2 : null);
+  const adds = await record(checked, repairs, fixed && failedNow ? attemptsBefore + 2 : null);
 
   if (checked.outcome.passed) {
     const short = standardOf(checked.page, checked.outcome).parts.filter((part) => part.state === "short").map((part) => `${part.part}:${part.have}/${part.need}`);
-    logRun({ siteId: a.siteId, draftId, outcome: "passed", type: pack.type, fixed, short, ...shortfall, costCents: Math.round(c.spentCents()) });
+    logRun({ siteId: a.siteId, draftId, outcome: "passed", type: pack.type, fixed, short, adds: adds?.specifics.length ?? null, ...shortfall, costCents: Math.round(c.spentCents()) });
     return { ok: true, draftId, grounded: grounding?.fact ?? null };
   }
 

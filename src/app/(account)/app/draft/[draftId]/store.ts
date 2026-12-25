@@ -60,6 +60,7 @@ import { needsYouOf } from "@/lib/publish/record/needs-you";
 import { readPublishingSettings } from "@/lib/publish/settings";
 import { readHold, readOverdue, readSiteFacts } from "../../_shell/stop";
 import { standingAtRead } from "./stage";
+import { addsOn } from "@/lib/generate/pipeline/adds";
 import { readingOf } from "@/lib/measure/page-reading";
 import { readPublications, wentLiveAt } from "@/lib/measure/publications";
 import { readVisits } from "@/lib/publish/reads/visits";
@@ -73,7 +74,6 @@ import {
   NO_RULE_FACTS,
   type ClaimState,
   type DraftFacts,
-  type PageAdds,
   type DraftTarget,
   type LiveFacts,
   type RuleFacts,
@@ -120,17 +120,6 @@ const DRAFT_STATES: readonly string[] = [
   "needs_attention",
   "unpublished",
 ];
-
-/** What the page adds (`meta.adds`), read as defensively as every other key here. */
-function addsAt(meta: Record<string, unknown> | null): { adds?: PageAdds } {
-  const value = meta?.adds as { claims?: unknown } | null | undefined;
-  if (value === null || value === undefined || !Array.isArray(value.claims)) return {};
-  const claims = (value.claims as unknown[]).flatMap((entry) => {
-    const each = entry as { claim?: unknown; business?: unknown } | null;
-    return typeof each?.claim === "string" ? [{ claim: each.claim, business: each.business === true }] : [];
-  });
-  return { adds: { claims } };
-}
 
 /** Which pages code chose to link and what the check at publish found (`meta.links`,
  * `meta.linkCheck`), read as defensively as every other key here. A page written before either was
@@ -358,7 +347,7 @@ export async function readDraftRow(a: {
   const row = await ownedDraftRow(a.draftId, a.site.siteId);
   if (row === null) return null;
 
-  const bodyMd = row.body_md ?? "";
+  const bodyMd = row.body_md ?? "", adds = addsOn(row.meta, bodyMd);
   const generated = stringAt(row.meta, "body_md_generated") ?? bodyMd;
   const firstEdited = stringAt(row.meta, "first_edited_at");
   const lastSaved = stringAt(row.meta, "last_saved_at");
@@ -410,7 +399,7 @@ export async function readDraftRow(a: {
           }
         : {}),
     },
-    ...addsAt(row.meta),
+    ...(adds === null ? {} : { adds }),
     linkRecord: linkRecordAt(row.meta),
     domain: a.site.domain,
     state: row.state as State,
