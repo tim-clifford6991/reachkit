@@ -14,7 +14,7 @@ import { ownSizeOf, proofOf, type Proof } from "./winnability/bars";
 import type { KnownMatch } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
-import { measuredVolume } from "./intent";
+import { measuredVolume, neverSized } from "./intent";
 import { contentTypeOf, SHAPED } from "./content-type";
 import { freshRead, offeringTopTen, type KindOfBusiness, type TopTenRead } from "./derive/top-ten-kind";
 import type { Evidence, Opportunity, UnreadyReason } from "./types";
@@ -69,13 +69,19 @@ export async function canUpdateOf(siteId: string): Promise<(url: string) => bool
   return pages === null ? () => false : canUpdateFrom(own, pages.flatMap((page) => (page.held == null ? [] : [page.url])));
 }
 
+/** The band a new topic with this row's measurements gets. */
+export function measuredBand(o: Pick<Opportunity, "volume" | "evidence">, ownRanked: number, proven: Proof): Winnability {
+  const target = "target" in o.evidence ? o.evidence.target : undefined;
+  const difficulty = target === undefined || target.difficulty.kind === "unmeasured" ? null : target.difficulty.value;
+  return rightSizedBand({ topTen: target?.topTen, ownRanked, proven, volume: measuredVolume(o.volume), difficulty });
+}
+
 /** Today's band from stored numbers, both ways: a search is too big, or no longer is, as the site's footprint stands now. */
 export function rebandFor(o: Opportunity, ownRanked: number, proven: Proof): Winnability | null {
   if (o.family === "fix" || o.fitBand === null) return null;
   const target = "target" in o.evidence ? o.evidence.target : undefined;
-  const difficulty = target === undefined || target.difficulty.kind === "unmeasured" ? null : target.difficulty.value;
-  const today = rightSizedBand({ topTen: target?.topTen, ownRanked, proven, volume: measuredVolume(o.volume), difficulty });
-  return (today === OUTSIZED) === (o.fitBand === OUTSIZED) ? o.fitBand : today;
+  const today = measuredBand(o, ownRanked, proven);
+  return !neverSized({ volume: o.volume, target }) && (today === OUTSIZED) === (o.fitBand === OUTSIZED) ? o.fitBand : today;
 }
 
 /** The site's own size, or `null` where the read failed, which leaves every stored band alone. */

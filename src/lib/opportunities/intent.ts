@@ -60,6 +60,10 @@ export function measuredVolume(volume: Measured<number> | number | null | undefi
   return value !== null && value > 0 ? value : null;
 }
 
+/** Whether a search has neither a measured volume nor a measured difficulty, so nobody knows how well it fits a site. */
+export const neverSized = (a: { volume: Measured<number> | null; target?: { difficulty: Measured<number> } }): boolean =>
+  (a.volume?.kind ?? "unmeasured") === "unmeasured" && (a.target?.difficulty.kind ?? "unmeasured") === "unmeasured";
+
 /** The intent of a page written for `query`, against the prompts tracked
  *  today. `null` where there is no search to write for. */
 export function intentFor(

@@ -20,7 +20,7 @@ import type { Candidate } from "./candidate";
 import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
 import { brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
-import { rebandFor } from "../readiness";
+import { measuredBand, rebandFor } from "../readiness";
 import { ownSizeOf, proofOf } from "../winnability/bars";
 import { readOpportunity, type DismissedSearch } from "../row";
 import { opportunityStore } from "../store";
@@ -221,7 +221,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   unmeasuredRows.forEach((row, index) => {
     if (typed.get(unmeasuredOffers.length + index) === false) gone.set(row.id, "not_typed");
   });
-  // An open comparison row written down unmeasured takes the volume this pass read for its search.
+  // An open row written down unmeasured takes the volume this pass read and its band; both wait where the site's proof could not be read, as only a first volume sets the band.
   const readVolumes = market?.demand?.searches ?? {};
   const readAt = new Date(market?.demand?.at ?? a.report.verdict.measuredAt);
   const existing: typeof held = [];
@@ -229,14 +229,17 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     if (gone.has(row.id)) continue;
     const read = row.targetQuery === null ? 0 : (readVolumes[queryKey(row.targetQuery)] ?? 0);
     const unmeasured = row.status === "open" && row.evidence.family === "write" && row.volume !== null && row.volume.kind === "unmeasured";
-    if (!unmeasured || row.evidence.family !== "write" || read <= 0) {
+    if (!unmeasured || row.evidence.family !== "write" || read <= 0 || a.report.proven == null) {
       existing.push(row);
       continue;
     }
     const volume = measured(read, readAt);
     const evidence = { ...row.evidence, volume };
+    const fitBand = measuredBand({ volume, evidence }, ownRanked, proofOf(a.report));
+    // The band first: a row whose volume is stored is not read again, so a failure between the two writes is retried.
+    if (fitBand !== row.fitBand) await store.setFitBand(row.id, fitBand);
     await store.setVolume(row.id, read, evidence);
-    existing.push({ ...row, volume, evidence });
+    existing.push({ ...row, volume, evidence, fitBand });
   }
 
   const open = existing.filter((row) => row.status === "open" && row.family !== "fix" && row.targetQuery !== null && row.unreadyReason !== "destination_cannot_address");

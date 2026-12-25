@@ -9,6 +9,7 @@ export const BANDS_COPY = Object.freeze({
   // Unhyphenated: "Not yet" is the rendered term; the hyphenated
   // 'not-yet' is the internal handle and never renders.
   "band.winnability.notYet": "Not yet",
+  "band.winnability.unmeasured": "Not measured",
 
   // The three severity words.
   "severity.low": "Minor",
