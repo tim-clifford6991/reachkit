@@ -7,6 +7,15 @@ import type { RescoreQueue, RescoreStore } from "../../../src/lib/scan/rescore-p
 import { heldBecause, type RunRecord } from "../../../src/lib/scan/derivation";
 import { apply, at, dry, fixture, storeOf, type FixtureScan } from "./rescore-store";
 
+describe("one report the database refuses", () => {
+  it("a report that cannot be written does not stop the others, and the run ends with an error that counts it", async () => {
+    const db = storeOf([fixture("gusto.com"), { ...fixture("gusto.com"), id: "second" }]);
+    const store: RescoreStore = { ...db.store, writeScan: async (w) => (w.id === "second" ? db.store.writeScan(w) : Promise.reject(new Error("statement timeout"))) };
+    await expect(rescoreStored(store, apply)).rejects.toThrow("1 stored report was not written: ee251330");
+    expect(db.written.map((w) => w.id)).toEqual(["second"]);
+  });
+});
+
 describe("issue 1481: a deploy that changes how a scan is read is followed by one guarded apply, with nobody asking", () => {
   const DERIVATION = "f026342a5919";
 

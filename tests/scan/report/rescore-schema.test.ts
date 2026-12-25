@@ -13,6 +13,7 @@
 // against `scripts/db-substrate/` in CI's `schema · RLS` gate.
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { stubEnv } from "../../jobs/env-fixture";
 import { loopbackFetch, psql, psqlRows, REST_URL, SERVICE_ROLE_KEY } from "../../db/substrate";
@@ -474,5 +475,24 @@ describe("prunePageHtml — one payload at a time, derived rows kept before its 
       run("drop trigger refuse_facts on public.fetch_facts; drop function public.refuse_facts();");
     }
     expect([state(refused), value("select count(*) from ops_events where kind = 'page_html_prune';")]).toEqual([["t", "f", "", ""], "1"]);
+  });
+
+  it("a report of several MB of raw robots rules is written without them, in the original kept beside it too", async () => {
+    const id = scan();
+    const rules = "(select jsonb_object_agg(a, (select jsonb_agg(jsonb_build_object('allow', false, 'pattern', '/' || md5(i::text))) from generate_series(1, 300) i)) from generate_series(1, 150) a)";
+    run(`update scans set report = r || jsonb_build_object('previous', r) from (select report || jsonb_build_object('robots', jsonb_build_object('kind', 'measured', 'value', jsonb_build_object('disallowsAll', false, 'rules', ${rules}))) r from scans where id = '${id}') s where id = '${id}';`);
+    expect(Number(value(`select length(report::text) from scans where id = '${id}';`))).toBeGreaterThan(5_000_000);
+    run("notify pgrst, 'reload schema';");
+    stubEnv(false);
+    try {
+      const { writeRescored } = await import("../../../src/lib/scan/store");
+      const client = createClient(REST_URL, SERVICE_ROLE_KEY, { global: { fetch: loopbackFetch } }) as unknown as Parameters<typeof writeRescored>[0];
+      const write = { id, md5: md5Of(id), rawRules: true, changes: [{ path: ["complete"], value: false }], score: 0, status: "done", drivers: {}, at: "2026-12-25T00:00:00.000Z", by: "abc1234" } as unknown as Parameters<typeof writeRescored>[1];
+      expect([await writeRescored(client, { ...write, md5: "stale" }), await writeRescored(client, write)]).toEqual([false, true]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const robots = { kind: "measured", value: { disallowsAll: false } };
+    expect(JSON.parse(value(`select report - 'previousColumns' - 'rescoredAt' - 'rescoredBy' from scans where id = '${id}';`)!)).toEqual({ ...REPORT, complete: false, robots, previous: { ...REPORT, robots } });
   });
 });

@@ -703,7 +703,8 @@ from rescore_runs order by requested_at desc limit 6;
 ```
 
 **A held run.** `held` says why the guard stopped the apply before it wrote anything, or that a
-scan written after the read still moves; `error` says a run failed. Nothing more is asked at that
+scan written after the read still moves; `error` says a run failed, or how many reports could not be
+written: the others were, and the job's retry tries only those again. Nothing more is asked at that
 derivation, and every run records `scan/rescore` as `degraded` at `rescore-held` in `job_runs`
 until it moves on. Each public report in `stale_scans` says when it was read and that the reading
 has changed since. Read the summary (step 2 below). If the moves are the change you meant, ask the

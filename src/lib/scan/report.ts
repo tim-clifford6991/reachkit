@@ -9,7 +9,7 @@
 // Old versions are upgraded here, since `readStoredReport` is the blob's one reader; each upgrade writes frozen literals, never a moving helper.
 import { measuredLocale, type Country, type Locale } from "@/lib/locale/locales";
 import { AI_READER_AGENTS, TIMING, type PROMPT_ENGINES } from "@/lib/config/constants";
-import type { RobotsPolicy } from "@/lib/egress/types";
+import type { AccessRules } from "@/lib/egress/types";
 import type { SiteIssuesSection } from "@/lib/site-issues/types";
 import type { CoherenceVerdict } from "@/lib/market/coherence/check";
 import type { CorrectionState } from "@/lib/market/coherence/state";
@@ -224,7 +224,7 @@ export interface StoredReport {
   /** §6.6's platform partition — the "sources" half. Stored, not rendered in MVP. */
   sources: readonly string[];
   onPage: Measured<OnPageFacts>;
-  robots: Measured<RobotsPolicy>;
+  robots: Measured<AccessRules>;
   /** SPEC §9's nine technical-issue checks over the crawled pages. `null` only on a report older than the checks; a pass that ran them carries reasons. */
   siteIssues: SiteIssuesSection | null;
   /** §6.7 step 5. Unwrapped: it already carries its own failure arm, and a wrapper would give consumers two `unknown`s. */

@@ -122,7 +122,7 @@ describe("dates survive the round trip through jsonb", () => {
     expect(report?.aiAnswers?.measuredAt).toBeInstanceOf(Date);
     expect(report?.market.at).toBeInstanceOf(Date);
     expect(report?.serps[0]?.at).toBeInstanceOf(Date);
-    expect(report !== null && report.robots.kind !== "unmeasured" && report.robots.value.readAt).toBeInstanceOf(Date);
+    expect(report?.robots.at).toBeInstanceOf(Date);
   });
 
   it("leaves a string that is not an instant exactly as written", async () => {

@@ -11,7 +11,7 @@
 // its set.
 import { AI_READER_AGENTS, SITE_ISSUES } from "@/lib/config/constants";
 import type { Measured } from "@/lib/measure/measured";
-import type { RobotsPolicy } from "@/lib/egress/types";
+import type { AccessRules } from "@/lib/egress/types";
 import { identityOf, type Identity } from "@/lib/business/identity";
 import type { PageIssueFacts } from "./facts";
 import {
@@ -159,7 +159,7 @@ function missingOrDuplicate(
  * out of an AI answer. A blocked reader is site-wide, so Critical whenever present; with none
  * blocked the pages follow the per-page steps. `pages` holds the snippet-controlled pages, and
  * `over` is the readers and the pages together. */
-function aiReaders(robots: Measured<RobotsPolicy>, blocked: Blocked, pages: readonly CheckedPage[]): SiteIssue {
+function aiReaders(robots: Measured<AccessRules>, blocked: Blocked, pages: readonly CheckedPage[]): SiteIssue {
   if (robots.kind === "unmeasured") return couldNot("ai_readers_blocked", "access_rules_unreadable");
   const unquotable = pages.filter((p) => p.facts.snippetBlocked === true).map((p) => p.key);
   const count = blocked.length + unquotable.length;
@@ -212,7 +212,7 @@ export function identityReading(section: SiteIssuesSection | null, homeTypes: re
  */
 export function checkSite(a: {
   crawl: CrawlReading | null;
-  robots: Measured<RobotsPolicy>;
+  robots: Measured<AccessRules>;
   blockedAgents: Blocked;
 }): SiteIssuesSection {
   const readers = aiReaders(a.robots, a.blockedAgents, a.crawl?.pages ?? []);
