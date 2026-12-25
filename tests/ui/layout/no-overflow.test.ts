@@ -13,9 +13,9 @@
 // It blocks merge and measures a hydrated page: every navigation in this
 // project waits for the client runtime, the webfont and the charts.
 //
-// **No screenshot, no baseline, no PNG.** `docs/DESIGN.md` forbids a pixel
-// baseline as a merge gate and this does not add one. Every failure here is
-// a sentence naming an element.
+// **No pixel baseline.** `docs/DESIGN.md` forbids one as a merge gate. The
+// pictures `report.ts` keeps are for reading and compared with nothing; every
+// failure here is a sentence naming an element.
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { getAccountCookie, getBaseURL, getSetupAccountCookie, withPage } from "./browser";
@@ -112,7 +112,7 @@ describe(`no overflow, no clipping, axe clean — ${routes.length} route(s) × $
             async (page) => {
               const lines: string[] = [];
               for (const theme of themes) {
-                lines.push(...(await reportOn(page, urlFor(route), theme)));
+                lines.push(...(await reportOn(page, urlFor(route), theme, route.path)));
               }
               return lines;
             },
@@ -133,7 +133,7 @@ describe(`no overflow, no clipping, axe clean — ${routes.length} route(s) × $
         it(
           `${route.path} @ ${width}px, the launch offer ${arm}`,
           async () => {
-            const found = await withPage(width, async (page) => (await page.clock.setFixedTime(new Date(at)), reportOn(page, urlFor(route), "light")), headersFor(route));
+            const found = await withPage(width, async (page) => (await page.clock.setFixedTime(new Date(at)), reportOn(page, urlFor(route), "light", `${route.path === "/" ? "landing" : route.path}, offer ${arm}`)), headersFor(route));
             expect(found, `${route.path} at ${width}px, ${arm}:\n${found.join("\n")}`).toEqual([]);
           },
           PER_ROUTE_BROWSER_MS,

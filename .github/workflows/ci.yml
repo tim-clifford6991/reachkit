@@ -156,7 +156,7 @@ jobs:
     # route sweep, the eyebrow rung, the heading scale, the live and week-0
     # accounts, Settings with a field open, the current Settings tab on
     # screen, the security headers, the theme slots and the values, and the
-    # landing's script budget (#988). It takes no screenshot. The owner
+    # landing's script budget (#988). Its pictures are for reading only. The owner
     # looks at `dev.reachkit.app` for taste, not as a second pass over this gate.
     #
     # Every failure it can produce is a sentence naming an element on a
@@ -204,6 +204,14 @@ jobs:
         env:
           RK_LAYOUT_PR: ${{ github.event_name == 'pull_request' && '1' || '' }}
         run: npm run test:layout
+      # Pictures to read (.claude/skills/verify), seeded data only; keeping them never fails the job.
+      - if: ${{ !cancelled() && needs.changes.outputs.ui != 'false' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-${{ strategy.job-index }}
+          path: zz-shots/
+          retention-days: 7
       - if: ${{ always() && needs.changes.outputs.ui != 'false' }}
         uses: ./.github/actions/db-substrate-down
 
