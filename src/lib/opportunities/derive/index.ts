@@ -15,7 +15,7 @@ import type { StoredReport } from "@/lib/scan/report";
 import type { InventoryRow } from "@/lib/site-profile/types";
 import type { RankedCounts } from "../winnability/counts";
 import { pageTypeOf } from "../page-type";
-import { addRejections, isRetarget, noRejections, type Evidence, type Opportunity, type RejectionCount } from "../types";
+import { addRejections, isRetarget, noRejections, OUTSIZED, type Evidence, type Opportunity, type RejectionCount } from "../types";
 import type { Candidate } from "./candidate";
 import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
@@ -222,24 +222,25 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     if (typed.get(unmeasuredOffers.length + index) === false) gone.set(row.id, "not_typed");
   });
   const measuredOwnRanked = outcomeOf(a.ownRanked).read ? ownRanked : null;
-  // An open row written down unmeasured takes the volume this pass read and its band; both wait for a pass that read the site's size, as only a first volume sets the band.
+  // An open row written down unmeasured takes the volume this pass read and its band; both wait where the site's proof could not be read, as only a first volume sets the band.
   const readVolumes = market?.demand?.searches ?? {};
   const readAt = new Date(market?.demand?.at ?? a.report.verdict.measuredAt);
-  const proven = a.report.proven ?? null;
   const existing: typeof held = [];
   for (const row of held) {
     if (gone.has(row.id)) continue;
     const read = row.targetQuery === null ? 0 : (readVolumes[queryKey(row.targetQuery)] ?? 0);
     const unmeasured = row.status === "open" && row.evidence.family === "write" && row.volume !== null && row.volume.kind === "unmeasured";
-    if (!unmeasured || row.evidence.family !== "write" || read <= 0 || measuredOwnRanked === null || proven === null) {
+    if (!unmeasured || row.evidence.family !== "write" || read <= 0 || a.report.proven == null) {
       existing.push(row);
       continue;
     }
     const volume = measured(read, readAt);
     const evidence = { ...row.evidence, volume };
-    const fitBand = measuredBand({ volume, evidence }, measuredOwnRanked, proofOf(a.report));
+    const sized = measuredBand({ volume, evidence }, ownRanked, proofOf(a.report));
+    // A site whose ranked count was not read may be larger than it looks, so it marks no search too big.
+    const fitBand = measuredOwnRanked === null && sized === OUTSIZED ? row.fitBand : sized;
     // The band first: a row whose volume is stored is not read again, so a failure between the two writes is retried.
-    if (fitBand !== row.fitBand) await store.setFitBand(row.id, fitBand);
+    if (fitBand !== null && fitBand !== row.fitBand) await store.setFitBand(row.id, fitBand);
     await store.setVolume(row.id, read, evidence);
     existing.push({ ...row, volume, evidence, fitBand });
   }
