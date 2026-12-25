@@ -1,5 +1,5 @@
 // BUILD §12 · §4.7 — the three toggles over the recurring mails (BUILD §4.7, "Notifications (3 toggles)"), and the one question the send seam asks.
-// They stop only their own kinds: with all three off, sign-in, account, setup and the unsuppressible draft-ready mail still arrive.
+// They stop only their own kinds: with all three off, sign-in, account and setup mails still arrive.
 // `TOGGLABLE_KINDS` is derived from `kinds.ts` (asserted by `tests/mail/notifications/togglable-kinds.test.ts`); `MailKind` is type-only, so no cycle.
 // ADR-042: keyed by user, with no path to the address-wide suppression store.
 import { TOGGLE_KINDS, type MailKind } from "../kinds";

@@ -10,8 +10,6 @@
 export interface KindRow {
   readonly occasionsFrom: string;
   readonly stoppable: false | "toggle" | "opt-out";
-  /** The one named occasion a `'toggle'` kind is sent anyway; only on `draft-ready`. */
-  readonly unsuppressibleWhen?: string;
 }
 
 export const MAIL_KINDS = Object.freeze({
@@ -20,11 +18,7 @@ export const MAIL_KINDS = Object.freeze({
   "first-page": { occasionsFrom: "§4.2", stoppable: false },
   "first-page-unavailable": { occasionsFrom: "§4.2", stoppable: false },
   nurture: { occasionsFrom: "§4.2", stoppable: "opt-out" },
-  "draft-ready": {
-    occasionsFrom: "§12",
-    stoppable: "toggle",
-    unsuppressibleWhen: "autopilot with zero time to stop a page — the mail is the whole of the telling (§4.7)",
-  },
+  "draft-ready": { occasionsFrom: "§12", stoppable: "toggle" },
   published: { occasionsFrom: "§12", stoppable: "toggle" },
   weekly: { occasionsFrom: "§12", stoppable: "toggle" },
   "setup-reminder": { occasionsFrom: "§4.3", stoppable: false },

@@ -1,8 +1,7 @@
 // BUILD §12 · SPEC §8 — the `draft-ready` mail, as a block list only (ADR-040): headline, goes-live line, the page in its frame, the
 // searches a month, the fact rows, *Read or Edit This Page* and *Stop this page*.
-// It lays out the telling `tellingFor` chose; choosing here would copy its rule. The switch is exhaustive
-// over the three tellable arms (`not_yet_tellable` is refused upstream), so a fourth does not compile.
-// Only `interval` carries a `stopAction` (REQ-057 c7: a zero window issues no link); this file mints none and never renders an empty token.
+// It lays out the telling `tellingFor` chose; choosing here would copy its rule. `not_yet_tellable` is refused upstream.
+// This file mints no stop link and never renders an empty token: a page with no window left has none (REQ-057 c7).
 // The model-written title travels only in `pageBody`, beside its `GeneratedText` label (ADR-012); `subject` and the headline are
 // `CopyKey`s, so a title cannot reach either.
 // The why-data is §7's stored evidence, never re-measured. A `fix` page has none and is never drafted into review (§9), so none is stated.
@@ -73,7 +72,7 @@ export interface DraftReadyMail {
 export type TellableTelling = Exclude<Telling, { kind: "not_yet_tellable" }>;
 
 /** The `draft-ready` mail for one telling. `publishesAt` is written by the caller in the customer's zone (REQ-073 c1).
- *  `stopHref` is the veto route's absolute address: required on `interval`, refused elsewhere, so a stop is never offered or dropped wrongly. */
+ *  `stopHref` is the veto route's absolute address: absent where no window is left, so a stop is never offered that cannot be kept. */
 export function buildDraftReady(a: {
   telling: TellableTelling;
   publishesAt?: string;
@@ -158,8 +157,8 @@ export function buildDraftReady(a: {
     blocks.push({ block: "action", label: READ_ACTION, href: a.readHref, variant: "primary" });
   }
 
-  // "one veto link" — one, on the one arm that has an interval to offer.
-  if (a.telling.kind === "interval" && a.stopHref !== undefined) {
+  // "one veto link" — one, where there is time left to stop the page.
+  if (a.stopHref !== undefined) {
     blocks.push({
       block: "action",
       label: STOP_ACTION,

@@ -173,7 +173,7 @@ export interface GoverningPair {
 }
 
 /** The stop link a telling carries, here since `veto.ts` imports `transition()` and would close a cycle. `expiresAt` is
- *  `null` at a zero window, where none is issued (REQ-057 c7). */
+ *  `null` where no window is left, so none is issued (REQ-057 c7). */
 export interface VetoLink {
   token: string;
   expiresAt: Date | null;
@@ -183,7 +183,7 @@ export interface VetoLink {
  *  clause is not compared (BP-046 decision 5). */
 export interface ToldRecord {
   pair: GoverningPair;
-  /** `approval_only` is only read, from older rows; nothing writes it. */
+  /** `no_interval` and `approval_only` are only held by older rows; nothing writes them. */
   kind: "interval" | "no_interval" | "approval_only";
   publishesAt: string | null;
   sentAt: string;
