@@ -33,6 +33,7 @@ import { SupplyNotice } from "./SupplyNotice";
 import { demoteHeadings, labelledIn, parseMarkdown, toHtml } from "@/lib/publish/render/markdown";
 import { DRAFT_BODY_CLASSES } from "../draft/[draftId]/present";
 import { headOf, weekScreen, writtenDrafts } from "./week-screen";
+import { addsOn } from "@/lib/generate/pipeline/adds";
 import { addsLine } from "./brief";
 import { bracketed, numbered, pageCitations, type PageCitations } from "@/lib/generate/citations";
 import { inDemo, spare } from "../_session/demo";
@@ -69,7 +70,7 @@ export default async function CalendarPage(): Promise<React.JSX.Element> {
 async function Week({ week, head, published }: { week: WeekModel; head: PlanHeadFacts; published: PublishedRead | null }): Promise<React.JSX.Element> {
   const read = await readWeekBodies(writtenDrafts(week)).catch(spare(null));
   const sources = new Map<string, PageCitations>([...(read ?? [])].map(([id, row]) => [id, pageCitations(row)]));
-  const adds = new Map([...(read ?? [])].map(([id, row]) => [id, addsLine(row.meta)] as const));
+  const adds = new Map([...(read ?? [])].map(([id, row]) => [id, addsLine(addsOn(row.meta, row.bodyMd))] as const));
   const screen = weekScreen({ week, head, published, bodies: read === null ? null : new Set(read.keys()), sources, adds });
   const bodies = Object.fromEntries(
     [...(read ?? [])].map(([id, row]) => {

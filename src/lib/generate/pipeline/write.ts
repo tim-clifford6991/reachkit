@@ -330,7 +330,6 @@ function packForPrompt(pack: ContextPack): object {
   return {
     ...pack,
     target: targetOf(pack),
-    adds: undefined,
     mix: undefined,
     ages: undefined,
     missing: undefined,

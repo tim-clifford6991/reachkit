@@ -1,7 +1,7 @@
 // A how-to query on a vendor results page falls to a Q&A, never documentation, and keeps its outside sources.
 import "./env";
 import { expect, it } from "vitest";
-import { builtFromOutside, meetsStandard, missingFrom, ownTypeOf, researchedAs, typeTheResearchFills, type ResearchRead } from "../../src/lib/generate/standard";
+import { meetsStandard, missingFrom, ownTypeOf, researchedAs, typeTheResearchFills, type ResearchRead } from "../../src/lib/generate/standard";
 import { sourcesNeed } from "../../src/lib/generate/templates";
 import { opportunity, pack } from "./fixtures";
 
@@ -14,7 +14,6 @@ it("keeps the how-to's sources need on the Q&A it falls to", () => {
   expect([type, own]).toEqual(["qa", "how_to"]);
   const fallen = pack({ type, own, claims: [], questions: [] });
   expect(researchedAs(type, own)).toBe("qa");
-  expect(builtFromOutside(type, own)).toBe(true);
   expect(sourcesNeed(type, own)).toBe(Math.max(sourcesNeed("qa"), sourcesNeed("how_to")));
   const missing = missingFrom(fallen);
   expect(missing).toContain("outside_sources");

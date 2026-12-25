@@ -14,8 +14,7 @@
 //
 // **Code then holds the pack against the template's *pack must hold* line** (`missingFrom`,
 // `../standard.ts`). A pack short of it writes nothing: the page stops, naming what is missing by
-// its handle. And **what a new page adds** is counted here, over the pack, before the write call:
-// the facts whose words are on none of the top results read.
+// its handle. What the written page adds is counted on its own words (`./adds.ts`).
 //
 // **What the pages above a page cover** (`../rules/gaps.ts`): on a new how-to or Q&A, the pack carries `gaps` — the subtopics two or more of the top results head a section with
 // that the page heads none with, each with the claims of the pack it may be written from. A gap no claim speaks to is
@@ -24,7 +23,7 @@
 // Pure. The reads are the caller's (`../index.ts`, `scripts/page/`).
 import { SHAPES, modelInstruction } from "@/lib/locale/language";
 import type { Language, Locale } from "@/lib/locale/locales";
-import { ADDS, PACK } from "@/lib/config/constants";
+import { PACK } from "@/lib/config/constants";
 import { misstatedFacts, siteFactsOf } from "@/lib/market/prompts/misstated";
 import { GENERIC_TOKENS, brandOf } from "@/lib/market/questions/select";
 import { templateQuestion } from "@/lib/market/questions/template";
@@ -51,7 +50,7 @@ import { ownDataFact, type OwnDataFact } from "./own-data";
 import type { BuyersAsk, JudgedResult, MarketFact, MarketResearch, ResearchedProduct } from "./research";
 import { reportFactsAllowed } from "./report-scope";
 import { comparisonTable } from "./table";
-import { builtFromOutside, missingFrom } from "../standard";
+import { missingFrom } from "../standard";
 
 export interface PackFact {
   passage: string;
@@ -82,19 +81,6 @@ export interface PackGap {
   heading: string;
   coveredBy: number;
   claims: string[];
-}
-
-/** One fact the pack holds that the top results do not state. */
-export interface AddedClaim {
-  claim: string;
-  business: boolean;
-}
-
-/** What the row keeps (`drafts.meta.adds`), and the review screen lists. */
-export interface AddsRecord {
-  claims: AddedClaim[];
-  /** A new page short of the bar. */
-  short: boolean;
 }
 
 export interface ContextPack {
@@ -153,7 +139,6 @@ export interface ContextPack {
   /** The subtopics the page may add a section on. Absent on every other pack, and where there are
    * none. */
   gaps?: PackGap[];
-  adds: AddsRecord;
   /** What the template's *pack must hold* line asks that this pack lacks. */
   missing: PackNeed[];
   /** Facts of the business an AI answer misstated, on this page's topic — what an answer said
@@ -414,31 +399,6 @@ function buyerQuestions(a: {
 }
 
 /**
- * What a new page adds (SPEC §7): its facts whose words are on none of the top results read. A
- * business fact counts; a market claim where read off a rival's own page, a study or a primary
- * source, never a top result. On a page built from outside facts the report's own measurements are
- * no gain.
- */
-export function packAdds(a: {
-  facts: readonly PackFact[];
-  claims: readonly PackClaim[];
-  topResults: readonly { url: string; text: string }[];
-  newPage: boolean;
-  /** Whether the report's measurements count. Absent, they do. */
-  reportCounts?: boolean;
-}): AddsRecord {
-  const top = a.topResults.map((result) => fold(result.text));
-  const absent = (passage: string): boolean => !top.some((text) => text.includes(fold(passage)));
-  const claims: AddedClaim[] = [
-    ...a.facts.filter((fact) => absent(fact.passage) && (a.reportCounts !== false || fact.report !== true)).map((fact) => ({ claim: fact.passage, business: true })),
-    ...a.claims
-      .filter((claim) => claim.kind !== "top_result" && absent(claim.passage))
-      .map((claim) => ({ claim: claim.passage, business: false })),
-  ].slice(0, ADDS.maxClaims);
-  return { claims, short: a.newPage && claims.length < ADDS.min };
-}
-
-/**
  * The target's words a business's own facts can state. A rival's name is not one: "peec ai
  * alternatives" and "profound vs otterly" are about the market those rivals sell in, and no
  * business describes itself by its rivals' names. Where the target is nothing but names and the
@@ -578,7 +538,6 @@ export function buildPack(a: PackInputs): ContextPack {
   const products = a.research.products
     .map((product) => ({ ...product, pages: product.pages.filter((url) => current.some((fact) => fact.product === product.domain && fact.url === url)), ...((prices) => (prices.length === 0 ? {} : { prices }))(statedPrices(product.domain, claims)) }))
     .filter((product) => product.pages.length > 0);
-  const newPage = a.opportunity.family === "write" || a.opportunity.family === "earn";
   const fit = a.opportunity.evidence?.family === "write" || a.opportunity.evidence?.family === "earn" ? (a.opportunity.evidence.fitFact ?? null) : null;
   const business = { name: a.site.businessName, domain: a.site.domain, category: a.category, byline: a.byline, voice: a.voice, market: a.market ?? null, rivals: [...a.site.rivals] };
   const theirs = a.sitePages.map((page) => ({ url: page.status === "published" ? (page.url ?? null) : null, answers: page.question === null ? [] : [page.question, templateQuestion(page.question, language)] }));
@@ -639,7 +598,6 @@ export function buildPack(a: PackInputs): ContextPack {
     }),
     measurements: a.type === "research" ? measurementsOf(a.report) : null,
     ...(gaps.length === 0 ? {} : { gaps }),
-    adds: packAdds({ facts, claims, topResults: a.research.topResults ?? [], newPage, reportCounts: !builtFromOutside(a.type, a.own) }),
   };
   const missing = missingFrom(pack, a.previousResearch ?? null);
   const corrections = correctionsFor({ report: a.report, knowledge: a.profile?.knowledge, target: [question, ...searches], language: a.locale?.language ?? "en" });

@@ -63,7 +63,7 @@ export function poolPassages(brief: BriefRuleInputs): string[] {
 }
 
 /** A year is not a number for the figure rules (SPEC §7). */
-function isYear(raw: string): boolean {
+export function isYear(raw: string): boolean {
   return /^(?:19|20)\d{2}$/.test(raw);
 }
 

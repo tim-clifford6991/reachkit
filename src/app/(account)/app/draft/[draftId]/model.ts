@@ -122,15 +122,6 @@ export interface WrittenFrom {
 }
 
 /**
- * What this page adds (SPEC §7): the sentences of the page that say something neither the target's
- * top results nor the customer's own pages say, as generation listed them (`drafts.meta.adds`).
- * Absent on a page written before the list was made.
- */
-export interface PageAdds {
-  readonly claims: readonly { readonly claim: string; readonly business: boolean }[];
-}
-
-/**
  * The site-scoped facts the editor's live rule pass reads.
  *
  * SPEC §7: "A sentence that breaks a hard rule or matches the never-claim list is marked where it
@@ -233,7 +224,7 @@ export interface DraftView extends Required<Standing> {
   /** What this page was written from. */
   writtenFrom: WrittenFrom;
   /** What this page adds. */
-  adds?: PageAdds;
+  adds?: readonly string[];
   /** Which pages code chose to link and what the check at publish found. Absent reads as nothing
    * recorded. */
   linkRecord?: LinkRecord;
@@ -307,8 +298,8 @@ export interface DraftFacts extends Standing {
   firstEditedAt: Date | null;
   /** What the page was written from, as generation recorded it. */
   writtenFrom: WrittenFrom;
-  /** What the page adds, as generation listed it. */
-  adds?: PageAdds;
+  /** What the page adds (SPEC §7): its sentences stating a figure neither the top results nor the site's other pages do. Absent where that was not measured. */
+  adds?: readonly string[];
   /** `meta.links` and `meta.linkCheck`. */
   linkRecord?: LinkRecord;
   /** The customer's own domain. */

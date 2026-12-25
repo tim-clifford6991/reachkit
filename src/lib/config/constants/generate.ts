@@ -307,15 +307,9 @@ export const HEADING_GAPS = Object.freeze({
   headingsPerPage: 40,
 } as const);
 
-/** SPEC §7 — *a new page adds what the web does not say*.
- *
- * `min` is at least three claims found neither in the target's top results nor on the customer's
- * pages; a page without a business fact stands on research alone. `maxClaims` is a drafted bound
- * on how many claims the listing may return. */
-export const ADDS = Object.freeze({
-  min: 3,
-  maxClaims: 12,
-} as const);
+/** SPEC §7 — *a new page adds what the web does not say*: `min` sentences with a figure neither the top results nor the
+ *  site's other pages state, fewer being recorded and never a stop; `max` is a drafted bound on the list kept. */
+export const ADDS = Object.freeze({ min: 3, max: 12 } as const);
 
 /** SPEC §7 (drafted default the owner may correct): a how-to or a Q&A is
  *  built from cited outside facts. Its pack holds claims from at least `min`

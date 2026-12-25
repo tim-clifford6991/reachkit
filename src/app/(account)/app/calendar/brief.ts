@@ -143,14 +143,8 @@ export function briefOf(plan: { reason: PlanReason | null; evidence: Evidence } 
   };
 }
 
-/** What a written page adds over Google's top pages, from `meta.adds`; `null` where none is stored or it adds none. */
-export function addsLine(meta: unknown): string | null {
-  const claims = (meta as { adds?: { claims?: unknown } } | null)?.adds?.claims;
-  if (!Array.isArray(claims)) return null;
-  const facts = claims.filter((each): each is { business?: unknown } => typeof (each as { claim?: unknown } | null)?.claim === "string");
-  const own = facts.filter((each) => each.business === true).length;
-  if (facts.length === 0) return null;
-  const lead = facts.length === 1 ? copy("calendar.pane.adds.one") : copy("calendar.pane.adds", { n: formatCount(facts.length) });
-  if (own === 0) return lead;
-  return `${lead} ${facts.length === 1 ? copy("calendar.pane.adds.business.one") : copy("calendar.pane.adds.business", { b: formatCount(own) })}`;
+/** What a written page adds (`addsOn`); `null` where that was not measured or it adds none. */
+export function addsLine(specifics: readonly string[] | null): string | null {
+  if (specifics === null || specifics.length === 0) return null;
+  return specifics.length === 1 ? copy("calendar.pane.adds.one") : copy("calendar.pane.adds", { n: formatCount(specifics.length) });
 }

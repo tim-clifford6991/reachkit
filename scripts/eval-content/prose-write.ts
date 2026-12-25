@@ -163,7 +163,6 @@ function packFor(site: ProofSite, panel: PanelSite | null, facts: ContextPack["f
     questions: asked.slice(0, 8),
     voice: chooseVoice({ setting: null, voiceText: null, category, question, type: site.type, language: site.language }),
     measurements: null,
-    adds: { claims: [], short: false },
     missing: [],
   };
 }
