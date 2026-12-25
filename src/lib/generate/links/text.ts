@@ -13,6 +13,10 @@
 // segment written as words. No word here is ours and no language is
 // assumed: every word comes off the customer's own page or its address.
 
+/** The rule as a writer is told it. */
+export const LINK_TEXT_RULE =
+  "A link's text is words of the sentence that name what the reader finds at the other end — the page's `label` or a plain description of it. Never a bare number, never an address, never \"here\", \"click here\" or \"read more\", and never the page's slogan.";
+
 /** Words that say a link is there and nothing about where it leads. Short
  *  on purpose, in the languages the panel's sites are written in. */
 const GENERIC = new Set([

@@ -96,15 +96,17 @@ export function voiceLength(voice: PageVoice | undefined): { floor: number; targ
   return voice?.voice === "short" ? { ...VOICE.short.words } : null;
 }
 
+/** Who speaks on the page, and how it names the business and its reader. */
+export const personRule = (voice: Pick<PageVoice, "person">): string =>
+  voice.person === "we"
+    ? 'Write as the business itself: "we" and "our" for the business, "you" for the reader. Name the business where a reader needs the name — its own section, a comparison — and say "we" after that.'
+    : 'Write as a neutral guide in the third person: name the business as any other company is named, never "we" or "our" for it, and address the reader as "you" only where an instruction needs it.';
+
 /** What the writer is told of the page's voice. */
 export function voiceRules(voice: PageVoice): string[] {
-  const person =
-    voice.person === "we"
-      ? 'Write as the business itself: "we" and "our" for the business, "you" for the reader. Name the business where a reader needs the name — its own section, a comparison — and say "we" after that.'
-      : 'Write as a neutral guide in the third person: name the business as any other company is named, never "we" or "our" for it, and address the reader as "you" only where an instruction needs it.';
   const short =
     voice.voice === "short"
       ? [`This page is a short answer: the body is ${VOICE.short.words.floor} to ${VOICE.short.words.ceiling} words. Answer first, give the two or three facts that settle the question, and stop.`]
       : [];
-  return [person, ...short];
+  return [personRule(voice), ...short];
 }
