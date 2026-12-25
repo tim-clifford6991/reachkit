@@ -4,6 +4,7 @@ import type {
   PageType, PlanReason, PlanWriteAs, TopicSource, UnreadyReason, Winnability,
 } from "./types";
 import { isSourceHost } from "@/lib/market/rivals/domains";
+import { contentTypeOf } from "./content-type";
 
 /** The row as `opportunities` stores it. `jsonb` members arrive parsed and
  *  with their dates still ISO strings — `readOpportunity` revives them. */
@@ -107,11 +108,14 @@ export function readOpportunity(row: OpportunityRow): Opportunity {
   const stored = reviveDates(row.evidence) as Evidence;
   // A row stored before rivals left sources out can still name one as its holder.
   const evidence = stored.family === "write" && stored.rival != null && isSourceHost(stored.rival.domain) ? { ...stored, rival: null } : stored;
+  const type = row.type as OpportunityType, source = (row.source ?? null) as TopicSource | null, pageType = (row.page_type ?? null) as PageType | null;
+  // Documentation reads no public page, so one stored on a topic of another type would be written unresearched: the topic's own type stands.
+  const writeAs = row.plan_write_as === "documentation" && contentTypeOf({ type, targetQuery: row.target_query, evidence, source, pageType }) !== "documentation" ? null : row.plan_write_as;
   return {
     id: row.id,
     siteId: row.site_id,
     scanId: row.scan_id,
-    type: row.type as OpportunityType,
+    type,
     family: row.family as Family,
     targetQuery: row.target_query,
     targetRef: row.target_ref,
@@ -121,8 +125,8 @@ export function readOpportunity(row: OpportunityRow): Opportunity {
     acceptance: reviveDates(row.acceptance) as Acceptance,
     fitBand: row.fit_band as Winnability | null,
     businessFit: (row.business_fit ?? null) as BusinessFit | null,
-    source: (row.source ?? null) as TopicSource | null,
-    pageType: (row.page_type ?? null) as PageType | null,
+    source,
+    pageType,
     status: row.status as OpportunityStatus,
     clusterKey: row.cluster_key,
     absorbedQueries: row.absorbed_queries ?? [],
@@ -130,7 +134,7 @@ export function readOpportunity(row: OpportunityRow): Opportunity {
     unreadyReason: row.unready_reason as UnreadyReason | null,
     restUntil: typeof row.rest_until === "string" ? new Date(row.rest_until) : null,
     createdAt: new Date(row.created_at),
-    ...(row.plan_write_as == null ? {} : { writeAs: row.plan_write_as }),
+    ...(writeAs == null ? {} : { writeAs }),
     ...(row.plan_reason == null ? {} : { planReason: row.plan_reason }),
   };
 }
