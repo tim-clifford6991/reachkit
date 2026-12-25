@@ -60,7 +60,7 @@ import type { PackNeed } from "../templates";
 import { profileItemsUsed } from "../voice/profile-block";
 import { layoutPage, withClosing, type LaidPage } from "./compose";
 import { recordedRead, type SourcedFact } from "./grounding";
-import { pageAdds, type Said } from "./adds";
+import type { AddsRecord } from "./adds";
 import { packStatements, type ContextPack } from "./pack";
 import { batteryBasis, checkPage, storedClaim, tabledHeading } from "./battery";
 import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
@@ -142,8 +142,8 @@ export interface GenerateInputs {
    *  the text of the page it was read on — what the grounding rule verifies
    *  against and a repair links a figure to. */
   facts: readonly SourcedFact[];
-  /** What the top results and the site's other pages state; `null` where they were not read. */
-  said: Said | null;
+  /** Counts what the written page adds (`./adds.ts`); `null` is not measured. */
+  adds: (markdown: string) => Promise<AddsRecord | null>;
   /** The customer's own pages the page links to (`../links/select.ts`). */
   links: readonly LinkTarget[];
   /** The site's demo phrases and menu lines. */
@@ -311,14 +311,11 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     return { laid, writer, markdown: lay(writer), lay, notes: notes.dropped };
   };
 
-  const addsOf = (page: Finished) => pageAdds(page.writer, a.said, pack.locale?.language ?? "en");
   const metaOf = (page: Finished, repairs: readonly RepairRecord[], outcome?: BatteryOutcome): Record<string, unknown> => {
     const linked = new Set(linksOf(page.markdown).map(urlKey));
-    const adds = addsOf(page);
     const used = pack.facts.filter((fact) => linked.has(urlKey(fact.url)) || page.markdown.includes(fact.passage));
     return {
       ...baseMeta,
-      ...(adds === undefined ? {} : { adds }),
       description: page.laid.body.description,
       // "Three to six questions buyers ask, stored as `drafts.meta.faq`" —
       // beside the page, never in its body.
@@ -363,11 +360,12 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     return { ...checked, page: { ...candidate, writer: checked.writer, markdown: checked.markdown } };
   };
 
-  const record = async (checked: Awaited<ReturnType<typeof check>>, repairs: readonly RepairRecord[], attempts: number | null): Promise<void> => {
+  const record = async (checked: Awaited<ReturnType<typeof check>>, repairs: readonly RepairRecord[], attempts: number | null): Promise<AddsRecord | null> => {
+    const adds = await a.adds(checked.page.writer);
     await store.patchDraft(draftId, {
       title: checked.page.laid.body.title,
       body_md: checked.page.markdown,
-      meta: metaOf(checked.page, repairs, checked.outcome),
+      meta: { ...metaOf(checked.page, repairs, checked.outcome), adds },
       claim_check: recordedVerdictValue(checked.outcome.claim),
       // Written on every run — the empty array on a run that found nothing, because "the checks ran
       // and passed" and "no check has touched this row" are different facts.
@@ -378,6 +376,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       hard_rules_passed: batteryCleared(checked.outcome),
       ...(attempts === null ? {} : { hard_rule_attempts: Math.min(attempts, MAX_AUTOMATIC_ATTEMPTS) }),
     });
+    return adds;
   };
 
   /** What the fix call is told: each check failed and what failed it. A page no stop holds is told nothing. */
@@ -422,11 +421,11 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   }
 
   const failedNow = !checked.outcome.passed;
-  await record(checked, repairs, fixed && failedNow ? attemptsBefore + 2 : null);
+  const adds = await record(checked, repairs, fixed && failedNow ? attemptsBefore + 2 : null);
 
   if (checked.outcome.passed) {
-    const short = standardOf(checked.page, checked.outcome).parts.filter((part) => part.state === "short").map((part) => `${part.part}:${part.have}/${part.need}`), adds = addsOf(checked.page);
-    logRun({ siteId: a.siteId, draftId, outcome: "passed", type: pack.type, fixed, short, adds: adds === undefined ? null : adds.specifics.length, ...shortfall, costCents: Math.round(c.spentCents()) });
+    const short = standardOf(checked.page, checked.outcome).parts.filter((part) => part.state === "short").map((part) => `${part.part}:${part.have}/${part.need}`);
+    logRun({ siteId: a.siteId, draftId, outcome: "passed", type: pack.type, fixed, short, adds: adds?.specifics.length ?? null, ...shortfall, costCents: Math.round(c.spentCents()) });
     return { ok: true, draftId, grounded: grounding?.fact ?? null };
   }
 

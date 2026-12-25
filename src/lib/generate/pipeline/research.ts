@@ -136,9 +136,8 @@ export interface MarketResearch {
   asked?: BuyersAsk;
   /** *Current insights*: every news result the judgement was asked about. */
   news?: JudgedResult[];
-  /** The target's top results as they were read: what a new page's claims are compared with. Absent
-   * is none read. Each with its H2 and H3 headings, where they were read off its markup. */
-  topResults?: { url: string; text: string; headings?: string[] }[];
+  /** The target's top results that were read; absent is none. Each with its H2 and H3 headings, where they were read off its markup. */
+  topResults?: { url: string; headings?: string[] }[];
   /** On a search for alternatives to one product, that product's domain. It is the page's baseline
    * and no option. */
   baseline?: string;
@@ -535,7 +534,7 @@ export async function researchMarket(
   const research: MarketResearch = {
     facts: ordered,
     products,
-    topResults: pages.filter((page) => page.kind === "top_result").map((page) => ({ url: page.url, text: page.text, ...(page.headings === undefined ? {} : { headings: page.headings }) })),
+    topResults: pages.filter((page) => page.kind === "top_result").map((page) => ({ url: page.url, ...(page.headings === undefined ? {} : { headings: page.headings }) })),
     ...(recent === null ? {} : { news: recent.news }),
     ...(baseline === null ? {} : { baseline }),
     ...(pending ? { pending: true as const } : {}),
