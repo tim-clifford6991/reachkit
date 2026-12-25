@@ -1,6 +1,6 @@
 ---
 name: weekly-review
-description: ReachKit's one scheduled weekly review (PROCESS.md rule 3, C7). Reports the six ideas as measured outcomes, reads code, CI and production read-only through five lenses (bloat, production health, SEO, dependencies, flaky tests), classifies each finding under Coherence in its report to the owner, files no issues, and republishes the pinned "ReachKit this week" page. Use when the rk-weekly timer starts a run, or when asked for the weekly review or its dry run.
+description: ReachKit's one scheduled weekly review (PROCESS.md rule 3, C7). Reports the six ideas as measured outcomes, reads code, CI and production read-only through five lenses (bloat, production health, SEO, dependencies, flaky tests), classifies each finding under Coherence in its report to the owner, files no issues, plans at most three upkeep drafts, and republishes the pinned "ReachKit this week" page. Use when the rk-weekly timer starts a run, or when asked for the weekly review or its dry run.
 ---
 
 # Weekly review
@@ -9,7 +9,7 @@ One run a week. It measures, it reads, it classifies, it reports to the owner, i
 
 ## Rules (each one ends the run if it would be broken)
 
-- **Read-only.** Never edit, commit, push, merge or deploy. Never run a migration, `redeploy.sh`, `smoke.sh`, or a command that writes to production. The only file written is under `.review/weekly/` (ignored by git).
+- **Read-only.** The drafts of section 5 are built and opened by the wrapper, not by this run. Never edit, commit, push, merge or deploy. Never run a migration, `redeploy.sh`, `smoke.sh`, or a command that writes to production. The only file written is under `.review/weekly/` (ignored by git).
 - **0¢.** No paid vendor or model API call. Never run `npm run panel` (other than `--recheck`), `scripts/page.mjs`, `pass.mjs`, `free-scan.mjs`, `eval-content.mjs`, or `npm run costs` without `--stored`. Do not use DataForSEO, Anthropic, Resend or Stripe. The run's own model use is the box's Claude subscription; `ANTHROPIC_API_KEY` is unset by the wrapper (README).
 - **No issues.** The run never files or comments on an issue; its findings go to the owner in its report (owner, 2026-11-23, #2722 ruling 99). This run never starts an engineer.
 - **Not measured is never shown as 0.** A source that cannot be read is written as not read, with why.
@@ -19,6 +19,8 @@ One run a week. It measures, it reads, it classifies, it reports to the owner, i
 
 - `dry-run` (the argument): do every read, write the report and the page to `.review/weekly/`, and run no `gh issue edit` command. The wrapper gives a dry run no tool that writes to GitHub.
 - live (the timer): as above, then republish.
+- `read-only` (added by the wrapper): skip section 3; the wrapper republishes. The rest is the mode it is given with, live when none is.
+- `drafts` (added by the wrapper): section 5 too. Without it, skip section 5.
 
 Read `date -u +%F` (DAY) and `date -u -d '7 days ago' +%F` (SINCE) once and write both as literal dates in every later command: the wrapper allows each command only exactly as this page writes it, with no other option, shell expansion or redirection. Write files with the Write tool. Work from `/root/projects/reachkit` after `git fetch -q origin`; read `origin/main`, never change the checkout.
 
@@ -61,3 +63,15 @@ Live: the page is the pinned issue titled `ReachKit this week`. Find it with `gh
 ## 4. Report
 
 Write `.review/weekly/DAY.md`: the mode, the six outcomes and the deletion candidate (or none), each lens's findings with evidence (or "not read: why"), and the classification of each, ranked. Print its path and stop.
+
+## 5. Plan the upkeep drafts
+
+Only for a finding that is dead code, a flaky test, a slow check, bundle size or an outdated doc, that this run confirmed against `origin/main`, and that no open issue or pull request covers. Every other finding stays in the report. At most three, one cause each, the most useful first; none is a normal week.
+
+Never plan one that changes a customer-facing word, a price, a migration, a paid path, a security setting, a rule or the agent files, or that would point at a security finding: the repository is public. The wrapper refuses any file its `allowed` line (`docs/ops/weekly.sh`) does not match, any file not on `main`, and any file in `.review/weekly/held-files.txt`.
+
+Write each to `.review/weekly/draft-1.txt`, `draft-2.txt`, `draft-3.txt`. The first line is the kind: `dead-code`, `flaky-test`, `slow-check`, `bundle-size` or `outdated-doc`. Each further line is one path to change, 1 to 20 of them, with nothing else on the line. The reason and evidence go in the report, never in the plan: the wrapper writes the public text itself.
+
+## Build one draft
+
+For the second run the wrapper starts, in a fresh worktree of `origin/main`, with file tools only. `.review/draft.txt` names a kind of upkeep and the files to change. Find one clear case of that kind in those files, confirm it in the code that uses them, and make that one change. If there is none, change nothing. Change only those files; the wrapper refuses the build otherwise. Behaviour, customer-facing words, prices, paid calls and rules stay as they are. To delete a file, write it empty. Never skip, loosen or delete a test to make it pass. Then stop.
