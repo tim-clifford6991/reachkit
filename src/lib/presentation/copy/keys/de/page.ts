@@ -24,9 +24,9 @@ export const PAGE_COPY_DE = {
   "body.table.checked": "Preise zuletzt geprüft am {date}.",
   "body.answers.lead":
     "Am {date} haben wir {questions} Fragen, wie sie Kunden in unserem Markt stellen, an {engines} gestellt und {answers} Antworten ausgewertet. In keiner dieser Fragen kommen wir oder ein hier verglichener Anbieter vor.",
-  "body.answers.named.heading": "Welche dieser Anbieter nennt die KI in ihren Antworten?",
+  "body.answers.named.heading": "Welche dieser Anbieter hat die KI in unserer Messung genannt?",
   "body.answers.named": "Die Tabelle zeigt, in wie vielen Antworten ein Anbieter genannt oder seine Website verlinkt wurde.",
-  "body.answers.linked.heading": "Auf welche dieser Anbieter verlinkt die KI in ihren Antworten?",
+  "body.answers.linked.heading": "Auf welche dieser Anbieter hat die KI in unserer Messung verlinkt?",
   "body.answers.linked": "Die Tabelle zeigt, in wie vielen Antworten die Website eines Anbieters verlinkt wurde.",
   "body.answers.header": "KI-Antworten",
   "ai-answers.engine.ai-mode": "Googles KI-Modus",
