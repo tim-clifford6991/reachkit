@@ -21,7 +21,7 @@ import { renumberSteps } from "../rules/blocks";
 import { namesBrand } from "../rules/brand";
 import { checkUnsourcedTestimonial } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
-import { leansBack } from "../rules/standalone";
+import { leansBack, leansOnLost } from "../rules/standalone";
 import { checkRivalSource, factPageKeys, unsourcedRivalFigure } from "../rules/rivals";
 import { blocksOf, hasLink, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
@@ -129,7 +129,7 @@ function applyEdits(markdown: string, edits: readonly Edit[]): string {
 /** Each sentence of each block outside a table through `fn`: a string replaces it, `null` drops it. A table's rows are
  *  never sentences, and a heading's own words are never dropped. What a drop leaves is judged by position, so it holds in
  *  any language: a block that loses any sentence but its last goes whole, and a section that loses its first paragraph
- *  goes with its heading. Kept: the short answer up to its first lost sentence, and where that is its first the answer as
+ *  goes with its heading. Kept: the short answer without its lost sentences and the ones that lean on them, and where its first is lost the answer as
  *  it stands, for the check to stop, or without it (`unchecked`: no check reads the page for that sentence again);
  *  a section whose table answers its heading, `tabled` naming the one code lays later; and the page's closing line.
  *  With `leans` a lost sentence takes only the ones after it that lean on it, and its section stands on what is left. */
@@ -141,7 +141,8 @@ function mapSentences(markdown: string, fn: (piece: string, heading: boolean) =>
     const mapped = pieces.map((piece) => fn(piece, level > 0) ?? (level > 0 ? piece : null));
     if (leans !== undefined) for (let n = 1; n < mapped.length; n++) if (mapped[n - 1] === null && leans(pieces[n]!)) mapped[n] = null;
     const lost = mapped.indexOf(null), answer = markdown.slice(0, block.from).trim() === ":::answer";
-    const kept = lost === -1 ? mapped : answer && lost === 0 ? (unchecked ? mapped.filter((piece) => piece !== null) : pieces) : answer || lost === pieces.length - 1 ? mapped.slice(0, lost) : leans !== undefined ? mapped.filter((piece) => piece !== null) : [];
+    if (answer && lost > 0) for (let n = lost + 1; n < mapped.length; n++) if (mapped[n - 1] === null && leansOnLost(wordsOf(pieces[n]!))) mapped[n] = null;
+    const kept = lost === -1 ? mapped : answer && lost === 0 && !unchecked ? pieces : lost === pieces.length - 1 ? mapped.slice(0, lost) : answer || leans !== undefined ? mapped.filter((piece) => piece !== null) : [];
     const text = kept.length === 0 ? "" : marker + kept.join(" ");
     return { ...block, level, table, paragraph: marker === "" && !table, text: kept.every((piece, n) => piece === pieces[n]) && kept.length === pieces.length ? block.raw : text };
   });

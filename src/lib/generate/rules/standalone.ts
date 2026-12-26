@@ -1,7 +1,7 @@
 // SPEC §7 — each H2 section opens on a sentence that answers on its own: an AI answer
 // lifts a passage that stands alone. A warning only (`WARNING_RULES`), shown in the Checks list and
 // never a stop.
-import { languagePack } from "@/lib/locale/language";
+import { LANGUAGE_PACKS, languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { blocksOf, sourceBlocksOf, splitSentences } from "./text";
 import type { RuleFailure } from "./types";
@@ -15,6 +15,12 @@ const tokens = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}
 function contentWords(text: string, language: Language): Set<string> {
   const pack = languagePack(language);
   return new Set(tokens(text).filter((token) => !pack.stopWords.has(token)).map((token) => pack.stem(token)));
+}
+
+/** Whether a sentence, in any language, cannot stand once the one before it is gone. */
+export function leansOnLost(sentence: string): boolean {
+  const opening = tokens(sentence).join(" ");
+  return LANGUAGE_PACKS.some((pack) => pack.carriesOn.test(sentence) || pack.backReferences.some((words) => opening === words || opening.startsWith(`${words} `)));
 }
 
 /** Whether a section's first sentence leans on what came before: it opens on a back-reference, or shares no content

@@ -45,6 +45,13 @@ describe("repairRecorded", () => {
     expect(stillAsked({ state: "failed", sentences: ["How ReachKit Guarantees Page-One Rankings"] }, { title: "", markdown: "## How ReachKit Guarantees Page-One Rankings\n\nSeats matter most.", businessName: "ReachKit", domain: "reachkit.app" }).state).toBe("failed");
   });
 
+  it("a rival's short answer keeps a name that holds a digit, and loses only its unsourced sentence and what leans on it", () => {
+    const answer = (words: string) => `:::answer\n${words}\n:::`, omnius = "Omnius is an agency for B2B SaaS and fintech companies.", choose = "Choose Omnius if you want an agency to do the work.";
+    const repair = (words: string) => repairRecorded(answer(words), ["rival_claim"], { brief: BRIEF, sources: [], rivals: ["omnius.so"] }).markdown;
+    expect(repair(`Peec AI is software. ${omnius} ${choose}`)).toBe(answer(`Peec AI is software. ${omnius} ${choose}`));
+    expect(repair(`Peec AI is software. Omnius plans start at EUR49. Its setup is extra. ${choose}`)).toBe(answer(`Peec AI is software. ${choose}`));
+  });
+
   it("test 6 (6fa22c97): the fact chosen for an Analyze AI page is never the /compare/semrush passage", () => {
     const semrush = { passage: "Site Audit checks hundreds of technical and on-page issues, and Semrush One advertises more than 140 technical and on-page checks.", url: "https://reachkit.app/compare/semrush", readAt: "" };
     const pack = { target: { question: "Analyze AI Alternatives that Write Pages", searches: ["analyze ai alternatives"] }, business: { category: "AI search visibility", market: null }, products: [{ domain: "profound.com" }, { domain: "otterly.ai" }], facts: [semrush] } as unknown as ContextPack;

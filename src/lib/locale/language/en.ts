@@ -159,6 +159,7 @@ export const EN: LanguagePack = {
     rankedSource: (date) => `Our own measurements of Google's results, ${date}`,
   },
   backReferences: ["this", "these", "that", "those", "they", "it", "as mentioned", "also", "the same"],
+  carriesOn: /^(?:(?:[Ii]ts|[Tt]heir|[Hh]e|[Ss]he|[Hh]is|[Bb]ut|[Ss]o|[Aa]nd|[Oo]r|[Hh]owever|[Ii]nstead|[Oo]therwise|[Tt]hen|[Yy]et|[Ss]till|[Ee]ither|[Nn]either|[Ee]ach|[Oo]thers|[Ss]econd|[Tt]hird|[Aa]fter that|[Tt]he (?:other|others|former|latter|first|second|rest|difference))\b|[Bb]oth\b(?! \p{Lu})|\S+(?: \p{Ll}+){0,2} (?:it|its|this|they|them|their|both)\b)/u,
   prefersRival: /\b(?:is|are|would be|remains?) (?:the |a )?(?:better|best|right|stronger|cheaper|simpler) (?:pick|choice|fit|option|bet)\b/i,
   ownVoice: /\b(?:[Ww]e|[Oo]urs?|us)\b/,
   writerNotes:

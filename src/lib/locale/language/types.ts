@@ -212,6 +212,8 @@ export interface LanguagePack {
   };
   /** How a sentence opens that leans on the one before it, lower case (`standalone_lead`). */
   backReferences: readonly string[];
+  /** The further ways a sentence carries on from one before it: a possessive, a contrast, or an early "it" with nothing named. */
+  carriesOn: RegExp;
   /** Where a sentence makes the product it names first the better pick for a need ("Otterly is the better pick if…"). */
   prefersRival: RegExp;
   /** The words a page speaks in as its business (the first person plural): a sentence in them is the business's claim. */
