@@ -246,7 +246,7 @@ function factsHeld(facts: SectionFacts, pack: ContextPack): number {
     case "proof":
       return (knowledge?.proof ?? []).filter((item) => item.from !== "founder").length;
     case "terms":
-      return pack.facts.filter((fact) => SHAPES.buyingTerms.test(fact.passage)).length;
+      return factTexts(pack).filter((text) => !text.trim().endsWith("?") && SHAPES.buyingTerms.test(text)).length;
     case "difference":
       return holds({ need: "difference" }, pack, null) ? 1 : 0;
     case "passages": return pack.facts.length;

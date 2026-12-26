@@ -12,6 +12,7 @@ import { lengthRangeFor } from "../length";
 import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
 import { namedRivals } from "../rules/rivals";
+import { pricesAfterSaving } from "../rules/figures";
 import { headingsOf } from "../rules/text";
 import type { HardRule, SiteRuleInputs } from "../rules/types";
 import type { SiteFacts } from "../store";
@@ -99,7 +100,8 @@ export function batteryBasis(a: {
   const withStoredList = (markdown: string): string => withSources(markdown, cited, listAs, true);
   const ownFacts = a.ownWords === true ? a.facts.map((sourced) => sourced.fact) : [];
   const brief = {
-    facts: [...passages, ...ownFacts.map((fact) => fact.passage)],
+    // A price and a saving one passage states together also settle the price after it.
+    facts: [...passages, ...ownFacts.map((fact) => fact.passage), ...(pack.type === "offering" ? passages.flatMap((passage) => pricesAfterSaving(passage, listAs.language)) : [])],
     // A planned title's number was read from the titles that rank, so it is handed to the page.
     queries: [...searches, target.question, ...(target.title === undefined ? [] : [target.title])],
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),

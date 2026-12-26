@@ -18,7 +18,7 @@ export const offering: Template = {
     },
     {
       key: "price",
-      task: `State the price as the business's own pages state it, linking that page, or how it is priced where they give no figure. Then say what changes the bill, as the facts state it: size, quantity, plan, date, an extra charge, tax or delivery; as a list where there are three or more. Never estimate a price or add one up. ${SEARCH_WORDS}`,
+      task: `State the price as the business's own pages state it, linking that page, or how it is priced where they give no figure. Then say what changes the bill, as the facts state it: size, quantity, plan, date, an extra charge, tax or delivery; as a list where there are three or more. Where a saving is held too, never leave its price to be guessed: where one fact states the price and that the saving comes off it, give the price, the saving and the price after it; where the facts state them apart, say once, beside the prices, that these are the listed prices, that the saving is stated separately, and that the reader should check the total before paying, and work out no figure from it. Never estimate a price or add one up. ${SEARCH_WORDS}`,
     },
     {
       key: "where_when",
@@ -38,12 +38,12 @@ export const offering: Template = {
     },
     {
       key: "proof",
-      task: `Say what a reader can check before buying: each result, review or named customer in \`profile.knowledge.proof\` read from the business's own pages, as that page states it and linked to it, with its date where given. Never sum up, round or add to it, and never call it proof of what another buyer will get. ${SEARCH_WORDS}`,
+      task: `Say what a reader can check before buying: each result, review or named customer in \`profile.knowledge.proof\` read from the business's own pages, as that page states it, with its date where given, and each in a sentence that links the page in its own \`from\`: a certificate, a count and a named person or customer each carry one, and one whose page this section has already linked shares that sentence. Never sum up, round or add to it, and never call it proof of what another buyer will get. ${SEARCH_WORDS}`,
       onlyWith: { facts: "proof", min: 1 },
     },
     {
       key: "terms",
-      task: `State the buying terms the facts hold, and no other: what is not included, any minimum or deposit, how to cancel or move a booking, and the refund or guarantee, each with its time limit and condition exactly as stated and linked to its page. Leave this section out where the facts state none of these about buying from this business. ${SEARCH_WORDS}`,
+      task: `State the buying terms the facts hold, and no other: what is not included, any minimum or deposit, how to cancel or move a booking, and the refund, replacement or guarantee, each with its time limit and condition exactly as stated and linked to its page. Leave this section out where the facts state none of these about buying from this business. ${SEARCH_WORDS}`,
       onlyWith: { facts: "terms", min: 1 },
       repeat: { min: 0, max: 1 },
     },
