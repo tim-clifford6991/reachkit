@@ -51,7 +51,7 @@ import { ownDataFact, type OwnDataFact } from "./own-data";
 import type { BuyersAsk, JudgedResult, MarketFact, MarketResearch, ResearchedProduct } from "./research";
 import { reportFactsAllowed } from "./report-scope";
 import { comparisonTable } from "./table";
-import { packSum, type PackSum } from "./sums";
+import { packSums, withSums, type PackSum } from "./sums";
 import { missingFrom } from "../standard";
 
 export interface PackFact {
@@ -148,7 +148,7 @@ export interface ContextPack {
   corrections?: PackCorrection[];
   /** The one fact of the site's own measured data a page about that measurement states once, where one is on its topic. */
   ownData?: OwnDataFact;
-  /** A sum worked out in code from a price it holds, where the search asks what something costs. */ sum?: PackSum;
+  /** Sums worked out in code from the prices it holds, where the search asks what something costs. */ sums?: PackSum[];
 }
 
 export interface PackCorrection {
@@ -183,7 +183,8 @@ export function packStatements(pack: ContextPack): string[] {
             measured.questions.map((q) => `${q.search} ${q.citedSites}`).join(" "),
         ]),
     ...(pack.ownData === undefined ? [] : [pack.ownData.passage]),
-    ...(pack.sum === undefined ? [] : [pack.sum.steps.map((step) => `${step.times} ${step.is}`).join(" ")]),
+    // Another's sum is backed by its claim alone, beside its page's link.
+    ...(pack.sums ?? []).flatMap((sum) => sum.steps.map((step) => `${step.times}${sum.of === pack.business.domain ? ` ${step.is}` : ""}`)),
   ].filter((text) => text !== "");
 }
 
@@ -603,8 +604,8 @@ export function buildPack(a: PackInputs): ContextPack {
   const noComparison = table !== undefined && comparisonTable(pack, table.rivals) === null;
   if (a.type === "listicle" && (missing.includes("own_price") || (missing.includes("options") && noComparison))) return buildPack({ ...a, type: "qa" });
   const ownData = !reportFactsAllowed(a.type) ? null : ownDataFact(a.report, [question, ...searches], business.name ?? business.domain, a.locale?.language);
-  const sum = packSum(pack, language);
-  return { ...pack, missing, ...(sum === null ? {} : { sum }), ...(corrections.length === 0 ? {} : { corrections }), ...(ownData === null ? {} : { ownData }) };
+  const sums = packSums(pack, language);
+  return { ...pack, missing, ...(sums.length === 0 ? {} : { claims: withSums(claims, sums), sums }), ...(corrections.length === 0 ? {} : { corrections }), ...(ownData === null ? {} : { ownData }) };
 }
 
 /** The pack as the row keeps it, read back. `null` on a row written before

@@ -4,7 +4,7 @@ import { SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { AMOUNT_RE, EVERY, FROM_BEFORE_RE, MONTH_RE, NOT_NOW_AFTER_RE, NOT_NOW_BEFORE_RE, PER_RE, RANGE_BEFORE_RE, RETIRED_RE, TAX_RE, UNIT, YEAR_RE } from "../price";
 import { topicWords } from "../rules/gaps";
-import { planToName } from "../rules/rivals";
+import { PRICE_LIST_RE, planToName } from "../rules/rivals";
 import { templateOf } from "../templates";
 import type { ContextPack, PackClaim } from "./pack";
 
@@ -85,21 +85,34 @@ export function workedSum(rate: Rate, language: Language): WorkedSum | null {
   return steps.length === 0 ? null : { rate: rate.text, steps };
 }
 
-/** The one sum a page carries, with the page its price was read from (`null`, the founder). */
-export type PackSum = WorkedSum & { url: string | null };
+/** A sum a page may set out: whose price it runs over, the page that states it (`null`, the founder), and the plan and
+ *  what is said of tax, where held. */
+export type PackSum = WorkedSum & { of: string | null; url: string | null; plan?: string; tax?: string };
 
-/** The sum for a page that sets out cases on a search that asks what something costs: from the business's own price for
- *  it, else from one an outside page states of nobody's product. `null` where neither states one a sum can stand on. */
-export function packSum(pack: Pick<ContextPack, "type" | "ideas" | "target" | "business" | "profile" | "claims">, language: Language): PackSum | null {
+/** The sums for a page that sets out cases on a search that asks what something costs: over the business's own price for
+ *  it, one an outside page states of nobody's product, and each a competitor's own page states. Empty on any other. */
+export function packSums(pack: Pick<ContextPack, "type" | "ideas" | "target" | "business" | "profile" | "claims">, language: Language): PackSum[] {
   const asked = [pack.target.question, ...pack.target.searches].join(" ");
-  if (!SHAPES.asksPrice.test(asked) || !templateOf(pack).sections.some((slot) => slot.key === "cases")) return null;
+  if (!SHAPES.asksPrice.test(asked) || !templateOf(pack).sections.some((slot) => slot.key === "cases")) return [];
   const topic = topicWords(asked), on = (text: string): boolean => [...topicWords(text)].some((word) => topic.has(word));
   const itself = (name: string): boolean => name.trim().toLowerCase() === pack.business.name?.trim().toLowerCase();
-  const own = (pack.profile?.knowledge?.offerings ?? []).filter((offering) => itself(offering.name) || on(offering.name)).flatMap((offering) => offering.prices.map((text) => ({ text, url: /^https?:/.test(offering.from) ? offering.from : null })));
-  const outside = pack.claims.filter((claim) => claim.product === undefined && claim.about === undefined && on(claim.passage)).map((claim) => ({ text: claim.passage, url: claim.url }));
-  for (const { text, url } of [...own, ...outside]) {
-    const rate = rateOf(text), sum = rate === null ? null : workedSum(rate, language);
-    if (sum !== null) return { ...sum, url };
-  }
-  return null;
+  const made = (rate: Rate | null, from: Pick<PackSum, "of" | "url">, plan: string | null | undefined, said: readonly string[]): PackSum[] => {
+    const sum = rate === null ? null : workedSum(rate, language), tax = taxNote(said);
+    return sum === null ? [] : [{ ...sum, ...from, ...(plan ? { plan } : {}), ...(tax === undefined ? {} : { tax }) }];
+  };
+  const own = (pack.profile?.knowledge?.offerings ?? []).filter((offering) => itself(offering.name) || on(offering.name)).flatMap((offering) => offering.prices.flatMap((text) => made(rateOf(text), { of: pack.business.domain, url: /^https?:/.test(offering.from) ? offering.from : null }, null, [text])));
+  const claimed = (claims: readonly PackClaim[]) => claims.flatMap((claim) => made(claimRate(claim), { of: claim.product ?? null, url: claim.url }, claim.plan, [claim.passage, ...claims.filter((each) => each.product !== undefined && each.product === claim.product).map((each) => each.passage)]));
+  const neutral = claimed(pack.claims.filter((claim) => claim.product === undefined && on(claim.passage)));
+  // A competitor's price list stands before a price its other pages repeat.
+  const priced = claimed(pack.claims.filter((claim) => claim.product !== undefined)), listed = (sum: PackSum) => PRICE_LIST_RE.test(sum.url ?? "");
+  const theirs = priced.filter((sum) => listed(sum) || !priced.some((other) => other.of === sum.of && listed(other)));
+  const same = (one: PackSum, other: PackSum) => one.of === other.of && one.plan === other.plan && one.steps.at(-1)!.is === other.steps.at(-1)!.is;
+  return [...own.slice(0, 1), ...neutral.slice(0, 1), ...theirs.filter((sum, at) => theirs.findIndex((each) => same(each, sum)) === at)];
 }
+
+/** The claims with what `sums` made of each one's price on it, so its figures stand only beside a link to that page. */
+export const withSums = (claims: readonly PackClaim[], sums: readonly PackSum[]): PackClaim[] =>
+  claims.map((claim) => {
+    const made = sums.filter((sum) => sum.url === claim.url && sum.of === (claim.product ?? null) && sum.rate === claimRate(claim)?.text).flatMap((sum) => sum.steps.map((step) => step.is));
+    return made.length === 0 ? claim : { ...claim, sums: made };
+  });
