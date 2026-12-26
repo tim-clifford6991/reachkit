@@ -232,7 +232,7 @@ export const OTHERS: readonly Comparison[] = [
       "Search Console is Google's free view of your site in Search. ReachKit adds competitors and AI answers, then puts pages live to grow your reach.",
     summary: "Search Console shows Google’s view. ReachKit adds competitors, AI answers and pages every week.",
     intro:
-      `You should have Google Search Console. It is free, it comes from Google, and nothing else shows how Google sees your site. ReachKit works beside it, with nothing to connect. ReachKit adds what Search Console does not show: which competitors are on the first page instead of you, whether AI answers mention you, and up to ${P.weekPages} new pages a week to change that.`,
+      `You should have Google Search Console. It is free, it comes from Google, and it shows Google's own numbers for your site. ReachKit works beside it, with nothing to connect. ReachKit adds what Search Console does not show: which competitors are on the first page instead of you, whether AI answers mention you, and up to ${P.weekPages} new pages a week to change that.`,
     theirs: {
       heading: "What Search Console does well",
       paragraphs: [
