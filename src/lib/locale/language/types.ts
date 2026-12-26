@@ -36,7 +36,6 @@ export interface ShapeWords {
   /** What a search asks for is a method, not a product: strategies, tips, ways to. */
   methods: string;
   insights: string;
-  research: string;
   /** Documentation as a page, at the start: what is, how does. */
   documentationStart: string;
   documentation: string;

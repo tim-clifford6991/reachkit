@@ -1,6 +1,5 @@
 // SPEC §7 — the one ranked list: business fit, then `ai_gap`, then integer points (`points.ts`), then band, volume, age and
-// id, so two reads of the same rows give one order. The week is the top of that list and keeps no rule of mix, pace
-// or cluster: the highest-value topics are written first, even of one type or one topic.
+// id, so two reads of the same rows give one order. The week takes that list with its page types in turn (`choose.ts`).
 //
 // `unblock` never appears here: the store's `openRankable` excludes the Fix
 // family. A `not-yet` target is ranked, with fewer points (`points.ts`).
@@ -14,7 +13,7 @@ import { opportunityStore } from "../store";
 import { sameTopic } from "../cluster";
 import { contentTypeOf, type ContentType } from "../content-type";
 import { waitsForFootprint } from "../readiness";
-import { kindPart, kindsOf, type JudgedVersion, type KindRecord } from "./kinds";
+import { kindPart, kindsOf, lastPublished, type JudgedVersion, type KindRecord } from "./kinds";
 import { footprintOpen } from "@/lib/market/footprint";
 import { pageTypeOf } from "../page-type";
 import { OUTSIZED, type Opportunity, type PlaceRule, type PlanReason, type PointPart, type Ranked } from "../types";
@@ -107,6 +106,8 @@ export interface RankLoad {
   footprint?: boolean;
   /** How the site's live pages of each content type are judged; absent lifts and lowers none. */
   kinds?: ReadonlyMap<ContentType, KindRecord>;
+  /** When the site last put a page of each content type live (`lastPublished`); absent, every type is as due. */
+  published?: ReadonlyMap<ContentType, number>;
 }
 
 /** Why a row the store holds open takes no place in the list. */
@@ -144,7 +145,7 @@ export async function loadRanking(siteId: string, at: Date, only?: ReadonlySet<s
   const linkedClusters = cited.length === 0 ? [] : await store.clustersAt(siteId, cited).catch(() => [] as readonly string[]);
   // Read only where a row could take the penalty; an unreadable footprint reads closed.
   const footprint = !rows.some((row) => waitsForFootprint(readOpportunity(row))) || (await footprintOpen(store, siteId, { report, market, record }).catch(() => false));
-  return { rows, profile, topTens, linkedClusters, ownRanked, market, live, footprint, kinds: kindsOf(judged) };
+  return { rows, profile, topTens, linkedClusters, ownRanked, market, live, footprint, kinds: kindsOf(judged), published: lastPublished(judged) };
 }
 
 /** The stored top tens of the eligible rows' scans and of the `live` ones. */

@@ -54,7 +54,7 @@ const mark = (part: Part, have: number, need: number, short: boolean, pending = 
 /** What the research half reads: the pack, whether its research is still queued, and the room for the type's floor. */
 interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own" | "ideas">; pending?: boolean; words?: { have: number; need: number } | null }
 /** What a row's cached research holds: on-topic readable results (`R`) and their addresses, the buyer questions they
- *  answer (`Q`), the results stating a recent figure (`F`), the results laid out in three or more steps, its
+ *  answer (`Q`), the results stating a recent figure (`F`), the results that show how the task is done, its
  *  "People also ask", its first organic results (`top`), the site's own facts on its topic (`facts`), and on a rival-only
  *  `vs` search (R31), how many of the rivals it names have an own page read. */
 export interface ResearchRead { R: number; Q: number; F: number; stepPages: number; asked: number; urls: string[]; top?: readonly TopTenRow[]; facts?: number; rivals?: { need: number; have: number } }

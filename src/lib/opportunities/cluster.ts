@@ -202,10 +202,14 @@ const shapeOf = (m: Member): { family: Family; type: OpportunityType } => (m.kin
 const plansANewPage = (m: Member): boolean => shapeOf(m).family === "write" || shapeOf(m).family === "earn";
 const queryOf = (m: Member): string | null => (m.kind === "row" ? m.row.targetQuery : m.candidate.targetQuery);
 
-/** The search whose stored results page a member was read from; an asked question shares its parent's. */
-function serpOf(m: Member): string | null {
-  const evidence = m.kind === "row" ? m.row.evidence : m.candidate.evidence;
-  return (evidence.family === "write" ? evidence.askedBeside?.term : undefined) ?? queryOf(m);
+const asksATask = (query: string | null | undefined): boolean => SHAPES.task.test(queryKey(query ?? ""));
+
+/** The search whose stored results page a member was read from; an asked question shares its parent's. `task`: a how-to
+ *  seen beside a search that is none, which is another page: it shares that results page only with the how-tos beside it. */
+function serpOf(m: Member): { search: string | null; task: boolean } {
+  const evidence = m.kind === "row" ? m.row.evidence : m.candidate.evidence, query = queryOf(m);
+  const beside = evidence.family === "write" ? evidence.askedBeside?.term : undefined;
+  return { search: beside ?? query, task: beside !== undefined && asksATask(query) && !asksATask(beside) };
 }
 
 const bandOf = (m: Member): Winnability | null => (m.kind === "row" ? m.row.fitBand : m.candidate.fitBand);
@@ -347,28 +351,28 @@ function joinTopics(
   const keyOfQuery = new Map<string, string>();
   const keyOfSerp = new Map<string, string[]>();
   const keyOfMarket = new Map<string, string[]>();
-  const tops: { key: string; urls: readonly string[] }[] = [];
+  const tops: { key: string; task: boolean; urls: readonly string[] }[] = [];
   for (const [key, members] of byKey) {
     for (const member of members) {
       const query = queryOf(member);
       if (query === null || !plansANewPage(member)) continue;
       keyOfQuery.set(queryKey(query), key);
       // One results page is one topic: its own search and the questions it showed.
-      const serp = queryKey(serpOf(member) ?? query);
+      const { search, task } = serpOf(member), serp = queryKey(search ?? query);
       // So is one search in the market's own words: a held row keyed before them joins its twin.
-      for (const [byShared, shared, by] of [[keyOfSerp, serp, "top_ten"], [keyOfMarket, marketKey(query), "key"]] as const) {
+      for (const [byShared, shared, by] of [[keyOfSerp, `${task}\n${serp}`, "top_ten"], [keyOfMarket, marketKey(query), "key"]] as const) {
         if (shared === null) continue;
         const sharing = byShared.get(shared) ?? [];
         for (const other of sharing) join(other, key, by);
         byShared.set(shared, [...sharing, key]);
       }
       const urls = topTens.get(serp);
-      if (urls !== undefined) tops.push({ key, urls });
+      if (urls !== undefined) tops.push({ key, task, urls });
     }
   }
   for (let i = 0; i < tops.length; i++) {
     for (let j = i + 1; j < tops.length; j++) {
-      if (tops[i]!.key !== tops[j]!.key && shareATopTen(tops[i]!.urls, tops[j]!.urls)) join(tops[i]!.key, tops[j]!.key, "top_ten");
+      if (tops[i]!.key !== tops[j]!.key && tops[i]!.task === tops[j]!.task && shareATopTen(tops[i]!.urls, tops[j]!.urls)) join(tops[i]!.key, tops[j]!.key, "top_ten");
     }
   }
   for (const [search, sameAs] of sameQuestion) {

@@ -275,7 +275,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
     async judgedVersions(siteId) {
       const [live, judged] = await Promise.all([
         dbAdmin().from("publications")
-          .select("id, live_url, drafts(opportunities(type, target_query, evidence))")
+          .select("id, live_url, published_at, drafts(written_as:meta->>contentType, opportunities(type, target_query, evidence))")
           .eq("site_id", siteId).not("published_at", "is", null).not("live_url", "is", null).is("unpublished_at", null).order("published_at", { ascending: true }),
         everyRow(() => dbAdmin().from("page_verdicts").select("id, publication_id, week_start, verdict").eq("site_id", siteId).order("week_start", { ascending: false }).order("id")),
       ]);
@@ -284,9 +284,9 @@ export function supabaseOpportunityStore(): OpportunityStore {
       // Newest week first, so the first row of each version is its latest.
       const latest = new Map<string, JudgedVersion["latest"]>();
       for (const row of judged.data ?? []) if (!latest.has(row.publication_id)) latest.set(row.publication_id, { week: row.week_start, verdict: row.verdict } as JudgedVersion["latest"]);
-      return (live.data ?? []).flatMap(({ id, live_url: url, drafts }) => {
+      return (live.data ?? []).flatMap(({ id, live_url: url, published_at: publishedAt, drafts }) => {
         const o = drafts?.opportunities;
-        return o == null ? [] : [{ url: url!, row: { type: o.type as OpportunityType, targetQuery: o.target_query, evidence: o.evidence as Evidence | null }, latest: latest.get(id) ?? null }];
+        return o == null ? [] : [{ url: url!, row: { type: o.type as OpportunityType, targetQuery: o.target_query, evidence: o.evidence as Evidence | null }, latest: latest.get(id) ?? null, publishedAt, writtenAs: drafts?.written_as ?? null }];
       });
     },
 

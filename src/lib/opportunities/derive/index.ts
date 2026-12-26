@@ -31,7 +31,7 @@ import { applyKnownContent, type KnownContentGate } from "./known";
 import { writeCandidates } from "./write";
 import { judgeFit, type FitJudgement, type FitSearch } from "./fit";
 import { showsDemand } from "@/lib/generate/standard";
-import { askedOfReport, askedSupply, askedTopics, brandsOf, candidateFor, namesOwnOnly, noLongerRelevant, productsNamed, proposedTopics, rivalBrandOnly, rivalNamesOf, rivalPriceOf, sourceOf } from "./topics";
+import { askedOfReport, askedSupply, askedTopics, brandsOf, candidateFor, namesOwnOnly, noLongerRelevant, productsNamed, proposedTopics, rivalBrandOnly, rivalNamesOf, rivalPriceOf, sourceOf, thingsOf } from "./topics";
 import { judgeTyped, writeBuyerSearches } from "./buyer-searches";
 import { ledgerSourceOf, supplyLedger, writable, type LedgerSource, type SupplyLedger } from "./ledger";
 import { keptAfterCollapse, topUpRecord, topUpWithPurchase, type TopUpSource, type TopUpTopic } from "./top-up";
@@ -136,8 +136,9 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const aRivalsBrand = (row: { targetQuery: string | null }): boolean =>
     row.targetQuery !== null && rivalBrandOnly(row.targetQuery, { market, own: named.own, rivals: named.rivals });
   // Nor is a search nobody would type as it stands.
+  const things = thingsOf({ report: a.report, market });
   const notASearch = (row: { targetQuery: string | null }): boolean =>
-    row.targetQuery !== null && malformedSearch(row.targetQuery, market?.rivals) !== null;
+    row.targetQuery !== null && malformedSearch(row.targetQuery, market?.rivals, things) !== null;
   const gone = new Map<string, Dismissal["by"]>();
   for (const row of held) {
     if (row.status !== "open") continue;
