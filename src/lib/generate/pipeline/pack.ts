@@ -10,8 +10,7 @@
 // its handle. What the written page adds is counted on its own words (`./adds.ts`).
 //
 // **What the pages above a page cover** (`../rules/gaps.ts`): on a new how-to or Q&A, the pack carries `gaps` — the subtopics two or more of the top results head a section with
-// that the page heads none with, each with the claims of the pack it may be written from. A gap no claim speaks to is
-// not carried.
+// that the page heads none with, each with the claims it may be written from. A gap no claim speaks to is not carried.
 //
 // Pure. The reads are the caller's (`../index.ts`, `scripts/page/`).
 import { SHAPES, modelInstruction } from "@/lib/locale/language";
@@ -35,7 +34,7 @@ import { templateOf, TEMPLATES, type PackNeed } from "../templates";
 import type { WritingMarket } from "../voice/market";
 import type { PromptKnowledge, PromptProfile } from "../voice/profile-block";
 import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/register";
-import { forItsBuyers } from "./buyers";
+import { forItsBuyers, pageBuyers } from "./buyers";
 import type { SourcedFact } from "./grounding";
 import { agesOf, newestCredible, type SourceAges } from "./claims";
 import { belongs, byTier, subjectStems, type SourceMix } from "./source-tier";
@@ -513,9 +512,7 @@ export function freshFirst<T extends { fact: { passage: string } }>(facts: reado
 }
 
 export function buildPack(given: PackInputs): ContextPack {
-  const { opportunity: row } = given, searches = [...new Set([...(row.targetQuery === null ? [] : [row.targetQuery]), ...row.absorbedQueries])];
-  const fit = row.evidence?.family === "write" || row.evidence?.family === "earn" ? (row.evidence.fitFact ?? null) : null, buyer = (given.market as { buyer?: unknown } | null | undefined)?.buyer;
-  const a = forItsBuyers(given, { domain: given.site.domain, searches, fitUrl: fit?.source.kind === "page" ? fit.source.url : null, buyer: typeof buyer === "string" ? buyer : (given.profile?.audience ?? []).join(". ") });
+  const a = forItsBuyers(given, pageBuyers(given)), searches = [...new Set([...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries])];
   const angle = a.opportunity.evidence !== undefined && "angle" in a.opportunity.evidence ? a.opportunity.evidence.angle : null, question = (angle == null ? null : a.opportunity.title) ?? searches[0] ?? a.opportunity.title ?? a.opportunity.targetRef; // a kept angle is the page's question
   const livePages = a.livePages ?? [], language = a.locale?.language ?? "en";
   // The site's own measurements only on a research page.
@@ -534,6 +531,7 @@ export function buildPack(given: PackInputs): ContextPack {
   const products = a.research.products
     .map((product) => ({ ...product, pages: product.pages.filter((url) => current.some((fact) => fact.product === product.domain && fact.url === url)), ...((prices) => (prices.length === 0 ? {} : { prices }))(statedPrices(product.domain, claims)) }))
     .filter((product) => product.pages.length > 0);
+  const fit = a.opportunity.evidence?.family === "write" || a.opportunity.evidence?.family === "earn" ? (a.opportunity.evidence.fitFact ?? null) : null;
   const business = { name: a.site.businessName, domain: a.site.domain, category: a.category, byline: a.byline, voice: a.voice, market: a.market ?? null, rivals: [...a.site.rivals] };
   const theirs = a.sitePages.map((page) => ({ url: page.status === "published" ? (page.url ?? null) : null, answers: page.question === null ? [] : [page.question, templateQuestion(page.question, language)] }));
   const { questions, elsewhere } = buyerQuestions({

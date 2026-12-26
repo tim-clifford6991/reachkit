@@ -5,6 +5,7 @@
 import { SHAPES } from "@/lib/locale/language";
 import type { PromptProfile } from "../voice/profile-block";
 import type { SourcedFact } from "./grounding";
+import type { PackInputs } from "./pack";
 
 type Buyers = "trade" | "home";
 
@@ -49,10 +50,26 @@ function stated(statement: string, texts: readonly ReadonlySet<string>[]): numbe
   return words.length === 0 ? 0 : Math.max(0, ...texts.map((text) => words.filter((word) => text.has(word)).length / words.length));
 }
 
+interface PageBuyers {
+  domain: string;
+  searches: readonly string[];
+  /** The page of the fact the topic was chosen on. */
+  fitUrl: string | null;
+  /** Whom the business sells to, as its market or profile says. */
+  buyer: string;
+}
+
+/** What says whom a page is for. */
+export function pageBuyers({ site, opportunity, market, profile }: Pick<PackInputs, "site" | "opportunity" | "market" | "profile">): PageBuyers {
+  const { evidence, targetQuery, absorbedQueries } = opportunity, buyer = (market as { buyer?: unknown } | null | undefined)?.buyer;
+  const source = evidence?.family === "write" || evidence?.family === "earn" ? evidence.fitFact?.source : undefined;
+  return { domain: site.domain, searches: [targetQuery ?? "", ...absorbedQueries], fitUrl: source?.kind === "page" ? source.url : null, buyer: typeof buyer === "string" ? buyer : (profile?.audience ?? []).join(". ") };
+}
+
 /** The facts and profile without the terms of a section for other buyers than the page's. The page's buyer is the one its
  *  searches name, else the one its fit fact's section is for, else the business's own. A statement kept with no address (a
  *  promise, a merged offering's feature) goes where such a section words it more closely than any other page does. */
-export function forItsBuyers<T extends { facts: readonly SourcedFact[]; profile: PromptProfile | null }>(a: T, page: { domain: string; searches: readonly string[]; fitUrl: string | null; buyer: string }): T {
+export function forItsBuyers<T extends { facts: readonly SourcedFact[]; profile: PromptProfile | null }>(a: T, page: PageBuyers): T {
   const reader = buyersNamed(page.searches.join(" ")) ?? (page.fitUrl === null ? null : sectionBuyers(page.fitUrl, page.domain)) ?? buyersNamed(page.buyer);
   const others = (url: string): boolean => (sectionBuyers(url, page.domain) ?? reader) !== reader;
   const base = a.profile?.knowledge;
