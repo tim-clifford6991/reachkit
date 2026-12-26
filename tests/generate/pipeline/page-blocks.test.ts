@@ -204,13 +204,13 @@ describe("required_blocks — the first block a generated page lacks", () => {
     expect(howTo(3).missing()).toBeNull();
   });
 
-  it("issue 1486: page D's stored steps, three naming the business, are stopped; one of the business's own is not", () => {
+  it("issue 1486: page D's stored steps, three naming the business, are marked, and so is one alone", () => {
     const live = readFileSync(path.resolve(__dirname, "../../../scripts/eval-content/prose/live/how-to-rank-in-ai-overview.md"), "utf8");
     const stored = live.split("\n").filter((line) => /^\d+\. /.test(line));
     const reachkit = { domain: "example.com", businessName: "ReachKit" };
     expect(howTo(0, stored, reachkit).missing()).toBe("own_steps");
     const task = [...Array.from({ length: 4 }, (_, index) => `${index + 1}. ${prose("steps", index, 1)}`), `5. ${stored[1]!.slice(3)}`];
-    expect(howTo(0, task, reachkit).missing()).toBeNull();
+    expect(howTo(0, task, reachkit).missing()).toBe("own_steps");
   });
 
   it("a Sources list is the one heading that is not a question", () => {

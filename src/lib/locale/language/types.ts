@@ -201,6 +201,8 @@ export interface LanguagePack {
   // ── A generated page's own words ────────────────────────────────────────
   /** The heading code gives a business section the writer left out. */
   businessHeading(name: string): string;
+  /** The line code prints above a how-to's filled-in example, whose table no source backs. */
+  madeUp: string;
   /** The business's own measurement, on the page's subject, its day already written out (SPEC §7 *Two pools of facts*). */
   ownData: {
     /** `count` of `total` AI answers named `named` (a competitor where null); not `counted`, a count is all or none, said plainly. */

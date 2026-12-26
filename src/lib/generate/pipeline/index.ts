@@ -48,7 +48,7 @@ import { urlKey } from "../links/select";
 import { recordedRulesValue, recordedRunValue, recordedVerdictValue } from "../record";
 import { deployedStandard, evidenceOf, meetsStandard } from "../standard";
 import { batteryCleared, type BatteryOutcome } from "../rules";
-import { renumberSteps, withoutBrokenLinks } from "../rules/blocks";
+import { renumberSteps, withoutBrokenLinks, withoutOwnSteps } from "../rules/blocks";
 import { proseNotes } from "../rules/prose";
 import { linksOf } from "../rules/text";
 import { titleFigures } from "../rules/title";
@@ -288,7 +288,8 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
   const finish = (asWritten: PageParts): Finished => {
     // The row's fit fact stands in the business section, added in code at 0¢.
     const parts = grounding === undefined ? asWritten : withFitFact(asWritten, { pack, template, businessName: a.site.businessName });
-    const shaped = layoutPage(parts, template, tidy);
+    const doing = parts.sections.map((section) => (section.key === "steps" ? { ...section, body: withoutOwnSteps(section.body, tidy.title, { template, businessName: a.site.businessName, domain: a.site.domain }) } : section));
+    const shaped = layoutPage({ ...parts, sections: doing }, template, tidy);
     // With no passage of its own, the page names the business nowhere: not in its body, its FAQ or its closing line.
     const quiet = (text: string): boolean => grounding !== undefined || !namesBrand(text, a.site);
     const glance = tabledHeading(template, shaped.sections);

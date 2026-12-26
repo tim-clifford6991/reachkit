@@ -337,7 +337,7 @@ export async function main(opts: Options): Promise<number> {
             // ask beside its target, for its headings.
             questions: true,
             look: opts.look,
-            sources: sourcesNeed(type),
+            sources: sourcesNeed(type), howTo: type === "how_to",
             ...(type === "insights" ? { recent: { searches: [category, ...writingFor.synonyms], days: RESEARCH.recentDays, market: writingFor } } : {}),
           });
       if (research.pending === true) throw new Error(`Its searches are still on the queue: nothing was written. ${cents(ledger.spentCents())} spent.`);
