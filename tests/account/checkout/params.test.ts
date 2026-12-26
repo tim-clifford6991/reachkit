@@ -86,7 +86,7 @@ describe('REQ-020 c6 — "their company, their role, and what they mean to use t
 
   it("the object has exactly the declared keys, and the launch only adds `discounts` — an added field fails here", () => {
     const keys = ["automatic_tax", "billing_address_collection", "currency", "custom_fields", "custom_text", "line_items", "mode", "phone_number_collection", "tax_id_collection"];
-    expect(Object.keys(checkoutParams(new Date("2027-01-02T00:00:00Z"))).sort()).toEqual(keys);
+    expect(Object.keys(checkoutParams(new Date("2027-01-16T00:00:00Z"))).sort()).toEqual(keys);
     expect(Object.keys(params).sort()).toEqual([...keys, "discounts"].sort());
   });
 });
