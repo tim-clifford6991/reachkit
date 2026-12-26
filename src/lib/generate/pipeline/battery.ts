@@ -32,7 +32,7 @@ import { stops } from "../record";
 import { reportFactsAllowed } from "./report-scope";
 import { withSources } from "./sources";
 import { datesOf } from "./dated";
-import { comparisonTable } from "./table";
+import { comparisonTable, withTableSums } from "./table";
 import { targetOf, titleRuleFor } from "./title";
 import type { FaqEntry } from "./write";
 
@@ -57,7 +57,8 @@ export function batteryBasis(a: {
    *  sources a figure, since they were never held to the ones the pack picked. */
   ownWords?: true;
 }) {
-  const { pack, site } = a;
+  const { site } = a;
+  let { pack } = a;
   // A comparison written as another type for want of two rivals compares nobody, so it is told to
   // answer, not to compare.
   const becameQa = pack.type !== "listicle" && contentTypeOf(a.opportunity) === "listicle";
@@ -69,6 +70,8 @@ export function batteryBasis(a: {
   // The listicle's table, laid out from the pack before a word is written. The writer is handed the
   // same one (`./write.ts`).
   const table = pack.type === "listicle" && whole.blocks.table !== undefined ? comparisonTable(pack, whole.blocks.table.rivals) : null;
+  // The writer is handed the table, so a sentence that repeats one of its sums is as sourced as the table's own.
+  pack = withTableSums(pack, table);
   // A page's length follows the options or gaps it covers.
   const covered = table !== null ? table.options.length + (table.baseline === null ? 0 : 1) : (pack.gaps?.length ?? 0);
   // A kept page's own range ignores what it covers, but the room its pack fills counts its options (it has no gap sections).
@@ -115,7 +118,7 @@ export function batteryBasis(a: {
         }),
   };
   const factPages = [...pack.facts, ...ownFacts].map((fact) => fact.url);
-  return { ...a, factPages, template: whole, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
+  return { ...a, pack, factPages, template: whole, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
 }
 
 export type BatteryBasis = ReturnType<typeof batteryBasis>;

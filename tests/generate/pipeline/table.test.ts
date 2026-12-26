@@ -7,10 +7,15 @@ import "../env";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { packToday } from "../../../src/lib/fact-changes/correct";
+import { mentionsOn } from "../../../src/lib/fact-changes/match";
+import { batteryBasis } from "../../../src/lib/generate/pipeline/battery";
 import type { ContextPack, PackClaim } from "../../../src/lib/generate/pipeline/pack";
 import { completeTables } from "../../../src/lib/generate/pipeline/sources";
 import { misplacedClaims } from "../../../src/lib/generate/rules/rivals";
 import { comparisonTable, withTable, withTableSums } from "../../../src/lib/generate/pipeline/table";
+
+import { opportunity, siteInputs } from "../fixtures";
 
 /** The pack issue 1252's proof wrote its stopped listicle from: Meltwater's
  *  pricing page states no price and no feature page of its was read. */
@@ -54,6 +59,17 @@ describe("the writer names what buyers choose on, and code holds each value to i
     expect(withTableSums(plain, table).worked).toEqual(["288 €", "6 €"]);
     const line = `Büsch: [5 €](${claims[0]!.url}) je Brot.`;
     expect([misplacedClaims(line, rivals, plain.claims).size, misplacedClaims(line, rivals, facts).size]).toEqual([1, 0]);
+  });
+
+  it("a sentence may repeat the table's sums, and a changed price runs them again", () => {
+    const site = siteInputs({ businessName: "Hinkel", domain: "hinkel.example" }), topic = opportunity({ type: "comparison_page", targetQuery: "hinkel vs büsch" });
+    const { brief, pack: held } = batteryBasis({ pack: { ...pack, claims: claims.map((each) => ({ ...each, plan: null })) }, opportunity: topic, site, facts: [] });
+    expect([brief.facts.includes("288 €"), brief.marketFacts[0]!.sums]).toEqual([true, ["360 €"]]);
+    const change = { key: "p", kind: "price" as const, unit: "€", old: ["24"], was: "24 € pro Monat", now: "28 € pro Monat", url: offering.from, readAt: "2026-12-26" };
+    const body = "| Verglichen nach | Hinkel |\n| --- | --- |\n| Zwölf Monate | [288 € (24 € × 12)](https://hinkel.example/preise) |\n| Preis pro Brot | 6 € (24 € ÷ 4) |";
+    const swaps = mentionsOn({ title: "", heading: null, description: null, faq: [], body }, [change], { name: "Hinkel", domain: "hinkel.example", rivals: [] }, "de").map(({ text, fix }) => ({ from: text, to: (fix as { swap: string }).swap }));
+    expect(swaps.map(({ to }) => to)).toEqual(["[336 € (28 € × 12)](https://hinkel.example/preise)", "7 € (28 € ÷ 4)"]);
+    expect((packToday({ ...held, worked: ["288 €", "6 €"] }, { facts: [], profile: null, site, opportunity: topic }, swaps) as ContextPack).worked).toEqual(["336 €", "7 €"]);
   });
 });
 

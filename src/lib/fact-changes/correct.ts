@@ -15,6 +15,7 @@ import type { BatteryBasis } from "@/lib/generate/pipeline/battery";
 import { forItsBuyers, pageBuyers } from "@/lib/generate/pipeline/buyers";
 import { readPack, type PackInputs } from "@/lib/generate/pipeline/pack";
 import { sentencesFor, withoutUnfit } from "@/lib/generate/pipeline/repair";
+import { summedIn } from "@/lib/generate/pipeline/sums";
 import { checkStoredAt0, stoppedBy, storedBasis, type RecheckWorld } from "@/lib/generate/recheck";
 import type { MarketFactRead } from "@/lib/generate/rules/brief";
 import { checkGrounding } from "@/lib/generate/rules/grounding";
@@ -138,12 +139,13 @@ function isOld(fact: unknown, facts: RecheckWorld["facts"]): boolean {
 }
 
 /** The pack with the business as it stands today: its confirmed profile, without the terms it gives only
- *  its other buyers, and no passage its page no longer states. */
-function packToday(pack: unknown, world: Pick<RecheckWorld, "facts" | "profile" | "site" | "opportunity">): { facts: unknown[] } | undefined {
+ *  its other buyers, and no passage its page no longer states, and each sum `spans` ran again in place of the old one. */
+export function packToday(pack: unknown, world: Pick<RecheckWorld, "facts" | "profile" | "site" | "opportunity">, spans: readonly Pick<Span, "from" | "to">[] = []): { facts: unknown[] } | undefined {
   if (!Array.isArray((pack as { facts?: unknown } | undefined)?.facts)) return undefined;
-  const { fitFact, ...held } = pack as { facts: unknown[]; fitFact?: unknown; business?: { market?: Record<string, unknown> | null } };
+  const { fitFact, worked, ...held } = pack as { facts: unknown[]; fitFact?: unknown; worked?: string[]; business?: { market?: Record<string, unknown> | null } };
   const profile = world.profile == null ? null : forItsBuyers({ facts: world.facts, profile: world.profile }, pageBuyers({ site: world.site, opportunity: world.opportunity, market: (held.business?.market ?? null) as PackInputs["market"], profile: world.profile })).profile;
-  return { ...held, ...(fitFact === undefined || isOld(fitFact, world.facts) ? {} : { fitFact }), ...(profile === null ? {} : { profile }), facts: held.facts.filter((fact) => !isOld(fact, world.facts)) };
+  const sums = (side: "from" | "to") => spans.flatMap((span) => summedIn(span[side])?.is ?? []), gone = sums("from");
+  return { ...held, ...(worked === undefined ? {} : { worked: [...new Set([...worked.filter((is) => !gone.includes(is)), ...sums("to")])] }), ...(fitFact === undefined || isOld(fitFact, world.facts) ? {} : { fitFact }), ...(profile === null ? {} : { profile }), facts: held.facts.filter((fact) => !isOld(fact, world.facts)) };
 }
 
 const EMPTY_BOX_RE = /^:::[\w-]+[ \t]*\n+:::[ \t]*$/m;
@@ -208,7 +210,7 @@ export async function correctPage(a: {
   const marker = { sets: a.changes.map((change) => change.key), at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt }) => ({ old, was, now, url, readAt })) };
   const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.language)).filter((fact) => !isOld(fact, a.world.facts)) : meta.factsUsed;
   // The new sentence joins what the page was written from, so the figure check can trace the price it brings.
-  const pack = packToday(meta.pack, a.world), read = a.changes.filter((change) => change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
+  const pack = packToday(meta.pack, a.world, first.spans), read = a.changes.filter((change) => change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
   const versionMeta = { ...meta, ...(pack === undefined ? {} : { pack: { ...pack, facts: [...pack.facts, ...read] } }), heading: first.words.heading, description: first.words.description, faq: first.words.faq, factsUsed, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : a.live.publishedAt.toISOString(), correction: marker };
   const grounded = resourced(a.live.draft.grounded_fact, a.changes, a.language);
   // The row is saved before any call, so a retried step finds it and buys nothing twice.
@@ -258,7 +260,7 @@ export async function correctPage(a: {
       const pack = readPack(versionMeta), prior = a.priorCents + cents;
       if (pack === null || prior >= FACT_CORRECTION_CALL_C) return null;
       const basis = await storedBasis({ ...row, meta: versionMeta }, pack, world), ours = spans.map((span) => squash(renderOf(span.to))).filter((text) => text !== "");
-      const read = await withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId, priorCents: prior, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => ({ ...(await supported(cost, { words, basis, language: a.language, ours, old: (readPack(meta)?.facts ?? []).map((fact) => fact.passage), stored: factsOf(meta.marketFacts) })), spent: cost.spentCents() - prior }));
+      const read = await withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId, priorCents: prior, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => ({ ...(await supported(cost, { words, basis, language: a.language, ours, old: [...(readPack(meta)?.facts ?? []).map((fact) => fact.passage), ...(readPack(meta)?.worked ?? [])], stored: factsOf(meta.marketFacts) })), spent: cost.spentCents() - prior }));
       cents += read.spent;
       return read;
     }

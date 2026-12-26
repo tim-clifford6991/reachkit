@@ -4,11 +4,13 @@
 // business's own pages state them. Laid out by code; no model.
 import "../env";
 import { describe, expect, it } from "vitest";
+import { packToday } from "../../../src/lib/fact-changes/correct";
 import { forItsBuyers } from "../../../src/lib/generate/pipeline/buyers";
 import { layoutPage } from "../../../src/lib/generate/pipeline/compose";
 import { titleOf, titleRuleFor, unclaimedSuperlatives } from "../../../src/lib/generate/pipeline/title";
 import { titleFaults } from "../../../src/lib/generate/rules/title";
-import { pack } from "../fixtures";
+import { buildPack } from "../../../src/lib/generate/pipeline/pack";
+import { AT, opportunity, pack, report, siteInputs } from "../fixtures";
 import type { PageParts } from "../../../src/lib/generate/pipeline/write";
 import { TEMPLATES } from "../../../src/lib/generate/templates";
 import type { WrittenType } from "../../../src/lib/opportunities/content-type";
@@ -70,4 +72,13 @@ describe("a page states no term the business gives only to its other buyers", ()
     ["a German roaster's home page", kept("roester-example.de", "Kaffeetrinker zu Hause", "kaffee abo", roaster, ["Lieferung am nächsten Tag"]), [0]],
     ["software sold to one kind of buyer", kept("app-example.com", "small businesses", "invoicing software", [["/business", "€20 a month, cancel any time."], ["/", "€9 a month."]], ["Cancel any time"]), [0, 1, "Cancel any time"]],
   ])("%s", (_, got, want) => expect(got).toEqual(want));
+
+  it("a corrected page is given the profile a fresh one is", () => {
+    const profile = { job: null, products: [], audience: ["homeowners in Leeds"], promises: ["No call-out fee", "A call-out is £60"], vocabulary: [] };
+    const facts = plumber.map(([path, passage]) => ({ fact: { passage, url: `https://plumber-example.co.uk${path}`, readAt: AT }, sourceText: passage }));
+    const site = siteInputs({ businessName: "Leeds Plumbing", domain: "plumber-example.co.uk" }), topic = opportunity({ targetQuery: "boiler repair leeds", title: "boiler repair leeds" });
+    const fresh = buildPack({ type: "offering", opportunity: topic, site, category: "plumbing", byline: null, voice: null, profile, facts, research: { facts: [], products: [] }, report: report(), sitePages: [], links: [], now: AT });
+    expect(fresh.profile!.promises).toEqual(["A call-out is £60"]);
+    expect((packToday({ ...fresh, profile }, { facts, profile, site, opportunity: topic }) as typeof fresh).profile).toEqual(fresh.profile);
+  });
 });

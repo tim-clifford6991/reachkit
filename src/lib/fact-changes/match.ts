@@ -6,6 +6,7 @@ import type { Language } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import { namesSite, says } from "@/lib/measure/drivers";
 import { daysIn } from "@/lib/generate/pipeline/dated";
+import { resummed, summedIn } from "@/lib/generate/pipeline/sums";
 import { renderOf, sentencesOf, splitSentences } from "@/lib/generate/rules/text";
 import { addDays } from "@/lib/scan/weekly/week";
 import { fold, squash, type FactChange } from "./detect";
@@ -89,6 +90,10 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   const told = daysIn(text).some((day) => day < change.readAt.slice(0, 10));
   if (!told && fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;
   if (rivalOnly(text, whose)) return null;
+  // A sum the page's table states over the old price is run again over the new one in code; the call may state no sum.
+  const over = place === "cell" && (change.still ?? []).length === 0 && fresh.length === 1 ? summedIn(text)?.over : undefined;
+  const again = over !== undefined && figuresIn(over, language, true).some((figure) => mine(figure) && figure.values.some((value) => change.old.includes(value))) ? resummed(text, fresh[0]!.raw, language) : null;
+  if (again !== null) return { place, text, set: change.key, fix: { swap: again } };
   // It computes or compares with the figure where it names a rival, gives a share, or states another price, or another
   // count of the same thing.
   const compares = whose.rivals.some((rival) => says(text, rival)) || /%/.test(text) || figuresIn(text, language, true).filter((figure) => figure.kind === change.kind && (change.kind === "price" || figure.key === change.unit)).length > 1;

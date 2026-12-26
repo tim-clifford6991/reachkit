@@ -61,6 +61,21 @@ export function moneyAs(rate: Pick<Rate, "written">, value: number, language: La
   return rate.written.replace(DIGITS_RE, new Intl.NumberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(cents));
 }
 
+const SUMMED_RE = new RegExp(`(${AMOUNT_RE.source}) \\((${AMOUNT_RE.source}) ([×÷]) (\\d[\\d.,]*)\\)`, "iu");
+
+/** A table cell's own sum, "€588 (€49 × 12)": what it comes to and the price it runs over; `null` where it states none. */
+export function summedIn(text: string): { is: string; over: string } | null {
+  const at = SUMMED_RE.exec(text);
+  return at === null ? null : { is: at[1]!, over: at[2]! };
+}
+
+/** The same cell with its sum run over `price`; `null` where either is not read. */
+export function resummed(text: string, price: string, language: Language): string | null {
+  const at = SUMMED_RE.exec(text), rate = rateOf(price), by = Number(at?.[4]?.replace(/[.,]/g, ""));
+  if (at === null || rate === null || !(by > 0)) return null;
+  return text.replace(at[0], () => `${moneyAs(rate, at[3] === "×" ? rate.value * by : rate.value / by, language)} (${rate.written} ${at[3]} ${at[4]})`);
+}
+
 /** The price a claim lets a sum run over: a competitor's only off its own page's prices, with its plan known; anybody
  *  else's only where it is said of no product. What code makes of it goes on the claim's `sums`. */
 export function claimRate(claim: PackClaim): Rate | null {

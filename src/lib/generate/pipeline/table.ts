@@ -426,7 +426,7 @@ export function withTableSums(pack: ContextPack, table: ComparisonTable | null):
     const made = sums.filter((sum) => sum.product !== null && sum.product === claim.product && sum.url === claim.url && claim.kind === CLAIM_KIND.pricing).map((sum) => sum.is);
     return made.length === 0 ? claim : { ...claim, sums: [...new Set([...(claim.sums ?? []), ...made])] };
   });
-  return { ...pack, claims, ...(own.length === 0 ? {} : { worked: own }) };
+  return { ...pack, claims, ...(own.length === 0 ? {} : { worked: [...new Set([...(pack.worked ?? []), ...own])] }) };
 }
 
 const ROW_RE = /^[ \t]*\|.*\|[ \t]*$/;
