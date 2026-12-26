@@ -24,7 +24,7 @@ import type { LaidSection } from "./compose";
 import type { SourcedFact } from "./grounding";
 import { ageDays } from "./claims";
 import { sourcingUrls } from "./original";
-import { packStatements, type ContextPack, type PackClaim } from "./pack";
+import { packStatements, rivalsOnlyVersus, type ContextPack, type PackClaim } from "./pack";
 import { fittedTemplate } from "../standard";
 import { repairable, repairRecorded, repairRecordOf, type RepairRecord } from "./repair";
 import { stops } from "../record";
@@ -60,9 +60,12 @@ export function batteryBasis(a: {
   // A comparison written as another type for want of two rivals compares nobody, so it is told to
   // answer, not to compare.
   const becameQa = pack.type !== "listicle" && contentTypeOf(a.opportunity) === "listicle";
-  const pageType = becameQa && pageTypeOf(a.opportunity) === "market_comparison" ? "answer" : pageTypeOf(a.opportunity);
+  const typed = pageTypeOf(a.opportunity);
+  // A search naming two rivals alone reads as `product` off its words; only the pack says neither is the business.
+  const comparesRivals = typed !== null && pack.type === "listicle" && rivalsOnlyVersus(pack).length > 0;
+  const pageType = comparesRivals ? "market_comparison" : becameQa && typed === "market_comparison" ? "answer" : typed;
   // Owner Q9/D: a product page keeps its type's former length and sections.
-  const kept = pageType === "product";
+  const kept = typed === "product";
   const whole = fittedTemplate(pack, kept);
   // The listicle's table, laid out from the pack before a word is written. The writer is handed the
   // same one (`./write.ts`).
