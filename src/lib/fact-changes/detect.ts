@@ -4,7 +4,7 @@
 // Code keeps an answer only where the newer read states its sentence word for word and a lost sentence its old values.
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { FACT_CHANGE_FRESH_SENTENCES } from "@/lib/config/constants";
+import { FACT_CHANGE_FRESH_SENTENCES, FACT_CHANGE_STILL_SENTENCES } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
@@ -32,6 +32,8 @@ export interface FactChange {
   readAt: string;
   /** The last day a price that ends before the next pass is offered; `now` states it and the price after it. */
   until?: string;
+  /** What other pages of the site still state with the old figure, another plan's or an older page's: the call tells which a place means. */
+  still?: readonly string[];
   /** Products still offered whose names hold the old one. */
   keeps?: readonly string[];
 }
@@ -55,24 +57,37 @@ const sentences = (text: string, language: Language): { text: string; figures: F
 /** Whether a day falls between a read and the next weekly one. */
 const before = (day: string, at: Date): boolean => day >= localDay(at, "UTC") && day <= addDays(localDay(at, "UTC"), 7);
 
+/** One passage a live page of ours states, with the page of the site it was read on. */
+export interface CitedFact {
+  passage: string;
+  url: string;
+}
+
+const address = (url: string): string => url.replace(/\/+$/, "");
+const stated = (figures: readonly Figure[]): string[] => figures.flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`));
+
 /** The pages the call reads, one an address (its newest read), those that lost a figure first, within 12,000 characters: each that lost
- *  a sentence, or states a price and a day before the next pass. `cited` holds the
- *  business's passages our live pages were written from. */
-export function changedPages(reads: readonly { before: PageRead; after: PageRead; seen: readonly string[] }[], language: Language, cited: readonly string[] = []): ChangedPage[] {
-  const passages = cited.map(fold).filter((passage) => passage !== ""), parts = new Set(cited.flatMap((passage) => sentences(passage, language).map((sentence) => fold(sentence.text))));
+ *  a sentence, or states a price and a day before the next pass. `cited` holds the business's passages our live pages were
+ *  written from: one whose page no longer states its figure is lost whenever that happened. */
+export function changedPages(reads: readonly { before: PageRead; after: PageRead; seen: readonly string[] }[], language: Language, cited: readonly CitedFact[] = []): ChangedPage[] {
+  const passages = cited.map((fact) => fold(fact.passage)).filter((passage) => passage !== ""), parts = new Set(cited.flatMap(({ passage }) => sentences(passage, language).map((sentence) => fold(sentence.text))));
   const isCited = (text: string) => parts.has(fold(text)) || passages.some((passage) => fold(text).includes(passage));
-  const pages = new Map<string, ChangedPage>();
+  const pages = new Map<string, ChangedPage>(), late = new Set<string>();
   for (const { before: earlier, after, seen } of [...reads].sort((x, y) => x.after.at.getTime() - y.after.at.getTime())) {
     const newer = sentences(after.text, language), kept = new Set(newer.map((sentence) => fold(sentence.text)));
-    const older = sentences(earlier.text, language), said = older.flatMap((sentence) => sentence.figures.flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`)));
-    const gone = older.filter((sentence) => (sentence.figures.length > 0 || isCited(sentence.text)) && !kept.has(fold(sentence.text)) && seen.some((text) => text.includes(fold(sentence.text))));
+    const older = sentences(earlier.text, language), figures = new Set(newer.flatMap((sentence) => stated(sentence.figures)));
+    const lost = older.filter((sentence) => (sentence.figures.length > 0 || isCited(sentence.text)) && !kept.has(fold(sentence.text)) && seen.some((text) => text.includes(fold(sentence.text))));
+    const ours = cited.filter((fact) => address(fact.url) === address(after.url)).flatMap((fact) => sentences(fact.passage, language)).filter((sentence) => !kept.has(fold(sentence.text)) && !lost.some((each) => fold(each.text) === fold(sentence.text)) && stated(sentence.figures).some((figure) => !figures.has(figure)));
+    const gone = [...lost, ...new Map(ours.map((sentence) => [fold(sentence.text), sentence])).values()], said = [...older, ...ours].flatMap((sentence) => stated(sentence.figures));
+    if (lost.length === 0) late.add(after.url);
+    else late.delete(after.url);
     const held = new Set(older.map((sentence) => fold(sentence.text))), fresh = gone.every((sentence) => sentence.figures.length > 0) ? [] : newer.filter((sentence) => sentence.figures.length === 0 && !held.has(fold(sentence.text))).slice(0, FACT_CHANGE_FRESH_SENTENCES);
     const ends: boolean = daysNear(after.text, after.at).some((day) => before(day, after.at)) && newer.some((sentence) => sentence.figures.some((figure) => figure.kind === "price"));
     if (gone.length > 0 || ends) pages.set(after.url, { after, gone, now: [...newer.filter((sentence) => sentence.figures.length > 0), ...fresh].map((sentence) => sentence.text), said, ...(ends ? { ends } : {}) });
   }
   let room = 12_000;
   const priced = (page: ChangedPage) => Number(page.gone.some((sentence) => sentence.figures.length > 0));
-  return [...pages.values()].sort((x, y) => priced(y) - priced(x) || (x.after.url < y.after.url ? -1 : 1)).filter((page) => (room -= JSON.stringify([page.gone.map((s) => s.text), page.now]).length) >= 0);
+  return [...pages.values()].sort((x, y) => priced(y) - priced(x) || Number(late.has(x.after.url)) - Number(late.has(y.after.url)) || (x.after.url < y.after.url ? -1 : 1)).filter((page) => (room -= JSON.stringify([page.gone.map((s) => s.text), page.now]).length) >= 0);
 }
 
 /** The sets the call's answers make: each kept where the newer read states its sentence, a lost sentence its values, and
@@ -154,6 +169,13 @@ export function lastTwoReads(reads: readonly (PageRead & { rendered?: true })[])
     out.push({ before: sorted[Math.max(at, 0)]!, after, seen: sorted.slice(0, Math.max(at, 0)).map((read) => fold(read.text)) });
   }
   return out;
+}
+
+/** The sentences other pages of the site, as last read, state a changed figure's old value in. */
+export function stillStated(change: FactChange, newest: readonly PageRead[], language: Language): string[] {
+  if (change.kind !== "price" && change.kind !== "count") return [];
+  const old = new Set(change.old.map((value) => `${change.kind}|${change.unit}|${value}`));
+  return [...new Set(newest.filter((read) => address(read.url) !== address(change.url)).flatMap((read) => sentences(read.text, language)).filter((sentence) => stated(sentence.figures).some((figure) => old.has(figure))).map((sentence) => sentence.text))].slice(0, FACT_CHANGE_STILL_SENTENCES);
 }
 
 /** Whether another page of the site, read in the same pass, still states an offering one page dropped. */
