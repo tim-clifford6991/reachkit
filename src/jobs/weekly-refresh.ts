@@ -167,7 +167,7 @@ export async function startWeeklyScan(
       const checks: Awaited<ReturnType<typeof checkWeekResearch>> = [];
       for (let n = 0; at(n).length > 0; n++) checks.push(...(await step(`research-check-${a.siteId}-${n}`, () => checkWeekResearch({ ...week, rows: at(n) }))));
       await step(`commit-${a.siteId}`, () => commitWeek({ ...week, rows, ranking, checks }));
-      for (let n = 1, left = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = (await step(`facts-${a.siteId}-${n}`, async () => (await import("@/lib/fact-changes")).correctChangedFacts({ siteId: a.siteId, domain: a.domain, scanId: week.scanId, now: a.now, untilMs: Date.now() + TIMING.paidPassCeilingS * 1000 }))).left;
+      for (let n = 1, left = 1; left > 0 && n <= TIMING.weeklyCollectRounds; n++) left = (await step(`facts-${a.siteId}-${n}`, async () => (await import("@/lib/fact-changes")).correctChangedFacts({ siteId: a.siteId, pass: { domain: a.domain, scanId: week.scanId }, now: a.now, untilMs: Date.now() + TIMING.paidPassCeilingS * 1000 }))).left;
       await step(`links-${a.siteId}`, async () => (await import("@/lib/generate/unlink-gone")).unlinkGonePages({ siteId: a.siteId, domain: a.domain, since: a.now }));
     }
   } finally {

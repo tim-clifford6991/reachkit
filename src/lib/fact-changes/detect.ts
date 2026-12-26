@@ -9,7 +9,7 @@ import type { CostContext } from "@/lib/costs";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn, type Figure } from "@/lib/market/prompts/misstated";
 import { says } from "@/lib/measure/drivers";
-import { daysIn, daysNear } from "@/lib/generate/pipeline/dated";
+import { daysIn, daysNear, withoutDays } from "@/lib/generate/pipeline/dated";
 import { addDays, DAY_MS, localDay } from "@/lib/scan/weekly/week";
 
 /** One stored read of one page: its words, and when they were read. */
@@ -90,6 +90,9 @@ export function changedPages(reads: readonly { before: PageRead; after: PageRead
   return [...pages.values()].sort((x, y) => priced(y) - priced(x) || Number(late.has(x.after.url)) - Number(late.has(y.after.url)) || (x.after.url < y.after.url ? -1 : 1)).filter((page) => (room -= JSON.stringify([page.gone.map((s) => s.text), page.now]).length) >= 0);
 }
 
+/** A set of a price that ends is keyed on its last day, which tells it from one that has changed. */
+export const endingKey = (siteId: string, change: Pick<FactChange, "url" | "unit" | "old" | "until">): string => hash([siteId, change.url, "price", change.unit, change.old.join("/"), change.until ?? ""]);
+
 /** The sets the call's answers make: each kept where the newer read states its sentence, a lost sentence its values, and
  *  the change is one: `now` states a figure of its kind and unit, and each old value is stated nowhere in the newer read,
  *  or stated in `now` beside a value of its unit the older read never stated (a former price), or all stated in `now`
@@ -108,7 +111,7 @@ export function factChanges(siteId: string, pages: readonly ChangedPage[], answe
       const old = [...new Set(prices(text).filter((figure) => answer.old.some((value) => figure.values.includes(value) || figure.raw.replace(/[^\d.,]/g, "") === value.replace(/[^\d.,]/g, ""))).flatMap((figure) => figure.values))].sort();
       const stated = states(text, now) && daysNear(now, at).some((day) => day === until || day === addDays(until, 1));
       if (answer.kind !== "price" || old.length === 0 || !before(until, at) || !stated || !prices(now).some((figure) => !figure.values.some((value) => old.includes(value)))) continue;
-      const key = hash([siteId, url, "price", answer.unit, old.join("/"), until]);
+      const key = endingKey(siteId, { url, unit: answer.unit, old, until });
       sets.set(key, { key, kind: "price", unit: answer.unit, old, was: prices(text).find((figure) => old.includes(figure.values[0]!))!.raw, now, url, readAt: at.toISOString(), until });
       continue;
     }
@@ -176,6 +179,14 @@ export function stillStated(change: FactChange, newest: readonly PageRead[], lan
   if (change.kind !== "price" && change.kind !== "count") return [];
   const old = new Set(change.old.map((value) => `${change.kind}|${change.unit}|${value}`));
   return [...new Set(newest.filter((read) => address(read.url) !== address(change.url)).flatMap((read) => sentences(read.text, language)).filter((sentence) => stated(sentence.figures).some((figure) => old.has(figure))).map((sentence) => sentence.text))].slice(0, FACT_CHANGE_STILL_SENTENCES);
+}
+
+/** Whether a page read as a price's last day passes still sells at it under another end or none: a sentence that gave
+ *  the price, or the next one from a day, stands but for that day. One still giving that day is a page not yet renewed, and the price has ended. */
+export function movedOn(change: Pick<FactChange, "old" | "now"> & { until: string }, text: string, at: Date, language: Language): boolean {
+  if (daysNear(text, at).some((day) => day === change.until || day === addDays(change.until, 1))) return false;
+  const page = fold(withoutDays(text));
+  return sentences(change.now, language).some((sentence) => sentence.figures.some((figure) => figure.kind === "price" && (withoutDays(sentence.text) !== sentence.text || figure.values.some((value) => change.old.includes(value)))) && page.includes(fold(withoutDays(sentence.text))));
 }
 
 /** Whether another page of the site, read in the same pass, still states an offering one page dropped. */

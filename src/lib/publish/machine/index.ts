@@ -236,6 +236,7 @@ export function toMachineDraft(row: DraftRow): MachineDraft {
     claimRecheckOutstanding: false,
     told: toldOf(row.told),
     scheduledFor: row.scheduled_for ?? null,
+    ...((row.correction as { until?: unknown } | null)?.until === undefined ? {} : { atOnce: true as const }),
     governing: {
       vetoHours: governingVetoHours(row.sites?.veto_hours),
       publishTime: publishTimeOf(row.sites?.publish_time ?? null),

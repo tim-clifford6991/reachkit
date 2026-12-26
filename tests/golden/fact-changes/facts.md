@@ -146,12 +146,11 @@ $1,597 a month
 
 ## one-plan
 
-- body call: ReachKit costs €49 a month.
-- Lines changed (swaps only): 0 of 5
+- body swap: ReachKit costs €49 a month.
+- Lines changed (swaps only): 1 of 5
 
 ## old-date
 
-- body call: New customers after 15 Jan 2027 pay €79.
 - Lines changed (swaps only): 0 of 3
 
 # a cafe whose lunch price rises on New Year's Day
@@ -160,8 +159,8 @@ $1,597 a month
 
 ## lunch-in-galway
 
-- body call: Our set lunch is €14.
-- Lines changed (swaps only): 0 of 1
+- body swap: Our set lunch is €14.
+- Lines changed (swaps only): 1 of 1
 
 # a bakery whose offer ends
 
@@ -169,5 +168,5 @@ $1,597 a month
 
 ## roggenbrot
 
-- body call: Unser Roggenbrot kostet 3,50 €.
-- Lines changed (swaps only): 0 of 1
+- body swap: Unser Roggenbrot kostet 3,50 €.
+- Lines changed (swaps only): 1 of 1

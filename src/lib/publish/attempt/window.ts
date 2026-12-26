@@ -11,7 +11,7 @@ import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
 import { outsideOf } from "../ceilings";
 import { dbAdmin } from "@/lib/db";
 import { everyRow } from "@/lib/db/rows";
-import { keepsDate, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
+import { dayOver, keepsDate, publishDateAtOrAfter, reviewDeadline } from "../settings/clock";
 import { settingsOf } from "../settings/pair";
 import { failedGuard, machineDraftFor, transition } from "../machine";
 import { becomesPublishable } from "../publishable/predicate";
@@ -56,7 +56,7 @@ async function liveDestination(siteId: string): Promise<DestinationRow | null> {
 
 /** `generating → in_review`, with its window and its telling; any other state is left. With a customer
  *  as `by`, it opens from `needs_attention` (SPEC §7): the stopped page now passes every hard rule. */
-export async function enterReview(a: { draftId: string; at: Date; by?: Actor; windowless?: boolean }): Promise<ReviewEntry> {
+export async function enterReview(a: { draftId: string; at: Date; by?: Actor; windowless?: boolean; until?: string }): Promise<ReviewEntry> {
   const by = a.by ?? OPENED_BY;
   const from = by.kind === "customer" ? "needs_attention" : "generating";
   const draft = await machineDraftFor(a.draftId);
@@ -72,7 +72,8 @@ export async function enterReview(a: { draftId: string; at: Date; by?: Actor; wi
   const hours = (await isOwnerSite(draft.siteId)) ? 0 : draft.governing.vetoHours > 0 ? draft.governing.vetoHours : VETO.defaultHours;
   // A fact's correction is no day's page: it takes no date, and at 0 h or windowless goes at the next publish time.
   const correction = draft.outside === "correction";
-  const deadline = correction && (hours === 0 || a.windowless === true) ? a.at : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settingsOf(draft.governing));
+  // A price's correction waits for the price to end, on the site's clock and UTC's, however long the window.
+  const deadline = correction && a.until !== undefined ? new Date(Math.max(a.at.getTime(), dayOver(a.until, draft.governing.timezone).getTime())) : correction && (hours === 0 || a.windowless === true) ? a.at : reviewDeadline(a.at, hours, draft.scheduledFor ?? null, settingsOf(draft.governing));
   const stamped = await dbAdmin()
     .from("drafts")
     .update({ veto_deadline: deadline.toISOString() })
@@ -197,6 +198,7 @@ async function approveIfDue(row: WaitingRow, now: Date, dayTaken = false): Promi
   if (!publishableAndDue(draft, now)) return null;
 
   if (draft.state === "in_review") {
+    if (draft.atOnce === true && (await (await import("@/lib/fact-changes/stop")).setAsideMoved({ siteId: row.site_id, correction: row.correction, now }))) return null;
     const approved = dayTaken ? null : await transition(row.id, "approved", CLOSED_BY, { at: now });
     if (approved === null || !approved.ok) {
       if (approved !== null && approved.failedGuard === undefined) return null;

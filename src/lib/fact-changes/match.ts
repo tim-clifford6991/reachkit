@@ -56,14 +56,18 @@ export function namesOld(text: string, change: FactChange): boolean {
   return change.old.some((old) => splitSentences(squash(old)).some((part) => !fold(change.now).includes(fold(part)) && says(plain, part)));
 }
 
+/** Whether a text gives the last day of a price, or the day after: it stays true once that day has passed. */
+const datesEnd = (text: string, until: string): boolean => daysIn(text).some((day) => day === until || day === addDays(until, 1));
+
 /** Whether a text gives a price that is ending, or the one after it, and not the day it ends with its year: true only until that day, or only after it. */
-export function undatedPrice(text: string, change: FactChange, language: Language, only: "old" | "either" = "either"): boolean {
-  const until = change.until;
-  if (until === undefined || daysIn(text).some((day) => day === until || day === addDays(until, 1))) return false;
+export function undatedPrice(text: string, change: FactChange, language: Language): boolean {
   const values = (words: string) => figuresIn(words, language, true).filter((figure) => figure.kind === change.kind && figure.key === change.unit).flatMap((figure) => figure.values);
-  const ending = only === "old" ? change.old : [...change.old, ...values(change.now)];
-  return values(text).some((value) => ending.includes(value));
+  return change.until !== undefined && !datesEnd(text, change.until) && values(text).some((value) => [...change.old, ...values(change.now)].includes(value));
 }
+
+/** The figures a change brings: of a price that ends, those of its sentence that follow it. */
+export const freshOf = (change: FactChange, language: Language) =>
+  figuresIn(change.now, language).filter((figure) => figure.kind === change.kind && figure.key === change.unit && !(change.until !== undefined && figure.values.some((value) => change.old.includes(value))));
 
 /** How one place stating `change`'s old figure or item is corrected, or `null` where it is not a mention. */
 export function mentionIn(text: string, place: Place, change: FactChange, whose: Whose, language: Language): Mention | null {
@@ -73,14 +77,10 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
     return { place, text, set: change.key, fix: whole ? { swap: squash(change.now) } : "call" };
   }
   const mine = (figure: { kind: string; key: string }) => figure.kind === change.kind && figure.key === change.unit;
-  // A price about to end is never swapped, since both hold in turn; a place giving the next one from another day is wrong too.
-  if (change.until !== undefined) {
-    const misdated = daysIn(text).some((day) => day > change.readAt.slice(0, 10));
-    return undatedPrice(text, change, language, misdated ? "either" : "old") && !rivalOnly(text, whose) ? { place, text, set: change.key, fix: "call" } : null;
-  }
   const stated = figuresIn(text, language, true).filter(mine);
   if (!stated.some((figure) => figure.values.some((value) => change.old.includes(value)))) return null;
-  const fresh = figuresIn(change.now, language).filter(mine);
+  if (change.until !== undefined && datesEnd(text, change.until)) return null;
+  const fresh = freshOf(change, language);
   const own = new Set(stated.flatMap((figure) => figure.values));
   // A moved deadline: only a place stating the old bound (that day, or the day either side of it) is rewritten, never swapped.
   const ended = daysIn(change.was).filter((day) => !daysIn(change.now).includes(day));
@@ -90,7 +90,7 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   }
   // A place that told of the change before it came still gives the old price beside a day now past.
   const told = daysIn(text).some((day) => day < change.readAt.slice(0, 10));
-  if (!told && fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;
+  if (!told && change.until === undefined && fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;
   if (rivalOnly(text, whose)) return null;
   // A sum the page's table states over the old price is run again over the new one in code; the call may state no sum.
   const over = place === "cell" && (change.still ?? []).length === 0 && fresh.length === 1 ? summedIn(text)?.over : undefined;

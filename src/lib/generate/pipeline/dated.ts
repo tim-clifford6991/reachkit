@@ -103,6 +103,9 @@ export function daysNear(text: string, at: Date): string[] {
   return [...daysIn(text), ...[...text.matchAll(new RegExp(YEARLESS, "giu"))].flatMap((found) => [-1, 0, 1].flatMap((step) => textDay(`${found[1]!} ${at.getUTCFullYear() + step}`) ?? []).sort((a, b) => off(a) - off(b)).slice(0, 1))];
 }
 
+/** A text with each day it states taken out. */
+export const withoutDays = (text: string): string => text.replace(new RegExp(`${DATE_TEXT}|${YEARLESS}`, "giu"), "");
+
 /** When an event happened, as the claims call copied it off its page: with its year, the page's own words; with none, the
  *  day nearest the page's own. None where the page does not say it, or where it is the page's own day and the claim does
  *  not state it: a byline dates the article, never the event. */

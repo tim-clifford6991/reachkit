@@ -41,12 +41,12 @@ export async function setPages(siteId: string, keys: readonly string[]): Promise
 }
 
 /** The prices this week's pass read as ending before the next one, each with its last day, until that next pass reads the site again. */
-export async function endingPrices(siteId: string, now: Date): Promise<FactChange[]> {
-  const { data, error } = await dbAdmin().from("fact_changes").select("set_key, unit, old, was, now, source_url, read_at").eq("site_id", siteId).eq("kind", "price").gte("read_at", new Date(now.getTime() - 8 * DAY_MS).toISOString());
+export async function endingPrices(siteId: string, now: Date): Promise<(FactChange & { scan: string })[]> {
+  const { data, error } = await dbAdmin().from("fact_changes").select("set_key, unit, old, was, now, source_url, read_at, scan_id").eq("site_id", siteId).eq("kind", "price").gte("read_at", new Date(now.getTime() - 8 * DAY_MS).toISOString());
   if (error) throw new Error(`fact-changes: could not read the ending prices: ${error.message}`);
-  return (data ?? []).flatMap((row): FactChange[] => {
+  return (data ?? []).flatMap((row): (FactChange & { scan: string })[] => {
     const read = row.read_at.slice(0, 10), until = daysNear(row.now, new Date(row.read_at)).find((day) => day >= read && day <= addDays(read, 8));
-    return until === undefined ? [] : [{ key: row.set_key, kind: "price", unit: row.unit, old: row.old as string[], was: row.was, now: row.now, url: row.source_url, readAt: row.read_at, until }];
+    return until === undefined ? [] : [{ key: row.set_key, kind: "price", unit: row.unit, old: row.old as string[], was: row.was, now: row.now, url: row.source_url, readAt: row.read_at, until, scan: row.scan_id }];
   });
 }
 

@@ -44,7 +44,7 @@ import {
   schedulePublish,
   stopLeftPage,
 } from "@/jobs/engine";
-import { JOB_SUBJECT_CONCURRENCY, LLM_RUN_THROTTLE } from "@/lib/config/constants";
+import { JOB_SUBJECT_CONCURRENCY, LLM_RUN_THROTTLE, TIMING } from "@/lib/config/constants";
 import { fanOut, sendSubjects, settle } from "./fan-out";
 import { isDraftDue, nextPublishDate, openDraftDays, tickHour } from "./site-clock";
 import { CRONS } from "./schedule";
@@ -118,6 +118,8 @@ async function draftSite(input: JobInput): Promise<Outcome> {
           : { siteId, publishDate, outcome: "drafted", reason: result.instead ?? null, at }
       )
     );
+    // A page that went live since the pass and states a price about to end is corrected with the rest. Never throws.
+    await step("prices", async () => (await import("@/lib/fact-changes")).correctChangedFacts({ siteId, now: input.now, untilMs: Date.now() + TIMING.paidPassCeilingS * 1000 }));
     await step("links", () => addLinks({ siteId, now: input.now }));
     // Last, so a page the review let through is seen and nothing it covered is mailed.
     if (site !== null) await step("alert", () => alertSiteDay({ site, hour }));

@@ -11,16 +11,17 @@ import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { siteSets } from "@/lib/generate/recheck";
 import { failingClaims, storedLivePage } from "@/lib/generate/live-recheck";
 import { generateStore } from "@/lib/generate/store";
+import type { Locale } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import { readMeasuredText } from "@/lib/measure/text";
 import { opportunityById } from "@/lib/opportunities";
 import { holdOf, stoppedRefreshes } from "@/lib/publish/take-down/standing";
 import { correctPage, type PageOutcome } from "./correct";
-import { askedChanges, changedPages, hash, lastTwoReads, stillOffered, stillStated, type FactChange } from "./detect";
+import { askedChanges, changedPages, endingKey, hash, lastTwoReads, stillOffered, stillStated, type FactChange } from "./detect";
 import { mentionsOn, type LiveWords, type Mention, type Whose } from "./match";
 import { standingSettings } from "./settings";
 import { setAsideUnconfirmed } from "./stop";
-import { citedFacts, claimSets, setPages, setsHeld, storePages, type SetPage } from "./store";
+import { citedFacts, claimSets, endingPrices, setPages, setsHeld, storePages, type SetPage } from "./store";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 
@@ -35,27 +36,47 @@ function liveWords(title: string | null, body: string, meta: Record<string, unkn
   return { title: title ?? "", heading: text(meta.heading), description: text(meta.description), faq: faq as { question: string; answer: string }[], body };
 }
 
-/** The pass's fact step: what changed, and each page that states it corrected or listed. It never throws, so it never
- *  fails the pass or holds back its mail. `left` counts the pages the round's time ran out before. */
-export async function correctChangedFacts(a: { siteId: string; domain: string; scanId: string; now: Date; untilMs: number }): Promise<{ left: number }> {
+interface Step {
+  siteId: string;
+  /** The pass whose reads are judged. Absent, the step runs between two passes, on the prices the last one read as ending. */
+  pass?: { scanId: string; domain: string };
+  now: Date;
+  untilMs: number;
+}
+
+/** What a pass's reads say the business changed, and what the customer changed in Settings, each stored as a set. */
+async function changesOf(a: { siteId: string; scanId: string; domain: string }, locale: Locale) {
+  const { language } = locale;
+  const reads = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, recent: FACT_CHANGE_RECENT_SCANS })).map((read) => ({ url: read.url, text: read.text, at: read.measuredAt, ...(read.rendered === true ? { rendered: true as const } : {}) }));
+  const last = lastTwoReads(reads), judged = changedPages(last, language, await citedFacts(a.siteId));
+  const asked = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: judged, locale }));
+  const found = (asked ?? []).filter((change) => !stillOffered(change, reads)).map((change): FactChange => {
+    const still = stillStated(change, last.map((read) => read.after), language);
+    // The whole site states a price until it ends, which shows no other plan's.
+    return still.length === 0 || change.until !== undefined ? change : { ...change, still };
+  });
+  if (found.length > 0) await claimSets(a.siteId, a.scanId, found);
+  if (asked !== null) await setAsideUnconfirmed(a.siteId, found, judged.map((page) => page.after.url));
+  const settings = await standingSettings(a.siteId, a.domain), changes = [...found, ...settings];
+  for (const change of changes) console.log(JSON.stringify({ event: "fact_change_set", siteId: a.siteId, set: change.key, kind: change.kind, old: change.old, was: change.was, now: change.now, url: change.url }));
+  return { scanId: a.scanId, changes, settings };
+}
+
+/** The fact step, of a pass or of a day after it: what changed, and each page that states it corrected or listed. A day's
+ *  finds the pages that went live since and state a price about to end. It never throws, so it never fails the pass or
+ *  holds back its mail. `left` counts the pages the round's time ran out before. */
+export async function correctChangedFacts(step: Step): Promise<{ left: number }> {
+  const { siteId, pass } = step;
   try {
-    const locale = await siteLocale(a.siteId), { language } = locale;
-    const reads = (await readMeasuredText({ siteId: a.siteId, customerOnly: true, recent: FACT_CHANGE_RECENT_SCANS })).map((read) => ({ url: read.url, text: read.text, at: read.measuredAt, ...(read.rendered === true ? { rendered: true as const } : {}) }));
-    const last = lastTwoReads(reads), judged = changedPages(last, language, await citedFacts(a.siteId));
-    const asked = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: judged, locale }));
-    const found = (asked ?? []).filter((change) => !stillOffered(change, reads)).map((change): FactChange => {
-      const still = stillStated(change, last.map((read) => read.after), language);
-      // A price about to end is wrong undated wherever it stands, so no place of it is told it may stay.
-      return still.length === 0 || change.until !== undefined ? change : { ...change, still };
-    });
-    if (found.length > 0) await claimSets(a.siteId, a.scanId, found);
-    if (asked !== null) await setAsideUnconfirmed(a.siteId, found, judged.map((page) => page.after.url));
-    const settings = await standingSettings(a.siteId, a.domain), changes = [...found, ...settings];
-    for (const change of changes) console.log(JSON.stringify({ event: "fact_change_set", siteId: a.siteId, set: change.key, kind: change.kind, old: change.old, was: change.was, now: change.now, url: change.url }));
+    const ending = pass === undefined ? await endingPrices(siteId, step.now) : [];
+    if (pass === undefined && ending.length === 0) return { left: 0 };
+    const locale = await siteLocale(siteId), { language } = locale;
+    const { changes, settings, scanId } = pass === undefined ? { changes: ending.filter((change) => change.key === endingKey(siteId, change)), settings: [], scanId: ending[0]!.scan } : await changesOf({ siteId, ...pass }, locale);
+    const a = { ...step, scanId };
     const store = generateStore();
     const [site, report] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId)]);
     if (site === null || report === null) return { left: 0 };
-    const whose: Whose = { name: siteRulesOf(site, report).businessName, domain: a.domain, rivals: rivalNames(site.rivals) };
+    const whose: Whose = { name: siteRulesOf(site, report).businessName, domain: site.domain, rivals: rivalNames(site.rivals) };
     const [stopped, stored] = await Promise.all([stoppedRefreshes(a.siteId), setPages(a.siteId, changes.map((change) => change.key))]);
     let world: Awaited<ReturnType<typeof siteSets>> | undefined;
     const pages = new Map(changes.map((change) => [change.key, new Map((stored.get(change.key) ?? []).map((page) => [page.url, page]))]));
@@ -110,7 +131,10 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
       }
       const due = changes.filter((change) => !held.keys.has(change.key) && !spent(tried(change)));
       const mentions = mentionsOn(words, due, whose, language);
-      const touched = due.filter((change) => mentions.some((mention) => mention.set === change.key));
+      const named = due.filter((change) => mentions.some((mention) => mention.set === change.key));
+      // One version goes live at one moment: what is wrong today first, a price about to end by a later day's step.
+      const until = named.some((change) => change.until === undefined) ? undefined : named.map((change) => change.until!).sort()[0];
+      const touched = named.filter((change) => change.until === until);
       if (touched.length === 0) continue;
       const record = (outcome: PageOutcome & { live?: string }) => touched.forEach((change) => pages.get(change.key)!.set(url, row(outcome, tried(change), change.key)));
       // A page the customer edited, stopped or took down is theirs: listed, never corrected.
@@ -122,11 +146,11 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
     }
     for (const change of changes) {
       const kept: SetPage[] = [...pages.get(change.key)!.values()];
-      await storePages(a.siteId, change.key, kept, kept.some((page) => page.outcome === "corrected") ? opened : null, settings.includes(change) && (stored.get(change.key) ?? []).length === 0 ? a.scanId : undefined);
+      await storePages(a.siteId, change.key, kept, kept.some((page) => page.outcome === "corrected") ? opened : null, settings.some((each) => each === change) && (stored.get(change.key) ?? []).length === 0 ? a.scanId : undefined);
     }
     return { left };
   } catch (error) {
-    console.warn(JSON.stringify({ event: "fact_change_failed", siteId: a.siteId, error: error instanceof Error ? error.message : String(error) }));
+    console.warn(JSON.stringify({ event: "fact_change_failed", siteId, error: error instanceof Error ? error.message : String(error) }));
     return { left: 0 };
   }
 }
