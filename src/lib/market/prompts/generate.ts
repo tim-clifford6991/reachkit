@@ -37,6 +37,8 @@ export function panelOf(a: {
   questions: readonly string[];
   /** The wider questions, best first (`widerQuestions`). */
   wider?: readonly GeneratedPrompt[];
+  /** The site's own domain and every competitor stored for it, which no wider question names either. */
+  known?: readonly string[];
   siteName: string;
   rivals: readonly { name: string; domain: string }[];
   language: Language;
@@ -46,8 +48,9 @@ export function panelOf(a: {
   const names = [a.siteName, ...a.rivals.flatMap((rival) => [rival.name, brandOf(rival.domain)])].filter((name) => clean(name).length > 1);
   const free = (text: string): boolean => text !== "" && !namesAnyOf(text, names, a.language);
   const searches = [...new Set(a.searches.map((search) => clean(search).toLowerCase()))].filter(free).slice(0, TRACKED_PROMPTS.PANEL);
+  const known = (a.known ?? []).map(brandOf).filter((name) => name.length > 1);
   const distinct = distinctOf(searches.map((text): GeneratedPrompt => ({ kind: "search", text })), a.same);
-  const wider = distinctOf([...distinct, ...(a.wider ?? []).filter((item) => free(item.text))], a.same).slice(distinct.length).slice(0, Math.max(0, Math.ceil(distinct.length / 2) - 1));
+  const wider = distinctOf([...distinct, ...(a.wider ?? []).filter((item) => free(item.text) && !namesAnyOf(item.text, known, a.language))], a.same).slice(distinct.length).slice(0, Math.max(0, Math.ceil(distinct.length / 2) - 1));
   const taken = new Set(wider.map((item) => item.text));
   let questions = [...new Set(a.questions.map(clean))].filter((text) => free(text) && !taken.has(askedIn(text, a.place))).map((text) => ({ id: text, text }));
   const market = distinct.slice(0, distinct.length - wider.length).map(({ kind, text }): GeneratedPrompt => {

@@ -91,9 +91,10 @@ export function nextPromptSet(before: PromptSet, generated: readonly GeneratedPr
   const first = prompts.some((held) => held.wider) ? [] : generated.filter((p) => p.wider && !prompts.some((held) => asks(held, p)));
   if (first.length > 0) {
     const places = Math.max(prompts.length, generated.length) - first.length;
-    const kept = [...prompts].sort((x, y) => rank(x) - rank(y)).slice(0, places);
-    const more = generated.filter((p) => !p.wider && !kept.some((held) => asks(held, p))).slice(0, places - kept.length);
-    return { ...before, prompts: [...kept, ...[...more, ...first].map(entry)], rebuiltAt: at };
+    const more = generated.filter((p) => !p.wider && !prompts.some((held) => asks(held, p))).map(entry);
+    // Today's searches before the older stored ones, so a second run the same day finds none left to swap in.
+    const kept = [...prompts.filter((held) => rank(held) === 0), ...more, ...prompts.filter((held) => rank(held) === 1)].slice(0, places);
+    return { ...before, prompts: [...kept, ...first.map(entry)], rebuiltAt: at };
   }
   const dropped = before.prompts.length - prompts.length;
   const fresh = generated.filter((p) => !prompts.some((held) => asks(held, p)));

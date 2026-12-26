@@ -76,7 +76,11 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
       import("@/lib/market/infer/stored"),
       import("@/lib/site-profile/store"),
     ]);
-    const market = sections.market ?? (await readSiteMarket(siteId))?.stored.current ?? null;
+    const site = await readSiteMarket(siteId).catch((error: unknown) => {
+      if (sections.market === null) throw error;
+      return null;
+    });
+    const market = sections.market ?? site?.stored.current ?? null;
     if (market === null) {
       console.log(JSON.stringify({ event: "tracked_prompts", asked: 0, because: "no_market" }));
       return;
@@ -106,7 +110,7 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
       language,
       ...where,
     });
-    const panel = searches.length === 0 ? [] : panelOf({ searches, questions, wider, same, siteName, rivals: market.rivals, language, ...where });
+    const panel = searches.length === 0 ? [] : panelOf({ searches, questions, wider, known: [a.domain, ...(site?.competitors ?? [])], same, siteName, rivals: market.rivals, language, ...where });
     const set = nextPromptSet(stored, panel, new Date(), same);
     if (set.prompts.length === 0 || sections.sealed) return;
     if (set !== stored) await writePromptSet(siteId, set);
