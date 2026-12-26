@@ -96,19 +96,19 @@ export const SELECTION = Object.freeze({                    // BUILD §6.7 step 
 
 /** SPEC §6 *Write targets in the buyer's words*: how many buyer searches a
  *  pass asks the small tier to write, how many of them must be problems or
- *  how-tos, the words one may run to, and how many proposals one "would a
- *  buyer search this?" check reads. */
+ *  how-tos, the words one is asked to run to (a longer one is kept), how many
+ *  of the site's own problems, services and answered topics the call is
+ *  shown, and how many proposals one "would a buyer search this?" check reads. */
 export const BUYER_SEARCHES = Object.freeze({
-  max: 16, minProblems: 6, minWords: 2, maxWords: 10, maxChecked: 60,
+  max: 16, minProblems: 6, minWords: 2, aimWords: 9, coveredMax: 60, maxChecked: 60,
 } as const);
 
 /** SPEC §6 *Topics by business fit*: `gate`: below it a target is `low_fit`
  *  and never supply. `top`: the top fit, which ranks and gates nothing.
- *  `topShare`: the most of one pass's candidates that may hold the top fit —
- *  "under about 25%" — and `topMin` the floor of that count on a small set.
- *  `maxCandidates` bounds the one call. */
+ *  `titled`: how many of the top fit the one call also words titles for, as
+ *  the week's own title call words the rest. `maxCandidates` bounds the call. */
 export const TOPIC_FIT = Object.freeze({
-  gate: 1, top: 3, topShare: 0.25, topMin: 3, maxCandidates: 80,
+  gate: 1, top: 3, titled: 20, maxCandidates: 80,
 } as const);
 
 /** *Ranked by points*: a topic ranks behind one whose subject fewer pages of the week and of the last `recentPages`,
@@ -153,9 +153,11 @@ export const TAKE_DOWN = Object.freeze({
  *  that day and every such span after it until one is. */
 export const AUTOPILOT_STALL = Object.freeze({ cadenceDays: 1, stallFactor: 2 } as const); // §7
 
-/** SPEC §6 (*Topics by business fit*): two searches whose stored top tens
- *  share this many page addresses are one topic, so one page serves both. */
+/** SPEC §6 (*One URL per question*): two searches whose stored top tens
+ *  share this many page addresses are one topic unless judged apart, and a
+ *  pass asks that of at most `SAME_TOPIC_HINTS` pairs, ~15 tokens each. */
 export const SAME_TOPIC_SHARED_ADDRESSES = 4 as const;        // §6
+export const SAME_TOPIC_HINTS = 40 as const;
 
 /** SPEC §6: a page younger than this is never the target of a refresh. */
 export const REFRESH_MIN_AGE_DAYS = 30 as const;               // §6

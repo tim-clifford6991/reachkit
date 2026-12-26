@@ -4,6 +4,7 @@ import type {
   PageType, PlanReason, PlanWriteAs, TopicSource, UnreadyReason, Winnability,
 } from "./types";
 import { isSourceHost } from "@/lib/market/rivals/domains";
+import type { Dismissal } from "./cluster";
 import { contentTypeOf } from "./content-type";
 
 /** The row as `opportunities` stores it. `jsonb` members arrive parsed and
@@ -90,16 +91,22 @@ export function reviveDates(value: unknown): unknown {
 }
 
 export interface DismissedSearch {
+  id: string;
   query: string;
   volume: number | null;
   stopped: boolean;
+  fit?: number | null;
+  /** The topic a pass merged it into and by which link; absent where it was not merged. */
+  merged?: Pick<Dismissal, "into" | "by">;
 }
 
+const MERGED: ReadonlySet<Dismissal["by"]> = new Set<Dismissal["by"]>(["key", "top_ten", "same_question"]);
+
 /** A dismissed row's searches: its own, and a stopped topic's absorbed ones. */
-export function dismissedSearchesOf(row: Pick<OpportunityRow, "target_query" | "volume" | "stopped" | "absorbed_queries">): DismissedSearch[] {
+export function dismissedSearchesOf(row: Pick<OpportunityRow, "id" | "target_query" | "volume" | "stopped" | "absorbed_queries" | "business_fit">, dismissal?: Dismissal): DismissedSearch[] {
   const stopped = row.stopped === true;
   const queries = [row.target_query, ...(stopped ? (row.absorbed_queries ?? []) : [])];
-  return queries.flatMap((query) => (query === null ? [] : [{ query, volume: row.volume, stopped }]));
+  return queries.flatMap((query) => (query === null ? [] : [{ id: row.id, query, volume: row.volume, stopped, fit: row.business_fit ?? null, ...(dismissal !== undefined && MERGED.has(dismissal.by) ? { merged: dismissal } : {}) }]));
 }
 
 /** The row as the engine reads it: the schema's check constraints keep each cast's closed set, and dates in `evidence`

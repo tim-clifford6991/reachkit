@@ -469,11 +469,11 @@ describe("the supply step of a pass that measured up to the typing reserve", () 
         "topic-buyer-searches": [{ problems: phrased.slice(0, BUYER_SEARCHES.max), decisions: phrased.slice(BUYER_SEARCHES.max, 2 * BUYER_SEARCHES.max) }, 400],
         "topic-typed": [{ typed: searches.map((entry) => entry.i) }, 80],
         "topic-fit": [
-          { scores: searches.map((entry) => ({ i: entry.i, fit: fitOf.get(entry.search) ?? 2, fact: 0, angles: [] })), strongest: [] },
-          21 * searches.length + 120 * Math.ceil(searches.length * TOPIC_FIT.topShare),
+          { scores: searches.map((entry) => ({ i: entry.i, fit: fitOf.get(entry.search) ?? 2, fact: 0, angles: [] })) },
+          21 * searches.length + 120 * TOPIC_FIT.titled,
         ],
         "opportunity-typing": [{ type: input.derivedType, slug: input.derivedSlug, title: input.targetQuery }, 60],
-        "topic-same-question": [{ pairs: [] }, 20],
+        "topic-same-question": [{ pairs: [], apart: [] }, 20],
         "rival-inference": [
           { candidates: site.market.rivals.map((r) => ({ domain: r.domain, name: r.name, kind: "product", inMarket: true, basis: "ranks", closeness: "direct", reason: r.reason })) },
           600,

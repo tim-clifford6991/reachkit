@@ -1,8 +1,8 @@
 // SPEC §0 *Business fit*, §6 *Topics by business fit* — the pass's one judgement of fit: one call over every search the
 // pass would write, update or propose, stored on the row (`business_fit`) so nothing downstream judges it again.
 //
-// The scale is anchored (3: the searcher would buy this product instead of what the top results list), and the top is
-// bounded in code: at most `TOPIC_FIT.topShare` keep a 3, in the model's own order, and the rest are 2. A new topic of
+// The scale is anchored (3: the searcher would buy this product instead of what the top results list), and no count bounds
+// the top: the ranking orders the topics that share a score. A new topic of
 // 2 or 3 names the knowledge-base passage that answers it, and one naming none it was shown is stored as 1. The model
 // cannot add, drop or change a search. A search left unscored always comes back with why.
 import type { Language, Locale } from "@/lib/locale/locales";
@@ -29,7 +29,6 @@ const FIT_SCHEMA = z.strictObject({
       ),
     })
   ),
-  strongest: z.array(z.number().int()),
   // Required of the model; an answer without it still scores.
   subjects: z.array(z.strictObject({ name: z.string(), searches: z.array(z.number().int()) })).default([]),
 });
@@ -43,10 +42,10 @@ const taskIn = (language: Language): string => [
   "`market.category` and `market.synonyms` are the names buyers search this one market under. A search for the tools, software or services of any of them, or of a plain rewording of one, is the product's own category and not a neighbouring one: a 'best' list for it is 3 where it also names the product's buyer, and 2 otherwise.",
   "0 — no relation, or the search belongs to one of the markets in `notOurMarket`.",
   "Judge against `market` and `product` only. Volume, and how the search is worded, say nothing about fit.",
-  "At most a quarter of the searches may be 3. List the indexes you scored 3 in `strongest`, strongest first.",
+  "Score each search on its own against this scale, never against the other searches. Between two scores, give the lower.",
   "For each search scored 2 or 3, give `fact`: the `i` of the `product.knowledge` passage that shows this business can answer it from what it sells, does or knows. A search no passage answers is 1 at most. For 0 and 1, null.",
-  `For each search scored 3, give \`angles\`: ${ANGLE_ASK.pages}`,
-  `${ANGLE_ASK.title(language)} For 0, 1 and 2, no angles.`,
+  `For each search scored 3, the first ${TOPIC_FIT.titled} of them, give \`angles\`: ${ANGLE_ASK.pages}`,
+  `${ANGLE_ASK.title(language)} For every other search, no angles.`,
   "Last, put the index of every search, and of every entry of `others`, in one group of `subjects`: what the searcher is trying to sort out, named in one to four plain words. Rewordings, lists, comparisons, prices and named products of one kind of thing are one subject. Another problem, task or kind of help is another subject, also where this product answers both. Use a name in `named` word for word where one fits. `others` get no score.",
 ].join(" ");
 
@@ -68,16 +67,9 @@ export interface FitJudgement {
   subject?: string; // The subject it was grouped under; absent where the answer grouped it under none.
 }
 
-/** How many of `count` searches may keep the top fit. */
-export function topFitAllowance(count: number): number {
-  return Math.max(TOPIC_FIT.topMin, Math.ceil(count * TOPIC_FIT.topShare));
-}
-
-/** The scores as stored: one per index shown, a new topic of 2 or 3 naming no passage shown held at 1, and the top fit
- *  kept by the first `topFitAllowance` in the model's `strongest` order (an unranked 3 last), the rest at 2. Pure. */
-export function boundTopFit(
+/** The scores as stored: one per index shown, a new topic of 2 or 3 naming no passage shown held at 1. Pure. */
+export function fitsOf(
   scores: readonly { i: number; fit: number; fact?: number | null; angles?: readonly ProposedAngle[] }[],
-  strongest: readonly number[],
   searches: readonly Pick<FitSearch, "update" | "query" | "ranks">[],
   knowledge: KnowledgeDigest | null = null,
   names: { own: readonly string[]; rivals: readonly string[]; language?: Language } = { own: [], rivals: [] }
@@ -93,17 +85,6 @@ export function boundTopFit(
     const chosen = fit < TOPIC_FIT.gate ? null : pickAngle(score.angles ?? [], { search: search.query ?? "", sources, ranks: search.ranks ?? [], rivals: names.rivals, ...(names.language === undefined ? {} : { language: names.language }), ...(knowledge === null ? {} : { passages: knowledge.length }) });
     const angle = chosen && { pattern: chosen.pattern, promise: chosen.promise, gap: chosen.gap };
     out.set(score.i, { fit, title: chosen?.title ?? null, angle, fact: passage === null || passage.about === "offering" || passage.unquoted ? null : { text: passage.text, source: passage.source } });
-  }
-  const order = new Map<number, number>();
-  strongest.forEach((index, place) => {
-    if (!order.has(index)) order.set(index, place);
-  });
-  const top = [...out.entries()]
-    .filter(([, judged]) => judged.fit === 3)
-    .map(([index]) => index)
-    .sort((x, y) => (order.get(x) ?? Infinity) - (order.get(y) ?? Infinity) || x - y);
-  for (const index of top.slice(topFitAllowance(searches.length))) {
-    out.set(index, { ...out.get(index)!, fit: 2 });
   }
   return out;
 }
@@ -192,5 +173,5 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
   // Asked once more only where the answer came back unreadable, never cut off or refused; the cap still decides.
   const first = await ask(), answer = first.kind === "unmeasured" && first.because === "parse" ? await ask() : first;
   if (answer.kind === "unmeasured") return read(new Map(), answer.because ?? (answer.reason === "not_attempted" ? "spend_limit" : "no_answer"));
-  return read(boundTopFit(answer.value.scores, answer.value.strongest, searches, a.knowledge ?? null, { own: [a.domain], rivals: a.market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [], ...(a.locale === undefined ? {} : { language: a.locale.language }) }), "left_out", subjectsOf(answer.value.subjects));
+  return read(fitsOf(answer.value.scores, searches, a.knowledge ?? null, { own: [a.domain], rivals: a.market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [], ...(a.locale === undefined ? {} : { language: a.locale.language }) }), "left_out", subjectsOf(answer.value.subjects));
 }

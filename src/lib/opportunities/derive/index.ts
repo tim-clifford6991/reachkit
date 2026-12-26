@@ -19,7 +19,7 @@ import { addRejections, isRetarget, noRejections, type Evidence, type Opportunit
 import type { Candidate } from "./candidate";
 import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
-import { brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
+import { alikeResults, brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
 import { measuredBand, rebandFor } from "../readiness";
 import { ownSizeOf, proofOf } from "../winnability/bars";
 import { readOpportunity, type DismissedSearch } from "../row";
@@ -60,8 +60,6 @@ export interface DeriveInput {
   knowledge?: KnowledgeDigest | null;
   /** `sites.competitors`: still rivals an answer may cite where the report left them out. */
   competitors?: readonly string[];
-  /** The unbranded tracked prompts the buyer's searches are written from. */
-  prompts?: readonly string[];
   /** Where the business serves, which no offering's topic may name. */
   area?: MarketConclusion["serves"];
   /** The weekly pass may top a short site up, buying under its own cap (SPEC §7 *Pages left*); the deep pass and the evening never do. */
@@ -145,8 +143,24 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     const by = !dated.has(row.id) && aRivalsPrice(row) ? "rival_price" : (irrelevant(row) ?? (!neverDrafted ? null : aRivalsBrand(row) ? "rival_brand" : notASearch(row) ? "not_a_search" : null));
     if (by !== null) gone.set(row.id, by);
   }
-  // A dismissed topic returns only on a higher measured volume, and a stopped one never.
-  const dismissed = await store.dismissedSearches(a.siteId).catch(() => []);
+  const liveRead = store.liveOpportunityIds === undefined ? new Map<string, Date>() : await store.liveOpportunityIds(a.siteId).catch(() => null);
+  const firstLive = liveRead ?? new Map<string, Date>();
+  // A dismissed topic returns only on a higher measured volume, and a stopped one never. A merged one is followed to where
+  // its merges end: free where that is gone, judged again where only the model's word joined it to an open topic, and never
+  // where a page of the site took it in, or none could be read.
+  const everDismissed = await store.dismissedSearches(a.siteId).catch(() => []);
+  const standsAt = new Map(held.flatMap((row) => [[row.id, row], [queryKey(row.targetQuery ?? ""), row]] as const));
+  const mergedInto = new Map(everDismissed.map((row) => [row.id, row.merged?.into ?? null]));
+  const endOf = (into: string | null | undefined, left = everDismissed.length): "page" | "open" | "gone" => {
+    const row = standsAt.get(into ?? "");
+    if (into == null || liveRead === null || firstLive.has(into) || (row !== undefined && (row.status !== "open" || firstLive.has(row.id)))) return "page";
+    if (row !== undefined) return "open";
+    const next = mergedInto.get(into) ?? null;
+    return next === null || left === 0 ? "gone" : endOf(next, left - 1);
+  };
+  const orphaned = (row: DismissedSearch) => !row.stopped && row.merged !== undefined && endOf(row.merged.into) === "gone";
+  const judgedAgain = (row: DismissedSearch) => row.merged?.by === "same_question" && endOf(row.merged.into) === "open";
+  const dismissed = everDismissed.filter((row) => row.stopped || !(orphaned(row) || judgedAgain(row)));
   let stillDismissed = 0;
   const notDismissed = (candidate: Pick<Candidate, "targetQuery" | "volume">): boolean => {
     if (!dismissedUnchanged(candidate, dismissed)) return true;
@@ -161,7 +175,12 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
 
   // One fit judgement a pass, over derived, proposed and unjudged open rows; stored on the row.
   const judgedHere = derived.filter((candidate) => candidate.family !== "fix" && candidate.targetQuery !== null);
-  const written = await writeBuyerSearches(c, { market, prompts: a.prompts ?? [], brands, locale });
+  // What the site's pages answer first, then what its open topics will.
+  const answered = [...held.filter((row) => row.status !== "open"), ...held.filter((row) => row.status === "open")].flatMap((row) => row.targetQuery ?? []);
+  const wrote = await writeBuyerSearches(c, { market, knowledge: a.knowledge ?? null, covered: [...(a.inventory ?? []).map((page) => page.title), ...answered], brands, locale });
+  // A top topic whose merge target is gone is proposed again: no page is coming that answers it.
+  const returning = everDismissed.filter((row) => orphaned(row) && (row.fit ?? 0) >= TOPIC_FIT.top).map((row) => queryKey(row.query));
+  const written = [...new Set([...returning, ...wrote])];
   // SPEC §6: what buyers were seen asking beside the site's searches, from this report's SERPs and the store, at 0¢.
   const stored = await store.askedBeside(a.siteId, ASKED_TOPICS.maxAgeDays).catch(() => []);
   const seen = [...askedOfReport(a.report), ...stored];
@@ -170,16 +189,16 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const ownBrand = new Set(ownSearches.filter((query) => namesOwnOnly(query, named)).map(queryKey)).size;
   const taken = [...covered, ...derived, ...held].flatMap((row) => row.targetQuery ?? []);
   // The asked questions this pass would write unscored are scored in its one fit call, as no score is not planned.
-  const unreached = askedSupply({ report: a.report, market, asked: seen, refused: [], taken: [...taken, ...held.flatMap((row) => row.absorbedQueries)], dismissed: dismissed.map((row) => row.query), now: a.report.verdict.measuredAt });
+  const unreached = askedSupply({ report: a.report, market, asked: seen, refused: [], taken: [...taken, ...held.flatMap((row) => row.absorbedQueries)], dismissed: everDismissed.map((row) => row.query), now: a.report.verdict.measuredAt });
   const beyond = unreached.filter((topic) => !asked.some((one) => queryKey(one.query) === queryKey(topic.query))).length;
   const room = Math.max(0, TOPIC_FIT.maxCandidates - judgedHere.length - HELD_ROWS_JUDGED - beyond);
   const searchRivals = a.report.rivals.kind === "measured" ? a.report.rivals.value.map((rival) => rival.domain) : [];
   // SPEC §6: an earlier healthy pass's answers, as this pass checks its health after deriving and its late answers land later still.
-  const answered = await import("@/lib/scan/health-record").then(({ healthyPrompts }) => healthyPrompts(a.siteId)).catch(() => null);
+  const answers = await import("@/lib/scan/health-record").then(({ healthyPrompts }) => healthyPrompts(a.siteId)).catch(() => null);
   const have = held.filter((row) => !gone.has(row.id) && !a.liveTwins?.has(row.id) && writable(row)).length;
   const topUp = a.topUp === undefined ? undefined : topUpRecord(have);
   const takenKeys = new Set(taken.map(queryKey));
-  const gaps = competitorWins({ section: answered, competitors: [...business, ...searchRivals], ranked: a.rivalRows ?? new Map(), report: a.report, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...takenKeys], market, ...named, max: room });
+  const gaps = competitorWins({ section: answers, competitors: [...business, ...searchRivals], ranked: a.rivalRows ?? new Map(), report: a.report, asked: askedTopics(seen, a.report.verdict.measuredAt, Infinity), taken: [...takenKeys], market, ...named, max: room });
   const ownSources = [...gaps, ...proposedTopics({
     report: a.report,
     market,
@@ -314,7 +333,13 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     if (judged.title !== null) angle.set(withFit, judged.title);
     return withFit;
   });
-  for (const [index, subject] of judgement.others) await store.setEvidence(unnamed[index]!.id, { ...unnamed[index]!.evidence, subject });
+  // What this pass reads of a held row is stored, and stands for the row in the merge below.
+  const keep = async (row: Opportunity, change: Partial<Opportunity> & { evidence: Evidence }) => {
+    if (change.evidence !== row.evidence) await store.setEvidence(row.id, change.evidence);
+    const at = existing.findIndex((one) => one.id === row.id);
+    existing[at] = { ...existing[at]!, ...change };
+  };
+  for (const [index, subject] of judgement.others) await keep(unnamed[index]!, { evidence: { ...unnamed[index]!.evidence, subject } });
   for (const [index, row] of unjudged.entries()) {
     const judged = fits.get(judgedHere.length + index);
     if (judged === undefined) {
@@ -323,7 +348,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     }
     const source = sourceFor(row);
     await store.setBusinessFit(row.id, judged.fit, source, pageTypeOf({ ...row, source }));
-    if (isNewPage(row) || row.evidence.unscored !== undefined || judged.subject !== undefined) await store.setEvidence(row.id, withFact(row, judged).evidence);
+    await keep(row, { businessFit: judged.fit, evidence: isNewPage(row) || row.evidence.unscored !== undefined || judged.subject !== undefined ? withFact(row, judged).evidence : row.evidence });
   }
   // Fit ranks a proposal and gates only what the business does not sell; one the fit call left unanswered is kept unscored for the next pass.
   const proposed: Candidate[] = [];
@@ -386,7 +411,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     asked: seen,
     refused,
     taken: [...[...covered, ...labelled].flatMap((row) => row.targetQuery ?? []), ...existing.flatMap((row) => [row.targetQuery ?? [], ...row.absorbedQueries].flat())],
-    dismissed: dismissed.map((row) => row.query),
+    dismissed: everDismissed.map((row) => row.query),
     now: a.report.verdict.measuredAt,
   }).map((topic) => candidateFor(topic, { ...base, market, ownRanked }));
 
@@ -396,18 +421,21 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const measuredOwnRanked = outcomeOf(a.ownRanked).read ? ownRanked : null;
 
   // Each live page's search is asked once, by when it first went live (SPEC §6 *One URL per question*).
-  const firstLive = (await store.liveOpportunityIds?.(a.siteId).catch(() => undefined)) ?? new Map<string, Date>();
   // By search, the newest row last: the row a live page's newest version was written for.
   const liveOf = new Map(existing.flatMap((row) => (firstLive.has(row.id) && row.targetQuery !== null ? [[queryKey(row.targetQuery), row] as const] : [])));
   const ask = liveAsk(new Map([...liveOf].map(([search, row]) => [search, firstLive.get(row.id)!])), await store.latestCompletedScanAt(a.siteId, a.scanId).catch(() => undefined), a.report.verdict.measuredAt);
   // Held open rows are judged too, against each other and every topic with a page behind it, published ones included.
+  const isLive = (row: Opportunity) => row.status === "done" || firstLive.has(row.id);
   const judging = {
+    live: new Set(existing.filter(isLive).map((row) => queryKey(row.targetQuery ?? ""))),
     topics: existing.flatMap((row) => row.targetQuery ?? []),
     buyer: market?.buyer,
     angles: new Map([...existing, ...labelled, ...questions].flatMap((row) => (row.targetQuery === null || row.title == null ? [] : [[queryKey(row.targetQuery), row.title] as const]))),
   };
-  const judgedSame = await judgeSameQuestion(c, {
+  // A live page's shared results stay a merge by themselves, so only topics with no live page are asked about them.
+  const { same: judgedSame, apart } = await judgeSameQuestion(c, {
     ...judging,
+    alike: alikeResults([...labelled, ...questions, ...existing.filter((row) => !isLive(row))].filter(isNewPage), topTens),
     searches: [
       ...[...labelled, ...questions].filter(isNewPage).flatMap((candidate) => candidate.targetQuery ?? []),
       ...existing.filter((row) => row.status === "open" && isNewPage(row)).flatMap((row) => row.targetQuery ?? []),
@@ -416,14 +444,19 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   });
   // The backfill asks apart, so it never cuts the candidates' judgement short under the call's output pin.
   const judgedLive = new Map<string, string>();
-  for (let i = 0; ask.backfill && i < ask.searches.length; i += LIVE_ASK_BATCH) for (const pair of await judgeSameQuestion(c, { ...judging, searches: ask.searches.slice(i, i + LIVE_ASK_BATCH) })) judgedLive.set(...pair);
+  for (let i = 0; ask.backfill && i < ask.searches.length; i += LIVE_ASK_BATCH) for (const pair of (await judgeSameQuestion(c, { ...judging, searches: ask.searches.slice(i, i + LIVE_ASK_BATCH) })).same) judgedLive.set(...pair);
+  const withApart = <T extends Pick<Opportunity, "targetQuery" | "evidence">>(row: T, judged = apart.get(queryKey(row.targetQuery ?? ""))): T => (judged === undefined ? row : { ...row, evidence: { ...row.evidence, apart: [...new Set([...(row.evidence.apart ?? []), ...judged])] } });
+  for (const row of [...existing]) if (withApart(row) !== row) await keep(row, { evidence: withApart(row).evidence });
+  // Nor are two topics the fit call read as different subjects, as a list that long pairs a problem with a service; a live page's pair stands.
+  const subjects = new Map([...labelled, ...questions, ...existing].flatMap((row) => (row.targetQuery === null || row.evidence.subject === undefined ? [] : [[queryKey(row.targetQuery), row.evidence.subject] as const])));
+  const oneSubject = (x: string, y: string, [a, b] = [subjects.get(x), subjects.get(y)]) => a === undefined || b === undefined || a === b || judging.live.has(x) || judging.live.has(y);
   // Two searches that name different products are never one question, whatever the judgement says.
   const products = (query: string): string => productsNamed(query, { market, rivals: named.rivals });
-  const sameQuestion = new Map([...judgedSame, ...judgedLive].filter(([search, sameAs]) => products(search) === products(sameAs)));
+  const sameQuestion = new Map([...judgedSame, ...judgedLive].filter(([search, sameAs]) => products(search) === products(sameAs) && oneSubject(search, sameAs)));
 
   const plan = collapse({
     existing,
-    candidates: [...labelled, ...questions].map((row) => withWhy(row, whyUnscored)),
+    candidates: [...labelled, ...questions].map((row) => withApart(withWhy(row, whyUnscored))),
     brandTokens,
     topTens,
     sameQuestion,

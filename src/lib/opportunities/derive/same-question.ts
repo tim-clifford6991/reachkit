@@ -15,10 +15,15 @@ export const LIVE_ASK_BATCH = 100;
 
 const SAME_QUESTION_SCHEMA = z.strictObject({
   pairs: z.array(z.strictObject({ i: z.number().int(), sameAs: z.number().int() })),
+  // Required of the model; an answer without it still pairs.
+  apart: z.array(z.strictObject({ i: z.number().int(), from: z.number().int() })).default([]),
 });
 
 const TASK = [
-  "Each entry of `topics` is a search with its index `i`. For each one marked `ask`, name the index of one **other** topic that asks the same question in different words, so that one page answers both.",
+  "Each entry of `topics` is a search with its index `i`. For each one marked `ask`, name the index of one **other** topic that asks the same question in different words: the one page written for it would fully answer this search too, and leave its reader nothing to look up.",
+  "Being about the same thing is not enough. Why something fails, how to do it, what it is, what it costs, which tools there are and whom to hire are different questions.",
+  "Where an entry has `sharesResults`, Google shows much the same pages for it and for each index listed: a hint, never the answer. Judge each of those pairs: put it in `pairs` where the one page would fully answer both, else in `apart`.",
+  "An entry marked `live` is a page already published: name it also where that page answers most of what the search asks.",
   "Never pair a search with itself. Leave a search out when no other topic asks its question.",
   "An audience that is the market's own buyer (`buyer`, where given) is the same question; a different audience or a different product is a different question, and so is a thing's price against the thing itself.",
   "An abbreviation and its full form are the same words: 'hvac repair' and 'heating, ventilation and air conditioning repair' are one search.",
@@ -27,15 +32,16 @@ const TASK = [
   "Where a topic has an `angle`, the page it would be, judge by what that page answers for the buyer: two angles that answer one question are the same question however their searches are worded, and a list of tools, a page of software and a 'best' page for one category are one.",
 ].join(" ");
 
-/** `search → sameAs`, by `queryKey`, for each of `searches` judged to ask another topic's question. Topics are shown by
- *  index and a search is never offered itself, as two lists of strings drew self-pairs. */
+/** `same`: `search → sameAs`, by `queryKey`, for each of `searches` judged to ask another topic's question. `apart`: each
+ *  hinted pair judged two questions. Topics are shown by index and a search is never offered itself, as two lists of
+ *  strings drew self-pairs. */
 export async function judgeSameQuestion(
   c: CostContext,
-  a: { searches: readonly string[]; topics: readonly string[]; buyer?: string | null; angles?: ReadonlyMap<string, string> }
-): Promise<ReadonlyMap<string, string>> {
+  a: { searches: readonly string[]; topics: readonly string[]; buyer?: string | null; angles?: ReadonlyMap<string, string>; live?: Pick<ReadonlySet<string>, "has">; alike?: ReadonlyMap<string, readonly string[]> }
+): Promise<{ same: Map<string, string>; apart: Map<string, string[]> }> {
   const asked = new Set(a.searches.map(queryKey));
   const topics = [...new Set([...a.searches, ...a.topics].map(queryKey))];
-  const judged = new Map<string, string>();
+  const same = new Map<string, string>(), apart = new Map<string, string[]>(), judged = { same, apart };
   if (asked.size === 0 || topics.length < 2) return judged;
 
   const answer = await llm(c, {
@@ -43,7 +49,7 @@ export async function judgeSameQuestion(
     input: {
       task: TASK,
       ...((a.buyer ?? "").trim() === "" ? {} : { buyer: a.buyer }),
-      topics: topics.map((search, i) => ({ i, search, ...(a.angles?.has(search) ? { angle: a.angles.get(search) } : {}), ...(asked.has(search) ? { ask: true } : {}) })),
+      topics: topics.map((search, i) => ({ i, search, ...(a.angles?.has(search) ? { angle: a.angles.get(search) } : {}), ...(a.alike?.has(search) ? { sharesResults: a.alike.get(search)!.map((other) => topics.indexOf(other)) } : {}), ...(a.live?.has(search) ? { live: true } : {}), ...(asked.has(search) ? { ask: true } : {}) })),
     },
     schema: SAME_QUESTION_SCHEMA,
     tier: "haiku",
@@ -52,7 +58,12 @@ export async function judgeSameQuestion(
 
   for (const pair of answer.value.pairs) {
     const [search, sameAs] = [topics[pair.i], topics[pair.sameAs]];
-    if (search !== undefined && sameAs !== undefined && search !== sameAs && asked.has(search)) judged.set(search, sameAs);
+    if (search !== undefined && sameAs !== undefined && search !== sameAs && asked.has(search)) same.set(search, sameAs);
+  }
+  for (const { i, from } of answer.value.apart) {
+    const [x, y] = [topics[i], topics[from]].map((topic) => topic ?? "") as [string, string];
+    const hinted = a.alike?.get(x)?.includes(y) === true || a.alike?.get(y)?.includes(x) === true;
+    if (hinted && same.get(x) !== y && same.get(y) !== x) apart.set(x, [...(apart.get(x) ?? []), y]);
   }
   return judged;
 }

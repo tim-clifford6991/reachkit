@@ -204,16 +204,16 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  ~25 a pair. Sized to a whole batch pairing: 2,397 tokens in is about 70 topics, ~1,750 out, cut off at 512.
    *  About 1¢ reserved at the Haiku price, under the fit call's peak in `TYPING_RESERVE_C`. */
   "topic-same-question": 2048,
-  /** `{ scores: { i, fit, fact, angles }[], strongest: number[], subjects }` over at
+  /** `{ scores: { i, fit, fact, angles }[], subjects }` over at
    *  most `TOPIC_FIT.maxCandidates` searches: ~21 a score as the model writes
-   *  it, and ~60 an angle, two on each 3 (at most `TOPIC_FIT.topShare`), so
+   *  it, and ~60 an angle, two on at most `TOPIC_FIT.titled` 3s, so
    *  about 4,300 at 80, and ~3 an index in `subjects`, ~500 with its names. Bounded by `TYPING_RESERVE_C`. */
   "topic-fit": 5120,
   /** `{ titles: { i, angles }[] }` over a committed week's untitled new pages, at most `PLAN_DEPTH` (10): ~60 an
    *  angle, two each, ~1,300 at 10. About 3¢ reserved at the Sonnet price, under `CAPS.WEEK_C`. */
   "topic-title": 2048,
   /** `{ problems: string[], decisions: string[] }`, at most
-   *  `BUYER_SEARCHES.max` searches of under ten words: ~15 each. */
+   *  `BUYER_SEARCHES.max` searches: ~15 each, ~30 for a long one. */
   "topic-buyer-searches": 700,
   /** `{ typed: number[] }` over at most `BUYER_SEARCHES.maxChecked`
    *  indexes: ~4 each. */

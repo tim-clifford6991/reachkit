@@ -83,7 +83,7 @@ beforeEach(() => {
     const input = JSON.parse(request.messages[0]!.content) as { searches?: { i: number; search: string }[] };
     if (request.tools?.[0]?.name !== FIT_CALL_SITE || input.searches === undefined) throw new Error("no model for this call");
     const scores = input.searches.map(({ i }) => ({ i, fit: 2, fact: 0, angles: [] }));
-    return toolUseMessage({ scores, strongest: [] }, 900, 300, FIT_CALL_SITE);
+    return toolUseMessage({ scores }, 900, 300, FIT_CALL_SITE);
   });
   state = newMemoryState({ profile: PROFILE, market: MARKET, now: AT });
   const { peopleAlsoAsk, relatedSearches } = storedSerp();
@@ -208,5 +208,12 @@ describe("one page per distinct results page", () => {
     const candidate = { ...row("-", "water heater repair costs", "answer_page"), scanId: "now" };
     const plan = collapse({ existing: [dated, twin], candidates: [candidate], brandTokens: [] });
     expect([plan.dismiss, plan.folded.map(({ into }) => into), plan.update.map(({ id, absorbedQueries }) => [id, absorbedQueries])]).toEqual([[{ id: "twin", query: "water heater repair price", into: "dated", by: "key" }], ["dated"], [["dated", ["water heater repair costs", "water heater repair price"]]]]);
+  });
+
+  it("four shared results join two topics into the higher fit unless they were judged apart", () => {
+    const topTens = new Map(["why is my water heater leaking", "water heater repair company"].map((query) => [query, ["a", "b", "c", "d"]]));
+    const row = (id: string, query: string, fit: number, status: string, apart?: string[]) => readOpportunity({ id, site_id: SITE_ID, scan_id: "earlier", type: "keyword_page", family: "write", target_query: query, target_ref: query, volume: fit === 3 ? null : 900, evidence: { family: "write", ...(apart && { apart }) }, fit_band: "winnable", status, business_fit: fit, cluster_key: null, absorbed_queries: [], ready: true, created_at: AT.toISOString() } as unknown as OpportunityRow);
+    const gone = (apart?: string[]) => collapse({ existing: [row("why", "why is my water heater leaking", 3, "open", apart), row("company", "water heater repair company", 2, "open")], candidates: [], brandTokens: [], topTens }).dismiss.map(({ id, into }) => [id, into]);
+    expect([gone(), gone(["water heater repair company"])]).toEqual([[["company", "why"]], []]);
   });
 });
