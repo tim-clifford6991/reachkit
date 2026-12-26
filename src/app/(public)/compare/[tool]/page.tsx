@@ -10,7 +10,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { publicMetadata } from "../../_seo/metadata";
 import { JsonLd, articleSchemas, homeCrumb } from "../../_seo/structured";
-import { COMPARISONS, COMPARISON_GROUPS, comparisonOf, JOBS, type Cell, type Comparison, type Job } from "../../_library";
+import { COMPARISONS, COMPARISON_GROUPS, comparisonOf, JOBS, nextComparisons, type Cell, type Comparison, type Job } from "../../_library";
 import {
   BackLink,
   BAND,
@@ -315,7 +315,7 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
             </a>
           </p>
         )}
-        <BackLink href={INDEX} label={MORE} />
+        <BackLink href={INDEX} label={MORE} next={nextComparisons(c).map((n) => ({ ...n, line: n.summary }))} />
       </div>
     </LibraryPage>
   );

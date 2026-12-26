@@ -7,9 +7,15 @@ import "../env";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { packToday } from "../../../src/lib/fact-changes/correct";
+import { mentionsOn } from "../../../src/lib/fact-changes/match";
+import { batteryBasis } from "../../../src/lib/generate/pipeline/battery";
 import type { ContextPack, PackClaim } from "../../../src/lib/generate/pipeline/pack";
 import { completeTables } from "../../../src/lib/generate/pipeline/sources";
-import { comparisonTable, withTable } from "../../../src/lib/generate/pipeline/table";
+import { misplacedClaims } from "../../../src/lib/generate/rules/rivals";
+import { comparisonTable, withTable, withTableSums } from "../../../src/lib/generate/pipeline/table";
+
+import { opportunity, siteInputs } from "../fixtures";
 
 /** The pack issue 1252's proof wrote its stopped listicle from: Meltwater's
  *  pricing page states no price and no feature page of its was read. */
@@ -31,17 +37,52 @@ function packOf(claims: PackClaim[]): ContextPack {
   return { ...STORED, claims, products: domains.map((domain) => ({ domain, pages: [] })) };
 }
 
+describe("the writer names what buyers choose on, and code holds each value to its passage", () => {
+  const cell = (option: string, value: string, url: string | null = null) => ({ option, value, url });
+  const offering = { name: "Hinkel", features: ["Brotabo mit 4 Broten im Monat", "Jederzeit kündbar"], prices: ["24 € pro Monat"], uses: [], from: "https://hinkel.example/preise" };
+  const claims = [claim("buesch.example", "rival_pricing", "Brotabo: 30 € pro Monat."), claim("buesch.example", "rival_features", "Das Abo bringt 6 Brote im Monat ins Haus.")];
+  const pack = { ...packOf(claims), neverClaim: [], pair: "buesch.example", locale: { country: "DE", language: "de" as const }, business: { ...STORED.business, name: "Hinkel", domain: "hinkel.example" }, profile: { ...STORED.profile!, knowledge: { ...STORED.profile!.knowledge!, offerings: [offering] } } } as ContextPack;
+  const asked = [
+    { name: "Brote im Monat", per: "Brot", cells: [cell("Hinkel", "4 Brote"), cell("buesch.example", "6 Brote", claims[1]!.url)] },
+    { name: "Kündigung", per: null, cells: [cell("Hinkel", "Jederzeit kündbar"), cell("buesch.example", "Jederzeit kündbar", claims[1]!.url)] },
+  ];
+
+  it("one competitor: side by side, with the sums, and a value its page does not state is left out", () => {
+    const plain = { ...pack, claims: claims.map((each) => ({ ...each, plan: null })) };
+    const table = comparisonTable({ ...plain, claims: [plain.claims[0]!, { ...plain.claims[1]!, kind: "rival_pricing" }] }, 1, asked)!;
+    expect(table.markdown).toContain("| Kriterium | Hinkel | buesch.example |");
+    expect(table.markdown).toMatch(/Kosten für 12 Monate \| \[288 € \(24 € × 12\)\].*\[360 € \(30 € × 12\)\]/);
+    expect(table.markdown).toMatch(/Preis pro Brot \| \[6 € \(24 € ÷ 4\)\].*\[5 € \(30 € ÷ 6\)\]/);
+    expect(table.markdown).not.toContain("Kündigung");
+    const facts = withTableSums(plain, table).claims, rivals = [{ domain: "buesch.example", name: "Büsch" }];
+    expect(facts[0]!.sums).toEqual(["360 €", "5 €"]);
+    expect(withTableSums(plain, table).worked).toEqual(["288 €", "6 €"]);
+    const line = `Büsch: [5 €](${claims[0]!.url}) je Brot.`;
+    expect([misplacedClaims(line, rivals, plain.claims).size, misplacedClaims(line, rivals, facts).size]).toEqual([1, 0]);
+  });
+
+  it("a sentence may repeat the table's sums, and a changed price runs them again", () => {
+    const site = siteInputs({ businessName: "Hinkel", domain: "hinkel.example" }), topic = opportunity({ type: "comparison_page", targetQuery: "hinkel vs büsch" });
+    const { brief, pack: held } = batteryBasis({ pack: { ...pack, claims: claims.map((each) => ({ ...each, plan: null })) }, opportunity: topic, site, facts: [] });
+    expect([brief.facts.includes("288 €"), brief.marketFacts[0]!.sums]).toEqual([true, ["360 €"]]);
+    const change = { key: "p", kind: "price" as const, unit: "€", old: ["24"], was: "24 € pro Monat", now: "28 € pro Monat", url: offering.from, readAt: "2026-12-26" };
+    const body = "| Kriterium | Hinkel |\n| --- | --- |\n| Kosten für 12 Monate | [288 € (24 € × 12)](https://hinkel.example/preise) |\n| Preis pro Brot | 6 € (24 € ÷ 4) |\n\nDas sind 288 € im Jahr. Ein Kranz kostet 1.288 €.";
+    const swaps = mentionsOn({ title: "", heading: null, description: null, faq: [], body }, [change], { name: "Hinkel", domain: "hinkel.example", rivals: [] }, "de").map(({ text, fix }) => ({ from: text, to: (fix as { swap: string }).swap }));
+    expect(swaps.map(({ to }) => to)).toEqual(["[336 € (28 € × 12)](https://hinkel.example/preise)", "7 € (28 € ÷ 4)", "Das sind 336 € im Jahr."]);
+    expect((packToday({ ...held, worked: ["288 €", "6 €"] }, { facts: [], profile: null, site, opportunity: topic }, "de", swaps) as ContextPack).worked).toEqual(["336 €", "7 €"]);
+  });
+});
+
 describe("the table is laid out from the pack", () => {
   it("the stored pack that left ReachKit alone now keeps both rivals, and no cell says a value is missing", () => {
     const table = comparisonTable(STORED, 2);
     expect(table?.options).toEqual(["ReachKit", "AEO Engine", "Meltwater"]);
     const rows = table!.markdown.split("\n");
     // Meltwater's pricing page states no figure, only that its pricing is
-    // tailored: it keeps its row with that (D56), and the criterion it
-    // lacks is left out of its cell.
-    expect(rows[4]).toMatch(/Pricing: \[Custom pricing\]\(https:\/\/[^)]*meltwater/);
-    expect(rows[4]).not.toContain("What it does");
-    expect(rows[3]).toContain("What it does: [30-60 Articles/Month");
+    // tailored: it keeps its row with that (D56), and says what no page read
+    // of it states.
+    expect(rows[4]).toMatch(/\| \[Custom pricing\]\(https:\/\/[^)]*meltwater[^)]*\) \| We didn’t find this \|$/);
+    expect(rows[3]).toContain("[30-60 Articles/Month");
     // The page pass has nothing to take out of it.
     expect(completeTables(table!.markdown)).toBe(table!.markdown);
   });
@@ -108,11 +149,19 @@ describe("the table is laid out from the pack", () => {
       claim("otterly.ai", "rival_pricing", "Lite €29 per month for 15 prompts."),
       claim("otterly.ai", "rival_features", "Otterly tracks brand mentions in AI search."),
     ]), 2)!.markdown;
-    expect(markdown).toContain("[Starter, $95 a month for SEO and content managers getting started with AI Search visibility](https://peec.ai/pricing)");
-    expect(markdown).toContain("[Analyze AI tracks your brand across ChatGPT, Perplexity, Gemini, Claude…](https://tryanalyze.ai/features)");
+    expect(markdown).toContain("[Starter, $95 a month](https://peec.ai/pricing)");
+    expect(markdown).toContain("cite, and more.](https://tryanalyze.ai/features)");
+    expect(markdown).not.toContain("…");
     expect(markdown).toContain("[Enterprise, price on request](https://tryprofound.com/pricing)");
     expect(markdown).toContain("[Lite, €29 a month for 15 prompts](https://otterly.ai/pricing)");
     expect(markdown).not.toContain("$29");
+  });
+  it("a price is read off a plan's card, and one known price keeps the column", () => {
+    const priced = (passage: string) => comparisonTable(packOf([claim("a.example", "rival_pricing", passage), claim("a.example", "rival_features", "Boxes of bread each week."), claim("b.example", "rival_features", "Bread from one oven."), claim("c.example", "rival_features", "Rolls at the door.")]), 2)!.markdown;
+    expect(priced("Lite €29 /month Save €52 For solo bakers 16 loaves")).toContain("[Lite, €29 a month]");
+    expect(priced("Pro For a team €99 $99 /mo")).toContain("[$99 a month]");
+    expect(priced("Starter $ 295 /month $300/month free credit 3,600 credits")).toContain("[Starter, $295 a month]");
+    for (const unsure of ["Lite €29 /month Billed annually", "Lite €29 /month Excl. VAT"]) expect(priced(unsure)).not.toContain("€29");
   });
 
   it("fewer than two rivals with a fact is no comparison", () => {
@@ -122,11 +171,11 @@ describe("the table is laid out from the pack", () => {
 });
 
 describe("the table is dated (D52, issue 1267)", () => {
-  it("says when the prices were last checked: the day the oldest of its rivals' pages was read", () => {
+  it("says when the prices were last checked: the day the oldest of its rivals' price pages was read, and nothing under a table without prices", () => {
     expect(comparisonTable(STORED, 2)?.checked).toBe("Prices last checked 4 October 2026.");
     const older: PackClaim = { ...claim("b.example", "rival_features", "Weekly reports on AI visibility."), readAt: "2026-09-28T09:00:00.000Z" };
     const table = comparisonTable(packOf([claim("a.example", "rival_features", "Tracks brand mentions in AI answers."), older]), 2);
-    expect(table?.checked).toBe("Prices last checked 28 September 2026.");
+    expect([table === null, table?.checked]).toEqual([false, null]);
   });
 });
 

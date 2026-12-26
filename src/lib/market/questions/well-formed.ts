@@ -6,7 +6,7 @@
 // "temporarytattoos.com alternatives" and "abcplumbingaustin alternatives".
 // The first two came from the vendor's own keyword lists, with volume; the
 // last two were built here, from a rival's domain where its name belonged.
-// Four shapes, and none of them reads a market's words:
+// Four shapes, none of which reads a market's words:
 //
 //   * a phrase said twice ("near me near me");
 //   * a comparison with nothing on one side ("chartered accountant vs");
@@ -22,12 +22,15 @@
 //     plumbers"): the letter a said over so a name sorts first;
 //   * "near" with nothing it is near ("near coffee shop").
 //
+// And one that reads the site's own stored searches: a how-to with no verb ("how to drain cleaning
+// services"), where what follows is a thing those searches name.
+//
 // Pure: no context, no clock, no I/O, and no import — the setup screen
 // reaches the selection that reads this, in the browser.
 import { hostOf } from "@/lib/host";
 import { spelledAlike, spellings } from "@/lib/spelling";
 
-export type Malformed = "repeated_phrase" | "empty_comparison" | "web_address" | "domain_for_name" | "padded_name" | "dangling_near";
+export type Malformed = "repeated_phrase" | "empty_comparison" | "web_address" | "domain_for_name" | "padded_name" | "dangling_near" | "how_to_a_name";
 
 /** A rival as these rules read it. */
 export interface NamedRival {
@@ -104,13 +107,25 @@ export function labelSaysName(rival: NamedRival): boolean {
   return names.some((name) => wordsOf(name).some((word) => spelledAlike(word, label)));
 }
 
+const HOW_TO = /^how (?:to|do i|do you|can i|should i) (.+)$/;
+/** What a search shows to be a thing: what "what is" or "how to do" is asked of, and what a seller is named for. */
+const OF_A_THING = /^(?:what (?:is|are)|how (?:to|do i|do you|can i) (?:do|improve|increase|measure|track|choose|find|get)) (.+)$/;
+const SELLER_OF = /^(?:(?:best|top) )?(.+) (?:agency|agencies|compan(?:y|ies)|services?|software)$/;
+
+/** The things `searches` ask about and `names` call the market, as `malformedSearch` compares them. One word is as often a verb ("design"), so two or more. */
+export function thingsNamed(searches: readonly string[], names: readonly string[]): ReadonlySet<string> {
+  const asked = searches.flatMap((search) => [OF_A_THING, SELLER_OF].flatMap((shape) => shape.exec(wordsOf(search).join(" "))?.[1] ?? []));
+  return new Set([...asked, ...names.map((name) => wordsOf(name).join(" "))].filter((thing) => thing.includes(" ")));
+}
+
 /** Why a search is not one, or `null` where it is. */
-export function malformedSearch(search: string, rivals: readonly NamedRival[] = []): Malformed | null {
+export function malformedSearch(search: string, rivals: readonly NamedRival[] = [], things: ReadonlySet<string> = new Set()): Malformed | null {
   const words = wordsOf(search);
   if (saysAPhraseTwice(words)) return "repeated_phrase";
   if (DANGLING.test(words.join(" "))) return "empty_comparison";
   if (paddedName(words)) return "padded_name";
   if (DANGLING_NEAR.test(words.join(" "))) return "dangling_near";
+  if (things.has(HOW_TO.exec(words.join(" "))?.[1] ?? "")) return "how_to_a_name";
   if (holdsAnAddress(search)) return "web_address";
   const said = new Set(words.flatMap(spellings));
   for (const rival of rivals) {

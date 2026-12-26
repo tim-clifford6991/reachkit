@@ -8,7 +8,7 @@ import { asksQuestion, countedIn, figuresHeld, figureUnowned, names, undated, wi
 import { undatedTimely } from "./claims";
 import { packStatements, type ContextPack } from "./pack";
 import { comparisonTable } from "./table";
-import { TEMPLATES } from "../templates";
+import { templateOf } from "../templates";
 import { ownCased, pageTitle } from "@/lib/presentation/page-title";
 
 /** The market as the pack carries it (`sites.market`), read defensively: `searchTerm` and `area`
@@ -67,12 +67,12 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
   const language = pack.locale?.language ?? "en";
   // The search as it was typed; the target's sentence where the pack holds none.
   const searches = [...text(market.searchTerm), ...pack.target.searches].map(unclaimedSuperlatives(pack));
-  // What the page counts out: its options or questions, and its steps.
+  // What the page counts out: its options, and its steps.
   const counts = new Map<string, number>();
   for (const section of page.sections ?? []) counts.set(section.key, (counts.get(section.key) ?? 0) + 1);
   const listed = (page.sections ?? []).flatMap((section) => (section.items === undefined ? [] : [section.items]));
   // What a comparison counts is its table's options, never its baseline.
-  const rivalsMin = TEMPLATES[pack.type].blocks.table?.rivals;
+  const rivalsMin = templateOf(pack).blocks.table?.rivals;
   const options = pack.type === "listicle" && rivalsMin !== undefined ? comparisonTable(pack, rivalsMin)?.options.length : undefined;
   // A search that sets products against each other, or asks for one's alternatives, is answered by
   // the business's own page, so its title names the business, whatever the page's type.
@@ -83,9 +83,9 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
   const ownPassages = (domain: string): string => pack.claims.filter((claim) => claim.product === domain).map((claim) => claim.passage).join("\n");
   const rivalOwners = namedRivals(pack.business.rivals ?? [], pack.business.market).map((rival) => ({ names: [...text(rival.name), brandOf(rival.domain)].filter((name) => name.length > 2), holds: ownPassages(rival.domain) }));
   const pageCounts = [...counts.values(), ...listed, pack.questions.length, options ?? 0].filter((count) => count > 1).join(" ");
-  // A count leads a title only as the top results' titles do, two of their first five, and only as the page's questions or steps.
+  // A count leads a title only as the top results' titles do, two of their first five, and only as the page's steps or numbered items.
   const serp = [...new Set(pack.claims.filter((claim) => claim.kind === "top_result").map((claim) => claim.title))].slice(0, 5);
-  const sectionCounts = serp.filter((title) => countedIn(title) !== null).length >= 2 ? [counts.get("question") ?? 0, counts.get("steps") ?? 0, ...listed] : [];
+  const sectionCounts = serp.filter((title) => countedIn(title) !== null).length >= 2 ? [counts.get("steps") ?? 0, ...listed] : [];
   const evidence = [...evidenceOf(pack), ...pack.target.searches].join("\n");
   const rule: TitleRuleInputs = {
     type: pack.type,

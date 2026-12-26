@@ -5,20 +5,14 @@
 // business*, and cached on disk by `npm run page` — so a page can always be read beside what it was
 // written from.
 //
-// It holds the knowledge base and the founder's answers with the never-claim
-// list, the market and the rivals, the target question, every published and
-// planned page of the site, the business facts read off the site's own
-// pages, the research claims with their addresses and read dates, and — by
-// type — the questions buyers were recorded asking, what the latest pass
-// measured, or the web results of the last 30 days.
+// It holds what the business says of itself, its market and rivals, the target, the site's pages, the research claims
+// with their addresses and read dates, and, by type, buyers' questions, the latest pass's figures or recent results.
 //
-// **Code then holds the pack against the template's *pack must hold* line** (`missingFrom`,
-// `../standard.ts`). A pack short of it writes nothing: the page stops, naming what is missing by
-// its handle. What the written page adds is counted on its own words (`./adds.ts`).
+// **Code then holds the pack against the template's *pack must hold* line** (`missingFrom`, `../standard.ts`) and records
+// what it is short of. What the written page adds is counted on its own words (`./adds.ts`).
 //
-// **What the pages above a page cover** (`../rules/gaps.ts`): on a new how-to or Q&A, the pack carries `gaps` — the subtopics two or more of the top results head a section with
-// that the page heads none with, each with the claims of the pack it may be written from. A gap no claim speaks to is
-// not carried.
+// **What the pages above a page cover** (`../rules/gaps.ts`): on a new page whose template has a place for them, the pack carries `gaps` — the subtopics two or more of the top results head a section with
+// that the page heads none with, each with the claims of the pack it may be written from, or not carried.
 //
 // Pure. The reads are the caller's (`../index.ts`, `scripts/page/`).
 import { SHAPES, modelInstruction } from "@/lib/locale/language";
@@ -34,22 +28,26 @@ import type { Opportunity, PageType } from "@/lib/opportunities/types";
 import type { StoredReport } from "@/lib/scan/report";
 import { derivePurpose } from "@/lib/site-profile/purpose";
 import type { LinkTarget } from "../links/select";
-import { COVERING, headingGaps, topicWords } from "../rules/gaps";
+import { headingGaps, topicWords } from "../rules/gaps";
 import { alikeHeadings } from "../rules/headings";
-import { statedPrices } from "../rules/rivals";
+import type { MarketFactRead } from "../rules/brief";
+import { namedRivals, statedPrices } from "../rules/rivals";
 import { renderOf } from "../rules/text";
 import { templateOf, TEMPLATES, type PackNeed } from "../templates";
 import type { WritingMarket } from "../voice/market";
 import type { PromptKnowledge, PromptProfile } from "../voice/profile-block";
 import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/register";
+import { forItsBuyers, pageBuyers } from "./buyers";
 import type { SourcedFact } from "./grounding";
-import { agesOf, newestCredible, type SourceAges } from "./claims";
-import { belongs, byTier, subjectStems, type SourceMix } from "./source-tier";
+import { agesOf, buyingFacts, newestCredible, type SourceAges } from "./claims";
+import { belongs, byTier, pairedRival, subjectStems, type SourceMix } from "./source-tier";
 import { neverASource, staleRivalPrice } from "./original";
+import { answerCounts } from "./answer-counts";
 import { ownDataFact, type OwnDataFact } from "./own-data";
 import type { BuyersAsk, JudgedResult, MarketFact, MarketResearch, ResearchedProduct } from "./research";
 import { reportFactsAllowed } from "./report-scope";
 import { comparisonTable } from "./table";
+import { packSums, withSums, type PackSum } from "./sums";
 import { missingFrom } from "../standard";
 
 export interface PackFact {
@@ -61,7 +59,7 @@ export interface PackFact {
 }
 
 /** A market fact as the pack stores it: its read time as an ISO string. */
-export type PackClaim = Omit<MarketFact, "readAt"> & { readAt: string };
+export type PackClaim = Omit<MarketFact, "readAt"> & { readAt: string } & Pick<MarketFactRead, "sums">;
 
 /** What the latest complete pass measured, as a research page states it. */
 export interface PackMeasurements {
@@ -94,6 +92,7 @@ export interface ContextPack {
    * searches are in it. Absent on an older pack and on every US English one. */
   locale?: Locale;
   target: { question: string; searches: string[]; promise?: string; /** The title the row was planned with. */ title?: string }; /** Its search is about ideas or a method (`explainsTopic`). */ ideas?: true;
+  /** The one competitor its search sets this business against, by domain. */ pair?: string;
   business: {
     name: string | null;
     domain: string;
@@ -116,11 +115,9 @@ export interface ContextPack {
   claims: PackClaim[];
   /** The rivals whose own pages yielded a claim, with the amounts those pages state where they state any. */
   products: (ResearchedProduct & { prices?: string[] })[];
-  /** On a page of alternatives to one product, its domain. It has a row in the table, marked, and
-   * is not one of the options. */
+  /** On a page of alternatives to one product, its domain. It has a row in the table, marked, and is not one of the options. */
   baseline?: string;
-  /** *Current insights*: each dated news result that was read, and whether it was judged to be
-   * about the market. Only one that was has a claim in `claims`. */
+  /** *Current insights*: each dated news result that was read, and whether it was judged to be about the market. Only one that was has a claim in `claims`. */
   news?: JudgedResult[];
   /** What the research cites, by tier and by age: stored with the pack at `meta.pack.mix` and `meta.pack.ages`. */
   mix?: SourceMix; ages?: SourceAges;
@@ -129,15 +126,12 @@ export interface ContextPack {
   /** The site's own pages this page links. */
   links: { url: string; label: string; purpose: string | null }[];
   /** What buyers were seen to ask about the target, each with a fact in this pack that answers it.
-   * A Q&A's sections are these; every other new page heads a section with one where it is what the
-   * section answers. */
+   * A page heads a section with one where it is what the section answers. */
   questions: string[];
-  /** The voice the page is written in. Absent on a pack built before it, which was written as the
-   * house rules alone said. */
+  /** The voice the page is written in. Absent on a pack built before it, which was written as the house rules alone said. */
   voice?: PageVoice;
   measurements: PackMeasurements | null;
-  /** The subtopics the page may add a section on. Absent on every other pack, and where there are
-   * none. */
+  /** The subtopics the page may add a section on. Absent on every other pack, and where there are none. */
   gaps?: PackGap[];
   /** What the template's *pack must hold* line asks that this pack lacks. */
   missing: PackNeed[];
@@ -147,6 +141,11 @@ export interface ContextPack {
   corrections?: PackCorrection[];
   /** The one fact of the site's own measured data a page about that measurement states once, where one is on its topic. */
   ownData?: OwnDataFact;
+  /** On a list page, what the scan's AI answers named or linked: the block as laid, which the writer never sees. */
+  answerCounts?: string;
+  /** Sums worked out in code from the prices it holds, where the search asks what something costs. */ sums?: PackSum[];
+  /** What its comparison table worked out from the business's own price, as written. */
+  worked?: string[];
 }
 
 export interface PackCorrection {
@@ -181,6 +180,9 @@ export function packStatements(pack: ContextPack): string[] {
             measured.questions.map((q) => `${q.search} ${q.citedSites}`).join(" "),
         ]),
     ...(pack.ownData === undefined ? [] : [pack.ownData.passage]),
+    // Another's sum is backed by its claim alone, beside its page's link.
+    ...(pack.sums ?? []).flatMap((sum) => sum.steps.map((step) => `${step.times}${sum.of === pack.business.domain ? ` ${step.is}` : ""}`)),
+    ...(pack.worked ?? []),
   ].filter((text) => text !== "");
 }
 
@@ -333,9 +335,8 @@ function sameQuestion(one: string, other: string, language: Language): boolean {
 
 /**
  * The questions a page may answer (SPEC §7 *Answers deeply*): Google's "People also ask" for the target and its related
- * searches, then on a Q&A short of five the question headings of the top pages it read. Each holds half the subject
- * words of the page's question or one of its searches and has a fact in the pack that answers it. One another page of the site answers
- * is that page's: it is returned under `elsewhere`, with the address to link where that page is live.
+ * searches. Each holds half the subject words of the page's question or one of its searches and has a fact in the pack
+ * that answers it. One another page of the site answers is that page's: it is returned under `elsewhere`, with the address to link where that page is live.
  *
  * A tracked buyer prompt is never one: templated for measuring, it would ask one question seven times.
  */
@@ -354,8 +355,6 @@ function buyerQuestions(a: {
   language: Language;
   /** What each other live or planned page of the site answers: its search and, live, its question headings. */
   others: readonly { url: string | null; answers: readonly string[] }[];
-  /** A Q&A's top pages read, whose question headings it may take. */
-  headed: readonly { url: string; headings?: string[] }[];
 }): { questions: string[]; elsewhere: { question: string; url: string }[] } {
   const flat = (text: string): string => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
   // Every product a question could name: the rivals in force, the ones the
@@ -382,13 +381,9 @@ function buyerQuestions(a: {
     .map((text) => text.replace(/\s+/g, " ").trim())
     .filter((text) => text !== "" && !otherSenseOfRival(text, rivals) && !tracked.has(flat(text)) && !labels.some((label) => flat(text).includes(label)))
     .filter((text) => answerable(text, { facts: a.facts, claims: a.claims, knowledge: a.knowledge, rivals, target: a.targets.join(" ") }));
-  const headed = a.headed.flatMap((page) =>
-    (page.headings ?? []).filter((text) => /\?\s*$/.test(text) && a.claims.some((claim) => claim.url === page.url && shares(subjectWords(text), claim.passage)))
-  );
   const questions: string[] = [];
   const elsewhere: { question: string; url: string }[] = [];
-  for (const [index, text] of [...asked, ...headed].entries()) {
-    if (index >= asked.length && questions.length >= 5) break;
+  for (const text of asked) {
     if (!a.targets.some((target) => belongs(text, target, a.language, a.places)) || questions.some((held) => alikeHeadings(held, text))) continue;
     const theirs = a.others.filter((page) => page.answers.some((answer) => sameQuestion(answer, text, a.language)));
     const live = theirs.find((page) => page.url !== null);
@@ -419,27 +414,6 @@ export function ownTopicWords(pack: Pick<ContextPack, "target" | "business">): S
   const target = own(pack.target.searches.join(" "));
   if ([...target].some((word) => !GENERIC_TOKENS.has(word))) return target;
   return own(`${pack.business.category} ${typeof market?.job === "string" ? market.job : ""}`);
-}
-
-/**
- * The rivals a "vs" search sets against each other without the business, each by name and domain;
- * empty on any other search.
- */
-export function rivalsOnlyVersus(pack: Pick<ContextPack, "target" | "business">): NamedRival[] {
-  const search = (pack.target.searches[0] ?? pack.target.question).toLowerCase();
-  if (!SHAPES.versus.test(search)) return [];
-  const own = { name: pack.business.name ?? brandOf(pack.business.domain), domain: pack.business.domain };
-  if (namesRival(search, own) || namesRival(search, { name: brandOf(pack.business.domain), domain: pack.business.domain })) return [];
-  const market = pack.business.market as { rivals?: unknown } | null;
-  const listed = Array.isArray(market?.rivals) ? (market.rivals as { name?: unknown; domain?: unknown }[]) : [];
-  const rivals: NamedRival[] = [];
-  for (const rival of [
-    ...listed.flatMap((each) => (typeof each.name === "string" && typeof each.domain === "string" ? [{ name: each.name, domain: each.domain }] : [])),
-    ...pack.business.rivals.map((domain) => ({ name: brandOf(domain), domain })),
-  ]) {
-    if (!rivals.some((known) => known.domain === rival.domain) && namesRival(search, rival)) rivals.push(rival);
-  }
-  return rivals.length >= 2 ? rivals : [];
 }
 
 /**
@@ -518,8 +492,8 @@ export function freshFirst<T extends { fact: { passage: string } }>(facts: reado
   return [...facts.filter((sourced) => !repeated(sourced)), ...facts.filter(repeated)];
 }
 
-export function buildPack(a: PackInputs): ContextPack {
-  const searches = [...new Set([...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries])];
+export function buildPack(given: PackInputs): ContextPack {
+  const a = forItsBuyers(given, pageBuyers(given)), searches = [...new Set([...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries])];
   const angle = a.opportunity.evidence !== undefined && "angle" in a.opportunity.evidence ? a.opportunity.evidence.angle : null, question = (angle == null ? null : a.opportunity.title) ?? searches[0] ?? a.opportunity.title ?? a.opportunity.targetRef; // a kept angle is the page's question
   const livePages = a.livePages ?? [], language = a.locale?.language ?? "en";
   // The site's own measurements only on a research page.
@@ -532,7 +506,7 @@ export function buildPack(a: PackInputs): ContextPack {
   // SPEC §7: a rival's price read more than 30 days ago is not handed to the writer. A product left
   // with no claim of its own is no longer one the page may name; one whose own pages state amounts
   // carries them.
-  const current = a.research.facts.filter((fact) => !neverASource(fact.url) && !staleRivalPrice({ kind: fact.kind, readAt: fact.readAt.toISOString() }, a.now));
+  const current = a.research.facts.filter((fact) => !neverASource(fact.url, fact.product) && !staleRivalPrice({ kind: fact.kind, readAt: fact.readAt.toISOString() }, a.now));
   // Best tier first (SPEC §7 *The content standard*), newest credible first inside each.
   const claims: PackClaim[] = byTier(newestCredible(current, a.now)).map(({ readAt, ...fact }) => ({ ...fact, readAt: readAt.toISOString() }));
   const products = a.research.products
@@ -553,22 +527,25 @@ export function buildPack(a: PackInputs): ContextPack {
     knowledge: a.profile?.knowledge,
     language,
     others: [...theirs, ...livePages.map((page) => ({ url: page.url, answers: [...page.markdown.matchAll(QUESTION_HEADING_RE)].map((match) => match[1]!) }))],
-    headed: a.type === "qa" ? (a.research.topResults ?? []) : [],
   });
   // A passage on the target or its questions, the fit fact, or the business's own product, pricing or about page; never a page about something
   // else, nor a demo widget's readout ("▲ 128 1 · 12 2 · 31"), mostly tokens with no letter: data on show, not the business speaking.
   const topic = new Set([...ownTopicWords({ target: { question, searches }, business }), ...questions.flatMap((text) => [...topicWords(text)])]);
   const businessPage = (url: string): boolean => ["product", "features", "pricing", "about"].includes(derivePurpose({ url, title: "", h1: "" }));
   const widget = (passage: string): boolean => passage.split(/\s+/).filter((token) => !/\p{L}/u.test(token)).length * 2 > passage.split(/\s+/).length;
-  const facts = packFacts(allowed.filter(({ fact, report }) => report === true || fact.passage === fit?.text || (!widget(fact.passage) && (businessPage(fact.url) || shares(topic, fact.passage)))));
+  // An offer's buying terms are on whichever page states them, in none of the search's words, and keep a place under the cap.
+  const terms = a.type !== "offering" ? [] : packFacts(allowed.filter(({ fact, report }) => report !== true && SHAPES.buyingTerms.test(fact.passage) && !widget(fact.passage))).slice(0, PACK.terms);
+  const onTopic = packFacts([...new Set([...(a.type === "listicle" ? buyingFacts(allowed, PACK.facts / 2) : []), ...allowed.filter(({ fact, report }) => report === true || fact.passage === fit?.text || (!widget(fact.passage) && (businessPage(fact.url) || shares(topic, fact.passage))))])].filter(({ fact }) => !terms.some((held) => held.passage === fact.passage)));
+  const facts = [...onTopic.slice(0, PACK.facts - terms.length), ...terms];
   // A new page's planned sections are what it covers already; the business's own section is no subtopic.
-  const ideas = a.type === "qa" && explainsTopic({ targetQuery: searches[0] ?? null, source: a.opportunity.source ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {}, planned = templateOf({ type: a.type, ...ideas }).sections.filter((slot) => slot.repeat === undefined && slot.key !== "business").map((slot) => slot.key.replace(/_/g, " "));
+  const ideas = a.type === "qa" && explainsTopic({ targetQuery: searches[0] ?? null, source: a.opportunity.source ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {}, slots = templateOf({ type: a.type, ...ideas }).sections, planned = slots.filter((slot) => slot.repeat === undefined && slot.key !== "business").map((slot) => slot.key.replace(/_/g, " "));
   const covered =
-    COVERING.has(a.type) && a.pageType !== "product" ? [...planned, ...questions] : null;
+    slots.some((slot) => slot.when === "gaps") && a.pageType !== "product" ? [...planned, ...questions] : null;
   const gaps = covered === null ? [] : headingGaps({ topResults: a.research.topResults ?? [], covered, target: question, claims });
+  const rival = a.type === "listicle" ? pairedRival(searches[0] ?? question, { domain: a.site.domain, name: a.site.businessName }, [...namedRivals(a.site.rivals, a.market), ...a.research.products]) : null, pair = rival !== null && products.some((product) => product.domain === rival) ? { pair: rival } : {};
   const pack: Omit<ContextPack, "missing"> = {
     version: 1,
-    type: a.type, ...ideas, ...(a.own === undefined ? {} : { own: a.own }),
+    type: a.type, ...ideas, ...pair, ...(a.own === undefined ? {} : { own: a.own }),
     builtAt: a.now.toISOString(),
     ...(a.locale === undefined || modelInstruction({ country: a.locale.country, language: a.locale.language }) === null ? {} : { locale: { country: a.locale.country, language: a.locale.language } }),
     target: { question, searches, ...(angle == null ? {} : { promise: angle.promise }), ...(a.opportunity.title?.trim() ? { title: a.opportunity.title } : {}) },
@@ -578,7 +555,7 @@ export function buildPack(a: PackInputs): ContextPack {
     facts,
     ...(fit == null ? {} : { fitFact: { passage: fit.text, url: fit.source.kind === "page" ? fit.source.url : null } }), ...(hotFacts(a.opportunity).length === 0 ? {} : { hot: true as const }),
     claims,
-    products,
+    products: rival === null ? products : products.filter((product) => product.domain === rival),
     ...(a.research.baseline === undefined || a.type !== "listicle" ? {} : { baseline: a.research.baseline }),
     ...(a.research.news === undefined ? {} : { news: a.research.news }),
     ...(a.research.mix === undefined ? {} : { mix: a.research.mix }), ages: agesOf(claims, a.now),
@@ -604,11 +581,13 @@ export function buildPack(a: PackInputs): ContextPack {
   // SPEC §7: a comparison short of an own price, or with no table for want of rivals, still gets a
   // page as a Q&A, which states no price. A table short only of `RESEARCH.optionsMin` options stays
   // short, and the day goes on.
-  const table = TEMPLATES.listicle.blocks.table;
-  const noComparison = table !== undefined && comparisonTable(pack, table.rivals) === null;
+  const table = templateOf(pack).blocks.table;
+  const built = table === undefined ? null : comparisonTable(pack, table.rivals), noComparison = table !== undefined && built === null;
   if (a.type === "listicle" && (missing.includes("own_price") || (missing.includes("options") && noComparison))) return buildPack({ ...a, type: "qa" });
   const ownData = !reportFactsAllowed(a.type) ? null : ownDataFact(a.report, [question, ...searches], business.name ?? business.domain, a.locale?.language);
-  return { ...pack, missing, ...(corrections.length === 0 ? {} : { corrections }), ...(ownData === null ? {} : { ownData }) };
+  const counts = a.type !== "listicle" || built === null ? null : answerCounts(a.report, { rows: built.rows, rivals: namedRivals(a.site.rivals, a.market), neverClaim: a.site.doNotClaim, language });
+  const sums = packSums(pack, language);
+  return { ...pack, missing, ...(counts === null ? {} : { answerCounts: counts }), ...(sums.length === 0 ? {} : { claims: withSums(claims, sums), sums }), ...(corrections.length === 0 ? {} : { corrections }), ...(ownData === null ? {} : { ownData }) };
 }
 
 /** The pack as the row keeps it, read back. `null` on a row written before

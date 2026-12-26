@@ -6,6 +6,7 @@ import type { Language } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import { namesSite, says } from "@/lib/measure/drivers";
 import { daysIn } from "@/lib/generate/pipeline/dated";
+import { resummed, summedIn } from "@/lib/generate/pipeline/sums";
 import { renderOf, sentencesOf, splitSentences } from "@/lib/generate/rules/text";
 import { addDays } from "@/lib/scan/weekly/week";
 import { fold, squash, type FactChange } from "./detect";
@@ -27,6 +28,10 @@ export interface Mention {
   text: string;
   set: string;
   fix: { swap: string } | "call";
+  /** The yearly sums the page's table ran again, old to new, which the call's words may still hold. */
+  sums?: readonly (readonly [string, string])[];
+  /** The table row a cell stands in, which says what its figure is of. */
+  row?: string;
 }
 
 export interface Whose {
@@ -87,19 +92,23 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   const told = daysIn(text).some((day) => day < change.readAt.slice(0, 10));
   if (!told && fresh.length > 0 && fresh.every((figure) => figure.values.some((value) => own.has(value)))) return null;
   if (rivalOnly(text, whose)) return null;
+  // A sum the page's table states over the old price is run again over the new one in code; the call may state no sum.
+  const over = place === "cell" && (change.still ?? []).length === 0 && fresh.length === 1 ? summedIn(text)?.over : undefined;
+  const again = over !== undefined && figuresIn(over, language, true).some((figure) => mine(figure) && figure.values.some((value) => change.old.includes(value))) ? resummed(text, fresh[0]!.raw, language) : null;
+  if (again !== null) return { place, text, set: change.key, fix: { swap: again } };
   // It computes or compares with the figure where it names a rival, gives a share, or states another price, or another
   // count of the same thing.
   const compares = whose.rivals.some((rival) => says(text, rival)) || /%/.test(text) || figuresIn(text, language, true).filter((figure) => figure.kind === change.kind && (change.kind === "price" || figure.key === change.unit)).length > 1;
-  const swap = !compares && stated.length === 1 && new Set(fresh.flatMap((figure) => figure.values)).size === 1;
+  const swap = !compares && (change.still ?? []).length === 0 && stated.length === 1 && new Set(fresh.flatMap((figure) => figure.values)).size === 1;
   const fix = swap ? { swap: text.replace(stated[0]!.raw, fresh[0]!.raw) } : ("call" as const);
   return { place, text, set: change.key, fix };
 }
 
 /** The body's sentences and its table cells, each with its place. A table row or column naming only a rival is the rival's. */
-function bodyPlaces(markdown: string, whose: Whose): { place: Place; text: string }[] {
+function bodyPlaces(markdown: string, whose: Whose): { place: Place; text: string; row?: string }[] {
   const lines = markdown.split("\n");
   const prose = lines.map((line) => (TABLE_ROW.test(line) ? "" : line)).join("\n");
-  const out: { place: Place; text: string }[] = sentencesOf(prose).map((sentence) => ({ place: "body", text: sentence.raw.replace(ITEM_MARK, "") }));
+  const out: { place: Place; text: string; row?: string }[] = sentencesOf(prose).map((sentence) => ({ place: "body", text: sentence.raw.replace(ITEM_MARK, "") }));
   let header: string[] | null = null;
   lines.forEach((line, n) => {
     if (!TABLE_ROW.test(line)) return void (header = null);
@@ -108,15 +117,19 @@ function bodyPlaces(markdown: string, whose: Whose): { place: Place; text: strin
     if (header === null && TABLE_RULE.test(lines[n + 1] ?? "")) return void (header = cells);
     cells.forEach((cell, at) => {
       const column = header?.[at] ?? "";
-      if (!(rivalOnly(cells[0] ?? "", whose) || rivalOnly(column, whose))) out.push({ place: "cell", text: cell });
+      if (!(rivalOnly(cells[0] ?? "", whose) || rivalOnly(column, whose))) out.push({ place: "cell", text: cell, row: line.trim() });
     });
   });
   return out;
 }
 
-/** Every mention of every set on one live version. */
+/** A text with each sum run again in place of the old one. */
+export const withSums = (text: string, sums: readonly (readonly [string, string])[]): string =>
+  sums.reduce((said, [from, to]) => said.split(new RegExp(`(?<![\\d.,])${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d|[.,]\\d)`, "u")).join(to), text);
+
+/** Every mention of every set on one live version, and each sentence of the business's own repeating a yearly sum its table ran again. */
 export function mentionsOn(words: LiveWords, changes: readonly FactChange[], whose: Whose, language: Language): Mention[] {
-  const places: { place: Place; text: string }[] = [
+  const places: { place: Place; text: string; row?: string }[] = [
     { place: "title", text: words.title },
     ...(words.heading === null ? [] : [{ place: "heading" as const, text: words.heading }]),
     ...(words.description === null ? [] : [{ place: "description" as const, text: words.description }]),
@@ -124,11 +137,19 @@ export function mentionsOn(words: LiveWords, changes: readonly FactChange[], who
     ...bodyPlaces(words.body, whose),
   ];
   const out: Mention[] = [];
-  for (const { place, text } of places) {
+  for (const { place, text, row } of places) {
     // One place is corrected once: a swap fixes one set, so a place two sets name is rewritten whole.
     const found = changes.map((change) => mentionIn(text, place, change, whose, language)).filter((mention) => mention !== null);
     const mention = found.length < 2 ? found[0] : { ...found[0]!, fix: "call" as const };
-    if (mention !== undefined && !out.some((held) => held.place === place && held.text === text)) out.push(mention);
+    if (mention !== undefined && !out.some((held) => held.place === place && held.text === text)) out.push({ ...mention, ...(row === undefined ? {} : { row }) });
+  }
+  const sums = out.flatMap(({ text, fix }) => (typeof fix === "object" && / × /.test(text) ? [[summedIn(text)?.is, summedIn(fix.swap)?.is] as const] : [])).filter((pair): pair is readonly [string, string] => pair[0] !== undefined && pair[1] !== undefined);
+  for (const { place, text } of sums.length === 0 ? [] : places) {
+    const swap = withSums(text, sums), held = out.find((mention) => mention.place === place && mention.text === text);
+    if (swap === text || rivalOnly(text, whose) || (typeof held?.fix === "object" && summedIn(text) !== null)) continue;
+    if (held === undefined) out.push({ place, text, set: out.find((mention) => summedIn(mention.text) !== null)!.set, fix: { swap } });
+    else if (typeof held.fix === "object") held.fix = { swap: withSums(held.fix.swap, sums) };
+    else held.sums = sums;
   }
   return out;
 }

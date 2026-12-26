@@ -19,6 +19,7 @@ import { addRejections, isRetarget, noRejections, type Evidence, type Opportunit
 import type { Candidate } from "./candidate";
 import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
+import { brandOf } from "@/lib/market/questions/select";
 import { brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
 import { measuredBand, rebandFor } from "../readiness";
 import { ownSizeOf, proofOf } from "../winnability/bars";
@@ -31,7 +32,7 @@ import { applyKnownContent, type KnownContentGate } from "./known";
 import { writeCandidates } from "./write";
 import { judgeFit, type FitJudgement, type FitSearch } from "./fit";
 import { showsDemand } from "@/lib/generate/standard";
-import { askedOfReport, askedSupply, askedTopics, brandsOf, candidateFor, namesOwnOnly, noLongerRelevant, productsNamed, proposedTopics, rivalBrandOnly, rivalNamesOf, rivalPriceOf, sourceOf } from "./topics";
+import { askedOfReport, askedSupply, askedTopics, brandsOf, candidateFor, namesOwnOnly, noLongerRelevant, productsNamed, proposedTopics, rivalBrandOnly, rivalNamesOf, rivalPriceOf, sourceOf, standInsFor, thingsOf } from "./topics";
 import { judgeTyped, writeBuyerSearches } from "./buyer-searches";
 import { ledgerSourceOf, supplyLedger, writable, type LedgerSource, type SupplyLedger } from "./ledger";
 import { keptAfterCollapse, topUpRecord, topUpWithPurchase, type TopUpSource, type TopUpTopic } from "./top-up";
@@ -120,7 +121,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const isNewPage = (row: { family: Opportunity["family"] }) => row.family === "write" || row.family === "earn";
   // A rival's own price is never a page about the rival alone; it gives way to the product against that rival.
   const rivalNames = rivalNamesOf({ report: a.report, market });
-  const comparisons: { query: string; rival: string }[] = [];
+  const comparisons: { query: string; rival: string; inPlaceOf?: string }[] = [];
   const aRivalsPrice = (row: { family: Candidate["family"]; targetQuery: string | null }): boolean => {
     if (!isNewPage(row) || row.targetQuery === null) return false;
     const priced = rivalPriceOf(row.targetQuery, { own: named.own, ownSearched: ownSearched(market), rivals: rivalNames, language: locale.language });
@@ -132,17 +133,20 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const drafted = await store.draftedOpportunityIds(a.siteId).catch(() => null);
   const irrelevant = (row: (typeof held)[number]) =>
     drafted === null || drafted.has(row.id) || row.targetQuery === null || isRetarget(row) ? null : noLongerRelevant(row.targetQuery, { market, own: named.own });
-  // A search that is only a rival's brand is navigational, never a topic.
+  // A search that is only another company's name is navigational, never a topic, and one setting rivals against each other gives way.
+  const ranked = topTenRowsOf(a.report), companies = [...named.rivals, ...(a.competitors ?? []).map(brandOf)];
   const aRivalsBrand = (row: { targetQuery: string | null }): boolean =>
-    row.targetQuery !== null && rivalBrandOnly(row.targetQuery, { market, own: named.own, rivals: named.rivals });
+    row.targetQuery !== null && rivalBrandOnly(row.targetQuery, { market, own: named.own, rivals: companies, topTen: ranked.get(queryKey(row.targetQuery))?.rows });
+  const setsRivals = (query: string | null): boolean => query !== null && SHAPES.versus.test(query.toLowerCase()) && aRivalsBrand({ targetQuery: query });
   // Nor is a search nobody would type as it stands.
+  const things = thingsOf({ report: a.report, market });
   const notASearch = (row: { targetQuery: string | null }): boolean =>
-    row.targetQuery !== null && malformedSearch(row.targetQuery, market?.rivals) !== null;
+    row.targetQuery !== null && malformedSearch(row.targetQuery, market?.rivals, things) !== null;
   const gone = new Map<string, Dismissal["by"]>();
   for (const row of held) {
     if (row.status !== "open") continue;
     const neverDrafted = drafted !== null && !drafted.has(row.id) && !isRetarget(row);
-    const by = !dated.has(row.id) && aRivalsPrice(row) ? "rival_price" : (irrelevant(row) ?? (!neverDrafted ? null : aRivalsBrand(row) ? "rival_brand" : notASearch(row) ? "not_a_search" : null));
+    const by = !dated.has(row.id) && aRivalsPrice(row) ? "rival_price" : neverDrafted && setsRivals(row.targetQuery) ? "rivals_compared" : (irrelevant(row) ?? (!neverDrafted ? null : aRivalsBrand(row) ? "rival_brand" : notASearch(row) ? "not_a_search" : null));
     if (by !== null) gone.set(row.id, by);
   }
   // A dismissed topic returns only on a higher measured volume, and a stopped one never.
@@ -169,6 +173,12 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const ownSearches = [...planned.filter(ownNewPage).flatMap((row) => row.targetQuery ?? []), ...written, ...askedTopics(seen, a.report.verdict.measuredAt, Infinity).map((topic) => topic.query)];
   const ownBrand = new Set(ownSearches.filter((query) => namesOwnOnly(query, named)).map(queryKey)).size;
   const taken = [...covered, ...derived, ...held].flatMap((row) => row.targetQuery ?? []);
+  // Each search setting rivals against each other, held or seen, gives way to one comparison of the business with a rival no page or topic sets it against yet.
+  const setAside = [...held.filter((row) => gone.has(row.id)), ...planned].flatMap((row) => row.targetQuery ?? []), marketSet = a.report.market.kind === "unmeasured" ? [] : a.report.market.value.suggestions;
+  comparisons.push(...standInsFor([...new Set([...setAside, ...asked.map((topic) => topic.query), ...marketSet.map((row) => row.keyword)].filter(setsRivals).map(queryKey))], {
+    report: a.report, market, own: named.own, language: locale.language,
+    held: [...taken, ...held.flatMap((row) => row.absorbedQueries), ...comparisons.map((one) => one.query), ...dismissed.map((row) => row.query), ...(a.inventory ?? []).flatMap((page) => [page.title, page.h1, /\/compare\//.test(page.url) ? `${named.own[0]} vs ${page.url}` : page.url])],
+  }));
   // The asked questions this pass would write unscored are scored in its one fit call, as no score is not planned.
   const unreached = askedSupply({ report: a.report, market, asked: seen, refused: [], taken: [...taken, ...held.flatMap((row) => row.absorbedQueries)], dismissed: dismissed.map((row) => row.query), now: a.report.verdict.measuredAt });
   const beyond = unreached.filter((topic) => !asked.some((one) => queryKey(one.query) === queryKey(topic.query))).length;
@@ -206,9 +216,9 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   // The top-up checked its own offers with the same predicate.
   const offered = [...topping, ...ownLive];
 
-  // "Would a buyer search this?" over every unmeasured search; a seen-asked search needs no check, as Google showed it, held or new, nor a row its stored research read as asked.
-  const unmeasuredOffers = offered.filter((topic) => topic.volume === null && topic.asked === undefined);
-  const unmeasuredRows = held.filter((row) => row.status === "open" && !gone.has(row.id) && !dated.has(row.id) && row.family === "write" && row.targetQuery !== null && row.source !== "ai_gap" && !(row.evidence.family === "write" && row.evidence.askedBeside !== undefined) && (row.volume === null || row.volume.kind === "unmeasured") && !(row.planReason?.research != null && showsDemand(row.planReason.research)));
+  // "Would a buyer search this?" over every unmeasured search; a seen-asked search needs no check, as Google showed it, nor one standing in for a search that gave way, held or new, nor a row its stored research read as asked.
+  const unmeasuredOffers = offered.filter((topic) => topic.volume === null && topic.asked === undefined && topic.inPlaceOf === undefined);
+  const unmeasuredRows = held.filter((row) => row.status === "open" && !gone.has(row.id) && !dated.has(row.id) && row.family === "write" && row.targetQuery !== null && row.source !== "ai_gap" && !(row.evidence.family === "write" && (row.evidence.askedBeside ?? row.evidence.inPlaceOf) !== undefined) && (row.volume === null || row.volume.kind === "unmeasured") && !(row.planReason?.research != null && showsDemand(row.planReason.research)));
   const typed = await judgeTyped(c, {
     searches: [...unmeasuredOffers.map((topic) => topic.query), ...unmeasuredRows.map((row) => row.targetQuery!)],
     market,
@@ -216,7 +226,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     locale,
   });
   const proposals = offered.filter(
-    (topic) => topic.volume !== null || topic.asked !== undefined || typed.get(unmeasuredOffers.indexOf(topic)) === true
+    (topic) => topic.volume !== null || topic.asked !== undefined || topic.inPlaceOf !== undefined || typed.get(unmeasuredOffers.indexOf(topic)) === true
   );
   unmeasuredRows.forEach((row, index) => {
     if (typed.get(unmeasuredOffers.length + index) === false) gone.set(row.id, "not_typed");
@@ -263,7 +273,6 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const offeredClasses = proposing.map(classed);
   const scoredAsked = unreached.filter((topic) => !proposals.some((one) => queryKey(one.query) === queryKey(topic.query)));
   // What already ranks for each search, from its stored top ten at 0¢: an angle promises what these titles do not.
-  const ranked = topTenRowsOf(a.report);
   const ranks = (query: string): string[] => (ranked.get(queryKey(query))?.rows ?? []).slice(0, 5).map((row) => row.title);
   // A topic a page of the site covers is held by readiness whatever its fit, so neither its fit nor its title is bought.
   const covers = async (candidate: Candidate): Promise<boolean> => isNewPage(candidate) && (await a.known?.held?.(candidate)) === true;

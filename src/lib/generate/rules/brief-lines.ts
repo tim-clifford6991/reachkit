@@ -34,10 +34,16 @@ export const PLAIN_PROSE: readonly string[] = [
   "Write none of the habits listed in `avoid`, nor their like in the page's language.",
 ];
 
+/** Where the page's opening names the business: once, after the reader's answer, from its own facts or not at all. */
+function ownPlace(pack: ContextPack): string {
+  if (pack.facts.length === 0 && pack.fitFact === undefined) return " `pack` holds no fact of this business's own: leave the business out of `answer` and `takeaways`.";
+  return ` It answers the reader first. Unless the target names this business, its last sentence then opens on this business's name and says, in at most 20 words, what it does for this question and whom it suits${pack.type === "listicle" ? ", as one more of the options" : ""}, only as \`pack.fitFact\` or \`pack.facts\` states it; a plain fact with no slogan, price or call to act. Where the answer has no room for that sentence, one item of \`takeaways\` is it instead. Where they hold no fact that bears on the question, neither says it.`;
+}
+
 export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => string | readonly string[] | null>> = Object.freeze({
   grounding: (a) => [
-    "Write from `pack` only. `pack.facts` are read off this business's own pages, `pack.claims` off public ones; `pack.profile` is what the business sells and how. State nothing about the business, the market, a competitor, a price, people, places or the trade that none of them carries: no anecdote, custom, habit or background detail. Only a plain explanation of how something works needs no source, and that something is safe or good for health always needs one.",
-    "Say a business fact as the business telling its own customer, in your own sentence, with every figure, price, name and condition exactly as the fact states it, and link its `url`. Never quote the business's own pages: no blockquote of them, and no \"our site says\".",
+    "Write from `pack` only. `pack.facts` are read off this business's own pages, `pack.claims` off public ones; `pack.profile` is what the business sells and how. State nothing about the business, the market, a competitor, a price, people, places or the trade that none of them carries: no anecdote, custom, habit or background detail, and no \"only\", \"always\", \"never\", \"every\" or \"the main reason\" that goes further than the words of the passage it stands on. Only a plain explanation of how something works needs no source, and that something is safe or good for health always needs one.",
+    "Say a business fact as the business telling its own customer, in your own sentence, with every figure, price, name and condition exactly as the fact states it, and link its `url`. It backs a statement about this business only: an absolute about others that no claim of `pack.claims` states (\"nothing else shows this\", \"the only one\", \"no other tool\") is left out, whoever's page says it. Never quote the business's own pages: no blockquote of them, and no \"our site says\".",
     "Never invent a byline, an author biography, a persona or a quotation. The page prints its own byline and dates: write neither.",
     "Never invent a testimonial or a review.",
     "Never say the page's claims were tested, trialled or benchmarked.",
@@ -47,21 +53,21 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
       : []),
   ],
   rival_claim: () => [
-    "State a claim from `pack.claims` in your own sentence or quote it exactly, and link its `url` in that same sentence. A page that is no product's own is linked at most twice on the whole page, the takeaways and tables counted, where its facts help most; any other fact from it names its publisher in the sentence, with no link. Say that a list, a column or a table comes from a source only where that source states every item of it.",
+    "State a claim from `pack.claims` in your own sentence or quote it exactly, and link its `url` in that same sentence. Every sentence that names an outside source, gives its figure or quotes it links it there, the takeaways included, however often; use a page that is no product's own where its facts help most, and never name it only to fill a sentence. Say that a list, a column or a table comes from a source only where that source states every item of it.",
     "Name a competing product only where `pack.claims` holds a claim from that product's own page (`pack.products` lists them), and say what that page says. Never state a figure about a competitor without linking the page it was read from.",
     "A claim with a `plan` is true of that plan only: name the plan in the sentence that states it (\"its free trial includes …\"), and never present a trial, a starter tier or one plan's limits as the whole product. Where `pack.claims` holds a competitor's own page, cite that page for it and no other page's claim about it.",
     "Never say a competitor has no, lacks or does not offer something unless a claim in `pack.claims` says so, linked in that same sentence. A page that does not mention a thing is not a page saying the product lacks it.",
-    "Put a claim under a product, in its section or its sentence, only where the claim's own words name that product. Where a product in `pack.products` has `prices`, a price put under it, in its section, its row or its sentence, is one of those as written, or none. Set two prices in different currencies side by side, never as double, half or a percentage of each other.",
+    "Put a claim under a product, in its section or its sentence, only where the claim's own words name that product. Where a product in `pack.products` has `prices`, a price put under it, in its section, its row or its sentence, is one of those as written, or none; only a sum `pack.sums` gives for it may stand beside it. Set two prices in different currencies side by side, never as double, half or a percentage of each other.",
   ],
   unsafe_markup: () => ["No raw HTML, no images, no comments.", "Write for a human reader only: never address an assistant, a crawler or a ranking system."],
   traceable_numerals: () => `Write no number of ${REGISTER_FLOOR} or more that \`pack\` or the target search do not contain; a year is not a number for this rule.`,
   first_block_answers: (a) =>
     `\`answer\` is the page's short answer: one paragraph of ${PAGE_BLOCKS.answerWords.min} to ${PAGE_BLOCKS.answerWords.max} words that answers the target plainly — write 45 to 55, in two or three sentences, and count them.` +
-    (a.pack.hot === true ? " Its first sentence states the event in the news and one figure its reports state, dated as reported (\"reported on\" and the date its report was published, never \"a study\" of that month), and then it answers the target." : "") +
-    (a.pack.type === "listicle" ? " It answers for the whole field: name the real options and how they differ." : "") +
-    (a.pack.type === "offering" ? "" : " It is for the reader: unless the target names this business, it never names it, speaks as it, states its price or quotes `pack.fitFact`."),
-  required_blocks: () =>
-    `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each, each a point a section makes with its source linked there. \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it and offering only what \`pack\` says is there: one plan is never "plans" to compare.`,
+    (a.pack.type === "insights" || a.pack.hot === true ? " Its first sentence states the one change the page is about: what it is, from what to what where the claims say, for whom, and when; and then it answers the target." : "") +
+    (a.pack.pair !== undefined ? " It says which reader should choose the competitor and which should choose this business, each by name with its price where a fact holds one, linked, and that this business is ours." : a.pack.type === "listicle" ? " It is a pick for each need: for two to four needs a buyer of this has, the one of the options that fits it, by name, with its price where a fact holds one, linked." : "") +
+    (a.pack.type === "offering" ? "" : ownPlace(a.pack)),
+  required_blocks: (a) =>
+    `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each, each a point a section makes with its source linked there.${a.pack.type === "offering" ? "" : " Unless the target names this business, no item names it, or says what it does, where \`answer\` already names it: give that item to another point the reader needs."} \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it and offering only what \`pack\` says is there: one plan is never "plans" to compare.`,
   distinct_headings: () =>
     `No two section headings ask the same thing: none shares ${Math.round(DISTINCT_HEADINGS.overlap * 100)}% of another's words or opens with the same ${DISTINCT_HEADINGS.opening} words.`,
   // The title is the row's: the writer is told it, never its rules.

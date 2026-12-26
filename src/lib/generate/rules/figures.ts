@@ -89,6 +89,13 @@ export function isStatedFigure(text: string, figure: { raw: string; at: number; 
 const isPriceOrShare = (before: string, after: string): boolean =>
   /[$€£¥]\s*$/u.test(before) || /^\s*(?:[%€$£¥]|(?:usd|eur|euros?|gbp)(?![\p{L}]))/iu.test(after);
 
+/** Each price a passage states, less each percentage off it states beside it ("£10 a bag, 20% off" settles £8). */
+export function pricesAfterSaving(text: string, language: string = "en"): string[] {
+  const figures = figuresOf(text, language).map((figure) => ({ ...figure, share: /^\s*%/.test(text.slice(figure.at + figure.raw.length)), priced: isPriceOrShare(text.slice(0, figure.at), text.slice(figure.at + figure.raw.length)) }));
+  const shares = figures.filter((figure) => figure.share && Number(figure.values[0]) < 100);
+  return figures.filter((figure) => figure.priced && !figure.share).flatMap((price) => shares.map((share) => `${price.raw} less ${share.raw}% is ${valueKey(Number(price.values[0]) * (1 - Number(share.values[0]) / 100))}`));
+}
+
 /** What `acceptedValues` marks a clock's number with. */
 const CLOCK = "clock ";
 

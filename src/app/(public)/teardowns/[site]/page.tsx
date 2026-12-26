@@ -9,7 +9,7 @@ import { copy, type CopyKey } from "@/lib/presentation/copy";
 import { PUBLIC_ROUTE_SEO } from "../../_seo/routes";
 import { publicMetadata } from "../../_seo/metadata";
 import { JsonLd, articleSchemas, homeCrumb } from "../../_seo/structured";
-import { TEARDOWNS, longDate, teardownOf } from "../../_library";
+import { TEARDOWNS, longDate, nextTeardowns, teardownOf } from "../../_library";
 import { BackLink, BAND, CARD, Compare, LibraryPage, Trademarks } from "../../_library/parts";
 import { ScoreTeaser } from "../../_offer/asks";
 import { Sources } from "../../_library/sources";
@@ -132,7 +132,7 @@ export default async function TeardownPage({ params }: Params): Promise<React.JS
         <ScoreTeaser />
       </div>
       <Trademarks />
-      <BackLink href={INDEX} label={MORE} />
+      <BackLink href={INDEX} label={MORE} next={nextTeardowns(t).map((n) => ({ ...n, line: n.summary }))} />
     </LibraryPage>
   );
 }

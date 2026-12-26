@@ -21,7 +21,7 @@ const siteOf = (url: string): string => registrableDomain(url) ?? hostOf(url);
 const WIRE_RE = /(?<![a-z])(?:pr ?newswire|business ?wire|globe ?newswire|accesswire|ein ?presswire|einnews|ab ?newswire|getnews|newsfile ?corp|prweb|openpr|prlog|issuewire|marketersmedia|send2press|24-7pressrelease|presswire)(?![a-z])/i;
 export const pressWire = (url: string, text = ""): boolean => WIRE_RE.test(url) || WIRE_RE.test(text);
 
-const said = (search: string): string => search.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const said = (search: string): string => search.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** The products a search names, in their order: a run of up to four of its words that spells the product's stored
  *  name, its domain's own label or its whole domain ("peec ai"), or that domain without a "try", "get" or "use" prefix. */
@@ -32,6 +32,13 @@ export function namedIn(search: string, products: readonly { domain: string; nam
     for (let to = from + 1; to <= Math.min(words.length, from + 4); to++) runs.add(nameLetters(words.slice(from, to).join(" ")));
   }
   return products.filter((product) => spellingsOf(product).some((spelled) => runs.has(spelled))).map((product) => product.domain);
+}
+
+/** The one competitor a search sets this business against ("acme vs rival"), by domain; else `null`. */
+export function pairedRival(search: string, own: { domain: string; name: string | null }, products: readonly { domain: string; name?: string | null }[]): string | null {
+  if (!SHAPES.versus.test(said(search)) || namedIn(search, [own]).length === 0) return null;
+  const named = [...new Set(namedIn(search, products.filter((product) => !sameSite(product.domain, own.domain))))];
+  return named.length === 1 ? named[0]! : null;
 }
 
 const spellingsOf = (product: { domain: string; name?: string | null }): string[] =>

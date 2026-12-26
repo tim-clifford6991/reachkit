@@ -55,9 +55,6 @@ export function sameSubtopic(one: ReadonlySet<string>, other: ReadonlySet<string
   return shared / Math.min(one.size, other.size) >= 0.5;
 }
 
-/** The types whose pages cover each subtopic their top results head. */
-export const COVERING: ReadonlySet<string> = new Set(["how_to", "qa"]);
-
 /**
  * What the top results cover and a page does not: each subtopic that
  * `HEADING_GAPS.coveredBy` or more of them head a section with and none of

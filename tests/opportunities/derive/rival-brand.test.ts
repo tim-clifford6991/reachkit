@@ -23,13 +23,19 @@ const judged = (query: string): boolean => rivalBrandOnly(query, { market, own: 
 
 describe("a search that is only a rival's brand name", () => {
   it("is one under any name the rival is searched by, and for a product the market read and did not keep", () => {
-    for (const query of ["rankscale ai", "Rankscale", "rankscale.ai", "profound ai", "tryprofound", "peec ai"]) expect(judged(query), query).toBe(true);
+    for (const query of ["profound vs rankscale", "profound im vergleich zu rankscale", "rankscale ai", "Rankscale", "rankscale.ai", "profound ai", "tryprofound", "peec ai"]) expect(judged(query), query).toBe(true);
   });
 
   it("is not one where the name stands beside anything else, or is the business's own", () => {
-    for (const query of ["rankscale alternatives", "profound vs rankscale", "rankscale pricing", "how to rank in ai overview", "reachkit"]) {
+    for (const query of ["rankscale alternatives", "reachkit vs rankscale", "aeo vs geo", "rankscale pricing", "how to rank in ai overview", "reachkit"]) {
       expect(judged(query), query).toBe(false);
     }
+  });
+
+  it("is one for a company no pass read, where its own site leads the results, and not for a trade several sites are named for", () => {
+    const shown = (query: string, ...urls: string[]) => rivalBrandOnly(query, { market, own: ["reachkit"], rivals: [], topTen: urls.map((url) => ({ url, domain: new URL(url).hostname })) });
+    expect(["scrunch", "scrunch pricing"].map((query) => shown(query, "https://scrunch.com/", "https://www.linkedin.com/company/scrunch"))).toEqual([true, false]);
+    expect(shown("treppenlift", "https://www.treppenlift.de/", "https://treppenlift-profi.de/")).toBe(false);
   });
 });
 

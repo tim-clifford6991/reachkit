@@ -303,6 +303,22 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect(String(version.body_md).split(/\n|(?<=\.) /).filter((line) => line.includes("€59") && !line.includes("until 31 Dec 2026"))).toEqual([]);
   });
 
+  it("a price about to end is never left undated, though another page of the site still states it", async () => {
+    const stated = "Standard price €79, now €49 a month. Ends 31 Dec, 23:59 UTC", add = (id: string, path: string, text: string, scan = "scan-2") => {
+      const [fetch, row] = JSON.parse(JSON.stringify(read(id, scan, scan === "scan-1" ? "2026-11-30T04:00:00.000Z" : "2026-12-28T04:00:00.000Z", text)).replaceAll("reachkit.app/pricing", `reachkit.app/${path}`)) as ReturnType<typeof read>;
+      db.seed("fetches", [...db.rows("fetches"), fetch]); db.seed("fetch_text", [...db.rows("fetch_text"), row]);
+    };
+    db.seed("fetches", []); db.seed("fetch_text", []); add("f-7", "about", "ReachKit costs €49 a month.", "scan-1"); add("f-8", "about", "ReachKit costs €49 a month."); add("f-9", "pricing", stated);
+    const told: string[] = [];
+    createMock.mockReset().mockImplementation(async (request: { tools?: { name: string }[]; messages: { content: string }[] }) => {
+      if (request.tools?.[0]?.name === "generate_fact_change") return toolUseMessage({ changes: [0, 1].map((page) => ({ page, kind: "price", unit: "€", old: ["49"], now: stated, until: "2026-12-31" })) }, 300, 60, "generate_fact_change");
+      told.push(JSON.stringify(request));
+      return toolUseMessage({ spans: [...told.at(-1)!.matchAll(/\\"id\\":(\d+),\\"text\\":\\"(.*?)\\"[,}]/g)].map(([, id, text]) => ({ id: Number(id), text: JSON.parse(`"${JSON.parse(`"${text}"`) as string}"`) as string })) }, 300, 60, "generate_fact_correct");
+    });
+    await pass("2026-12-28T05:00:00.000Z");
+    expect([told.length, told.some((said) => said.includes("other pages of the site state today")), versions().map((row) => row.state)]).toEqual([1, false, ["needs_attention"]]);
+  });
+
   it("a correction whose re-check would cut a sentence the change never touched leaves its live page whole", async () => {
     const claim = "Our pricing page covers what is included.", live = db.rows("drafts")[0]!, before = String(live.body_md);
     Object.assign(live, { body_md: `${before}\n\n${claim}` }); Object.assign(db.rows("sites")[0]!, { do_not_claim: [claim] });
@@ -352,6 +368,8 @@ describe("stale facts from recorded answers", () => {
       answers: [{ page: 0, kind: "price", unit: "€", old: ["14"], now: "Set lunch: €16." }], pages: [["lunch-in-galway", "## Set lunch\n\nOur set lunch is €14.\n\n- Soup is included.\n\nHarbour Cafe charges €14."]] },
     { name: "a bakery that drops a loaf", language: "en", cited: ["We bake a spelt loaf every Friday.", "Our ovens are lit at four."], reads: read("https://bakery-example.ie/", ["We bake a spelt loaf every Friday.\nOur ovens are lit at four.", "We bake a spelt loaf every Friday.\nOur ovens are lit at four.", "We bake a rye loaf every Friday.\nAt four our ovens are lit."]), whose: { name: "Bakery Example", domain: "bakery-example.ie", rivals: ["Mill Bakery"] },
       answers: [{ page: 0, kind: "offering", unit: "", old: ["spelt loaf"], now: "We bake a rye loaf every Friday." }, { page: 0, kind: "offering", unit: "", old: ["ovens"], now: "At four our ovens are lit." }, { page: 0, kind: "offering", unit: "", old: ["sourdough"], now: "" }], pages: [["bread-for-the-weekend", "## Our breads\n\nWe bake a spelt loaf every Friday.\n\n- The spelt loaf keeps for five days.\n- Rolls are baked daily.\n\nMill Bakery sells a spelt loaf too."]] },
+    { name: "a cafe whose change no earlier pass caught", language: "en", cited: ["We seat up to 100 guests in the garden."], reads: read("https://cafe-example.ie/garden", Array(3).fill("We seat up to 20 guests in the garden.")), whose: { name: "Cafe Example", domain: "cafe-example.ie", rivals: [] },
+      answers: [{ page: 0, kind: "count", unit: "guest", old: ["100"], now: "We seat up to 20 guests in the garden." }], pages: [["garden-party", "The garden seats up to 100 guests."]] },
     { name: "a price whose deadline moved", language: "en", reads: read("https://reachkit.app/pricing", [deadline, deadline, moved]), whose: { name: "ReachKit", domain: "reachkit.app", rivals: [] },
       answers: [{ page: 0, kind: "price", unit: "€", old: ["49", "79"], now: "Start by 31 Dec 2026: €49 a month while you stay. €79 for new customers after." }, { page: 0, kind: "price", unit: "€", old: ["49", "79"], now: "While you stay it is €49 a month; new customers pay €79 after." }],
       pages: [["launch-price", "For new customers after 16 Jan 2027 it rises to €79."], ["one-plan", "ReachKit costs €49 a month."]] },
@@ -372,7 +390,7 @@ describe("stale facts from recorded answers", () => {
   it("golden: the sets the answers make, every mention sent to the call, and no line changed but a swap without a rewrite", async () => {
     const out = ["# Stale facts from recorded answers"];
     for (const site of sites) {
-      const sets = factChanges(site.name, changedPages(lastTwoReads(site.reads), site.language, "cited" in site ? site.cited : []), site.answers as readonly Answer[], site.language);
+      const sets = factChanges(site.name, changedPages(lastTwoReads(site.reads), site.language, "cited" in site ? site.cited.map((passage) => ({ passage, url: site.reads[0]!.url })) : []), site.answers as readonly Answer[], site.language);
       out.push("", `# ${site.name}`, "", ...sets.map((set) => `- Set: ${set.kind} / ${set.unit} / old ${JSON.stringify(set.old)} / now: ${set.now}`));
       for (const [name, body] of site.pages) {
         const words = { title: "", heading: null, description: null, faq: [], body }, mentions = mentionsOn(words, sets, site.whose, site.language);

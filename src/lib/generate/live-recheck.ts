@@ -44,6 +44,7 @@ function factsOf(value: unknown): MarketFactRead[] {
         ...(typeof fact.product === "string" ? { product: fact.product } : {}),
         ...(typeof fact.about === "string" ? { about: fact.about } : {}),
         ...(typeof fact.plan === "string" || fact.plan === null ? { plan: fact.plan as string | null } : {}),
+        ...(Array.isArray(fact.sums) ? { sums: fact.sums.filter((sum): sum is string => typeof sum === "string") } : {}),
       },
     ];
   });

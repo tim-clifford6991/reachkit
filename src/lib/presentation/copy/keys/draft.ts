@@ -241,14 +241,20 @@ export const DRAFT_COPY = Object.freeze({
   "body.table.option": "Option",
   "body.table.pricing": "Pricing",
   "body.table.does": "What it does",
-  "body.table.stated": "What its own page says",
+  "body.table.criterion": "Compared on",
+  // What a cell says of a point we hold nothing for on that option, never that its pages lack it, and of one the business does not publish.
+  "body.table.unread": "We didn’t find this",
+  "body.table.ask": "Ask us",
+  // Sums worked out from the prices in the table.
+  "body.table.per": "Price per {unit}",
+  "body.table.year": "Cost for 12 months",
   // The line under that table (SPEC §7): the day the options' pages were read.
   "body.table.checked": "Prices last checked {date}.",
   // SPEC §7: the pricing cell of a rival whose own page says its price is
   // agreed, not published, and the line under a table whose prices are in more
   // than one currency.
   "body.table.custom": "Custom pricing",
-  // The same where the page names the one plan priced on request; a cell never says a value is missing.
+  // The same where the page names the one plan priced on request.
   "body.table.customPlan": "{plan}, price on request",
   // A price cell's period, after the amount as its page writes it.
   "body.table.monthly": "{price} a month",
@@ -256,6 +262,17 @@ export const DRAFT_COPY = Object.freeze({
   // A price its page gives as the lowest it starts at.
   "body.table.from": "from {price}",
   "body.table.currencies": "Prices are shown in the currency each vendor publishes; none is converted.",
+  // SPEC §7: what the site's own scan's AI answers named or linked, closing the section of the table above.
+  "body.answers.lead":
+    "On {date} we put {questions} questions that buyers in our market ask to {engines}, and read {answers} answers. None of these questions names our business or a company compared on this page.",
+  "body.answers.named.heading": "Which options does AI name?",
+  "body.answers.named": "The table counts the answers that named each option or linked to its website.",
+  "body.answers.linked.heading": "Which options does AI link to?",
+  "body.answers.linked": "The table counts the answers that linked to each option's website.",
+  "body.answers.header": "AI answers",
+  "body.answers.count": "{count} of {answers}",
+  "body.answers.note": "This is our own measurement: a small sample from one scan, so the counts can differ next time.",
+  "body.answers.absent": "We have no figure from that scan for an option missing from this table.",
   // SPEC §7: the row of the product an alternatives page lists alternatives to.
   // It is compared against and is not counted.
   "body.table.baseline": "{name} (for comparison)",
