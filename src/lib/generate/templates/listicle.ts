@@ -2,7 +2,6 @@
 import { RESEARCH } from "@/lib/config/constants";
 import type { PromptProfile } from "../voice/profile-block";
 import { PRICE_OR_FREE_RE } from "../price";
-import { businessSection } from "./how-to";
 import type { Template } from "./types";
 
 /** What a listicle's needs are judged from: the rivals in force, the
@@ -55,15 +54,14 @@ export const listicle: Template = {
       task: "One of `options`: what it does, its price, who it suits, and one limit — each from a fact about that product.",
       repeat: { min: 3, max: 8 },
     },
-    // The verdict is honest about where the business is not the pick.
+    // The page's one recommendation, honest about where the business is not the pick.
     {
       key: "which_to_choose",
-      task: "The verdict: where `pack.profile` shows this business suits this page's reader, recommend it first, plainly and with its true reasons. Then name whom it does not suit: at least one case where a rival among `options`, by its name, is the better pick — from a fact about that rival.",
+      task: "The verdict, and the page's one recommendation of this business. Where the search names any of `options` other than this business, settle those first: which of them suits whom, each from a fact about it. Then name the reader this business suits better, from `pack.profile`, with the one reason that decides it, `pack.fitFact` where it is given, linked, and its price where the facts hold one, linked to its pricing page. Then name whom it does not suit, with at least one case where a rival among `options`, by its name, is the better pick, from a fact about that rival, and what this business does not promise where its facts say so. Repeat nothing else its `option` section said, never call it \"#1\" or the best, and leave the call to act to `closing`.",
     },
-    businessSection("Link its product and pricing pages. Never call it \"#1\" or the best."),
   ],
   blocks: { table: { rivals: 2 }, faq: { max: 6 } },
-  length: { floor: 1800, target: 2600, ceiling: 3750, kept: 2500, keptAim: { floor: 1600, target: 2000 } },
+  length: { floor: 1800, target: 2600, ceiling: 3750, kept: 2500, keptAim: { floor: 1500, target: 2000 } },
   research: true,
   sources: 1,
   packMustHold: NEEDS,

@@ -39,8 +39,8 @@ function ownPlace(pack: ContextPack): string {
   if (pack.facts.length === 0 && pack.fitFact === undefined) return " `pack` holds no fact of this business's own: leave the business out of `answer` and `takeaways`.";
   const lists = pack.type === "listicle", pair = lists ? rivalsOnlyVersus(pack).map((rival) => rival.name).join(" and ") : "";
   return (
-    (pair === "" ? "" : ` The search sets ${pair} against each other: say first which of them suits whom, and settle that in \`which_to_choose\` too, beside this business.`) +
-    ` It answers the reader first. Unless the target names this business, its last sentence then opens on this business's name and says, in at most 20 words, what it does for this question and whom it suits${lists ? ", as one more of the options" : ""}, only as \`pack.fitFact\` or \`pack.facts\` states it; where the answer has no room for that, one item of \`takeaways\` says it instead. Say it in one of the two only, as a plain fact with no slogan, price or call to act. Where they hold no fact that bears on the question, say it in neither.`
+    (pair === "" ? "" : ` The search sets ${pair} against each other: say first which of them suits whom.`) +
+    ` It answers the reader first. Unless the target names this business, its last sentence then opens on this business's name and says, in at most 20 words, what it does for this question and whom it suits${lists ? ", as one more of the options" : ""}, only as \`pack.fitFact\` or \`pack.facts\` states it; a plain fact with no slogan, price or call to act. Where the answer has no room for that sentence, one item of \`takeaways\` is it instead. Where they hold no fact that bears on the question, neither says it.`
   );
 }
 
@@ -70,8 +70,8 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
     (a.pack.hot === true ? " Its first sentence states the event in the news and one figure its reports state, dated as reported (\"reported on\" and the date its report was published, never \"a study\" of that month), and then it answers the target." : "") +
     (a.pack.type === "listicle" ? " It answers for the whole field: name the real options and how they differ." : "") +
     (a.pack.type === "offering" ? "" : ownPlace(a.pack)),
-  required_blocks: () =>
-    `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each, each a point a section makes with its source linked there. \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it and offering only what \`pack\` says is there: one plan is never "plans" to compare.`,
+  required_blocks: (a) =>
+    `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each, each a point a section makes with its source linked there.${a.pack.type === "offering" ? "" : " Unless the target names this business, no item names it, or says what it does, where \`answer\` already names it: give that item to another point the reader needs."} \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it and offering only what \`pack\` says is there: one plan is never "plans" to compare.`,
   distinct_headings: () =>
     `No two section headings ask the same thing: none shares ${Math.round(DISTINCT_HEADINGS.overlap * 100)}% of another's words or opens with the same ${DISTINCT_HEADINGS.opening} words.`,
   // The title is the row's: the writer is told it, never its rules.
