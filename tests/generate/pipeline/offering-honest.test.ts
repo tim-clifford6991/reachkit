@@ -4,7 +4,8 @@
 // business's own pages state them. Laid out by code; no model.
 import "../env";
 import { describe, expect, it } from "vitest";
-import { packToday } from "../../../src/lib/fact-changes/correct";
+import { packToday, unsupported } from "../../../src/lib/fact-changes/correct";
+import { batteryBasis } from "../../../src/lib/generate/pipeline/battery";
 import { forItsBuyers } from "../../../src/lib/generate/pipeline/buyers";
 import { layoutPage } from "../../../src/lib/generate/pipeline/compose";
 import { titleOf, titleRuleFor, unclaimedSuperlatives } from "../../../src/lib/generate/pipeline/title";
@@ -88,5 +89,8 @@ describe("a page states no term the business gives only to its other buyers", ()
     const held = { ...pack(), facts: [{ passage: "It includes 37 plants a month for £240.", ...at }, { passage: "Delivery is £9.", ...at }] };
     const world = { facts, profile: null, site: siteInputs({ domain: "plants-example.co.uk" }), opportunity: opportunity({ targetQuery: "office plants" }) };
     expect((packToday(held, world, "en") as typeof held).facts).toEqual([held.facts[0]]);
+    const words = { title: "", heading: null, description: null, faq: [], body: "It includes 37 plants a month for £240.\n\nDelivery is £9." };
+    const basis = batteryBasis({ pack: packToday(held, world, "en") as typeof held, opportunity: world.opportunity, site: world.site, facts });
+    expect(unsupported(words, basis, held.facts.map((fact) => fact.passage))).toEqual(["Delivery is £9."]);
   });
 });

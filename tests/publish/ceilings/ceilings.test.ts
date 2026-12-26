@@ -230,18 +230,18 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([await pass("2026-12-07T05:00:00.000Z"), db.rows("fact_changes").length, versions().length]).toEqual([{ left: 0 }, 0, 0]);
   });
 
-  it("stores one set, one undated version of the page, one detection call, one correction call and one read of the whole page; a later run after it publishes adds nothing", async () => {
+  it("stores one set, one undated version of the page, one detection call and one correction call; a later run after it publishes adds nothing", async () => {
     await pass("2026-12-07T05:00:00.000Z");
     const deadline = versions()[0]?.veto_deadline;
     await pass("2026-12-07T05:10:00.000Z");
-    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length, versions()[0]?.veto_deadline]).toEqual([1, 1, 3, deadline]);
+    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length, versions()[0]?.veto_deadline]).toEqual([1, 1, 2, deadline]);
     expect(versions().map((row) => [row.scheduled_for, (row.meta as { datedAs?: string }).datedAs])).toEqual([[null, "2026-10-25T07:00:00.000Z"]]);
     const version = versions()[0]!;
     Object.assign(version, { state: "published" });
     db.seed("publications", [...db.rows("publications"), { id: "p-fix", site_id: "s1", draft_id: version.id, live_url: LIVE, published_at: "2026-12-07T09:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
     expect(await ceilingRoom("s1", new Date("2026-12-07T15:00:00.000Z"))).toEqual({ room: true });
     await pass("2026-12-08T05:00:00.000Z");
-    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length]).toEqual([1, 1, 3]);
+    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length]).toEqual([1, 1, 2]);
   });
 
   // This fixture fails today's battery in the fake world, so its version is brought to where a passing one stands.
@@ -303,6 +303,22 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect(String(version.body_md).split(/\n|(?<=\.) /).filter((line) => line.includes("€59") && !line.includes("until 31 Dec 2026"))).toEqual([]);
   });
 
+  it("a price about to end is never left undated, though another page of the site still states it", async () => {
+    const stated = "Standard price €79, now €49 a month. Ends 31 Dec, 23:59 UTC", add = (id: string, path: string, text: string, scan = "scan-2") => {
+      const [fetch, row] = JSON.parse(JSON.stringify(read(id, scan, scan === "scan-1" ? "2026-11-30T04:00:00.000Z" : "2026-12-28T04:00:00.000Z", text)).replaceAll("reachkit.app/pricing", `reachkit.app/${path}`)) as ReturnType<typeof read>;
+      db.seed("fetches", [...db.rows("fetches"), fetch]); db.seed("fetch_text", [...db.rows("fetch_text"), row]);
+    };
+    db.seed("fetches", []); db.seed("fetch_text", []); add("f-7", "about", "ReachKit costs €49 a month.", "scan-1"); add("f-8", "about", "ReachKit costs €49 a month."); add("f-9", "pricing", stated);
+    const told: string[] = [];
+    createMock.mockReset().mockImplementation(async (request: { tools?: { name: string }[]; messages: { content: string }[] }) => {
+      if (request.tools?.[0]?.name === "generate_fact_change") return toolUseMessage({ changes: [0, 1].map((page) => ({ page, kind: "price", unit: "€", old: ["49"], now: stated, until: "2026-12-31" })) }, 300, 60, "generate_fact_change");
+      told.push(JSON.stringify(request));
+      return toolUseMessage({ spans: [...told.at(-1)!.matchAll(/\\"id\\":(\d+),\\"text\\":\\"(.*?)\\"[,}]/g)].map(([, id, text]) => ({ id: Number(id), text: JSON.parse(`"${JSON.parse(`"${text}"`) as string}"`) as string })) }, 300, 60, "generate_fact_correct");
+    });
+    await pass("2026-12-28T05:00:00.000Z");
+    expect([told.length, told.some((said) => said.includes("other pages of the site state today")), versions().map((row) => row.state)]).toEqual([1, false, ["needs_attention"]]);
+  });
+
   it("a correction whose re-check would cut a sentence the change never touched leaves its live page whole", async () => {
     const claim = "Our pricing page covers what is included.", live = db.rows("drafts")[0]!, before = String(live.body_md);
     Object.assign(live, { body_md: `${before}\n\n${claim}` }); Object.assign(db.rows("sites")[0]!, { do_not_claim: [claim] });
@@ -319,20 +335,6 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     Object.assign(live, { meta: { ...(live.meta as Row), faq } });
     await pass("2026-12-07T05:00:00.000Z");
     expect([(versions()[0]!.meta as { faq: unknown[] }).faq.length, (versions()[0]!.meta as { faq: { answer: string }[] }).faq[0]!.answer.endsWith("The sources given do not say more."), unchangedButSpans(versions()[0]!, live)]).toEqual([faq.length, true, true]);
-  });
-
-  it.runIf(email !== "owner@example.com")("a corrected page is read whole: an answer the read finds unsupported is recorded and stays, and only the changed fact's places change", async () => {
-    const live = db.rows("drafts")[0]!, invented = "ReachKit has an office in Oslo.", faq = (live.meta as { faq: { question: string; answer: string }[] }).faq;
-    Object.assign(live, { meta: { ...(live.meta as Row), faq: [...faq, { question: "Where is ReachKit?", answer: invented }] } });
-    const answered = createMock.getMockImplementation()!;
-    createMock.mockImplementation(async (request: { tools?: { name: string }[]; messages: unknown }) => {
-      if (request.tools?.[0]?.name !== "generate_fit_check") return answered(request);
-      const index = Number(/\\"index\\":(\d+),\\"[a-z]+\\":\\"ReachKit has an office/.exec(JSON.stringify(request.messages))?.[1]);
-      return toolUseMessage({ suspected: [{ index, claims: "an office in Oslo", of: "business", nearest: "", supported: false }] }, 300, 60, "generate_fit_check");
-    });
-    await pass("2026-12-07T05:00:00.000Z");
-    const meta = versions()[0]!.meta as { faq: unknown[]; correction: { spans: unknown[]; unsupported: string[] } };
-    expect([meta.faq.length, meta.correction.unsupported, meta.correction.spans.length > 0, unchangedButSpans(versions()[0]!, live)]).toEqual([faq.length + 1, [invented], true, true]);
   });
 
   it.runIf(email !== "owner@example.com")("the customer's edit of the live page during the window wins: its change never publishes", async () => {
