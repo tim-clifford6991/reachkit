@@ -68,7 +68,7 @@ import { checkFirstBlockAnswers, checkTraceableNumerals, type BriefRuleInputs } 
 import { checkHiddenText, checkMachineAddress } from "@/lib/generate/rules/hidden";
 import { checkUnsourcedTestimonial } from "@/lib/generate/rules/people";
 import { checkRivalSource } from "@/lib/generate/rules/rivals";
-import { renderOf, sourceBlocksOf, withoutReferenceLists } from "@/lib/generate/rules/text";
+import { renderOf, sourceBlocksOf, withoutLaid, withoutReferenceLists } from "@/lib/generate/rules/text";
 import type { HardRule, RuleFailure } from "@/lib/generate/rules/types";
 import type { PageType } from "@/lib/opportunities/types";
 
@@ -246,9 +246,9 @@ function askWithInputs(
  * with no DOM, and the answer is the same in both.
  */
 export function liveBreaks(source: string, inputs: MarkInputs): Break[] {
-  // The sources list is not the page's own words: blanked, with every offset kept, exactly as the
+  // The sources list and the site's own counts are not the page's own words: blanked, with every offset kept, exactly as the
   // battery reads the page.
-  const body = withoutReferenceLists(source);
+  const body = withoutLaid(withoutReferenceLists(source), inputs.brief.answerCounts);
   const rendered = renderOf(body);
 
   const failures: RuleFailure[] = [];

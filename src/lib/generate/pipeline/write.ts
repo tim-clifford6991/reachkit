@@ -332,6 +332,7 @@ function packForPrompt(pack: ContextPack): object {
     target: targetOf(pack),
     mix: undefined,
     ages: undefined,
+    answerCounts: undefined,
     missing: undefined,
     news: pack.news?.filter((result) => result.onMarket),
     claims: pack.claims.map((claim) => ({ ...claim, judged: undefined })),

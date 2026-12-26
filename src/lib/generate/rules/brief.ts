@@ -32,6 +32,8 @@ export interface BriefRuleInputs {
    * page that is not a research page (SPEC §7): no measurement they state may appear on it, linked
    * or not. Absent, nothing is withheld. */
   reportPassages?: readonly string[];
+  /** The site's own counts as code laid them (`../pipeline/answer-counts.ts`): a line still as laid is not the writer's to source. */
+  answerCounts?: string;
   /** The page's language, which its figures are read in. Absent, English. */
   language?: string;
   /** The pages a figure beside a link may be read from, each with its text: the customer's own and the market facts'.

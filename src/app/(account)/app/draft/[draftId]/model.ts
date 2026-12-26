@@ -119,6 +119,8 @@ export interface WrittenFrom {
    * editor's live rules, so a number a cited page states is not marked. Absent on a page written
    * before the research step. */
   readonly marketFacts?: readonly { readonly passage: string; readonly url: string }[];
+  /** The site's own AI-answer counts as code laid them, which the live rules do not read as the writer's. */
+  readonly answerCounts?: string;
 }
 
 /**

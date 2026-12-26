@@ -361,6 +361,9 @@ export const REPEATED_ON_SHARE = 0.5;
 /** Below this many AI answers a share is no finding: the passage says all or none plainly, and a split is not offered. */
 export const SHARE_MIN_ANSWERS = 5;
 
+/** A list page states the scan's AI-answer counts only where it read this many `answers` to this many `questions`. */
+export const MEASURED_PAGE = Object.freeze({ questions: 10, answers: 20 } as const);
+
 /** The most rivals the report's facts name, one sentence each — the ones cited most. */
 export const MAX_RIVAL_FACTS = 3;
 

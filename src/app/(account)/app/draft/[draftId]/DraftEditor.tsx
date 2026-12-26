@@ -58,6 +58,7 @@ export function DraftEditor(p: {
       brief: {
         facts: view.writtenFrom.facts.map((fact) => fact.passage),
         queries: view.ruleFacts.queries,
+        ...(view.writtenFrom.answerCounts === undefined ? {} : { answerCounts: view.writtenFrom.answerCounts }),
         ...(view.writtenFrom.marketFacts === undefined ? {} : { marketFacts: view.writtenFrom.marketFacts }),
       },
     }),

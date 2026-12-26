@@ -305,7 +305,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // The closing is laid as its link only while a repair left it as written.
       const closed = closing !== "" && words.trimEnd().endsWith(closing);
       const body = closed ? words.trimEnd().slice(0, -closing.length) : words;
-      const tabled = table === null ? body : withTable(body, glance, [table.markdown, table.currencies, table.checked].filter((line) => line !== null).join("\n\n"));
+      const tabled = table === null ? body : withTable(body, glance, [table.markdown, table.currencies, table.checked, pack.answerCounts].filter((line) => line != null).join("\n\n"));
       return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead") }), closed ? closing : "", a.links[0]?.url ?? `https://${a.site.domain}/`));
     };
     return { laid, writer, markdown: lay(writer), lay, notes: notes.dropped };

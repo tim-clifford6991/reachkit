@@ -332,3 +332,16 @@ export function sentencesOf(markdown: string): SourceSentence[] {
   }
   return out;
 }
+
+/** The words of each line and sentence of a block code laid that states a number, as the rules read them. */
+export function laidWords(block: string | undefined): (text: string) => boolean {
+  const words = (text: string): string => renderOf(text).replace(/\s+/g, " ").trim();
+  const laid = new Set((block ?? "").split("\n").filter((line) => /\d/.test(line)).flatMap((line) => [line, ...splitSentences(line)].map(words)));
+  return (text) => laid.size > 0 && laid.has(words(text));
+}
+
+/** The page without the lines still as code laid them, blanked with every offset kept; an edited one is the page's own. */
+export function withoutLaid(markdown: string, block: string | undefined): string {
+  const laid = laidWords(block);
+  return block === undefined ? markdown : markdown.split("\n").map((line) => (laid(line) ? " ".repeat(line.length) : line)).join("\n");
+}

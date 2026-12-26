@@ -104,6 +104,7 @@ export function batteryBasis(a: {
     queries: [...searches, target.question, ...(target.title === undefined ? [] : [target.title])],
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),
     language: listAs.language,
+    ...(pack.answerCounts === undefined ? {} : { answerCounts: pack.answerCounts }),
     // What a figure beside a link may be read from: the customer's pages as read, and the market facts with their page's title.
     sources: [...a.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })), ...pack.claims.map((claim) => ({ url: claim.url, text: `${claim.title}\n${claim.passage}` }))],
     // The report's own sentences, withheld from every page that is not research.
