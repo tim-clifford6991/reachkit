@@ -28,6 +28,8 @@ export interface Mention {
   text: string;
   set: string;
   fix: { swap: string } | "call";
+  /** The yearly sums the page's table ran again, old to new, which the call's words may still hold. */
+  sums?: readonly (readonly [string, string])[];
   /** The table row a cell stands in, which says what its figure is of. */
   row?: string;
 }
@@ -121,7 +123,11 @@ function bodyPlaces(markdown: string, whose: Whose): { place: Place; text: strin
   return out;
 }
 
-/** Every mention of every set on one live version. */
+/** A text with each sum run again in place of the old one. */
+export const withSums = (text: string, sums: readonly (readonly [string, string])[]): string =>
+  sums.reduce((said, [from, to]) => said.split(new RegExp(`(?<![\\d.,])${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\d|[.,]\\d)`, "u")).join(to), text);
+
+/** Every mention of every set on one live version, and each sentence of the business's own repeating a yearly sum its table ran again. */
 export function mentionsOn(words: LiveWords, changes: readonly FactChange[], whose: Whose, language: Language): Mention[] {
   const places: { place: Place; text: string; row?: string }[] = [
     { place: "title", text: words.title },
@@ -136,6 +142,14 @@ export function mentionsOn(words: LiveWords, changes: readonly FactChange[], who
     const found = changes.map((change) => mentionIn(text, place, change, whose, language)).filter((mention) => mention !== null);
     const mention = found.length < 2 ? found[0] : { ...found[0]!, fix: "call" as const };
     if (mention !== undefined && !out.some((held) => held.place === place && held.text === text)) out.push({ ...mention, ...(row === undefined ? {} : { row }) });
+  }
+  const sums = out.flatMap(({ text, fix }) => (typeof fix === "object" && / × /.test(text) ? [[summedIn(text)?.is, summedIn(fix.swap)?.is] as const] : [])).filter((pair): pair is readonly [string, string] => pair[0] !== undefined && pair[1] !== undefined);
+  for (const { place, text } of sums.length === 0 ? [] : places) {
+    const swap = withSums(text, sums), held = out.find((mention) => mention.place === place && mention.text === text);
+    if (swap === text || rivalOnly(text, whose) || (typeof held?.fix === "object" && summedIn(text) !== null)) continue;
+    if (held === undefined) out.push({ place, text, set: out.find((mention) => summedIn(mention.text) !== null)!.set, fix: { swap } });
+    else if (typeof held.fix === "object") held.fix = { swap: withSums(held.fix.swap, sums) };
+    else held.sums = sums;
   }
   return out;
 }

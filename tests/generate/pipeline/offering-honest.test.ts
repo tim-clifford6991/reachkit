@@ -79,6 +79,14 @@ describe("a page states no term the business gives only to its other buyers", ()
     const site = siteInputs({ businessName: "Leeds Plumbing", domain: "plumber-example.co.uk" }), topic = opportunity({ targetQuery: "boiler repair leeds", title: "boiler repair leeds" });
     const fresh = buildPack({ type: "offering", opportunity: topic, site, category: "plumbing", byline: null, voice: null, profile, facts, research: { facts: [], products: [] }, report: report(), sitePages: [], links: [], now: AT });
     expect(fresh.profile!.promises).toEqual(["A call-out is £60"]);
-    expect((packToday({ ...fresh, profile }, { facts, profile, site, opportunity: topic }) as typeof fresh).profile).toEqual(fresh.profile);
+    expect((packToday({ ...fresh, profile }, { facts, profile, site, opportunity: topic }, "en") as typeof fresh).profile).toEqual(fresh.profile);
+  });
+
+  it("a corrected page keeps a passage its site only reworded, and loses one whose figure is gone", () => {
+    const url = "https://plants-example.co.uk/offices", at = { url, readAt: AT.toISOString() };
+    const facts = [{ fact: { passage: "Offices get 37 plants for £240 each month.", url, readAt: AT }, sourceText: "Offices get 37 plants for £240 each month. Delivery is £12." }];
+    const held = { ...pack(), facts: [{ passage: "It includes 37 plants a month for £240.", ...at }, { passage: "Delivery is £9.", ...at }] };
+    const world = { facts, profile: null, site: siteInputs({ domain: "plants-example.co.uk" }), opportunity: opportunity({ targetQuery: "office plants" }) };
+    expect((packToday(held, world, "en") as typeof held).facts).toEqual([held.facts[0]]);
   });
 });

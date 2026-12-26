@@ -66,10 +66,10 @@ describe("the writer names what buyers choose on, and code holds each value to i
     const { brief, pack: held } = batteryBasis({ pack: { ...pack, claims: claims.map((each) => ({ ...each, plan: null })) }, opportunity: topic, site, facts: [] });
     expect([brief.facts.includes("288 €"), brief.marketFacts[0]!.sums]).toEqual([true, ["360 €"]]);
     const change = { key: "p", kind: "price" as const, unit: "€", old: ["24"], was: "24 € pro Monat", now: "28 € pro Monat", url: offering.from, readAt: "2026-12-26" };
-    const body = "| Verglichen nach | Hinkel |\n| --- | --- |\n| Zwölf Monate | [288 € (24 € × 12)](https://hinkel.example/preise) |\n| Preis pro Brot | 6 € (24 € ÷ 4) |";
+    const body = "| Verglichen nach | Hinkel |\n| --- | --- |\n| Zwölf Monate | [288 € (24 € × 12)](https://hinkel.example/preise) |\n| Preis pro Brot | 6 € (24 € ÷ 4) |\n\nDas sind 288 € im Jahr. Ein Kranz kostet 1.288 €.";
     const swaps = mentionsOn({ title: "", heading: null, description: null, faq: [], body }, [change], { name: "Hinkel", domain: "hinkel.example", rivals: [] }, "de").map(({ text, fix }) => ({ from: text, to: (fix as { swap: string }).swap }));
-    expect(swaps.map(({ to }) => to)).toEqual(["[336 € (28 € × 12)](https://hinkel.example/preise)", "7 € (28 € ÷ 4)"]);
-    expect((packToday({ ...held, worked: ["288 €", "6 €"] }, { facts: [], profile: null, site, opportunity: topic }, swaps) as ContextPack).worked).toEqual(["336 €", "7 €"]);
+    expect(swaps.map(({ to }) => to)).toEqual(["[336 € (28 € × 12)](https://hinkel.example/preise)", "7 € (28 € ÷ 4)", "Das sind 336 € im Jahr."]);
+    expect((packToday({ ...held, worked: ["288 €", "6 €"] }, { facts: [], profile: null, site, opportunity: topic }, "de", swaps) as ContextPack).worked).toEqual(["336 €", "7 €"]);
   });
 });
 

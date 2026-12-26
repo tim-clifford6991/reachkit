@@ -330,6 +330,11 @@ describe("a held search that sets two rivals against each other gives way to the
     Object.assign(state.rows.find((row) => row.id === held.id)!, { target_query: pair, target_ref: pair });
     const rivals = [second, first].map((name) => ({ name, domain: `${name.replace(/ /g, "-")}.example`, basis: "ai_answer" as const, reason: "" }));
     const market: MarketConclusion = { buyer: "", job: "", category: "", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals };
+    const drafted = structuredClone(state.rows);
+    setOpportunityStore({ ...memoryStore(newMemoryState({ rows: drafted, nextId: state.nextId })), draftedOpportunityIds: async () => new Set([held.id]) });
+    await deriveOpportunities(fakeCost().ctx, { ...input(), market });
+    expect(drafted.find((row) => row.id === held.id)!.status).toBe("open");
+    setOpportunityStore(memoryStore(state));
     await deriveOpportunities(fakeCost().ctx, { ...input(), market });
     expect(state.rows.find((row) => row.id === held.id)!.status).toBe("dismissed");
     const came = state.rows.filter((row) => (row.evidence as { inPlaceOf?: string }).inPlaceOf === pair);

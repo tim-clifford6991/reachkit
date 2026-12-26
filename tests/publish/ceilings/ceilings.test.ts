@@ -321,7 +321,7 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([(versions()[0]!.meta as { faq: unknown[] }).faq.length, (versions()[0]!.meta as { faq: { answer: string }[] }).faq[0]!.answer.endsWith("The sources given do not say more."), unchangedButSpans(versions()[0]!, live)]).toEqual([faq.length, true, true]);
   });
 
-  it.runIf(email !== "owner@example.com")("a corrected page is read whole: an answer the read finds unsupported goes, and its correction still stands", async () => {
+  it.runIf(email !== "owner@example.com")("a corrected page is read whole: an answer the read finds unsupported is recorded and stays, and only the changed fact's places change", async () => {
     const live = db.rows("drafts")[0]!, invented = "ReachKit has an office in Oslo.", faq = (live.meta as { faq: { question: string; answer: string }[] }).faq;
     Object.assign(live, { meta: { ...(live.meta as Row), faq: [...faq, { question: "Where is ReachKit?", answer: invented }] } });
     const answered = createMock.getMockImplementation()!;
@@ -332,7 +332,7 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     });
     await pass("2026-12-07T05:00:00.000Z");
     const meta = versions()[0]!.meta as { faq: unknown[]; correction: { spans: unknown[]; unsupported: string[] } };
-    expect([meta.faq.length, meta.correction.unsupported, meta.correction.spans.length > 0]).toEqual([faq.length, [invented], true]);
+    expect([meta.faq.length, meta.correction.unsupported, meta.correction.spans.length > 0, unchangedButSpans(versions()[0]!, live)]).toEqual([faq.length + 1, [invented], true, true]);
   });
 
   it.runIf(email !== "owner@example.com")("the customer's edit of the live page during the window wins: its change never publishes", async () => {

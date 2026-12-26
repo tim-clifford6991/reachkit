@@ -1,7 +1,7 @@
 // One live page corrected for the facts its business changed: a new version at its address, never
 // an edit of the live row, with each mention swapped in code at 0¢, only what code cannot fix sent
-// to one small call, and then the whole page read once for what today's facts and its sources no
-// longer support, both inside `FACT_CORRECTION_CALL_C`. It keeps its live version's `datedAs`, so no
+// to one small call, and nothing else changed: the whole page is then read once, and what today's facts
+// no longer support is logged, both inside `FACT_CORRECTION_CALL_C`. It keeps its live version's `datedAs`, so no
 // planner clock restarts, and enters review on today's battery's verdict like any other version,
 // never on the battery's repaired markdown.
 import { z } from "zod";
@@ -14,20 +14,19 @@ import { factsOf } from "@/lib/generate/live-recheck";
 import type { BatteryBasis } from "@/lib/generate/pipeline/battery";
 import { forItsBuyers, pageBuyers } from "@/lib/generate/pipeline/buyers";
 import { readPack, type PackInputs } from "@/lib/generate/pipeline/pack";
-import { sentencesFor, withoutUnfit } from "@/lib/generate/pipeline/repair";
+import { sentencesFor } from "@/lib/generate/pipeline/repair";
 import { summedIn } from "@/lib/generate/pipeline/sums";
 import { checkStoredAt0, stoppedBy, storedBasis, type RecheckWorld } from "@/lib/generate/recheck";
 import type { MarketFactRead } from "@/lib/generate/rules/brief";
 import { checkGrounding } from "@/lib/generate/rules/grounding";
 import { isQuotation } from "@/lib/generate/rules/people";
-import { leansBack } from "@/lib/generate/rules/standalone";
-import { headingsOf, linksOf, renderOf, sourceBlocksOf, splitSentences, withoutReferenceLists } from "@/lib/generate/rules/text";
+import { linksOf, renderOf, sourceBlocksOf, withoutReferenceLists } from "@/lib/generate/rules/text";
 import { generateStore, type DraftRow } from "@/lib/generate/store";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import type { Actor } from "@/lib/publish/types";
 import { squash, type FactChange } from "./detect";
-import { TABLE_ROW, namesOld, undatedPrice, type LiveWords, type Mention } from "./match";
+import { TABLE_ROW, namesOld, undatedPrice, withSums, type LiveWords, type Mention } from "./match";
 
 const BY: Actor = { kind: "system", job: "weekly/facts" };
 
@@ -50,7 +49,7 @@ export function corrected(words: LiveWords, mentions: readonly Mention[], rewrit
   let faq = words.faq.map((pair) => ({ ...pair }));
   const left: Mention[] = [], spans: Span[] = [];
   for (const mention of mentions) {
-    const to = typeof mention.fix === "object" ? mention.fix.swap : rewritten.get(mention.text);
+    const written = rewritten.get(mention.text), to = typeof mention.fix === "object" ? mention.fix.swap : written === undefined ? undefined : withSums(written, mention.sums ?? []);
     if (to === undefined) {
       left.push(mention);
       continue;
@@ -132,49 +131,36 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
 /** The page of the site an address names, as last read; `undefined` where today's read does not hold it. */
 const readToday = (url: unknown, facts: RecheckWorld["facts"]) => (typeof url === "string" ? facts.find((sourced) => urlKey(sourced.fact.url) === urlKey(url)) : undefined);
 
-/** Whether a recorded passage's own page, as last read, no longer states it. A page not read says nothing either way. */
-function isOld(fact: unknown, facts: RecheckWorld["facts"]): boolean {
+/** Whether a recorded passage's own page, as last read, no longer states it: one reworded with each of its figures kept is
+ *  still stated. A page not read says nothing either way. */
+function isOld(fact: unknown, facts: RecheckWorld["facts"], language: Language): boolean {
   const { passage, url } = (fact ?? {}) as { passage?: unknown; url?: unknown }, page = readToday(url, facts);
-  return typeof passage === "string" && page !== undefined && checkGrounding({ grounded: { ...page.fact, passage }, sourceText: page.sourceText }) !== null;
+  if (typeof passage !== "string" || page === undefined || checkGrounding({ grounded: { ...page.fact, passage }, sourceText: page.sourceText }) === null) return false;
+  const stated = (text: string) => figuresIn(text, language, true).flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`)), figures = stated(passage), held = new Set(stated(page.sourceText));
+  return figures.length === 0 || figures.some((figure) => !held.has(figure));
 }
 
 /** The pack with the business as it stands today: its confirmed profile, without the terms it gives only
  *  its other buyers, and no passage its page no longer states, and each sum `spans` ran again in place of the old one. */
-export function packToday(pack: unknown, world: Pick<RecheckWorld, "facts" | "profile" | "site" | "opportunity">, spans: readonly Pick<Span, "from" | "to">[] = []): { facts: unknown[] } | undefined {
+export function packToday(pack: unknown, world: Pick<RecheckWorld, "facts" | "profile" | "site" | "opportunity">, language: Language, spans: readonly Pick<Span, "from" | "to">[] = []): { facts: unknown[] } | undefined {
   if (!Array.isArray((pack as { facts?: unknown } | undefined)?.facts)) return undefined;
   const { fitFact, worked, ...held } = pack as { facts: unknown[]; fitFact?: unknown; worked?: string[]; business?: { market?: Record<string, unknown> | null } };
   const profile = world.profile == null ? null : forItsBuyers({ facts: world.facts, profile: world.profile }, pageBuyers({ site: world.site, opportunity: world.opportunity, market: (held.business?.market ?? null) as PackInputs["market"], profile: world.profile })).profile;
   const sums = (side: "from" | "to") => spans.flatMap((span) => summedIn(span[side])?.is ?? []), gone = sums("from");
-  return { ...held, ...(worked === undefined ? {} : { worked: [...new Set([...worked.filter((is) => !gone.includes(is)), ...sums("to")])] }), ...(fitFact === undefined || isOld(fitFact, world.facts) ? {} : { fitFact }), ...(profile === null ? {} : { profile }), facts: held.facts.filter((fact) => !isOld(fact, world.facts)) };
+  return { ...held, ...(worked === undefined ? {} : { worked: [...new Set([...worked.filter((is) => !gone.includes(is)), ...sums("to")])] }), ...(fitFact === undefined || isOld(fitFact, world.facts, language) ? {} : { fitFact }), ...(profile === null ? {} : { profile }), facts: held.facts.filter((fact) => !isOld(fact, world.facts, language)) };
 }
 
-const EMPTY_BOX_RE = /^:::[\w-]+[ \t]*\n+:::[ \t]*$/m;
-
-/** The whole article, its questions included, read once against today's facts and its stored sources: the words without each
- *  sentence neither supports. Code finds a figure only `old` own passages state and a quote the site no longer holds, the fit check the
- *  rest; where that call has no room or no answer nothing goes for it. A sentence whose loss would take a heading or empty
- *  the short answer stays, and so does one this correction wrote (`ours`). */
-export async function supported(cost: CostContext, a: { words: LiveWords; basis: BatteryBasis; language: Language; ours: readonly string[]; old: readonly string[]; stored: readonly MarketFactRead[] }): Promise<{ words: LiveWords; dropped: string[]; fit: FitVerdict["state"] }> {
-  const { words, language, basis: { pack, site, brief, facts } } = a, markdown = withoutReferenceLists(words.body);
+/** What of the whole article, its questions included, neither today's facts nor its stored sources support, for the record only:
+ *  a correction changes the places that state its changed fact and nothing else. The figures and the quotes are read by code, the
+ *  rest by the fit check; one this correction wrote (`ours`) is not told. */
+export async function unsupported(cost: CostContext, a: { words: LiveWords; basis: BatteryBasis; ours: readonly string[]; old: readonly string[]; stored: readonly MarketFactRead[] }): Promise<{ sentences: string[]; fit: FitVerdict["state"] }> {
+  const { words, basis: { pack, site, brief, facts } } = a, markdown = withoutReferenceLists(words.body);
   const fit = await fitCheck(cost, { title: words.title, markdown, businessName: site.businessName, domain: site.domain, titleOwed: true, faq: words.faq, facts: brief.facts, claims: brief.marketFacts?.length ? brief.marketFacts : a.stored, knowledge: pack.profile ?? undefined, market: pack.business.market });
   const quotes = sourceBlocksOf(markdown).filter((block) => block.quoted).map((block) => block.raw).filter((raw) => linksOf(raw).some((url) => readToday(url, facts) !== undefined) && !isQuotation(raw, facts.map((sourced) => sourced.sourceText)));
   // A figure untraced before today's facts too was read from a source the pack does not hold, so it is not called old.
-  const untraced = (facts: readonly string[]) => sentencesFor(markdown, { rule: "traceable_numerals" }, { ...brief, facts }, "", words.faq), always = untraced([...brief.facts, ...a.old]);
-  const failing = [...new Set([...(fit.state === "failed" ? fit.sentences : []), ...untraced(brief.facts).filter((sentence) => !always.includes(sentence))])].filter((sentence) => !a.ours.some((own) => sentence.includes(own)));
-  const without = (text: string, sentence: string) => withoutUnfit(text, [sentence], undefined, undefined, (piece) => leansBack("", piece, language)).markdown;
-  const dropped = new Set<string>();
-  const take = (from: string, to: string, sentence: string): string => (to === from || EMPTY_BOX_RE.test(to) || headingsOf(to).join("\n") !== headingsOf(from).join("\n") ? from : (dropped.add(sentence), to));
-  let { body, faq } = words;
-  for (const quote of quotes) {
-    const at = body.indexOf(quote), above = body.slice(0, at).trimEnd(), lead = above.endsWith(":") ? splitSentences(above.slice(above.lastIndexOf("\n") + 1)).at(-1)! : "";
-    // The sentence that led into the quote goes with it.
-    body = take(body, `${above.slice(0, above.length - lead.length).trimEnd()}\n\n${body.slice(at + quote.length).trimStart()}`, quote);
-  }
-  for (const sentence of failing) {
-    body = take(body, without(body, sentence), sentence);
-    faq = faq.map((pair) => ({ ...pair, answer: take(pair.answer, without(pair.answer, sentence), sentence) })).filter((pair) => pair.answer.trim() !== "");
-  }
-  return { words: { ...words, body, faq }, dropped: [...dropped], fit: fit.state };
+  const untraced = (from: readonly string[]) => sentencesFor(markdown, { rule: "traceable_numerals" }, { ...brief, facts: from }, "", words.faq), always = untraced([...brief.facts, ...a.old]);
+  const figures = untraced([...brief.facts, ...facts.map((sourced) => sourced.fact.passage)]).filter((sentence) => !always.includes(sentence));
+  return { sentences: [...new Set([...quotes, ...(fit.state === "failed" ? fit.sentences : []), ...figures])].filter((sentence) => !a.ours.some((own) => sentence.includes(own))), fit: fit.state };
 }
 
 /** What became of one page: its correcting version, or why the live page stays as it is this run. */
@@ -208,9 +194,9 @@ export async function correctPage(a: {
   const meta = (typeof a.live.draft.meta === "object" && a.live.draft.meta !== null ? a.live.draft.meta : {}) as Record<string, unknown>;
   const first = corrected(a.words, a.mentions, new Map());
   const marker = { sets: a.changes.map((change) => change.key), at: a.url, from: a.live.draft.id, changes: a.changes.map(({ old, was, now, url, readAt }) => ({ old, was, now, url, readAt })) };
-  const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.language)).filter((fact) => !isOld(fact, a.world.facts)) : meta.factsUsed;
+  const factsUsed = Array.isArray(meta.factsUsed) ? meta.factsUsed.map((fact) => resourced(fact, a.changes, a.language)).filter((fact) => !isOld(fact, a.world.facts, a.language)) : meta.factsUsed;
   // The new sentence joins what the page was written from, so the figure check can trace the price it brings.
-  const pack = packToday(meta.pack, a.world, first.spans), read = a.changes.filter((change) => change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
+  const pack = packToday(meta.pack, a.world, a.language, first.spans), read = a.changes.filter((change) => change.now !== "" && !change.url.startsWith("/")).map(({ now, url, readAt }) => ({ passage: now, url, readAt }));
   const versionMeta = { ...meta, ...(pack === undefined ? {} : { pack: { ...pack, facts: [...pack.facts, ...read] } }), heading: first.words.heading, description: first.words.description, faq: first.words.faq, factsUsed, datedAs: typeof meta.datedAs === "string" ? meta.datedAs : a.live.publishedAt.toISOString(), correction: marker };
   const grounded = resourced(a.live.draft.grounded_fact, a.changes, a.language);
   // The row is saved before any call, so a retried step finds it and buys nothing twice.
@@ -239,11 +225,9 @@ export async function correctPage(a: {
     const world = { ...a.world, now: a.now }, row = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0 };
     // A removed claim about a rival waits for no call; every other version is read whole.
     const whole = a.windowless === true ? null : await wholeArticle(done.words, spans, row);
-    const tried = whole === null || whole.dropped.length === 0 ? null : await judge(whole.words, whole.dropped);
-    // A sentence whose loss the page's own checks stop stays: the changed fact is never held for it.
-    const version = tried !== null && tried.why === undefined && tried.added.length === 0 ? tried : await judge(done.words, []);
+    const version = await judge(done.words, whole?.sentences ?? []);
     if (version.why !== undefined) return aside(version.why);
-    const { meta: judgedMeta, checked, added, words } = version;
+    const { meta: judgedMeta, checked, added } = version, { words } = done;
     await store.patchDraft(draftId, { body_md: words.body, meta: judgedMeta, claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: added.length === 0, title: words.title });
     if (added.length > 0) return aside(`rules:${added.join(",")}`);
     const { enterReview, publishDueAt } = await import("@/lib/publish/attempt/window");
@@ -253,21 +237,21 @@ export async function correctPage(a: {
     // The engines' date is the moment the corrected words go out; the planner's stays the live version's.
     const due = await publishDueAt(draftId);
     if (due !== null) await store.patchDraft(draftId, { meta: { ...judgedMeta, correctedAt: due.at.toISOString() } });
-    console.log(JSON.stringify({ event: "fact_corrected", siteId: a.siteId, url: a.url, draftId, sets: marker.sets, cents, read: whole?.fit ?? "none", dropped: judgedMeta.correction.unsupported?.length ?? 0 }));
+    console.log(JSON.stringify({ event: "fact_corrected", siteId: a.siteId, url: a.url, draftId, sets: marker.sets, cents, read: whole?.fit ?? "none", unsupported: whole?.sentences ?? [] }));
     return { draftId, outcome: "corrected", cents, spans };
 
     async function wholeArticle(words: LiveWords, spans: readonly Span[], row: DraftRow) {
       const pack = readPack(versionMeta), prior = a.priorCents + cents;
       if (pack === null || prior >= FACT_CORRECTION_CALL_C) return null;
       const basis = await storedBasis({ ...row, meta: versionMeta }, pack, world), ours = spans.map((span) => squash(renderOf(span.to))).filter((text) => text !== "");
-      const read = await withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId, priorCents: prior, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => ({ ...(await supported(cost, { words, basis, language: a.language, ours, old: [...(readPack(meta)?.facts ?? []).map((fact) => fact.passage), ...(readPack(meta)?.worked ?? [])], stored: factsOf(meta.marketFacts) })), spent: cost.spentCents() - prior }));
+      const read = await withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId, priorCents: prior, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => ({ ...(await unsupported(cost, { words, basis, ours, old: [...(readPack(meta)?.facts ?? []).map((fact) => fact.passage), ...(readPack(meta)?.worked ?? [])], stored: factsOf(meta.marketFacts) })), spent: cost.spentCents() - prior }));
       cents += read.spent;
       return read;
     }
 
     /** One text of the version under today's battery: the stops it adds to the live page's own. */
-    async function judge(words: LiveWords, unsupported: readonly string[]) {
-      const correction: { spans: Span[]; unsupported?: readonly string[]; inherited?: string[] } = { ...marker, spans, ...(unsupported.length === 0 ? {} : { unsupported }) };
+    async function judge(words: LiveWords, kept: readonly string[]) {
+      const correction: { spans: Span[]; unsupported?: readonly string[]; inherited?: string[] } = { ...marker, spans, ...(kept.length === 0 ? {} : { unsupported: kept }) };
       const own = { ...versionMeta, heading: words.heading, description: words.description, faq: words.faq, correction };
       const checked = await checkStoredAt0({ ...row, meta: own }, words.body, world, a.words.title);
       if (checked.kind !== "checked") return { why: checked.kind === "held" ? "title" : "no_page" };
@@ -279,7 +263,7 @@ export async function correctPage(a: {
       const stops = stoppedBy(checked);
       const liveRun = stops.length === 0 ? null : await checkStoredAt0({ ...a.live.draft, rule_failures: null, hard_rule_attempts: 0, meta: { ...meta, ...("pack" in versionMeta ? { pack: versionMeta.pack } : {}) } }, a.words.body, world, a.words.title);
       const inherited = liveRun?.kind === "checked" ? stops.filter((rule) => stoppedBy(liveRun).includes(rule)) : [];
-      return { words, checked, added: stops.filter((rule) => !inherited.includes(rule)), meta: { ...own, checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { ...correction, ...(inherited.length === 0 ? {} : { inherited }) } } };
+      return { checked, added: stops.filter((rule) => !inherited.includes(rule)), meta: { ...own, checks: (checked.patch.meta as { checks?: unknown }).checks, correction: { ...correction, ...(inherited.length === 0 ? {} : { inherited }) } } };
     }
   }
 }

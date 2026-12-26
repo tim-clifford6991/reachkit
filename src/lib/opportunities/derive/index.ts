@@ -146,7 +146,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   for (const row of held) {
     if (row.status !== "open") continue;
     const neverDrafted = drafted !== null && !drafted.has(row.id) && !isRetarget(row);
-    const by = !dated.has(row.id) && aRivalsPrice(row) ? "rival_price" : setsRivals(row.targetQuery) && !isRetarget(row) ? "rivals_compared" : (irrelevant(row) ?? (!neverDrafted ? null : aRivalsBrand(row) ? "rival_brand" : notASearch(row) ? "not_a_search" : null));
+    const by = !dated.has(row.id) && aRivalsPrice(row) ? "rival_price" : neverDrafted && setsRivals(row.targetQuery) ? "rivals_compared" : (irrelevant(row) ?? (!neverDrafted ? null : aRivalsBrand(row) ? "rival_brand" : notASearch(row) ? "not_a_search" : null));
     if (by !== null) gone.set(row.id, by);
   }
   // A dismissed topic returns only on a higher measured volume, and a stopped one never.
