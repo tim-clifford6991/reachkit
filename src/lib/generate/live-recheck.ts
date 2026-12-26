@@ -31,7 +31,8 @@ export function recheckLivePage(page: StoredLivePage): RuleFailure[] {
 const record = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
-function factsOf(value: unknown): MarketFactRead[] {
+/** The outside facts a row recorded, as the rules read them. */
+export function factsOf(value: unknown): MarketFactRead[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
     const fact = record(item);

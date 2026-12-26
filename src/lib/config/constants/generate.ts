@@ -321,6 +321,9 @@ export const CITES_MARKET = Object.freeze({ min: 2 } as const);
 /** The newer read's new sentences the fact-change call may judge a lost cited one against. */
 export const FACT_CHANGE_FRESH_SENTENCES = 40;
 
+/** The most sentences still stating an old figure elsewhere on the site that the correction call reads. */
+export const FACT_CHANGE_STILL_SENTENCES = 5;
+
 /** How often a page a changed fact left uncorrected is tried, its first pass and the next. */
 export const FACT_CHANGE_TRIES = 2;
 

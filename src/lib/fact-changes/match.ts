@@ -27,6 +27,8 @@ export interface Mention {
   text: string;
   set: string;
   fix: { swap: string } | "call";
+  /** The table row a cell stands in, which says what its figure is of. */
+  row?: string;
 }
 
 export interface Whose {
@@ -90,16 +92,16 @@ export function mentionIn(text: string, place: Place, change: FactChange, whose:
   // It computes or compares with the figure where it names a rival, gives a share, or states another price, or another
   // count of the same thing.
   const compares = whose.rivals.some((rival) => says(text, rival)) || /%/.test(text) || figuresIn(text, language, true).filter((figure) => figure.kind === change.kind && (change.kind === "price" || figure.key === change.unit)).length > 1;
-  const swap = !compares && stated.length === 1 && new Set(fresh.flatMap((figure) => figure.values)).size === 1;
+  const swap = !compares && (change.still ?? []).length === 0 && stated.length === 1 && new Set(fresh.flatMap((figure) => figure.values)).size === 1;
   const fix = swap ? { swap: text.replace(stated[0]!.raw, fresh[0]!.raw) } : ("call" as const);
   return { place, text, set: change.key, fix };
 }
 
 /** The body's sentences and its table cells, each with its place. A table row or column naming only a rival is the rival's. */
-function bodyPlaces(markdown: string, whose: Whose): { place: Place; text: string }[] {
+function bodyPlaces(markdown: string, whose: Whose): { place: Place; text: string; row?: string }[] {
   const lines = markdown.split("\n");
   const prose = lines.map((line) => (TABLE_ROW.test(line) ? "" : line)).join("\n");
-  const out: { place: Place; text: string }[] = sentencesOf(prose).map((sentence) => ({ place: "body", text: sentence.raw.replace(ITEM_MARK, "") }));
+  const out: { place: Place; text: string; row?: string }[] = sentencesOf(prose).map((sentence) => ({ place: "body", text: sentence.raw.replace(ITEM_MARK, "") }));
   let header: string[] | null = null;
   lines.forEach((line, n) => {
     if (!TABLE_ROW.test(line)) return void (header = null);
@@ -108,7 +110,7 @@ function bodyPlaces(markdown: string, whose: Whose): { place: Place; text: strin
     if (header === null && TABLE_RULE.test(lines[n + 1] ?? "")) return void (header = cells);
     cells.forEach((cell, at) => {
       const column = header?.[at] ?? "";
-      if (!(rivalOnly(cells[0] ?? "", whose) || rivalOnly(column, whose))) out.push({ place: "cell", text: cell });
+      if (!(rivalOnly(cells[0] ?? "", whose) || rivalOnly(column, whose))) out.push({ place: "cell", text: cell, row: line.trim() });
     });
   });
   return out;
@@ -116,7 +118,7 @@ function bodyPlaces(markdown: string, whose: Whose): { place: Place; text: strin
 
 /** Every mention of every set on one live version. */
 export function mentionsOn(words: LiveWords, changes: readonly FactChange[], whose: Whose, language: Language): Mention[] {
-  const places: { place: Place; text: string }[] = [
+  const places: { place: Place; text: string; row?: string }[] = [
     { place: "title", text: words.title },
     ...(words.heading === null ? [] : [{ place: "heading" as const, text: words.heading }]),
     ...(words.description === null ? [] : [{ place: "description" as const, text: words.description }]),
@@ -124,11 +126,11 @@ export function mentionsOn(words: LiveWords, changes: readonly FactChange[], who
     ...bodyPlaces(words.body, whose),
   ];
   const out: Mention[] = [];
-  for (const { place, text } of places) {
+  for (const { place, text, row } of places) {
     // One place is corrected once: a swap fixes one set, so a place two sets name is rewritten whole.
     const found = changes.map((change) => mentionIn(text, place, change, whose, language)).filter((mention) => mention !== null);
     const mention = found.length < 2 ? found[0] : { ...found[0]!, fix: "call" as const };
-    if (mention !== undefined && !out.some((held) => held.place === place && held.text === text)) out.push(mention);
+    if (mention !== undefined && !out.some((held) => held.place === place && held.text === text)) out.push({ ...mention, ...(row === undefined ? {} : { row }) });
   }
   return out;
 }

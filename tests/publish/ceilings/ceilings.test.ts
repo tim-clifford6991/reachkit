@@ -230,18 +230,18 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([await pass("2026-12-07T05:00:00.000Z"), db.rows("fact_changes").length, versions().length]).toEqual([{ left: 0 }, 0, 0]);
   });
 
-  it("stores one set, one undated version of the page, one detection call and one correction call; a later run after it publishes adds nothing", async () => {
+  it("stores one set, one undated version of the page, one detection call, one correction call and one read of the whole page; a later run after it publishes adds nothing", async () => {
     await pass("2026-12-07T05:00:00.000Z");
     const deadline = versions()[0]?.veto_deadline;
     await pass("2026-12-07T05:10:00.000Z");
-    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length, versions()[0]?.veto_deadline]).toEqual([1, 1, 2, deadline]);
+    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length, versions()[0]?.veto_deadline]).toEqual([1, 1, 3, deadline]);
     expect(versions().map((row) => [row.scheduled_for, (row.meta as { datedAs?: string }).datedAs])).toEqual([[null, "2026-10-25T07:00:00.000Z"]]);
     const version = versions()[0]!;
     Object.assign(version, { state: "published" });
     db.seed("publications", [...db.rows("publications"), { id: "p-fix", site_id: "s1", draft_id: version.id, live_url: LIVE, published_at: "2026-12-07T09:00:00.000Z", unpublished_at: null, destination: "hosted" }]);
     expect(await ceilingRoom("s1", new Date("2026-12-07T15:00:00.000Z"))).toEqual({ room: true });
     await pass("2026-12-08T05:00:00.000Z");
-    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length]).toEqual([1, 1, 2]);
+    expect([db.rows("fact_changes").length, versions().length, createMock.mock.calls.length]).toEqual([1, 1, 3]);
   });
 
   // This fixture fails today's battery in the fake world, so its version is brought to where a passing one stands.
@@ -321,6 +321,20 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([(versions()[0]!.meta as { faq: unknown[] }).faq.length, (versions()[0]!.meta as { faq: { answer: string }[] }).faq[0]!.answer.endsWith("The sources given do not say more."), unchangedButSpans(versions()[0]!, live)]).toEqual([faq.length, true, true]);
   });
 
+  it.runIf(email !== "owner@example.com")("a corrected page is read whole: an answer the read finds unsupported goes, and its correction still stands", async () => {
+    const live = db.rows("drafts")[0]!, invented = "ReachKit has an office in Oslo.", faq = (live.meta as { faq: { question: string; answer: string }[] }).faq;
+    Object.assign(live, { meta: { ...(live.meta as Row), faq: [...faq, { question: "Where is ReachKit?", answer: invented }] } });
+    const answered = createMock.getMockImplementation()!;
+    createMock.mockImplementation(async (request: { tools?: { name: string }[]; messages: unknown }) => {
+      if (request.tools?.[0]?.name !== "generate_fit_check") return answered(request);
+      const index = Number(/\\"index\\":(\d+),\\"[a-z]+\\":\\"ReachKit has an office/.exec(JSON.stringify(request.messages))?.[1]);
+      return toolUseMessage({ suspected: [{ index, claims: "an office in Oslo", of: "business", nearest: "", supported: false }] }, 300, 60, "generate_fit_check");
+    });
+    await pass("2026-12-07T05:00:00.000Z");
+    const meta = versions()[0]!.meta as { faq: unknown[]; correction: { spans: unknown[]; unsupported: string[] } };
+    expect([meta.faq.length, meta.correction.unsupported, meta.correction.spans.length > 0]).toEqual([faq.length, [invented], true]);
+  });
+
   it.runIf(email !== "owner@example.com")("the customer's edit of the live page during the window wins: its change never publishes", async () => {
     const version = await entered();
     await editWins("s1", page.id, { kind: "customer", userId: "u1" }, new Date("2026-12-07T06:00:00.000Z"));
@@ -352,6 +366,8 @@ describe("stale facts from recorded answers", () => {
       answers: [{ page: 0, kind: "price", unit: "€", old: ["14"], now: "Set lunch: €16." }], pages: [["lunch-in-galway", "## Set lunch\n\nOur set lunch is €14.\n\n- Soup is included.\n\nHarbour Cafe charges €14."]] },
     { name: "a bakery that drops a loaf", language: "en", cited: ["We bake a spelt loaf every Friday.", "Our ovens are lit at four."], reads: read("https://bakery-example.ie/", ["We bake a spelt loaf every Friday.\nOur ovens are lit at four.", "We bake a spelt loaf every Friday.\nOur ovens are lit at four.", "We bake a rye loaf every Friday.\nAt four our ovens are lit."]), whose: { name: "Bakery Example", domain: "bakery-example.ie", rivals: ["Mill Bakery"] },
       answers: [{ page: 0, kind: "offering", unit: "", old: ["spelt loaf"], now: "We bake a rye loaf every Friday." }, { page: 0, kind: "offering", unit: "", old: ["ovens"], now: "At four our ovens are lit." }, { page: 0, kind: "offering", unit: "", old: ["sourdough"], now: "" }], pages: [["bread-for-the-weekend", "## Our breads\n\nWe bake a spelt loaf every Friday.\n\n- The spelt loaf keeps for five days.\n- Rolls are baked daily.\n\nMill Bakery sells a spelt loaf too."]] },
+    { name: "a cafe whose change no earlier pass caught", language: "en", cited: ["We seat up to 100 guests in the garden."], reads: read("https://cafe-example.ie/garden", Array(3).fill("We seat up to 20 guests in the garden.")), whose: { name: "Cafe Example", domain: "cafe-example.ie", rivals: [] },
+      answers: [{ page: 0, kind: "count", unit: "guest", old: ["100"], now: "We seat up to 20 guests in the garden." }], pages: [["garden-party", "The garden seats up to 100 guests."]] },
     { name: "a price whose deadline moved", language: "en", reads: read("https://reachkit.app/pricing", [deadline, deadline, moved]), whose: { name: "ReachKit", domain: "reachkit.app", rivals: [] },
       answers: [{ page: 0, kind: "price", unit: "€", old: ["49", "79"], now: "Start by 31 Dec 2026: €49 a month while you stay. €79 for new customers after." }, { page: 0, kind: "price", unit: "€", old: ["49", "79"], now: "While you stay it is €49 a month; new customers pay €79 after." }],
       pages: [["launch-price", "For new customers after 16 Jan 2027 it rises to €79."], ["one-plan", "ReachKit costs €49 a month."]] },
@@ -372,7 +388,7 @@ describe("stale facts from recorded answers", () => {
   it("golden: the sets the answers make, every mention sent to the call, and no line changed but a swap without a rewrite", async () => {
     const out = ["# Stale facts from recorded answers"];
     for (const site of sites) {
-      const sets = factChanges(site.name, changedPages(lastTwoReads(site.reads), site.language, "cited" in site ? site.cited : []), site.answers as readonly Answer[], site.language);
+      const sets = factChanges(site.name, changedPages(lastTwoReads(site.reads), site.language, "cited" in site ? site.cited.map((passage) => ({ passage, url: site.reads[0]!.url })) : []), site.answers as readonly Answer[], site.language);
       out.push("", `# ${site.name}`, "", ...sets.map((set) => `- Set: ${set.kind} / ${set.unit} / old ${JSON.stringify(set.old)} / now: ${set.now}`));
       for (const [name, body] of site.pages) {
         const words = { title: "", heading: null, description: null, faq: [], body }, mentions = mentionsOn(words, sets, site.whose, site.language);

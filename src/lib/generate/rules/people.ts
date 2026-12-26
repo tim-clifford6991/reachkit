@@ -41,7 +41,7 @@ function quotedWords(raw: string): string {
 
 /** Word for word from a passage the page was handed: the quote holds a
  *  whole passage, or a passage holds the whole quote. */
-function isQuotation(raw: string, quotable: readonly string[]): boolean {
+export function isQuotation(raw: string, quotable: readonly string[]): boolean {
   const words = quotedWords(raw);
   if (words.length < REMARK_MIN_CHARS) return false;
   return quotable.some((passage) => {
