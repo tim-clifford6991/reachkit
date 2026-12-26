@@ -16,14 +16,12 @@ import { siteHold } from "@/lib/publish/publishable/goes-live";
 import type { Actor } from "@/lib/publish/types";
 import { siteZone } from "@/lib/scan/weekly/week";
 import { squash, type FactChange } from "./detect";
-import { setPages, storePages, type SetPage } from "./store";
+import { LEFT_THEIRS, setPages, storePages, type SetPage } from "./store";
 
 const HKDF_INFO = "reachkit/fact-change-stop-token/v1";
 /** Neither a veto token (bare base64url) nor a planned stop (`.`) ever holds it. */
 const SEPARATOR = "~";
 const WAITING = ["in_review", "approved", "publishing"];
-/** The pages left because they are the customer's, as `holdOf` names them: each listed as still stating the old fact. */
-const LEFT_THEIRS = ["left:edited", "left:stopped", "left:taken_down"];
 
 export const factStopPath = (a: { siteId: string; setKey: string }): string =>
   vetoLinkPath(signToken(HKDF_INFO, `${a.siteId}:${a.setKey}`, { separator: SEPARATOR }));

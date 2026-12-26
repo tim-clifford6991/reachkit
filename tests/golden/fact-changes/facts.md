@@ -118,6 +118,15 @@ $1,597 a month
 - body call: The spelt loaf keeps for five days.
 - Lines changed (swaps only): 0 of 8
 
+# a cafe whose change no earlier pass caught
+
+- Set: count / guest / old ["100"] / now: We seat up to 20 guests in the garden.
+
+## garden-party
+
+- body swap: The garden seats up to 100 guests.
+- Lines changed (swaps only): 1 of 1
+
 # a price whose deadline moved
 
 - Set: price / € / old ["49","79"] / now: Start by 31 Dec 2026: €49 a month while you stay. €79 for new customers after.

@@ -318,25 +318,26 @@ export function withoutWriterNotes<Q extends { answer: string }>(markdown: strin
 }
 
 /** The page without each sentence `drops` takes, by the reader's words, and the sentences dropped. */
-function withoutSentences(markdown: string, drops: (words: string) => boolean, tabled?: string, unchecked = false, products?: RepairInputs["products"]): { markdown: string; dropped: string[] } {
+function withoutSentences(markdown: string, drops: (words: string) => boolean, tabled?: string, unchecked = false, products?: RepairInputs["products"], leans?: (piece: string) => boolean): { markdown: string; dropped: string[] } {
   const named: string[] = [];
   const out = mapSentences(markdown, (piece, heading) => {
     if (!drops(wordsOf(piece))) return piece;
     if (heading) return (console.log(JSON.stringify({ event: "repair_heading_kept", heading: wordsOf(piece) })), piece);
     named.push(wordsOf(piece));
     return null;
-  }, tabled, unchecked, undefined, products);
+  }, tabled, unchecked, leans && ((piece) => leans(wordsOf(piece))), products);
   // The short answer keeps a first sentence that is named, so it is not recorded as dropped.
   const left = new Set(sentencesOf(out).map((sentence) => sentence.text));
   return { markdown: out === markdown ? markdown : renumberSteps(out), dropped: named.filter((words) => !left.has(words)) };
 }
 
 /** The page without each sentence or table row the fit check named, and what was dropped. Where the
- * short answer opens on one it stays, and `fit_claim` with it; a block left short is a warning. */
-export function withoutUnfit(markdown: string, sentences: readonly string[], tabled?: string, products?: RepairInputs["products"]): { markdown: string; dropped: string[] } {
+ * short answer opens on one it stays, and `fit_claim` with it; a block left short is a warning. With `leans` the rest
+ * of its block stands (`mapSentences`). */
+export function withoutUnfit(markdown: string, sentences: readonly string[], tabled?: string, products?: RepairInputs["products"], leans?: (piece: string) => boolean): { markdown: string; dropped: string[] } {
   const named = new Set(sentences);
   const rows = withoutRows(markdown, (row) => named.has(row));
-  const prose = withoutSentences(rows.markdown, (words) => named.has(words), tabled, false, products);
+  const prose = withoutSentences(rows.markdown, (words) => named.has(words), tabled, false, products, leans);
   return { markdown: prose.markdown, dropped: [...rows.dropped, ...prose.dropped] };
 }
 
@@ -360,7 +361,8 @@ export function withoutBusiness(markdown: string, site: SiteNames, tabled?: stri
   return { markdown: prose.markdown, dropped: [...rows.dropped, ...prose.dropped] };
 }
 
-function sentencesFor(markdown: string, failure: RuleFailure, brief: BriefRuleInputs, title: string, faq: PageWords["faq"]): string[] {
+/** The sentences of a page that break one failed rule. */
+export function sentencesFor(markdown: string, failure: RuleFailure, brief: BriefRuleInputs, title: string, faq: PageWords["faq"]): string[] {
   const sentences = sentencesOf(markdown);
   switch (failure.rule) {
     // The rule is its own oracle: the quoted blocks it still fails when handed each alone are the ones that broke it.
