@@ -19,7 +19,7 @@ import { ANON_KEY, REST_URL, SERVICE_ROLE_KEY, loopbackFetch, psql, psqlRows } f
 import "./env";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FAMILY_OF, OPPORTUNITY_TYPES, type UnreadyReason } from "../../src/lib/opportunities/types";
+import { FAMILY_OF, type UnreadyReason } from "../../src/lib/opportunities/types";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 const MIGRATIONS = path.join(REPO_ROOT, "supabase/migrations");
@@ -190,7 +190,7 @@ function familyRow(type: string, extra: Row = {}): Row {
 
 describe("§7 and SPEC §0: the nine kinds and the four families are closed in the schema", () => {
   it("every type in the enum is admitted, and an unknown type is refused", () => {
-    for (const type of OPPORTUNITY_TYPES) {
+    for (const type of Object.keys(FAMILY_OF) as (keyof typeof FAMILY_OF)[]) {
       expect(refuses(familyRow(type)), `${type} was refused`).toBe(false);
     }
     expect(refuses(familyRow("answer_page", { type: "reword_page" }))).toBe(true);
@@ -203,7 +203,7 @@ describe("§7 and SPEC §0: the nine kinds and the four families are closed in t
   it("the stored family is a constrained mirror of the type-to-family map", () => {
     // The map is the source of truth; the constraint is the mirror. A type
     // stored under any other family is refused, so the two cannot diverge.
-    for (const type of OPPORTUNITY_TYPES) {
+    for (const type of Object.keys(FAMILY_OF) as (keyof typeof FAMILY_OF)[]) {
       const right = FAMILY_OF[type];
       for (const wrong of ["write", "improve", "fix"] as const) {
         if (wrong === right) continue;

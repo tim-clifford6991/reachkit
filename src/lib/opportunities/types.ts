@@ -45,10 +45,6 @@ export const FAMILY_OF: Readonly<Record<OpportunityType, Family>> = Object.freez
   listed_page: "earn",
 });
 
-export const OPPORTUNITY_TYPES: readonly OpportunityType[] = Object.freeze(
-  Object.keys(FAMILY_OF) as OpportunityType[]
-);
-
 /** §7's three asset kinds: "a new post, a new page, or an update to an existing page". Declared here beside
  *  `FAMILY_OF` because it is the same sort of fact — a closed vocabulary the database mirrors and never owns. */
 export type AssetKind = "post" | "page" | "update";
