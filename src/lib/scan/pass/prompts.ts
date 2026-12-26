@@ -8,6 +8,7 @@ import { askedWords, readPromptAnswer } from "@/lib/market/prompts/answer";
 import { panelOf, type SameQuestion } from "@/lib/market/prompts/generate";
 import { promptSiteName } from "@/lib/market/prompts/names";
 import { nextPromptSet, type TrackedPrompt } from "@/lib/market/prompts/set";
+import { widerQuestions } from "@/lib/market/prompts/wider";
 import { placedByConsole, slotDepth, trackedQuestions } from "@/lib/market/questions/tracked";
 import { askedIn } from "@/lib/locale/place";
 import { classifyReferences } from "@/lib/measure";
@@ -88,8 +89,24 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
     const twelve = sections.questions.kind === "unmeasured" ? sections.selected : sections.questions.value.map((question) => question.search);
     const searches = twelve.map((search) => search.keyword);
     const { language, place } = localeOfPass(a);
-    const { questions, same } = await storedSearches(siteId, market);
-    const panel = searches.length === 0 ? [] : panelOf({ searches, questions, same, siteName, rivals: market.rivals, language, ...(place === undefined ? {} : { place }) });
+    const [{ questions, topics, same }, knowledge] = await Promise.all([
+      storedSearches(siteId, market),
+      import("@/lib/site-profile/knowledge/read").then(({ readKnowledgeBase }) => readKnowledgeBase({ siteId, domain: a.domain })),
+    ]);
+    const where = place === undefined ? {} : { place };
+    const wider = widerQuestions({
+      sources: {
+        founder: knowledge?.questions.find((item) => item.source.kind === "founder")?.text ?? null,
+        topics,
+        asked: questions,
+        problems: (knowledge?.problems ?? []).map((item) => item.text),
+      },
+      market: spokenMarket(market),
+      held: stored.prompts.filter((prompt) => prompt.wider),
+      language,
+      ...where,
+    });
+    const panel = searches.length === 0 ? [] : panelOf({ searches, questions, wider, same, siteName, rivals: market.rivals, language, ...where });
     const set = nextPromptSet(stored, panel, new Date(), same);
     if (set.prompts.length === 0 || sections.sealed) return;
     if (set !== stored) await writePromptSet(siteId, set);
@@ -137,7 +154,8 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
         ...(reading.states.length === 0 ? {} : { states: reading.states }),
         ...(reading.possiblyOther ? { possiblyOther: true as const } : {}),
       });
-      if (prompt.kind !== "branded" && prompt.kind !== "comparison" && !evidence.has(prompt.id)) {
+      // A wider question's answer cites guides and publishers, which are no evidence of who does the business's own job.
+      if (prompt.kind !== "branded" && prompt.kind !== "comparison" && !prompt.wider && !evidence.has(prompt.id)) {
         evidence.set(prompt.id, {
           prompt: prompt.text,
           citedDomains: got.value.citedDomains.map(hostOf),
@@ -160,7 +178,7 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
     if (sections.sealed) return;
     sections.prompts = {
       siteName,
-      asked: set.prompts.map((prompt) => ({ id: prompt.id, kind: prompt.kind, text: prompt.text, ...(prompt.question === undefined ? {} : { question: prompt.question }) })),
+      asked: set.prompts.map((prompt) => ({ id: prompt.id, kind: prompt.kind, text: prompt.text, ...(prompt.question === undefined ? {} : { question: prompt.question }), ...(prompt.wider ? { wider: true as const } : {}) })),
       asks: set.prompts.length * PROMPT_ENGINES.length * TRACKED_PROMPTS.RUNS,
       ...(set.rebuiltAt === undefined ? {} : { restartedAt: set.rebuiltAt }),
       answers,
@@ -177,9 +195,9 @@ export async function askTheTrackedPrompts(a: StageArgs): Promise<void> {
 }
 
 /** What the site's stored passes say of its searches, never bought: the "People also ask" questions on the current
- *  report's SERPs, and whether two searches ask one question, by the join that keeps one page per question (`sameSearch`), whose stored
+ *  report's SERPs, the searches of the topics with no live page yet that fit the business, best fit first, and whether two searches ask one question, by the join that keeps one page per question (`sameSearch`), whose stored
  *  topics hold the searches already judged the same. A read that fails leaves the market's own words to tell. */
-async function storedSearches(siteId: string, market: MarketConclusion): Promise<{ questions: string[]; same: SameQuestion }> {
+async function storedSearches(siteId: string, market: MarketConclusion): Promise<{ questions: string[]; topics: string[]; same: SameQuestion }> {
   const [{ opportunityStore }, { readOpportunity }, { askedOfReport }, { brandTokensOf, sameSearch, topTensOf }] = await Promise.all([
     import("@/lib/opportunities/store"),
     import("@/lib/opportunities/row"),
@@ -195,6 +213,10 @@ async function storedSearches(siteId: string, market: MarketConclusion): Promise
   const topTens = new Map([...older, ...(report === null ? [] : topTensOf(report))]);
   return {
     questions: report === null ? [] : askedOfReport(report).flatMap((serp) => serp.peopleAlsoAsk),
+    topics: rows
+      .filter((row) => row.status !== "done" && (row.businessFit ?? 0) >= 2)
+      .sort((x, y) => (y.businessFit ?? 0) - (x.businessFit ?? 0))
+      .flatMap((row) => row.targetQuery ?? []),
     same: sameSearch({ topTens, market, brandTokens: report === null ? [] : brandTokensOf(report) }, rows),
   };
 }

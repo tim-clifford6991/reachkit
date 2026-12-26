@@ -314,7 +314,7 @@ export interface PromptsSection {
   /** The name the answers were read for. */
   siteName: string;
   /** The set as this pass asked it. */
-  asked: readonly { id: string; kind: PromptKind; text: string; question?: string }[];
+  asked: readonly { id: string; kind: PromptKind; text: string; question?: string; wider?: true }[];
   /** How many asks the set is: prompts × engines × runs. */
   asks: number;
   /** The asks that answered. One that did not is absent, so it leaves the rate's denominator and is never a miss. */
