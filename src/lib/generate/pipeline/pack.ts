@@ -40,7 +40,7 @@ import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/registe
 import { forItsBuyers, pageBuyers } from "./buyers";
 import type { SourcedFact } from "./grounding";
 import { agesOf, buyingFacts, newestCredible, type SourceAges } from "./claims";
-import { belongs, byTier, pairedRival, said, subjectStems, type SourceMix } from "./source-tier";
+import { belongs, byTier, pairedRival, subjectStems, type SourceMix } from "./source-tier";
 import { neverASource, staleRivalPrice } from "./original";
 import { answerCounts } from "./answer-counts";
 import { ownDataFact, type OwnDataFact } from "./own-data";
@@ -585,7 +585,7 @@ export function buildPack(given: PackInputs): ContextPack {
   const built = table === undefined ? null : comparisonTable(pack, table.rivals), noComparison = table !== undefined && built === null;
   if (a.type === "listicle" && (missing.includes("own_price") || (missing.includes("options") && noComparison))) return buildPack({ ...a, type: "qa" });
   const ownData = !reportFactsAllowed(a.type) ? null : ownDataFact(a.report, [question, ...searches], business.name ?? business.domain, a.locale?.language);
-  const counts = a.type !== "listicle" || built === null ? null : answerCounts(a.report, { rows: built.rows, rivals: namedRivals(a.site.rivals, a.market), neverClaim: a.site.doNotClaim, language, list: !SHAPES.versus.test(said(searches[0] ?? question)) });
+  const counts = a.type !== "listicle" || built === null ? null : answerCounts(a.report, { rows: built.rows, rivals: namedRivals(a.site.rivals, a.market), neverClaim: a.site.doNotClaim, language });
   const sums = packSums(pack, language);
   return { ...pack, missing, ...(counts === null ? {} : { answerCounts: counts }), ...(sums.length === 0 ? {} : { claims: withSums(claims, sums), sums }), ...(corrections.length === 0 ? {} : { corrections }), ...(ownData === null ? {} : { ownData }) };
 }
