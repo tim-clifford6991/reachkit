@@ -478,7 +478,7 @@ export function nameSpellings(text: string): readonly string[] {
 }
 
 /** Google's own hosts, on any of its country domains. */
-function isGoogleHost(host: string): boolean {
+export function isGoogleHost(host: string): boolean {
   return /^google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(registrableDomain(host) ?? "");
 }
 

@@ -28,7 +28,7 @@ import { derivePurpose } from "@/lib/site-profile/purpose";
 import type { LinkTarget } from "../links/select";
 import { COVERING, headingGaps, topicWords } from "../rules/gaps";
 import { alikeHeadings } from "../rules/headings";
-import { statedPrices } from "../rules/rivals";
+import { namedRivals, statedPrices } from "../rules/rivals";
 import { renderOf } from "../rules/text";
 import { templateOf, TEMPLATES, type PackNeed } from "../templates";
 import type { WritingMarket } from "../voice/market";
@@ -37,8 +37,9 @@ import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/registe
 import { forItsBuyers, pageBuyers } from "./buyers";
 import type { SourcedFact } from "./grounding";
 import { agesOf, newestCredible, type SourceAges } from "./claims";
-import { belongs, byTier, subjectStems, type SourceMix } from "./source-tier";
+import { belongs, byTier, said, subjectStems, type SourceMix } from "./source-tier";
 import { neverASource, staleRivalPrice } from "./original";
+import { answerCounts } from "./answer-counts";
 import { ownDataFact, type OwnDataFact } from "./own-data";
 import type { BuyersAsk, JudgedResult, MarketFact, MarketResearch, ResearchedProduct } from "./research";
 import { reportFactsAllowed } from "./report-scope";
@@ -109,11 +110,9 @@ export interface ContextPack {
   claims: PackClaim[];
   /** The rivals whose own pages yielded a claim, with the amounts those pages state where they state any. */
   products: (ResearchedProduct & { prices?: string[] })[];
-  /** On a page of alternatives to one product, its domain. It has a row in the table, marked, and
-   * is not one of the options. */
+  /** On a page of alternatives to one product, its domain. It has a row in the table, marked, and is not one of the options. */
   baseline?: string;
-  /** *Current insights*: each dated news result that was read, and whether it was judged to be
-   * about the market. Only one that was has a claim in `claims`. */
+  /** *Current insights*: each dated news result that was read, and whether it was judged to be about the market. Only one that was has a claim in `claims`. */
   news?: JudgedResult[];
   /** What the research cites, by tier and by age: stored with the pack at `meta.pack.mix` and `meta.pack.ages`. */
   mix?: SourceMix; ages?: SourceAges;
@@ -125,12 +124,10 @@ export interface ContextPack {
    * A Q&A's sections are these; every other new page heads a section with one where it is what the
    * section answers. */
   questions: string[];
-  /** The voice the page is written in. Absent on a pack built before it, which was written as the
-   * house rules alone said. */
+  /** The voice the page is written in. Absent on a pack built before it, which was written as the house rules alone said. */
   voice?: PageVoice;
   measurements: PackMeasurements | null;
-  /** The subtopics the page may add a section on. Absent on every other pack, and where there are
-   * none. */
+  /** The subtopics the page may add a section on. Absent on every other pack, and where there are none. */
   gaps?: PackGap[];
   /** What the template's *pack must hold* line asks that this pack lacks. */
   missing: PackNeed[];
@@ -140,6 +137,8 @@ export interface ContextPack {
   corrections?: PackCorrection[];
   /** The one fact of the site's own measured data a page about that measurement states once, where one is on its topic. */
   ownData?: OwnDataFact;
+  /** On a list page, what the scan's AI answers named or linked: the block as laid, which the writer never sees. */
+  answerCounts?: string;
 }
 
 export interface PackCorrection {
@@ -601,10 +600,11 @@ export function buildPack(given: PackInputs): ContextPack {
   // page as a Q&A, which states no price. A table short only of `RESEARCH.optionsMin` options stays
   // short, and the day goes on.
   const table = TEMPLATES.listicle.blocks.table;
-  const noComparison = table !== undefined && comparisonTable(pack, table.rivals) === null;
+  const built = table === undefined ? null : comparisonTable(pack, table.rivals), noComparison = table !== undefined && built === null;
   if (a.type === "listicle" && (missing.includes("own_price") || (missing.includes("options") && noComparison))) return buildPack({ ...a, type: "qa" });
   const ownData = !reportFactsAllowed(a.type) ? null : ownDataFact(a.report, [question, ...searches], business.name ?? business.domain, a.locale?.language);
-  return { ...pack, missing, ...(corrections.length === 0 ? {} : { corrections }), ...(ownData === null ? {} : { ownData }) };
+  const counts = a.type !== "listicle" || built === null ? null : answerCounts(a.report, { rows: built.rows, rivals: namedRivals(a.site.rivals, a.market), neverClaim: a.site.doNotClaim, language, list: !SHAPES.versus.test(said(searches[0] ?? question)) });
+  return { ...pack, missing, ...(counts === null ? {} : { answerCounts: counts }), ...(corrections.length === 0 ? {} : { corrections }), ...(ownData === null ? {} : { ownData }) };
 }
 
 /** The pack as the row keeps it, read back. `null` on a row written before

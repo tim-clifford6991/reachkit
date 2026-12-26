@@ -34,7 +34,7 @@ import { checkHiddenText, checkMachineAddress } from "./hidden";
 import { checkUnsourcedTestimonial } from "./people";
 import { checkProse, proseText, type ProseRuleInputs } from "./prose";
 import { checkRivalSource } from "./rivals";
-import { pageText, renderOf, withoutReferenceLists, type PageWords } from "./text";
+import { pageText, renderOf, withoutLaid, withoutReferenceLists, type PageWords } from "./text";
 import { checkStandaloneLead } from "./standalone";
 import { checkTitle, titleFigures, type TitleRuleInputs } from "./title";
 import { stops } from "../record";
@@ -206,9 +206,9 @@ function drawnText(a: DeterministicInputs): string {
   return pageText({ ...a, markdown: a.laid ?? a.markdown });
 }
 
-/** The sources list is code's, not the page's own words: the rules read the page without it. */
+/** The sources list and the site's own counts are code's, not the page's own words: the rules read the page without them. */
 function withoutSources(given: DeterministicInputs): DeterministicInputs {
-  const markdown = withoutReferenceLists(given.markdown);
+  const markdown = withoutLaid(withoutReferenceLists(given.markdown), given.brief.answerCounts);
   const laid = given.laid === undefined ? undefined : withoutReferenceLists(given.laid);
   if (markdown === given.markdown && laid === given.laid) return given;
   return { ...given, markdown, ...(laid === undefined ? {} : { laid }) };

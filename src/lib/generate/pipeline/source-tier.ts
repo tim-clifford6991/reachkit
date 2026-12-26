@@ -21,7 +21,7 @@ const siteOf = (url: string): string => registrableDomain(url) ?? hostOf(url);
 const WIRE_RE = /(?<![a-z])(?:pr ?newswire|business ?wire|globe ?newswire|accesswire|ein ?presswire|einnews|ab ?newswire|getnews|newsfile ?corp|prweb|openpr|prlog|issuewire|marketersmedia|send2press|24-7pressrelease|presswire)(?![a-z])/i;
 export const pressWire = (url: string, text = ""): boolean => WIRE_RE.test(url) || WIRE_RE.test(text);
 
-const said = (search: string): string => search.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const said = (search: string): string => search.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** The products a search names, in their order: a run of up to four of its words that spells the product's stored
  *  name, its domain's own label or its whole domain ("peec ai"), or that domain without a "try", "get" or "use" prefix. */

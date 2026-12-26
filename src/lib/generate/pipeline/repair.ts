@@ -23,7 +23,7 @@ import { checkUnsourcedTestimonial } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
 import { leansBack } from "../rules/standalone";
 import { checkRivalSource, factPageKeys, unsourcedRivalFigure } from "../rules/rivals";
-import { blocksOf, hasLink, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
+import { blocksOf, hasLink, laidWords, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
 import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
@@ -216,8 +216,10 @@ function ownSentence(piece: string, page: string, brief: BriefRuleInputs, langua
 function repairNumerals(markdown: string, inputs: RepairInputs): string {
   const traceable = pageTraceableNumerals(markdown, inputs.brief);
   const withheld = withheldMeasurements(inputs.brief), language = inputs.prose?.language ?? "en";
+  const laid = laidWords(inputs.brief.answerCounts);
   let page = markdown;
   return mapSentences(markdown, (piece) => {
+    if (laid(piece)) return piece;
     // The site's own measurement on a page that is not research goes with its sentence; linking it
     // to the report would still state it.
     if (ownMeasurementIn(wordsOf(piece), withheld) !== null) return null;
@@ -263,7 +265,8 @@ function repairRivalFigures(markdown: string, inputs: RepairInputs): string {
  *  block and loses only such a row. */
 function withoutUnsourcedRivals(markdown: string, inputs: RepairInputs): string {
   const factPages = [...inputs.sources.map((source) => source.url), ...(inputs.brief.marketFacts ?? []).map((fact) => fact.url)];
-  const fails = (piece: string): boolean => checkRivalSource({ markdown: piece, rivals: [...(inputs.rivals ?? [])], factPages }) !== null;
+  const laid = laidWords(inputs.brief.answerCounts);
+  const fails = (piece: string): boolean => !laid(piece) && checkRivalSource({ markdown: piece, rivals: [...(inputs.rivals ?? [])], factPages }) !== null;
   return mapSentences(withoutRows(markdown, (_, raw) => fails(raw)).markdown, (piece) => (fails(piece) ? null : piece), inputs.tabled, false, undefined, inputs.products);
 }
 
