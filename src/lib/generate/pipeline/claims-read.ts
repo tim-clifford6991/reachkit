@@ -3,12 +3,14 @@
 import { z } from "zod";
 import { RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
+import { hostOf } from "@/lib/host";
 import { llm } from "@/lib/llm";
 import type { Locale } from "@/lib/locale/locales";
 import { recordOpsEvent } from "@/lib/ops/events";
-import { admittedClaims } from "./claims";
+import { admittedClaims, TERMS_RES } from "./claims";
 import type { ReadPage } from "./read-page";
 import type { MarketFact, Wanted } from "./research";
+import { sameSite } from "./source-tier";
 
 export const CLAIMS_SCHEMA = z.strictObject({
   claims: z.array(
@@ -30,6 +32,17 @@ export const CLAIMS_SCHEMA = z.strictObject({
   ),
   /** Each page's kind of source and whether it states something citable on `search`: recorded on its claims, ranking only. */ pages: z.array(z.strictObject({ page: z.number().int(), source: z.enum(["official", "publication", "study", "seller", "list", "other"]), onSubject: z.boolean() })),
 });
+
+const AROUND = 25;
+
+/** The words around the first two places `text` speaks of each. */
+function termsIn(text: string): string {
+  const places = TERMS_RES.flatMap((said) => [...text.matchAll(new RegExp(said, "gi"))].slice(0, 2).map((match) => text.slice(0, match.index).split(" ").length - 1));
+  const words = text.split(" ");
+  const kept = new Set(places.flatMap((at) => Array.from({ length: 2 * AROUND }, (_, step) => at - AROUND + step)));
+  return words.flatMap((word, at) => (kept.has(at) ? [kept.has(at - 1) || at === 0 ? word : `… ${word}`] : [])).join(" ");
+}
+
 export type SourceLabel = z.infer<typeof CLAIMS_SCHEMA>["pages"][number]["source"];
 
 /** The claims call of the research step, on pages already read: a few pages a call, each claim kept
@@ -47,11 +60,18 @@ export async function readClaims(
   const kept = pages.slice(0, RESEARCH.pagesPerCall * calls);
   // Few pages leave a call room to read further into each: what a platform's guide rules out often stands low on it.
   const further = kept.length > RESEARCH.fewPages * calls ? 0 : RESEARCH.readWordsFew - RESEARCH.readWords;
-  const read = kept.map((page) => (further === 0 || page.rest === undefined ? page : { ...page, text: `${page.text} ${page.rest.split(" ", further).join(" ")}` }));
+  const sells = (page: ReadPage & Wanted): boolean => page.product !== undefined || a.rivals.some((rival) => sameSite(hostOf(page.url), rival));
+  const read = kept.map((page) => {
+    if (page.rest === undefined) return page;
+    const more = page.rest.split(" "), terms = sells(page) ? termsIn(more.slice(further).join(" ")) : "";
+    return { ...page, text: [page.text, ...more.slice(0, further), ...(terms === "" ? [] : [terms])].join(" ") };
+  });
   // Dealt in turn, so the first pages read, the top results, never all ride the one call that can time out.
   const batches = Array.from({ length: Math.min(calls, read.length) }, (_, call) => read.filter((_, at) => at % calls === call));
   const claimsOf = async (batch: readonly (ReadPage & Wanted)[]) => {
     if (c.capHit()) return { lost: batch, because: "cap" };
+    // Its share of what one answer holds, so a full batch is not cut off and paid for twice.
+    const most = Math.min(RESEARCH.claimsPerPage, Math.floor(RESEARCH.claimsPerCall / batch.length));
     const answer = await llm(c, {
       site: "generate.research",
       tier: "research",
@@ -61,17 +81,19 @@ export async function readClaims(
         task:
           "Copy out the claims a writer answering `search` could cite from these pages: prices and what " +
           "each plan includes, features, limits, statistics, dates, named findings, definitions, what a guide rules out or warns against. At most " +
-          `${RESEARCH.claimsPerPage} a page, each one or two sentences copied exactly, character for ` +
+          `${most} a page, each one or two sentences, at most ${RESEARCH.claimWords} words, copied exactly, character for ` +
           "character — never paraphrase, never join text from two places. On a pricing page copy each " +
-          "plan's name with its price. Copy a list's items, never only the line that introduces them. Skip menus, cookie notices, author biographies and calls to action. " +
+          "plan's name with its price and what follows it on how much that buys, the cheapest paid plan first, in one claim. " +
+          "From the pages of one of `rivals` choose first, each where the page states it, what a buyer weighs: that price and how much it buys (how many, how often, what is covered), what it does or covers, how to try it before paying, then refund, " +
+          "cancelling or guarantee, and tax or fees added to the price. Copy a list's items, never only the line that introduces them. Skip menus, cookie notices, author biographies and calls to action. " +
           "For a statistic give the year its data is from; otherwise null. Give each claim's `plan`: the name " +
           "of the plan, tier or trial it belongs to, copied as the page writes it (\"Free trial\", \"Starter\", " +
           "\"Enterprise\"), or null only where it is true of every plan. On a pricing page a limit, an engine " +
           "list or an allowance listed under one plan belongs to that plan. Give each claim's `rival`: the " +
           "domain of the one of `rivals` it is about, or null. For each of `rivals` whose own site a page here is on, give at " +
           "least one claim from that page about it where the page states its price or what it does. Say what each claim is `about`: " +
-          "`price` where it states what the product whose page it is on costs, or how it is priced; `product` " +
-          "where it says what that product does, includes or limits; `other` for anything else — a customer " +
+          "`price` where it states what the product whose page it is on costs, how it is priced or what tax is added; `product` " +
+          "where it says what that product does, includes or limits, or its trial, refund or cancelling terms; `other` for anything else — a customer " +
           "count, a slogan, a statistic about the market or about another company's product. Give each claim's `ownFinding`: false where the page reports a figure or finding another party published, true where it is the page's own. In `pages` give every page its `source`: `official` for a government, regulator, standards body, trade body or public institution's own page, and a platform's or maker's own documentation of how its system works (a search engine's guide, a manufacturer's manual), never its sales page; `publication` for an independent newspaper or magazine's reporting; " +
           "`study` for a dated study that states its own method and reports its own finding, whoever publishes it, and a marketplace's own data only where the page states the count its figure rests on; `seller` for a business writing about what it sells, a cost guide with no stated count, and any sponsored or partner post, which is its sponsor's word; `list` for a roundup or directory of products or businesses; `other` for anything else. Give each page `onSubject`: true where it states something a writer answering `search` could cite on what `search` asks, a compared option's own page included; false where it only covers the wider market.",
         search: a.search,

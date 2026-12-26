@@ -228,7 +228,9 @@ export function beforePaying(domain: string, home: { html: string; url: string }
   const kinds = new Map<string, { url: string; depth: number }>();
   for (const { url, segments, label } of ownAddresses(domain, home, sitemap)) {
     const kind = (BEFORE_PAYING_RE.exec(segments[0]!) ?? BEFORE_PAYING_RE.exec(label))?.[0].toLowerCase();
-    if (kind !== undefined && segments.length < (kinds.get(kind)?.depth ?? Infinity)) kinds.set(kind, { url, depth: segments.length });
+    // The terms say what is given back and what is added to the price, however deep they stand.
+    const depth = kind === undefined || !/^(?:terms|refund|return|agb|rueckgabe|rückgabe)/.test(kind) ? segments.length : 0;
+    if (kind !== undefined && depth < (kinds.get(kind)?.depth ?? Infinity)) kinds.set(kind, { url, depth });
   }
   return [...new Set([...kinds.values()].sort((x, y) => x.depth - y.depth).map((page) => page.url))].slice(0, RESEARCH.beforePaying);
 }

@@ -38,7 +38,7 @@ import type { WritingMarket } from "../voice/market";
 import type { PromptKnowledge, PromptProfile } from "../voice/profile-block";
 import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/register";
 import type { SourcedFact } from "./grounding";
-import { agesOf, newestCredible, type SourceAges } from "./claims";
+import { agesOf, buyingFacts, newestCredible, type SourceAges } from "./claims";
 import { belongs, byTier, pairedRival, subjectStems, type SourceMix } from "./source-tier";
 import { neverASource, staleRivalPrice } from "./original";
 import { ownDataFact, type OwnDataFact } from "./own-data";
@@ -510,7 +510,7 @@ export function buildPack(a: PackInputs): ContextPack {
   // SPEC §7: a rival's price read more than 30 days ago is not handed to the writer. A product left
   // with no claim of its own is no longer one the page may name; one whose own pages state amounts
   // carries them.
-  const current = a.research.facts.filter((fact) => !neverASource(fact.url) && !staleRivalPrice({ kind: fact.kind, readAt: fact.readAt.toISOString() }, a.now));
+  const current = a.research.facts.filter((fact) => !neverASource(fact.url, fact.product) && !staleRivalPrice({ kind: fact.kind, readAt: fact.readAt.toISOString() }, a.now));
   // Best tier first (SPEC §7 *The content standard*), newest credible first inside each.
   const claims: PackClaim[] = byTier(newestCredible(current, a.now)).map(({ readAt, ...fact }) => ({ ...fact, readAt: readAt.toISOString() }));
   const products = a.research.products
@@ -538,7 +538,7 @@ export function buildPack(a: PackInputs): ContextPack {
   const topic = new Set([...ownTopicWords({ target: { question, searches }, business }), ...questions.flatMap((text) => [...topicWords(text)])]);
   const businessPage = (url: string): boolean => ["product", "features", "pricing", "about"].includes(derivePurpose({ url, title: "", h1: "" }));
   const widget = (passage: string): boolean => passage.split(/\s+/).filter((token) => !/\p{L}/u.test(token)).length * 2 > passage.split(/\s+/).length;
-  const facts = packFacts(allowed.filter(({ fact, report }) => report === true || fact.passage === fit?.text || (!widget(fact.passage) && (businessPage(fact.url) || shares(topic, fact.passage)))));
+  const facts = packFacts([...new Set([...(a.type === "listicle" ? buyingFacts(allowed, PACK.facts / 2) : []), ...allowed.filter(({ fact, report }) => report === true || fact.passage === fit?.text || (!widget(fact.passage) && (businessPage(fact.url) || shares(topic, fact.passage))))])]);
   // A new page's planned sections are what it covers already; the business's own section is no subtopic.
   const ideas = a.type === "qa" && explainsTopic({ targetQuery: searches[0] ?? null, source: a.opportunity.source ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {}, planned = templateOf({ type: a.type, ...ideas }).sections.filter((slot) => slot.repeat === undefined && slot.key !== "business").map((slot) => slot.key.replace(/_/g, " "));
   const covered =

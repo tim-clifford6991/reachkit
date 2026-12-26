@@ -133,11 +133,19 @@ describe("the table is laid out from the pack", () => {
       claim("otterly.ai", "rival_pricing", "Lite €29 per month for 15 prompts."),
       claim("otterly.ai", "rival_features", "Otterly tracks brand mentions in AI search."),
     ]), 2)!.markdown;
-    expect(markdown).toContain("[Starter, $95 a month for SEO and content managers getting started with AI Search visibility](https://peec.ai/pricing)");
-    expect(markdown).toContain("[Analyze AI tracks your brand across ChatGPT, Perplexity, Gemini, Claude…](https://tryanalyze.ai/features)");
+    expect(markdown).toContain("[Starter, $95 a month](https://peec.ai/pricing)");
+    expect(markdown).toContain("cite, and more.](https://tryanalyze.ai/features)");
+    expect(markdown).not.toContain("…");
     expect(markdown).toContain("[Enterprise, price on request](https://tryprofound.com/pricing)");
     expect(markdown).toContain("[Lite, €29 a month for 15 prompts](https://otterly.ai/pricing)");
     expect(markdown).not.toContain("$29");
+  });
+  it("a price is read off a plan's card, and one known price keeps the column", () => {
+    const priced = (passage: string) => comparisonTable(packOf([claim("a.example", "rival_pricing", passage), claim("a.example", "rival_features", "Boxes of bread each week."), claim("b.example", "rival_features", "Bread from one oven."), claim("c.example", "rival_features", "Rolls at the door.")]), 2)!.markdown;
+    expect(priced("Lite €29 /month Save €52 For solo bakers 16 loaves")).toContain("[Lite, €29 a month]");
+    expect(priced("Pro For a team €99 $99 /mo")).toContain("[$99 a month]");
+    expect(priced("Starter $ 295 /month $300/month free credit 3,600 credits")).toContain("[Starter, $295 a month]");
+    for (const unsure of ["Lite €29 /month Billed annually", "Lite €29 /month Excl. VAT"]) expect(priced(unsure)).not.toContain("€29");
   });
 
   it("fewer than two rivals with a fact is no comparison", () => {

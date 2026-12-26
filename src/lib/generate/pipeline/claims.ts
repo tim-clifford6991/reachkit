@@ -5,6 +5,7 @@ import { hostOf } from "@/lib/host";
 import { topicWords } from "@/lib/opportunities/intent";
 import { escapeRegExp } from "@/lib/regexp";
 import { DAY_MS } from "@/lib/scan/weekly/week";
+import { derivePurpose } from "@/lib/site-profile/purpose";
 import type { CLAIMS_SCHEMA } from "./claims-read";
 import { PRICE_RE } from "../price";
 import { datesOf, type ClaimDates } from "./dated";
@@ -29,6 +30,18 @@ export function statisticYear(quote: string, stated: number | null): number | nu
   const years = [...quote.matchAll(YEAR_RE)].map((match) => Number(match[0]));
   return years.length === 0 ? null : Math.max(...years);
 }
+
+/** What a buyer asks of the terms before paying, which often stands past the words a page is read to. */
+export const TERMS_RES = [/\b(?:trial|probe(?:zeit|abo|monat)|testphase)/i, /refund|money.back|guarantee|erstatt|geld.zurück|garantie/i, /cancel|kündig|stornier/i, /\b(?:tax(?:es)?|vat|mwst|mehrwertsteuer)\b/i];
+
+/** What a buyer sets beside a competitor's terms, before what only shares the target's words: the business's own prices,
+ *  trial, refund and cancelling, then the counts its home, pricing and how-it-works pages state. At most `most`. */
+export function buyingFacts<T extends { fact: { passage: string; url: string }; report?: true }>(facts: readonly T[], most: number): T[] {
+  const terms = facts.filter(({ fact, report }) => report !== true && (PRICE_RE.test(fact.passage) || TERMS_RES.some((term) => term.test(fact.passage))) && onOffer(fact.url));
+  const counts = facts.filter((sourced) => sourced.report !== true && /\d/.test(sourced.fact.passage) && onOffer(sourced.fact.url) && !terms.includes(sourced));
+  return [...terms, ...counts].slice(0, most);
+}
+const onOffer = (url: string): boolean => (URL.canParse(url) && new URL(url).pathname === "/") || ["pricing", "features"].includes(derivePurpose({ url, title: "", h1: "" }));
 
 const RIVAL_KIND = { price: "rival_pricing", product: "rival_features" } as const;
 

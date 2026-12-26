@@ -210,7 +210,7 @@ export function staleRivalPrice(claim: Pick<PackClaim, "kind" | "readAt">, now: 
 /** Whether an address may never be a page's grounding or one of its sources, on any site: a
  * sign-in, account, basket, checkout or legal page (SPEC §7). The read of the customer's own pages
  * leaves them out already (`./grounding.ts`); this holds the same line for everything else the
- * pack carries an address for. */
-export function neverASource(url: string): boolean {
-  return isAccountPage(url) || derivePurpose({ url, title: "", h1: "" }) === "legal";
+ * pack carries an address for. A competitor's own terms (`product`) are what its refund and tax are read off. */
+export function neverASource(url: string, product?: string): boolean {
+  return isAccountPage(url) || (product === undefined && derivePurpose({ url, title: "", h1: "" }) === "legal");
 }

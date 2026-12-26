@@ -11,7 +11,7 @@ export const AMOUNT_RE = /[$€£¥]\s?\d[\d,.]*\d|[$€£¥]\s?\d|\d[\d,.]*\s?(
 export const RANGE_BEFORE_RE = /\d\s*[$€£¥]?\s*(?:[-–]|to|bis|and|und)\s*$/iu;
 /** Words that mark an amount as not what is paid now: a former price, a saving, or a limit or an estimate. */
 export const NOT_NOW_BEFORE_RE = /(?<![\p{L}])(?:(?:was|were|previously|originally|normally|save|saving|statt|vorher|früher|ursprünglich|spare|sparen)(?:\s+(?:up to|bis zu))?|up to|bis zu|at most|höchstens|max(?:imum|imal)?|under|unter|less than|weniger als|over|über|more than|mehr als|around|about|approx(?:imately)?|ca\.?|circa|etwa|rund)\s*$/iu;
-export const NOT_NOW_AFTER_RE = /^\s*(?:off|discount|less|rabatt|günstiger|weniger)(?![\p{L}])/iu;
+export const NOT_NOW_AFTER_RE = /^\s*(?:off|discount|less|rabatt|günstiger|weniger|(?:\/\s*\p{L}+\s+)?(?:free\s+)?credits?)(?![\p{L}])/iu;
 export const FROM_BEFORE_RE = /(?<![\p{L}])(?:(?:starts?|starting)\s+(?:at|from)|from|ab)(?:\s+(?:just|only|as little as|nur|schon))?\s*$/iu;
 /** The units a price is charged by, in every supported language, and the words that join one to its amount. */
 export const UNIT = "hour|hr|day|night|week|month|mon|mo|year|yr|user|seat|person|visit|site|page|bag|item|lesson|call-?out|kg|loaf|stunde|std|tag|nacht|woche|monat|jahr|nutzer|platz|besuch|seite|stück|behandlung";

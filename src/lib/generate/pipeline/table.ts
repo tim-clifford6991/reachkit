@@ -2,9 +2,10 @@
 // written, so no rival's column is lost to a writer's "not stated".
 //   * Rows are the options: the business, then each rival whose own pricing or feature page yielded a claim. Columns
 //     are what each option's own page says of its pricing (its pricing page first) and of what it does (a dozen words).
-//   * A criterion most options lack leaves; an option without one that stays says it is not on the pages read.
+//   * A criterion most options lack leaves, never the price where the business's and one other's are known; an option
+//     without one that stays says it is not on the pages read.
 //   * The writer names the other criteria a buyer of this thing chooses on (`WrittenCriterion`). A cell of its stands
-//     only where the option's own passages back its figures and words, and a price for one of a thing is worked out here.
+//     only where the option's own passages back its figures and words, its column where three in four options have it, and a price for one of a thing is worked out here.
 //   * A price keeps its own currency and nothing converts; a line says so where the cells hold two.
 //     A rival whose page prices on request has "Custom pricing", or its plan and "price on
 //     request".
@@ -16,6 +17,7 @@
 // Pure: one pack gives one table, so the pack's check, the prompt and the laid-out page read the same table.
 import { pagePathAlternation } from "@/lib/locale/language";
 import type { CopyKey } from "@/lib/presentation/copy";
+import { hostOf } from "@/lib/host";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { AMOUNT_RE, BY, EVERY, FROM_BEFORE_RE, MONTH_RE, NOT_NOW_AFTER_RE, NOT_NOW_BEFORE_RE, PER_RE, PRICE_RE, RANGE_BEFORE_RE, RETIRED_RE, YEAR_RE } from "../price";
 import { literalClaimMatch } from "../claims/literal";
@@ -23,8 +25,9 @@ import { isPlaceholderCell } from "../rules/cells";
 import { topicWords } from "../rules/gaps";
 import { splitSentences } from "../rules/text";
 import type { ContextPack } from "./pack";
+import { TERMS_RES } from "./claims";
 import { completeTables, currenciesOf } from "./sources";
-import { topicStems } from "./source-tier";
+import { sameSite, topicStems } from "./source-tier";
 import { claimRate, moneyAs, rateOf, type Rate } from "./sums";
 
 type Criterion = "pricing" | "does";
@@ -111,6 +114,9 @@ const isUrl = (text: string): boolean => /^https?:\/\//.test(text);
 // A dot or colon ends a clause only at the end of the text or before a capital, so "1.000", "1.5" and "approx. 5" stay inside it.
 const STOP = String.raw`[;!?)]|[.:](?=\s+\p{Lu}|\s*$)`;
 const END_RE = new RegExp(String.raw`^\s*(?:$|${STOP}|[,–—]?\s*(?:but|aber|while|während|whereas)\s)`, "u");
+/** On a plan's card the next line follows its price with no mark between; one that goes on about paying is no next line. */
+const CARD_RE = /^\s+[\p{Lu}$€£¥]/u;
+const PAYING_RE = new RegExp(String.raw`^\s+(?:${BY}|${EVERY}|billed|paid|when|if|plus|excl\p{L}*|incl\p{L}*|exc|inc|ex|with|first|intro\p{L}*|then|after|minimum|setup|zzgl|inkl\p{L}*|exkl\p{L}*|bei|dann|danach|mindest\p{L}*|laufzeit|vat|tax|mwst|for (?:the )?(?:first|\d)|für (?:die ersten|\d))(?![\p{L}])`, "iu");
 // After a period, a clause on what the price buys, whom it is for or for how long, printed word for word.
 const FOR_RE = new RegExp(String.raw`^\s+[Ff](?:or|ür)\s(?:(?!${STOP}).)*`, "u");
 const FOR_WORDS = 12;
@@ -124,7 +130,9 @@ const DOES_WORDS = 12;
 /** A stated price as a cell holds it: the plan, the one amount the passage charges now as its page writes it, and
  *  what qualifies it — "from", how often or per what it is paid. A passage with no single such amount gives none. */
 function priceOf(pack: TablePack, passage: string, product: string, plan?: string | null): string | undefined {
-  const now = [...passage.matchAll(AMOUNT_RE)].filter((at) => !NOT_NOW_BEFORE_RE.test(passage.slice(0, at.index)) && !NOT_NOW_AFTER_RE.test(passage.slice(at.index + at[0].length)));
+  const digits = (at: RegExpMatchArray | undefined): string | undefined => at?.[0].replace(/[^\d.,]/g, "");
+  // One figure given in two currencies side by side ("€99 $99 /mo") is one price, the one its period follows.
+  const now = [...passage.matchAll(AMOUNT_RE)].filter((at, index, all) => digits(at) !== digits(all[index + 1]) || passage.slice(at.index + at[0].length, all[index + 1]!.index).trim() !== "").filter((at) => !NOT_NOW_BEFORE_RE.test(passage.slice(0, at.index)) && !NOT_NOW_AFTER_RE.test(passage.slice(at.index + at[0].length)));
   if (now.length !== 1) return undefined;
   const at = now[0]!;
   const head = passage.slice(0, at.index), rest = passage.slice(at.index + at[0].length);
@@ -134,12 +142,13 @@ function priceOf(pack: TablePack, passage: string, product: string, plan?: strin
   const said = (per.match(/\p{L}+/gu) ?? []).filter((word) => !new RegExp(`^(?:${BY})$`, "iu").test(word));
   const period = said.length === 0 ? undefined : said.every((word) => MONTH_RE.test(word)) ? "body.table.monthly" : said.every((word) => YEAR_RE.test(word)) ? "body.table.yearly" : undefined;
   const after = rest.slice(per.length);
-  const run = period === undefined ? "" : (FOR_RE.exec(after)?.[0] ?? "");
+  const card = period !== undefined && CARD_RE.test(after) && !PAYING_RE.test(after);
+  const run = period === undefined || card ? "" : (FOR_RE.exec(after)?.[0] ?? "");
   const clause = run.replace(/\s+/g, " ").trim();
   if (clause.split(" ").length > FOR_WORDS) return undefined;
   const tail = after.slice(run.length);
-  if (!END_RE.test(tail) || BILLED_NEXT_RE.test(tail)) return undefined;
-  const amount = at[0].replace(/\s+/g, " ").replace(/[.,]$/, "");
+  if ((!card && !END_RE.test(tail)) || BILLED_NEXT_RE.test(tail)) return undefined;
+  const amount = at[0].replace(/\s+/g, " ").replace(/^([$€£¥]) /, "$1").replace(/[.,]$/, "");
   const unit = per.trim().replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
   const priced = period !== undefined ? say(pack, period, { price: amount }) : unit === "" || unit.startsWith("/") ? `${amount}${unit}` : `${amount} ${unit}`;
   const paid = clause === "" ? priced : `${priced} ${clause[0]!.toLowerCase()}${clause.slice(1)}`;
@@ -149,14 +158,12 @@ function priceOf(pack: TablePack, passage: string, product: string, plan?: strin
   return named ? `${named}, ${value}` : value;
 }
 
-/** What a product does, in the passage's first sentence cut to its words at a clause where it can be: never a list. */
+/** What a product does: the passage's first sentence, a long one only to where a clause of it ends, never cut mid-phrase. */
 function shortOf(passage: string | undefined): string | undefined {
   const first = splitSentences((passage ?? "").replace(/\s+/g, " ").trim())[0]?.trim() ?? "";
-  const words = first.split(" ");
-  if (words.length <= DOES_WORDS) return first;
-  const head = words.slice(0, DOES_WORDS).join(" ");
-  const clause = head.replace(/\s*[,;:–—(][^,;:–—(]*$/, "");
-  return `${clause.split(" ").length >= DOES_WORDS / 2 ? clause : head.replace(/[,;:–—\s]+$/, "")}…`;
+  if (first.split(" ").length <= DOES_WORDS) return first;
+  const clause = /^.*?(?=\s*[;:–—(]|\s-\s)/u.exec(first)?.[0] ?? "";
+  return clause.split(" ").length >= DOES_WORDS / 2 ? clause : first;
 }
 
 /** A value a table can hold: said in words, and not words that say a value
@@ -207,8 +214,11 @@ export function rivalName(pack: Pick<ContextPack, "business" | "products">, doma
   return pack.products.find((product) => product.domain === domain)?.name?.trim() || domain;
 }
 
+/** What a rival's own site says of itself, a page of it among the top results included. */
+const ownClaims = (pack: TablePack, domain: string) => pack.claims.filter((claim) => claim.product === domain || (claim.about === domain && sameSite(hostOf(claim.url), domain)));
+
 function rivalOption(pack: TablePack, domain: string): Option {
-  const claims = pack.claims.filter((claim) => claim.product === domain);
+  const claims = ownClaims(pack, domain);
   const pricing = claims.filter((claim) => claim.kind === CLAIM_KIND.pricing);
   // A figure as its page states it; else, where the page says the price is agreed with the vendor,
   // that — never a pricing-page line that states neither ("Trusted by 3000+ brands"). Of several
@@ -223,7 +233,9 @@ function rivalOption(pack: TablePack, domain: string): Option {
   // What it does: said of the product by name, on a page that is not its
   // price list, where the pack holds such a claim.
   const name = rivalName(pack, domain).toLowerCase();
-  const features = claims.filter((claim) => claim.kind === CLAIM_KIND.does);
+  // A trial or a refund is a term of the sale, and says what the product does only where nothing else is known.
+  const stated = claims.filter((claim) => claim.kind === CLAIM_KIND.does), sold = stated.filter((claim) => !TERMS_RES.some((term) => term.test(claim.passage)));
+  const features = sold.length > 0 ? sold : stated;
   const described = features.filter((claim) => !PRICE_PAGE_RE.test(claim.url));
   // A claim true of every plan before one plan's.
   const whole = (each: readonly typeof claims[number][]) => each.filter((claim) => (claim.plan ?? null) === null);
@@ -263,7 +275,7 @@ function written(held: Cell): string {
 }
 
 const CELL_WORDS = 12;
-const DENIES_RE = /(?<![\p{L}])(?:no|not|never|none|without|kein\w*|nicht|nie|ohne)(?![\p{L}])/iu;
+const DENIES_RE = /(?<![\p{L}])(?:no|non|not|never|none|without|kein\w*|nicht|nie|ohne)(?![\p{L}])/iu;
 const figuresIn = (text: string): string[] => (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map((figure) => figure.replace(/[.,]/g, ""));
 
 /** Whether a passage bears a cell out: each figure of it, two thirds of its words (half beside a figure), and a denial only where the passage denies. */
@@ -288,12 +300,12 @@ function ownPassages(pack: TablePack): { passage: string; url: string | null; pl
  *  month. Neither stands without the business's own value, nor where most options have none. */
 function columnsOf(pack: TablePack, criterion: WrittenCriterion, options: readonly Option[]): Column[] {
   const key = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
-  const stands = (column: Column): boolean => column.cells[0] !== undefined && column.cells.filter((held) => held === undefined).length * 2 < column.cells.length;
+  const stands = (column: Column): boolean => column.cells[0] !== undefined && column.cells.filter((held) => held === undefined).length * 4 <= column.cells.length;
   const name = criterion.name.replace(/\s+/g, " ").trim();
   const cells = options.map((option) => {
     const said = criterion.cells.find((each) => key(each.option) === key(option.name));
     if (said === undefined || said.value.trim().split(/\s+/).length > CELL_WORDS) return undefined;
-    const held = option.own ? ownPassages(pack) : pack.claims.filter((claim) => claim.product === option.domain && claim.url === said.url);
+    const held = option.own ? ownPassages(pack) : ownClaims(pack, option.domain ?? "").filter((claim) => claim.url === said.url);
     const backing = [...held.filter((each) => each.url === said.url), ...held].find((each) => backs(pack, said.value, each.passage));
     const made = backing === undefined ? undefined : cell(said.value, backing.url, backing.plan);
     return made === undefined || literalClaimMatch(written(made), pack.neverClaim ?? []) !== null ? undefined : made;
@@ -351,7 +363,8 @@ export function comparisonTable(pack: TablePack, minRivals: number, asked: reado
   // A criterion most options lack goes; then an option left with nothing to
   // say goes; until neither changes.
   for (;;) {
-    const kept = criteria.filter((criterion) => options.filter((option) => option.cells[criterion] === undefined).length * 2 <= options.length);
+    // The price stays wherever the business's own and one other's are known: a buyer asks it first.
+    const kept = criteria.filter((criterion) => options.filter((option) => option.cells[criterion] === undefined).length * 2 <= options.length || (criterion === "pricing" && options[0]?.cells.pricing !== undefined && options.filter((option) => option.cells.pricing !== undefined).length > 1));
     const filled = options.filter((option) => kept.some((criterion) => option.cells[criterion] !== undefined));
     if (kept.length === criteria.length && filled.length === options.length) break;
     criteria = kept;
@@ -361,8 +374,9 @@ export function comparisonTable(pack: TablePack, minRivals: number, asked: reado
   if (criteria.length === 0 || options[0]?.own !== true || counted.length - 1 < minRivals) return null;
 
   const added = asked.flatMap((criterion) => columnsOf(pack, criterion, options));
-  // What each does, a cut sentence, gives way where the price and two criteria of the buyer's own stand.
-  const shown = criteria.includes("pricing") && added.length >= 2 ? criteria.filter((criterion) => criterion !== "does" || options.some((option, at) => option.cells.pricing === undefined && added.every((column) => column.cells[at] === undefined))) : criteria;
+  // What each does, a whole sentence, gives way where the price stands with two criteria of the buyer's own, or it is told of too few.
+  const told = options.filter((option) => option.cells.does !== undefined).length * 4 >= options.length * 3;
+  const shown = criteria.includes("pricing") && (added.length >= 2 || !told) ? criteria.filter((criterion) => criterion !== "does" || options.some((option, at) => option.cells.pricing === undefined && added.every((column) => column.cells[at] === undefined))) : criteria;
   const base = shown.flatMap((criterion): Column[] => [
     { name: say(pack, HEADER[criterion]), cells: options.map((option) => option.cells[criterion]) },
     ...(criterion === "pricing" && pack.pair !== undefined ? yearOf(pack, options) : []),
