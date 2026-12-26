@@ -25,11 +25,11 @@ describe('REQ-022 c2/c3 — "€49 is charged again, with no per-page, per-scan,
     expect(params.line_items[0].quantity).toBe(1);
   });
 
-  it("sells the list Price with exactly the launch coupon through 31 Dec 23:59:59 UTC, and with no discount key from 1 Jan 00:00:00", () => {
-    for (const at of ["2026-12-10T12:00:00Z", "2026-12-31T23:59:59.999Z"]) {
+  it("sells the list Price with exactly the launch coupon through 15 Jan 23:59:59 UTC, and with no discount key from 16 Jan 00:00:00", () => {
+    for (const at of ["2026-12-10T12:00:00Z", "2027-01-15T23:59:59.999Z"]) {
       expect(checkoutParams(new Date(at))).toMatchObject({ line_items: [{ price: ENV_FIXTURE.STRIPE_LIST_PRICE_ID }], discounts: [{ coupon: "launch-offer" }] });
     }
-    for (const at of ["2027-01-01T00:00:00.000Z", "2027-01-20T00:00:00.000Z"]) {
+    for (const at of ["2027-01-16T00:00:00.000Z", "2027-01-20T00:00:00.000Z"]) {
       expect(checkoutParams(new Date(at)).line_items[0].price).toBe(ENV_FIXTURE.STRIPE_LIST_PRICE_ID);
       expect(checkoutParams(new Date(at))).not.toHaveProperty("discounts");
     }

@@ -129,7 +129,7 @@ export const CHROME_COPY = Object.freeze({
    * carries only the date that goes in its slot. */
   "legal.updated": "updated {date}",
   "legal.privacy.updated": "25 Dec 2026",
-  "legal.terms.updated": "25 Dec 2026",
+  "legal.terms.updated": "27 Dec 2026",
   "legal.imprint.updated": "7 Nov 2026",
   "legal.dpa.updated": "12 Dec 2026",
   /* ── How it works and About ───────────────────────────────────────────
