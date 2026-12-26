@@ -208,7 +208,7 @@ export default async function ComparisonPage({ params }: Params): Promise<React.
   const group = COMPARISON_GROUPS.find((g) => g.group === c.group);
   const yours = JOBS.filter((job) => !c.does.includes(job));
   const wordmark = copy("chrome.wordmark");
-  // Our strongest article about the same tool: the first whose title names it.
+  // Our article about the same tool: the first whose title names it.
   const named = new RegExp(`\\b${c.name}\\b`, "i");
   const article = (await readOwnArticles())?.articles.find(({ title }) => named.test(title));
 
