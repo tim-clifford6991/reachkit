@@ -125,11 +125,9 @@ export function rivalsCompared(query: string, a: { own: readonly string[]; rival
   return SHAPES.versus.test(text) && !names(text, a.own) && names(text, a.rivals.map(normalise));
 }
 
-/**
- * SPEC §6: a search comparing rivals gives way to the business against one of them: a rival it names, else another, the
- * one the stored results and answers show most first. One already compared in `held` is passed over; with each compared,
- * the page is a rival's alternatives.
- */
+/** SPEC §6: a search comparing rivals gives way to the business against one of them: a rival it names, else another, the
+ *  one the stored results and answers show most first. One already compared in `held` is passed over; with each compared,
+ *  the page is a rival's alternatives. */
 export function standInsFor(
   compared: readonly string[],
   a: { report: StoredReport; market: MarketConclusion | null; own: readonly string[]; held: readonly string[]; language: Language }
@@ -149,8 +147,7 @@ export function standInsFor(
     const against = order.find(({ name }) => !held.some((text) => sets(text, name)));
     const rival = against ?? order.find(({ name }) => !held.includes(normalise(pack.alternativesSearch(name))));
     if (rival === undefined) return [];
-    const query = against === undefined ? pack.alternativesSearch(rival.name) : pack.versusSearch(product, rival.name);
-    held.push(normalise(query));
+    const query = against === undefined ? pack.alternativesSearch(rival.name) : pack.versusSearch(product, rival.name); held.push(normalise(query));
     return [{ query, rival: rival.domain, inPlaceOf: search }];
   });
 }
@@ -175,9 +172,7 @@ export function rivalBrandOnly(
   const text = normalise(query);
   if (text === "" || a.own.includes(text)) return false;
   const brands = new Set(a.rivals.map(normalise));
-  for (const rival of a.market?.rivals ?? []) {
-    for (const name of [rival.name, rival.domain, brandOf(rival.domain), ...(rival.searchNames ?? [])]) brands.add(normalise(name));
-  }
+  for (const rival of a.market?.rivals ?? []) for (const name of [rival.name, rival.domain, brandOf(rival.domain), ...(rival.searchNames ?? [])]) brands.add(normalise(name));
   for (const keyword of Object.keys(a.market?.demand?.brands ?? {})) brands.add(normalise(keyword));
   return brands.has(text) || namesItsFirstResult(text, a.market, a.topTen ?? []) || rivalsCompared(text, { own: a.own, rivals: [...brands] });
 }
