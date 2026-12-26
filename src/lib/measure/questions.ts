@@ -32,7 +32,7 @@ const HEADINGS = "h1, h2, h3, h4, h5, h6";
 
 /** The words a question opens with, in the languages a site's pages are
  *  most often written in. "Ready to start?" opens with none of them. */
-const ASKS = new RegExp(
+export const ASKS = new RegExp(
   `^(?:${[
     "who|whom|whose|what|when|where|why|how|which|can|could|do|does|did|is|are|was|were|will|would|should|may|must",
     "wer|was|wann|wo|woher|wohin|warum|wieso|weshalb|wie|wieviel|welche[rsnm]?|kann|können|darf|muss|soll|ist|sind|gibt|hat|haben|wird|werden",

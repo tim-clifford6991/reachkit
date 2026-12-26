@@ -371,7 +371,7 @@ export const SHARE_MIN_ANSWERS = 5;
 
 /** A list page states what the scan's AI answers named or linked only where it read this many `answers` to this many
  *  `questions`. */
-export const MEASURED_PAGE = Object.freeze({ questions: 10, answers: 20 } as const);
+export const MEASURED_PAGE = Object.freeze({ questions: 6, answers: 12 } as const);
 
 /** The most rivals the report's facts name, one sentence each — the ones cited most. */
 export const MAX_RIVAL_FACTS = 3;

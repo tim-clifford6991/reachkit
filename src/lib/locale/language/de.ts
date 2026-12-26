@@ -275,15 +275,6 @@ export const DE: LanguagePack = {
       bestReviewed: (category) => `Welche Anbieter für ${category} bekommen die besten Bewertungen von ihren Kunden?`,
       shortlist: (category) => `Welche Anbieter für ${category} sollte man beim ersten Kauf in die engere Wahl nehmen?`,
     },
-    useCases: [
-      (name) => `Welche Anbieter für ${name} passen zu einem kleinen Budget?`,
-      (name) => `Welche Anbieter für ${name} kann ich ohne Agentur nutzen?`,
-      (name) => `Welche Anbieter für ${name} eignen sich für ein Ein-Personen-Team?`,
-      (name) => `Welche Anbieter für ${name} lassen sich an einem einzigen Tag einrichten?`,
-      (name) => `Welche Anbieter für ${name} kommen ohne eigene Entwickler aus?`,
-      (name) => `Welche Anbieter für ${name} eignen sich für eine ganz neue Website?`,
-      (name) => `Welche Anbieter für ${name} bieten eine kostenlose Testphase?`,
-    ],
     persona: [
       (buyer, category) => `Wir sind ${buyer}. Welcher Anbieter für ${category} passt am besten zu uns?`,
       (buyer, category) => `Welche Anbieter für ${category} sind für ${buyer} gemacht?`,
@@ -296,16 +287,17 @@ export const DE: LanguagePack = {
       better: (second, third, category) => `${second} oder ${third}: Was ist die bessere Wahl für ${category}?`,
       value: (category, first, second, third) => `Wer bietet bei ${category} das bessere Preis-Leistungs-Verhältnis: ${first}, ${second} oder ${third}?`,
     },
-    problem: [
-      (category) => `Ich komme mit ${category} nicht weiter. Welche Anbieter können das lösen?`,
-      (category) => `Nichts, was ich für ${category} ausprobiert habe, funktioniert. Was sollte ich als Nächstes versuchen?`,
-      (category) => `Wie komme ich bei ${category} am schnellsten zu Ergebnissen, und welche Anbieter übernehmen das für mich?`,
-    ],
-    branded: {
-      what: (name, category) => `Was ist ${name}, und taugt es etwas für ${category}?`,
-      alternative: (name, first, category) => `Ist ${name} eine gute Alternative zu ${first} für ${category}?`,
-    },
     buyerHead,
+    },
+  },
+  wider: {
+    problem: (problem) => `${problem}: Womit fange ich an, und wer kann helfen?`,
+    price: (name) => `${name}: Mit welchen Preisen muss ich rechnen, und wo stimmt das Preis-Leistungs-Verhältnis?`,
+    local: {
+      "local-service": [(name) => `${name}: Wer kommt noch am selben Tag?`, (name) => `${name}: Wer nennt vorab einen festen Preis?`],
+      shop: [(name) => `${name}: Wo kann ich größere Mengen für eine Feier bestellen?`, (name) => `${name}: Wer hat früh morgens oder sonntags geöffnet?`],
+      hospitality: [(name) => `${name}: Wo ist Platz für eine größere Gruppe?`, (name) => `${name}: Was passt zu einem besonderen Anlass?`],
+      "professional-services": [(name) => `${name}: Wer nimmt auch kleine Kunden aus der Gegend an?`, (name) => `${name}: Mit wem kann ich diese Woche persönlich sprechen?`],
     },
   },
   buyerPrompts: {

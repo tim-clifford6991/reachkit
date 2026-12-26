@@ -239,7 +239,8 @@ export const namesSite = (cell: QuestionRow["cell"]): boolean => cell.kind === "
 
 /** The one AI count, the customer's and the competitors': the window's answered, unbranded tracked questions on AI Overview, AI Mode and ChatGPT,
  *  and those that mentioned or linked the site. `compared` is the answers read for the competitors' names as well as their links, as the
- *  site's always are: how many mentioned the site, and the competitors each named or cited. */
+ *  site's always are, over the weeks that asked the newest set alone, since a share of two sets compares nothing: how many mentioned the site, and
+ *  the competitors each named or cited. */
 export interface AiAnswers {
   k: number;
   n: number;
@@ -291,8 +292,8 @@ export function aiWindowOf(passes: readonly TilePass[], pages: readonly TilePage
   return { asked, answered, linked, mentioned: new Set([...named].filter((address) => !linked.has(address))) };
 }
 
-/** The window's answers to the site's one tracked set: its searches over the healthy weeks that asked the newest set, and its pages' own
- *  questions over every week that read one. A question that names the site proves nothing, so it is left out; `null` where none was read. */
+/** The window's answers to the site's one tracked set: its searches over every healthy week, whichever set it asked, so a restarted set is no fall, and
+ *  its pages' own questions over every week that read one. A question that names the site proves nothing, so it is left out; `null` where none was read. */
 export function aiAnswersOf(passes: readonly TilePass[], week: string, domain: string): AiAnswers | null {
   let [k, n, comparedK] = [0, 0, 0];
   const named: (readonly string[])[] = [];
@@ -308,13 +309,15 @@ export function aiAnswersOf(passes: readonly TilePass[], week: string, domain: s
   for (const { cell, rivals } of window.flatMap((pass) => unbrandedOf(pass, domain)).flatMap(enginesOf)) {
     if (cell.kind === "answered") count(rivals ?? null, namesSite(cell));
   }
-  for (const pass of newestSet(window.filter((each) => each.healthy), (p) => p.prompts)) {
+  const healthy = window.filter((each) => each.healthy);
+  const newest = new Set(newestSet(healthy, (p) => p.prompts));
+  for (const pass of healthy) {
     const prompts = pass.prompts ?? null;
     const kinds = new Map((prompts?.asked ?? []).map((prompt) => [prompt.id, prompt.kind]));
     for (const answer of prompts?.answers ?? []) {
       // A template week's prompts, branded ones included, are not in the set.
       if (kinds.get(answer.promptId) !== "search") continue;
-      count(answer.rivals, namesOrLinks({ namesCustomer: answer.linked, ...(answer.named ? { named: true as const } : {}) }));
+      count(newest.has(pass) ? answer.rivals : null, namesOrLinks({ namesCustomer: answer.linked, ...(answer.named ? { named: true as const } : {}) }));
     }
     // One Google answer is one answer, though a page and the twelve share its search.
     const pages = new Set(unbrandedOf(pass, domain).flatMap((row) => (row.cell.kind === "answered" ? [normalised(row.question.search)] : [])));
