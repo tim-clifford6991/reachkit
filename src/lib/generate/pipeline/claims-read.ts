@@ -30,6 +30,9 @@ export const CLAIMS_SCHEMA = z.strictObject({
   ),
   /** Each page's kind of source and whether it states something citable on `search`: recorded on its claims, ranking only. */ pages: z.array(z.strictObject({ page: z.number().int(), source: z.enum(["official", "publication", "study", "seller", "list", "other"]), onSubject: z.boolean() })),
 });
+/** A page that gets a task done is written from the task's own instructions, never from what is said about it. */
+const HOW_TO_TASK =
+  " The writer's reader does what `search` asks from the written page alone. From each page copy its instructions first: each action with the exact button, setting, amount, time, temperature or words the page gives; then what shows it worked; then each sign that it went wrong with the page's fix; then when to stop and who to ask. Copy a statistic or a definition only where a page gives none of these.";
 export type SourceLabel = z.infer<typeof CLAIMS_SCHEMA>["pages"][number]["source"];
 
 /** The claims call of the research step, on pages already read: a few pages a call, each claim kept
@@ -40,7 +43,7 @@ export type SourceLabel = z.infer<typeof CLAIMS_SCHEMA>["pages"][number]["source
 export async function readClaims(
   c: CostContext,
   pages: readonly (ReadPage & Wanted)[],
-  a: { locale: Locale; search: string; rivals: readonly string[]; today: Date; siteId?: string; page?: string; calls?: number; onLost?: () => void }
+  a: { locale: Locale; search: string; rivals: readonly string[]; today: Date; siteId?: string; page?: string; calls?: number; howTo?: boolean; onLost?: () => void }
 ): Promise<MarketFact[]> {
   const facts: MarketFact[] = [];
   const calls = a.calls ?? RESEARCH.calls;
@@ -73,7 +76,8 @@ export async function readClaims(
           "`price` where it states what the product whose page it is on costs, or how it is priced; `product` " +
           "where it says what that product does, includes or limits; `other` for anything else — a customer " +
           "count, a slogan, a statistic about the market or about another company's product. Give each claim's `ownFinding`: false where the page reports a figure or finding another party published, true where it is the page's own. In `pages` give every page its `source`: `official` for a government, regulator, standards body, trade body or public institution's own page, and a platform's or maker's own documentation of how its system works (a search engine's guide, a manufacturer's manual), never its sales page; `publication` for an independent newspaper or magazine's reporting; " +
-          "`study` for a dated study that states its own method and reports its own finding, whoever publishes it, and a marketplace's own data only where the page states the count its figure rests on; `seller` for a business writing about what it sells, a cost guide with no stated count, and any sponsored or partner post, which is its sponsor's word; `list` for a roundup or directory of products or businesses; `other` for anything else. Give each page `onSubject`: true where it states something a writer answering `search` could cite on what `search` asks, a compared option's own page included; false where it only covers the wider market.",
+          "`study` for a dated study that states its own method and reports its own finding, whoever publishes it, and a marketplace's own data only where the page states the count its figure rests on; `seller` for a business writing about what it sells, a cost guide with no stated count, and any sponsored or partner post, which is its sponsor's word; `list` for a roundup or directory of products or businesses; `other` for anything else. Give each page `onSubject`: true where it states something a writer answering `search` could cite on what `search` asks, a compared option's own page included; false where it only covers the wider market." +
+          (a.howTo === true ? HOW_TO_TASK : ""),
         search: a.search,
         rivals: a.rivals,
         today: a.today.toISOString().slice(0, 10),

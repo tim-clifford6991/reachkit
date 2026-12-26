@@ -147,6 +147,7 @@ export const EN: LanguagePack = {
   datedLines: { updated: "last updated|last modified|updated|revised", published: "first published|published|posted" },
   reported: /^(?!.*\b(?:we|our)\b).*(?:\baccording to\b|\b(?:reported|reports|found|finds|said|says|revealed|estimated|estimates|concluded)\s+that\b)/is,
   businessHeading: (name) => `How ${name} does it`,
+  madeUp: "An example with made-up names and results, to show how it is filled in:",
   ownData: {
     answers(date, count, total, counted, named) {
       const none = total === 1 ? "no AI answer" : total === 2 ? "neither AI answer" : `none of the ${total} AI answers`;

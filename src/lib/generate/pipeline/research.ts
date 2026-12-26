@@ -394,6 +394,8 @@ export async function researchMarket(
     /** A page that compares options: the rivals in force and the products its top results name, inside `RESEARCH.options`, and an
      *  alternatives search's product is read as its baseline. */
     options?: boolean;
+    /** A how-to: its claims are the task's own instructions. */
+    howTo?: boolean;
     /** The market's category and its synonyms: a product the results name is an option only where its own pages share a word with them. */
     marketWords?: readonly string[];
     today: Date;
@@ -495,7 +497,7 @@ export async function researchMarket(
   const results = (c.capHit() ? [] : await Promise.all(lookReads.map((read) => serpOrganic(c, read)))).flatMap((serp) => (serp.kind === "unmeasured" ? [] : serp.value.organic)).sort((x, y) => x.position - y.position);
   for (const site of results.map((row) => registrableDomain(row.url) ?? hostOf(row.url))) if (capped.has(site)) skipped.add(site);
   // The pages the top results report on stand beside the searches' own results.
-  const reported = readable.slice(0, RESEARCH.topResults).flatMap((read) => read.reports ?? []).map((page): SerpOrganicRow => ({ url: page.url, title: page.label, domain: hostOf(page.url), position: 0 }));
+  const reported = readable.slice(0, RESEARCH.topResults).flatMap((read) => read.reports ?? []).map((page): SerpOrganicRow => ({ url: page.url, title: page.label, domain: hostOf(page.url), position: 0, ...(page.said === undefined ? {} : { snippet: page.said }) }));
   const picked = await pickSources(c, { locale: a.locale, search: target, results: [...new Map([...reported, ...results].filter(eligible).map((row) => [row.url, row])).values()] });
   // A page about what another party published gives its place to that party's own page.
   const reads = await Promise.all(picked.map(async (row) => {
@@ -520,7 +522,7 @@ export async function researchMarket(
   // 3. The claims, a few pages a call, each kept only where its page says it. The products the search names lead, each one's own
   //    pages dealt to both calls, so a comparison is never held for a page cut off.
   const lead = namedIn(target, rivalDomains.map((domain) => ({ domain, name: names.get(domain) ?? a.rivalNames?.find((rival) => rival.domain === domain)?.name ?? null })));
-  const facts = await readClaims(c, [...lead.flatMap((domain) => pages.filter((page) => page.product === domain)), ...pages.filter((page) => page.product === undefined || !lead.includes(page.product))], { locale: a.locale, search: target, rivals: [...new Set([...rivalDomains, ...inForce, ...named.map((product) => product.domain)])], today: a.today, siteId: a.siteId, page: a.page, onLost: () => void (pending = true) });
+  const facts = await readClaims(c, [...lead.flatMap((domain) => pages.filter((page) => page.product === domain)), ...pages.filter((page) => page.product === undefined || !lead.includes(page.product))], { locale: a.locale, search: target, rivals: [...new Set([...rivalDomains, ...inForce, ...named.map((product) => product.domain)])], today: a.today, siteId: a.siteId, page: a.page, howTo: a.howTo, onLost: () => void (pending = true) });
 
   // A repeated figure goes to its original at 0¢ or goes. Then best tier first, newest credible first and one claim a page in turn inside each, own pages leaving room.
   const tiers = { rivals: inForce, products: [...inForce, ...named.map((product) => product.domain)], pages, capped };

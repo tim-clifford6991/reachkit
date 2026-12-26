@@ -1,5 +1,5 @@
 // SPEC §7 (2) — how-to.
-import { CITES_MARKET, HEADING_GAPS } from "@/lib/config/constants";
+import { CITES_MARKET, HEADING_GAPS, REGISTER_FLOOR } from "@/lib/config/constants";
 import type { SectionFacts, Template, TemplateSection } from "./types";
 
 /** Owner Q9/D: a section on what two of the top results cover, from its claims. */
@@ -21,17 +21,29 @@ export const howTo: Template = {
   type: "how_to",
   // The task's own steps, from cited outside facts — the platform's or authority's documentation
   // first — with this business as at most one step.
-  for: "Get the reader through one task, step by step, as the outside sources in `pack.claims` describe it — the platform's or authority's own documentation (`primary`) first — with this business's product or process as at most one step.",
+  for: "Get the reader through one task, step by step, so that they can finish it from this page alone, as the outside sources in `pack.claims` describe it — the platform's or authority's own documentation (`primary`) first — with this business's product or process as at most one step.",
   // The specific is a result, a number or a price the pack holds.
   sections: [
-    { key: "what_you_need", task: "Say what the reader needs before they start." },
+    {
+      key: "what_you_need",
+      task: "Say what the reader needs before they start: each tool, account, material and amount by name. Where the task uses words the reader types, says or sends, write them out in full, ready to copy.",
+    },
     {
       key: "steps",
-      task: "The steps: after the opening paragraph, a numbered list, each step an action and its result, drawn from `pack.claims` and linking the claim's `url` in the step. At most one step is this business's own product or process. Where the claims hold no step, say what the reader needs and never invent one.",
+      task: "The steps: after the opening paragraph, a numbered list, each step one action and its result, drawn from `pack.claims` and linking the claim's `url` in the step. Give each the exact button, setting, amount, time, temperature, place or words its claim gives, never \"adjust\" or \"set it up\" alone; where two claims give the same step, use the one of the best `tier`, whose page owns it. At most one step is this business's own product or process. Where the claims hold no step, say what the reader needs and never invent one.",
       block: "steps",
     },
-    { key: "check", task: "Say how the reader checks it worked, from what the outside sources say." },
-    { key: "mistakes", task: "Name the mistakes to avoid, from what the outside sources say." },
+    { key: "check", task: "Say what the reader sees, hears or measures when it has worked, as signs they can check one by one, from the steps and what the outside sources say." },
+    // What the reader makes or keeps while doing the task, filled in once.
+    {
+      key: "example",
+      task: `What the reader fills in, keeps or sends while doing these steps, filled in once from start to end as a table: a log, a plan, a schedule, a measured batch or a message. This section alone may hold what \`pack\` does not: invent its entries and results to show how the steps are done, with made-up names, never the name of a real company, product, customer or person, and never this business. Code prints above the table that it is made up: do not say so again. Under it, say what the reader does because of what it shows, in numbers under ${REGISTER_FLOOR}. Leave this section out where the steps leave the reader nothing to fill in, keep or send.`,
+      repeat: { min: 0, max: 1 },
+    },
+    {
+      key: "mistakes",
+      task: "What goes wrong and what to do, the likeliest first, as a table with one row for each sign: what the reader sees, what it means, and the fix. Take each row from `pack.claims`, linked in its cell, or from what plainly follows when a step above is missed; state no other cause or fix. Under the table say when to stop trying and who to ask instead, only as `pack.claims` give it.",
+    },
     gapSection,
     // What buyers were seen to ask beside the target, where the pack holds a question no other
     // section answers.

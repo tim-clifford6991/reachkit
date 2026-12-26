@@ -113,7 +113,7 @@ export async function researchFor(
           rivals: [...versusRivals(site, report, o), ...(competitorOf(o) ?? []), ...site.rivals],
           // A listicle counts its top results' options, and an alternatives search's product is its baseline.
           rivalNames: namedRivals(site.rivals, writingFor.market),
-          options: as === "listicle",
+          options: as === "listicle", howTo: as === "how_to",
           marketWords: [category, ...writingFor.synonyms],
           today: new Date(),
           // Every page that is researched reads what buyers ask beside its target, for its headings.
