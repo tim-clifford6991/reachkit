@@ -10,7 +10,7 @@
 //
 //   1. **decide** — the week the weekly pass committed supplies the opportunity planned for the
 //      date (`pageForDay`), or nothing when the week holds none: supply is the cap. Its type is
-//      read off the row (`typeTheResearchFills`), one of seven;
+//      read off the row (`typeTheResearchFills`);
 //   2. **context pack** — the knowledge base and the founder's answers, the
 //      market, the site's pages, its own passages and what the research step
 //      read (`pipeline/pack.ts`), inside the one `CAP_DRAFT` context;

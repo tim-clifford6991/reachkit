@@ -64,7 +64,6 @@ export const SHAPES = Object.freeze({
   task: pattern(atStart("guideStart")),
   methods: pattern(anywhere("methods")),
   insights: pattern(anywhere("insights")),
-  research: pattern(anywhere("research")),
   documentation: pattern(atStart("documentationStart"), anywhere("documentation")),
   asksPrice: new RegExp(anywhere("asksPrice"), "iu"),
   agency: new RegExp(anywhere("agency"), "iu"),
