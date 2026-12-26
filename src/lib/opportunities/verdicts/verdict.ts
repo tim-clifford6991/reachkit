@@ -1,9 +1,9 @@
 // BUILD §9 — a page's label, read from its own stored reading alone: working at place 20 or better
-// this week, or at a best under the window old (a week the search went unread), or linked by AI, or
-// shown on any Google search; climbing on a gain of `CLIMB_PLACES` inside the window; not moving
-// once its best place is a window old with no AI link; too early otherwise.
+// this week, or at a best under the window old where this week holds no place, or linked by AI; climbing
+// on a gain of `CLIMB_PLACES` inside the window; not moving once its best place is a window old with no
+// AI link; too early otherwise. Times shown are no place: Google shows a page once at place 73 too.
 import { CLIMB_PLACES, TOO_EARLY_WEEKS, TRACKED_DEPTH } from "@/lib/config/constants";
-import { googleRead, type PageReading } from "@/lib/measure/page-reading";
+import type { PageReading } from "@/lib/measure/page-reading";
 import { WEEK_MS } from "@/lib/scan/weekly/week";
 import type { Label, Verdict } from "./types";
 
@@ -18,12 +18,13 @@ export const VERDICT_OF: Readonly<Record<Label, Verdict>> = Object.freeze({
 /** Pure. Weeks are rounded, so a pass that runs minutes later on a Monday
  *  does not move a page across the window. */
 export function verdict(reading: PageReading, now: Date): Label {
-  const { best } = reading;
-  if ((reading.place !== null && reading.place.value <= TRACKED_DEPTH) || (reading.linkedBy ?? []).length > 0 || (googleRead(reading.google)?.impressions ?? 0) > 0) return "working";
+  const { best, place } = reading;
+  if ((place !== null && place.value <= TRACKED_DEPTH) || (reading.linkedBy ?? []).length > 0) return "working";
+  // A page Google has not read has never held a place, so it is never not moving, however old.
   if (best === null) return "too_early";
   const weeksSinceBest = Math.round((now.getTime() - Date.parse(best.at)) / WEEK_MS);
   if (weeksSinceBest >= TOO_EARLY_WEEKS) return "not_moving";
-  if (best.place <= TRACKED_DEPTH) return "working";
+  if (place === null && best.place <= TRACKED_DEPTH) return "working";
   return climbing(reading, now) ? "climbing" : "too_early";
 }
 
