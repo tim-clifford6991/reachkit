@@ -28,6 +28,14 @@ function squash(text: string): string {
   return text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 }
 
+/** Words as one quotation is compared with another: one quote mark, one space, one case. */
+export const quotable = (text: string): string => squash(text).toLowerCase();
+
+const QUOTED_RE = /["“„«]([^"“”„«»\n]+)["”“»]/gu;
+/** The quotations a text carries inside its sentences, longer than a term, as `quotable` compares them. */
+export const quotationsIn = (text: string): string[] =>
+  [...text.matchAll(QUOTED_RE)].map((match) => quotable(match[1]!).replace(/[.,;:!?…]+$/, "")).filter((words) => words.length >= REMARK_MIN_CHARS);
+
 const LINK_RE = /\[([^\]\n]*)\]\([^)\s]+\)/g;
 
 /** A block quote's own words: its links (the source line) and the dash or

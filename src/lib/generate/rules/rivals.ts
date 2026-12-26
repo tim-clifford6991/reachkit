@@ -112,7 +112,7 @@ export function rivalsNamedIn(text: string, rivals: readonly NamedRival[]): Name
 
 /** An untracked host's name: its registrable label as a capitalised word, so "blog.hubspot.com" is "HubSpot", never "blog". */
 const labelOf = (host: string): string => host.split(".").at(/^(?:co|com|org|net|ac|gov)\.[a-z]{2}$/.test(host.split(".").slice(-2).join(".")) ? -3 : -2) ?? host;
-const hostToken = (host: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${[...labelOf(host)].map((char, at) => (/[a-z]/.test(char) ? (at === 0 ? char.toUpperCase() : `[${char}${char.toUpperCase()}]`) : escapeRegExp(char))).join("")}(?![\\p{L}\\p{N}-])`, "u");
+export const hostToken = (host: string): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])${[...labelOf(host)].map((char, at) => (/[a-z]/.test(char) ? (at === 0 ? char.toUpperCase() : `[${char}${char.toUpperCase()}]`) : escapeRegExp(char))).join("")}(?![\\p{L}\\p{N}-])`, "u");
 const sameHost = (url: string, domain: string): boolean => hostOf(url) === domain || hostOf(url).endsWith(`.${domain}`);
 
 /** A rival's price list, by its address. */

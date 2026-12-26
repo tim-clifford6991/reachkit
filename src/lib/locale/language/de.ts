@@ -220,6 +220,7 @@ export const DE: LanguagePack = {
   jobSearch: (job) => `wie kann man ${job}`,
   datedLines: { updated: "zuletzt aktualisiert|aktualisiert|stand", published: "veröffentlicht|erschienen" },
   reported: /^(?!.*\b(?:wir|unsere?[mnrs]?)\b).*(?:\blaut\b|\bzufolge\b|\b(?:berichtet|berichtete|fand|ergab|schätzt|schätzte|zeigte|kam zu dem Schluss),? dass\b)/is,
+  credits: { before: /(?<!\p{L})(?:laut|nach Angaben (?:von|des|der))\s+(?:de[mrs]\s+)?$/iu, after: /^\s+(?:selbst\s+)?(?:sagt|schreibt|berichtet|nennt|empfiehlt|rät|warnt|zeigt|fand|misst|zählte?)(?!\p{L})|^\s+zufolge\b/iu },
   businessHeading: (name) => `So macht es ${name}`,
   ownData: {
     answers(date, count, total, counted, named) {

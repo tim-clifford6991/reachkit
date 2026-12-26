@@ -16,6 +16,7 @@ import { closingWithoutNote, type PageParts } from "../../../src/lib/generate/pi
 import { languagePack } from "../../../src/lib/locale/language";
 import { CLEAN_MARKDOWN, GROUNDED, pageParts, prose } from "../fixtures";
 import { rateOf, workedSum } from "@/lib/generate/pipeline/sums";
+import { withNamedSourcesLinked } from "@/lib/generate/pipeline/repair";
 
 const TIDY = { title: "A title", facts: [GROUNDED.passage], promises: [], names: ["Acme"] };
 
@@ -241,4 +242,15 @@ it.each([
 ])("counts the period of %s once, and makes no sum where it is unclear", (text, made) => {
   const rate = rateOf(text);
   expect((rate && workedSum(rate, "en"))?.steps.map((step) => step.is)).toEqual(made);
+});
+
+it.each([
+  ["en", "BrotLab found 58% of loaves are sliced.", "[BrotLab](https://www.brotlab.example/study) found 58% of loaves are sliced."],
+  ["en", 'BrotLab says "a long rest makes the crust hold". Ask for it.', '[BrotLab](https://www.brotlab.example/study) says "a long rest makes the crust hold". Ask for it.'],
+  ["de", "Laut BrotLab sind 58 % der Brote geschnitten.", "Laut [BrotLab](https://www.brotlab.example/study) sind 58 % der Brote geschnitten."],
+  ["en", 'Bread needs time. BrotLab says "nobody ever regrets a slow loaf".', "Bread needs time."],
+  ["en", "Ask the baker for a BrotLab leaflet.", "Ask the baker for a BrotLab leaflet."],
+] as const)("links a named source in the sentence that gives its words, or drops the sentence (%s: %s)", (language, written, laid) => {
+  const claim = { url: "https://www.brotlab.example/study", title: "Loaves counted - BrotLab" };
+  expect(withNamedSourcesLinked(written, [{ ...claim, passage: "58% of loaves are sliced." }, { ...claim, passage: "A long rest makes the crust hold." }], language)).toBe(laid);
 });
