@@ -313,7 +313,9 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([notice?.done, notice?.at?.toISOString(), notice?.stopPath === null, (await publishDueAt(String(version.id)))?.at.toISOString()]).toEqual([false, over, false, over]);
     sitePage.html = `<main><p>${stated}</p></main>`;
     expect(await dueApprovals(new Date("2027-01-01T04:59:00.000Z"))).toEqual([]);
+    setBillingStore(payingStore()); Object.assign(db.rows("destinations")[0]!, { health: "ok" });
     expect((await dueApprovals(new Date(over))).map((due) => due.held)).toEqual([undefined]);
+    setBillingStore(null);
   });
 
   it.each([["moved", stated.replace("31 Dec", "31 Jan")], ["taken away", "Standard price €79, now €49 a month."]])("a price whose end was %s after the pass is never raised on its pages", async (_, text) => {

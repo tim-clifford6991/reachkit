@@ -71,7 +71,7 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
     const ending = pass === undefined ? await endingPrices(siteId, step.now) : [];
     if (pass === undefined && ending.length === 0) return { left: 0 };
     const locale = await siteLocale(siteId), { language } = locale;
-    const { changes, settings, scanId } = pass === undefined ? { changes: ending.filter((change) => change.key === endingKey(siteId, change)), settings: [], scanId: ending[0]!.scan } : await changesOf({ siteId, ...pass }, locale);
+    const { changes, settings, scanId } = pass === undefined ? { changes: ending.filter((change) => change.key === endingKey(siteId, change)), settings: [] as FactChange[], scanId: ending[0]!.scan } : await changesOf({ siteId, ...pass }, locale);
     const a = { ...step, scanId };
     const store = generateStore();
     const [site, report] = await Promise.all([store.siteFacts(a.siteId), store.latestReport(a.siteId)]);
@@ -146,7 +146,7 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
     }
     for (const change of changes) {
       const kept: SetPage[] = [...pages.get(change.key)!.values()];
-      await storePages(a.siteId, change.key, kept, kept.some((page) => page.outcome === "corrected") ? opened : null, settings.some((each) => each === change) && (stored.get(change.key) ?? []).length === 0 ? a.scanId : undefined);
+      await storePages(a.siteId, change.key, kept, kept.some((page) => page.outcome === "corrected") ? opened : null, settings.includes(change) && (stored.get(change.key) ?? []).length === 0 ? a.scanId : undefined);
     }
     return { left };
   } catch (error) {
