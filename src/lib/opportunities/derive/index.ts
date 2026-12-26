@@ -144,24 +144,33 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const liveRead = store.liveOpportunityIds === undefined ? new Map<string, Date>() : await store.liveOpportunityIds(a.siteId).catch(() => null);
   const firstLive = liveRead ?? new Map<string, Date>();
   // A dismissal is final for a customer's stop, a search off the business and one a page of the site took in; any other is
-  // judged again. A merged one is followed to where its merges end; the same words as an open topic are still that topic,
-  // and one no ledger or no live page could be read for stays as it is.
+  // judged again. A merged one is followed to where its merges end, through every row on the same search: it is gone only
+  // where a pass dismissed the last for its words, and one no ledger or no live page could be read for stays as it is.
   const everDismissed = await store.dismissedSearches(a.siteId).catch(() => []);
-  const standsAt = new Map(held.flatMap((row) => [[row.id, row], [queryKey(row.targetQuery ?? ""), row]] as const));
-  const mergedInto = new Map(everDismissed.map((row) => [row.id, row.merged?.into ?? null]));
-  const endOf = (into: string | null | undefined, left = everDismissed.length): "page" | "open" | "gone" => {
-    const row = standsAt.get(into ?? "");
-    if (into == null || liveRead === null || firstLive.has(into) || (row !== undefined && (row.status !== "open" || firstLive.has(row.id)))) return "page";
-    if (row !== undefined) return "open";
-    const next = mergedInto.get(into) ?? null;
-    return next === null || left === 0 ? "gone" : endOf(next, left - 1);
+  const searchOf = new Map([...everDismissed.map((row) => [row.id, row.query] as const).reverse(), ...held.map((row) => [row.id, row.targetQuery ?? ""] as const)]);
+  const ends = new Map<string, "page" | "open" | "gone">();
+  const endOf = (into: string | null | undefined): "page" | "open" | "gone" => {
+    if (into == null || liveRead === null || firstLive.has(into)) return "page";
+    const search = queryKey(searchOf.get(into) ?? into), known = ends.get(search);
+    if (known !== undefined) return known;
+    // Merges that lead back to themselves end nowhere, so nothing says the topic is gone.
+    ends.set(search, "page");
+    const on = held.filter((row) => row.id === into || [row.targetQuery, ...row.absorbedQueries].some((query) => query !== null && queryKey(query) === search));
+    const past = on.length > 0 ? [] : everDismissed.filter((row) => queryKey(row.query) === search).map((row) => (row.stopped ? "page" : row.recorded === true ? "gone" : endOf(row.merged?.into)));
+    const end = on.some((row) => row.status !== "open" || firstLive.has(row.id)) || past.includes("page") ? "page" : on.length > 0 || past.includes("open") ? "open" : past.length > 0 ? "gone" : "page";
+    ends.set(search, end);
+    return end;
   };
   const orphaned = (row: DismissedSearch) => !row.stopped && row.fit !== 0 && row.merged !== undefined && endOf(row.merged.into) === "gone";
   const judgedAgain = (row: DismissedSearch) => row.fit !== 0 && (row.recorded === true || (row.merged !== undefined && row.merged.by !== "key" && endOf(row.merged.into) === "open"));
   const dismissed = everDismissed.filter((row) => row.stopped || !(orphaned(row) || judgedAgain(row)));
+  // A stop is on the topic, so the same words in another order or form are stopped with it; two brands never are one.
+  const wordsOf = (query: string | null) => clusterKey(query, [], market);
+  const stoppedWords = new Set(dismissed.flatMap((row) => (row.stopped ? (wordsOf(row.query) ?? []) : [])));
+  const refused = (candidate: Pick<Candidate, "targetQuery" | "volume">) => dismissedUnchanged(candidate, dismissed) || stoppedWords.has(wordsOf(candidate.targetQuery) ?? "");
   let stillDismissed = 0;
   const notDismissed = (candidate: Pick<Candidate, "targetQuery" | "volume">): boolean => {
-    if (!dismissedUnchanged(candidate, dismissed)) return true;
+    if (!refused(candidate)) return true;
     stillDismissed += 1;
     return false;
   };
@@ -221,7 +230,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const standing = held.filter((row) => !gone.has(row.id));
   const topTens = new Map([...(await store.topTens([...new Set(standing.map((row) => row.scanId))])), ...topTensOf(a.report)]);
   // The top-up tops up: it takes the room the pass's own live sources leave, never theirs.
-  const topping: TopUpTopic[] = topUp === undefined ? [] : topUpTopics({ record: topUp, report: a.report, market, ownRanked, ...named, written, asked: everyAsked, taken: [...takenKeys, ...ownSources.map((topic) => topic.query)], held: standing, topTens, max: room - ownLive.length, dismissed: (query, volume) => dismissedUnchanged({ targetQuery: query, volume: measured(volume, a.report.verdict.measuredAt) }, dismissed) });
+  const topping: TopUpTopic[] = topUp === undefined ? [] : topUpTopics({ record: topUp, report: a.report, market, ownRanked, ...named, written, asked: everyAsked, taken: [...takenKeys, ...ownSources.map((topic) => topic.query)], held: standing, topTens, max: room - ownLive.length, dismissed: (query, volume) => refused({ targetQuery: query, volume: measured(volume, a.report.verdict.measuredAt) }) });
   const toppedUp = new Set<unknown>(topping);
   const proposing = [...topping, ...ownSources];
   // The top-up checked its own offers with the same predicate.
@@ -387,7 +396,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   }
   // A live page's shared results stay a merge by themselves, so only topics with no live page are asked about them.
   for (const [search, others] of alikeResults([...labelled, ...existing.filter((row) => !isLive(row))].filter(isNewPage), topTens, SAME_TOPIC_HINTS - [...alike.values()].flat().length)) alike.set(search, [...(alike.get(search) ?? []), ...others]);
-  const { same: judgedSame, apart: judgedApart } = await judgeSameQuestion(c, {
+  const { same: judgedSame, apart: judgedApart, answered: pairsRead } = await judgeSameQuestion(c, {
     ...judging,
     alike,
     searches: [
@@ -417,9 +426,11 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const products = (query: string): string => productsNamed(query, { market, rivals: named.rivals });
   const sameQuestion = new Map([...judgedSame, ...judgedLive].filter(([search, sameAs]) => products(search) === products(sameAs) && oneSubject(search, sameAs)));
 
+  // A topic let back in only to be judged against the one it joined stays dismissed where that judgement gave no answer.
+  const unread = new Set(pairsRead ? [] : everDismissed.flatMap((row) => (row.merged !== undefined && judgedAgain(row) ? [queryKey(row.query)] : [])));
   const plan = collapse({
     existing,
-    candidates: labelled.map((row) => withApart(withWhy(row, whyUnscored))),
+    candidates: labelled.filter((row) => !unread.has(queryKey(row.targetQuery ?? ""))).map((row) => withApart(withWhy(row, whyUnscored))),
     brandTokens,
     topTens,
     sameQuestion,

@@ -38,10 +38,10 @@ const TASK = [
 export async function judgeSameQuestion(
   c: CostContext,
   a: { searches: readonly string[]; topics: readonly string[]; buyer?: string | null; angles?: ReadonlyMap<string, string>; live?: Pick<ReadonlySet<string>, "has">; alike?: ReadonlyMap<string, readonly string[]> }
-): Promise<{ same: Map<string, string>; apart: Map<string, string[]> }> {
+): Promise<{ same: Map<string, string>; apart: Map<string, string[]>; answered: boolean }> {
   const asked = new Set(a.searches.map(queryKey));
   const topics = [...new Set([...a.searches, ...a.topics].map(queryKey))];
-  const same = new Map<string, string>(), apart = new Map<string, string[]>(), judged = { same, apart };
+  const same = new Map<string, string>(), apart = new Map<string, string[]>(), judged = { same, apart, answered: false };
   if (asked.size === 0 || topics.length < 2) return judged;
 
   const answer = await llm(c, {
@@ -55,6 +55,7 @@ export async function judgeSameQuestion(
     tier: "haiku",
   });
   if (answer.kind === "unmeasured") return judged;
+  judged.answered = true;
 
   for (const pair of answer.value.pairs) {
     const [search, sameAs] = [topics[pair.i], topics[pair.sameAs]];
