@@ -166,11 +166,6 @@ describe("a zone this module cannot read is a failure, not a fallback to UTC", (
   });
 });
 
-it("the news read searches what moves the market while the pass's watch waits on a pending market", async () => {
-  const { newsQueries } = await import("@/lib/scan/weekly/market-changes");
-  expect(newsQueries({ current: null, pending: { watch: ["ChatGPT"] } } as never, "geo")).toEqual(["ChatGPT", "geo"]);
-});
-
 it("two results of one watch search are one story only where their titles share words beyond the search's own", async () => {
   const { storiesOf } = await import("@/lib/scan/weekly/market-changes");
   const row = (url: string, title: string) => ({ url, domain: new URL(url).hostname, title, source: "", publishedAt: "2026-11-20", query: "Google AI Overviews" });

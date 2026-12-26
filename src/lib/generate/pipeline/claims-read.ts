@@ -34,13 +34,13 @@ export type SourceLabel = z.infer<typeof CLAIMS_SCHEMA>["pages"][number]["source
 
 /** The claims call of the research step, on pages already read: a few pages a call, each claim kept
  * only where its page says it, at most `RESEARCH.calls` calls (SPEC §7: "two for research"), and a
- * call that times out or is cut off tried once more as two halves; `onLost` is called where no
- * page's claims were read. Its own function so that stored page reads can be put through it again
+ * call that times out or is cut off tried once more as two halves; `onLost` is called where a
+ * page's claims were not read, with whether none were. Its own function so that stored page reads can be put through it again
  * without reading them. */
 export async function readClaims(
   c: CostContext,
   pages: readonly (ReadPage & Wanted)[],
-  a: { locale: Locale; search: string; rivals: readonly string[]; today: Date; siteId?: string; page?: string; calls?: number; onLost?: () => void }
+  a: { locale: Locale; search: string; rivals: readonly string[]; today: Date; siteId?: string; page?: string; calls?: number; onLost?: (all: boolean) => void }
 ): Promise<MarketFact[]> {
   const facts: MarketFact[] = [];
   const calls = a.calls ?? RESEARCH.calls;
@@ -94,6 +94,7 @@ export async function readClaims(
     if (lost.length > 0) void recordOpsEvent("research_claims_dropped", { page: a.page ?? a.search, lost }, tried.find((each) => each.lost.length > 0)!.because.slice(0, 40), a.siteId ?? null);
     return lost.length;
   }));
-  if (read.length > 0 && lostPages.reduce((sum, count) => sum + count, 0) === read.length) a.onLost?.();
+  const lost = lostPages.reduce((sum, count) => sum + count, 0);
+  if (lost > 0) a.onLost?.(lost === read.length);
   return facts;
 }

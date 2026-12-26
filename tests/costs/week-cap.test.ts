@@ -79,7 +79,7 @@ describe("a site's week spends from one sum", () => {
     const changes = await withCostContext({ scanId: WEEK, cap: "WEEK", policyVersion: 1, rollUp: "none", activity: "weekly", priorCents: CAPS.WEEK_C }, (c) =>
       buyMarketChanges(c, { siteId: "s", locale: DEFAULT_LOCALE, terms: ["plumbing", "plumber"], notOurs: new Set(), market, today: new Date() })
     );
-    expect(changes).toEqual({ changes: [], stories: [] });
+    expect(changes).toEqual({ changes: null, stories: [] });
     expect(calls.vendor).toEqual([]);
   });
 
