@@ -4,7 +4,7 @@ For a founder who owns a small company website and knows nothing about SEO. They
 a free scan shows where AI answers and Google search send buyers to their rivals. ReachKit then
 writes up to 7 new pages a week to change that and puts them live. One plan, kept while it runs: €49 a month started by 15 Jan 2027, then €79.
 
-Production <https://reachkit.app> · dev <https://dev.reachkit.app> · repo `tim-clifford6991/reachkit`.
+Production <https://reachkit.app> · repo `tim-clifford6991/reachkit`.
 
 ## The nine MVP features
 
@@ -27,8 +27,8 @@ All nine are on `main`. The gate to selling is the sell milestone #3313 (owner, 
 > Live on production, with real copy, and a stranger completes landing → free scan → pays →
 > onboards → sees a page published on their own domain, unaided.
 
-Real copy means no `TODO(copy)` renders on that path. Merged is not delivered, green is not
-delivered, working on dev is not delivered.
+Real copy means no `TODO(copy)` renders on that path. Merged is not delivered, and green is not
+delivered.
 
 ## Build order
 
@@ -56,4 +56,4 @@ A difference between the code and `SPEC.md` is a defect in the code. CI's `audit
 | Issues | What the user can do afterwards. A SPEC link when behaviour is new. |
 | Pull requests | What changed, the conditions, the overlaps, the surfaces, how it was proved, `Closes #n` when it closes an issue. |
 
-How work flows is `docs/PROCESS.md`, including Coherence. The owner answers questions and looks at `dev.reachkit.app` for taste. Conditions and screen strategy are the gates.
+How work flows is `docs/PROCESS.md`, including Coherence. The owner answers questions and looks at `reachkit.app` for taste. Conditions and screen strategy are the gates.

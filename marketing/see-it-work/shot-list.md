@@ -4,7 +4,7 @@ Each beat of the 60 s master (`script.md` §A) is mapped to the real screen or r
 
 ## Owner to do
 
-1. **Pick the source for each screen.** Option (a): Claude Design redraws each screen as a clean UI card in the reachkit theme, using the exact strings below. This is recommended: it needs no account and shows no real customer. Option (b): you record the routes yourself on `dev.reachkit.app` and hand the clips over.
+1. **Pick the source for each screen.** Option (a): Claude Design redraws each screen as a clean UI card in the reachkit theme, using the exact strings below. This is recommended: it needs no account and shows no real customer. Option (b): you record the routes yourself on `reachkit.app` and hand the clips over.
 2. **Never record our own site's account as if it were a customer's.** If you do record reachkit.app's own app screens, label them "our own site" or blur the domain to `yourdomain.com`.
 3. Approve blurring every competitor name and every score numeral.
 
