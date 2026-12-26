@@ -2,7 +2,7 @@
 // The address decides a rival's or a wire's page; the claims call's label decides the rest, at 0¢.
 import { OUTSIDE_SITE_PAGES_A_WEEK } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
-import { languagePack, SHAPES } from "@/lib/locale/language";
+import { LANGUAGE_PACKS, languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { brandOf, stemKey } from "@/lib/market/questions/select";
 import { nameLetters, registrableDomain } from "@/lib/market/rivals/domains";
@@ -31,9 +31,25 @@ export function namedIn(search: string, products: readonly { domain: string; nam
   for (let from = 0; from < words.length; from++) {
     for (let to = from + 1; to <= Math.min(words.length, from + 4); to++) runs.add(nameLetters(words.slice(from, to).join(" ")));
   }
-  return products
-    .filter((product) => [brandOf(product.domain), nameLetters(product.domain), nameLetters(product.domain.replace(/^(?:try|get|use)(?=[a-z0-9-]{3,}\.)/i, "")), nameLetters(product.name ?? "")].some((spelled) => spelled.length >= 3 && runs.has(spelled)))
-    .map((product) => product.domain);
+  return products.filter((product) => spellingsOf(product).some((spelled) => runs.has(spelled))).map((product) => product.domain);
+}
+
+const spellingsOf = (product: { domain: string; name?: string | null }): string[] =>
+  [brandOf(product.domain), nameLetters(product.domain), nameLetters(product.domain.replace(/^(?:try|get|use)(?=[a-z0-9-]{3,}\.)/i, "")), nameLetters(product.name ?? "")].filter((spelled) => spelled.length >= 3);
+
+// "ReachKit does both", "Omnius macht das": what it does was said in the sentence before.
+const SAID_BEFORE_RE = /\b(?:does|do) (?:this|that|it|both|the same|all of)\b|\bmacht (?:das|es|beides)\b/i;
+// An article or an instruction: a name after any other word ("Unlike Omnius, it…") is not what the sentence is about.
+const BEFORE_NAME_RE = /^(?:the|choose|pick|use|try|take|go|der|die|das|wählen?|nehmen|nimm|nutzen?)$/;
+
+/** Whether a sentence says by itself which product it is about: it opens on one's name, or on an article or an instruction
+ *  and then the name ("Omnius is…", "The Missing Bean sells…", "Wählen Sie Omnius…"), and says no "it" of another. */
+export function opensOnProduct(sentence: string, products: readonly { domain: string; name?: string | null }[]): boolean {
+  const words = said(sentence.replace(/^(\p{L}+) Sie /u, "$1 ")).split(" "), spelled = products.flatMap(spellingsOf);
+  if (SAID_BEFORE_RE.test(sentence) || LANGUAGE_PACKS.some((pack) => pack.backReferences.some((lead) => `${words.join(" ")} `.startsWith(`${lead} `)))) return false;
+  // Two words or more may stand for a longer name: "Square Mile" is Square Mile Coffee.
+  const names = (run: string, size: number): boolean => spelled.some((name) => name === nameLetters(run) || name === run.replaceAll(" ", "") || (size > 1 && run.length > 6 && name.startsWith(run.replaceAll(" ", ""))));
+  return (BEFORE_NAME_RE.test(words[0]!) ? [0, 1] : [0]).some((from) => [1, 2, 3, 4].some((size) => from + size <= words.length && names(words.slice(from, from + size).join(" "), size)));
 }
 
 /** A page that compares options: a listicle, or a target shaped "X alternatives" in any language. */

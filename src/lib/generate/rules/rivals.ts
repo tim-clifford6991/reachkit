@@ -16,10 +16,19 @@ import type { RuleFailure } from "./types";
  *  things about a rival and both want a source. */
 const FIGURE_RE = /[$€£]?\d[\d,.]*\s*%?/g;
 
+const CURRENCIES = new Set(Intl.supportedValuesOf?.("currency") ?? []);
+/** The letters that make the number after them a figure: any currency's code ("SEK199"), a short form of one, a financial year, a multiple. */
+const counts = (letters: string): boolean => CURRENCIES.has(letters.toUpperCase()) || /^(?:euros?|rs|kr|fy|x)$/i.test(letters);
+const SOLD_AFTER_RE = /^\s?(?:[$€£¥]|(?:euros?|percent|prozent)(?!\p{L}))/iu;
+
+/** The first figure a sentence states. A short plain number joined to the letters before it is a name's ("B2B", "Web3"). */
 function firstFigure(sentence: string): string | null {
-  FIGURE_RE.lastIndex = 0;
-  const match = FIGURE_RE.exec(sentence);
-  return match === null ? null : match[0].trim();
+  for (const match of sentence.matchAll(FIGURE_RE)) {
+    const figure = match[0].trim(), after = sentence.slice(match.index + figure.length);
+    const joined = /^\d{1,3}[.,]*$/.test(figure) ? /\p{L}+$/u.exec(sentence.slice(0, match.index))?.[0] : undefined;
+    if (joined === undefined || counts(joined) || SOLD_AFTER_RE.test(after) || CURRENCIES.has(/^\s?([A-Z]{3})(?!\p{L})/u.exec(after)?.[1] ?? "")) return figure;
+  }
+  return null;
 }
 
 /** The figure a sentence states about a rival with no fact's page beside
