@@ -119,7 +119,7 @@ describe("Start Again opens one Checkout on the account's customer at the day's 
 
   it.each([
     ["launch", NOW, [{ coupon: "launch-offer" }]],
-    ["standing", new Date("2027-01-02T00:00:00.000Z"), undefined],
+    ["standing", new Date("2027-01-16T00:00:00.000Z"), undefined],
   ] as const)("in the %s phase", async (_, at, discounts) => {
     vi.setSystemTime(at);
     expect((await startAgain("u1", back())).kind).toBe("checkout");

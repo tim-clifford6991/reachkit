@@ -50,7 +50,7 @@ export function offerSlots(at: Date) {
   return {
     price: euros(sale.cents),
     listPrice: euros(LIST_PRICE_EUR_CENTS),
-    /** The sale's last UTC day: "31 Dec". */
+    /** The sale's last UTC day: "15 Jan". */
     endsOn: utc(sale.ends - 1, false),
     endsOnFull: utc(sale.ends - 1, true),
     guaranteeDays: String(GUARANTEE_DAYS),
