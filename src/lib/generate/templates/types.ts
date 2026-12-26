@@ -54,8 +54,7 @@ export type PackRequirement =
   /** Web results published inside `days`, each with its date and a claim. */
   | { need: "recent_results"; min: number; days: number }
   /** No template's: on a "vs" between rivals that leaves out the business,
-   *  a claim about each rival off its own site, a study or a primary source. */
-  | { need: "rival_evidence" };
+   *  a claim about each rival off its own site, a study or a primary source. */;
 
 /** What a pack lacked, by handle: a requirement's need, or `facts_few` where `facts_on_topic` failed on its count of facts
  *  rather than on the topic's words, so only a site short of facts is told to add them. */

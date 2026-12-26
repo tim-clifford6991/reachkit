@@ -2,15 +2,17 @@
 // written, so no rival's column is lost to a writer's "not stated".
 //   * Rows are the options: the business, then each rival whose own pricing or feature page yielded a claim. Columns
 //     are what each option's own page says of its pricing (its pricing page first) and of what it does (a dozen words).
-//   * A criterion most options lack leaves; one only a few lack stays, laid out one cell an option naming what it
-//     states, so no cell is empty or "not stated".
+//   * A criterion most options lack leaves; an option without one that stays says it is not on the pages read.
+//   * The writer names the other criteria a buyer of this thing chooses on (`WrittenCriterion`). A cell of its stands
+//     only where the option's own passages back its figures and words, and a price for one of a thing is worked out here.
 //   * A price keeps its own currency and nothing converts; a line says so where the cells hold two.
 //     A rival whose page prices on request has "Custom pricing", or its plan and "price on
 //     request".
 //   * The table is dated: the day the oldest of the pages its price cells cite was read.
 //   * A cell names the tier its claim is true of, and *What it does* prefers a claim true of every plan.
 //   * On an alternatives page the subject's row stands under the business's, as the baseline, and is not counted.
-//   * Fewer than two rivals is no comparison: `null`, and the page is a Q&A (`./pack.ts`).
+//   * Fewer rivals than the template sets is no comparison: `null`, and the page is a Q&A (`./pack.ts`). A page that sets
+//     the business against one competitor (`pack.pair`) reads down its criteria.
 // Pure: one pack gives one table, so the pack's check, the prompt and the laid-out page read the same table.
 import { pagePathAlternation } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
@@ -23,6 +25,8 @@ import { topicWords } from "../rules/gaps";
 import { splitSentences } from "../rules/text";
 import type { ContextPack } from "./pack";
 import { completeTables, currenciesOf } from "./sources";
+import { topicStems } from "./source-tier";
+import { claimRate, moneyAs, rateOf, type Rate } from "./sums";
 
 type Criterion = "pricing" | "does";
 const CRITERIA: readonly Criterion[] = ["pricing", "does"];
@@ -34,6 +38,22 @@ interface Cell {
   url: string | null;
   /** The plan the cell is true of, where its page names one. */
   plan?: string;
+  /** The price a sum may run over, on a price cell. */
+  rate?: Rate | null;
+  /** What code worked out for it, as written. */
+  sum?: string;
+}
+
+/** A criterion the writer names from the pack, with what it read for each option. `per`: the one thing the value counts. */
+export interface WrittenCriterion {
+  name: string;
+  per: string | null;
+  cells: { option: string; value: string; url: string | null }[];
+}
+
+interface Column {
+  name: string;
+  cells: (Cell | undefined)[];
 }
 
 /** One option of the table: the business, a rival or the baseline. */
@@ -67,9 +87,11 @@ export interface ComparisonTable {
   /** The name of the product the page lists alternatives to, where its own page gave a claim, with
    * or without its row; else `null`. */
   baseline: string | null;
+  /** The sums it states, each with the page of the price it runs over and whose price that is (`null`, the business's). */
+  sums: { is: string; url: string | null; product: string | null }[];
 }
 
-type TablePack = Pick<ContextPack, "business" | "profile" | "facts" | "claims" | "products" | "builtAt" | "target"> & Pick<Partial<ContextPack>, "locale" | "baseline" | "neverClaim">;
+type TablePack = Pick<ContextPack, "business" | "profile" | "facts" | "claims" | "products" | "builtAt" | "target"> & Pick<Partial<ContextPack>, "locale" | "baseline" | "neverClaim" | "pair">;
 
 /** The table's own labels, in the page's language. */
 function say(pack: TablePack, key: CopyKey, vars?: Record<string, string | number>): string {
@@ -152,6 +174,8 @@ function cell(text: string | undefined, url: string | null, plan?: string | null
   return named === "" ? { text: words, url } : { text: words, url, plan: named };
 }
 
+const withRate = (held: Cell | undefined, rate: Rate | null): Cell | undefined => (held === undefined ? undefined : { ...held, rate });
+
 /** A price an offering lists: an amount, or the one word that says it costs nothing. */
 const isPrice = (text: string): boolean => PRICE_RE.test(text) || /^\s*(?:free|kostenlos|gratis)\s*$/i.test(text);
 
@@ -172,7 +196,7 @@ function ownOption(pack: TablePack): Option {
     own: true,
     readAt: [],
     cells: {
-      pricing: cell(price, priced !== undefined && isUrl(priced.from) ? priced.from : null),
+      pricing: withRate(cell(price, priced !== undefined && isUrl(priced.from) ? priced.from : null), price === undefined ? null : rateOf(price)),
       does:
         cell(shortOf(described?.features[0]), described !== undefined && isUrl(described.from) ? described.from : null) ??
         cell(shortOf(pack.profile?.products[0] ?? pack.profile?.job ?? undefined), null),
@@ -226,7 +250,7 @@ function rivalOption(pack: TablePack, domain: string): Option {
     cells: {
       pricing:
         priced !== undefined
-          ? cell(priceOf(pack, priced.passage, rivalName(pack, domain), priced.plan), priced.url)
+          ? withRate(cell(priceOf(pack, priced.passage, rivalName(pack, domain), priced.plan), priced.url, priced.plan), claimRate(priced))
           : custom !== undefined
             ? cell(onRequest ? say(pack, "body.table.customPlan", { plan: onRequest[0]!.toUpperCase() + onRequest.slice(1) }) : say(pack, "body.table.custom"), custom.url)
             : undefined,
@@ -245,12 +269,80 @@ function written(held: Cell): string {
   return plan === undefined || text.toLowerCase().includes(plan.toLowerCase()) ? linked : `${plan}: ${linked}`;
 }
 
+const CELL_WORDS = 12;
+const DENIES_RE = /(?<![\p{L}])(?:no|not|never|none|without|kein\w*|nicht|nie|ohne)(?![\p{L}])/iu;
+const figuresIn = (text: string): string[] => (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map((figure) => figure.replace(/[.,]/g, ""));
+
+/** Whether a passage bears a cell out: each figure of it, two thirds of its words (half beside a figure), and a denial only where the passage denies. */
+function backs(pack: TablePack, value: string, passage: string): boolean {
+  const language = pack.locale?.language ?? "en", held = new Set(figuresIn(passage)), figures = figuresIn(value), words = [...topicStems(value, language)].filter((word) => !/^\d+$/.test(word)), said = topicStems(passage, language);
+  if (figures.some((figure) => !held.has(figure)) || (DENIES_RE.test(value) && !DENIES_RE.test(passage))) return false;
+  return words.length === 0 ? figures.length > 0 : words.filter((word) => said.has(word)).length * 3 >= words.length * 2 || (figures.length > 0 && (words.filter((word) => said.has(word)).length + figures.length) * 2 >= words.length + figures.length);
+}
+
+/** What the business says of itself, each passage with the page it was read on. */
+function ownPassages(pack: TablePack): { passage: string; url: string | null; plan?: undefined }[] {
+  const knowledge = pack.profile?.knowledge;
+  return [
+    ...pack.facts,
+    ...(knowledge?.offerings ?? []).flatMap((offering) => [...offering.features, ...offering.prices, ...offering.uses].map((passage) => ({ passage, url: isUrl(offering.from) ? offering.from : null }))),
+    ...[...(knowledge?.audience ?? []), ...(knowledge?.differentiators ?? []), ...(knowledge?.hours ?? []), ...(knowledge?.integrations ?? [])].map(({ text }) => ({ passage: text, url: null })),
+    ...(pack.profile?.promises ?? []).map((passage) => ({ passage, url: null })),
+  ];
+}
+
+/** A written criterion as the table's columns: the values the pack bears out, then what one of the thing they count costs a
+ *  month. Neither stands without the business's own value, nor where most options have none. */
+function columnsOf(pack: TablePack, criterion: WrittenCriterion, options: readonly Option[]): Column[] {
+  const key = (text: string): string => text.replace(/\s+/g, " ").trim().toLowerCase();
+  const stands = (column: Column): boolean => column.cells[0] !== undefined && column.cells.filter((held) => held === undefined).length * 2 < column.cells.length;
+  const name = criterion.name.replace(/\s+/g, " ").trim();
+  const cells = options.map((option) => {
+    const said = criterion.cells.find((each) => key(each.option) === key(option.name));
+    if (said === undefined || said.value.trim().split(/\s+/).length > CELL_WORDS) return undefined;
+    const held = option.own ? ownPassages(pack) : pack.claims.filter((claim) => claim.product === option.domain && claim.url === said.url);
+    const backing = [...held.filter((each) => each.url === said.url), ...held].find((each) => backs(pack, said.value, each.passage));
+    const made = backing === undefined ? undefined : cell(said.value, backing.url, backing.plan);
+    return made === undefined || literalClaimMatch(written(made), pack.neverClaim ?? []) !== null ? undefined : made;
+  });
+  const column = { name, cells };
+  if (name === "" || CRITERIA.some((each) => key(say(pack, HEADER[each])) === key(name)) || !stands(column)) return [];
+  if (criterion.per === null || !/^\p{L}[\p{L} -]{1,30}$/u.test(criterion.per)) return [column];
+  const each = options.map((option, at): Cell | undefined => {
+    const price = monthly(option.cells.pricing), counted = cells[at], count = counted?.text.match(/\d+(?:[.,]\d+)*/g) ?? [], times = /^\d+$|^\d{1,3}(?:[.,]\d{3})+$/.test(count[0] ?? "") ? Number(count[0]!.replace(/[.,]/g, "")) : 0;
+    // Both are of one plan, or the sum is of neither.
+    if (price === null || counted === undefined || count.length !== 1 || times === 0 || (option.own ? false : (counted.plan ?? null) !== price.plan)) return undefined;
+    const sum = moneyAs(price, price.value / times, pack.locale?.language ?? "en");
+    return { text: `${sum} (${price.written} ÷ ${count[0]})`, url: price.url, sum };
+  });
+  const sums = { name: say(pack, "body.table.per", { unit: criterion.per.trim() }), cells: each };
+  return stands(sums) ? [column, sums] : [column];
+}
+
+/** The one amount a price cell charges each month, or `null` where it states another period, a lowest price or none. */
+function monthly(held: Cell | undefined): { value: number; written: string; url: string | null; plan: string | null } | null {
+  const rate = held?.rate ?? null;
+  // A card may say its month twice ("$95 /mo Monthly").
+  if (rate === null || rate.units.length === 0 || !rate.units.every((unit) => MONTH_RE.test(unit)) || FROM_BEFORE_RE.test(rate.text.slice(0, rate.text.indexOf(rate.written)))) return null;
+  return { value: rate.value, written: rate.written, url: held!.url, plan: held!.plan ?? null };
+}
+
+/** What twelve months cost beside each other, where every option is paid by the month. */
+function yearOf(pack: TablePack, options: readonly Option[]): Column[] {
+  const prices = options.map((option) => monthly(option.cells.pricing));
+  if (prices.some((price) => price === null)) return [];
+  return [{ name: say(pack, "body.table.year"), cells: prices.map((price) => {
+    const sum = moneyAs(price!, price!.value * 12, pack.locale?.language ?? "en");
+    return { text: `${sum} (${price!.written} × 12)`, url: price!.url, sum };
+  }) }];
+}
+
 /**
  * The comparison table a listicle's pack gives, or `null` where it holds no
  * comparison: no fact for the business's own row, or fewer than `minRivals`
- * rivals with one.
+ * rivals with one. `asked` adds columns and never an option.
  */
-export function comparisonTable(pack: TablePack, minRivals: number): ComparisonTable | null {
+export function comparisonTable(pack: TablePack, minRivals: number, asked: readonly WrittenCriterion[] = []): ComparisonTable | null {
   // The baseline stands under the business, and is no option.
   const baseline = pack.products.find((product) => product.domain === pack.baseline);
   let options = [
@@ -275,22 +367,23 @@ export function comparisonTable(pack: TablePack, minRivals: number): ComparisonT
   const counted = options.filter((option) => option.baseline !== true);
   if (criteria.length === 0 || options[0]?.own !== true || counted.length - 1 < minRivals) return null;
 
-  const whole = options.every((option) => criteria.every((criterion) => option.cells[criterion] !== undefined));
+  const added = asked.flatMap((criterion) => columnsOf(pack, criterion, options));
+  // What each does, a cut sentence, gives way where the price and two criteria of the buyer's own stand.
+  const shown = criteria.includes("pricing") && added.length >= 2 ? criteria.filter((criterion) => criterion !== "does" || options.some((option, at) => option.cells.pricing === undefined && added.every((column) => column.cells[at] === undefined))) : criteria;
+  const base = shown.flatMap((criterion): Column[] => [
+    { name: say(pack, HEADER[criterion]), cells: options.map((option) => option.cells[criterion]) },
+    ...(criterion === "pricing" && pack.pair !== undefined ? yearOf(pack, options) : []),
+  ]);
+  const columns = [...base.filter((column) => column.name !== say(pack, HEADER.does)), ...added, ...base.filter((column) => column.name === say(pack, HEADER.does))];
   const row = (cells: readonly string[]): string => `| ${cells.join(" | ")} |`;
-  const header = whole ? criteria.map((criterion) => say(pack, HEADER[criterion])) : [say(pack, "body.table.stated")];
-  const rows = options.map((option) => {
-    const held = criteria.flatMap((criterion) => {
-      const value = option.cells[criterion];
-      return value === undefined ? [] : [{ criterion, value }];
-    });
-    return row([
-      (option.baseline === true ? say(pack, "body.table.baseline", { name: option.name }) : option.name).replace(/\|/g, "/"),
-      // Every criterion a column, or — where an option lacks one — one cell
-      // an option, each saying which criteria it states.
-      ...(whole ? held.map((each) => written(each.value)) : [held.map((each) => `${say(pack, HEADER[each.criterion])}: ${written(each.value)}`).join(" · ")]),
-    ]);
-  });
-  const markdown = [row([say(pack, "body.table.option"), ...header]), row(["---", ...header.map(() => "---")]), ...rows].join("\n");
+  const named = options.map((option) => (option.baseline === true ? say(pack, "body.table.baseline", { name: option.name }) : option.name).replace(/\|/g, "/"));
+  const filled = columns.map((column) => options.map((option, at) => (column.cells[at] === undefined ? say(pack, option.own ? "body.table.ask" : "body.table.unread") : written(column.cells[at]))));
+  const headers = columns.map((column) => column.name.replace(/\|/g, "/"));
+  // Two options stand side by side, a criterion a row; more stand one a row.
+  const lines = pack.pair === undefined
+    ? [[say(pack, "body.table.option"), ...headers], ...options.map((_, at) => [named[at]!, ...filled.map((cells) => cells[at]!)])]
+    : [[say(pack, "body.table.criterion"), ...named], ...headers.map((header, at) => [header, ...filled[at]!])];
+  const markdown = [row(lines[0]!), row(lines[0]!.map(() => "---")), ...lines.slice(1).map(row)].join("\n");
   // What the page pass would take a row or a column out of is not a table
   // this page can stand on.
   if (completeTables(markdown) !== markdown) return null;
@@ -307,7 +400,19 @@ export function comparisonTable(pack: TablePack, minRivals: number): ComparisonT
     options: counted.map((option) => option.name),
     rows: options.map(({ domain, name, own }) => ({ domain, name, own })),
     baseline: baseline === undefined ? null : rivalName(pack, baseline.domain),
+    sums: columns.flatMap((column) => column.cells.flatMap((held, at) => (held?.sum === undefined ? [] : [{ is: held.sum, url: held.url, product: options[at]!.own ? null : options[at]!.domain }]))),
   };
+}
+
+/** The pack with a table's sums on it, so a later check of the page reads each one as worked out from its price's page. */
+export function withTableSums(pack: ContextPack, table: ComparisonTable | null): ContextPack {
+  const sums = table?.sums ?? [], own = sums.filter((sum) => sum.product === null).map((sum) => sum.is);
+  if (sums.length === 0) return pack;
+  const claims = pack.claims.map((claim) => {
+    const made = sums.filter((sum) => sum.product !== null && sum.product === claim.product && sum.url === claim.url && claim.kind === CLAIM_KIND.pricing).map((sum) => sum.is);
+    return made.length === 0 ? claim : { ...claim, sums: [...new Set([...(claim.sums ?? []), ...made])] };
+  });
+  return { ...pack, claims, ...(own.length === 0 ? {} : { worked: own }) };
 }
 
 const ROW_RE = /^[ \t]*\|.*\|[ \t]*$/;

@@ -34,6 +34,12 @@ export const PLAIN_PROSE: readonly string[] = [
   "Write none of the habits listed in `avoid`, nor their like in the page's language.",
 ];
 
+/** Where the page's opening names the business: once, after the reader's answer, from its own facts or not at all. */
+function ownPlace(pack: ContextPack): string {
+  if (pack.facts.length === 0 && pack.fitFact === undefined) return " `pack` holds no fact of this business's own: leave the business out of `answer` and `takeaways`.";
+  return ` It answers the reader first. Unless the target names this business, its last sentence then opens on this business's name and says, in at most 20 words, what it does for this question and whom it suits${pack.type === "listicle" ? ", as one more of the options" : ""}, only as \`pack.fitFact\` or \`pack.facts\` states it; a plain fact with no slogan, price or call to act. Where the answer has no room for that sentence, one item of \`takeaways\` is it instead. Where they hold no fact that bears on the question, neither says it.`;
+}
+
 export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => string | readonly string[] | null>> = Object.freeze({
   grounding: (a) => [
     "Write from `pack` only. `pack.facts` are read off this business's own pages, `pack.claims` off public ones; `pack.profile` is what the business sells and how. State nothing about the business, the market, a competitor, a price, people, places or the trade that none of them carries: no anecdote, custom, habit or background detail. Only a plain explanation of how something works needs no source, and that something is safe or good for health always needs one.",
@@ -58,10 +64,10 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
   first_block_answers: (a) =>
     `\`answer\` is the page's short answer: one paragraph of ${PAGE_BLOCKS.answerWords.min} to ${PAGE_BLOCKS.answerWords.max} words that answers the target plainly — write 45 to 55, in two or three sentences, and count them.` +
     (a.pack.type === "insights" || a.pack.hot === true ? " Its first sentence states the one change the page is about: what it is, from what to what where the claims say, for whom, and when; and then it answers the target." : "") +
-    (a.pack.type === "listicle" ? " It answers for the whole field: name the real options and how they differ." : "") +
-    (a.pack.type === "offering" ? "" : " It is for the reader: unless the target names this business, it never names it, speaks as it, states its price or quotes `pack.fitFact`."),
-  required_blocks: () =>
-    `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each, each a point a section makes with its source linked there. \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it and offering only what \`pack\` says is there: one plan is never "plans" to compare.`,
+    (a.pack.pair !== undefined ? " It says which reader should choose the competitor and which should choose this business, each by name with its price where a fact holds one, linked, and that this business is ours." : a.pack.type === "listicle" ? " It is a pick for each need: for two to four needs a buyer of this has, the one of the options that fits it, by name, with its price where a fact holds one, linked." : "") +
+    (a.pack.type === "offering" ? "" : ownPlace(a.pack)),
+  required_blocks: (a) =>
+    `\`takeaways\`: ${PAGE_BLOCKS.takeaways.min} to ${PAGE_BLOCKS.takeaways.max} key takeaways, one sentence each, each a point a section makes with its source linked there.${a.pack.type === "offering" ? "" : " Unless the target names this business, no item names it, or says what it does, where \`answer\` already names it: give that item to another point the reader needs."} \`closing\`: one line that points the reader to the one action this page's reader should take, linking the page in \`pack.links\` where they take it and offering only what \`pack\` says is there: one plan is never "plans" to compare.`,
   distinct_headings: () =>
     `No two section headings ask the same thing: none shares ${Math.round(DISTINCT_HEADINGS.overlap * 100)}% of another's words or opens with the same ${DISTINCT_HEADINGS.opening} words.`,
   // The title is the row's: the writer is told it, never its rules.

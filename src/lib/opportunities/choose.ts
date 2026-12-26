@@ -2,7 +2,7 @@
 import { WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import { meetsStandard, mustShowDemand, typeTheResearchFills, type ResearchRead } from "@/lib/generate/standard";
 import { liveQuestion, oneHead, oneQuestion, queryKey, shownFor } from "./cluster";
-import { contentTypeOf, explainsTopic } from "./content-type";
+import { contentTypeOf } from "./content-type";
 import { fitOf } from "./rank/points";
 import { orderRanked, rankingOf, type RankLoad, type Rejection } from "./rank/open";
 import { hotResearch, timelyFirst } from "@/lib/hot/timely";

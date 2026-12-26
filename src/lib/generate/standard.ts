@@ -13,7 +13,7 @@ import type { Opportunity } from "@/lib/opportunities/types";
 import { SHAPES } from "@/lib/locale/language";
 import { bodyWords, lengthRangeFor, typeLength } from "./length";
 import type { BatteryBasis } from "./pipeline/battery";
-import { fold, knowledgeTexts, ownTopicWords, rivalsOnlyVersus, shares, type ContextPack, type PackClaim, type PackMeasurements } from "./pipeline/pack";
+import { fold, knowledgeTexts, ownTopicWords, shares, type ContextPack, type PackMeasurements } from "./pipeline/pack";
 import { sourcingUrls } from "./pipeline/original";
 import { comparisonTable } from "./pipeline/table";
 import { citedSources } from "./rules/cites";
@@ -32,7 +32,7 @@ export const deployedStandard = (): string | null => process.env.RK_STANDARD || 
 
 /** The part each pack need sources: the page's sections, its outside sources, or its facts and figures. */
 const NEED_PART: Readonly<Record<PackNeed, Part>> = {
-  options: "sections", measured_questions: "sections", outside_sources: "sources", recent_results: "sources", rival_evidence: "sources",
+  options: "sections", measured_questions: "sections", outside_sources: "sources", recent_results: "sources",
   own_price: "figures", difference: "figures", facts_on_topic: "figures", facts_few: "figures", changed_figures: "figures",
 };
 
@@ -53,11 +53,11 @@ export function partsOf(failure: RuleFailure): Part[] {
 const mark = (part: Part, have: number, need: number, short: boolean, pending = false): PartMark => ({ part, have: short && pending ? null : have, need, state: !short ? "met" : pending ? "pending" : "short" });
 
 /** What the research half reads: the pack, whether its research is still queued, and the room for the type's floor. */
-interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own">; pending?: boolean; words?: { have: number; need: number } | null }
+interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own" | "pair">; pending?: boolean; words?: { have: number; need: number } | null }
 /** What a row's cached research holds: on-topic readable results (`R`) and their addresses, the buyer questions they
  *  answer (`Q`), the results stating a recent figure (`F`), the results that show how the task is done, its
- *  "People also ask", its first organic results (`top`), the site's own facts on its topic (`facts`), and on a rival-only
- *  `vs` search (R31), how many of the rivals it names have an own page read. */
+ *  "People also ask", its first organic results (`top`), the site's own facts on its topic (`facts`), and on a comparison,
+ *  how many of the rivals it names have an own page read. */
 export interface ResearchRead { R: number; Q: number; F: number; stepPages: number; asked: number; urls: string[]; top?: readonly TopTenRow[]; facts?: number; rivals?: { need: number; have: number } }
 /** What the commit reads: the type a row is written as, its cached read (`null` with nothing cached), and whether it
  *  must show a buyer asks it, having no measured volume. */
@@ -171,31 +171,14 @@ export function packNeeds(type: WrittenType, own?: WrittenType): readonly PackRe
 /** The type whose research a page buys: its own, else its query's own type's where the ladder fell from a researched one. */
 export const researchedAs = (type: WrittenType, own?: WrittenType): WrittenType => (TEMPLATES[type].research || own === undefined ? type : own);
 
-/** What a pack must hold. R31: every page is held to first-hand rival evidence. */
-function mustHold(pack: Pick<ContextPack, "type" | "own">): PackRequirement[] {
-  return [...packNeeds(pack.type, pack.own), { need: "rival_evidence" }];
-}
-
-/** A claim about a rival read first-hand: off its own site, or off a study
- *  or a primary source about it — never off a top search result. */
-function firstHand(claim: PackClaim, domain: string): boolean {
-  if (claim.kind === "top_result") return false;
-  return claim.product === domain || ((claim.kind === "study" || claim.kind === "primary") && claim.about === domain);
-}
-
-/** What a held comparison lacked: the rivals its versus search names that no first-hand claim is about, by domain, and how many products it holds own-page claims for. */
-export const evidenceOf = (pack: Pick<ContextPack, "target" | "business" | "claims">): { lacking: string[]; firstHand: number } => ({
-  lacking: rivalsOnlyVersus(pack).filter((rival) => !pack.claims.some((claim) => firstHand(claim, rival.domain))).map((rival) => rival.domain),
-  firstHand: new Set(pack.claims.flatMap((claim) => (claim.product === undefined ? [] : [claim.product]))).size,
-});
+/** What a pack must hold. */
+const mustHold = (pack: Pick<ContextPack, "type" | "own" | "pair">): readonly PackRequirement[] => (pack.pair !== undefined ? templateOf(pack).packMustHold : packNeeds(pack.type, pack.own));
 
 /** The business facts a pack holds: its passages and its knowledge base's texts. */
 const factTexts = (pack: Omit<ContextPack, "missing">): string[] => [...pack.facts.map((fact) => fact.passage), ...knowledgeTexts(pack.profile?.knowledge)];
 
 function holds(requirement: PackRequirement, pack: Omit<ContextPack, "missing">, previousResearch: PackMeasurements | null): boolean {
   switch (requirement.need) {
-    case "rival_evidence":
-      return evidenceOf(pack).lacking.length === 0;
     case "options":
       // The options are the ones code can lay a table out of — the business and that many rivals,
       // each with a fact to set beside it.

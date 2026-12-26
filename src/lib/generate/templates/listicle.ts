@@ -2,7 +2,6 @@
 import { RESEARCH } from "@/lib/config/constants";
 import type { PromptProfile } from "../voice/profile-block";
 import { PRICE_OR_FREE_RE } from "../price";
-import { businessSection } from "./how-to";
 import type { Template } from "./types";
 
 /** What a listicle's needs are judged from: the rivals in force, the
@@ -31,12 +30,12 @@ export const listicle: Template = {
   for: "Help a buyer choose among options, with this business as an honest row: what the options are, what distinguishes them, and which case each one suits.",
   // A listicle, a comparison of named products, or an alternatives page.
   sections: [
-    { key: "what_to_look_for", task: "Say what a buyer should look for when choosing: the criteria in order of importance, what each is, why it counts and how to check it, from `pack.claims` where they hold it." },
     {
       key: "at_a_glance",
       task: "The options at a glance: one opening paragraph saying what `table` compares and how to read it, then what stands out between the options. Write no table — `table` is placed under your opening paragraph as it is.",
       block: "table",
     },
+    { key: "what_to_look_for", task: "Say what a buyer should look for when choosing: the criteria in order of importance, what each is, why it counts and how to check it, from `pack.claims` where they hold it." },
     // The page says how it compared, and the line under `table` dates it.
     {
       key: "how_we_compared",
@@ -52,18 +51,17 @@ export const listicle: Template = {
     },
     {
       key: "option",
-      task: "One of `options`: what it does, its price, who it suits, and one limit — each from a fact about that product.",
+      task: "One of `options`: its heading names it and the reader it is for. One paragraph on what it does, then a list of three items that open in bold on who it suits, its price, and one limit — each from a fact about that product, and an item no fact holds left out.",
       repeat: { min: 3, max: 8 },
     },
-    // The verdict is honest about where the business is not the pick.
+    // The page's one recommendation, honest about where the business is not the pick.
     {
       key: "which_to_choose",
-      task: "The verdict: where `pack.profile` shows this business suits this page's reader, recommend it first, plainly and with its true reasons. Then name whom it does not suit: at least one case where a rival among `options`, by its name, is the better pick — from a fact about that rival.",
+      task: "The verdict, and the page's one recommendation of this business. Name the reader this business suits better, from `pack.profile`, with the one reason that decides it, `pack.fitFact` where it is given, linked, and its price where the facts hold one, linked to its pricing page. Then name whom it does not suit, with at least one case where a rival among `options`, by its name, is the better pick, from a fact about that rival, and what this business does not promise where its facts say so. Repeat nothing else its `option` section said, never call it \"#1\" or the best, and leave the call to act to `closing`.",
     },
-    businessSection("Link its product and pricing pages. Never call it \"#1\" or the best."),
   ],
   blocks: { table: { rivals: 2 }, faq: { max: 6 } },
-  length: { floor: 1800, target: 2600, ceiling: 3750, kept: 2500, keptAim: { floor: 1600, target: 2000 } },
+  length: { floor: 1800, target: 2600, ceiling: 3750, kept: 2500, keptAim: { floor: 1500, target: 2000 } },
   research: true,
   sources: 1,
   packMustHold: NEEDS,

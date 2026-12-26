@@ -60,7 +60,8 @@ export function batteryBasis(a: {
   // A comparison written as another type for want of two rivals compares nobody, so it is told to
   // answer, not to compare.
   const becameQa = pack.type !== "listicle" && contentTypeOf(a.opportunity) === "listicle";
-  const pageType = becameQa && pageTypeOf(a.opportunity) === "market_comparison" ? "answer" : pageTypeOf(a.opportunity);
+  const typed = pageTypeOf(a.opportunity);
+  const pageType = becameQa && typed === "market_comparison" ? "answer" : typed;
   // Owner Q9/D: a product page keeps its type's former length and sections.
   const kept = pageType === "product";
   const whole = fittedTemplate(pack, kept);

@@ -64,6 +64,7 @@ import { googleWrapper, isPlatformDomain, registrableDomain } from "@/lib/market
 import type { Locale } from "@/lib/locale/locales";
 import type { NewsRow, SerpOrganicRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
+import { PRICE_RE } from "../price";
 import { byTier, cappedSites, compares, mixOf, namedIn, pressWire, rivalsInScope, sameSite, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
 import { readClaims, type SourceLabel } from "./claims-read";
 import { pickSources } from "./source-pick";
@@ -174,6 +175,9 @@ const RIVAL_SEGMENT_RES = {
   rival_pricing: new RegExp(`^(?:pricing|prices?|plans?|${pagePathAlternation("pricing")})(?![a-z])`, "i"),
   rival_features: new RegExp(`^(?:features?|products?|platform|${pagePathAlternation("features", "product")})(?![a-z])`, "i"),
 } as const;
+/** The other pages a buyer weighs before paying: the terms, what it works with, how it delivers, its help. */
+const BEFORE_PAYING_RE = /^(?:terms|refund|return|guarantee|warrant|faq|help|integration|connector|deliver|shipping|agb|garantie|rueckgabe|rückgabe|hilfe|integrationen|lieferung|versand)/i;
+const PRICE_WORD_RE = new RegExp(`(?:^|-)(?:pricing|prices?|costs?|${pagePathAlternation("pricing")})(?:-|$)`, "i");
 const RIVAL_LABEL_RES = {
   rival_pricing: new RegExp(`^(?:pricing|plans|${pagePathAlternation("pricing")})$`, "i"),
   rival_features: new RegExp(`^(?:features|product|platform|${pagePathAlternation("features", "product")})$`, "i"),
@@ -194,25 +198,39 @@ export function rivalPage(
   home: { html: string; url: string } | null,
   sitemap: readonly string[]
 ): string | null {
-  const hosts = new Set([domain, ...(home === null ? [] : [hostOf(home.url)])]);
-  const links = home === null ? [] : anchorsOf(home.html);
   let best: { url: string; rank: number } | null = null;
-  for (const link of [...links, ...sitemap.map((href) => ({ href, label: "" }))]) {
-    let url: URL;
-    try {
-      url = new URL(link.href, home?.url ?? `https://${domain}/`);
-    } catch {
-      continue;
-    }
-    const segments = url.pathname.split("/").filter(Boolean);
-    const first = segments[0];
-    if (first === undefined || !hosts.has(hostOf(url.href)) || FILE_RE.test(url.pathname)) continue;
-    const named = RIVAL_SEGMENT_RES[kind].exec(first);
-    if (named === null && !RIVAL_LABEL_RES[kind].test(link.label)) continue;
+  for (const { url, segments, label } of ownAddresses(domain, home, sitemap)) {
+    const first = segments[0]!, named = RIVAL_SEGMENT_RES[kind].exec(first);
+    if (named === null && !RIVAL_LABEL_RES[kind].test(label)) continue;
     const rank = (named !== null && named[0].length === first.length ? 0 : 100) + Math.min(segments.length, 99);
-    if (best === null || rank < best.rank) best = { url: `${url.origin}${url.pathname}`, rank };
+    if (best === null || rank < best.rank) best = { url, rank };
   }
   return best?.url ?? null;
+}
+
+/** The pages on a rival's own host, its home page's links before its sitemap's addresses, each with the link's label. */
+function ownAddresses(domain: string, home: { html: string; url: string } | null, sitemap: readonly string[]): { url: string; segments: string[]; label: string }[] {
+  const hosts = new Set([domain, ...(home === null ? [] : [hostOf(home.url)])]);
+  return [...(home === null ? [] : anchorsOf(home.html)), ...sitemap.map((href) => ({ href, label: "" }))].flatMap(({ href, label }) => {
+    if (!URL.canParse(href, home?.url ?? `https://${domain}/`)) return [];
+    const url = new URL(href, home?.url ?? `https://${domain}/`), segments = url.pathname.split("/").filter(Boolean);
+    return segments.length === 0 || !hosts.has(hostOf(url.href)) || FILE_RE.test(url.pathname) ? [] : [{ url: `${url.origin}${url.pathname}`, segments, label }];
+  });
+}
+
+/** A rival's own article on its prices, read where its pricing page states none; never one that names another product. */
+export function priceArticle(domain: string, home: { html: string; url: string } | null, sitemap: readonly string[], others: readonly { domain: string; name?: string | null }[]): string | null {
+  return ownAddresses(domain, home, sitemap).find(({ segments }) => segments.length > 1 && PRICE_WORD_RE.test(segments.at(-1)!) && !/(?:^|-)(?:vs|versus|alternatives?|alternativen?)(?:-|$)/i.test(segments.at(-1)!) && namedIn(segments.at(-1)!, others).length === 0)?.url ?? null;
+}
+
+/** The pages a buyer weighs before paying, for a comparison with this one rival: the shallowest first, one of each kind. */
+export function beforePaying(domain: string, home: { html: string; url: string } | null, sitemap: readonly string[]): string[] {
+  const kinds = new Map<string, { url: string; depth: number }>();
+  for (const { url, segments, label } of ownAddresses(domain, home, sitemap)) {
+    const kind = (BEFORE_PAYING_RE.exec(segments[0]!) ?? BEFORE_PAYING_RE.exec(label))?.[0].toLowerCase();
+    if (kind !== undefined && segments.length < (kinds.get(kind)?.depth ?? Infinity)) kinds.set(kind, { url, depth: segments.length });
+  }
+  return [...new Set([...kinds.values()].sort((x, y) => x.depth - y.depth).map((page) => page.url))].slice(0, RESEARCH.beforePaying);
 }
 
 /** The addresses a rival's sitemap lists: `/sitemap.xml`, else the one its
@@ -416,6 +434,8 @@ export async function researchMarket(
     options?: boolean;
     /** A how-to: its claims are the task's own instructions. */
     howTo?: boolean;
+    /** The one competitor a comparison sets the site against (`pairedRival`): more of its own pages are read. */
+    paired?: string | null;
     /** The market's category and its synonyms: a product the results name is an option only where its own pages share a word with them. */
     marketWords?: readonly string[];
     today: Date;
@@ -443,7 +463,11 @@ export async function researchMarket(
     const named = RIVAL_PAGE_KINDS.map((kind) => ({ kind, url: rivalPage(kind, domain, home, sitemap) }));
     // One page that is both is read once.
     const wanted = named.filter((page, index) => page.url !== null && named.findIndex((other) => other.url === page.url) === index);
-    const rows = await Promise.all(wanted.map(async (page) => ({ domain, kind: page.kind, read: await readPage(c, page.url!) })));
+    const more = domain === a.paired ? beforePaying(domain, home, sitemap).filter((url) => !wanted.some((page) => page.url === url)) : [];
+    const rows = await Promise.all([...wanted, ...more.map((url) => ({ kind: "rival_features" as const, url }))].map(async (page) => ({ domain, kind: page.kind, read: await readPage(c, page.url!) })));
+    // A price its own article states stands where no page read so far states one.
+    const article = rows.some((row) => PRICE_RE.test(row.read?.text ?? "")) ? null : priceArticle(domain, home, sitemap, [...inForce.map((rival) => ({ domain: rival })), ...(a.rivalNames ?? [])].filter((rival) => rival.domain !== domain));
+    if (article !== null) rows.push({ domain, kind: "rival_pricing", read: await readPage(c, article) });
     return { domain, home: home === null ? "" : visibleText(home.html), rows };
   };
   const same = (left: string, right: string): boolean => sameSite(left, right) || sameSite(right, left);
@@ -504,7 +528,7 @@ export async function researchMarket(
   const rivalDomains = [...(baseline === null ? [] : [baseline]), ...others].slice(0, bound);
   const rivalRows = rivalDomains.map((domain) => byDomain.get(domain)?.rows ?? []);
   // Each product's first page before any product's second, so the claim calls reach every option.
-  const rivalReads = a.options === true ? [0, 1].flatMap((at) => rivalRows.flatMap((rows) => (rows[at] === undefined ? [] : [rows[at]]))) : rivalRows.flat();
+  const rivalReads = a.options === true ? [0, 1, 2].flatMap((at) => rivalRows.flatMap((rows) => (rows[at] === undefined ? [] : [rows[at]]))) : rivalRows.flat();
 
   // 2. The results of the page's own searches the picking call says are strong sources on its subject.
   const event = await eventPages(c, a.recent?.event ?? []);

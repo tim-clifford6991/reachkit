@@ -322,21 +322,20 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
   const { template } = blocks;
   const asked = sectionsOf(markdown).filter((section) => !SOURCES_RE.test(section.heading));
   // The page's sections are the ones it was laid out with, each filling a
-  // slot of the template, in the template's order and inside its repeats.
+  // slot of the template, inside its repeats.
   if (asked.length !== blocks.sections.length) return "sections";
   if (asked.some((section, index) => headingKey(section.heading) !== headingKey(blocks.sections[index]!.heading))) return "sections";
-  let at = 0;
+  let placed = 0;
+  // Code lays the sections in the template's order, so each is counted by its key: a page stored in an earlier order still holds them.
   for (const slot of template.sections) {
-    let count = 0;
-    while (blocks.sections[at]?.key === slot.key) {
-      at++;
-      count++;
-    }
+    const count = blocks.sections.filter((section) => section.key === slot.key).length;
+    placed += count;
     // The baseline's section is the page's where it has one.
     const range = slot.when === "alternatives" ? (blocks.baseline === undefined ? { min: 0, max: 0 } : { min: 1, max: 1 }) : slot.repeat;
     if (count < (range?.min ?? 1) || count > (range?.max ?? 1)) return "sections";
   }
-  if (at !== blocks.sections.length) return "sections";
+  // A list page stored before its verdict closed it still ends on its business section.
+  if (blocks.sections.length - placed !== (template.type === "listicle" ? blocks.sections.filter((section) => section.key === "business").length : 0)) return "sections";
   // H2 then H3, in order: nothing above an H2, nothing below an H3.
   if (levels.some((level) => level < 2 || level > 3) || levels[0] !== 2) return "sections";
   if (asked.some((section) => !section.heading.endsWith("?"))) return "question_headings";

@@ -117,8 +117,8 @@ export function mergeDemand(a: {
 
 /**
  * The comparison searches a set of rivals yields (SPEC §6): "{rival} alternatives" for each one,
- * and either "{product} vs {rival}" for each where the business's own brand is searched, or the
- * `RIVAL_DEMAND.PAIRS` most-searched set against each other. One derivation, so the searches a pass
+ * and "{product} vs {rival}": for each where the business's own brand is searched, else for the
+ * `RIVAL_DEMAND.PAIRS` most-searched. One derivation, so the searches a pass
  * reads the volume of are the searches it then proposes. `searchedOnly` leaves out a rival nobody
  * searches, which is what a topic needs; the volume read asks about every candidate, searched or
  * not yet read.
@@ -142,14 +142,8 @@ export function comparisonsOf(a: {
     return name === null ? [] : [{ rival, name }];
   });
   for (const { rival, name } of named(a.searchedOnly ? inDemand : a.rivals)) out.push({ query: pack.alternativesSearch(name), rival: rival.domain });
-  if (a.product !== null && a.ownSearched) {
-    for (const { rival, name } of named(a.rivals)) out.push({ query: pack.versusSearch(a.product, name), rival: rival.domain });
-  } else {
-    const leading = named(inDemand).slice(0, RIVAL_DEMAND.PAIRS);
-    leading.forEach((first, i) => {
-      for (const second of leading.slice(i + 1)) out.push({ query: pack.versusSearch(first.name, second.name), rival: first.rival.domain });
-    });
-  }
+  const against = a.ownSearched ? named(a.rivals) : named(inDemand).slice(0, RIVAL_DEMAND.PAIRS);
+  if (a.product !== null) for (const { rival, name } of against) out.push({ query: pack.versusSearch(a.product, name), rival: rival.domain });
   return out;
 }
 

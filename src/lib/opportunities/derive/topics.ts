@@ -11,7 +11,7 @@ import { placelessSeeds } from "@/lib/market/questions/offerings";
 import { brandOf, classifyIntent, ownBrandTokens, passesRelevanceGuard } from "@/lib/market/questions/select";
 import { isCategoryName } from "@/lib/market/rivals/category-name";
 import { registrableDomain } from "@/lib/market/rivals/domains";
-import { malformedSearch, thingsNamed } from "@/lib/market/questions/well-formed";
+import { comparisonName, malformedSearch, thingsNamed } from "@/lib/market/questions/well-formed";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { StoredReport } from "@/lib/scan/report";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -129,9 +129,45 @@ function namesItsFirstResult(query: string, market: MarketConclusion | null, top
   return home && !words.some((word) => name.includes(word) || word.includes(name)) && !topTen.some((row) => registrableDomain(row.domain) !== own && letters(row.domain).includes(name));
 }
 
-/** Whether a search is only another company's name: navigational, so no page of this business answers it. A name beside
- *  anything else ("otterly pricing") is another search. Names are the rivals' search names, the read brands, and the one
- *  its own top ten shows it to be. */
+/** Whether a search names a rival set against anything but the business: "peec ai vs omnius", never "aeo vs geo". */
+export function rivalsCompared(query: string, a: { own: readonly string[]; rivals: readonly string[] }): boolean {
+  const text = normalise(query);
+  return SHAPES.versus.test(text) && !names(text, a.own) && names(text, a.rivals.map(normalise));
+}
+
+/**
+ * SPEC §6: a search comparing rivals gives way to the business against one of them: a rival it names, else another, the
+ * one the stored results and answers show most first. One already compared in `held` is passed over; with each compared,
+ * the page is a rival's alternatives.
+ */
+export function standInsFor(
+  compared: readonly string[],
+  a: { report: StoredReport; market: MarketConclusion | null; own: readonly string[]; held: readonly string[]; language: Language }
+): { query: string; rival: string; inPlaceOf: string }[] {
+  const product = a.own[0], pack = languagePack(a.language);
+  if (product === undefined) return [];
+  const shown = a.report.rivals.kind === "unmeasured" ? [] : a.report.rivals.value, met = new Map(shown.map((rival) => [rival.domain, rival.score]));
+  const rivals = (a.market?.rivals ?? shown.map(({ domain }) => ({ domain, name: brandOf(domain) })))
+    .flatMap((rival) => { const name = comparisonName(rival); return name === null ? [] : [{ name, domain: rival.domain }]; })
+    .sort((x, y) => (met.get(y.domain) ?? 0) - (met.get(x.domain) ?? 0));
+  const held = a.held.map(normalise), says = (text: string, name: string) => names(text, [normalise(name)]);
+  // A page naming two rivals compares those, whatever site name its title ends on.
+  const sets = (text: string, name: string) => SHAPES.versus.test(text) && names(text, a.own) && says(text, name) && rivals.filter((rival) => says(text, rival.name)).length === 1;
+  return compared.flatMap((search) => {
+    const named = (rival: { name: string }) => Number(says(normalise(search), rival.name));
+    const order = [...rivals].sort((x, y) => named(y) - named(x));
+    const against = order.find(({ name }) => !held.some((text) => sets(text, name)));
+    const rival = against ?? order.find(({ name }) => !held.includes(normalise(pack.alternativesSearch(name))));
+    if (rival === undefined) return [];
+    const query = against === undefined ? pack.alternativesSearch(rival.name) : pack.versusSearch(product, rival.name);
+    held.push(normalise(query));
+    return [{ query, rival: rival.domain, inPlaceOf: search }];
+  });
+}
+
+/** Whether a search is only another company's name, which is navigational, or sets rivals against each other: no page of this
+ *  business answers it. A name beside anything else ("otterly pricing") is another search. Names are the rivals' search
+ *  names, the read brands, and the one its own top ten shows it to be. */
 export function rivalBrandOnly(
   query: string,
   a: { market: MarketConclusion | null; own: readonly string[]; rivals: readonly string[]; topTen?: readonly { domain: string; url: string }[] | undefined }
@@ -143,7 +179,7 @@ export function rivalBrandOnly(
     for (const name of [rival.name, rival.domain, brandOf(rival.domain), ...(rival.searchNames ?? [])]) brands.add(normalise(name));
   }
   for (const keyword of Object.keys(a.market?.demand?.brands ?? {})) brands.add(normalise(keyword));
-  return brands.has(text) || namesItsFirstResult(text, a.market, a.topTen ?? []);
+  return brands.has(text) || namesItsFirstResult(text, a.market, a.topTen ?? []) || rivalsCompared(text, { own: a.own, rivals: [...brands] });
 }
 
 /** The products a search names, as one comparable string: two searches worded alike are one question only where they
@@ -183,6 +219,8 @@ export interface ProposedTopic {
   /** A search ReachKit composed from the market's own words (`composedSearches`), not one anyone
    * was seen typing. */
   composed?: true;
+  /** The search comparing rivals this one stands in for. */
+  inPlaceOf?: string;
   /** Composed from a further line the business sells. */
   offering?: true;
   /** The competitor's page an AI answer linked, which proposed it. */
@@ -361,8 +399,8 @@ export function proposedTopics(a: {
   taken: readonly string[];
   ownRanked: number;
   max: number;
-  /** The comparisons standing in for a rival's own price (`rivalPriceOf`). */
-  comparisons?: readonly { query: string; rival: string }[];
+  /** The comparisons standing in for a rival's own price (`rivalPriceOf`) or for a search comparing rivals (`standInsFor`). */
+  comparisons?: readonly { query: string; rival: string; inPlaceOf?: string }[];
   /** The buyer's own searches the pass wrote (`derive/buyer-searches.ts`), problems first. */
   written?: readonly string[];
   /** The language the searches composed here are written in. Absent is English. */
@@ -390,7 +428,7 @@ export function proposedTopics(a: {
   for (const [search, volume] of Object.entries(a.market?.demand?.searches ?? {})) {
     if (volume > 0 && !volumes.has(queryKey(search))) volumes.set(queryKey(search), volume);
   }
-  const add = (query: string, source: ProposedTopic["source"], rival: string | null, more: Pick<ProposedTopic, "asked" | "composed" | "cited" | "offering"> = {}): void => {
+  const add = (query: string, source: ProposedTopic["source"], rival: string | null, more: Pick<ProposedTopic, "asked" | "composed" | "cited" | "offering" | "inPlaceOf"> = {}): void => {
     const key = queryKey(query);
     if (key === "" || seen.has(key) || out.length >= a.max) return;
     if (rivalBrandOnly(key, { market: a.market, own, rivals }) || namesOwnOnly(key, { own, rivals })) return;
@@ -403,7 +441,9 @@ export function proposedTopics(a: {
   const market = a.market;
   const language = a.language ?? "en";
   const profile = a.report.market.kind === "unmeasured" ? null : a.report.market.value.profile;
-  // A short site is offered its buyers' own searches and its further lines first, so `max` cuts a comparison instead.
+  // A stand-in comes first, so a search that gave way is never lost to `max`.
+  const pricing = (a.comparisons ?? []).filter(({ query, rival, inPlaceOf }) => inPlaceOf === undefined || add(query, "product", rival, { inPlaceOf }));
+  // A short site is offered its buyers' own searches and its further lines next, so `max` cuts another comparison instead.
   for (const search of a.short === true ? (a.written ?? []) : []) add(search, sourceOf(search, { brands }), null);
   if (a.short === true && market !== null && profile !== null) {
     const places = [market.serves ?? null, a.area ?? null, placeOf(profile.town)].filter((place) => place !== null);
@@ -413,12 +453,12 @@ export function proposedTopics(a: {
     }
   }
 
-  for (const comparison of a.comparisons ?? []) add(comparison.query, "product", comparison.rival);
+  for (const comparison of pricing) add(comparison.query, "product", comparison.rival);
 
   if (market !== null) {
     const product = own[0] ?? null;
     // Anchored on the product: a searched rival's alternatives, the product against each rival
-    // where its own brand is searched — else the most-searched rivals against each other — the
+    // where its own brand is searched — else against the most-searched — the
     // category for its buyer, its price, and what it is not. The comparisons, by the one derivation
     // the pass read volumes for. A comparison nobody was seen asking is proposed unmeasured, so it
     // ranks with no demand part.
@@ -488,7 +528,7 @@ export function candidateFor(
     ...(topic.asked === undefined ? {} : { askedBeside: topic.asked }),
     ...trendRead(topic.trend, at),
     ...(topic.difficulty == null ? {} : { target: targetFactsOf({ difficulty: topic.difficulty, footprint: difficultyFootprint(a.ownRanked, proofOf(a.report)), answerRow: undefined, at }) }),
-    ...(topic.composed === undefined ? {} : { composed: true as const }), ...("topUp" in topic ? { topUp: true as const } : {}),
+    ...(topic.composed === undefined ? {} : { composed: true as const }), ...(topic.inPlaceOf === undefined ? {} : { inPlaceOf: topic.inPlaceOf }), ...("topUp" in topic ? { topUp: true as const } : {}),
     ...(topic.prompt === undefined ? {} : { prompt: topic.prompt }),
     ...(topic.win === undefined ? {} : { win: topic.win }),
   };
