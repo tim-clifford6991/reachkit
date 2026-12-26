@@ -96,10 +96,11 @@ export const SELECTION = Object.freeze({                    // BUILD §6.7 step 
 
 /** SPEC §6 *Write targets in the buyer's words*: how many buyer searches a
  *  pass asks the small tier to write, how many of them must be problems or
- *  how-tos, the words one may run to, and how many proposals one "would a
+ *  how-tos, how many a task the buyer does, the words one is asked to run to and may run to (as
+ *  many as a question buyers were seen asking), and how many proposals one "would a
  *  buyer search this?" check reads. */
 export const BUYER_SEARCHES = Object.freeze({
-  max: 16, minProblems: 6, minWords: 2, maxWords: 10, maxChecked: 60,
+  max: 16, minProblems: 6, minTasks: 2, minWords: 2, aimWords: 9, maxWords: 12, maxChecked: 60,
 } as const);
 
 /** SPEC §6 *Topics by business fit*: `gate`: below it a target is `low_fit`

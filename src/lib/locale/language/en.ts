@@ -77,7 +77,6 @@ export const EN: LanguagePack = {
     // Where the method is what is asked for: "strategies for a café", never "strategy consultants".
     methods: "(?:strateg(?:y|ies)|tactics|techniques?|methods?|tips(?: and tricks)?|best practices?|ways?(?= (?:to|of) ))(?= (?:for|to|of|in|on|with|without|from|by|against|at|when|if|that|as)|$)",
     insights: "news|latest|new in|what changed|changes|updates?|trends?|this (?:year|month|week)",
-    research: "statistics|stats|data|study|studies|report|benchmarks?|survey|research|numbers",
     documentationStart: "what is|what are|how does|how do",
     documentation: "documentation|docs|reference|explained|meaning|definition|guide|features?|api|integrations?",
     asksPrice: "costs?|prices?|priced|pricing|charges?|how much|value|cheap\\w*|expensive",

@@ -360,7 +360,7 @@ export interface Opportunity {
   restUntil?: Date | null;
   createdAt: Date;
   /** SPEC §7: the type the day's page is written as where it is not the row's own; the commit stores it as `plan_write_as`. */
-  writeAs?: PlanWriteAs;
+  writeAs?: Exclude<ContentType, "update">;
   /** Why the week committed it, where it is in the committed week. */
   planReason?: PlanReason | null;
 }
