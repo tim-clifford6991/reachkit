@@ -242,12 +242,12 @@ export const DRAFT_COPY = Object.freeze({
   "body.table.pricing": "Pricing",
   "body.table.does": "What it does",
   "body.table.criterion": "Compared on",
-  // What a cell says of a point no page read of that option states, and of one the business does not publish.
-  "body.table.unread": "Not on the pages we read",
+  // What a cell says of a point we hold nothing for on that option, never that its pages lack it, and of one the business does not publish.
+  "body.table.unread": "We didn’t find this",
   "body.table.ask": "Ask us",
   // Sums worked out from the prices in the table.
   "body.table.per": "Price per {unit}",
-  "body.table.year": "Twelve months",
+  "body.table.year": "Cost for 12 months",
   // The line under that table (SPEC §7): the day the options' pages were read.
   "body.table.checked": "Prices last checked {date}.",
   // SPEC §7: the pricing cell of a rival whose own page says its price is

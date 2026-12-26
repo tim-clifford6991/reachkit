@@ -50,8 +50,8 @@ describe("the writer names what buyers choose on, and code holds each value to i
   it("one competitor: side by side, with the sums, and a value its page does not state is left out", () => {
     const plain = { ...pack, claims: claims.map((each) => ({ ...each, plan: null })) };
     const table = comparisonTable({ ...plain, claims: [plain.claims[0]!, { ...plain.claims[1]!, kind: "rival_pricing" }] }, 1, asked)!;
-    expect(table.markdown).toContain("| Verglichen nach | Hinkel | buesch.example |");
-    expect(table.markdown).toMatch(/Zwölf Monate \| \[288 € \(24 € × 12\)\].*\[360 € \(30 € × 12\)\]/);
+    expect(table.markdown).toContain("| Kriterium | Hinkel | buesch.example |");
+    expect(table.markdown).toMatch(/Kosten für 12 Monate \| \[288 € \(24 € × 12\)\].*\[360 € \(30 € × 12\)\]/);
     expect(table.markdown).toMatch(/Preis pro Brot \| \[6 € \(24 € ÷ 4\)\].*\[5 € \(30 € ÷ 6\)\]/);
     expect(table.markdown).not.toContain("Kündigung");
     const facts = withTableSums(plain, table).claims, rivals = [{ domain: "buesch.example", name: "Büsch" }];
@@ -66,7 +66,7 @@ describe("the writer names what buyers choose on, and code holds each value to i
     const { brief, pack: held } = batteryBasis({ pack: { ...pack, claims: claims.map((each) => ({ ...each, plan: null })) }, opportunity: topic, site, facts: [] });
     expect([brief.facts.includes("288 €"), brief.marketFacts[0]!.sums]).toEqual([true, ["360 €"]]);
     const change = { key: "p", kind: "price" as const, unit: "€", old: ["24"], was: "24 € pro Monat", now: "28 € pro Monat", url: offering.from, readAt: "2026-12-26" };
-    const body = "| Verglichen nach | Hinkel |\n| --- | --- |\n| Zwölf Monate | [288 € (24 € × 12)](https://hinkel.example/preise) |\n| Preis pro Brot | 6 € (24 € ÷ 4) |\n\nDas sind 288 € im Jahr. Ein Kranz kostet 1.288 €.";
+    const body = "| Kriterium | Hinkel |\n| --- | --- |\n| Kosten für 12 Monate | [288 € (24 € × 12)](https://hinkel.example/preise) |\n| Preis pro Brot | 6 € (24 € ÷ 4) |\n\nDas sind 288 € im Jahr. Ein Kranz kostet 1.288 €.";
     const swaps = mentionsOn({ title: "", heading: null, description: null, faq: [], body }, [change], { name: "Hinkel", domain: "hinkel.example", rivals: [] }, "de").map(({ text, fix }) => ({ from: text, to: (fix as { swap: string }).swap }));
     expect(swaps.map(({ to }) => to)).toEqual(["[336 € (28 € × 12)](https://hinkel.example/preise)", "7 € (28 € ÷ 4)", "Das sind 336 € im Jahr."]);
     expect((packToday({ ...held, worked: ["288 €", "6 €"] }, { facts: [], profile: null, site, opportunity: topic }, "de", swaps) as ContextPack).worked).toEqual(["336 €", "7 €"]);
@@ -81,7 +81,7 @@ describe("the table is laid out from the pack", () => {
     // Meltwater's pricing page states no figure, only that its pricing is
     // tailored: it keeps its row with that (D56), and says what no page read
     // of it states.
-    expect(rows[4]).toMatch(/\| \[Custom pricing\]\(https:\/\/[^)]*meltwater[^)]*\) \| Not on the pages we read \|$/);
+    expect(rows[4]).toMatch(/\| \[Custom pricing\]\(https:\/\/[^)]*meltwater[^)]*\) \| We didn’t find this \|$/);
     expect(rows[3]).toContain("[30-60 Articles/Month");
     // The page pass has nothing to take out of it.
     expect(completeTables(table!.markdown)).toBe(table!.markdown);
@@ -171,11 +171,11 @@ describe("the table is laid out from the pack", () => {
 });
 
 describe("the table is dated (D52, issue 1267)", () => {
-  it("says when the prices were last checked: the day the oldest of its rivals' pages was read", () => {
+  it("says when the prices were last checked: the day the oldest of its rivals' price pages was read, and nothing under a table without prices", () => {
     expect(comparisonTable(STORED, 2)?.checked).toBe("Prices last checked 4 October 2026.");
     const older: PackClaim = { ...claim("b.example", "rival_features", "Weekly reports on AI visibility."), readAt: "2026-09-28T09:00:00.000Z" };
     const table = comparisonTable(packOf([claim("a.example", "rival_features", "Tracks brand mentions in AI answers."), older]), 2);
-    expect(table?.checked).toBe("Prices last checked 28 September 2026.");
+    expect([table === null, table?.checked]).toEqual([false, null]);
   });
 });
 

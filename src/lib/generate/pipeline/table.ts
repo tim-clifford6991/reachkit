@@ -69,8 +69,6 @@ export interface TableRow {
 interface Option extends TableRow {
   /** The product an alternatives page is about. */
   baseline?: boolean;
-  /** When this option's pages were read; the business's own row has none. */
-  readAt: string[];
   /** When the page its price cell cites was read. */
   pricedAt?: string;
   cells: Partial<Record<Criterion, Cell>>;
@@ -79,7 +77,7 @@ interface Option extends TableRow {
 export interface ComparisonTable {
   markdown: string;
   /** The line under the table: when its prices were last checked. */
-  checked: string;
+  checked: string | null;
   /** The line beside it where the prices are in more than one currency, else `null`. */
   currencies: string | null;
   /** The options' names, the business first: what the page counts. The
@@ -201,7 +199,6 @@ function ownOption(pack: TablePack): Option {
     domain: pack.business.domain,
     name: pack.business.name ?? pack.business.domain,
     own: true,
-    readAt: [],
     cells: {
       pricing: withRate(cell(price, priced !== undefined && isUrl(priced.from) ? priced.from : null), price === undefined ? null : rateOf(price)),
       does:
@@ -257,7 +254,6 @@ function rivalOption(pack: TablePack, domain: string): Option {
     domain,
     name: rivalName(pack, domain),
     own: false,
-    readAt: claims.map((claim) => claim.readAt),
     ...((priced ?? custom) === undefined ? {} : { pricedAt: (priced ?? custom)!.readAt }),
     cells: {
       pricing:
@@ -401,15 +397,14 @@ export function comparisonTable(pack: TablePack, minRivals: number, asked: reado
   // What the page pass would take a row or a column out of is not a table
   // this page can stand on.
   if (completeTables(markdown) !== markdown) return null;
-  // ISO dates sort as text. Prices are checked when the pages the price cells cite were read; a table without
-  // prices is dated by every page it stands on.
+  // ISO dates sort as text. Prices are checked when the pages the price cells cite were read; a table without prices says no such day.
   const priced = criteria.includes("pricing") ? options.flatMap((option) => (option.cells.pricing === undefined || option.pricedAt === undefined ? [] : [option.pricedAt])) : [];
-  const oldest = (priced.length > 0 ? priced : options.flatMap((option) => option.readAt)).sort()[0] ?? pack.builtAt;
+  const oldest = priced.sort()[0] ?? pack.builtAt;
   // Nothing here converts, so a table of more than one currency says so.
   const currencies = new Set(criteria.includes("pricing") ? options.flatMap((option) => [...currenciesOf(option.cells.pricing?.text ?? "")]) : []);
   return {
     markdown,
-    checked: say(pack, "body.table.checked", { date: dayIn(pack.locale?.language ?? "en", new Date(oldest)) }),
+    checked: criteria.includes("pricing") ? say(pack, "body.table.checked", { date: dayIn(pack.locale?.language ?? "en", new Date(oldest)) }) : null,
     currencies: currencies.size > 1 ? say(pack, "body.table.currencies") : null,
     options: counted.map((option) => option.name),
     rows: options.map(({ domain, name, own }) => ({ domain, name, own })),
