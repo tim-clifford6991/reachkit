@@ -36,6 +36,7 @@ import { derivePurpose } from "@/lib/site-profile/purpose";
 import type { LinkTarget } from "../links/select";
 import { headingGaps, topicWords } from "../rules/gaps";
 import { alikeHeadings } from "../rules/headings";
+import type { MarketFactRead } from "../rules/brief";
 import { statedPrices } from "../rules/rivals";
 import { renderOf } from "../rules/text";
 import { templateOf, TEMPLATES, type PackNeed } from "../templates";
@@ -62,7 +63,7 @@ export interface PackFact {
 }
 
 /** A market fact as the pack stores it: its read time as an ISO string. */
-export type PackClaim = Omit<MarketFact, "readAt"> & { readAt: string };
+export type PackClaim = Omit<MarketFact, "readAt"> & { readAt: string } & Pick<MarketFactRead, "sums">;
 
 /** What the latest complete pass measured, as a research page states it. */
 export interface PackMeasurements {

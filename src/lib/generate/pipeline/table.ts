@@ -15,7 +15,7 @@
 import { pagePathAlternation } from "@/lib/locale/language";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
-import { AMOUNT_RE, BY, EVERY, FROM_BEFORE_RE, MONTH_RE, NOT_NOW_AFTER_RE, NOT_NOW_BEFORE_RE, PER_RE, PRICE_RE, RANGE_BEFORE_RE, YEAR_RE } from "../price";
+import { AMOUNT_RE, BY, EVERY, FROM_BEFORE_RE, MONTH_RE, NOT_NOW_AFTER_RE, NOT_NOW_BEFORE_RE, PER_RE, PRICE_RE, RANGE_BEFORE_RE, RETIRED_RE, YEAR_RE } from "../price";
 import { literalClaimMatch } from "../claims/literal";
 import { isPlaceholderCell } from "../rules/cells";
 import { topicWords } from "../rules/gaps";
@@ -82,8 +82,6 @@ const FROM_RE = /\b(?:starts?|starting|from)\b/i;
 const ONE_PLAN_RE = /\benterprise\b/i;
 const PRICE_PAGE_RE = new RegExp(`/(?:pricing|prices?|plans?|${pagePathAlternation("pricing")})(?![a-z])[^/]*/?$`, "i");
 const isUrl = (text: string): boolean => /^https?:\/\//.test(text);
-/** A price a page says is gone is not one the product charges. */
-const RETIRED_RE = /\b(?:retired|discontinued|no longer|sunset|withdrawn|eingestellt|nicht mehr)\b/i;
 // A price is printed only where what follows it is understood in full: named units, then the end of the text or of
 // a clause, or a word that starts a new statement. Anything else leaves the cell empty, never a shortened price.
 // A dot or colon ends a clause only at the end of the text or before a capital, so "1.000", "1.5" and "approx. 5" stay inside it.

@@ -18,3 +18,8 @@ export const UNIT = "hour|hr|day|night|week|month|mon|mo|year|yr|user|seat|perso
 export const BY = "per|pro|je|im|an?|und", EVERY = "monthly|yearly|annually|monatlich|jährlich";
 export const PER_RE = new RegExp(String.raw`^(?:(?:\s*\/\s*|\s*,?\s+(?:${BY})\s+)(?:${UNIT})(?![\p{L}])|\s+(?:${EVERY})(?![\p{L}]))*`, "iu");
 export const MONTH_RE = /^(?:mo|mon|month|monthly|monat|monatlich)$/i, YEAR_RE = /^(?:yr|year|yearly|annually|jahr|jährlich)$/i;
+
+/** A price a page says is gone is not one the product charges. */
+export const RETIRED_RE = /\b(?:retired|discontinued|no longer|sunset|withdrawn|eingestellt|nicht mehr)\b/i;
+/** What a page says of tax beside a price: "excluding tax", "VAT included", "zzgl. MwSt". */
+export const TAX_RE = /(?<!\p{L})(?:(?:incl|excl|inkl|exkl|zzgl|plus|before|without|ohne|\+)\p{L}*\.?\s*(?:VAT|GST|(?:sales )?tax(?:es)?|MwSt|USt|Mehrwertsteuer|Umsatzsteuer)|(?:VAT|GST|tax(?:es)?|MwSt|USt|Mehrwertsteuer|Umsatzsteuer)\.?\s+(?:not )?(?:incl|excl|inkl|exkl)\p{L}*)(?!\p{L})/iu;
