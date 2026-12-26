@@ -10,7 +10,7 @@ How a screen is built today. Rulings and their history are in git; this page hol
    - 2026-10-24 E29 (ux-designer, owner-delegated): one icon per concept; the boards' choice wins: AI `Sparkles`; Page-ready mail `MailCheck`; Monday mail `Inbox` (everywhere); Planned `Calendar`; Being written `PencilLine`; Written/waiting `Clock`; Live `CircleCheck`; Update `RefreshCw`; New `Plus`; Stop `CircleStop`; Edit `Pencil`; Your business `Building2`; Links to this page `Link`; Mentions you, no link `MessageSquare`; No answer / too big `CircleMinus`; Doesn’t mention you `MessageSquareOff`; Names no one `CircleDashed`; Up next `List`. Retired: `Bot` (use `Sparkles`), `Link2` (use `Link`). An icon is imported under its own name, never an alias.
      - Page-ready mail `MailCheck` only; the sign-in link mail `Mail`.
 
-Spacing and type are Tailwind's scale (`p-4`, `text-sm`). Colour is the `reachkit` theme. There is no pixel baseline. The gates check the strategy in this page. The owner looks at `dev.reachkit.app` for taste.
+Spacing and type are Tailwind's scale (`p-4`, `text-sm`). Colour is the `reachkit` theme. There is no pixel baseline. The gates check the strategy in this page. The owner looks at `reachkit.app` for taste.
 
 Admitting new UI: a daisyUI class → a daisyUI class plus a theme colour → Recharts → lucide → a library on the list below → stop. A pull request that adds a custom component, a stylesheet, a token, a type scale or an SVG chart where those already cover it is rejected. Do not wrap daisyUI in a `Btn` or `Card`.
 
@@ -107,7 +107,7 @@ The nav label, the heading in the docs and the screen name are the same word. Is
 
 The test holds two rules from the names above. A copy key ending in `.title`, `.heading` or `.subject` is at most six words, not counting a trailing `· ReachKit`, and it contains no em-dash. Customer-visible text does not use a retired name. It reads the copy registry, the text written into JSX, the sentences of the mail code (#1484) and the boards. Lint holds two more: app and mail code do not import `copyIn` (#1443), and a link to an `/app` screen is `next/link`, not a plain `<a>` (#1341). The layout gate also opens `/app`, `/app/calendar` and `/setup` at 390 and 1280 with the skeleton on screen and again once the screen arrives, and fails where a region's columns or rows differ; each skeleton is drawn from its screen's `frame.ts`. It sweeps every `/app` screen at 1023 as well, the widest phone shell (#1484). The stack, the one theme, the calm layer, emoji and the heading scale stay on the design tests and the layout gate that already cover them.
 
-The owner looks at `dev.reachkit.app` for taste: voice, and an asset only the owner holds. A rule this page states is a gate.
+The owner looks at `reachkit.app` for taste: voice, and an asset only the owner holds. A rule this page states is a gate.
 
 ## Screen rules
 

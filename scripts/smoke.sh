@@ -3,9 +3,8 @@
 # "Production smoke check · the real chain works on production · **Yes** —
 # the gate that matters").
 #
-#   scripts/smoke.sh [domain]
-#   SMOKE_BASE_URL=https://reachkit.app scripts/smoke.sh example.com
-#   scripts/smoke.sh --free
+#   SMOKE_BASE_URL=https://reachkit.app scripts/smoke.sh [domain]
+#   SMOKE_BASE_URL=https://reachkit.app scripts/smoke.sh --free
 #
 # **`--free` spends nothing**: it sends GETs only, so the deployer can run it
 # on every deploy. It times the first byte of five routes, cold then warm,
@@ -25,8 +24,8 @@
 # public visitor can see — the landing document, `POST /api/scan`, the
 # progress stream, and `GET /scan/{domain}`. It reads no database, holds no
 # vendor key and sends no header a browser would not send, so it runs
-# against production exactly as it runs against dev. That is deliberate: a
-# check that needs a secret is a check nobody runs.
+# against any deployment. That is deliberate: a check that needs a secret is
+# a check nobody runs.
 #
 # **It says it is a smoke test** (SPEC §6, D57, issue 1286): its scan start
 # carries `"smoke": true`, which the route stores on the scan row
@@ -34,8 +33,8 @@
 # from customers' free scans. The field is no secret and buys nothing —
 # admission does not read it.
 #
-#   SMOKE_BASE_URL   the deployment to walk. Default `https://dev.reachkit.app`
-#                    (docs/RUNBOOK.md §1). Production is `https://reachkit.app`.
+#   SMOKE_BASE_URL   the deployment to walk. Required, with no default, because
+#                    a run without `--free` starts a paid scan there.
 #   SMOKE_HOSTED_URL the content host to time (issue 1514). Default
 #                    `https://content.reachkit.app` when the deployment is
 #                    `https://reachkit.app`, the dogfood blog; with none,
@@ -63,7 +62,8 @@ set -u
 set -o pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BASE_URL="${SMOKE_BASE_URL:-https://dev.reachkit.app}"
+BASE_URL="${SMOKE_BASE_URL:-}"
+[ -n "$BASE_URL" ] || { echo "smoke: set SMOKE_BASE_URL to the deployment to walk" >&2; exit 2; }
 BASE_URL="${BASE_URL%/}"
 FREE=""
 if [ "${1:-}" = --free ]; then
@@ -160,7 +160,7 @@ fi
 # The first request of the run, right after a deploy, meets every function
 # cold, so it is timed before anything else is fetched; then the fastest of
 # three more holds the warm budget. Past half again its budget is red, on production only: a
-# timing blip on dev would otherwise hold every production deploy. A route's
+# timing blip elsewhere would otherwise hold every production deploy. A route's
 # own content is asserted by its later step; here only the code is.
 step=cold
 first_byte() { # <path> → "<code> <ms>"; its body and headers stay in $WORK/{body,head}<path with / as _>
