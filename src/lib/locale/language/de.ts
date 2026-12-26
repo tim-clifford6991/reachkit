@@ -217,7 +217,6 @@ export const DE: LanguagePack = {
   versusSearch: (first, second) => `${first} vs ${second}`,
   priceSearch: (name) => `${name} preise`,
   forBuyerSearch: (name, buyer) => `${name} für ${buyer}`,
-  jobSearch: (job) => `wie kann man ${job}`,
   datedLines: { updated: "zuletzt aktualisiert|aktualisiert|stand", published: "veröffentlicht|erschienen" },
   reported: /^(?!.*\b(?:wir|unsere?[mnrs]?)\b).*(?:\blaut\b|\bzufolge\b|\b(?:berichtet|berichtete|fand|ergab|schätzt|schätzte|zeigte|kam zu dem Schluss),? dass\b)/is,
   businessHeading: (name) => `So macht es ${name}`,

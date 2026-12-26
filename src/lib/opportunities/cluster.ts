@@ -82,16 +82,16 @@ export function sameTopic(a: TopicOf, b: TopicOf, topTens: ReadonlyMap<string, r
   return ta !== undefined && tb !== undefined && shareATopTen(ta, tb) && !judgedApart(a, b);
 }
 
-/** SPEC §6: the open topics each of `rows` shares a results page with and no pass has judged against it, a pair once and
- *  the first `SAME_TOPIC_HINTS` of them: a hint to the same-question judgement. */
-export function alikeResults(rows: readonly Pick<Opportunity, "targetQuery" | "evidence">[], topTens: ReadonlyMap<string, readonly string[]>): Map<string, string[]> {
+/** SPEC §6: the open topics whose own top ten each of `rows` shares and no pass has judged against it, a pair once and
+ *  the first `max` of them: a hint to the same-question judgement. */
+export function alikeResults(rows: readonly Pick<Opportunity, "targetQuery" | "evidence">[], topTens: ReadonlyMap<string, readonly string[]>, max: number = SAME_TOPIC_HINTS): Map<string, string[]> {
   const hints = new Map<string, string[]>();
-  const read = rows.flatMap((row) => (row.targetQuery === null ? [] : [{ row, query: queryKey(row.targetQuery), serp: queryKey(askedBesideOf(row.evidence) ?? row.targetQuery) }]));
-  let left: number = SAME_TOPIC_HINTS;
+  const read = rows.flatMap((row) => (row.targetQuery === null ? [] : [{ row, query: queryKey(row.targetQuery) }]));
+  let left: number = max;
   for (const [i, x] of read.entries()) {
     for (const y of read.slice(i + 1)) {
-      if (left === 0) return hints;
-      if (x.query === y.query || judgedApart(x.row, y.row) || !(x.serp === y.serp || shareATopTen(topTens.get(x.serp) ?? [], topTens.get(y.serp) ?? []))) continue;
+      if (left <= 0) return hints;
+      if (x.query === y.query || judgedApart(x.row, y.row) || !shareATopTen(topTens.get(x.query) ?? [], topTens.get(y.query) ?? [])) continue;
       hints.set(x.query, [...(hints.get(x.query) ?? []), y.query]);
       left -= 1;
     }
@@ -212,7 +212,7 @@ export interface CollapsePlan {
 }
 export type Fold = { query: string; into: string; by: "key" | "top_ten" | "same_question" };
 /** A held row a pass dismissed: the link or pruning predicate that did, and what absorbed its search, `null` where nothing did. */
-export type Dismissal = { id: string; query: string | null; into: string | null; by: Fold["by"] | "rival_price" | "not_our_market" | "former_rival" | "rival_brand" | "not_a_search" | "not_typed" };
+export type Dismissal = { id: string; query: string | null; into: string | null; by: Fold["by"] | "rival_price" | "rival_brand" | "not_a_search" };
 
 type Member =
   | { kind: "row"; row: Opportunity }
@@ -228,10 +228,6 @@ const plansANewPage = (m: Member): boolean => shapeOf(m).family === "write" || s
 const queryOf = (m: Member): string | null => (m.kind === "row" ? m.row.targetQuery : m.candidate.targetQuery);
 
 const rowOf = (m: Member): Opportunity | Candidate => (m.kind === "row" ? m.row : m.candidate);
-
-/** The search an asked question was seen beside, whose stored results page it shares. */
-const askedBesideOf = (evidence: Evidence): string | undefined => (evidence.family === "write" ? evidence.askedBeside?.term : undefined);
-const serpOf = (m: Member): string | null => askedBesideOf(rowOf(m).evidence) ?? queryOf(m);
 
 const bandOf = (m: Member): Winnability | null => (m.kind === "row" ? m.row.fitBand : m.candidate.fitBand);
 
@@ -369,8 +365,7 @@ function joinTopics(
   const join = (x: string, y: string, by: Fold["by"]) => link(x, y, by) && link(y, x, by);
 
   const keyOfQuery = new Map<string, string>();
-  const keyOfSerp = new Map<string, { key: string; query: string }[]>();
-  const keyOfMarket = new Map<string, { key: string; query: string }[]>();
+  const keyOfMarket = new Map<string, string[]>();
   const tops: { key: string; query: string; urls: readonly string[] }[] = [];
   const alike = (x: { key: string; query: string }, y: { key: string; query: string }) => x.key !== y.key && !split.has(`${queryKey(x.query)}\n${queryKey(y.query)}`) && join(x.key, y.key, "top_ten");
   for (const [key, members] of byKey) {
@@ -378,16 +373,11 @@ function joinTopics(
       const query = queryOf(member);
       if (query === null || !plansANewPage(member)) continue;
       keyOfQuery.set(queryKey(query), key);
-      // One results page is one topic: its own search and the questions it showed.
-      const serp = queryKey(serpOf(member) ?? query);
-      // So is one search in the market's own words: a held row keyed before them joins its twin.
-      for (const [byShared, shared, by] of [[keyOfSerp, serp, "top_ten"], [keyOfMarket, marketKey(query), "key"]] as const) {
-        if (shared === null) continue;
-        const sharing = byShared.get(shared) ?? [];
-        for (const other of sharing) if (by === "key") join(other.key, key, by); else alike(other, { key, query });
-        byShared.set(shared, [...sharing, { key, query }]);
-      }
-      const urls = topTens.get(serp);
+      // One search in the market's own words is one topic: a held row keyed before them joins its twin.
+      const shared = marketKey(query), twins = shared === null ? [] : (keyOfMarket.get(shared) ?? []);
+      for (const other of twins) join(other, key, "key");
+      if (shared !== null) keyOfMarket.set(shared, [...twins, key]);
+      const urls = topTens.get(queryKey(query));
       if (urls !== undefined) tops.push({ key, query, urls });
     }
   }

@@ -27,7 +27,6 @@ vi.mock("@anthropic-ai/sdk", () => ({
 }));
 
 const { FIT_CALL_SITE } = await import("../../../src/lib/opportunities/derive/fit");
-const { TYPED_CALL_SITE } = await import("../../../src/lib/opportunities/derive/buyer-searches");
 
 const PROFILE: Profile = {
   category: "plumbing services",
@@ -134,28 +133,7 @@ describe("a topic a page of the site covers", () => {
 });
 
 describe("one page per distinct results page", () => {
-  it("the questions one stored SERP showed are one row that absorbs the others", async () => {
-    await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
-
-    const rows = state.rows.filter(fromTerm);
-    // Twelve questions on one results page are one row, never twelve.
-    expect(rows.map((row) => row.target_query)).toEqual(["what is the average cost to repair a water heater"]);
-    expect([...rows[0]!.absorbed_queries].sort()).toEqual([
-      "electric water heater repair",
-      "gas water heater repair",
-      "how much does it cost to service a water heater",
-      "is it worth it to repair a hot water heater",
-      "water heater repair cost",
-      "water heater repair kit",
-      "water heater repair near california",
-      "water heater repair near me",
-      "water heater repair near texas",
-      "water heater repair reddit",
-      "what is the most common problem with a hot water heater",
-    ]);
-  });
-
-  it("a live page on that results page is untouched, and its topic is kept once, as the page's update", async () => {
+  it("a live page on that results page is untouched, and a question shown beside its search is a topic of its own", async () => {
     const live = {
       id: "live",
       site_id: SITE_ID,
@@ -182,24 +160,13 @@ describe("one page per distinct results page", () => {
 
     await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
 
-    expect(state.rows.filter(fromTerm)).toHaveLength(1);
+    expect(state.rows.filter(fromTerm).map((row) => row.target_query)).toContain("what is the most common problem with a hot water heater");
     const after = state.rows.find((row) => row.id === "live")!;
     expect({ status: after.status, cluster_key: after.cluster_key, absorbed_queries: after.absorbed_queries }).toEqual({
       status: "done",
       cluster_key: null,
       absorbed_queries: [],
     });
-  });
-
-  it("a held row whose stored research shows buyers ask it is not judged 'would a buyer search this?' again; one with none still is", async () => {
-    const held = (id: string, query: string, planReason: object | null) => ({ id, site_id: SITE_ID, scan_id: "earlier", type: "keyword_page", family: "write", target_query: query, target_ref: query, volume: null, evidence: { family: "write", volume: null }, fit_band: "winnable", status: "open", business_fit: 3, cluster_key: null, absorbed_queries: [], ready: true, plan_reason: planReason, created_at: AT.toISOString() }) as unknown as OpportunityRow;
-    state.rows.push(held("researched", "how to unclog a shower drain", { points: 1, parts: [], rule: null, research: { state: "met", R: 3, Q: 0, F: 0, estWords: null, urls: [] } }), held("unread", "do plumbers fix garbage disposals", null));
-    const fit = createMock.getMockImplementation()!;
-    createMock.mockImplementation(async (request: { tools?: { name: string }[] }) => (request.tools?.[0]?.name === TYPED_CALL_SITE ? toolUseMessage({ typed: [] }, 100, 10, TYPED_CALL_SITE) : fit(request)));
-
-    await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
-
-    expect(["researched", "unread"].map((id) => state.rows.find((row) => row.id === id)!.status)).toEqual(["open", "dismissed"]);
   });
 
   it("a held row the committed week dated with its research met keeps its topic, and the twin it outranks is recorded with why and into what", () => {

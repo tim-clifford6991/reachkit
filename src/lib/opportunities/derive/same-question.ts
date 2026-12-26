@@ -22,7 +22,7 @@ const SAME_QUESTION_SCHEMA = z.strictObject({
 const TASK = [
   "Each entry of `topics` is a search with its index `i`. For each one marked `ask`, name the index of one **other** topic that asks the same question in different words: the one page written for it would fully answer this search too, and leave its reader nothing to look up.",
   "Being about the same thing is not enough. Why something fails, how to do it, what it is, what it costs, which tools there are and whom to hire are different questions.",
-  "Where an entry has `sharesResults`, Google shows much the same pages for it and for each index listed: a hint, never the answer. Judge each of those pairs: put it in `pairs` where the one page would fully answer both, else in `apart`.",
+  "Where an entry has `alike`, its words or its results on Google are close to those of each index listed: a hint, never the answer. Judge each of those pairs: put it in `pairs` where the one page would fully answer both, else in `apart`.",
   "An entry marked `live` is a page already published: name it also where that page answers most of what the search asks.",
   "Never pair a search with itself. Leave a search out when no other topic asks its question.",
   "An audience that is the market's own buyer (`buyer`, where given) is the same question; a different audience or a different product is a different question, and so is a thing's price against the thing itself.",
@@ -49,7 +49,7 @@ export async function judgeSameQuestion(
     input: {
       task: TASK,
       ...((a.buyer ?? "").trim() === "" ? {} : { buyer: a.buyer }),
-      topics: topics.map((search, i) => ({ i, search, ...(a.angles?.has(search) ? { angle: a.angles.get(search) } : {}), ...(a.alike?.has(search) ? { sharesResults: a.alike.get(search)!.map((other) => topics.indexOf(other)) } : {}), ...(a.live?.has(search) ? { live: true } : {}), ...(asked.has(search) ? { ask: true } : {}) })),
+      topics: topics.map((search, i) => ({ i, search, ...(a.angles?.has(search) ? { angle: a.angles.get(search) } : {}), ...(a.alike?.has(search) ? { alike: a.alike.get(search)!.map((other) => topics.indexOf(other)) } : {}), ...(a.live?.has(search) ? { live: true } : {}), ...(asked.has(search) ? { ask: true } : {}) })),
     },
     schema: SAME_QUESTION_SCHEMA,
     tier: "haiku",

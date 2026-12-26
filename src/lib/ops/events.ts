@@ -67,7 +67,7 @@ export interface WeekResearch {
   queued: number;
   /** The rows short, and how many lacked each part. */
   short: { rows: number; [part: string]: number };
-  top_up: { offered: number; bought: number; kept: number } | null;
+  top_up: { offered: number; kept: number } | null;
   spares_met: number;
   spares_unchecked: number;
   spares_of: number;

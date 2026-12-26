@@ -462,17 +462,15 @@ describe("the supply step of a pass that measured up to the typing reserve", () 
     anthropicCreate.mockImplementation(async (request: { tools?: { name: string }[]; messages: { content: string }[] }) => {
       const name = request.tools?.[0]?.name ?? "";
       const sent = request.messages[0]!.content;
-      const input = JSON.parse(sent) as { searches?: { i: number; search: string }[]; derivedType?: string; derivedSlug?: string; targetQuery?: string };
+      const input = JSON.parse(sent) as { searches?: { i: number; search: string }[] };
       const searches = input.searches ?? [];
       if (name === "topic-fit") fitSent.push(searches.length);
       const answers: Record<string, [unknown, number]> = {
         "topic-buyer-searches": [{ problems: phrased.slice(0, BUYER_SEARCHES.max), decisions: phrased.slice(BUYER_SEARCHES.max, 2 * BUYER_SEARCHES.max) }, 400],
-        "topic-typed": [{ typed: searches.map((entry) => entry.i) }, 80],
         "topic-fit": [
           { scores: searches.map((entry) => ({ i: entry.i, fit: fitOf.get(entry.search) ?? 2, fact: 0, angles: [] })) },
           21 * searches.length + 120 * TOPIC_FIT.titled,
         ],
-        "opportunity-typing": [{ type: input.derivedType, slug: input.derivedSlug, title: input.targetQuery }, 60],
         "topic-same-question": [{ pairs: [], apart: [] }, 20],
         "rival-inference": [
           { candidates: site.market.rivals.map((r) => ({ domain: r.domain, name: r.name, kind: "product", inMarket: true, basis: "ranks", closeness: "direct", reason: r.reason })) },
@@ -505,7 +503,7 @@ describe("the supply step of a pass that measured up to the typing reserve", () 
   it("the derivation after the stored report, opened at the line, gets every call it makes and closes inside the cap", async () => {
     // The panel run whose fit judgement cost the most: the German bakery, its own market, searches and SERPs.
     const { asked, warned, closed } = await deriveAtTheLine({ site: panel("2026-10-10-1374")[0]!, heldJudged: false });
-    for (const site of ["topic-buyer-searches", "topic-typed", "topic-fit", "opportunity-typing"]) {
+    for (const site of ["topic-buyer-searches", "topic-fit"]) {
       expect(asked.get(site)?.length ?? 0, site).toBeGreaterThan(0);
       expect(asked.get(site)!.every((outcome) => outcome === "success"), site).toBe(true);
     }
@@ -517,7 +515,6 @@ describe("the supply step of a pass that measured up to the typing reserve", () 
     const { asked, warned, closed, fitSent } = await deriveAtTheLine({ site: panel("2026-10-10-1374")[0]!, heldJudged: false, padTo: 2 * TOPIC_FIT.maxCandidates });
     expect(Math.max(...fitSent)).toBe(TOPIC_FIT.maxCandidates);
     expect(asked.get("topic-fit")).toEqual(["success"]);
-    // Typing eighty rows may meet the cap afterwards; the fit call is never the one refused.
     expect(warned.filter((line) => line.includes('"cap_hit"') && line.includes('"topic-fit"'))).toEqual([]);
     expect(closed).toBeLessThanOrEqual(CAPS.WEEK_C);
   });

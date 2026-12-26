@@ -11,7 +11,7 @@ import { isResting, isRetarget, OUTSIZED, type Winnability } from "./types";
 import { rightSizedBand } from "./winnability/band";
 import { outcomeOf } from "@/lib/measure/partition";
 import { ownSizeOf, proofOf, type Proof } from "./winnability/bars";
-import type { KnownMatch } from "@/lib/known-content/types";
+import type { KnownMatch, KnownPage } from "@/lib/known-content/types";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import { queryKey } from "./cluster";
 import { measuredVolume, neverSized } from "./intent";
@@ -90,7 +90,14 @@ function ownRankedOf(report: StoredReport | null): number | null {
   return own === undefined || !outcomeOf(own).read ? null : ownSizeOf(own, proofOf(report));
 }
 
-/** The page the site already has on each row's topic, fetched by every search the row answers and its title; an unreadable index refuses no topic. */
+/** The search each live page of ours was written for, by its address; none where the pages cannot be read. */
+export async function liveSearches(siteId: string): Promise<Map<string, string>> {
+  const pages = await opportunityStore().refreshPages(siteId).catch(() => []);
+  return new Map(pages.flatMap((page) => (page.row.targetQuery === null ? [] : [[addressKey(page.url), queryKey(page.row.targetQuery)] as const])));
+}
+
+/** The page the site already has on each row's topic, fetched by every search the row answers and its title, less a live
+ *  page judged not to answer it; an unreadable index refuses no topic. */
 async function coveredTopics(siteId: string, rows: readonly Opportunity[], market: MarketConclusion | null, domain: string | null): Promise<Map<string, KnownMatch>> {
   const out = new Map<string, KnownMatch>();
   const { alreadyCovered, productsOf } = await import("@/lib/known-content/match");
@@ -98,12 +105,14 @@ async function coveredTopics(siteId: string, rows: readonly Opportunity[], marke
   const names = domain === null ? [] : productsOf(domain, market);
   // A list or comparison is also matched on the products its page compares, which its search's words may not share.
   const products = { names, pages: names.length > 0 && rows.some((o) => contentTypeOf(o) === "listicle") ? await store.knownContentNear({ siteId, query: names.join(" or ") }) : [] };
+  const searchAt = rows.some((o) => o.evidence.uncovered !== undefined) ? await liveSearches(siteId) : new Map<string, string>();
   for (const row of rows) {
     if (row.family === "improve" || row.family === "fix") continue;
+    const mayAnswer = (page: KnownPage) => page.url === null || row.evidence.uncovered?.includes(searchAt.get(addressKey(page.url)) ?? "") !== true;
     const query = row.targetQuery ?? "";
     if (query.trim() === "") continue;
-    const near = [...new Map((await Promise.all([query, row.title ?? "", ...row.absorbedQueries].filter((q) => q.trim() !== "").map((q) => store.knownContentNear({ siteId, query: q })))).flat().map((page) => [`${page.source}:${page.ref}`, page])).values()];
-    const match = alreadyCovered({ query, title: row.title, absorbed: row.absorbedQueries, names, ...(contentTypeOf(row) === "listicle" ? { products } : {}) }, near, market);
+    const near = [...new Map((await Promise.all([query, row.title ?? "", ...row.absorbedQueries].filter((q) => q.trim() !== "").map((q) => store.knownContentNear({ siteId, query: q })))).flat().map((page) => [`${page.source}:${page.ref}`, page])).values()].filter(mayAnswer);
+    const match = alreadyCovered({ query, title: row.title, absorbed: row.absorbedQueries, names, ...(contentTypeOf(row) === "listicle" ? { products: { ...products, pages: products.pages.filter(mayAnswer) } } : {}) }, near, market);
     if (match !== null) out.set(row.id, match);
   }
   return out;
@@ -142,7 +151,8 @@ export async function assessReadiness(
     const stop = newestStop(o, drafts);
     return stop !== null && readsAsBefore(stop.read, stopTens, sited?.competitors ?? null);
   };
-  const measured = measuredMarketOf(market);
+  // What belongs to another market is the fit judgement's to say, never a word list's.
+  const inForce = measuredMarketOf(market), measured = inForce && { ...inForce, notOurMarket: [] };
   const offMarket = (o: Opportunity) => (o.family === "write" || o.family === "earn") && measured !== undefined && o.targetQuery !== null && neverMeasured(o.targetQuery, measured) !== null;
   // One narrowed read per row whose topic could be covered, before the loop, so `eligible` stays pure and synchronous.
   const covered = await coveredTopics(siteId, rows.map(readOpportunity), market, report?.domain ?? null);

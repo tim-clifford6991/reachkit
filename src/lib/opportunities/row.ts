@@ -98,6 +98,8 @@ export interface DismissedSearch {
   fit?: number | null;
   /** The topic a pass merged it into and by which link; absent where it was not merged. */
   merged?: Pick<Dismissal, "into" | "by">;
+  /** A pass dismissed it for its words alone, by a rule that then had no question of the business or of a page. */
+  recorded?: true;
 }
 
 const MERGED: ReadonlySet<Dismissal["by"]> = new Set<Dismissal["by"]>(["key", "top_ten", "same_question"]);
@@ -106,7 +108,7 @@ const MERGED: ReadonlySet<Dismissal["by"]> = new Set<Dismissal["by"]>(["key", "t
 export function dismissedSearchesOf(row: Pick<OpportunityRow, "id" | "target_query" | "volume" | "stopped" | "absorbed_queries" | "business_fit">, dismissal?: Dismissal): DismissedSearch[] {
   const stopped = row.stopped === true;
   const queries = [row.target_query, ...(stopped ? (row.absorbed_queries ?? []) : [])];
-  return queries.flatMap((query) => (query === null ? [] : [{ id: row.id, query, volume: row.volume, stopped, fit: row.business_fit ?? null, ...(dismissal !== undefined && MERGED.has(dismissal.by) ? { merged: dismissal } : {}) }]));
+  return queries.flatMap((query) => (query === null ? [] : [{ id: row.id, query, volume: row.volume, stopped, fit: row.business_fit ?? null, ...(dismissal === undefined ? {} : MERGED.has(dismissal.by) ? { merged: dismissal } : { recorded: true as const }) }]));
 }
 
 /** The row as the engine reads it: the schema's check constraints keep each cast's closed set, and dates in `evidence`

@@ -12,7 +12,6 @@ import {
   askedTopics,
   brandsOf,
   namesAnyBrand,
-  noLongerRelevant,
   proposedTopics,
 } from "../../../src/lib/opportunities/derive/topics";
 import { AT, question, reportOf, serp } from "../fixtures";
@@ -48,7 +47,7 @@ const SITES = {
 
 const onMarket = (domain: keyof typeof SITES, query: string): boolean => {
   const { report, market } = SITES[domain];
-  return askedOnMarket(query, { market, ...brandsOf({ report, market }) });
+  return askedOnMarket(query, brandsOf({ report, market }));
 };
 
 describe("a search that names the business is never a topic, on the asked path", () => {
@@ -89,11 +88,9 @@ describe("baeckerei-hinkel.de's stored search results, through the asked path", 
     const queries = askedTopics(seen, AT, Number.POSITIVE_INFINITY).map((topic) => topic.query);
     const report = siteReport(site.domain, site.profile);
     const { own, rivals } = brandsOf({ report, market: site.market });
-    // What the asked path kept before this rule: the searches on the market in force.
-    const before = queries.filter((query) => noLongerRelevant(query, { market: site.market, own }) === null);
-    const after = new Set(queries.filter((query) => askedOnMarket(query, { market: site.market, own, rivals })));
-    const lost = before.filter((query) => !after.has(query));
-    expect(lost).toEqual(before.filter((query) => namesAnyBrand(query, own)));
+    const after = new Set(queries.filter((query) => askedOnMarket(query, { own, rivals })));
+    const lost = queries.filter((query) => !after.has(query));
+    expect(lost).toEqual(queries.filter((query) => namesAnyBrand(query, own)));
     expect(lost).toEqual([
       "bäckerei hinkel düsseldorf",
       "bäckerei hinkel düsseldorf brotsorten",
@@ -103,6 +100,6 @@ describe("baeckerei-hinkel.de's stored search results, through the asked path", 
       "bäckerei hinkel online-shop",
       "bäckerei hinkel produkte",
     ]);
-    expect(before.length - lost.length).toBe(218);
+    expect(queries.length - lost.length).toBe(219);
   });
 });

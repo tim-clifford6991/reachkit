@@ -164,12 +164,12 @@ export const SERP_RIVAL_SIZING = Object.freeze({
 /** What a paid pass's measurement may not spend of its cap (SPEC §0): the
  *  stages stop at the cap less this, and the derivation after the stored
  *  report spends from it. Sized to reservations, since the cap checks
- *  reservations. A pass types its opportunities out of the same cap after its
- *  report is stored, and four Haiku calls at `INFERENCE_PRICE_BOOK.haiku`
+ *  reservations. A pass judges its topics out of the same cap after its
+ *  report is stored, and two Haiku calls at `INFERENCE_PRICE_BOOK.haiku`
  *  come to about a cent. The peak is the fit judgement's one-attempt
  *  reservation (`INFERENCE_ATTEMPTS`): its input plus
  *  `INFERENCE_MAX_OUTPUT_TOKENS["topic-fit"]` at the Sonnet price, 5.1¢ of
- *  output, after the buyer searches and their check have settled about 0.4¢.
+ *  output, after the buyer searches have settled about 0.2¢.
  *  Eight covers a fit input, each search's top titles included, of up to
  *  about 12k tokens. */
 export const TYPING_RESERVE_C = 8;
@@ -242,9 +242,6 @@ export const MARKET_CLEARLY_BETTER = 0.5;
 
 /** How many judgements a market keeps: the newest. */
 export const SEARCH_JUDGEMENTS_KEPT = 200;
-
-/** Suggestion seeds the top-up may buy in one week; a seed the vendor cache holds is read at 0¢ and not counted. */
-export const TOPUP_SEEDS = 3;
 
 /** The leading country must be named by at least this many times the rows
  *  of the next, as `languageOfText` asks of a language. */

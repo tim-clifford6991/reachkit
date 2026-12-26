@@ -14,13 +14,13 @@ import { addDays, daysToNextMonday, localDay } from "./week";
 
 const weekRows = (rows: readonly OpportunityRow[]): WeekRow[] => rows.map((row) => ({ id: row.id, target_query: row.target_query }));
 
-/** What the pass's top-up offered, offered from searches it bought, and wrote as rows, from the pass's stored supply row; `null` where none is stored. */
-async function topUpOf(siteId: string, scanId: string | undefined): Promise<{ offered: number; bought: number; kept: number } | null> {
+/** What the pass's top-up offered and wrote as rows, from the pass's stored supply row; `null` where none is stored. */
+async function topUpOf(siteId: string, scanId: string | undefined): Promise<{ offered: number; kept: number } | null> {
   if (scanId === undefined) return null;
   const record = (await opsEventRead("supply_pass", siteId, scanId))?.topUp;
   if (record === undefined) return null;
   const sources = Object.values(record.sources);
-  return { offered: sources.reduce((n, s) => n + s.offered, 0), bought: record.sources[2].offered, kept: sources.reduce((n, s) => n + s.added, 0) };
+  return { offered: sources.reduce((n, s) => n + s.offered, 0), kept: sources.reduce((n, s) => n + s.added, 0) };
 }
 
 /** The week's events as topics, and its verdicts, then the `WEEK_RESEARCH.rowsMax` best-ranked writable rows the commit checks, with the ranking it commits from. */

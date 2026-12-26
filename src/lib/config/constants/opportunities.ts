@@ -98,9 +98,9 @@ export const SELECTION = Object.freeze({                    // BUILD §6.7 step 
  *  pass asks the small tier to write, how many of them must be problems or
  *  how-tos, the words one is asked to run to (a longer one is kept), how many
  *  of the site's own problems, services and answered topics the call is
- *  shown, and how many proposals one "would a buyer search this?" check reads. */
+ *  shown. */
 export const BUYER_SEARCHES = Object.freeze({
-  max: 16, minProblems: 6, minWords: 2, aimWords: 9, coveredMax: 60, maxChecked: 60,
+  max: 16, minProblems: 6, minWords: 2, aimWords: 9, coveredMax: 60,
 } as const);
 
 /** SPEC §6 *Topics by business fit*: `gate`: below it a target is `low_fit`

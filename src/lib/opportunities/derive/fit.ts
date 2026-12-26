@@ -33,7 +33,7 @@ const FIT_SCHEMA = z.strictObject({
   subjects: z.array(z.strictObject({ name: z.string(), searches: z.array(z.number().int()) })).default([]),
 });
 
-const taskIn = (language: Language): string => [
+const taskIn = (language: Language, titled: number): string => [
   "Score each search's business fit for this product, 0 to 3: how much the product itself is the answer to the search.",
   "3 — the searcher would buy this product instead of what the top results list. The product against a named rival, a rival's alternatives, the product's category for its own buyer, its price, a guide to a buying decision in the product's own category (its types, how they differ, what to look for, what it costs, mistakes to avoid, how to choose), or the exact problem the product exists to solve end to end.",
   "2 — the product plainly helps with what is asked, but the searcher is not yet choosing a product like it.",
@@ -41,11 +41,11 @@ const taskIn = (language: Language): string => [
   // A site's own category, such as "best AI visibility tools for small businesses", was scored 1 as a generic list.
   "`market.category` and `market.synonyms` are the names buyers search this one market under. A search for the tools, software or services of any of them, or of a plain rewording of one, is the product's own category and not a neighbouring one: a 'best' list for it is 3 where it also names the product's buyer, and 2 otherwise.",
   "0 — no relation, or the search belongs to one of the markets in `notOurMarket`.",
-  "Judge against `market` and `product` only. Volume, and how the search is worded, say nothing about fit.",
+  "Judge against `market` and `product` only. Volume says nothing about fit.",
+  "Then ask whether a real person would type these words into Google or ask them of an AI assistant. A vendor's own label or positioning phrase that buyers do not say, with or without a price or an audience attached, two things joined that nobody looks up together, or words no person would choose score 1 at most, and never 0 for the wording alone. An entry marked `seen` was searched or shown on Google, and a named product with 'alternatives', 'vs' or 'pricing' is how buyers write: take both as real wording.",
   "Score each search on its own against this scale, never against the other searches. Between two scores, give the lower.",
   "For each search scored 2 or 3, give `fact`: the `i` of the `product.knowledge` passage that shows this business can answer it from what it sells, does or knows. A search no passage answers is 1 at most. For 0 and 1, null.",
-  `For each search scored 3, the first ${TOPIC_FIT.titled} of them, give \`angles\`: ${ANGLE_ASK.pages}`,
-  `${ANGLE_ASK.title(language)} For every other search, no angles.`,
+  ...(titled === 0 ? ["Give no angles."] : [`For each search scored 3, the first ${titled} of them, give \`angles\`: ${ANGLE_ASK.pages}`, `${ANGLE_ASK.title(language)} For every other search, no angles.`]),
   "Last, put the index of every search, and of every entry of `others`, in one group of `subjects`: what the searcher is trying to sort out, named in one to four plain words. Rewordings, lists, comparisons, prices and named products of one kind of thing are one subject. Another problem, task or kind of help is another subject, also where this product answers both. Use a name in `named` word for word where one fits. `others` get no score.",
 ].join(" ");
 
@@ -54,6 +54,8 @@ export interface FitSearch {
   /** The first titles of its stored top ten: what already ranks, which an angle must not merely repeat. */
   ranks?: readonly string[];
   source: TopicSource;
+  /** Google measured searches for it or showed it, so its wording is a buyer's. */
+  seen?: boolean;
   update?: boolean; // An update of the site's own page is no new topic, so it needs no passage.
 }
 
@@ -151,10 +153,10 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
           rivals: a.market.rivals.map((rival) => rival.name || rival.domain),
         };
 
-  const ask = () => llm(c, {
+  const ask = (of: readonly number[], titled: number) => llm(c, {
     site: FIT_CALL_SITE,
     input: {
-      task: taskIn(a.locale?.language ?? "en"),
+      task: taskIn(a.locale?.language ?? "en", titled),
       product: {
         domain: a.domain,
         offering: a.profile?.offeringType ?? null,
@@ -162,7 +164,7 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
         ...(a.knowledge == null ? {} : { knowledge: a.knowledge.map((passage, i) => ({ i, about: passage.about, text: passage.text })) }),
       },
       market,
-      searches: searches.map((search, i) => ({ i, search: search.query, source: search.source, ...(search.ranks?.length ? { ranks: search.ranks } : {}) })),
+      searches: of.map((i) => [i, searches[i]!] as const).map(([i, search]) => ({ i, search: search.query, source: search.source, ...(search.seen === true ? { seen: true } : {}), ...(search.ranks?.length ? { ranks: search.ranks } : {}) })),
       others: others.map((search, k) => ({ i: searches.length + k, search })),
       named: a.named ?? [],
     },
@@ -170,8 +172,19 @@ async function judgeBatch(c: CostContext, a: FitAsk): Promise<FitRead> {
     tier: "sonnet",
     ...(a.locale === undefined ? {} : { locale: a.locale }),
   });
-  // Asked once more only where the answer came back unreadable, never cut off or refused; the cap still decides.
-  const first = await ask(), answer = first.kind === "unmeasured" && first.because === "parse" ? await ask() : first;
-  if (answer.kind === "unmeasured") return read(new Map(), answer.because ?? (answer.reason === "not_attempted" ? "spend_limit" : "no_answer"));
-  return read(fitsOf(answer.value.scores, searches, a.knowledge ?? null, { own: [a.domain], rivals: a.market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [], ...(a.locale === undefined ? {} : { language: a.locale.language }) }), "left_out", subjectsOf(answer.value.subjects));
+  const names = { own: [a.domain], rivals: a.market?.rivals.flatMap((rival) => [rival.name, rival.domain]) ?? [], ...(a.locale === undefined ? {} : { language: a.locale.language }) };
+  const all = searches.map((_, i) => i), fits = new Map<number, FitJudgement>(), subjects = new Map<number, string>();
+  // What the first answer left without a score is asked once more, without titles so a cut-off one fits; the cap still decides.
+  for (const titled of [TOPIC_FIT.titled, 0]) {
+    const missing = all.filter((i) => !fits.has(i));
+    if (missing.length === 0) break;
+    const answer = await ask(missing, titled);
+    if (answer.kind === "unmeasured") {
+      if (answer.reason === "not_attempted" || titled === 0) return read(fits, answer.because ?? (answer.reason === "not_attempted" ? "spend_limit" : "no_answer"), subjects);
+      continue;
+    }
+    for (const [i, judged] of fitsOf(answer.value.scores, searches, a.knowledge ?? null, names)) if (missing.includes(i)) fits.set(i, judged);
+    for (const [i, name] of subjectsOf(answer.value.subjects)) if (!subjects.has(i)) subjects.set(i, name);
+  }
+  return read(fits, "left_out", subjects);
 }

@@ -323,7 +323,7 @@ describe("a short week's top-up offers distinct topics first, and keeps what the
     const topTens = new Map([...storedSerps(site.domain)].map(([query, read]) => [query, read.rows.slice(0, 10).flatMap((row) => (row.url === undefined ? [] : [canonicalUrl(row.url)]))]));
     const record = topUpRecord(held.filter(writable).length);
     // Re-run 14's offer: 15 searches into the pass's one fit call.
-    const offers = topUpTopics({ record, report, market: site.market, ownRanked: 0, language: "en", own: site.profile.brandTokens, rivals: site.market.rivals.map((rival) => rival.name), written: [], asked: [], taken: [], held, topTens, area: null, max: 15 });
+    const offers = topUpTopics({ record, report, market: site.market, ownRanked: 0, own: site.profile.brandTokens, rivals: site.market.rivals.map((rival) => rival.name), written: [], asked: [], taken: [], held, topTens, max: 15 });
     // The fit is stubbed at the gate: every offer is written, so only the collapse decides what the week gains.
     const candidates = offers.map((topic) => ({ ...candidateFor(topic, { siteId: SITE_ID, scanId: "scan", report, market: site.market, ownRanked: 0 }), businessFit: TOPIC_FIT.gate }));
     const plan = collapse({ existing: held, candidates, brandTokens: brandTokensOf(report), topTens, market: site.market });
