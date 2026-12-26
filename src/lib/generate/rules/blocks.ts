@@ -22,8 +22,9 @@ import { PAGE_BLOCKS } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import { bodyWords, type LengthRange } from "../length";
 import type { Template } from "../templates";
+import { namesBrand } from "./brand";
 import { alikeHeadings } from "./headings";
-import { hasLink, headingKey, sourceBlocksOf, splitSentences, type SourceBlock } from "./text";
+import { hasLink, headingKey, linksOf, renderOf, sourceBlocksOf, splitSentences, type SourceBlock } from "./text";
 import type { RuleFailure } from "./types";
 
 /** The blocks a page can be stopped for, in the order they are checked. */
@@ -75,7 +76,7 @@ export interface BlockRuleInputs {
   /** The product a page of alternatives is about, where its table has its row. The page then
    * carries its section once; never otherwise. It is not among `rivals`. */
   baseline?: string;
-  /** The business's name: a step that names it, or links its own site, is the business's own. */
+  /** The business's name: a step that names it, or links its home page, is the business's own. */
   businessName?: string | null;
 }
 
@@ -289,14 +290,16 @@ function linksOwnSite(raw: string, domain: string): boolean {
   });
 }
 
-/** A step is the business's own where it links the business's site or says
- *  its name, or its domain's own label ("acme" of acme.com), as a word. */
-function namesBusiness(raw: string, blocks: Pick<BlockRuleInputs, "domain" | "businessName">): boolean {
-  if (linksOwnSite(raw, blocks.domain)) return true;
-  const said = ` ${raw.toLowerCase().replace(/\]\([^)]*\)/g, "]").replace(/[^\p{L}\p{N}]+/gu, " ")} `;
-  const label = hostOf(blocks.domain).split(".")[0] ?? "";
-  const name = (blocks.businessName ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  return [name, label].some((word) => word.length > 2 && said.includes(` ${word} `));
+/** The steps that offer the business instead of doing the task: each names it or links its home page, on a page whose title does not. */
+const ownSteps = (steps: readonly SourceBlock[], title: string, a: { businessName: string | null; domain: string }): SourceBlock[] =>
+  namesBrand(title, a) ? [] : steps.filter((step) => namesBrand(renderOf(step.raw), a) || linksOf(step.raw).some((url) => URL.canParse(url) && hostOf(url) === hostOf(a.domain) && new URL(url).pathname === "/"));
+
+/** A steps section without the steps its template does not allow the business, where enough others are left. */
+export function withoutOwnSteps(body: string, title: string, a: { template: Pick<Template, "blocks">; businessName: string | null; domain: string }): string {
+  const { min, own: allowed } = a.template.blocks.steps ?? { min: 0 };
+  const steps = sourceBlocksOf(body).filter((block) => NUMBERED_RE.test(block.raw)), own = ownSteps(steps, title, a);
+  if (allowed === undefined || own.length <= allowed || steps.length - own.length < min) return body;
+  return own.reduceRight((text, step) => text.slice(0, step.from).trimEnd() + text.slice(step.to), body);
 }
 
 /** The first required block the page lacks, or `null` where it has all. */
@@ -365,7 +368,7 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
       .filter((block) => NUMBERED_RE.test(block.raw));
     if (steps.length < template.blocks.steps.min || steps.length > template.blocks.steps.max) return "steps";
     const own = template.blocks.steps.own;
-    if (own !== undefined && steps.filter((step) => namesBusiness(step.raw, blocks)).length > own) return "own_steps";
+    if (own !== undefined && ownSteps(steps, a.title, { businessName: blocks.businessName ?? null, domain: blocks.domain }).length > own) return "own_steps";
   }
   // Any numbered list, steps or not, counts 1, 2, 3.
   if (!stepsInOrder(markdown)) return "steps_order";

@@ -20,8 +20,8 @@ export const businessSection = (also: string, onlyWith?: SectionFacts): Template
 export const howTo: Template = {
   type: "how_to",
   // The task's own steps, from cited outside facts — the platform's or authority's documentation
-  // first — with this business as at most one step.
-  for: "Get the reader through one task, step by step, so that they can finish it from this page alone, as the outside sources in `pack.claims` describe it — the platform's or authority's own documentation (`primary`) first — with this business's product or process as at most one step.",
+  // first — with the business in the closing sections only.
+  for: "Get the reader through one task, step by step, so that they can finish it from this page alone, as the outside sources in `pack.claims` describe it — the platform's or authority's own documentation (`primary`) first — with this business offered after the task is done, never as one of its steps.",
   // The specific is a result, a number or a price the pack holds.
   sections: [
     {
@@ -30,7 +30,7 @@ export const howTo: Template = {
     },
     {
       key: "steps",
-      task: "The steps: after the opening paragraph, a numbered list, each step one action and its result, drawn from `pack.claims` and linking the claim's `url` in the step. Give each the exact button, setting, amount, time, temperature, place or words its claim gives, never \"adjust\" or \"set it up\" alone; where two claims give the same step, use the one of the best `tier`, whose page owns it. At most one step is this business's own product or process. Where the claims hold no step, say what the reader needs and never invent one.",
+      task: "The steps: after the opening paragraph, a numbered list, each step one action and its result, drawn from `pack.claims` and linking the claim's `url` in the step. Give each the exact button, setting, amount, time, temperature, place or words its claim gives, never \"adjust\" or \"set it up\" alone; where two claims give the same step, use the one of the best `tier`, whose page owns it. Every step is something the reader does to get the task done: never an offer, an alternative to doing it, or a mention of this business, which stand in the page's last sections only. Where the claims hold no step, say what the reader needs and never invent one.",
       block: "steps",
     },
     { key: "check", task: "Say what the reader sees, hears or measures when it has worked, as signs they can check one by one, from the steps and what the outside sources say." },
@@ -49,13 +49,13 @@ export const howTo: Template = {
     // section answers.
     {
       key: "asked",
-      task: "One question from `pack.questions` that no other section of this page answers, as its heading in the buyer's words: answer it in two or three sentences from the facts, then the detail. Leave this section out where `pack.questions` holds no such question.",
+      task: "One question from `pack.questions` that no other section of this page answers and its reader would ask while doing the task, as its heading in the buyer's words: answer it in two or three sentences from the facts, then the detail. Leave this section out where `pack.questions` holds no such question.",
       repeat: { min: 0, max: 3 },
     },
     businessSection("Link its product page.", "fit"),
     { key: "next_step", task: "Say what the reader does next, linking the product page." },
   ],
-  blocks: { steps: { min: 3, max: 10, own: 1 }, faq: { max: 6 } },
+  blocks: { steps: { min: 3, max: 10, own: 0 }, faq: { max: 6 } },
   length: { floor: 1400, target: 1900, ceiling: 3000, kept: 2000, keptAim: { floor: 1200, target: 1600 } },
   research: true,
   sources: CITES_MARKET.min,
