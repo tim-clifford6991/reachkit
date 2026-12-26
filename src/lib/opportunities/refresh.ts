@@ -3,6 +3,7 @@
 // search, carrying that row's volume, band, fit and acceptance test. Causes:
 //   link    another live page is near and not linked (`generate/link-plan.ts`);
 //   edited  the customer saved changed words for it (`generate/edit-live.ts`).
+import { REPLACED } from "@/lib/publish/destinations/hosted/moved";
 import { addressKey, holdsOf, type Hold } from "@/lib/publish/take-down/standing";
 import { measured } from "@/lib/measure/measured";
 import { googleRead, readingOf, type PageReading } from "@/lib/measure/page-reading";
@@ -88,6 +89,9 @@ interface PublicationRow {
   } | null;
 }
 
+/** Whether a version makes the page at its address ours: a new page, or a retarget, which moved one of ours to an address of its own. */
+const isOurs = (o: { family: string; evidence: unknown }): boolean => o.family === "write" || o.family === "earn" || isRetarget({ evidence: o.evidence as Evidence | null });
+
 /** The site's live pages that ReachKit wrote, each at its current version. */
 export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
   const { data, error } = await everyRow(() =>
@@ -113,8 +117,7 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
     if (publication.live_url === null || publication.published_at === null || opportunity === null) continue;
     if (typeof opportunity.family !== "string" || typeof opportunity.id !== "string") continue;
     const url = publication.live_url;
-    // A retarget of one of ours moved it to an address of its own: the page there is still ours.
-    if (opportunity.family === "write" || opportunity.family === "earn" || isRetarget(readOpportunity(opportunity))) ours.add(url);
+    if (isOurs(opportunity)) ours.add(url);
     // A fix of a page's metadata is not a version of its content.
     if (opportunity.family === "fix") continue;
     const meta = publication.drafts?.meta ?? {};
@@ -133,5 +136,19 @@ export async function ownLivePages(siteId: string): Promise<OwnLivePage[]> {
       ...(shown === null ? {} : { shown: { impressions: shown.impressions, clicks: shown.clicks, indexed: shown.indexed } }),
     });
   }
+  // An update's own row does not say whose page it updates: the versions it replaced do, read without their large bodies.
+  const replaced = await everyRow(
+    (urls) =>
+      dbAdmin()
+        .from("publications")
+        .select("id, live_url, drafts(opportunities(family, evidence))")
+        .eq("site_id", siteId)
+        .eq("unpublish_outcome", REPLACED)
+        .in("live_url", [...urls])
+        .order("id"),
+    [...pages.keys()].filter((url) => !ours.has(url))
+  );
+  if (replaced.error) throw new Error(`refresh: reading replaced versions for ${siteId}: ${replaced.error.message}`);
+  for (const { live_url: url, drafts } of replaced.data) if (url !== null && drafts?.opportunities != null && isOurs(drafts.opportunities)) ours.add(url);
   return [...pages.values()].filter((page) => ours.has(page.url));
 }
