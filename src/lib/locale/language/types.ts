@@ -44,6 +44,14 @@ export interface ShapeWords {
   asksPrice: string;
   /** A statement of what a buyer agrees to: an exclusion, a minimum, cancelling, a refund. */
   buyingTerms: string;
+  /** What a sale comes with, a price's figure aside: how it is delivered and what is taken off. */
+  offerTerms: string;
+  /** The words of an address, spaces between them, of a section that sells to other businesses, and of one that sells to homes. */
+  tradeSection: string;
+  homeSection: string;
+  /** A buyer or a search named as a business, and as a person at home. */
+  tradeBuyers: string;
+  homeBuyers: string;
   /** A result that sells a service by the engagement: an agency, a consultancy, a list of either. */
   agency: string;
   /** A question about a word itself — its meaning, a synonym, how it is said: another sense than a
