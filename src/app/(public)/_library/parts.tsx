@@ -317,7 +317,7 @@ export function BackLink(p: {
   next: readonly { slug: string; title: string; line: string }[];
 }): React.JSX.Element {
   return (
-    <nav aria-labelledby={NEXT_ID} className="flex min-w-0 flex-col gap-4" data-testid="read-next">
+    <nav aria-labelledby={NEXT_ID} className="flex min-w-0 flex-col gap-4 pt-6" data-testid="read-next">
       <p id={NEXT_ID} className="text-base-content/70 text-xs font-semibold tracking-wide uppercase">
         {copy("library.next")}
       </p>
