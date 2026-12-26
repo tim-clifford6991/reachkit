@@ -186,7 +186,7 @@ export const CHROME_COPY = Object.freeze({
   "how.true.passed": "Every check passed",
   "how.disclosure": "Written with Claude, an AI model, from your own site.",
   "how.current.title": "Checked on Google every Monday",
-  "how.current.working": "Top {workingPlaces} on Google, or linked by AI",
+  "how.current.working": "On Google’s first two pages, or linked by AI",
   "how.current.climbing": "Moving up on Google",
   "how.current.too_early": "Too soon to judge",
   "how.current.not_moving": "No gain on Google in {stallWeeks} weeks",
