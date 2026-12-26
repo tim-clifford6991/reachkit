@@ -370,8 +370,8 @@ export const REPEATED_ON_SHARE = 0.5;
 export const SHARE_MIN_ANSWERS = 5;
 
 /** A list page states what the scan's AI answers named or linked only where it read this many `answers` to this many
- *  `questions`; of outside sites it lists at most `sites`, each linked by `siteShare` of them or more. */
-export const MEASURED_PAGE = Object.freeze({ questions: 10, answers: 20, sites: 5, siteShare: 0.1 } as const);
+ *  `questions`. */
+export const MEASURED_PAGE = Object.freeze({ questions: 10, answers: 20 } as const);
 
 /** The most rivals the report's facts name, one sentence each — the ones cited most. */
 export const MAX_RIVAL_FACTS = 3;
