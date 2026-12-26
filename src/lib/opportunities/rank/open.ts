@@ -1,5 +1,4 @@
-// SPEC §7 — the one ranked list: business fit, then `ai_gap`, then the subject fewer pages hold, then integer points
-// (`points.ts`), then band, volume, age and id, so two reads of the same rows give one order. The week is the top of it.
+// SPEC §7 — the one ranked list: business fit, then the subject fewer pages hold, then integer points (`points.ts`), then band, volume, age and id, so two reads of the same rows give one order. The week is the top of it.
 //
 // `unblock` never appears here: the store's `openRankable` excludes the Fix
 // family. A `not-yet` target is ranked, with fewer points (`points.ts`).
@@ -33,9 +32,9 @@ export interface Scored {
 
 /** Winnable before reach before outsized, so a tie in points goes to what the site can win now. */
 const bandOrder = (o: Opportunity): number => (o.fitBand === "winnable" ? 2 : o.fitBand === OUTSIZED ? 0 : 1);
-/** Highest first by fit, `ai_gap`, fewest pages `before` on its subject, points, band and measured volume, then the older row, then id. */
+/** Highest first by fit, fewest pages `before` on its subject, points, band and measured volume, then the older row, then id. */
 function byRank(a: Scored, b: Scored): number {
-  const key = (s: Scored) => [fitOf(s.opportunity), Number(s.parts.some((part) => part.part === "ai_gap")), -(s.before ?? 0), s.points, bandOrder(s.opportunity), volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
+  const key = (s: Scored) => [fitOf(s.opportunity), -(s.before ?? 0), s.points, bandOrder(s.opportunity), volumeOrder(s.opportunity), -s.opportunity.createdAt.getTime()];
   const [x, y] = [key(a), key(b)];
   const first = x.findIndex((value, n) => value !== y[n]);
   if (first >= 0) return y[first]! - x[first]!;

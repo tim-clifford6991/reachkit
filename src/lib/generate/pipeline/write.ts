@@ -252,14 +252,14 @@ const CORRECTIONS_RULE =
 const OWN_DATA_RULE =
   "`pack.ownData` is this business's own measurement. State it once, in one sentence of your own in the section it fits best, as our measurements with its date and its figures exactly as `passage` gives them. Say only what was measured: never what it proves, causes or will lead to, and never who else measured it.";
 
-/** SPEC §6 *Where topics come from*: the competitor a question's `ai_gap` row was found winning, which research reads first. */
+/** SPEC §6 *Where topics come from*: the competitor a question was found won by, in an AI answer or on Google, which research reads first. */
 export function competitorOf(o: Pick<Opportunity, "evidence">): string | null {
   return o.evidence.family === "write" ? (o.evidence.win?.competitor ?? null) : null;
 }
 
 /** The winning competitor is named in the body through the pack's own claims about it, never by the writer's word. */
 const COMPETITOR_RULE =
-  "`competitor` is named in the answers to this question today where this business is not. Beyond the words of `pack.target.searches`, name it only in the body, and only in a sentence that states one of `pack.claims` about it (whose `product` is `competitor`) in that claim's words and links that claim's url; where such a claim says what it does well, say so. Where `pack.claims` hold nothing about it, name it nowhere else.";
+  "`competitor` is found on this question today, in the AI answers to it or on Google, where this business is not. Beyond the words of `pack.target.searches`, name it only in the body, and only in a sentence that states one of `pack.claims` about it (whose `product` is `competitor`) in that claim's words and links that claim's url; where such a claim says what it does well, say so. Where `pack.claims` hold nothing about it, name it nowhere else.";
 
 export interface WriteInputs {
   template: Template;

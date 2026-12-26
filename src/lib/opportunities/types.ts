@@ -389,6 +389,7 @@ export type PlaceRule =
   | "linked by AI: one more in its cluster";
 
 /** One part of a row's points, as the plan stores it. */
+/** `ai_gap` scores no row now; a stored reason may still hold it. */
 export type PointPart = "fit" | "demand" | "ai_gap" | "rising" | "timely" | "linked_by_ai" | "new_site" | "outsized" | "no_demand" | "no_footprint" | "works_here" | "not_working_here";
 
 /** `opportunities.plan_reason`: the points a committed row ranked by, the parts they sum from, and the rule that placed it. */

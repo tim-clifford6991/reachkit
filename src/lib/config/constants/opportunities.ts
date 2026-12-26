@@ -238,7 +238,6 @@ export const NEW_SITE = Object.freeze({ rankedBelow: 30, points: 1 });
 export const POINTS = Object.freeze({
   fit: { 3: 3, 2: 1 } as Readonly<Record<number, number>>,
   demand: { measured: 2, asked: 1 },
-  aiGap: 2,
   rising: 2,
   linkedByAi: 1,
   outsized: -2,
