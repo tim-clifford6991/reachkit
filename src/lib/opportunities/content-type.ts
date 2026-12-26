@@ -73,7 +73,7 @@ export function contentTypeOf(
   if (SHAPED.has(o.type) && o.evidence !== undefined && o.evidence !== null && "shape" in o.evidence && o.evidence.shape === "offering") return "offering";
   if (ideas) return "qa";
   const text = wordsOf(o.targetQuery);
-  if (LISTICLE_SHAPES.test(text)) return "listicle";
+  if (LISTICLE_SHAPES.test(text) && !SHAPES.task.test(text)) return "listicle";
   if (HOW_TO_SHAPES.test(text)) return "how_to";
   if (INSIGHTS_SHAPES.test(text) || isRising(o.evidence)) return "insights";
   if (RESEARCH_SHAPES.test(text)) return "research";

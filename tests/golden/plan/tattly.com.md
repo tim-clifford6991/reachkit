@@ -10,11 +10,11 @@ Supply: 10 of 10 committed, short 2; stored topics product 5, category 5, best_x
 | 1 | 2026-10-20 | inked by dani alternatives | comparison_page | listicle | 3 | — | 3 | fit 3 | best | — |
 | 2 | 2026-10-21 | easytatt alternatives | comparison_page | listicle | 3 | — | 3 | fit 3 | best | — |
 | 3 | 2026-10-22 | ink bond alternatives | comparison_page | listicle | 3 | — | 3 | fit 3 | best | — |
-| 4 | 2026-10-23 | tattooed now alternatives | comparison_page | listicle | 3 | — | 3 | fit 3 | best | — |
-| 5 | 2026-10-24 | inkbox alternatives | comparison_page | listicle | 3 | 390 | 3 | fit 3 + demand 2 + outsized -2 | best | — |
-| 6 | 2026-10-25 | temporary tattoos for adults | answerable_page | update | 2 | 1900 | 1 | fit 1 + demand 2 + outsized -2 | best | — |
-| 7 | spare | realistic temporary tattoos | expand_page | update | 2 | 1600 | 1 | fit 1 + demand 2 + outsized -2 | best | — |
-| 8 | spare | waterproof temporary tattoos | answer_page | qa | 2 | 720 | 1 | fit 1 + demand 2 + outsized -2 | best | — |
+| 4 | 2026-10-23 | waterproof temporary tattoos | answer_page | qa | 2 | 720 | 1 | fit 1 + demand 2 + outsized -2 | best | — |
+| 5 | 2026-10-24 | tattooed now alternatives | comparison_page | listicle | 3 | — | 3 | fit 3 | best | — |
+| 6 | 2026-10-25 | inkbox alternatives | comparison_page | listicle | 3 | 390 | 3 | fit 3 + demand 2 + outsized -2 | best | — |
+| 7 | spare | temporary tattoos for adults | answerable_page | update | 2 | 1900 | 1 | fit 1 + demand 2 + outsized -2 | best | — |
+| 8 | spare | realistic temporary tattoos | expand_page | update | 2 | 1600 | 1 | fit 1 + demand 2 + outsized -2 | best | — |
 | 9 | spare | transfer tattoos | answerable_page | update | 2 | 590 | 1 | fit 1 + demand 2 + outsized -2 | best | — |
 
 | Not chosen | Type | Fit | Volume | Reason |

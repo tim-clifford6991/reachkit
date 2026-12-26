@@ -2,7 +2,7 @@
 // topic of that type takes from it. Pure; a weight, never a hold.
 import { KIND_NOT_WORKING_AT, POINTS } from "@/lib/config/constants";
 import { canonicalUrl } from "@/lib/measure/page-reading";
-import { contentTypeOf, type ContentType } from "../content-type";
+import { CONTENT_TYPES, contentTypeOf, type ContentType } from "../content-type";
 import type { PlanReason } from "../types";
 
 /** One live version of a page: what it was written as, and its own latest verdict, `null` where no week judged it. */
@@ -10,6 +10,9 @@ export interface JudgedVersion {
   url: string;
   row: Parameters<typeof contentTypeOf>[0];
   latest: { week: string; verdict: string } | null;
+  publishedAt?: string | null;
+  /** The type its draft was written as, which thin research may have changed. */
+  writtenAs?: string | null;
 }
 
 /** The live pages of one content type whose latest verdict is *Working*, and those *Not moving*. */
@@ -37,6 +40,18 @@ export function kindsOf(versions: readonly JudgedVersion[]): Map<ContentType, Ki
     kinds.set(kind, latest.verdict === "working" ? { ...held, working: held.working + 1 } : { ...held, notMoving: held.notMoving + 1 });
   }
   return kinds;
+}
+
+/** When a page of each content type was last put live, in ms: each address counts once, as the page it first was. */
+export function lastPublished(versions: readonly JudgedVersion[]): Map<ContentType, number> {
+  const pages = new Set<string>(), last = new Map<ContentType, number>();
+  for (const { url, row, publishedAt, writtenAs } of versions) {
+    const kind = CONTENT_TYPES.find((type) => type === writtenAs) ?? contentTypeOf(row), key = canonicalUrl(url), at = Date.parse(publishedAt ?? "");
+    if (pages.has(key) || kind === null || kind === "update" || Number.isNaN(at)) continue;
+    pages.add(key);
+    last.set(kind, Math.max(at, last.get(kind) ?? 0));
+  }
+  return last;
 }
 
 /** The part a topic of `kind` takes, with the counts it was decided on; `null` where the verdicts say neither. */

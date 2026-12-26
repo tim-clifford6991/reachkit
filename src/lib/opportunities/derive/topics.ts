@@ -242,14 +242,15 @@ export function askedOfReport(report: Pick<StoredReport, "questions" | "serps">)
 /**
  * SPEC §6: the questions and related searches buyers were seen asking beside the site's searches, as topics: each
  * SERP's "People also ask" first, one from each SERP in turn so no one search fills the list, then its related searches
- * the same way. One line each, no closing punctuation, at most `ASKED_TOPICS.maxWords` words, never the SERP's own
+ * the same way, a how-to ahead of the rest of its SERP's. One line each, no closing punctuation, at most `ASKED_TOPICS.maxWords` words, never the SERP's own
  * search, distinct, from a SERP no older than `ASKED_TOPICS.maxAgeDays`, and at most `ASKED_TOPICS.max`. Pure.
  */
 export function askedTopics(asked: readonly AskedBeside[], now: Date, max: number = ASKED_TOPICS.max): AskedTopic[] {
   const since = now.getTime() - ASKED_TOPICS.maxAgeDays * DAY_MS, fresh = asked.filter((serp) => serp.at === undefined || serp.at.getTime() >= since);
   const out: AskedTopic[] = [];
   const seen = new Set(fresh.map((serp) => queryKey(serp.term)));
-  for (const list of [(serp: AskedBeside) => serp.peopleAlsoAsk, (serp: AskedBeside) => serp.related]) {
+  const taskFirst = (texts: readonly string[]) => [...texts].sort((x, y) => Number(SHAPES.task.test(y.toLowerCase())) - Number(SHAPES.task.test(x.toLowerCase())));
+  for (const list of [(serp: AskedBeside) => taskFirst(serp.peopleAlsoAsk), (serp: AskedBeside) => taskFirst(serp.related)]) {
     const longest = Math.max(0, ...fresh.map((serp) => list(serp).length));
     for (let rank = 0; rank < longest; rank += 1) {
       for (const serp of fresh) {
