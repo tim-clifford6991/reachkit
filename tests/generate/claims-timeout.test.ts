@@ -4,10 +4,14 @@ import { expect, it, vi } from "vitest";
 import type { CostContext } from "../../src/lib/costs";
 import { toolUseMessage } from "../llm/fixtures";
 import { missingFrom, meetsStandard } from "../../src/lib/generate/standard";
-import { pack } from "./fixtures";
+import { RESEARCH } from "../../src/lib/config/constants";
+import { opportunity, pack, report, SITE_ID } from "./fixtures";
 
 const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
 vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: createMock }; } }));
+// A rival's home page links its prices, so its own pages are found without a network.
+vi.mock("../../src/lib/generate/pipeline/read-page", async (actual) => ({ ...(await actual<object>()), fetchBody: async (url: string) => (/\.(?:xml|txt)$/.test(url) ? null : { url, html: '<a href="/pricing">Pricing</a>', readAt: new Date() }) }));
+const { researchFor } = await import("../../src/lib/generate/research-queue");
 const { readClaims } = await import("../../src/lib/generate/pipeline/claims-read");
 const { researchMarket } = await import("../../src/lib/generate/pipeline/research");
 
@@ -50,4 +54,28 @@ it("research whose every claims call and half is cut off is pending, so no page 
   expect([createMock.mock.calls.length, research.facts, research.pending]).toEqual([4, [], true]);
   const short = pack({ type: "how_to", claims: [], questions: [] });
   expect(meetsStandard({ pack: { ...short, missing: missingFrom(short) }, pending: research.pending === true }).pending).toBe(true);
+});
+
+it("a list reads the pages of the competitor its question was found won by, in a place it already had", async () => {
+  createMock.mockReset().mockImplementation(async () => toolUseMessage({ claims: [], pages: [] }));
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  const read: string[] = [], paid: string[] = [];
+  const ledger = { ...cost, recordFetch: async (call: { source: string; cacheKey: string; costCents?: number; run: () => Promise<unknown> }) => {
+    if (call.source === "generate.research.read") read.push(call.cacheKey);
+    else if (call.source !== "generate.research.held") paid.push(call.source);
+    const payload = call.source === "generate.research.read" ? { ...pages[0]!, url: call.cacheKey, links: [] } : /serp|dataforseo/.test(call.source) ? { organic: [], peopleAlsoAsk: [], relatedSearches: [] } : await call.run();
+    return { payload, fresh: true, costCents: 0, storedAt: null };
+  } } as unknown as CostContext;
+  // One rival more than a list has places for; the winner is the last of them, so it was never read.
+  const rivals = Array.from({ length: RESEARCH.options + 1 }, (_, at) => `rival${at}.example`), winner = rivals.at(-1)!;
+  const research = async (competitor?: string) => {
+    read.length = paid.length = 0;
+    const base = opportunity({ targetQuery: "best plan pricing tools" }), evidence = { ...base.evidence, ...(competitor === undefined ? {} : { win: { signal: "prompt", competitor, absent: "" } }) } as typeof base.evidence;
+    await researchFor(ledger, { siteId: SITE_ID, site: { domain: "example.com", category: "plan pricing", rivals } as never, report: report(), publishDate: "2026-11-22", o: { ...base, evidence }, type: "listicle", as: "listicle", locale: { country: "US", language: "en" }, writingFor: { category: "plan pricing", synonyms: [], market: null } as never });
+    return { rivals: [...new Set(read.map((url) => new URL(url).hostname))].filter((host) => host.startsWith("rival")), paid: [...paid].sort(), calls: createMock.mock.calls.length };
+  };
+  const without = await research(), calls = without.calls, won = await research(winner);
+  expect([without.rivals.length, won.rivals.length]).toEqual([RESEARCH.options, RESEARCH.options]);
+  expect([without.rivals.includes(winner), won.rivals[0]]).toEqual([false, winner]);
+  expect([won.paid, won.calls - calls]).toEqual([without.paid, calls]);
 });
