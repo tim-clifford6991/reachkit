@@ -40,6 +40,30 @@ export function teardownOf(slug: string): Teardown | undefined {
   return TEARDOWNS.find((t) => t.slug === slug);
 }
 
+/** How many pages of its kind an article links at its foot. */
+const NEXT_SHOWN = 4;
+
+/** The pages to read next, from the page after this one and round again, so none is left without links in. */
+function nextOf<T extends { readonly name: string }>(all: readonly T[], here: T, kindOf: (item: T) => number): T[] {
+  const byKind = [...all].sort((a, b) => kindOf(a) - kindOf(b));
+  const at = byKind.indexOf(here);
+  // The same company's other tool first, then the same kind, then the kinds after it.
+  const far = (item: T): number => {
+    if (item.name.startsWith(here.name) || here.name.startsWith(item.name)) return 0;
+    return kindOf(item) === kindOf(here) ? 1 : 2;
+  };
+  return [...byKind.slice(at + 1), ...byKind.slice(0, at)].sort((a, b) => far(a) - far(b)).slice(0, NEXT_SHOWN);
+}
+
+export function nextComparisons(here: Comparison): Comparison[] {
+  return nextOf(COMPARISONS, here, (c) => COMPARISON_GROUPS.findIndex((g) => g.group === c.group));
+}
+
+/** A product read on the App Store is a phone app; the rest are tools for work. */
+export function nextTeardowns(here: Teardown): Teardown[] {
+  return nextOf(TEARDOWNS, here, (t) => (t.sources.some((s) => s.href.startsWith("https://apps.apple.com/")) ? 0 : 1));
+}
+
 export function answerOf(slug: string): Answer | undefined {
   return ANSWERS.find((a) => a.slug === slug);
 }

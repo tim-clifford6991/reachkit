@@ -24,7 +24,7 @@ import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { Resend } from "resend";
 
-export const TARGETS = ["https://reachkit.app/", "https://reachkit.app/api/health", "https://dev.reachkit.app/api/health"];
+export const TARGETS = ["https://reachkit.app/", "https://reachkit.app/api/health"];
 export const ISSUE_TITLE = "[down] reachkit.app";
 const REPO = "tim-clifford6991/reachkit";
 const DEFAULT_STATE = "/root/ops/reachkit/state/deadman.json";
