@@ -47,9 +47,9 @@ describe("repairRecorded", () => {
 
   it("a rival's short answer keeps a name that holds a digit, and loses only its unsourced sentence and what leans on it", () => {
     const answer = (words: string) => `:::answer\n${words}\n:::`, omnius = "Omnius is an agency for B2B SaaS and fintech companies.", choose = "Choose Omnius if you want an agency to do the work.";
-    const repair = (words: string) => repairRecorded(answer(words), ["rival_claim"], { brief: BRIEF, sources: [], rivals: ["omnius.so"] }).markdown;
+    const repair = (words: string) => repairRecorded(answer(words), ["rival_claim"], { brief: BRIEF, sources: [], rivals: ["omnius.so"], products: [{ domain: "omnius.so" }, { domain: "themissingbean.co.uk" }] }).markdown;
     expect(repair(`Peec AI is software. ${omnius} ${choose}`)).toBe(answer(`Peec AI is software. ${omnius} ${choose}`));
-    expect(repair(`Peec AI is software. Omnius plans start at EUR49. Its setup is extra. ${choose}`)).toBe(answer(`Peec AI is software. ${choose}`));
+    for (const stray of ["Its setup is extra.", "The entry plan covers one user.", "Der Einstiegstarif gilt für einen Nutzer."]) expect(repair(`Peec AI is software. Omnius plans start at SEK199. ${stray} ${choose} The Missing Bean sells beans.`)).toBe(answer(`Peec AI is software. ${choose} The Missing Bean sells beans.`));
   });
 
   it("test 6 (6fa22c97): the fact chosen for an Analyze AI page is never the /compare/semrush passage", () => {

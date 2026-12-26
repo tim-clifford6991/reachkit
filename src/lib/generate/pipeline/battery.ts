@@ -5,11 +5,13 @@ import { CLAIM_WORDS, DATED_AFTER_DAYS } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import type { Opportunity } from "@/lib/opportunities";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
+import { registrableDomain } from "@/lib/market/rivals/domains";
 import { pageTypeOf } from "@/lib/opportunities/page-type";
 import { stillAsked, type FitVerdict } from "../claims/fit";
 import { lengthRangeFor } from "../length";
 import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
+import { namedRivals } from "../rules/rivals";
 import { headingsOf } from "../rules/text";
 import type { HardRule, SiteRuleInputs } from "../rules/types";
 import type { SiteFacts } from "../store";
@@ -224,6 +226,7 @@ export async function checkPage(
         sources: b.brief.sources,
         rivals: b.site.rivals,
         domain: b.site.domain,
+        products: [{ domain: b.site.domain, name: b.site.businessName }, ...namedRivals(b.site.rivals, b.pack.business.market), ...b.pack.products, ...b.pack.claims.flatMap((claim) => registrableDomain(claim.url) ?? []).map((domain) => ({ domain }))],
         prose: inputs.prose,
         doNotClaim: b.site.doNotClaim,
         tabled: tabledHeading(b.template, page.sections),

@@ -2,7 +2,7 @@
 // The address decides a rival's or a wire's page; the claims call's label decides the rest, at 0¢.
 import { OUTSIDE_SITE_PAGES_A_WEEK } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
-import { languagePack, SHAPES } from "@/lib/locale/language";
+import { LANGUAGE_PACKS, languagePack, SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { brandOf, stemKey } from "@/lib/market/questions/select";
 import { nameLetters, registrableDomain } from "@/lib/market/rivals/domains";
@@ -31,9 +31,23 @@ export function namedIn(search: string, products: readonly { domain: string; nam
   for (let from = 0; from < words.length; from++) {
     for (let to = from + 1; to <= Math.min(words.length, from + 4); to++) runs.add(nameLetters(words.slice(from, to).join(" ")));
   }
-  return products
-    .filter((product) => [brandOf(product.domain), nameLetters(product.domain), nameLetters(product.domain.replace(/^(?:try|get|use)(?=[a-z0-9-]{3,}\.)/i, "")), nameLetters(product.name ?? "")].some((spelled) => spelled.length >= 3 && runs.has(spelled)))
-    .map((product) => product.domain);
+  return products.filter((product) => spellingsOf(product).some((spelled) => runs.has(spelled))).map((product) => product.domain);
+}
+
+const spellingsOf = (product: { domain: string; name?: string | null }): string[] =>
+  [brandOf(product.domain), nameLetters(product.domain), nameLetters(product.domain.replace(/^(?:try|get|use)(?=[a-z0-9-]{3,}\.)/i, "")), nameLetters(product.name ?? "")].filter((spelled) => spelled.length >= 3);
+
+// "ReachKit does both", "Omnius macht das": what it does was said in the sentence before.
+const SAID_BEFORE_RE = /\b(?:does|do) (?:this|that|it|both|the same|all of)\b|\bmacht (?:das|es|beides)\b/i;
+
+/** Whether a sentence says by itself which product it is about: its first or second word begins one's name ("Omnius
+ *  is…", "The Missing Bean sells…", "Choose Omnius…", "Wählen Sie Omnius…"), and it does not say "it" of another. */
+export function opensOnProduct(sentence: string, products: readonly { domain: string; name?: string | null }[]): boolean {
+  const words = said(sentence.replace(/^(\p{L}+) Sie /u, "$1 ")).split(" "), spelled = products.flatMap(spellingsOf);
+  if (SAID_BEFORE_RE.test(sentence) || LANGUAGE_PACKS.some((pack) => pack.backReferences.some((lead) => `${words.join(" ")} `.startsWith(`${lead} `)))) return false;
+  // Two words or more may stand for a longer name: "Square Mile" is Square Mile Coffee.
+  const names = (run: string, size: number): boolean => spelled.some((name) => name === nameLetters(run) || name === run.replaceAll(" ", "") || (size > 1 && run.length > 6 && name.startsWith(run.replaceAll(" ", ""))));
+  return [0, 1].some((from) => [1, 2, 3, 4].some((size) => from + size <= words.length && names(words.slice(from, from + size).join(" "), size)));
 }
 
 /** A page that compares options: a listicle, or a target shaped "X alternatives" in any language. */

@@ -21,7 +21,7 @@ import { renumberSteps } from "../rules/blocks";
 import { namesBrand } from "../rules/brand";
 import { checkUnsourcedTestimonial } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
-import { leansBack, leansOnLost } from "../rules/standalone";
+import { leansBack } from "../rules/standalone";
 import { checkRivalSource, factPageKeys, unsourcedRivalFigure } from "../rules/rivals";
 import { blocksOf, hasLink, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
@@ -33,6 +33,7 @@ import { topicWords } from "../rules/gaps";
 import type { Template } from "../templates";
 import type { ContextPack } from "./pack";
 import { isSentence, linkedPassage, sourceSentence } from "./compose";
+import { opensOnProduct } from "./source-tier";
 import type { PageParts } from "./write";
 
 /** The rules a repair in code is tried for, in the order it is applied. */
@@ -90,6 +91,8 @@ export interface RepairInputs {
   sources: readonly { url: string; text: string }[];
   /** The rivals recorded for the site, for the rival-figure repair; the business's own pages (`domain`) never source one's figure. */
   rivals?: readonly string[]; domain?: string;
+  /** Every product the page may name, this business among them: what a sentence of the short answer names to stand alone. */
+  products?: readonly { domain: string; name?: string | null }[];
   /** What the prose check reads, so a phrase it counts too often is dropped by its own count. */
   prose?: ProseRuleInputs;
   /** The sentences the fit check named (`fit_claim`'s `detail.sentences`). */
@@ -129,11 +132,12 @@ function applyEdits(markdown: string, edits: readonly Edit[]): string {
 /** Each sentence of each block outside a table through `fn`: a string replaces it, `null` drops it. A table's rows are
  *  never sentences, and a heading's own words are never dropped. What a drop leaves is judged by position, so it holds in
  *  any language: a block that loses any sentence but its last goes whole, and a section that loses its first paragraph
- *  goes with its heading. Kept: the short answer without its lost sentences and the ones that lean on them, and where its first is lost the answer as
- *  it stands, for the check to stop, or without it (`unchecked`: no check reads the page for that sentence again);
+ *  goes with its heading. Kept: the short answer up to a lost sentence and from the next that opens on one of `products`, so
+ *  none is read as being about another; where its first is lost the answer as it stands, for the check to stop, or
+ *  without it (`unchecked`: no check reads the page for that sentence again);
  *  a section whose table answers its heading, `tabled` naming the one code lays later; and the page's closing line.
  *  With `leans` a lost sentence takes only the ones after it that lean on it, and its section stands on what is left. */
-function mapSentences(markdown: string, fn: (piece: string, heading: boolean) => string | null, tabled?: string, unchecked = false, leans?: (piece: string) => boolean): string {
+function mapSentences(markdown: string, fn: (piece: string, heading: boolean) => string | null, tabled?: string, unchecked = false, leans?: (piece: string) => boolean, products: RepairInputs["products"] = []): string {
   const blocks = sourceBlocksOf(markdown).map((block) => {
     const marker = MARKER_RE.exec(block.raw)?.[0] ?? "", level = marker.trim().startsWith("#") ? marker.trim().length : 0;
     const table = TABLE_ROW_RE.test(block.raw.split("\n")[0]!);
@@ -141,7 +145,7 @@ function mapSentences(markdown: string, fn: (piece: string, heading: boolean) =>
     const mapped = pieces.map((piece) => fn(piece, level > 0) ?? (level > 0 ? piece : null));
     if (leans !== undefined) for (let n = 1; n < mapped.length; n++) if (mapped[n - 1] === null && leans(pieces[n]!)) mapped[n] = null;
     const lost = mapped.indexOf(null), answer = markdown.slice(0, block.from).trim() === ":::answer";
-    if (answer && lost > 0) for (let n = lost + 1; n < mapped.length; n++) if (mapped[n - 1] === null && leansOnLost(wordsOf(pieces[n]!))) mapped[n] = null;
+    if (answer && lost > 0) for (let n = lost + 1; n < mapped.length; n++) if (mapped[n - 1] === null && !opensOnProduct(wordsOf(pieces[n]!), products)) mapped[n] = null;
     const kept = lost === -1 ? mapped : answer && lost === 0 && !unchecked ? pieces : lost === pieces.length - 1 ? mapped.slice(0, lost) : answer || leans !== undefined ? mapped.filter((piece) => piece !== null) : [];
     const text = kept.length === 0 ? "" : marker + kept.join(" ");
     return { ...block, level, table, paragraph: marker === "" && !table, text: kept.every((piece, n) => piece === pieces[n]) && kept.length === pieces.length ? block.raw : text };
@@ -234,7 +238,7 @@ function repairNumerals(markdown: string, inputs: RepairInputs): string {
     // A link's text is never a bare figure — it takes in the words the figure counts.
     return widenNumberLinks(out);
     // A figure with no source goes with its sentence, never with the point it stood in.
-  }, inputs.tabled, false, (piece) => leansBack("", wordsOf(piece), language));
+  }, inputs.tabled, false, (piece) => leansBack("", wordsOf(piece), language), inputs.products);
 }
 
 /** A rival's figure with no fact's page beside it, linked to the page among the facts' that states it as the sentence
@@ -260,7 +264,7 @@ function repairRivalFigures(markdown: string, inputs: RepairInputs): string {
 function withoutUnsourcedRivals(markdown: string, inputs: RepairInputs): string {
   const factPages = [...inputs.sources.map((source) => source.url), ...(inputs.brief.marketFacts ?? []).map((fact) => fact.url)];
   const fails = (piece: string): boolean => checkRivalSource({ markdown: piece, rivals: [...(inputs.rivals ?? [])], factPages }) !== null;
-  return mapSentences(withoutRows(markdown, (_, raw) => fails(raw)).markdown, (piece) => (fails(piece) ? null : piece), inputs.tabled);
+  return mapSentences(withoutRows(markdown, (_, raw) => fails(raw)).markdown, (piece) => (fails(piece) ? null : piece), inputs.tabled, false, undefined, inputs.products);
 }
 
 /** The repairable rules among a battery's failures, in repair order. */
@@ -281,11 +285,11 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
     } else if (rule === "rival_claim") {
       out = withoutUnsourcedRivals(repairRivalFigures(out, inputs), inputs);
     } else if (rule === "fit_claim") {
-      const unfit = withoutUnfit(out, inputs.fit ?? [], inputs.tabled);
+      const unfit = withoutUnfit(out, inputs.fit ?? [], inputs.tabled, inputs.products);
       out = unfit.markdown;
       if (unfit.dropped.length > 0) dropped.fit_claim = unfit.dropped;
     } else {
-      const claimed = withoutClaimed(out, inputs.doNotClaim ?? [], inputs.tabled);
+      const claimed = withoutClaimed(out, inputs.doNotClaim ?? [], inputs.tabled, inputs.products);
       out = claimed.markdown;
       if (claimed.dropped.length > 0) dropped.do_not_claim = claimed.dropped;
     }
@@ -295,8 +299,8 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
 }
 
 /** The page without each sentence that states a do-not-claim entry word for word, and the sentences dropped. */
-export function withoutClaimed(markdown: string, list: readonly string[], tabled?: string): { markdown: string; dropped: string[] } {
-  return withoutSentences(markdown, (words) => list.length > 0 && literalClaimMatch(words, list) !== null, tabled);
+export function withoutClaimed(markdown: string, list: readonly string[], tabled?: string, products?: RepairInputs["products"]): { markdown: string; dropped: string[] } {
+  return withoutSentences(markdown, (words) => list.length > 0 && literalClaimMatch(words, list) !== null, tabled, false, products);
 }
 
 /** The page and its FAQ without each sentence the writer wrote about its own inputs (`writerNotes`); a FAQ answer left
@@ -314,14 +318,14 @@ export function withoutWriterNotes<Q extends { answer: string }>(markdown: strin
 }
 
 /** The page without each sentence `drops` takes, by the reader's words, and the sentences dropped. */
-function withoutSentences(markdown: string, drops: (words: string) => boolean, tabled?: string, unchecked = false): { markdown: string; dropped: string[] } {
+function withoutSentences(markdown: string, drops: (words: string) => boolean, tabled?: string, unchecked = false, products?: RepairInputs["products"]): { markdown: string; dropped: string[] } {
   const named: string[] = [];
   const out = mapSentences(markdown, (piece, heading) => {
     if (!drops(wordsOf(piece))) return piece;
     if (heading) return (console.log(JSON.stringify({ event: "repair_heading_kept", heading: wordsOf(piece) })), piece);
     named.push(wordsOf(piece));
     return null;
-  }, tabled, unchecked);
+  }, tabled, unchecked, undefined, products);
   // The short answer keeps a first sentence that is named, so it is not recorded as dropped.
   const left = new Set(sentencesOf(out).map((sentence) => sentence.text));
   return { markdown: out === markdown ? markdown : renumberSteps(out), dropped: named.filter((words) => !left.has(words)) };
@@ -329,10 +333,10 @@ function withoutSentences(markdown: string, drops: (words: string) => boolean, t
 
 /** The page without each sentence or table row the fit check named, and what was dropped. Where the
  * short answer opens on one it stays, and `fit_claim` with it; a block left short is a warning. */
-export function withoutUnfit(markdown: string, sentences: readonly string[], tabled?: string): { markdown: string; dropped: string[] } {
+export function withoutUnfit(markdown: string, sentences: readonly string[], tabled?: string, products?: RepairInputs["products"]): { markdown: string; dropped: string[] } {
   const named = new Set(sentences);
   const rows = withoutRows(markdown, (row) => named.has(row));
-  const prose = withoutSentences(rows.markdown, (words) => named.has(words), tabled);
+  const prose = withoutSentences(rows.markdown, (words) => named.has(words), tabled, false, products);
   return { markdown: prose.markdown, dropped: [...rows.dropped, ...prose.dropped] };
 }
 
