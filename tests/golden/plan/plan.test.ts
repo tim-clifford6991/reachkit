@@ -6,7 +6,7 @@ import "../../opportunities/env";
 import { readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { PLAN_DEPTH, TOPIC_FIT, WEEK_PLAN } from "@/lib/config/constants";
-import { unmeasured } from "@/lib/measure/measured";
+import { measured, unmeasured } from "@/lib/measure/measured";
 import { choose, type Choice } from "@/lib/opportunities/choose";
 import { brandTokensOf, clusterKey, collapse } from "@/lib/opportunities/cluster";
 import { contentTypeOf } from "@/lib/opportunities/content-type";
@@ -18,6 +18,8 @@ import { assessReadiness } from "@/lib/opportunities/readiness";
 import { readOpportunity, type OpportunityRow } from "@/lib/opportunities/row";
 import type { OwnLivePage } from "@/lib/opportunities/refresh";
 import { canonicalUrl } from "@/lib/measure/page-reading";
+import { orderRanked } from "@/lib/opportunities/rank/open";
+import { opportunity } from "../../generate/fixtures";
 import { memoryStore, newMemoryState, type MemoryState } from "../../opportunities/memory-store";
 import type { StoredReport } from "@/lib/scan/report";
 import { AT, panelDomains, panelSite, SITE_ID, storedEvidence, storedSerps, type PanelSite } from "./panel";
@@ -351,4 +353,14 @@ describe("page types take turns", () => {
     const { committed } = choose({ rows: [...others, ...["calendly", "acuity", "koalendar"].map((rival) => row(rival, "comparison_page", `savvycal vs ${rival}`, "comparisons"))], profile: site.profile, topTens: new Map(), at: AT, from: FROM });
     expect(committed.slice(0, 4).filter((entry) => !entry.opportunityId.startsWith("q"))).toHaveLength(1);
   });
+});
+
+it("on a tie in points a winnable topic ranks ahead of a bigger reach topic", () => {
+  const reach = opportunity({ id: "reach", fitBand: "reach", volume: measured(1900, AT) }), winnable = opportunity({ id: "winnable", fitBand: "winnable", volume: measured(200, AT) });
+  expect(orderRanked([reach, winnable].map((o) => ({ opportunity: o, points: 3, parts: [] }))).map((ranked) => ranked.opportunityId)).toEqual(["winnable", "reach"]);
+});
+
+it("a pass that measured no market still plans the ready rows", () => {
+  const rows = panelSite("savvycal.com").rows;
+  expect(choose({ rows, profile: null, topTens: new Map(), at: AT, from: FROM }).committed.length).toBeGreaterThan(0);
 });

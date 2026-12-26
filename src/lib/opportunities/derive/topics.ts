@@ -188,11 +188,10 @@ export interface ProposedTopic {
 }
 
 /** A phrase from the market as a search would carry it: one line, no closing
- *  punctuation, and short enough to be something a buyer types. */
-function phrase(text: string, maxWords: number): string | null {
+ *  punctuation. */
+function phrase(text: string): string | null {
   const cleaned = text.replace(/\s+/g, " ").trim().replace(/[.?!]+$/, "");
-  if (cleaned === "") return null;
-  return cleaned.split(" ").length > maxWords ? null : cleaned.toLowerCase();
+  return cleaned === "" ? null : cleaned.toLowerCase();
 }
 
 /** The brands a search may name: the site's own tokens and each rival's name and domain label. */
@@ -257,7 +256,7 @@ export function thingsOf(a: { report: StoredReport; market: MarketConclusion | n
 /**
  * SPEC §6: the questions and related searches buyers were seen asking beside the site's searches, as topics: each
  * SERP's "People also ask" first, one from each SERP in turn so no one search fills the list, then its related searches
- * the same way, a how-to ahead of the rest of its SERP's. One line each, no closing punctuation, at most `ASKED_TOPICS.maxWords` words, never the SERP's own
+ * the same way, a how-to ahead of the rest of its SERP's. One line each, no closing punctuation, never the SERP's own
  * search, distinct, from a SERP no older than `ASKED_TOPICS.maxAgeDays`, and at most `ASKED_TOPICS.max`. Pure.
  */
 export function askedTopics(asked: readonly AskedBeside[], now: Date, max: number = ASKED_TOPICS.max): AskedTopic[] {
@@ -270,7 +269,7 @@ export function askedTopics(asked: readonly AskedBeside[], now: Date, max: numbe
     for (let rank = 0; rank < longest; rank += 1) {
       for (const serp of fresh) {
         const text = list(serp)[rank];
-        const query = text === undefined ? null : phrase(text, ASKED_TOPICS.maxWords);
+        const query = text === undefined ? null : phrase(text);
         if (query === null || seen.has(query) || out.length >= max) continue;
         seen.add(query);
         out.push({ query, term: serp.term, serpAt: serp.at ?? now, newSince: newSince(query, serp.term, asked, now) });
@@ -283,7 +282,7 @@ export function askedTopics(asked: readonly AskedBeside[], now: Date, max: numbe
 /** Where `query` was first shown on `term`'s results this week, the latest read of `term` from an earlier week; none where
  *  no earlier read is stored, as not measured is not new. A weekly read a day early is still an earlier week. */
 function newSince(query: string, term: string, asked: readonly AskedBeside[], now: Date): Date | undefined {
-  const reads = asked.flatMap((serp) => (serp.at === undefined || queryKey(serp.term) !== queryKey(term) ? [] : [{ at: serp.at.getTime(), shows: [...serp.peopleAlsoAsk, ...serp.related].some((text) => phrase(text, ASKED_TOPICS.maxWords) === query) }]));
+  const reads = asked.flatMap((serp) => (serp.at === undefined || queryKey(serp.term) !== queryKey(term) ? [] : [{ at: serp.at.getTime(), shows: [...serp.peopleAlsoAsk, ...serp.related].some((text) => phrase(text) === query) }]));
   const first = Math.min(...reads.filter((read) => read.shows).map((read) => read.at));
   const before = Math.max(...reads.filter((read) => read.at <= first - 6 * DAY_MS).map((read) => read.at));
   return Number.isFinite(first) && first >= now.getTime() - 7 * DAY_MS && Number.isFinite(before) ? new Date(before) : undefined;

@@ -3,7 +3,7 @@
 //
 // `unblock` never appears here: the store's `openRankable` excludes the Fix
 // family. A `not-yet` target is ranked, with fewer points (`points.ts`).
-import { NEW_SITE, PLAN_DEPTH, POINTS, SUBJECT } from "@/lib/config/constants";
+import { PLAN_DEPTH, POINTS, SUBJECT } from "@/lib/config/constants";
 import type { Profile } from "@/lib/market/questions/profile";
 import type { MarketConclusion } from "@/lib/market/infer/types";
 import type { OwnLivePage } from "../refresh";
@@ -15,10 +15,8 @@ import { contentTypeOf, type ContentType } from "../content-type";
 import { waitsForFootprint } from "../readiness";
 import { kindPart, kindsOf, lastPublished, type JudgedVersion, type KindRecord } from "./kinds";
 import { footprintOpen } from "@/lib/market/footprint";
-import { pageTypeOf } from "../page-type";
 import { OUTSIZED, type Opportunity, type PlaceRule, type PlanReason, type PointPart, type Ranked } from "../types";
 import { fitOf, pointsOf, volumeOrder } from "./points";
-import { ownSizeOf, proofOf } from "../winnability/bars";
 import { addTimely, timelyReason } from "@/lib/hot/timely";
 import { addDays, localDay } from "@/lib/scan/weekly/week";
 
@@ -65,13 +63,6 @@ export function orderRanked(scored: readonly Scored[]): Ranked[] {
   return [...scored].sort(byRank).map((entry) => ({ opportunityId: entry.opportunity.id, reason: { points: entry.points, parts: entry.parts, rule: actionOf(entry) ?? "best", ...timelyReason(entry) } }));
 }
 
-/** What a new site writes first (R31): a new page on its own offering, or on a question buyers were seen asking, that does
- *  not compare products. */
-function newSiteLed(o: Opportunity): boolean {
-  if ((o.family !== "write" && o.family !== "earn") || contentTypeOf(o) === "listicle") return false;
-  return (o.evidence?.family === "write" && o.evidence.askedBeside !== undefined) || pageTypeOf(o) === "product";
-}
-
 /** What a page's own results planned, where they planned this row. */
 function actionOf(entry: Scored): PlaceRule | null {
   return entry.opportunity.family === "write" && entry.parts.some((part) => part.part === "linked_by_ai") ? "linked by AI: one more in its cluster" : null;
@@ -110,9 +101,6 @@ export interface RankLoad {
   topTens: ReadonlyMap<string, readonly string[]>;
   /** The clusters of the site's own pages a stored answer cited. */
   linkedClusters?: readonly string[];
-  /** The searches the site ranks for, as its current report counts them;
-   *  `null` or absent where no report is read, ordered as an established site. */
-  ownRanked?: number | null;
   /** The site's concluded market and its live pages of ours, which the commit joins one topic by; absent joins nothing. */
   market?: MarketConclusion | null;
   live?: readonly OwnLivePage[];
@@ -144,7 +132,7 @@ export async function loadRanking(siteId: string, at: Date, only?: ReadonlySet<s
     store.profileForSite(siteId),
     // A window that cannot be read lifts no topic: the order is the one before it.
     store.citedPages(siteId, at).catch(() => [] as readonly string[]),
-    // A report that cannot be read orders the site as an established one.
+    // A report that cannot be read orders the site without it.
     Promise.resolve()
       .then(() => store.currentReport(siteId))
       .catch(() => null),
@@ -156,14 +144,13 @@ export async function loadRanking(siteId: string, at: Date, only?: ReadonlySet<s
     // Pages that cannot be read count for no subject.
     Promise.resolve().then(() => store.draftedPages(siteId, SUBJECT.recentPages)).catch(() => [] as readonly DraftedPage[]),
   ]);
-  const ownRanked = report === null ? null : ownSizeOf(report.ownRanked, proofOf(report));
   // A live page's own searches too, so a twin by its top ten is found at the commit.
   const topTens = await topTensFor(rows, only, live.map((page) => page.row.scanId));
   // A cluster that cannot be read earns no page.
   const linkedClusters = cited.length === 0 ? [] : await store.clustersAt(siteId, cited).catch(() => [] as readonly string[]);
   // Read only where a row could take the penalty; an unreadable footprint reads closed.
   const footprint = !rows.some((row) => waitsForFootprint(readOpportunity(row))) || (await footprintOpen(store, siteId, { report, market, record }).catch(() => false));
-  return { rows, profile, topTens, linkedClusters, ownRanked, market, live, footprint, kinds: kindsOf(judged), published: lastPublished(judged), subjects: subjectsHeld(drafted.filter((page) => page.date > addDays(localDay(at, "UTC"), -SUBJECT.recentPages) && !NOT_A_PAGE.has(page.state)).map((page) => page.row)) };
+  return { rows, profile, topTens, linkedClusters, market, live, footprint, kinds: kindsOf(judged), published: lastPublished(judged), subjects: subjectsHeld(drafted.filter((page) => page.date > addDays(localDay(at, "UTC"), -SUBJECT.recentPages) && !NOT_A_PAGE.has(page.state)).map((page) => page.row)) };
 }
 
 /** The stored top tens of the eligible rows' scans and of the `live` ones. */
@@ -197,7 +184,6 @@ export function rankingOf(
   const add = (part: PointPart, n: number, entries: readonly (Scored | undefined)[]) => entries.forEach((entry) => entry !== undefined && ((entry.parts = [...entry.parts, { part, n }]), (entry.points += n)));
   // A cluster an AI answer linked earns one more page: its best new page.
   for (const cluster of new Set(load.linkedClusters ?? [])) add("linked_by_ai", POINTS.linkedByAi, [scored.filter((entry) => entry.opportunity.family === "write" && entry.opportunity.clusterKey === cluster).sort(byRank)[0]]);
-  if (load.ownRanked != null && load.ownRanked < NEW_SITE.rankedBelow) add("new_site", NEW_SITE.points, scored.filter((each) => newSiteLed(each.opportunity)));
   addTimely(scored, load.at);
   // What the Monday verdicts steer: a kind working for the site ranks higher, one that is not lower, never held.
   for (const entry of scored) {

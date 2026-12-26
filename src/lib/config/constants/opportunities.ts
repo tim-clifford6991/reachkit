@@ -116,10 +116,10 @@ export const TOPIC_FIT = Object.freeze({
 export const SUBJECT = Object.freeze({ recentPages: 28, namedRows: 60 } as const);
 
 /** SPEC §6 *Topics from what buyers were seen asking*: the most "People also ask" questions and
- * related searches one pass proposes (inside `TOPIC_FIT.maxCandidates`), the words one may run to,
+ * related searches one pass proposes (inside `TOPIC_FIT.maxCandidates`),
  * and how old a stored SERP may be. */
 export const ASKED_TOPICS = Object.freeze({
-  max: 24, maxWords: 12, maxAgeDays: 30,
+  max: 24, maxAgeDays: 30,
 } as const);
 
 // Opportunities, supply and verdicts
@@ -232,9 +232,6 @@ export const OFFERING_TOP_TEN = Object.freeze({
  *  it must share, to be the prompt a page is for (drafted defaults; the
  *  owner may correct them). */
 export const INTENT_MATCH = Object.freeze({ share: 0.4, words: 2 });
-
-/** A site ranking fewer than `rankedBelow` searches is new, and its own offering or asked questions earn `points` (R31). */
-export const NEW_SITE = Object.freeze({ rankedBelow: 30, points: 1 });
 
 /** The points each part is worth ("all as recommended"). A part that does not apply is not stored. */
 export const POINTS = Object.freeze({
