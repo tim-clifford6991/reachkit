@@ -39,7 +39,7 @@ const taskIn = (language: Language): string => [
   "1 — the product could only be mentioned in passing. A generic 'best' or 'free' list for a neighbouring or broader category is 1 at most.",
   // A site's own category, such as "best AI visibility tools for small businesses", was scored 1 as a generic list.
   "`market.category` and `market.synonyms` are the names buyers search this one market under. A search for the tools, software or services of any of them, or of a plain rewording of one, is the product's own category and not a neighbouring one: a 'best' list for it is 3 where it also names the product's buyer, and 2 otherwise.",
-  "0 — no relation, or the search belongs to one of the markets in `notOurMarket`, or whoever types it is plainly not the buyer in `market`, such as someone learning the trade itself where the product does not teach it.",
+  "0 — no relation, or the search belongs to one of the markets in `notOurMarket`.",
   "Judge against `market` and `product` only. Volume, and how the search is worded, say nothing about fit.",
   "At most a quarter of the searches may be 3. List the indexes you scored 3 in `strongest`, strongest first.",
   "For each search scored 2 or 3, give `fact`: the `i` of the `product.knowledge` passage that shows this business can answer it from what it sells, does or knows. A search no passage answers is 1 at most. For 0 and 1, null.",
