@@ -319,6 +319,16 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([told.length, told.some((said) => said.includes("other pages of the site state today")), versions().map((row) => row.state)]).toEqual([1, false, ["needs_attention"]]);
   });
 
+  it("a wrong count answer makes no set and no version where the site still states the count in other words", async () => {
+    const live = db.rows("drafts")[0]!, meta = live.meta as Row, text = "We read up to 100 pages of your site.</p><p>Up to 7 new pages a week.</p><p>ReachKit is €49 a month.";
+    const reads = [read("f-1", "scan-1", "2026-12-21T04:00:00.000Z", text), read("f-2", "scan-2", "2026-12-28T04:00:00.000Z", text)];
+    db.seed("fetches", reads.map(([fetch]) => fetch)); db.seed("fetch_text", reads.map(([, row]) => row));
+    Object.assign(live, { body_md: `${String(live.body_md)}\n\nReachKit writes up to 7 pages a week.`, meta: { ...meta, factsUsed: [{ passage: "Up to 7 pages a week, live on your site.", url: "https://reachkit.app/pricing", readAt: "2026-10-20T00:00:00.000Z" }] } });
+    createMock.mockReset().mockResolvedValue(toolUseMessage({ changes: [{ page: 0, kind: "count", unit: "page", old: ["7"], now: "We read up to 100 pages of your site." }] }, 300, 60, "generate_fact_change"));
+    await pass("2026-12-28T05:00:00.000Z");
+    expect([createMock.mock.calls.length, db.rows("fact_changes"), versions()]).toEqual([1, [], []]);
+  });
+
   it("a correction whose re-check would cut a sentence the change never touched leaves its live page whole", async () => {
     const claim = "Our pricing page covers what is included.", live = db.rows("drafts")[0]!, before = String(live.body_md);
     Object.assign(live, { body_md: `${before}\n\n${claim}` }); Object.assign(db.rows("sites")[0]!, { do_not_claim: [claim] });
@@ -385,6 +395,25 @@ describe("stale facts from recorded answers", () => {
   it.each([["2026-12-14", 0], ["2026-12-28", 1], ["2026-12-31", 1], ["2027-01-01", 0]])("a price that ends on 31 December, read on %s, makes %i set", (on, made) => {
     const now = "Standard price €79, now €49 a month. Ends 31 Dec, 23:59 UTC";
     expect(factChanges("s1", changedPages(lastTwoReads(ending(now, on)), "en"), [{ page: 0, kind: "price", unit: "€", old: ["49"], now, until: "2026-12-31" }], "en")).toHaveLength(made);
+  });
+
+  const week = "Up to 7 pages a week, live on your site.", woche = "Bis zu 7 Seiten pro Woche.";
+  it.each([
+    ["en", week, "We read up to 100 pages of your site.\nUp to 7 new pages a week.", "7", "We read up to 100 pages of your site.", 0],
+    ["en", week, "We read up to 100 pages of your site.\nNew pages every week.", "7", "We read up to 100 pages of your site.", 0],
+    ["en", "We read up to 100 pages of your site.", "We read more.\nUp to 7 pages a week.", "100", "Up to 7 pages a week.", 0],
+    ["en", "7 pages of advice.", "7 new pages of advice.\nOver 100 pages of recipes.", "7", "Over 100 pages of recipes.", 0],
+    ["en", "We read up to 100 pages of your site.", "We read up to 20 pages of your site.\nUp to 7 new pages a week.", "100", "We read up to 20 pages of your site.", 1],
+    ["en", week, "Up to 5 pages every week for €49 a month.", "7", "Up to 5 pages every week for €49 a month.", 1],
+    ["en", "We take 4 jobs a day.", "We take 6 jobs per day.", "4", "We take 6 jobs per day.", 1],
+    ["de", woche, "Wir lesen bis zu 100 Seiten Ihrer Website.\nBis zu 7 neue Seiten pro Woche.", "7", "Wir lesen bis zu 100 Seiten Ihrer Website.", 0],
+    ["de", woche, "Wir lesen bis zu 100 Seiten Ihrer Website.", "7", "Wir lesen bis zu 100 Seiten Ihrer Website.", 0],
+    ["de", "Wir lesen bis zu 100 Seiten Ihrer Website.", "Wir lesen bis zu 20 Seiten Ihrer Website.\nBis zu 7 neue Seiten pro Woche.", "100", "Wir lesen bis zu 20 Seiten Ihrer Website.", 1],
+    ["de", woche, "Bis zu 5 Seiten jede Woche.", "7", "Bis zu 5 Seiten jede Woche.", 1],
+  ] as const)("%s: a count takes only the number of the same thing (%s → %s)", (language, passage, text, old, now, made) => {
+    const url = "https://example.com/", pages = changedPages(lastTwoReads(read(url, Array(3).fill(text))), language, [{ passage, url }]);
+    const unit = pages[0]!.gone.flatMap((sentence) => sentence.figures).find((figure) => figure.values.includes(old))!.key;
+    expect(factChanges("s1", pages, [{ page: 0, kind: "count", unit, old: [old], now }], language)).toHaveLength(made);
   });
 
   it("golden: the sets the answers make, every mention sent to the call, and no line changed but a swap without a rewrite", async () => {
