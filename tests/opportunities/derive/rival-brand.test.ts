@@ -23,11 +23,11 @@ const judged = (query: string): boolean => rivalBrandOnly(query, { market, own: 
 
 describe("a search that is only a rival's brand name", () => {
   it("is one under any name the rival is searched by, and for a product the market read and did not keep", () => {
-    for (const query of ["rankscale ai", "Rankscale", "rankscale.ai", "profound ai", "tryprofound", "peec ai"]) expect(judged(query), query).toBe(true);
+    for (const query of ["profound vs rankscale", "profound im vergleich zu rankscale", "rankscale ai", "Rankscale", "rankscale.ai", "profound ai", "tryprofound", "peec ai"]) expect(judged(query), query).toBe(true);
   });
 
   it("is not one where the name stands beside anything else, or is the business's own", () => {
-    for (const query of ["rankscale alternatives", "profound vs rankscale", "rankscale pricing", "how to rank in ai overview", "reachkit"]) {
+    for (const query of ["rankscale alternatives", "reachkit vs rankscale", "aeo vs geo", "rankscale pricing", "how to rank in ai overview", "reachkit"]) {
       expect(judged(query), query).toBe(false);
     }
   });

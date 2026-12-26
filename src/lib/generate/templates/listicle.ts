@@ -57,7 +57,7 @@ export const listicle: Template = {
     // The page's one recommendation, honest about where the business is not the pick.
     {
       key: "which_to_choose",
-      task: "The verdict, and the page's one recommendation of this business. Where the search names any of `options` other than this business, settle those first: which of them suits whom, each from a fact about it. Then name the reader this business suits better, from `pack.profile`, with the one reason that decides it, `pack.fitFact` where it is given, linked, and its price where the facts hold one, linked to its pricing page. Then name whom it does not suit, with at least one case where a rival among `options`, by its name, is the better pick, from a fact about that rival, and what this business does not promise where its facts say so. Repeat nothing else its `option` section said, never call it \"#1\" or the best, and leave the call to act to `closing`.",
+      task: "The verdict, and the page's one recommendation of this business. Name the reader this business suits better, from `pack.profile`, with the one reason that decides it, `pack.fitFact` where it is given, linked, and its price where the facts hold one, linked to its pricing page. Then name whom it does not suit, with at least one case where a rival among `options`, by its name, is the better pick, from a fact about that rival, and what this business does not promise where its facts say so. Repeat nothing else its `option` section said, never call it \"#1\" or the best, and leave the call to act to `closing`.",
     },
   ],
   blocks: { table: { rivals: 2 }, faq: { max: 6 } },

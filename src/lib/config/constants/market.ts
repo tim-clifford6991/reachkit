@@ -44,8 +44,8 @@ export const MARKET_TERMS = Object.freeze({ MAX: 10, REFRESH_DAYS: 30 } as const
 /**
  * Rivals and comparison targets need search demand (SPEC §6). A brand is searched at `MIN_VOLUME`
  * searches a month or more; below it, it counts as searched by no one. A brand's volume is read
- * again after `REFRESH_DAYS`. `PAIRS` is how many of the most-searched rivals are set against each
- * other where the business's own brand is not searched.
+ * again after `REFRESH_DAYS`. `PAIRS` is how many of the most-searched rivals the business is
+ * set against where its own brand is not searched.
  */
 export const RIVAL_DEMAND = Object.freeze({ MIN_VOLUME: 100, REFRESH_DAYS: 30, PAIRS: 3 } as const);
 

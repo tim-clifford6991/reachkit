@@ -2,9 +2,8 @@
 // context pack) are the caller's (`../index.ts`): this function is handed the pack and runs the
 // rest.
 //
-//   2b. one thing stops a page before it is written: a comparison with no
-//       first-hand evidence for a product it names. Anything else the pack is short of
-//       is written with what it holds and logged as `pack_short`;
+//   2b. what the pack is short of is written with what it holds and logged as
+//       `pack_short`;
 //   3.  **write** — one call, the type's template filled from the pack only
 //       (`./write.ts`), laid out in code (`./compose.ts`);
 //   4.  **check** — code only (`../rules`): the five checks and the guards,
@@ -46,7 +45,7 @@ import { applyLinks } from "../links/apply";
 import type { LinkTarget } from "../links/select";
 import { urlKey } from "../links/select";
 import { recordedRulesValue, recordedRunValue, recordedVerdictValue } from "../record";
-import { deployedStandard, evidenceOf, meetsStandard } from "../standard";
+import { deployedStandard, meetsStandard } from "../standard";
 import { batteryCleared, type BatteryOutcome } from "../rules";
 import { renumberSteps, withoutBrokenLinks } from "../rules/blocks";
 import { proseNotes } from "../rules/prose";
@@ -56,7 +55,6 @@ import { namesBrand } from "../rules/brand";
 import { RIVAL_SCOPE_VERSION } from "../live-recheck";
 import type { GroundedFact, HardRule, RuleFailure, SiteRuleInputs } from "../rules/types";
 import { generateStore, type DraftRow } from "../store";
-import type { PackNeed } from "../templates";
 import { profileItemsUsed } from "../voice/profile-block";
 import { layoutPage, withClosing, type LaidPage } from "./compose";
 import { recordedRead, type SourcedFact } from "./grounding";
@@ -73,14 +71,7 @@ import { titleOf, titleRuleFor, unclaimedSuperlatives } from "./title";
 import { competitorOf, fixPage, writePage, type PageParts } from "./write";
 
 /** The stages a page can stop at without a rule failing. */
-export type PipelineStep =
-  /** A comparison with no first-hand evidence for a product it names. */
-  | "pack"
-  | "write"
-  | "fix";
-
-/** The need that stops a page before it is written; every other need is written short. */
-const STOPS_BEFORE: ReadonlySet<PackNeed> = new Set<PackNeed>(["rival_evidence"]);
+export type PipelineStep = "write" | "fix";
 
 /** The state a row this function writes is left in. The edge into
  *  `in_review` — with the veto clock it starts — is the publishing engine's. */
@@ -104,8 +95,6 @@ export type GenerateOutcome =
       reason: "step_failed";
       draftId: string | null;
       step: PipelineStep;
-      /** On `pack`: which of the two needs that stop a page it lacks. */
-      missing?: readonly PackNeed[];
       /** On `write`: the writer answered and its answer was refused, so buying it again would fail the same way; `cut_off`, it ran past its output cap and is asked again only for a shorter page. */
       answered?: true | "cut_off";
       /** On `fix`: the step had no room left for the page's one fix call; the row holds the write, and the run's next step makes it. */
@@ -237,17 +226,9 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     return id;
   };
 
-  // 2b. Only an unsupported comparison stops before writing: on a new day with no
-  //     row, and the caller rests the topic; a rewrite keeps its row, and the row its pack. Any other shortfall is written.
+  // 2b. A shortfall is written with what the pack holds.
   const basis = batteryBasis({ pack, opportunity: a.opportunity, site: a.site, facts: a.facts, grounding, ...(a.demoPhrases === undefined ? {} : { demoPhrases: a.demoPhrases }) });
   const { template, length, pageType, table, names, passages, withList, brief: briefRead } = basis;
-  const missing = pack.missing.filter((need) => STOPS_BEFORE.has(need));
-  if (missing.length > 0) {
-    const draftId = existing === null ? null : await writeRow({ title: existing.title ?? a.opportunity.title ?? null, body_md: existing.body_md ?? null, meta: baseMeta });
-    if (draftId !== null) await store.patchDraft(draftId, { hard_rules_passed: false });
-    logRun({ siteId: a.siteId, opportunityId: a.opportunity.id, ...(draftId === null ? {} : { draftId }), step: "pack", outcome: "short", type: pack.type, missing: missing.join(","), ...evidenceOf(pack) });
-    return { ok: false, reason: "step_failed", draftId, step: "pack", missing };
-  }
   // What the page is written without, recorded as next week's ranking input.
   const packShort = pack.missing;
   const shortfall: Record<string, string[]> = packShort.length === 0 ? {} : { pack_short: [...packShort] };

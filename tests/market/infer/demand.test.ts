@@ -108,7 +108,7 @@ describe("issue 1314: demand orders rivals that do the same job, and never lets 
 describe("D64 (issue 1301): the comparison searches are read with the brands", () => {
   const weighed = byDemand(CANDIDATES, DEMAND);
 
-  it("asks about every candidate's alternatives and the three most searched against each other", () => {
+  it("asks about every candidate's alternatives and the business against the three most searched, never two rivals", () => {
     const wanted = comparisonsOf({ rivals: weighed, product: "reachkit", ownSearched: false, searchedOnly: false }).map((c) => c.query);
     expect(wanted).toEqual([
       "profound alternatives",
@@ -116,9 +116,9 @@ describe("D64 (issue 1301): the comparison searches are read with the brands", (
       "otterly alternatives",
       "aeo engine alternatives",
       "maxaeo alternatives",
-      "profound vs peec ai",
-      "profound vs otterly",
-      "peec ai vs otterly",
+      "reachkit vs profound",
+      "reachkit vs peec ai",
+      "reachkit vs otterly",
     ]);
     // A topic is proposed only for a rival buyers search.
     const proposed = comparisonsOf({ rivals: weighed, product: "reachkit", ownSearched: false, searchedOnly: true }).map((c) => c.query);

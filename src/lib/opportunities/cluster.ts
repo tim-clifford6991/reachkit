@@ -187,7 +187,7 @@ export interface CollapsePlan {
 }
 export type Fold = { query: string; into: string; by: "key" | "top_ten" | "same_question" };
 /** A held row a pass dismissed: the link or pruning predicate that did, and what absorbed its search, `null` where nothing did. */
-export type Dismissal = { id: string; query: string | null; into: string | null; by: Fold["by"] | "rival_price" | "not_our_market" | "former_rival" | "rival_brand" | "not_a_search" | "not_typed" };
+export type Dismissal = { id: string; query: string | null; into: string | null; by: Fold["by"] | "rival_price" | "not_our_market" | "former_rival" | "rival_brand" | "rivals_compared" | "not_a_search" | "not_typed" };
 
 type Member =
   | { kind: "row"; row: Opportunity }

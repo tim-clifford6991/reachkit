@@ -91,8 +91,6 @@ const livePage = {
   html: "",
   status: 200,
   sitemapHasIt: true,
-  /** A host whose own site does not answer. */
-  down: "",
 };
 
 const SITE_DOMAIN = "acme.example";
@@ -125,7 +123,6 @@ vi.mock("@/lib/egress", () => ({
   }),
   safeFetch: async (url: string) => {
     const parsed = new URL(url);
-    if (parsed.host === livePage.down) throw new Error("unreachable");
 
     // The sitemap the 24-hour check reads.
     if (parsed.pathname.endsWith("sitemap.xml")) {
@@ -341,7 +338,6 @@ beforeEach(async () => {
   jobEvents.length = 0;
   livePage.status = 200;
   livePage.sitemapHasIt = true;
-  livePage.down = "";
   payingCustomer();
 
   db.seed("users", [{ id: USER_ID, email: EMAIL, notify: null }]);
@@ -1073,17 +1069,17 @@ describe("the daily loop: pick → generate → tell → publish → +24h check 
     return { ids, row };
   }
   it.each([
-    ["a software site", { category: "project management software", rivals: ["asana.com", "trello.com", "basecamp.com", "wrike.com"] }, "task tracking for agencies", ["asana vs trello", "asana vs basecamp", "asana vs wrike"], TARGET_SEARCH],
-    ["a bakery", { category: "bakery", rivals: ["goldencrust.com", "breadhouse.com", "flourmill.com", "ovenfresh.com"] }, "birthday cake delivery", ["goldencrust vs breadhouse", "goldencrust vs flourmill", "goldencrust vs ovenfresh"], "sourdough bread for cafes"],
-  ] as const)("%s: a day whose topic is stopped and whose spares are set aside takes the next ranked new topic, once, whatever another date's page, an edit and a test draft spent in its window", async (_kind, site, stopped, versus, next) => {
+    ["a software site", { category: "project management software", rivals: ["asana.com", "trello.com", "basecamp.com", "wrike.com"] }, "task tracking for agencies", TARGET_SEARCH],
+    ["a bakery", { category: "bakery", rivals: ["goldencrust.com", "breadhouse.com", "flourmill.com", "ovenfresh.com"] }, "birthday cake delivery", "sourdough bread for cafes"],
+  ] as const)("%s: a day whose topic is stopped with no spare left takes the next ranked new topic, once, whatever another date's page, an edit and a test draft spent in its window", async (_kind, site, stopped, next) => {
     const date = nextPublishDate(EVENING, SITE_CLOCK);
     Object.assign(generateStore.site!, site);
-    livePage.down = site.rivals[0]; const { ids: [first, ...rest], row } = await committed(date, [stopped, ...versus, next], 3), last = rest.pop()!, others = [{ id: "yesterday", state: "published", scheduled_for: "2026-08-31", meta: {} }, { id: "edit", state: "in_review", scheduled_for: null, meta: {} }, { id: "tested", state: "skipped", scheduled_for: null, meta: { test: true } }];
+    const { ids: [first, last], row } = await committed(date, [stopped, next], 0), others = [{ id: "yesterday", state: "published", scheduled_for: "2026-08-31", meta: {} }, { id: "edit", state: "in_review", scheduled_for: null, meta: {} }, { id: "tested", state: "skipped", scheduled_for: null, meta: { test: true } }];
     for (const other of others) { db.rows("drafts").push({ ...other, site_id: SITE_ID, transitions: [] }); db.rows("fetches").push({ id: `spend-${other.id}`, scan_id: SCAN_ID, site_id: SITE_ID, draft_id: other.id, activity: "draft", source: "generate.write", cost_cents: CAPS.DRAFT_C, created_at: new Date(EVENING.getTime() + 60_000).toISOString() }); }
     asText.push(invented, invented);
     const ended = await engine.generateDraft({ siteId: SITE_ID, publishDate: date, now: EVENING }), drafts = db.rows("drafts").filter((d) => d.opportunity_id !== undefined), gone = drafts.find((d) => d.opportunity_id === first)!;
     expect([ended, drafts.filter((d) => d.scheduled_for === date).map((d) => [d.opportunity_id, d.state]), drafts.length, [gone.state, gone.scheduled_for, String(gone.body_md).includes("Our clients say it saved"), movesOf(gone)], row(first!).unready_reason])
-      .toEqual([{ done: true, instead: `next:tried:${first}=rules:grounding;draft:${gone.id},${rest.map((id) => `${id}=step_failed:pack:rival_evidence`).join(",")}` }, [[last, "in_review"]], 2, ["skipped", null, true, [["generating", "skipped", "rules:grounding"]]], "resting"]);
+      .toEqual([{ done: true, instead: `next:tried:${first}=rules:grounding;draft:${gone.id}` }, [[last, "in_review"]], 2, ["skipped", null, true, [["generating", "skipped", "rules:grounding"]]], "resting"]);
     // The day has its page, so nothing asks for it again.
     await engine.recordDraftDay({ siteId: SITE_ID, publishDate: date, outcome: "drafted", reason: null, at: EVENING });
     expect(await engine.missedDays([{ siteId: SITE_ID, publishDate: date, hour: EVENING }])).toEqual([]);
