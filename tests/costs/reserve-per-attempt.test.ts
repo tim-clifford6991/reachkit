@@ -179,6 +179,13 @@ describe("a fact's correction call", () => {
     expect([made.texts.size, createMock.mock.calls.length, made.cents <= FACT_CORRECTION_CALL_C]).toEqual([1, 1, true]);
   });
 
+  it("takes a place back unchanged where it speaks of another plan, and never an undated one of a price about to end", async () => {
+    const said = "It stays €49 a month.", still = ["The other plan is €49 a month."];
+    const ask = async (over: object) => (await rewritten({ scanId: "scan-1", draftId: "d1", priorCents: 0, spans: [said], changes: [{ ...change, still }, { ...change, key: "k2", ...over }], language: "en", locale: { country: "IE", language: "en" } })).texts.size;
+    createMock.mockResolvedValue(toolUseMessage({ spans: [{ id: 0, text: said }] }, 200, 40, "generate_fact_correct"));
+    expect([await ask({}), await ask({ until: "2027-01-15" })]).toEqual([1, 0]);
+  });
+
   it("for an offering is held to the same 2¢, and a rewrite still naming the dropped item is not used", async () => {
     const dropped = { ...change, kind: "offering" as const, unit: "product", old: ["spelt loaf"], was: "spelt loaf", now: "" };
     const ask = (priorCents: number) => rewritten({ scanId: "scan-1", draftId: "d1", priorCents, spans: ["The spelt loaf and rolls are baked daily.", "Try the spelt loaf."], changes: [dropped], language: "en", locale: { country: "IE", language: "en" } });

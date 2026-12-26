@@ -45,7 +45,8 @@ export async function correctChangedFacts(a: { siteId: string; domain: string; s
     const asked = await withCostContext({ scanId: a.scanId, cap: "WEEK", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", activity: "weekly" }, (cost) => askedChanges(cost, { siteId: a.siteId, pages: judged, locale }));
     const found = (asked ?? []).filter((change) => !stillOffered(change, reads)).map((change): FactChange => {
       const still = stillStated(change, last.map((read) => read.after), language);
-      return still.length === 0 ? change : { ...change, still };
+      // A price about to end is wrong undated wherever it stands, so no place of it is told it may stay.
+      return still.length === 0 || change.until !== undefined ? change : { ...change, still };
     });
     if (found.length > 0) await claimSets(a.siteId, a.scanId, found);
     if (asked !== null) await setAsideUnconfirmed(a.siteId, found, judged.map((page) => page.after.url));

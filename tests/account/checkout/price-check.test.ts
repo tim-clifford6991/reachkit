@@ -90,8 +90,8 @@ describe("the production build refuses a crossed price", () => {
 });
 
 describe("in the launch the production build refuses a wrong coupon", () => {
-  const LAUNCH = new Date("2026-12-31T23:59:59Z");
-  const STANDING = new Date("2027-01-01T00:00:00Z");
+  const LAUNCH = new Date("2027-01-15T23:59:59Z");
+  const STANDING = new Date("2027-01-16T00:00:00Z");
   const right = { amount_off: 3000, currency: "eur", duration: "forever", valid: true };
 
   beforeEach(() => void (vendor.price = { ...matching }));

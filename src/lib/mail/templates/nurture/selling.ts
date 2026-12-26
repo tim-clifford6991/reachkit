@@ -17,7 +17,7 @@ export interface NotePage {
   readonly markdown: string;
 }
 
-/** UTC calendar days from the send day to the sale's last day, both counted: 29 Dec gives 3, 31 Dec gives 1. */
+/** UTC calendar days from the send day to the sale's last day, both counted: 13 Jan gives 3, 15 Jan gives 1. */
 export function daysLeft(at: Date): number {
   return Math.floor((launchState(at).ends - 1) / DAY_MS) - Math.floor(at.getTime() / DAY_MS) + 1;
 }

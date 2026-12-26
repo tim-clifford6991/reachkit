@@ -1,7 +1,7 @@
 // src/lib/config/constants/offer.ts — the launch offer: when the sale ends, its price, the money back, the founder places. Imports nothing.
 
-/** The first instant after the Founding 20 Launch (`PRICE_EUR_CENTS`); a checkout started from it is sold the list price. Never moved. */
-export const FOUNDING_ENDS_AT = "2027-01-01T00:00:00Z" as const;
+/** The first instant after the Founding 20 Launch (`PRICE_EUR_CENTS`); a checkout started from it is sold the list price. */
+export const FOUNDING_ENDS_AT = "2027-01-16T00:00:00Z" as const;
 /** What a new customer pays a month once the launch has ended. */
 export const LIST_PRICE_EUR_CENTS = 7900 as const;
 /** The Stripe coupon, 3000 cents off forever, that sells the list Price at `PRICE_EUR_CENTS` in the launch; made by hand in both modes, its name is the line Stripe's page shows. */

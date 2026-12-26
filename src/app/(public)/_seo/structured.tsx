@@ -4,7 +4,7 @@
 // **Hygiene, not a lever**, as on a hosted page (SPEC §7): each block restates what the page
 // visibly shows. A name is the wordmark the header prints, a headline is the page's `<h1>`, a date
 // is the date the page prints, a breadcrumb part is a link the page draws, and the `logo` is the
-// mark the page shows. `sameAs` is absent: the site links to no profile of its own.
+// mark the page shows. The description is two sentences the landing prints.
 //
 // **One Organization.** Its `@id` is the one a hosted page of ReachKit's own site names as its
 // publisher (`organizationIdOf`: the main site's declared `@id`, else `{home}#organization`), so
@@ -23,6 +23,9 @@ export const ORGANIZATION_ID = `${OWN_HOME}#organization`;
 const WEBSITE_ID = `${OWN_HOME}#website`;
 /** The mark, as the 180-pixel PNG every public page links as its icon. */
 const LOGO = `${OWN_HOME}apple-icon.png`;
+/** ReachKit's official profile pages, as the owner gives them; never a guess. The weekly scan reads
+ * them off the landing, so ReachKit's hosted pages state the same ones. */
+const OFFICIAL_PROFILES: readonly string[] = [];
 
 const SCHEMA_CONTEXT = "https://schema.org";
 /** Bound to a name: the copy sweep reads a bare JSX attribute as voice. */
@@ -49,13 +52,17 @@ export function homeSchemas(): string[] {
     jsonLd({
       "@context": SCHEMA_CONTEXT,
       ...organization(),
+      description: `${copy("job.competitors.1")} ${copy("landing.subline")}`,
       logo: { "@type": "ImageObject", url: LOGO },
+      ...(OFFICIAL_PROFILES.length === 0 ? {} : { sameAs: OFFICIAL_PROFILES }),
     }),
     jsonLd({
       "@context": SCHEMA_CONTEXT,
       "@type": "WebSite",
       "@id": WEBSITE_ID,
       name: copy("chrome.wordmark"),
+      // Google's documented fallback where another site holds the name.
+      alternateName: PREVIEW_HOST_SUFFIX,
       url: OWN_HOME,
       publisher: { "@id": ORGANIZATION_ID },
     }),

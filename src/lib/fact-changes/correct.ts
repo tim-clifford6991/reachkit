@@ -1,31 +1,28 @@
 // One live page corrected for the facts its business changed: a new version at its address, never
 // an edit of the live row, with each mention swapped in code at 0¢, only what code cannot fix sent
-// to one small call, and nothing else changed: the whole page is then read once, and what today's facts
-// no longer support is logged, both inside `FACT_CORRECTION_CALL_C`. It keeps its live version's `datedAs`, so no
+// to one small call, and nothing else changed: a figure or quote elsewhere
+// that its site no longer states is logged at 0¢. It keeps its live version's `datedAs`, so no
 // planner clock restarts, and enters review on today's battery's verdict like any other version,
 // never on the battery's repaired markdown.
 import { z } from "zod";
 import { CAPS, FACT_CORRECTION_CALL_C } from "@/lib/config/constants";
-import { withCostContext, type CostContext } from "@/lib/costs";
-import { fitCheck, type FitVerdict } from "@/lib/generate/claims/fit";
+import { withCostContext } from "@/lib/costs";
 import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { urlKey } from "@/lib/generate/links/select";
-import { factsOf } from "@/lib/generate/live-recheck";
 import type { BatteryBasis } from "@/lib/generate/pipeline/battery";
 import { forItsBuyers, pageBuyers } from "@/lib/generate/pipeline/buyers";
 import { readPack, type PackInputs } from "@/lib/generate/pipeline/pack";
 import { sentencesFor } from "@/lib/generate/pipeline/repair";
 import { summedIn } from "@/lib/generate/pipeline/sums";
 import { checkStoredAt0, stoppedBy, storedBasis, type RecheckWorld } from "@/lib/generate/recheck";
-import type { MarketFactRead } from "@/lib/generate/rules/brief";
 import { checkGrounding } from "@/lib/generate/rules/grounding";
 import { isQuotation } from "@/lib/generate/rules/people";
-import { linksOf, renderOf, sourceBlocksOf, withoutReferenceLists } from "@/lib/generate/rules/text";
+import { linksOf, sourceBlocksOf, withoutReferenceLists } from "@/lib/generate/rules/text";
 import { generateStore, type DraftRow } from "@/lib/generate/store";
 import type { Language, Locale } from "@/lib/locale/locales";
 import { figuresIn } from "@/lib/market/prompts/misstated";
 import type { Actor } from "@/lib/publish/types";
-import { squash, type FactChange } from "./detect";
+import type { FactChange } from "./detect";
 import { TABLE_ROW, namesOld, undatedPrice, withSums, type LiveWords, type Mention } from "./match";
 
 const BY: Actor = { kind: "system", job: "weekly/facts" };
@@ -100,7 +97,7 @@ export async function rewritten(a: { scanId: string; draftId: string; priorCents
   const kept = (from: string) => new Set(a.changes.flatMap((change) => valuesOf(from, change).filter((value) => !change.old.includes(value)).map((value) => `${change.kind}|${change.unit}|${value}`)));
   const dated = (text: string, from: string) => ending.every((change) => !undatedPrice(text, change, a.language) && !(titles.includes(from) && valuesOf(text, change).some((value) => change.old.includes(value))));
   const still = [...new Set(a.changes.flatMap((change) => change.still ?? []))];
-  const fits = (text: string, from: string): boolean => (still.length > 0 && text.trim() === from.trim()) || text.trim() !== "" && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`) || kept(from).has(`${figure.kind}|${figure.key}|${value}`))) && dated(text, from);
+  const fits = (text: string, from: string): boolean => (still.length > 0 && text.trim() === from.trim() && dated(text, from)) || text.trim() !== "" && !offerings.some((change) => namesOld(text, change)) && figuresIn(text, a.language, true).every((figure) => !changed.has(`${figure.kind}|${figure.key}`) || figure.values.some((value) => allowed.has(`${figure.kind}|${figure.key}|${value}`) || kept(from).has(`${figure.kind}|${figure.key}|${value}`))) && dated(text, from);
   return withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId: a.draftId, priorCents: a.priorCents, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => {
     const { llm } = await import("@/lib/llm");
     const written = await llm(cost, {
@@ -150,17 +147,13 @@ export function packToday(pack: unknown, world: Pick<RecheckWorld, "facts" | "pr
   return { ...held, ...(worked === undefined ? {} : { worked: [...new Set([...worked.filter((is) => !gone.includes(is)), ...sums("to")])] }), ...(fitFact === undefined || isOld(fitFact, world.facts, language) ? {} : { fitFact }), ...(profile === null ? {} : { profile }), facts: held.facts.filter((fact) => !isOld(fact, world.facts, language)) };
 }
 
-/** What of the whole article, its questions included, neither today's facts nor its stored sources support, for the record only:
- *  a correction changes the places that state its changed fact and nothing else. The figures and the quotes are read by code, the
- *  rest by the fit check; one this correction wrote (`ours`) is not told. */
-export async function unsupported(cost: CostContext, a: { words: LiveWords; basis: BatteryBasis; ours: readonly string[]; old: readonly string[]; stored: readonly MarketFactRead[] }): Promise<{ sentences: string[]; fit: FitVerdict["state"] }> {
-  const { words, basis: { pack, site, brief, facts } } = a, markdown = withoutReferenceLists(words.body);
-  const fit = await fitCheck(cost, { title: words.title, markdown, businessName: site.businessName, domain: site.domain, titleOwed: true, faq: words.faq, facts: brief.facts, claims: brief.marketFacts?.length ? brief.marketFacts : a.stored, knowledge: pack.profile ?? undefined, market: pack.business.market });
+/** The figures and quotes of the whole article only a passage its site no longer states carried, for the record: a correction
+ *  changes the places that state its changed fact and nothing else. A figure untraced before too came from a source the pack does not hold. */
+export function unsupported(words: LiveWords, { brief, facts }: Pick<BatteryBasis, "brief" | "facts">, old: readonly string[]): string[] {
+  const markdown = withoutReferenceLists(words.body), untraced = (from: readonly string[]) => sentencesFor(markdown, { rule: "traceable_numerals" }, { ...brief, facts: from }, "", words.faq);
   const quotes = sourceBlocksOf(markdown).filter((block) => block.quoted).map((block) => block.raw).filter((raw) => linksOf(raw).some((url) => readToday(url, facts) !== undefined) && !isQuotation(raw, facts.map((sourced) => sourced.sourceText)));
-  // A figure untraced before today's facts too was read from a source the pack does not hold, so it is not called old.
-  const untraced = (from: readonly string[]) => sentencesFor(markdown, { rule: "traceable_numerals" }, { ...brief, facts: from }, "", words.faq), always = untraced([...brief.facts, ...a.old]);
-  const figures = untraced([...brief.facts, ...facts.map((sourced) => sourced.fact.passage)]).filter((sentence) => !always.includes(sentence));
-  return { sentences: [...new Set([...quotes, ...(fit.state === "failed" ? fit.sentences : []), ...figures])].filter((sentence) => !a.ours.some((own) => sentence.includes(own))), fit: fit.state };
+  const always = new Set(untraced([...brief.facts, ...old]));
+  return [...new Set([...quotes, ...untraced([...brief.facts, ...facts.map((sourced) => sourced.fact.passage)]).filter((sentence) => !always.has(sentence))])];
 }
 
 /** What became of one page: its correcting version, or why the live page stays as it is this run. */
@@ -223,9 +216,7 @@ export async function correctPage(a: {
       return { draftId, outcome: "left:unchanged", cents };
     }
     const world = { ...a.world, now: a.now }, row = { ...a.live.draft, id: draftId, title: done.words.title, grounded_fact: grounded, rule_failures: null, hard_rule_attempts: 0 };
-    // A removed claim about a rival waits for no call; every other version is read whole.
-    const whole = a.windowless === true ? null : await wholeArticle(done.words, spans, row);
-    const version = await judge(done.words, whole?.sentences ?? []);
+    const kept = await stale(done.words, row), version = await judge(done.words, kept);
     if (version.why !== undefined) return aside(version.why);
     const { meta: judgedMeta, checked, added } = version, { words } = done;
     await store.patchDraft(draftId, { body_md: words.body, meta: judgedMeta, claim_check: checked.patch.claim_check, rule_failures: checked.patch.rule_failures, hard_rules_passed: added.length === 0, title: words.title });
@@ -237,16 +228,12 @@ export async function correctPage(a: {
     // The engines' date is the moment the corrected words go out; the planner's stays the live version's.
     const due = await publishDueAt(draftId);
     if (due !== null) await store.patchDraft(draftId, { meta: { ...judgedMeta, correctedAt: due.at.toISOString() } });
-    console.log(JSON.stringify({ event: "fact_corrected", siteId: a.siteId, url: a.url, draftId, sets: marker.sets, cents, read: whole?.fit ?? "none", unsupported: whole?.sentences ?? [] }));
+    console.log(JSON.stringify({ event: "fact_corrected", siteId: a.siteId, url: a.url, draftId, sets: marker.sets, cents, unsupported: kept }));
     return { draftId, outcome: "corrected", cents, spans };
 
-    async function wholeArticle(words: LiveWords, spans: readonly Span[], row: DraftRow) {
-      const pack = readPack(versionMeta), prior = a.priorCents + cents;
-      if (pack === null || prior >= FACT_CORRECTION_CALL_C) return null;
-      const basis = await storedBasis({ ...row, meta: versionMeta }, pack, world), ours = spans.map((span) => squash(renderOf(span.to))).filter((text) => text !== "");
-      const read = await withCostContext({ scanId: a.scanId, cap: "DRAFT", policyVersion: DRAFT_POLICY_VERSION, rollUp: "none", draftId, priorCents: prior, holdBackCents: CAPS.DRAFT_C - FACT_CORRECTION_CALL_C }, async (cost) => ({ ...(await unsupported(cost, { words, basis, ours, old: [...(readPack(meta)?.facts ?? []).map((fact) => fact.passage), ...(readPack(meta)?.worked ?? [])], stored: factsOf(meta.marketFacts) })), spent: cost.spentCents() - prior }));
-      cents += read.spent;
-      return read;
+    async function stale(words: LiveWords, row: DraftRow): Promise<string[]> {
+      const pack = readPack(versionMeta), was = readPack(meta);
+      return pack === null || was === null ? [] : unsupported(words, await storedBasis({ ...row, meta: versionMeta }, pack, world), [...was.facts.map((fact) => fact.passage), ...(was.worked ?? [])]);
     }
 
     /** One text of the version under today's battery: the stops it adds to the live page's own. */

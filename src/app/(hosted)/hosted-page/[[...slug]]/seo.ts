@@ -269,7 +269,8 @@ export function blogSchema(a: {
   return jsonLd({
     "@context": SCHEMA_CONTEXT,
     "@graph": [
-      { "@type": "WebSite", "@id": site, url: a.canonical, name: a.business.name, inLanguage: readerTag() },
+      // The host is Google's documented fallback where another site holds the business's name.
+      { "@type": "WebSite", "@id": site, url: a.canonical, name: a.business.name, alternateName: new URL(origin).host, inLanguage: readerTag() },
       {
         "@type": "Blog",
         "@id": `${a.canonical}#blog`,
