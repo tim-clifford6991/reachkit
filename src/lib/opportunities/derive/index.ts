@@ -4,7 +4,7 @@ import { SHAPES } from "@/lib/locale/language";
 import type { Locale } from "@/lib/locale/locales";
 import { siteLocale } from "@/lib/locale/site";
 import type { KnowledgeDigest } from "@/lib/site-profile/knowledge/read";
-import { ASKED_TOPICS, HELD_ROWS_JUDGED, PLAN_DEPTH, TOPIC_FIT, WEEK_RESEARCH } from "@/lib/config/constants";
+import { ASKED_TOPICS, HELD_ROWS_JUDGED, PLAN_DEPTH, SUBJECT, TOPIC_FIT, WEEK_RESEARCH } from "@/lib/config/constants";
 import type { CostContext } from "@/lib/costs";
 import { ownSearched } from "@/lib/market/infer/demand";
 import type { MarketConclusion } from "@/lib/market/infer/types";
@@ -281,6 +281,10 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   ].map((search) => ({ ...search, ranks: ranks(search.query) }));
   // The searches sent, by their place in `searches`, which every read below indexes.
   const sent = [...judgedHere, ...unjudged, ...proposals, ...scoredAsked].flatMap((one, index) => (coveredHere.has(one) ? [] : [index]));
+  // The order counts pages by subject, so the recent pages and the open rows no pass named one for are named here, once.
+  const recent = new Set((await store.draftedPages(a.siteId, SUBJECT.recentPages).catch(() => [])).map((page) => page.row.id));
+  const unnamed = existing.filter((row) => row.targetQuery !== null && row.evidence.subject === undefined && (recent.has(row.id) || (open.includes(row) && !unjudged.includes(row) && (row.businessFit ?? 0) >= TOPIC_FIT.gate)))
+    .sort((x, y) => Number(recent.has(y.id)) - Number(recent.has(x.id))).slice(0, SUBJECT.namedRows);
   const judgement = await judgeFit(c, {
     searches: sent.map((index) => searches[index]!),
     market,
@@ -290,6 +294,8 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     locale,
     // A changed market leaves every open topic to score again: those past the room kept for held rows never take a new topic's place.
     max: TOPIC_FIT.maxCandidates + Math.max(0, unjudged.length - HELD_ROWS_JUDGED),
+    others: unnamed.map((row) => row.targetQuery!),
+    named: [...new Set(held.flatMap((row) => row.evidence.subject ?? []))],
   });
 
   const fits = new Map([...judgement.fits].map(([at, judged]) => [sent[at]!, judged]));
@@ -308,6 +314,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     if (judged.title !== null) angle.set(withFit, judged.title);
     return withFit;
   });
+  for (const [index, subject] of judgement.others) await store.setEvidence(unnamed[index]!.id, { ...unnamed[index]!.evidence, subject });
   for (const [index, row] of unjudged.entries()) {
     const judged = fits.get(judgedHere.length + index);
     if (judged === undefined) {
@@ -316,7 +323,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
     }
     const source = sourceFor(row);
     await store.setBusinessFit(row.id, judged.fit, source, pageTypeOf({ ...row, source }));
-    if (isNewPage(row) || row.evidence.unscored !== undefined) await store.setEvidence(row.id, withFact(row, judged).evidence);
+    if (isNewPage(row) || row.evidence.unscored !== undefined || judged.subject !== undefined) await store.setEvidence(row.id, withFact(row, judged).evidence);
   }
   // Fit ranks a proposal and gates only what the business does not sell; one the fit call left unanswered is kept unscored for the next pass.
   const proposed: Candidate[] = [];
@@ -502,9 +509,10 @@ export function dismissedUnchanged(
   return dismissed.some((row) => queryKey(row.query) === key && (row.stopped || now <= (row.volume ?? 0)));
 }
 
-/** A new page's evidence with the passage its fit was judged on and the angle it keeps, `null` where judged with none; unjudged has neither key. */
-function withFact<T extends { evidence: Evidence }>(row: T, judged: Pick<FitJudgement, "fact" | "angle">): T {
-  const evidence = { ...row.evidence, unscored: undefined };
+/** A new page's evidence with the passage its fit was judged on and the angle it keeps, `null` where judged with none; unjudged has neither key.
+ *  Any row keeps the subject it was named. */
+function withFact<T extends { evidence: Evidence }>(row: T, judged: Pick<FitJudgement, "fact" | "angle" | "subject">): T {
+  const evidence = { ...row.evidence, unscored: undefined, ...(judged.subject === undefined ? {} : { subject: judged.subject }) };
   return { ...row, evidence: evidence.family === "write" || evidence.family === "earn" ? { ...evidence, fitFact: judged.fact, angle: judged.angle } : evidence };
 }
 

@@ -199,8 +199,9 @@ export type WriteRival = { domain: string; url: Measured<string>; position: Meas
 export type StoppedInputs = { topResults: string[]; rivals: string[]; searches: string[] };
 
 /** §7's evidence, by family; every value is copied at creation, so an explanation still reads right after the next pass.
- *  `unscored` is why the row's `business_fit` is null, until a pass scores it; `titledFor` the pass its title was last asked for. */
-export type Evidence = { unscored?: string; titledFor?: string } & (
+ *  `unscored` is why the row's `business_fit` is null, until a pass scores it; `titledFor` the pass its title was last asked
+ *  for; `subject` what its searcher is sorting out, as the fit call named it, absent until a pass names it. */
+export type Evidence = { unscored?: string; titledFor?: string; subject?: string } & (
   | {
       family: "write";
       query: string;

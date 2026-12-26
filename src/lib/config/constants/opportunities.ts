@@ -111,6 +111,10 @@ export const TOPIC_FIT = Object.freeze({
   gate: 1, top: 3, topShare: 0.25, topMin: 3, maxCandidates: 80,
 } as const);
 
+/** *Ranked by points*: a topic ranks behind one whose subject fewer pages of the week and of the last `recentPages`,
+ *  one a day, are about. One pass names the subject of at most `namedRows` rows it does not score. */
+export const SUBJECT = Object.freeze({ recentPages: 28, namedRows: 60 } as const);
+
 /** SPEC §6 *Topics from what buyers were seen asking*: the most "People also ask" questions and
  * related searches one pass proposes (inside `TOPIC_FIT.maxCandidates`), the words one may run to,
  * and how old a stored SERP may be. */
