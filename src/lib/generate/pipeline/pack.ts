@@ -144,7 +144,7 @@ export interface ContextPack {
   corrections?: PackCorrection[];
   /** The one fact of the site's own measured data a page about that measurement states once, where one is on its topic. */
   ownData?: OwnDataFact;
-  /** On a list page, how many of the scan's AI answers named each option: the block as laid, which the writer never sees. */
+  /** On a list page, what the scan's AI answers named or linked: the block as laid, which the writer never sees. */
   answerCounts?: string;
 }
 

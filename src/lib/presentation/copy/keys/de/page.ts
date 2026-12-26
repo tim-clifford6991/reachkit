@@ -18,10 +18,16 @@ export const PAGE_COPY_DE = {
   "body.table.does": "Leistung",
   "body.table.stated": "Was die eigene Seite sagt",
   "body.table.checked": "Preise zuletzt geprüft am {date}.",
-  "body.answers.named":
-    "Am {date} haben wir {answers} KI-Antworten ({engines}) auf {questions} Kundenfragen zu unserem Markt ausgewertet; keine der Fragen nennt einen Anbieter von dieser Seite. Die Tabelle zeigt, in wie vielen Antworten ein Anbieter genannt oder seine Website verlinkt wurde.",
-  "body.answers.linked":
-    "Am {date} haben wir {answers} KI-Antworten ({engines}) auf {questions} Kundenfragen zu unserem Markt ausgewertet; keine der Fragen nennt einen Anbieter von dieser Seite. Die Tabelle zeigt, in wie vielen Antworten die Website eines Anbieters verlinkt wurde.",
+  "body.answers.lead":
+    "Am {date} haben wir {questions} Fragen, wie sie Kunden in unserem Markt stellen, an {engines} gestellt und {answers} Antworten ausgewertet. In den Fragen haben wir keinen Anbieter genannt.",
+  "body.answers.named.heading": "Welche dieser Anbieter nennt die KI in ihren Antworten?",
+  "body.answers.named": "Die Tabelle zeigt, in wie vielen Antworten ein Anbieter genannt oder seine Website verlinkt wurde.",
+  "body.answers.linked.heading": "Auf welche dieser Anbieter verlinkt die KI in ihren Antworten?",
+  "body.answers.linked": "Die Tabelle zeigt, in wie vielen Antworten die Website eines Anbieters verlinkt wurde.",
+  "body.answers.sites.heading": "Auf welche Websites verlinkt die KI in diesem Markt?",
+  "body.answers.sites": "Die Tabelle zeigt, welche fremden Websites in diesen Antworten am häufigsten verlinkt wurden. Unsere eigene Website und Unternehmen, die wir als Wettbewerber ansehen, haben wir weggelassen.",
+  "body.answers.site": "Website",
+  "body.answers.onlyIn": "alle in {engine}",
   "body.answers.header": "KI-Antworten",
   "ai-answers.engine.ai-mode": "Google KI-Modus",
   "ai-answers.engine.ai-overview": "Google KI-Übersicht",

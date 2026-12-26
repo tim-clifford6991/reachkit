@@ -328,10 +328,11 @@ const ROW_RE = /^[ \t]*\|.*\|[ \t]*$/;
 /**
  * The body with the built table in the section under `heading`, after that section's opening
  * paragraph — and without any table the writer put there. `table` is the table and whatever stands
- * under it: its dated line and, where it has one, its currencies line. A body with no such section
+ * under it: its dated line and, where it has one, its currencies line. `last` closes the section, after the
+ * writer's own words on the table. A body with no such section
  * is returned as it is, and the blocks check stops it.
  */
-export function withTable(markdown: string, heading: string | undefined, table: string): string {
+export function withTable(markdown: string, heading: string | undefined, table: string, last?: string): string {
   const lines = markdown.split("\n");
   const at = heading === undefined ? -1 : lines.findIndex((line) => line.trim() === `## ${heading}`);
   if (at === -1) return markdown;
@@ -339,6 +340,6 @@ export function withTable(markdown: string, heading: string | undefined, table: 
   const end = next === -1 ? lines.length : next;
   const section = lines.slice(at + 1, end).filter((line) => !ROW_RE.test(line)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
   const [opening, ...rest] = section.split(/\n{2,}/);
-  const body = [opening ?? "", table, ...rest].filter((block) => block.trim() !== "").join("\n\n");
+  const body = [opening ?? "", table, ...rest, last ?? ""].filter((block) => block.trim() !== "").join("\n\n");
   return [...lines.slice(0, at + 1), "", body, "", ...lines.slice(end)].join("\n").replace(/\n{3,}/g, "\n\n").trimEnd();
 }
