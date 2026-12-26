@@ -40,6 +40,8 @@ describe("a page's tier and the strong count follow the claims call's label, aft
     expect(await read("en", "73% of homeowners delay boiler repairs, one survey says.", "We asked 1,200 homeowners and 73% delay boiler repairs.")).toEqual([[study, "original"]]);
     expect(await read("de", "Der Brotpreis stieg um 4,5%, heißt es.", "Laut Statistischem Bundesamt stieg der Brotpreis um 4,5%.")).toEqual([]);
     expect(await read("en", "In 2025, 1,200 of our members baked sourdough daily.", "Nothing here.", { ownFinding: true })).toEqual([[from, "other"]]);
+    expect(await read("en", 'The guild says dough "must rest overnight before baking".', "Any dough must rest overnight before baking, in every bakery.")).toEqual([[study, "original"]]);
+    expect(await read("en", 'The guild says dough "must rest overnight before baking".', "Nothing here.")).toEqual([[from, "other"]]);
     expect(await read("en", "The guild says sourdough needs a long rise.", "Nothing here.")).toEqual([[from, "other"]]);
   });
   it("fills the two study slots from two sites when another site's story is read (production, 5 Dec: one site could fill both)", () => {

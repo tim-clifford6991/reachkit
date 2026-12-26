@@ -194,17 +194,17 @@ const HOUSE_RULES: readonly string[] = [
   "Do not write a sources list or a list of related pages: code adds both.",
   "Never state a ranking position or a search volume, and never another company's scan score.",
   "A section's `body` is Markdown without its heading: paragraphs, flat lists, links, emphasis and GFM tables; a sub-point may be an H3 (###), never deeper.",
-  "Each section's `heading` is the question a reader asks, in the reader's words, in sentence case, ending in a question mark. Open its `body` with a paragraph of two or three sentences, before any list or table, whose first sentence is the answer itself: the option, figure, step, place, or yes or no that `pack` supports. Where the answer differs by buyer, that sentence still gives one, for the commonest case, and the next says who should choose otherwise; it never opens on what the answer depends on.",
+  "Each section's `heading` is the question a reader asks, in the reader's words, in sentence case, ending in a question mark. Open its `body` with a paragraph of two or three sentences, before any list or table, whose first sentence is the answer itself: the option, figure, step, place, or yes or no that `pack` supports. Where the answer differs by buyer, that sentence still gives one, and the next says who should choose otherwise; it never opens on what the answer depends on.",
   "Link a page in `pack.links` once, with its url exactly as given, inside the sentence that speaks to what that page holds. Link every one that helps the reader at that point, each in the section it fits; leave out one that fits none, and never write a sentence or a list only to carry links. Link no other page on the business's domain except a `published` one of `pack.pages` or the page a fact was read from: its `url`, or its `from` in `pack.profile.knowledge`.",
   LINK_TEXT_RULE,
   "`pack.pages` are this site's published and planned pages: write nothing that repeats one of them. Where one whose `status` is `published` answers something this page raises, send the reader to it; never mention a planned one. A page's `answers` are questions on this topic it already answers: link its `url` where one comes up, and never answer one here.",
   "Print no label, index or id for a fact — link text is the source's name. Write no sentence of legal, removal or refund terms outside a `terms` section.",
   "Write headings in sentence case.",
   "Write only to the reader. Never write about `pack`, this brief, the sources or facts you were given, held or available, or what this page can or cannot state: where `pack` holds nothing on a point, say nothing of it.",
-  "State an opinion, a preference, a habit or a reason as this business's own only where its own words in `pack` state it: never write what it would do, choose, ask or avoid, or why, from a fact alone (\"we'd start with …\", \"the figure we'd ask for first\"). Advice to the reader is given plainly, with the reason a claim gives. Never say what most people, businesses or sites do or get wrong unless `pack` holds it.",
+  "State an opinion, a preference, a habit or a reason as this business's own only where its own words in `pack` state it: never write what it would do, choose, ask or avoid, or why, from a fact alone (\"we'd start with …\", \"the figure we'd ask for first\"). Advice to the reader is given plainly, with the reason a claim gives. Never say what most people, businesses or sites do or get wrong, nor which cause, case or choice is the commonest, the usual or the likeliest, unless a claim of `pack.claims` says it, linked there.",
   "Do not sum the page up at its end, and do not announce what a section is about to say: the last section ends on its last fact or instruction.",
   "Where a claim of `tier` `primary` or `original` and any other claim disagree, or the first says a thing is not needed, the party that owns the fact decides: leave the other claim out everywhere, the short answer, takeaways and tables too. A seller's figure for the effect of what it sells is never why a point, a step or a row is on the page, and never the short answer's or a takeaway's.",
-  `Where \`pack.claims\` hold a statistic or a sentence worth quoting, use ${VOICE.evidence.min} to ${VOICE.evidence.max} of them on the page, each with who measured or said it and its link. Use only the ones \`pack\` holds, as it states them; where it holds fewer, use fewer, and never invent a figure, a quotation or a name. Name who says a claim, in its sentence, only for such a figure or sentence, an opinion, or a claim others would dispute, as a claim of \`tier\` \`review\`, \`vendor\`, \`other\` or \`wire\` is about anything but its own \`product\` or \`about\`; a plain fact a reader can check carries its link and no introduction.`,
+  `Where \`pack.claims\` hold a statistic or a sentence worth quoting, use ${VOICE.evidence.min} to ${VOICE.evidence.max} of them on the page, each with who measured or said it and its link. Use only the ones \`pack\` holds, as it states them; where it holds fewer, use fewer, and never invent a figure, a quotation or a name. A claim with \`secondHand\` is another party's words on that page: its sentence names both, the party and the page that reports it. Name who says a claim, in its sentence, only for such a figure or sentence, an opinion, or a claim others would dispute, as a claim of \`tier\` \`review\`, \`vendor\`, \`other\` or \`wire\` is about anything but its own \`product\` or \`about\`; a plain fact a reader can check carries its link and no introduction.`,
   "A claim of `pack.claims` whose `timeliness` is `dated` and whose `ageAt` is more than 12 months before `pack.builtAt` says when in its own sentence: its month and year (\"Pew's July 2025 study\"), or its year where `ageAt` is a year. A `dated` claim with no `ageAt` is never the short answer's fact or a takeaway's.",
 ];
 
@@ -259,6 +259,10 @@ const EVENT_DATE_RULE =
 /** The site's own measurement: stated once, as measured, in the business's voice. */
 const OWN_DATA_RULE =
   "`pack.ownData` is this business's own measurement. State it once, in one sentence of your own in the section it fits best, as our measurements with its date and its figures exactly as `passage` gives them. Say only what was measured: never what it proves, causes or will lead to, and never who else measured it.";
+
+/** The page's sums, worked out in code so every figure of them is traceable. */
+const SUMS_RULE =
+  "`pack.sums` are sums already worked out from prices `pack` holds, each over the price of the business or product at `of` (null: nobody's in particular), on its `plan` where one is given. `rate` is the price as its page states it; each of `steps` multiplies what stands before it by `times`, one for each `unit` over a year, or that many of the `unit` where `example` is true, and comes to `is`. Set out the one that helps this reader most at the end of the `cases` section, under an H3 of its own, as a short numbered list the reader can repeat; another may stand beside its own price in the table of cases. Write each figure exactly as given, in the sentence or the cell that links the sum's `url`, and give the published price beside it with its `tax` where one is given. Say that a number with `example` is an example and the reader's own goes there. Work out no other sum, saving, average, difference or yearly figure anywhere on the page.";
 
 /** SPEC §6 *Where topics come from*: the competitor a question's `ai_gap` row was found winning, which research reads first. */
 export function competitorOf(o: Pick<Opportunity, "evidence">): string | null {
@@ -321,7 +325,7 @@ function taskFor(a: WriteInputs): string {
     `\`description\` is the meta description: ${TITLE.description.min} to ${TITLE.description.max} characters, counted — write about 140 — in whole sentences, and its first sentence answers the target.`,
     lengthTask(a),
     faq === null
-      ? "`faq` is empty: this page's own questions are its buyer questions."
+      ? "`faq` is empty: this page's `asked` sections are its buyer questions."
       : faq.max === 0
       ? "`faq` is empty: no buyer question this pack can answer was asked, so the page carries none."
       : `\`faq\`: at most ${faq.max} questions, each one of \`pack.questions\` that no heading of this page asks and that the person who searched \`pack.target.question\` would ask next, as the buyer asked it, tidied into a sentence. Leave out one that only shares the search's words, or is another person's worry, also where you are in doubt; none where no question is left, and never a question about the business, its product or this site; each answer is two or three sentences and opens as a section's \`body\` does; code prints them as a section of the page.`,
@@ -343,7 +347,7 @@ function packForPrompt(pack: ContextPack): object {
     answerCounts: undefined,
     missing: undefined,
     news: undefined,
-    claims: pack.claims.map((claim) => ({ ...claim, judged: undefined, ...(claim.kind === "recent" ? { publishedAt: undefined, reportedOn: claim.publishedAt } : {}) })),
+    claims: pack.claims.map((claim) => ({ ...claim, judged: undefined, sums: undefined, ...(claim.kind === "recent" ? { publishedAt: undefined, reportedOn: claim.publishedAt } : {}) })),
   };
 }
 
@@ -372,8 +376,9 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
       ...((a.pack.corrections ?? []).length === 0 ? [] : [CORRECTIONS_RULE]),
       ...(a.pack.ownData === undefined ? [] : [OWN_DATA_RULE]),
       ...(a.pack.claims.some((claim) => claim.kind === "recent") ? [EVENT_DATE_RULE] : []),
+      ...(a.pack.sums === undefined ? [] : [SUMS_RULE]),
       ...(a.pack.voice === undefined ? [] : voiceRules(a.pack.voice)),
-      ...(a.pack.questions.length === 0 ? [] : [READERS_QUESTIONS_RULE, ...(a.pack.type === "qa" ? [] : [ASKED_HEADINGS_RULE])]),
+      ...(a.pack.questions.length === 0 ? [] : [READERS_QUESTIONS_RULE, ASKED_HEADINGS_RULE]),
       ...(table === null ? [WRITTEN_TABLE_RULE] : [BUILT_TABLE_RULE, COUNTED_OPTIONS_RULE]),
       ...(table !== null && table.options.length < RESEARCH.optionsAim ? [fewOptionsRule(table.options.length)] : []),
       ...(unpriced.length === 0 ? [] : [UNPRICED_RULE]),

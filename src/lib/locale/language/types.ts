@@ -207,6 +207,9 @@ export interface LanguagePack {
   datedLines: { updated: string; published: string };
   /** How a followed original's sentence, which no model call reads, reports another party's finding ("according to X", "X reported that"), never in the first person. */
   reported: RegExp;
+  /** A sentence, its source's name written as ¤, that gives the source's word or its study's finding: "according to ¤",
+   *  "¤ says", "¤'s July 2025 study of buyers found". Never a mere mention. */
+  credits: RegExp;
 
   // ── A generated page's own words ────────────────────────────────────────
   /** The heading code gives a business section the writer left out. */

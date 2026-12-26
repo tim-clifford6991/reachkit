@@ -53,6 +53,16 @@ function withStems(words: readonly string[]): Set<string> {
   return new Set(words.flatMap((word) => [word, stem(word)]));
 }
 
+const WORK = "[\\p{L}-]*(?:studie|umfrage|erhebung|untersuchung|auswertung|analyse|bericht|test|zahlen|daten)";
+const SAYS = "(?:sagt|schreibt|berichtet|nennt|empfiehlt|rät|warnt|zeigte?|fand|misst|zählte?|ergab|ergibt|belegt|ermittelte|kommt zu|kam zu)(?!\\p{L})";
+const CREDITS = [
+  `(?<!\\p{L})(?:laut|nach Angaben (?:von|des|der)) (?:(?:de[mrs]|eine[mrs]?) )?(?:(?:[\\p{L}\\p{N}-]+ ){0,3}${WORK} (?:[^,;]{1,40} )?(?:von|vom|des|der) )?¤`,
+  `¤(?: ?\\([^)]{1,40}\\)|,[^,;]{1,80},)? (?:selbst )?(?:${SAYS}|zufolge)`,
+  `¤s?(?:-| (?:[\\p{L}\\p{N}-]+ ){0,4})${WORK}(?!\\p{L})[^;]* ${SAYS}`,
+  `(?<!\\p{L})${WORK} (?:[^,;]{1,40} )?(?:von|vom|des|der) ¤[^;]* ${SAYS}`,
+  "¤ hat [^;]*(?:herausgefunden|gezeigt|festgestellt|ermittelt|gemessen|gezählt|berichtet)",
+].join("|");
+
 export const DE: LanguagePack = {
   language: "de",
   joinsWords: true,
@@ -225,6 +235,7 @@ export const DE: LanguagePack = {
   jobSearch: (job) => `wie kann man ${job}`,
   datedLines: { updated: "zuletzt aktualisiert|aktualisiert|stand", published: "veröffentlicht|erschienen" },
   reported: /^(?!.*\b(?:wir|unsere?[mnrs]?)\b).*(?:\blaut\b|\bzufolge\b|\b(?:berichtet|berichtete|fand|ergab|schätzt|schätzte|zeigte|kam zu dem Schluss),? dass\b)/is,
+  credits: new RegExp(CREDITS, "iu"),
   businessHeading: (name) => `So macht es ${name}`,
   madeUp: "Ein Beispiel mit erfundenen Namen und Ergebnissen, das zeigt, wie es ausgefüllt wird:",
   ownData: {

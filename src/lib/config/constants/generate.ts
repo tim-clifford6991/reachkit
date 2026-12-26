@@ -14,7 +14,7 @@ export const PIPELINE = Object.freeze({
 export const MAX_AUTOMATIC_ATTEMPTS = 2;
 
 /** What a context pack carries at most (SPEC §7): the business passages handed to the writer, the
- * site's published and planned pages (at most 100), and a Q&A page's questions (5–8). A business
+ * site's published and planned pages (at most 100), and the questions a page may answer. A business
  * fact already stated on `repeatedOn` of the site's live pages is offered last: each page says
  * something its siblings do not. */
 export const PACK = Object.freeze({ facts: 40, terms: 6, pages: 100, questions: 8, repeatedOn: 2 } as const);

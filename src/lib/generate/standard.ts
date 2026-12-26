@@ -7,7 +7,7 @@
 // Its page half reads the battery's failures on a written body. Each part is met, short or pending; a part that was
 // not measured is pending, never short. A short part is a warning: recorded and logged, never a stop or a fix call.
 import { ASKED_DEMAND_RESULTS } from "@/lib/config/constants";
-import { contentTypeOf, explainsTopic, SHAPED, type WrittenType } from "@/lib/opportunities/content-type";
+import { contentTypeOf, SHAPED, type WrittenType } from "@/lib/opportunities/content-type";
 import { offeringTopTen, type TopTenRow } from "@/lib/opportunities/derive/top-ten-kind";
 import type { Opportunity } from "@/lib/opportunities/types";
 import { SHAPES } from "@/lib/locale/language";
@@ -32,7 +32,7 @@ export const deployedStandard = (): string | null => process.env.RK_STANDARD || 
 
 /** The part each pack need sources: the page's sections, its outside sources, or its facts and figures. */
 const NEED_PART: Readonly<Record<PackNeed, Part>> = {
-  options: "sections", measured_questions: "sections", buyer_questions: "sections", outside_sources: "sources", recent_results: "sources", rival_evidence: "sources",
+  options: "sections", measured_questions: "sections", outside_sources: "sources", recent_results: "sources", rival_evidence: "sources",
   own_price: "figures", difference: "figures", facts_on_topic: "figures", facts_few: "figures", changed_figures: "figures",
 };
 
@@ -53,7 +53,7 @@ export function partsOf(failure: RuleFailure): Part[] {
 const mark = (part: Part, have: number, need: number, short: boolean, pending = false): PartMark => ({ part, have: short && pending ? null : have, need, state: !short ? "met" : pending ? "pending" : "short" });
 
 /** What the research half reads: the pack, whether its research is still queued, and the room for the type's floor. */
-interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own" | "ideas">; pending?: boolean; words?: { have: number; need: number } | null }
+interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own">; pending?: boolean; words?: { have: number; need: number } | null }
 /** What a row's cached research holds: on-topic readable results (`R`) and their addresses, the buyer questions they
  *  answer (`Q`), the results stating a recent figure (`F`), the results that show how the task is done, its
  *  "People also ask", its first organic results (`top`), the site's own facts on its topic (`facts`), and on a rival-only
@@ -61,14 +61,14 @@ interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own" | "i
 export interface ResearchRead { R: number; Q: number; F: number; stepPages: number; asked: number; urls: string[]; top?: readonly TopTenRow[]; facts?: number; rivals?: { need: number; have: number } }
 /** What the commit reads: the type a row is written as, its cached read (`null` with nothing cached), and whether it
  *  must show a buyer asks it, having no measured volume. */
-interface ReadHalf { type: WrittenType; read: ResearchRead | null; demand?: boolean; /** Its topic is explained (`explainsTopic`): no buyer questions are needed. */ ideas?: boolean }
+interface ReadHalf { type: WrittenType; read: ResearchRead | null; demand?: boolean }
 
 const factsNeed = (type: WrittenType) => TEMPLATES[type].packMustHold.find((each) => each.need === "facts_on_topic")?.min;
 /** The least research a type is written from (seo-master's R/Q/F test); a type not named is unchecked until its draft.
  *  A listicle's options are read off on-topic results; documentation and an offering are
  *  written from the site's own facts on the topic. */
-const READ_MARKS: Partial<Record<WrittenType, { R?: number; F?: number; Q?: number; stepPages?: number; facts?: number; key?: string }>> = {
-  qa: { R: 3, Q: 5, F: 1, key: "question" },
+const READ_MARKS: Partial<Record<WrittenType, { R?: number; F?: number; stepPages?: number; facts?: number; key?: string }>> = {
+  qa: { R: 3, F: 1, key: "asked" },
   how_to: { R: 3, stepPages: 2, F: 1, key: "asked" },
   listicle: { R: 3, F: 1 },
   documentation: { facts: factsNeed("documentation") },
@@ -112,8 +112,8 @@ export function meetsStandard(a: ResearchHalf | PageHalf | ReadHalf): Standard {
 
 /** A row's cached research against its type's pass marks, its words the room its questions leave for the type's floor;
  *  with nothing cached every part is pending. */
-function readParts({ type, read, demand, ideas }: ReadHalf): PartMark[] {
-  const marks = ideas === true && type === "qa" ? READ_MARKS.listicle : READ_MARKS[type];
+function readParts({ type, read, demand }: ReadHalf): PartMark[] {
+  const marks = READ_MARKS[type];
   const r = read ?? { R: 0, Q: 0, F: 0, stepPages: 0, asked: 0, urls: [] };
   const part = (name: Part, have: number, need: number | undefined, unread = false): PartMark[] => (need === undefined ? [] : [mark(name, have, need, have < need, read === null || unread)]);
   const parts: PartMark[] = [...(demand === true ? part("demand", showsDemand(r) ? 1 : 0, 1) : []), ...(r.rivals === undefined ? [] : part("rival_evidence", r.rivals.have, r.rivals.need))];
@@ -125,7 +125,7 @@ function readParts({ type, read, demand, ideas }: ReadHalf): PartMark[] {
   return [
     ...parts,
     ...part("sources", r.R, marks.R),
-    ...part("sections", marks.Q === undefined ? r.stepPages : r.Q, marks.Q ?? marks.stepPages),
+    ...part("sections", r.stepPages, marks.stepPages),
     ...part("figures", r.F, marks.F),
     ...part("figures", r.facts ?? 0, marks.facts, r.facts === undefined),
     ...part("words", room?.ceiling ?? 0, marks.key === undefined ? undefined : (typeLength(template)?.floor ?? 0)),
@@ -146,7 +146,7 @@ export function typeTheResearchFills(o: Pick<Opportunity, "type" | "targetQuery"
   if (read === null || start === null || READ_MARKS[start] === undefined) return start;
   const at = LADDER.indexOf(start);
   const rungs = at < 0 ? [start, "qa" as const] : LADDER.slice(at);
-  return rungs.find((type) => meetsStandard({ type, read, demand: mustShowDemand(o, type), ideas: explainsTopic(o) }).met) ?? rungs[0]!;
+  return rungs.find((type) => meetsStandard({ type, read, demand: mustShowDemand(o, type) }).met) ?? rungs[0]!;
 }
 
 /** A query's own type: its shape's, or an offering where its own results page asks for one; `null` for a live page's row, which is never written again. */
@@ -159,8 +159,8 @@ export const ownTypeOf = (o: Pick<Opportunity, "type" | "targetQuery" | "evidenc
 export const fellTo = (type: WrittenType, own: WrittenType | null): own is WrittenType =>
   own !== null && own !== type && LADDER.indexOf(type) > LADDER.indexOf(own);
 
-/** What a type the ladder fell to keeps of its query's own type: thin research must not drop the page's sources or questions. */
-const KEPT: ReadonlySet<PackNeed> = new Set<PackNeed>(["outside_sources", "buyer_questions"]);
+/** What a type the ladder fell to keeps of its query's own type: thin research must not drop the page's sources. */
+const KEPT: ReadonlySet<PackNeed> = new Set<PackNeed>(["outside_sources"]);
 /** A type's pack needs, with its query's own type's kept needs where the ladder fell from it, each at the larger count. */
 export function packNeeds(type: WrittenType, own?: WrittenType): readonly PackRequirement[] {
   const needs = TEMPLATES[type].packMustHold;
@@ -172,8 +172,8 @@ export function packNeeds(type: WrittenType, own?: WrittenType): readonly PackRe
 export const researchedAs = (type: WrittenType, own?: WrittenType): WrittenType => (TEMPLATES[type].research || own === undefined ? type : own);
 
 /** What a pack must hold. R31: every page is held to first-hand rival evidence. */
-function mustHold(pack: Pick<ContextPack, "type" | "own" | "ideas">): PackRequirement[] {
-  return [...(pack.ideas === true ? templateOf(pack).packMustHold : packNeeds(pack.type, pack.own)), { need: "rival_evidence" }];
+function mustHold(pack: Pick<ContextPack, "type" | "own">): PackRequirement[] {
+  return [...packNeeds(pack.type, pack.own), { need: "rival_evidence" }];
 }
 
 /** A claim about a rival read first-hand: off its own site, or off a study
@@ -221,8 +221,6 @@ function holds(requirement: PackRequirement, pack: Omit<ContextPack, "missing">,
       const named = (m: PackMeasurements) => m.questions.filter((question) => question.namesBusiness).length;
       return now.measuredAt > previousResearch.measuredAt && (now.score !== previousResearch.score || named(now) !== named(previousResearch));
     }
-    case "buyer_questions":
-      return pack.questions.length >= requirement.min;
     case "recent_results":
       return new Set(pack.claims.filter((claim) => claim.kind === "recent").map((claim) => claim.url)).size >= requirement.min;
   }

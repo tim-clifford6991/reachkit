@@ -32,6 +32,15 @@ const QUESTIONS: ReadonlyArray<readonly [RegExp, (m: RegExpMatchArray) => string
   [/^what (is|are) (.+)$/, (m) => `What ${m[1]} ${m[2]}?`],
 ]);
 
+const WORK = "(?:study|survey|report|research|analysis|poll|review|test|data|figures|findings)";
+const SAYS = "(?:says|said|states|notes|reports|reported|found|finds|shows|showed|recommends|suggests|advises|warns|tells|calls|writes|puts|measured|concluded|estimates)\\b";
+const CREDITS = [
+  `\\baccording to (?:(?:the|an?) )?(?:\\p{L}{3,9} )?(?:\\d{4} )?(?:(?:[\\p{L}\\p{N}-]+ ){0,4}${WORK} (?:by|from|of) (?:the )?)?¤`,
+  `¤(?:[’']s [\\p{L}\\p{N} -]{1,30})?(?: ?\\([^)]{1,40}\\)|,[^,;]{1,80},| in (?:\\p{L}+ )?\\d{4})? (?:(?:also|itself) )?${SAYS}`,
+  `¤(?:[’']s)? (?:[\\p{L}\\p{N}-]+ ){0,4}${WORK}\\b[^;]*\\b${SAYS}`,
+  `\\b${WORK} (?:[^,;]{1,40} )?(?:by|from|of) (?:the )?¤[^;]*\\b${SAYS}`,
+].join("|");
+
 export const EN: LanguagePack = {
   language: "en",
   machine: {
@@ -152,6 +161,7 @@ export const EN: LanguagePack = {
   jobSearch: (job) => `how to ${job.length === 0 ? job : job[0]!.toLowerCase() + job.slice(1)}`,
   datedLines: { updated: "last updated|last modified|updated|revised", published: "first published|published|posted" },
   reported: /^(?!.*\b(?:we|our)\b).*(?:\baccording to\b|\b(?:reported|reports|found|finds|said|says|revealed|estimated|estimates|concluded)\s+that\b)/is,
+  credits: new RegExp(CREDITS, "iu"),
   businessHeading: (name) => `How ${name} does it`,
   madeUp: "An example with made-up names and results, to show how it is filled in:",
   ownData: {

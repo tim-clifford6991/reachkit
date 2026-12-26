@@ -13,19 +13,19 @@
 // used here, so a repair and the check that reads it cannot disagree about where a sentence ends.
 import { literalClaimMatch } from "../claims/literal";
 import { widenNumberLinks } from "../links/text";
-import { pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
-import { figuresOf, ownMeasurementIn } from "../rules/figures";
+import { isYear, pageTraceableNumerals, poolPassages, untraceableIn, withheldMeasurements, type BriefRuleInputs } from "../rules/brief";
+import { figuresOf, isStatedFigure, ownMeasurementIn } from "../rules/figures";
 import { urlKey } from "../links/select";
 import { hostOf } from "@/lib/host";
 import { renumberSteps } from "../rules/blocks";
 import { namesBrand } from "../rules/brand";
-import { checkUnsourcedTestimonial } from "../rules/people";
+import { checkUnsourcedTestimonial, quotable, quotationsIn } from "../rules/people";
 import type { ProseRuleInputs } from "../rules/prose";
 import { leansBack } from "../rules/standalone";
-import { checkRivalSource, factPageKeys, unsourcedRivalFigure } from "../rules/rivals";
+import { checkRivalSource, factPageKeys, hostToken, labelOf, unsourcedRivalFigure } from "../rules/rivals";
 import { blocksOf, hasLink, laidWords, linksOf, pageText, renderOf, sentencesOf, sourceBlocksOf, splitSentences, type PageWords } from "../rules/text";
 import type { HardRule, RuleFailure } from "../rules/types";
-import { languagePack } from "@/lib/locale/language";
+import { languagePack, speaksAsWe } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { GENERIC_TOKENS } from "@/lib/market/questions/select";
 import { escapeRegExp } from "@/lib/regexp";
@@ -299,6 +299,43 @@ export function repairRecorded(markdown: string, rules: readonly HardRule[], inp
   }
   // A step dropped with its sentence leaves no gap in the count.
   return { markdown: out === markdown ? out : renumberSteps(out), dropped };
+}
+
+/** What a source is called on a page: its host's name, or its title's last part where its address spells that ("LogicStack"). */
+function namesOf(claim: { url: string; title: string }): RegExp[] {
+  const letters = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const part = claim.title.split(/\s*\|\s*|\s+(?:[-–—·]|&[mn]dash;)\s+/).slice(1).at(-1)?.trim() ?? "";
+  const words = part.split(/\s+/), label = letters(labelOf(hostOf(claim.url)));
+  // "Pew Research" names pewresearch.org as "Pew Research Center" does; a German name may take a genitive s.
+  const said = words.length > 4 ? [] : words.map((_, at) => words.slice(0, words.length - at).join(" ")).filter((name, at) => letters(name) !== "" && (at === 0 ? letters(claim.url).includes(letters(name)) || letters(name).startsWith(label) : letters(name).startsWith(label)));
+  return [...said.map((name) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?!(?!s(?!\\p{L}))[\\p{L}\\p{N}])`, "u")), hostToken(hostOf(claim.url))];
+}
+
+/** The page with each sentence that names an outside source beside its figure or quotation linked to it on that name, and
+ *  each that reports another of its facts as its word (`credits`). One that credits it with a quotation no claim holds goes. No word is written. */
+export function withNamedSourcesLinked(markdown: string, claims: readonly Pick<ContextPack["claims"][number], "url" | "title" | "passage" | "product">[], language: Language, tabled?: string): string {
+  const sources = claims.filter((claim) => claim.product === undefined).map((claim) => ({ ...claim, names: namesOf(claim), words: topicWords(`${claim.title} ${claim.passage}`), quote: quotable(claim.passage), values: new Set(figuresOf(claim.passage, language).filter((figure) => isStatedFigure(claim.passage, figure, language) && !isYear(figure.raw)).flatMap((figure) => figure.values)) }));
+  const { credits } = languagePack(language), held = claims.map((claim) => quotable(`${claim.title} ${claim.passage}`));
+  return mapSentences(markdown, (piece, heading) => {
+    const text = wordsOf(piece);
+    if (heading || speaksAsWe(text)) return piece;
+    const bare = piece.replace(/`[^`]+`|\[[^\]\n]*\]\([^)\s]+\)/g, (kept) => " ".repeat(kept.length));
+    const quotes = quotationsIn(text), values = figuresOf(text, language).flatMap((figure) => figure.values), words = topicWords(text);
+    let invented = false;
+    const said = sources.flatMap((source) => {
+      const at = source.names.map((name) => name.exec(bare)).find((match) => match !== null);
+      if (at === undefined) return [];
+      const credited = credits.test(collapse(`${bare.slice(0, at.index)}¤${bare.slice(at.index + at[0].length)}`)), name = topicWords(at[0]);
+      invented ||= credited && quotes.some((quote) => !held.some((words) => words.includes(quote)));
+      if (linksOf(piece).some((link) => hostOf(link) === hostOf(source.url))) return [];
+      const exact = quotes.some((quote) => source.quote.includes(quote)) || values.some((value) => source.values.has(value));
+      const shared = [...words].filter((word) => source.words.has(word) && !name.has(word)).length;
+      return exact || (credited && shared >= 3) ? [{ at, url: source.url, rank: shared + (exact ? 100 : 0) }] : [];
+    });
+    if (invented) return null;
+    const best = said.sort((x, y) => y.rank - x.rank)[0];
+    return best === undefined ? piece : `${piece.slice(0, best.at.index)}[${best.at[0]}](${best.url})${piece.slice(best.at.index + best.at[0].length)}`;
+  }, tabled, true, (piece) => leansBack("", wordsOf(piece), language));
 }
 
 /** The page without each sentence that states a do-not-claim entry word for word, and the sentences dropped. */

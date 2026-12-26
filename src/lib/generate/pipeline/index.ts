@@ -65,7 +65,7 @@ import type { AddsRecord } from "./adds";
 import { packStatements, type ContextPack } from "./pack";
 import { batteryBasis, checkPage, storedClaim, tabledHeading } from "./battery";
 import { FIX_OWED, owedParts, tryFix, type FixStop } from "./fix-call";
-import { fixNotes, offPage, onTopicFacts, withFitFact, withoutBusiness, withoutWriterNotes, type FixNote, type RepairRecord } from "./repair";
+import { fixNotes, offPage, onTopicFacts, withFitFact, withNamedSourcesLinked, withoutBusiness, withoutWriterNotes, type FixNote, type RepairRecord } from "./repair";
 import { languagePack } from "@/lib/locale/language";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { completeTables } from "./sources";
@@ -298,7 +298,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     const glance = tabledHeading(template, shaped.sections);
     // The writer's notes about its pack or brief go before any check reads the page.
     const notes = withoutWriterNotes(shaped.body.bodyMarkdown, shaped.faq, languagePack(pack.locale?.language ?? "en").writerNotes, glance);
-    const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: notes.markdown }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
+    const laid = { ...shaped, body: { ...shaped.body, bodyMarkdown: withNamedSourcesLinked(notes.markdown, pack.claims, pack.locale?.language ?? "en", glance) }, faq: notes.faq.filter((entry) => quiet(`${entry.question} ${entry.answer}`)), closing: quiet(shaped.closing) ? shaped.closing : "" };
     const own = laid.sections.find((section) => ["business", "next_step"].includes(section.key))?.heading;
     // A stray bracket goes and a numbered list counts from 1, in code, before stage 4 reads the page.
     const tidied = renumberSteps(withoutBrokenLinks(laid.body.bodyMarkdown));
@@ -392,7 +392,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // A figure the title or description states that no source holds is told as the title brief words it.
       if (note.rule === "traceable_numerals") return { ...note, sentences: [...note.sentences, ...titleFigures(body.title, titleRule(), stopped.page.markdown).map((each) => each.note)] };
       if (note.rule === "distinct_headings") {
-        return { ...note, sentences: [`headings: ${note.sentences.map((heading) => `"${heading}"`).join(" and ")} ask almost the same thing; each section must ask a different question of \`pack.questions\`, in different words`] };
+        return { ...note, sentences: [`headings: ${note.sentences.map((heading) => `"${heading}"`).join(" and ")} ask almost the same thing; each section must ask a different question, in different words`] };
       }
       const prose = stopped.outcome.failed.find((failure) => failure.rule === "plain_prose")?.detail;
       if (note.rule === "plain_prose" && prose !== undefined && prose.rule === "plain_prose") {
