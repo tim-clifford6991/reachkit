@@ -412,27 +412,6 @@ export function ownTopicWords(pack: Pick<ContextPack, "target" | "business">): S
 }
 
 /**
- * The rivals a "vs" search sets against each other without the business, each by name and domain;
- * empty on any other search.
- */
-export function rivalsOnlyVersus(pack: Pick<ContextPack, "target" | "business">): NamedRival[] {
-  const search = (pack.target.searches[0] ?? pack.target.question).toLowerCase();
-  if (!SHAPES.versus.test(search)) return [];
-  const own = { name: pack.business.name ?? brandOf(pack.business.domain), domain: pack.business.domain };
-  if (namesRival(search, own) || namesRival(search, { name: brandOf(pack.business.domain), domain: pack.business.domain })) return [];
-  const market = pack.business.market as { rivals?: unknown } | null;
-  const listed = Array.isArray(market?.rivals) ? (market.rivals as { name?: unknown; domain?: unknown }[]) : [];
-  const rivals: NamedRival[] = [];
-  for (const rival of [
-    ...listed.flatMap((each) => (typeof each.name === "string" && typeof each.domain === "string" ? [{ name: each.name, domain: each.domain }] : [])),
-    ...pack.business.rivals.map((domain) => ({ name: brandOf(domain), domain })),
-  ]) {
-    if (!rivals.some((known) => known.domain === rival.domain) && namesRival(search, rival)) rivals.push(rival);
-  }
-  return rivals.length >= 2 ? rivals : [];
-}
-
-/**
  * The facts AI answers misstated that a page on this target owns: a price where the target asks
  * what something costs or names the fact's words, a count or a place where the target names the
  * fact's words. Read from the stored report's answers against the knowledge base, at no cost.

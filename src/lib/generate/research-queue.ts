@@ -102,7 +102,6 @@ export async function researchFor(
 ): Promise<MarketResearch> {
   const { site, report, o, type, as, locale, writingFor } = a;
   const category = writingFor.category;
-  const { versusRivals } = await import("./day-refresh");
   const line = { site: a.siteId, draft: a.draftId ?? null, opportunity: o.id, type };
   return heldResearch(cost, { key: `${a.siteId}:${o.id}:${type}:${a.publishDate}`, reuse: a.fixStep === "owed", researched: TEMPLATES[as].research, line }, () => storedAsk(report, targetSearches(o)), () => researchMarket(cost, {
           siteId: a.siteId, page: `${o.id}:${a.publishDate}`,
@@ -111,7 +110,7 @@ export async function researchFor(
           searches: targetSearches(o),
           urls: o.planReason?.research?.urls, sources: sourcesNeed(type, a.own),
           report,
-          rivals: [...versusRivals(site, report, o), ...(competitorOf(o) ?? []), ...site.rivals],
+          rivals: [...(competitorOf(o) ?? []), ...site.rivals],
           // A listicle counts its top results' options, and an alternatives search's product is its baseline.
           rivalNames: namedRivals(site.rivals, writingFor.market),
           options: as === "listicle", howTo: as === "how_to",
@@ -138,10 +137,9 @@ const showsSteps = ({ title, headings = [] }: Pick<ReadPage, "title" | "headings
   [title, ...headings].some((text) => SHAPES.task.test(text.trim().toLowerCase())) || headings.filter((heading) => STEP_RE.test(heading)).length >= RESEARCH_READ.steps;
 /** Each row's research as the cache holds it, at 0¢ and with no vendor call: the commit's row check (SPEC §7 *The week is
  *  committed on Monday*). A row whose target SERP, or any eligible result's read, is not cached reads `null`: not measured.
- *  Given `cost`, a result not yet held is read off the network, together, and ledgered at 0¢; one that does not read is no result.
- *  A rival-only `vs` row (R31) is read only given `cost`: each rival it names, its own pricing or features page as research finds it. */
+ *  Given `cost`, a result not yet held is read off the network, together, and ledgered at 0¢; one that does not read is no result. */
 export async function researchHeld(siteId: string, rows: readonly WeekRow[], now: Date, cost?: CostContext): Promise<Map<string, ResearchRead | null>> {
-  const [site, locale, report, { versusRivals }] = await Promise.all([generateStore().siteFacts(siteId), writingLocale(siteId), generateStore().latestReport(siteId), import("./day-refresh")]);
+  const [site, locale, report] = await Promise.all([generateStore().siteFacts(siteId), writingLocale(siteId), generateStore().latestReport(siteId)]);
   // The site's own facts, which documentation and an offering are written from; unreadable, they are not measured.
   const own = report === null ? null : await (await import("./voice/confirmed")).listicleHeldOf({ siteId, scanId: report.scanId }).catch(() => null);
   const facts = own === null ? null : [...own.passages, ...knowledgeTexts(own.profile?.knowledge)];
@@ -169,9 +167,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
     const naming = products.filter((product) => compared.has(registrableDomain(product.domain) ?? "")), reviews = (organic: readonly { url: string }[]) => organic.slice(0, RESEARCH_READ.results).map((row) => row.url).filter((url) => googleWrapper(url) === null && !urls.includes(url) && (foreign(url) || (isListingAddress(url) && !others.has(registrableDomain(url) ?? ""))));
     const scanned = report === null || report.questions.kind === "unmeasured" || naming.length === 0 ? [] : report.questions.value.flatMap((question, at, _, beside = report.serps[at]) => (beside === undefined || beside.kind === "unmeasured" || namedIn(question.search.keyword, naming).length === 0 ? [] : reviews(beside.value.organic)));
     held.push(...(await Promise.all([...new Set([...(naming.length === 0 ? [] : reviews(serp.organic)), ...scanned])].map(cached))).map((page) => page ?? null));
-    const versus = site === null || report === null ? [] : versusRivals(site, report, { targetQuery: target, absorbedQueries: [], title: null });
-    if (versus.length > 0 && cost === undefined) return null;
-    const rivals = [...new Set([...versus.map((domain) => registrableDomain(domain) ?? domain), ...compared])];
+    const rivals = [...compared];
     const topic = words(target), readable = held.flatMap((page) => (page == null ? [] : [page])).filter((page) => page.text.split(/\s+/).length >= RESEARCH_READ.words && (languageOfText(page.text) ?? locale.language) === locale.language);
     const [own, pages] = [readable.filter((page) => ofCompared(page.url)), readable.filter((page) => !ofCompared(page.url) && holds(topic, page.title))];
     // A compared product's search seldom ranks its own site, so with none in the results its own pages are read from it.

@@ -8,7 +8,7 @@ import { DISTINCT_HEADINGS, PAGE_BLOCKS, PROSE, REGISTER_FLOOR } from "@/lib/con
 import { languagePack } from "@/lib/locale/language";
 import type { PageType } from "@/lib/opportunities/types";
 import { UNSUPPORTED_CLAIM } from "../claims/fit";
-import { rivalsOnlyVersus, type ContextPack } from "../pipeline/pack";
+import type { ContextPack } from "../pipeline/pack";
 import { sourcesNeed } from "../templates";
 import { rulesAsked } from "./index";
 import type { HardRule } from "./types";
@@ -37,11 +37,7 @@ export const PLAIN_PROSE: readonly string[] = [
 /** Where the page's opening names the business: once, after the reader's answer, from its own facts or not at all. */
 function ownPlace(pack: ContextPack): string {
   if (pack.facts.length === 0 && pack.fitFact === undefined) return " `pack` holds no fact of this business's own: leave the business out of `answer` and `takeaways`.";
-  const lists = pack.type === "listicle", pair = lists ? rivalsOnlyVersus(pack).map((rival) => rival.name).join(" and ") : "";
-  return (
-    (pair === "" ? "" : ` The search sets ${pair} against each other: say first which of them suits whom.`) +
-    ` It answers the reader first. Unless the target names this business, its last sentence then opens on this business's name and says, in at most 20 words, what it does for this question and whom it suits${lists ? ", as one more of the options" : ""}, only as \`pack.fitFact\` or \`pack.facts\` states it; a plain fact with no slogan, price or call to act. Where the answer has no room for that sentence, one item of \`takeaways\` is it instead. Where they hold no fact that bears on the question, neither says it.`
-  );
+  return ` It answers the reader first. Unless the target names this business, its last sentence then opens on this business's name and says, in at most 20 words, what it does for this question and whom it suits${pack.type === "listicle" ? ", as one more of the options" : ""}, only as \`pack.fitFact\` or \`pack.facts\` states it; a plain fact with no slogan, price or call to act. Where the answer has no room for that sentence, one item of \`takeaways\` is it instead. Where they hold no fact that bears on the question, neither says it.`;
 }
 
 export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => string | readonly string[] | null>> = Object.freeze({
