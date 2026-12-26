@@ -256,6 +256,15 @@ export const DRAFT_COPY = Object.freeze({
   // A price its page gives as the lowest it starts at.
   "body.table.from": "from {price}",
   "body.table.currencies": "Prices are shown in the currency each vendor publishes; none is converted.",
+  // SPEC §7: how many of the site's own scan's AI answers named, or linked to, each option above.
+  "body.answers.named":
+    "On {date} we read {answers} AI answers ({engines}) to {questions} buyer questions about our market, none of which names an option on this page. The table counts the answers that named each option or linked to its site.",
+  "body.answers.linked":
+    "On {date} we read {answers} AI answers ({engines}) to {questions} buyer questions about our market, none of which names an option on this page. The table counts the answers that linked to each option's site.",
+  "body.answers.header": "AI answers",
+  "body.answers.count": "{count} of {answers}",
+  "body.answers.note": "This is our own measurement: a small sample from one scan, so the counts can differ next time.",
+  "body.answers.absent": "An option missing from this table has no count in that scan.",
   // SPEC §7: the row of the product an alternatives page lists alternatives to.
   // It is compared against and is not counted.
   "body.table.baseline": "{name} (for comparison)",

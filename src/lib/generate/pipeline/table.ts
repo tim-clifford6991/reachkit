@@ -13,6 +13,7 @@
 //   * Fewer than two rivals is no comparison: `null`, and the page is a Q&A (`./pack.ts`).
 // Pure: one pack gives one table, so the pack's check, the prompt and the laid-out page read the same table.
 import { pagePathAlternation } from "@/lib/locale/language";
+import type { Language } from "@/lib/locale/locales";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { PRICE_RE } from "../price";
@@ -35,9 +36,14 @@ interface Cell {
   plan?: string;
 }
 
-interface Option {
+/** One option of the table: the business, a rival or the baseline. */
+export interface TableRow {
+  domain: string;
   name: string;
   own: boolean;
+}
+
+interface Option extends TableRow {
   /** The product an alternatives page is about. */
   baseline?: boolean;
   /** When this option's pages were read; the business's own row has none. */
@@ -56,6 +62,8 @@ export interface ComparisonTable {
   /** The options' names, the business first: what the page counts. The
    *  baseline is not one of them. */
   options: string[];
+  /** Every row, the baseline's among them, in the table's order. */
+  rows: TableRow[];
   /** The name of the product the page lists alternatives to, where its own page gave a claim, with
    * or without its row; else `null`. */
   baseline: string | null;
@@ -68,9 +76,9 @@ function say(pack: TablePack, key: CopyKey, vars?: Record<string, string | numbe
   return copyIn(pack.locale?.language ?? "en", key, vars);
 }
 
-/** The day a price was checked, as the page's language writes it. */
-function dayOf(pack: TablePack, at: Date): string {
-  return pack.locale?.language === "de"
+/** A day, as the page's language writes it. */
+export function dayIn(language: Language, at: Date): string {
+  return language === "de"
     ? new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(at)
     : DAY.format(at);
 }
@@ -172,6 +180,7 @@ function ownOption(pack: TablePack): Option {
   const price = priced?.prices.find(isPrice);
   const described = priced !== undefined && priced.features.length > 0 ? priced : offerings.find((offering) => offering.features.length > 0);
   return {
+    domain: pack.business.domain,
     name: pack.business.name ?? pack.business.domain,
     own: true,
     readAt: [],
@@ -222,6 +231,7 @@ function rivalOption(pack: TablePack, domain: string): Option {
     described[0] ??
     features[0];
   return {
+    domain,
     name: rivalName(pack, domain),
     own: false,
     readAt: claims.map((claim) => claim.readAt),
@@ -305,9 +315,10 @@ export function comparisonTable(pack: TablePack, minRivals: number): ComparisonT
   const currencies = new Set(criteria.includes("pricing") ? options.flatMap((option) => [...currenciesOf(option.cells.pricing?.text ?? "")]) : []);
   return {
     markdown,
-    checked: say(pack, "body.table.checked", { date: dayOf(pack, new Date(oldest)) }),
+    checked: say(pack, "body.table.checked", { date: dayIn(pack.locale?.language ?? "en", new Date(oldest)) }),
     currencies: currencies.size > 1 ? say(pack, "body.table.currencies") : null,
     options: counted.map((option) => option.name),
+    rows: options.map(({ domain, name, own }) => ({ domain, name, own })),
     baseline: baseline === undefined ? null : rivalName(pack, baseline.domain),
   };
 }

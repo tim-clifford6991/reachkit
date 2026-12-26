@@ -18,6 +18,16 @@ export const PAGE_COPY_DE = {
   "body.table.does": "Leistung",
   "body.table.stated": "Was die eigene Seite sagt",
   "body.table.checked": "Preise zuletzt geprüft am {date}.",
+  "body.answers.named":
+    "Am {date} haben wir {answers} KI-Antworten ({engines}) auf {questions} Kundenfragen zu unserem Markt ausgewertet; keine der Fragen nennt einen Anbieter von dieser Seite. Die Tabelle zeigt, in wie vielen Antworten ein Anbieter genannt oder seine Website verlinkt wurde.",
+  "body.answers.linked":
+    "Am {date} haben wir {answers} KI-Antworten ({engines}) auf {questions} Kundenfragen zu unserem Markt ausgewertet; keine der Fragen nennt einen Anbieter von dieser Seite. Die Tabelle zeigt, in wie vielen Antworten die Website eines Anbieters verlinkt wurde.",
+  "body.answers.header": "KI-Antworten",
+  "ai-answers.engine.ai-mode": "Google KI-Modus",
+  "ai-answers.engine.ai-overview": "Google KI-Übersicht",
+  "body.answers.count": "{count} von {answers}",
+  "body.answers.note": "Das ist unsere eigene Messung: eine kleine Stichprobe aus einer einzigen Auswertung. Beim nächsten Mal können die Zahlen anders ausfallen.",
+  "body.answers.absent": "Für Anbieter, die in dieser Tabelle fehlen, liegt aus dieser Auswertung keine Zahl vor.",
   "body.table.custom": "Preis auf Anfrage",
   "body.table.customPlan": "{plan}, Preis auf Anfrage",
   "body.table.monthly": "{price} pro Monat",
