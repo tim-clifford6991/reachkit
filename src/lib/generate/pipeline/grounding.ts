@@ -32,14 +32,20 @@
 import nlp from "compromise";
 import { PASSAGE_MAX_CHARS, PASSAGE_MIN_CHARS, REPEATED_ON_PAGES, REPEATED_ON_SHARE } from "@/lib/config/constants";
 import { readLatestMeasuredText, readMeasuredText, readPageText, type MeasuredText } from "@/lib/measure/text";
+import { languagePack } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
+import { registrableDomain } from "@/lib/market/rivals/domains";
 import { topicWords } from "@/lib/opportunities/intent";
 import { isReadForFacts, listedPages } from "@/lib/site-profile/knowledge/priority";
+import { derivePurpose } from "@/lib/site-profile/purpose";
+import type { PagePurpose } from "@/lib/site-profile/types";
 import { readReportPage } from "./report-facts";
 import type { GroundedFact } from "../rules/types";
 import { checkGrounding } from "../rules/grounding";
-import { splitSentences } from "../rules/text";
+import { opensOnBackReference } from "../rules/standalone";
+import { saysAny, splitSentences } from "../rules/text";
 import { urlKey } from "../links/select";
+import { namedIn } from "./source-tier";
 
 /** A sentence carrying a numeral says something a reader can check against
  *  the page. Preferred over one that does not; a page with none still
@@ -66,13 +72,57 @@ function readsAsProse(sentence: string, language: Language = "en"): boolean {
   return SENTENCE_END_RE.test(sentence) && (language !== "en" || nlp(sentence).verbs().length > 0);
 }
 
+/** Pages whose own subject is the business: a block that opens on "It costs…" there is about what it sells. */
+const OWN_SUBJECT: readonly PagePurpose[] = ["product", "features", "pricing", "about"];
+const HOME_RE = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/?)?$/i;
+/** The other product a page sets the business beside: `/compare/moz`, `/vs/moz`, `/moz-alternative`. */
+const COMPARED_RE = /\/(?:compare|comparisons?|vs|versus|alternatives?|vergleich|alternativen?)\/([^/]+)\/?$|\/(?:vs|versus)-([^/]+)\/?$|\/([^/]+)-alternative\/?$/i;
+/** "This room sleeps four": at the head of a block it points at what the page shows, not at a sentence before. */
+const THIS_RE = /^(?:this|these|diese[rs]?|dies)(?!\p{L})/iu;
+
+/** Where a page's passages are read: its address and language, and the site's example phrases, which join no passage. */
+interface PassagePage {
+  url: string;
+  examples: ReadonlySet<string>;
+  language: Language;
+}
+
+/** Whether a page's sentence says whom it is about: `named` by itself, `heads` at the head of a block too. On a page
+ *  comparing one other product only one that names either product or speaks as "we" does; elsewhere, any that does not
+ *  lean on the sentence before. */
+function subjectsOf({ url, language }: Omit<PassagePage, "examples">): Record<"named" | "heads", (sentence: string) => boolean> {
+  const pathname = URL.canParse(url) ? new URL(url).pathname : "/", pack = languagePack(language);
+  const slug = COMPARED_RE.exec(pathname)?.slice(1).find((each) => each !== undefined)?.split("-") ?? [];
+  const products = slug.length === 0 || slug.some((word) => /^(?:vs|versus)$/i.test(word)) ? [] : [registrableDomain(url) ?? url, ...slug.map((_, i) => slug.slice(0, i + 1).join(" "))].map((name) => ({ domain: name, name }));
+  const leans = (sentence: string): boolean => opensOnBackReference(sentence, language) || pack.subjectBefore.test(sentence);
+  const named = (sentence: string): boolean => !leans(sentence) && (products.length === 0 || pack.ownVoice?.test(sentence) === true || namedIn(sentence, products).length > 0);
+  if (products.length > 0) return { named, heads: named };
+  const purpose = derivePurpose({ url, title: "", h1: "" }), own = HOME_RE.test(pathname) || OWN_SUBJECT.includes(purpose);
+  return { named, heads: (sentence) => own || named(sentence) || (purpose !== "blog" && THIS_RE.test(sentence)) };
+}
+
+/** A block's sentences, each that leaves its subject in the sentence before kept with it as one passage. One that does
+ *  not fit beside its subject, or whose block never names it, is left out: alone it reads as the business's own. */
+function withSubjects(sentences: readonly string[], page: PassagePage): string[] {
+  const { named, heads } = subjectsOf(page);
+  const out: string[] = [];
+  let open = false;
+  for (const [at, sentence] of sentences.entries()) {
+    const kept = `${out.at(-1) ?? ""} ${sentence}`;
+    if ((at === 0 ? heads : named)(sentence)) open = out.push(sentence) > 0;
+    else if (open && kept.length <= PASSAGE_MAX_CHARS && SENTENCE_END_RE.test(sentence) && !page.examples.has(sentence) && !CHROME_RE.test(kept)) out[out.length - 1] = kept;
+    else open = false;
+  }
+  return out;
+}
+
 /** The text is one block per line (`@/lib/measure/prose`): a sentence
  *  never runs across two blocks. */
-function candidateSentences(text: string, prose = readsAsProse): string[] {
+function candidateSentences(text: string, prose = readsAsProse, page?: PassagePage): string[] {
   return text
     .split("\n")
-    .flatMap((block) => splitSentences(block))
-    .map((sentence) => sentence.replace(/\s+/g, " ").trim().replace(CHROME_LEAD_RE, ""))
+    .map((block) => splitSentences(block).map((sentence) => sentence.replace(/\s+/g, " ").trim().replace(CHROME_LEAD_RE, "")))
+    .flatMap((sentences) => (page === undefined ? sentences : withSubjects(sentences, page)))
     .filter(
       (sentence) =>
         sentence.length >= PASSAGE_MIN_CHARS && sentence.length <= PASSAGE_MAX_CHARS && prose(sentence) && !CHROME_RE.test(sentence)
@@ -83,8 +133,8 @@ function candidateSentences(text: string, prose = readsAsProse): string[] {
  * Deterministic: the same page always grounds the same way, so a regeneration is not a different
  * fact by accident. Exported for readiness, which asks what kind of passage a site's pages hold
  * before a day is planned on them. */
-export function orderedPassages(text: string, prose = readsAsProse): string[] {
-  const sentences = candidateSentences(text, prose);
+export function orderedPassages(text: string, prose = readsAsProse, page?: PassagePage): string[] {
+  const sentences = candidateSentences(text, prose, page);
   return [
     ...sentences.filter((sentence) => NUMERAL_RE.test(sentence)),
     ...sentences.filter((sentence) => !NUMERAL_RE.test(sentence)),
@@ -110,8 +160,9 @@ export function sitePassages<P extends { url: string; text: string; examples?: r
   pages: readonly P[],
   language: Language = "en"
 ): { page: P; passages: string[] }[] {
+  const demo = new Set(pages.flatMap((page) => (page.examples ?? []).flatMap(examplePhrases)));
   // The verb check is the costly step and reads one sentence alone, so it runs once a page's passages are read: a reader that stops early skips it.
-  const read = pages.map((page) => ({ page, passages: orderedPassages(page.text, () => true) }));
+  const read = pages.map((page) => ({ page, passages: orderedPassages(page.text, () => true, { url: page.url, language, examples: demo }) }));
   const onPages = new Map<string, Set<string>>();
   for (const { page, passages } of read) {
     for (const passage of passages) onPages.set(passage, (onPages.get(passage) ?? new Set()).add(page.url));
@@ -120,10 +171,9 @@ export function sitePassages<P extends { url: string; text: string; examples?: r
     const count = onPages.get(passage)?.size ?? 0;
     return count >= REPEATED_ON_PAGES && count > pages.length * REPEATED_ON_SHARE;
   };
-  const demo = new Set(pages.flatMap((page) => (page.examples ?? []).flatMap(examplePhrases)));
   return read.map(({ page, passages }) => {
     let kept: string[] | undefined;
-    return { page, get passages() { return (kept ??= isReadForFacts(page.url) ? passages.filter((passage) => !repeated(passage) && !demo.has(passage) && readsAsProse(passage, language)) : []); } };
+    return { page, get passages() { return (kept ??= isReadForFacts(page.url) ? passages.filter((passage) => !repeated(passage) && !saysAny(passage, demo) && readsAsProse(passage, language)) : []); } };
   });
 }
 
@@ -254,5 +304,5 @@ export function allowedFacts(
 ): SourcedFact[] {
   if (factsOff.length === 0) return [...all];
   const off = new Set(factsOff);
-  return all.filter((sourced) => !off.has(sourced.fact.passage));
+  return all.filter((sourced) => !saysAny(sourced.fact.passage, off));
 }
