@@ -144,6 +144,11 @@ export function splitSentences(blockMarkdown: string): string[] {
     .map((piece) => piece.replace(/\u0000(\d+)\u0000/g, (_, index: string) => links[Number(index)] ?? ""));
 }
 
+/** Whether a passage is one of `phrases`, or one of its sentences is: a refused sentence is refused inside a longer passage too. */
+export function saysAny(passage: string, phrases: ReadonlySet<string>): boolean {
+  return phrases.size > 0 && (phrases.has(passage) || splitSentences(passage).some((sentence) => phrases.has(sentence)));
+}
+
 /**
  * One block of the draft as it stands **in the source**, with the offsets
  * it occupies there.

@@ -16,6 +16,7 @@
 //
 // Pure: it takes the two readings and returns the third. No database, no clock, no vendor — which
 // is what lets the whole behaviour be asserted without a substrate.
+import { saysAny } from "@/lib/generate/rules/text";
 import type { SiteProfile } from "../types";
 import { purposeCounts } from "../types";
 import {
@@ -220,7 +221,7 @@ export function quotableFacts(a: {
       passage: fact.passage,
       url: fact.url,
       pages: pages.get(fact.passage)?.size ?? 1,
-      on: !off.has(fact.passage),
+      on: !saysAny(fact.passage, off),
     });
   }
   return out;
