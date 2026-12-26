@@ -323,6 +323,25 @@ describe("the pass says how much new-page supply each source gave, at no added c
   }, 60_000);
 });
 
+describe("a held search that sets two rivals against each other gives way to the business against one of them", () => {
+  it.each([["software", "peec ai vs omnius", "peec ai"], ["a bakery", "bäckerei büsch im vergleich zu brothaus", "bäckerei büsch"]])("%s: one row goes and one comes, stored with what it stands in for", async (_kind, pair, first) => {
+    createMock.mockImplementation(async (request: { tools?: { name: string }[] }) => toolUseMessage({ problems: [], decisions: [], typed: [], scores: [], strongest: [], pairs: [] }, 100, 50, request.tools?.[0]?.name ?? ""));
+    const held = (await deriveOpportunities(fakeCost().ctx, input())).created[0]!, second = pair.split(/ vs | im vergleich zu /)[1]!;
+    Object.assign(state.rows.find((row) => row.id === held.id)!, { target_query: pair, target_ref: pair });
+    const rivals = [second, first].map((name) => ({ name, domain: `${name.replace(/ /g, "-")}.example`, basis: "ai_answer" as const, reason: "" }));
+    const market: MarketConclusion = { buyer: "", job: "", category: "", synonyms: [], differentiators: [], notOurMarket: [], categoryReason: "", rivals };
+    const drafted = structuredClone(state.rows);
+    setOpportunityStore({ ...memoryStore(newMemoryState({ rows: drafted, nextId: state.nextId })), draftedOpportunityIds: async () => new Set([held.id]) });
+    await deriveOpportunities(fakeCost().ctx, { ...input(), market });
+    expect(drafted.find((row) => row.id === held.id)!.status).toBe("open");
+    setOpportunityStore(memoryStore(state));
+    await deriveOpportunities(fakeCost().ctx, { ...input(), market });
+    expect(state.rows.find((row) => row.id === held.id)!.status).toBe("dismissed");
+    const came = state.rows.filter((row) => (row.evidence as { inPlaceOf?: string }).inPlaceOf === pair);
+    expect(came.map((row) => [row.status, row.target_query!.endsWith(` vs ${second}`)])).toEqual([["open", true]]);
+  }, 60_000);
+});
+
 describe("a write that fails part-way dismisses no topic", () => {
   // Three derivations, each several seconds on CI.
   it("a candidate insert that throws leaves every held row open with its key, and no key held twice", async () => {

@@ -9,9 +9,11 @@
 import { RESEARCH, RESEARCH_COLLECT, RESEARCH_READ } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
+import { SHAPES } from "@/lib/locale/language";
 import { languageOfText } from "@/lib/locale/read";
 import { writingLocale } from "@/lib/locale/site";
 import { ownOf } from "@/lib/host";
+import { hotFacts } from "@/lib/hot/facts";
 import { isListingAddress, isMarketplaceHost, isOwnDomain, isPlatformDomain, googleWrapper, registrableDomain } from "@/lib/market/rivals/domains";
 import { stemKey } from "@/lib/market/questions/select";
 import { opportunityById } from "@/lib/opportunities";
@@ -26,9 +28,10 @@ import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { DRAFT_POLICY_VERSION, openDayCost } from "./cost";
 import { competitorOf, targetSearches } from "./pipeline";
 import { fellTo, ownTypeOf, researchedAs, typeTheResearchFills, type ResearchRead } from "./standard";
-import { compares, holds as holdsIn, namedIn, topicStems } from "./pipeline/source-tier";
+import { compares, holds as holdsIn, namedIn, pairedRival, topicStems } from "./pipeline/source-tier";
 import { RESEARCH_READ_SOURCE, fetchBody, readPage, type ReadPage } from "./pipeline/read-page";
-import { NO_RESEARCH, newsReads, researchMarket, researchSerps, rivalPage, sitemapOf, storedAsk, type MarketResearch } from "./pipeline/research";
+import { NO_RESEARCH, newsReads, researchMarket, researchSerps, storedAsk, type MarketResearch } from "./pipeline/research";
+import { rivalPage, sitemapOf } from "./pipeline/rival-pages";
 import { knowledgeTexts, shares, topicWords } from "./pipeline/pack";
 import { alikeHeadings } from "./rules/headings";
 import { namedRivals } from "./rules/rivals";
@@ -100,7 +103,7 @@ export async function researchFor(
 ): Promise<MarketResearch> {
   const { site, report, o, type, as, locale, writingFor } = a;
   const category = writingFor.category;
-  const { versusRivals } = await import("./day-refresh");
+  const paired = as === "listicle" ? pairedRival(targetSearches(o)[0] ?? "", { domain: site.domain, name: report.market.kind === "unmeasured" ? null : (report.market.value.profile.brandTokens[0] ?? null) }, namedRivals(site.rivals, writingFor.market)) : null;
   const line = { site: a.siteId, draft: a.draftId ?? null, opportunity: o.id, type };
   return heldResearch(cost, { key: `${a.siteId}:${o.id}:${type}:${a.publishDate}`, reuse: a.fixStep === "owed", researched: TEMPLATES[as].research, line }, () => storedAsk(report, targetSearches(o)), () => researchMarket(cost, {
           siteId: a.siteId, page: `${o.id}:${a.publishDate}`,
@@ -109,17 +112,18 @@ export async function researchFor(
           searches: targetSearches(o),
           urls: o.planReason?.research?.urls, sources: sourcesNeed(type, a.own),
           report,
-          rivals: [...versusRivals(site, report, o), ...(competitorOf(o) ?? []), ...site.rivals],
+          rivals: [...(competitorOf(o) ?? []), ...site.rivals],
           // A listicle counts its top results' options, and an alternatives search's product is its baseline.
           rivalNames: namedRivals(site.rivals, writingFor.market),
-          options: as === "listicle",
+          options: as === "listicle" && paired === null, howTo: as === "how_to",
+          paired,
           marketWords: [category, ...writingFor.synonyms],
           today: new Date(),
           // Every page that is researched reads what buyers ask beside its target, for its headings.
           questions: true,
           look: lookOf(o),
           ...(as === "insights"
-            ? { recent: { searches: recentTerms(o, writingFor), days: RESEARCH.recentDays, market: writingFor } }
+            ? { recent: { searches: recentTerms(o, writingFor), days: RESEARCH.recentDays, market: writingFor, event: hotFacts(o).filter((fact, at, all) => all.findIndex((each) => each.url === fact.url) === at) } }
             : {}),
         }).catch((error: unknown) => {
           console.warn(JSON.stringify({ event: "draft_research_failed", siteId: a.siteId, error: String(error).slice(0, 200) }));
@@ -131,12 +135,14 @@ export async function researchFor(
 const topOf = (serp: SerpResult) => serp.organic.slice(0, 10).map(({ domain, url, title }) => ({ domain, url, title }));
 const YEAR_RE = /\b(?:19|20)\d{2}\b/g;
 const STEP_RE = /^(?:\p{L}+\s+)?\d{1,2}\s*[.):\-–]\s*\S/u;
+/** Whether a page takes its reader through a task: its title or a heading asks how it is done, or its headings are numbered. */
+const showsSteps = ({ title, headings = [] }: Pick<ReadPage, "title" | "headings">): boolean =>
+  [title, ...headings].some((text) => SHAPES.task.test(text.trim().toLowerCase())) || headings.filter((heading) => STEP_RE.test(heading)).length >= RESEARCH_READ.steps;
 /** Each row's research as the cache holds it, at 0¢ and with no vendor call: the commit's row check (SPEC §7 *The week is
  *  committed on Monday*). A row whose target SERP, or any eligible result's read, is not cached reads `null`: not measured.
- *  Given `cost`, a result not yet held is read off the network, together, and ledgered at 0¢; one that does not read is no result.
- *  A rival-only `vs` row (R31) is read only given `cost`: each rival it names, its own pricing or features page as research finds it. */
+ *  Given `cost`, a result not yet held is read off the network, together, and ledgered at 0¢; one that does not read is no result. */
 export async function researchHeld(siteId: string, rows: readonly WeekRow[], now: Date, cost?: CostContext): Promise<Map<string, ResearchRead | null>> {
-  const [site, locale, report, { versusRivals }] = await Promise.all([generateStore().siteFacts(siteId), writingLocale(siteId), generateStore().latestReport(siteId), import("./day-refresh")]);
+  const [site, locale, report] = await Promise.all([generateStore().siteFacts(siteId), writingLocale(siteId), generateStore().latestReport(siteId)]);
   // The site's own facts, which documentation and an offering are written from; unreadable, they are not measured.
   const own = report === null ? null : await (await import("./voice/confirmed")).listicleHeldOf({ siteId, scanId: report.scanId }).catch(() => null);
   const facts = own === null ? null : [...own.passages, ...knowledgeTexts(own.profile?.knowledge)];
@@ -164,9 +170,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
     const naming = products.filter((product) => compared.has(registrableDomain(product.domain) ?? "")), reviews = (organic: readonly { url: string }[]) => organic.slice(0, RESEARCH_READ.results).map((row) => row.url).filter((url) => googleWrapper(url) === null && !urls.includes(url) && (foreign(url) || (isListingAddress(url) && !others.has(registrableDomain(url) ?? ""))));
     const scanned = report === null || report.questions.kind === "unmeasured" || naming.length === 0 ? [] : report.questions.value.flatMap((question, at, _, beside = report.serps[at]) => (beside === undefined || beside.kind === "unmeasured" || namedIn(question.search.keyword, naming).length === 0 ? [] : reviews(beside.value.organic)));
     held.push(...(await Promise.all([...new Set([...(naming.length === 0 ? [] : reviews(serp.organic)), ...scanned])].map(cached))).map((page) => page ?? null));
-    const versus = site === null || report === null ? [] : versusRivals(site, report, { targetQuery: target, absorbedQueries: [], title: null });
-    if (versus.length > 0 && cost === undefined) return null;
-    const rivals = [...new Set([...versus.map((domain) => registrableDomain(domain) ?? domain), ...compared])];
+    const rivals = [...compared];
     const topic = words(target), readable = held.flatMap((page) => (page == null ? [] : [page])).filter((page) => page.text.split(/\s+/).length >= RESEARCH_READ.words && (languageOfText(page.text) ?? locale.language) === locale.language);
     const [own, pages] = [readable.filter((page) => ofCompared(page.url)), readable.filter((page) => !ofCompared(page.url) && holds(topic, page.title))];
     // A compared product's search seldom ranks its own site, so with none in the results its own pages are read from it.
@@ -184,7 +188,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
       R: pages.length,
       Q: questions.filter(answered).length,
       F: pages.filter((page) => page.text.split(/(?<=[.!?])\s+/).some(figured)).length,
-      stepPages: pages.filter((page) => (page.headings ?? []).filter((heading) => STEP_RE.test(heading)).length >= RESEARCH_READ.steps).length,
+      stepPages: pages.filter(showsSteps).length,
       asked: serp.peopleAlsoAsk?.length ?? 0,
       urls: [...pages, ...firstHand.flat()].map((page) => page.url),
       ...(rivals.length === 0 ? {} : { rivals: { need: rivals.length, have: firstHand.filter((read) => read.length > 0).length } }),

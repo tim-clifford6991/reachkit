@@ -14,10 +14,10 @@ export const PIPELINE = Object.freeze({
 export const MAX_AUTOMATIC_ATTEMPTS = 2;
 
 /** What a context pack carries at most (SPEC §7): the business passages handed to the writer, the
- * site's published and planned pages (at most 100), and a Q&A page's questions (5–8). A business
+ * site's published and planned pages (at most 100), and the questions a page may answer. A business
  * fact already stated on `repeatedOn` of the site's live pages is offered last: each page says
  * something its siblings do not. */
-export const PACK = Object.freeze({ facts: 40, pages: 100, questions: 8, repeatedOn: 2 } as const);
+export const PACK = Object.freeze({ facts: 40, terms: 6, pages: 100, questions: 8, repeatedOn: 2 } as const);
 
 /** SPEC §7: two headings are too alike where they share this fraction of the longer one's words, or
  * open with this many of the same words. */
@@ -248,6 +248,8 @@ export const RESEARCH = Object.freeze({
   namedFrom: 5,
   namedOn: 2,
   optionsMin: 4,
+  /** The pages of its terms, help or delivery read of the one competitor a comparison is with. */
+  beforePaying: 2,
   optionsAim: 5,
   /** A rival's pages are found in its own sitemap — at most this many addresses of it, from this
    * many sitemaps of an index. */
@@ -269,6 +271,9 @@ export const RESEARCH = Object.freeze({
   calls: 2,
   pagesPerCall: 7,
   claimsPerPage: 5,
+  /** Shared over a call's pages, each quoted in at most `claimWords`: what `generate.research`'s output cap holds. */
+  claimsPerCall: 21,
+  claimWords: 40,
   /** The market facts a context pack carries. */
   briefFacts: 24,
   /** Of `briefFacts`, the slots rivals' and products' own pages leave to the other claims there are (SPEC §7). */
@@ -321,6 +326,9 @@ export const CITES_MARKET = Object.freeze({ min: 2 } as const);
 /** The newer read's new sentences the fact-change call may judge a lost cited one against. */
 export const FACT_CHANGE_FRESH_SENTENCES = 40;
 
+/** The most sentences still stating an old figure elsewhere on the site that the correction call reads. */
+export const FACT_CHANGE_STILL_SENTENCES = 5;
+
 /** How often a page a changed fact left uncorrected is tried, its first pass and the next. */
 export const FACT_CHANGE_TRIES = 2;
 
@@ -360,6 +368,10 @@ export const REPEATED_ON_SHARE = 0.5;
 
 /** Below this many AI answers a share is no finding: the passage says all or none plainly, and a split is not offered. */
 export const SHARE_MIN_ANSWERS = 5;
+
+/** A list page states what the scan's AI answers named or linked only where it read this many `answers` to this many
+ *  `questions`. */
+export const MEASURED_PAGE = Object.freeze({ questions: 10, answers: 20 } as const);
 
 /** The most rivals the report's facts name, one sentence each — the ones cited most. */
 export const MAX_RIVAL_FACTS = 3;

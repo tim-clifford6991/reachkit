@@ -15,6 +15,8 @@ import { TEMPLATES, type Template } from "../../../src/lib/generate/templates";
 import { closingWithoutNote, type PageParts } from "../../../src/lib/generate/pipeline/write";
 import { languagePack } from "../../../src/lib/locale/language";
 import { CLEAN_MARKDOWN, GROUNDED, pageParts, prose } from "../fixtures";
+import { rateOf, workedSum } from "@/lib/generate/pipeline/sums";
+import { withNamedSourcesLinked } from "@/lib/generate/pipeline/repair";
 
 const TIDY = { title: "A title", facts: [GROUNDED.passage], promises: [], names: ["Acme"] };
 
@@ -41,15 +43,16 @@ describe("the page is laid out from its parts", () => {
     const business = rest.pop()!;
     const stray = { key: "pricing_table", heading: "What does it cost?", body: "It varies by plan." };
     const { sections, markdown } = page({ ...parts, sections: [business, stray, ...rest, first!] });
-    expect(sections.map((section) => section.key)).toEqual([...rest.map(() => "question"), "question", "business"]);
+    expect(sections.map((section) => section.key)).toEqual(["in_full", "cases", "asked", "asked", "asked", "business"]);
     expect(sections.at(-1)?.heading).toBe(business.heading);
     expect(markdown).not.toContain("What does it cost?");
   });
 
-  it("a Q&A page's own questions are its buyer questions, each with the paragraph that answers it", () => {
-    const { faq } = page(pageParts("A small team picks by seat count.\n\nThe detail follows."));
-    expect(faq).toHaveLength(6);
-    expect(faq[0]).toEqual({ question: "Which tool should a small team pick for its seats?", answer: "A small team picks by seat count." });
+  it("a Q&A page's further questions are its buyer questions, each with the paragraph that answers it", () => {
+    const parts = pageParts();
+    const { faq } = page({ ...parts, sections: parts.sections.map((s) => (s.key === "asked" ? { ...s, body: "A small team picks by seat count.\n\nThe detail follows." } : s)) });
+    expect(faq).toHaveLength(3);
+    expect(faq[0]).toEqual({ question: parts.sections[2]!.heading, answer: "A small team picks by seat count." });
   });
 
   it("a heading the writer put inside a section is an H3, and a repeat of the section's own is cut", () => {
@@ -150,14 +153,14 @@ describe("required_blocks — the first block a generated page lacks", () => {
     const compared: Template = {
       ...TEMPLATES.qa,
       sections: [
-        { ...TEMPLATES.qa.sections[0]!, repeat: { min: 5, max: 5 } },
+        TEMPLATES.qa.sections[0]!,
         TEMPLATES.listicle.sections.find((slot) => slot.key === "which_to_choose")!,
-        TEMPLATES.qa.sections[1]!,
+        ...TEMPLATES.qa.sections.slice(2),
       ],
     };
     const parts = pageParts();
     const verdict = (body: string) =>
-      page({ ...parts, sections: parts.sections.map((s, index) => (index === 5 ? { ...s, key: "which_to_choose", body: `${body}\n\n${s.body}` } : s)) }, compared);
+      page({ ...parts, sections: parts.sections.map((s, index) => (index === 1 ? { ...s, key: "which_to_choose", body: `${body}\n\n${s.body}` } : s)) }, compared);
     const check = (built: ReturnType<typeof page>) =>
       missingBlock({ markdown: built.markdown, title: "A title", blocks: { ...built.blocks, rivals: ["Globex", "Initech"] } });
     expect(check(verdict("Pick Acme where a small team wants one plan."))).toBe("verdict");
@@ -204,13 +207,13 @@ describe("required_blocks — the first block a generated page lacks", () => {
     expect(howTo(3).missing()).toBeNull();
   });
 
-  it("issue 1486: page D's stored steps, three naming the business, are stopped; one of the business's own is not", () => {
+  it("issue 1486: page D's stored steps, three naming the business, are marked, and so is one alone", () => {
     const live = readFileSync(path.resolve(__dirname, "../../../scripts/eval-content/prose/live/how-to-rank-in-ai-overview.md"), "utf8");
     const stored = live.split("\n").filter((line) => /^\d+\. /.test(line));
     const reachkit = { domain: "example.com", businessName: "ReachKit" };
     expect(howTo(0, stored, reachkit).missing()).toBe("own_steps");
     const task = [...Array.from({ length: 4 }, (_, index) => `${index + 1}. ${prose("steps", index, 1)}`), `5. ${stored[1]!.slice(3)}`];
-    expect(howTo(0, task, reachkit).missing()).toBeNull();
+    expect(howTo(0, task, reachkit).missing()).toBe("own_steps");
   });
 
   it("a Sources list is the one heading that is not a question", () => {
@@ -226,4 +229,30 @@ describe("the title, the H1 and the description are laid out in code (D51)", () 
     const { body } = page(pageParts(CLEAN_MARKDOWN, { description: `${first} After that it is worth a second look at support hours.` }));
     expect(body.description).toBe(first);
   });
+});
+
+it.each([
+  ["$95 /mo Monthly For content managers", ["$1,140"]],
+  ["95 € pro Monat, monatlich", ["1,140 €"]],
+  ["$10 per user per month", ["$30", "$360"]],
+  ["$950 /yr billed annually", undefined],
+  ["$79 /mo Billed annually", undefined],
+  ["79 € pro Monat, jährlich abgerechnet", undefined],
+  ["$79 monthly yearly", undefined],
+])("counts the period of %s once, and makes no sum where it is unclear", (text, made) => {
+  const rate = rateOf(text);
+  expect((rate && workedSum(rate, "en"))?.steps.map((step) => step.is)).toEqual(made);
+});
+
+it.each([
+  ["en", "BrotLab found 58% of loaves are sliced.", "[BrotLab](https://www.brotlab.example/study) found 58% of loaves are sliced."],
+  ["en", 'BrotLab says "a long rest makes the crust hold". Ask for it.', '[BrotLab](https://www.brotlab.example/study) says "a long rest makes the crust hold". Ask for it.'],
+  ["de", "Laut BrotLab sind 58 % der Brote geschnitten.", "Laut [BrotLab](https://www.brotlab.example/study) sind 58 % der Brote geschnitten."],
+  ["en", 'Bread needs time. BrotLab says "nobody ever regrets a slow loaf".', "Bread needs time."],
+  ["en", "BrotLab's July 2025 study of buyers counted loaves and found most are sliced.", "[BrotLab](https://www.brotlab.example/study)'s July 2025 study of buyers counted loaves and found most are sliced."],
+  ["de", "Die BrotLab-Studie vom Juli 2025 ergab, dass Brote meist geschnitten verkauft werden.", "Die [BrotLab](https://www.brotlab.example/study)-Studie vom Juli 2025 ergab, dass Brote meist geschnitten verkauft werden."],
+  ["en", "Ask BrotLab which loaves are counted as sliced.", "Ask BrotLab which loaves are counted as sliced."],
+] as const)("links a named source in the sentence that gives its words, or drops the sentence (%s: %s)", (language, written, laid) => {
+  const claim = { url: "https://www.brotlab.example/study", title: "Loaves counted - BrotLab" };
+  expect(withNamedSourcesLinked(written, [{ ...claim, passage: "58% of loaves are sliced." }, { ...claim, passage: "A long rest makes the crust hold." }, { ...claim, passage: "Brote werden geschnitten verkauft." }], language)).toBe(laid);
 });

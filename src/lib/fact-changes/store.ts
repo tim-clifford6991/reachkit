@@ -4,7 +4,7 @@ import { isWritingStop } from "@/lib/publish/record/needs-you";
 import type { Span } from "./correct";
 import { daysNear } from "@/lib/generate/pipeline/dated";
 import { addDays, DAY_MS } from "@/lib/scan/weekly/week";
-import type { FactChange } from "./detect";
+import type { CitedFact, FactChange } from "./detect";
 
 /** One page that states a set's old figure: the version that corrects it, or why it was left, and how often it was tried. */
 export interface SetPage {
@@ -22,6 +22,9 @@ export interface SetPage {
   /** The first places corrected, for the mail and the stop page. */
   spans?: readonly Span[];
 }
+
+/** The pages left because they are the customer's, as `holdOf` names them: each listed as still stating the old fact. */
+export const LEFT_THEIRS = ["left:edited", "left:stopped", "left:taken_down"];
 
 /** Claims each set once; a set already stored is left as it is. */
 export async function claimSets(siteId: string, scanId: string, changes: readonly FactChange[]): Promise<void> {
@@ -47,12 +50,18 @@ export async function endingPrices(siteId: string, now: Date): Promise<FactChang
   });
 }
 
-/** The business's own passages this site's live pages were written from. */
-export async function citedPassages(siteId: string): Promise<string[]> {
-  const { data, error } = await dbAdmin().from("publications").select("drafts(factsUsed:meta->factsUsed)").eq("site_id", siteId).not("published_at", "is", null).is("unpublished_at", null);
+/** The business's own passages this site's live pages were written from, each with its page. One the customer already had a
+ *  change of and kept (their edit, their stop) is not raised again. */
+export async function citedFacts(siteId: string): Promise<CitedFact[]> {
+  const [{ data, error }, sets] = await Promise.all([
+    dbAdmin().from("publications").select("drafts(factsUsed:meta->factsUsed)").eq("site_id", siteId).not("published_at", "is", null).is("unpublished_at", null),
+    dbAdmin().from("fact_changes").select("was, pages").eq("site_id", siteId),
+  ]);
   if (error) throw new Error(`fact-changes: could not read what the pages cite: ${error.message}`);
-  const facts = ((data ?? []) as unknown as { drafts: { factsUsed?: unknown } | null }[]).flatMap((row) => (Array.isArray(row.drafts?.factsUsed) ? (row.drafts.factsUsed as { passage?: unknown }[]) : []));
-  return [...new Set(facts.flatMap((fact) => (typeof fact?.passage === "string" ? [fact.passage] : [])))];
+  if (sets.error) throw new Error(`fact-changes: could not read the sets: ${sets.error.message}`);
+  const kept = (sets.data ?? []).filter((row) => Array.isArray(row.pages) && (row.pages as unknown as SetPage[]).some((page) => LEFT_THEIRS.includes(page.outcome))).map((row) => row.was);
+  const facts = ((data ?? []) as unknown as { drafts: { factsUsed?: unknown } | null }[]).flatMap((row) => (Array.isArray(row.drafts?.factsUsed) ? (row.drafts.factsUsed as { passage?: unknown; url?: unknown }[]) : []));
+  return facts.flatMap((fact) => (typeof fact?.passage === "string" && typeof fact.url === "string" && !kept.some((was) => was.includes(fact.passage as string)) ? [{ passage: fact.passage, url: fact.url }] : []));
 }
 
 /** `scanId` moves a Settings set, stored between passes, to the pass that first tries it. */

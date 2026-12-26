@@ -13,6 +13,8 @@
 //
 // Deterministic, no I/O.
 import { ANSWER_FIRST_BLOCK_CHARS, PAGE_BLOCKS } from "@/lib/config/constants";
+import { LANGUAGE_PACKS } from "@/lib/locale/language";
+import { escapeRegExp } from "@/lib/regexp";
 import { urlKey } from "../links/select";
 import { answerBoxOf } from "./blocks";
 import { acceptedValues, backedBy, figuresOf, isStatedFigure, measurementsIn, ownMeasurementIn } from "./figures";
@@ -32,6 +34,8 @@ export interface BriefRuleInputs {
    * page that is not a research page (SPEC §7): no measurement they state may appear on it, linked
    * or not. Absent, nothing is withheld. */
   reportPassages?: readonly string[];
+  /** The site's own counts as code laid them (`../pipeline/answer-counts.ts`): a line still as laid is not the writer's to source. */
+  answerCounts?: string;
   /** The page's language, which its figures are read in. Absent, English. */
   language?: string;
   /** The pages a figure beside a link may be read from, each with its text: the customer's own and the market facts'.
@@ -50,6 +54,9 @@ export interface MarketFactRead {
   product?: string;
   about?: string;
   plan?: string | null;
+  /** What code worked out from the price this fact states (`../pipeline/sums.ts`), as written: a page may state one only
+   *  beside a link to this fact's page, and it is no price the page publishes. */
+  sums?: readonly string[];
 }
 
 /** The measurements the brief withholds from this page, as `count/total`. */
@@ -114,13 +121,17 @@ export function untraceableIn(
   );
 }
 
+/** Each table under the line that says it is made up, in any language: its figures are no claim. */
+const MADE_UP_RE = new RegExp(`(?:${LANGUAGE_PACKS.map((pack) => escapeRegExp(pack.madeUp)).join("|")})[^\\n]*\\n+(?:[ \\t]*\\|[^\\n]*(?:\\n|$))+`, "gu");
+
 export function checkTraceableNumerals(a: {
   markdown: string;
   brief: BriefRuleInputs;
 }): RuleFailure | null {
-  const traceable = pageTraceableNumerals(a.markdown, a.brief);
+  const markdown = a.markdown.replace(MADE_UP_RE, "\n");
+  const traceable = pageTraceableNumerals(markdown, a.brief);
   const withheld = withheldMeasurements(a.brief);
-  for (const sentence of sentencesOf(a.markdown)) {
+  for (const sentence of sentencesOf(markdown)) {
     // The site's own measurement on a page that is not research is not a figure this page may
     // state, whatever it links to.
     const own = ownMeasurementIn(sentence.text, withheld);

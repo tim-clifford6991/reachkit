@@ -32,6 +32,15 @@ const QUESTIONS: ReadonlyArray<readonly [RegExp, (m: RegExpMatchArray) => string
   [/^what (is|are) (.+)$/, (m) => `What ${m[1]} ${m[2]}?`],
 ]);
 
+const WORK = "(?:study|survey|report|research|analysis|poll|review|test|data|figures|findings)";
+const SAYS = "(?:says|said|states|notes|reports|reported|found|finds|shows|showed|recommends|suggests|advises|warns|tells|calls|writes|puts|measured|concluded|estimates)\\b";
+const CREDITS = [
+  `\\baccording to (?:(?:the|an?) )?(?:\\p{L}{3,9} )?(?:\\d{4} )?(?:(?:[\\p{L}\\p{N}-]+ ){0,4}${WORK} (?:by|from|of) (?:the )?)?¤`,
+  `¤(?:[’']s [\\p{L}\\p{N} -]{1,30})?(?: ?\\([^)]{1,40}\\)|,[^,;]{1,80},| in (?:\\p{L}+ )?\\d{4})? (?:(?:also|itself) )?${SAYS}`,
+  `¤(?:[’']s)? (?:[\\p{L}\\p{N}-]+ ){0,4}${WORK}\\b[^;]*\\b${SAYS}`,
+  `\\b${WORK} (?:[^,;]{1,40} )?(?:by|from|of) (?:the )?¤[^;]*\\b${SAYS}`,
+].join("|");
+
 export const EN: LanguagePack = {
   language: "en",
   machine: {
@@ -77,10 +86,15 @@ export const EN: LanguagePack = {
     // Where the method is what is asked for: "strategies for a café", never "strategy consultants".
     methods: "(?:strateg(?:y|ies)|tactics|techniques?|methods?|tips(?: and tricks)?|best practices?|ways?(?= (?:to|of) ))(?= (?:for|to|of|in|on|with|without|from|by|against|at|when|if|that|as)|$)",
     insights: "news|latest|new in|what changed|changes|updates?|trends?|this (?:year|month|week)",
-    research: "statistics|stats|data|study|studies|report|benchmarks?|survey|research|numbers",
     documentationStart: "what is|what are|how does|how do",
     documentation: "documentation|docs|reference|explained|meaning|definition|guide|features?|api|integrations?",
     asksPrice: "costs?|prices?|priced|pricing|charges?|how much|value|cheap\\w*|expensive",
+    buyingTerms: "refund\\w*|money[- ]back|cancel(?:s|l?ed|l?ing|l?ation)?|(?:lifetime|year|month|day)s?[- ]guarantee|warranty|(?:not|n't) includ\\w*|exclud(?:es|ing) (?:vat|tax|parts|delivery|materials)|deposit|minimum (?:order|term|charge|spend|contract)|no (?:minimum|contract|call[- ]out)|(?:call[- ]out|delivery|cancellation|late|setup|extra) (?:fees?|charges?)|surcharge",
+    offerTerms: "(?:free|same[- ]day|next[- ](?:working[- ])?day|\\d+[- ]day|express|tracked)(?: [\\p{L}-]+){0,3} (?:delivery|shipping|postage|dispatch)|(?:free|next[- ]day)[- ](?:delivery|shipping)|(?:delivery|shipping|dispatch) (?:is )?(?:free|within|in \\d|on orders|over)|deliver(?:ed|s)? (?:free|within|in \\d|(?:the )?(?:next|same) (?:working )?day)|\\d+ ?% (?:off|discount)|discounts?|save \\d+ ?%|(?:credit|payment) terms|invoic(?:e|ed|es|ing)|(?:next|same)[- ]day (?:response|call[- ]?out|service)",
+    tradeSection: "(?:for )?(?:business(?:es)?|trade|offices?|workplaces?|companies|b2b|wholesale)(?: (?:customers?|accounts?|buyers?|sales|orders?|supply|solutions|services|delivery|prices|pricing))?|(?:commercial|wholesale|corporate)(?: [\\p{L}\\d]+)*",
+    homeSection: "(?:for )?(?:homeowners?|households?|consumers?|individuals?)(?: customers?)?|(?:residential|domestic)(?: [\\p{L}\\d]+)*",
+    tradeBuyers: "business(?:es)?|b2b|saas|trade (?:customers?|accounts?|buyers?|prices?)|wholesale|offices?|workplaces?|companies|firms|commercial|corporate|agencies|startups?|founders?|teams|retailers|for (?:restaurants|cafes|cafés|hotels|landlords|schools)",
+    homeBuyers: "homes?(?! (?:services?|care|improvement|builders?|office))|homeowners?|households?|consumers?|residential|domestic|famil(?:y|ies)|individuals",
     agency: "agency|agencies|consultants?|consultancy|consultancies|consulting|services|service providers?|companies|firms?",
     wordSense: "synonyms?|antonyms?|another word|other words?|word for|words?|meaning|define|definition|pronounce|pronunciation|thesaurus|dictionary|crossword",
     appended: "and|plus|including|but|or|instead",
@@ -147,7 +161,9 @@ export const EN: LanguagePack = {
   jobSearch: (job) => `how to ${job.length === 0 ? job : job[0]!.toLowerCase() + job.slice(1)}`,
   datedLines: { updated: "last updated|last modified|updated|revised", published: "first published|published|posted" },
   reported: /^(?!.*\b(?:we|our)\b).*(?:\baccording to\b|\b(?:reported|reports|found|finds|said|says|revealed|estimated|estimates|concluded)\s+that\b)/is,
+  credits: new RegExp(CREDITS, "iu"),
   businessHeading: (name) => `How ${name} does it`,
+  madeUp: "An example with made-up names and results, to show how it is filled in:",
   ownData: {
     answers(date, count, total, counted, named) {
       const none = total === 1 ? "no AI answer" : total === 2 ? "neither AI answer" : `none of the ${total} AI answers`;
@@ -159,6 +175,7 @@ export const EN: LanguagePack = {
     rankedSource: (date) => `Our own measurements of Google's results, ${date}`,
   },
   backReferences: ["this", "these", "that", "those", "they", "it", "as mentioned", "also", "the same"],
+  subjectBefore: /^(?:its|their|he|she|his|her)(?!\p{L})/iu,
   prefersRival: /\b(?:is|are|would be|remains?) (?:the |a )?(?:better|best|right|stronger|cheaper|simpler) (?:pick|choice|fit|option|bet)\b/i,
   ownVoice: /\b(?:[Ww]e|[Oo]urs?|us)\b/,
   writerNotes:

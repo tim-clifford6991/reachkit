@@ -55,7 +55,7 @@ import { hostOf } from "@/lib/host";
 import { visibleText } from "@/lib/measure/parse";
 import type { StoredReport } from "@/lib/scan/report";
 import type { WritingMarket } from "../voice/market";
-import { languagePack, pagePathAlternation, SHAPES } from "@/lib/locale/language";
+import { languagePack, SHAPES } from "@/lib/locale/language";
 import { GENERIC_TOKENS } from "@/lib/market/questions/select";
 import { topicWords } from "@/lib/opportunities/intent";
 import { queryKey } from "@/lib/opportunities/cluster";
@@ -64,11 +64,13 @@ import { googleWrapper, isPlatformDomain, registrableDomain } from "@/lib/market
 import type { Locale } from "@/lib/locale/locales";
 import type { NewsRow, SerpOrganicRow } from "@/lib/vendors/dataforseo/types";
 import { inTurn, newestCredible, ownPagesFirst } from "./claims";
+import { PRICE_RE } from "../price";
 import { byTier, cappedSites, compares, mixOf, namedIn, pressWire, rivalsInScope, sameSite, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
 import { readClaims, type SourceLabel } from "./claims-read";
 import { pickSources } from "./source-pick";
-import { toOriginals } from "./original";
-import { anchorsOf, fetchBody, readPage, type ReadPage } from "./read-page";
+import { listingOnly, toOriginals } from "./original";
+import { fetchBody, readPage, type ReadPage } from "./read-page";
+import { beforePaying, priceArticle, RIVAL_PAGE_KINDS, rivalPage, sitemapOf } from "./rival-pages";
 import type { ClaimDates } from "./dated";
 import { keywordOverview, serpOrganic } from "@/lib/vendors/dataforseo";
 import { cachedNews } from "@/lib/vendors/dataforseo/news";
@@ -165,75 +167,6 @@ export interface Wanted {
   source?: string;
 }
 
-type RivalPageKind = "rival_pricing" | "rival_features";
-const RIVAL_PAGE_KINDS: readonly RivalPageKind[] = ["rival_pricing", "rival_features"];
-/** What the first segment of a rival's own address, or a link's whole
- *  label, has to say for the page to be its pricing page, or its product or
- *  features page. `/blog/pricing-update` is neither. */
-const RIVAL_SEGMENT_RES = {
-  rival_pricing: new RegExp(`^(?:pricing|prices?|plans?|${pagePathAlternation("pricing")})(?![a-z])`, "i"),
-  rival_features: new RegExp(`^(?:features?|products?|platform|${pagePathAlternation("features", "product")})(?![a-z])`, "i"),
-} as const;
-const RIVAL_LABEL_RES = {
-  rival_pricing: new RegExp(`^(?:pricing|plans|${pagePathAlternation("pricing")})$`, "i"),
-  rival_features: new RegExp(`^(?:features|product|platform|${pagePathAlternation("features", "product")})$`, "i"),
-} as const;
-const LOC_RE = /<loc>\s*(?:<!\[CDATA\[\s*)?([^<\]\s]+)/gi;
-const FILE_RE = /\.(?!html?$)[a-z0-9]{2,5}$/i;
-
-/**
- * The rival's own page of this kind, as the rival names it: among the links of its home page and
- * then the addresses of its sitemap, the one on its own host whose first path segment — or whose
- * link's label — names the kind. `/pricing` is taken before `/pricing-agencies`, a shallower
- * address before a deeper one, and a link before a sitemap entry. `null` where the rival names
- * none: no address is guessed.
- */
-export function rivalPage(
-  kind: RivalPageKind,
-  domain: string,
-  home: { html: string; url: string } | null,
-  sitemap: readonly string[]
-): string | null {
-  const hosts = new Set([domain, ...(home === null ? [] : [hostOf(home.url)])]);
-  const links = home === null ? [] : anchorsOf(home.html);
-  let best: { url: string; rank: number } | null = null;
-  for (const link of [...links, ...sitemap.map((href) => ({ href, label: "" }))]) {
-    let url: URL;
-    try {
-      url = new URL(link.href, home?.url ?? `https://${domain}/`);
-    } catch {
-      continue;
-    }
-    const segments = url.pathname.split("/").filter(Boolean);
-    const first = segments[0];
-    if (first === undefined || !hosts.has(hostOf(url.href)) || FILE_RE.test(url.pathname)) continue;
-    const named = RIVAL_SEGMENT_RES[kind].exec(first);
-    if (named === null && !RIVAL_LABEL_RES[kind].test(link.label)) continue;
-    const rank = (named !== null && named[0].length === first.length ? 0 : 100) + Math.min(segments.length, 99);
-    if (best === null || rank < best.rank) best = { url: `${url.origin}${url.pathname}`, rank };
-  }
-  return best?.url ?? null;
-}
-
-/** The addresses a rival's sitemap lists: `/sitemap.xml`, else the one its
- *  `robots.txt` names; an index is followed into its first few sitemaps on
- *  the rival's own host. Empty where it publishes none. */
-export async function sitemapOf(domain: string): Promise<string[]> {
-  const locs = (xml: string): string[] => [...xml.matchAll(LOC_RE)].map((match) => match[1]!.replace(/&amp;/g, "&"));
-  let first = await fetchBody(`https://${domain}/sitemap.xml`);
-  if (first === null || !/<(?:urlset|sitemapindex)\b/i.test(first.html)) {
-    const robots = await fetchBody(`https://${domain}/robots.txt`);
-    const named = robots === null ? undefined : /^[ \t]*sitemap:[ \t]*(\S+)/im.exec(robots.html)?.[1];
-    first = named === undefined ? null : await fetchBody(named);
-  }
-  if (first === null) return [];
-  if (!/<sitemapindex\b/i.test(first.html)) return locs(first.html).slice(0, RESEARCH.sitemapUrls);
-  const host = hostOf(first.url);
-  const children = locs(first.html).filter((url) => hostOf(url) === host).slice(0, RESEARCH.sitemaps);
-  const read = await Promise.all(children.map(fetchBody));
-  return read.flatMap((child) => (child === null ? [] : locs(child.html))).slice(0, RESEARCH.sitemapUrls);
-}
-
 /** A product a top result names, and on how many of them. */
 export interface NamedProduct {
   domain: string;
@@ -286,10 +219,27 @@ export function storedTopTen(report: StoredReport, searches: readonly string[]):
   return serp === undefined || serp.kind === "unmeasured" ? [] : serp.value.organic.map((row) => row.url).filter((url) => googleWrapper(url) === null);
 }
 
+/** What a *current insights* page asks of the news, and the reports of its own event where it stands on one (`src/lib/hot`). */
+interface RecentAsk {
+  searches: readonly string[];
+  days: number;
+  market: Pick<WritingMarket, "category" | "synonyms" | "market">;
+  event?: readonly { url: string; publishedAt?: string; source?: string }[];
+}
+
 interface RecentRead extends ReadPage {
   kind: "recent";
   publishedAt: string;
   source: string;
+}
+
+/** The reports of the page's own event, read whole: the weekly pass kept a few quotations of each, and held them to the market. */
+async function eventPages(c: CostContext, event: NonNullable<RecentAsk["event"]>): Promise<RecentRead[]> {
+  const reads = await Promise.all(event.slice(0, RESEARCH.recentPages).map(async (report) => ({ report, read: await readPage(c, report.url, report.publishedAt) })));
+  return reads.flatMap(({ report, read }) => {
+    const publishedAt = read?.publishedAt ?? report.publishedAt;
+    return read === null || publishedAt === undefined ? [] : [{ ...read, kind: "recent" as const, publishedAt, source: report.source ?? hostOf(read.url) }];
+  });
 }
 
 /** *Current insights*: what the news search dates inside the window, read. One search a term, each
@@ -302,7 +252,7 @@ interface RecentRead extends ReadPage {
  * kept, and where the call cannot be made or does not answer, none is. */
 async function recentPages(
   c: CostContext,
-  a: { siteId: string; locale: Locale; today: Date; recent: { searches: readonly string[]; days: number; market: Pick<WritingMarket, "category" | "synonyms" | "market"> } },
+  a: { siteId: string; locale: Locale; today: Date; recent: RecentAsk },
   notOurs: (url: string) => boolean,
   taken: ReadonlySet<string>
 ): Promise<{ pages: RecentRead[]; news: JudgedResult[]; held: number }> {
@@ -334,8 +284,11 @@ async function recentPages(
   const verdicts = await newsFit(c, { locale: a.locale, market: a.recent.market, fallback: newsReads(a)[0]?.query ?? "", results: read });
   if (verdicts === null) return { pages: [], news: [], held: results.length };
   const about = (index: number): boolean => { const verdict = verdicts.get(index); return verdict !== undefined && !("not" in verdict); };
+  // A dated event before an explainer: the page is about one change.
+  const weak = (page: RecentRead): boolean => "weak" in (verdicts.get(read.indexOf(page)) ?? {});
+  const kept = read.filter((_, index) => about(index));
   return {
-    pages: read.filter((_, index) => about(index)).slice(0, RESEARCH.recentPages),
+    pages: [...kept.filter((page) => !weak(page)), ...kept.filter(weak)].slice(0, RESEARCH.recentPages),
     news: read.map((page, index) => ({ url: page.url, title: page.title, publishedAt: page.publishedAt, source: page.source, onMarket: about(index) })),
     held: results.length,
   };
@@ -394,13 +347,17 @@ export async function researchMarket(
     /** A page that compares options: the rivals in force and the products its top results name, inside `RESEARCH.options`, and an
      *  alternatives search's product is read as its baseline. */
     options?: boolean;
+    /** A how-to: its claims are the task's own instructions. */
+    howTo?: boolean;
+    /** The one competitor a comparison sets the site against (`pairedRival`): more of its own pages are read. */
+    paired?: string | null;
     /** The market's category and its synonyms: a product the results name is an option only where its own pages share a word with them. */
     marketWords?: readonly string[];
     today: Date;
     /** *Current insights*: in place of the studies, the news is searched for each of `searches` —
      * the market's category, then its synonyms — and a result is kept where it is dated inside
      * `days` and is about `market`. */
-    recent?: { searches: readonly string[]; days: number; market: Pick<WritingMarket, "category" | "synonyms" | "market"> };
+    recent?: RecentAsk;
     /** A Q&A, or a comparison that may be written as one: what buyers ask about the target is read too. */
     questions?: boolean;
     /** The searches the title call wrote for the page's sources; none, no search for them. */
@@ -421,7 +378,11 @@ export async function researchMarket(
     const named = RIVAL_PAGE_KINDS.map((kind) => ({ kind, url: rivalPage(kind, domain, home, sitemap) }));
     // One page that is both is read once.
     const wanted = named.filter((page, index) => page.url !== null && named.findIndex((other) => other.url === page.url) === index);
-    const rows = await Promise.all(wanted.map(async (page) => ({ domain, kind: page.kind, read: await readPage(c, page.url!) })));
+    const more = domain === a.paired ? beforePaying(domain, home, sitemap).filter((url) => !wanted.some((page) => page.url === url)) : [];
+    const rows = await Promise.all([...wanted, ...more.map((url) => ({ kind: "rival_features" as const, url }))].map(async (page) => ({ domain, kind: page.kind, read: await readPage(c, page.url!) })));
+    // A price its own article states stands where no page read so far states one.
+    const article = rows.some((row) => PRICE_RE.test(row.read?.text ?? "")) ? null : priceArticle(domain, home, sitemap, [...inForce.map((rival) => ({ domain: rival })), ...(a.rivalNames ?? [])].filter((rival) => rival.domain !== domain));
+    if (article !== null) rows.push({ domain, kind: "rival_pricing", read: await readPage(c, article) });
     return { domain, home: home === null ? "" : visibleText(home.html), rows };
   };
   const same = (left: string, right: string): boolean => sameSite(left, right) || sameSite(right, left);
@@ -482,20 +443,21 @@ export async function researchMarket(
   const rivalDomains = [...(baseline === null ? [] : [baseline]), ...others].slice(0, bound);
   const rivalRows = rivalDomains.map((domain) => byDomain.get(domain)?.rows ?? []);
   // Each product's first page before any product's second, so the claim calls reach every option.
-  const rivalReads = a.options === true ? [0, 1].flatMap((at) => rivalRows.flatMap((rows) => (rows[at] === undefined ? [] : [rows[at]]))) : rivalRows.flat();
+  const rivalReads = a.options === true ? [0, 1, 2].flatMap((at) => rivalRows.flatMap((rows) => (rows[at] === undefined ? [] : [rows[at]]))) : rivalRows.flat();
 
   // 2. The results of the page's own searches the picking call says are strong sources on its subject.
-  const taken = new Set(topTen);
+  const event = await eventPages(c, a.recent?.event ?? []);
+  const taken = new Set([...topTen, ...event.map((page) => page.url)]);
   const recent = a.recent === undefined ? null : await recentPages(c, { ...a, recent: a.recent }, notOurs, taken);
   const skipped = new Set<string>();
-  const found: (ReadPage & Wanted)[] = recent === null ? [] : [...recent.pages];
+  const found: (ReadPage & Wanted)[] = [...event, ...(recent?.pages ?? [])].slice(0, RESEARCH.recentPages);
   // Nobody's sales page, no paid press-release wire, and no site the week already cites enough.
   const eligible = (row: { url: string }): boolean => notOurs(row.url) && googleWrapper(row.url) === null && !pressWire(row.url) && !taken.has(row.url) && ![...inForce, ...rivalDomains, ...capped].some((rival) => sameSite(hostOf(row.url), rival));
   // Today's order across the searches: each one's first result, then each one's second.
   const results = (c.capHit() ? [] : await Promise.all(lookReads.map((read) => serpOrganic(c, read)))).flatMap((serp) => (serp.kind === "unmeasured" ? [] : serp.value.organic)).sort((x, y) => x.position - y.position);
   for (const site of results.map((row) => registrableDomain(row.url) ?? hostOf(row.url))) if (capped.has(site)) skipped.add(site);
-  // The pages the top results report on stand beside the searches' own results.
-  const reported = readable.slice(0, RESEARCH.topResults).flatMap((read) => read.reports ?? []).map((page): SerpOrganicRow => ({ url: page.url, title: page.label, domain: hostOf(page.url), position: 0 }));
+  // The pages the news and the top results report on stand beside the searches' own results: the picking call takes the subject's own source first.
+  const reported = [...found, ...readable.slice(0, RESEARCH.topResults)].flatMap((read) => (read.reports ?? []).filter((page) => !listingOnly(page.url)).map((page): SerpOrganicRow => ({ url: page.url, title: page.label, domain: hostOf(page.url), position: 0, snippet: `Linked by "${read.title}"${page.said === undefined ? "" : `: ${page.said}`}` })));
   const picked = await pickSources(c, { locale: a.locale, search: target, results: [...new Map([...reported, ...results].filter(eligible).map((row) => [row.url, row])).values()] });
   // A page about what another party published gives its place to that party's own page.
   const reads = await Promise.all(picked.map(async (row) => {
@@ -512,7 +474,7 @@ export async function researchMarket(
   const pages: (ReadPage & Wanted)[] = [
     ...(a.recent === undefined ? [] : found),
     // The page's own searches' results before the rivals' own pages.
-    ...readable.slice(0, RESEARCH.topResults).map((read) => ({ ...read, kind: "top_result" as const })),
+    ...readable.slice(0, RESEARCH.topResults).filter((read) => !event.some((page) => page.url === read.url)).map((read) => ({ ...read, kind: "top_result" as const })),
     ...(a.recent === undefined ? found : []),
     ...rivalReads.flatMap((row) => (row.read === null ? [] : [{ ...row.read, kind: row.kind, product: row.domain }])),
   ];
@@ -520,7 +482,7 @@ export async function researchMarket(
   // 3. The claims, a few pages a call, each kept only where its page says it. The products the search names lead, each one's own
   //    pages dealt to both calls, so a comparison is never held for a page cut off.
   const lead = namedIn(target, rivalDomains.map((domain) => ({ domain, name: names.get(domain) ?? a.rivalNames?.find((rival) => rival.domain === domain)?.name ?? null })));
-  const facts = await readClaims(c, [...lead.flatMap((domain) => pages.filter((page) => page.product === domain)), ...pages.filter((page) => page.product === undefined || !lead.includes(page.product))], { locale: a.locale, search: target, rivals: [...new Set([...rivalDomains, ...inForce, ...named.map((product) => product.domain)])], today: a.today, siteId: a.siteId, page: a.page, onLost: (all) => void (pending ||= all) });
+  const facts = await readClaims(c, [...lead.flatMap((domain) => pages.filter((page) => page.product === domain)), ...pages.filter((page) => page.product === undefined || !lead.includes(page.product))], { locale: a.locale, search: target, rivals: [...new Set([...rivalDomains, ...inForce, ...named.map((product) => product.domain)])], today: a.today, siteId: a.siteId, page: a.page, howTo: a.howTo, onLost: (all) => void (pending ||= all) });
 
   // A repeated figure goes to its original at 0¢ or goes. Then best tier first, newest credible first and one claim a page in turn inside each, own pages leaving room.
   const tiers = { rivals: inForce, products: [...inForce, ...named.map((product) => product.domain)], pages, capped };

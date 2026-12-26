@@ -21,9 +21,11 @@
 import { PAGE_BLOCKS } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import { bodyWords, type LengthRange } from "../length";
+import { statesDate } from "../pipeline/dated";
 import type { Template } from "../templates";
+import { namesBrand } from "./brand";
 import { alikeHeadings } from "./headings";
-import { hasLink, headingKey, sourceBlocksOf, splitSentences, type SourceBlock } from "./text";
+import { hasLink, headingKey, linksOf, renderOf, sourceBlocksOf, splitSentences, type SourceBlock } from "./text";
 import type { RuleFailure } from "./types";
 
 /** The blocks a page can be stopped for, in the order they are checked. */
@@ -75,7 +77,7 @@ export interface BlockRuleInputs {
   /** The product a page of alternatives is about, where its table has its row. The page then
    * carries its section once; never otherwise. It is not among `rivals`. */
   baseline?: string;
-  /** The business's name: a step that names it, or links its own site, is the business's own. */
+  /** The business's name: a step that names it, or links its home page, is the business's own. */
   businessName?: string | null;
 }
 
@@ -91,10 +93,6 @@ const TABLE_DELIMITER_RE = /^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[
 const SOURCES_RE = /^(?:sources|references)$/i;
 
 const NUMBERED_RE = /^[ \t]*\d+[.)][ \t]+/;
-/** A date written out or in figures: "3 October 2026", "October 3, 2026",
- *  "2026-10-03", "October 2026". */
-const DATE_RE =
-  /\b(?:\d{4}-\d{2}-\d{2}|(?:\d{1,2}\s+)?(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+(?:\d{1,2},?\s+)?\d{4})\b/i;
 
 /** The page's lines, each with whether it stands inside a code fence. */
 function proseLines(markdown: string): { line: string; code: boolean }[] {
@@ -289,14 +287,16 @@ function linksOwnSite(raw: string, domain: string): boolean {
   });
 }
 
-/** A step is the business's own where it links the business's site or says
- *  its name, or its domain's own label ("acme" of acme.com), as a word. */
-function namesBusiness(raw: string, blocks: Pick<BlockRuleInputs, "domain" | "businessName">): boolean {
-  if (linksOwnSite(raw, blocks.domain)) return true;
-  const said = ` ${raw.toLowerCase().replace(/\]\([^)]*\)/g, "]").replace(/[^\p{L}\p{N}]+/gu, " ")} `;
-  const label = hostOf(blocks.domain).split(".")[0] ?? "";
-  const name = (blocks.businessName ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  return [name, label].some((word) => word.length > 2 && said.includes(` ${word} `));
+/** The steps that offer the business instead of doing the task: each names it or links its home page, on a page whose title does not. */
+const ownSteps = (steps: readonly SourceBlock[], title: string, a: { businessName: string | null; domain: string }): SourceBlock[] =>
+  namesBrand(title, a) ? [] : steps.filter((step) => namesBrand(renderOf(step.raw), a) || linksOf(step.raw).some((url) => URL.canParse(url) && hostOf(url) === hostOf(a.domain) && new URL(url).pathname === "/"));
+
+/** A steps section without the steps its template does not allow the business, where enough others are left. */
+export function withoutOwnSteps(body: string, title: string, a: { template: Pick<Template, "blocks">; businessName: string | null; domain: string }): string {
+  const { min, own: allowed } = a.template.blocks.steps ?? { min: 0 };
+  const steps = sourceBlocksOf(body).filter((block) => NUMBERED_RE.test(block.raw)), own = ownSteps(steps, title, a);
+  if (allowed === undefined || own.length <= allowed || steps.length - own.length < min) return body;
+  return own.reduceRight((text, step) => text.slice(0, step.from).trimEnd() + text.slice(step.to), body);
 }
 
 /** The first required block the page lacks, or `null` where it has all. */
@@ -325,21 +325,20 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
   const { template } = blocks;
   const asked = sectionsOf(markdown).filter((section) => !SOURCES_RE.test(section.heading));
   // The page's sections are the ones it was laid out with, each filling a
-  // slot of the template, in the template's order and inside its repeats.
+  // slot of the template, inside its repeats.
   if (asked.length !== blocks.sections.length) return "sections";
   if (asked.some((section, index) => headingKey(section.heading) !== headingKey(blocks.sections[index]!.heading))) return "sections";
-  let at = 0;
+  let placed = 0;
+  // Code lays the sections in the template's order, so each is counted by its key: a page stored in an earlier order still holds them.
   for (const slot of template.sections) {
-    let count = 0;
-    while (blocks.sections[at]?.key === slot.key) {
-      at++;
-      count++;
-    }
+    const count = blocks.sections.filter((section) => section.key === slot.key).length;
+    placed += count;
     // The baseline's section is the page's where it has one.
     const range = slot.when === "alternatives" ? (blocks.baseline === undefined ? { min: 0, max: 0 } : { min: 1, max: 1 }) : slot.repeat;
     if (count < (range?.min ?? 1) || count > (range?.max ?? 1)) return "sections";
   }
-  if (at !== blocks.sections.length) return "sections";
+  // A list page stored before its verdict closed it still ends on its business section.
+  if (blocks.sections.length - placed !== (template.type === "listicle" ? blocks.sections.filter((section) => section.key === "business").length : 0)) return "sections";
   // H2 then H3, in order: nothing above an H2, nothing below an H3.
   if (levels.some((level) => level < 2 || level > 3) || levels[0] !== 2) return "sections";
   if (asked.some((section) => !section.heading.endsWith("?"))) return "question_headings";
@@ -365,17 +364,13 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
       .filter((block) => NUMBERED_RE.test(block.raw));
     if (steps.length < template.blocks.steps.min || steps.length > template.blocks.steps.max) return "steps";
     const own = template.blocks.steps.own;
-    if (own !== undefined && steps.filter((step) => namesBusiness(step.raw, blocks)).length > own) return "own_steps";
+    if (own !== undefined && ownSteps(steps, a.title, { businessName: blocks.businessName ?? null, domain: blocks.domain }).length > own) return "own_steps";
   }
   // Any numbered list, steps or not, counts 1, 2, 3.
   if (!stepsInOrder(markdown)) return "steps_order";
-  if (template.blocks.datedSources === true) {
-    const repeated = new Set(template.sections.filter((slot) => slot.repeat !== undefined).map((slot) => slot.key));
-    const dated = (section: Section): boolean => {
-      const raw = section.blocks.map((block) => block.raw).join("\n");
-      return hasLink(raw) && DATE_RE.test(raw);
-    };
-    if (keyed.some((section) => repeated.has(section.key) && !dated(section))) return "dated_sources";
+  for (const section of keyed.filter((each) => each.key === template.blocks.dated)) {
+    const raw = section.blocks.map((block) => block.raw).join("\n");
+    if (!hasLink(raw) || !statesDate(raw)) return "dated_sources";
   }
   // A self-promoting page's verdict names a rival — the case where it is the better pick. That it
   // says so is asked of the writer; a verdict that names none cannot have.

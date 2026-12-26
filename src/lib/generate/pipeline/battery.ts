@@ -12,6 +12,7 @@ import { lengthRangeFor } from "../length";
 import { sourcesNeed } from "../templates";
 import { runHardRules, type BatteryOutcome } from "../rules";
 import { namedRivals } from "../rules/rivals";
+import { pricesAfterSaving } from "../rules/figures";
 import { headingsOf } from "../rules/text";
 import type { HardRule, SiteRuleInputs } from "../rules/types";
 import type { SiteFacts } from "../store";
@@ -31,7 +32,7 @@ import { stops } from "../record";
 import { reportFactsAllowed } from "./report-scope";
 import { withSources } from "./sources";
 import { datesOf } from "./dated";
-import { comparisonTable } from "./table";
+import { comparisonTable, withTableSums } from "./table";
 import { targetOf, titleRuleFor } from "./title";
 import type { FaqEntry } from "./write";
 
@@ -56,17 +57,21 @@ export function batteryBasis(a: {
    *  sources a figure, since they were never held to the ones the pack picked. */
   ownWords?: true;
 }) {
-  const { pack, site } = a;
+  const { site } = a;
+  let { pack } = a;
   // A comparison written as another type for want of two rivals compares nobody, so it is told to
   // answer, not to compare.
   const becameQa = pack.type !== "listicle" && contentTypeOf(a.opportunity) === "listicle";
-  const pageType = becameQa && pageTypeOf(a.opportunity) === "market_comparison" ? "answer" : pageTypeOf(a.opportunity);
+  const typed = pageTypeOf(a.opportunity);
+  const pageType = becameQa && typed === "market_comparison" ? "answer" : typed;
   // Owner Q9/D: a product page keeps its type's former length and sections.
   const kept = pageType === "product";
   const whole = fittedTemplate(pack, kept);
   // The listicle's table, laid out from the pack before a word is written. The writer is handed the
   // same one (`./write.ts`).
   const table = pack.type === "listicle" && whole.blocks.table !== undefined ? comparisonTable(pack, whole.blocks.table.rivals) : null;
+  // The writer is handed the table, so a sentence that repeats one of its sums is as sourced as the table's own.
+  pack = withTableSums(pack, table);
   // A page's length follows the options or gaps it covers.
   const covered = table !== null ? table.options.length + (table.baseline === null ? 0 : 1) : (pack.gaps?.length ?? 0);
   // A kept page's own range ignores what it covers, but the room its pack fills counts its options (it has no gap sections).
@@ -83,9 +88,6 @@ export function batteryBasis(a: {
   const short = noRoomFor !== null;
   // The words the pack has room for against the floor the page is held to; a page written short is held to none.
   const room = short ? null : { have: fitted.ceiling, need: held.floor };
-  // No page is asked for more question sections than the pack holds questions; one written short carries each of them, no more.
-  const sourced = pack.questions.length;
-  const template = { ...whole, sections: whole.sections.map((slot) => (slot.key === "question" && (short || sourced < slot.repeat!.min) ? { ...slot, repeat: { min: sourced, max: sourced } } : slot)) };
   // A page written short aims at what its claims support; one short of claims alone keeps its type's ceiling, so no page already written is newly over it.
   const scale = Math.min(1, supported / Math.max(1, fitted.ceiling));
   const length = short ? { ...(roomless ? fitted : held), floor: 0, target: Math.round(fitted.target * scale), each: Math.round((fitted.each ?? 0) * scale) } : held;
@@ -99,13 +101,15 @@ export function batteryBasis(a: {
   const withStoredList = (markdown: string): string => withSources(markdown, cited, listAs, true);
   const ownFacts = a.ownWords === true ? a.facts.map((sourced) => sourced.fact) : [];
   const brief = {
-    facts: [...passages, ...ownFacts.map((fact) => fact.passage)],
+    // A price and a saving one passage states together also settle the price after it.
+    facts: [...passages, ...ownFacts.map((fact) => fact.passage), ...(pack.type === "offering" ? passages.flatMap((passage) => pricesAfterSaving(passage, listAs.language)) : [])],
     // A planned title's number was read from the titles that rank, so it is handed to the page.
     queries: [...searches, target.question, ...(target.title === undefined ? [] : [target.title])],
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),
     language: listAs.language,
+    ...(pack.answerCounts === undefined ? {} : { answerCounts: pack.answerCounts }),
     // What a figure beside a link may be read from: the customer's pages as read, and the market facts with their page's title.
-    sources: [...a.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })), ...pack.claims.map((claim) => ({ url: claim.url, text: `${claim.title}\n${claim.passage}` }))],
+    sources: [...a.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })), ...pack.claims.map((claim) => ({ url: claim.url, text: [claim.title, claim.passage, ...(claim.sums ?? [])].join("\n") }))],
     // The report's own sentences, withheld from every page that is not research.
     ...(reportFactsAllowed(pack.type)
       ? {}
@@ -114,7 +118,7 @@ export function batteryBasis(a: {
         }),
   };
   const factPages = [...pack.facts, ...ownFacts].map((fact) => fact.url);
-  return { ...a, factPages, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
+  return { ...a, pack, factPages, template: whole, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
 }
 
 export type BatteryBasis = ReturnType<typeof batteryBasis>;
@@ -254,12 +258,13 @@ export async function checkPage(
 
 /** What a market fact says of a rival beyond its words: its kind, the rival it is from or about,
  * and the plan it is true of. */
-export function scopeOf(claim: PackClaim): { kind: string; product?: string; about?: string; plan?: string | null } {
+export function scopeOf(claim: PackClaim): { kind: string; product?: string; about?: string; plan?: string | null; sums?: readonly string[] } {
   return {
     kind: claim.kind,
     ...(claim.product === undefined ? {} : { product: claim.product }),
     ...(claim.about === undefined ? {} : { about: claim.about }),
     ...(claim.plan === undefined ? {} : { plan: claim.plan }),
+    ...(claim.sums === undefined ? {} : { sums: claim.sums }),
   };
 }
 

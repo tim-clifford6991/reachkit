@@ -186,8 +186,8 @@ function linkRepeats(markdown: string): { line: number; token: string; repeat: b
       const href = (match[3] ?? "").trim();
       const page = pageKey(href);
       // The same words over another page, or one page under a second address. A link said twice is one link, and a
-      // source named by its host (as this file names one) may name several pages.
-      const cited = anchor === page.split("/")[0];
+      // source named by its host or its site's name may name several pages.
+      const host = page.split("/")[0]!, cited = anchor === host || host.split(".").includes(anchor);
       const repeat =
         (anchor !== "" && !cited && anchors.has(anchor) && pageKey(anchors.get(anchor)!) !== page) ||
         (pages.has(page) && pages.get(page) !== href);

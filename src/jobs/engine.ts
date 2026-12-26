@@ -84,7 +84,6 @@ export async function generateDraft(a: {
     const named = (name: string) => (turn === 1 ? name : `${name}-${turn}`);
     const day = { siteId: a.siteId, publishDate: a.publishDate, now: a.now, further: turn > 1 ? rowless : undefined };
     const decided = await step(named("select"), () => decideDayPage({ ...day, tried }));
-    trail.push(...(decided.rested ?? []).map((id) => `${id}=step_failed:pack:rival_evidence`));
     if (!decided.ok) return decided.because === "already_drafted" ? written() : ended(`generate:${decided.because}`);
     // Research SERPs are queued before the write, which reads them at 0¢.
     const topic = { ...day, opportunityId: decided.opportunityId };

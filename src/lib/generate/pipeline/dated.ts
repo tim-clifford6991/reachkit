@@ -21,6 +21,8 @@ export interface PageDates {
 export interface ClaimDates extends PageDates {
   timeliness?: "evergreen" | "dated";
   ageAt?: string;
+  /** When the event a news claim reports happened or takes effect, as its page states it: a day, or a month and year. Absent where the page does not say. */
+  eventOn?: string;
 }
 
 const NODE_TYPES = new Set(["article", "blogposting", "newsarticle", "report", "webpage"]);
@@ -90,12 +92,26 @@ function textDay(text: string): string | undefined {
 /** Every day a text states with its year, as `YYYY-MM-DD`, in any supported language. */
 export const daysIn = (text: string): string[] => [...text.matchAll(new RegExp(DATE_TEXT, "giu"))].flatMap((found) => textDay(found[1]!) ?? []);
 
+/** Whether a text states a day, or a month and its year, in any supported language. */
+export const statesDate = (text: string): boolean => new RegExp(`${DATE_TEXT}|(?<![\\p{L}])(?:${MONTH})\\.?\\s+\\d{4}(?!\\d)`, "iu").test(text);
+
 const YEARLESS = `(?<![\\p{L}\\d.])(\\d{1,2}\\.\\s?\\d{1,2}\\.(?!\\s?\\d)|(?:${MONTH})\\.?\\s+\\d{1,2}(?![\\d:]|,?\\s+\\d{4})|\\d{1,2}\\.?\\s+(?:${MONTH})(?![\\p{L}])(?!\\.?,?\\s+\\d{4}))`;
 
 /** `daysIn`, and every day stated with no year as the one nearest to `at`. */
 export function daysNear(text: string, at: Date): string[] {
   const off = (day: string) => Math.abs(Date.parse(day) - at.getTime());
   return [...daysIn(text), ...[...text.matchAll(new RegExp(YEARLESS, "giu"))].flatMap((found) => [-1, 0, 1].flatMap((step) => textDay(`${found[1]!} ${at.getUTCFullYear() + step}`) ?? []).sort((a, b) => off(a) - off(b)).slice(0, 1))];
+}
+
+/** When an event happened, as the claims call copied it off its page: with its year, the page's own words; with none, the
+ *  day nearest the page's own. None where the page does not say it, or where it is the page's own day and the claim does
+ *  not state it: a byline dates the article, never the event. */
+export function eventDate(stated: string | null | undefined, page: { text: string; publishedAt?: string; readAt: string }, passage: string): string | undefined {
+  const said = stated?.replace(/\s+/g, " ").trim() ?? "";
+  if (said === "" || said.length > 60 || !/\d/.test(said) || !page.text.replace(/\s+/g, " ").includes(said)) return undefined;
+  const day = daysNear(said, new Date(page.publishedAt ?? page.readAt))[0];
+  if (day !== undefined && day === page.publishedAt && !passage.includes(said)) return undefined;
+  return /(?<!\d)(?:19|20)\d{2}(?!\d)/.test(said) ? said : day;
 }
 
 /** A visible "Updated" or "Published" line in the first quarter of the page's text, in any supported language. */
@@ -142,7 +158,7 @@ export function datedOf(html: string, a: { url: string; readAt: Date; serp?: str
 /** Only the date fields of a page or claim, none left `undefined`. */
 export function datesOf(from: ClaimDates): ClaimDates {
   const out: ClaimDates = {};
-  for (const key of ["publishedAt", "modifiedAt", "datedBy", "timeliness", "ageAt"] as const) if (from[key] !== undefined) Object.assign(out, { [key]: from[key] });
+  for (const key of ["publishedAt", "modifiedAt", "datedBy", "timeliness", "ageAt", "eventOn"] as const) if (from[key] !== undefined) Object.assign(out, { [key]: from[key] });
   return out;
 }
 

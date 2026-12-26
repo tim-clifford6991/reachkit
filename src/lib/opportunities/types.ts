@@ -215,6 +215,8 @@ export type Evidence = { unscored?: string; titledFor?: string } & (
       /** A search ReachKit composed from the market's own words, which needs a buyer seen asking
        * it. Absent on every other topic, and on a composed one derived before. */
       composed?: true;
+      /** The search comparing rivals that this comparison with the business stands in for. */
+      inPlaceOf?: string;
       topUp?: true; // the week's top-up added it, which the commit's record counts
       /** The tracked prompt whose answer gave a competitor and not the site, which this search words (`ai_gap`). */
       prompt?: { id: string; text: string };
@@ -360,7 +362,7 @@ export interface Opportunity {
   restUntil?: Date | null;
   createdAt: Date;
   /** SPEC §7: the type the day's page is written as where it is not the row's own; the commit stores it as `plan_write_as`. */
-  writeAs?: PlanWriteAs;
+  writeAs?: Exclude<ContentType, "update">;
   /** Why the week committed it, where it is in the committed week. */
   planReason?: PlanReason | null;
 }

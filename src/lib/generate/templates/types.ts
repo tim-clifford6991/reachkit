@@ -29,8 +29,9 @@ export interface TemplateSection {
 
 /** What a section that is carried only on its facts is written from: the
  *  knowledge base's inclusions, the places the business's own pages state,
- *  its differentiators or promises, the passages of its own pages, and the row's `fitFact` (§6). */
-export type SectionFacts = "inclusions" | "places" | "difference" | "passages" | "fit";
+ *  its differentiators or promises, the proof its pages state, their passages on buying terms, all their passages, and
+ *  the row's `fitFact` (§6). */
+export type SectionFacts = "inclusions" | "places" | "difference" | "proof" | "terms" | "passages" | "fit";
 
 /** One thing the context pack must hold. Each is checked in code
  *  (`../pipeline/pack.ts`), and its `need` names what is missing. */
@@ -50,13 +51,10 @@ export type PackRequirement =
   | { need: "measured_questions"; min: number }
   /** A figure that changed since the site's last research page. */
   | { need: "changed_figures" }
-  /** Questions the pass measured or buyers were recorded asking. */
-  | { need: "buyer_questions"; min: number }
   /** Web results published inside `days`, each with its date and a claim. */
   | { need: "recent_results"; min: number; days: number }
   /** No template's: on a "vs" between rivals that leaves out the business,
-   *  a claim about each rival off its own site, a study or a primary source. */
-  | { need: "rival_evidence" };
+   *  a claim about each rival off its own site, a study or a primary source. */;
 
 /** What a pack lacked, by handle: a requirement's need, or `facts_few` where `facts_on_topic` failed on its count of facts
  *  rather than on the topic's words, so only a site short of facts is told to add them. */
@@ -76,8 +74,8 @@ export interface Template {
     /** Buyer questions stored beside the page, each one of `pack.questions`. `null`: the page's own
      *  questions are its FAQ data and it stores no others. */
     faq: { max: number } | null;
-    /** Every repeated section carries a date and a link to its source. */
-    datedSources?: boolean;
+    /** The section that carries a date and a link to its source. */
+    dated?: string;
   };
   /** Words of body text. A page's `target` is what it aims at; `kept` and `keptAim` are a kept product page's own row. */
   length: { floor: number; target: number; ceiling: number; kept?: number; keptAim?: { floor: number; target: number } };

@@ -10,7 +10,7 @@
 //
 //   1. **decide** — the week the weekly pass committed supplies the opportunity planned for the
 //      date (`pageForDay`), or nothing when the week holds none: supply is the cap. Its type is
-//      read off the row (`typeTheResearchFills`), one of seven;
+//      read off the row (`typeTheResearchFills`);
 //   2. **context pack** — the knowledge base and the founder's answers, the
 //      market, the site's pages, its own passages and what the research step
 //      read (`pipeline/pack.ts`), inside the one `CAP_DRAFT` context;
@@ -22,9 +22,7 @@
 //   * a stopped draft or a customer's stop does not cost its day: the day's loop
 //     (`src/jobs/engine.ts`) writes the next topic (`pageForDay`), each call here being one
 //     topic's;
-//   * a short pack writes the planned page with what it holds; only a
-//     comparison with no first-hand evidence for a product it names writes
-//     no row and rests its topic.
+//   * a short pack writes the planned page with what it holds.
 import { plannedTopic } from "@/lib/opportunities/plan";
 import {
   opportunityById,
@@ -42,7 +40,6 @@ import { GAVE_UP, openDayCost } from "./cost";
 import { readRecordedRules, stops } from "./record";
 import { dayTypes, researchFor } from "./research-queue";
 import { dayInputs } from "./day-inputs";
-import { rivalsAnswer } from "./day-refresh";
 import type { LinkTarget } from "./links/select";
 import { generateDraft, type GenerateOutcome } from "./pipeline";
 import { pageAdds } from "./pipeline/adds";
@@ -118,20 +115,12 @@ async function dayReady(siteId: string, publishDate: string): Promise<NoPage | {
 }
 
 /** The decide stage alone, at 0¢: the topic the day's page is written on, or why the day has none.
- * A topic whose rival check fails is rested and the next taken here, so the research asked next is
- * the written topic's; `rested` names them. `tried` is what this attempt already ended. */
-export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[] }): Promise<(NoPage | { ok: true; opportunityId: string }) & { rested?: string[] }> {
+ * `tried` is what this attempt already ended. */
+export async function decideDayPage(a: { siteId: string; publishDate: string; now: Date; tried?: readonly string[] }): Promise<NoPage | { ok: true; opportunityId: string }> {
   const ready = await dayReady(a.siteId, a.publishDate);
   if (!ready.ok) return ready;
-  let first = inTest() ? (await plannedTopic(a.siteId, a.publishDate, a.now)).topic : await pageForDay(a.siteId, a.publishDate, a.now, a.tried);
-  if (inTest()) return first === null ? { ok: false, because: "no_opportunity" } : { ok: true, opportunityId: first.id };
-  const rested: string[] = [];
-  while (first !== null && !(await rivalsAnswer(ready, first))) {
-    await restTopic(first.id, a.now, { zone: ready.site.timeZone });
-    rested.push(first.id);
-    first = await pageForDay(a.siteId, a.publishDate, a.now, a.tried);
-  }
-  return { ...(first === null ? { ok: false, because: "no_opportunity" } : { ok: true, opportunityId: first.id }), rested };
+  const first = inTest() ? (await plannedTopic(a.siteId, a.publishDate, a.now)).topic : await pageForDay(a.siteId, a.publishDate, a.now, a.tried);
+  return first === null ? { ok: false, because: "no_opportunity" } : { ok: true, opportunityId: first.id };
 }
 
 /** One topic's page for the date: the day's loop draws the next one where this ends without a page. */
@@ -174,7 +163,7 @@ export async function generateDayPage(a: {
       if (inTest()) return outcome;
       await settle(outcome, opportunity.id);
       // A topic its pack cannot fill rests as a stopped one does.
-      if (!outcome.ok && outcome.because === "step_failed" && outcome.draftId === null && outcome.step.startsWith("pack")) await restTopic(opportunity.id, now, { zone: site.timeZone });
+      if (!outcome.ok && outcome.because === "step_failed" && outcome.draftId === null && outcome.step === "pack") await restTopic(opportunity.id, now, { zone: site.timeZone });
       return outcome;
     });
   } catch (error) {
@@ -289,7 +278,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
         writingVoice,
         profile: confirmed.profile,
         facts,
-        research: { ...research, facts: [...recent, ...research.facts] },
+        research: { ...research, facts: [...recent.filter((fact) => !research.facts.some((read) => read.url === fact.url && read.passage === fact.passage)), ...research.facts] },
         report,
         sitePages,
         links,
@@ -357,8 +346,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
       ok: false,
       because: "step_failed",
       draftId: draftId ?? null,
-      // A stop before writing names which of its two needs is missing.
-      step: last.step === "pack" && last.missing !== undefined ? `pack:${last.missing.join(",")}` : last.step,
+      step: last.step,
     };
   }
 }

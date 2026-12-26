@@ -292,7 +292,6 @@ export function pack(over: Partial<ContextPack> = {}): ContextPack {
     products: [],
     pages: [],
     links: [],
-    // Six, as `pageParts` answers: a pack with fewer has no room for a Q&A's floor.
     questions: [1, 2, 3, 4, 5, 6].map((nth) => `What does plan ${nth} cost a small team?`),
     measurements: null,
     missing: [],
@@ -317,9 +316,7 @@ export function packStandIn<T extends object>(actual: T): T {
     buildPack: (a: PackInputs): ContextPack => {
       const built = real.buildPack({ ...a, type: "qa" });
       const missing = packAnswer.missingFor?.(a.opportunity.targetQuery) ?? packAnswer.missing;
-      // A pack said to lack nothing holds the questions a whole Q&A answers.
-      const questions = built.questions.length < 6 ? pack().questions : built.questions;
-      return { ...built, questions, missing: [...missing] };
+      return { ...built, missing: [...missing] };
     },
   };
 }
@@ -366,9 +363,9 @@ export function prose(topic: string, at: number, count: number): string {
  */
 export function pageParts(first: string = CLEAN_MARKDOWN, over: Partial<PageParts> = {}, topic = "seats"): PageParts {
   const t = topic.charAt(0).toUpperCase() + topic.slice(1);
-  // Five questions of their own: stage 4 stops a Q&A whose headings are one
+  // Questions of their own: stage 4 stops a Q&A whose headings are one
   // question asked again (D61).
-  const asks = ["who needs a login on day one?", "when does the monthly bill change?", "can outside guests join without paying?", "what happens after somebody leaves the company?", "do admins count toward the plan limit?"];
+  const asks = ["who needs a login on day one?", "when does the monthly bill change?", "can outside guests join without paying?", "what happens after somebody leaves the company?"];
   const heading = (index: number): string => `${t}: ${asks[index - 1]}`;
   return {
     // A description inside its 120–155 characters.
@@ -378,8 +375,8 @@ export function pageParts(first: string = CLEAN_MARKDOWN, over: Partial<PagePart
     answer: CLEAN_ANSWER,
     takeaways: [prose(topic, 0, 1), prose(topic, 1, 1), prose(topic, 2, 1)],
     sections: [
-      { key: "question", heading: "Which tool should a small team pick for its seats?", body: `${first}\n\n${prose(topic, 3, 22)}` },
-      ...[1, 2, 3, 4, 5].map((index) => ({ key: "question", heading: heading(index), body: prose(topic, index * 40, 40) })),
+      { key: "in_full", heading: "Which tool should a small team pick for its seats?", body: `${first}\n\n${prose(topic, 3, 22)}` },
+      ...["cases", "asked", "asked", "asked"].map((key, at) => ({ key, index: at + 1 })).map(({ key, index }) => ({ key, heading: heading(index), body: prose(topic, index * 40, 40) })),
       {
         key: "business",
         heading: `${t}: how is it handled here?`,
