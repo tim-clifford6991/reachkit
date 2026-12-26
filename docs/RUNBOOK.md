@@ -35,7 +35,6 @@ recreate one, copy it there with mode 755; a change to one on the box is committ
 
 | Command | Does |
 |---|---|
-| `bash /root/ops/reachkit/bin/deploy-dev-once.sh` | deploys the tip of `main` to dev, when dev has not moved after a merge |
 | `bash /root/ops/reachkit/bin/redeploy.sh --reason "<why>"` | deploys main's head to production by hand, after a reviewed merge; a night's merges go in one deploy. Refuses (exit 3) while `state/deploy-prod.inflight` is under 30 min old, and (exit 4) while the Vercel budget pauses at the cap and under $1.50 of it is left (`state/vercel-budget-next.json`); also (exit 5) 07:30–08:30 UTC, and (exit 6) a commit built twice without a Ready; `--urgent` overrides the budget and the two-build refusal, never the hour |
 
 Every production deploy is one line in `/root/ops/reachkit/state/prod-redeploy.log`: UTC time,
@@ -82,14 +81,13 @@ Never register a self-hosted runner on this repository while it is public.
 |---|---|
 | Rule | one Vercel project, one Supabase project, one set of bindings (owner, 2026-09-08) — no duplicate projects, environments or databases |
 | Vercel | team `timclifford` (`team_lFEcKlyuKD5risdEnak7iRIm`), **Pro plan** since 2026-11-07 (#2477); project **`reachkit`** (`prj_QJUivDYYshplvV0enuc2oZNIjcnd`), production branch `main`, Node 24, Next.js preset, no root directory. Spend Management (team, Settings, Billing) is the owner's: an $80 on-demand budget with pause on (owner, 2026-12-05). A pause is an outage: every request answers 503 [`DEPLOYMENT_PAUSED`](https://vercel.com/docs/errors/DEPLOYMENT_PAUSED) (#3686). The hourly `rk-vercel-budget` read (`/root/ops/reachkit/bin/vercel-budget-next.mjs`) opens one `[ops] Vercel on-demand budget at 90%` issue per billing cycle at 90% of the budget and changes no Vercel setting. Hobby's soft-block of 2026-11-07 answered 402 |
-| Production | `reachkit.app` (and `www.`) |
-| Development host | `dev.reachkit.app` — the same project, bound to `main`, and the same database. It is where the owner steers; it is not a separate environment |
-| Demo host | `demo.` before the app host: `demo.reachkit.app`, `demo.dev.reachkit.app` (bound as `dev.`), `demo.localhost` locally. Every `/app` address there is the live demo from the CDN, a copy rendered once a day, by each production deploy and after one of our own pages goes live, framed only by the app host; `scripts/warm-demo.sh` renders the addresses one after another, from the deploy's `scripts/smoke.sh --free` and from `rk-demo-warm.timer` every 15 minutes, which reads the copy and renders only what has expired; every other path 308s to the app host |
+| Production | `reachkit.app` (and `www.`); `dev.reachkit.app` is retired and redirects here |
+| Demo host | `demo.` before the app host: `demo.reachkit.app`, `demo.localhost` locally. Every `/app` address there is the live demo from the CDN, a copy rendered once a day, by each production deploy and after one of our own pages goes live, framed only by the app host; `scripts/warm-demo.sh` renders the addresses one after another, from the deploy's `scripts/smoke.sh --free` and from `rk-demo-warm.timer` every 15 minutes, which reads the copy and renders only what has expired; every other path 308s to the app host |
 | Preview | none; Git deployments are off |
 | Database | one Supabase project, `reachkit` (`kleepxxddbcnfsfwudoe`), Postgres 17, us-east-1, **Pro plan** since 2026-11-29 (ruling 108, #2722): 8 GB disk included, 250 GB uncached egress a month, 7 daily backups. The Spend Cap is on by default; whether it stays on is the owner's open choice. The org is Vercel-Marketplace-managed: uninstalling that integration would delete the org and the database; the exit path is a transfer to a Supabase-managed org |
 | Jobs | Inngest app `reachkit`, registered at `https://reachkit.app/api/jobs` |
 | Mail | Resend, sending domain `reachkit.app`; `MAIL_FROM` is `hello@reachkit.app` (§6) |
-| Payments | Stripe: one product `ReachKit`, two monthly tax-inclusive prices, the €79 list price bound as `STRIPE_LIST_PRICE_ID`, which every checkout sells, and the €49 launch price bound as `STRIPE_PRICE_ID`, kept only for its existing subscribers; before `FOUNDING_ENDS_AT` checkout adds the coupon `launch-offer` (€30 off, forever), which must exist in live and test mode, and accepts no promotion code; Stripe Tax off; webhook `/api/stripe/webhook`; customer portal on. Production's four Stripe bindings are live-mode values; the preview target, which `dev.reachkit.app` answers on, carries the test-mode four and its own test webhook |
+| Payments | Stripe: one product `ReachKit`, two monthly tax-inclusive prices, the €79 list price bound as `STRIPE_LIST_PRICE_ID`, which every checkout sells, and the €49 launch price bound as `STRIPE_PRICE_ID`, kept only for its existing subscribers; before `FOUNDING_ENDS_AT` checkout adds the coupon `launch-offer` (€30 off, forever), which must exist in live and test mode, and accepts no promotion code; Stripe Tax off; webhook `/api/stripe/webhook`; customer portal on. Production's four Stripe bindings are live-mode values; the preview target carries the test-mode four |
 | Hosted CMS | customers point `content.{their-domain}` at `HOSTED_EDGE_CNAME_TARGET` (`edge.reachkit.app`); per-customer domains are added through the Vercel Domains API. The dogfood's hosted host is `content.reachkit.app` (owner, #1045), attached only through the product's own Check, never by hand |
 | Local | `npm run dev` on `http://localhost:3000`, bindings from `.env.local` (names in `.env.example`) |
 
@@ -161,7 +159,7 @@ Sensitive rows are write-only. Agents never see a value.
 | Where it lives | Names |
 |---|---|
 | Vercel, both targets | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID`, `STRIPE_LIST_PRICE_ID`, `RESEND_API_KEY`, `MAIL_FROM`, `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `ANTHROPIC_API_KEY`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`, `IP_HASH_SALT`, `KILL_SWITCH`, `OWNER_EMAILS`, `NEXT_PUBLIC_APP_URL`, `HOSTED_EDGE_CNAME_TARGET`, `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID`, `POSTHOG_API_KEY`, `POSTHOG_HOST`, `ANTHROPIC_ADMIN_KEY` (optional), `RESEND_WEBHOOK_SECRET` (optional; unset refuses every mail webhook), `GOOGLE_SEARCH_CONSOLE_KEYS` (optional; unset reads no engine), `IP_HASH_SALT_PREVIOUS` (only while the salt is rotated, below), `BOX_TRIGGER_SECRET` (optional; unset refuses every `/api/ops/trigger` call; set it or leave it absent, never blank, which fails the boot) |
-| Vercel, dev and preview only | `HOSTED_TEST_HOST` (ignored on production) |
+| Vercel, preview only | `HOSTED_TEST_HOST` (ignored on production) |
 | Vercel, both targets | `DEMO_DOMAIN` (ReachKit's own domain, the site the live demo draws; unset or naming no site, every demo address answers an error page; never blank, which fails the boot) |
 | The owner's shell only, never Vercel | `DATABASE_URL` (Supabase → Project Settings → Database) |
 | Nowhere | `RK_FIXED_NOW`, a test fixture; a real deployment refuses to boot with it |
@@ -191,7 +189,7 @@ even with `VERCEL_TEAM_ID` set. `IP_HASH_SALT` is a fresh random value per envir
 `IP_HASH_SALT` is the root every server key is derived from (`src/lib/crypto/keys.ts`). It seals a
 stored sign-in link and signs every mailed link. `IP_HASH_SALT_PREVIOUS`
 only opens and verifies; nothing new is sealed or signed under it. The owner does every step.
-Production and preview (dev) each have their own root. Rotate **one target at a time**.
+Production and preview each have their own root. Rotate **one target at a time**.
 
 1. **On the target you rotate, set `IP_HASH_SALT_PREVIOUS` to that target's current root, and
    `IP_HASH_SALT` to a fresh random value for that target**, then redeploy that target. Links in mail
@@ -273,9 +271,8 @@ curl -sS -X POST https://reachkit.app/api/ops/trigger \
   -H 'content-type: application/json' -d '{"kind":"revalidate","domains":["<domain>"]}'
 ```
 
-**Removing a report**: insert the `domain_blocks` row, then send `revalidate` for that domain to **both**
-`https://reachkit.app` and `https://dev.reachkit.app` (dev is its own environment on the same database). The tag clear
-reaches every deployment of the environment, older ones included. Backup, all environments at once: `vercel cache
+**Removing a report**: insert the `domain_blocks` row, then send `revalidate` for that domain to
+`https://reachkit.app`. The tag clear reaches every deployment of the environment, older ones included. Backup, all environments at once: `vercel cache
 dangerously-delete --tag report:<domain> --yes`. Never `vercel cache invalidate`: it serves the removed copy once more. The
 page then shows the removal line; the address answers 410 from the next production deploy, which reads the list at build
 (hand-deploy if the requester is waiting). Putting a report back is the same in reverse: delete the row, clear, deploy.
@@ -432,8 +429,8 @@ of a Spend Management pause and the 503 of stale jobs (2026-11-09) or a failed `
 not watched.
 
 `scripts/deadman.mjs` is a second clock from the box. It is **not installed** and is kept as an
-unused option (owner 2026-11-09). It probes `reachkit.app/`, `reachkit.app/api/health` and
-`dev.reachkit.app/api/health` and mails `OWNER_EMAILS` through Resend after two failed probes in a
+unused option (owner 2026-11-09). It probes `reachkit.app/` and `reachkit.app/api/health`
+and mails `OWNER_EMAILS` through Resend after two failed probes in a
 row; `--test-mail` sends one test mail. To install it, as root, write these two units, then run
 `systemctl daemon-reload && systemctl enable --now rk-deadman.timer`:
 
@@ -1091,8 +1088,7 @@ migration reaches the live project by hand, through the Supabase SQL editor or t
 `execute_sql`; its `apply_migration` records a version of its own that matches no file:
 
 1. An expand-only migration is applied before the deploy whose code reads it; any other after the
-   target deploy is READY. Dev shares this database, so an unapplied migration breaks
-   `dev.reachkit.app` as soon as code reads it.
+   target deploy is READY.
 2. Paste the file into the SQL editor on the `reachkit` project, one migration per run, oldest first.
 3. Once it has succeeded, record it in a run of its own (`concurrently` fails in a shared one):
    `insert into supabase_migrations.schema_migrations (version, name, statements, created_by)
@@ -1195,8 +1191,7 @@ mkdir -p /root/tmp/reachkit-pgmeta && ln -sfn /root/tmp/reachkit-pgmeta /tmp/rea
 ### Backups and restore
 
 **The project is on Supabase Pro: 7 daily backups, no point-in-time recovery** (ruling 108,
-2026-11-29). Dev and production are one database, so a row deleted while steering on dev is a
-customer's row. Treat every statement typed against `kleepxxddbcnfsfwudoe` as unrecoverable past the
+2026-11-29). Treat every statement typed against `kleepxxddbcnfsfwudoe` as unrecoverable past the
 last daily backup.
 
 **Restoring** is the owner's: **Database → Backups → Scheduled**, pick a day; it replaces the whole

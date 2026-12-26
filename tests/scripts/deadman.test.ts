@@ -10,7 +10,7 @@ type Answer = { status: number; body?: unknown } | Error;
 type Mail = { from: string; to: string[]; subject: string; text: string };
 
 const MIN = 60_000;
-const [HOME, HEALTH] = TARGETS as [string, string, string];
+const [HOME, HEALTH] = TARGETS as [string, string];
 const ENV = { RESEND_API_KEY: "re_test", MAIL_FROM: "alerts@reachkit.app", OWNER_EMAILS: "a@example.com, b@example.com" };
 
 let answers: Record<string, Answer>;
