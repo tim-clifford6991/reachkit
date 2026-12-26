@@ -18,6 +18,8 @@ export interface HotClaim {
   publisher: string;
   publishedAt: string;
   quote: string;
+  /** When the event was, as the report states it; absent where it does not say. */
+  eventOn?: string;
   /** The Monday the weekly pass read it on. */
   readOn?: string;
 }

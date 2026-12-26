@@ -7,7 +7,7 @@ import { escapeRegExp } from "@/lib/regexp";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import type { CLAIMS_SCHEMA } from "./claims-read";
 import { PRICE_RE } from "../price";
-import { datesOf, type ClaimDates } from "./dated";
+import { datesOf, eventDate, type ClaimDates } from "./dated";
 import type { ReadPage } from "./read-page";
 import type { MarketFact, Wanted } from "./research";
 import { TIERS, type SourceTier } from "./source-tier";
@@ -36,7 +36,7 @@ const RIVAL_KIND = { price: "rival_pricing", product: "rival_features" } as cons
  * `RESEARCH.claimsPerPage` a page. A claim off a rival's own page is kept as what it states — its
  * price, or what the product does — and is not kept where it states neither. */
 export function admittedClaims(
-  claims: readonly (Omit<z.infer<typeof CLAIMS_SCHEMA>["claims"][number], "ownFinding"> & { ownFinding?: boolean })[],
+  claims: readonly (Omit<z.infer<typeof CLAIMS_SCHEMA>["claims"][number], "ownFinding"> & { ownFinding?: boolean; eventOn?: string | null })[],
   pages: readonly (ReadPage & Wanted)[],
   today: Date,
   rivals: readonly string[] = [], judged: z.infer<typeof CLAIMS_SCHEMA>["pages"] = []
@@ -68,7 +68,7 @@ export function admittedClaims(
       kind,
       ...(page.product === undefined ? {} : { product: page.product, plan }),
       ...(about === undefined ? {} : { about, plan }),
-      ...aged({ ...datesOf(page), passage, timeliness: timeliness(claim.about, page.kind, passage) }, claim.year),
+      ...aged({ ...datesOf(page), passage, timeliness: timeliness(claim.about, page.kind, passage), eventOn: eventDate(claim.eventOn, page, passage) }, claim.year),
       ...(page.source === undefined ? {} : { source: page.source }), ...(Object.keys(judgement).length === 0 ? {} : { judged: judgement }),
     });
   }

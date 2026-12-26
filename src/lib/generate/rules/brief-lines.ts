@@ -37,7 +37,7 @@ export const PLAIN_PROSE: readonly string[] = [
 export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => string | readonly string[] | null>> = Object.freeze({
   grounding: (a) => [
     "Write from `pack` only. `pack.facts` are read off this business's own pages, `pack.claims` off public ones; `pack.profile` is what the business sells and how. State nothing about the business, the market, a competitor, a price, people, places or the trade that none of them carries: no anecdote, custom, habit or background detail, and no \"only\", \"always\", \"never\", \"every\" or \"the main reason\" that goes further than the words of the passage it stands on. Only a plain explanation of how something works needs no source, and that something is safe or good for health always needs one.",
-    "Say a business fact as the business telling its own customer, in your own sentence, with every figure, price, name and condition exactly as the fact states it, and link its `url`. Never quote the business's own pages: no blockquote of them, and no \"our site says\".",
+    "Say a business fact as the business telling its own customer, in your own sentence, with every figure, price, name and condition exactly as the fact states it, and link its `url`. It backs a statement about this business only: an absolute about others that no claim of `pack.claims` states (\"nothing else shows this\", \"the only one\", \"no other tool\") is left out, whoever's page says it. Never quote the business's own pages: no blockquote of them, and no \"our site says\".",
     "Never invent a byline, an author biography, a persona or a quotation. The page prints its own byline and dates: write neither.",
     "Never invent a testimonial or a review.",
     "Never say the page's claims were tested, trialled or benchmarked.",
@@ -57,7 +57,7 @@ export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => strin
   traceable_numerals: () => `Write no number of ${REGISTER_FLOOR} or more that \`pack\` or the target search do not contain; a year is not a number for this rule.`,
   first_block_answers: (a) =>
     `\`answer\` is the page's short answer: one paragraph of ${PAGE_BLOCKS.answerWords.min} to ${PAGE_BLOCKS.answerWords.max} words that answers the target plainly — write 45 to 55, in two or three sentences, and count them.` +
-    (a.pack.hot === true ? " Its first sentence states the event in the news and one figure its reports state, dated as reported (\"reported on\" and the date its report was published, never \"a study\" of that month), and then it answers the target." : "") +
+    (a.pack.type === "insights" || a.pack.hot === true ? " Its first sentence states the one change the page is about: what it is, from what to what where the claims say, for whom, and when; and then it answers the target." : "") +
     (a.pack.type === "listicle" ? " It answers for the whole field: name the real options and how they differ." : "") +
     (a.pack.type === "offering" ? "" : " It is for the reader: unless the target names this business, it never names it, speaks as it, states its price or quotes `pack.fitFact`."),
   required_blocks: () =>

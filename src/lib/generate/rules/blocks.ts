@@ -21,6 +21,7 @@
 import { PAGE_BLOCKS } from "@/lib/config/constants";
 import { hostOf } from "@/lib/host";
 import { bodyWords, type LengthRange } from "../length";
+import { statesDate } from "../pipeline/dated";
 import type { Template } from "../templates";
 import { namesBrand } from "./brand";
 import { alikeHeadings } from "./headings";
@@ -92,10 +93,6 @@ const TABLE_DELIMITER_RE = /^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[
 const SOURCES_RE = /^(?:sources|references)$/i;
 
 const NUMBERED_RE = /^[ \t]*\d+[.)][ \t]+/;
-/** A date written out or in figures: "3 October 2026", "October 3, 2026",
- *  "2026-10-03", "October 2026". */
-const DATE_RE =
-  /\b(?:\d{4}-\d{2}-\d{2}|(?:\d{1,2}\s+)?(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+(?:\d{1,2},?\s+)?\d{4})\b/i;
 
 /** The page's lines, each with whether it stands inside a code fence. */
 function proseLines(markdown: string): { line: string; code: boolean }[] {
@@ -372,13 +369,9 @@ export function missingBlock(a: { markdown: string; title: string; blocks: Block
   }
   // Any numbered list, steps or not, counts 1, 2, 3.
   if (!stepsInOrder(markdown)) return "steps_order";
-  if (template.blocks.datedSources === true) {
-    const repeated = new Set(template.sections.filter((slot) => slot.repeat !== undefined).map((slot) => slot.key));
-    const dated = (section: Section): boolean => {
-      const raw = section.blocks.map((block) => block.raw).join("\n");
-      return hasLink(raw) && DATE_RE.test(raw);
-    };
-    if (keyed.some((section) => repeated.has(section.key) && !dated(section))) return "dated_sources";
+  for (const section of keyed.filter((each) => each.key === template.blocks.dated)) {
+    const raw = section.blocks.map((block) => block.raw).join("\n");
+    if (!hasLink(raw) || !statesDate(raw)) return "dated_sources";
   }
   // A self-promoting page's verdict names a rival — the case where it is the better pick. That it
   // says so is asked of the writer; a verdict that names none cannot have.
