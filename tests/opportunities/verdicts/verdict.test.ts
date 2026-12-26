@@ -71,6 +71,14 @@ describe("condition 1 — the four labels, from the reading alone", () => {
     expect(verdict(readingOver(LOCAL, [45, 18, null]), week(2))).toBe("working");
   });
 
+  it("shown on Google at no place of 20 or better is not working, and a page Google has not read is too early at any age", () => {
+    const shown = { indexed: true, lastCrawl: week(1).toISOString(), impressions: 6, clicks: 0, bestPlace: null, bestQuery: null };
+    expect(verdict({ ...readingOver(SAAS, [73]), google: shown }, week(1))).toBe("too_early");
+    expect(verdict(readingOver(LOCAL, [30, 18, 45]), week(2))).not.toBe("working");
+    const unread = { ...shown, indexed: false, lastCrawl: null, impressions: 0 };
+    expect(verdict({ ...readingOver(LOCAL, flat(null, 12)), google: unread }, week(12))).toBe("too_early");
+  });
+
   it("a gain short of ten places is too early, never climbing", () => {
     expect(verdict(readingOver(LOCAL, [60, 55, 51]), week(2))).toBe("too_early");
   });
