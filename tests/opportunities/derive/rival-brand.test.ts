@@ -31,6 +31,12 @@ describe("a search that is only a rival's brand name", () => {
       expect(judged(query), query).toBe(false);
     }
   });
+
+  it("is one for a company no pass read, where its own site leads the results, and not for a trade several sites are named for", () => {
+    const shown = (query: string, ...urls: string[]) => rivalBrandOnly(query, { market, own: ["reachkit"], rivals: [], topTen: urls.map((url) => ({ url, domain: new URL(url).hostname })) });
+    expect(["scrunch", "scrunch pricing"].map((query) => shown(query, "https://scrunch.com/", "https://www.linkedin.com/company/scrunch"))).toEqual([true, false]);
+    expect(shown("treppenlift", "https://www.treppenlift.de/", "https://treppenlift-profi.de/")).toBe(false);
+  });
 });
 
 describe("two searches are one question only where they name the same products", () => {

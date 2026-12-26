@@ -41,6 +41,8 @@ export interface ShapeWords {
   documentation: string;
   /** A question about price inside a sentence. */
   asksPrice: string;
+  /** A statement of what a buyer agrees to: an exclusion, a minimum, cancelling, a refund. */
+  buyingTerms: string;
   /** A result that sells a service by the engagement: an agency, a consultancy, a list of either. */
   agency: string;
   /** A question about a word itself — its meaning, a synonym, how it is said: another sense than a
