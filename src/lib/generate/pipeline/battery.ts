@@ -83,9 +83,6 @@ export function batteryBasis(a: {
   const short = noRoomFor !== null;
   // The words the pack has room for against the floor the page is held to; a page written short is held to none.
   const room = short ? null : { have: fitted.ceiling, need: held.floor };
-  // No page is asked for more question sections than the pack holds questions; one written short carries each of them, no more.
-  const sourced = pack.questions.length;
-  const template = { ...whole, sections: whole.sections.map((slot) => (slot.key === "question" && (short || sourced < slot.repeat!.min) ? { ...slot, repeat: { min: sourced, max: sourced } } : slot)) };
   // A page written short aims at what its claims support; one short of claims alone keeps its type's ceiling, so no page already written is newly over it.
   const scale = Math.min(1, supported / Math.max(1, fitted.ceiling));
   const length = short ? { ...(roomless ? fitted : held), floor: 0, target: Math.round(fitted.target * scale), each: Math.round((fitted.each ?? 0) * scale) } : held;
@@ -106,7 +103,7 @@ export function batteryBasis(a: {
     language: listAs.language,
     ...(pack.answerCounts === undefined ? {} : { answerCounts: pack.answerCounts }),
     // What a figure beside a link may be read from: the customer's pages as read, and the market facts with their page's title.
-    sources: [...a.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })), ...pack.claims.map((claim) => ({ url: claim.url, text: `${claim.title}\n${claim.passage}` }))],
+    sources: [...a.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })), ...pack.claims.map((claim) => ({ url: claim.url, text: [claim.title, claim.passage, ...(claim.sums ?? [])].join("\n") }))],
     // The report's own sentences, withheld from every page that is not research.
     ...(reportFactsAllowed(pack.type)
       ? {}
@@ -115,7 +112,7 @@ export function batteryBasis(a: {
         }),
   };
   const factPages = [...pack.facts, ...ownFacts].map((fact) => fact.url);
-  return { ...a, factPages, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
+  return { ...a, factPages, template: whole, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
 }
 
 export type BatteryBasis = ReturnType<typeof batteryBasis>;
@@ -255,12 +252,13 @@ export async function checkPage(
 
 /** What a market fact says of a rival beyond its words: its kind, the rival it is from or about,
  * and the plan it is true of. */
-export function scopeOf(claim: PackClaim): { kind: string; product?: string; about?: string; plan?: string | null } {
+export function scopeOf(claim: PackClaim): { kind: string; product?: string; about?: string; plan?: string | null; sums?: readonly string[] } {
   return {
     kind: claim.kind,
     ...(claim.product === undefined ? {} : { product: claim.product }),
     ...(claim.about === undefined ? {} : { about: claim.about }),
     ...(claim.plan === undefined ? {} : { plan: claim.plan }),
+    ...(claim.sums === undefined ? {} : { sums: claim.sums }),
   };
 }
 

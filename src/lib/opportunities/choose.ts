@@ -64,9 +64,9 @@ function byResearch(ranked: Joined[], input: ChooseInput): Joined[] {
     if (stored(entry) !== undefined) return stored(entry)!;
     const o = rows.get(entry.opportunityId), read = input.research!.get(entry.opportunityId);
     const type = entry.set?.type === undefined && o !== undefined ? typeTheResearchFills(o, read ?? null) : null;
-    const hot = o === undefined ? null : hotResearch(o), standard = hot?.standard ?? (read === undefined || type === null ? { parts: [], met: true, pending: false } : meetsStandard({ type, read, demand: mustShowDemand(o!, type), ideas: explainsTopic(o!) }));
+    const hot = o === undefined ? null : hotResearch(o), standard = hot?.standard ?? (read === undefined || type === null ? { parts: [], met: true, pending: false } : meetsStandard({ type, read, demand: mustShowDemand(o!, type) }));
     // The margin is the commit's alone: the draft and the rules hold a page to the pass mark.
-    const roomy = standard.parts.every((part) => (part.part !== "sources" && (part.part !== "sections" || type !== "qa")) || part.have! - part.need >= WEEK_RESEARCH.margin);
+    const roomy = standard.parts.every((part) => part.part !== "sources" || part.have! - part.need >= WEEK_RESEARCH.margin);
     const state = standard.pending || "unchecked" in standard ? "queued" : !standard.met ? "short" : roomy ? "met" : "at_margin";
     const words = standard.parts.find((part) => part.part === "words")?.have ?? null;
     const filled = read != null && standard.met && PLAN_WRITE_AS.find((each) => each === type);

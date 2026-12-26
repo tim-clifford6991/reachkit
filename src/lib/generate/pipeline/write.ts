@@ -240,9 +240,13 @@ export function unpricedProducts(pack: Pick<ContextPack, "products" | "claims" |
     });
 }
 
+/** SPEC §7: code picks the questions by their words, so the writer, who reads their meaning, leaves out one about something else. */
+const READERS_QUESTIONS_RULE =
+  "`pack.questions` are questions people were seen to ask in this search's words, and the same words can be about something else: another task, another place, or another reader, such as someone who works in a trade where this page is for its customers. Hold each against the person who searched `pack.target.question`. Answer it where that person would ask it on the way to what they came for, or where you are in doubt. Leave one about something else out of the headings and of `faq`, and never mention it: the page then has that many fewer question sections, whatever `repeat` asks.";
+
 /** SPEC §7: a section is headed by the question buyers were seen to ask, where the pack holds one it answers. */
 const ASKED_HEADINGS_RULE =
-  "`pack.questions` are questions buyers were seen to ask about this topic. Where one is what a section answers, use it as that section's `heading`, in the buyer's words, tidied into a sentence; use each at most once. A section none of them fits keeps a heading in the reader's own words, and no two sections ask the same thing.";
+  "Where one of `pack.questions` is what a section answers, use it as that section's `heading`, in the buyer's words, tidied into a sentence; use each at most once. A section none of them fits keeps a heading in the reader's own words, and no two sections ask the same thing.";
 
 /** A fact of the business an AI answer misstated is stated plainly on the page that owns it. Model-facing. */
 const CORRECTIONS_RULE =
@@ -251,6 +255,10 @@ const CORRECTIONS_RULE =
 /** The site's own measurement: stated once, as measured, in the business's voice. */
 const OWN_DATA_RULE =
   "`pack.ownData` is this business's own measurement. State it once, in one sentence of your own in the section it fits best, as our measurements with its date and its figures exactly as `passage` gives them. Say only what was measured: never what it proves, causes or will lead to, and never who else measured it.";
+
+/** The page's sums, worked out in code so every figure of them is traceable. */
+const SUMS_RULE =
+  "`pack.sums` are sums already worked out from prices `pack` holds, each over the price of the business or product at `of` (null: nobody's in particular), on its `plan` where one is given. `rate` is the price as its page states it; each of `steps` multiplies what stands before it by `times`, one for each `unit` over a year, or that many of the `unit` where `example` is true, and comes to `is`. Set out the one that helps this reader most at the end of the `cases` section, under an H3 of its own, as a short numbered list the reader can repeat; another may stand beside its own price in the table of cases. Write each figure exactly as given, in the sentence or the cell that links the sum's `url`, and give the published price beside it with its `tax` where one is given. Say that a number with `example` is an example and the reader's own goes there. Work out no other sum, saving, average, difference or yearly figure anywhere on the page.";
 
 /** SPEC §6 *Where topics come from*: the competitor a question's `ai_gap` row was found winning, which research reads first. */
 export function competitorOf(o: Pick<Opportunity, "evidence">): string | null {
@@ -313,7 +321,7 @@ function taskFor(a: WriteInputs): string {
     `\`description\` is the meta description: ${TITLE.description.min} to ${TITLE.description.max} characters, counted — write about 140 — in whole sentences, and its first sentence answers the target.`,
     lengthTask(a),
     faq === null
-      ? "`faq` is empty: this page's own questions are its buyer questions."
+      ? "`faq` is empty: this page's `asked` sections are its buyer questions."
       : faq.max === 0
       ? "`faq` is empty: no buyer question this pack can answer was asked, so the page carries none."
       : `\`faq\`: at most ${faq.max} questions, each one of \`pack.questions\` that no heading of this page asks, as the buyer asked it, tidied into a sentence; none where the headings ask them all, and never a question about the business, its product or this site; each answer is two or three sentences and opens as a section's \`body\` does; code prints them as a section of the page.`,
@@ -335,7 +343,7 @@ function packForPrompt(pack: ContextPack): object {
     answerCounts: undefined,
     missing: undefined,
     news: pack.news?.filter((result) => result.onMarket),
-    claims: pack.claims.map((claim) => ({ ...claim, judged: undefined })),
+    claims: pack.claims.map((claim) => ({ ...claim, judged: undefined, sums: undefined })),
   };
 }
 
@@ -363,8 +371,9 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
       ...briefLines(a),
       ...((a.pack.corrections ?? []).length === 0 ? [] : [CORRECTIONS_RULE]),
       ...(a.pack.ownData === undefined ? [] : [OWN_DATA_RULE]),
+      ...(a.pack.sums === undefined ? [] : [SUMS_RULE]),
       ...(a.pack.voice === undefined ? [] : voiceRules(a.pack.voice)),
-      ...(a.pack.type === "qa" || a.pack.questions.length === 0 ? [] : [ASKED_HEADINGS_RULE]),
+      ...(a.pack.questions.length === 0 ? [] : [READERS_QUESTIONS_RULE, ASKED_HEADINGS_RULE]),
       ...(table === null ? [WRITTEN_TABLE_RULE] : [BUILT_TABLE_RULE, COUNTED_OPTIONS_RULE]),
       ...(table !== null && table.options.length < RESEARCH.optionsAim ? [fewOptionsRule(table.options.length)] : []),
       ...(unpriced.length === 0 ? [] : [UNPRICED_RULE]),

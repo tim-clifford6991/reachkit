@@ -50,8 +50,6 @@ export type PackRequirement =
   | { need: "measured_questions"; min: number }
   /** A figure that changed since the site's last research page. */
   | { need: "changed_figures" }
-  /** Questions the pass measured or buyers were recorded asking. */
-  | { need: "buyer_questions"; min: number }
   /** Web results published inside `days`, each with its date and a claim. */
   | { need: "recent_results"; min: number; days: number }
   /** No template's: on a "vs" between rivals that leaves out the business,

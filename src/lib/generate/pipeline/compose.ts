@@ -515,12 +515,12 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
       bodyMarkdown: `${lead.join("\n\n")}\n\n${tidy(text.join("\n\n"), a)}`,
     },
     closing: tidyText(oneLine(parts.closing)),
-    // Q&A: the page's own questions are its FAQ data, and it stores no others — each question with
+    // Q&A: the page's further questions are its FAQ data, and it stores no others — each question with
     // the paragraph that answers it.
     faq:
       template.blocks.faq === null
         ? sections
-            .filter((section) => section.key === "question" || section.key === "asked")
+            .filter((section) => section.key === "asked")
             .map((section) => ({ question: section.heading, answer: openingOf(section.body) }))
             .filter((entry) => entry.answer !== "")
         : faqOf(parts.faq).slice(0, template.blocks.faq.max),
