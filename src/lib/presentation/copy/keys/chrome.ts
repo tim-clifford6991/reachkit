@@ -281,6 +281,7 @@ export const CHROME_COPY = Object.freeze({
   "chrome.nav.teardowns": "Homepage Reviews",
   // ReachKit's own published articles, on its content host, linked from the footer.
   "chrome.nav.articles": "Articles",
+  "library.next": "Read Next",
   "library.sources": "Sources",
   "library.checked": "Facts checked on {date}.",
   "library.source": "{label} ({host})",
