@@ -37,7 +37,7 @@ export const PLAIN_PROSE: readonly string[] = [
 export const RULE_BRIEF: Readonly<Record<HardRule, (a: BriefLineInputs) => string | readonly string[] | null>> = Object.freeze({
   grounding: (a) => [
     "Write from `pack` only. `pack.facts` are read off this business's own pages, `pack.claims` off public ones; `pack.profile` is what the business sells and how. State nothing about the business, the market, a competitor, a price, people, places or the trade that none of them carries: no anecdote, custom, habit or background detail. Only a plain explanation of how something works needs no source, and that something is safe or good for health always needs one.",
-    "Say a business fact as the business telling its own customer, in your own sentence, with every figure, price, name and condition exactly as the fact states it, and link its `url`. Never quote the business's own pages: no blockquote of them, and no \"our site says\".",
+    "Say a business fact as the business telling its own customer, in your own sentence, with every figure, price, name and condition exactly as the fact states it, and link its `url`. It backs a statement about this business only: an absolute about others that no claim of `pack.claims` states (\"nothing else shows this\", \"the only one\", \"no other tool\") is left out, whoever's page says it. Never quote the business's own pages: no blockquote of them, and no \"our site says\".",
     "Never invent a byline, an author biography, a persona or a quotation. The page prints its own byline and dates: write neither.",
     "Never invent a testimonial or a review.",
     "Never say the page's claims were tested, trialled or benchmarked.",

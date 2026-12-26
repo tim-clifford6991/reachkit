@@ -9,7 +9,7 @@ export const insights: Template = {
     {
       key: "change",
       task:
-        "The one change this page is about: of what `pack.claims` report, the event that answers `pack.target.question`. Tell it once, however many claims report it, and leave every other event out of the page. Say what it was before and what it is now, in a GFM table where the claims state two or more points of each; when it happened or takes effect; and who made the change or ran the study. Link that party's own page where a claim was read from it, else the report, naming its `source`.",
+        "The one change this page is about: of what `pack.claims` report, the event that answers `pack.target.question`. Tell it once, however many claims report it, and leave every other event out of the page. Say what it was before and what it is now, in a GFM table where the claims state two or more points of each: one row a point, a column for before and a column for now, and only rows whose two cells differ and are both stated. Where the claims state fewer, say it in a sentence and lay no table. Say when it happened or takes effect, and who made the change or ran the study. Link that party's own page where a claim was read from it, else the report, naming its `source`.",
     },
     {
       key: "affected",

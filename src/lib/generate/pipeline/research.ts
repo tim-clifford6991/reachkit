@@ -67,7 +67,7 @@ import { inTurn, newestCredible, ownPagesFirst } from "./claims";
 import { byTier, cappedSites, compares, mixOf, namedIn, pressWire, rivalsInScope, sameSite, tiered, withRoom, type SourceMix, type SourceTier } from "./source-tier";
 import { readClaims, type SourceLabel } from "./claims-read";
 import { pickSources } from "./source-pick";
-import { toOriginals } from "./original";
+import { listingOnly, toOriginals } from "./original";
 import { anchorsOf, fetchBody, readPage, type ReadPage } from "./read-page";
 import type { ClaimDates } from "./dated";
 import { keywordOverview, serpOrganic } from "@/lib/vendors/dataforseo";
@@ -516,7 +516,7 @@ export async function researchMarket(
   const results = (c.capHit() ? [] : await Promise.all(lookReads.map((read) => serpOrganic(c, read)))).flatMap((serp) => (serp.kind === "unmeasured" ? [] : serp.value.organic)).sort((x, y) => x.position - y.position);
   for (const site of results.map((row) => registrableDomain(row.url) ?? hostOf(row.url))) if (capped.has(site)) skipped.add(site);
   // The pages the news and the top results report on stand beside the searches' own results: the picking call takes the subject's own source first.
-  const reported = [...found, ...readable.slice(0, RESEARCH.topResults)].flatMap((read) => read.reports ?? []).filter((page) => !isPlatformDomain(hostOf(page.url))).map((page): SerpOrganicRow => ({ url: page.url, title: page.label, domain: hostOf(page.url), position: 0 }));
+  const reported = [...found, ...readable.slice(0, RESEARCH.topResults)].flatMap((read) => (read.reports ?? []).filter((page) => !listingOnly(page.url)).map((page): SerpOrganicRow => ({ url: page.url, title: page.label, domain: hostOf(page.url), position: 0, snippet: `Linked by "${read.title}"` })));
   const picked = await pickSources(c, { locale: a.locale, search: target, results: [...new Map([...reported, ...results].filter(eligible).map((row) => [row.url, row])).values()] });
   // A page about what another party published gives its place to that party's own page.
   const reads = await Promise.all(picked.map(async (row) => {

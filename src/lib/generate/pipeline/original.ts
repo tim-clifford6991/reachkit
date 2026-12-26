@@ -7,6 +7,7 @@
 // other claim is kept as read. No model call: 0¢.
 import { parseMarkup } from "@/lib/markup";
 import { RESEARCH, RIVAL_PRICE_MAX_AGE_D } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { isPlatformDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import { visibleText } from "@/lib/measure/parse";
 import { isAccountPage } from "@/lib/site-profile/knowledge/priority";
@@ -37,6 +38,11 @@ export interface ReportedPage {
   subject: boolean;
 }
 
+/** A host where a platform itself speaks ("developers.google.com"), never its users or its listings. */
+const OWN_VOICE_RE = /^(?:about|blog|business|developers?|engineering|help|news|newsroom|press|status|support|transparency)\./i;
+/** Whether an address is somebody's profile, post or listing on a platform, which publishes nothing of its own. */
+export const listingOnly = (url: string): boolean => isPlatformDomain(hostOf(url)) && !OWN_VOICE_RE.test(hostOf(url));
+
 const BLOCKS = "p, li, blockquote, td, figcaption";
 const MOST_BLOCKS = 60;
 const MOST_READ = 5;
@@ -57,7 +63,7 @@ export function sourcedBlocks(html: string, pageUrl: string): SourcedBlock[] {
       try {
         const url = new URL(a.getAttribute("href") ?? "", pageUrl);
         const domain = registrableDomain(url.hostname);
-        return /^https?:$/.test(url.protocol) && domain !== null && domain !== own && !isPlatformDomain(domain) ? [url.href] : [];
+        return /^https?:$/.test(url.protocol) && domain !== null && domain !== own && !listingOnly(url.href) ? [url.href] : [];
       } catch {
         return [];
       }
@@ -114,7 +120,7 @@ const telling = (figure: string): boolean => figure.endsWith("%") || figure.repl
 function originalSentence(passage: string, text: string): string | null {
   const wanted = figuresOf(passage);
   let best: { sentence: string; held: number } | null = null;
-  for (const sentence of text.split(/(?<=[.!?])\s+|\n+/).map(squash)) {
+  for (const sentence of text.split(/(?<=[.!?])\s+(?!\p{Ll})|\n+/u).map(squash)) {
     if (sentence.length < 20 || sentence.length > 400) continue;
     const held = figuresOf(sentence).filter((figure) => wanted.includes(figure));
     if (held.some(telling) && (best === null || held.length > best.held)) best = { sentence, held: held.length };
