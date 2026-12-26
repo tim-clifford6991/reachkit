@@ -240,9 +240,13 @@ export function unpricedProducts(pack: Pick<ContextPack, "products" | "claims" |
     });
 }
 
+/** SPEC §7: code picks the questions by their words, so the writer, who reads their meaning, leaves out one about something else. */
+const READERS_QUESTIONS_RULE =
+  "`pack.questions` are questions people were seen to ask in this search's words, and the same words can be about something else: another task, another place, or another reader, such as someone who works in a trade where this page is for its customers. Hold each against the person who searched `pack.target.question`. Answer it where that person would ask it on the way to what they came for, or where you are in doubt. Leave one about something else out of the headings and of `faq`, and never mention it: the page then has that many fewer question sections, whatever `repeat` asks.";
+
 /** SPEC §7: a section is headed by the question buyers were seen to ask, where the pack holds one it answers. */
 const ASKED_HEADINGS_RULE =
-  "`pack.questions` are questions buyers were seen to ask about this topic. Where one is what a section answers, use it as that section's `heading`, in the buyer's words, tidied into a sentence; use each at most once. A section none of them fits keeps a heading in the reader's own words, and no two sections ask the same thing.";
+  "Where one of `pack.questions` is what a section answers, use it as that section's `heading`, in the buyer's words, tidied into a sentence; use each at most once. A section none of them fits keeps a heading in the reader's own words, and no two sections ask the same thing.";
 
 /** A fact of the business an AI answer misstated is stated plainly on the page that owns it. Model-facing. */
 const CORRECTIONS_RULE =
@@ -363,7 +367,7 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
       ...((a.pack.corrections ?? []).length === 0 ? [] : [CORRECTIONS_RULE]),
       ...(a.pack.ownData === undefined ? [] : [OWN_DATA_RULE]),
       ...(a.pack.voice === undefined ? [] : voiceRules(a.pack.voice)),
-      ...(a.pack.type === "qa" || a.pack.questions.length === 0 ? [] : [ASKED_HEADINGS_RULE]),
+      ...(a.pack.questions.length === 0 ? [] : [READERS_QUESTIONS_RULE, ...(a.pack.type === "qa" ? [] : [ASKED_HEADINGS_RULE])]),
       ...(table === null ? [WRITTEN_TABLE_RULE] : [BUILT_TABLE_RULE, COUNTED_OPTIONS_RULE]),
       ...(table !== null && table.options.length < RESEARCH.optionsAim ? [fewOptionsRule(table.options.length)] : []),
       ...(unpriced.length === 0 ? [] : [UNPRICED_RULE]),
