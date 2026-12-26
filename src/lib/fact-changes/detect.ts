@@ -63,6 +63,17 @@ export interface CitedFact {
   url: string;
 }
 
+/** Whether a text still gives a count of the thing with words before its noun: "7 new pages" for "7 pages". */
+const stillCounts = (text: string, unit: string, value: string, language: Language): boolean =>
+  figuresIn(text, language).some((figure) => figure.kind === "count" && figure.values.includes(value) && (/^\S+((?:\s+\p{L}[\p{L}'’-]*){1,3})/u.exec(text.slice(figure.at))?.[1] ?? "").trim().split(/\s+/).some((word) => figuresIn(`2 ${word}`, language)[0]?.key === unit));
+
+const RATE_RE = /(?<!\p{L})(?:(?:an?|per|each|every|pro|je|jede[nrs]?|im|am|in der)\s+|\/\s*)(?:(day|tag)|(week|woche)|(month|monat)|(year|jahr))(?!\p{L})|(?<!\p{L})(?:(daily|täglich)|(weekly|wöchentlich)|(monthly|monatlich)|(yearly|annually|jährlich))(?!\p{L})/iu;
+/** What a count is given per, up to the next figure: "7 pages a week" is no "100 pages". Empty where it names no period. */
+const perOf = (text: string, figure: Figure): string => {
+  const found = RATE_RE.exec(/^\D*/.exec(text.slice(figure.at + figure.raw.length))![0])?.slice(1).findIndex((part) => part !== undefined);
+  return found === undefined ? "" : String(found % 4);
+};
+
 const address = (url: string): string => url.replace(/\/+$/, "");
 const stated = (figures: readonly Figure[]): string[] => figures.flatMap((figure) => figure.values.map((value) => `${figure.kind}|${figure.key}|${value}`));
 
@@ -93,7 +104,8 @@ export function changedPages(reads: readonly { before: PageRead; after: PageRead
 /** The sets the call's answers make: each kept where the newer read states its sentence, a lost sentence its values, and
  *  the change is one: `now` states a figure of its kind and unit, and each old value is stated nowhere in the newer read,
  *  or stated in `now` beside a value of its unit the older read never stated (a former price), or all stated in `now`
- *  where a lost sentence states a day the newer read does not and `now` another (a moved deadline). A
+ *  where a lost sentence states a day the newer read does not and `now` another (a moved deadline). A count is replaced
+ *  only by one given per the same period, and not where the newer read still gives it in other words. A
  *  price that ends before the next pass is kept where its last day, both prices and each sentence of `now` are on the page. An
  *  offering's old item is worded by a lost sentence and nowhere in the newer read; its `now` may be empty. */
 export function factChanges(siteId: string, pages: readonly ChangedPage[], answers: readonly Answer[], language: Language): FactChange[] {
@@ -124,7 +136,9 @@ export function factChanges(siteId: string, pages: readonly ChangedPage[], answe
     const was = page.gone.filter((sentence) => sentence.figures.some((figure) => mine(figure) && figure.values.some((value) => answer.old.includes(value))));
     const fresh = figuresIn(answer.now, language).filter(mine).flatMap((figure) => figure.values), stated = new Set(page.now.flatMap((sentence) => figuresIn(sentence, language).filter(mine).flatMap((figure) => figure.values)));
     const replaced = fresh.some((value) => !page.said.includes(`${answer.kind}|${answer.unit}|${value}`));
-    const old = [...new Set(answer.old)].filter((value) => was.some((sentence) => sentence.figures.some((figure) => mine(figure) && figure.values.includes(value))) && (!stated.has(value) || (fresh.includes(value) && replaced))).sort();
+    const pers = new Set(figuresIn(answer.now, language).filter(mine).map((figure) => perOf(answer.now, figure)));
+    const same = (value: string) => answer.kind !== "count" || (was.every((sentence) => sentence.figures.every((figure) => !mine(figure) || !figure.values.includes(value) || pers.has(perOf(sentence.text, figure)))) && (fresh.includes(value) || !page.now.some((sentence) => stillCounts(sentence, answer.unit, value, language))));
+    const old = [...new Set(answer.old)].filter((value) => same(value) && was.some((sentence) => sentence.figures.some((figure) => mine(figure) && figure.values.includes(value))) && (!stated.has(value) || (fresh.includes(value) && replaced))).sort();
     // A moved deadline keeps every amount: the set is its lost dated sentences, where `now` bounds them by another day.
     const after = daysIn(page.after.text), dated = old.length > 0 ? [] : was.filter((sentence) => daysIn(sentence.text).some((day) => !after.includes(day)));
     const bound = dated.length > 0 && answer.old.every((value) => fresh.includes(value)) && daysIn(answer.now).some((day) => !dated.some((sentence) => daysIn(sentence.text).includes(day)));
