@@ -12,7 +12,8 @@ import { DRAFT_POLICY_VERSION } from "@/lib/generate/cost";
 import { urlKey } from "@/lib/generate/links/select";
 import { factsOf } from "@/lib/generate/live-recheck";
 import type { BatteryBasis } from "@/lib/generate/pipeline/battery";
-import { readPack } from "@/lib/generate/pipeline/pack";
+import { forItsBuyers, pageBuyers } from "@/lib/generate/pipeline/buyers";
+import { readPack, type PackInputs } from "@/lib/generate/pipeline/pack";
 import { sentencesFor, withoutUnfit } from "@/lib/generate/pipeline/repair";
 import { checkStoredAt0, stoppedBy, storedBasis, type RecheckWorld } from "@/lib/generate/recheck";
 import type { MarketFactRead } from "@/lib/generate/rules/brief";
@@ -136,11 +137,13 @@ function isOld(fact: unknown, facts: RecheckWorld["facts"]): boolean {
   return typeof passage === "string" && page !== undefined && checkGrounding({ grounded: { ...page.fact, passage }, sourceText: page.sourceText }) !== null;
 }
 
-/** The pack with the business as it stands today: its confirmed profile, and no passage its page no longer states. */
-function packToday(pack: unknown, world: Pick<RecheckWorld, "facts" | "profile">): { facts: unknown[] } | undefined {
+/** The pack with the business as it stands today: its confirmed profile, without the terms it gives only
+ *  its other buyers, and no passage its page no longer states. */
+function packToday(pack: unknown, world: Pick<RecheckWorld, "facts" | "profile" | "site" | "opportunity">): { facts: unknown[] } | undefined {
   if (!Array.isArray((pack as { facts?: unknown } | undefined)?.facts)) return undefined;
-  const { fitFact, ...held } = pack as { facts: unknown[]; fitFact?: unknown };
-  return { ...held, ...(fitFact === undefined || isOld(fitFact, world.facts) ? {} : { fitFact }), ...(world.profile == null ? {} : { profile: world.profile }), facts: held.facts.filter((fact) => !isOld(fact, world.facts)) };
+  const { fitFact, ...held } = pack as { facts: unknown[]; fitFact?: unknown; business?: { market?: Record<string, unknown> | null } };
+  const profile = world.profile == null ? null : forItsBuyers({ facts: world.facts, profile: world.profile }, pageBuyers({ site: world.site, opportunity: world.opportunity, market: (held.business?.market ?? null) as PackInputs["market"], profile: world.profile })).profile;
+  return { ...held, ...(fitFact === undefined || isOld(fitFact, world.facts) ? {} : { fitFact }), ...(profile === null ? {} : { profile }), facts: held.facts.filter((fact) => !isOld(fact, world.facts)) };
 }
 
 const EMPTY_BOX_RE = /^:::[\w-]+[ \t]*\n+:::[ \t]*$/m;

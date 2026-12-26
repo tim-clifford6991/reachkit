@@ -53,7 +53,7 @@ export function partsOf(failure: RuleFailure): Part[] {
 const mark = (part: Part, have: number, need: number, short: boolean, pending = false): PartMark => ({ part, have: short && pending ? null : have, need, state: !short ? "met" : pending ? "pending" : "short" });
 
 /** What the research half reads: the pack, whether its research is still queued, and the room for the type's floor. */
-interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own">; pending?: boolean; words?: { have: number; need: number } | null }
+interface ResearchHalf { pack: Pick<ContextPack, "type" | "missing" | "own" | "pair">; pending?: boolean; words?: { have: number; need: number } | null }
 /** What a row's cached research holds: on-topic readable results (`R`) and their addresses, the buyer questions they
  *  answer (`Q`), the results stating a recent figure (`F`), the results that show how the task is done, its
  *  "People also ask", its first organic results (`top`), the site's own facts on its topic (`facts`), and on a comparison,
@@ -172,7 +172,7 @@ export function packNeeds(type: WrittenType, own?: WrittenType): readonly PackRe
 export const researchedAs = (type: WrittenType, own?: WrittenType): WrittenType => (TEMPLATES[type].research || own === undefined ? type : own);
 
 /** What a pack must hold. */
-const mustHold = (pack: Pick<ContextPack, "type" | "own">): readonly PackRequirement[] => packNeeds(pack.type, pack.own);
+const mustHold = (pack: Pick<ContextPack, "type" | "own" | "pair">): readonly PackRequirement[] => (pack.pair !== undefined ? templateOf(pack).packMustHold : packNeeds(pack.type, pack.own));
 
 /** The business facts a pack holds: its passages and its knowledge base's texts. */
 const factTexts = (pack: Omit<ContextPack, "missing">): string[] => [...pack.facts.map((fact) => fact.passage), ...knowledgeTexts(pack.profile?.knowledge)];

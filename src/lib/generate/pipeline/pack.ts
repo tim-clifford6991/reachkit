@@ -5,13 +5,14 @@
 // business*, and cached on disk by `npm run page` — so a page can always be read beside what it was
 // written from.
 //
-// **Code then holds the pack against the template's *pack must hold* line** (`missingFrom`,
-// `../standard.ts`). A pack short of it writes nothing: the page stops, naming what is missing by
-// its handle. What the written page adds is counted on its own words (`./adds.ts`).
+// It holds what the business says of itself, its market and rivals, the target, the site's pages, the research claims
+// with their addresses and read dates, and, by type, buyers' questions, the latest pass's figures or recent results.
+//
+// **Code then holds the pack against the template's *pack must hold* line** (`missingFrom`, `../standard.ts`) and records
+// what it is short of. What the written page adds is counted on its own words (`./adds.ts`).
 //
 // **What the pages above a page cover** (`../rules/gaps.ts`): on a new page whose template has a place for them, the pack carries `gaps` — the subtopics two or more of the top results head a section with
-// that the page heads none with, each with the claims of the pack it may be written from. A gap no claim speaks to is
-// not carried.
+// that the page heads none with, each with the claims of the pack it may be written from, or not carried.
 //
 // Pure. The reads are the caller's (`../index.ts`, `scripts/page/`).
 import { SHAPES, modelInstruction } from "@/lib/locale/language";
@@ -38,8 +39,8 @@ import type { PromptKnowledge, PromptProfile } from "../voice/profile-block";
 import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/register";
 import { forItsBuyers, pageBuyers } from "./buyers";
 import type { SourcedFact } from "./grounding";
-import { agesOf, newestCredible, type SourceAges } from "./claims";
-import { belongs, byTier, said, subjectStems, type SourceMix } from "./source-tier";
+import { agesOf, buyingFacts, newestCredible, type SourceAges } from "./claims";
+import { belongs, byTier, pairedRival, said, subjectStems, type SourceMix } from "./source-tier";
 import { neverASource, staleRivalPrice } from "./original";
 import { answerCounts } from "./answer-counts";
 import { ownDataFact, type OwnDataFact } from "./own-data";
@@ -91,6 +92,7 @@ export interface ContextPack {
    * searches are in it. Absent on an older pack and on every US English one. */
   locale?: Locale;
   target: { question: string; searches: string[]; promise?: string; /** The title the row was planned with. */ title?: string }; /** Its search is about ideas or a method (`explainsTopic`). */ ideas?: true;
+  /** The one competitor its search sets this business against, by domain. */ pair?: string;
   business: {
     name: string | null;
     domain: string;
@@ -142,6 +144,8 @@ export interface ContextPack {
   /** On a list page, what the scan's AI answers named or linked: the block as laid, which the writer never sees. */
   answerCounts?: string;
   /** Sums worked out in code from the prices it holds, where the search asks what something costs. */ sums?: PackSum[];
+  /** What its comparison table worked out from the business's own price, as written. */
+  worked?: string[];
 }
 
 export interface PackCorrection {
@@ -178,6 +182,7 @@ export function packStatements(pack: ContextPack): string[] {
     ...(pack.ownData === undefined ? [] : [pack.ownData.passage]),
     // Another's sum is backed by its claim alone, beside its page's link.
     ...(pack.sums ?? []).flatMap((sum) => sum.steps.map((step) => `${step.times}${sum.of === pack.business.domain ? ` ${step.is}` : ""}`)),
+    ...(pack.worked ?? []),
   ].filter((text) => text !== "");
 }
 
@@ -501,7 +506,7 @@ export function buildPack(given: PackInputs): ContextPack {
   // SPEC §7: a rival's price read more than 30 days ago is not handed to the writer. A product left
   // with no claim of its own is no longer one the page may name; one whose own pages state amounts
   // carries them.
-  const current = a.research.facts.filter((fact) => !neverASource(fact.url) && !staleRivalPrice({ kind: fact.kind, readAt: fact.readAt.toISOString() }, a.now));
+  const current = a.research.facts.filter((fact) => !neverASource(fact.url, fact.product) && !staleRivalPrice({ kind: fact.kind, readAt: fact.readAt.toISOString() }, a.now));
   // Best tier first (SPEC §7 *The content standard*), newest credible first inside each.
   const claims: PackClaim[] = byTier(newestCredible(current, a.now)).map(({ readAt, ...fact }) => ({ ...fact, readAt: readAt.toISOString() }));
   const products = a.research.products
@@ -530,16 +535,17 @@ export function buildPack(given: PackInputs): ContextPack {
   const widget = (passage: string): boolean => passage.split(/\s+/).filter((token) => !/\p{L}/u.test(token)).length * 2 > passage.split(/\s+/).length;
   // An offer's buying terms are on whichever page states them, in none of the search's words, and keep a place under the cap.
   const terms = a.type !== "offering" ? [] : packFacts(allowed.filter(({ fact, report }) => report !== true && SHAPES.buyingTerms.test(fact.passage) && !widget(fact.passage))).slice(0, PACK.terms);
-  const onTopic = packFacts(allowed.filter(({ fact, report }) => report === true || fact.passage === fit?.text || (!widget(fact.passage) && (businessPage(fact.url) || shares(topic, fact.passage)))).filter(({ fact }) => !terms.some((held) => held.passage === fact.passage)));
+  const onTopic = packFacts([...new Set([...(a.type === "listicle" ? buyingFacts(allowed, PACK.facts / 2) : []), ...allowed.filter(({ fact, report }) => report === true || fact.passage === fit?.text || (!widget(fact.passage) && (businessPage(fact.url) || shares(topic, fact.passage))))])].filter(({ fact }) => !terms.some((held) => held.passage === fact.passage)));
   const facts = [...onTopic.slice(0, PACK.facts - terms.length), ...terms];
   // A new page's planned sections are what it covers already; the business's own section is no subtopic.
   const ideas = a.type === "qa" && explainsTopic({ targetQuery: searches[0] ?? null, source: a.opportunity.source ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {}, slots = templateOf({ type: a.type, ...ideas }).sections, planned = slots.filter((slot) => slot.repeat === undefined && slot.key !== "business").map((slot) => slot.key.replace(/_/g, " "));
   const covered =
     slots.some((slot) => slot.when === "gaps") && a.pageType !== "product" ? [...planned, ...questions] : null;
   const gaps = covered === null ? [] : headingGaps({ topResults: a.research.topResults ?? [], covered, target: question, claims });
+  const rival = a.type === "listicle" ? pairedRival(searches[0] ?? question, { domain: a.site.domain, name: a.site.businessName }, [...namedRivals(a.site.rivals, a.market), ...a.research.products]) : null, pair = rival !== null && products.some((product) => product.domain === rival) ? { pair: rival } : {};
   const pack: Omit<ContextPack, "missing"> = {
     version: 1,
-    type: a.type, ...ideas, ...(a.own === undefined ? {} : { own: a.own }),
+    type: a.type, ...ideas, ...pair, ...(a.own === undefined ? {} : { own: a.own }),
     builtAt: a.now.toISOString(),
     ...(a.locale === undefined || modelInstruction({ country: a.locale.country, language: a.locale.language }) === null ? {} : { locale: { country: a.locale.country, language: a.locale.language } }),
     target: { question, searches, ...(angle == null ? {} : { promise: angle.promise }), ...(a.opportunity.title?.trim() ? { title: a.opportunity.title } : {}) },
@@ -549,7 +555,7 @@ export function buildPack(given: PackInputs): ContextPack {
     facts,
     ...(fit == null ? {} : { fitFact: { passage: fit.text, url: fit.source.kind === "page" ? fit.source.url : null } }), ...(hotFacts(a.opportunity).length === 0 ? {} : { hot: true as const }),
     claims,
-    products,
+    products: rival === null ? products : products.filter((product) => product.domain === rival),
     ...(a.research.baseline === undefined || a.type !== "listicle" ? {} : { baseline: a.research.baseline }),
     ...(a.research.news === undefined ? {} : { news: a.research.news }),
     ...(a.research.mix === undefined ? {} : { mix: a.research.mix }), ages: agesOf(claims, a.now),
@@ -575,7 +581,7 @@ export function buildPack(given: PackInputs): ContextPack {
   // SPEC §7: a comparison short of an own price, or with no table for want of rivals, still gets a
   // page as a Q&A, which states no price. A table short only of `RESEARCH.optionsMin` options stays
   // short, and the day goes on.
-  const table = TEMPLATES.listicle.blocks.table;
+  const table = templateOf(pack).blocks.table;
   const built = table === undefined ? null : comparisonTable(pack, table.rivals), noComparison = table !== undefined && built === null;
   if (a.type === "listicle" && (missing.includes("own_price") || (missing.includes("options") && noComparison))) return buildPack({ ...a, type: "qa" });
   const ownData = !reportFactsAllowed(a.type) ? null : ownDataFact(a.report, [question, ...searches], business.name ?? business.domain, a.locale?.language);

@@ -233,10 +233,9 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  a page of about 1,800 words in parts; a lead's page is a Q&A or a
    *  documentation page, at most 1,500. */
   "generate.write_free": 3072,
-  /** The claims read off at most `RESEARCH.pagesPerCall` public pages — up to
-   *  `RESEARCH.claimsPerPage` quotations of a sentence or two each, with its
-   *  labels, and a label a page. A full batch's answer can pass this figure;
-   *  one cut off is asked again as two halves (`readClaims`). */
+  /** The claims read off at most `RESEARCH.pagesPerCall` public pages: `RESEARCH.claimsPerCall` quotations of at
+   *  most `RESEARCH.claimWords` words with their labels, ~110 each, and a label a page. One cut off all the same is
+   *  asked again as two halves (`readClaims`). */
   "generate.research": 2560,
   /** `{ results: { result, about, event, sensitive, names }[] }` over at most
    *  `RESEARCH.recentJudged` news results: ~35 a result. */

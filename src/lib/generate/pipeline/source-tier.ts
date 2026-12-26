@@ -34,6 +34,13 @@ export function namedIn(search: string, products: readonly { domain: string; nam
   return products.filter((product) => spellingsOf(product).some((spelled) => runs.has(spelled))).map((product) => product.domain);
 }
 
+/** The one competitor a search sets this business against ("acme vs rival"), by domain; else `null`. */
+export function pairedRival(search: string, own: { domain: string; name: string | null }, products: readonly { domain: string; name?: string | null }[]): string | null {
+  if (!SHAPES.versus.test(said(search)) || namedIn(search, [own]).length === 0) return null;
+  const named = [...new Set(namedIn(search, products.filter((product) => !sameSite(product.domain, own.domain))))];
+  return named.length === 1 ? named[0]! : null;
+}
+
 const spellingsOf = (product: { domain: string; name?: string | null }): string[] =>
   [brandOf(product.domain), nameLetters(product.domain), nameLetters(product.domain.replace(/^(?:try|get|use)(?=[a-z0-9-]{3,}\.)/i, "")), nameLetters(product.name ?? "")].filter((spelled) => spelled.length >= 3);
 

@@ -8,7 +8,7 @@ import { asksQuestion, countedIn, figuresHeld, figureUnowned, names, undated, wi
 import { undatedTimely } from "./claims";
 import { packStatements, type ContextPack } from "./pack";
 import { comparisonTable } from "./table";
-import { TEMPLATES } from "../templates";
+import { templateOf } from "../templates";
 import { ownCased, pageTitle } from "@/lib/presentation/page-title";
 
 /** The market as the pack carries it (`sites.market`), read defensively: `searchTerm` and `area`
@@ -72,7 +72,7 @@ export function titleRuleFor(pack: ContextPack, page: TitledPage): TitleRuleInpu
   for (const section of page.sections ?? []) counts.set(section.key, (counts.get(section.key) ?? 0) + 1);
   const listed = (page.sections ?? []).flatMap((section) => (section.items === undefined ? [] : [section.items]));
   // What a comparison counts is its table's options, never its baseline.
-  const rivalsMin = TEMPLATES[pack.type].blocks.table?.rivals;
+  const rivalsMin = templateOf(pack).blocks.table?.rivals;
   const options = pack.type === "listicle" && rivalsMin !== undefined ? comparisonTable(pack, rivalsMin)?.options.length : undefined;
   // A search that sets products against each other, or asks for one's alternatives, is answered by
   // the business's own page, so its title names the business, whatever the page's type.

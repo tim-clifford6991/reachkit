@@ -241,14 +241,20 @@ export const DRAFT_COPY = Object.freeze({
   "body.table.option": "Option",
   "body.table.pricing": "Pricing",
   "body.table.does": "What it does",
-  "body.table.stated": "What its own page says",
+  "body.table.criterion": "Compared on",
+  // What a cell says of a point no page read of that option states, and of one the business does not publish.
+  "body.table.unread": "Not on the pages we read",
+  "body.table.ask": "Ask us",
+  // Sums worked out from the prices in the table.
+  "body.table.per": "Price per {unit}",
+  "body.table.year": "Twelve months",
   // The line under that table (SPEC §7): the day the options' pages were read.
   "body.table.checked": "Prices last checked {date}.",
   // SPEC §7: the pricing cell of a rival whose own page says its price is
   // agreed, not published, and the line under a table whose prices are in more
   // than one currency.
   "body.table.custom": "Custom pricing",
-  // The same where the page names the one plan priced on request; a cell never says a value is missing.
+  // The same where the page names the one plan priced on request.
   "body.table.customPlan": "{plan}, price on request",
   // A price cell's period, after the amount as its page writes it.
   "body.table.monthly": "{price} a month",

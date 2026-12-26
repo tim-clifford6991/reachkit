@@ -60,7 +60,7 @@ interface PageBuyers {
 }
 
 /** What says whom a page is for. */
-export function pageBuyers({ site, opportunity, market, profile }: Pick<PackInputs, "site" | "opportunity" | "market" | "profile">): PageBuyers {
+export function pageBuyers({ site, opportunity, market, profile }: { site: { domain: string } } & Pick<PackInputs, "opportunity" | "market" | "profile">): PageBuyers {
   const { evidence, targetQuery, absorbedQueries } = opportunity, buyer = (market as { buyer?: unknown } | null | undefined)?.buyer;
   const source = evidence?.family === "write" || evidence?.family === "earn" ? evidence.fitFact?.source : undefined;
   return { domain: site.domain, searches: [targetQuery ?? "", ...absorbedQueries], fitUrl: source?.kind === "page" ? source.url : null, buyer: typeof buyer === "string" ? buyer : (profile?.audience ?? []).join(". ") };
