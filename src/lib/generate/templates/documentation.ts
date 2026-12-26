@@ -1,5 +1,6 @@
 // SPEC §7 (3) — documentation. No research call.
 import { businessSection } from "./how-to";
+import { casesSection } from "./qa";
 import type { Template } from "./types";
 
 export const documentation: Template = {
@@ -9,7 +10,7 @@ export const documentation: Template = {
   sections: [
     { key: "what_it_is", task: "Say what it is." },
     { key: "how_it_works", task: "Say how it works." },
-    { key: "options_and_limits", task: "State its options and limits; where there are two or more options, plans or limits, set them in a GFM table." },
+    casesSection,
     // What buyers were seen to ask beside the target, where the pack holds a question no other
     // section answers.
     {

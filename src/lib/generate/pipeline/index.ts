@@ -388,7 +388,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       // A figure the title or description states that no source holds is told as the title brief words it.
       if (note.rule === "traceable_numerals") return { ...note, sentences: [...note.sentences, ...titleFigures(body.title, titleRule(), stopped.page.markdown).map((each) => each.note)] };
       if (note.rule === "distinct_headings") {
-        return { ...note, sentences: [`headings: ${note.sentences.map((heading) => `"${heading}"`).join(" and ")} ask almost the same thing; each section must ask a different question of \`pack.questions\`, in different words`] };
+        return { ...note, sentences: [`headings: ${note.sentences.map((heading) => `"${heading}"`).join(" and ")} ask almost the same thing; each section must ask a different question, in different words`] };
       }
       const prose = stopped.outcome.failed.find((failure) => failure.rule === "plain_prose")?.detail;
       if (note.rule === "plain_prose" && prose !== undefined && prose.rule === "plain_prose") {

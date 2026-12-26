@@ -1,7 +1,11 @@
 // SPEC §7 — sums worked out in code from a price the pack holds, so no figure on a page is the writer's own arithmetic.
 // A price is read only where its text states one amount, charged now, and all of what it is paid per. Pure.
+import { SHAPES } from "@/lib/locale/language";
 import type { Language } from "@/lib/locale/locales";
 import { AMOUNT_RE, EVERY, FROM_BEFORE_RE, MONTH_RE, NOT_NOW_AFTER_RE, NOT_NOW_BEFORE_RE, PER_RE, RANGE_BEFORE_RE, UNIT, YEAR_RE } from "../price";
+import { topicWords } from "../rules/gaps";
+import { templateOf } from "../templates";
+import type { ContextPack } from "./pack";
 
 /** A price and what it is paid per, outermost last ("€10 per user per month"). */
 export interface Rate {
@@ -61,4 +65,23 @@ export function workedSum(rate: Rate, language: Language): WorkedSum | null {
     return [{ times, unit: unit.toLowerCase(), is: moneyAs(rate, value, language), ...(year === null ? { example: true as const } : {}) }];
   });
   return steps.length === 0 ? null : { rate: rate.text, steps };
+}
+
+/** The one sum a page carries, with the page its price was read from (`null`, the founder). */
+export type PackSum = WorkedSum & { url: string | null };
+
+/** The sum for a page that sets out cases on a search that asks what something costs: from the business's own price for
+ *  it, else from one an outside page states of nobody's product. `null` where neither states one a sum can stand on. */
+export function packSum(pack: Pick<ContextPack, "type" | "ideas" | "target" | "business" | "profile" | "claims">, language: Language): PackSum | null {
+  const asked = [pack.target.question, ...pack.target.searches].join(" ");
+  if (!SHAPES.asksPrice.test(asked) || !templateOf(pack).sections.some((slot) => slot.key === "cases")) return null;
+  const topic = topicWords(asked), on = (text: string): boolean => [...topicWords(text)].some((word) => topic.has(word));
+  const itself = (name: string): boolean => name.trim().toLowerCase() === pack.business.name?.trim().toLowerCase();
+  const own = (pack.profile?.knowledge?.offerings ?? []).filter((offering) => itself(offering.name) || on(offering.name)).flatMap((offering) => offering.prices.map((text) => ({ text, url: /^https?:/.test(offering.from) ? offering.from : null })));
+  const outside = pack.claims.filter((claim) => claim.product === undefined && claim.about === undefined && on(claim.passage)).map((claim) => ({ text: claim.passage, url: claim.url }));
+  for (const { text, url } of [...own, ...outside]) {
+    const rate = rateOf(text), sum = rate === null ? null : workedSum(rate, language);
+    if (sum !== null) return { ...sum, url };
+  }
+  return null;
 }

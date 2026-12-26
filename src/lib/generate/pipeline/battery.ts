@@ -83,9 +83,6 @@ export function batteryBasis(a: {
   const short = noRoomFor !== null;
   // The words the pack has room for against the floor the page is held to; a page written short is held to none.
   const room = short ? null : { have: fitted.ceiling, need: held.floor };
-  // No page is asked for more question sections than the pack holds questions; one written short carries each of them, no more.
-  const sourced = pack.questions.length;
-  const template = { ...whole, sections: whole.sections.map((slot) => (slot.key === "question" && (short || sourced < slot.repeat!.min) ? { ...slot, repeat: { min: sourced, max: sourced } } : slot)) };
   // A page written short aims at what its claims support; one short of claims alone keeps its type's ceiling, so no page already written is newly over it.
   const scale = Math.min(1, supported / Math.max(1, fitted.ceiling));
   const length = short ? { ...(roomless ? fitted : held), floor: 0, target: Math.round(fitted.target * scale), each: Math.round((fitted.each ?? 0) * scale) } : held;
@@ -114,7 +111,7 @@ export function batteryBasis(a: {
         }),
   };
   const factPages = [...pack.facts, ...ownFacts].map((fact) => fact.url);
-  return { ...a, factPages, template, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
+  return { ...a, factPages, template: whole, length, noRoomFor, short, room, pageType, table, searches, names, passages, withList, withStoredList, brief, citesMin, dated: pack.claims.flatMap((claim) => (claim.timeliness === "dated" && claim.ageAt !== undefined && (ageDays(claim.ageAt, new Date(pack.builtAt)) ?? 0) > DATED_AFTER_DAYS ? [{ url: claim.url, ageAt: claim.ageAt }] : [])) };
 }
 
 export type BatteryBasis = ReturnType<typeof batteryBasis>;

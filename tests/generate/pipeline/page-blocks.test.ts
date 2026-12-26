@@ -41,15 +41,16 @@ describe("the page is laid out from its parts", () => {
     const business = rest.pop()!;
     const stray = { key: "pricing_table", heading: "What does it cost?", body: "It varies by plan." };
     const { sections, markdown } = page({ ...parts, sections: [business, stray, ...rest, first!] });
-    expect(sections.map((section) => section.key)).toEqual([...rest.map(() => "question"), "question", "business"]);
+    expect(sections.map((section) => section.key)).toEqual(["in_full", "cases", "asked", "asked", "asked", "business"]);
     expect(sections.at(-1)?.heading).toBe(business.heading);
     expect(markdown).not.toContain("What does it cost?");
   });
 
-  it("a Q&A page's own questions are its buyer questions, each with the paragraph that answers it", () => {
-    const { faq } = page(pageParts("A small team picks by seat count.\n\nThe detail follows."));
-    expect(faq).toHaveLength(6);
-    expect(faq[0]).toEqual({ question: "Which tool should a small team pick for its seats?", answer: "A small team picks by seat count." });
+  it("a Q&A page's further questions are its buyer questions, each with the paragraph that answers it", () => {
+    const parts = pageParts();
+    const { faq } = page({ ...parts, sections: parts.sections.map((s) => (s.key === "asked" ? { ...s, body: "A small team picks by seat count.\n\nThe detail follows." } : s)) });
+    expect(faq).toHaveLength(3);
+    expect(faq[0]).toEqual({ question: parts.sections[2]!.heading, answer: "A small team picks by seat count." });
   });
 
   it("a heading the writer put inside a section is an H3, and a repeat of the section's own is cut", () => {
@@ -150,14 +151,14 @@ describe("required_blocks — the first block a generated page lacks", () => {
     const compared: Template = {
       ...TEMPLATES.qa,
       sections: [
-        { ...TEMPLATES.qa.sections[0]!, repeat: { min: 5, max: 5 } },
+        TEMPLATES.qa.sections[0]!,
         TEMPLATES.listicle.sections.find((slot) => slot.key === "which_to_choose")!,
-        TEMPLATES.qa.sections[1]!,
+        ...TEMPLATES.qa.sections.slice(2),
       ],
     };
     const parts = pageParts();
     const verdict = (body: string) =>
-      page({ ...parts, sections: parts.sections.map((s, index) => (index === 5 ? { ...s, key: "which_to_choose", body: `${body}\n\n${s.body}` } : s)) }, compared);
+      page({ ...parts, sections: parts.sections.map((s, index) => (index === 1 ? { ...s, key: "which_to_choose", body: `${body}\n\n${s.body}` } : s)) }, compared);
     const check = (built: ReturnType<typeof page>) =>
       missingBlock({ markdown: built.markdown, title: "A title", blocks: { ...built.blocks, rivals: ["Globex", "Initech"] } });
     expect(check(verdict("Pick Acme where a small team wants one plan."))).toBe("verdict");

@@ -256,6 +256,10 @@ const CORRECTIONS_RULE =
 const OWN_DATA_RULE =
   "`pack.ownData` is this business's own measurement. State it once, in one sentence of your own in the section it fits best, as our measurements with its date and its figures exactly as `passage` gives them. Say only what was measured: never what it proves, causes or will lead to, and never who else measured it.";
 
+/** The reader's sum, worked out in code so every figure of it is traceable. */
+const SUM_RULE =
+  "`pack.sum` is a sum already worked out from a price `pack` holds. Set it out once, at the end of the `cases` section under an H3 of its own, as a short numbered list the reader can repeat: `rate` is the price as its page states it, linked to `url` where one is given; each of `steps` multiplies what stands before it by `times`, one for each `unit` over a year, or that many of the `unit` where `example` is true, and comes to `is`. Write each figure exactly as given. Say that a number with `example` is an example and the reader's own goes there, and name what the price leaves out where a fact says so. Work out no other sum, saving, average or yearly figure anywhere on the page.";
+
 /** SPEC §6 *Where topics come from*: the competitor a question's `ai_gap` row was found winning, which research reads first. */
 export function competitorOf(o: Pick<Opportunity, "evidence">): string | null {
   return o.evidence.family === "write" ? (o.evidence.win?.competitor ?? null) : null;
@@ -317,7 +321,7 @@ function taskFor(a: WriteInputs): string {
     `\`description\` is the meta description: ${TITLE.description.min} to ${TITLE.description.max} characters, counted — write about 140 — in whole sentences, and its first sentence answers the target.`,
     lengthTask(a),
     faq === null
-      ? "`faq` is empty: this page's own questions are its buyer questions."
+      ? "`faq` is empty: this page's `asked` sections are its buyer questions."
       : faq.max === 0
       ? "`faq` is empty: no buyer question this pack can answer was asked, so the page carries none."
       : `\`faq\`: at most ${faq.max} questions, each one of \`pack.questions\` that no heading of this page asks, as the buyer asked it, tidied into a sentence; none where the headings ask them all, and never a question about the business, its product or this site; each answer is two or three sentences and opens as a section's \`body\` does; code prints them as a section of the page.`,
@@ -366,8 +370,9 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
       ...briefLines(a),
       ...((a.pack.corrections ?? []).length === 0 ? [] : [CORRECTIONS_RULE]),
       ...(a.pack.ownData === undefined ? [] : [OWN_DATA_RULE]),
+      ...(a.pack.sum === undefined ? [] : [SUM_RULE]),
       ...(a.pack.voice === undefined ? [] : voiceRules(a.pack.voice)),
-      ...(a.pack.questions.length === 0 ? [] : [READERS_QUESTIONS_RULE, ...(a.pack.type === "qa" ? [] : [ASKED_HEADINGS_RULE])]),
+      ...(a.pack.questions.length === 0 ? [] : [READERS_QUESTIONS_RULE, ASKED_HEADINGS_RULE]),
       ...(table === null ? [WRITTEN_TABLE_RULE] : [BUILT_TABLE_RULE, COUNTED_OPTIONS_RULE]),
       ...(table !== null && table.options.length < RESEARCH.optionsAim ? [fewOptionsRule(table.options.length)] : []),
       ...(unpriced.length === 0 ? [] : [UNPRICED_RULE]),
