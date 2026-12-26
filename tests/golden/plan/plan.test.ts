@@ -342,3 +342,13 @@ describe("a short week's top-up offers distinct topics first, and keeps what the
     await expect(lines.join("\n") + "\n").toMatchFileSnapshot("./results/top-up.md");
   });
 });
+
+describe("page types take turns", () => {
+  it("one subject of the second type does not fill every other day", () => {
+    const site = panelSite("savvycal.com"), base = site.rows.find((row) => row.family === "write")!;
+    const row = (id: string, type: string, search: string, subject: string) => ({ ...base, id, type, target_query: search, title: null, target_ref: id, ready: true, unready_reason: null, business_fit: 3, volume: null, absorbed_queries: [], evidence: { ...(base.evidence as object), query: search, subject } }) as OpportunityRow;
+    const others = ["why do clients miss calls", "is a shared calendar safe", "who should own a team diary", "what is a buffer between calls"].map((search, i) => row(`q${i}`, "answer_page", search, `subject ${i}`));
+    const { committed } = choose({ rows: [...others, ...["calendly", "acuity", "koalendar"].map((rival) => row(rival, "comparison_page", `savvycal vs ${rival}`, "comparisons"))], profile: site.profile, topTens: new Map(), at: AT, from: FROM });
+    expect(committed.slice(0, 4).filter((entry) => !entry.opportunityId.startsWith("q"))).toHaveLength(1);
+  });
+});

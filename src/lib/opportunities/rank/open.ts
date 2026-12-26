@@ -48,7 +48,7 @@ export interface Rotation {
   topTens?: ReadonlyMap<string, readonly string[]>;
 }
 
-const subjectOf = (row: { evidence: unknown }): string => (row.evidence as { subject?: string } | null)?.subject ?? "";
+export const subjectOf = (row: { evidence: unknown } | undefined): string => (row?.evidence as { subject?: string } | null)?.subject ?? "";
 
 /** The pages each subject holds among `rows`; the rows no pass has named one for count as one subject. */
 export function subjectsHeld(rows: readonly { evidence: unknown }[], held: ReadonlyMap<string, number> = new Map()): Map<string, number> {
