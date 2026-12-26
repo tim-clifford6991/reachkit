@@ -220,6 +220,7 @@ export const DE: LanguagePack = {
   datedLines: { updated: "zuletzt aktualisiert|aktualisiert|stand", published: "veröffentlicht|erschienen" },
   reported: /^(?!.*\b(?:wir|unsere?[mnrs]?)\b).*(?:\blaut\b|\bzufolge\b|\b(?:berichtet|berichtete|fand|ergab|schätzt|schätzte|zeigte|kam zu dem Schluss),? dass\b)/is,
   businessHeading: (name) => `So macht es ${name}`,
+  madeUp: "Ein Beispiel mit erfundenen Namen und Ergebnissen, das zeigt, wie es ausgefüllt wird:",
   ownData: {
     answers(date, count, total, counted, named) {
       const [who, one] = counted

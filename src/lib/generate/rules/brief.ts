@@ -13,6 +13,8 @@
 //
 // Deterministic, no I/O.
 import { ANSWER_FIRST_BLOCK_CHARS, PAGE_BLOCKS } from "@/lib/config/constants";
+import { LANGUAGE_PACKS } from "@/lib/locale/language";
+import { escapeRegExp } from "@/lib/regexp";
 import { urlKey } from "../links/select";
 import { answerBoxOf } from "./blocks";
 import { acceptedValues, backedBy, figuresOf, isStatedFigure, measurementsIn, ownMeasurementIn } from "./figures";
@@ -116,13 +118,17 @@ export function untraceableIn(
   );
 }
 
+/** Each table under the line that says it is made up, in any language: its figures are no claim. */
+const MADE_UP_RE = new RegExp(`(?:${LANGUAGE_PACKS.map((pack) => escapeRegExp(pack.madeUp)).join("|")})[^\\n]*\\n+(?:[ \\t]*\\|[^\\n]*(?:\\n|$))+`, "gu");
+
 export function checkTraceableNumerals(a: {
   markdown: string;
   brief: BriefRuleInputs;
 }): RuleFailure | null {
-  const traceable = pageTraceableNumerals(a.markdown, a.brief);
+  const markdown = a.markdown.replace(MADE_UP_RE, "\n");
+  const traceable = pageTraceableNumerals(markdown, a.brief);
   const withheld = withheldMeasurements(a.brief);
-  for (const sentence of sentencesOf(a.markdown)) {
+  for (const sentence of sentencesOf(markdown)) {
     // The site's own measurement on a page that is not research is not a figure this page may
     // state, whatever it links to.
     const own = ownMeasurementIn(sentence.text, withheld);

@@ -33,6 +33,8 @@ export type ReadOriginal = (url: string) => Promise<ReadPage | null>;
 export interface ReportedPage {
   url: string;
   label: string;
+  /** What the reporting page says where it links it, so the picking call sees which fact it holds. */
+  said?: string;
   /** The reporting page is about it: its title names the publisher, and the link says what the title says. */
   subject: boolean;
 }
@@ -85,15 +87,15 @@ export function reportedPages(html: string, page: { url: string; title: string }
     if (links.length === 0) continue;
     // Once a block, for all its links: a name is looked for in the whole of the block's words.
     const domains = [...new Set(links.map((link) => link.domain))].map((domain) => ({ domain }));
-    const titled = new Set(namedIn(page.title, domains)), said = new Set(namedIn(squash(visibleText(inner)), domains));
+    const words = squash(visibleText(inner)), titled = new Set(namedIn(page.title, domains)), said = new Set(namedIn(words, domains));
     for (const { url, domain, a } of links) {
       if (found.has(url.href) || (!titled.has(domain) && !said.has(domain))) continue;
       const label = squash(visibleText(a.innerHTML));
       const shared = [...topicWords(`${label} ${url.pathname.replace(/[^\p{L}\p{N}]+/gu, " ")}`)].filter((word) => about.has(word)).length;
-      if (shared > 0) found.set(url.href, { url: url.href, label, subject: titled.has(domain) && shared >= 2, shared });
+      if (shared > 0) found.set(url.href, { url: url.href, label, said: words.slice(Math.max(0, words.indexOf(label) - 120)), subject: titled.has(domain) && shared >= 2, shared });
     }
   }
-  return [...found.values()].sort((x, y) => Number(y.subject) - Number(x.subject) || y.shared - x.shared).slice(0, RESEARCH.reported).map(({ url, label, subject }) => ({ url, label, subject }));
+  return [...found.values()].sort((x, y) => Number(y.subject) - Number(x.subject) || y.shared - x.shared).slice(0, RESEARCH.reported).map(({ url, label, said, subject }) => ({ url, label, said, subject }));
 }
 
 /** The most pages followed from the repeating one toward the publisher. */
