@@ -259,11 +259,11 @@ export const DRAFT_COPY = Object.freeze({
   // SPEC §7: what the site's own scan's AI answers named or linked, closing the section of the table above.
   "body.answers.lead":
     "On {date} we put {questions} questions that buyers in our market ask to {engines}, and read {answers} answers. We named no company in the questions.",
-  "body.answers.named.heading": "Which of these options do AI answers name?",
+  "body.answers.named.heading": "Which options does AI name?",
   "body.answers.named": "The table counts the answers that named each option or linked to its website.",
-  "body.answers.linked.heading": "Which of these options do AI answers link to?",
+  "body.answers.linked.heading": "Which options does AI link to?",
   "body.answers.linked": "The table counts the answers that linked to each option's website.",
-  "body.answers.sites.heading": "Which sites do AI answers link to in this market?",
+  "body.answers.sites.heading": "Which sites does AI link to?",
   "body.answers.sites": "The table shows the outside websites those answers linked to most. We left out our own website and the companies we count as competitors.",
   "body.answers.site": "Website",
   "body.answers.onlyIn": "all in {engine}",
