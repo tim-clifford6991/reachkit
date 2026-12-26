@@ -2,7 +2,7 @@
 import { expect, it, vi } from "vitest";
 import { stubEnv } from "../jobs/env-fixture";
 
-it("a build-time read of a hanging database returns nothing stored within the deadline, in one try", async () => {
+it("a build-time read of a hanging database returns the kept articles within the deadline, in one try", async () => {
   stubEnv(false);
   vi.stubEnv("SUPABASE_URL", "http://10.255.255.1:5432");
   vi.stubEnv("NEXT_PHASE", "phase-production-build");
@@ -13,7 +13,7 @@ it("a build-time read of a hanging database returns nothing stored within the de
   const { BUILD_READ_DEADLINE_MS } = await import("@/lib/db/rest");
   const { readOwnArticles } = await import("@/app/(public)/_chrome/own-articles");
   const started = Date.now();
-  await expect(readOwnArticles()).resolves.toBeNull();
+  await expect(readOwnArticles()).resolves.toHaveProperty("articles.0.url");
   expect(Date.now() - started).toBeLessThan(BUILD_READ_DEADLINE_MS + 1000);
   expect(hang).toHaveBeenCalledTimes(1);
 }, 15_000);

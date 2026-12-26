@@ -35,7 +35,7 @@ const LEARN: readonly { href: string; key: "chrome.nav.scans" | "chrome.nav.comp
 ];
 
 /** How many articles the footer names: full rows at two and at three across. */
-const ARTICLES_SHOWN = 6;
+const ARTICLES_SHOWN = 12;
 
 /** The articles ReachKit publishes on its own content host, their index first,
  *  as plain links Google follows from every public page. Streamed, so no public page waits on the read. */
