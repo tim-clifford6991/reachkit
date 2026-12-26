@@ -81,6 +81,7 @@ export const EN: LanguagePack = {
     documentationStart: "what is|what are|how does|how do",
     documentation: "documentation|docs|reference|explained|meaning|definition|guide|features?|api|integrations?",
     asksPrice: "costs?|prices?|priced|pricing|charges?|how much|value|cheap\\w*|expensive",
+    buyingTerms: "refund\\w*|money[- ]back|cancel(?:s|l?ed|l?ing|l?ation)?|(?:lifetime|year|month|day)s?[- ]guarantee|warranty|(?:not|n't) includ\\w*|exclud(?:es|ing) (?:vat|tax|parts|delivery|materials)|deposit|minimum (?:order|term|charge|spend|contract)|no (?:minimum|contract|call[- ]out)|(?:call[- ]out|delivery|cancellation|late|setup|extra) (?:fees?|charges?)|surcharge",
     agency: "agency|agencies|consultants?|consultancy|consultancies|consulting|services|service providers?|companies|firms?",
     wordSense: "synonyms?|antonyms?|another word|other words?|word for|words?|meaning|define|definition|pronounce|pronunciation|thesaurus|dictionary|crossword",
     appended: "and|plus|including|but|or|instead",

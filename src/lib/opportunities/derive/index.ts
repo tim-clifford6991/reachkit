@@ -19,6 +19,7 @@ import { addRejections, isRetarget, noRejections, type Evidence, type Opportunit
 import type { Candidate } from "./candidate";
 import { fixCandidates } from "./fix";
 import { improveCandidates } from "./improve";
+import { brandOf } from "@/lib/market/questions/select";
 import { brandTokensOf, clusterKey, collapse, queryKey, topTenRowsOf, topTensOf, type Dismissal } from "../cluster";
 import { measuredBand, rebandFor } from "../readiness";
 import { ownSizeOf, proofOf } from "../winnability/bars";
@@ -132,9 +133,10 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const drafted = await store.draftedOpportunityIds(a.siteId).catch(() => null);
   const irrelevant = (row: (typeof held)[number]) =>
     drafted === null || drafted.has(row.id) || row.targetQuery === null || isRetarget(row) ? null : noLongerRelevant(row.targetQuery, { market, own: named.own });
-  // A search that is only a rival's brand is navigational, never a topic.
+  // A search that is only another company's name is navigational, never a topic.
+  const ranked = topTenRowsOf(a.report), companies = [...named.rivals, ...(a.competitors ?? []).map(brandOf)];
   const aRivalsBrand = (row: { targetQuery: string | null }): boolean =>
-    row.targetQuery !== null && rivalBrandOnly(row.targetQuery, { market, own: named.own, rivals: named.rivals });
+    row.targetQuery !== null && rivalBrandOnly(row.targetQuery, { market, own: named.own, rivals: companies, topTen: ranked.get(queryKey(row.targetQuery))?.rows });
   // Nor is a search nobody would type as it stands.
   const notASearch = (row: { targetQuery: string | null }): boolean =>
     row.targetQuery !== null && malformedSearch(row.targetQuery, market?.rivals) !== null;
@@ -263,7 +265,6 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const offeredClasses = proposing.map(classed);
   const scoredAsked = unreached.filter((topic) => !proposals.some((one) => queryKey(one.query) === queryKey(topic.query)));
   // What already ranks for each search, from its stored top ten at 0¢: an angle promises what these titles do not.
-  const ranked = topTenRowsOf(a.report);
   const ranks = (query: string): string[] => (ranked.get(queryKey(query))?.rows ?? []).slice(0, 5).map((row) => row.title);
   // A topic a page of the site covers is held by readiness whatever its fit, so neither its fit nor its title is bought.
   const covers = async (candidate: Candidate): Promise<boolean> => isNewPage(candidate) && (await a.known?.held?.(candidate)) === true;

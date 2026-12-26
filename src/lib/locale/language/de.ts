@@ -129,6 +129,7 @@ export const DE: LanguagePack = {
     documentationStart: "was ist|was sind|wie funktioniert|wie funktionieren",
     documentation: "dokumentation|doku|referenz|erklärt|erklärung|bedeutung|leitfaden|ratgeber|funktionen|schnittstellen?",
     asksPrice: "kosten|kostet|preise?|teuer|günstig\\p{L}*|billig\\p{L}*|wie viel|wieviel",
+    buyingTerms: "(?:rück)?erstatt\\p{L}*|geld[- ]zurück\\p{L}*|kündig\\p{L}*|kündbar|storn\\p{L}*|widerruf\\p{L}*|\\p{L}*garantie|gewährleistung|nicht (?:enthalten|inbegriffen|inklusive)|anzahlung|mindest(?:laufzeit|bestellwert|abnahme|menge)|\\p{L}*zuschlag|anfahrt(?:skosten|spauschale)|liefer(?:kosten|gebühr)|aufpreis",
     agency: "agentur(?:en)?|berater|beratung|beratungen|dienstleister|dienstleistungen?|firmen|unternehmen",
     wordSense: "synonyme?|gegenteil|anderes wort|wort|wörter|bedeutung|definition|aussprache|duden|kreuzworträtsel",
     appended: "und|plus|inklusive|einschließlich|aber|oder|stattdessen",

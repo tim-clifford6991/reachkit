@@ -10,6 +10,7 @@ import { ASKED_DEMAND_RESULTS } from "@/lib/config/constants";
 import { contentTypeOf, explainsTopic, SHAPED, type WrittenType } from "@/lib/opportunities/content-type";
 import { offeringTopTen, type TopTenRow } from "@/lib/opportunities/derive/top-ten-kind";
 import type { Opportunity } from "@/lib/opportunities/types";
+import { SHAPES } from "@/lib/locale/language";
 import { bodyWords, lengthRangeFor, typeLength } from "./length";
 import type { BatteryBasis } from "./pipeline/battery";
 import { fold, knowledgeTexts, ownTopicWords, rivalsOnlyVersus, shares, type ContextPack, type PackClaim, type PackMeasurements } from "./pipeline/pack";
@@ -234,7 +235,7 @@ export function missingFrom(pack: Omit<ContextPack, "missing">, previousResearch
 }
 
 /** How many of a section's facts the pack holds: distinct inclusions, the places the business's own pages state (never
- *  one only the founder gave), and one where it states a difference or a promise or carries a `fitFact`. */
+ *  one only the founder gave, which no reader can check), and one where it states a difference or a promise or carries a `fitFact`. */
 function factsHeld(facts: SectionFacts, pack: ContextPack): number {
   const knowledge = pack.profile?.knowledge;
   switch (facts) {
@@ -242,6 +243,10 @@ function factsHeld(facts: SectionFacts, pack: ContextPack): number {
       return new Set((knowledge?.offerings ?? []).flatMap((offering) => offering.features.map(fold))).size;
     case "places":
       return new Set((knowledge?.places ?? []).filter((place) => place.from !== "founder").map((place) => fold(place.text))).size;
+    case "proof":
+      return (knowledge?.proof ?? []).filter((item) => item.from !== "founder").length;
+    case "terms":
+      return pack.facts.filter((fact) => SHAPES.buyingTerms.test(fact.passage)).length;
     case "difference":
       return holds({ need: "difference" }, pack, null) ? 1 : 0;
     case "passages": return pack.facts.length;

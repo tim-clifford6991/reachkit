@@ -10,11 +10,13 @@ import { placeOf } from "@/lib/locale/place";
 import { placelessSeeds } from "@/lib/market/questions/offerings";
 import { brandOf, classifyIntent, ownBrandTokens, passesRelevanceGuard } from "@/lib/market/questions/select";
 import { isCategoryName } from "@/lib/market/rivals/category-name";
+import { registrableDomain } from "@/lib/market/rivals/domains";
 import { malformedSearch } from "@/lib/market/questions/well-formed";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { StoredReport } from "@/lib/scan/report";
 import { DAY_MS } from "@/lib/scan/weekly/week";
 import { queryKey } from "../cluster";
+import { letters, spelledAlike } from "@/lib/spelling";
 import { FAMILY_OF, type Evidence, type ReadTrend, type TopicSource } from "../types";
 import { searchBand } from "../winnability/band";
 import { difficultyFootprint, proofOf } from "../winnability/bars";
@@ -117,11 +119,22 @@ export function noLongerRelevant(
   return names(text, former) ? "former_rival" : null;
 }
 
-/** Whether a search is only a rival's brand name: navigational, so no page of this business answers it. A rival's name
- *  beside anything else ("otterly pricing") is another search. Names are the rivals' search names and the read brands. */
+/** Whether a search's own results show it is one company's name: it holds none of the market's words, its first result
+ *  is the home page of a site whose address spells it, and no other site there has it in its address, as a trade's do. */
+function namesItsFirstResult(query: string, market: MarketConclusion | null, topTen: readonly { domain: string; url: string }[]): boolean {
+  const first = topTen[0], name = letters(query), own = registrableDomain(first?.domain ?? "");
+  if (market === null || first === undefined || own === null || name.length < 3 || ![brandOf(own), own].some((spelt) => spelledAlike(spelt, query))) return false;
+  const home = /^https?:\/\/[^/]+(?:\/[a-z]{2}(?:-[a-z]{2})?)?\/?$/i.test(first.url);
+  const words = [market.category, ...market.synonyms, market.job, ...(market.terms ?? []).map((term) => term.term)].flatMap((text) => text.split(/\s+/)).map(letters).filter((word) => word.length > 3);
+  return home && !words.some((word) => name.includes(word) || word.includes(name)) && !topTen.some((row) => registrableDomain(row.domain) !== own && letters(row.domain).includes(name));
+}
+
+/** Whether a search is only another company's name: navigational, so no page of this business answers it. A name beside
+ *  anything else ("otterly pricing") is another search. Names are the rivals' search names, the read brands, and the one
+ *  its own top ten shows it to be. */
 export function rivalBrandOnly(
   query: string,
-  a: { market: MarketConclusion | null; own: readonly string[]; rivals: readonly string[] }
+  a: { market: MarketConclusion | null; own: readonly string[]; rivals: readonly string[]; topTen?: readonly { domain: string; url: string }[] | undefined }
 ): boolean {
   const text = normalise(query);
   if (text === "" || a.own.includes(text)) return false;
@@ -130,7 +143,7 @@ export function rivalBrandOnly(
     for (const name of [rival.name, rival.domain, brandOf(rival.domain), ...(rival.searchNames ?? [])]) brands.add(normalise(name));
   }
   for (const keyword of Object.keys(a.market?.demand?.brands ?? {})) brands.add(normalise(keyword));
-  return brands.has(text);
+  return brands.has(text) || namesItsFirstResult(text, a.market, a.topTen ?? []);
 }
 
 /** The products a search names, as one comparable string: two searches worded alike are one question only where they

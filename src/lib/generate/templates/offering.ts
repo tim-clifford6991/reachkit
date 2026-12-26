@@ -10,7 +10,7 @@ export const offering: Template = {
   // The business's own offer, so no outside source is required.
   for: `Say what this business offers for this search, from its own facts in \`facts\` and \`profile.knowledge\` only — what it is and who it is for, its price or how it is priced, and each other section \`template.sections\` holds — and point the reader to the one action. ${SEARCH_WORDS}`,
   sections: [
-    { key: "what", task: `Say what the offering is and who it is for, from the business's facts. ${SEARCH_WORDS}` },
+    { key: "what", task: `Say what the offering is and who it is for, and who it does not suit where the facts say so. End on one sentence linking the page in \`pack.links\` where the reader buys, books or asks. ${SEARCH_WORDS}` },
     {
       key: "included",
       task: `List what the offering includes, from the offerings' features in \`profile.knowledge\` only. ${SEARCH_WORDS}`,
@@ -18,7 +18,7 @@ export const offering: Template = {
     },
     {
       key: "price",
-      task: `State the price as the business's own pages state it, linking that page, or how it is priced where they give no figure. Never estimate a price. ${SEARCH_WORDS}`,
+      task: `State the price as the business's own pages state it, linking that page, or how it is priced where they give no figure. Then say what changes the bill, as the facts state it: size, quantity, plan, date, an extra charge, tax or delivery; as a list where there are three or more. Never estimate a price or add one up. ${SEARCH_WORDS}`,
     },
     {
       key: "where_when",
@@ -27,7 +27,7 @@ export const offering: Template = {
     },
     {
       key: "how_it_works",
-      task: `How it works: after the opening paragraph, a numbered list of what the buyer does and what the business then does, each step stated by the business's facts. Leave this section out where the facts state fewer than three steps. ${SEARCH_WORDS}`,
+      task: `How it works: after the opening paragraph, a numbered list of what the buyer does and what the business then does, each step stated by the business's facts, with how long it takes where they say. Leave this section out where the facts state fewer than three steps. ${SEARCH_WORDS}`,
       block: "steps",
       repeat: { min: 0, max: 1 },
     },
@@ -36,9 +36,20 @@ export const offering: Template = {
       task: `Say why this business, from its stated differences in \`profile.knowledge\` and its \`profile.promises\` only: no reviews, ratings, awards or counts its own pages do not state. ${SEARCH_WORDS}`,
       onlyWith: { facts: "difference", min: 1 },
     },
+    {
+      key: "proof",
+      task: `Say what a reader can check before buying: each result, review or named customer in \`profile.knowledge.proof\` read from the business's own pages, as that page states it and linked to it, with its date where given. Never sum up, round or add to it, and never call it proof of what another buyer will get. ${SEARCH_WORDS}`,
+      onlyWith: { facts: "proof", min: 1 },
+    },
+    {
+      key: "terms",
+      task: `State the buying terms the facts hold, and no other: what is not included, any minimum or deposit, how to cancel or move a booking, and the refund or guarantee, each with its time limit and condition exactly as stated and linked to its page. Leave this section out where the facts state none of these about buying from this business. ${SEARCH_WORDS}`,
+      onlyWith: { facts: "terms", min: 1 },
+      repeat: { min: 0, max: 1 },
+    },
   ],
   blocks: { steps: { min: 3, max: 6 }, faq: { max: 6 } },
-  length: { floor: 600, target: 900, ceiling: 1200 },
+  length: { floor: 600, target: 900, ceiling: 1600 },
   // No outside read: its questions are the stored search's "People also ask".
   research: false,
   sources: 0,
