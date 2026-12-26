@@ -116,7 +116,8 @@ export async function correctChangedFacts(step: Step): Promise<{ left: number }>
         return { url, ...rest, cents: (before?.cents ?? 0) + outcome.cents, tries: (before?.tries ?? 0) + (outcome.draftId === null ? 0 : 1), scan: a.scanId, ...(spans === undefined ? {} : { spans: (own.length > 0 ? own : spans).slice(0, FACT_CHANGE_SPANS_KEPT) }) };
       };
       const tried = (change: FactChange) => pages.get(change.key)?.get(url);
-      const spent = (page: SetPage | undefined) => page?.draftId != null && page.outcome.startsWith("left:") && (page.tries >= FACT_CHANGE_TRIES || page.scan === a.scanId);
+      // A pass tries a page once; a day's step takes the next try, so a price's page is ready before it ends.
+      const spent = (page: SetPage | undefined) => page?.draftId != null && page.outcome.startsWith("left:") && (page.tries >= FACT_CHANGE_TRIES || (pass !== undefined && page.scan === a.scanId));
       // A false claim about a named company goes first, at 0¢ and with no window; the page's changed facts follow next pass.
       if (claims !== null && claims.length > 0) {
         const old = claims.map((claim) => claim.text.trim()), key = hash([a.siteId, url, "rival", live.draft.id]);

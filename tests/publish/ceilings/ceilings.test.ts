@@ -333,6 +333,13 @@ describe.each(["owner@example.com", "customer@example.com"])("a changed fact's c
     expect([versions().length, (versions()[0]!.meta as { correction: { until: string } }).correction.until, calls()]).toEqual([1, "2026-12-31", before]);
   });
 
+  it.each([[1, 1], [2, 0]])("a page the pass could not correct, tried %i times, is tried %i times more before its price ends", async (tries, more) => {
+    const version = await endingPass(), set = db.rows("fact_changes")[0]!; version.state = "needs_attention";
+    set.pages = (set.pages as Row[]).map((one) => ({ ...one, outcome: "left:spans", tries }));
+    await correctChangedFacts({ siteId: "s1", now: new Date("2026-12-29T14:00:00.000Z"), untilMs: Date.now() + 60_000 });
+    expect(versions().length).toBe(1 + more);
+  });
+
   it("a correction whose re-check would cut a sentence the change never touched leaves its live page whole", async () => {
     const claim = "Our pricing page covers what is included.", live = db.rows("drafts")[0]!, before = String(live.body_md);
     Object.assign(live, { body_md: `${before}\n\n${claim}` }); Object.assign(db.rows("sites")[0]!, { do_not_claim: [claim] });
