@@ -4,6 +4,7 @@
 // business's own pages state them. Laid out by code; no model.
 import "../env";
 import { describe, expect, it } from "vitest";
+import { forItsBuyers } from "../../../src/lib/generate/pipeline/buyers";
 import { layoutPage } from "../../../src/lib/generate/pipeline/compose";
 import { titleOf, titleRuleFor, unclaimedSuperlatives } from "../../../src/lib/generate/pipeline/title";
 import { titleFaults } from "../../../src/lib/generate/rules/title";
@@ -52,4 +53,21 @@ describe("an offering page claims no superlative its own pages do not state", ()
   it("a listicle on the same search keeps its words", () => {
     expect(laidFor("listicle").description).toMatch(/\bbest\b/);
   });
+});
+
+describe("a page states no term the business gives only to its other buyers", () => {
+  const kept = (domain: string, buyer: string, search: string, read: [string, string][], promises: string[] = []) => {
+    const facts = read.map(([path, passage]) => ({ fact: { passage, url: path.startsWith("http") ? path : `https://${domain}${path}`, readAt: new Date(0) }, sourceText: passage }));
+    const out = forItsBuyers({ facts, profile: { job: null, products: [], audience: [], promises, vocabulary: [] } }, { domain, searches: [search], fitUrl: null, buyer });
+    return [...out.facts.map(({ fact }) => read.findIndex(([, passage]) => passage === fact.passage)), ...out.profile!.promises];
+  };
+  const plumber: [string, string][] = [["/prices", "A call-out is £60."], ["/commercial-plumbing/contracts", "No call-out fee on a service contract."], ["/commercial-plumbing/contracts", "We look after shops and schools."]];
+  const roaster: [string, string][] = [["/", "Kostenloser Versand ab 40 €."], ["https://geschaeftskunden.roester-example.de/", "Kostenlose Lieferung am nächsten Tag auf Rechnung."]];
+
+  it.each([
+    ["a home page of a plumber with two kinds of buyer", kept("plumber-example.co.uk", "homeowners in Leeds", "boiler repair leeds", plumber, ["No call-out fee", "A call-out is £60"]), [0, 2, "A call-out is £60"]],
+    ["its page for businesses", kept("plumber-example.co.uk", "homeowners in Leeds", "commercial plumbing leeds", plumber, ["No call-out fee"]), [0, 1, 2, "No call-out fee"]],
+    ["a German roaster's home page", kept("roester-example.de", "Kaffeetrinker zu Hause", "kaffee abo", roaster, ["Lieferung am nächsten Tag"]), [0]],
+    ["software sold to one kind of buyer", kept("app-example.com", "small businesses", "invoicing software", [["/business", "€20 a month, cancel any time."], ["/", "€9 a month."]], ["Cancel any time"]), [0, 1, "Cancel any time"]],
+  ])("%s", (_, got, want) => expect(got).toEqual(want));
 });

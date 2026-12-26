@@ -10,8 +10,7 @@
 // its handle. What the written page adds is counted on its own words (`./adds.ts`).
 //
 // **What the pages above a page cover** (`../rules/gaps.ts`): on a new how-to or Q&A, the pack carries `gaps` — the subtopics two or more of the top results head a section with
-// that the page heads none with, each with the claims of the pack it may be written from. A gap no claim speaks to is
-// not carried.
+// that the page heads none with, each with the claims it may be written from. A gap no claim speaks to is not carried.
 //
 // Pure. The reads are the caller's (`../index.ts`, `scripts/page/`).
 import { SHAPES, modelInstruction } from "@/lib/locale/language";
@@ -35,6 +34,7 @@ import { templateOf, TEMPLATES, type PackNeed } from "../templates";
 import type { WritingMarket } from "../voice/market";
 import type { PromptKnowledge, PromptProfile } from "../voice/profile-block";
 import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/register";
+import { forItsBuyers, pageBuyers } from "./buyers";
 import type { SourcedFact } from "./grounding";
 import { agesOf, newestCredible, type SourceAges } from "./claims";
 import { belongs, byTier, subjectStems, type SourceMix } from "./source-tier";
@@ -511,8 +511,8 @@ export function freshFirst<T extends { fact: { passage: string } }>(facts: reado
   return [...facts.filter((sourced) => !repeated(sourced)), ...facts.filter(repeated)];
 }
 
-export function buildPack(a: PackInputs): ContextPack {
-  const searches = [...new Set([...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries])];
+export function buildPack(given: PackInputs): ContextPack {
+  const a = forItsBuyers(given, pageBuyers(given)), searches = [...new Set([...(a.opportunity.targetQuery === null ? [] : [a.opportunity.targetQuery]), ...a.opportunity.absorbedQueries])];
   const angle = a.opportunity.evidence !== undefined && "angle" in a.opportunity.evidence ? a.opportunity.evidence.angle : null, question = (angle == null ? null : a.opportunity.title) ?? searches[0] ?? a.opportunity.title ?? a.opportunity.targetRef; // a kept angle is the page's question
   const livePages = a.livePages ?? [], language = a.locale?.language ?? "en";
   // The site's own measurements only on a research page.
