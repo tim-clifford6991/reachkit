@@ -258,19 +258,19 @@ export const DRAFT_COPY = Object.freeze({
   "body.table.currencies": "Prices are shown in the currency each vendor publishes; none is converted.",
   // SPEC §7: what the site's own scan's AI answers named or linked, closing the section of the table above.
   "body.answers.lead":
-    "On {date} we put {questions} questions that buyers in our market ask to {engines}, and read {answers} answers. We named no company in the questions.",
+    "On {date} we put {questions} questions that buyers in our market ask to {engines}, and read {answers} answers. None of these questions names our business or a company compared on this page.",
   "body.answers.named.heading": "Which options does AI name?",
   "body.answers.named": "The table counts the answers that named each option or linked to its website.",
   "body.answers.linked.heading": "Which options does AI link to?",
   "body.answers.linked": "The table counts the answers that linked to each option's website.",
   "body.answers.sites.heading": "Which sites does AI link to?",
-  "body.answers.sites": "The table shows the outside websites those answers linked to most. We left out our own website and the companies we count as competitors.",
+  "body.answers.sites": "The table shows the outside websites those answers linked to most. We left out our own website, Google itself, and any site we think may be a competitor's.",
   "body.answers.site": "Website",
   "body.answers.onlyIn": "all in {engine}",
   "body.answers.header": "AI answers",
   "body.answers.count": "{count} of {answers}",
   "body.answers.note": "This is our own measurement: a small sample from one scan, so the counts can differ next time.",
-  "body.answers.absent": "An option missing from this table has no count in that scan.",
+  "body.answers.absent": "We have no figure from that scan for an option missing from this table.",
   // SPEC §7: the row of the product an alternatives page lists alternatives to.
   // It is compared against and is not counted.
   "body.table.baseline": "{name} (for comparison)",
