@@ -61,3 +61,14 @@ describe("a passage that is a page's chrome is no business fact", () => {
     ["We use cookies from our own oven in every gift box we sell.", "We use cookies from our own oven in every gift box we sell."],
   ])("keeps the business's words in %s", (text, kept) => expect(passagesOf(text)).toEqual([kept]));
 });
+
+describe("a fact keeps its subject", () => {
+  it.each([
+    ["en", "/answers/free-tools", "Seobility calls its Basic plan free. It follows 3 competitors and shows them for 10 searches.", 1],
+    ["de", "/ratgeber/kassen", "Die Kasse von Muster ist kostenlos. Sie zeigt 3 Filialen und 10 Artikel auf einen Blick an.", 1],
+    ["en", "/teardowns/nudgi", "It has a free plan and two paid plans, Starter at €29 a month and Pro at €79.", 0],
+    ["en", "/compare/ahrefs", "In December 2026, Lite was €119 a month for one user, with a free trial.", 0],
+    ["en", "/pricing", "It costs €49 a month, with everything included and no contract.", 1],
+  ] as const)("%s %s", (language, path, text, kept) =>
+    expect(sitePassages([{ url: `https://example.com${path}`, text }], language)[0]?.passages).toEqual(kept === 1 ? [text] : []));
+});

@@ -236,6 +236,7 @@ export const DE: LanguagePack = {
   },
   ownVoice: /\b(?:[Ww]ir|[Uu]ns(?:er|ere|erem|eren|erer|eres)?)\b/,
   backReferences: ["dies", "diese", "dieser", "dieses", "das ist", "das heißt", "das bedeutet", "das macht", "damit", "dadurch", "es", "wie erwähnt", "auch", "derselbe", "dieselbe", "dasselbe"],
+  subjectBefore: /^(?:er|seine?[mnrs]?|sie (?:\p{L}+t|wird|kann|muss|soll|darf|will))(?!\p{L})/iu,
   prefersRival: /(?<![\p{L}])(?:ist|sind|wäre|bleibt) (?:die |das |eine )?(?:bessere|beste|richtige|günstigere|einfachere) (?:Wahl|Option|Lösung)(?![\p{L}])/iu,
 
   question(keyword) {

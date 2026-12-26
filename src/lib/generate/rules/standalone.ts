@@ -17,12 +17,17 @@ function contentWords(text: string, language: Language): Set<string> {
   return new Set(tokens(text).filter((token) => !pack.stopWords.has(token)).map((token) => pack.stem(token)));
 }
 
+/** Whether a sentence opens on words that lean on the one before it. */
+export function opensOnBackReference(sentence: string, language: Language): boolean {
+  const opening = tokens(sentence).join(" ");
+  return languagePack(language).backReferences.some((words) => opening === words || opening.startsWith(`${words} `));
+}
+
 /** Whether a section's first sentence leans on what came before: it opens on a back-reference, or shares no content
  *  word with its heading. A heading with no content word is not judged on the second. */
 export function leansBack(heading: string, sentence: string, language: Language): boolean {
   const pack = languagePack(language);
-  const opening = tokens(sentence).join(" ");
-  if (pack.backReferences.some((words) => opening === words || opening.startsWith(`${words} `))) return true;
+  if (opensOnBackReference(sentence, language)) return true;
   const asked = contentWords(heading, language);
   return asked.size > 0 && ![...contentWords(sentence, language)].some((word) => pack.supports(word, asked));
 }
