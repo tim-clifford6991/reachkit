@@ -125,7 +125,7 @@ describe("the list of live pages we wrote, after an update publishes", () => {
     db.rows("opportunities")[0]!.family = "improve";
     expect(await ownLivePages("s1")).toEqual([]);
     db.rows("opportunities")[0]!.family = "write";
-    expect(await takeDown({ draftId: "d1", userId: "u1", deps: { announce: async () => undefined } })).toEqual({ ok: true });
+    expect(await takeDown({ draftId: "d1", userId: "u1", deps: { announce: async () => ({ ok: true, status: 200 }) as never } })).toEqual({ ok: true });
     expect(await ownLivePages("s1")).toEqual([]);
   });
 });
