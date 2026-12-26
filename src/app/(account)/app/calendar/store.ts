@@ -55,7 +55,7 @@ import { urlKey } from "@/lib/generate/links/select";
 import type { GoesLive } from "@/lib/publish/publishable/goes-live";
 import type { BestRival } from "./target";
 import type { CalendarFacts, DayEnd, DraftOnDay, WhyThisPage } from "./month";
-import type { Opportunity, PlanWriteAs } from "@/lib/opportunities/types";
+import type { Opportunity } from "@/lib/opportunities/types";
 import { contentTypeOf, type ContentType } from "@/lib/opportunities/content-type";
 import { inDemo, spare } from "../_session/demo";
 
@@ -95,7 +95,7 @@ function isUpdate(choice: Choice): boolean {
 }
 
 /** The type a page is written as: the week's stored one, else its row's own. */
-function typeOf(choice: Choice, writeAs: PlanWriteAs | undefined): ContentType | null {
+function typeOf(choice: Choice, writeAs: Opportunity["writeAs"]): ContentType | null {
   return writeAs ?? contentTypeOf({ type: choice.type, targetQuery: choice.evidence.family === "fix" ? null : choice.evidence.query, evidence: choice.evidence, pageType: choice.pageType });
 }
 
@@ -184,7 +184,7 @@ function pageOn(a: {
   /** When work on the page's day began. */
   startedAt: Date | null;
   timeZone: string;
-  writeAs: PlanWriteAs | undefined;
+  writeAs: Opportunity["writeAs"];
   now: Date;
 }): DraftOnDay {
   const at = measuredAtOf(a.choice, a.now);

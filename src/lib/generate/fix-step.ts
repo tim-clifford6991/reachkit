@@ -1,7 +1,7 @@
 // SPEC §7 — the page's one fix call where its write step had no room left for it: made on the row
 // that step saved, from the write it holds, inside the date's one `CAP_DRAFT`.
 import { opportunityById, type Opportunity } from "@/lib/opportunities";
-import { PLAN_WRITE_AS } from "@/lib/opportunities/types";
+import { CONTENT_TYPES } from "@/lib/opportunities/content-type";
 import { FIX_OWED } from "./pipeline/fix-call";
 import { generateStore, type DraftRow } from "./store";
 import type { DayPageOutcome } from ".";
@@ -9,7 +9,7 @@ import type { DayPageOutcome } from ".";
 /** The opportunity a row was written for, as the type it was first written as, never decided again. */
 async function writtenFor(row: Pick<DraftRow, "opportunity_id" | "meta">): Promise<Opportunity | null> {
   const found = await opportunityById(row.opportunity_id);
-  const writtenAs = PLAN_WRITE_AS.find((type) => type === (row.meta as { contentType?: unknown } | null)?.contentType);
+  const writtenAs = CONTENT_TYPES.find((type) => type === (row.meta as { contentType?: unknown } | null)?.contentType);
   return found === null || writtenAs === undefined ? found : { ...found, writeAs: writtenAs };
 }
 

@@ -23,7 +23,6 @@ export const CONTENT_TYPES: readonly WrittenType[] = Object.freeze([
 const LISTICLE_SHAPES = SHAPES.listicle;
 const HOW_TO_SHAPES = SHAPES.guide;
 const INSIGHTS_SHAPES = SHAPES.insights;
-const RESEARCH_SHAPES = SHAPES.research;
 const DOCUMENTATION_SHAPES = SHAPES.documentation;
 
 /** The new pages whose results page may make them offering pages. */
@@ -47,7 +46,7 @@ export function comparesIdeas(o: Partial<Pick<Opportunity, "targetQuery" | "sour
 
 const wordsOf = (query: string | null | undefined): string => (query ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-const OTHER_SHAPES = [LISTICLE_SHAPES, HOW_TO_SHAPES, INSIGHTS_SHAPES, RESEARCH_SHAPES];
+const OTHER_SHAPES = [LISTICLE_SHAPES, HOW_TO_SHAPES, INSIGHTS_SHAPES];
 
 /** A search about ideas, not products: two set against each other, a method by name ("strategies for", "ways to"), or what
  *  a thing of the market is. Its topic is explained from the sources that own the facts, whatever type its row stores;
@@ -73,10 +72,9 @@ export function contentTypeOf(
   if (SHAPED.has(o.type) && o.evidence !== undefined && o.evidence !== null && "shape" in o.evidence && o.evidence.shape === "offering") return "offering";
   if (ideas) return "qa";
   const text = wordsOf(o.targetQuery);
-  if (LISTICLE_SHAPES.test(text)) return "listicle";
+  if (LISTICLE_SHAPES.test(text) && !SHAPES.task.test(text)) return "listicle";
   if (HOW_TO_SHAPES.test(text)) return "how_to";
   if (INSIGHTS_SHAPES.test(text) || isRising(o.evidence)) return "insights";
-  if (RESEARCH_SHAPES.test(text)) return "research";
   if (DOCUMENTATION_SHAPES.test(text)) return "documentation";
   return TYPE_BY_OPPORTUNITY[o.type] ?? "qa";
 }

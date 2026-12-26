@@ -60,9 +60,10 @@ export const SHAPES = Object.freeze({
   informational: pattern(atStart("informationalStart"), anywhere("definition")),
   listicle: pattern(anywhere("versus", "alternatives", "compare", "best")),
   guide: pattern(atStart("guideStart"), anywhere("guide")),
+  /** Asks how a task is done, by its first words. */
+  task: pattern(atStart("guideStart")),
   methods: pattern(anywhere("methods")),
   insights: pattern(anywhere("insights")),
-  research: pattern(anywhere("research")),
   documentation: pattern(atStart("documentationStart"), anywhere("documentation")),
   asksPrice: new RegExp(anywhere("asksPrice"), "iu"),
   agency: new RegExp(anywhere("agency"), "iu"),

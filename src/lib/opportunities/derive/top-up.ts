@@ -15,7 +15,7 @@ import { brandTokensOf, clusterKey, queryKey, sameTopic, type TopicOf } from "..
 import { searchBand } from "../winnability/band";
 import { proofOf } from "../winnability/bars";
 import { OUTSIZED, type Winnability } from "../types";
-import { composedSearches, namesOwnOnly, noLongerRelevant, rivalBrandOnly, sourceOf, type AskedTopic, type ProposedTopic } from "./topics";
+import { composedSearches, namesOwnOnly, noLongerRelevant, rivalBrandOnly, sourceOf, thingsOf, type AskedTopic, type ProposedTopic } from "./topics";
 
 /** 1: a stored keyword row; 2: a row the top-up bought; 3: a question source (asked, written from prompts, composed) priced by a row. */
 export type TopUpSource = 1 | 2 | 3;
@@ -111,10 +111,11 @@ export function topUpTopics(a: TopUpArgs): TopUpTopic[] {
   ];
 
   const seen = new Set(a.taken.map(queryKey));
+  const things = thingsOf(a);
   const out: TopUpTopic[] = [];
   const reasonOf = (key: string, read: { volume: number; difficulty: number | null } | undefined): "not_a_topic" | "unmeasured" | Winnability => {
     const named = { market: a.market, own: a.own, rivals: a.rivals };
-    if (malformedSearch(key, a.market?.rivals) !== null || rivalBrandOnly(key, named) || namesOwnOnly(key, named) || noLongerRelevant(key, named) !== null || (profile !== null && classifyIntent(key, profile) === "own_brand")) return "not_a_topic";
+    if (malformedSearch(key, a.market?.rivals, things) !== null || rivalBrandOnly(key, named) || namesOwnOnly(key, named) || noLongerRelevant(key, named) !== null || (profile !== null && classifyIntent(key, profile) === "own_brand")) return "not_a_topic";
     if (read === undefined) {
       a.unpriced?.push(key);
       return "unmeasured";

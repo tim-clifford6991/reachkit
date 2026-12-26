@@ -2,13 +2,14 @@
 import { WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import { meetsStandard, mustShowDemand, typeTheResearchFills, type ResearchRead } from "@/lib/generate/standard";
 import { liveQuestion, oneHead, oneQuestion, queryKey, shownFor } from "./cluster";
-import { explainsTopic } from "./content-type";
+import { contentTypeOf, explainsTopic } from "./content-type";
+import { fitOf } from "./rank/points";
 import { orderRanked, rankingOf, type RankLoad, type Rejection } from "./rank/open";
 import { hotResearch, timelyFirst } from "@/lib/hot/timely";
 import { addDays } from "@/lib/scan/weekly/week";
 import type { PlanEntry } from "./port";
 import { readOpportunity } from "./row";
-import { PLAN_WRITE_AS, type Opportunity, type Ranked } from "./types";
+import { PLAN_WRITE_AS, type Opportunity, type PointPart, type Ranked } from "./types";
 
 export interface ChooseInput extends RankLoad {
   at: Date;
@@ -55,10 +56,11 @@ export function choose(input: ChooseInput): Choice {
 /** SPEC §7: the best-ranked rows in `TIERS` order of what their research holds, rank order inside each, each typed by
  *  what its research fills and storing that type where it is filled; a type with no pass mark at the commit is queued. */
 function byResearch(ranked: Joined[], input: ChooseInput): Joined[] {
-  if (input.research === undefined) return ranked;
   const rows = new Map(input.rows.map((row) => [row.id, readOpportunity(row)]));
   const stored = (entry: Joined, kept = input.research!.has(entry.opportunityId) ? undefined : input.verdicts?.get(entry.opportunityId)): Joined | undefined => (kept?.reason.research == null ? undefined : { ...entry, ...(kept.writeAs == null ? {} : { writeAs: kept.writeAs }), reason: { ...entry.reason, research: kept.reason.research } });
-  const head = ranked.slice(0, WEEK_RESEARCH.rowsMax).map((entry): Joined => {
+  const all = inTurn(ranked, rows, input.published);
+  if (input.research === undefined) return all;
+  const head = all.slice(0, WEEK_RESEARCH.rowsMax).map((entry): Joined => {
     if (stored(entry) !== undefined) return stored(entry)!;
     const o = rows.get(entry.opportunityId), read = input.research!.get(entry.opportunityId);
     const type = entry.set?.type === undefined && o !== undefined ? typeTheResearchFills(o, read ?? null) : null;
@@ -70,11 +72,32 @@ function byResearch(ranked: Joined[], input: ChooseInput): Joined[] {
     const filled = read != null && standard.met && PLAN_WRITE_AS.find((each) => each === type);
     return { ...entry, ...(filled ? { writeAs: filled } : {}), reason: { ...entry.reason, research: { state, ...(hot?.read ?? { R: read?.R ?? null, Q: read?.Q ?? null, F: read?.F ?? null, urls: read?.urls ?? [] }), estWords: words, ...(state === "short" ? { short: standard.parts.filter((part) => part.state === "short").map((part) => part.part) } : {}) } } };
   });
-  const tier = (entry: Joined) => TIERS.indexOf(entry.reason.research?.state ?? "met");
-  return [...head.sort((a, b) => tier(a) - tier(b)), ...ranked.slice(WEEK_RESEARCH.rowsMax).map((entry) => stored(entry) ?? entry)];
+  // Each tier takes its turns afresh in rank order, as the research may have changed a row's type.
+  const place = new Map(ranked.map((entry, at) => [entry.opportunityId, at])), byPlace = head.sort((a, b) => place.get(a.opportunityId)! - place.get(b.opportunityId)!);
+  return [...TIERS.flatMap((state) => inTurn(byPlace.filter((entry) => (entry.reason.research?.state ?? "met") === state), rows, input.published)), ...all.slice(WEEK_RESEARCH.rowsMax).map((entry) => stored(entry) ?? entry)];
 }
 
-type Joined = Ranked & Pick<PlanEntry, "set">;
+/** `after`: it names a kept row's product, so it ranks after the rest. */
+type Joined = Ranked & Pick<PlanEntry, "set"> & { after?: true };
+
+/** The parts that move a row's turn, a turn a point: what works here or is news sooner, what the site is not ready for later. */
+const TURNS: ReadonlySet<PointPart> = new Set<PointPart>(["works_here", "not_working_here", "outsized", "no_footprint", "timely"]);
+
+/** SPEC §7: rows equally ready take turns by page type, the type published least lately first, each type in rank order.
+ *  An order and nothing more: a type with no row left passes its turn, and every row keeps a place. A row naming a kept
+ *  row's product, one the business is only a mention for, and an update of a live page take no turn from the rest. */
+function inTurn(ranked: readonly Joined[], rows: ReadonlyMap<string, Opportunity>, published: ChooseInput["published"]): Joined[] {
+  const taken = new Map<string, number>();
+  const placed = ranked.map((entry, at) => {
+    const o = rows.get(entry.opportunityId), type = entry.writeAs ?? (o === undefined ? null : contentTypeOf(o)) ?? "update";
+    const turn = taken.get(type) ?? 0;
+    taken.set(type, turn + 1);
+    const moved = entry.reason.parts.reduce((sum, part) => sum + (TURNS.has(part.part) ? part.n : 0), 0);
+    return { entry, key: [Number(entry.after === true), Number(o !== undefined && fitOf(o) < 2), Number(type === "update"), turn - moved, type === "update" ? 0 : (published?.get(type) ?? 0), at] };
+  });
+  const byKey = (a: number[], b: number[], n = a.findIndex((value, i) => value !== b[i])): number => (n < 0 ? 0 : a[n]! - b[n]!);
+  return placed.sort((a, b) => byKey(a.key, b.key)).map(({ entry }) => entry);
+}
 
 /** SPEC §6 *One URL per question*, from stored rows: of two open rows of one topic the higher-ranked is the new page and
  *  absorbs the other's search, and one naming a kept row's product ranks after the rest; a twin of a live page of ours is
@@ -105,9 +128,9 @@ function oneTopicEach(ranked: readonly Ranked[], input: Parameters<typeof liveTw
       rejected.push({ opportunityId: o.id, reason: "live_twin" });
       continue;
     }
-    const held: Joined = { ...entry };
     // Only a row placed in `out` ranks another down, so a ranked-down row never chains a third.
     const named = first.some((k) => oneHead([k.targetQuery, k.title], [o.targetQuery, o.title]));
+    const held: Joined = { ...entry, ...(named ? { after: true } : {}) };
     (named ? later : out).push(held);
     if (!named) first.push(o);
     kept.push({ o, entry: held });

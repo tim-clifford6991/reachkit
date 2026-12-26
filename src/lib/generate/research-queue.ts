@@ -9,6 +9,7 @@
 import { RESEARCH, RESEARCH_COLLECT, RESEARCH_READ } from "@/lib/config/constants";
 import { withCostContext, type CostContext } from "@/lib/costs";
 import { readCache } from "@/lib/costs/cache";
+import { SHAPES } from "@/lib/locale/language";
 import { languageOfText } from "@/lib/locale/read";
 import { writingLocale } from "@/lib/locale/site";
 import { ownOf } from "@/lib/host";
@@ -131,6 +132,9 @@ export async function researchFor(
 const topOf = (serp: SerpResult) => serp.organic.slice(0, 10).map(({ domain, url, title }) => ({ domain, url, title }));
 const YEAR_RE = /\b(?:19|20)\d{2}\b/g;
 const STEP_RE = /^(?:\p{L}+\s+)?\d{1,2}\s*[.):\-–]\s*\S/u;
+/** Whether a page takes its reader through a task: its title or a heading asks how it is done, or its headings are numbered. */
+const showsSteps = ({ title, headings = [] }: Pick<ReadPage, "title" | "headings">): boolean =>
+  [title, ...headings].some((text) => SHAPES.task.test(text.trim().toLowerCase())) || headings.filter((heading) => STEP_RE.test(heading)).length >= RESEARCH_READ.steps;
 /** Each row's research as the cache holds it, at 0¢ and with no vendor call: the commit's row check (SPEC §7 *The week is
  *  committed on Monday*). A row whose target SERP, or any eligible result's read, is not cached reads `null`: not measured.
  *  Given `cost`, a result not yet held is read off the network, together, and ledgered at 0¢; one that does not read is no result.
@@ -184,7 +188,7 @@ export async function researchHeld(siteId: string, rows: readonly WeekRow[], now
       R: pages.length,
       Q: questions.filter(answered).length,
       F: pages.filter((page) => page.text.split(/(?<=[.!?])\s+/).some(figured)).length,
-      stepPages: pages.filter((page) => (page.headings ?? []).filter((heading) => STEP_RE.test(heading)).length >= RESEARCH_READ.steps).length,
+      stepPages: pages.filter(showsSteps).length,
       asked: serp.peopleAlsoAsk?.length ?? 0,
       urls: [...pages, ...firstHand.flat()].map((page) => page.url),
       ...(rivals.length === 0 ? {} : { rivals: { need: rivals.length, have: firstHand.filter((read) => read.length > 0).length } }),

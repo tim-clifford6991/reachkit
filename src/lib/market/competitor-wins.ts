@@ -10,7 +10,7 @@ import type { PromptAnswer, PromptsSection, StoredReport } from "@/lib/scan/repo
 import type { RankedRow } from "@/lib/vendors/dataforseo/types";
 import { queryKey } from "@/lib/opportunities/cluster";
 import { closestPrompt } from "@/lib/opportunities/intent";
-import { askedOnMarket, rivalBrandOnly, type AskedTopic, type ProposedTopic } from "@/lib/opportunities/derive/topics";
+import { askedOnMarket, rivalBrandOnly, thingsOf, type AskedTopic, type ProposedTopic } from "@/lib/opportunities/derive/topics";
 import { searchBand } from "@/lib/opportunities/winnability/band";
 import { ownSizeOf, proofOf } from "@/lib/opportunities/winnability/bars";
 
@@ -71,10 +71,11 @@ export function competitorWins(a: {
 }): ProposedTopic[] {
   const competitors = new Set(a.competitors.flatMap((domain) => registrableDomain(domain) ?? []));
   const seen = new Set(a.taken.map(queryKey));
+  const things = thingsOf(a);
   const gaps: ProposedTopic[] = [];
   const add = (query: string, topic: Omit<ProposedTopic, "query" | "source">): void => {
     const key = queryKey(query);
-    if (key === "" || gaps.length >= a.max || seen.has(key) || malformedSearch(key, a.market?.rivals) !== null) return;
+    if (key === "" || gaps.length >= a.max || seen.has(key) || malformedSearch(key, a.market?.rivals, things) !== null) return;
     if (!askedOnMarket(key, a) || rivalBrandOnly(key, a)) return;
     seen.add(key);
     gaps.push({ query: key, source: "ai_gap", ...topic });

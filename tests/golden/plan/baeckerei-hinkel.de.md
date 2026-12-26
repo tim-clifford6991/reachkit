@@ -7,7 +7,7 @@ Supply: 10 of 10 committed, short 0; stored topics product 9, category 2, best_x
 | Place | Day | Search | Type | Page | Fit | Volume | Points | Parts | Rule | Written as |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 0 | 2026-10-19 | beste bäckerei düsseldorf | answer_page | listicle | 3 | 170 | 5 | fit 3 + demand 2 | best | — |
-| 1 | 2026-10-20 | sauerteigbrot düsseldorf | expand_page | update | 3 | 140 | 5 | fit 3 + demand 2 | best | — |
+| 1 | 2026-10-20 | wo finde ich brot ohne zusatzstoffe und konservierungsmittel | keyword_page | qa | 3 | — | 3 | fit 3 | best | — |
 | 2 | 2026-10-21 | bäckerei terbuyken alternative | comparison_page | listicle | 3 | — | 3 | fit 3 | best | — |
 | 3 | 2026-10-22 | zeit für brot alternative | comparison_page | listicle | 3 | — | 3 | fit 3 | best | — |
 | 4 | 2026-10-23 | hercules bäckerei alternative | comparison_page | listicle | 3 | — | 3 | fit 3 | best | — |
@@ -20,4 +20,4 @@ Supply: 10 of 10 committed, short 0; stored topics product 9, category 2, best_x
 | Not chosen | Type | Fit | Volume | Reason |
 |---|---|---|---|---|
 | bäckerei hinkel vs oehme brot & kuchen | comparison_page | 3 | — | after_the_week |
-| wo finde ich brot ohne zusatzstoffe und konservierungsmittel | keyword_page | 3 | — | after_the_week |
+| sauerteigbrot düsseldorf | expand_page | 3 | 140 | after_the_week |
