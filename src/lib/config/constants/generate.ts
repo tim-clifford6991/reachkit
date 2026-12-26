@@ -17,7 +17,7 @@ export const MAX_AUTOMATIC_ATTEMPTS = 2;
  * site's published and planned pages (at most 100), and the questions a page may answer. A business
  * fact already stated on `repeatedOn` of the site's live pages is offered last: each page says
  * something its siblings do not. */
-export const PACK = Object.freeze({ facts: 40, pages: 100, questions: 8, repeatedOn: 2 } as const);
+export const PACK = Object.freeze({ facts: 40, terms: 6, pages: 100, questions: 8, repeatedOn: 2 } as const);
 
 /** SPEC §7: two headings are too alike where they share this fraction of the longer one's words, or
  * open with this many of the same words. */

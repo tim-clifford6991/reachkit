@@ -5,13 +5,6 @@
 // business*, and cached on disk by `npm run page` — so a page can always be read beside what it was
 // written from.
 //
-// It holds the knowledge base and the founder's answers with the never-claim
-// list, the market and the rivals, the target question, every published and
-// planned page of the site, the business facts read off the site's own
-// pages, the research claims with their addresses and read dates, and — by
-// type — the questions buyers were recorded asking, what the latest pass
-// measured, or the web results of the last 30 days.
-//
 // **Code then holds the pack against the template's *pack must hold* line** (`missingFrom`,
 // `../standard.ts`). A pack short of it writes nothing: the page stops, naming what is missing by
 // its handle. What the written page adds is counted on its own words (`./adds.ts`).
@@ -555,7 +548,10 @@ export function buildPack(a: PackInputs): ContextPack {
   const topic = new Set([...ownTopicWords({ target: { question, searches }, business }), ...questions.flatMap((text) => [...topicWords(text)])]);
   const businessPage = (url: string): boolean => ["product", "features", "pricing", "about"].includes(derivePurpose({ url, title: "", h1: "" }));
   const widget = (passage: string): boolean => passage.split(/\s+/).filter((token) => !/\p{L}/u.test(token)).length * 2 > passage.split(/\s+/).length;
-  const facts = packFacts(allowed.filter(({ fact, report }) => report === true || fact.passage === fit?.text || (!widget(fact.passage) && (businessPage(fact.url) || shares(topic, fact.passage)))));
+  // An offer's buying terms are on whichever page states them, in none of the search's words, and keep a place under the cap.
+  const terms = a.type !== "offering" ? [] : packFacts(allowed.filter(({ fact, report }) => report !== true && SHAPES.buyingTerms.test(fact.passage) && !widget(fact.passage))).slice(0, PACK.terms);
+  const onTopic = packFacts(allowed.filter(({ fact, report }) => report === true || fact.passage === fit?.text || (!widget(fact.passage) && (businessPage(fact.url) || shares(topic, fact.passage)))).filter(({ fact }) => !terms.some((held) => held.passage === fact.passage)));
+  const facts = [...onTopic.slice(0, PACK.facts - terms.length), ...terms];
   // A new page's planned sections are what it covers already; the business's own section is no subtopic.
   const ideas = a.type === "qa" && explainsTopic({ targetQuery: searches[0] ?? null, source: a.opportunity.source ?? null, pageType: a.pageType ?? null }) ? { ideas: true as const } : {}, slots = templateOf({ type: a.type, ...ideas }).sections, planned = slots.filter((slot) => slot.repeat === undefined && slot.key !== "business").map((slot) => slot.key.replace(/_/g, " "));
   const covered =
