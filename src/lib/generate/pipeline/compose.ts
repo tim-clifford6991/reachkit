@@ -294,6 +294,12 @@ function sectionBody(body: string, heading: string): string {
     .trim();
 }
 
+/** An example under the line that says it is made up, above its table, so no reader takes it for a record. */
+function madeUp(body: string, line: string): string {
+  const at = /^[ \t]*\|/m.exec(body)?.index ?? Math.max(body.indexOf("\n\n"), 0);
+  return [body.slice(0, at).trimEnd(), `*${line}*`, body.slice(at).trimStart()].filter(Boolean).join("\n\n");
+}
+
 /** The buyer questions as stored: whole pairs, tidied, the first six. */
 export function faqOf(entries: readonly FaqEntry[]): FaqEntry[] {
   return entries
@@ -461,7 +467,7 @@ function withTitleFigure(takeaways: string[], title: string, near: string, sourc
 export function layoutPage(parts: PageParts, template: Template, a: TidyInputs): LaidPage {
   const prose = [...parts.sections.map((section) => section.body), ...a.facts];
   const proper = properNouns(prose, a.names);
-  const { nounCapitals, title: words } = languagePack(a.language ?? "en");
+  const { nounCapitals, title: words, madeUp: exampleLine } = languagePack(a.language ?? "en");
   const capitals = (text: string): string => (nounCapitals !== undefined ? nounCase(text, prose, proper, { filler: words.filler, ...nounCapitals }) : sentenceCase(text, proper));
   const cased = ownCapitals([...parts.sections.map((section) => section.body), parts.answer, ...a.facts]);
   const cleaned = (text: string): string => recased(capitals(tidyText(collapse(text))), cased);
@@ -480,7 +486,7 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
     seen.add(key);
     const slot = slotKey(section.key);
     const body = sectionBody(section.body, heading);
-    return [{ key: slot, heading, body: slot === "business" ? withPromisesAtMost(body, a.promises) : body, from: section.from }];
+    return [{ key: slot, heading, body: slot === "business" ? withPromisesAtMost(body, a.promises) : slot === "example" ? madeUp(body, exampleLine) : body, from: section.from }];
   });
   const listed = parts.takeaways
     .map((item) => tidyText(oneLine(item)))
@@ -509,12 +515,12 @@ export function layoutPage(parts: PageParts, template: Template, a: TidyInputs):
       bodyMarkdown: `${lead.join("\n\n")}\n\n${tidy(text.join("\n\n"), a)}`,
     },
     closing: tidyText(oneLine(parts.closing)),
-    // Q&A: the page's own questions are its FAQ data, and it stores no others — each question with
+    // Q&A: the page's further questions are its FAQ data, and it stores no others — each question with
     // the paragraph that answers it.
     faq:
       template.blocks.faq === null
         ? sections
-            .filter((section) => section.key === "question" || section.key === "asked")
+            .filter((section) => section.key === "asked")
             .map((section) => ({ question: section.heading, answer: openingOf(section.body) }))
             .filter((entry) => entry.answer !== "")
         : faqOf(parts.faq).slice(0, template.blocks.faq.max),

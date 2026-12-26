@@ -4,7 +4,7 @@ import { unstable_cache } from "next/cache";
 import { SUPPLY_SHORT_BELOW, WEEK_PLAN, WEEK_RESEARCH } from "@/lib/config/constants";
 import { stoppedOnCeiling } from "@/lib/scan/market-floor";
 import { choose, liveTwinsOf } from "./choose";
-import { firstOpenDay, loadRanking, topTensFor, writableDays } from "./rank/open";
+import { firstOpenDay, loadRanking, subjectsHeld, topTensFor, writableDays } from "./rank/open";
 import { assessReadiness } from "./readiness";
 import { supplyTag } from "./client";
 import type { PlanEntry } from "./port";
@@ -33,7 +33,7 @@ async function ranked(siteId: string, a: { now: Date; from?: string; record?: bo
   const load = await loadRanking(siteId, a.now, undefined, a.record === true), free = (r: OpportunityRow) => !later.has(r.id);
   const keep = a.keepDates ? new Map(committed.flatMap((r) => (r.planned_for != null && r.planned_for >= from ? [[r.id, r.planned_for] as const] : []))) : undefined;
   const verdicts = new Map(committed.flatMap((r) => (r.plan_reason?.research == null ? [] : [[r.id, { writeAs: r.plan_write_as ?? null, reason: r.plan_reason }] as const])));
-  const input = { ...load, rows: load.rows.filter(free), at: a.now, from, days, ...(keep === undefined ? {} : { keep }), ...(verdicts.size === 0 ? {} : { verdicts }), ...(carry === undefined ? {} : { carry }) };
+  const input = { ...load, rows: load.rows.filter(free), subjects: subjectsHeld(kept, load.subjects), at: a.now, from, days, ...(keep === undefined ? {} : { keep }), ...(verdicts.size === 0 ? {} : { verdicts }), ...(carry === undefined ? {} : { carry }) };
   const order = choose(input), best = new Set([...order.committed, ...order.rejected.filter((r) => r.reason === "after_the_week")].slice(0, WEEK_RESEARCH.rowsMax).map((r) => r.opportunityId));
   return { input, order, best: [...best].flatMap((id) => input.rows.filter((r) => r.id === id)), later, top, from, days, first };
 }

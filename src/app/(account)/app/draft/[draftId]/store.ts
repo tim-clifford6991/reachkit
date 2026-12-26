@@ -61,6 +61,7 @@ import { readPublishingSettings } from "@/lib/publish/settings";
 import { readHold, readOverdue, readSiteFacts } from "../../_shell/stop";
 import { standingAtRead } from "./stage";
 import { addsOn } from "@/lib/generate/pipeline/adds";
+import { readPack } from "@/lib/generate/pipeline/pack";
 import { readingOf } from "@/lib/measure/page-reading";
 import { readPublications, wentLiveAt } from "@/lib/measure/publications";
 import { readVisits } from "@/lib/publish/reads/visits";
@@ -398,6 +399,7 @@ export async function readDraftRow(a: {
             }),
           }
         : {}),
+      ...((counts) => (counts === undefined ? {} : { answerCounts: counts }))(readPack(row.meta)?.answerCounts),
     },
     ...(adds === null ? {} : { adds }),
     linkRecord: linkRecordAt(row.meta),

@@ -36,12 +36,21 @@ export interface ShapeWords {
   /** What a search asks for is a method, not a product: strategies, tips, ways to. */
   methods: string;
   insights: string;
-  research: string;
   /** Documentation as a page, at the start: what is, how does. */
   documentationStart: string;
   documentation: string;
   /** A question about price inside a sentence. */
   asksPrice: string;
+  /** A statement of what a buyer agrees to: an exclusion, a minimum, cancelling, a refund. */
+  buyingTerms: string;
+  /** What a sale comes with, a price's figure aside: how it is delivered and what is taken off. */
+  offerTerms: string;
+  /** The words of an address, spaces between them, of a section that sells to other businesses, and of one that sells to homes. */
+  tradeSection: string;
+  homeSection: string;
+  /** A buyer or a search named as a business, and as a person at home. */
+  tradeBuyers: string;
+  homeBuyers: string;
   /** A result that sells a service by the engagement: an agency, a consultancy, a list of either. */
   agency: string;
   /** A question about a word itself — its meaning, a synonym, how it is said: another sense than a
@@ -192,16 +201,19 @@ export interface LanguagePack {
   versusSearch(first: string, second: string): string;
   priceSearch(name: string): string;
   forBuyerSearch(name: string, buyer: string): string;
-  /** The search for the job a product is hired for. */
-  jobSearch(job: string): string;
   /** How a page's visible line says when it was updated and when published, as regex alternations (SPEC §7). */
   datedLines: { updated: string; published: string };
   /** How a followed original's sentence, which no model call reads, reports another party's finding ("according to X", "X reported that"), never in the first person. */
   reported: RegExp;
+  /** A sentence, its source's name written as ¤, that gives the source's word or its study's finding: "according to ¤",
+   *  "¤ says", "¤'s July 2025 study of buyers found". Never a mere mention. */
+  credits: RegExp;
 
   // ── A generated page's own words ────────────────────────────────────────
   /** The heading code gives a business section the writer left out. */
   businessHeading(name: string): string;
+  /** The line code prints above a how-to's filled-in example, whose table no source backs. */
+  madeUp: string;
   /** The business's own measurement, on the page's subject, its day already written out (SPEC §7 *Two pools of facts*). */
   ownData: {
     /** `count` of `total` AI answers named `named` (a competitor where null); not `counted`, a count is all or none, said plainly. */
@@ -212,6 +224,8 @@ export interface LanguagePack {
   };
   /** How a sentence opens that leans on the one before it, lower case (`standalone_lead`). */
   backReferences: readonly string[];
+  /** How else a sentence opens whose subject is in the one before it: "Its plans…", „Sie kostet…“ (the polite „Sie erhalten…“ is not one). */
+  subjectBefore: RegExp;
   /** Where a sentence makes the product it names first the better pick for a need ("Otterly is the better pick if…"). */
   prefersRival: RegExp;
   /** The words a page speaks in as its business (the first person plural): a sentence in them is the business's claim. */

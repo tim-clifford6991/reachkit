@@ -5,7 +5,7 @@ import { REFRESH_MIN_AGE_DAYS } from "@/lib/config/constants";
 import { measured } from "@/lib/measure/measured";
 import type { KnownMatch } from "@/lib/known-content/types";
 import { DAY_MS } from "@/lib/scan/weekly/week";
-import { FAMILY_OF, type Evidence } from "../types";
+import { FAMILY_OF, type Evidence, type Opportunity } from "../types";
 import type { Candidate } from "./candidate";
 
 export interface KnownContentGate {
@@ -16,6 +16,8 @@ export interface KnownContentGate {
   read?: (candidate: Candidate) => Promise<KnownMatch | null>;
   /** Whether readiness will hold this candidate as covered whatever title it is given, so no fit or title is bought for it. */
   held?: (candidate: Candidate) => Promise<boolean>;
+  /** The searches of the site's live pages that hold this topic by their words, for the merge judgement to decide. */
+  coveredBy?: (row: Pick<Opportunity, "targetQuery" | "title" | "type" | "family" | "evidence">) => Promise<string[]>;
   /** Whether the site's destination can publish an update of this page.
    *  The same predicate readiness applies (`canUpdateFrom`). */
   canUpdate: (url: string) => boolean;

@@ -43,7 +43,7 @@ export interface MarketChange {
   weak?: Weak;
   reportedOn: string;
   words: string[];
-  claims: { url: string; publisher: string; publishedAt: string; quote: string }[];
+  claims: { url: string; publisher: string; publishedAt: string; quote: string; /** When the event was, as the report states it. */ eventOn?: string }[];
   /** The days the change was first and last read on. */
   firstSeen: string;
   lastSeen: string;
@@ -164,7 +164,7 @@ export async function buyMarketChanges(
   return told(kept.flatMap(({ story, names, weak, fate }) => {
     const claims = facts.flatMap((fact) => {
       const report = story.find((page) => page.url === fact.url);
-      return report === undefined ? [] : [{ url: report.url, publisher: report.source, publishedAt: report.publishedAt, quote: fact.passage }];
+      return report === undefined ? [] : [{ url: report.url, publisher: report.source, publishedAt: report.publishedAt, quote: fact.passage, ...(fact.eventOn === undefined ? {} : { eventOn: fact.eventOn }) }];
     });
     // A change one publisher's claims carry is never stated.
     if (new Set(claims.map((claim) => publisherOf({ url: claim.url, domain: claim.publisher }))).size < MARKET_CHANGES.sources) {

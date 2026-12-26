@@ -7,6 +7,7 @@
 // other claim is kept as read. No model call: 0¢.
 import { parseMarkup } from "@/lib/markup";
 import { RESEARCH, RIVAL_PRICE_MAX_AGE_D } from "@/lib/config/constants";
+import { hostOf } from "@/lib/host";
 import { isPlatformDomain, registrableDomain } from "@/lib/market/rivals/domains";
 import { visibleText } from "@/lib/measure/parse";
 import { isAccountPage } from "@/lib/site-profile/knowledge/priority";
@@ -18,6 +19,7 @@ import type { PackClaim } from "./pack";
 import type { ReadPage } from "./read-page";
 import type { MarketFact } from "./research";
 import { topicWords } from "@/lib/opportunities/intent";
+import { quotable, quotationsIn } from "../rules/people";
 import { namedIn, repeats } from "./source-tier";
 
 /** A passage of a read page with the outside pages it links: where a statistic says it came from. */
@@ -33,15 +35,22 @@ export type ReadOriginal = (url: string) => Promise<ReadPage | null>;
 export interface ReportedPage {
   url: string;
   label: string;
+  /** What the reporting page says where it links it, so the picking call sees which fact it holds. */
+  said?: string;
   /** The reporting page is about it: its title names the publisher, and the link says what the title says. */
   subject: boolean;
 }
+
+/** A host where a platform itself speaks ("developers.google.com"), never its users or its listings. */
+const OWN_VOICE_RE = /^(?:about|blog|business|developers?|engineering|help|news|newsroom|press|status|support|transparency)\./i;
+/** Whether an address is somebody's profile, post or listing on a platform, which publishes nothing of its own. */
+export const listingOnly = (url: string): boolean => isPlatformDomain(hostOf(url)) && !OWN_VOICE_RE.test(hostOf(url));
 
 const BLOCKS = "p, li, blockquote, td, figcaption";
 const MOST_BLOCKS = 60;
 const MOST_READ = 5;
 
-/** The passages of a page that state a figure and link another site, each with those links in order. */
+/** The passages of a page that state a figure or quote someone and link another site, each with those links in order. */
 export function sourcedBlocks(html: string, pageUrl: string): SourcedBlock[] {
   const own = registrableDomain(pageUrl);
   const out: SourcedBlock[] = [];
@@ -52,12 +61,12 @@ export function sourcedBlocks(html: string, pageUrl: string): SourcedBlock[] {
     read += inner.length;
     if (read > MOST_READ * html.length) break;
     const text = squash(visibleText(inner));
-    if (!/\d/.test(text)) continue;
+    if (!/\d/.test(text) && quotationsIn(text).length === 0) continue;
     const hrefs = block.querySelectorAll("a[href]").flatMap((a) => {
       try {
         const url = new URL(a.getAttribute("href") ?? "", pageUrl);
         const domain = registrableDomain(url.hostname);
-        return /^https?:$/.test(url.protocol) && domain !== null && domain !== own && !isPlatformDomain(domain) ? [url.href] : [];
+        return /^https?:$/.test(url.protocol) && domain !== null && domain !== own && !listingOnly(url.href) ? [url.href] : [];
       } catch {
         return [];
       }
@@ -85,15 +94,15 @@ export function reportedPages(html: string, page: { url: string; title: string }
     if (links.length === 0) continue;
     // Once a block, for all its links: a name is looked for in the whole of the block's words.
     const domains = [...new Set(links.map((link) => link.domain))].map((domain) => ({ domain }));
-    const titled = new Set(namedIn(page.title, domains)), said = new Set(namedIn(squash(visibleText(inner)), domains));
+    const words = squash(visibleText(inner)), titled = new Set(namedIn(page.title, domains)), said = new Set(namedIn(words, domains));
     for (const { url, domain, a } of links) {
       if (found.has(url.href) || (!titled.has(domain) && !said.has(domain))) continue;
       const label = squash(visibleText(a.innerHTML));
       const shared = [...topicWords(`${label} ${url.pathname.replace(/[^\p{L}\p{N}]+/gu, " ")}`)].filter((word) => about.has(word)).length;
-      if (shared > 0) found.set(url.href, { url: url.href, label, subject: titled.has(domain) && shared >= 2, shared });
+      if (shared > 0) found.set(url.href, { url: url.href, label, said: words.slice(Math.max(0, words.indexOf(label) - 120)), subject: titled.has(domain) && shared >= 2, shared });
     }
   }
-  return [...found.values()].sort((x, y) => Number(y.subject) - Number(x.subject) || y.shared - x.shared).slice(0, RESEARCH.reported).map(({ url, label, subject }) => ({ url, label, subject }));
+  return [...found.values()].sort((x, y) => Number(y.subject) - Number(x.subject) || y.shared - x.shared).slice(0, RESEARCH.reported).map(({ url, label, said, subject }) => ({ url, label, said, subject }));
 }
 
 /** The most pages followed from the repeating one toward the publisher. */
@@ -110,19 +119,20 @@ function figuresOf(text: string): string[] {
 /** A figure that names one finding: a share, or a number of three digits or more. "12" alone could be anything. */
 const telling = (figure: string): boolean => figure.endsWith("%") || figure.replace(/\D/g, "").length >= 3;
 
-/** The original's own sentence that states the most of the passage's figures, one of them telling; `null` where none does. */
+/** The original's own sentence that holds the passage's quotation, else states the most of its figures, one of them telling; `null` where none does. */
 function originalSentence(passage: string, text: string): string | null {
-  const wanted = figuresOf(passage);
+  const wanted = figuresOf(passage), quoted = quotationsIn(passage);
   let best: { sentence: string; held: number } | null = null;
-  for (const sentence of text.split(/(?<=[.!?])\s+|\n+/).map(squash)) {
+  for (const sentence of text.split(/(?<=[.!?])\s+(?!\p{Ll})|\n+/u).map(squash)) {
     if (sentence.length < 20 || sentence.length > 400) continue;
+    if (quoted.some((words) => quotable(sentence).includes(words))) return sentence;
     const held = figuresOf(sentence).filter((figure) => wanted.includes(figure));
     if (held.some(telling) && (best === null || held.length > best.held)) best = { sentence, held: held.length };
   }
   return best?.sentence ?? null;
 }
 
-/** Each figure the claims call judged repeated, or left unjudged as a dated statistic beside a link, cited to the first
+/** Each quotation the claims call judged repeated, cited to the first linked page that says it, else kept as second-hand; and each figure it judged so, or left unjudged as a dated statistic beside a link, cited to the first
  *  linked page that states it as its own, else left out; one judged the page's own is kept as read. `reported` is how the
  *  language attributes a finding, for the original's sentence, which no call reads. A page two claims share is read once,
  *  and no read is waited for past `RESEARCH.followMs`, so the step keeps its time. The claims keep their order. */
@@ -140,13 +150,15 @@ export async function toOriginals(
     return held;
   };
   const follow = async (fact: MarketFact): Promise<MarketFact | null> => {
-    const borrowed = repeats(fact) && figuresOf(fact.passage).length > 0;
-    const hrefs = fact.product === undefined && fact.judged?.ownFinding !== true && (borrowed || statisticYear(fact.passage, null) !== null) ? linkedFrom(fact, pages) : [];
+    const figured = figuresOf(fact.passage).length > 0, borrowed = repeats(fact) && figured, quotes = repeats(fact) && quotationsIn(fact.passage).length > 0;
+    // A news story's figure stays its report where no original states it.
+    const reports = fact.kind === "recent" && fact.judged?.ownFinding === false && figured;
+    const hrefs = fact.product === undefined && fact.judged?.ownFinding !== true && (borrowed || reports || quotes || statisticYear(fact.passage, null) !== null) ? linkedFrom(fact, pages) : [];
     for (const href of hrefs.slice(0, 2)) {
       const found = await publisherOf(fact.passage, href, once);
       if (found !== null && !reported.test(found.sentence)) return citedAt(fact, found);
     }
-    return borrowed || hrefs.length > 0 ? null : fact;
+    return borrowed || (hrefs.length > 0 && !reports && !quotes) ? null : fact;
   };
   const followed: (MarketFact | null)[] = [], queue = [...facts.entries()];
   const worker = async (): Promise<void> => {
@@ -163,7 +175,7 @@ function citedAt(fact: MarketFact, { page, sentence }: { page: ReadPage; sentenc
   return {
     url: page.url, title: page.title, readAt: new Date(page.readAt), passage: sentence, kind: fact.kind, via: fact.url,
     ...(fact.about === undefined ? {} : { about: fact.about }),
-    ...aged({ ...datesOf(page), passage: sentence, ...(fact.timeliness === undefined ? {} : { timeliness: fact.timeliness }) }),
+    ...aged({ ...datesOf(page), passage: sentence, timeliness: fact.timeliness, eventOn: fact.eventOn }),
   };
 }
 
@@ -210,7 +222,7 @@ export function staleRivalPrice(claim: Pick<PackClaim, "kind" | "readAt">, now: 
 /** Whether an address may never be a page's grounding or one of its sources, on any site: a
  * sign-in, account, basket, checkout or legal page (SPEC §7). The read of the customer's own pages
  * leaves them out already (`./grounding.ts`); this holds the same line for everything else the
- * pack carries an address for. */
-export function neverASource(url: string): boolean {
-  return isAccountPage(url) || derivePurpose({ url, title: "", h1: "" }) === "legal";
+ * pack carries an address for. A competitor's own terms (`product`) are what its refund and tax are read off. */
+export function neverASource(url: string, product?: string): boolean {
+  return isAccountPage(url) || (product === undefined && derivePurpose({ url, title: "", h1: "" }) === "legal");
 }

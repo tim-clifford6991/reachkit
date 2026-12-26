@@ -53,6 +53,16 @@ function withStems(words: readonly string[]): Set<string> {
   return new Set(words.flatMap((word) => [word, stem(word)]));
 }
 
+const WORK = "[\\p{L}-]*(?:studie|umfrage|erhebung|untersuchung|auswertung|analyse|bericht|test|zahlen|daten)";
+const SAYS = "(?:sagt|schreibt|berichtet|nennt|empfiehlt|rät|warnt|zeigte?|fand|misst|zählte?|ergab|ergibt|belegt|ermittelte|kommt zu|kam zu)(?!\\p{L})";
+const CREDITS = [
+  `(?<!\\p{L})(?:laut|nach Angaben (?:von|des|der)) (?:(?:de[mrs]|eine[mrs]?) )?(?:(?:[\\p{L}\\p{N}-]+ ){0,3}${WORK} (?:[^,;]{1,40} )?(?:von|vom|des|der) )?¤`,
+  `¤(?: ?\\([^)]{1,40}\\)|,[^,;]{1,80},)? (?:selbst )?(?:${SAYS}|zufolge)`,
+  `¤s?(?:-| (?:[\\p{L}\\p{N}-]+ ){0,4})${WORK}(?!\\p{L})[^;]* ${SAYS}`,
+  `(?<!\\p{L})${WORK} (?:[^,;]{1,40} )?(?:von|vom|des|der) ¤[^;]* ${SAYS}`,
+  "¤ hat [^;]*(?:herausgefunden|gezeigt|festgestellt|ermittelt|gemessen|gezählt|berichtet)",
+].join("|");
+
 export const DE: LanguagePack = {
   language: "de",
   joinsWords: true,
@@ -121,14 +131,19 @@ export const DE: LanguagePack = {
     informationalStart: "was (?:ist|sind|bedeutet)|warum|wieso|wer|wann|wo",
     definition: "definitionen|bedeutung",
     compare: "vergleich(?:e|en)?|vergleichen|erfahrungen|erfahrungsberichte?|bewertungen|testsieger",
-    guideStart: "wie (?:kann|können|mach\\p{L}*|erstell\\p{L}*|richte|installier\\p{L}*|man|ich)",
+    guideStart: "wie (?:kann|können|mach\\p{L}*|erstell\\p{L}*|richte|installier\\p{L}*|man|ich|(?!lange |oft |viele? )\\p{L}+ (?:man|ich))",
     guide: "schritt für schritt|schritte|einrichten|einrichtung|installieren|konfigurieren|anleitung(?:en)?|checkliste|vorlagen?|selber machen|selbst machen",
     methods: "(?:\\p{L}*(?:strategien?|taktiken|techniken|methoden?|maßnahmen)|tipps(?: und tricks)?|wege|möglichkeiten)(?= (?:für|zu|zum|zur|gegen|um|bei|beim|im|in|am|mit|ohne|von|wenn|auf)|$)",
     insights: "neuigkeiten|aktuell(?:e[sn]?)?|neu in|änderungen|neuerungen|diese[sn]? (?:jahr|monat|woche)",
-    research: "statistik(?:en)?|zahlen|daten|studien?|bericht|umfragen?|forschung",
     documentationStart: "was ist|was sind|wie funktioniert|wie funktionieren",
     documentation: "dokumentation|doku|referenz|erklärt|erklärung|bedeutung|leitfaden|ratgeber|funktionen|schnittstellen?",
     asksPrice: "kosten|kostet|preise?|teuer|günstig\\p{L}*|billig\\p{L}*|wie viel|wieviel",
+    buyingTerms: "(?:rück)?erstatt\\p{L}*|geld[- ]zurück\\p{L}*|kündig\\p{L}*|kündbar|storn\\p{L}*|widerruf\\p{L}*|\\p{L}*garantie|gewährleistung|nicht (?:enthalten|inbegriffen|inklusive)|anzahlung|mindest(?:laufzeit|bestellwert|abnahme|menge)|\\p{L}*zuschlag|anfahrt(?:skosten|spauschale)|liefer(?:kosten|gebühr)|aufpreis",
+    offerTerms: "(?:kostenlos|gratis|frei)\\p{L}*(?: [\\p{L}-]+){0,2} (?:lieferung|versand|zustellung)|(?:versand|liefer)kosten(?:frei|los)|(?:lieferung|versand) (?:frei haus|innerhalb|in \\d|am (?:nächsten|selben|gleichen))|(?:liefern|geliefert) \\p{L}* ?(?:innerhalb|in \\d|am (?:nächsten|selben|gleichen))|\\d+ ?% (?:rabatt|nachlass)|\\p{L}*rabatte?|skonto|zahlungsziel|(?:auf|per) rechnung|lieferung am (?:nächsten|selben) (?:tag|werktag)",
+    tradeSection: "(?:für |fuer )?(?:geschäftskunden|geschaeftskunden|firmenkunden|gewerbekunden|gewerbe|großhandel|grosshandel|händler|haendler|wiederverkäufer|wiederverkaeufer|firmen)(?: (?:preise|konditionen|bestellung|lieferung))?",
+    homeSection: "(?:für |fuer )?(?:privatkunden|privathaushalte|endkunden|verbraucher)",
+    tradeBuyers: "geschäftskunden|firmenkunden|gewerbekunden|gewerbe|gewerblich\\p{L}*|großhandel|händler|firmen|unternehmen|betriebe?|büros?|selbstständige|freiberufler|für (?:restaurants|cafés|hotels|vermieter)",
+    homeBuyers: "privatkunden|privathaushalte?|haushalte?|zuhause|zu hause|verbraucher|familien|eigenheim\\p{L}*|hausbesitzer|privatpersonen",
     agency: "agentur(?:en)?|berater|beratung|beratungen|dienstleister|dienstleistungen?|firmen|unternehmen",
     wordSense: "synonyme?|gegenteil|anderes wort|wort|wörter|bedeutung|definition|aussprache|duden|kreuzworträtsel",
     appended: "und|plus|inklusive|einschließlich|aber|oder|stattdessen",
@@ -217,10 +232,11 @@ export const DE: LanguagePack = {
   versusSearch: (first, second) => `${first} vs ${second}`,
   priceSearch: (name) => `${name} preise`,
   forBuyerSearch: (name, buyer) => `${name} für ${buyer}`,
-  jobSearch: (job) => `wie kann man ${job}`,
   datedLines: { updated: "zuletzt aktualisiert|aktualisiert|stand", published: "veröffentlicht|erschienen" },
   reported: /^(?!.*\b(?:wir|unsere?[mnrs]?)\b).*(?:\blaut\b|\bzufolge\b|\b(?:berichtet|berichtete|fand|ergab|schätzt|schätzte|zeigte|kam zu dem Schluss),? dass\b)/is,
+  credits: new RegExp(CREDITS, "iu"),
   businessHeading: (name) => `So macht es ${name}`,
+  madeUp: "Ein Beispiel mit erfundenen Namen und Ergebnissen, das zeigt, wie es ausgefüllt wird:",
   ownData: {
     answers(date, count, total, counted, named) {
       const [who, one] = counted
@@ -236,6 +252,7 @@ export const DE: LanguagePack = {
   },
   ownVoice: /\b(?:[Ww]ir|[Uu]ns(?:er|ere|erem|eren|erer|eres)?)\b/,
   backReferences: ["dies", "diese", "dieser", "dieses", "das ist", "das heißt", "das bedeutet", "das macht", "damit", "dadurch", "es", "wie erwähnt", "auch", "derselbe", "dieselbe", "dasselbe"],
+  subjectBefore: /^(?:er|seine?[mnrs]?|sie (?:\p{L}+t|wird|kann|muss|soll|darf|will))(?!\p{L})/iu,
   prefersRival: /(?<![\p{L}])(?:ist|sind|wäre|bleibt) (?:die |das |eine )?(?:bessere|beste|richtige|günstigere|einfachere) (?:Wahl|Option|Lösung)(?![\p{L}])/iu,
 
   question(keyword) {

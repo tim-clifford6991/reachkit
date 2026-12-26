@@ -16,7 +16,7 @@ export function isRising(evidence: Opportunity["evidence"] | null | undefined): 
 /** The fit a row ranks and scores in: one no pass has judged as a judged 2, neither lifted nor dropped. */
 export const fitOf = (o: Pick<Opportunity, "businessFit">): number => o.businessFit ?? 2;
 
-type Scorable = Pick<Opportunity, "businessFit" | "volume" | "source"> & {
+type Scorable = Pick<Opportunity, "businessFit" | "volume"> & {
   evidence?: Opportunity["evidence"] | null;
   fitBand?: Opportunity["fitBand"];
 };
@@ -28,10 +28,6 @@ function demandOf(o: Scorable): number {
   return volume !== null || askedBeside ? POINTS.demand.asked : 0;
 }
 
-function aiGapOf(o: Scorable): boolean {
-  return o.source === "ai_gap" || (o.evidence?.family === "earn" && o.evidence.source?.surface === "ai_answer");
-}
-
 /** The row's points and the parts they sum from, in a fixed order. */
 export function pointsOf(o: Scorable): Omit<PlanReason, "rule"> {
   const parts: PlanReason["parts"] = [];
@@ -39,7 +35,6 @@ export function pointsOf(o: Scorable): Omit<PlanReason, "rule"> {
   if (fit > 0) parts.push({ part: "fit", n: fit });
   const demand = demandOf(o);
   if (demand > 0) parts.push({ part: "demand", n: demand });
-  if (aiGapOf(o)) parts.push({ part: "ai_gap", n: POINTS.aiGap });
   if (isRising(o.evidence)) parts.push({ part: "rising", n: POINTS.rising });
   // Too big for the site today ranks lower, and is still written when nothing ranks above it.
   if (o.fitBand === OUTSIZED) parts.push({ part: "outsized", n: POINTS.outsized });

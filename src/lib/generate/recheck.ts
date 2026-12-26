@@ -22,6 +22,7 @@ import type { HardRule, RuleFailure, SiteRuleInputs } from "./rules/types";
 import type { StoredReport } from "@/lib/scan/report";
 import type { DraftPatch, DraftRow, SiteFacts } from "./store";
 import { confirmedForWriting } from "./voice/confirmed";
+import type { PromptProfile } from "./voice/profile-block";
 
 /** Every model call refused, so the re-check buys nothing. */
 const REFUSED: CostContext = {
@@ -36,6 +37,8 @@ export interface RecheckWorld {
   site: SiteRuleInputs;
   facts: readonly SourcedFact[];
   demoPhrases?: readonly string[];
+  /** The business's confirmed profile as it stands, for a version that is read against today's facts. */
+  profile?: PromptProfile | null;
   opportunity: Opportunity;
   now: Date;
 }
@@ -172,9 +175,9 @@ function storedFit(row: DraftRow, stopped: readonly RuleFailure[], page: { title
 }
 
 /** The site's own sets as the battery reads them: its rules, the facts it allows, and the demo text it must not repeat. */
-export async function siteSets(siteId: string, site: SiteFacts, report: StoredReport): Promise<Pick<RecheckWorld, "site" | "facts" | "demoPhrases">> {
+export async function siteSets(siteId: string, site: SiteFacts, report: StoredReport): Promise<Pick<RecheckWorld, "site" | "facts" | "demoPhrases" | "profile">> {
   const confirmed = await confirmedForWriting({ siteId, domain: site.domain });
   const facts = allowedFacts(await readAllFacts({ siteId }), confirmed.factsOff);
   const demoPhrases = [...(await readDemoPhrases({ siteId }).catch(() => [])), ...confirmed.factsOff];
-  return { site: siteRulesOf(site, report, await (await import("./day-refresh")).newSite(siteId, new Date())), facts, demoPhrases };
+  return { site: siteRulesOf(site, report, await (await import("./day-refresh")).newSite(siteId, new Date())), facts, demoPhrases, profile: confirmed.profile };
 }

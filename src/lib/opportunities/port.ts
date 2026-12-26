@@ -127,8 +127,6 @@ export interface OpportunityStore {
   marketFor(siteId: string, a?: { quoted: true }): Promise<{
     market: MarketConclusion | null;
     competitors: readonly string[];
-    /** The site's tracked buyer prompts, the branded ones left out. Absent reads as none. */
-    prompts?: readonly string[];
     /** The site's knowledge base as fit is shown it. Absent or `null` reads as none. */
     knowledge?: KnowledgeDigest | null;
     /** Where the business serves (`sites.market.area`). Absent or `null` reads as nowhere named. */

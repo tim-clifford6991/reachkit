@@ -32,6 +32,16 @@ it.each([["timing out", () => Promise.reject(new Error("Request timed out."))], 
   expect(new Set(facts.filter((fact) => fact.kind === "top_result").map((fact) => fact.url)).size).toBe(3);
 });
 
+it("a full batch is asked for no more than one answer holds, and a long page of a rival still shows its refund and trial", async () => {
+  createMock.mockReset().mockResolvedValue(toolUseMessage({ claims: [], pages: [] }));
+  const rest = `${"word ".repeat(3000)}All fees are non-refundable. ${"word ".repeat(300)}Try it with a 7-day free trial. ${"word ".repeat(300)}`.trim();
+  await readClaims(cost, pages.map((page) => ({ ...page, rest })), { locale: { country: "US", language: "en" }, search: "plan pricing", rivals: [], today: new Date("2026-11-22"), calls: 1 });
+  const asked = JSON.stringify(createMock.mock.calls[0]![0]);
+  expect(asked).toContain("At most 3 a page");
+  // Seven pages are read, three of them no rival's own.
+  expect([asked.split("All fees are non-refundable.").length - 1, asked.split("7-day free trial").length - 1]).toEqual([4, 4]);
+});
+
 it("research whose every claims call and half is cut off is pending, so no page is written from it", async () => {
   createMock.mockReset().mockResolvedValue(cutOff);
   const log = vi.spyOn(console, "log").mockImplementation(() => {});

@@ -4,10 +4,11 @@ import "../env";
 import { describe, expect, it } from "vitest";
 import {
   FAMILY_OF,
-  OPPORTUNITY_TYPES,
   type Family,
   type OpportunityType,
 } from "../../../src/lib/opportunities/types";
+
+const OPPORTUNITY_TYPES = Object.keys(FAMILY_OF) as (keyof typeof FAMILY_OF)[];
 
 describe('§7\'s table plus SPEC §0\'s Earn — "Types, closed enum"', () => {
   it("the enum is exactly the ten, in §7's own order, the page fix beside unblock, and Earn last", () => {

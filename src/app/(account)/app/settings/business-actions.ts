@@ -30,6 +30,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { SIGNIN_PATH } from "@/lib/account/identity/addresses";
+import { saysAny } from "@/lib/generate/rules/text";
 import { BUSINESS_LISTS, type BusinessEdits, type BusinessList } from "@/lib/site-profile/business/types";
 import { SETTINGS_TAB_HREF } from "./tabs";
 import { FOUNDER_QUESTIONS, founderAnswers } from "@/lib/site-profile/knowledge/types";
@@ -199,7 +200,7 @@ export async function switchFactOnAction(form: FormData): Promise<SettingAnswer>
   if (passage === "") return REFUSED;
   const answer = await write((stored) => ({
     ...stored,
-    factsOff: stored.factsOff.filter((entry) => entry !== passage),
+    factsOff: stored.factsOff.filter((entry) => !saysAny(passage, new Set([entry]))),
   }));
   revalidatePath(PAGE_DETAIL, "page");
   return answer;

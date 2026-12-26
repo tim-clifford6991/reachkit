@@ -2,7 +2,7 @@
 // topics and their top-up, the rivals' monthly re-check where due, and the health checks. `run.ts` loads the snapshot and hands over here.
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { CAPS, PLAN_DEPTH, TOPIC_FIT } from "@/lib/config/constants";
+import { PLAN_DEPTH, TOPIC_FIT } from "@/lib/config/constants";
 import { HEALTH_CHECKS, parseHealth } from "@/lib/scan/health";
 import type { ScanStatus } from "@/lib/scan/store";
 import { finishWeekly } from "@/lib/scan/weekly";
@@ -38,19 +38,17 @@ export async function replayWeekly(a: {
   const checkedAfter = checkedAt();
   const health = parseHealth(JSON.parse(psql(`select coalesce(health, 'null'::jsonb) from public.scans where id = '${a.scanId}';`).trim() || "null"));
 
-  const supply = JSON.parse(psql(`select read from public.ops_events where kind = 'supply_pass' and code = '${a.scanId}' order by id desc limit 1;`).trim() || "{}") as { have?: number; topUp?: { fired: boolean; have: number; sources: Record<string, { offered: number; added: number }>; rejected: Record<string, number>; bought?: { seeds: string[]; cents: number; degraded?: string } } | null };
+  const supply = JSON.parse(psql(`select read from public.ops_events where kind = 'supply_pass' and code = '${a.scanId}' order by id desc limit 1;`).trim() || "{}") as { have?: number; topUp?: { fired: boolean; have: number; sources: Record<string, { offered: number; added: number }>; rejected: Record<string, number> } | null };
   const topUp = supply.topUp ?? null;
   const rows = JSON.parse(psql(`select coalesce(jsonb_agg(to_jsonb(f) order by f.created_at), '[]'::jsonb) from public.fetches f where f.created_at >= '${a.loadedAt}';`).trim() || "[]") as Bought[];
   const topics = JSON.parse(psql(`select coalesce(jsonb_agg(jsonb_build_object('target_query', o.target_query, 'volume', o.volume, 'business_fit', o.business_fit, 'ready', o.ready, 'unready_reason', o.unready_reason, 'fit_fact', o.evidence->'fitFact', 'status', o.status, 'family', o.family) order by o.created_at), '[]'::jsonb) from public.opportunities o where o.site_id = '${a.siteId}' and o.created_at >= '${a.loadedAt}';`).trim() || "[]") as Topic[];
   const after = count();
-  const topUpCents = rows.filter((row) => row.activity === "topup").reduce((sum, row) => sum + Number(row.cost_cents), 0);
 
   a.say(`\nWeekly derivation: ${before} writable before, ${after} after (PLAN_DEPTH ${PLAN_DEPTH})`);
   if (topUp === null) a.say("  top-up: not run");
   else {
     a.say(`  top-up: ${topUp.fired ? "fired" : "not fired"} at ${topUp.have}; ${Object.entries(topUp.sources).map(([n, s]) => `source ${n} offered ${s.offered}, added ${s.added}`).join("; ")}`);
     a.say(`  rejected: ${Object.entries(topUp.rejected).filter(([, n]) => n > 0).map(([why, n]) => `${why} ${n}`).join(", ") || "none"}`);
-    if (topUp.bought !== undefined) a.say(`  bought: seeds ${topUp.bought.seeds.join(", ") || "none"}; ${cents(topUp.bought.cents)} of ${cents(CAPS.WEEK_C)}${topUp.bought.degraded === undefined ? "" : `; degraded ${topUp.bought.degraded}`}`);
   }
   a.say(`\nRivals: ${checkedAfter === checkedBefore ? `no re-check concluded, last checked ${checkedBefore}` : `re-checked ${checkedAfter}, before that ${checkedBefore}`}`);
   a.say("\nHealth");
@@ -61,9 +59,7 @@ export async function replayWeekly(a: {
   for (const row of rows) a.say(`  ${row.activity ?? "?"}  ${row.source}  ${cents(Number(row.cost_cents))}`);
 
   const checks: [boolean, string][] = [
-    [topUpCents <= CAPS.WEEK_C, `top-up ledger rows within WEEK_C: ${cents(topUpCents)}`],
     [topUp === null || topUp.fired === topUp.have < PLAN_DEPTH, "the top-up fires only under PLAN_DEPTH"],
-    [topUpCents === 0 || topUp?.fired === true, "the top-up spends only on a short week"],
     [after >= 7 || topUp?.fired === true, `at least 7 writable, or the top-up tried: ${after}`],
     [health?.checks.length === HEALTH_CHECKS.length, `the pass recorded its health: ${health?.checks.length ?? 0} of ${HEALTH_CHECKS.length} checks`],
   ];
