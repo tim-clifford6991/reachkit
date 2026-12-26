@@ -108,26 +108,20 @@ export function envelope(result: unknown): unknown {
 
 /** Anthropic's SDK client for a scan: the profile of the home page, the
  *  question phrasing (as the vendor answers under a forced tool, issue
- *  512), and §7's labeller, which keeps the type the evidence derived and
- *  proposes a slug and a title. Every input is recorded in `calls`. */
+ *  512) and the fit judgement. Every input is recorded in `calls`. */
 export function anthropicForScan(a: { profile: object; calls: string[] }) {
   class FakeAnthropic {
     messages = {
       create: async (request: { system?: string; messages: { content: string }[] }) => {
         const input = (await import("../llm/fixtures")).askedOf(request);
         a.calls.push(input);
-        if (input.includes("Label an already-derived")) {
-          const asked = JSON.parse(input) as { derivedType: string; derivedSlug: string; targetQuery: string };
-          const typing = { type: asked.derivedType, slug: asked.derivedSlug, title: `The best ${asked.targetQuery}` };
-          return { content: [{ type: "text", text: JSON.stringify(typing) }], usage: { input_tokens: 900, output_tokens: 220 } };
-        }
         if (input.includes('"home"')) {
           return { content: [{ type: "text", text: JSON.stringify(a.profile) }], usage: { input_tokens: 900, output_tokens: 220 } };
         }
         const { toolUseMessage } = await import("../llm/fixtures");
         // The fit judgement scores every search it is shown, naming the first knowledge passage.
         const fit = JSON.parse(input) as { task?: string; searches?: { i: number }[] };
-        if (fit.task?.startsWith("Score each search's business fit")) return toolUseMessage({ scores: fit.searches!.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })), strongest: [] }, 900, 220, "topic-fit");
+        if (fit.task?.startsWith("Score each search's business fit")) return toolUseMessage({ scores: fit.searches!.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })) }, 900, 220, "topic-fit");
         const keywords = (JSON.parse(input) as { keywords: { id: string; keyword: string }[] }).keywords;
         return toolUseMessage(
           { questions: keywords.map((row) => ({ id: row.id, text: `What's the best ${row.keyword}?` })) },

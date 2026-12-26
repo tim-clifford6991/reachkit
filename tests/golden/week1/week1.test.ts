@@ -66,7 +66,7 @@ function askedRows(site: PanelSite, asked: readonly AskedBeside[]): OpportunityR
   const rivals = site.market.rivals.flatMap((rival) => [rival.name.toLowerCase(), brandOf(rival.domain)]);
   const taken = new Set(site.rows.map((row) => queryKey(row.target_query ?? "")));
   return askedTopics(asked, AT)
-    .filter((topic) => !taken.has(queryKey(topic.query)) && askedOnMarket(topic.query, { market: site.market, own, rivals }))
+    .filter((topic) => !taken.has(queryKey(topic.query)) && askedOnMarket(topic.query, { own, rivals }))
     .map((topic, n) => {
       const type = SHAPES.comparison.test(topic.query) ? "comparison_page" : "keyword_page";
       const row = rowOf(site.domain, { query: topic.query, status: "open", type, fit: TOPIC_FIT.gate, volume: null, ready: false }, site.rows.length + n);

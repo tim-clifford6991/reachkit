@@ -19,7 +19,7 @@ import type { MarketConclusion } from "../../src/lib/market/infer/types";
 import type { Profile } from "../../src/lib/market/questions/profile";
 import type { HostedOwnPages } from "../../src/lib/publish/destinations/hosted/own-page";
 import { dismissedSearchesOf } from "../../src/lib/opportunities/row";
-import { topTensOf } from "../../src/lib/opportunities/cluster";
+import { topTensOf, type Dismissal } from "../../src/lib/opportunities/cluster";
 import type { AskedBeside } from "../../src/lib/opportunities/derive/topics";
 import type { OwnLivePage } from "../../src/lib/opportunities/refresh";
 import type { JudgedVersion } from "../../src/lib/opportunities/rank/kinds";
@@ -27,6 +27,8 @@ import type { StoredReport } from "../../src/lib/scan/report";
 import type { InventoryRow } from "../../src/lib/site-profile/types";
 
 export interface MemoryState {
+  /** The passes' ledger of the rows they merged away. */
+  merged?: ReadonlyMap<string, Dismissal>;
   /** What buyers were seen asking beside the site's searches (D62's store,
    *  issue 1519); absent reads as none. */
   asked?: AskedBeside[];
@@ -199,7 +201,7 @@ export function memoryStore(state: MemoryState): OpportunityStore {
     async dismissedSearches(siteId) {
       return state.rows
         .filter((row) => row.site_id === siteId && row.status === "dismissed" && row.family !== "fix")
-        .flatMap(dismissedSearchesOf);
+        .flatMap((row) => dismissedSearchesOf(row, state.merged?.get(row.id)));
     },
 
     async setCluster(opportunityId, clusterKey, absorbedQueries) {

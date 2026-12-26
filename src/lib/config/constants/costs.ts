@@ -179,7 +179,6 @@ export const INFERENCE_MAX_RETRIES = 0 as const;
  *   offerings, kind and reach: ~120 more.
  * - `question-phrasing` — at most `BATTERY.QUESTIONS` `{ id, text }`
  *   pairs of one question each: ~30 a pair, ~360 needed.
- * - `opportunity-typing` — `{ type, slug, title }`: ~60 needed.
  * - `generate.write`, `generate.fix` — a whole page in parts (SPEC §7).
  * - `generate.fit_check` — `{ suspected: { index, claims, of, nearest, supported }[] }`, at most 15 of ~80 each: a
  *   cut-off answer is no answer, and every sentence of the business would then be dropped. */
@@ -199,25 +198,21 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
    *  beside the seven fields: ~120 more. */
   profile: 900,
   "question-phrasing": 800,
-  "opportunity-typing": 256,
   /** `{ pairs: { search, sameAs }[] }` over at most the pass's candidates:
    *  ~25 a pair. Sized to a whole batch pairing: 2,397 tokens in is about 70 topics, ~1,750 out, cut off at 512.
    *  About 1¢ reserved at the Haiku price, under the fit call's peak in `TYPING_RESERVE_C`. */
   "topic-same-question": 2048,
-  /** `{ scores: { i, fit, fact, angles }[], strongest: number[] }` over at
+  /** `{ scores: { i, fit, fact, angles }[], subjects }` over at
    *  most `TOPIC_FIT.maxCandidates` searches: ~21 a score as the model writes
-   *  it, and ~60 an angle, two on each 3 (at most `TOPIC_FIT.topShare`), so
-   *  about 4,300 at 80. Bounded by `TYPING_RESERVE_C`. */
-  "topic-fit": 4608,
+   *  it, and ~60 an angle, two on at most `TOPIC_FIT.titled` 3s, so
+   *  about 4,300 at 80, and ~3 an index in `subjects`, ~500 with its names. Bounded by `TYPING_RESERVE_C`. */
+  "topic-fit": 5120,
   /** `{ titles: { i, angles }[] }` over a committed week's untitled new pages, at most `PLAN_DEPTH` (10): ~60 an
    *  angle, two each, ~1,300 at 10. About 3¢ reserved at the Sonnet price, under `CAPS.WEEK_C`. */
   "topic-title": 2048,
   /** `{ problems: string[], decisions: string[] }`, at most
-   *  `BUYER_SEARCHES.max` searches of at most twelve words: ~18 each. */
+   *  `BUYER_SEARCHES.max` searches: ~15 each, ~30 for a long one. */
   "topic-buyer-searches": 700,
-  /** `{ typed: number[] }` over at most `BUYER_SEARCHES.maxChecked`
-   *  indexes: ~4 each. */
-  "topic-typed": 400,
   /** SPEC §7 (stage 3): the whole page in one call — its title, short answer, takeaways, every
    * section, closing line and buyer questions. A list page's body word costs up to 3.25 output
    * tokens with its links, FAQ and parts' framing (7,520 tokens for 2,311 words), and the same
@@ -288,17 +283,14 @@ export const INFERENCE_MAX_OUTPUT_TOKENS = Object.freeze({
 export const INFERENCE_TEMPERATURE: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> =
   Object.freeze({
     "topic-buyer-searches": 0,
-    "topic-typed": 0,
     // The same page read twice says the same thing about the business.
     "site-knowledge": 0,
   });
 
 /** A call site whose whole call may outlast its tier's `INFERENCE_TIMEOUT_MS`, in milliseconds; none is on the free path. */
 export const INFERENCE_SITE_TIMEOUT_MS: Readonly<Partial<Record<keyof typeof INFERENCE_MAX_OUTPUT_TOKENS, number>>> = Object.freeze({
-  "opportunity-typing": 20_000,
   "topic-same-question": 20_000,
   "topic-buyer-searches": 20_000,
-  "topic-typed": 20_000,
   "generate.news_fit": 20_000,
 });
 
@@ -321,7 +313,6 @@ export const INFERENCE_REUSE_D: Readonly<Partial<Record<keyof typeof INFERENCE_M
   "site-profile": 30,
   "question-phrasing": 30,
   "topic-buyer-searches": 30,
-  "opportunity-typing": 30,
 });
 
 export const CACHE_WINDOWS_D = Object.freeze({

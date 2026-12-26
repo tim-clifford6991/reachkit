@@ -163,11 +163,15 @@ export function supabaseOpportunityStore(): OpportunityStore {
     },
 
     async dismissedSearches(siteId) {
-      const { data, error } = await everyRow(() =>
-        dbAdmin().from("opportunities").select("id, target_query, volume, stopped, absorbed_queries").eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix").order("id")
-      );
+      const { opsEvents } = await import("@/lib/ops/events");
+      const [{ data, error }, passes] = await Promise.all([
+        everyRow(() => dbAdmin().from("opportunities").select("id, target_query, volume, stopped, absorbed_queries, business_fit").eq("site_id", siteId).eq("status", "dismissed").neq("family", "fix").order("id")),
+        // Each pass's ledger names what it merged and into what; one that cannot be read leaves every topic dismissed.
+        opsEvents("supply_pass", { siteId }).catch(() => []),
+      ]);
       if (error) throw new Error(`opportunities.dismissedSearches: ${error.message}`);
-      return (data ?? []).flatMap(dismissedSearchesOf);
+      const merged = new Map(passes.flatMap((pass) => (pass.read?.dismissed ?? []).map((one) => [one.id, one] as const)));
+      return (data ?? []).flatMap((row) => dismissedSearchesOf(row, merged.get(row.id)));
     },
 
     setCluster: (opportunityId, clusterKey, absorbedQueries) => updateRow("setCluster", opportunityId, { cluster_key: clusterKey, absorbed_queries: [...absorbedQueries] }),
@@ -214,11 +218,6 @@ export function supabaseOpportunityStore(): OpportunityStore {
     async marketFor(siteId, a) {
       const { readSiteMarket } = await import("@/lib/market/infer/stored");
       const site = await readSiteMarket(siteId);
-      const { readPromptSet } = await import("@/lib/market/prompts/store");
-      // A site with no set yet, or one that could not be read, has none.
-      const prompts = await readPromptSet(siteId)
-        .then((set) => set.prompts.filter((prompt) => prompt.kind !== "branded").map((prompt) => prompt.text))
-        .catch(() => []);
       // SPEC §6: the knowledge base beside it. A read that fails is `null` (`readKnowledgeBase`
       // never throws).
       const { readKnowledgeBase, knowledgeDigest, quotedDigest } = await import("@/lib/site-profile/knowledge/read");
@@ -231,7 +230,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
       const { readBusinessEdits } = await import("@/lib/site-profile/business/edits");
       const buyers = current === null ? null : await readBusinessEdits(siteId).then((edits) => edits.answers.buyers ?? null).catch(() => null);
       const market = current === null ? null : spokenMarket(current, buyers);
-      return { market, competitors: site?.competitors ?? [], prompts, knowledge, area: site?.stored.area?.place ?? null };
+      return { market, competitors: site?.competitors ?? [], knowledge, area: site?.stored.area?.place ?? null };
     },
 
     async commitPlan(siteId, entries, keepAfter) {

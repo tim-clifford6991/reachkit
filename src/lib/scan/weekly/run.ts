@@ -11,8 +11,6 @@
 // the week then reads `not_measured` with its next due date.
 import { killSwitchEngaged } from "@/jobs/kill-switch";
 import { cachedRivalRows, deriveForPass } from "@/lib/opportunities";
-import { topUpSpend } from "@/lib/market/questions/top-up-buy";
-import { FREE_SCAN_POLICY_VERSION } from "../ceilings";
 import { accountForWeek, type UnmeasuredPart } from "./account";
 import { hasActiveAccess } from "@/lib/account/billing";
 import { claimWeek, readSiteZone, releaseWeek } from "./store";
@@ -120,7 +118,6 @@ export async function finishWeekly(a: WeeklyPass, claim: WeeklyClaim, measured: 
             siteId: a.siteId,
             report,
             hasActiveAccess: true,
-            topUp: topUpSpend(claim.scanId, FREE_SCAN_POLICY_VERSION),
             rivalRows: cachedRivalRows(a.siteId),
           });
         } finally {

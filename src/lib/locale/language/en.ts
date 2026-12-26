@@ -158,7 +158,6 @@ export const EN: LanguagePack = {
   versusSearch: (first, second) => `${first} vs ${second}`,
   priceSearch: (name) => `${name} pricing`,
   forBuyerSearch: (name, buyer) => `${name} for ${buyer}`,
-  jobSearch: (job) => `how to ${job.length === 0 ? job : job[0]!.toLowerCase() + job.slice(1)}`,
   datedLines: { updated: "last updated|last modified|updated|revised", published: "first published|published|posted" },
   reported: /^(?!.*\b(?:we|our)\b).*(?:\baccording to\b|\b(?:reported|reports|found|finds|said|says|revealed|estimated|estimates|concluded)\s+that\b)/is,
   credits: new RegExp(CREDITS, "iu"),

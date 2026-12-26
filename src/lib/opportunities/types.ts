@@ -199,8 +199,11 @@ export type WriteRival = { domain: string; url: Measured<string>; position: Meas
 export type StoppedInputs = { topResults: string[]; rivals: string[]; searches: string[] };
 
 /** §7's evidence, by family; every value is copied at creation, so an explanation still reads right after the next pass.
- *  `unscored` is why the row's `business_fit` is null, until a pass scores it; `titledFor` the pass its title was last asked for. */
-export type Evidence = { unscored?: string; titledFor?: string } & (
+ *  `unscored` is why the row's `business_fit` is null, until a pass scores it; `titledFor` the pass its title was last asked
+ *  for; `subject` what its searcher is sorting out, as the fit call named it, absent until a pass names it;
+ *  `apart` the searches that share its top ten and were judged another question, none a live page's at the time;
+ *  `uncovered` the searches of live pages near its words, judged not to answer it. */
+export type Evidence = { unscored?: string; titledFor?: string; subject?: string; apart?: string[]; uncovered?: string[] } & (
   | {
       family: "write";
       query: string;
@@ -212,9 +215,6 @@ export type Evidence = { unscored?: string; titledFor?: string } & (
        *  demand observed, not measured. `newSince` is the earlier week's read of `term` that did not show it. */
       askedBeside?: { term: string; serpAt: Date; newSince?: Date };
       trend?: ReadTrend;
-      /** A search ReachKit composed from the market's own words, which needs a buyer seen asking
-       * it. Absent on every other topic, and on a composed one derived before. */
-      composed?: true;
       /** The search comparing rivals that this comparison with the business stands in for. */
       inPlaceOf?: string;
       topUp?: true; // the week's top-up added it, which the commit's record counts
@@ -390,6 +390,7 @@ export type PlaceRule =
   | "linked by AI: one more in its cluster";
 
 /** One part of a row's points, as the plan stores it. */
+/** `ai_gap` scores no row now; a stored reason may still hold it. */
 export type PointPart = "fit" | "demand" | "ai_gap" | "rising" | "timely" | "linked_by_ai" | "new_site" | "outsized" | "no_demand" | "no_footprint" | "works_here" | "not_working_here";
 
 /** `opportunities.plan_reason`: the points a committed row ranked by, the parts they sum from, and the rule that placed it. */
