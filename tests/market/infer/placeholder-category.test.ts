@@ -25,6 +25,7 @@ const ANSWER = {
   synonyms: ["payroll service", "online payroll"],
   differentiators: ["built-in benefits"],
   notOurMarket: ["accounting software"],
+  watch: ["payroll tax"],
   categoryReason: "The headline sells payroll.",
   kind: MARKET_SCHEMA.shape.kind.options[0],
   servesCity: "",
