@@ -35,8 +35,9 @@ function answersRead(report: Counted): { by: "named" | "linked"; at: Date | stri
   return { by: "linked", at: report.aiAnswers?.reusedFrom ?? report.aiAnswers?.measuredAt ?? report.verdict.measuredAt, reads: linked };
 }
 
-/** The block that closes the comparison's section, or `null` where the scan holds too few answers or nothing to count. */
-export function answerCounts(report: Counted, a: { rows: readonly TableRow[]; rivals: readonly NamedRival[]; neverClaim: readonly string[]; language: Language }): string | null {
+/** The block that closes the comparison's section, or `null` where the scan holds too few answers or nothing to count. The
+ *  market's sites stand on a `list` alone: they are no help in choosing between two products. */
+export function answerCounts(report: Counted, a: { rows: readonly TableRow[]; rivals: readonly NamedRival[]; neverClaim: readonly string[]; language: Language; list: boolean }): string | null {
   if (!report.complete) return null;
   const say = (key: CopyKey, vars?: Record<string, string | number>): string => copyIn(a.language, key, vars);
   const { by, at, reads: all } = answersRead(report);
@@ -67,6 +68,7 @@ export function answerCounts(report: Counted, a: { rows: readonly TableRow[]; ri
     return block(by === "named" ? "body.answers.named.heading" : "body.answers.linked.heading", by === "named" ? "body.answers.named" : "body.answers.linked", "body.table.option", known.map((row) => [row.name, of(row.count)]), known.length < counts.length);
   }
 
+  if (!a.list) return null;
   // A page never sends its reader to a competitor. Of a local trade the scan knows only a few, so there a site stands only
   // where it is a known platform or public body, or the scan's own results show it listing or reporting on others.
   const theirs = [...a.rivals, ...a.rows, ...(report.rivals.kind === "unmeasured" ? [] : report.rivals.value)].map((rival) => rival.domain);
