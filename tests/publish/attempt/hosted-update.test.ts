@@ -12,7 +12,9 @@ const db = fakeDb();
 vi.mock("@/lib/db", () => ({ dbAdmin: () => db.client, db: () => db.client }));
 vi.mock("next/cache", () => ({ revalidateTag: () => undefined }));
 
+import { ownLivePages } from "@/lib/opportunities/refresh";
 import { publish } from "@/lib/publish/attempt";
+import { takeDown } from "@/lib/publish/attempt/take-down";
 import { livePageBySlug, livePagesForSite } from "@/lib/publish/destinations/hosted";
 import { hostedOwnPagesOfSite } from "@/lib/publish/destinations/hosted/store";
 import type { GuardDeps } from "@/lib/publish/machine";
@@ -111,6 +113,20 @@ describe("a hosted site updates a page ReachKit published there", () => {
     expect(db.rows("publications").find((row) => row.id === "pub-0")).toMatchObject({ unpublished_at: AT.toISOString(), unpublish_outcome: "replaced" });
     expect(update.search_reading).toEqual({ at: "2026-09-14T00:00:00.000Z" });
     expect((await livePagesForSite("s1", "blog.example.com"))[0]?.firstPublishedAt).toEqual(new Date("2026-09-12T09:00:00.000Z"));
+  });
+});
+
+describe("the list of live pages we wrote, after an update publishes", () => {
+  it("keeps our page at its new version until the customer takes it down, and never holds a page of theirs", async () => {
+    seed(OWN_PAGE);
+    for (const row of db.rows("opportunities")) row.evidence = { family: row.family, shortfall: { kind: "due", cause: "link" } };
+    await publishUpdate();
+    expect((await ownLivePages("s1")).map((page) => [page.url, page.row.id, page.markdown])).toEqual([[OWN_PAGE, "o1", "# The checklist, answered"]]);
+    db.rows("opportunities")[0]!.family = "improve";
+    expect(await ownLivePages("s1")).toEqual([]);
+    db.rows("opportunities")[0]!.family = "write";
+    expect(await takeDown({ draftId: "d1", userId: "u1", deps: { announce: async () => undefined } })).toEqual({ ok: true });
+    expect(await ownLivePages("s1")).toEqual([]);
   });
 });
 
