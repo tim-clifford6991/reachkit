@@ -212,6 +212,8 @@ export interface LanguagePack {
   };
   /** How a sentence opens that leans on the one before it, lower case (`standalone_lead`). */
   backReferences: readonly string[];
+  /** How else a sentence opens whose subject is in the one before it: "Its plans…", „Sie kostet…“ (the polite „Sie erhalten…“ is not one). */
+  subjectBefore: RegExp;
   /** Where a sentence makes the product it names first the better pick for a need ("Otterly is the better pick if…"). */
   prefersRival: RegExp;
   /** The words a page speaks in as its business (the first person plural): a sentence in them is the business's claim. */
