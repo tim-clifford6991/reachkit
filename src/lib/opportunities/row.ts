@@ -105,13 +105,13 @@ export interface DismissedSearch {
 const MERGED: ReadonlySet<Dismissal["by"]> = new Set<Dismissal["by"]>(["key", "top_ten", "same_question"]);
 
 /** The dismissed rows' searches as the passes' ledgers explain them: a row's own, and with a stopped topic's every one
- *  it absorbed or a pass folded into it, though the row was never told. */
+ *  it absorbed or a pass judged one question with it. Folds by shared results or the market's words may be other topics. */
 export function dismissedSearchesOf(rows: readonly Pick<OpportunityRow, "id" | "target_query" | "volume" | "stopped" | "absorbed_queries" | "business_fit">[], passes: readonly { dismissed?: readonly Dismissal[]; folded?: readonly Fold[] }[]): DismissedSearch[] {
   const lost = new Map(passes.flatMap((pass) => pass.dismissed ?? []).map((one) => [one.id, one] as const));
   const folds = passes.flatMap((pass) => pass.folded ?? []);
   return rows.flatMap((row) => {
     const stopped = row.stopped === true, dismissal = lost.get(row.id);
-    const queries = [row.target_query, ...(stopped ? [...(row.absorbed_queries ?? []), ...folds.flatMap((fold) => (fold.into === row.id ? [fold.query] : []))] : [])];
+    const queries = [row.target_query, ...(stopped ? [...(row.absorbed_queries ?? []), ...folds.flatMap((fold) => (fold.into === row.id && fold.by === "same_question" ? [fold.query] : []))] : [])];
     return queries.flatMap((query) => (query === null ? [] : [{ id: row.id, query, volume: row.volume, stopped, fit: row.business_fit ?? null, ...(dismissal === undefined ? {} : MERGED.has(dismissal.by) ? { merged: dismissal } : { recorded: true as const }) }]));
   });
 }

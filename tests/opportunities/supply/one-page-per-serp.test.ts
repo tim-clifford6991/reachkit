@@ -236,6 +236,14 @@ describe("a topic merged into another", () => {
     expect(await after("leaking tap how to fix", [], [])).toEqual([]);
   });
 
+  it.each(["top_ten", "key"] as const)("is not stopped with one it was only folded into by %s", async (by) => {
+    expect(await after(X, [row("y", Y, stopped)], [], { folded: [{ query: X, into: "y", by }] })).toEqual(["open"]);
+  });
+
+  it("a stopped service leaves another the market calls by the same name", async () => {
+    expect(await after("emergency plumber austin", [row("y", "drain cleaning austin", stopped)], [])).toEqual(["open"]);
+  });
+
   it("stays dismissed for a pass whose merge judgement gave no answer", async () => {
     const rows = () => [row("p", OTHER, { status: "done" }), row("y", Y, {}), wasX()];
     expect(await after(X, rows(), [merged("x", X, "y")], { unread: true })).toEqual(["dismissed"]);

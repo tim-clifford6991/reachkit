@@ -165,7 +165,7 @@ export async function deriveOpportunities(c: CostContext, a: DeriveInput): Promi
   const judgedAgain = (row: DismissedSearch) => row.fit !== 0 && (row.recorded === true || (row.merged !== undefined && row.merged.by !== "key" && endOf(row.merged.into) === "open"));
   const dismissed = everDismissed.filter((row) => row.stopped || !(orphaned(row) || judgedAgain(row)));
   // A stop is on the topic, so the same words in another order or form are stopped with it; two brands never are one.
-  const wordsOf = (query: string | null) => clusterKey(query, [], market);
+  const wordsOf = (query: string | null) => clusterKey(query, []);
   const stoppedWords = new Set(dismissed.flatMap((row) => (row.stopped ? (wordsOf(row.query) ?? []) : [])));
   const refused = (candidate: Pick<Candidate, "targetQuery" | "volume">) => dismissedUnchanged(candidate, dismissed) || stoppedWords.has(wordsOf(candidate.targetQuery) ?? "");
   let stillDismissed = 0;
