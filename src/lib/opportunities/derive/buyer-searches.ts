@@ -33,9 +33,9 @@ const WRITE_TASK = [
   "Write the searches this product's buyers type into Google, or ask an AI assistant, in the buyer's own words.",
   "`market` is the product's buyer, the job they hire it for and how the vendor names its category; `prompts` are questions those buyers put to answer engines.",
   "The category and its synonyms are the vendor's labels. Do not copy one into a search unless buyers really say it that way.",
-  `Give at least ${BUYER_SEARCHES.minProblems} \`problems\`: a how-to or a why about the pain itself, as someone who has never heard of the category would type it, naming the everyday things they use.`,
+  `Give at least ${BUYER_SEARCHES.minProblems} \`problems\`: a how-to or a why about the pain itself, as someone who has never heard of the category would type it, naming the everyday things they use. Put first at least ${BUYER_SEARCHES.minTasks} tasks they do themselves around what they buy, each a short whole how-to such as 'how to stop a tap dripping' or 'how to keep bread fresh', and fewer only where they do none.`,
   "Give `decisions`, at least one on each: what they type to decide what to buy, before they pick a seller — the types there are, how those differ, what to look for, what it costs, the mistakes to avoid, how to choose — naming what they are buying in their everyday words.",
-  `At most ${BUYER_SEARCHES.max} in all. Each is ${BUYER_SEARCHES.minWords + 1} to ${BUYER_SEARCHES.maxWords - 1} lowercase words, names neither the product nor a rival, and no two ask the same question.`,
+  `At most ${BUYER_SEARCHES.max} in all. Each is ${BUYER_SEARCHES.minWords + 1} to ${BUYER_SEARCHES.aimWords} lowercase words, never a sentence about their situation, names neither the product nor a rival, and no two ask the same question.`,
 ].join(" ");
 
 function shaped(text: string): string | null {

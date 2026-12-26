@@ -10,7 +10,7 @@ import { placeOf } from "@/lib/locale/place";
 import { placelessSeeds } from "@/lib/market/questions/offerings";
 import { brandOf, classifyIntent, ownBrandTokens, passesRelevanceGuard } from "@/lib/market/questions/select";
 import { isCategoryName } from "@/lib/market/rivals/category-name";
-import { malformedSearch } from "@/lib/market/questions/well-formed";
+import { malformedSearch, thingsNamed } from "@/lib/market/questions/well-formed";
 import { measured, unmeasured, type Measured } from "@/lib/measure/measured";
 import type { StoredReport } from "@/lib/scan/report";
 import { DAY_MS } from "@/lib/scan/weekly/week";
@@ -239,6 +239,13 @@ export function askedOfReport(report: Pick<StoredReport, "questions" | "serps">)
   });
 }
 
+/** What the report's stored searches and the market's names show to be a thing, so a how-to naming one with no verb is no search. */
+export function thingsOf(a: { report: StoredReport; market: MarketConclusion | null }): ReadonlySet<string> {
+  const read = a.report.market.kind === "unmeasured" ? [] : a.report.market.value.suggestions.map((row) => row.keyword);
+  const beside = askedOfReport(a.report).flatMap((serp) => [...serp.peopleAlsoAsk, ...serp.related]);
+  return thingsNamed([...read, ...beside], a.market === null ? [] : [a.market.category, ...a.market.synonyms]);
+}
+
 /**
  * SPEC §6: the questions and related searches buyers were seen asking beside the site's searches, as topics: each
  * SERP's "People also ask" first, one from each SERP in turn so no one search fills the list, then its related searches
@@ -364,6 +371,7 @@ export function proposedTopics(a: {
   for (const row of suggestions) {
     if (!volumes.has(queryKey(row.keyword))) volumes.set(queryKey(row.keyword), row.volume);
   }
+  const things = thingsOf(a);
   const trends = new Map(suggestions.map((row) => [queryKey(row.keyword), row.trend] as const).reverse());
   // SPEC §6: a comparison search the pass read the volume of carries it; one nobody searches stays unmeasured.
   for (const [search, volume] of Object.entries(a.market?.demand?.searches ?? {})) {
@@ -374,7 +382,7 @@ export function proposedTopics(a: {
     if (key === "" || seen.has(key) || out.length >= a.max) return;
     if (rivalBrandOnly(key, { market: a.market, own, rivals }) || namesOwnOnly(key, { own, rivals })) return;
     // A search nobody would type as it stands is no topic.
-    if (malformedSearch(key, a.market?.rivals) !== null) return;
+    if (malformedSearch(key, a.market?.rivals, things) !== null) return;
     seen.add(key);
     out.push({ query: key, source, volume: volumes.get(key) ?? null, rival, ...(trends.get(key) === undefined ? {} : { trend: trends.get(key) }), ...more });
   };
@@ -512,10 +520,11 @@ export function askedSupply(a: {
   const { own, rivals } = brandsOf(a);
   const brands = [...own, ...rivals];
   const seen = new Set([...a.taken, ...a.dismissed, ...a.refused].map(queryKey));
+  const things = thingsOf(a);
   const usable = (query: string): boolean =>
     !seen.has(queryKey(query)) &&
     askedOnMarket(query, { market: a.market, own, rivals }) &&
-    malformedSearch(query, a.market?.rivals) === null &&
+    malformedSearch(query, a.market?.rivals, things) === null &&
     !rivalBrandOnly(query, { market: a.market, own, rivals });
 
   // §6.7's relevance guard holds a question no pass judged, such as an acronym's other field. No profile, none.
