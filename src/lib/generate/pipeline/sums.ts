@@ -21,6 +21,11 @@ export interface Rate {
 const UNIT_RE = new RegExp(`(?<![\\p{L}])(?:${UNIT}|${EVERY})(?![\\p{L}])`, "giu");
 const WEEK_RE = /^(?:week|woche)$/i;
 const overTime = (unit: string): boolean => MONTH_RE.test(unit) || WEEK_RE.test(unit);
+const periodOf = (unit: string): RegExp | undefined => [MONTH_RE, WEEK_RE, YEAR_RE].find((period) => period.test(unit));
+/** The month, and any longer time, wherever a text names one: "billed annually", "bei jährlicher Zahlung", "12 months". */
+const MONTHLY_RE = /(?<!\p{L})(?:mo|month\p{L}*|monat\p{L}*)(?!\p{L})/iu;
+const LONGER_RE = /(?<!\p{L})(?:yr|year\p{L}*|annual\p{L}*|annum|quarter\p{L}*|quartal\p{L}*|jahr\p{L}*|\p{L}*jähr\p{L}*)(?!\p{L})|\d[\s-]*(?:months?|monate?n?)(?!\p{L})/iu;
+const EVERY_LAST_RE = new RegExp(`\\s+(?:${EVERY})$`, "iu");
 /** Words that say a price holds only at the start. */
 const OPENING_RE = /(?<!\p{L})(?:first|intro\p{L}*|trial|then|afterwards|ersten?|danach|probe\p{L}*)(?!\p{L})/iu;
 const DIGITS_RE = /\d(?:[\d.,]*\d)?/;
@@ -33,7 +38,12 @@ export function rateOf(text: string): Rate | null {
   if (at === undefined || amounts.length > 1 || RETIRED_RE.test(text)) return null;
   const head = text.slice(0, at.index), rest = text.slice(at.index + at[0].length);
   if (RANGE_BEFORE_RE.test(head)) return null;
-  const per = PER_RE.exec(rest)?.[0] ?? "", tail = rest.slice(per.length), units = per.match(UNIT_RE) ?? [];
+  const per = PER_RE.exec(rest)?.[0] ?? "", tail = rest.slice(per.length), named = per.match(UNIT_RE) ?? [];
+  // "$95 /mo Monthly" says its month twice, and is paid once.
+  const units = named.filter((unit, i) => periodOf(unit) === undefined || named.findIndex((each) => periodOf(each) === periodOf(unit)) === i);
+  const periods = units.flatMap((unit) => periodOf(unit) ?? []);
+  // A month's price billed by the year is no monthly plan, and a period the price itself does not name leaves it unclear.
+  if (periods.length > 1 || (LONGER_RE.test(text) && !periods.includes(YEAR_RE)) || (MONTHLY_RE.test(text) && !periods.includes(MONTH_RE))) return null;
   // Words straight after the price may change what it buys, and a number after it a term; neither is guessed at.
   // A price card runs into its next line ("€29 /month Save €52 For small teams"): a price by time alone stands whatever
   // it buys, unless it is an opening one.
@@ -42,7 +52,7 @@ export function rateOf(text: string): Rate | null {
   const written = at[0].trim(), from = FROM_BEFORE_RE.exec(head)?.[0] ?? "";
   // A page may write a decimal either way ("49.90 €" on a German page); a mark before three digits groups them.
   const value = Number(DIGITS_RE.exec(written)![0].replace(/[.,](?=\d{3}(?!\d))/g, "").replace(",", "."));
-  return Number.isFinite(value) && value > 0 ? { value, written, text: `${from}${written}${per}`.trim(), units } : null;
+  return Number.isFinite(value) && value > 0 ? { value, written, text: `${from}${written}${units.length < named.length ? per.replace(EVERY_LAST_RE, "") : per}`.trim(), units } : null;
 }
 
 /** An amount in the rate's own currency and its sign's place, its digits as the page's language writes them. */
@@ -55,7 +65,7 @@ export function moneyAs(rate: Pick<Rate, "written">, value: number, language: La
  *  else's only where it is said of no product. What code makes of it goes on the claim's `sums`. */
 export function claimRate(claim: PackClaim): Rate | null {
   const competitor = claim.product !== undefined;
-  return (competitor ? claim.kind === "rival_pricing" && planToName(claim) !== false : claim.about === undefined) ? rateOf(claim.passage) : null;
+  return (competitor ? claim.kind === "rival_pricing" && planToName(claim) !== false && !LONGER_RE.test(claim.plan ?? "") : claim.about === undefined) ? rateOf(claim.passage) : null;
 }
 
 /** What the first of `texts` to say so says of tax, in its own words. */
