@@ -170,8 +170,7 @@ export function supabaseOpportunityStore(): OpportunityStore {
         opsEvents("supply_pass", { siteId }).catch(() => []),
       ]);
       if (error) throw new Error(`opportunities.dismissedSearches: ${error.message}`);
-      const merged = new Map(passes.flatMap((pass) => (pass.read?.dismissed ?? []).map((one) => [one.id, one] as const)));
-      return (data ?? []).flatMap((row) => dismissedSearchesOf(row, merged.get(row.id)));
+      return dismissedSearchesOf(data ?? [], passes.flatMap((pass) => pass.read ?? []));
     },
 
     setCluster: (opportunityId, clusterKey, absorbedQueries) => updateRow("setCluster", opportunityId, { cluster_key: clusterKey, absorbed_queries: [...absorbedQueries] }),

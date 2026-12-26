@@ -11,7 +11,7 @@ import type { Profile } from "../../../src/lib/market/questions/profile";
 import { measured } from "../../../src/lib/measure/measured";
 import { deriveForPass } from "../../../src/lib/opportunities/pass";
 import { readOpportunity, type OpportunityRow } from "../../../src/lib/opportunities/row";
-import { collapse } from "../../../src/lib/opportunities/cluster";
+import { collapse, type Dismissal } from "../../../src/lib/opportunities/cluster";
 import { fakeCost } from "../cost";
 import { toolUseMessage } from "../../llm/fixtures";
 import { memoryStore, newMemoryState, type MemoryState } from "../memory-store";
@@ -26,7 +26,7 @@ vi.mock("@anthropic-ai/sdk", () => ({
   },
 }));
 
-const { FIT_CALL_SITE } = await import("../../../src/lib/opportunities/derive/fit");
+const { FIT_CALL_SITE, judgeFit } = await import("../../../src/lib/opportunities/derive/fit");
 
 const PROFILE: Profile = {
   category: "plumbing services",
@@ -109,6 +109,18 @@ describe("a setup pass whose fit call is cut off", () => {
     await pass();
     expect(whys().every(([fit, why]) => fit !== null && why === undefined)).toBe(true);
   });
+
+  it("asks no later batch once one ran out of time twice, and names why on every search", async () => {
+    createMock.mockReset().mockRejectedValue(Object.assign(new Error("Request timed out."), { name: "APIConnectionTimeoutError" }));
+    const calls = async (count: number) => {
+      createMock.mockClear();
+      const searches = Array.from({ length: count }, (_, i) => ({ query: `topic ${i}`, source: "problem" as const }));
+      const read = await judgeFit(fakeCost().ctx, { searches, market: MARKET, profile: PROFILE, domain: "austinplumbery.com", max: count });
+      expect([...read.unscored.values()]).toEqual(searches.map(() => "timeout"));
+      return createMock.mock.calls.length;
+    };
+    expect(await calls(200)).toBe(await calls(80));
+  });
 });
 
 describe("a topic a page of the site covers", () => {
@@ -182,5 +194,58 @@ describe("one page per distinct results page", () => {
     const row = (id: string, query: string, fit: number, status: string, apart?: string[]) => readOpportunity({ id, site_id: SITE_ID, scan_id: "earlier", type: "keyword_page", family: "write", target_query: query, target_ref: query, volume: fit === 3 ? null : 900, evidence: { family: "write", ...(apart && { apart }) }, fit_band: "winnable", status, business_fit: fit, cluster_key: null, absorbed_queries: [], ready: true, created_at: AT.toISOString() } as unknown as OpportunityRow);
     const gone = (apart?: string[]) => collapse({ existing: [row("why", "why is my water heater leaking", 3, "open", apart), row("company", "water heater repair company", 2, "open")], candidates: [], brandTokens: [], topTens }).dismiss.map(({ id, into }) => [id, into]);
     expect([gone(), gone(["water heater repair company"])]).toEqual([[["company", "why"]], []]);
+  });
+});
+
+describe("a topic merged into another", () => {
+  const [X, Y, OTHER] = ["why does my tap keep dripping", "how to fix a leaking tap", "leaking tap repair steps"];
+  const row = (id: string, query: string, over: Partial<OpportunityRow>) =>
+    ({ id, site_id: SITE_ID, scan_id: "earlier", type: "answer_page", family: "write", target_query: query, target_ref: id, proposed_slug: null, title: null, volume: null, evidence: { family: "write", query, volume: { kind: "unmeasured", reason: "no_data", at: AT.toISOString() }, fitFact: null }, acceptance: { form: "top20", query }, fit_band: "winnable", status: "open", business_fit: 3, source: "problem", page_type: "answer", cluster_key: id, absorbed_queries: [], ready: true, unready_reason: null, created_at: AT.toISOString(), ...over }) as OpportunityRow;
+  const gone = { status: "dismissed" as const }, stopped = { ...gone, stopped: true };
+  const merged = (id: string, query: string, into: string | null, by: Dismissal["by"] = "same_question") => [id, { id, query, into, by }] as const;
+  const wasX = () => row("x", X, gone);
+  /** The statuses of `query`'s rows after a pass whose fit call scores every search 3 and whose merge call finds no pair, or fails. */
+  const after = async (query: string, rows: OpportunityRow[], ledger: ReturnType<typeof merged>[], a: { folded?: MemoryState["folded"]; unread?: true } = {}) => {
+    createMock.mockImplementation(async (request: { messages: { content: string }[]; tools?: { name: string }[] }) => {
+      const site = request.tools?.[0]?.name;
+      if (site === "topic-same-question" && a.unread !== true) return toolUseMessage({ pairs: [], apart: [] }, 900, 30, site);
+      if (site !== FIT_CALL_SITE) throw new Error("no model for this call");
+      const { searches } = JSON.parse(request.messages[0]!.content) as { searches: { i: number }[] };
+      return toolUseMessage({ scores: searches.map(({ i }) => ({ i, fit: 3, fact: 0, angles: [] })) }, 900, 300, FIT_CALL_SITE);
+    });
+    Object.assign(state, { asked: [{ term: "tap repair", peopleAlsoAsk: [query], related: [], at: AT }], merged: new Map(ledger), folded: a.folded });
+    state.rows.push(...rows);
+    await deriveForPass(fakeCost().ctx, { tier: "weekly", siteId: SITE_ID, report: report(), hasActiveAccess: true });
+    return state.rows.filter((one) => one.target_query === query).map((one) => one.status);
+  };
+
+  it.each<[string, () => OpportunityRow[], ReturnType<typeof merged>[]]>([
+    ["the customer stopped or took down", () => [row("y", Y, stopped), wasX()], [merged("x", X, "y")]],
+    ["a page took in when it was drafted", () => [row("z", OTHER, { status: "done", absorbed_queries: [Y] }), row("y", Y, gone), wasX()], [merged("x", X, "y")]],
+    ["came back as a row the customer then stopped", () => [row("y", Y, gone), row("y2", Y, stopped), wasX()], [merged("x", X, "y"), merged("y", Y, null, "not_a_search")]],
+  ])("stays dismissed where the other is one %s", async (_, rows, ledger) => {
+    expect(await after(X, rows(), ledger)).toEqual(["dismissed"]);
+  });
+
+  it("returns where a pass dismissed the other for its words", async () => {
+    expect(await after(X, [row("y", Y, gone), wasX()], [merged("x", X, "y"), merged("y", Y, null, "not_a_search")])).toEqual(["dismissed", "open"]);
+  });
+
+  it("is stopped with the other though it never had a row, and so are the other's words in another order", async () => {
+    expect(await after(X, [row("y", Y, stopped)], [], { folded: [{ query: X, into: "y", by: "same_question" }] })).toEqual([]);
+    expect(await after("leaking tap how to fix", [], [])).toEqual([]);
+  });
+
+  it.each(["top_ten", "key"] as const)("is not stopped with one it was only folded into by %s", async (by) => {
+    expect(await after(X, [row("y", Y, stopped)], [], { folded: [{ query: X, into: "y", by }] })).toEqual(["open"]);
+  });
+
+  it("a stopped service leaves another the market calls by the same name", async () => {
+    expect(await after("emergency plumber austin", [row("y", "drain cleaning austin", stopped)], [])).toEqual(["open"]);
+  });
+
+  it("stays dismissed for a pass whose merge judgement gave no answer", async () => {
+    const rows = () => [row("p", OTHER, { status: "done" }), row("y", Y, {}), wasX()];
+    expect(await after(X, rows(), [merged("x", X, "y")], { unread: true })).toEqual(["dismissed"]);
   });
 });

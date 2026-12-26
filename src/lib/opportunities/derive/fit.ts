@@ -120,6 +120,11 @@ export async function judgeFit(c: CostContext, a: FitAsk): Promise<FitRead> {
     read.others.forEach((subject, i) => others.set(i, subject));
     read.fits.forEach((judged, i) => fits.set(at + i, judged));
     read.unscored.forEach((why, i) => unscored.set(at + i, why));
+    // A batch that ran out of time twice leaves the rest for the next pass, as the step holding every batch has a clock too.
+    if (read.fits.size === 0 && read.unscored.get(0) === "timeout") {
+      for (let i = at + TOPIC_FIT.maxCandidates; i < end; i += 1) unscored.set(i, "timeout");
+      break;
+    }
   }
   for (let i = end; i < a.searches.length; i += 1) unscored.set(i, "over_limit");
   return { fits, unscored, others };

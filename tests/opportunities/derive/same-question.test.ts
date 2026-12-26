@@ -48,7 +48,7 @@ it("keeps a pair only between two different searches it was shown, in one ledger
     topics: ["best acme"],
     alike: new Map([["acme for small business", ["best acme"]]]),
   });
-  expect(judged).toEqual({ same: new Map([["acme cost", "acme pricing"]]), apart: new Map([["acme for small business", ["best acme"]]]) });
+  expect(judged).toEqual({ same: new Map([["acme cost", "acme pricing"]]), apart: new Map([["acme for small business", ["best acme"]]]), answered: true });
   expect(sources).toEqual([SAME_QUESTION_CALL_SITE]);
 });
 
