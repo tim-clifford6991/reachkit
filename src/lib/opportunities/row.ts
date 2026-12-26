@@ -4,6 +4,7 @@ import type {
   PageType, PlanReason, PlanWriteAs, TopicSource, UnreadyReason, Winnability,
 } from "./types";
 import { isSourceHost } from "@/lib/market/rivals/domains";
+import type { Dismissal, Fold } from "./cluster";
 import { contentTypeOf } from "./content-type";
 
 /** The row as `opportunities` stores it. `jsonb` members arrive parsed and
@@ -90,16 +91,29 @@ export function reviveDates(value: unknown): unknown {
 }
 
 export interface DismissedSearch {
+  id: string;
   query: string;
   volume: number | null;
   stopped: boolean;
+  fit?: number | null;
+  /** The topic a pass merged it into and by which link; absent where it was not merged. */
+  merged?: Pick<Dismissal, "into" | "by">;
+  /** A pass dismissed it for its words alone, by a rule that then had no question of the business or of a page. */
+  recorded?: true;
 }
 
-/** A dismissed row's searches: its own, and a stopped topic's absorbed ones. */
-export function dismissedSearchesOf(row: Pick<OpportunityRow, "target_query" | "volume" | "stopped" | "absorbed_queries">): DismissedSearch[] {
-  const stopped = row.stopped === true;
-  const queries = [row.target_query, ...(stopped ? (row.absorbed_queries ?? []) : [])];
-  return queries.flatMap((query) => (query === null ? [] : [{ query, volume: row.volume, stopped }]));
+const MERGED: ReadonlySet<Dismissal["by"]> = new Set<Dismissal["by"]>(["key", "top_ten", "same_question"]);
+
+/** The dismissed rows' searches as the passes' ledgers explain them: a row's own, and with a stopped topic's every one
+ *  it absorbed or a pass judged one question with it. Folds by shared results or the market's words may be other topics. */
+export function dismissedSearchesOf(rows: readonly Pick<OpportunityRow, "id" | "target_query" | "volume" | "stopped" | "absorbed_queries" | "business_fit">[], passes: readonly { dismissed?: readonly Dismissal[]; folded?: readonly Fold[] }[]): DismissedSearch[] {
+  const lost = new Map(passes.flatMap((pass) => pass.dismissed ?? []).map((one) => [one.id, one] as const));
+  const folds = passes.flatMap((pass) => pass.folded ?? []);
+  return rows.flatMap((row) => {
+    const stopped = row.stopped === true, dismissal = lost.get(row.id);
+    const queries = [row.target_query, ...(stopped ? [...(row.absorbed_queries ?? []), ...folds.flatMap((fold) => (fold.into === row.id && fold.by === "same_question" ? [fold.query] : []))] : [])];
+    return queries.flatMap((query) => (query === null ? [] : [{ id: row.id, query, volume: row.volume, stopped, fit: row.business_fit ?? null, ...(dismissal === undefined ? {} : MERGED.has(dismissal.by) ? { merged: dismissal } : { recorded: true as const }) }]));
+  });
 }
 
 /** The row as the engine reads it: the schema's check constraints keep each cast's closed set, and dates in `evidence`

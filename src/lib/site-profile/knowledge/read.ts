@@ -41,7 +41,7 @@ export function knowledgeDigest(base: KnowledgeBase): KnowledgeDigest {
   return [
     ...base.offerings.slice(0, DIGEST_ITEMS).map((offering) => ({
       about: "offering" as const,
-      text: [offering.name, ...offering.uses.slice(0, 3)].join("; "),
+      text: [offering.name, ...offering.prices.slice(0, 2), ...offering.uses.slice(0, 3)].join("; "),
       source: offering.source,
     })),
     ...items("audience", base.audience),

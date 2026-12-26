@@ -201,8 +201,6 @@ export interface LanguagePack {
   versusSearch(first: string, second: string): string;
   priceSearch(name: string): string;
   forBuyerSearch(name: string, buyer: string): string;
-  /** The search for the job a product is hired for. */
-  jobSearch(job: string): string;
   /** How a page's visible line says when it was updated and when published, as regex alternations (SPEC §7). */
   datedLines: { updated: string; published: string };
   /** How a followed original's sentence, which no model call reads, reports another party's finding ("according to X", "X reported that"), never in the first person. */

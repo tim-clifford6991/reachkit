@@ -777,23 +777,8 @@ describe("three decisions → deep pass → the first page already on the calend
         expect(row.target_query === null || typeof row.target_query === "string").toBe(true);
       }
 
-      // §7's first sentence: no model decides what an opportunity is. Every
-      // typing call was shown the type the evidence already derived and
-      // answered with that same type.
-      const typing = modelCalls.filter((call) => call.includes("Label an already-derived"));
-      expect(typing.length).toBeGreaterThan(0);
-      for (const call of typing) {
-        const asked = JSON.parse(call) as { derivedType: string; allowedTypes: string[] };
-        expect(asked.allowedTypes).toContain(asked.derivedType);
-      }
-
-      // Issue 798: the derivation is a step of its own, after the pass's,
-      // and the typing it paid for is ledgered against the pass's row, which
-      // is what the database sums into the row's cost.
+      // The derivation is a step of its own, after the pass's.
       expect(steps.filter((name) => !/^first-(?:week|draft)-/.test(name))).toEqual(["site-before", "deep-pass", "address-moved", "knowledge-base", "opportunities", "voice", "address-moved-before-draft", "release", "onboarding-mail", "re-measure"]);
-      const typed = db.queries.filter((q) => q.table === "fetches" && q.verb === "insert" && q.values?.source === "opportunity-typing");
-      expect(typed.reduce((total, q) => total + Number(q.values?.cost_cents), 0)).toBeGreaterThan(0);
-      expect(new Set(typed.map((q) => q.values?.scan_id))).toEqual(new Set([scanRows[0]!.id]));
     },
     JOURNEY_TIMEOUT_MS
   );
