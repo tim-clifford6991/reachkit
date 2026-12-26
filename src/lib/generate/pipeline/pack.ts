@@ -5,13 +5,6 @@
 // business*, and cached on disk by `npm run page` — so a page can always be read beside what it was
 // written from.
 //
-// It holds the knowledge base and the founder's answers with the never-claim
-// list, the market and the rivals, the target question, every published and
-// planned page of the site, the business facts read off the site's own
-// pages, the research claims with their addresses and read dates, and — by
-// type — the questions buyers were recorded asking, what the latest pass
-// measured, or the web results of the last 30 days.
-//
 // **Code then holds the pack against the template's *pack must hold* line** (`missingFrom`,
 // `../standard.ts`). A pack short of it writes nothing: the page stops, naming what is missing by
 // its handle. What the written page adds is counted on its own words (`./adds.ts`).
