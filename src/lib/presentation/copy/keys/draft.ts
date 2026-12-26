@@ -303,7 +303,7 @@ export const DRAFT_COPY = Object.freeze({
   "draft.next.working": "it’s working, and that shapes next week’s topics.",
   "draft.next.climbing": "it’s still climbing. We check it again every Monday.",
   "draft.next.not_moving": "it has stopped gaining, and that steers what we write next.",
-  "draft.next.too_early": "our last check didn’t find it in Google’s top 20 for its own search, so it’s too early to tell. We check it again every Monday.",
+  "draft.next.too_early": "our last check didn’t find it in Google’s top 20 for its own search. It’s too early to tell, so we check again every Monday.",
   "draft.next.unmeasured": "we check it on Google every Monday. We ask AI about your pages in turn.",
   "draft.live.stop-note.hosted": "Stop takes this page off your site and drops its topic. You can put it back for {putBackDays} days.",
   "draft.live.pause-lead": "To pause every page:",
