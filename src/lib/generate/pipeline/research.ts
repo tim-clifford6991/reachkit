@@ -286,10 +286,27 @@ export function storedTopTen(report: StoredReport, searches: readonly string[]):
   return serp === undefined || serp.kind === "unmeasured" ? [] : serp.value.organic.map((row) => row.url).filter((url) => googleWrapper(url) === null);
 }
 
+/** What a *current insights* page asks of the news, and the reports of its own event where it stands on one (`src/lib/hot`). */
+interface RecentAsk {
+  searches: readonly string[];
+  days: number;
+  market: Pick<WritingMarket, "category" | "synonyms" | "market">;
+  event?: readonly { url: string; publishedAt?: string; source?: string }[];
+}
+
 interface RecentRead extends ReadPage {
   kind: "recent";
   publishedAt: string;
   source: string;
+}
+
+/** The reports of the page's own event, read whole: the weekly pass kept a few quotations of each, and held them to the market. */
+async function eventPages(c: CostContext, event: NonNullable<RecentAsk["event"]>): Promise<RecentRead[]> {
+  const reads = await Promise.all(event.slice(0, RESEARCH.recentPages).map(async (report) => ({ report, read: await readPage(c, report.url, report.publishedAt) })));
+  return reads.flatMap(({ report, read }) => {
+    const publishedAt = read?.publishedAt ?? report.publishedAt;
+    return read === null || publishedAt === undefined ? [] : [{ ...read, kind: "recent" as const, publishedAt, source: report.source ?? hostOf(read.url) }];
+  });
 }
 
 /** *Current insights*: what the news search dates inside the window, read. One search a term, each
@@ -302,7 +319,7 @@ interface RecentRead extends ReadPage {
  * kept, and where the call cannot be made or does not answer, none is. */
 async function recentPages(
   c: CostContext,
-  a: { siteId: string; locale: Locale; today: Date; recent: { searches: readonly string[]; days: number; market: Pick<WritingMarket, "category" | "synonyms" | "market"> } },
+  a: { siteId: string; locale: Locale; today: Date; recent: RecentAsk },
   notOurs: (url: string) => boolean,
   taken: ReadonlySet<string>
 ): Promise<{ pages: RecentRead[]; news: JudgedResult[]; held: number }> {
@@ -334,8 +351,11 @@ async function recentPages(
   const verdicts = await newsFit(c, { locale: a.locale, market: a.recent.market, fallback: newsReads(a)[0]?.query ?? "", results: read });
   if (verdicts === null) return { pages: [], news: [], held: results.length };
   const about = (index: number): boolean => { const verdict = verdicts.get(index); return verdict !== undefined && !("not" in verdict); };
+  // A dated event before an explainer: the page is about one change.
+  const weak = (page: RecentRead): boolean => "weak" in (verdicts.get(read.indexOf(page)) ?? {});
+  const kept = read.filter((_, index) => about(index));
   return {
-    pages: read.filter((_, index) => about(index)).slice(0, RESEARCH.recentPages),
+    pages: [...kept.filter((page) => !weak(page)), ...kept.filter(weak)].slice(0, RESEARCH.recentPages),
     news: read.map((page, index) => ({ url: page.url, title: page.title, publishedAt: page.publishedAt, source: page.source, onMarket: about(index) })),
     held: results.length,
   };
@@ -402,7 +422,7 @@ export async function researchMarket(
     /** *Current insights*: in place of the studies, the news is searched for each of `searches` —
      * the market's category, then its synonyms — and a result is kept where it is dated inside
      * `days` and is about `market`. */
-    recent?: { searches: readonly string[]; days: number; market: Pick<WritingMarket, "category" | "synonyms" | "market"> };
+    recent?: RecentAsk;
     /** A Q&A, or a comparison that may be written as one: what buyers ask about the target is read too. */
     questions?: boolean;
     /** The searches the title call wrote for the page's sources; none, no search for them. */
@@ -487,17 +507,18 @@ export async function researchMarket(
   const rivalReads = a.options === true ? [0, 1].flatMap((at) => rivalRows.flatMap((rows) => (rows[at] === undefined ? [] : [rows[at]]))) : rivalRows.flat();
 
   // 2. The results of the page's own searches the picking call says are strong sources on its subject.
-  const taken = new Set(topTen);
+  const event = await eventPages(c, a.recent?.event ?? []);
+  const taken = new Set([...topTen, ...event.map((page) => page.url)]);
   const recent = a.recent === undefined ? null : await recentPages(c, { ...a, recent: a.recent }, notOurs, taken);
   const skipped = new Set<string>();
-  const found: (ReadPage & Wanted)[] = recent === null ? [] : [...recent.pages];
+  const found: (ReadPage & Wanted)[] = [...event, ...(recent?.pages ?? [])].slice(0, RESEARCH.recentPages);
   // Nobody's sales page, no paid press-release wire, and no site the week already cites enough.
   const eligible = (row: { url: string }): boolean => notOurs(row.url) && googleWrapper(row.url) === null && !pressWire(row.url) && !taken.has(row.url) && ![...inForce, ...rivalDomains, ...capped].some((rival) => sameSite(hostOf(row.url), rival));
   // Today's order across the searches: each one's first result, then each one's second.
   const results = (c.capHit() ? [] : await Promise.all(lookReads.map((read) => serpOrganic(c, read)))).flatMap((serp) => (serp.kind === "unmeasured" ? [] : serp.value.organic)).sort((x, y) => x.position - y.position);
   for (const site of results.map((row) => registrableDomain(row.url) ?? hostOf(row.url))) if (capped.has(site)) skipped.add(site);
-  // The pages the top results report on stand beside the searches' own results.
-  const reported = readable.slice(0, RESEARCH.topResults).flatMap((read) => read.reports ?? []).map((page): SerpOrganicRow => ({ url: page.url, title: page.label, domain: hostOf(page.url), position: 0, ...(page.said === undefined ? {} : { snippet: page.said }) }));
+  // The pages the news and the top results report on stand beside the searches' own results: the picking call takes the subject's own source first.
+  const reported = [...found, ...readable.slice(0, RESEARCH.topResults)].flatMap((read) => read.reports ?? []).filter((page) => !isPlatformDomain(hostOf(page.url))).map((page): SerpOrganicRow => ({ url: page.url, title: page.label, domain: hostOf(page.url), position: 0, ...(page.said === undefined ? {} : { snippet: page.said }) }));
   const picked = await pickSources(c, { locale: a.locale, search: target, results: [...new Map([...reported, ...results].filter(eligible).map((row) => [row.url, row])).values()] });
   // A page about what another party published gives its place to that party's own page.
   const reads = await Promise.all(picked.map(async (row) => {
@@ -514,7 +535,7 @@ export async function researchMarket(
   const pages: (ReadPage & Wanted)[] = [
     ...(a.recent === undefined ? [] : found),
     // The page's own searches' results before the rivals' own pages.
-    ...readable.slice(0, RESEARCH.topResults).map((read) => ({ ...read, kind: "top_result" as const })),
+    ...readable.slice(0, RESEARCH.topResults).filter((read) => !event.some((page) => page.url === read.url)).map((read) => ({ ...read, kind: "top_result" as const })),
     ...(a.recent === undefined ? found : []),
     ...rivalReads.flatMap((row) => (row.read === null ? [] : [{ ...row.read, kind: row.kind, product: row.domain }])),
   ];

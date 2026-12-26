@@ -74,8 +74,8 @@ export interface Template {
     /** Buyer questions stored beside the page, each one of `pack.questions`. `null`: the page's own
      *  questions are its FAQ data and it stores no others. */
     faq: { max: number } | null;
-    /** Every repeated section carries a date and a link to its source. */
-    datedSources?: boolean;
+    /** The section that carries a date and a link to its source. */
+    dated?: string;
   };
   /** Words of body text. A page's `target` is what it aims at; `kept` and `keptAim` are a kept product page's own row. */
   length: { floor: number; target: number; ceiling: number; kept?: number; keptAim?: { floor: number; target: number } };

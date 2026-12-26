@@ -13,6 +13,7 @@ import { SHAPES } from "@/lib/locale/language";
 import { languageOfText } from "@/lib/locale/read";
 import { writingLocale } from "@/lib/locale/site";
 import { ownOf } from "@/lib/host";
+import { hotFacts } from "@/lib/hot/facts";
 import { isListingAddress, isMarketplaceHost, isOwnDomain, isPlatformDomain, googleWrapper, registrableDomain } from "@/lib/market/rivals/domains";
 import { stemKey } from "@/lib/market/questions/select";
 import { opportunityById } from "@/lib/opportunities";
@@ -120,7 +121,7 @@ export async function researchFor(
           questions: true,
           look: lookOf(o),
           ...(as === "insights"
-            ? { recent: { searches: recentTerms(o, writingFor), days: RESEARCH.recentDays, market: writingFor } }
+            ? { recent: { searches: recentTerms(o, writingFor), days: RESEARCH.recentDays, market: writingFor, event: hotFacts(o).filter((fact, at, all) => all.findIndex((each) => each.url === fact.url) === at) } }
             : {}),
         }).catch((error: unknown) => {
           console.warn(JSON.stringify({ event: "draft_research_failed", siteId: a.siteId, error: String(error).slice(0, 200) }));
