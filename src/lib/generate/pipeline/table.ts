@@ -15,7 +15,7 @@
 import { pagePathAlternation } from "@/lib/locale/language";
 import type { CopyKey } from "@/lib/presentation/copy";
 import { copyIn } from "@/lib/presentation/copy/translated";
-import { PRICE_RE } from "../price";
+import { AMOUNT_RE, BY, EVERY, FROM_BEFORE_RE, MONTH_RE, NOT_NOW_AFTER_RE, NOT_NOW_BEFORE_RE, PER_RE, PRICE_RE, RANGE_BEFORE_RE, YEAR_RE } from "../price";
 import { literalClaimMatch } from "../claims/literal";
 import { isPlaceholderCell } from "../rules/cells";
 import { topicWords } from "../rules/gaps";
@@ -84,22 +84,11 @@ const PRICE_PAGE_RE = new RegExp(`/(?:pricing|prices?|plans?|${pagePathAlternati
 const isUrl = (text: string): boolean => /^https?:\/\//.test(text);
 /** A price a page says is gone is not one the product charges. */
 const RETIRED_RE = /\b(?:retired|discontinued|no longer|sunset|withdrawn|eingestellt|nicht mehr)\b/i;
-const AMOUNT_RE = /[$€£¥]\s?\d[\d,.]*\d|[$€£¥]\s?\d|\d[\d,.]*\s?(?:[$€£¥]|(?:usd|euros?|eur|gbp)(?![\p{L}]))/giu;
-/** An amount after another number and a joining word is the far end of a range, and no single price. */
-const RANGE_BEFORE_RE = /\d\s*[$€£¥]?\s*(?:[-–]|to|bis|and|und)\s*$/iu;
-/** Words that mark an amount as not what is paid now: a former price, a saving, or a limit or an estimate. */
-const NOT_NOW_BEFORE_RE = /(?<![\p{L}])(?:(?:was|were|previously|originally|normally|save|saving|statt|vorher|früher|ursprünglich|spare|sparen)(?:\s+(?:up to|bis zu))?|up to|bis zu|at most|höchstens|max(?:imum|imal)?|under|unter|less than|weniger als|over|über|more than|mehr als|around|about|approx(?:imately)?|ca\.?|circa|etwa|rund)\s*$/iu;
-const NOT_NOW_AFTER_RE = /^\s*(?:off|discount|less|rabatt|günstiger|weniger)(?![\p{L}])/iu;
-const FROM_BEFORE_RE = /(?<![\p{L}])(?:(?:starts?|starting)\s+(?:at|from)|from|ab)(?:\s+(?:just|only|as little as|nur|schon))?\s*$/iu;
 // A price is printed only where what follows it is understood in full: named units, then the end of the text or of
 // a clause, or a word that starts a new statement. Anything else leaves the cell empty, never a shortened price.
-const UNIT = "hour|hr|day|night|week|month|mon|mo|year|yr|user|seat|person|visit|site|page|bag|item|lesson|call-?out|kg|loaf|stunde|std|tag|nacht|woche|monat|jahr|nutzer|platz|besuch|seite|stück|behandlung";
-const BY = "per|pro|je|im|an?|und", EVERY = "monthly|yearly|annually|monatlich|jährlich";
-const PER_RE = new RegExp(String.raw`^(?:(?:\s*\/\s*|\s*,?\s+(?:${BY})\s+)(?:${UNIT})(?![\p{L}])|\s+(?:${EVERY})(?![\p{L}]))*`, "iu");
 // A dot or colon ends a clause only at the end of the text or before a capital, so "1.000", "1.5" and "approx. 5" stay inside it.
 const STOP = String.raw`[;!?)]|[.:](?=\s+\p{Lu}|\s*$)`;
 const END_RE = new RegExp(String.raw`^\s*(?:$|${STOP}|[,–—]?\s*(?:but|aber|while|während|whereas)\s)`, "u");
-const MONTH_RE = /^(?:mo|mon|month|monthly|monat|monatlich)$/i, YEAR_RE = /^(?:yr|year|yearly|annually|jahr|jährlich)$/i;
 // After a period, a clause on what the price buys, whom it is for or for how long, printed word for word.
 const FOR_RE = new RegExp(String.raw`^\s+[Ff](?:or|ür)\s(?:(?!${STOP}).)*`, "u");
 const FOR_WORDS = 12;
