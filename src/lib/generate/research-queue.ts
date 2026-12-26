@@ -112,7 +112,7 @@ export async function researchFor(
           searches: targetSearches(o),
           urls: o.planReason?.research?.urls, sources: sourcesNeed(type, a.own),
           report,
-          rivals: [...(competitorOf(o) ?? []), ...site.rivals],
+          rivals: [...[competitorOf(o) ?? []].flat(), ...site.rivals],
           // A listicle counts its top results' options, and an alternatives search's product is its baseline.
           rivalNames: namedRivals(site.rivals, writingFor.market),
           options: as === "listicle" && paired === null, howTo: as === "how_to",
