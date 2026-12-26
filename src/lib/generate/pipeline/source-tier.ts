@@ -39,15 +39,17 @@ const spellingsOf = (product: { domain: string; name?: string | null }): string[
 
 // "ReachKit does both", "Omnius macht das": what it does was said in the sentence before.
 const SAID_BEFORE_RE = /\b(?:does|do) (?:this|that|it|both|the same|all of)\b|\bmacht (?:das|es|beides)\b/i;
+// An article or an instruction: a name after any other word ("Unlike Omnius, it…") is not what the sentence is about.
+const BEFORE_NAME_RE = /^(?:the|choose|pick|use|try|take|go|der|die|das|wählen?|nehmen|nimm|nutzen?)$/;
 
-/** Whether a sentence says by itself which product it is about: its first or second word begins one's name ("Omnius
- *  is…", "The Missing Bean sells…", "Choose Omnius…", "Wählen Sie Omnius…"), and it does not say "it" of another. */
+/** Whether a sentence says by itself which product it is about: it opens on one's name, or on an article or an instruction
+ *  and then the name ("Omnius is…", "The Missing Bean sells…", "Wählen Sie Omnius…"), and says no "it" of another. */
 export function opensOnProduct(sentence: string, products: readonly { domain: string; name?: string | null }[]): boolean {
   const words = said(sentence.replace(/^(\p{L}+) Sie /u, "$1 ")).split(" "), spelled = products.flatMap(spellingsOf);
   if (SAID_BEFORE_RE.test(sentence) || LANGUAGE_PACKS.some((pack) => pack.backReferences.some((lead) => `${words.join(" ")} `.startsWith(`${lead} `)))) return false;
   // Two words or more may stand for a longer name: "Square Mile" is Square Mile Coffee.
   const names = (run: string, size: number): boolean => spelled.some((name) => name === nameLetters(run) || name === run.replaceAll(" ", "") || (size > 1 && run.length > 6 && name.startsWith(run.replaceAll(" ", ""))));
-  return [0, 1].some((from) => [1, 2, 3, 4].some((size) => from + size <= words.length && names(words.slice(from, from + size).join(" "), size)));
+  return (BEFORE_NAME_RE.test(words[0]!) ? [0, 1] : [0]).some((from) => [1, 2, 3, 4].some((size) => from + size <= words.length && names(words.slice(from, from + size).join(" "), size)));
 }
 
 /** A page that compares options: a listicle, or a target shaped "X alternatives" in any language. */
