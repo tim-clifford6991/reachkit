@@ -35,6 +35,12 @@ describe("the newest credible source on a subject is cited first", () => {
     expect(dates).toEqual({ publishedAt: "2025-07-22", datedBy: "jsonld" });
     expect(withSources("See [it](https://x.example/a).", [{ url: "https://x.example/a", title: "A", readAt: now, timeliness: "dated", ...dates }], { language: "en", tag: "en-GB", timeZone: "UTC" })).toMatch(/· published July 2025 ·/);
   });
+  it("dates a study by when it ran, and never by the day of the news article about it (production, 29 Nov: a January trial written as 'published November 20')", () => {
+    const quote = "In a randomized trial, organic clicks fell by 38% where an AI Overview was shown.";
+    const page = { url: "https://news.example/a", title: "AI Overviews cut clicks", text: `November 20, 2026. ${quote} It ran in January and February 2026.`, readAt: now.toISOString(), kind: "recent" as const, publishedAt: "2026-11-20", datedBy: "jsonld" as const };
+    const on = (eventOn: string | null) => admittedClaims([{ page: 1, quote, year: null, about: "other" as const, plan: null, rival: null, eventOn }], [page], now)[0]!.eventOn;
+    expect([on("January and February 2026"), on("November 20, 2026"), on("May 2020"), on(null)]).toEqual(["January and February 2026", undefined, undefined, undefined]);
+  });
   it("never runs a title's two parts together (production, 5 Dec: 'Pricing | Profound' printed 'Pricing Profound')", () => {
     const url = "https://www.tryprofound.com/pricing";
     expect(withSources(`See [it](${url}).`, [{ url, title: "Pricing | Profound", readAt: now }], { language: "en", tag: "en-GB", timeZone: "UTC" })).toMatch(/\[Pricing, Profound\]\(/);

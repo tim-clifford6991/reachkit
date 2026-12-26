@@ -289,7 +289,7 @@ async function writePage(a: PageInput & { attempts: number; startedAt?: number }
         writingVoice,
         profile: confirmed.profile,
         facts,
-        research: { ...research, facts: [...recent, ...research.facts] },
+        research: { ...research, facts: [...recent.filter((fact) => !research.facts.some((read) => read.url === fact.url && read.passage === fact.passage)), ...research.facts] },
         report,
         sitePages,
         links,

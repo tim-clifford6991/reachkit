@@ -30,6 +30,11 @@ export const CLAIMS_SCHEMA = z.strictObject({
   ),
   /** Each page's kind of source and whether it states something citable on `search`: recorded on its claims, ranking only. */ pages: z.array(z.strictObject({ page: z.number().int(), source: z.enum(["official", "publication", "study", "seller", "list", "other"]), onSubject: z.boolean() })),
 });
+/** The same call on pages that report a change: each claim also says when its event was, so no extra read dates it. */
+const NEWS_SCHEMA = CLAIMS_SCHEMA.extend({ claims: z.array(CLAIMS_SCHEMA.shape.claims.element.extend({ eventOn: z.string().nullable() })) });
+const NEWS_TASK =
+  " Some of `pages` report a change or a study. From those copy first what was so before and what is so now, whom it covers and whom it leaves out, and each day or deadline it sets. " +
+  "Give each claim's `eventOn`: the day, or the month and year, the change it states happened or takes effect, or the study it reports was run or first published, copied exactly as the page writes it; null where the page does not say. It is never the day an article about it was published or updated. The page on which a company or body announces its own change is `official`.";
 export type SourceLabel = z.infer<typeof CLAIMS_SCHEMA>["pages"][number]["source"];
 
 /** The claims call of the research step, on pages already read: a few pages a call, each claim kept
@@ -52,11 +57,12 @@ export async function readClaims(
   const batches = Array.from({ length: Math.min(calls, read.length) }, (_, call) => read.filter((_, at) => at % calls === call));
   const claimsOf = async (batch: readonly (ReadPage & Wanted)[]) => {
     if (c.capHit()) return { lost: batch, because: "cap" };
+    const news = batch.some((page) => page.kind === "recent");
     const answer = await llm(c, {
       site: "generate.research",
       tier: "research",
       locale: a.locale,
-      schema: CLAIMS_SCHEMA,
+      schema: news ? NEWS_SCHEMA : CLAIMS_SCHEMA,
       input: {
         task:
           "Copy out the claims a writer answering `search` could cite from these pages: prices and what " +
@@ -73,7 +79,8 @@ export async function readClaims(
           "`price` where it states what the product whose page it is on costs, or how it is priced; `product` " +
           "where it says what that product does, includes or limits; `other` for anything else — a customer " +
           "count, a slogan, a statistic about the market or about another company's product. Give each claim's `ownFinding`: false where the page reports a figure or finding another party published, true where it is the page's own. In `pages` give every page its `source`: `official` for a government, regulator, standards body, trade body or public institution's own page, and a platform's or maker's own documentation of how its system works (a search engine's guide, a manufacturer's manual), never its sales page; `publication` for an independent newspaper or magazine's reporting; " +
-          "`study` for a dated study that states its own method and reports its own finding, whoever publishes it, and a marketplace's own data only where the page states the count its figure rests on; `seller` for a business writing about what it sells, a cost guide with no stated count, and any sponsored or partner post, which is its sponsor's word; `list` for a roundup or directory of products or businesses; `other` for anything else. Give each page `onSubject`: true where it states something a writer answering `search` could cite on what `search` asks, a compared option's own page included; false where it only covers the wider market.",
+          "`study` for a dated study that states its own method and reports its own finding, whoever publishes it, and a marketplace's own data only where the page states the count its figure rests on; `seller` for a business writing about what it sells, a cost guide with no stated count, and any sponsored or partner post, which is its sponsor's word; `list` for a roundup or directory of products or businesses; `other` for anything else. Give each page `onSubject`: true where it states something a writer answering `search` could cite on what `search` asks, a compared option's own page included; false where it only covers the wider market." +
+          (news ? NEWS_TASK : ""),
         search: a.search,
         rivals: a.rivals,
         today: a.today.toISOString().slice(0, 10),

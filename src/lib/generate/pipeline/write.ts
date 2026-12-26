@@ -248,6 +248,10 @@ const ASKED_HEADINGS_RULE =
 const CORRECTIONS_RULE =
   "`pack.corrections` are facts about this business that AI answers state wrongly: `says` is what an answer said, `site` is what the business's own page at `url` states. State each `site` fact plainly, in one sentence of its own, with its figure or place as `site` gives it, in the section that speaks most to it. Never repeat, quote or mention what `says` said, and never say an AI answer was wrong.";
 
+/** A report's own day is not the day of what it reports. Model-facing. */
+const EVENT_DATE_RULE =
+  "A claim of `pack.claims` whose `kind` is `recent` reports something that happened. Date what it reports by its `eventOn`, written out in the page's language; its `reportedOn` is only the day the report came out. Where it has no `eventOn`, say it was reported on that day, and never that it happened, was run or was published then. Another claim's `eventOn` dates it the same way.";
+
 /** The site's own measurement: stated once, as measured, in the business's voice. */
 const OWN_DATA_RULE =
   "`pack.ownData` is this business's own measurement. State it once, in one sentence of your own in the section it fits best, as our measurements with its date and its figures exactly as `passage` gives them. Say only what was measured: never what it proves, causes or will lead to, and never who else measured it.";
@@ -333,8 +337,8 @@ function packForPrompt(pack: ContextPack): object {
     mix: undefined,
     ages: undefined,
     missing: undefined,
-    news: pack.news?.filter((result) => result.onMarket),
-    claims: pack.claims.map((claim) => ({ ...claim, judged: undefined })),
+    news: undefined,
+    claims: pack.claims.map((claim) => ({ ...claim, judged: undefined, ...(claim.kind === "recent" ? { publishedAt: undefined, reportedOn: claim.publishedAt } : {}) })),
   };
 }
 
@@ -362,6 +366,7 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
       ...briefLines(a),
       ...((a.pack.corrections ?? []).length === 0 ? [] : [CORRECTIONS_RULE]),
       ...(a.pack.ownData === undefined ? [] : [OWN_DATA_RULE]),
+      ...(a.pack.claims.some((claim) => claim.kind === "recent") ? [EVENT_DATE_RULE] : []),
       ...(a.pack.voice === undefined ? [] : voiceRules(a.pack.voice)),
       ...(a.pack.type === "qa" || a.pack.questions.length === 0 ? [] : [ASKED_HEADINGS_RULE]),
       ...(table === null ? [WRITTEN_TABLE_RULE] : [BUILT_TABLE_RULE, COUNTED_OPTIONS_RULE]),

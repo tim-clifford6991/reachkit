@@ -140,13 +140,15 @@ export async function toOriginals(
     return held;
   };
   const follow = async (fact: MarketFact): Promise<MarketFact | null> => {
-    const borrowed = repeats(fact) && figuresOf(fact.passage).length > 0;
-    const hrefs = fact.product === undefined && fact.judged?.ownFinding !== true && (borrowed || statisticYear(fact.passage, null) !== null) ? linkedFrom(fact, pages) : [];
+    const figured = figuresOf(fact.passage).length > 0, borrowed = repeats(fact) && figured;
+    // A news story's figure stays its report where no original states it.
+    const reports = fact.kind === "recent" && fact.judged?.ownFinding === false && figured;
+    const hrefs = fact.product === undefined && fact.judged?.ownFinding !== true && (borrowed || reports || statisticYear(fact.passage, null) !== null) ? linkedFrom(fact, pages) : [];
     for (const href of hrefs.slice(0, 2)) {
       const found = await publisherOf(fact.passage, href, once);
       if (found !== null && !reported.test(found.sentence)) return citedAt(fact, found);
     }
-    return borrowed || hrefs.length > 0 ? null : fact;
+    return borrowed || (hrefs.length > 0 && !reports) ? null : fact;
   };
   const followed: (MarketFact | null)[] = [], queue = [...facts.entries()];
   const worker = async (): Promise<void> => {
@@ -163,7 +165,7 @@ function citedAt(fact: MarketFact, { page, sentence }: { page: ReadPage; sentenc
   return {
     url: page.url, title: page.title, readAt: new Date(page.readAt), passage: sentence, kind: fact.kind, via: fact.url,
     ...(fact.about === undefined ? {} : { about: fact.about }),
-    ...aged({ ...datesOf(page), passage: sentence, ...(fact.timeliness === undefined ? {} : { timeliness: fact.timeliness }) }),
+    ...aged({ ...datesOf(page), passage: sentence, timeliness: fact.timeliness, eventOn: fact.eventOn }),
   };
 }
 
