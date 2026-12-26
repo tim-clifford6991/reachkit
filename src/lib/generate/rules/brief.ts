@@ -50,6 +50,9 @@ export interface MarketFactRead {
   product?: string;
   about?: string;
   plan?: string | null;
+  /** What code worked out from the price this fact states (`../pipeline/sums.ts`), as written: a page may state one only
+   *  beside a link to this fact's page, and it is no price the page publishes. */
+  sums?: readonly string[];
 }
 
 /** The measurements the brief withholds from this page, as `count/total`. */

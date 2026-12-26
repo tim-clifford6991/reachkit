@@ -248,6 +248,8 @@ export const RESEARCH = Object.freeze({
   namedFrom: 5,
   namedOn: 2,
   optionsMin: 4,
+  /** The pages of its terms, help or delivery read of the one competitor a comparison is with. */
+  beforePaying: 2,
   optionsAim: 5,
   /** A rival's pages are found in its own sitemap — at most this many addresses of it, from this
    * many sitemaps of an index. */

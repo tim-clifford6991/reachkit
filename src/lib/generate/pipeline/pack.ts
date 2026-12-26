@@ -5,20 +5,14 @@
 // business*, and cached on disk by `npm run page` — so a page can always be read beside what it was
 // written from.
 //
-// It holds the knowledge base and the founder's answers with the never-claim
-// list, the market and the rivals, the target question, every published and
-// planned page of the site, the business facts read off the site's own
-// pages, the research claims with their addresses and read dates, and — by
-// type — the questions buyers were recorded asking, what the latest pass
-// measured, or the web results of the last 30 days.
+// It holds what the business says of itself, its market and rivals, the target, the site's pages, the research claims
+// with their addresses and read dates, and, by type, buyers' questions, the latest pass's figures or recent results.
 //
-// **Code then holds the pack against the template's *pack must hold* line** (`missingFrom`,
-// `../standard.ts`). A pack short of it writes nothing: the page stops, naming what is missing by
-// its handle. What the written page adds is counted on its own words (`./adds.ts`).
+// **Code then holds the pack against the template's *pack must hold* line** (`missingFrom`, `../standard.ts`) and records
+// what it is short of. What the written page adds is counted on its own words (`./adds.ts`).
 //
 // **What the pages above a page cover** (`../rules/gaps.ts`): on a new how-to or Q&A, the pack carries `gaps` — the subtopics two or more of the top results head a section with
-// that the page heads none with, each with the claims of the pack it may be written from. A gap no claim speaks to is
-// not carried.
+// that the page heads none with, each with the claims of the pack it may be written from, or not carried.
 //
 // Pure. The reads are the caller's (`../index.ts`, `scripts/page/`).
 import { SHAPES, modelInstruction } from "@/lib/locale/language";
@@ -36,7 +30,8 @@ import { derivePurpose } from "@/lib/site-profile/purpose";
 import type { LinkTarget } from "../links/select";
 import { COVERING, headingGaps, topicWords } from "../rules/gaps";
 import { alikeHeadings } from "../rules/headings";
-import { statedPrices } from "../rules/rivals";
+import type { MarketFactRead } from "../rules/brief";
+import { namedRivals, statedPrices } from "../rules/rivals";
 import { renderOf } from "../rules/text";
 import { templateOf, TEMPLATES, type PackNeed } from "../templates";
 import type { WritingMarket } from "../voice/market";
@@ -44,7 +39,7 @@ import type { PromptKnowledge, PromptProfile } from "../voice/profile-block";
 import { chooseVoice, type PageVoice, type WritingVoice } from "../voice/register";
 import type { SourcedFact } from "./grounding";
 import { agesOf, newestCredible, type SourceAges } from "./claims";
-import { belongs, byTier, subjectStems, type SourceMix } from "./source-tier";
+import { belongs, byTier, pairedRival, subjectStems, type SourceMix } from "./source-tier";
 import { neverASource, staleRivalPrice } from "./original";
 import { ownDataFact, type OwnDataFact } from "./own-data";
 import type { BuyersAsk, JudgedResult, MarketFact, MarketResearch, ResearchedProduct } from "./research";
@@ -61,7 +56,7 @@ export interface PackFact {
 }
 
 /** A market fact as the pack stores it: its read time as an ISO string. */
-export type PackClaim = Omit<MarketFact, "readAt"> & { readAt: string };
+export type PackClaim = Omit<MarketFact, "readAt"> & { readAt: string } & Pick<MarketFactRead, "sums">;
 
 /** What the latest complete pass measured, as a research page states it. */
 export interface PackMeasurements {
@@ -94,6 +89,7 @@ export interface ContextPack {
    * searches are in it. Absent on an older pack and on every US English one. */
   locale?: Locale;
   target: { question: string; searches: string[]; promise?: string; /** The title the row was planned with. */ title?: string }; /** Its search is about ideas or a method (`explainsTopic`). */ ideas?: true;
+  /** The one competitor its search sets this business against, by domain. */ pair?: string;
   business: {
     name: string | null;
     domain: string;
@@ -147,6 +143,8 @@ export interface ContextPack {
   corrections?: PackCorrection[];
   /** The one fact of the site's own measured data a page about that measurement states once, where one is on its topic. */
   ownData?: OwnDataFact;
+  /** What its comparison table worked out from the business's own price, as written. */
+  worked?: string[];
 }
 
 export interface PackCorrection {
@@ -181,6 +179,7 @@ export function packStatements(pack: ContextPack): string[] {
             measured.questions.map((q) => `${q.search} ${q.citedSites}`).join(" "),
         ]),
     ...(pack.ownData === undefined ? [] : [pack.ownData.passage]),
+    ...(pack.worked ?? []),
   ].filter((text) => text !== "");
 }
 
@@ -545,9 +544,10 @@ export function buildPack(a: PackInputs): ContextPack {
   const covered =
     COVERING.has(a.type) && a.pageType !== "product" ? [...planned, ...questions] : null;
   const gaps = covered === null ? [] : headingGaps({ topResults: a.research.topResults ?? [], covered, target: question, claims });
+  const rival = a.type === "listicle" ? pairedRival(searches[0] ?? question, { domain: a.site.domain, name: a.site.businessName }, [...namedRivals(a.site.rivals, a.market), ...a.research.products]) : null, pair = rival !== null && products.some((product) => product.domain === rival) ? { pair: rival } : {};
   const pack: Omit<ContextPack, "missing"> = {
     version: 1,
-    type: a.type, ...ideas, ...(a.own === undefined ? {} : { own: a.own }),
+    type: a.type, ...ideas, ...pair, ...(a.own === undefined ? {} : { own: a.own }),
     builtAt: a.now.toISOString(),
     ...(a.locale === undefined || modelInstruction({ country: a.locale.country, language: a.locale.language }) === null ? {} : { locale: { country: a.locale.country, language: a.locale.language } }),
     target: { question, searches, ...(angle == null ? {} : { promise: angle.promise }), ...(a.opportunity.title?.trim() ? { title: a.opportunity.title } : {}) },
@@ -557,7 +557,7 @@ export function buildPack(a: PackInputs): ContextPack {
     facts,
     ...(fit == null ? {} : { fitFact: { passage: fit.text, url: fit.source.kind === "page" ? fit.source.url : null } }), ...(hotFacts(a.opportunity).length === 0 ? {} : { hot: true as const }),
     claims,
-    products,
+    products: rival === null ? products : products.filter((product) => product.domain === rival),
     ...(a.research.baseline === undefined || a.type !== "listicle" ? {} : { baseline: a.research.baseline }),
     ...(a.research.news === undefined ? {} : { news: a.research.news }),
     ...(a.research.mix === undefined ? {} : { mix: a.research.mix }), ages: agesOf(claims, a.now),
@@ -583,7 +583,7 @@ export function buildPack(a: PackInputs): ContextPack {
   // SPEC §7: a comparison short of an own price, or with no table for want of rivals, still gets a
   // page as a Q&A, which states no price. A table short only of `RESEARCH.optionsMin` options stays
   // short, and the day goes on.
-  const table = TEMPLATES.listicle.blocks.table;
+  const table = templateOf(pack).blocks.table;
   const noComparison = table !== undefined && comparisonTable(pack, table.rivals) === null;
   if (a.type === "listicle" && (missing.includes("own_price") || (missing.includes("options") && noComparison))) return buildPack({ ...a, type: "qa" });
   const ownData = !reportFactsAllowed(a.type) ? null : ownDataFact(a.report, [question, ...searches], business.name ?? business.domain, a.locale?.language);

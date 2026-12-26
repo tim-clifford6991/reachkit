@@ -26,7 +26,7 @@ import type { SerpResult } from "@/lib/vendors/dataforseo/types";
 import { DRAFT_POLICY_VERSION, openDayCost } from "./cost";
 import { competitorOf, targetSearches } from "./pipeline";
 import { fellTo, ownTypeOf, researchedAs, typeTheResearchFills, type ResearchRead } from "./standard";
-import { compares, holds as holdsIn, namedIn, topicStems } from "./pipeline/source-tier";
+import { compares, holds as holdsIn, namedIn, pairedRival, topicStems } from "./pipeline/source-tier";
 import { RESEARCH_READ_SOURCE, fetchBody, readPage, type ReadPage } from "./pipeline/read-page";
 import { NO_RESEARCH, newsReads, researchMarket, researchSerps, rivalPage, sitemapOf, storedAsk, type MarketResearch } from "./pipeline/research";
 import { knowledgeTexts, shares, topicWords } from "./pipeline/pack";
@@ -100,6 +100,7 @@ export async function researchFor(
 ): Promise<MarketResearch> {
   const { site, report, o, type, as, locale, writingFor } = a;
   const category = writingFor.category;
+  const paired = as === "listicle" ? pairedRival(targetSearches(o)[0] ?? "", { domain: site.domain, name: report.market.kind === "unmeasured" ? null : (report.market.value.profile.brandTokens[0] ?? null) }, namedRivals(site.rivals, writingFor.market)) : null;
   const line = { site: a.siteId, draft: a.draftId ?? null, opportunity: o.id, type };
   return heldResearch(cost, { key: `${a.siteId}:${o.id}:${type}:${a.publishDate}`, reuse: a.fixStep === "owed", researched: TEMPLATES[as].research, line }, () => storedAsk(report, targetSearches(o)), () => researchMarket(cost, {
           siteId: a.siteId, page: `${o.id}:${a.publishDate}`,
@@ -111,7 +112,8 @@ export async function researchFor(
           rivals: [...(competitorOf(o) ?? []), ...site.rivals],
           // A listicle counts its top results' options, and an alternatives search's product is its baseline.
           rivalNames: namedRivals(site.rivals, writingFor.market),
-          options: as === "listicle",
+          options: as === "listicle" && paired === null,
+          paired,
           marketWords: [category, ...writingFor.synonyms],
           today: new Date(),
           // Every page that is researched reads what buyers ask beside its target, for its headings.

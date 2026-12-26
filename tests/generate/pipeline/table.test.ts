@@ -9,7 +9,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ContextPack, PackClaim } from "../../../src/lib/generate/pipeline/pack";
 import { completeTables } from "../../../src/lib/generate/pipeline/sources";
-import { comparisonTable, withTable } from "../../../src/lib/generate/pipeline/table";
+import { misplacedClaims } from "../../../src/lib/generate/rules/rivals";
+import { comparisonTable, withTable, withTableSums } from "../../../src/lib/generate/pipeline/table";
 
 /** The pack issue 1252's proof wrote its stopped listicle from: Meltwater's
  *  pricing page states no price and no feature page of its was read. */
@@ -31,17 +32,41 @@ function packOf(claims: PackClaim[]): ContextPack {
   return { ...STORED, claims, products: domains.map((domain) => ({ domain, pages: [] })) };
 }
 
+describe("the writer names what buyers choose on, and code holds each value to its passage", () => {
+  const cell = (option: string, value: string, url: string | null = null) => ({ option, value, url });
+  const offering = { name: "Hinkel", features: ["Brotabo mit 4 Broten im Monat", "Jederzeit kündbar"], prices: ["24 € pro Monat"], uses: [], from: "https://hinkel.example/preise" };
+  const claims = [claim("buesch.example", "rival_pricing", "Brotabo: 30 € pro Monat."), claim("buesch.example", "rival_features", "Das Abo bringt 6 Brote im Monat ins Haus.")];
+  const pack = { ...packOf(claims), neverClaim: [], pair: "buesch.example", locale: { country: "DE", language: "de" as const }, business: { ...STORED.business, name: "Hinkel", domain: "hinkel.example" }, profile: { ...STORED.profile!, knowledge: { ...STORED.profile!.knowledge!, offerings: [offering] } } } as ContextPack;
+  const asked = [
+    { name: "Brote im Monat", per: "Brot", cells: [cell("Hinkel", "4 Brote"), cell("buesch.example", "6 Brote", claims[1]!.url)] },
+    { name: "Kündigung", per: null, cells: [cell("Hinkel", "Jederzeit kündbar"), cell("buesch.example", "Jederzeit kündbar", claims[1]!.url)] },
+  ];
+
+  it("one competitor: side by side, with the sums, and a value its page does not state is left out", () => {
+    const plain = { ...pack, claims: claims.map((each) => ({ ...each, plan: null })) };
+    const table = comparisonTable({ ...plain, claims: [plain.claims[0]!, { ...plain.claims[1]!, kind: "rival_pricing" }] }, 1, asked)!;
+    expect(table.markdown).toContain("| Verglichen nach | Hinkel | buesch.example |");
+    expect(table.markdown).toMatch(/Zwölf Monate \| \[288 € \(24 € × 12\)\].*\[360 € \(30 € × 12\)\]/);
+    expect(table.markdown).toMatch(/Preis pro Brot \| \[6 € \(24 € ÷ 4\)\].*\[5 € \(30 € ÷ 6\)\]/);
+    expect(table.markdown).not.toContain("Kündigung");
+    const facts = withTableSums(plain, table).claims, rivals = [{ domain: "buesch.example", name: "Büsch" }];
+    expect(facts[0]!.sums).toEqual(["360 €", "5 €"]);
+    expect(withTableSums(plain, table).worked).toEqual(["288 €", "6 €"]);
+    const line = `Büsch: [5 €](${claims[0]!.url}) je Brot.`;
+    expect([misplacedClaims(line, rivals, plain.claims).size, misplacedClaims(line, rivals, facts).size]).toEqual([1, 0]);
+  });
+});
+
 describe("the table is laid out from the pack", () => {
   it("the stored pack that left ReachKit alone now keeps both rivals, and no cell says a value is missing", () => {
     const table = comparisonTable(STORED, 2);
     expect(table?.options).toEqual(["ReachKit", "AEO Engine", "Meltwater"]);
     const rows = table!.markdown.split("\n");
     // Meltwater's pricing page states no figure, only that its pricing is
-    // tailored: it keeps its row with that (D56), and the criterion it
-    // lacks is left out of its cell.
-    expect(rows[4]).toMatch(/Pricing: \[Custom pricing\]\(https:\/\/[^)]*meltwater/);
-    expect(rows[4]).not.toContain("What it does");
-    expect(rows[3]).toContain("What it does: [30-60 Articles/Month");
+    // tailored: it keeps its row with that (D56), and says what no page read
+    // of it states.
+    expect(rows[4]).toMatch(/\| \[Custom pricing\]\(https:\/\/[^)]*meltwater[^)]*\) \| Not on the pages we read \|$/);
+    expect(rows[3]).toContain("[30-60 Articles/Month");
     // The page pass has nothing to take out of it.
     expect(completeTables(table!.markdown)).toBe(table!.markdown);
   });

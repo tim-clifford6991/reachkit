@@ -66,7 +66,7 @@ import { fixNotes, offPage, onTopicFacts, withFitFact, withoutBusiness, withoutW
 import { languagePack } from "@/lib/locale/language";
 import { copyIn } from "@/lib/presentation/copy/translated";
 import { completeTables } from "./sources";
-import { withTable } from "./table";
+import { comparisonTable, withTable, withTableSums } from "./table";
 import { titleOf, titleRuleFor, unclaimedSuperlatives } from "./title";
 import { competitorOf, fixPage, writePage, type PageParts } from "./write";
 
@@ -160,6 +160,8 @@ interface Finished {
   lay: (writer: string) => string;
   /** How many sentences about the writer's own inputs the repair dropped. */
   notes: number;
+  /** The pack with the sums its table states. */
+  summed: ContextPack;
 }
 
 export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<GenerateOutcome> {
@@ -282,14 +284,16 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     const written = completeTables(applyLinks(grounding !== undefined ? tidied : withoutBusiness(tidied, a.site, glance).markdown, { ...linking, appendMissing: false }));
     const closing = applyLinks(laid.closing, { ...linking, appendMissing: false }).trim();
     const writer = [written.trimEnd(), closing].filter(Boolean).join("\n\n");
+    const criteria = asWritten.criteria ?? [];
+    const compared = table === null || criteria.length === 0 ? table : (comparisonTable(pack, template.blocks.table!.rivals, criteria) ?? table);
     const lay = (words: string): string => {
       // The closing is laid as its link only while a repair left it as written.
       const closed = closing !== "" && words.trimEnd().endsWith(closing);
       const body = closed ? words.trimEnd().slice(0, -closing.length) : words;
-      const tabled = table === null ? body : withTable(body, glance, [table.markdown, table.currencies, table.checked].filter((line) => line !== null).join("\n\n"));
+      const tabled = compared === null ? body : withTable(body, glance, [compared.markdown, compared.currencies, compared.checked].filter((line) => line !== null).join("\n\n"));
       return withList(withClosing(applyLinks(tabled, { ...linking, appendUnder: own, appendLead: copyIn(pack.locale?.language ?? "en", "body.related.lead") }), closed ? closing : "", a.links[0]?.url ?? `https://${a.site.domain}/`));
     };
-    return { laid, writer, markdown: lay(writer), lay, notes: notes.dropped };
+    return { laid, writer, markdown: lay(writer), lay, notes: notes.dropped, summed: withTableSums(pack, compared) };
   };
 
   const metaOf = (page: Finished, repairs: readonly RepairRecord[], outcome?: BatteryOutcome): Record<string, unknown> => {
@@ -297,6 +301,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
     const used = pack.facts.filter((fact) => linked.has(urlKey(fact.url)) || page.markdown.includes(fact.passage));
     return {
       ...baseMeta,
+      pack: page.summed,
       description: page.laid.body.description,
       // "Three to six questions buyers ask, stored as `drafts.meta.faq`" —
       // beside the page, never in its body.
@@ -311,7 +316,7 @@ export async function generateDraft(c: CostContext, a: GenerateInputs): Promise<
       })),
       // The market facts the page was handed. With the rival it is from or about and the plan it is
       // true of, so a live page can be re-checked from its own row.
-      marketFacts: pack.claims.map(storedClaim),
+      marketFacts: page.summed.claims.map(storedClaim),
       // The rival rules were asked of this page as it was written, so the live re-check does not
       // read it again.
       rivalScope: RIVAL_SCOPE_VERSION,

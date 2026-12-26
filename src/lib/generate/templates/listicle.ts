@@ -30,12 +30,12 @@ export const listicle: Template = {
   for: "Help a buyer choose among options, with this business as an honest row: what the options are, what distinguishes them, and which case each one suits.",
   // A listicle, a comparison of named products, or an alternatives page.
   sections: [
-    { key: "what_to_look_for", task: "Say what a buyer should look for when choosing: the criteria in order of importance, what each is, why it counts and how to check it, from `pack.claims` where they hold it." },
     {
       key: "at_a_glance",
       task: "The options at a glance: one opening paragraph saying what `table` compares and how to read it, then what stands out between the options. Write no table — `table` is placed under your opening paragraph as it is.",
       block: "table",
     },
+    { key: "what_to_look_for", task: "Say what a buyer should look for when choosing: the criteria in order of importance, what each is, why it counts and how to check it, from `pack.claims` where they hold it." },
     // The page says how it compared, and the line under `table` dates it.
     {
       key: "how_we_compared",
@@ -51,7 +51,7 @@ export const listicle: Template = {
     },
     {
       key: "option",
-      task: "One of `options`: what it does, its price, who it suits, and one limit — each from a fact about that product.",
+      task: "One of `options`: its heading names it and the reader it is for. One paragraph on what it does, then a list of three items that open in bold on who it suits, its price, and one limit — each from a fact about that product, and an item no fact holds left out.",
       repeat: { min: 3, max: 8 },
     },
     // The page's one recommendation, honest about where the business is not the pick.

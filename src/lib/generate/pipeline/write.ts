@@ -32,7 +32,7 @@ import { languageRules, sectionBounds, type Template } from "../templates";
 import { voiceRules } from "../voice/register";
 import type { ContextPack } from "./pack";
 import type { FixNote } from "./repair";
-import { comparisonTable } from "./table";
+import { comparisonTable, type WrittenCriterion } from "./table";
 import { targetOf, titleOf } from "./title";
 
 /** One buyer question and its answer, as `drafts.meta.faq` holds it. */
@@ -94,6 +94,16 @@ const ANSWER_SCHEMA = z.strictObject({
 });
 const FREE_SCHEMA = ANSWER_SCHEMA.extend({ sections: listOrText("sections", z.array(z.strictObject({ ...SECTION, from: FROM }))) });
 
+const CRITERION = z.object({ name: z.string(), per: z.string().nullable(), cells: z.array(z.object({ option: z.string(), value: z.string(), url: z.string().nullable() })) });
+const CRITERIA = z.array(CRITERION);
+// A list that is not one of criteria leaves the table as code built it, never a refused page.
+const TABLED_SCHEMA = ANSWER_SCHEMA.extend({
+  criteria: z.preprocess((value) => {
+    const got = typeof value === "string" ? (parsed(value) ?? parsed(escapeControls(value))) : value;
+    return CRITERIA.safeParse(got).success ? got : [];
+  }, CRITERIA),
+});
+
 /** What the writer returns: the page in the template's parts. */
 export interface PageParts {
   slug: string;
@@ -104,6 +114,8 @@ export interface PageParts {
   closing: string;
   faq: z.infer<typeof FAQ>;
   updated: string;
+  /** What a comparison's table compares beside the price, as the writer read it from the pack. */
+  criteria?: WrittenCriterion[];
 }
 
 const parsed = (text: string): unknown => {
@@ -214,7 +226,11 @@ const WRITTEN_TABLE_RULE =
 /** SPEC §7: the listicle's table is built in code from `pack` (`./table.ts`), and the writer writes
  * around it. */
 const BUILT_TABLE_RULE =
-  "`table` is this page's comparison table, built from `pack` and placed in the at-a-glance section as it is: it is the table `honesty` and `template.blocks` ask for. Write no table anywhere on the page, and say nothing of an option that `table` or `pack` does not carry. Where an option's row leaves a criterion out, `pack` holds no fact for it: never guess the value, and never write that it is missing.";
+  "`table` is this page's comparison table, built from `pack` and placed in the at-a-glance section by code, which adds your `criteria` to it: it is the table `honesty` and `template.blocks` ask for. Write no table anywhere on the page, and say nothing of an option that `table` or `pack` does not carry. Where `pack` holds no fact on a point for an option, never guess it, and never write that it is missing.";
+
+/** What the table compares beside the price: read by the writer, held to its passages by `./table.ts`. */
+const CRITERIA_RULE =
+  "`criteria` are two to five other points a buyer of what these options sell chooses on, the one that decides most first: how much the price buys, whom it suits, what is included, who does the work, how to try it, terms, cover, hours or delivery, whichever `pack` holds. Give one only where `pack` holds a fact on it for this business and for more than half of `options`. `name` is at most four plain words. Each of `cells` is one option: `option` as `options` spells it, `value` in at most eight words that keep the fact's own words and figures, true of the plan `table` prices where the fact is of a plan, and `url` the fact's own, null only where this business's fact has none. Leave out an option `pack` holds nothing for. `per` is the one thing a value counts, in the singular (\"question\", \"visit\"), only where every value is one count of that same thing over the same time and a buyer would compare its price; otherwise null: code then works out the price of one, so work out no such sum yourself. Name no criterion for the price, and repeat none that `table` holds.";
 
 /** What a listicle counts. Model-facing, never shown. */
 const COUNTED_OPTIONS_RULE =
@@ -325,6 +341,8 @@ function taskFor(a: WriteInputs): string {
 
 const tableOf = (a: WriteInputs) => (a.template.blocks.table === undefined || a.pack.type !== "listicle" ? null : comparisonTable(a.pack, a.template.blocks.table.rivals));
 
+const schemaFor = (a: WriteInputs) => (tableOf(a) === null ? ANSWER_SCHEMA : TABLED_SCHEMA);
+
 /** The pack as the prompt carries it: without what only the record, the standard and the ranking read. The stored pack keeps it all. */
 function packForPrompt(pack: ContextPack): object {
   return {
@@ -364,8 +382,8 @@ function inputFor(a: WriteInputs, extra: Record<string, unknown> = {}): Record<s
       ...(a.pack.ownData === undefined ? [] : [OWN_DATA_RULE]),
       ...(a.pack.voice === undefined ? [] : voiceRules(a.pack.voice)),
       ...(a.pack.type === "qa" || a.pack.questions.length === 0 ? [] : [ASKED_HEADINGS_RULE]),
-      ...(table === null ? [WRITTEN_TABLE_RULE] : [BUILT_TABLE_RULE, COUNTED_OPTIONS_RULE]),
-      ...(table !== null && table.options.length < RESEARCH.optionsAim ? [fewOptionsRule(table.options.length)] : []),
+      ...(table === null ? [WRITTEN_TABLE_RULE] : [BUILT_TABLE_RULE, CRITERIA_RULE, COUNTED_OPTIONS_RULE]),
+      ...(table !== null && a.pack.pair === undefined && table.options.length < RESEARCH.optionsAim ? [fewOptionsRule(table.options.length)] : []),
       ...(unpriced.length === 0 ? [] : [UNPRICED_RULE]),
       ...(a.competitor === undefined ? [] : [COMPETITOR_RULE]),
       ...languageRules(a.pack.locale?.language ?? "en"),
@@ -391,7 +409,7 @@ export async function writePage(c: CostContext, a: WriteInputs): Promise<Measure
     await llm(c, {
       site: a.free === true ? "generate.write_free" : "generate.write",
       tier: a.tier ?? "writer",
-      schema: a.free === true ? FREE_SCHEMA : ANSWER_SCHEMA,
+      schema: a.free === true ? FREE_SCHEMA : schemaFor(a),
       input: inputFor(a),
     }),
     a.free
@@ -407,7 +425,7 @@ export async function fixPage(
   return closed(a, partsOf(await llm(c, {
     site: "generate.fix",
     tier: a.tier ?? "writer",
-    schema: ANSWER_SCHEMA,
+    schema: schemaFor(a),
     input: inputFor(a, {
       task:
         `${taskFor(a)} \`page\` is the page as it was written, and it was stopped: \`fix\` names each check it ` +

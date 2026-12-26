@@ -106,7 +106,7 @@ export function batteryBasis(a: {
     marketFacts: pack.claims.map((claim) => ({ url: claim.url, passage: claim.passage, ...scopeOf(claim) })),
     language: listAs.language,
     // What a figure beside a link may be read from: the customer's pages as read, and the market facts with their page's title.
-    sources: [...a.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })), ...pack.claims.map((claim) => ({ url: claim.url, text: `${claim.title}\n${claim.passage}` }))],
+    sources: [...a.facts.map((sourced) => ({ url: sourced.fact.url, text: sourced.sourceText })), ...pack.claims.map((claim) => ({ url: claim.url, text: [claim.title, claim.passage, ...(claim.sums ?? [])].join("\n") }))],
     // The report's own sentences, withheld from every page that is not research.
     ...(reportFactsAllowed(pack.type)
       ? {}
@@ -255,12 +255,13 @@ export async function checkPage(
 
 /** What a market fact says of a rival beyond its words: its kind, the rival it is from or about,
  * and the plan it is true of. */
-export function scopeOf(claim: PackClaim): { kind: string; product?: string; about?: string; plan?: string | null } {
+export function scopeOf(claim: PackClaim): { kind: string; product?: string; about?: string; plan?: string | null; sums?: readonly string[] } {
   return {
     kind: claim.kind,
     ...(claim.product === undefined ? {} : { product: claim.product }),
     ...(claim.about === undefined ? {} : { about: claim.about }),
     ...(claim.plan === undefined ? {} : { plan: claim.plan }),
+    ...(claim.sums === undefined ? {} : { sums: claim.sums }),
   };
 }
 
